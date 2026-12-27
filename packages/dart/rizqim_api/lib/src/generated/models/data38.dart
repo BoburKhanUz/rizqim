@@ -4,25 +4,17 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'items.dart';
-import 'pagination.dart';
+import 'notice.dart';
 
 part 'data38.g.dart';
 
 @JsonSerializable()
 class Data38 {
-  const Data38({
-    required this.items,
-    required this.unreadCount,
-    required this.pagination,
-  });
+  const Data38({required this.notice});
 
   factory Data38.fromJson(Map<String, Object?> json) => _$Data38FromJson(json);
 
-  final List<Items> items;
-  @JsonKey(name: 'unread_count')
-  final int unreadCount;
-  final Pagination pagination;
+  final Notice? notice;
 
   Map<String, Object?> toJson() => _$Data38ToJson(this);
 }

@@ -42,6 +42,11 @@ return [
         'url' => env('SITE_URL', 'https://rizqim.uz'),
     ],
 
+    // Phase 9: the customer app's link host (infra/links); an app order's payment returns to <url>/p/<order uuid>
+    'links' => [
+        'url' => env('LINKS_URL') ?: 'https://links.rizqim.uz',
+    ],
+
     'resend' => [
         'key' => env('RESEND_API_KEY'),
     ],

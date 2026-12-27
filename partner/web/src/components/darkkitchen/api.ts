@@ -34,6 +34,8 @@ async function data<T>(promise: Promise<Result>): Promise<T> {
 // App\Enums\OrderChannel
 export type Channel = 'telegram' | 'mobile' | 'pos_hall' | 'pos_takeaway' | 'aggregator';
 export const CHANNELS: readonly Channel[] = ['telegram', 'mobile', 'pos_hall', 'pos_takeaway', 'aggregator'];
+// The channels a brand has rules for: the customers' mobile app sells by Telegram's (OrderChannel::menuChannel)
+export const hasBrandRules = (channel: Channel): boolean => channel !== 'mobile';
 
 export interface BrandChannelRule {
   channel: Channel;

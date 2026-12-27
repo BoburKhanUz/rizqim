@@ -1,7 +1,9 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
-import { Clock, LockKeyhole, RotateCw, WifiOff, X } from 'lucide-react';
+import { Clock, LockKeyhole, LogIn, RotateCw, WifiOff, X } from 'lucide-react';
 import { logApiError } from '../lib/apiError';
 import { platform } from '../platform';
+import { checkoutTexts } from '../i18n/extra/checkout';
+import { clearSession } from '../lib/session';
 import { useLanguageStore } from '../store/languageStore';
 import { Button, Spinner } from '@rizqim/ui';
 
@@ -27,15 +29,19 @@ function closeApp() {
 // `reopen`: this launch's Telegram data is too old to sign in with (lib/launch.ts). A reload keeps the same data and
 // would fail again, so the screen says so and offers closing the app to open it again from Telegram; otherwise (a
 // transient failure while the data is fresh) the reload retry.
-export const ErrorFallback = ({ error, reopen = false }: { error?: string | null; reopen?: boolean }) => {
+export const ErrorFallback = ({ error, reopen: launchTooOld = false }: { error?: string | null; reopen?: boolean }) => {
   const { t } = useLanguageStore();
+  const tx = checkoutTexts.use();
+  // The installed app has nothing to be opened again from: it tries again, or signs in anew
+  const installed = platform.features.signOut;
+  const reopen = launchTooOld && !installed;
   return (
     <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-page p-inset-screen text-center" role="alert">
       <span className="flex size-14 items-center justify-center rounded-full bg-danger-soft text-danger-soft-fg">
         {reopen ? <Clock aria-hidden="true" className="size-7" /> : <LockKeyhole aria-hidden="true" className="size-7" />}
       </span>
       <h2 className="text-title font-bold text-fg">{t(reopen ? 'authExpiredTitle' : 'authErrorTitle')}</h2>
-      <p className="max-w-xs text-body text-fg-muted">{t(reopen ? 'authExpiredText' : 'authErrorText')}</p>
+      <p className="max-w-xs text-body text-fg-muted">{installed ? tx('errorAppText') : t(reopen ? 'authExpiredText' : 'authErrorText')}</p>
       {error && <p className="max-w-xs text-footnote text-fg-muted">{error}</p>}
       {reopen ? (
         <Button icon={X} className="mt-3 w-full max-w-xs" onClick={closeApp}>
@@ -44,6 +50,11 @@ export const ErrorFallback = ({ error, reopen = false }: { error?: string | null
       ) : (
         <Button icon={RotateCw} className="mt-3 w-full max-w-xs" onClick={() => platform.reload()}>
           {t('retry')}
+        </Button>
+      )}
+      {installed && (
+        <Button variant="secondary" icon={LogIn} className="w-full max-w-xs" onClick={clearSession}>
+          {tx('signInAgain')}
         </Button>
       )}
     </div>

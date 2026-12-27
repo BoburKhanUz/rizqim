@@ -1,0 +1,4 @@
+# The servers a released app may talk to: the address stays in the package for good (scripts/check-release.sh refuses any
+# other). Production, then staging; the hosts are those of backend/.env.production.example and .env.staging.example.
+https://api.rizqim.uz/api/v1
+https://api.stg.rizqim.uz/api/v1

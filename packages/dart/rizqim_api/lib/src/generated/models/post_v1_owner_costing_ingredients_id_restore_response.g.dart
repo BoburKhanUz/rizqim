@@ -12,7 +12,7 @@ _$PostV1OwnerCostingIngredientsIdRestoreResponseFromJson(
 ) => PostV1OwnerCostingIngredientsIdRestoreResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data91.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data92.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1OwnerCostingIngredientsIdRestoreResponseToJson(

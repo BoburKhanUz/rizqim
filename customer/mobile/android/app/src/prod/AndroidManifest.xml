@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Links open the real app only; the sample variant beside it must not catch them. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity android:name=".MainActivity" android:exported="true">
+            <!-- The return from the payment page: rizqim://pay/<order uuid>. It carries an id and changes nothing by itself. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="rizqim" android:host="pay" />
+            </intent-filter>
+            <!-- The same as a verified web link (links.rizqim.uz/.well-known/assetlinks.json) -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="links.rizqim.uz" android:pathPrefix="/p/" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

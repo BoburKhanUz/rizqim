@@ -175,8 +175,20 @@ ga aylantiradi; boshqa klientlar (Dart) ham shunday qilishi kerak.
 
 Tarmoq uzilib, ilova bir so'rovni qayta yuborsa ikkinchi buyurtma yaratilmasligi uchun:
 
-- `POST /orders` `Idempotency-Key: <1–255 ta ko'rinadigan belgi>` sarlavhasini qabul qiladi. Har bir checkout urinishi
+- `POST /orders` `Idempotency-Key: <1–255 ta ko'rinadigan belgi>` sarlavhasini qabul qiladi. Mijoz mobil ilovasidan
+  (`mobile`) kelganda u majburiy va UUID (400 `idempotency_key_required`). `GET /checkout/attempts/{key}` (Mini App ham)
+  o'sha kalitning natijasini aytadi: `placed`, `in_progress` yoki 404 `not_found`; 404 dan keyin kalit o'ladi, kech kelgan
+  `POST /orders` 409 `attempt_abandoned` oladi. Har bir checkout urinishi
   uchun yangi UUID yarating va qayta yuborishda **o'shasini** ishlating.
+  - 404 faqat va'da: "bu kalit bilan buyurtma yo'q va bo'lmaydi". Kalit buyurtma joylagan, lekin buyurtma endi bu odamda
+    topilmasa (hisoblar birlashgan, buyurtma o'chirilgan), javob `{state: "placed"}` **yolg'iz**: `order_uuid`,
+    `order_number`, `status` siz. Ilova urinishni yopadi va buyurtma raqamisiz "qabul qilindi" ni ko'rsatadi.
+  - Avvalgi reliz yozgan, buyurtmaga ishorasi yo'q qator: faqat aniq bo'lsa `placed` (odamning o'sha qator ochiq turgan
+    paytdagi yagona buyurtmasi va u boshqa kalitniki emas), aks holda `in_progress`.
+  - Bir odam 24 soatda ko'pi bilan **50** ta kalitni o'ldiradi (`IdempotencyService::ABANDONED_A_DAY`). Undan keyin hech
+    narsa joylamagan kalit ham `in_progress` oladi: qator yozilmaydi va hech narsa va'da qilinmaydi.
+  - Chegara: odamga daqiqada 60, o'z hisoblagichi (`throttle:checkout-attempts`), boshqa yo'llar uni kamaytirmaydi.
+  - `payment_expires_at` shakli `POST /orders` va `payment-link` niki bilan bir xil: `2027-01-15T10:15:00+00:00`.
 - Bir foydalanuvchi (yoki terminal) shu kalit va shu tana bilan 24 soat ichida qayta yuborsa — birinchi javob aynan
   qaytadi, sarlavha `Idempotent-Replayed: true`.
 - Shu kalit **boshqa tana** bilan — 409. Bir vaqtda kelgan dublikat birinchisini kutadi (10 soniyadan oshsa 409).
@@ -7093,6 +7105,10 @@ Mini App savati jami summani **o'zi hisoblamaydi**: uni server beradi, buyurtman
 - Rad etishlar `POST /orders` niki bilan bir xil shaklda (422 `errors.*`, 422 `data.reason` — hudud sabablari, 400 —
   do'kon yopiq va h.k.): savat buyurtma berilmasidan oldin sababini ko'rsatadi. Zaxira band qilinmaydi, promo-kod
   sarflanmaydi, to'lov usuli tekshirilmaydi.
+- `keshbek_held_until` (ISO 8601): faqat mijoz ilovasida va faqat keshbek shu yangi qurilmada hali to'lov uchun ochilmagan
+  bo'lsa keladi (qachongacha); boshqa paytda maydonning o'zi yo'q. Shu vaqtgacha `POST /orders` keshbek bilan 400
+  `data.reason = new_device_hold` beradi. Hisob shu qurilmada ochilgan yoki kirishni egasi Telegram'da tasdiqlagan bo'lsa
+  kutish yo'q. Eski ilovalar maydonni e'tiborsiz qoldiradi.
 - Mini App: javob kelmaguncha yoki xato bo'lsa «Buyurtma berish» o'chiq, «Qayta urinish» bor. Keshbek balansi shu
   `total` bilan solishtiriladi.
 
@@ -7255,3 +7271,24 @@ javob namunalari: `packages/api-spec/fixtures/customer/deletion.*.json`, `write.
 - Foydalanuvchi JSON'ida `deletion_requested_at` va `erased_at` ustunlari ko'rinmaydi (`User::$hidden`).
 - Diqqat ro'yxati (`GET /admin/attention`): `account_deletion_held` — pul qaytarilmagani uchun 30 kundan ortiq
   to'xtab turgan o'chirish (yorlig'i serverdan keladi, havola buyurtmaga).
+
+## Mijoz ilovasi (9-bosqich)
+
+Ilova Mini App'ning o'zi (bitta kod, ikki yig'ilish), shuning uchun menyu, savat, buyurtma, manzil va shikoyat yo'llari
+o'sha. Faqat ilovaga kerak yo'llar pastda; to'liq shakl `packages/api-spec/openapi.json` da, namunalar
+`packages/api-spec/fixtures/customer/*.json` (javoblar) va `packages/api-spec/fixtures/customer-requests.json` (ilova
+yuboradigan tanalar; `CustomerContractTest` ularni haqiqiy yo'llarda, ilova testlari esa telefon kodida tekshiradi).
+
+| Yo'l | Nima uchun |
+|---|---|
+| `GET /app/config` | ilova ochiqmi, versiya darvozasi (`X-Rizqim-App-Version`), havolalar; tokensiz, kalit o'chiq bo'lsa ham javob beradi |
+| `POST /auth/phone/send-code`, `/auth/phone/verify`, `/auth/phone/select-account` | telefon bilan kirish; `verify` da `device {type: customer_mobile, uuid}` majburiy; 200, 202 (keyingi qadam) yoki 409 (hisob tanlash) |
+| `POST /auth/phone/approval`, `…/approval/decline`, `/auth/phone/claim` | bot tasdig'i va "bu hisob meniki / meniki emas" |
+| `GET /me/sign-in-notice`, `POST /me/sign-in-notice/{id}/answer` | "boshqa qurilmadan kirildi" xabari |
+| `POST /me/phone-change`, `…/prove`, `…/finish` | raqamni almashtirish |
+| `GET /checkout/attempts/{key}` | javobi yo'qolgan `POST /orders` nima bo'ldi: `placed`, `in_progress` yoki 404 `not_found`. Mini App ham so'raydi, `CUSTOMER_APP_ENABLED` ga bog'liq emas |
+| `POST /auth/refresh`, `POST /auth/logout`, `PUT /devices/{uuid}/push-token` | sessiya va push tokeni ([AUTH.md](AUTH.md), [PUSH.md](PUSH.md)); aloqasiz chiqilgan bo'lsa `logout` keyin `refresh_token` bilan yuboriladi |
+
+- `/app/config` va `/checkout/attempts` dan boshqa yangi yo'llar `CUSTOMER_APP_ENABLED=false` da 403 `customer_app_off`.
+- Ilovadan kelgan `POST /orders` (`mobile` kanali): `Idempotency-Key` (UUID) va `expected_total` majburiy; menyu va narx Mini App'niki.
+- Ilova sahifasining origin'i `https://localhost`: CORS va Reverb ro'yxati, yoqish va o'chirish tartibi — OPERATIONS.md, 48.

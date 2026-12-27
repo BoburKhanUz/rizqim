@@ -1,0 +1,7 @@
+{
+  "success": false,
+  "message": "Ilovani yangilang va qayta urinib ko'ring.",
+  "data": {
+    "reason": "idempotency_key_required"
+  }
+}

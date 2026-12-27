@@ -25,6 +25,10 @@ const originOf = (value: string | undefined): string | null => {
 
 const isFakeNative = (env: Record<string, string | undefined>): boolean => env.VITE_FAKE_NATIVE === 'true'
 
+// The sample build of the app (customer/mobile, the `demo` flavour): the same screens with sample data answered inside
+// the app, no server and no network
+const isDemo = (env: Record<string, string | undefined>): boolean => env.VITE_DEMO === 'true'
+
 const listed = (value: string | undefined): string[] => (value ?? '').split(/[\s,]+/).filter(Boolean)
 
 // What is wrong with the settings of a build, in words for whoever runs it (an empty list: nothing).
@@ -32,9 +36,17 @@ const listed = (value: string | undefined): string[] => (value ?? '').split(/[\s
 //     to dist-app-e2e, never to dist-app (the folder customer/mobile wraps), and never into the Telegram build
 //   - the app is not on the API's origin: a release needs VITE_API_URL as an absolute https address, or every request
 //     and the Content-Security-Policy would point at the package itself
+//   - the sample build (VITE_DEMO) is the app's only, goes to dist-app-demo, and names no server
 export function appBuildProblems(mode: string, env: Record<string, string | undefined>): string[] {
   if (!isAppMode(mode)) {
-    return isFakeNative(env) ? ['VITE_FAKE_NATIVE=true is for the test build of the app only (vite build --mode app): unset it'] : []
+    return [
+      ...(isFakeNative(env) ? ['VITE_FAKE_NATIVE=true is for the test build of the app only (vite build --mode app): unset it'] : []),
+      ...(isDemo(env) ? ['VITE_DEMO=true is for the sample build of the app only (vite build --mode app): unset it'] : []),
+    ]
+  }
+  if (isDemo(env)) {
+    if (isFakeNative(env)) return ['VITE_DEMO and VITE_FAKE_NATIVE are two different builds: set one of them']
+    return env.VITE_API_URL?.trim() ? [`the sample build talks to no server: unset VITE_API_URL (now: ${env.VITE_API_URL.trim()})`] : []
   }
   if (isFakeNative(env)) return []
   const problems: string[] = []
@@ -50,6 +62,21 @@ export function appBuildProblems(mode: string, env: Record<string, string | unde
 // The origins the app talks to are the build's own settings: the API and its socket, the map tiles, Sentry when it is
 // on, and the hosts of pictures when they are not on the API's (VITE_IMAGE_ORIGINS: the backend's S3 address).
 export function appContentSecurityPolicy(env: Record<string, string | undefined>): string {
+  // The sample build reaches nothing outside its package: the browser itself refuses it
+  if (isDemo(env)) {
+    return [
+      `default-src 'self'`,
+      `script-src 'self'`,
+      `style-src 'self' 'unsafe-inline'`,
+      `img-src 'self' data: blob:`,
+      `font-src 'self' data:`,
+      `connect-src 'none'`,
+      `media-src 'self' data: blob:`,
+      `object-src 'none'`,
+      `base-uri 'self'`,
+      `form-action 'none'`,
+    ].join('; ')
+  }
   const api = originOf(env.VITE_API_URL?.trim())
   // {s} is a subdomain picked per tile: all of the host's subdomains
   const tileUrl = env.VITE_MAP_TILE_URL?.trim()
@@ -101,9 +128,41 @@ function appIndexHtml(env: Record<string, string | undefined>): Plugin {
   }
 }
 
+// The sample data and what answers it: only the sample build may hold these files
+export const isDemoFile = (id: string): boolean => /[\\/]src[\\/]platform[\\/]app[\\/]native[\\/]demo[\\/]|[\\/]miniapp[\\/]e2e[\\/]/.test(id)
+
+// The sample build: these modules of src/platform/app give way to their namesakes in native/demo (signed in as a sample
+// person, the API answered in the page). Nothing outside native/demo names the folder.
+const DEMO_STAND_INS = /(?:^|\/)(?:Gate|launchData|native|signIn|storage|useAuth)$/
+function demoModules(): Plugin {
+  const appDir = platformDir('app')
+  return {
+    name: 'rizqim-demo-modules',
+    enforce: 'pre',
+    async resolveId(source, importer, options) {
+      if (!DEMO_STAND_INS.test(source) || (importer && isDemoFile(importer))) return null
+      const resolved = await this.resolve(source, importer, { ...options, skipSelf: true })
+      const name = resolved?.id.startsWith(appDir) ? /^(\w+)\.tsx?$/.exec(resolved.id.slice(appDir.length))?.[1] : undefined
+      return name ? this.resolve(`./native/demo/${name}`, `${appDir}index.ts`, { ...options, skipSelf: true }) : resolved
+    },
+  }
+}
+
+// Every other build stops when one of those files gets into it
+function noDemo(): Plugin {
+  return {
+    name: 'rizqim-no-demo',
+    apply: 'build',
+    load(id) {
+      if (isDemoFile(id)) throw new Error(`Build stopped: ${id} belongs to the sample build (VITE_DEMO=true) and must not be in this one`)
+      return null
+    },
+  }
+}
+
 // https://vite.dev/config/
 export const configFor = (mode: string, env: Record<string, string | undefined> = process.env): UserConfig => ({
-  plugins: [react(), ...(isAppMode(mode) ? [appIndexHtml(env)] : [])],
+  plugins: [react(), ...(isAppMode(mode) ? [appIndexHtml(env)] : []), isAppMode(mode) && isDemo(env) ? demoModules() : noDemo()],
   resolve: {
     alias: [{ find: /^#platform-impl\//, replacement: platformDir(mode) }],
     // @rizqim/ui and @rizqim/staff (packages/ts/) are linked and compiled as source from outside this folder: their imports
@@ -112,8 +171,9 @@ export const configFor = (mode: string, env: Record<string, string | undefined> 
     dedupe: ['react', 'react-dom', 'lucide-react', '@tanstack/react-query', '@rizqim/api-client', '@rizqim/ui'],
   },
   build: {
-    // The app's test build (the fake native side) has a folder of its own: dist-app is only ever a release build
-    outDir: isAppMode(mode) ? (isFakeNative(env) ? 'dist-app-e2e' : 'dist-app') : 'dist',
+    // The app's test build (the fake native side) and its sample build have folders of their own: dist-app is only ever
+    // a release build
+    outDir: isAppMode(mode) ? (isFakeNative(env) ? 'dist-app-e2e' : isDemo(env) ? 'dist-app-demo' : 'dist-app') : 'dist',
     rolldownOptions: {
       output: {
         // Vendor code in a few stable chunks: they change far less often than the app, so a returning
@@ -127,6 +187,8 @@ export const configFor = (mode: string, env: Record<string, string | undefined> 
             { name: 'telegram-vendor', test: fromPackages('@twa-dev'), priority: 30 },
             { name: 'http-vendor', test: fromPackages('axios', 'zustand'), priority: 30 },
             { name: 'icons', test: fromPackages('lucide-react'), priority: 30 },
+            // The app: the phone's bridge and the haptics shim that calls it are at the start of every page: one chunk
+            ...(isAppMode(mode) ? [{ name: 'native', test: /[\\/]src[\\/](?:platform[\\/]app[\\/]native(?:\.ts$|[\\/](?:capacitor|bridge|links|session)\.ts$)|lib[\\/]telegram\.ts$)/, priority: 20 }] : []),
           ],
         },
       },

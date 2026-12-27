@@ -28,7 +28,6 @@ class TelegramAuthController extends Controller
         protected AuthenticateTelegramUserAction $authenticateAction,
         protected GenerateAuthTokenAction $generateTokenAction,
         protected \App\Services\Auth\DeviceService $devices,
-        protected \App\Services\Auth\TokenService $tokens,
     ) {}
 
     #[ApiDocResponse(403, 'Superadmin yoki RIZQIM jamoasi hisobi: Telegram orqali kirish yopiq (`reason: platform_account`), yoki bu bot orqali kirib bo\'lmaydi', type: 'array{success: false, message: string, data: array{reason?: string}}')]
@@ -144,7 +143,7 @@ class TelegramAuthController extends Controller
 
         // 5. Generate Token: a client that registers its device gets a short-lived access token and a refresh token
         $deviceTokens = $request->filled('device')
-            ? $this->tokens->issuePair($user, $this->devices->register($user, $request->input('device')))
+            ? $this->devices->signIn($user, $request->input('device'))
             : null;
         $token = $deviceTokens !== null ? $deviceTokens->accessToken : $this->generateTokenAction->execute($user);
 

@@ -12,7 +12,7 @@ _$PostV1OwnerStockWriteoffsUuidVoidResponseFromJson(
 ) => PostV1OwnerStockWriteoffsUuidVoidResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data298.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data299.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1OwnerStockWriteoffsUuidVoidResponseToJson(

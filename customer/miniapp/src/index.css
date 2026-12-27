@@ -22,6 +22,8 @@
   /* Height of what is fixed at the bottom of the screen (bottom nav, cart bar, main button fallback), measured by
      components/ui/BottomDock.tsx. Page content is padded by it. */
   --rz-dock-height: 0px;
+  /* Height of the "no connection" line of the installed app while it is shown, else 0 (features/appshell/AppFrame.tsx) */
+  --rz-strip-height: 0px;
   /*
    * Safe areas (Bot API 8.0+, https://core.telegram.org/bots/webapps).
    *   --rz-safe-*:    the device's safe area: status bar / notch / home indicator / landscape cut-outs. Telegram gives
@@ -42,9 +44,15 @@
   --rz-content-left: max(var(--tg-content-safe-area-inset-left, 0px), var(--rz-tg-content-left, 0px));
   --rz-content-right: max(var(--tg-content-safe-area-inset-right, 0px), var(--rz-tg-content-right, 0px));
   --rz-inset-top: calc(var(--rz-safe-top) + var(--rz-content-top));
+  /* ... and what the page itself starts under: the line stands right below the insets */
+  --rz-page-top: calc(var(--rz-inset-top) + var(--rz-strip-height));
   --rz-inset-bottom: calc(var(--rz-safe-bottom) + var(--rz-content-bottom));
   --rz-inset-left: calc(var(--rz-safe-left) + var(--rz-content-left));
   --rz-inset-right: calc(var(--rz-safe-right) + var(--rz-content-right));
+}
+
+html[data-offline] {
+  --rz-strip-height: 28px;
 }
 
 @theme {
@@ -63,6 +71,14 @@
 }
 
 @layer base {
+  /* The installed app only: AppFrame marks <html> */
+  html[data-platform="app"] {
+    /* The WebView's own glow (or bounce) at the ends of the page: the pull is the app's (features/appshell/pull.ts) */
+    overscroll-behavior-y: none;
+    /* No blue flash on a tap, no callout on a long press of a link or a picture: neither belongs to an app */
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+  }
   html {
     /* Focus and scrollIntoView keep what they reveal above the bottom dock */
     scroll-padding-bottom: calc(var(--rz-dock-height) + 12px);
@@ -112,9 +128,95 @@
   .pb-dock {
     padding-bottom: calc(var(--rz-dock-height) + 16px);
   }
+  /* Under something that floats in the dock with 12px below it (the cart bar): solid in that gap and a little above, then
+     gone before the top, so nothing of the page is seen between it and the tabs */
+  .dock-ground {
+    background: linear-gradient(to top, var(--rz-page) 24px, transparent);
+  }
   /* Keeps a fixed element above the dock (toasts, floating buttons of a page) */
   .bottom-dock {
     bottom: calc(var(--rz-dock-height) + 12px);
+  }
+
+  /* While the "no connection" line is shown (the installed app only) the page and what sticks to its top start below it */
+  html[data-offline] {
+    scroll-padding-top: calc(var(--rz-page-top) + 12px);
+  }
+  html[data-offline] .pt-inset {
+    padding-top: var(--rz-page-top);
+  }
+  html[data-offline] .sticky-top {
+    top: var(--rz-page-top);
+  }
+
+  /*
+   * A line of text that is a link by itself: it looks as it did and is hit within 44px of height. Not for links with
+   * another control right above or below them: the areas would overlap. Inside a sentence the area would lie over the words
+   * around it (measured in e2e/tapAreasFlow.ts): there Telegram has none, and in the app the words lie over the area.
+   */
+  .tap-area {
+    position: relative;
+  }
+  .tap-area::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translateY(-50%);
+  }
+  html:not([data-platform="app"]) p > .tap-area::after {
+    content: none;
+  }
+  html[data-platform="app"] p:has(> .tap-area) > :not(.tap-area),
+  html[data-platform="app"] :has(> p > .tap-area) > :not(:has(> .tap-area)) {
+    position: relative;
+    z-index: 1;
+  }
+
+  /*
+   * Pull to refresh (the installed app, features/appshell/pull.ts): a circle that waits above the screen and comes down
+   * by its transform alone. While the finger moves there is no transition: it is where the finger put it.
+   */
+  .rz-pull-clip {
+    position: fixed;
+    inset: var(--rz-page-top) 0 auto;
+    z-index: 35;
+    display: flex;
+    height: 140px;
+    justify-content: center;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .rz-pull {
+    display: flex;
+    width: 40px;
+    height: 40px;
+    margin-top: -44px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9999px;
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.2);
+  }
+  .rz-pull[data-pull="idle"],
+  .rz-pull[data-pull="refreshing"] {
+    transition: transform 0.2s ease-out;
+  }
+  /* Nothing to paint and no spinner turning while it waits */
+  .rz-pull[data-pull="idle"] {
+    visibility: hidden;
+    transition: transform 0.2s ease-out, visibility 0s 0.2s;
+  }
+  .rz-pull-arrow {
+    transition: transform 0.15s ease-out;
+  }
+  .rz-pull[data-pull="ready"] .rz-pull-arrow {
+    transform: rotate(180deg);
+  }
+  .rz-pull[data-pull="refreshing"] .rz-pull-arrow,
+  .rz-pull:not([data-pull="refreshing"]) .rz-pull-spinner {
+    display: none;
   }
 
   /* Hide scrollbar for category list */

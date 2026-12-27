@@ -1,0 +1,8 @@
+// Android's org.json for the unit tests (its classes in android.jar only throw). A module of its own: javac refuses the
+// package in the app's own sources, where it belongs to the system. Never in a package: app takes it as testRuntimeOnly.
+apply plugin: 'java-library'
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}

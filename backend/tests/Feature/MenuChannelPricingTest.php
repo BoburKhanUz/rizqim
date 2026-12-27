@@ -70,7 +70,9 @@ class MenuChannelPricingTest extends TestCase
         $this->setPrices([
             ['channel' => 'telegram', 'product_variant_id' => $this->variant->id, 'price' => 47000],
             ['channel' => 'pos_hall', 'product_variant_id' => $this->variant->id, 'price' => 52000],
-        ])->assertOk()->assertJsonCount(2, 'data.prices');
+            // Phase 9 (C0-S2): the customer app sells by the Mini App's menu; a `mobile` row is kept and not read
+            ['channel' => 'mobile', 'product_variant_id' => $this->variant->id, 'price' => 39000],
+        ])->assertOk()->assertJsonCount(3, 'data.prices');
 
         $variant = collect($this->actingAs($this->customer, 'sanctum')->getJson("/api/v1/catalog?store_id={$this->store->uuid}")
             ->assertOk()->json('data.products'))->firstWhere('id', $this->product->id)['variants'][0];
@@ -79,7 +81,7 @@ class MenuChannelPricingTest extends TestCase
 
         $mobile = collect($this->actingAs($this->customer, 'sanctum')->getJson("/api/v1/catalog?store_id={$this->store->uuid}&channel=mobile")
             ->json('data.products'))->firstWhere('id', $this->product->id)['variants'][0];
-        $this->assertSame('50000.00', $mobile['price']);
+        $this->assertSame('47000.00', $mobile['price']);
 
         $response = $this->order([['variant_id' => $this->variant->uuid, 'quantity' => 2]])->assertCreated();
         $order = Order::where('uuid', $response->json('data.order_uuid'))->firstOrFail();
@@ -87,7 +89,7 @@ class MenuChannelPricingTest extends TestCase
         $this->assertSame('47000.00', $order->items()->first()->getRawOriginal('unit_price'));
 
         $response = $this->mobileOrder([['variant_id' => $this->variant->uuid, 'quantity' => 1]])->assertCreated();
-        $this->assertSame('50000.00', Order::where('uuid', $response->json('data.order_uuid'))->value('total_price'));
+        $this->assertSame('47000.00', Order::where('uuid', $response->json('data.order_uuid'))->value('total_price'));
     }
 
     public function test_hidden_products_and_variants_are_left_out_and_refused(): void
@@ -99,10 +101,11 @@ class MenuChannelPricingTest extends TestCase
             ->assertOk()->json('data.products'))->firstWhere('id', $this->product->id);
 
         $this->assertSame(['Regular'], array_column($catalog()['variants'], 'name'));
-        $this->assertSame(['Regular', 'Katta'], array_column($catalog('&channel=mobile')['variants'], 'name'));
+        // Phase 9 (C0-S2): hidden in the Mini App is hidden in the customer app
+        $this->assertSame(['Regular'], array_column($catalog('&channel=mobile')['variants'], 'name'));
         $response = $this->order([['variant_id' => $second->uuid, 'quantity' => 1]])->assertStatus(422);
         $this->assertSame("Uzr, 'Cheeseburger (Katta)' bu kanal orqali sotilmaydi. Iltimos, savatni yangilang.", $response->json('errors.items.0'));
-        $this->mobileOrder([['variant_id' => $second->uuid, 'quantity' => 1]])->assertCreated();
+        $this->assertSame($response->json('errors.items.0'), $this->mobileOrder([['variant_id' => $second->uuid, 'quantity' => 1]])->assertStatus(422)->json('errors.items.0'));
 
         // The whole product
         $this->setPrices([['channel' => 'telegram', 'is_hidden' => true]])->assertOk();

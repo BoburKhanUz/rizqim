@@ -7,23 +7,33 @@ part of 'data92.dart';
 // **************************************************************************
 
 Data92 _$Data92FromJson(Map<String, dynamic> json) => Data92(
-  rows: (json['rows'] as List<dynamic>)
-      .map((e) => Rows.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  modifiers: (json['modifiers'] as List<dynamic>)
-      .map((e) => Modifiers4.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  summary: Summary2.fromJson(json['summary'] as Map<String, dynamic>),
-  missingIngredients: (json['missing_ingredients'] as List<dynamic>)
-      .map((e) => MissingIngredients.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  generatedAt: json['generated_at'] as String,
+  id: (json['id'] as num).toInt(),
+  uuid: json['uuid'] as String,
+  name: json['name'] as String,
+  baseUnit: json['base_unit'] as String?,
+  kind: json['kind'] as String,
+  supplierNote: json['supplier_note'] as String?,
+  archived: json['archived'] as bool,
+  price: json['price'] as String?,
+  priceSince: json['price_since'] as String?,
+  priceMissing: json['price_missing'] as bool,
+  hasRecipe: json['has_recipe'] as bool,
+  usedIn: (json['used_in'] as num).toInt(),
+  locked: json['locked'] as bool,
 );
 
 Map<String, dynamic> _$Data92ToJson(Data92 instance) => <String, dynamic>{
-  'rows': instance.rows,
-  'modifiers': instance.modifiers,
-  'summary': instance.summary,
-  'missing_ingredients': instance.missingIngredients,
-  'generated_at': instance.generatedAt,
+  'id': instance.id,
+  'uuid': instance.uuid,
+  'name': instance.name,
+  'base_unit': instance.baseUnit,
+  'kind': instance.kind,
+  'supplier_note': instance.supplierNote,
+  'archived': instance.archived,
+  'price': instance.price,
+  'price_since': instance.priceSince,
+  'price_missing': instance.priceMissing,
+  'has_recipe': instance.hasRecipe,
+  'used_in': instance.usedIn,
+  'locked': instance.locked,
 };

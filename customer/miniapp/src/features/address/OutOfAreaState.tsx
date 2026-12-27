@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Button, EmptyState } from '../../components/ui';
 import { rememberPickupBranch } from '../../lib/pickupBranch';
 import { hapticFeedback } from '../../lib/telegram';
+import { useOffline } from '../../platform/hooks';
 import { useLanguageStore } from '../../store/languageStore';
 import { useAddressStore } from '../../store/useAddressStore';
 import { toLatLng } from './coordinates';
@@ -82,6 +83,7 @@ function PickupNearby({ lat, lng }: { lat: number; lng: number }) {
 function NotifyWhenOpen({ lat, lng, address }: { lat: number; lng: number; address: Parameters<typeof placeNamesOf>[0] }) {
   const t = useLanguageStore((state) => state.t);
   const client = useQueryClient();
+  const { offline } = useOffline();
   const key = ['area-demand', lat, lng] as const;
   const state = useQuery({ queryKey: key, queryFn: () => fetchAreaDemand(lat, lng), staleTime: 60_000, retry: 1 });
   const done = (next: AreaDemandState) => client.setQueryData(key, next);
@@ -104,6 +106,7 @@ function NotifyWhenOpen({ lat, lng, address }: { lat: number; lng: number; addre
           <Button
             variant="ghost"
             loading={cancel.isPending}
+            disabled={offline}
             onClick={() => {
               ask.reset();
               cancel.mutate();
@@ -117,6 +120,7 @@ function NotifyWhenOpen({ lat, lng, address }: { lat: number; lng: number; addre
           <Button
             icon={BellRing}
             loading={ask.isPending}
+            disabled={offline}
             onClick={() => {
               hapticFeedback('medium');
               cancel.reset();

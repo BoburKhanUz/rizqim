@@ -1,6 +1,6 @@
 // Through lib/telegram, not ./webapp: that module is the one the unit tests replace with a fake WebApp
 import { getInitData, tg } from '../../lib/telegram';
-import { sessionToken } from '../../lib/session';
+import { clearSession, sessionToken } from '../../lib/session';
 import { isSignInRunning, signInWithTelegram } from '../../lib/telegramSignIn';
 
 // PlatformAccount.renew: POST /auth/telegram with this launch's initData (lib/telegramSignIn.ts: one at a time).
@@ -15,4 +15,9 @@ export async function renew(): Promise<string | null> {
 // PlatformAccount.accessToken: the stored token of the Telegram user who has the app open (lib/session.ts)
 export function accessToken(): Promise<string | null> {
   return Promise.resolve(sessionToken());
+}
+
+// PlatformAccount.leave: Telegram's account is the account, so there is only this session to drop
+export function leave(): void {
+  clearSession();
 }

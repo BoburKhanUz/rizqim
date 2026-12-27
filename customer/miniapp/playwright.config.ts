@@ -10,6 +10,8 @@ export const E2E_APP_PORT = Number(process.env.E2E_APP_PORT) || PORT + 2000
 const APP_URL = `http://127.0.0.1:${E2E_APP_PORT}`
 // The API's origin in the app's test build. Nothing listens there: every call is answered inside the page
 export const E2E_APP_API_ORIGIN = 'http://api.app.test'
+// Specs of the Mini App that run in the installed app too
+const SHARED = ['marketplace.spec.ts', 'menu.spec.ts', 'combo-pickup.spec.ts', 'look.spec.ts']
 const isCI = Boolean(process.env.CI)
 
 // Browser end-to-end tests of the Mini App against the production build, with the whole API mocked in the browser
@@ -17,7 +19,8 @@ const isCI = Boolean(process.env.CI)
 //
 // Two projects, one source (src/platform):
 //   chromium  the Telegram build, opened inside a (fake) Telegram launch: every spec in e2e/ but e2e/app/
-//   app       the installed app's build, opened in a plain browser with a fake native bridge (e2e/app/fakeNative.ts)
+//   app       the installed app's build, opened in a plain browser with a fake native bridge (e2e/app/fakeNative.ts):
+//             e2e/app/ and the shop's specs, which hold in both (SHARED; e2e/fixtures.ts opens the build it runs in)
 //
 // CI installs Playwright's own Chromium (`npx playwright install --with-deps chromium`). Where only another Chromium
 // build is around, point PW_CHROMIUM_PATH at its binary (e.g. /opt/pw-browsers/chromium-1194/chrome-linux/chrome).
@@ -45,7 +48,7 @@ export default defineConfig({
   },
   projects: [
     { name: 'chromium', testIgnore: 'app/**', use: { browserName: 'chromium' } },
-    { name: 'app', testDir: 'e2e/app', use: { browserName: 'chromium', baseURL: APP_URL } },
+    { name: 'app', testMatch: ['app/**/*.spec.ts', ...SHARED], use: { browserName: 'chromium', baseURL: APP_URL } },
   ],
   webServer: [
     {

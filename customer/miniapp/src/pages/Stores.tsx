@@ -1,12 +1,15 @@
 import { Link } from 'react-router-dom';
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useLanguageStore } from '../store/languageStore';
+import { catalogTexts } from '../i18n/extra/catalog';
 import { hapticFeedback } from '../lib/telegram';
 import { Store } from 'lucide-react';
 import { getLocationParams } from '../lib/location';
 import OutOfAreaState from '../features/address/OutOfAreaState';
+import { NBSP } from '../lib/format';
 import { searchStores, STORES_PER_PAGE } from '../lib/marketplace';
 import { Button, EmptyState, InlineError, PageHeader } from '../components/ui';
+import { HeaderLine } from '../components/catalog/HeaderLine';
 import { SearchField } from '../components/catalog/SearchField';
 import { StoreCard } from '../components/catalog/StoreCard';
 import { useStorePages } from '../hooks/useMarketplace';
@@ -35,8 +38,8 @@ function useNearScreen(target: RefObject<Element | null>, onNear: () => void, ac
 // Every restaurant serving the address, nearest first. Wave M2: 20 at a time (GET /stores?page=&per_page=), the next
 // page as the list is scrolled; a search loads the remaining pages, so it still looks at every store.
 export default function Stores() {
-  const { language, t } = useLanguageStore();
-  const uz = language === 'uz';
+  const { t } = useLanguageStore();
+  const text = catalogTexts.use();
   const [searchQuery, setSearchQuery] = useState('');
   // Favourite restaurants of this visit (not stored anywhere yet)
   const [favoriteStores, setFavoriteStores] = useState<string[]>([]);
@@ -73,14 +76,14 @@ export default function Stores() {
     <div className="flex flex-col gap-4 px-4 pb-4 pt-2 animate-fade-in">
       <PageHeader
         back
-        title={uz ? 'Barcha oshxonalar' : 'Все рестораны'}
-        subtitle={loading || error ? undefined : `${count} ${uz ? 'oshxona' : 'ресторанов'}`}
+        title={text('allStores')}
+        subtitle={loading ? <HeaderLine /> : error ? NBSP : text('storeCount', { count })}
       />
 
       <Link
         to="/stores/ranking"
         onClick={() => hapticFeedback('light')}
-        className="-mt-2 self-start text-footnote font-medium text-brand underline underline-offset-2"
+        className="tap-area -mt-2 self-start text-footnote font-medium text-brand underline underline-offset-2"
       >
         {t('rankingLink')}
       </Link>
@@ -88,7 +91,7 @@ export default function Stores() {
       <SearchField
         value={searchQuery}
         onChange={setSearchQuery}
-        placeholder={uz ? 'Oshxonalarni qidirish' : 'Поиск ресторанов'}
+        placeholder={text('storeSearch')}
       />
 
       {error ? (
@@ -107,7 +110,7 @@ export default function Stores() {
         </div>
       ) : filteredStores.length === 0 && !hasNextPage ? (
         !searching && Object.keys(location).length > 0 ? <OutOfAreaState /> :
-        <EmptyState icon={Store} title={uz ? 'Oshxonalar topilmadi' : 'Рестораны не найдены'} />
+        <EmptyState icon={Store} title={text('storesNotFound')} />
       ) : (
         <div className="flex flex-col gap-3 animate-fade-in">
           {filteredStores.map((store) => (
@@ -125,7 +128,7 @@ export default function Stores() {
                 <InlineError onRetry={() => void fetchNextPage()} />
               ) : (
                 <Button variant="secondary" onClick={() => void fetchNextPage()} disabled={isFetchingNextPage} aria-busy={isFetchingNextPage || undefined}>
-                  {isFetchingNextPage ? (uz ? 'Yuklanmoqda...' : 'Загрузка...') : uz ? "Ko'proq ko'rsatish" : 'Показать ещё'}
+                  {text(isFetchingNextPage ? 'loadingMore' : 'showMore')}
                 </Button>
               )}
             </div>

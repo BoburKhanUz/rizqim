@@ -72,6 +72,11 @@ class ThirdReviewTest extends TestCase
         $session = $this->signInAsMine();
         $this->refresh($session)->assertOk();
         $this->travel(2)->minutes();
+        // Nothing of the new pair was used: the answer was lost, and the app repeats (RefreshLostAnswerTest)
+        $next = $this->refresh($session)->assertOk()->json('data.token');
+        $this->assertTrue($this->known($user), 'a lost answer');
+        // The new pair was used: a copy
+        $this->as($next, 'GET', '/user')->assertOk();
         $this->refresh($session)->assertStatus(401)->assertJsonPath('data.reason', 'refresh_reused');
         $this->assertFalse($this->known($user), 'reuse');
 

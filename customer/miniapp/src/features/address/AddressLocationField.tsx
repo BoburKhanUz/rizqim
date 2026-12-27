@@ -4,6 +4,7 @@ import LazyMapPicker from '../../components/map/LazyMapPicker';
 import { roundCoordinate } from '../../components/map/geo';
 import { hapticFeedback } from '../../lib/telegram';
 import { Button, Spinner, fieldClass } from '../../components/ui';
+import { AddressText } from './AddressText';
 import { reverseGeocode, searchAddress } from './geocodeApi';
 import { GeolocationError, getCurrentPosition } from './geolocation';
 import { namesInAddress } from './placeNames';
@@ -250,7 +251,7 @@ export default function AddressLocationField({ value, onChange, onPlaceNames, fa
                 className="flex min-h-11 w-full cursor-pointer items-start gap-2 px-3 py-2.5 text-left text-footnote text-fg active:bg-brand-soft"
               >
                 <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-brand" />
-                <span className="min-w-0 flex-1">{place.address}</span>
+                <span className="min-w-0 flex-1"><AddressText>{place.address}</AddressText></span>
               </button>
             </li>
           ))}

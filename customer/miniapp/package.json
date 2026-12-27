@@ -17,6 +17,7 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@capacitor/core": "9.2.1",
     "@rizqim/api-client": "file:../../packages/ts/api-client",
     "@rizqim/staff": "file:../../packages/ts/staff",
     "@rizqim/ui": "file:../../packages/ts/ui",
@@ -47,6 +48,7 @@
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.1",
     "autoprefixer": "^10.5.0",
+    "axe-core": "4.14.0",
     "eslint": "^10.3.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.2",

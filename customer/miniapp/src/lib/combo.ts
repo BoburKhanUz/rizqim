@@ -1,4 +1,5 @@
 import type { ComboOption, ComboSlot, Product, ProductCombo } from '../types';
+import { catalogTexts } from '../i18n/extra/catalog';
 import type { AvailabilityView } from './menuAvailability';
 import { toAmount } from './money';
 
@@ -42,9 +43,9 @@ export function defaultComboSelection(combo: ProductCombo, view: AvailabilityVie
 export function comboProblem(combo: ProductCombo, selection: ComboSelection, view: AvailabilityView): string | null {
   for (const slot of combo.slots) {
     const picked = selection[slot.id] ?? [];
-    if (slot.min_picks > 0 && optionsOf(slot, view).length === 0) return `"${slot.name}" hozir mavjud emas`;
-    if (picked.length < slot.min_picks) return slot.min_picks === 1 ? `"${slot.name}" ni tanlang` : `"${slot.name}" dan kamida ${slot.min_picks} ta tanlang`;
-    if (picked.length > Math.max(1, slot.max_picks)) return `"${slot.name}" dan ko'pi bilan ${slot.max_picks} ta`;
+    if (slot.min_picks > 0 && optionsOf(slot, view).length === 0) return catalogTexts.get('nameUnavailable', { name: slot.name });
+    if (picked.length < slot.min_picks) return catalogTexts.get(slot.min_picks === 1 ? 'comboPickOne' : 'comboPickAtLeast', { min: slot.min_picks, name: slot.name });
+    if (picked.length > Math.max(1, slot.max_picks)) return catalogTexts.get('comboPickAtMost', { max: slot.max_picks, name: slot.name });
   }
   return null;
 }

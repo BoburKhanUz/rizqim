@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Bell } from 'lucide-react';
 import { EmptyState, InlineError, PageHeader, cx } from '../components/ui';
+import { PushRow } from '../features/account/PushRow';
 import { useAuthStore } from '../store/authStore';
 import { useNotifications } from '../hooks/useNotifications';
 import { formatDateTime } from '../lib/format';
@@ -47,6 +48,8 @@ export default function Notifications() {
   return (
     <div className="flex flex-col gap-4 px-4 pb-4 pt-2 animate-fade-in">
       <PageHeader title={t('notificationsTitle')} subtitle={notifications.length > 0 ? t('notificationsCount', { n: notifications.length }) : undefined} back />
+
+      <PushRow />
 
       {isLoading ? (
         <NotificationsSkeleton />

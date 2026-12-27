@@ -64,9 +64,9 @@ class AuthRefreshTokenTest extends TestCase
         ]));
     }
 
-    private function deviceLogin(int $telegramId = 5550001): array
+    private function deviceLogin(int $telegramId = 5550001, string $type = 'customer_mobile'): array
     {
-        return $this->telegramLogin($telegramId, ['type' => 'customer_mobile', 'name' => 'Pixel 8', 'platform' => 'android', 'app_version' => '1.0.0'])
+        return $this->telegramLogin($telegramId, ['type' => $type, 'name' => 'Pixel 8', 'platform' => 'android', 'app_version' => '1.0.0'])
             ->assertOk()
             ->json('data');
     }
@@ -133,7 +133,8 @@ class AuthRefreshTokenTest extends TestCase
 
     public function test_reusing_a_spent_refresh_token_revokes_the_whole_family(): void
     {
-        $login = $this->deviceLogin();
+        // Not a phone app: those go by use, not by time (tests/Feature/Auth/RefreshLostAnswerTest.php)
+        $login = $this->deviceLogin(type: 'web');
         $next = $this->refresh($login['refresh_token'], $login['device']['uuid'])->assertOk()->json('data');
 
         // Past the grace window for a lost answer (test_a_retry_after_a_lost_answer_...)
@@ -311,7 +312,7 @@ class AuthRefreshTokenTest extends TestCase
 
     public function test_a_retry_after_a_lost_answer_rotates_once_more_within_the_grace_window(): void
     {
-        $login = $this->deviceLogin();
+        $login = $this->deviceLogin(type: 'web');
         // The server rotated, but the answer never reached the app (network drop)
         $lost = $this->refresh($login['refresh_token'], $login['device']['uuid'])->assertOk()->json('data');
 

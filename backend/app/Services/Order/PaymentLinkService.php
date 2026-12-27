@@ -163,8 +163,8 @@ class PaymentLinkService
 
         // Exact decimal money (brick/math), never a float
         $amount = Money::of($order->total_price);
-        // P4-32: back to the Mini App (it used to be the old store panel, /admin)
-        $returnUrl = PaymentProviderSwitch::orderReturnUrl();
+        // P4-32: back to the Mini App (it used to be the old store panel, /admin), or to the app the order came from
+        $returnUrl = PaymentProviderSwitch::orderReturnUrl($order);
 
         $store = $order->store;
         $settings = $store->payment_settings ?? [];

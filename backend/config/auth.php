@@ -188,6 +188,14 @@ return [
         // A retry with the refresh token spent this many seconds ago, whose new pair was never used, rotates once more
         // instead of counting as reuse (a lost response); at most 60
         'refresh_grace_seconds' => 30,
+        // The person's own phone apps (customer_mobile, courier, partner_mobile) instead: a spent refresh token may be
+        // repeated this many days after it was spent (3: a weekend without network; 0 = the 30 seconds above) and this
+        // many times, while neither token of the pair issued for it was ever used (TokenService::unclaimedSuccessor)
+        'refresh_repeat_days' => (int) env('AUTH_REFRESH_REPEAT_DAYS', 3),
+        'refresh_repeat_max' => 10,
+        // How long a refresh gives way to a sign-out, a block or a revocation that holds a row it needs, before it is
+        // answered 503 server_busy with nothing spent (TokenService::refresh)
+        'refresh_lock_wait_ms' => 2500,
     ],
 
     'pairing' => [

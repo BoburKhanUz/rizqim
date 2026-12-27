@@ -1,5 +1,6 @@
 import type { CartModifier } from '../store/cartStore';
 import type { Modifier, ModifierGroup } from '../types';
+import { catalogTexts } from '../i18n/extra/catalog';
 import { toAmount } from './money';
 
 // Choosing modifiers ("Sous", "Qo'shimchalar") on a product. The rules are the ones the server checks again at
@@ -70,15 +71,15 @@ export function stepModifier(group: ModifierGroup, selection: ModifierSelection,
   return roomFor(group, modifier, selection) >= 1 ? { ...selection, [modifier.id]: count + 1 } : selection;
 }
 
-// The Uzbek line that says what is wrong with a group's choice, or null when it is fine.
+// The line (in the chosen language) that says what is wrong with a group's choice, or null when it is fine.
 export function groupProblem(group: ModifierGroup, selection: ModifierSelection): string | null {
   const count = countInGroup(group, selection);
   const min = minSelectOf(group);
   if (count < min) {
-    return min === 1 ? `"${group.name}" tanlang` : `"${group.name}": kamida ${min} ta tanlang`;
+    return min === 1 ? catalogTexts.get('pickOne', { name: group.name }) : catalogTexts.get('pickAtLeast', { min, name: group.name });
   }
   if (group.max_select !== null && count > group.max_select) {
-    return `"${group.name}": ko'pi bilan ${group.max_select} ta tanlash mumkin`;
+    return catalogTexts.get('pickAtMost', { max: group.max_select, name: group.name });
   }
   return null;
 }
@@ -96,13 +97,13 @@ export function selectionProblem(groups: readonly ModifierGroup[], selection: Mo
 export function groupRule(group: ModifierGroup): string {
   const min = minSelectOf(group);
   const max = group.max_select;
-  const required = min > 0 ? 'Majburiy' : 'Ixtiyoriy';
-  if (max === 1) return min > 0 ? 'Majburiy · 1 ta tanlang' : 'Ixtiyoriy · 1 tagacha';
-  if (max !== null && min > 0 && min === max) return `${required} · ${max} ta tanlang`;
-  if (max !== null && min > 0) return `${required} · ${min}–${max} ta tanlang`;
-  if (max !== null) return `${required} · ko'pi bilan ${max} ta`;
-  if (min > 0) return `${required} · kamida ${min} ta`;
-  return required;
+  const text = catalogTexts.get;
+  if (max === 1) return text(min > 0 ? 'groupRequiredOne' : 'groupOptionalOne');
+  if (max !== null && min > 0 && min === max) return text('groupRequiredExact', { max });
+  if (max !== null && min > 0) return text('groupRequiredRange', { min, max });
+  if (max !== null) return text('groupOptionalUpTo', { max });
+  if (min > 0) return text('groupRequiredFrom', { min });
+  return text('optional');
 }
 
 // The choices as the cart keeps them, in the order the groups and modifiers are shown.

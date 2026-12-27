@@ -65,7 +65,7 @@ tuzatiladi). **Sertifikat faqat DNS serverga qaragandan keyin olinadi**, shuning
 | `business` | A | PROD_IP | hamkor paneli |
 | `admin` | A | PROD_IP | boshqaruv markazi |
 | `pos` | A | PROD_IP | POS ilovalarini yuklab olish |
-| `links` | A | PROD_IP | vaqtincha sahifa |
+| `links` | A | PROD_IP | mijoz ilovasining havolalari (yoqilmaguncha vaqtincha sahifa) |
 | `rizqim.com`, `www.rizqim.com`, `rizq.im`, `www.rizq.im` | A | PROD_IP | asosiy domenga yo'naltirish (6.2, ixtiyoriy) |
 
 Staging yozuvlari (`stg`, `*.stg`) hozir **kerak emas**: 13-bo'lim.
@@ -209,6 +209,7 @@ variables -> Actions -> *Repository secrets*), ularni **o'chiring**: workflow en
 | `PROD_VITE_SITE_URL` | `https://rizqim.uz` (standart) | Mini App'dagi rozilik qatori va "Hujjatlar" havolalari (`/shartlar`, `/maxfiylik`); bot uchun backend'dagi `SITE_URL` |
 | `PROD_VITE_MAP_TILE_URL`, `PROD_VITE_MAP_ATTRIBUTION` | bo'sh | production'da xarita provayderi (ochiq OSM faqat sinov uchun) |
 | `PROD_VITE_SENTRY_DSN` | bo'sh | Sentry bo'lsa |
+| `PROD_ANDROID_CERT_SHA256` | bo'sh (`links` obrazi yig'ilmaydi) | mijoz ilovasi imzosining SHA-256 barmoq izlari, vergul bilan (ochiq ma'lumot); keyin deploy, so'ng serverda `COMPOSE_PROFILES=links` va yana deploy |
 | `PROD_VITE_ANALYTICS_ENABLED` | bo'sh (o'chiq) | `true` — Mini App statistika klientini yig'adi (faqat maxfiylik siyosatining yangi matni e'lon qilingandan keyin); o'zgartirgach qayta deploy. Serverdagi `ANALYTICS_ENABLED` alohida (ishlayotgan o'chirgich) |
 
 `PROD_VITE_*` sir emas (Mini App ichiga yoziladi, brauzerda ko'rinadi) va ixtiyoriy: berilmasa standart ishlaydi. Ular

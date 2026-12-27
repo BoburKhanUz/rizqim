@@ -4,33 +4,34 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'events4.dart';
-import 'dishes6.dart';
-import 'osh4.dart';
+import 'ingredients7.dart';
+import 'kazans.dart';
 
 part 'data309.g.dart';
 
 @JsonSerializable()
 class Data309 {
   const Data309({
-    required this.branchId,
-    required this.from,
-    required this.to,
-    required this.events,
-    required this.dishes,
-    required this.osh,
+    required this.persons,
+    required this.personsPerKg,
+    required this.oshKg,
+    required this.ingredients,
+    required this.kazans,
+    required this.kazanCapacityKg,
   });
 
   factory Data309.fromJson(Map<String, Object?> json) =>
       _$Data309FromJson(json);
 
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  final String from;
-  final String to;
-  final List<Events4> events;
-  final List<Dishes6> dishes;
-  final Osh4 osh;
+  final int persons;
+  @JsonKey(name: 'persons_per_kg')
+  final String personsPerKg;
+  @JsonKey(name: 'osh_kg')
+  final String oshKg;
+  final List<Ingredients7> ingredients;
+  final List<Kazans> kazans;
+  @JsonKey(name: 'kazan_capacity_kg')
+  final String kazanCapacityKg;
 
   Map<String, Object?> toJson() => _$Data309ToJson(this);
 }

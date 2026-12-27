@@ -5580,11 +5580,14 @@ export interface paths {
         /**
          * Checkout attempt
          * @description What became of the caller's POST /orders with this Idempotency-Key (asked after a lost answer or a return from
-         *     the payment page): `state` `placed` with `order_uuid`, `order_number`, `status` and, for an unpaid online
-         *     order, `payment_url` and `payment_expires_at`; or `in_progress`. 404 `not_found`: nothing was placed with this
-         *     key by this caller.
+         *     the payment page): `state` `placed` with `order_uuid`, `order_number`, `status` (of now) and, for an online
+         *     order that can still be paid, `payment_url` and `payment_expires_at` (`placed` alone: the order was placed and is
+         *     with another account now); or `in_progress`: nothing is known yet, ask again shortly.
+         *     404 `not_found`: nothing was placed with this key by this caller, and nothing will be: from this answer on
+         *     POST /orders with the key is a 409 `attempt_abandoned`, also one that was sent before and comes late. The order
+         *     is sent again with a new key. Keys are known for 24 hours. Works for the Mini App too, whether or not the customer app is switched on.
          */
-        get: operations["notImplemented.checkoutAttempt"];
+        get: operations["checkoutAttempt.show"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6314,6 +6317,13 @@ export interface paths {
          *     is placed and the answer is 422 with `code` / `data.reason` `total_changed` and the current `data.total`; the
          *     amount charged is always the server's. `payment_expires_at`: until when an online order waits for its payment
          *     before it is cancelled as unpaid (null for cash / keshbek); `POST /orders/{uuid}/payment-link` gives the link again.
+         *
+         *     Phase 9 (C0-S2), an order from the customer app (channel `mobile`): `Idempotency-Key` is required and is a UUID
+         *     (400 `idempotency_key_required`), `expected_total` is required (422); dishes and prices are the Mini App's
+         *     (`telegram`); `payment_method=keshbek` is refused for the first 24 hours after a sign-in on a new device (400
+         *     `new_device_hold`); after paying, the customer returns to the app. The app stores' review account places nothing
+         *     (409 `review_account`). What became of an order whose answer was lost: `GET /checkout/attempts/{key}`; a key it
+         *     answered 404 about places nothing any more (409 `attempt_abandoned`): the order is sent with a new one.
          */
         post: operations["order.store"];
         delete?: never;
@@ -6341,6 +6351,8 @@ export interface paths {
          *     other refusal is the one `POST /orders` would give: 422 with `errors` (a dish sold out or stopped, a broken
          *     modifier rule, `errors.promo_code` for a code that no longer applies), 422 with `data.reason` for a delivery
          *     zone refusal, 400 with the reason otherwise (store closed, branch not found...). Money is decimal strings.
+         *     `keshbek_held_until` (ISO 8601) only in the customer app and only while it is so: keshbek does not pay from this
+         *     new device until then (`POST /orders` answers 400 `new_device_hold`).
          */
         post: operations["order.preview"];
         delete?: never;
@@ -15987,7 +15999,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description `deletion` faqat hisobni o'chirish so'rovi kutayotgan hisobda keladi (`POST /auth/telegram` dagi kabi). */
+                /** @description `deletion` faqat hisobni o'chirish so'rovi kutayotgan hisobda keladi (`POST /auth/telegram` dagi kabi). `account_deletion` (faqat `true`) hisobni o'chirish yoqilgan va bu hisob uni so'ray oladigan bo'lsa keladi. */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -16004,6 +16016,7 @@ export interface paths {
                                     execute_after?: string;
                                     held_reason?: string;
                                 };
+                                account_deletion?: boolean;
                             };
                         };
                     };
@@ -34732,7 +34745,7 @@ export interface operations {
             };
         };
     };
-    "notImplemented.checkoutAttempt": {
+    "checkoutAttempt.show": {
         parameters: {
             query?: never;
             header?: never;
@@ -34743,9 +34756,28 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            state: string;
+                            order_uuid?: string;
+                            order_number?: string;
+                            status?: string;
+                            payment_url?: string;
+                            payment_expires_at?: string;
+                        };
+                    };
+                };
+            };
             401: components["responses"]["AuthenticationException"];
-            /** @description Not implemented yet */
-            501: {
+            /** @description not_found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -36473,13 +36505,14 @@ export interface operations {
                             order_uuid: string;
                             order_number: string | null;
                             status: string;
-                            payment_url: string | null | "";
+                            payment_url: string | null;
                             /** @description Audit au4 F2: until when an online order waits for its payment (ISO 8601; null otherwise) */
                             payment_expires_at: string | null;
                         };
                     };
                 };
             };
+            /** @description The order cannot be placed; `data.reason` only for idempotency_key_required and new_device_hold */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -36489,6 +36522,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            /** @description The Idempotency-Key is at work or was used for another body; `data.reason` only for review_account, deletion_pending and attempt_abandoned (the key was asked about at /checkout/attempts and nothing had been placed: send the order with a new key) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -36575,6 +36609,7 @@ export interface operations {
                             branch_id: number;
                             min_order_amount: string;
                             meets_min_order: boolean;
+                            keshbek_held_until?: string;
                         };
                     };
                 };

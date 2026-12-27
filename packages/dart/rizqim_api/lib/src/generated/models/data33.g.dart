@@ -7,23 +7,11 @@ part of 'data33.dart';
 // **************************************************************************
 
 Data33 _$Data33FromJson(Map<String, dynamic> json) => Data33(
-  role: json['role'] as String,
-  storeId: (json['store_id'] as num?)?.toInt(),
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  branchScoped: json['branch_scoped'] as bool,
-  permissions: (json['permissions'] as List<dynamic>)
-      .map((e) => e as String)
+  preferences: (json['preferences'] as List<dynamic>)
+      .map((e) => Preferences2.fromJson(e as Map<String, dynamic>))
       .toList(),
-  deviceUuid: json['device_uuid'] as String?,
-  timezone: json['timezone'] as String?,
 );
 
 Map<String, dynamic> _$Data33ToJson(Data33 instance) => <String, dynamic>{
-  'role': instance.role,
-  'store_id': instance.storeId,
-  'branch_id': instance.branchId,
-  'branch_scoped': instance.branchScoped,
-  'permissions': instance.permissions,
-  'device_uuid': instance.deviceUuid,
-  'timezone': instance.timezone,
+  'preferences': instance.preferences,
 };

@@ -87,7 +87,8 @@ trait MenuFixtures
     /**
      * POST /orders as order() does, but signed in from an app on a device of $type (a Sanctum token bound to the
      * device, as /auth/telegram or /auth/phone/verify with `device` issue it). The server takes the order's channel
-     * from it (P1-34): a customer_mobile device makes a `mobile` order.
+     * from it (P1-34): a customer_mobile device makes a `mobile` order. As the customer app does (Phase 9, C0-S2), with
+     * an Idempotency-Key and the total its preview showed.
      *
      * @param  list<array<string, mixed>>  $items
      */
@@ -100,13 +101,21 @@ trait MenuFixtures
         // A user set by an earlier actingAs() would win over the bearer token
         $this->app['auth']->forgetGuards();
 
-        return $this->postJson('/api/v1/orders', array_merge([
+        $headers = ['Authorization' => "Bearer {$token->plainTextToken}"];
+        $body = array_merge([
             'store_id' => $this->store->id,
             'type' => 'pickup',
             'branch_id' => $this->branch->id,
             'payment_method' => 'cash',
             'items' => $items,
-        ], $overrides), ['Authorization' => "Bearer {$token->plainTextToken}"]);
+        ], $overrides);
+        if ($type === DeviceType::CUSTOMER_MOBILE) {
+            $headers['Idempotency-Key'] = (string) \Illuminate\Support\Str::uuid();
+            // A cart the preview refuses is sent too: the order's own refusal is what the caller looks at
+            $body += ['expected_total' => $this->postJson('/api/v1/orders/preview', $body, $headers)->json('data.total') ?? '0.00'];
+        }
+
+        return $this->postJson('/api/v1/orders', $body, $headers);
     }
 
     protected function makeCook(?\App\Models\Branch $branch = null): User

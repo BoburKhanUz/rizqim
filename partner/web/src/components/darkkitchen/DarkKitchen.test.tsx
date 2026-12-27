@@ -62,19 +62,18 @@ describe('Brendlar', () => {
     const table = await screen.findByRole('table', { name: 'Taomlar va brendlar' });
     expect(within(table).getByText('Asosiy brend')).toBeInTheDocument();
 
-    // Channels: not sold on Telegram, +10 % on the mobile app
+    // Channels: not sold on Telegram, +10 % in the hall
     await user.click(screen.getByRole('button', { name: 'Kanallar va narx' }));
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('switch', { name: 'Telegramda sotiladi' }));
-    await user.type(within(dialog).getByRole('textbox', { name: 'Mobil ilova: foiz' }), '10');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Zal (POS): foiz' }), '10');
     await user.click(within(dialog).getByRole('button', { name: 'Saqlash' }));
     await waitFor(() => expect(calls.some((call) => call.method === 'PUT' && call.url.endsWith('/owner/brands/4/channels'))).toBe(true));
     const put = calls.find((call) => call.method === 'PUT' && call.url.endsWith('/owner/brands/4/channels'))!;
     expect(await put.json()).toEqual({
       channels: [
         { channel: 'telegram', is_hidden: true, price_percent: null },
-        { channel: 'mobile', is_hidden: false, price_percent: '10' },
-        { channel: 'pos_hall', is_hidden: false, price_percent: null },
+        { channel: 'pos_hall', is_hidden: false, price_percent: '10' },
         { channel: 'pos_takeaway', is_hidden: false, price_percent: null },
         { channel: 'aggregator', is_hidden: false, price_percent: '15' },
       ],
@@ -87,6 +86,37 @@ describe('Brendlar', () => {
     await waitFor(() => expect(calls.some((call) => call.method === 'PUT' && call.url.endsWith('/owner/product-brands'))).toBe(true));
     expect(await calls.find((call) => call.url.endsWith('/owner/product-brands'))!.json()).toEqual({ brand_id: 4, product_ids: [2] });
     expect(await screen.findByText("1 ta taom o'tkazildi.")).toBeInTheDocument();
+  });
+
+  it('offers no rules of its own for the mobile app and keeps the stored one when saving', async () => {
+    const stored = { channel: 'mobile', is_hidden: true, price_percent: null };
+    const { calls } = mockFetch({
+      'GET /api/v1/me/permissions': () => permissionsAnswer(),
+      'GET /api/v1/owner/brands': () => ok({ brands: [brand({ channels: [{ channel: 'aggregator', is_hidden: false, price_percent: '15.00' }, stored] })], channels_available: ['telegram', 'mobile', 'pos_hall', 'pos_takeaway', 'aggregator'] }),
+      'GET /api/v1/owner/products': () => json({ success: true, data: [] }),
+      'PUT /api/v1/owner/brands/4/channels': () => ok(brand()),
+    });
+    renderPage(<BrandsView />);
+    const user = userEvent.setup();
+
+    // The app sells what Telegram sells: the stored rule says nothing about today
+    expect(await screen.findByText(/Hamma kanalda sotiladi · Narx: Agregator \+15%/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Kanallar va narx' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getAllByRole('switch')).toHaveLength(4);
+    expect(within(dialog).queryByRole('textbox', { name: /Mobil ilova/ })).not.toBeInTheDocument();
+    expect(within(dialog).getByText(/Mijozlarning mobil ilovasi Telegram qoidasi bilan ishlaydi/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('switch', { name: 'Telegramda sotiladi' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Saqlash' }));
+
+    await waitFor(() => expect(calls.some((call) => call.method === 'PUT')).toBe(true));
+    expect(((await calls.find((call) => call.method === 'PUT')!.json()) as { channels: unknown[] }).channels).toEqual([
+      { channel: 'telegram', is_hidden: true, price_percent: null },
+      { channel: 'pos_hall', is_hidden: false, price_percent: null },
+      { channel: 'pos_takeaway', is_hidden: false, price_percent: null },
+      { channel: 'aggregator', is_hidden: false, price_percent: '15' },
+      stored,
+    ]);
   });
 
   it("shows the server's module refusal", async () => {

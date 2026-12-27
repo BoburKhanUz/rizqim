@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { openedBy } from '#platform-impl/launchData';
+import { accountOf, openedBy } from '#platform-impl/launchData';
 import { useAuthStore } from '../store/authStore';
 import { isLaunchTooOld } from './launch';
 import { queryClient } from './queryClient';
@@ -16,7 +16,7 @@ export { MOCK_TELEGRAM_ID_KEY };
 type SessionState = {
   token: string | null;
   isAuthenticated: boolean;
-  user: { telegram_id?: string | number | null } | null;
+  user: { id?: number; telegram_id?: string | number | null } | null;
 };
 
 // The Telegram account that has the app open: the user of this launch's initData, else, on the dev server only, the
@@ -31,7 +31,7 @@ export function currentTelegramId(): string | null {
 export function isCurrentTelegramUser(user: SessionState['user'] | undefined): boolean {
   const current = currentTelegramId();
   if (current === null) return false;
-  const owner = user?.telegram_id;
+  const owner = accountOf(user);
   return owner !== undefined && owner !== null && String(owner) === current;
 }
 

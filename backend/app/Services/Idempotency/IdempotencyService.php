@@ -25,7 +25,8 @@ use Throwable;
  *  - an endpoint whose work commits in a transaction calls markApplied() inside it (POST /orders does): the key is
  *    then marked used together with what was created, so a request that died after committing, or one still running
  *    past lock_seconds, is never taken over and run twice (P1-34). Each run owns its claim by its locked_until value:
- *    a run whose claim was taken over cannot commit (markApplied throws) nor release the new owner's key.
+ *    a run whose claim was taken over cannot commit (markApplied throws) nor release the new owner's key;
+ *  - a key the client was told "nothing was done" about (attemptOf) is dead: 409 AttemptAbandonedException::REASON.
  *
  * Keys are per scope (endpoint) and per actor (the user, else the terminal); another user's key never collides.
  */
@@ -34,6 +35,19 @@ class IdempotencyService
     public const HEADER = 'Idempotency-Key';
 
     public const REPLAYED_HEADER = 'Idempotent-Replayed';
+
+    /**
+     * The request_hash of a dead key (attemptOf): no request has it, so every request with the key is refused. Its
+     * response_status is set too, so that nothing here takes the row for a request at work.
+     */
+    private const ABANDONED = '0000000000000000000000000000000000000000000000000000000000000000';
+
+    /**
+     * How many keys nobody has sent a request with one person makes dead in 24 hours (attemptOf). Each is a lost answer
+     * of theirs whose request never came through, a few on a very bad day; without an end every question about a made-up
+     * key would leave a row for a day.
+     */
+    public const ABANDONED_A_DAY = 50;
 
     /** The request attribute holding this run's claim: {id, locked_until} (the raw column value it owns). */
     public const CLAIM_ATTRIBUTE = 'idempotency.claim';
@@ -75,6 +89,10 @@ class IdempotencyService
                 usleep(50_000);
 
                 continue; // released or expired meanwhile: try to claim it again
+            }
+
+            if ($existing->request_hash === self::ABANDONED) {
+                return $this->error(AttemptAbandonedException::MESSAGE, 409, ['reason' => AttemptAbandonedException::REASON]);
             }
 
             if (!hash_equals($existing->request_hash, $hash)) {
@@ -158,18 +176,29 @@ class IdempotencyService
     {
         $where = ['scope' => $scope, 'actor_type' => $actor['type'], 'actor_id' => $actor['id'], 'key' => $key];
 
+        return $this->insert($where, [
+            'request_hash' => $hash,
+            'locked_until' => now()->addSeconds((int) config('menu.idempotency.lock_seconds', 60)),
+        ]) ? IdempotencyKey::where($where)->first() : null;
+    }
+
+    /**
+     * Takes the key's place (the unique index: one of any number at the same moment), an expired row removed first.
+     *
+     * @param  array{scope: string, actor_type: string, actor_id: int, key: string}  $where
+     * @param  array<string, mixed>  $values
+     */
+    private function insert(array $where, array $values): bool
+    {
         IdempotencyKey::where($where)->where('expires_at', '<=', now())->delete();
 
         $now = now();
-        $inserted = IdempotencyKey::query()->insertOrIgnore($where + [
-            'request_hash' => $hash,
-            'locked_until' => $now->copy()->addSeconds((int) config('menu.idempotency.lock_seconds', 60)),
+
+        return IdempotencyKey::query()->insertOrIgnore($where + $values + [
             'expires_at' => $now->copy()->addHours(max(1, (int) config('menu.idempotency.ttl_hours', 24))),
             'created_at' => $now,
             'updated_at' => $now,
-        ]);
-
-        return $inserted === 1 ? IdempotencyKey::where($where)->first() : null;
+        ]) === 1;
     }
 
     /**
@@ -188,8 +217,10 @@ class IdempotencyService
      * neither does). From then on the key is never taken over: a repeat replays the response, or gets 409 while it is
      * not stored yet. Throws 409 (rolling the transaction back) when this run's claim was taken over meanwhile. A
      * request without an Idempotency-Key has no claim: nothing to do.
+     *
+     * @param  int|null  $resourceId  what the request created, kept with the key for attemptOf()
      */
-    public function markApplied(Request $request): void
+    public function markApplied(Request $request, ?int $resourceId = null): void
     {
         $claim = $request->attributes->get(self::CLAIM_ATTRIBUTE);
         if (!is_array($claim)) {
@@ -199,13 +230,82 @@ class IdempotencyService
         $marked = IdempotencyKey::whereKey($claim['id'])
             ->whereNull('response_status')
             ->where('locked_until', $claim['locked_until'])
-            ->update(['locked_until' => null, 'updated_at' => now()]);
+            ->update(['locked_until' => null, 'updated_at' => now()] + ($resourceId === null ? [] : ['resource_id' => $resourceId]));
 
         if ($marked !== 1) {
+            if (IdempotencyKey::whereKey($claim['id'])->value('request_hash') === self::ABANDONED) {
+                throw new AttemptAbandonedException();
+            }
+
             throw new ConflictHttpException("Shu kalit bilan yuborilgan so'rov boshqa urinishda bajarilmoqda. Birozdan so'ng qayta urinib ko'ring.");
         }
 
         $request->attributes->set(self::CLAIM_ATTRIBUTE, ['applied' => true] + $claim);
+    }
+
+    /**
+     * What became of the user's own request with this key (Phase 9, C0-S2: GET /checkout/attempts/{key}): its row
+     * while the request is at work (locked_until) or once it was carried out; null when nothing was.
+     *
+     * Null is a promise: the client sends the action again with a new key, while the first request may still wait in
+     * a queue or be very slow. So the key is made dead in the same step (abandon), in a row of this user and endpoint
+     * alone, and lives as long as any key. The unique index and the row's own state decide between this and a request
+     * that comes at the same moment (claim, takeOverStale, markApplied): one of the two wins, and both see which.
+     *
+     * Past ABANDONED_A_DAY a key without a row is not made dead, so nothing is promised about it either: it reads "at
+     * work", and a request with it is carried out as any other.
+     */
+    public function attemptOf(User $user, string $scope, string $key): ?IdempotencyKey
+    {
+        $actor = ['type' => 'user', 'id' => (int) $user->id];
+
+        // Another round only after a request with this key did something in between
+        for ($round = 0; $round < 20; $round++) {
+            $found = $this->find($scope, $actor, $key);
+            if ($found !== null && $found->request_hash === self::ABANDONED) {
+                return null;
+            }
+            // Carried out, answered, or at work
+            if ($found !== null && ($found->response_status !== null || $found->locked_until === null || $found->locked_until->isFuture())) {
+                return $found;
+            }
+            if ($found === null && $this->abandonedToday($scope, $actor) >= self::ABANDONED_A_DAY) {
+                break;
+            }
+            if ($this->abandon($scope, $actor, $key, $found)) {
+                return null;
+            }
+        }
+
+        // Still changing, or past the limit: nothing is known yet, and nothing was promised (a row without a result reads "at work")
+        return $found ?? new IdempotencyKey();
+    }
+
+    /**
+     * The dead keys the person has now (a key lives a day).
+     *
+     * @param  array{type: string, id: int}  $actor
+     */
+    private function abandonedToday(string $scope, array $actor): int
+    {
+        return IdempotencyKey::where(['scope' => $scope, 'actor_type' => $actor['type'], 'actor_id' => $actor['id'], 'request_hash' => self::ABANDONED])
+            ->where('expires_at', '>', now())->count();
+    }
+
+    /**
+     * Makes a key dead that no request has, or whose request ran out of its time ($stale: it died, or is so slow that
+     * it cannot commit any more once its claim is gone). False when a request was faster.
+     *
+     * @param  array{type: string, id: int}  $actor
+     */
+    private function abandon(string $scope, array $actor, string $key, ?IdempotencyKey $stale): bool
+    {
+        $dead = ['request_hash' => self::ABANDONED, 'locked_until' => null, 'response_status' => 409, 'updated_at' => now()];
+        if ($stale !== null) {
+            return IdempotencyKey::whereKey($stale->id)->whereNull('response_status')->where('locked_until', '<=', now())->update($dead) === 1;
+        }
+
+        return $this->insert(['scope' => $scope, 'actor_type' => $actor['type'], 'actor_id' => $actor['id'], 'key' => $key], $dead);
     }
 
     /**
@@ -278,8 +378,11 @@ class IdempotencyService
             ->header(self::REPLAYED_HEADER, 'true');
     }
 
-    private function error(string $message, int $status): JsonResponse
+    /**
+     * @param  array<string, string>  $data
+     */
+    private function error(string $message, int $status, array $data = []): JsonResponse
     {
-        return response()->json(['success' => false, 'message' => $message, 'data' => []], $status);
+        return response()->json(['success' => false, 'message' => $message, 'data' => $data], $status);
     }
 }

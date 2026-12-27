@@ -18,6 +18,8 @@
 #     PROD_VITE_ANALYTICS_ENABLED (STAGING_VITE_ANALYTICS_ENABLED): faqat `true` bo'lsa Mini App statistika klientini
 #     yig'adi (customer/miniapp/README.md "Analitika"); yo'q yoki boshqa qiymat = o'chiq. O'zgartirgandan keyin qayta
 #     deploy kerak (build vaqtidagi qiymat). Serverdagi ANALYTICS_ENABLED esa ishlayotgan o'chirgich (alohida).
+#     PROD_ANDROID_CERT_SHA256 (STAGING_ANDROID_CERT_SHA256): mijoz ilovasi imzosining ochiq barmoq izlari, vergul bilan.
+#     Berilmasa links.<domen> obrazi yig'ilmaydi; serverda COMPOSE_PROFILES=links FAQAT shundan keyin yoqiladi.
 #   Environment `production` (Settings -> Environments -> production; staging uchun `staging` da xuddi shu nomlar):
 #     Variables: SSH_HOST, SSH_USER, SSH_PORT (ixtiyoriy, standart 22)
 #     Secrets:   SSH_KEY (maxfiy kalit), SSH_KNOWN_HOSTS (SHART: server kaliti; yo'q bo'lsa deploy XATO bilan to'xtaydi)
@@ -78,6 +80,7 @@ jobs:
       vite_map_attribution: ${{ steps.plan.outputs.vite_map_attribution }}
       vite_sentry_dsn: ${{ steps.plan.outputs.vite_sentry_dsn }}
       vite_analytics_enabled: ${{ steps.plan.outputs.vite_analytics_enabled }}
+      android_cert_sha256: ${{ steps.plan.outputs.android_cert_sha256 }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -100,6 +103,7 @@ jobs:
           V_STG_ATTR: ${{ vars.STAGING_VITE_MAP_ATTRIBUTION }}
           V_STG_SENTRY: ${{ vars.STAGING_VITE_SENTRY_DSN }}
           V_STG_ANALYTICS: ${{ vars.STAGING_VITE_ANALYTICS_ENABLED }}
+          V_STG_CERT: ${{ vars.STAGING_ANDROID_CERT_SHA256 }}
           V_PROD_BOT: ${{ vars.PROD_VITE_BOT_USERNAME }}
           V_PROD_PARTNER: ${{ vars.PROD_VITE_PARTNER_WEB_URL }}
           V_PROD_SITE: ${{ vars.PROD_VITE_SITE_URL }}
@@ -107,6 +111,7 @@ jobs:
           V_PROD_ATTR: ${{ vars.PROD_VITE_MAP_ATTRIBUTION }}
           V_PROD_SENTRY: ${{ vars.PROD_VITE_SENTRY_DSN }}
           V_PROD_ANALYTICS: ${{ vars.PROD_VITE_ANALYTICS_ENABLED }}
+          V_PROD_CERT: ${{ vars.PROD_ANDROID_CERT_SHA256 }}
         run: |
           set -euo pipefail
           if [ "$EVENT" = push ]; then target=staging; else target="$INPUT_TARGET"; fi
@@ -125,11 +130,13 @@ jobs:
             bot="${V_PROD_BOT:-rizqimbot}"; partner="${V_PROD_PARTNER:-https://business.$PROD_DOMAIN}"
             site="${V_PROD_SITE:-https://$PROD_DOMAIN}"
             tile="$V_PROD_TILE"; attr="$V_PROD_ATTR"; sentry="$V_PROD_SENTRY"; analytics="$V_PROD_ANALYTICS"
+            cert="$V_PROD_CERT"
           else
             flag="$STG_ENABLED"; flag_name=STAGING_DEPLOY_ENABLED; domain="$STAGING_DOMAIN"
             bot="${V_STG_BOT:-rizqim_staging_bot}"; partner="${V_STG_PARTNER:-https://business.$STAGING_DOMAIN}"
             site="${V_STG_SITE:-https://$STAGING_DOMAIN}"
             tile="$V_STG_TILE"; attr="$V_STG_ATTR"; sentry="$V_STG_SENTRY"; analytics="$V_STG_ANALYTICS"
+            cert="$V_STG_CERT"
           fi
 
           # Mini App statistikasi: faqat aniq `true` yoqadi; yo'q yoki boshqa qiymat = o'chiq (build argumenti berilmaydi)
@@ -169,6 +176,7 @@ jobs:
             echo "vite_map_attribution=$attr"
             echo "vite_sentry_dsn=$sentry"
             echo "vite_analytics_enabled=$analytics"
+            echo "android_cert_sha256=$cert"
           } >> "$GITHUB_OUTPUT"
 
   build:
@@ -202,6 +210,10 @@ jobs:
           - name: pos-site
             context: infra/pos-site
             file: infra/pos-site/Dockerfile
+          # links.<domen>: barmoq izi berilmagan bo'lsa yig'ilmaydi (xato emas, xizmat odatda o'chiq)
+          - name: links
+            context: infra/links
+            file: infra/links/Dockerfile
           # Quyidagi uchtasi papka mazmuni bo'yicha belgilanadi: belgi GHCR'da bor bo'lsa qayta yig'ilmaydi (qayta yig'ish boshqa
           # digest beradi va serverdagi Postgres'ni keraksiz qayta yaratardi)
           - name: postgres
@@ -235,11 +247,14 @@ jobs:
           V_ATTR: ${{ needs.prepare.outputs.vite_map_attribution }}
           V_SENTRY: ${{ needs.prepare.outputs.vite_sentry_dsn }}
           V_ANALYTICS: ${{ needs.prepare.outputs.vite_analytics_enabled }}
+          CERT: ${{ needs.prepare.outputs.android_cert_sha256 }}
         run: |
           set -euo pipefail
           reuse=false
+          skip=false
           case "$NAME" in
             frontend) ref="$PREFIX/frontend-$TARGET:$TAG" ;;
+            links) ref="$PREFIX/links-$TARGET:$TAG"; [ -n "$CERT" ] || skip=true ;;
             postgres) ref="$PREFIX/postgres:$TAG_PG"; reuse=true ;;
             pgbouncer) ref="$PREFIX/pgbouncer:$TAG_PB"; reuse=true ;;
             backup) ref="$PREFIX/backup:$TAG_BK"; reuse=true ;;
@@ -248,6 +263,7 @@ jobs:
           {
             echo "ref=$ref"
             echo "reuse=$reuse"
+            echo "skip=$skip"
           } >> "$GITHUB_OUTPUT"
           # Mini App: build argumentlari (bo'sh qiymat Dockerfile standartini bosib ketmasin: faqat to'ldirilganlari)
           if [ "$NAME" = frontend ]; then
@@ -263,6 +279,14 @@ jobs:
               [ -z "$V_ATTR" ] || echo "VITE_MAP_ATTRIBUTION=$V_ATTR"
               [ -z "$V_SENTRY" ] || echo "VITE_SENTRY_DSN=$V_SENTRY"
               [ -z "$V_ANALYTICS" ] || echo "VITE_ANALYTICS_ENABLED=$V_ANALYTICS"
+              echo 'EOF_BUILD_ARGS'
+            } >> "$GITHUB_OUTPUT"
+          fi
+          if [ "$NAME" = links ] && [ "$skip" = false ]; then
+            {
+              echo 'build_args<<EOF_BUILD_ARGS'
+              echo "ANDROID_CERT_SHA256=$CERT"
+              echo "MINIAPP_URL=https://t.me/$V_BOT"
               echo 'EOF_BUILD_ARGS'
             } >> "$GITHUB_OUTPUT"
           fi
@@ -287,7 +311,7 @@ jobs:
           fi
 
       - uses: docker/build-push-action@v6
-        if: steps.exists.outputs.found != 'true'
+        if: steps.exists.outputs.found != 'true' && steps.image.outputs.skip != 'true'
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.file }}

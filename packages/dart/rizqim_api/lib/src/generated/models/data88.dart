@@ -8,43 +8,12 @@ part 'data88.g.dart';
 
 @JsonSerializable()
 class Data88 {
-  const Data88({
-    required this.id,
-    required this.uuid,
-    required this.name,
-    required this.baseUnit,
-    required this.kind,
-    required this.supplierNote,
-    required this.archived,
-    required this.price,
-    required this.priceSince,
-    required this.priceMissing,
-    required this.hasRecipe,
-    required this.usedIn,
-    required this.locked,
-  });
+  const Data88({required this.deleted, required this.archived});
 
   factory Data88.fromJson(Map<String, Object?> json) => _$Data88FromJson(json);
 
-  final int id;
-  final String uuid;
-  final String name;
-  @JsonKey(name: 'base_unit')
-  final String? baseUnit;
-  final String kind;
-  @JsonKey(name: 'supplier_note')
-  final String? supplierNote;
+  final bool deleted;
   final bool archived;
-  final String? price;
-  @JsonKey(name: 'price_since')
-  final String? priceSince;
-  @JsonKey(name: 'price_missing')
-  final bool priceMissing;
-  @JsonKey(name: 'has_recipe')
-  final bool hasRecipe;
-  @JsonKey(name: 'used_in')
-  final int usedIn;
-  final bool locked;
 
   Map<String, Object?> toJson() => _$Data88ToJson(this);
 }

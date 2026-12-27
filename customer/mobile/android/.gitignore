@@ -1,0 +1,19 @@
+*.apk
+*.aab
+*.class
+*.dex
+*.hprof
+.gradle/
+.kotlin/
+build/
+local.properties
+.idea/
+*.iml
+captures/
+.externalNativeBuild/
+.cxx/
+# Written by "cap sync" on every build
+capacitor-cordova-android-plugins/
+app/src/main/assets/
+app/src/main/res/xml/config.xml
+key.properties

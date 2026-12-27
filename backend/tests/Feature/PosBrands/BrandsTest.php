@@ -85,8 +85,8 @@ class BrandsTest extends TestCase
         [$lavash, $lavashVariant] = $this->brandDish($brand, 'Lavash', '40000');
         [$wrap, $wrapVariant] = $this->brandDish($brand, 'Wrap', '30000');
         [$soup, $soupVariant] = $this->brandDish(null, "Sho'rva", '25000');
-        // The wrap's own mobile price wins over the brand's percent
-        ChannelPrice::create(['store_id' => $this->store->id, 'product_id' => $wrap->id, 'product_variant_id' => $wrapVariant->id, 'channel' => 'mobile', 'price' => '31000']);
+        // The wrap's own channel price wins over the brand's percent
+        ChannelPrice::create(['store_id' => $this->store->id, 'product_id' => $wrap->id, 'product_variant_id' => $wrapVariant->id, 'channel' => 'telegram', 'price' => '31000']);
 
         $this->actingAs($this->owner, 'sanctum')->putJson("/api/v1/owner/brands/{$brand->id}/channels", ['channels' => [
             ['channel' => 'telegram', 'is_hidden' => true],
@@ -100,7 +100,18 @@ class BrandsTest extends TestCase
         $this->assertContains("Sho'rva", $telegram);
         $this->order([['variant_id' => $lavashVariant->uuid, 'quantity' => 1]])->assertStatus(422);
 
-        // Mobile: 40 000 × 1.125 = 45 000; the wrap keeps its own 31 000; the house dish its 25 000
+        // Phase 9 (C0-S2): nor in the customer app, which sells by the Mini App's menu, whatever its own row says
+        $mobile = collect($this->getJson("/api/v1/catalog?store_id={$this->store->uuid}&channel=mobile")->assertOk()->json('data.products'))->pluck('name')->all();
+        $this->assertSame($telegram, $mobile);
+        $this->mobileOrder([['variant_id' => $lavashVariant->uuid, 'quantity' => 1]])->assertStatus(422);
+
+        // Sold on Telegram at a percent, seen and paid in the app: 40 000 × 1.125 = 45 000; the wrap keeps its own
+        // 31 000; the house dish its 25 000
+        $this->actingAs($this->owner, 'sanctum')->putJson("/api/v1/owner/brands/{$brand->id}/channels", ['channels' => [
+            ['channel' => 'telegram', 'price_percent' => '12.5'],
+            ['channel' => 'mobile', 'is_hidden' => true],
+            ['channel' => 'pos_takeaway', 'price_percent' => '-10'],
+        ]])->assertOk();
         $mobile = collect($this->getJson("/api/v1/catalog?store_id={$this->store->uuid}&channel=mobile")->assertOk()->json('data.products'))->keyBy('name');
         $this->assertSame('45000.00', $mobile['Lavash']['variants'][0]['price']);
         $this->assertSame('40000.00', $mobile['Lavash']['variants'][0]['base_price']);

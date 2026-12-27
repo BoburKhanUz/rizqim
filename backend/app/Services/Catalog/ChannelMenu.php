@@ -42,7 +42,7 @@ final class ChannelMenu
 
         $rows = ChannelPrice::query()
             ->whereIn('store_id', (array) $storeIds)
-            ->where('channel', $channel->value)
+            ->where('channel', $channel->menuChannel()->value)
             ->get(['product_id', 'product_variant_id', 'price', 'is_hidden']);
 
         foreach ($rows as $row) {

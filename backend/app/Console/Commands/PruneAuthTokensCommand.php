@@ -6,6 +6,7 @@ use App\Models\Device;
 use App\Models\DevicePairingCode;
 use App\Models\RefreshToken;
 use Illuminate\Console\Command;
+use Illuminate\Database\Eloquent\Builder;
 use Laravel\Sanctum\PersonalAccessToken;
 
 /**
@@ -24,14 +25,22 @@ class PruneAuthTokensCommand extends Command
         $hours = max(0, (int) $this->option('hours'));
         $cutoff = now()->subHours($hours);
 
+        // But an access token nobody ever used, while the refresh token issued with it lives: its empty last_used_at is
+        // the proof that a phone never received the pair (TokenService::unclaimedSuccessor). At most one per device;
+        // expired, it opens nothing. It goes in the run after its refresh token was used, revoked or ran out
+        $noProof = fn (Builder $query) => $query->whereNotNull('last_used_at')->orWhereNotIn('id', RefreshToken::query()
+            ->whereNull('used_at')->whereNull('revoked_at')->where('expires_at', '>', now())
+            ->whereNotNull('access_token_id')->select('access_token_id'));
+
         // Past their own expires_at: any token, terminals included
-        $expired = PersonalAccessToken::where('expires_at', '<', $cutoff)->delete();
+        $expired = PersonalAccessToken::where('expires_at', '<', $cutoff)->where($noProof)->delete();
 
         // Past the global lifetime (SANCTUM_TOKEN_EXPIRATION): user tokens only, as sanctum:prune-expired did
         $aged = 0;
         if ($minutes = (int) config('sanctum.expiration')) {
             $aged = PersonalAccessToken::where('tokenable_type', '!=', (new Device())->getMorphClass())
                 ->where('created_at', '<', now()->subMinutes($minutes + $hours * 60))
+                ->where($noProof)
                 ->delete();
         }
 

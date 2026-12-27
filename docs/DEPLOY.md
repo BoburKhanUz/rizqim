@@ -324,6 +324,28 @@ Qadamlari batafsil (2FA, jamoa, rollar): [guides/boshqaruv-markazi.md](guides/bo
 A1–A3 (tannarx, ombor), S va V to'lqinlarining hech bir migratsiyasi tinch soat talab qilmaydi; A2 relizidan oldin
 44-bo'limdagi tekshiruv so'rovlarini ishga tushiring.
 
+**Zaxira oynasida joylamang (Toshkent 02:30–04:30).** `pg_dump` (`BACKUP_TIME`, standart 21:30 UTC = 02:30) boshidan
+oxirigacha hamma jadvalni o'qish qulfida ushlaydi, ustun qo'shadigan migratsiya esa bir lahzalik to'liq qulf so'raydi.
+Qo'lda olinayotgan zaxirani ham kuting. `backup` konteyneri qayta yaratiladigan relizda (obrazi yoki sozlamasi
+o'zgargan) u ishga tushganda ham dump oladi (`BACKUP_RUN_ON_START`), ya'ni migratsiya bilan bir paytda: baza kattalashsa
+avval migratsiyani o'tkazing (`docker compose up -d backend`), keyin qolganini. Dump ketyaptimi (bo'sh javob = yo'q):
+
+```bash
+docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SELECT pid, now() - backend_start FROM pg_stat_activity WHERE application_name = '"'pg_dump'"'"'
+```
+
+**Migratsiya qulfni ololmasa nima bo'ladi.** Bunday migratsiya qulfni har safar ko'pi bilan 0,5 s kutadi (undan ortiq
+kutsa, orqasida kassalar navbatga turib qolardi) va bir daqiqa davomida qayta urinadi. Ololmasa `migrate --force` xato
+beradi, entrypoint (`set -e`) shu yerda to'xtaydi va konteyner yopiladi; `restart: unless-stopped` uni qayta ko'taradi va
+hammasi boshidan boshlanadi. nginx va php-fpm entrypoint'dan **keyin** ishga tushadi, shuning uchun shu vaqt davomida
+backend hech kimga javob bermaydi: kassalar oflayn navbatga yozadi, Mini App va panellar ishlamaydi. Ma'lumot buzilmaydi:
+bajarilgan migratsiyalar yozilgan, keyingi urinish qolganidan davom etadi.
+- Qo'lda (`docker compose up -d --build`): dump tugaguncha shunday aylanaveradi. Tezroq chiqish: dumpni to'xtating
+  (`docker compose stop backup`, backend sog'lom bo'lgach `docker compose up -d backup`: u o'zi yangi nusxa oladi) yoki eski
+  commit'ga qayting (unda bu migratsiya yo'q, backend darhol ko'tariladi).
+- `deploy.sh` bilan: backend yiqilgani uchun reliz yaroqsiz deb topiladi va avvalgisiga o'zi qaytadi (11-bo'lim, 6-band).
+  Zaxira tugagach qayta joylang.
+
 **Yangilash:** `git pull && docker compose up -d --build` (deploy qadamlari: yuqoridagi jadval). Migratsiya oldidan zaxira oling (`backup` xizmati bilan: `docker compose exec backup sh /usr/local/bin/backup.sh`, yoki oddiy SQL dump):
 
 ```bash
@@ -394,6 +416,7 @@ Bu repodagi migratsiyalardan ehtiyot talab qiladiganlari (qolganlarining `down()
 - `partition_journals` (M3): `audit_logs`, `fiscal_receipts` va `notification_logs` oylik bo'linmalarga o'tadi. Har jadval bitta tranzaksiyada o'tkaziladi: shu jadvalga yozish taxminan har 140 000 qatorga 1 soniya to'xtaydi; 200 000 qatordan katta jadvalda migratsiya to'xtaydi va tinch vaqtda bajariladigan buyruqni aytadi (OPERATIONS.md, 20-bo'lim). `down()` ham shu qoida bilan ishlaydi va ajratilgan (arxivlanmagan) oylar bo'lsa rad etiladi. Arxivlangan va bazadan o'chirilgan oylar `down()` bilan qaytmaydi: `scripts/archive-restore.sh`.
 - `2026_12_09_100000_add_payme_key_digest_to_stores_table`, `2026_12_09_100100_scope_payment_transaction_ids_by_merchant_account`, `2026_12_09_100200_inline_payments_parent_store_lookup`, `2026_12_09_100300_add_payme_statement_index_to_payments` (Payme kaliti dayjesti, to'lovning merchant hisobi): **`down()` ni yangi kod ishlab turganda bajarmang** (yangi kod o'chiriladigan ustunlarga yozadi: to'lovlar va do'kon saqlash yiqiladi). Avval kodni qaytaring, keyin qaytaring; odatda esa qaytarish shart emas — ular eski kod bilan ishlaydi. Faqat kod qaytarilganda eski release do'kon JSON'ida `payme_key_digest` ni ko'rsatadi (kalitning HMAC'i, kalit emas) va kalit o'zgarsa dayjestni yangilamaydi: yangi kod qayta joylanganda backend entrypoint `php artisan payments:payme-digests` ni o'zi bajaradi (deploy'siz bo'lsa qo'lda). Qulflar, vaqt va buyruq: OPERATIONS.md, 29-bo'lim.
 - `2027_01_02_100200_add_waste_index_to_stock_movements`, `2027_01_02_100210_merge_stock_ledger_history_indexes`, `2027_01_03_100300_add_shift_store_order_index_to_payments`, `2027_01_04_100100_add_branch_history_index_to_stock_movements` (S va V to'lqinlari: indekslar): `up()` ham, `down()` ham `CONCURRENTLY` (yozuv to'xtamaydi) va eski kodga xalaqit bermaydi, shuning uchun kod qaytarilganda ularni qaytarish shart emas. Yarim yo'lda to'xtasa `INVALID` indeks qolishi mumkin: migratsiyani qayta yurgizish uni o'zi qayta quradi (tekshirish buyrug'i: OPERATIONS.md, 46-bo'lim). `merge_stock_ledger_history_indexes` ning `down()` i ikki eski indeksni qayta quradi (daftar hajmiga qarab soniyalar-daqiqalar).
+- `2027_01_10_100200_add_resource_id_to_idempotency_keys_table`, `2027_01_10_100300_add_vouched_to_device_account_links_table` (mijoz ilovasi serveri): `down()` **bo'sh**, ustunlar qoladi. Ishlab turgan kod birinchisini kalitli har buyurtmada, ikkinchisini ilovadagi har kirishda yozadi: ustun yangi kod ostidan olinsa ikkalasi ham yiqilardi. Eski kodga xalaqit bermaydi, qayta `migrate` ustunni topib hech narsa qilmaydi.
 - Eng ishonchli yo'l — `pg_dump` zaxirasidan tiklash (yoki uzluksiz zaxira yoqilgan bo'lsa, vaqtga qaytarib tiklash: OPERATIONS.md, 18-bo'lim).
 
 **To'lov tizimlari (P4 wave 3 migratsiyasidan keyin).** `2026_11_06_300200_add_mode_to_payment_providers_table` hamma
@@ -566,7 +589,7 @@ yo'naltiradi. Alohida fayl: oddiy ishlab chiqish (`docker compose up`) o'zgarmag
 | `business.<domen>` | `partner-web:3000` | hamkor paneli; brauzer API'ga `api.<domen>` orqali boradi |
 | `admin.<domen>` | `platform-admin:3000` | boshqaruv markazi; IP ro'yxati bilan cheklash mumkin (`infra/edge/admin/allow.caddy`, SERVER_SETUP.md, 6.1). Yuklash 12 MiB (proksi 11 MiB), `sync-import` 9 MiB (fayl 8 MiB), Excel eksport 330 s |
 | `pos.<domen>` | `pos-site:80` | POS ilovalarini yuklab olish |
-| `links.<domen>` | `infra/edge/links` | vaqtincha sahifa (asosiy saytga yo'naltiradi) |
+| `links.<domen>` | `links:8080` | mijoz ilovasining havolalari (`links` profili, odatda o'chiq); xizmat yo'q paytda `infra/edge/links` dagi vaqtincha sahifa, `/.well-known/*` esa 503 |
 
 - **Mijoz IP'si.** Caddy tashqaridan kelgan `X-Forwarded-*` ga ishonmaydi va `X-Forwarded-For` ga ulanayotgan mijoz manzilini yozadi.
   Backend (`bootstrap/app.php` `trustProxies` va `backend/docker/nginx.conf` `set_real_ip_from`) faqat xususiy tarmoqdan (Docker 172.16.0.0/12)

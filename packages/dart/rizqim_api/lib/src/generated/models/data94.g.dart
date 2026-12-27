@@ -7,15 +7,21 @@ part of 'data94.dart';
 // **************************************************************************
 
 Data94 _$Data94FromJson(Map<String, dynamic> json) => Data94(
-  copied: (json['copied'] as List<dynamic>)
-      .map((e) => Copied.fromJson(e as Map<String, dynamic>))
+  prices: (json['prices'] as List<dynamic>)
+      .map((e) => Prices3.fromJson(e as Map<String, dynamic>))
       .toList(),
-  skipped: (json['skipped'] as List<dynamic>)
-      .map((e) => Skipped.fromJson(e as Map<String, dynamic>))
+  rows: (json['rows'] as List<dynamic>)
+      .map((e) => Rows2.fromJson(e as Map<String, dynamic>))
       .toList(),
+  modifiers: (json['modifiers'] as List<dynamic>)
+      .map((e) => Modifiers5.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  summary: Summary3.fromJson(json['summary'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data94ToJson(Data94 instance) => <String, dynamic>{
-  'copied': instance.copied,
-  'skipped': instance.skipped,
+  'prices': instance.prices,
+  'rows': instance.rows,
+  'modifiers': instance.modifiers,
+  'summary': instance.summary,
 };

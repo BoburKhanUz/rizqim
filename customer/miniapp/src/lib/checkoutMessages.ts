@@ -286,7 +286,7 @@ const ru: typeof uz = {
 
 const en: typeof uz = {
   cartTitle: 'Cart',
-  cartItemsCount: '{{n}} items',
+  cartItemsCount: 'Items: {{n}}',
   cartClear: 'Clear cart',
   cartClearText: 'All dishes will be removed from the cart.',
   cartClearConfirm: 'Clear',

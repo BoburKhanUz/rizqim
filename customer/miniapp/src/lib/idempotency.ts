@@ -27,6 +27,10 @@ export interface CheckoutAttempt {
 export interface OpenAttempt {
   key: string;
   fingerprint: string;
+  // When it was sent (epoch ms): the server forgets a key after a day
+  at?: number;
+  // Left by a former build for an attempt it closed: neither asked about nor sent again (lib/checkoutAttempt.ts)
+  settled?: true;
 }
 
 // Where the open attempt lives between requests. In memory by default; the cart keeps it in its persisted store

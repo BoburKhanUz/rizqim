@@ -2,9 +2,10 @@
 /// store "Rizqim Dark Kitchen") sells three brands — Burger Bro, Lavash Lab, Shirin Bar — from one kitchen on every
 /// channel: the Telegram bot and the mobile app (`POST /orders`, the customer's own API), the till (pos_data) and an
 /// aggregator (two orders of today the seeder placed through the checkout action with the `aggregator` channel: there
-/// is no aggregator API yet). The brand × channel rules hold (Lavash Lab 10 % dearer in the mobile app, Shirin Bar not
-/// sold there — its dish is refused; Burger Bro 15 % dearer on the aggregator); every order lands in the one kitchen
-/// queue with the brand on each line; "Tovuq tugadi" at the till closes the chicken dishes of every brand on every
+/// is no aggregator API yet). The brand × channel rules hold (in the hall Lavash Lab 10 % dearer and Shirin Bar not
+/// sold — its dish is refused; Burger Bro 15 % dearer on the aggregator), and the mobile app shows and charges the
+/// Telegram menu although the store has rules of its own stored for it; every order lands in the one kitchen queue with
+/// the brand on each line; "Tovuq tugadi" at the till closes the chicken dishes of every brand on every
 /// channel at once (the till's and the customer's catalogue, a refused order on each side) and reopening brings them
 /// back — except the dish stopped by its own stop-list entry, which stays stopped; "Pishloq" (not critical) only marks
 /// its dishes. The channel net revenue report (gross, discounts, refunds, commission, net) is the orders, and its
@@ -140,27 +141,34 @@ void main() {
       };
 
   /// `POST /orders` as the Mini App (telegram) or the mobile app sends a pickup — the channel is the sign-in's; the
-  /// whole answer (refusals too).
-  Future<Response<Object?>> place(String channel, List<Dish> dishes) =>
-      (channel == 'mobile' ? phone : customer).post<Object?>(
-        '/v1/orders',
-        options: Options(
-          headers: <String, Object?>{'Idempotency-Key': newIdempotencyKey()},
-        ),
-        data: <String, Object?>{
-          'store_id': seed.storeId,
-          'branch_id': seed.branchId,
-          'type': 'pickup',
-          'payment_method': 'cash',
-          'items': <Map<String, Object?>>[
-            for (final Dish d in dishes)
-              <String, Object?>{
-                'variant_id': menu.variant(d.name).uuid,
-                'quantity': d.quantity.format(),
-              },
-          ],
-        },
-      );
+  /// whole answer (refusals too). The mobile app must send the key (a UUID) and the total the customer saw.
+  Future<Response<Object?>> place(
+    String channel,
+    List<Dish> dishes, {
+    PosMoney? expectedTotal,
+    bool withKey = true,
+  }) => (channel == 'mobile' ? phone : customer).post<Object?>(
+    '/v1/orders',
+    options: Options(
+      headers: <String, Object?>{
+        if (withKey) 'Idempotency-Key': newIdempotencyKey(),
+      },
+    ),
+    data: <String, Object?>{
+      'store_id': seed.storeId,
+      'branch_id': seed.branchId,
+      'type': 'pickup',
+      'payment_method': 'cash',
+      'expected_total': ?expectedTotal?.toApiString(),
+      'items': <Map<String, Object?>>[
+        for (final Dish d in dishes)
+          <String, Object?>{
+            'variant_id': menu.variant(d.name).uuid,
+            'quantity': d.quantity.format(),
+          },
+      ],
+    },
+  );
 
   Future<KitchenTicket> ticketOf(String orderUuid) =>
       eventually<KitchenTicket>(() async {
@@ -197,7 +205,15 @@ void main() {
     List<Dish> dishes,
     Map<String, PosMoney> channelPrices,
   ) async {
-    final Response<Object?> r = await place(channel, dishes);
+    final PosMoney total = PosMoney.sum(<PosMoney>[
+      for (final Dish d in dishes)
+        channelPrices[d.name]!.timesQuantity(d.quantity),
+    ]);
+    final Response<Object?> r = await place(
+      channel,
+      dishes,
+      expectedTotal: channel == 'mobile' ? total : null,
+    );
     expect(r.statusCode, 201, reason: '${r.data}');
     final String uuid = asMap(asMap(r.data)['data'])['order_uuid']! as String;
     final PosOnlineOrder incoming = await eventually<PosOnlineOrder>(() async {
@@ -216,7 +232,7 @@ void main() {
           (byBrand[code] ?? PosMoney.zero) +
           channelPrices[d.name]!.timesQuantity(d.quantity);
     }
-    final PosMoney total = PosMoney.sum(byBrand.values);
+    expect(PosMoney.sum(byBrand.values), total);
     expect(
       incoming.totalPrice,
       total,
@@ -317,41 +333,94 @@ void main() {
     await kds.close();
   });
 
-  test(
-    'brand × channel: the prices and a brand hidden on one channel',
-    () async {
-      final PosCatalog pos = menu.catalog;
-      expect(
-        pos.brands.map((PosBrand b) => b.code),
-        containsAll(<String>['BB', 'LL', 'SB']),
-      );
-      expect(menu.variant('Tovuqli lavash').price, som(35000));
-      expect(menu.variant('Chiken burger').price, som(45000));
+  test('brand × channel: the prices and a brand hidden on one channel; the mobile app sells the Telegram menu', () async {
+    final PosCatalog pos = menu.catalog;
+    expect(
+      pos.brands.map((PosBrand b) => b.code),
+      containsAll(<String>['BB', 'LL', 'SB']),
+    );
+    expect(menu.variant('Tovuqli lavash').price, som(35000));
+    expect(menu.variant('Chiken burger').price, som(45000));
 
-      final Map<String, PosMoney> telegram = await prices('telegram');
-      final Map<String, PosMoney> mobile = await prices('mobile');
-      // Telegram: the menu prices; every brand is sold
-      expect(telegram['Tovuqli lavash'], som(35000));
-      expect(telegram['Cheesecake'], som(28000));
-      // The mobile app: Lavash Lab 10 % dearer, Shirin Bar not sold, Burger Bro as on the menu
-      expect(mobile['Tovuqli lavash'], som(38500));
-      expect(mobile["Go'shtli lavash"], som(44000));
-      expect(mobile['Chiken burger'], som(45000));
-      expect(mobile.containsKey('Cheesecake'), isFalse);
-      expect(mobile.containsKey('Milkshake'), isFalse);
-      expect(
-        asList((await catalog('mobile'))['brands'])
-            .map((Map<String, Object?> b) => b['code'])
-            .toSet(),
-        <String>{'BB', 'LL'},
+    final Map<String, PosMoney> telegram = await prices('telegram');
+    final Map<String, PosMoney> mobile = await prices('mobile');
+    // Telegram: the menu prices; every brand is sold
+    expect(telegram['Tovuqli lavash'], som(35000));
+    expect(telegram['Cheesecake'], som(28000));
+    // The hall: Lavash Lab 10 % dearer, Shirin Bar not sold, Burger Bro as on the menu
+    final PosCatalog hall = await till.pos.catalog.load(
+      PosChannel.hall,
+      force: true,
+    );
+    final Menu hallMenu = Menu(hall);
+    expect(hallMenu.variant('Tovuqli lavash').price, som(38500));
+    expect(hallMenu.variant("Go'shtli lavash").price, som(44000));
+    expect(hallMenu.variant('Chiken burger').price, som(45000));
+    final Set<String> hallDishes = hall.products
+        .map((PosProduct p) => p.name)
+        .toSet();
+    expect(hallDishes, isNot(contains('Cheesecake')));
+    expect(hallDishes, isNot(contains('Milkshake')));
+    expect(hall.brands.map((PosBrand b) => b.code).toSet(), <String>{
+      'BB',
+      'LL',
+    });
+    // A hidden brand's dish cannot be ordered there
+    Object? refused;
+    try {
+      await till.pos.orders.open(
+        channel: PosChannel.hall,
+        guestsCount: 1,
+        items: menu.inputs(<Dish>[Dish.of('Cheesecake', 1)]),
+        send: true,
       );
-      // A hidden brand's dish cannot be ordered there
-      final Response<Object?> refused = await place('mobile', <Dish>[
-        Dish.of('Cheesecake', 1),
-      ]);
-      expect(refused.statusCode, 422, reason: '${refused.data}');
-    },
-  );
+    } on PosException catch (e) {
+      refused = e;
+    }
+    expect(refused, isA<PosException>());
+    expect((refused! as PosException).statusCode, 422);
+    expect('$refused', contains('Cheesecake'));
+
+    // The mobile app: the store has the hall's two rules stored for it as well, and none is read
+    expect(seed.json['mobile_rules'], 2);
+    expect(mobile, telegram);
+    expect(mobile['Tovuqli lavash'], som(35000));
+    expect(mobile["Go'shtli lavash"], som(40000));
+    expect(mobile['Cheesecake'], som(28000));
+    expect(
+      asList((await catalog('mobile'))['brands'])
+          .map((Map<String, Object?> b) => b['code'])
+          .toSet(),
+      <String>{'BB', 'LL', 'SB'},
+    );
+    // Its order needs the key and the total the customer saw, which is Telegram's and not the stored rule's 38 500
+    final List<Dish> lavash = <Dish>[Dish.of('Tovuqli lavash', 1)];
+    final Response<Object?> noKey = await place(
+      'mobile',
+      lavash,
+      expectedTotal: som(35000),
+      withKey: false,
+    );
+    expect(noKey.statusCode, 400, reason: '${noKey.data}');
+    expect(
+      asMap(asMap(noKey.data)['data'])['reason'],
+      'idempotency_key_required',
+    );
+    final Response<Object?> noTotal = await place('mobile', lavash);
+    expect(noTotal.statusCode, 422, reason: '${noTotal.data}');
+    expect(
+      asMap(asMap(noTotal.data)['errors']).keys,
+      contains('expected_total'),
+    );
+    final Response<Object?> oldRule = await place(
+      'mobile',
+      lavash,
+      expectedTotal: som(38500),
+    );
+    expect(oldRule.statusCode, 422, reason: '${oldRule.data}');
+    expect(asMap(asMap(oldRule.data)['data'])['reason'], 'total_changed');
+    expect(money(asMap(asMap(oldRule.data)['data'])['total']), som(35000));
+  });
 
   test('orders of every channel land in the one kitchen queue with the brand on each line', () async {
     final Map<String, PosMoney> telegram = await prices('telegram');
@@ -372,8 +441,11 @@ void main() {
       await throughQueue('mobile', <Dish>[
         Dish.of('Tovuqli lavash', 2),
         Dish.of('Double burger', 1),
+        Dish.of('Cheesecake', 1),
       ], mobile),
     );
+    // 2 × 35 000 + 55 000 + 28 000: the Telegram prices, and a dish the stored rule would hide
+    expect(sold.last.total, som(153000));
 
     // The till: a takeaway with a 10 % discount (the manager allows it), and one paid and partly refunded
     final List<Dish> first = <Dish>[
@@ -648,6 +720,30 @@ void main() {
         reason: '$channel net',
       );
     }
+    // The same by hand, from the menu: orders, gross, discounts, refunds, commission (10 % of RIZQIM's own channels,
+    // 25 % of the aggregator, none at the till), net
+    void row(String channel, int orders, List<int> tiyin) => expect(
+      <Object?>[
+        byChannel[channel]!['orders'],
+        for (final String f in <String>[
+          'gross',
+          'discounts',
+          'refunds',
+          'commission',
+          'net',
+        ])
+          money(byChannel[channel]![f]).tiyin,
+      ],
+      <Object?>[orders, ...tiyin],
+      reason: channel,
+    );
+    // (2 × 45 000 + 15 000) + (35 000 + 2 × 22 000)
+    row('telegram', 2, <int>[18400000, 0, 0, 1840000, 16560000]);
+    row('mobile', 1, <int>[15300000, 0, 0, 1530000, 13770000]);
+    // (2 × 63 250 + 22 000) + (40 000 + 51 750)
+    row('aggregator', 2, <int>[24025000, 0, 0, 6006250, 18018750]);
+    // (55 000 + 2 × 15 000) + (40 000 + 28 000)
+    row('pos_takeaway', 2, <int>[15300000, 850000, 1000000, 0, 13450000]);
     expect(byChannel['aggregator']!['commission_source'], 'owner');
     expect(byChannel['aggregator']!['commission_percent'], '25.00');
     expect(byChannel['telegram']!['commission_source'], 'billing');
@@ -669,9 +765,17 @@ void main() {
           b['brand_code']! as String: money(b['gross']),
     };
     expect(reported, brandGross);
+    // By hand, telegram + mobile + till + aggregator
+    expect(reported, <String, PosMoney>{
+      'BB': som(105000 + 55000 + 85000 + 178250),
+      'LL': som(35000 + 70000 + 40000 + 40000),
+      'SB': som(44000 + 28000 + 28000 + 22000),
+    });
     // The brand rows add up to the totals exactly
     final Map<String, Object?> totals = asMap(report['totals']);
     expect(money(totals['gross']), PosMoney.sum(sold.map((Sold s) => s.gross)));
+    expect(money(totals['gross']), som(730250));
+    expect(money(totals['net']).tiyin, 61798750);
     expect(
       money(totals['net']),
       PosMoney.sum(
@@ -704,6 +808,10 @@ void main() {
       final PosShiftWithReport x = await till.pos.shifts.xReport(shift.uuid);
       final PosMoney expected =
           openingCash + som(76500) + som(68000) - som(10000);
+      expect(
+        expected,
+        som(334500),
+      ); // the app's and Telegram's orders are not this till's cash
       expect(x.report!.expectedCash, expected);
       final PosShift z = await till.pos.shifts.close(
         shift.uuid,

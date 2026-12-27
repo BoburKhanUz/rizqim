@@ -641,8 +641,13 @@ void main() {
         '/v1/owner/stock/waste',
         query: <String, Object?>{
           'branch_id': branch,
+          // Write-offs count by the calendar day in Tashkent, which after midnight is no longer the shift's
           'from': businessDate,
-          'to': businessDate,
+          'to': DateTime.now()
+              .toUtc()
+              .add(const Duration(hours: 5))
+              .toIso8601String()
+              .substring(0, 10),
         },
       );
       printOnFailure(jsonEncode(waste));

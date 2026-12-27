@@ -20,6 +20,7 @@ class SendOrderNotificationToTelegram
      */
     public function handle(OrderCreated $event): void
     {
-        $this->telegramService->sendOrderCreated($event->order);
+        // Reported here: thrown, it would keep the listeners after this one (the staff's push) from being called
+        rescue(fn () => $this->telegramService->sendOrderCreated($event->order));
     }
 }

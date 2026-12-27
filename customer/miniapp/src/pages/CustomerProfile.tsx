@@ -9,9 +9,13 @@ import { selectionChanged } from '../lib/twa';
 import { ArrowDownUp, ChevronRight, Crown, ExternalLink, FileText, LifeBuoy, MapPin, Pencil, Plus, Share2, Trash2, UserRound, X } from 'lucide-react';
 import api from '../services/api';
 import PhoneVerificationModal from '../components/PhoneVerificationModal';
+import { AccountSection } from '../features/account/AccountSection';
+import { PushRow } from '../features/account/PushRow';
+import { checkoutTexts } from '../i18n/extra/checkout';
 import AddressLocationField from '../features/address/AddressLocationField';
 import { toLatLng } from '../features/address/coordinates';
 import type { AddressLocationValue } from '../features/address/types';
+import { AddressText } from '../features/address/AddressText';
 import { addressCardText, matchPlaces, namesInAddress } from '../features/address/placeNames';
 import type { PlaceNames } from '../features/address/placeNames';
 import { classifyPhoneChange } from '../lib/phone';
@@ -19,6 +23,7 @@ import { getApiFieldError, logApiError } from '../lib/apiError';
 import { formatMoney } from '../lib/format';
 import { showAlert, showConfirm } from '../lib/dialogs';
 import { NotificationBell } from '../components/catalog/NotificationBell';
+import { useOffline } from '../platform/hooks';
 import { useLanguageStore } from '../store/languageStore';
 import { Button, Card, IconButton, PageHeader, Section, cx, fieldClass } from '../components/ui';
 import { normalizeUser } from '../lib/user';
@@ -130,6 +135,10 @@ export default function CustomerProfile() {
     }).catch(err => logApiError('Failed to load orders:', err));
   }, [updateUser, setSmsVerificationRequired]);
 
+  const { offline } = useOffline();
+  const tx = checkoutTexts.use();
+  // The installed app signs in with the number: it changes in steps of its own (features/account), not in this form
+  const phoneInForm = !platform.features.signOut;
   const username = user?.telegram_username ? `@${user.telegram_username}` : "";
   const userFullName = user?.name || t('profileGuest');
 
@@ -167,6 +176,11 @@ export default function CustomerProfile() {
 
     hapticFeedback('medium');
     setPhoneError("");
+
+    if (!phoneInForm) {
+      await saveProfile(null);
+      return;
+    }
 
     // SMS verification is off: save everything directly, as before
     if (!smsVerificationRequired) {
@@ -302,12 +316,15 @@ export default function CustomerProfile() {
                 type="text"
                 required
                 autoComplete="name"
+                autoCapitalize="words"
+                enterKeyHint="done"
                 value={editName}
                 onChange={(e) => setEditName(e.target.value)}
                 className={fieldClass}
               />
             </div>
-            <div className="flex flex-col gap-1.5">
+            {!phoneInForm && <p className="text-footnote text-fg-muted">{tx('changePhoneNote')}</p>}
+            {phoneInForm && <div className="flex flex-col gap-1.5">
               <label htmlFor={phoneFieldId} className="text-footnote font-bold text-fg-muted">
                 {t('profilePhone')}
               </label>
@@ -331,7 +348,7 @@ export default function CustomerProfile() {
               ) : (
                 smsVerificationRequired && <p className="text-footnote text-fg-muted">{t('profilePhoneHint')}</p>
               )}
-            </div>
+            </div>}
             <div className="flex gap-2 pt-1 [&>*]:flex-1">
               <Button
                 variant="secondary"
@@ -344,7 +361,7 @@ export default function CustomerProfile() {
               >
                 {t('cancel')}
               </Button>
-              <Button type="submit" loading={isSavingProfile}>
+              <Button type="submit" loading={isSavingProfile} disabled={offline}>
                 {isSavingProfile ? t('saving') : t('save')}
               </Button>
             </div>
@@ -500,7 +517,6 @@ export default function CustomerProfile() {
                 <button
                   type="button"
                   aria-pressed={selected}
-                  aria-label={`${t('addressSelect')}: ${addr.title}`}
                   onClick={() => {
                     selectionChanged();
                     setSelectedAddressId(addr.id);
@@ -509,10 +525,10 @@ export default function CustomerProfile() {
                 >
                   <MapPin aria-hidden="true" className={cx('size-5 shrink-0', selected ? 'text-brand-soft-fg' : 'text-brand')} />
                   <span className="min-w-0">
-                    <span className="block text-body font-bold text-fg">{addr.title}</span>
+                    <span className="block text-body font-bold text-fg">{addr.title}</span>{' '}
                     <span className="block break-words text-footnote text-fg-muted">
-                      {addressCardText(addr)}
-                    </span>
+                      <AddressText>{addressCardText(addr)}</AddressText>
+                    </span>{' '}
                     {toLatLng(addr.lat, addr.lng) === null && (
                       <span className="mt-1 block text-footnote font-medium text-danger-soft-fg">{t('addressNoPin')}</span>
                     )}
@@ -579,6 +595,8 @@ export default function CustomerProfile() {
         </button>
       </Card>
 
+      <PushRow />
+
       {/* The legal documents, always one tap away (the first-launch notice is shown once): opened through Telegram */}
       <Section title={t('legalDocsTitle')}>
         <Card padded={false} className="flex flex-col divide-y divide-line">
@@ -598,6 +616,8 @@ export default function CustomerProfile() {
           ))}
         </Card>
       </Section>
+
+      <AccountSection />
     </div>
   );
 }

@@ -7,17 +7,13 @@ part of 'data445.dart';
 // **************************************************************************
 
 Data445 _$Data445FromJson(Map<String, dynamic> json) => Data445(
-  branchId: (json['branch_id'] as num).toInt(),
-  date: json['date'] as String,
+  voucher: Voucher2.fromJson(json['voucher'] as Map<String, dynamic>),
   entries: (json['entries'] as List<dynamic>)
-      .map((e) => Entries13.fromJson(e as Map<String, dynamic>))
+      .map((e) => Entries12.fromJson(e as Map<String, dynamic>))
       .toList(),
-  summary: Summary20.fromJson(json['summary'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data445ToJson(Data445 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'date': instance.date,
+  'voucher': instance.voucher,
   'entries': instance.entries,
-  'summary': instance.summary,
 };

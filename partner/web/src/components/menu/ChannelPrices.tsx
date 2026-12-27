@@ -8,9 +8,10 @@ import { ErrorBanner, SuccessNote } from './ErrorBanner';
 import { parseDecimal, toInputText } from './numbers';
 import { describeError } from './serverError';
 
-// The channels this screen sets. The save REPLACES every row of the product, so rows of other channels (POS, aggregators)
-// are sent back as they were read.
-const CHANNELS = ['telegram', 'mobile'] as const;
+// The channel this screen sets. The customers' mobile app sells by Telegram's prices and hidden dishes (the server:
+// OrderChannel::menuChannel), so it has nothing of its own here. The save REPLACES every row of the product, so rows of
+// other channels (POS, aggregators, those stored for the app before) are sent back as they were read.
+const CHANNELS = ['telegram'] as const;
 type Channel = (typeof CHANNELS)[number];
 const isShown = (channel: string): channel is Channel => (CHANNELS as readonly string[]).includes(channel);
 
@@ -58,7 +59,7 @@ function ChannelPricesForm({ product, data, canManage }: { product: Product; dat
     const problems: Record<string, string> = {};
     const rows: ChannelPricesInput = data.prices
       .filter((row) => !isShown(row.channel))
-      .map((row) => ({ channel: row.channel as Channel, product_variant_id: row.product_variant_id, price: row.price === null ? null : Number(row.price), is_hidden: row.is_hidden }));
+      .map((row) => ({ channel: row.channel as ChannelPricesInput[number]['channel'], product_variant_id: row.product_variant_id, price: row.price === null ? null : Number(row.price), is_hidden: row.is_hidden }));
 
     for (const channel of CHANNELS) {
       const whole = cell(channel, null);
@@ -91,20 +92,20 @@ function ChannelPricesForm({ product, data, canManage }: { product: Product; dat
       <p className="text-footnote text-fg-muted">{t('menu_channels_hint')}</p>
       <fieldset disabled={!canManage || save.isPending} className="grid min-w-0 gap-3 border-0 p-0 lg:grid-cols-2">
         {CHANNELS.map((channel) => (
-          <Card key={channel} role="group" aria-label={channel === 'telegram' ? t('menu_channel_telegram') : t('menu_channel_mobile')} className="flex flex-col gap-3">
-            <h3 className="text-body font-bold text-fg">{channel === 'telegram' ? t('menu_channel_telegram') : t('menu_channel_mobile')}</h3>
+          <Card key={channel} role="group" aria-label={t('menu_channel_telegram')} className="flex flex-col gap-3">
+            <h3 className="text-body font-bold text-fg">{t('menu_channel_telegram')}</h3>
             <div className="flex items-center gap-2">
               <Switch
                 checked={cell(channel, null).hidden}
                 onChange={(hidden) => change(channel, null, { hidden })}
-                label={`${t('menu_hide_product')} (${channel === 'telegram' ? t('menu_channel_telegram') : t('menu_channel_mobile')})`}
+                label={`${t('menu_hide_product')} (${t('menu_channel_telegram')})`}
               />
               <span className="text-body text-fg">{t('menu_hide_product')}</span>
             </div>
             <ul className="flex flex-col gap-3">
               {variants.map((variant) => {
                 const own = cell(channel, variant.id);
-                const label = `${variant.name ?? t('menu_variant_default')} (${channel === 'telegram' ? t('menu_channel_telegram') : t('menu_channel_mobile')})`;
+                const label = `${variant.name ?? t('menu_variant_default')} (${t('menu_channel_telegram')})`;
                 const error = errors[cellKey(channel, variant.id)];
                 return (
                   <li key={variant.id} className="flex flex-col gap-1.5 border-t border-line pt-3">

@@ -4,6 +4,7 @@ import { selectionChanged } from '../../lib/twa';
 import { formatMoney } from '../../lib/format';
 import { toAmount } from '../../lib/money';
 import type { ComboOption, ComboSlot } from '../../types';
+import { catalogTexts } from '../../i18n/extra/catalog';
 import { cx } from '../ui';
 
 interface ComboSlotFieldProps {
@@ -17,11 +18,13 @@ interface ComboSlotFieldProps {
 // P6-31: one slot of a combo ("Ichimlik"): radio buttons when one is picked, check boxes when several may be, with what
 // each option adds to the combo's price. The default is preselected; the server checks the pick again at checkout.
 export function ComboSlotField({ slot, options, picked, onPick }: ComboSlotFieldProps) {
+  const t = catalogTexts.use();
   const titleId = useId();
   const single = Math.max(1, slot.max_picks) === 1;
   // When some choices cost extra, the free ones say they are in the price ("Narxda") so no one wonders about a missing number
   const hasExtra = options.some((option) => toAmount(option.price_delta) > 0);
-  const rule = slot.min_picks > 0 ? (single ? 'Majburiy' : `Majburiy, ${slot.min_picks}–${slot.max_picks} ta`) : single ? 'Ixtiyoriy' : `Ixtiyoriy, ko'pi bilan ${slot.max_picks} ta`;
+  const picks = { min: slot.min_picks, max: slot.max_picks };
+  const rule = slot.min_picks > 0 ? t(single ? 'required' : 'requiredRange', picks) : t(single ? 'optional' : 'optionalUpTo', picks);
 
   return (
     <section aria-labelledby={titleId} className="flex min-w-0 flex-col gap-2">
@@ -29,7 +32,7 @@ export function ComboSlotField({ slot, options, picked, onPick }: ComboSlotField
         <h3 id={titleId} className="text-body font-bold text-fg">
           {slot.name}
         </h3>
-        <p className="text-footnote text-fg-muted">{options.length === 0 ? 'Hozir mavjud emas' : rule}</p>
+        <p className="text-footnote text-fg-muted">{options.length === 0 ? t('unavailableNow') : rule}</p>
       </div>
       <div role={single ? 'radiogroup' : 'group'} aria-labelledby={titleId} className="flex flex-col gap-2">
         {options.map((option) => {
@@ -65,7 +68,7 @@ export function ComboSlotField({ slot, options, picked, onPick }: ComboSlotField
               {delta > 0 ? (
                 <span className="shrink-0 text-body font-bold text-fg">{`+${formatMoney(delta)}`}</span>
               ) : (
-                hasExtra && <span className="shrink-0 text-footnote text-fg-muted">Narxda</span>
+                hasExtra && <span className="shrink-0 text-footnote text-fg-muted">{t('included')}</span>
               )}
             </button>
           );

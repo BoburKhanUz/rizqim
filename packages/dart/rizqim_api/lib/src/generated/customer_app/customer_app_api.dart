@@ -8,6 +8,7 @@ import 'package:retrofit/retrofit.dart';
 import '../models/approval_request.dart';
 import '../models/claim_request.dart';
 import '../models/get_v1_app_config_response.dart';
+import '../models/get_v1_checkout_attempts_key_response.dart';
 import '../models/get_v1_me_sign_in_notice_response.dart';
 import '../models/phone_change_finish_request.dart';
 import '../models/phone_change_prove_request.dart';
@@ -73,11 +74,14 @@ abstract class CustomerAppApi {
   /// Checkout attempt.
   ///
   /// What became of the caller's POST /orders with this Idempotency-Key (asked after a lost answer or a return from.
-  /// the payment page): `state` `placed` with `order_uuid`, `order_number`, `status` and, for an unpaid online.
-  /// order, `payment_url` and `payment_expires_at`; or `in_progress`. 404 `not_found`: nothing was placed with this.
-  /// key by this caller.
+  /// the payment page): `state` `placed` with `order_uuid`, `order_number`, `status` (of now) and, for an online.
+  /// order that can still be paid, `payment_url` and `payment_expires_at` (`placed` alone: the order was placed and is.
+  /// with another account now); or `in_progress`: nothing is known yet, ask again shortly.
+  /// 404 `not_found`: nothing was placed with this key by this caller, and nothing will be: from this answer on.
+  /// POST /orders with the key is a 409 `attempt_abandoned`, also one that was sent before and comes late. The order.
+  /// is sent again with a new key. Keys are known for 24 hours. Works for the Mini App too, whether or not the customer app is switched on.
   @GET('/v1/checkout/attempts/{key}')
-  Future<void> notImplementedCheckoutAttempt({
+  Future<GetV1CheckoutAttemptsKeyResponse> checkoutAttemptShow({
     @Path('key') required String key,
   });
 

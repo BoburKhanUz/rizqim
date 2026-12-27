@@ -7,12 +7,15 @@ use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use App\Traits\ApiResponse;
 use App\Actions\Order\CreateOrderAction;
+use App\Domain\CustomerApp\Orders\CheckoutRefusal;
+use App\Domain\CustomerApp\Orders\KeshbekHold;
 use App\Domain\Delivery\DeliveryUnavailableException;
 use App\Enums\CancelReason;
 use App\Enums\DeviceType;
 use App\Enums\OrderChannel;
 use App\Enums\OrderType;
 use App\Models\Device;
+use App\Services\Idempotency\AttemptAbandonedException;
 use App\Services\Idempotency\IdempotencyService;
 use Illuminate\Support\Facades\DB;
 use App\Enums\OrderStatus;
@@ -58,15 +61,18 @@ class OrderController extends Controller
     /**
      * The channel of an order placed through POST /orders (P1-34, docs/MENU.md §7): `mobile` when the access token is
      * bound to a customer mobile app device (POST /auth/telegram or /auth/phone/verify with `device.type =
-     * customer_mobile`, docs/AUTH.md), else `telegram` (the Mini App's initData token has no device).
+     * customer_mobile`, docs/AUTH.md), else `telegram` (the Mini App's initData token has no device). With it, for a
+     * `mobile` order, the device itself.
+     *
+     * @return array{channel: OrderChannel, device?: Device}
      */
-    private function channelOf(Request $request): OrderChannel
+    private function channelOf(Request $request): array
     {
         // A TransientToken (session, tests) has no device
         $deviceId = data_get($request->user()?->currentAccessToken(), 'device_id');
-        $device = $deviceId ? Device::whereKey($deviceId)->whereNull('revoked_at')->first(['id', 'type']) : null;
+        $device = $deviceId ? Device::whereKey($deviceId)->whereNull('revoked_at')->first(['id', 'type', 'created_at']) : null;
 
-        return $device?->type === DeviceType::CUSTOMER_MOBILE ? OrderChannel::MOBILE : OrderChannel::TELEGRAM;
+        return $device?->type === DeviceType::CUSTOMER_MOBILE ? ['channel' => OrderChannel::MOBILE, 'device' => $device] : ['channel' => OrderChannel::TELEGRAM];
     }
 
     /**
@@ -287,11 +293,29 @@ class OrderController extends Controller
      * is placed and the answer is 422 with `code` / `data.reason` `total_changed` and the current `data.total`; the
      * amount charged is always the server's. `payment_expires_at`: until when an online order waits for its payment
      * before it is cancelled as unpaid (null for cash / keshbek); `POST /orders/{uuid}/payment-link` gives the link again.
+     *
+     * Phase 9 (C0-S2), an order from the customer app (channel `mobile`): `Idempotency-Key` is required and is a UUID
+     * (400 `idempotency_key_required`), `expected_total` is required (422); dishes and prices are the Mini App's
+     * (`telegram`); `payment_method=keshbek` is refused for the first 24 hours after a sign-in on a new device (400
+     * `new_device_hold`); after paying, the customer returns to the app. The app stores' review account places nothing
+     * (409 `review_account`). What became of an order whose answer was lost: `GET /checkout/attempts/{key}`; a key it
+     * answered 404 about places nothing any more (409 `attempt_abandoned`): the order is sent with a new one.
      */
+    #[ApiDocResponse(400, 'The order cannot be placed; `data.reason` only for idempotency_key_required and new_device_hold', type: 'array{success: false, message: string, data: array{reason?: string}}')]
+    #[ApiDocResponse(409, 'The Idempotency-Key is at work or was used for another body; `data.reason` only for review_account, deletion_pending and attempt_abandoned (the key was asked about at /checkout/attempts and nothing had been placed: send the order with a new key)', type: 'array{success: false, message: string, data: array{reason?: string}}')]
     #[ApiDocResponse(422, type: 'array{success: false, message: string, data: array{reason: string, min_order_amount?: string, subtotal?: string}}', description: "Yetkazib berish hududi: manzilga yetkazib bo'lmaydi yoki buyurtma hududning eng kam summasidan kam")]
-    #[HeaderParameter('Idempotency-Key', description: 'Optional, 1-255 visible characters (e.g. a UUID made per checkout attempt). Same key + same body within 24 hours: the first response is returned again; another body: 409.', type: 'string')]
+    #[HeaderParameter('Idempotency-Key', description: '1-255 visible characters: a UUID made per checkout attempt. Required, and a UUID, from the customer app; optional from the Mini App. Same key + same body within 24 hours: the first response is returned again; another body: 409.', type: 'string')]
     public function store(Request $request): JsonResponse
     {
+        // P1-34: the channel (its prices and visibility) is decided by how the customer signed in, not by the body
+        $origin = $this->channelOf($request);
+        // Phase 9 (C0-S2): the customer app always sends a key it can ask about after a lost answer
+        // (GET /checkout/attempts/{key}) and the total its customer saw; the Mini App may, as ever
+        $app = $origin['channel'] === OrderChannel::MOBILE;
+        if ($app && !Str::isUuid($request->headers->get(IdempotencyService::HEADER))) {
+            throw CheckoutRefusal::keyRequired();
+        }
+
         // bail on the ids: one past bigint is a 422 here, never a database error from the exists query
         $request->validate([
             'store_id' => 'bail|required|integer|min:1|exists:stores,id',
@@ -321,7 +345,7 @@ class OrderController extends Controller
             'apartment' => 'nullable|string|max:20',
             'floor' => 'nullable|string|max:20',
             // Audit au4 F5: the total the customer confirmed (POST /orders/preview `total`); another total places nothing
-            'expected_total' => 'nullable|numeric|min:0|max:999999999999',
+            'expected_total' => [Rule::requiredIf($app), 'nullable', 'numeric', 'min:0', 'max:999999999999'],
         ]);
 
         // P1-34: a hall order is taken by a waiter or the till (the POS path), never from the customer apps: without a
@@ -333,30 +357,19 @@ class OrderController extends Controller
         }
 
         try {
-            $payload = $request->only(['store_id', 'type', 'payment_method', 'address', 'latitude', 'longitude', 'branch_id', 'notes', 'promo_code', 'pickup_at', 'apartment', 'floor', 'expected_total']);
-            // P1-34: the channel (its prices and visibility) is decided by how the customer signed in, not by the body
-            $payload['channel'] = $this->channelOf($request);
+            $payload = $origin + $request->only(['store_id', 'type', 'payment_method', 'address', 'latitude', 'longitude', 'branch_id', 'notes', 'promo_code', 'pickup_at', 'apartment', 'floor', 'expected_total']);
 
-            // The Idempotency-Key is marked used in the order's own transaction, so the order and the key commit
-            // together: a retry can never place it a second time (IdempotencyService::markApplied).
-            // Review M2: a deadlock or serialization failure (40P01/40001) re-runs the whole transaction, at most 3
-            // attempts. Safe: everything the attempt did is rolled back with it (order, stock, batches, keshbek, promo,
-            // the key's mark), and its announcements wait for the commit (DB::afterCommit, ShouldDispatchAfterCommit).
-            $order = DB::transaction(function () use ($request, $payload) {
-                // Its "new" status history row is written by the action itself
-                $order = $this->createOrderAction->execute($request->user(), $request->items, $payload);
-                $this->idempotency->markApplied($request);
+            $order = $this->place($request, $payload);
 
-                return $order;
-            }, 3);
-
-            $this->alerts->newOrder($order);
+            // The order is placed, whatever becomes of telling the managers
+            rescue(fn () => $this->alerts->newOrder($order));
 
             return $this->success([
                 'order_uuid' => $order->uuid,
                 'order_number' => $order->short_code,
                 'status' => $order->status->value,
-                'payment_url' => $this->paymentLinks->forOrder($order),
+                /** @var string|null */
+                'payment_url' => rescue(fn () => $this->paymentLinks->forOrder($order)),
                 /**
                  * Audit au4 F2: until when an online order waits for its payment (ISO 8601; null otherwise)
                  *
@@ -365,7 +378,7 @@ class OrderController extends Controller
                 'payment_expires_at' => PaymentLinkService::expiresAt($order)?->toIso8601String(),
             ], 'Order created successfully.', 201);
 
-        } catch (\Illuminate\Validation\ValidationException $e) {
+        } catch (\Illuminate\Validation\ValidationException|CheckoutRefusal $e) {
             throw $e;
         } catch (OrderTotalChangedException $e) {
             // Audit au4 F5: the total moved since the customer confirmed it; nothing was placed
@@ -378,6 +391,9 @@ class OrderController extends Controller
         } catch (DeliveryUnavailableException $e) {
             // P1-32: delivery zones, the same shape as GET /delivery/quote (data.reason, plus e.g. min_order_amount)
             return $this->error($e->getMessage(), $e->data(), 422);
+        } catch (AttemptAbandonedException $e) {
+            // Phase 9 (C0-S2): this attempt outlived its key; the customer was told that nothing was placed
+            return $this->error($e->getMessage(), ['reason' => AttemptAbandonedException::REASON], 409);
         } catch (\Symfony\Component\HttpKernel\Exception\ConflictHttpException $e) {
             // The Idempotency-Key's claim was taken over by a retry: this attempt was rolled back
             return $this->error($e->getMessage(), [], 409);
@@ -397,6 +413,41 @@ class OrderController extends Controller
     }
 
     /**
+     * Places the order in a transaction of its own.
+     *
+     * The Idempotency-Key is marked used in the order's own transaction, so the order and the key commit
+     * together: a retry can never place it a second time (IdempotencyService::markApplied).
+     * Review M2: a deadlock or serialization failure (40P01/40001) re-runs the whole transaction, at most 3
+     * attempts. Safe: everything the attempt did is rolled back with it (order, stock, batches, keshbek, promo,
+     * the key's mark), and its announcements wait for the commit (DB::afterCommit, ShouldDispatchAfterCommit).
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private function place(Request $request, array $payload): Order
+    {
+        $order = null;
+
+        try {
+            return DB::transaction(function () use ($request, $payload, &$order) {
+                // Its "new" status history row is written by the action itself
+                $placed = $this->createOrderAction->execute($request->user(), $request->items, $payload);
+                $this->idempotency->markApplied($request, (int) $placed->id);
+
+                return $order = $placed;
+            }, 3);
+        } catch (\Throwable $e) {
+            // Phase 9 (C0-S2): committed, and one of the announcements that wait for the commit failed. That is not the
+            // order's failure: "not placed" here made the customer order (and pay) a second time
+            if (!$order instanceof Order || !Order::whereKey($order->id)->exists()) {
+                throw $e;
+            }
+            report($e);
+
+            return $order;
+        }
+    }
+
+    /**
      * Preview an order's total (checkout)
      *
      * Audit au4: what `POST /orders` would charge for this cart, priced by the same code, without placing anything:
@@ -407,8 +458,10 @@ class OrderController extends Controller
      * other refusal is the one `POST /orders` would give: 422 with `errors` (a dish sold out or stopped, a broken
      * modifier rule, `errors.promo_code` for a code that no longer applies), 422 with `data.reason` for a delivery
      * zone refusal, 400 with the reason otherwise (store closed, branch not found...). Money is decimal strings.
+     * `keshbek_held_until` (ISO 8601) only in the customer app and only while it is so: keshbek does not pay from this
+     * new device until then (`POST /orders` answers 400 `new_device_hold`).
      */
-    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{subtotal: string, discount: string, delivery_price: string, packaging_amount: string, packaging_lines: list<array{name: string, quantity: int, unit: string|null, unit_price: string, amount: string}>, total: string, branch_id: int, min_order_amount: string, meets_min_order: bool}}')]
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{subtotal: string, discount: string, delivery_price: string, packaging_amount: string, packaging_lines: list<array{name: string, quantity: int, unit: string|null, unit_price: string, amount: string}>, total: string, branch_id: int, min_order_amount: string, meets_min_order: bool, keshbek_held_until?: string}}')]
     #[ApiDocResponse(422, type: 'array{success: false, message: string, data: array{reason: string, min_order_amount?: string, subtotal?: string}}', description: "Yetkazib berish hududi: manzilga yetkazib bo'lmaydi")]
     public function preview(Request $request): JsonResponse
     {
@@ -438,9 +491,12 @@ class OrderController extends Controller
 
         try {
             $payload = $request->only(['store_id', 'type', 'latitude', 'longitude', 'branch_id', 'promo_code', 'pickup_at']);
-            $payload['channel'] = $this->channelOf($request);
+            $origin = $this->channelOf($request);
+            $payload['channel'] = $origin['channel'];
 
             $preview = $this->createOrderAction->preview($request->user(), $request->items, $payload);
+            // Phase 9 (C0-S2): said before the customer picks keshbek, not only as the refusal new_device_hold
+            $heldUntil = isset($origin['device']) ? app(KeshbekHold::class)->until($request->user(), $origin['device']) : null;
 
             return $this->success([
                 'subtotal' => $preview['subtotal']->toString(),
@@ -459,7 +515,7 @@ class OrderController extends Controller
                 'branch_id' => $preview['branch_id'],
                 'min_order_amount' => $preview['min_order_amount']->toString(),
                 'meets_min_order' => $preview['meets_min_order'],
-            ]);
+            ] + ($heldUntil === null ? [] : ['keshbek_held_until' => $heldUntil->toIso8601String()]));
         } catch (ValidationException $e) {
             throw $e;
         } catch (DeliveryUnavailableException $e) {

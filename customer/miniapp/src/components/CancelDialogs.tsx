@@ -3,6 +3,7 @@ import { useLanguageStore } from '../store/languageStore';
 import { CANCEL_NOTE_MAX_LENGTH, getStaffCancelReasonLabel, getStaffCancelReasons } from '../lib/cancelReasons';
 import { hapticFeedback } from '../lib/telegram';
 import { Button, cx } from '@rizqim/ui';
+import { useOffline } from '../platform/hooks';
 import { Dialog } from './ui/Dialog';
 import type { StaffCancelReason } from '@rizqim/staff';
 import type { Order } from '../types';
@@ -23,12 +24,13 @@ interface ActionsProps {
 
 function Actions({ isPending, canConfirm, confirmLabel, onClose, onConfirm }: ActionsProps) {
   const language = useLanguageStore((state) => state.language);
+  const { offline } = useOffline();
   return (
     <>
       <Button variant="secondary" onClick={onClose} disabled={isPending}>
         {pick(language, { uz: 'Yopish', ru: 'Закрыть', en: 'Close' })}
       </Button>
-      <Button variant="danger" onClick={onConfirm} loading={isPending} disabled={!canConfirm}>
+      <Button variant="danger" onClick={onConfirm} loading={isPending} disabled={!canConfirm || offline}>
         {isPending ? pick(language, { uz: 'Yuborilmoqda...', ru: 'Отправка...', en: 'Sending...' }) : confirmLabel}
       </Button>
     </>

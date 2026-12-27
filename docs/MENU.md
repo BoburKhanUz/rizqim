@@ -126,15 +126,17 @@ hodisani olgach `GET /catalog/availability` ni qayta so'raydi.
 `POST /orders` da kanalni **server** belgilaydi, kirish usulidan (P1-34): access token mijoz mobil ilovasining qurilmasiga
 bog'langan bo'lsa (`/auth/telegram` yoki `/auth/phone/verify` `device.type = customer_mobile` bilan, [AUTH.md](AUTH.md))
 — `mobile`, aks holda (Telegram Mini App'ning initData tokeni, qurilmasiz) — `telegram`. Tanadagi `channel` eski ilovalar
-uchun qabul qilinadi (`telegram` yoki `mobile`, boshqasi 422), lekin hisobga olinmaydi: Telegram'dan kirgan mijoz
-`channel=mobile` yuborib mobil narxni ololmaydi. Hamkor, kuryer va brauzer qurilmalari — `telegram`.
+uchun qabul qilinadi (`telegram` yoki `mobile`, boshqasi 422), lekin hisobga olinmaydi. Hamkor, kuryer va brauzer qurilmalari — `telegram`.
 
 `POST /orders` `type` — `delivery` yoki `pickup`. `dine_in` (zalda ovqatlanish) mijoz ilovalaridan **qabul qilinmaydi**
 (422, `errors.type`): zal buyurtmasini ofitsiant yoki kassa (POS) qabul qiladi. Filialsiz buyurtma umuman yaratilmaydi,
 chunki har bir qator filialning stop-listi va qozon qoldig'i bo'yicha tekshirilishi shart.
 
+**Mobil ilova (`mobile`) menyusi Mini App'niki** (Phase 9): katalog, hisob va buyurtma `telegram` kanalining narxi,
+yashirilgan taomlari va brendlarini oladi. Panelda `mobile` uchun yozilgan qatorlar saqlanadi, lekin o'qilmaydi.
+
 `channel_prices`: variantning kanaldagi narxi va/yoki yashirilgani (`product_variant_id` bo'sh — butun mahsulot
-yashiriladi). Katalog (`GET /catalog`, `channel=telegram` standart, `channel=mobile`; faqat ko'rsatish uchun) kanal narxini `price` da,
+yashiriladi). Katalog (`GET /catalog`, `channel=telegram` standart; `channel=mobile` ham shu menyu; faqat ko'rsatish uchun) kanal narxini `price` da,
 variantning o'z narxini `base_price` da ko'rsatadi, yashirilganlarni chiqarmaydi; checkout shu narxni oladi va
 yashirilganni 422 bilan rad etadi. Ega: `GET/PUT /owner/products/{id}/channel-prices` (`menu.manage`). Analitikada
 `by_channel`.

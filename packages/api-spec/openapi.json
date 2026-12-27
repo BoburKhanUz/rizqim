@@ -50950,8 +50950,8 @@
         },
         "/v1/checkout/attempts/{key}": {
             "get": {
-                "operationId": "notImplemented.checkoutAttempt",
-                "description": "What became of the caller's POST /orders with this Idempotency-Key (asked after a lost answer or a return from\nthe payment page): `state` `placed` with `order_uuid`, `order_number`, `status` and, for an unpaid online\norder, `payment_url` and `payment_expires_at`; or `in_progress`. 404 `not_found`: nothing was placed with this\nkey by this caller.",
+                "operationId": "checkoutAttempt.show",
+                "description": "What became of the caller's POST /orders with this Idempotency-Key (asked after a lost answer or a return from\nthe payment page): `state` `placed` with `order_uuid`, `order_number`, `status` (of now) and, for an online\norder that can still be paid, `payment_url` and `payment_expires_at` (`placed` alone: the order was placed and is\nwith another account now); or `in_progress`: nothing is known yet, ask again shortly.\n404 `not_found`: nothing was placed with this key by this caller, and nothing will be: from this answer on\nPOST /orders with the key is a 409 `attempt_abandoned`, also one that was sent before and comes late. The order\nis sent again with a new key. Keys are known for 24 hours. Works for the Mini App too, whether or not the customer app is switched on.",
                 "summary": "Checkout attempt",
                 "tags": [
                     "Customer app"
@@ -50967,8 +50967,57 @@
                     }
                 ],
                 "responses": {
-                    "501": {
-                        "description": "Not implemented yet",
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "state": {
+                                                    "type": "string"
+                                                },
+                                                "order_uuid": {
+                                                    "type": "string"
+                                                },
+                                                "order_number": {
+                                                    "type": "string"
+                                                },
+                                                "status": {
+                                                    "type": "string"
+                                                },
+                                                "payment_url": {
+                                                    "type": "string"
+                                                },
+                                                "payment_expires_at": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "state"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "not_found",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -54802,7 +54851,7 @@
             },
             "post": {
                 "operationId": "order.store",
-                "description": "Prices, stock, the promo code and the delivery fee are checked on the server. `payment_url` is set for online\npayment methods (Click, Payme, Paylov): open it to pay; the order is cancelled when it stays unpaid (a Paylov payment\nstill being confirmed with Paylov is never cancelled as unpaid). 400 with the reason\nwhen the order cannot be placed (store closed, item unavailable, minimum not reached...).\n\nP1-21 (docs/MENU.md): `items.*.quantity` may be a fraction for items sold by weight (kg/l, at least\n`min_quantity`, in `quantity_step` steps); `items.*.modifiers` lists the chosen modifiers as uuids or\n`{id: uuid, quantity}`; prices always come from the server. 422 when a modifier rule is broken, the item is on\nthe branch's stop-list, its batch is sold out (\"tugadi\") or it is hidden on the channel. The channel is decided by\nthe server from the sign-in (P1-34): `mobile` for a token of a customer mobile app device, else `telegram`; a\n`channel` in the body is accepted for older apps but ignored. `type=dine_in` is refused with 422 (hall orders\nare taken by staff on the POS). An `Idempotency-Key` header makes retries safe: the same key with the same body\nwithin 24 hours returns the first response (header `Idempotent-Replayed: true`), with another body 409.\n\nP1-32 (docs/ZONES.md): when the store has delivery zones, a `delivery` order is routed and priced by the zone\nthat covers `latitude`/`longitude`, exactly as `GET /delivery/quote` prices it: the zone's fee (free past its\nthreshold) and minimum order replace the store-wide ones, any fee the client sends is ignored. Without\n`branch_id` the branch is picked automatically (the zone's branch, else the nearest open one); with it, that\nbranch must serve a zone covering the point. 422 with `data.reason`: `outside_zone`, `branch_outside_zone`,\n`branch_closed`, or `below_minimum_order` (with `data.min_order_amount` and `data.subtotal`). Stores without\nzones keep the branch radius rule and the store's delivery fee.\n\nP6-31 (docs/MENU.md \"Kombo\"): a combo line sends its picks in `items.*.combo`; 422 with `code` / `data.reason`\n`combo_option_unavailable` (a stale pick: refresh the menu), `combo_slot_required`, `combo_slot_limit` or\n`combo_option_invalid`.\n\nP4-32: a payment provider the RIZQIM team switched off (Tizim → To'lov tizimlari) is a 422 with `code` and\n`data.reason` `payment_provider_inactive` (and `errors.payment_method`); the store's payment settings already\nshow it `{enabled: false, available: false}`. In test mode a Payme `payment_url` opens Payme's sandbox checkout.\nThe same 422 shape with `payment_provider_unconfigured` when the order would be paid to the platform's merchant\naccount and its ids are not set (no order is created).\n\nAudit au4: `apartment` and `floor` (delivery) are kept on the order (`shipping_address.apartment` / `.floor`) and\nadded to the address line staff read (\"Chilonzor 12, 45-xonadon, 3-qavat\"). `expected_total` is the total the\ncustomer confirmed (`total` of `POST /orders/preview`): when the server prices the order differently now, nothing\nis placed and the answer is 422 with `code` / `data.reason` `total_changed` and the current `data.total`; the\namount charged is always the server's. `payment_expires_at`: until when an online order waits for its payment\nbefore it is cancelled as unpaid (null for cash / keshbek); `POST /orders/{uuid}/payment-link` gives the link again.",
+                "description": "Prices, stock, the promo code and the delivery fee are checked on the server. `payment_url` is set for online\npayment methods (Click, Payme, Paylov): open it to pay; the order is cancelled when it stays unpaid (a Paylov payment\nstill being confirmed with Paylov is never cancelled as unpaid). 400 with the reason\nwhen the order cannot be placed (store closed, item unavailable, minimum not reached...).\n\nP1-21 (docs/MENU.md): `items.*.quantity` may be a fraction for items sold by weight (kg/l, at least\n`min_quantity`, in `quantity_step` steps); `items.*.modifiers` lists the chosen modifiers as uuids or\n`{id: uuid, quantity}`; prices always come from the server. 422 when a modifier rule is broken, the item is on\nthe branch's stop-list, its batch is sold out (\"tugadi\") or it is hidden on the channel. The channel is decided by\nthe server from the sign-in (P1-34): `mobile` for a token of a customer mobile app device, else `telegram`; a\n`channel` in the body is accepted for older apps but ignored. `type=dine_in` is refused with 422 (hall orders\nare taken by staff on the POS). An `Idempotency-Key` header makes retries safe: the same key with the same body\nwithin 24 hours returns the first response (header `Idempotent-Replayed: true`), with another body 409.\n\nP1-32 (docs/ZONES.md): when the store has delivery zones, a `delivery` order is routed and priced by the zone\nthat covers `latitude`/`longitude`, exactly as `GET /delivery/quote` prices it: the zone's fee (free past its\nthreshold) and minimum order replace the store-wide ones, any fee the client sends is ignored. Without\n`branch_id` the branch is picked automatically (the zone's branch, else the nearest open one); with it, that\nbranch must serve a zone covering the point. 422 with `data.reason`: `outside_zone`, `branch_outside_zone`,\n`branch_closed`, or `below_minimum_order` (with `data.min_order_amount` and `data.subtotal`). Stores without\nzones keep the branch radius rule and the store's delivery fee.\n\nP6-31 (docs/MENU.md \"Kombo\"): a combo line sends its picks in `items.*.combo`; 422 with `code` / `data.reason`\n`combo_option_unavailable` (a stale pick: refresh the menu), `combo_slot_required`, `combo_slot_limit` or\n`combo_option_invalid`.\n\nP4-32: a payment provider the RIZQIM team switched off (Tizim → To'lov tizimlari) is a 422 with `code` and\n`data.reason` `payment_provider_inactive` (and `errors.payment_method`); the store's payment settings already\nshow it `{enabled: false, available: false}`. In test mode a Payme `payment_url` opens Payme's sandbox checkout.\nThe same 422 shape with `payment_provider_unconfigured` when the order would be paid to the platform's merchant\naccount and its ids are not set (no order is created).\n\nAudit au4: `apartment` and `floor` (delivery) are kept on the order (`shipping_address.apartment` / `.floor`) and\nadded to the address line staff read (\"Chilonzor 12, 45-xonadon, 3-qavat\"). `expected_total` is the total the\ncustomer confirmed (`total` of `POST /orders/preview`): when the server prices the order differently now, nothing\nis placed and the answer is 422 with `code` / `data.reason` `total_changed` and the current `data.total`; the\namount charged is always the server's. `payment_expires_at`: until when an online order waits for its payment\nbefore it is cancelled as unpaid (null for cash / keshbek); `POST /orders/{uuid}/payment-link` gives the link again.\n\nPhase 9 (C0-S2), an order from the customer app (channel `mobile`): `Idempotency-Key` is required and is a UUID\n(400 `idempotency_key_required`), `expected_total` is required (422); dishes and prices are the Mini App's\n(`telegram`); `payment_method=keshbek` is refused for the first 24 hours after a sign-in on a new device (400\n`new_device_hold`); after paying, the customer returns to the app. The app stores' review account places nothing\n(409 `review_account`). What became of an order whose answer was lost: `GET /checkout/attempts/{key}`; a key it\nanswered 404 about places nothing any more (409 `attempt_abandoned`): the order is sent with a new one.",
                 "summary": "Place an order (checkout)",
                 "tags": [
                     "Orders"
@@ -55014,7 +55063,7 @@
                 },
                 "responses": {
                     "400": {
-                        "description": "",
+                        "description": "The order cannot be placed; `data.reason` only for idempotency_key_required and new_device_hold",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -55034,7 +55083,7 @@
                         }
                     },
                     "409": {
-                        "description": "",
+                        "description": "The Idempotency-Key is at work or was used for another body; `data.reason` only for review_account, deletion_pending and attempt_abandoned (the key was asked about at /checkout/attempts and nothing had been placed: send the order with a new key)",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -55082,19 +55131,9 @@
                                                     "type": "string"
                                                 },
                                                 "payment_url": {
-                                                    "anyOf": [
-                                                        {
-                                                            "type": "string"
-                                                        },
-                                                        {
-                                                            "type": "null"
-                                                        },
-                                                        {
-                                                            "type": "string",
-                                                            "enum": [
-                                                                ""
-                                                            ]
-                                                        }
+                                                    "type": [
+                                                        "string",
+                                                        "null"
                                                     ]
                                                 },
                                                 "payment_expires_at": {
@@ -55132,7 +55171,7 @@
         "/v1/orders/preview": {
             "post": {
                 "operationId": "order.preview",
-                "description": "Audit au4: what `POST /orders` would charge for this cart, priced by the same code, without placing anything:\nthe items subtotal at the menu's current prices, the promo code's discount (with its cap and minimum), the\ndelivery fee (the zone's or the store's), the branch's packaging lines (module packaging, never discounted) and\nthe total. The cart shows this total and sends it back as `expected_total`. No payment method is needed. An order\nbelow the minimum is still priced (`meets_min_order` false, `min_order_amount` the zone's or the store's); every\nother refusal is the one `POST /orders` would give: 422 with `errors` (a dish sold out or stopped, a broken\nmodifier rule, `errors.promo_code` for a code that no longer applies), 422 with `data.reason` for a delivery\nzone refusal, 400 with the reason otherwise (store closed, branch not found...). Money is decimal strings.",
+                "description": "Audit au4: what `POST /orders` would charge for this cart, priced by the same code, without placing anything:\nthe items subtotal at the menu's current prices, the promo code's discount (with its cap and minimum), the\ndelivery fee (the zone's or the store's), the branch's packaging lines (module packaging, never discounted) and\nthe total. The cart shows this total and sends it back as `expected_total`. No payment method is needed. An order\nbelow the minimum is still priced (`meets_min_order` false, `min_order_amount` the zone's or the store's); every\nother refusal is the one `POST /orders` would give: 422 with `errors` (a dish sold out or stopped, a broken\nmodifier rule, `errors.promo_code` for a code that no longer applies), 422 with `data.reason` for a delivery\nzone refusal, 400 with the reason otherwise (store closed, branch not found...). Money is decimal strings.\n`keshbek_held_until` (ISO 8601) only in the customer app and only while it is so: keshbek does not pay from this\nnew device until then (`POST /orders` answers 400 `new_device_hold`).",
                 "summary": "Preview an order's total (checkout)",
                 "tags": [
                     "Orders"
@@ -55370,6 +55409,9 @@
                                                 },
                                                 "meets_min_order": {
                                                     "type": "boolean"
+                                                },
+                                                "keshbek_held_until": {
+                                                    "type": "string"
                                                 }
                                             },
                                             "required": [
@@ -204067,7 +204109,7 @@
             "get": {
                 "responses": {
                     "200": {
-                        "description": "`deletion` faqat hisobni o'chirish so'rovi kutayotgan hisobda keladi (`POST /auth/telegram` dagi kabi).",
+                        "description": "`deletion` faqat hisobni o'chirish so'rovi kutayotgan hisobda keladi (`POST /auth/telegram` dagi kabi). `account_deletion` (faqat `true`) hisobni o'chirish yoqilgan va bu hisob uni so'ray oladigan bo'lsa keladi.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -204111,6 +204153,9 @@
                                                     "required": [
                                                         "state"
                                                     ]
+                                                },
+                                                "account_deletion": {
+                                                    "type": "boolean"
                                                 }
                                             },
                                             "required": [

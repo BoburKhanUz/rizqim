@@ -20,6 +20,7 @@ import { FullScreenLoader, ErrorFallback, RouteErrorBoundary, RouteFallback } fr
 import { lazyWithRetry } from './lib/lazyWithRetry';
 import { loadCategoryDetail, loadOrders, loadStoreDetail, loadStores } from './lib/customerPages';
 import { useLaunchNavigation } from './lib/launchStart';
+import './lib/cartTabs';
 import { getRoleHomePath, isCustomerRole } from './lib/roles';
 import { useTelegramBackButton } from './hooks/useTelegramBackButton';
 import { BottomNav } from './components/navigation/BottomNav';
@@ -28,6 +29,9 @@ import { getNavItems, getRootPaths } from './components/navigation/navItems';
 import { BottomDock } from './components/ui/BottomDock';
 import { Button } from '@rizqim/ui';
 import { DialogHost } from './components/ui/DialogHost';
+import { useDeletion } from './features/account-deletion/state';
+import { ShellRouting } from './features/appshell/ShellRouting';
+import { useReloads } from './features/appshell/reload';
 import { MainButtonHost } from './components/ui/MainButtonHost';
 import type { User } from './types';
 
@@ -45,6 +49,7 @@ const CustomerProfile = lazyWithRetry(() => import('./pages/CustomerProfile'));
 const Success = lazyWithRetry(() => import('./pages/Success'));
 const Complaints = lazyWithRetry(() => import('./pages/Complaints'));
 const StoreRanking = lazyWithRetry(() => import('./pages/StoreRanking'));
+const WaitingScreen = lazyWithRetry(() => import('./features/account-deletion/WaitingScreen'));
 const Notifications = lazyWithRetry(() => import('./pages/Notifications'));
 // The staff screens are the Telegram build's own (src/platform/telegram/routes.tsx): the installed app has none.
 
@@ -179,6 +184,8 @@ function AppContent() {
   useRealtimeOrders(); // order events over the socket, once signed in (a no-op without VITE_REVERB_APP_KEY)
   const rootPaths = useMemo(() => getRootPaths(user?.role), [user?.role]);
   useTelegramBackButton(rootPaths);
+  const waitsForDeletion = useDeletion((state) => state.waiting !== null);
+  const reloads = useReloads(); // the installed app's "try again"; always 0 in Telegram
 
   useEffect(() => {
     initTelegramApp();
@@ -197,6 +204,15 @@ function AppContent() {
     );
   }
 
+  // The account waits to be deleted: until when and the way back, in place of the app. The installed app's own is in its Gate
+  if (waitsForDeletion && !platform.features.signOut) {
+    return (
+      <Suspense fallback={<RouteFallback />}>
+        <WaitingScreen />
+      </Suspense>
+    );
+  }
+
   return (
     // pt-inset / px-inset: clear of the status bar, Telegram's full-screen buttons and side cut-outs (index.css)
     <div className="relative min-h-screen pb-dock pt-inset px-inset">
@@ -208,7 +224,11 @@ function AppContent() {
       {/* Automatically Prompts User for Phone Number on first login if not yet provided */}
       {platform.features.phonePrompt && <PhonePromptModal />}
 
-      <RouteErrorBoundary resetKey={location.pathname}>
+      {/* What the pages share (features/appshell): the kept scroll position; in the installed app also the system
+          back, pull to refresh and the refresh on coming back */}
+      <ShellRouting tabs={rootPaths} />
+
+      <RouteErrorBoundary key={reloads} resetKey={location.pathname}>
         <Suspense fallback={<RouteFallback />}>
           <Routes>
             <Route path="/" element={<HomeRoute />} />
@@ -255,9 +275,14 @@ function OfflineScreen() {
 
 function App() {
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
+  // Opened without a connection: there is nothing to show yet, whichever build it is
+  const [startedOffline, setStartedOffline] = useState(isOffline);
 
   useEffect(() => {
-    const handleOnline = () => setIsOffline(false);
+    const handleOnline = () => {
+      setIsOffline(false);
+      setStartedOffline(false);
+    };
     const handleOffline = () => setIsOffline(true);
 
     window.addEventListener('online', handleOnline);
@@ -269,7 +294,8 @@ function App() {
     };
   }, []);
 
-  if (isOffline) {
+  // The installed app keeps its page and says so in a line above it (features/appshell/AppFrame.tsx)
+  if (isOffline && (startedOffline || !platform.features.offlineStrip)) {
     return <OfflineScreen />;
   }
 

@@ -2097,8 +2097,9 @@ class PosStackSeeder extends Seeder
     /**
      * P6 wave 5 (P6-59): the dark kitchen of the "dark kitchen" drill (e2e/pos/test/dark_kitchen_test.dart) — its own
      * store on the `dark_kitchen` profile (brands, the ingredient stop-list): three brands in one kitchen with their
-     * channel rules (Burger Bro 15 % dearer on the aggregator, Lavash Lab 10 % dearer in the mobile app, Shirin Bar not
-     * sold in the mobile app), their dishes on three stations of one kitchen display, the ingredients "Tovuq" (closes
+     * channel rules (Burger Bro 15 % dearer on the aggregator; in the hall Lavash Lab 10 % dearer and Shirin Bar not sold;
+     * the same two rules stored for the mobile app, which sells the Telegram menu and reads neither), their dishes on
+     * three stations of one kitchen display, the ingredients "Tovuq" (closes
      * a burger and two lavash dishes of two brands) and "Pishloq" (not critical: its dishes stay on sale, marked), the
      * owner's 25 % aggregator commission, a Telegram customer, its staff with PINs, the till and the kitchen display.
      * Two aggregator orders of today are placed through the checkout action with the `aggregator` channel and
@@ -2160,8 +2161,11 @@ class PosStackSeeder extends Seeder
             $brands[$key] = Brand::create(['store_id' => $store->id, 'name' => $name, 'short_code' => $code, 'color' => $color, 'is_active' => true, 'sort_order' => count($brands)]);
         }
         BrandChannel::create(['store_id' => $store->id, 'brand_id' => $brands['burger']->id, 'channel' => 'aggregator', 'is_hidden' => false, 'price_percent' => '15']);
-        BrandChannel::create(['store_id' => $store->id, 'brand_id' => $brands['lavash']->id, 'channel' => 'mobile', 'is_hidden' => false, 'price_percent' => '10']);
-        BrandChannel::create(['store_id' => $store->id, 'brand_id' => $brands['shirin']->id, 'channel' => 'mobile', 'is_hidden' => true, 'price_percent' => null]);
+        // `mobile`: rows of before the customer app, which sells by Telegram's (OrderChannel::menuChannel); the drill shows they are not read
+        foreach (['pos_hall', 'mobile'] as $channel) {
+            BrandChannel::create(['store_id' => $store->id, 'brand_id' => $brands['lavash']->id, 'channel' => $channel, 'is_hidden' => false, 'price_percent' => '10']);
+            BrandChannel::create(['store_id' => $store->id, 'brand_id' => $brands['shirin']->id, 'channel' => $channel, 'is_hidden' => true, 'price_percent' => null]);
+        }
 
         $stations = [];
         $categories = [];
@@ -2254,6 +2258,7 @@ class PosStackSeeder extends Seeder
             'stations' => array_map(fn (KitchenStation $station) => (int) $station->id, $stations),
             'ingredients' => ['chicken' => ['id' => (int) $chicken->id, 'name' => $chicken->name], 'cheese' => ['id' => (int) $cheese->id, 'name' => $cheese->name]],
             'aggregator_orders' => $aggregator,
+            'mobile_rules' => BrandChannel::where('store_id', $store->id)->where('channel', 'mobile')->count(),
             'business_date' => now('Asia/Tashkent')->toDateString(),
         ];
     }

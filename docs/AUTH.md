@@ -216,13 +216,36 @@ odamning mobil kirishini o'z hisobiga tushirishi mumkin edi.
   Javob 401, `data.reason`: `refresh_reused`, `refresh_invalid` yoki `refresh_expired`.
 - Ilova bitta refresh so'rovini bir vaqtda faqat bir marta yuborishi kerak (single-flight), aks holda ikkinchi so'rov
   qayta ishlatish deb hisoblanadi.
-- **Javob yo'qolsa (P1-34).** Server tokenni almashtirgan, lekin javob ilovaga yetmagan bo'lsa (tarmoq uzilishi), ilova
-  o'sha sarflangan token bilan qayta so'raydi. Agar u 30 soniya ichida (`auth.tokens.refresh_grace_seconds`, ko'pi bilan
-  60) kelsa, o'sha qurilmadan bo'lsa va yo'qolgan juftlik hali ishlatilmagan bo'lsa — oila bekor qilinmaydi: yo'qolgan
-  juftlik o'chiriladi va yangisi beriladi. Bu bitta token uchun **bir marta**. Kechroq kelsa, yangi juftlik allaqachon
-  ishlatilgan bo'lsa yoki boshqa qurilmadan kelsa — oldingidek qayta ishlatish (`refresh_reused`), butun oila yopiladi.
-  Agar bu imkonni tokenni o'g'irlagan kishi ishlatsa, haqiqiy ilova keyingi refresh'da yopilgan tokenni yuboradi va oila
-  baribir yopiladi.
+- **Javob yo'qolsa.** Server tokenni almashtirgan, lekin javob ilovaga yetmagan bo'lsa (tarmoq uzilishi), ilova o'sha
+  sarflangan token bilan qayta so'raydi. Server buni kechirsa, oila bekor qilinmaydi: yetib bormagan juftlik o'chiriladi
+  va yangisi beriladi. Qachon kechirishi ilovaga bog'liq:
+  - **Telefon ilovalari** (`customer_mobile`, `courier`, `partner_mobile`): javob yetganini vaqt emas, **ishlatilgani**
+    ko'rsatadi. Yangi juftlikning refresh tokeni ham, access tokeni ham **biror marta ishlatilmagan** bo'lsa, eski token
+    sarflangandan keyin 3 kun ichida (`AUTH_REFRESH_REPEAT_DAYS`; `0` — quyidagi 30 soniyalik qoida), ko'pi bilan 10 marta
+    (`auth.tokens.refresh_repeat_max`) qayta so'rashi mumkin. Muddat token sarflangan paytdan sanaladi, takror uni
+    uzaytirmaydi; eski token yoki yangi juftlikning o'z muddati tugagan bo'lsa ham rad etiladi. Yangi juftlikdan biror
+    narsa ishlatilgan bo'lsa, eski token darhol (30 soniya ichida ham) qayta ishlatish hisoblanadi.
+  - **Qolganlari** (veb-panel): 30 soniya ichida (`auth.tokens.refresh_grace_seconds`, ko'pi bilan 60) va **bir marta**,
+    yangi refresh token hali ishlatilmagan bo'lsa.
+  - Boshqa qurilmadan, muddatidan yoki sonidan ortiq kelsa — oldingidek `refresh_reused`, butun oila yopiladi.
+- **Access token ishlatilgani qanday bilinadi.** `personal_access_tokens.last_used_at`: token bilan kirgan birinchi so'rov
+  uni darhol yozadi — javob 200, 403, 422 yoki 429 bo'lishidan qat'i nazar, web socket ruxsati ham
+  (`SANCTUM_LAST_USED_AT_THROTTLE_MINUTES` faqat keyingi yozuvlarni siyraklashtiradi). So'rovlarga hech narsa qo'shilmagan.
+  Qatori yo'q token «ishlatilgan» hisoblanadi; `auth:prune-tokens` shuning uchun hech ishlatilmagan access token qatorini
+  uning refresh tokeni tirik turguncha saqlaydi (muddati o'tgan, u bilan kirib bo'lmaydi), Mini App'ga kirish ham qurilma
+  tokenlariga tegmaydi (`GenerateAuthTokenAction`). `sanctum.last_used_at`
+  o'chirilsa, telefon ilovalari uchun ham 30 soniyalik qoida ishlaydi.
+- **O'g'irlangan nusxa.** Telefon yangi juftlikni ishlatgan bo'lsa, eski tokenning nusxasi oilani yopadi. Nusxa telefondan
+  oldin ishlatilsa, o'g'ri juftlik oladi, lekin telefonning keyingi refresh'i yopilgan tokenni yuboradi va oila baribir
+  yopiladi; telefon javobni olmagan bo'lsa, uning o'z takrori ham shunday qiladi (o'g'ri juftlikni ishlatgan).
+- Bir tokenning ikkita takrori bir vaqtda kelsa, navbat bilan bajariladi va oxirida bitta yaroqli juftlik qoladi. Chiqish,
+  qurilmani o'chirish, bloklash yoki yordam xizmati sessiyalarni yopishi bilan bir vaqtda kelsa, ular ustun: takror yo'l
+  beradi, uning juftligi ham yopiladi. Kerakli qator 2,5 soniyadan uzoq band bo'lsa — 503 `server_busy`, hech narsa
+  sarflanmaydi, ilova qayta so'raydi. Muddat vaqt bilan o'lchanadi (`auth.tokens.refresh_lock_wait_ms`): bazada
+  `lock_timeout` qo'yilgan bo'lsa ham ko'paymaydi; urinishlar orasi uzayib boradi (jami 10-15 ta), chunki har biri
+  PostgreSQL jurnaliga bitta ERROR yozadi.
+- **Sessiyani yopadigan har qanday kod** refresh tokenlarni `TokenService::revokeRefreshTokens()` orqali bekor qiladi va
+  access tokenlarni undan keyin o'chiradi: bitta oddiy `UPDATE` shu paytda ketayotgan yangilash qo'shgan tokenni ko'rmaydi.
 - Shu qurilmada qaytadan kirilsa (yangi oila boshlansa), qurilmaning eski oilalari bekor qilinadi: eski refresh token va
   access token ishlamay qoladi.
 - `POST /auth/logout` — joriy sessiya (qurilma bo'lsa, uning refresh tokenlari ham). `POST /auth/logout-all` — barcha
@@ -515,6 +538,7 @@ yozgan formatda: P4-33 dan oldin 2FA o'rnatgan a'zolar qayta o'rnatmaydi (`App\M
 | `SANCTUM_TOKEN_EXPIRATION` | 43200 | Mini App tokeni, daqiqa |
 | `AUTH_ACCESS_TOKEN_TTL` | 15 | qurilma bilan kirgan ilovaning access tokeni, daqiqa |
 | `AUTH_REFRESH_TOKEN_TTL_DAYS` | 30 | refresh token, kun |
+| `AUTH_REFRESH_REPEAT_DAYS` | 3 | telefon ilovalari: javobi yo'qolgan refresh'ni eski token bilan necha kun ichida qaytarish mumkin (2-bo'lim; 0 — hamma uchun 30 soniya) |
 | `AUTH_DEVICE_TOKEN_TTL_DAYS` | 365 | terminal tokeni, kun (0 — o'chirilguncha) |
 | `AUTH_STAFF_SESSION_TTL` | 720 | xodim PIN sessiyasi, daqiqa |
 | `AUTH_PAIRING_CODE_TTL` | 10 | ulash kodi, daqiqa |

@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data63.dart';
+import 'data64.dart';
 
 part 'post_v1_owner_branches_branch_packaging_rules_response.g.dart';
 
@@ -22,7 +22,7 @@ class PostV1OwnerBranchesBranchPackagingRulesResponse {
 
   final bool success;
   final String message;
-  final Data63 data;
+  final Data64 data;
 
   Map<String, Object?> toJson() =>
       _$PostV1OwnerBranchesBranchPackagingRulesResponseToJson(this);

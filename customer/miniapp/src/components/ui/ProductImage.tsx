@@ -2,19 +2,52 @@ import { useState } from 'react';
 import { UtensilsCrossed } from 'lucide-react';
 import { realImageUrl } from '../../lib/image';
 import { cx } from '@rizqim/ui';
+import type { ImageThumbs } from '../../types';
 
 interface ProductImageProps {
   src: string | null | undefined;
+  // The server's small variants of it (image_thumb_urls), when they are made
+  thumbs?: ImageThumbs | null;
+  // How wide the picture is shown ("80px"): with it the browser takes the smallest variant that is sharp enough
+  sizes?: string;
   // Size and shape, e.g. "size-20 rounded-control"
   className?: string;
 }
 
-// A dish photo, or a neutral placeholder (an icon on the inset colour) when it has none or it does not load.
-export function ProductImage({ src, className }: ProductImageProps) {
+// The widths the server makes (backend/config/menu.php, thumbnails.sizes)
+const THUMB_WIDTHS = { sm: 160, md: 480 } as const;
+
+function srcSetOf(thumbs: ImageThumbs | null | undefined): string | undefined {
+  const variants = (['sm', 'md'] as const).flatMap((size) => (thumbs?.[size] ? [`${thumbs[size]} ${THUMB_WIDTHS[size]}w`] : []));
+  return variants.length > 0 ? variants.join(', ') : undefined;
+}
+
+// A dish photo, or a neutral placeholder (an icon on the inset colour) when it has none or it does not load. While it
+// loads its place pulses quietly. A small variant that does not load gives way to the photo itself.
+export function ProductImage({ src, thumbs, sizes, className }: ProductImageProps) {
   const url = realImageUrl(src);
+  const srcSet = srcSetOf(thumbs);
+  // What failed and what arrived is told by the address: a card that gets another dish starts anew
+  const [failedSet, setFailedSet] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState<string | null>(null);
   if (url && failed !== url) {
-    return <img src={url} alt="" loading="lazy" onError={() => setFailed(url)} className={cx('shrink-0 bg-surface-2 object-cover', className)} />;
+    const small = srcSet !== undefined && failedSet !== srcSet;
+    return (
+      <img
+        // A new element for the photo itself: the browser would not try again on the one that failed
+        key={small ? 'small' : 'full'}
+        src={url}
+        srcSet={small ? srcSet : undefined}
+        sizes={small ? sizes : undefined}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        onLoad={() => setLoaded(url)}
+        onError={() => (small ? setFailedSet(srcSet) : setFailed(url))}
+        className={cx('shrink-0 bg-surface-2 object-cover', loaded !== url && 'motion-safe:animate-pulse', className)}
+      />
+    );
   }
   return (
     <span aria-hidden="true" data-testid="product-image-placeholder" className={cx('flex shrink-0 items-center justify-center bg-surface-2 text-fg-subtle', className)}>

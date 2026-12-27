@@ -130,9 +130,15 @@ final class PaymentProviderSwitch
 
     /**
      * Where the customer lands after paying an order: the Mini App (the old store panel /admin is gone), else the site.
+     * Phase 9, C0-S2: an order placed in the customer app goes back to the app, through its link host (infra/links:
+     * the app opens on /p/<order uuid>, a browser shows the way back).
      */
-    public static function orderReturnUrl(): string
+    public static function orderReturnUrl(?\App\Models\Order $order = null): string
     {
+        if ($order?->channel === \App\Enums\OrderChannel::MOBILE) {
+            return rtrim((string) config('services.links.url'), '/') . '/p/' . $order->uuid;
+        }
+
         $miniApp = trim((string) config('services.telegram.webapp_url'));
 
         return $miniApp !== '' ? $miniApp : url('/');

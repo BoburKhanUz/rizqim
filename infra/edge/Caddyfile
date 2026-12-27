@@ -14,7 +14,7 @@
 #   business.<domen>  partner-web:3000     hamkor paneli
 #   admin.<domen>     platform-admin:3000  boshqaruv markazi (IP ro'yxati bilan cheklash mumkin)
 #   pos.<domen>       pos-site:80          POS ilovalarini yuklab olish
-#   links.<domen>     infra/edge/links     vaqtincha sahifa (deep link'lar ishlab chiqilgunicha)
+#   links.<domen>     links:8080           mijoz ilovasining havolalari; xizmat o'chiq bo'lsa (odatda) infra/edge/links sahifasi
 # Admin API (/api/v1/admin/*) api.<domen> va app.<domen> da YOPIQ (404): unga faqat boshqaruv markazi (platform-admin)
 # compose tarmog'ida http://backend/api orqali boradi, ya'ni faqat admin.<domen> (va uning IP ro'yxati) orqali.
 # Haqiqiy mijoz IP'si: Caddy tashqaridan kelgan X-Forwarded-* ga ISHONMAYDI (trusted_proxies yo'q), ularni o'zi yozadi:
@@ -286,17 +286,42 @@ pos.{$EDGE_DOMAIN} {
 }
 
 # ---------------------------------------------------------------------------------------------------------------------
-# links.rizqim.uz: vaqtincha sahifa (asosiy saytga yo'naltiradi). Mobil ilovalar chiqqanda /.well-known/assetlinks.json va
-# apple-app-site-association shu yerga qo'shiladi (infra/edge/links/)
+# links.rizqim.uz: mijoz ilovasining havolalari (infra/links): /.well-known/assetlinks.json va to'lovdan qaytish sahifasi
+# /p/<buyurtma uuid>. Xizmat compose'da ODATDA O'CHIQ (`links` profili): u yo'q paytda odam vaqtincha sahifani
+# (infra/edge/links/), Android esa 503 ni oladi: HTML sahifa assetlinks.json o'rnida hech qachon 200 bilan chiqmaydi.
 
 links.{$EDGE_DOMAIN} {
 	import common
 	import profile_{$EDGE_PROFILE:production}
+	# Yo'lda buyurtma uuid'i bor: so'rov jurnali yozilmaydi (infra/links/nginx.conf da ham shunday)
+	log_skip
 
 	handle {
-		root * /etc/caddy/links
-		try_files {path} /index.html
-		file_server
+		request_body {
+			max_size 65536
+		}
+		# `upstream` qismi emas: u ulanishni 60 soniya kutadi, bu yerda esa vaqtincha sahifa darhol chiqishi kerak
+		reverse_proxy links:8080 {
+			header_up X-Request-Id {http.request.uuid}
+			transport http {
+				dial_timeout 2s
+				response_header_timeout 10s
+			}
+		}
+	}
+
+	handle_errors {
+		@machine path /.well-known/* /healthz
+		handle @machine {
+			respond "Not available" 503
+		}
+		handle {
+			root * /etc/caddy/links
+			rewrite * /index.html
+			file_server {
+				status 200
+			}
+		}
 	}
 }
 

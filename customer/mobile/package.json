@@ -1,0 +1,26 @@
+{
+  "name": "rizqim-customer-app",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "The Android shell of the customer app: customer/miniapp built with --mode app, wrapped by Capacitor",
+  "scripts": {
+    "build": "./scripts/build.sh release",
+    "build:demo": "./scripts/build.sh demo",
+    "test": "./scripts/check.sh"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.2.1",
+    "@capacitor/app": "9.0.3",
+    "@capacitor/browser": "9.0.3",
+    "@capacitor/core": "9.2.1",
+    "@capacitor/push-notifications": "9.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.1",
+    "typescript": "6.0.2"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

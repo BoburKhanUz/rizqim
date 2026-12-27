@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { ChevronDown, ChevronUp, CreditCard, MapPin, MessageSquare, PackageOpen, Star, TriangleAlert, Wallet, X } from 'lucide-react';
 import { NO_ORDERS, ORDERS_KEY, useOrderHistory, useOrders } from '../hooks/useOrders';
+import { useOffline } from '../platform/hooks';
 import { useLanguageStore } from '../store/languageStore';
 import { useAuthStore } from '../store/authStore';
 import { CustomerCancelDialog } from '../components/CancelDialogs';
@@ -18,6 +19,7 @@ import api from '../services/api';
 import { getApiErrorMessage, logApiError } from '../lib/apiError';
 import { toAmount } from '../lib/money';
 import { formatLineQuantity } from '../lib/quantity';
+import { AddressText } from '../features/address/AddressText';
 import { formatDateTime, formatMoney, formatOrderCode } from '../lib/format';
 import { formatPickupTime } from '../lib/pickupTime';
 import { getPaymentMethodLabel } from '../lib/paymentMethod';
@@ -61,7 +63,7 @@ function OrdersSkeleton() {
 const chipClasses = (tone: 'neutral' | 'danger' | 'brand') =>
   cx(
     'inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-card px-4 text-body font-bold',
-    'transition-transform motion-safe:active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
+    'transition-transform motion-safe:active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-50',
     tone === 'neutral' && 'bg-surface-2 text-fg',
     tone === 'danger' && 'bg-danger-soft text-danger-soft-fg',
     tone === 'brand' && 'bg-brand-soft text-brand-soft-fg',
@@ -73,6 +75,7 @@ export default function Orders() {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const [expandedOrderId, setExpandedOrderId] = useState<number | null>(null);
   const panelIdPrefix = useId();
+  const { offline } = useOffline(); // the installed app keeps this page without a connection: nothing can be sent then
 
   // The open orders (polled / pushed) and, below them, the finished ones a page at a time
   const { data: active, isLoading: isLoadingActive, error, refetch: refetchActive, isRefetching: isRefetchingActive } = useOrders();
@@ -229,7 +232,7 @@ export default function Orders() {
         {isAwaitingOnlinePayment(order) && (
           <div className="mt-3 flex flex-col gap-2 rounded-control bg-warning-soft p-3 text-warning-soft-fg" data-testid="order-awaiting-payment">
             <p className="text-footnote font-medium">{t('orderAwaitingPaymentShort')}</p>
-            <Button icon={CreditCard} fullWidth loading={payingUuid === order.uuid} disabled={payingUuid !== null && payingUuid !== order.uuid} onClick={() => void handlePay(order)}>
+            <Button icon={CreditCard} fullWidth loading={payingUuid === order.uuid} disabled={offline || (payingUuid !== null && payingUuid !== order.uuid)} onClick={() => void handlePay(order)}>
               {payingUuid === order.uuid ? t('orderPayOpening') : `${t('orderPay')} · ${formatMoney(order.total_price, language)}`}
             </Button>
           </div>
@@ -295,7 +298,7 @@ export default function Orders() {
                 <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-brand" />
                 <div className="min-w-0">
                   <span className="block text-caption text-fg-muted">{t('deliveryAddress')}</span>
-                  <span className="select-text break-words text-body text-fg">{order.address}</span>
+                  <span className="select-text break-words text-body text-fg"><AddressText>{order.address}</AddressText></span>
                 </div>
               </div>
             )}
@@ -344,14 +347,14 @@ export default function Orders() {
               </Link>
 
               {isCancellableByCustomer(order) && (
-                <button type="button" onClick={() => openCancelDialog(order)} className={chipClasses('danger')}>
+                <button type="button" disabled={offline} onClick={() => openCancelDialog(order)} className={chipClasses('danger')}>
                   <X aria-hidden="true" className="size-4" />
                   {t('orderCancel')}
                 </button>
               )}
 
               {order.status === 'delivered' && (
-                <button type="button" onClick={() => handleOpenRatingModal(order.id, order.store_id)} className={chipClasses('brand')}>
+                <button type="button" disabled={offline} onClick={() => handleOpenRatingModal(order.id, order.store_id)} className={chipClasses('brand')}>
                   <Star aria-hidden="true" className="size-4" />
                   {t('orderRate')}
                 </button>
@@ -444,7 +447,7 @@ export default function Orders() {
         }}
         title={t('rateTitle')}
         footer={
-          <Button onClick={handleSubmitRating} loading={isSubmittingRating}>
+          <Button onClick={handleSubmitRating} loading={isSubmittingRating} disabled={offline}>
             {isSubmittingRating ? t('rateSending') : t('rateSend')}
           </Button>
         }

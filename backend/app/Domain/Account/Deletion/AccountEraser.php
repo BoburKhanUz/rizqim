@@ -8,9 +8,11 @@ use App\Enums\OrderChannel;
 use App\Enums\OrderStatus;
 use App\Models\KeshbekTransfer;
 use App\Models\OrderRefundRequest;
+use App\Models\RefreshToken;
 use App\Models\StoreRating;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
+use App\Services\Auth\TokenService;
 use App\Support\Money;
 use App\Support\Tenancy\TenantRls;
 use Illuminate\Database\QueryException;
@@ -177,6 +179,9 @@ final class AccountEraser
         if ($userIds === []) {
             return 0;
         }
+
+        // Revoked first: a refresh of such a token in progress would add a pair the two DELETEs do not see
+        TokenService::revokeRefreshTokens(RefreshToken::whereIn('user_id', $userIds));
 
         return (int) DB::table('personal_access_tokens')->where('tokenable_type', (new User())->getMorphClass())->whereIn('tokenable_id', $userIds)->delete()
             + (int) DB::table('refresh_tokens')->whereIn('user_id', $userIds)->delete();
@@ -370,6 +375,7 @@ final class AccountEraser
         return $balance;
     }
 
+    /** The account's row is locked (eraseLocked): a refresh gives way to it, so none adds a pair meanwhile */
     private function endSessions(int $userId, User $user): void
     {
         DB::table('personal_access_tokens')->where('tokenable_type', $user->getMorphClass())->where('tokenable_id', $userId)->delete();

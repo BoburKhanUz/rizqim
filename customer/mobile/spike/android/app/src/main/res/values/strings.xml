@@ -1,9 +1,0 @@
-<?xml version='1.0' encoding='utf-8'?>
-<resources>
-    <string name="app_name">Rizqim sinov</string>
-    <string name="title_activity_main">Rizqim sinov</string>
-    <string name="package_name">uz.rizqim.customer.spike</string>
-    <string name="custom_url_scheme">uz.rizqim.customer.spike</string>
-    <string name="pay_scheme">rizqim</string>
-    <string name="default_notification_channel_id">orders</string>
-</resources>

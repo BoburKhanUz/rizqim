@@ -61,6 +61,15 @@ async function open() {
   await flush();
 }
 
+it('an address is read aloud whole: two of the same name can be told apart', async () => {
+  const address = { title: 'Uy', lat: 41.28, lng: 69.2 };
+  useAddressStore.setState({ addresses: [{ ...address, id: 1, address: 'Chilonzor 9', is_default: true }, { ...address, id: 2, address: 'Yunusobod 4', is_default: false }], selectedAddressId: 1 });
+  await open();
+  // The words on it are its name (WCAG 2.5.3); which one is chosen is said by its state
+  expect(screen.getByRole('button', { name: 'Uy Chilonzor 9' })).toBePressed();
+  expect(screen.getByRole('button', { name: 'Uy Yunusobod 4' })).not.toBePressed();
+});
+
 async function addByLocation() {
   fireEvent.click(screen.getByRole('button', { name: 'Yangi manzil' }));
   fireEvent.change(screen.getByRole('textbox', { name: 'Sarlavha (masalan: Uyim, Ofis)' }), { target: { value: 'Uyi' } });
@@ -71,7 +80,7 @@ async function addByLocation() {
 }
 
 const saved = () => useAddressStore.getState().addresses[0];
-const cardText = () => screen.getByRole('button', { name: /: Uyi$/ }).textContent ?? '';
+const cardText = () => screen.getByRole('button', { name: /^Uyi / }).textContent ?? '';
 
 describe('CustomerProfile: the district of a pinned address', () => {
   it('leaves the district empty when the pin is in a district that is not active', async () => {

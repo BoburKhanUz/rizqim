@@ -177,7 +177,7 @@ qilgan bo'lmasin) qurilma tanish emas. Demak "tanish"ning yagona ma'nosi: **o'sh
 | H2e | Bir nechta nomzod → 409 `account_selection_required`: ro'yxatda har hisob uchun faqat ochilgan oy va yil; tanlangani H2b–H2d dan o'tadi | Bugungi doimiy 409 o'rniga |
 | H3 | **Telegram orqali tasdiq**: pastda | — |
 | H4 | Yangi qurilma "Meniki" bilan kirgach: hisobning Telegram'iga (bo'lsa) va boshqa ilova qurilmalariga xabar: "Hisobingizga yangi qurilmadan kirildi" va **"Bu men emas"**. "Bu men emas": hisobning **hamma ilova sessiyalari yopiladi va hamma qurilma "tanish" ro'yxatidan chiqadi** — hamma (egasi ham) qayta SMS bilan kiradi va H2c/H2d dan o'tadi. **Qulf yo'q**. Ilovada xabarni faqat **o'zi shu xabardan oldin kirgan** qurilma ko'radi va javob beradi (xabar bilan yoki undan keyin kirgan qurilma — 404); o'z kirishi haqidagi xabar hali javobsiz qurilma boshqasi uchun **"Bu men"** deya olmaydi (404), "Bu men emas" deya oladi; egasi botda tasdiqlagan kirish (H3) shu qurilma uchun tasdiqlangan hisoblanadi (faqat o'sha qurilma, faqat o'sha kirish), faqat SMS bilan kirgan qurilma esa yo'q; Telegram tugmasi va Mini App sessiyasi har doim. Botdagi **"Bu men emas" ilovadagi "Bu men" dan keyin ham ishlaydi** (bir marta); teskarisi yo'q: "Bu men emas" hech qachon "Bu men" ga aylanmaydi | Tekshiruv 2/2: qulf Telegram'siz hisobda egani ham chiqarib qo'yardi |
-| H5 | **Isbot faqat raqamga egalik isbotlanganda yangilanadi**: muvaffaqiyatli SMS kod (kirish yoki ilova ichida qayta tasdiqlash) yoki o'z kontaktini ulashish. Token yangilanishi isbotni **yangilamaydi**. Telegram'siz hisobning isboti **180 kundan** eski bo'lsa: u nomzod emas, isbot undan olinadi, kirgan odam yangi bo'sh hisob oladi; eski hisob o'chmaydi (qo'llab-quvvatlash). Shuning uchun ilova isbot 150 kunlik bo'lganda "Raqamingizni tasdiqlang" ni taklif qiladi va 180-kuni majburiy qiladi (mavjud `POST /phone/send-code`, `/phone/verify-code`, o'sha raqam). Qo'shimcha: yangi qurilmada **birinchi 24 soat keshbek bilan to'lab bo'lmaydi** (`new_device_hold`, C0-S2) | Tekshiruv 2/2: isbot faollikni emas, raqamga egalikni o'lchasin |
+| H5 | **Isbot faqat raqamga egalik isbotlanganda yangilanadi**: muvaffaqiyatli SMS kod (kirish yoki ilova ichida qayta tasdiqlash) yoki o'z kontaktini ulashish. Token yangilanishi isbotni **yangilamaydi**. Telegram'siz hisobning isboti **180 kundan** eski bo'lsa: u nomzod emas, isbot undan olinadi, kirgan odam yangi bo'sh hisob oladi; eski hisob o'chmaydi (qo'llab-quvvatlash). Shuning uchun ilova isbot 150 kunlik bo'lganda "Raqamingizni tasdiqlang" ni taklif qiladi va 180-kuni majburiy qiladi (mavjud `POST /phone/send-code`, `/phone/verify-code`, o'sha raqam). Qo'shimcha: yangi qurilmada **birinchi 24 soat keshbek bilan to'lab bo'lmaydi** (`new_device_hold`, C0-S2). Istisno (C0-S2 tekshiruvi, m4): hisob shu qurilmada ochilgan yoki egasi shu kirishni Telegram'da tasdiqlagan bo'lsa kutish yo'q (`device_account_links.vouched`); faqat SMS kod bilan kirgan (o'g'irlangan raqam ham) kutadi. Kutish doim tugaydi; `POST /orders/preview` muddatini aytadi (`keshbek_held_until`) | Tekshiruv 2/2: isbot faollikni emas, raqamga egalikni o'lchasin |
 | H6 | Mini App'dan ilovaga uzatish: **1-versiyaga kirmaydi** (15-bo'lim) | — |
 | H9 | **"Meniki emas" / "Telegram'ga kira olmayman" qaytariladigan**: isbot kimdan kimga o'tgani yoziladi (`phone_proof_handovers`). **30 kun** ichida isbotini yo'qotgan hisob **o'z sessiyasidan** (Telegram'li — Mini App; Telegram'siz — saqlanib qolgan ilova sessiyasi) shu raqamni SMS bilan tasdiqlasa isbotini qaytarib oladi — yangi hisobda nima bo'lishidan qat'i nazar, **birlashtirishsiz**. Yangi hisob ma'lumoti, sessiyasi va o'z isbotini saqlaydi, unga push boradi (`data.type = phone_proof_shared`); keyingi kirishda ikkala hisob H2e ro'yxatida chiqadi. Boshqa hech bir hisob bu yo'ldan foydalana olmaydi. **Chegara**: bitta oldingi hisob (va undan isbot olgan hisoblar zanjiri) uchun 30 kunda ko'pi bilan **3 ta** yangi hisob (`new_account.per_30_days`); undan keyin 429 `new_account_limit`, matnda necha kundan keyin mumkinligi aytiladi — "Bu mening hisobim" javobi va qo'llab-quvvatlash ochiq qoladi, H5 ning 180 kunlik qoidasi o'zgarmaydi (eskirgan isbot savolsiz olinadi), ya'ni raqamning haqiqiy yangi egasi butunlay to'silmaydi. Yangi hisob ochilganda zanjirdagi oldingi **bo'sh** (buyurtma, manzil, balans yo'q) va Telegram'siz hisoblarning isboti olinadi: bo'sh hisoblar to'planmaydi | Tekshiruv 6/M2, 7/n4: bitta SMS kod, sessiyasiz, hisobni raqamidan butunlay uzib qo'ymasin |
 | H8, M | Hisoblarni birlashtirish: 1-versiyada yo'q; ikkala hisobda ma'lumot bo'lsa 409 va qo'llab-quvvatlash | Alohida xavfsizlik tekshiruvi bilan, keyin |
@@ -307,8 +307,8 @@ xavfsizlik, firibgarlikning oldini olish yoki qonun talabi uchun saqlanadigan ma
   bog'lanish.
 - Qoladi (ismsiz): buyurtmalar, to'lovlar, fiskal cheklar, keshbek daftari, harakatlar jurnali; baho va sharhlar
   "O'chirilgan foydalanuvchi" nomi bilan (bor, ONLINE_SAVDO 5-band). `users` qatori qoladi (`User.php:323-339`).
-- **[Y]** Buyurtma ichidagi manzil, koordinata va telefon nusxasi muddati (taklif: yakundan 90 kun keyin tozalash);
-  shikoyat matni; siyosatga "nima qoladi" bandi.
+- Buyurtma ichidagi yetkazish manzili, koordinata va izoh hisob bilan **birga** o'chadi (`AccountEraser::stripOrders`; 90 kunlik
+  alohida muddat kerak bo'lmadi), buyurtmada ism va raqam nusxasi yo'q (`users` qatoridan o'qiladi). **[Y]** shikoyat matni; siyosatga "nima qoladi" bandi.
 - **Veb-havola**: `https://rizqim.uz/hisobni-ochirish` — statik sahifa: ilovada va Mini App'da qadamlar, ikkalasiga ham
   kira olmaydiganlar uchun qo'llab-quvvatlash manzili. Vebda shakl va yo'l **yo'q** (vebda shaxsni tekshirib
   bo'lmaydi). Play shu ko'rinishdagi sahifani qabul qilishi **[F]**; rad etilsa, SMS kodli veb-shakl C2-R da qo'shiladi.
@@ -430,7 +430,10 @@ kodni oladi. Serverda bitta teshik bor **[T]**:
 - **Tuzatish**: `idempotency_keys.resource_id`; `markApplied` buyurtma tranzaksiyasi ichida buyurtma id'sini yozadi;
   `GET /checkout/attempts/{key}` shu kalit bilan joylangan buyurtmani qaytaradi. Mijoz kodi (ikkala mezbonda): 409
   "bajarilmoqda" yoki ilova qayta ochilganda avval `attempts/{key}` ni so'raydi; `placed` → buyurtma ekrani; 404 →
-  "Buyurtma yuborilmadi", savat joyida; `in_progress` → kutadi, yangi kalit bilan yubormaydi.
+  "Buyurtma yuborilmadi", savat joyida; `in_progress` → kutadi, yangi kalit bilan yubormaydi. 404 `not_found` va'da: u
+  kalit shundan keyin o'lik (kech kelgan so'rov 409 `attempt_abandoned` oladi), keyingi bosish doim yangi kalit bilan ketadi.
+  Va'da berib bo'lmaydigan hollar (buyurtma bor, lekin bu odamda topilmaydi; kuniga 50 tadan ortiq o'lik kalit; avvalgi
+  relizning noaniq qatori) 404 olmaydi: API.md, 5-bo'lim.
 - `mobile` kanalida kalit (UUID) va `expected_total` **majburiy** (mijoz kodi ularni allaqachon yuboradi; bu faqat
   himoya). Mini App so'rovi o'zgarmaydi.
 - Ochiq urinish ilovada WebView `localStorage` da emas, native saqlashda turadi (3.2, token bilan birga).
@@ -559,7 +562,7 @@ Profil (`components/navigation/navItems.ts:26-31`).
 | Ruxsatlar | Telegram o'zi so'raydi (joylashuv) | Ilova birinchi ochilishda hech narsa so'ramasligi kerak | **Joylashuv**: faqat "Mening joylashuvim" bosilganda; oldin bir qator sabab ("Manzilni tezroq topish uchun"); rad etilsa — xaritada qo'lda nuqta va qidiruv ishlayveradi, "doim rad" bo'lsa sozlamaga havola. **Bildirishnoma**: birinchi buyurtmadan keyin, sabab bilan ("Buyurtma holati haqida xabar beramiz"); rad etilsa — ilova ichida holat, profil ichida "Yoqish" qatori. Boshqa ruxsat yo'q | I | Birlik testi: ruxsat so'rovi faqat shu ikki nuqtada chaqiriladi; [TEL] rad etish yo'llari |
 | Til | Telegram tili (`languageStore.ts:974`), profilda almashtirish | Birinchi ochilishda tizim tili ru yoki en bo'lishi mumkin | Tizim tili (uz, ru, en; boshqasi → uz), kirish ekranida til tugmasi; tanlov saqlanadi | I | Birlik testi |
 | Qulaylik (TalkBack) | `aria-label` lar bor (masalan `BottomNav.tsx:16` — o'zbekcha qotirilgan matn) | Ekran o'quvchi bilan yorliqlar boshqa tilda o'qiladi; `user-select: none` (`index.css:72-76`) zararsiz | Qotirilgan `aria-label` lar tarjima kalitlariga; rasmli tugmalarda yorliq; fokus tartibi oynalarda; kontrast mavjud tokenlardan | I+T | Playwright + axe (mijoz sahifalari, jiddiy xato 0); [TEL] TalkBack bilan buyurtma berish |
-| Bildirishnomadan ochish | yo'q (Telegram xabari botda) | Push bosilganda kerakli ekran ochilishi kerak, ilova yopiq bo'lsa ham | `data.order_uuid` → `/orders` (o'sha buyurtma ochiq holda); kirilmagan bo'lsa avval kirish, keyin o'sha joy; noma'lum tur → bosh sahifa | I | Birlik testi: yuk → yo'l; [TEL] yopiq, fondagi, ochiq ilova |
+| Bildirishnomadan ochish | yo'q (Telegram xabari botda) | Push bosilganda kerakli ekran ochilishi kerak, ilova yopiq bo'lsa ham | `data.order_uuid` → `/orders` (o'sha buyurtma ochiq holda); kirilmagan bo'lsa avval kirish, keyin o'sha joy; noma'lum tur → hech narsa ochilmaydi (PUSH.md 5) | I | Birlik testi: yuk → yo'l; [TEL] yopiq, fondagi, ochiq ilova |
 
 **B. Ekranlar.**
 
@@ -689,6 +692,7 @@ jadvallar platforma darajasida (do'konsiz): `TenantRlsInventoryTest` da "tenant 
 | `erased_account_markers` (C0-S3) | bor **[T]**: `phone_hmac` char(64) unikal, `debt`, `debt_user_id`, `cash_ban_until`, `promo_ids`, `applied_user_id`, `applied_at`, `expires_at`. **Qo'shiladi (tekshiruv 5)**: `telegram_hmac` char(64) bo'sh, unikal; `phone_hmac` bo'sh bo'lishi mumkin (kamida bittasi to'ldirilgan) | naqd taqiqi: o'z muddati; qarz va promo: 12 oy (taklif) **[Y]** |
 | Keshbek daftari (C0-S3) | `forfeit`, `debt_carried` yozuv turlari | doimiy |
 | `idempotency_keys` (C0-S2) | `resource_id` bigint, bo'sh (3.3) | kalit bilan (24 soat) |
+| `device_account_links` (C0-S2) | `vouched` boolean, standart `false`: hisob shu qurilmada ochilgan yoki egasi tasdiqlagan (H5) | bog'lanish bilan |
 | `devices` (`PushContent` qadami) | `locale` | qurilma bilan |
 
 `phone_login_locked_at` (oldingi reja) va `addresses.client_ref` — **bekor**.
@@ -764,7 +768,7 @@ So'rash `ACCOUNT_DELETION_ENABLED` ortida: o'chiq bo'lsa `POST /me/deletion` va 
 | 7 | `POST /me/phone-change` — `auth:sanctum, not-staff-session, throttle:otp-send` | `{new_phone}` | 200 `{change_token, method: "old_phone"\|"telegram", match_code?: "47", expires_in: 900}`; `old_phone`: eski raqamga SMS (javobdan keyin); `telegram`: botga son tanlash xabari | 403 `not_app_session` (sessiya `customer_mobile` qurilmasiniki emas); 422 `same_phone`; 409 `deletion_pending` (C0-I1 dan keyin) |
 | 8 | `POST /me/phone-change/prove` — o'sha himoya, `throttle:otp-verify` | `{change_token, code?}` (`old_phone` da `code` majburiy) | 200 `{state: "pending"}` (bot kutilmoqda) yoki 200 `{state: "proved"}` — shu paytda yangi raqamga SMS ketadi | 422 `code_invalid`; 410 `change_denied`; 410 `change_expired` |
 | 9 | `POST /me/phone-change/finish` — o'sha himoya, `throttle:otp-verify` | `{change_token, code}` (yangi raqam kodi) | 200 `{user}`; raqam va isbot (`sms`, hozir) yangilandi, boshqa ilova sessiyalari yopildi | 409 `not_proved`; 422 `code_invalid`; 409 `phone_taken` (yangi raqam boshqa mijozda isbotli; faqat shu bosqichda aytiladi); 410 `change_expired` |
-| 10 | `GET /checkout/attempts/{key}` — `auth:sanctum, not-staff-session, throttle:60,1` | — | 6.2 (C0-S2 gacha 501) | — |
+| 10 | `GET /checkout/attempts/{key}` — `auth:sanctum, not-staff-session, throttle:checkout-attempts` (60/daqiqa, o'z hisoblagichi); sozlamaga bog'liq emas (Mini App ham so'raydi) | — | 6.2 | — |
 | — | `GET/POST /me/deletion*` | — | C0-S3 ning o'z yo'l fayli (`app/Domain/Account/Deletion/Http/routes.php`, bor **[T]**); `api_customer.php` ga C0-I1 ulaydi. Shakllar: `POST /me/deletion/code` → `{}`; `POST /me/deletion {code?, forfeit_keshbek?}` → `{state: "pending", execute_after}`; `GET /me/deletion` → `{state: "none"\|"pending", execute_after?, keshbek_at_stake?}`; `POST /me/deletion/cancel` → `{state: "none"}`; xatolar 409 `active_orders`, `staff_account`, `not_requested`, 422 `code_invalid`, `keshbek_confirmation_required` | — |
 
 **Bot tugmalari** (Telegram webhook, yo'l emas; `callback_data`, 64 baytdan qisqa):
@@ -820,7 +824,7 @@ qayta ishlanmaydi.
 | Metod, yo'l | So'rov | Javob `data` | Xato |
 |---|---|---|---|
 | `POST /orders` (mavjud) | o'zgarmaydi | o'zgarmaydi | `mobile` kanalida yangi: 400 `idempotency_key_required` (kalit yo'q yoki UUID emas); 422 `expected_total` yo'q; keshbek bilan to'lov yangi qurilmada birinchi 24 soat: mavjud rad shaklida, `data.reason = new_device_hold` (H5) |
-| `GET /checkout/attempts/{key}` (`key` UUID; 60/daqiqa) | — | `{state "placed", order_uuid, order_number, status, payment_url?, payment_expires_at?}` yoki `{state "in_progress"}` | 404 `not_found` (shu odamning shu kaliti bilan hech narsa joylanmagan; begona kalit ham 404) |
+| `GET /checkout/attempts/{key}` (`key` UUID; 60/daqiqa) | — | `{state "placed", order_uuid, order_number, status, payment_url?, payment_expires_at?}`, buyurtma endi bu odamda topilmasa `{state "placed"}` yolg'iz, yoki `{state "in_progress"}` | 404 `not_found` (shu odamning shu kaliti bilan hech narsa joylanmagan; begona kalit ham 404) |
 | `POST /orders/{uuid}/payment-link` (mavjud) | — | o'zgarmaydi; qaytish manzili buyurtma kanali bo'yicha (3.3) | — |
 | `GET /catalog`, `/stores`, `/catalog/availability`, `POST /orders/preview` (mavjud) | — | `mobile` kanal `telegram` menyusini to'liq oladi — narx ham, yashirilgan taomlar ham (`ChannelMenu.php:37-85`); `mobile` uchun alohida `channel_prices` va `brand_channels` qatorlari o'qilmaydi | — |
 
@@ -1190,6 +1194,14 @@ bo'lsa (K1-W, K3-W), ular C1-W1 merge bo'lgandan keyin `platform` chegarasi qoid
 
 ## 20. O'zgarishlar tarixi
 
+- **27.12.2026, C1-I (ulash).** Ikkala yig'ilish: do'kon, menyu va olib ketish stsenariylari `app` loyihasida ham yuradi, axe
+  (`axe-core`, faqat ishlab chiqish uchun) hamma tekshirilgan sahifada doim yoqiq. `Platform` ga `device.version()` va
+  `account.leave()` qo'shildi: profilda ilova versiyasi, o'zi chiqqan odamga o'z xayrlashuvi. CI: `customer-app-web` (faqat
+  qobiq o'zgarsa), `customer-app-server` (sessiya kodi haqiqiy Laravel bilan). Ilova yuboradigan tanalar
+  (`packages/api-spec/fixtures/customer-requests.json`) serverda haqiqiy yo'llarda tekshiriladi. O'chirish matnlarida
+  12 oy va buyurtmada nima qolmasligi aytiladi. Yoqish va o'chirish tartibi: OPERATIONS.md, 48. Keyin qo'shildi: `release-customer.yml`,
+  `docs/CUSTOMER_APP.md`, `infra/edge/Caddyfile` da `links.<domen>`. `links` obrazini `deploy.yml` faqat
+  `PROD_ANDROID_CERT_SHA256` berilganda yig'adi.
 - **27.12.2026, ikkinchi mustaqil tekshiruvdan keyin (shu nusxa).** 1: "oldin ochilgan hisob" ekrani (`existing_account`,
   `claim`), "kira olmayman" darhol. 2: isbot faqat SMS va kontakt bilan yangilanadi, qulf olib tashlandi, "Bu men emas"
   hamma sessiyani yopadi. 3: raqam almashtirish eski raqam yoki bot tasdig'i bilan, yangilash native plaginda. 4: hamma

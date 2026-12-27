@@ -53,7 +53,9 @@ class AuthEvent {
 ///
 /// **Refresh single-flight**: [refresh] bir vaqtda faqat bitta `POST /auth/refresh` yuboradi, qolgan chaqiruvchilar
 /// o'sha natijani kutadi. Backend sarflangan refresh token yana kelsa uni o'g'irlangan deb hisoblab butun oilani
-/// bekor qiladi (docs/AUTH.md, "Refresh token"), shuning uchun ikkita parallel so'rov foydalanuvchini tizimdan
+/// bekor qiladi (docs/AUTH.md, "Refresh token"). Shaxsiy ilovaga istisno: javobi yo'lda yo'qolgan so'rovni eski token
+/// bilan bir necha kun ichida takrorlash mumkin, lekin faqat yangi juftlikdan hech narsa ishlatilmagan bo'lsa. Ikkita
+/// parallel so'rovda esa birinchisining juftligi ishlatilib ulgurishi mumkin: ikkinchisi foydalanuvchini tizimdan
 /// chiqarib yuborgan bo'lardi.
 class AuthSession {
   AuthSession({

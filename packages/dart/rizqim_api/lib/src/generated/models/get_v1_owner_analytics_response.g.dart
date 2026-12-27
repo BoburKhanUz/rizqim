@@ -11,7 +11,7 @@ GetV1OwnerAnalyticsResponse _$GetV1OwnerAnalyticsResponseFromJson(
 ) => GetV1OwnerAnalyticsResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data42.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data43.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1OwnerAnalyticsResponseToJson(

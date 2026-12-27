@@ -3130,6 +3130,13 @@ qulf va tinch soat kerak-kerakmasligi. Umumiy qoidalar (hammasiga tegishli):
 | `2027_01_09_100410_customer_identity_create_tables` | `device_account_links`, `sign_in_notices` | yangi | `users` va `devices` da qisqa `SHARE ROW EXCLUSIVE`, `locked()` | yo'q |
 | `2027_01_09_100420_customer_identity_create_phone_proof_handovers` | `phone_proof_handovers` | yangi | `users` da qisqa `SHARE ROW EXCLUSIVE`, `locked()` | yo'q |
 
+**9-bosqich: buyurtma serveri (2027_01_10)**
+
+| Migratsiya | Nima qiladi | Jadval hajmi | Qulf | Tinch soat |
+|---|---|---|---|---|
+| `2027_01_10_100200_add_resource_id_to_idempotency_keys_table` | `idempotency_keys.resource_id` (nullable, to'ldirilmaydi) | o'rta (24 soatlik qatorlar) | faqat metama'lumot: `ACCESS EXCLUSIVE` bir lahza, `locked()` | yo'q. `down()` ustunni **qoldiradi**: ishlab turgan kod uni kalitli har buyurtmada yozadi |
+| `2027_01_10_100300_add_vouched_to_device_account_links_table` | `device_account_links.vouched` (standart `false`) | kichik | faqat metama'lumot (doimiy standart), `locked()` | yo'q. `down()` ustunni **qoldiradi**: ishlab turgan kod uni ilovadagi har kirishda yozadi |
+
 Hech biri `orders` ga tegmaydi. Tekshirilgan (C0-I1): `users` ga yozuvchi ochiq tranzaksiya 7 soniya turganda
 migratsiya 5 soniya qayta urinib kutdi, shu vaqt ichida `users` ga boshqa yozuvlar ko'pi bilan 0,3 s kutdi.
 
@@ -3287,3 +3294,96 @@ ORDER BY r.execute_after;
 
    Audit jurnaliga `account.deletion_canceled` yoziladi (bajaruvchi sifatida hisob egasi ko'rinadi: murojaat raqamini
    qo'llab-quvvatlash tizimida qoldiring).
+
+## 48. Mijoz ilovasini sinovchilar uchun yoqish va qaytarib o'chirish (9-bosqich, C1-I)
+
+Kalit bitta va hamma uchun: `CUSTOMER_APP_ENABLED`. "Faqat sinovchilarga" degan alohida ro'yxat yo'q; ilova do'konga
+chiqmagan paytda uni faqat APK berilgan odam ishlata oladi, ular esa **haqiqiy** hisob, buyurtma va pul bilan ishlaydi.
+Avval sinov serverida (`stg`) o'ting.
+
+### 48.1. Yoqish tartibi
+
+Hammasi `backend/.env` da, boshqasi aytilgan bo'lsa shu yerda yozilgan. Ro'yxatga **qo'shiladi**, eski qiymatlar o'chirilmaydi.
+
+| # | Nima | Qiymat | Bo'lmasa nima bo'ladi |
+|---|---|---|---|
+| 1 | `ACCOUNT_DELETION_MARKER_KEY` | bir marta yaratiladi (47.1) | «meniki emas» bilan naqd taqiqini aylanib o'tsa bo'ladi |
+| 2 | `CORS_ALLOWED_ORIGINS` | `...,https://localhost` | ilova ochiladi, lekin birorta so'rovi o'tmaydi |
+| 3 | `REVERB_ALLOWED_ORIGINS` (Docker'da **ildiz** `.env`) | `...,localhost` (host, `https://` siz; `*` bo'lsa shart emas) | jonli yangilanish yo'q, ilova so'rov bilan yangilanadi |
+| 4 | SMS (`SMS_DRIVER` va provayder kalitlari) | haqiqiy provayder | kirish kodi kelmaydi. Notanish raqamlar chegarasi: `CUSTOMER_APP_UNKNOWN_SMS_*` |
+| 5 | `TELEGRAM_BOT_USERNAME`, `SITE_URL` | bot va sayt | ilovadagi yordam va shartlar havolalari bo'sh yoki noto'g'ri |
+| 6 | `CUSTOMER_APP_MIN_VERSION`, `CUSTOMER_APP_LATEST_VERSION`, `CUSTOMER_APP_STORE_URL` | `0.0.0`, chiqarilgan versiya, bo'sh | sinovda darvoza kerak emas |
+| 7 | `ACCOUNT_DELETION_ENABLED` | `true`, faqat 1-qadamdan keyin | ilovada "Hisobni o'chirish hozircha ishlamaydi" |
+| 8 | Push: `FIREBASE_CREDENTIALS_JSON` serverda ([PUSH.md](PUSH.md)); APK yig'ilishida `FIREBASE_APP_ID`, `FIREBASE_API_KEY`, `FIREBASE_SENDER_ID`, `FIREBASE_PROJECT_ID` | bitta Firebase loyihasi | ilova pushsiz ishlaydi |
+| 9 | `links.<domen>` | `links` xizmati (`docker-compose.yml`, profil `links`, `ANDROID_CERT_SHA256`) **birinchi o'rnatishdan oldin**. Proksi (`infra/edge/Caddyfile`) bu hostni xizmatga o'zi ulaydi; tekshirish: `curl -si https://links.<domen>/.well-known/assetlinks.json` 200 va JSON bersin (xizmat o'chiq bo'lsa 503) | to'lovdan keyin odam ilovaga o'zi qaytadi (Custom Tab'ni yopadi); buyurtma holati baribir to'g'ri |
+| 10 | `CUSTOMER_APP_ENABLED` | `true`, **eng oxirida** | telefon bilan kirish va ilovaning yangi yo'llari 403 `customer_app_off` ("o'chiq" nima degani: 48.2, 3-band) |
+
+Qo'llash (konteynerlar qayta yaratiladi, `reverb` 3-qadam uchun):
+
+```bash
+docker compose up -d --force-recreate backend queue scheduler reverb
+```
+
+Tekshirish: birinchisi `"enabled":true` ni, ikkinchisi `access-control-allow-origin: https://localhost` ni ko'rsatsin.
+
+```bash
+curl -s https://api.<domen>/api/v1/app/config
+curl -si -X OPTIONS https://api.<domen>/api/v1/orders -H 'Origin: https://localhost' \
+  -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: authorization,idempotency-key' | grep -i access-control
+```
+
+APK: `VITE_API_URL=https://api.<domen>/api/v1 customer/mobile/scripts/build.sh release` (manzil APK ichida qotib qoladi: `stg` va
+production uchun alohida yig'iladi). `android/key.properties` bo'lmasa debug kaliti bilan imzolanadi: keyin haqiqiy
+kalitli versiya uning ustiga o'rnatilmaydi, sinovchi eskisini o'chiradi. Birinchi kirgan odam bilan telefon ro'yxatidan
+o'ting: `customer/mobile/NOTES.md`, "What only a phone can show". Haqiqiy kalitli fayllar GitHub'da yig'iladi: [CUSTOMER_APP.md](CUSTOMER_APP.md).
+
+**10-qadamdan oldin: ilova uchun alohida yozilgan narx va yashirishlar.** Ilova Telegram menyusi bilan sotadi: `mobile`
+kanaliga yozilgan narx, yashirilgan taom va brend qoidasi **o'qilmaydi**, hamkor paneli ularni endi ko'rsatmaydi (qatorlar
+o'chirilmaydi, saqlashda o'zgarmay qoladi). Qaysi do'konda bunday qator borligini ko'ring (faqat o'qiydi; `POSTGRES_USER`
+bilan, uni do'kon himoyasi, ya'ni RLS, cheklamaydi):
+
+```bash
+docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
+SELECT s.id, s.name, r.narx, r.yashirin, r.brend_foiz, r.brend_yashirin
+FROM (
+    SELECT store_id, sum(narx) AS narx, sum(yashirin) AS yashirin, sum(brend_foiz) AS brend_foiz, sum(brend_yashirin) AS brend_yashirin
+    FROM (
+        SELECT c.store_id, (NOT c.is_hidden AND c.price IS NOT NULL)::int AS narx, c.is_hidden::int AS yashirin, 0 AS brend_foiz, 0 AS brend_yashirin
+        FROM channel_prices c JOIN products p ON p.id = c.product_id AND p.deleted_at IS NULL
+        WHERE c.channel = 'mobile'
+        UNION ALL
+        SELECT store_id, 0, 0, (NOT is_hidden)::int, is_hidden::int FROM brand_channels WHERE channel = 'mobile'
+    ) q
+    GROUP BY store_id
+) r
+JOIN stores s ON s.id = r.store_id
+ORDER BY s.id;
+SQL
+```
+
+Bo'sh javob: hech narsa qilinmaydi. Qator chiqsa, o'sha do'konga yozing: ilovada narxlar Telegram'dagidek bo'ladi; ilovada
+yashirilgan taom yoki brend sotilmasligi kerak bo'lsa, uni Telegram'da ham yashirsin (yoki stopga qo'ysin).
+
+### 48.2. O'chirish tartibi
+
+1. Yangi buyurtmani to'xtatish yetarli bo'lsa, ilovani o'chirmang: `CUSTOMER_APP_MIN_VERSION` ni chiqarilganidan baland
+   qiling. Ilova "yangilang" ekranini ko'rsatadi, buyurtmalarini kuzatish ochiq qoladi.
+2. To'liq o'chirishdan oldin 47.6: Telegram'i yo'q va hisobini o'chirishni so'ragan odamlar bekor qila olmay qoladi.
+3. `CUSTOMER_APP_ENABLED=false`, keyin `docker compose up -d --force-recreate backend queue scheduler`. **"O'chiq" degani:**
+   - **To'xtaydi** (403 `customer_app_off`): ilovada telefon bilan yangi kirish; kirgan odamda esa raqamni almashtirish va
+     "yangi qurilmadan kirildi" xabari. `GET /app/config` `"enabled":false` deydi, kirish ekrani shuni ko'rsatadi.
+   - **Ishlayveradi**: kirib bo'lganlar ilovada qoladi. Menyu, savat, buyurtma, to'lov, push va sessiyani yangilash hamma
+     mijozlar uchun umumiy yo'llar, kalit ularga tegmaydi. Kim chiqib ketsa, qayta kira olmaydi.
+   - **Reja ko'proq talab qilmaydi** (PHASE9_PLAN.md, 4-bo'lim "Yoqish" va 6): faqat kirish va yangi yo'llar yopiladi. Bu
+     xato emas: yo'ldagi buyurtmasi bor odam uni kuzata oladi. Kirganlarni ham to'xtatish kerak bo'lsa: 1-band
+     (`MIN_VERSION`, tavsiya; darvoza ilovaning o'zida, server eski versiyani rad etmaydi) yoki 4-band. Kalitning o'zi ularni ham to'xtatishi kerak desangiz, bu yangi qaror va server ishi.
+4. Ilova serverga umuman ulanmasin desangiz: 2- va 3-sozlamadan `https://localhost` va `localhost` ni oling (`reverb` ni ham
+   qayta yarating). Telefondagi sessiya kodi (yangilash, chiqish) brauzer emas, unga CORS ta'sir qilmaydi.
+5. O'zgarmaydi: Mini App, hamkor paneli, kuryer ilovasi, kassa. `ACCOUNT_DELETION_MARKER_KEY` **o'chirilmaydi**.
+   Qaytadan yoqish: faqat 10-qadam (va 4-bandda olingan bo'lsa, 2–3).
+
+### 48.3. Matnda qotib qolgan muddatlar
+
+Ilova va Mini App'ning o'chirish oynasida "14 kun" va "12 oygacha" deb yozilgan
+(`customer/miniapp/src/i18n/extra/accountDeletion.ts`; saytda `infra/landing/site/hisobni-ochirish.html`).
+`ACCOUNT_DELETION_WAIT_DAYS` yoki `ACCOUNT_DELETION_MARKER_MONTHS` o'zgarsa, ikkalasi ham o'zgartiriladi.

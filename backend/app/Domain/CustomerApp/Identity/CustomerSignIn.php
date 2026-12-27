@@ -345,7 +345,7 @@ class CustomerSignIn
         $tokens = $this->tokens->issuePair($user, $row);
 
         // Known by what the app itself sent, and by nothing the server ever shows
-        $this->known->remember($user, $row, $device->uuidHash);
+        $this->known->remember($user, $row, $device->uuidHash, vouched: $created || $approved);
 
         if ($notify) {
             $this->notices->record($user, $row, $device, $approved);

@@ -6,9 +6,12 @@ part of 'data419.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data419 _$Data419FromJson(Map<String, dynamic> json) =>
-    Data419(qr: Qr4.fromJson(json['qr'] as Map<String, dynamic>));
+Data419 _$Data419FromJson(Map<String, dynamic> json) => Data419(
+  slots: (json['slots'] as List<dynamic>)
+      .map((e) => Slots10.fromJson(e as Map<String, dynamic>))
+      .toList(),
+);
 
 Map<String, dynamic> _$Data419ToJson(Data419 instance) => <String, dynamic>{
-  'qr': instance.qr,
+  'slots': instance.slots,
 };

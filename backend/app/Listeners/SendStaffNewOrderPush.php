@@ -10,7 +10,6 @@ use App\Services\Notifications\NotificationMessage;
 use App\Services\Notifications\NotificationRouter;
 use App\Services\Push\OrderPushMessages;
 use App\Services\Push\PushSender;
-use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
@@ -51,7 +50,7 @@ class SendStaffNewOrderPush
                 $this->router->send($person, new NotificationMessage(NotificationType::STAFF_NEW_ORDER, push: $content));
             }
         } catch (Throwable $e) {
-            Log::error("Failed to queue the new order push for order {$event->order->id}: {$e->getMessage()}");
+            report($e);
         }
     }
 }

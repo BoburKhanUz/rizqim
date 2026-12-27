@@ -46,8 +46,12 @@ jobs:
       courier: ${{ steps.filter.outputs.courier }}
       # PHASE8 P: the partner Android app (partner-app job). Its own filter, like the courier's
       partner: ${{ steps.filter.outputs.partner }}
-      # C1-E: the customer app experiment shell (customer-app-spike job)
-      customer_spike: ${{ steps.filter.outputs.customer_spike }}
+      # C1-N: the customer Android app (customer-app job). Its own filter, like the courier's and the partner's
+      customer_app: ${{ steps.filter.outputs.customer_app }}
+      # C1-I: what the page of that app is held to in a browser (customer-app-web), and its session code against the
+      # real backend (customer-app-server)
+      customer_app_web: ${{ steps.filter.outputs.customer_app_web }}
+      customer_app_server: ${{ steps.filter.outputs.customer_app_server }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -73,6 +77,8 @@ jobs:
               # P2-13: the staff screens' shared package and the API client it is built on
               - 'packages/ts/staff/**'
               - 'packages/ts/api-client/**'
+              # C1-I: the frozen answers and requests of the customer app, which its unit tests read
+              - 'packages/api-spec/fixtures/**'
               - '.github/workflows/ci.yml'
             # P1-11: TypeScript packages and the spec their API client is generated from (api-client job)
             apiclient:
@@ -107,6 +113,7 @@ jobs:
               - '.github/workflows/ci.yml'
               # Deploy workflow (actionlint in the infra job) and the edge/deploy files it ships
               - '.github/workflows/deploy.yml'
+              - '.github/workflows/release-customer.yml'
             # P1-25: the partner web (partner/web) and the TypeScript packages it links (packages/ts: ui, api-client)
             partnerweb:
               - 'partner/web/**'
@@ -124,11 +131,59 @@ jobs:
               - 'packages/ts/api-client/**'
               - 'packages/api-spec/**'
               - '.github/workflows/ci.yml'
-            # C1-E: the experiment shell and what it bundles (customer-app-spike job)
-            customer_spike:
-              - 'customer/mobile/spike/**'
+            # C1-N: the customer app and the Mini App it bundles (customer-app job)
+            customer_app:
+              - 'customer/mobile/**'
               - 'customer/miniapp/**'
-              - 'packages/ts/**'
+              - 'packages/ts/ui/**'
+              - 'packages/ts/api-client/**'
+              - 'packages/ts/staff/**'
+              - 'packages/api-spec/**'
+              # servers.txt is compared with them
+              - 'backend/.env.production.example'
+              - 'backend/.env.staging.example'
+              - '.github/workflows/ci.yml'
+            # C1-I: the parts of the package the page inside it depends on: the native plugins and the address it is served
+            # from, the plugins' versions, how it is built. Not its notes, icons' sources or tests (customer-app-web job)
+            customer_app_web:
+              - 'customer/mobile/android/app/src/main/**'
+              - 'customer/mobile/capacitor.config.ts'
+              - 'customer/mobile/package*.json'
+              - 'customer/mobile/scripts/build.sh'
+              - '.github/workflows/ci.yml'
+            # C1-I: both sides of the app's sign-in: its native session code, and the backend's auth, tokens, devices and
+            # customer app (customer-app-server job)
+            customer_app_server:
+              - 'customer/mobile/android/**'
+              - 'customer/mobile/package*.json'
+              - 'customer/mobile/scripts/check-server.sh'
+              - 'customer/mobile/scripts/check-ran.sh'
+              - 'customer/mobile/scripts/lossy-proxy.mjs'
+              - 'backend/app/Actions/Auth/**'
+              - 'backend/app/Auth/**'
+              - 'backend/app/Domain/CustomerApp/**'
+              - 'backend/app/Domain/Account/**'
+              - 'backend/app/Enums/DeviceType.php'
+              - 'backend/app/Http/Controllers/Api/V1/Auth/**'
+              - 'backend/app/Http/Middleware/**'
+              - 'backend/app/Services/Auth/**'
+              - 'backend/app/Services/Sms/**'
+              - 'backend/app/Models/Device.php'
+              - 'backend/app/Models/RefreshToken.php'
+              - 'backend/app/Models/User.php'
+              - 'backend/app/Providers/**'
+              - 'backend/app/Support/**'
+              - 'backend/app/Traits/ApiResponse.php'
+              - 'backend/bootstrap/**'
+              - 'backend/config/auth.php'
+              - 'backend/config/customer_app.php'
+              - 'backend/config/sanctum.php'
+              - 'backend/config/services.php'
+              - 'backend/database/migrations/**'
+              - 'backend/routes/api.php'
+              - 'backend/routes/api_access.php'
+              - 'backend/routes/api_customer.php'
+              - 'backend/composer.lock'
               - '.github/workflows/ci.yml'
             # P1-26: the Dart workspace (pubspec.yaml at the root), the Flutter apps, and the spec the Dart client is
             # generated from (flutter job at the end of this file)
@@ -138,7 +193,6 @@ jobs:
               - 'pos/**'
               - 'courier/**'
               - 'partner/mobile/**'
-              - 'customer/mobile/**'
               - 'pubspec*'
               - 'analysis_options.yaml'
               # the flutter job runs this script and its self-test
@@ -753,10 +807,10 @@ jobs:
         run: |
           shellcheck scripts/*.sh backend/docker/entrypoint.sh backend/docker/pools.sh infra/staging/*.sh infra/pgbouncer/*.sh infra/postgres/*.sh infra/deploy/*.sh scripts/scale-test/pgbouncer.sh scripts/scale-test/server.sh scripts/scale-test/env.sh
 
-      # This job runs when ci.yml or deploy.yml change (the `infra` filter): those two must have zero findings, shellcheck
-      # included (release-pos.yml is linted on its own when it is reworked: it still has an SC2012 note)
+      # This job runs when ci.yml, deploy.yml or release-customer.yml change (the `infra` filter): those must have zero findings,
+      # shellcheck included (release-pos.yml is linted on its own when it is reworked: it still has an SC2012 note)
       - name: actionlint (workflows)
-        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color .github/workflows/ci.yml .github/workflows/deploy.yml
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color .github/workflows/ci.yml .github/workflows/deploy.yml .github/workflows/release-customer.yml
 
       # The edge proxy's Caddyfile loads in the real Caddy image: both profiles, and with the optional admin IP list
       # (infra/edge/admin/, outside the top-level conf.d/*.caddy glob) and the alias redirects switched on (the .example files
@@ -788,6 +842,22 @@ jobs:
           for host in ('api.rizqim.uz', 'app.rizqim.uz'):
               assert closed(host), f'{host}: /api/v1/admin/* is not closed at the edge'
           print('admin API closed on api. and app.')
+
+          # links.<domain> goes to the `links` service and leaves no request log (the path holds an order's uuid). While the
+          # service is off, a plain page answers in its place, but never for Android's /.well-known/ files
+          def dials(node):
+              if isinstance(node, dict):
+                  return ([node['dial']] if 'dial' in node else []) + [d for v in node.values() for d in dials(v)]
+              return [d for v in node for d in dials(v)] if isinstance(node, list) else []
+          def of(host, routes):
+              return [r for r in routes if host in [h for m in r.get('match', []) for h in m.get('host', [])]]
+          server = cfg['apps']['http']['servers']['srv0']
+          links = of('links.rizqim.uz', routes)
+          assert dials(links) == ['links:8080'], f'links.: goes to {dials(links)}'
+          assert '"log_skip": true' in json.dumps(links), 'links.: requests are logged'
+          fallback = json.dumps(of('links.rizqim.uz', server['errors']['routes']))
+          assert '/etc/caddy/links' in fallback and '"/.well-known/*"' in fallback and '"status_code": 503' in fallback, 'links.: no page while the service is off'
+          print('links. goes to the links service')
           PY
 
       # Guards of the POS stack script (live pid file, --stop); needs no backend or Dart
@@ -1531,7 +1601,7 @@ jobs:
       - name: Tests
         run: |
           set -e
-          for dir in packages/dart/* pos/apps/* courier courier/packages/* partner/mobile partner/mobile/packages/* customer/mobile; do
+          for dir in packages/dart/* pos/apps/* courier courier/packages/* partner/mobile partner/mobile/packages/*; do
             if [ ! -f "$dir/pubspec.yaml" ] || [ ! -d "$dir/test" ]; then continue; fi
             echo "::group::$dir"
             if grep -q 'sdk: flutter' "$dir/pubspec.yaml"; then
@@ -2041,34 +2111,34 @@ jobs:
             exit 1
           fi
 
-  # C1-E: the throwaway Capacitor shell of the customer app (docs/CUSTOMER_APP_SPIKE.md). Without an emulator: logic,
-  # fixture server, the project as text, the test page and the Mini App bundle in Chromium; then the release APK, its
-  # size (<= 25 MB), permissions and target API. The phone measurement is by hand.
-  customer-app-spike:
-    name: Customer app spike (tests, release APK, size gate)
+  # C1-N: the customer app (customer/mobile): the sample APK and the real one, their size, permissions, settings and
+  # contents, the versions, the shell's unit tests. Signed with the debug key; what only a phone shows: customer/mobile/NOTES.md
+  customer-app:
+    name: Customer app (tests, APKs, size and manifest gates)
     needs: changes
-    if: needs.changes.outputs.customer_spike == 'true'
+    if: needs.changes.outputs.customer_app == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
       # Capacitor 9: compileSdk 37, JDK 21, Node 24
       ANDROID_PLATFORM: android-37.0
-      # The fixture server the phone will ask; until the variable is set the APK is only built, not measured with
-      SPIKE_SERVER_URL: ${{ vars.CUSTOMER_SPIKE_SERVER_URL || 'https://spike-server.invalid' }}
+      VITE_API_URL: https://api.example.uz/api/v1
     defaults:
       run:
-        working-directory: customer/mobile/spike
+        working-directory: customer/mobile
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          # check-versions.sh compares with the last customer-app-v* tag
+          fetch-depth: 0
 
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
           cache: npm
           cache-dependency-path: |
-            customer/mobile/spike/package-lock.json
+            customer/mobile/package-lock.json
             customer/miniapp/package-lock.json
 
       - uses: actions/setup-java@v4
@@ -2077,14 +2147,16 @@ jobs:
           java-version: '21'
           cache: gradle
 
+      - name: Build the API client
+        working-directory: packages/ts/api-client
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+
       - name: Install dependencies
-        run: npm ci --no-audit --no-fund
-
-      - name: Install Chromium
-        run: npx playwright install --with-deps chromium
-
-      - name: Logic, fixture server, project review, Chromium
-        run: ./check.sh
+        run: |
+          npm ci --no-audit --no-fund
+          npm --prefix ../miniapp ci --no-audit --no-fund
 
       # Installed here with retries so that Gradle finds it ready (a truncated download inside Gradle fails the build)
       - name: Install Android platform
@@ -2101,16 +2173,179 @@ jobs:
           done
           test -f "$ANDROID_HOME/platforms/$ANDROID_PLATFORM/android.jar"
 
-      - name: Release APK, size gate, permissions, target API
-        run: ./check.sh build
+      - name: Shellcheck
+        run: shellcheck scripts/*.sh
 
-      - name: Upload the APK
+      - name: Scripts, versions, unit tests
+        run: scripts/check.sh
+
+      - name: Sample APK
+        run: scripts/build.sh demo
+
+      - name: Release APK
+        run: scripts/build.sh release
+
+      - name: Upload the sample APK
         uses: actions/upload-artifact@v4
         with:
-          name: customer-app-spike-apk
-          path: customer/mobile/spike/android/app/build/outputs/apk/release/app-release.apk
-          retention-days: 14
+          name: rizqim-mijoz-namuna
+          path: customer/mobile/android/app/build/outputs/apk/demo/release/app-demo-release.apk
           if-no-files-found: error
+
+  # C1-I: a change to the package alone (customer/mobile) also changes what stands around the page: the platform boundary,
+  # both bundles and the page of the installed app in a browser. When the page itself changed, the jobs "Mini App (lint,
+  # tests, build)" and "Mini App e2e" do all of this, so this one stands aside
+  customer-app-web:
+    name: Customer app page (boundary, bundles, browser)
+    needs: changes
+    if: needs.changes.outputs.customer_app_web == 'true' && needs.changes.outputs.miniapp != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: customer/miniapp
+    env:
+      PUPPETEER_SKIP_DOWNLOAD: 'true'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            customer/miniapp/package-lock.json
+            packages/ts/api-client/package-lock.json
+
+      - name: Build the API client
+        working-directory: packages/ts/api-client
+        run: |
+          npm ci
+          npm run build
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Platform boundary and both bundles
+        env:
+          VITE_API_URL: https://api.example.uz/api/v1
+        run: |
+          npm run check:platform
+          npm run test:scripts
+          npm run build
+          npm run build:app
+          npm run check:bundles
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: The installed app's page in a browser
+        run: npx playwright test --project=app
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: customer-app-web-report
+          path: |
+            customer/miniapp/playwright-report
+            customer/miniapp/test-results
+          retention-days: 7
+
+  # C1-I: the app's own session code (Java, on the JVM) against the real Laravel and Postgres: sign-in, refresh, a lost
+  # answer, sign-out, the push token. customer/mobile/scripts/check-server.sh does all of it (the same command locally)
+  customer-app-server:
+    name: Customer app sessions (native code, real server)
+    needs: changes
+    if: needs.changes.outputs.customer_app_server == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        # Same major version as docker-compose.yml
+        image: postgres:17
+        env:
+          POSTGRES_DB: rizqim
+          POSTGRES_USER: rizqim
+          POSTGRES_PASSWORD: rizqim
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U rizqim -d rizqim"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # The same as in the customer-app job
+      ANDROID_PLATFORM: android-37.0
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_pgsql, pgsql, redis, intl, gd, bcmath, zip
+          coverage: none
+
+      - name: Composer cache directory
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v6
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-php8.3-${{ hashFiles('backend/composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-php8.3-
+
+      # No backend/.env: the script passes the whole configuration as environment variables
+      - name: Install backend dependencies
+        working-directory: backend
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: customer/mobile/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Install dependencies
+        working-directory: customer/mobile
+        run: npm ci --no-audit --no-fund
+
+      - name: Install Android platform
+        run: |
+          set -euo pipefail
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdkmanager" --licenses >/dev/null || true
+          for attempt in 1 2 3; do
+            if [ -f "$ANDROID_HOME/platforms/$ANDROID_PLATFORM/android.jar" ]; then
+              break
+            fi
+            echo "Installing platforms;$ANDROID_PLATFORM (attempt $attempt of 3)"
+            "$sdkmanager" --install "platforms;$ANDROID_PLATFORM" || sleep 10
+          done
+          test -f "$ANDROID_HOME/platforms/$ANDROID_PLATFORM/android.jar"
+
+      - name: The session code against the real server
+        run: customer/mobile/scripts/check-server.sh
+
+      - name: Upload the test report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: customer-app-server-report
+          path: customer/mobile/android/app/build/reports/tests
+          retention-days: 7
 
   # --- P6 Windows: Windows debug builds of the POS apps and the Windows-only tests ---------------------------------
   # There is no Windows machine in development: the Win32 code (the customer display's full-screen placement on the

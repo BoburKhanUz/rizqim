@@ -1,10 +1,16 @@
-// The installed app has no launch data: nobody is known until the account signs in (C1-W2 fills `openedBy` with the
-// signed-in account, cleared on sign-out), and what opened the app comes from the shell (./native.ts).
+// The installed app has no launch data: nobody is known until the account signs in (./session/identity.ts, cleared on
+// sign-out), and what opened the app comes from the shell (./native.ts).
 import { native } from './native';
+import { identity } from './session/identity';
 
-// PlatformAccount.identity
+// PlatformAccount.identity: the signed-in account
 export function openedBy(): string | null {
-  return null;
+  return identity();
+}
+
+// What of a user openedBy() names: here the account's own id (an account opened in the app has no Telegram)
+export function accountOf(user: { id?: number } | null | undefined): string | number | null | undefined {
+  return user?.id;
 }
 
 export function launchInitData(): string | null {

@@ -1,8 +1,8 @@
 import { isAxiosError } from 'axios';
 import { normalizePaymentMethod } from '@rizqim/staff';
+import { platform } from '../platform';
 import api from '../services/api';
 import { logApiError } from './apiError';
-import { openExternalLink } from './openMap';
 import { refusalReasonOf } from './orderErrors';
 import type { TranslationKey } from '../store/languageStore';
 import type { ApiErrorBody, ApiResponse, Order, OrderPaymentLink } from '../types';
@@ -43,9 +43,9 @@ export async function payOrder(orderUuid: string): Promise<PayOrderResult> {
   try {
     const { data } = await api.post<ApiResponse<OrderPaymentLink>>(`/orders/${orderUuid}/payment-link`);
     const url = data?.data?.payment_url;
-    // Only ever a web link (the provider's checkout page)
-    if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) return { ok: false, messageKey: 'orderPayFailed', stale: false };
-    openExternalLink(url);
+    // Only ever the provider's checkout page (https; the installed app opens nothing else)
+    if (typeof url !== 'string' || !/^https:\/\//i.test(url)) return { ok: false, messageKey: 'orderPayFailed', stale: false };
+    platform.openPayment(url);
     return { ok: true };
   } catch (error) {
     logApiError('Failed to get the payment link:', error);

@@ -7,15 +7,15 @@ part of 'data28.dart';
 // **************************************************************************
 
 Data28 _$Data28FromJson(Map<String, dynamic> json) => Data28(
-  state: json['state'] as String,
-  executeAfter: json['execute_after'] as String?,
-  heldReason: json['held_reason'] as String?,
-  keshbekAtStake: json['keshbek_at_stake'] as String?,
+  regions: (json['regions'] as List<dynamic>)
+      .map((e) => Regions.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  districts: (json['districts'] as List<dynamic>)
+      .map((e) => Districts.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data28ToJson(Data28 instance) => <String, dynamic>{
-  'state': instance.state,
-  'execute_after': instance.executeAfter,
-  'held_reason': instance.heldReason,
-  'keshbek_at_stake': instance.keshbekAtStake,
+  'regions': instance.regions,
+  'districts': instance.districts,
 };

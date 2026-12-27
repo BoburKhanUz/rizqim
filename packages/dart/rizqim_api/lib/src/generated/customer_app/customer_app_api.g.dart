@@ -144,12 +144,14 @@ class _CustomerAppApi implements CustomerAppApi {
   }
 
   @override
-  Future<void> notImplementedCheckoutAttempt({required String key}) async {
+  Future<GetV1CheckoutAttemptsKeyResponse> checkoutAttemptShow({
+    required String key,
+  }) async {
     final _extra = <String, dynamic>{};
     final queryParameters = <String, dynamic>{};
     final _headers = <String, dynamic>{};
     const Map<String, dynamic>? _data = null;
-    final _options = _setStreamType<void>(
+    final _options = _setStreamType<GetV1CheckoutAttemptsKeyResponse>(
       Options(method: 'GET', headers: _headers, extra: _extra)
           .compose(
             _dio.options,
@@ -159,7 +161,15 @@ class _CustomerAppApi implements CustomerAppApi {
           )
           .copyWith(baseUrl: _combineBaseUrls(_dio.options.baseUrl, baseUrl)),
     );
-    await _dio.fetch<void>(_options);
+    final _result = await _dio.fetch<Map<String, Object?>>(_options);
+    late GetV1CheckoutAttemptsKeyResponse _value;
+    try {
+      _value = GetV1CheckoutAttemptsKeyResponse.fromJson(_result.data!);
+    } on Object catch (e, s) {
+      errorLogger?.logError(e, s, _options, response: _result);
+      rethrow;
+    }
+    return _value;
   }
 
   @override

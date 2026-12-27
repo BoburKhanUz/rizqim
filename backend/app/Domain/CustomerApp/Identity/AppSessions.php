@@ -37,7 +37,7 @@ class AppSessions
      */
     public static function closeOthers(User $user, Device $keep): void
     {
-        RefreshToken::where('user_id', $user->id)->where('device_id', '!=', $keep->id)->whereNull('revoked_at')->update(['revoked_at' => now()]);
+        TokenService::revokeRefreshTokens(RefreshToken::where('user_id', $user->id)->where('device_id', '!=', $keep->id));
         $user->tokens()->where('name', TokenService::ACCESS_TOKEN_NAME)
             ->where(fn ($query) => $query->whereNull('device_id')->orWhere('device_id', '!=', $keep->id))->delete();
         Device::where('user_id', $user->id)->whereKeyNot($keep->id)->whereNotNull('push_token')->update(['push_token' => null]);

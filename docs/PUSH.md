@@ -97,7 +97,7 @@ chaqirilmaydi.
 | Kalit | Qiymat |
 |---|---|
 | `type` | `order_updates`, `staff_new_order`, `courier_tasks`, `pos_alerts`; mijoz ilovasining hisob xabarlari: `new_device_sign_in`, `phone_proof_shared` (5-bo'lim oxiri) |
-| `order_uuid` | Buyurtma uuid'i: bosilganda ilova shu buyurtma ekranini ochadi |
+| `order_uuid` | Buyurtma uuid'i: bosilganda ilova shu buyurtma ekranini ochadi (mijoz ilovasi — "Buyurtmalar" ro'yxatini) |
 | `status` | Buyurtmaning joriy holati (`accepted`, `preparing`, `courier_assigned`, `on_the_way`, `delivered`, `canceled`…) |
 
 Bitta buyurtma haqidagi yangi push eskisini almashtiradi (Android `collapse_key`/`tag`, iOS `apns-collapse-id` =
@@ -116,7 +116,9 @@ Bitta buyurtma haqidagi yangi push eskisini almashtiradi (Android `collapse_key`
 **Hisob xavfsizligi xabarlari (9-bosqich, mijoz ilovasi).** Bular yuqoridagi turlardan emas: `NotificationRouter` va
 `notification_preferences` dan o'tmaydi, sozlamada ko'rinmaydi va o'chirilmaydi. Faqat hisobning yopilmagan
 `customer_mobile` qurilmalariga, javobdan keyin to'g'ridan-to'g'ri ketadi. `data` da `order_uuid` ham, `status` ham
-yo'q: ilova `type` ga qarab ochadi, notanish `type` da bosh sahifa.
+yo'q: ilova `type` ga qarab ochadi. Telefondagi istalgan ilova "bosilgan bildirishnoma" yubora oladi, shuning uchun
+mijoz ilovasi notanish `type` da hech narsa ochmaydi, buyurtma yuborilayotgan paytda esa hech qaysi push sahifani
+almashtirmaydi.
 
 | `data.type` | Qachon | `data` dagi boshqa kalit | Bosilganda |
 |---|---|---|---|

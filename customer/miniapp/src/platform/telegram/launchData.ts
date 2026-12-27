@@ -7,6 +7,11 @@ export function openedBy(): string | null {
   return id === undefined || id === null || String(id) === '' ? null : String(id);
 }
 
+// What of a user openedBy() names: the Telegram account behind it
+export function accountOf(user: { telegram_id?: string | number | null } | null | undefined): string | number | null | undefined {
+  return user?.telegram_id;
+}
+
 // The launch data (initData), or null when there is none
 export function launchInitData(): string | null {
   try {

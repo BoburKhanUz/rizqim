@@ -4,18 +4,28 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'events2.dart';
+import 'approved_by.dart';
 
 part 'data304.g.dart';
 
 @JsonSerializable()
 class Data304 {
-  const Data304({required this.events});
+  const Data304({
+    required this.token,
+    required this.permission,
+    required this.expiresAt,
+    required this.approvedBy,
+  });
 
   factory Data304.fromJson(Map<String, Object?> json) =>
       _$Data304FromJson(json);
 
-  final List<Events2> events;
+  final String token;
+  final String permission;
+  @JsonKey(name: 'expires_at')
+  final String expiresAt;
+  @JsonKey(name: 'approved_by')
+  final ApprovedBy approvedBy;
 
   Map<String, Object?> toJson() => _$Data304ToJson(this);
 }

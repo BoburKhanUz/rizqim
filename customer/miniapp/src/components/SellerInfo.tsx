@@ -1,5 +1,7 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Store as StoreIcon } from 'lucide-react';
+import { AddressText } from '../features/address/AddressText';
 import { useLanguageStore } from '../store/languageStore';
 import { hapticFeedback } from '../lib/telegram';
 import { hasSellerDetails, visibleSellerFields } from '../lib/receipts';
@@ -24,9 +26,9 @@ export function SellerInfo({
   const { t } = useLanguageStore();
   if (!hasSellerDetails(seller)) return null;
   const fields = visibleSellerFields(seller);
-  const rows: { label: string; value: string }[] = [];
+  const rows: { label: string; value: ReactNode }[] = [];
   if (fields.tin) rows.push({ label: t('sellerTin'), value: fields.tin });
-  if (fields.legal_address) rows.push({ label: t('sellerAddress'), value: fields.legal_address });
+  if (fields.legal_address) rows.push({ label: t('sellerAddress'), value: <AddressText>{fields.legal_address}</AddressText> });
   if (fields.phone) rows.push({ label: t('sellerPhone'), value: fields.phone });
 
   return (
@@ -52,7 +54,7 @@ export function SellerInfo({
       )}
       <p className="text-fg-muted">
         <span className="font-bold text-fg">{t('sellerComplaint')}: </span>
-        <Link to="/complaints" onClick={() => hapticFeedback('light')} className="font-medium text-brand underline underline-offset-2">
+        <Link to="/complaints" onClick={() => hapticFeedback('light')} className="tap-area font-medium text-brand underline underline-offset-2">
           {t('sellerComplaintText')}
         </Link>
         {fields.complaint_contact && <span className="select-text"> {t('sellerComplaintContact', { contact: fields.complaint_contact })}</span>}

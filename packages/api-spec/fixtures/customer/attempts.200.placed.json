@@ -7,6 +7,6 @@
     "order_number": "A-1042",
     "status": "new",
     "payment_url": "https://pay.example.test/checkout/sample",
-    "payment_expires_at": "2027-01-15T10:15:00Z"
+    "payment_expires_at": "2027-01-15T10:15:00+00:00"
   }
 }

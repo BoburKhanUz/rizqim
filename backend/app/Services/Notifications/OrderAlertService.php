@@ -50,11 +50,12 @@ class OrderAlertService
                           . "📍 *Yetkazish turi:* {$typeText}\n"
                           . "💰 *Jami Summa:* " . number_format((float) $order->total_price, 0, '.', ' ') . " UZS\n\n"
                           . "Ilovaga kirib qabul qiling.";
-                    $this->send($manager, NotificationType::STAFF_NEW_ORDER, $text, $order->id, 'telegram_manager_new_order');
+                    // One manager who cannot be told does not keep it from the next
+                    rescue(fn () => $this->send($manager, NotificationType::STAFF_NEW_ORDER, $text, $order->id, 'telegram_manager_new_order'));
                 }
             }
-        } catch (\Exception $e) {
-            Log::error("Failed to notify managers: " . $e->getMessage());
+        } catch (\Throwable $e) {
+            report($e);
         }
     }
 

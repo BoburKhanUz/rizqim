@@ -20,7 +20,6 @@ use App\Services\Auth\DeviceService;
 use App\Services\Auth\PhoneOtpService;
 use App\Services\Auth\PlatformAccountSignInException;
 use App\Services\Auth\StaffPhoneLoginService;
-use App\Services\Auth\TokenService;
 use App\Services\Audit\AuditLogger;
 use App\Enums\DeviceType;
 use App\Models\Device;
@@ -48,7 +47,6 @@ class PhoneLoginController extends Controller
         protected PhoneOtpService $otp,
         protected AccountLinkingService $linking,
         protected DeviceService $devices,
-        protected TokenService $tokens,
         protected GenerateAuthTokenAction $generateToken,
         protected StaffPhoneLoginService $staff,
         protected AuditLogger $audit,
@@ -333,8 +331,9 @@ class PhoneLoginController extends Controller
 
         $device = null;
         if ($request->filled('device')) {
-            $device = $this->devices->register($user, $request->input('device'));
-            $payload = array_merge($payload, $this->tokens->issuePair($user, $device)->toArray());
+            $issued = $this->devices->signIn($user, $request->input('device'));
+            $device = $issued->device;
+            $payload = array_merge($payload, $issued->toArray());
         } else {
             $payload['token'] = $this->generateToken->execute($user);
         }

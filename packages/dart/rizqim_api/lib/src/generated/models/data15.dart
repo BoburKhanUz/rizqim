@@ -8,12 +8,27 @@ part 'data15.g.dart';
 
 @JsonSerializable()
 class Data15 {
-  const Data15({required this.accepted, required this.dropped});
+  const Data15({
+    required this.state,
+    this.orderUuid,
+    this.orderNumber,
+    this.status,
+    this.paymentUrl,
+    this.paymentExpiresAt,
+  });
 
   factory Data15.fromJson(Map<String, Object?> json) => _$Data15FromJson(json);
 
-  final int accepted;
-  final int dropped;
+  final String state;
+  @JsonKey(name: 'order_uuid')
+  final String? orderUuid;
+  @JsonKey(name: 'order_number')
+  final String? orderNumber;
+  final String? status;
+  @JsonKey(name: 'payment_url')
+  final String? paymentUrl;
+  @JsonKey(name: 'payment_expires_at')
+  final String? paymentExpiresAt;
 
   Map<String, Object?> toJson() => _$Data15ToJson(this);
 }

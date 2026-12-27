@@ -34,6 +34,8 @@ interface ApiReply {
 
 // The Telegram account every test user signs in with (the app compares it with the one Telegram reports)
 export const TELEGRAM_ID = '555000111'
+/** The fake's own customer. */
+export const CUSTOMER_ID = makeUser().id
 
 const FINISHED: readonly OrderStatus[] = ['delivered', 'canceled', 'rejected', 'refunded']
 
@@ -442,6 +444,9 @@ export class FakeApi {
     const token = authorization?.replace(/^Bearer /, '') ?? ''
     if (!this.validTokens.has(token)) return fail(401, 'Unauthenticated.')
 
+    // C1-W5: the installed app is off (no sign-in by phone to offer)
+    if (method === 'GET' && path === '/app/config') return ok({ enabled: false })
+
     if (method === 'GET' && path === '/user') {
       return ok({ user: this.user, store: this.userStore(), sms_verification_required: false })
     }
@@ -455,6 +460,8 @@ export class FakeApi {
     }
     // The profile's region / district pickers: none set up
     if (method === 'GET' && path === '/locations') return ok({ regions: [], districts: [] })
+    // The customer's own complaints: none
+    if (method === 'GET' && path === '/complaints') return ok([])
     // The unread badge of the home screen's bell: no notifications
     if (method === 'GET' && path === '/notifications') return ok({ items: [], unread_count: 0, pagination: { current_page: 1, last_page: 1, per_page: 20, total: 0 } })
     if (method === 'POST' && path === '/notifications/read') return ok(null)
