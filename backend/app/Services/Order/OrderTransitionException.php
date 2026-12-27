@@ -79,4 +79,13 @@ class OrderTransitionException extends RuntimeException
     {
         return new self("Buyurtmani endi bekor qilib bo'lmaydi: u allaqachon qabul qilingan yoki to'langan.", 422, 'not_cancellable');
     }
+
+    /**
+     * Phase 7 (K0): a courier is released only while the order waits for them; once it left with a courier it is
+     * handed over on the way or resolved, never released.
+     */
+    public static function alreadyPickedUp(): self
+    {
+        return new self("Buyurtma allaqachon yo'lda: kuryerni bo'shatib bo'lmaydi.", 409, 'already_picked_up');
+    }
 }

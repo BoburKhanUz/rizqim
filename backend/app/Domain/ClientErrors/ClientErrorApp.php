@@ -14,6 +14,11 @@ enum ClientErrorApp: string
     case POS_WAITER = 'pos_waiter';
     case POS_KDS = 'pos_kds';
     case POS_DISPLAY = 'pos_display';
+    /**
+     * Phase 7: the courier app. It reports with the courier's own token through POST /client-errors, like the web
+     * apps (it has no terminal token, so never through POST /pos/client-errors).
+     */
+    case COURIER = 'courier';
 
     public function label(): string
     {
@@ -25,6 +30,7 @@ enum ClientErrorApp: string
             self::POS_WAITER => 'Ofitsiant',
             self::POS_KDS => 'Oshxona ekrani',
             self::POS_DISPLAY => 'Mijoz ekrani',
+            self::COURIER => 'Kuryer ilovasi',
         };
     }
 

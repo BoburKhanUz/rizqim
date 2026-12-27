@@ -3,12 +3,14 @@
 namespace App\OpenApi;
 
 use App\Http\Middleware\EnsureIdempotency;
+use App\Http\Middleware\RequireIdempotencyKey;
 use Dedoc\Scramble\Contracts\OperationTransformer;
 use Dedoc\Scramble\Support\Generator\Operation;
 use Dedoc\Scramble\Support\Generator\Parameter;
 use Dedoc\Scramble\Support\Generator\Schema;
 use Dedoc\Scramble\Support\Generator\Types\StringType;
 use Dedoc\Scramble\Support\RouteInfo;
+use Illuminate\Routing\Route;
 
 /**
  * P3-26: every route behind EnsureIdempotency documents the `Idempotency-Key` header, so the generated TypeScript and
@@ -16,6 +18,9 @@ use Dedoc\Scramble\Support\RouteInfo;
  * refuse such a change without a key) unless the middleware says `optional` (EnsureIdempotency:pos.x,optional),
  * optional elsewhere (honoured when sent). A header the controller documented
  * itself (HeaderParameter) is replaced, so each operation has it once and with the same text.
+ *
+ * Phase 7 (K0): a route behind `idempotency.required` (RequireIdempotencyKey: 400 without the header) documents it
+ * required, whatever its scope.
  */
 class IdempotencyKeyHeader implements OperationTransformer
 {
@@ -23,12 +28,10 @@ class IdempotencyKeyHeader implements OperationTransformer
 
     public function handle(Operation $operation, RouteInfo $routeInfo): void
     {
-        $scope = $this->scope($routeInfo);
-        if ($scope === false) {
+        if (self::scopeOf($routeInfo->route) === false) {
             return;
         }
-        [$scope, $mode] = array_pad(explode(',', (string) $scope, 2), 2, null);
-        $required = str_starts_with($scope, 'pos.') && $mode !== 'optional';
+        $required = self::requires($routeInfo->route);
 
         $operation->parameters = array_values(array_filter(
             $operation->parameters,
@@ -45,20 +48,48 @@ class IdempotencyKeyHeader implements OperationTransformer
     }
 
     /**
-     * The route's EnsureIdempotency scope (null: the middleware without one), or false when it has none.
+     * Whether the route refuses a change without the header: a POS scope (`pos.`) not marked `optional`, or the
+     * `idempotency.required` middleware.
      */
-    private function scope(RouteInfo $routeInfo): string|false|null
+    public static function requires(Route $route): bool
     {
-        foreach ($routeInfo->route->gatherMiddleware() as $middleware) {
-            if (!is_string($middleware) || !str_starts_with($middleware, EnsureIdempotency::class)) {
+        if (self::middlewareScope($route, [RequireIdempotencyKey::class, RequireIdempotencyKey::ALIAS]) !== false) {
+            return true;
+        }
+        $scope = self::middlewareScope($route, [EnsureIdempotency::class]);
+        if ($scope === false) {
+            return false;
+        }
+        [$scope, $mode] = array_pad(explode(',', (string) $scope, 2), 2, null);
+
+        return str_starts_with((string) $scope, 'pos.') && $mode !== 'optional';
+    }
+
+    /**
+     * The scope of the route's Idempotency-Key middleware (EnsureIdempotency or `idempotency.required`; null: the
+     * middleware without one), or false when it has none.
+     */
+    public static function scopeOf(Route $route): string|false|null
+    {
+        return self::middlewareScope($route, [RequireIdempotencyKey::class, RequireIdempotencyKey::ALIAS, EnsureIdempotency::class]);
+    }
+
+    /**
+     * @param  list<string>  $names  middleware class names or aliases
+     */
+    private static function middlewareScope(Route $route, array $names): string|false|null
+    {
+        foreach ($route->gatherMiddleware() as $middleware) {
+            if (!is_string($middleware)) {
                 continue;
             }
-            $rest = substr($middleware, strlen(EnsureIdempotency::class));
-            if ($rest === '') {
-                return null;
-            }
-            if ($rest[0] === ':') {
-                return substr($rest, 1);
+            foreach ($names as $name) {
+                if ($middleware === $name) {
+                    return null;
+                }
+                if (str_starts_with($middleware, $name . ':')) {
+                    return substr($middleware, strlen($name) + 1);
+                }
             }
         }
 

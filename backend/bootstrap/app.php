@@ -63,6 +63,9 @@ return Application::configure(basePath: dirname(__DIR__))
             'staff.store' => \App\Http\Middleware\EnsureStaffHasStore::class,
             // M4 stage 2: binds TenantContext to the caller's store on the tenant route groups (docs/scale/M4_DESIGN.md 3.2)
             'tenant' => \App\Http\Middleware\BindTenant::class,
+            // Phase 7 (K0): `feature:courier_app` (403 courier_app_off) and a required Idempotency-Key (400)
+            'feature' => \App\Http\Middleware\EnsureFeature::class,
+            \App\Http\Middleware\RequireIdempotencyKey::ALIAS => \App\Http\Middleware\RequireIdempotencyKey::class,
         ]);
         // Always after authentication, wherever a group lists it: it reads the authenticated caller
         $middleware->appendToPriorityList(\Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests::class, \App\Http\Middleware\BindTenant::class);

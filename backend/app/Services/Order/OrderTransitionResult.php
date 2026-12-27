@@ -16,5 +16,7 @@ final class OrderTransitionResult
         public readonly bool $manualRefundRequired = false,
         // P2-33: a kitchen correction nobody outside the kitchen hears about (a recall from ready, the ready after it)
         public readonly bool $quiet = false,
+        // Phase 7 (K0): the courier a release took off the order (OrderStatusService::releaseCourier)
+        public readonly ?int $releasedCourierId = null,
     ) {}
 }

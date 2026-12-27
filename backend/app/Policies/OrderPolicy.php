@@ -45,7 +45,7 @@ class OrderPolicy
             'changeStatus' => $to === OrderStatus::REFUNDED
                 ? $admin->has($user, \App\Enums\AdminPermission::ORDERS_REFUND_APPROVE)
                 : $admin->has($user, \App\Enums\AdminPermission::ORDERS_INTERVENE),
-            'assignCourier' => $admin->has($user, \App\Enums\AdminPermission::ORDERS_INTERVENE),
+            'assignCourier', 'releaseCourier' => $admin->has($user, \App\Enums\AdminPermission::ORDERS_INTERVENE),
             default => false,
         };
     }
@@ -141,6 +141,21 @@ class OrderPolicy
     public function assignCourier(User $user, Order $order): bool
     {
         return $this->manages($user, $order) && $this->permissions->allows($user, Permission::ORDERS_ASSIGN_COURIER, $order);
+    }
+
+    /**
+     * Phase 7 (K0; docs/PHASE7_PLAN.md 5.2, move 4): taking a waiting courier off an order
+     * (OrderStatusService::releaseCourier). Whoever dispatches couriers (orders.assign_courier, as for assigning), or
+     * the staff member the order is assigned to, giving it back (a courier, or an owner or manager standing in).
+     */
+    public function releaseCourier(User $user, Order $order): bool
+    {
+        $holdsIt = $order->courier_id !== null
+            && (int) $order->courier_id === (int) $user->id
+            && $user->store_id !== null
+            && (int) $user->store_id === (int) $order->store_id;
+
+        return $holdsIt || $this->assignCourier($user, $order);
     }
 
     /**

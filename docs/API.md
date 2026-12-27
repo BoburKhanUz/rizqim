@@ -189,6 +189,11 @@ Tarmoq uzilib, ilova bir so'rovni qayta yuborsa ikkinchi buyurtma yaratilmasligi
   endpointlarda u **majburiy** (yo'q bo'lsa 428 `idempotency_key_required`), `EnsureIdempotency:pos.x,optional` bo'lsa
   ixtiyoriy (`POST /pos/approvals`, `POST /pos/bills/{uuid}/fiscal-retry`), qolganlarida ixtiyoriy (yuborilsa
   hisobga olinadi). Doiralar: avans olish `pos.bookings.deposit`, qarz to'lovi `pos.accounts.repay`.
+- **Majburiy kalit (7-bosqich, K0).** `idempotency.required[:doira]` middleware'i (`RequireIdempotencyKey`) ortidagi
+  yozuvchi yo'lda kalitsiz so'rov **400** `data.reason = "idempotency_key_required"` oladi (`EnsureIdempotency` kalitsiz
+  so'rovni himoyasiz o'tkazadi). Kalit bilan qoidalar yuqoridagidek (takror: birinchi javob, boshqa tana: 409), ya'ni
+  yo'lga shu middleware'ning o'zi yetarli. Spetsifikatsiyada sarlavha majburiy deb yoziladi. Kuryer va dispetcher
+  yo'llari (K1 dan) shu bilan chiqadi; K0 da bironta yo'l uni ishlatmaydi. POS yo'llari avvalgidek 428 qaytaradi.
 
 Batafsil: [MENU.md](MENU.md), 8-bo'lim.
 
@@ -568,6 +573,48 @@ qaytarish (`ready → preparing`) va undan keyingi qayta `ready` (oxirgi "tayyor
 kuryerga ham qayta xabar yubormaydi — ular "tayyor" ni bir marta eshitgan. Holat tarixi, jurnal va real-time hodisalar
 (`order.status_changed`, `kitchen.item_status_changed`) avvalgidek; buyurtma topshirilgani (`delivered`) yana xabar. Ikkalasi ham chiptani qaytaradi va
 `kitchen.item_status_changed` hodisasini yuboradi. Boshqa buyurtma qatori — 404.
+
+### 9.2. Kuryer ilovasi poydevori (7-bosqich, K0)
+
+Reja: [PHASE7_PLAN.md](PHASE7_PLAN.md). K0 da **yangi yo'l yo'q**; quyidagilar K1 quradigan narsalarning serverdagi
+tayanchi. `courier_app` bayrog'i o'chiq do'konda (standart) hech bir javob va buyurtma harakati o'zgarmaydi.
+
+- **Bayroq.** `Features::COURIER_APP` (`courier_app`, Pennant, do'kon bo'yicha, standart o'chiq; Boshqaruv markazi >
+  Feature flaglar). `GET /features` javobida **ko'rinmaydi** (`client: false`): o'chiq do'konning hech bir javobi
+  o'zgarmasin. Server uni `Features::enabledFor()` bilan o'qiydi: faqat o'qiydi, `features` jadvaliga hech narsa
+  yozmaydi (Pennant'ning o'z tekshiruvi birinchi o'qishda qator qo'shadi, bu buyurtma tranzaksiyasi ichida xavfli).
+- **`feature:<bayroq>` middleware'i** (`EnsureFeature`, auth'dan keyin): chaqiruvchining do'konida bayroq o'chiq bo'lsa
+  403 `{success: false, message, data: {reason: "<bayroq>_off"}}`, ya'ni `feature:courier_app` → `courier_app_off`.
+  Do'konsiz chaqiruvchi bayroqning standart qiymatini oladi.
+- **`idempotency.required`**: 5-bo'lim.
+- **`DeliveryTracker`** (`App\Domain\Courier\Contracts`): `OrderStatusService::transition` bayroq yoqiq do'konning har
+  haqiqiy harakatida bog'langan kuzatuvchini chaqiradi, o'sha tranzaksiyada va buyurtma qatori qulfi ostida:
+  `guard(DeliveryMove)` hech narsa yozilmasidan oldin (rad eta oladi: `OrderTransitionException`), `record(DeliveryMove)`
+  buyurtma, biriktirish va tarix yozilgach. Takror so'rov (yo'q-amal) chaqirmaydi. K0 da hech narsa bog'lanmagan: bayroq
+  o'qilmaydi ham. K1 o'z amalga oshirishini bog'laydi (`deliveries` qatori), K2 pulni.
+- **Kuryerni bo'shatish**: `OrderStatusService::releaseCourier($order, $actor)`. Buyurtma `courier_assigned` dan
+  **oldingi holatiga** (tarixdan: `preparing` yoki `ready`; tarix aytmasa `ready`) qaytadi, `courier_id` bo'shaydi, joriy
+  biriktirish yopiladi. Jim: mijozga xabar yo'q, `result->quiet`, **oshxona qatorlariga tegilmaydi** (oddiy `ready`
+  hamma qatorni tayyor qiladi). Bo'shatilgan kuryer `order.status_changed` ni o'z kanalida oladi. Huquq
+  (`OrderPolicy::releaseCourier`): `orders.assign_courier` egasi yoki buyurtma biriktirilgan xodimning o'zi; `null`
+  aktyor: tizim. Yo'ldagi buyurtma: 409 `already_picked_up`; kuryer kutmayotgan buyurtma: yo'q-amal.
+- **Yo'lda qayta biriktirish**: `transition($order, <o'z holati: on_the_way yoki delivery>, $actor, ['courier_id' => N,
+  'reassign_on_the_way' => true])`. Buyurtma yo'lda qoladi, kuryer almashadi, **bitta** joriy `order_assignments`
+  qatori qoladi, ikkala kuryer ham hodisa oladi. Bu variant so'rov maydoni emas: bugungi `POST /orders/{uuid}/status` va
+  `/assign-courier` yo'ldagi buyurtmada avvalgidek 422 beradi.
+- **Bekor qilish sabablari**: `delivery_failed_absent`, `delivery_failed_refused`, `delivery_failed_address`
+  (`CancelReason`). Faqat **yo'ldagi yetkazish buyurtmasi** uchun va faqat bayroq yoqiq do'konda (aks holda 422
+  `reason`). Xodim tanlaydigan ro'yxatlarda (`staffValues`, Telegram tugmalari, panel) **yo'q**, shuning uchun mavjud
+  holat yo'llari ularni qabul qilmaydi (422); K1 ning `resolve-failure` yo'li beradi. Bunday bekor qilish **omborni
+  tiklamaydi** (`CancelReason::restocks()`): ovqat oshxonadan chiqib ketgan. Isrof yozuvi: holat tarixida "Ovqat omborga
+  qaytarilmadi (isrof): …" va `order.cancelled` jurnal yozuvida `no_restock: true`, `wasted_items: [{product_variant_id,
+  product_name, quantity}]`. Komissiya yozilmaydi (u faqat `delivered` da); keshbek va to'lov qaytarimi har qanday bekor
+  qilishdagidek.
+- **Ilova turlari**: `DeviceApp::COURIER` (`courier`, `X-Rizqim-App: courier`; shaxsiy qurilma, juftlash kodi bilan
+  terminalga yozilmaydi) va `ClientErrorApp::COURIER` (`courier`): kuryer ilovasi xatolarini foydalanuvchi tokeni bilan
+  `POST /client-errors` ga yuboradi (`/pos/client-errors` terminallar uchun).
+- **Kuryerning `GET /orders` javobi** X to'lqinida qisqartirilgan (`CourierOrderPresenter`): komissiya, mijoz balansi,
+  Telegram id yo'q. Ekran o'qiydigan maydonlar ro'yxati `tests/Feature/Courier/HooksCourierOrderShapeTest.php` da.
 
 ## 10. OpenAPI spetsifikatsiyasi va klientlar
 
