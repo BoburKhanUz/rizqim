@@ -7,7 +7,7 @@ import 'package:courier_data/src/models/json.dart' show jsonListOf, jsonOf;
 import 'package:courier_data/testing.dart';
 import 'package:dio/dio.dart';
 import 'package:rizqim_api/rizqim_api.dart'
-    show MemoryKeyValueStore, RizqimClient, UserSession;
+    show ApiException, MemoryKeyValueStore, RizqimClient, UserSession;
 
 /// A courier of a [CheckServer].
 class CheckCourier {
@@ -59,6 +59,16 @@ abstract class CheckServer {
 
   /// So long ago the courier's phone last refreshed.
   Future<void> passSinceRefresh(CheckCourier courier, Duration d);
+
+  /// The courier's account is blocked: every session ends, no other begins until [unblock].
+  Future<void> block(CheckCourier courier);
+  Future<void> unblock(CheckCourier courier);
+
+  /// The staff end every session of the courier, who may sign in again.
+  Future<void> closeSessions(CheckCourier courier);
+
+  /// The staff revoke this phone of the courier.
+  Future<void> revokeDevice(CheckPhone phone, CheckCourier courier);
   Future<void> appOn(int store, {required bool on});
 
   /// The oldest version of the app that may start a shift; `null`: any.
@@ -378,6 +388,13 @@ class FakeCheckServer implements CheckServer {
 
   @override
   Future<UserSession> signIn(CheckPhone phone, CheckCourier courier) async {
+    if (fake.couriers[courier.id]!.blocked) {
+      throw const ApiException(
+        message: 'Hisobingiz bloklangan.',
+        statusCode: 403,
+        reason: 'account_blocked',
+      );
+    }
     final Set<String> known = _devices[courier.id] ??= <String>{};
     final String device = known.contains(phone.device)
         ? phone.device
@@ -427,6 +444,19 @@ class FakeCheckServer implements CheckServer {
   @override
   Future<void> passSinceRefresh(CheckCourier courier, Duration d) async =>
       fake.passSinceRefresh(courier.id, d);
+  @override
+  Future<void> block(CheckCourier courier) async => fake.block(courier.id);
+  @override
+  Future<void> unblock(CheckCourier courier) async => fake.unblock(courier.id);
+  @override
+  Future<void> closeSessions(CheckCourier courier) async =>
+      fake.revoke(courier.id);
+  @override
+  Future<void> revokeDevice(CheckPhone phone, CheckCourier courier) async {
+    fake.revokeDevice(courier.id, phone.device);
+    _devices[courier.id]!.remove(phone.device);
+  }
+
   @override
   Future<void> appOn(int store, {required bool on}) async {
     for (final FakeCourierAccount a in fake.couriers.values) {

@@ -25,6 +25,9 @@ enum SignInProblem {
   /// The number belongs to an account of the platform, not of a store.
   platformAccount,
 
+  /// The account is blocked: nobody signs in to it.
+  blocked,
+
   /// The choice of an account came too late: a new code is needed.
   choiceExpired,
   network,
@@ -59,6 +62,9 @@ class PhoneSignInFlow extends ChangeNotifier {
 
   /// The server sends one code a minute to a number; also the wait after a 429 that names no time.
   static const Duration oneCodeEvery = Duration(minutes: 1);
+
+  /// 403 of a blocked account, wherever a session would begin.
+  static const String _accountBlocked = 'account_blocked';
 
   PhoneSignInStep _step = PhoneSignInStep.phone;
   String _phone = '';
@@ -158,9 +164,11 @@ class PhoneSignInFlow extends ChangeNotifier {
         if (e.statusCode == 403) {
           // The code was right and is spent
           _restart();
-          return e.reason == PhoneLoginReason.platformAccount
-              ? SignInProblem.platformAccount
-              : SignInProblem.notStaff;
+          return switch (e.reason) {
+            PhoneLoginReason.platformAccount => SignInProblem.platformAccount,
+            _accountBlocked => SignInProblem.blocked,
+            _ => SignInProblem.notStaff,
+          };
         }
         if (e.isRateLimited) _verifyBlockedUntil = _until(e);
         return e.statusCode == 422 ? SignInProblem.codeWrong : _shared(e);
@@ -184,7 +192,9 @@ class PhoneSignInFlow extends ChangeNotifier {
         final int? status = e.statusCode;
         if (status == 422 || status == 403) {
           _restart();
-          return SignInProblem.choiceExpired;
+          return e.reason == _accountBlocked
+              ? SignInProblem.blocked
+              : SignInProblem.choiceExpired;
         }
         return _shared(e);
       },

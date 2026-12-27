@@ -371,6 +371,7 @@ class _LoginPageState extends State<LoginPage> {
             'phone': _shown(flow),
           }),
           SignInProblem.platformAccount => tr.t('login.platformAccount'),
+          SignInProblem.blocked => tr.t('login.accountBlocked'),
           SignInProblem.choiceExpired => tr.t('login.choiceExpired'),
           SignInProblem.network => tr.t('common.noConnection.text'),
           SignInProblem.server => tr.t('common.serverFailed'),
