@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ackOrderAlert, fetchOrderAlerts, fetchPartnerBranches } from '../api/partner';
+import { ackOrderAlert, fetchOrderAlerts, fetchPartnerBranches, type PartnerBranch } from '../api/partner';
 import { FakePartner, type PartnerPerson } from '../test/fakePartner';
 import { json, makeQueryClient, mockFetch, testApi, wrapperFor } from '../test/helpers';
 import { partnerFixture } from '../test/partnerFixtures';
@@ -237,7 +237,7 @@ describe('"Ko\'rdim"', () => {
 
 describe('the branches without a phone', () => {
   type Props = Parameters<typeof useSilentBranches>[0];
-  const branches = [
+  const branches: PartnerBranch[] = [
     { id: 12, name: 'Chilonzor', status: 'active', alert_ready: false },
     { id: 13, name: 'Yunusobod', status: 'active', alert_ready: true },
     { id: 14, name: 'Sergeli', status: 'temporarily_closed', alert_ready: false },

@@ -18,6 +18,9 @@ export interface PartnerPerson extends DispatchPerson {
   role: string;
 }
 
+// Where the answer was given
+type AckVia = NonNullable<OrderAlertAnswer['ack_via']>;
+
 export interface FakeAlert extends OrderAlert {
   answer: Pick<OrderAlertAnswer, 'acked_at' | 'acked_by' | 'ack_via' | 'ack_reason'>;
 }
@@ -49,7 +52,7 @@ export class FakePartner {
   }
 
   // Somebody else answers it, on another screen
-  answerBy(alert: FakeAlert, person: { id: number; name: string } | null, via = 'partner_app'): void {
+  answerBy(alert: FakeAlert, person: { id: number; name: string } | null, via: AckVia = 'partner_app'): void {
     if (alert.answer.acked_at !== null || alert.state === 'void') return;
     alert.answer = { acked_at: new Date().toISOString(), acked_by: person && { id: person.id, name: person.name }, ack_via: via, ack_reason: 'seen' };
     alert.version += 1;
@@ -58,7 +61,7 @@ export class FakePartner {
 
   // --- Answers ----------------------------------------------------------------------------------------------------
 
-  handle(req: PartnerRequest, person: PartnerPerson, via = 'web'): DispatchReply | null {
+  handle(req: PartnerRequest, person: PartnerPerson, via: AckVia = 'web'): DispatchReply | null {
     const list = req.method === 'GET' && req.path === '/v1/staff/alerts';
     const bootstrap = req.method === 'GET' && req.path === '/v1/staff/app/bootstrap';
     const ack = req.method === 'POST' ? /^\/v1\/staff\/alerts\/([^/]+)\/ack$/.exec(req.path) : null;

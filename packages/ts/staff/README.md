@@ -27,8 +27,7 @@ ilovadan keladi.
 | `src/hooks/partner.ts`, `src/i18n/partner.ts` (H1-W) | `useSeenAlerts` (onlayn to'langan va o'zi qabul bo'lgan buyurtmadagi «Ko'rdim»: o'z taymeri yo'q, doska ro'yxati yangilanganda o'qiydi), `useSilentBranches` (tayyor telefoni yo'q filiallar, faqat ega/menejerga); do'konda `partner_app` yo'q bo'lsa bitta so'rovdan keyin hech narsa so'ralmaydi (`useStoreApp`, kuryer ilovasi bilan umumiy) |
 
 Turlar (`Order`, `Product`, `OwnerFinance`, ...) `@rizqim/api-client` ning yaratilgan `schema.d.ts` idan olinadi; qo'lda yozilgan API turi yo'q.
-Vaqtinchalik `src/api/partner.ts` ham qo'lda yozilgan (hamkor ilovasi yo'llari, `packages/api-spec/fixtures/partner` bo'yicha tekshirilgan): klient
-qayta yaratilgach, yaratilgan turlarga almashtiriladi. Doimiy istisno — `src/api/specGaps.ts`: OpenAPI spetsifikatsiyasi nohaq bo'lgan ba'zi javoblar (`GET /owner/employees` ro'yxatini `string`
+Doimiy istisno — `src/api/specGaps.ts`: OpenAPI spetsifikatsiyasi nohaq bo'lgan ba'zi javoblar (`GET /owner/employees` ro'yxatini `string`
 deydi, `GET/POST /owner/settings` `payment_settings` ni noto'g'ri turlaydi, ...) uchun to'g'rilangan
 turlar, har biri qaysi endpoint va spetsifikatsiya nima deyishini aytadi. Backend annotatsiyasi to'g'rilangach, o'chiriladi.
 

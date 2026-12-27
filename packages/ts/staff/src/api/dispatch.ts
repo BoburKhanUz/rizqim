@@ -18,8 +18,8 @@ export type CourierIssueDecision = JsonRequest<'dispatchIssue.resolve'>['decisio
 export type DispatchSettings = OkData<'dispatchSettings.show'>;
 export type DispatchSettingsChange = JsonRequest<'dispatchSettings.update'>;
 
-// `order_uuid` (the delivery of one order, finished or not) is newer than the generated client
-export type DeliveriesQuery = NonNullable<operations['dispatchDelivery.index']['parameters']['query']> & { order_uuid?: string };
+// `order_uuid`: the delivery of one order, finished or not
+export type DeliveriesQuery = NonNullable<operations['dispatchDelivery.index']['parameters']['query']>;
 
 export interface DeliveriesPage {
   deliveries: Delivery[];
