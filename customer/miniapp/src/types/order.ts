@@ -205,3 +205,32 @@ export interface PromoValidation {
   discount_amount: Amount | null; // what it takes off the subtotal that was sent (the server applies its caps)
   description: string;
 }
+
+// POST /orders/preview (audit au4): what POST /orders would charge for the cart, priced by the same code. Money is a
+// two-decimal string. The cart shows `total` and sends it back as `expected_total`.
+export interface CheckoutPreviewPackagingLine {
+  name: string;
+  quantity: number;
+  unit: string | null;
+  unit_price: Decimal;
+  amount: Decimal;
+}
+
+export interface CheckoutPreview {
+  subtotal: Decimal;
+  discount: Decimal;
+  delivery_price: Decimal;
+  packaging_amount: Decimal;
+  packaging_lines: CheckoutPreviewPackagingLine[];
+  total: Decimal;
+  branch_id: number;
+  min_order_amount: Decimal;
+  meets_min_order: boolean;
+}
+
+// POST /orders/{uuid}/payment-link: the checkout link of an own unpaid online order, again
+export interface OrderPaymentLink {
+  payment_url: string;
+  payment_method: string;
+  expires_at: string | null;
+}

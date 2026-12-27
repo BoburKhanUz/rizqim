@@ -1,5 +1,6 @@
 import { isAxiosError } from 'axios';
 import { logApiError } from './apiError';
+import { showAlert } from './dialogs';
 import { useLaunchStart, type LaunchStart } from './launchStart';
 import { isLaunchRefused, noteLaunchRefused } from './launch';
 import { isCurrentTelegramUser, LAUNCH_EXPIRED_ERROR, useSessionStatus } from './session';
@@ -16,6 +17,7 @@ import type { ApiResponse, LoginPayload } from '../types';
 //  - a 401 means the server refused this launch's initData (too old, or not Telegram's): it would refuse it again, so it
 //    is never posted again in this page (lib/launch.ts) and the outcome says `launchExpired`;
 //  - an answer for another Telegram account than the one that has the app open is never stored or used;
+//  - a refused staff invite (409 invite_…) is posted once more without the invite, and the reason is shown;
 //  - success stores the session and clears whatever error an earlier attempt left on the sign-in status.
 
 export type SignInOutcome =
@@ -52,7 +54,16 @@ export function signInWithTelegram(initData: string, startParam: string | null |
   return inFlight;
 }
 
-async function postSignIn(initData: string, startParam: string | null): Promise<SignInOutcome> {
+// A staff invite the server did not apply (409, `data.reason` invite_…: the person is the owner or staff of another
+// store, or the owner of this one). Nothing was changed on the server
+function inviteRefusal(err: unknown): string | null {
+  if (!isAxiosError<{ message?: string; data?: { reason?: unknown } }>(err) || err.response?.status !== 409) return null;
+  const reason = err.response.data?.data?.reason;
+  if (typeof reason !== 'string' || !reason.startsWith('invite_')) return null;
+  return err.response.data?.message || 'Taklif qabul qilinmadi.';
+}
+
+async function postSignIn(initData: string, startParam: string | null, skipInvite = false): Promise<SignInOutcome> {
   if (isLaunchRefused()) {
     // Refused once already: the same initData would be refused again (no request)
     return { ok: false, error: LAUNCH_EXPIRED_ERROR, launchExpired: true };
@@ -62,6 +73,8 @@ async function postSignIn(initData: string, startParam: string | null): Promise<
       initData,
       bot_username: import.meta.env.VITE_BOT_USERNAME || 'rizqimbot',
       start_param: startParam,
+      // The invite of this launch was refused: sign in as the account the person already has
+      ...(skipInvite ? { skip_invite: true } : {}),
     }, { timeout: SIGN_IN_TIMEOUT_MS });
 
     const data = response.data?.data;
@@ -81,6 +94,14 @@ async function postSignIn(initData: string, startParam: string | null): Promise<
   } catch (err) {
     // Status + message only: the raw axios error embeds the request body (initData) in err.config
     logApiError('Auth Error:', err);
+    // A refused invite must not keep the person out of the app (the link stays in this launch's signed data, so
+    // every sign-in of the launch would be refused): once more without the invite, then they are told why
+    const refusal = skipInvite ? null : inviteRefusal(err);
+    if (refusal !== null) {
+      const outcome = await postSignIn(initData, startParam, true);
+      if (outcome.ok) void showAlert(refusal);
+      return outcome;
+    }
     const axiosError = isAxiosError<{ message?: string }>(err) ? err : null;
     if (axiosError?.response?.status === 401) {
       noteLaunchRefused();

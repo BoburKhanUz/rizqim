@@ -14,6 +14,7 @@ import { makeProduct, makeStore, makeUser, makeVariant } from '../test/factories
 import type { BranchSummary, StoreListItem } from '../types';
 import { MainButtonHost } from '../components/ui/MainButtonHost';
 import Cart from './Cart';
+import { fakePreview } from '../test/checkoutPreview';
 
 // Wave P analytics in the cart: cart_view once, checkout_start per "Buyurtma berish" that is sent, checkout_error with a code (never
 // the server's text), order_placed with the order's uuid after the 2xx, payment_redirect before the payment page opens.
@@ -21,7 +22,12 @@ import Cart from './Cart';
 
 const log: string[] = [];
 vi.mock('../lib/telegram', () => ({ hapticFeedback: vi.fn(), tg: { initDataUnsafe: {}, openLink: vi.fn(() => log.push('openLink')) } }));
-vi.mock('../services/api', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
+// The total preview (POST /orders/preview) is answered by a fake of its own (test/checkoutPreview.ts), so `post` only ever
+// sees what the customer did: the order, the promo code
+const { post, previewPost } = vi.hoisted(() => ({ post: vi.fn(), previewPost: vi.fn() }));
+vi.mock('../services/api', () => ({
+  default: { get: vi.fn(), post: (url: string, ...rest: unknown[]) => (url === '/orders/preview' ? previewPost(url, ...rest) : post(url, ...rest)) },
+}));
 vi.mock('../lib/analytics', () => ({
   track: vi.fn((name: string) => log.push(name)),
   setAnalyticsAuth: vi.fn(),
@@ -29,7 +35,6 @@ vi.mock('../lib/analytics', () => ({
 }));
 
 const get = vi.mocked(api.get);
-const post = vi.mocked(api.post);
 const tracked = () => vi.mocked(track).mock.calls;
 const ORDER_UUID = '9b2f7c1e-3d4a-4b5c-8d6e-7f8091a2b3c4';
 
@@ -46,7 +51,11 @@ const QUOTE = {
   eta: { minutes: 40 },
 };
 
-const flush = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+// (two turns of the timers: the total preview is asked once the store and the quote have answered, and answers a turn later)
+const flush = () => act(async () => {
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+});
 const orderButton = () => screen.getByRole('button', { name: /^Buyurtma berish/ });
 
 async function renderCart() {
@@ -88,7 +97,9 @@ beforeEach(() => {
     storeName: 'Evos',
     storeAddress: 'Asosiy filial',
   });
-  useAddressStore.setState({ addresses: [{ id: 1, title: 'Uy', address: 'Chilonzor 12', lat: 41.27, lng: 69.21, is_default: true }], selectedAddressId: 1 });
+  useAddressStore.setState({ addresses: [{ id: 1, title: 'Uy', address: 'Chilonzor 12', lat: 41.27, lng: 69.21, is_default: true }], selectedAddressId: 1 });  post.mockReset();
+  previewPost.mockReset();
+  previewPost.mockImplementation(fakePreview({ products: () => [LAVASH], deliveryPrice: () => 10000 }));
 });
 
 describe('Cart analytics', () => {

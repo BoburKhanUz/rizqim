@@ -4,6 +4,7 @@ import { useLanguageStore } from '../store/languageStore';
 import { hapticFeedback } from '../lib/telegram';
 import { Store } from 'lucide-react';
 import { getLocationParams } from '../lib/location';
+import OutOfAreaState from '../features/address/OutOfAreaState';
 import { searchStores, STORES_PER_PAGE } from '../lib/marketplace';
 import { Button, EmptyState, InlineError, PageHeader } from '../components/ui';
 import { SearchField } from '../components/catalog/SearchField';
@@ -105,6 +106,7 @@ export default function Stores() {
           ))}
         </div>
       ) : filteredStores.length === 0 && !hasNextPage ? (
+        !searching && Object.keys(location).length > 0 ? <OutOfAreaState /> :
         <EmptyState icon={Store} title={uz ? 'Oshxonalar topilmadi' : 'Рестораны не найдены'} />
       ) : (
         <div className="flex flex-col gap-3 animate-fade-in">

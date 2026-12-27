@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import api from '../services/api';
@@ -7,6 +7,7 @@ import { useAddressStore } from '../store/useAddressStore';
 import { useAuthStore } from '../store/authStore';
 import { useCartStore } from '../store/cartStore';
 import { makeOrder, makeProduct, makeStore, makeUser, makeVariant } from '../test/factories';
+import { fakePreview } from '../test/checkoutPreview';
 import type { BranchSummary, PaymentSettings, StoreListItem } from '../types';
 import { MainButtonHost } from '../components/ui/MainButtonHost';
 import Cart from './Cart';
@@ -15,10 +16,14 @@ import Cart from './Cart';
 // accepts at checkout (CreateOrderAction), so that a customer is never offered a choice the order is refused for.
 
 vi.mock('../lib/telegram', () => ({ hapticFeedback: vi.fn(), tg: { initDataUnsafe: {} } }));
-vi.mock('../services/api', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
+// The total preview (POST /orders/preview) is answered by a fake of its own (test/checkoutPreview.ts), so `post` only ever
+// sees what the customer did: the order, the promo code
+const { post, previewPost } = vi.hoisted(() => ({ post: vi.fn(), previewPost: vi.fn() }));
+vi.mock('../services/api', () => ({
+  default: { get: vi.fn(), post: (url: string, ...rest: unknown[]) => (url === '/orders/preview' ? previewPost(url, ...rest) : post(url, ...rest)) },
+}));
 
 const get = vi.mocked(api.get);
-const post = vi.mocked(api.post);
 
 const BRANCH: BranchSummary = {
   id: 5,
@@ -63,11 +68,17 @@ function serveStore(store: StoreListItem, quote: unknown = quoteOf('10000.00')) 
 }
 
 // Lets the (fake) network answer and React render what it brought
-const flush = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+// (two turns of the timers: the total preview is asked once the store and the quote have answered, and answers a turn later)
+const flush = () => act(async () => {
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+});
 // ... and waits out the moment the quote is asked after the cart changed (useDeliveryQuote settles a change first)
 const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 600)); });
 
 let queryClient: QueryClient;
+// What the fake preview charges for delivery (the quote's price, unless a test says otherwise)
+let previewDeliveryPrice = 10000;
 
 async function renderCart(paymentSettings: unknown) {
   serveStore(storeWith(paymentSettings));
@@ -107,7 +118,12 @@ beforeEach(() => {
     addresses: [{ id: 1, title: 'Uy', address: 'Chilonzor 12', lat: 41.27, lng: 69.21, is_default: true }],
     selectedAddressId: 1,
   });
+  post.mockReset();
   post.mockResolvedValue({ data: { success: true, data: { order_number: 'A100' } } });
+  // The server's total for the cart: the menu's prices plus the zone's delivery fee of the quote the store answers with
+  previewPost.mockReset();
+  previewPost.mockImplementation(fakePreview({ products: () => [LAVASH], deliveryPrice: () => previewDeliveryPrice }));
+  previewDeliveryPrice = 10000;
 });
 
 describe('Cart: payment methods follow the store settings the server enforces', () => {
@@ -355,6 +371,9 @@ describe('Cart: pickup for later (P6-34)', () => {
     expect(screen.getByTestId('checkout-pickup-time')).toHaveTextContent('Olib ketish vaqti');
     expect(screen.getByTestId('checkout-pickup-time')).toHaveTextContent('Bugun, 18:30');
 
+    // The total is asked again for the order with its pickup time (the server checks the time): then it can be placed
+    await waitFor(() => expect(previewPost.mock.calls.at(-1)?.[1]).toMatchObject({ type: 'pickup', pickup_at: SLOT.at }));
+    await waitFor(() => expect(orderButton()).toBeEnabled());
     fireEvent.click(orderButton());
     await flush();
     expect(post.mock.calls[0][1]).toMatchObject({ type: 'pickup', pickup_at: SLOT.at });

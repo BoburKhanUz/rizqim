@@ -10,10 +10,10 @@ import { selectionChanged } from '../lib/twa';
 import { showAlert, showConfirm } from '../lib/dialogs';
 import { useMainButton } from '../hooks/useMainButton';
 import { Button, Card, EmptyState, IconButton, PageHeader, ProductImage, Section, buttonClasses, cx, fieldClass } from '../components/ui';
-import { OrderPlaced } from '../components/catalog/OrderPlaced';
+import { OrderPlaced, type AwaitedPayment } from '../components/catalog/OrderPlaced';
 import { QuantityStepper } from '../components/catalog/QuantityStepper';
 import api from '../services/api';
-import { AlertTriangle, Banknote, Bike, ChevronDown, CreditCard, MapPin, MessageSquare, Phone, Pencil, Plus, PlusCircle, ShoppingBag, Smartphone, Store, Ticket, Trash2, Wallet } from 'lucide-react';
+import { AlertTriangle, Banknote, Bike, ChevronDown, CreditCard, MapPin, MessageSquare, Phone, Pencil, Plus, PlusCircle, RefreshCw, ShoppingBag, Smartphone, Store, Ticket, Trash2, Wallet } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import ProductSheet from '../components/ProductSheet';
@@ -29,11 +29,12 @@ import { toOrderModifiers } from '../lib/modifiers';
 import { toOrderCombo } from '../lib/combo';
 import { createCheckoutAttempt, newIdempotencyKey } from '../lib/idempotency';
 import { currentLines } from '../lib/cartPricing';
-import { checkoutErrorCode, checkoutErrorCodeOfQuote, describeOrderFailure } from '../lib/orderErrors';
+import { checkoutErrorCode, checkoutErrorCodeOfQuote, describeOrderFailure, refusalReasonOf } from '../lib/orderErrors';
 import { track, type CheckoutErrorCode } from '../lib/analytics';
 import { useTrackOnce } from '../hooks/useAnalytics';
 import { useAddToCart } from '../hooks/useAddToCart';
 import { useDeliveryQuote } from '../hooks/useDeliveryQuote';
+import { useCheckoutPreview, type CheckoutPreviewRequest, type PreviewRefusal } from '../hooks/useCheckoutPreview';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { useMenuAvailability } from '../hooks/useMenuAvailability';
 import { getAllowedPaymentMethods, getAvailableOrderTypes, pickOrderType, pickPaymentMethod } from '../lib/checkout';
@@ -41,7 +42,7 @@ import type { CartOrderType, CartPaymentMethod } from '../lib/checkout';
 import { formatMoney } from '../lib/format';
 import { isAcceptingOrders, NOT_ACCEPTING_TEXT } from '../lib/marketplace';
 import { getPaymentMethodLabel } from '../lib/paymentMethod';
-import { useLanguageStore } from '../store/languageStore';
+import { useLanguageStore, type TranslationKey } from '../store/languageStore';
 import { parseAmount, toAmount } from '../lib/money';
 import { getProductBasePrice, getStoreInfo, parsePrice } from '../lib/catalog';
 import { ORDERS_KEY } from '../hooks/useOrders';
@@ -53,14 +54,13 @@ import type { ApiErrorBody, ApiResponse, BranchSummary, Product, PromoValidation
 const NO_PRODUCTS: Product[] = [];
 const CART_SETTLE_MS = 400;
 
+// The promo code the customer applied. What it takes off is never computed here: the discount on screen is the one of
+// the server's preview of this cart (its cap and minimum included), asked again whenever the cart changes
 interface AppliedPromo {
   // The code string is what we send as `promo_code` when placing the order
   code: string;
   type: string;
   amount: number;
-  // Discount the server computed for `validatedSubtotal` (older backends may not send it)
-  discountAmount: number | null;
-  validatedSubtotal: number;
   description?: string;
 }
 
@@ -69,11 +69,13 @@ interface OrderResponseData {
   order_uuid?: string | null;
   uuid?: string | null;
   payment_url?: string | null;
+  // Until when an online order waits for its payment before it is cancelled as unpaid
+  payment_expires_at?: string | null;
 }
 
-const ORDER_TYPE_TABS: ReadonlyArray<{ type: CartOrderType; label: string; icon: LucideIcon }> = [
-  { type: 'delivery', label: 'Yetkazib berish', icon: Bike },
-  { type: 'pickup', label: 'Olib ketish', icon: Store },
+const ORDER_TYPE_TABS: ReadonlyArray<{ type: CartOrderType; labelKey: TranslationKey; icon: LucideIcon }> = [
+  { type: 'delivery', labelKey: 'delivery', icon: Bike },
+  { type: 'pickup', labelKey: 'pickup', icon: Store },
 ];
 
 const PAYMENT_ICONS: Record<CartPaymentMethod, LucideIcon> = {
@@ -91,8 +93,9 @@ interface AddressDraft extends AddressLocationValue {
   floor: string;
 }
 
+// The title of a new address is filled in when it is saved (in the customer's language)
 const EMPTY_ADDRESS_DRAFT: AddressDraft = {
-  title: 'Yangi manzil',
+  title: '',
   address: '',
   lat: null,
   lng: null,
@@ -131,6 +134,8 @@ export default function Cart() {
   // Wave P: the menu's store also says who sells the food (`seller`), shown before payment
   const [catalog, setCatalog] = useState<{ storeId: string; products: Product[]; accepting: boolean; seller: StoreSeller | null } | null>(null);
   const [catalogReload, setCatalogReload] = useState(0); // bumped when the menu may have changed under the cart
+  // The store whose menu could not be loaded: until it has, the prices of the cart are not checked and nothing is ordered
+  const [catalogFailedFor, setCatalogFailedFor] = useState<string | null>(null);
 
   // The customer's own pick (the way actually used is deliveryMethod, which only ever is one the store takes)
   const [chosenOrderType, setChosenOrderType] = useState<CartOrderType>('delivery');
@@ -162,6 +167,8 @@ export default function Cart() {
   const attemptRef = useRef(createCheckoutAttempt(newIdempotencyKey, cartAttemptStorage));
   const [orderSuccess, setOrderSuccess] = useState(false);
   const [successOrderNumber, setSuccessOrderNumber] = useState('');
+  // An online order that was placed but is not paid yet: the confirmation says so and offers to pay
+  const [awaitedPayment, setAwaitedPayment] = useState<AwaitedPayment | null>(null);
 
   // Scroll to top on mount
   useEffect(() => {
@@ -226,9 +233,13 @@ export default function Cart() {
         if (res.data?.success) {
           // Wave M2: the menu's store says whether it takes orders now (open, not locked, reachable)
           setCatalog({ storeId, products: res.data.data.products || [], accepting: isAcceptingOrders(res.data.data.store), seller: res.data.data.store?.seller ?? null });
+          setCatalogFailedFor(null);
+        } else {
+          setCatalogFailedFor(storeId);
         }
       }).catch(err => {
         logApiError('Failed to fetch store products for upsell', err);
+        setCatalogFailedFor(storeId);
       });
     }
   }, [cartStoreId, settledItems, catalogReload]);
@@ -240,6 +251,9 @@ export default function Cart() {
   // The menu of the cart's store; null until it has loaded (nothing is judged against a menu that is not there)
   const loadedProducts = catalog && catalog.storeId === cartStoreId ? catalog.products : null;
   const storeProducts = loadedProducts ?? NO_PRODUCTS;
+  // Audit au4 F5: the saved prices of the cart are only a guess until the menu has loaded, so no order before it has
+  const isMenuReady = loadedProducts !== null;
+  const isMenuFailed = !isMenuReady && cartStoreId !== undefined && catalogFailedFor === cartStoreId;
 
   // The lines at the loaded menu's prices (what the server charges); the saved prices until the menu has loaded
   const pricedItems = useMemo(() => currentLines(items, loadedProducts), [items, loadedProducts]);
@@ -300,12 +314,12 @@ export default function Cart() {
     hapticFeedback('medium');
 
     const fields = {
-      title: addressDraft.title,
+      title: addressDraft.title.trim() || t('cartNewAddress'),
       address: addressDraft.address.trim(),
       lat: draftPoint.lat,
       lng: draftPoint.lng,
-      apartment: addressDraft.apartment,
-      floor: addressDraft.floor,
+      apartment: addressDraft.apartment.trim(),
+      floor: addressDraft.floor.trim(),
     };
 
     if (editingAddressId !== null) {
@@ -325,11 +339,10 @@ export default function Cart() {
 
     try {
       const storeId = parseInt(items[0].storeId);
-      const validatedSubtotal = subtotal;
       const res = await api.post<ApiResponse<PromoValidation>>('/promo/validate', {
         code: code,
         store_id: storeId,
-        subtotal: validatedSubtotal
+        subtotal,
       });
 
       if (res.data?.success) {
@@ -339,8 +352,6 @@ export default function Cart() {
           code: typeof promoData.code === 'string' && promoData.code.trim() ? promoData.code.trim() : code.trim(),
           type: String(promoData.type ?? ''),
           amount: parseAmount(promoData.amount) ?? 0,
-          discountAmount: parseAmount(promoData.discount_amount),
-          validatedSubtotal,
           description: promoData.description
         });
         setPromoError('');
@@ -348,7 +359,7 @@ export default function Cart() {
       }
     } catch (err) {
       logApiError('Failed to apply promo code:', err);
-      const errorMsg = (isAxiosError<ApiErrorBody>(err) && err.response?.data?.message) || "Promo-kod yaroqsiz yoki muddati tugagan";
+      const errorMsg = (isAxiosError<ApiErrorBody>(err) && err.response?.data?.message) || t('cartPromoInvalid');
       setPromoError(errorMsg);
       setActivePromo(null);
     }
@@ -358,23 +369,6 @@ export default function Cart() {
     hapticFeedback('light');
     setActivePromo(null);
   };
-
-  const discountAmount = useMemo(() => {
-    if (!activePromo || subtotal <= 0) return 0;
-
-    let discount: number;
-    if (activePromo.discountAmount !== null && activePromo.validatedSubtotal === subtotal) {
-      // Prefer the server's figure (it knows caps like max_discount_amount). It is only valid for the
-      // subtotal it was computed for, so once the cart changes we fall back to the local estimate.
-      discount = activePromo.discountAmount;
-    } else if (activePromo.type === 'percentage') {
-      discount = Math.round(subtotal * (activePromo.amount / 100));
-    } else {
-      discount = Math.round(activePromo.amount);
-    }
-    // The preview can never exceed the cart subtotal
-    return Math.min(Math.max(discount, 0), subtotal);
-  }, [activePromo, subtotal]);
 
   // How the order is placed: the customer's pick while the store takes it, else the other way. Null when the store
   // takes neither, and then no order can be placed.
@@ -403,13 +397,8 @@ export default function Cart() {
   });
   const quoted = quote.status === 'ready' ? quote.quote : null;
   const isQuoteBlocking = deliveryMethod === 'delivery' && hasDeliveryLocation && (quote.status === 'loading' || quote.status === 'refused' || quote.status === 'error');
-  const deliveryFee = deliveryMethod !== 'delivery' ? 0 : quoted ? toAmount(quoted.delivery_price) : quote.status === 'unconfigured' ? storeDeliveryFee : 0;
-  const total = Math.max(0, subtotal - discountAmount + deliveryFee);
-
-  // The zone's minimum replaces the store's for a delivery; a store without zones, and pickup, keep the store's
-  const storeMinOrder = storeDetail?.min_order !== undefined && storeDetail?.min_order !== null ? storeDetail.min_order : 0;
-  const minOrderLimit = deliveryMethod === 'delivery' && quoted ? toAmount(quoted.min_order_amount) : storeMinOrder;
-  const isMinOrderNotMet = deliveryMethod === 'delivery' && quoted ? quoted.meets_min_order === false : subtotal < storeMinOrder;
+  // The delivery fee as the quote says it: shown until the preview of the whole order has answered
+  const quotedDeliveryFee = deliveryMethod !== 'delivery' ? 0 : quoted ? toAmount(quoted.delivery_price) : quote.status === 'unconfigured' ? storeDeliveryFee : 0;
 
   // What the menu cannot offer now, as the branch that will cook the order sees it (every branch before it is known)
   const menuBranchId = deliveryMethod === 'delivery' ? quoted?.branch.id : deliveryMethod === 'pickup' ? selectedBranch?.id : undefined;
@@ -421,6 +410,64 @@ export default function Cart() {
   const lineProblems = issues.filter((issue) => issue.problem !== 'price_changed');
   const priceChanges = issues.filter((issue) => issue.problem === 'price_changed');
 
+  // The lines as POST /orders (and its preview) take them. Prices are never sent: the server prices every line itself
+  const orderItems = useMemo(() => items.map(item => ({
+    variant_id: item.variantId || item.id, // Must be UUID
+    quantity: item.quantity, // a fraction for an item sold by weight (0.5 kg)
+    // The chosen modifiers: [{id: uuid, quantity}]
+    ...(item.modifiers && item.modifiers.length > 0 ? { modifiers: toOrderModifiers(item.modifiers) } : {}),
+    // P6-31: a combo's picks (the server prices them and checks them again)
+    ...(item.combo && item.combo.length > 0 ? { combo: toOrderCombo(item.combo) } : {}),
+  })), [items]);
+
+  // Audit au4 F1/F4: what the order costs is asked from the server (POST /orders/preview: the same code that places the
+  // order): the packaging lines, the promo code with its cap, the delivery fee and the total. Not asked for a cart
+  // that cannot be ordered anyway (the store is closed, a dish is sold out, no address or branch yet).
+  const canPreview = cartStoreId !== undefined && items.length > 0 && deliveryMethod !== null && !isStoreLocked && !isNotAccepting
+    && lineProblems.length === 0
+    && (deliveryMethod === 'delivery' ? deliveryPoint !== null && quote.status !== 'refused' : selectedBranch !== undefined);
+  const previewRequest: CheckoutPreviewRequest | null = canPreview && deliveryMethod !== null ? {
+    store_id: parseInt(cartStoreId),
+    items: orderItems,
+    type: deliveryMethod,
+    branch_id: deliveryMethod === 'pickup' ? selectedBranch?.id ?? null : null,
+    latitude: deliveryMethod === 'delivery' ? deliveryPoint?.lat ?? null : null,
+    longitude: deliveryMethod === 'delivery' ? deliveryPoint?.lng ?? null : null,
+    promo_code: activePromo?.code ?? null,
+    ...(deliveryMethod === 'pickup' && pickupAt ? { pickup_at: pickupAt } : {}),
+  } : null;
+  // A preview the server refused says what to do about it: a promo code that no longer applies to this cart is dropped
+  // (with the server's sentence), a menu or a delivery quote that may be out of date is asked for again
+  const retryQuote = quote.retry;
+  const onPreviewRefused = useCallback((refusal: PreviewRefusal) => {
+    if (refusal.promoMessage !== null) {
+      setActivePromo(null);
+      setPromoError(refusal.promoMessage);
+    }
+    if (refusal.refreshMenu) {
+      setCatalogReload((count) => count + 1);
+      void refetchAvailability();
+    }
+    if (refusal.refreshQuote) retryQuote();
+  }, [refetchAvailability, retryQuote]);
+  const preview = useCheckoutPreview(previewRequest, onPreviewRefused);
+  const priced = preview.status === 'ready' ? preview.preview : null;
+  const previewRefusal = preview.status === 'refused' ? preview.refusal : null;
+
+  // The figures of the summary: the server's once it has answered. The total is never guessed: null until then
+  const shownSubtotal = priced ? toAmount(priced.subtotal) : subtotal;
+  const discountAmount = priced ? toAmount(priced.discount) : null;
+  const deliveryFee = priced ? toAmount(priced.delivery_price) : quotedDeliveryFee;
+  const packagingLines = priced?.packaging_lines ?? [];
+  const total = priced ? toAmount(priced.total) : null;
+
+  // The zone's minimum replaces the store's for a delivery; a store without zones, and pickup, keep the store's. The
+  // preview says the same about the order as it would be placed
+  const storeMinOrder = storeDetail?.min_order !== undefined && storeDetail?.min_order !== null ? storeDetail.min_order : 0;
+  const isBelowPreviewMinimum = priced !== null && priced.meets_min_order === false;
+  const minOrderLimit = isBelowPreviewMinimum ? toAmount(priced.min_order_amount) : deliveryMethod === 'delivery' && quoted ? toAmount(quoted.min_order_amount) : storeMinOrder;
+  const isMinOrderNotMet = isBelowPreviewMinimum || (deliveryMethod === 'delivery' && quoted ? quoted.meets_min_order === false : subtotal < storeMinOrder);
+
   // Dishes of the same restaurant offered below the list; the product sheet opens for the ones with choices
   const upsell = useAddToCart({ storeInfoOf: () => getStoreInfo({ name: storeName, address: storeAddress }), availability });
   const inCartProductIds = items.map(item => item.productId);
@@ -430,18 +477,24 @@ export default function Cart() {
 
   // Cashback pays for the whole order or not at all; a choice that is no longer possible (store settings changed,
   // cart grew past the balance) quietly becomes the first method that is. Null when nothing can be paid with.
-  const isKeshbekAffordable = balance !== undefined && balance >= total;
+  // Audit au4 F1: checked against the server's total (packaging included), the one the order is charged. While it is
+  // being asked for, against the dishes and the delivery fee (nothing can be ordered until it has answered)
+  const isKeshbekAffordable = balance !== undefined && balance >= (total ?? Math.max(0, subtotal + quotedDeliveryFee));
   const effectivePaymentMethod = pickPaymentMethod(availablePaymentMethods, chosenPaymentMethod, isKeshbekAffordable);
 
+  // No order without the menu's current prices (F5) and the server's total (F1): each shows a retry when it failed.
+  // (A cart the total is not even asked for is stopped by its own reason above, or by the press itself.)
   const isOrderDisabled = isOrdering || isMinOrderNotMet || isStoreLocked || isNotAccepting || hasIssues || isQuoteBlocking
     || deliveryMethod === null || effectivePaymentMethod === null
-    || (deliveryMethod === 'delivery' && !hasDeliveryLocation);
+    || (deliveryMethod === 'delivery' && !hasDeliveryLocation)
+    || !isMenuReady || (canPreview && priced === null);
 
   // The menu may have changed under the cart (the server said so, or something sold out): ask for it again
-  const refreshMenu = () => {
+  const refreshMenu = useCallback(() => {
+    setCatalogFailedFor(null);
     setCatalogReload((count) => count + 1);
     void refetchAvailability();
-  };
+  }, [refetchAvailability]);
 
   const removeUnavailableLines = () => {
     hapticFeedback('medium');
@@ -466,25 +519,25 @@ export default function Cart() {
     if (isStoreLocked) {
       checkoutError('store_closed');
       hapticFeedback('error');
-      void showAlert("Do'kon vaqtincha to'lov muammolari sababli buyurtma qabul qilmayapti. Savat saqlanadi, keyinroq urinib ko'ring.");
+      void showAlert(t('cartStoreLockedAlert'));
       return;
     }
     if (isNotAccepting) {
       checkoutError('store_closed');
       hapticFeedback('error');
-      void showAlert(`${NOT_ACCEPTING_TEXT}. Savat saqlanadi, keyinroq urinib ko'ring.`);
+      void showAlert(`${NOT_ACCEPTING_TEXT}. ${t('cartSavedTryLater')}`);
       return;
     }
     if (lineProblems.length > 0) {
       checkoutError('item_unavailable');
       hapticFeedback('error');
-      void showAlert("Savatdagi ba'zi taomlar tugagan yoki menyudan olib tashlangan. Ularni olib tashlang, so'ng buyurtma bering.");
+      void showAlert(t('cartLineProblemsAlert'));
       return;
     }
     if (priceChanges.length > 0) {
       checkoutError('validation');
       hapticFeedback('error');
-      void showAlert("Savatdagi ba'zi taomlarning narxi o'zgardi. Yangi narxlarni tasdiqlang, so'ng buyurtma bering.");
+      void showAlert(t('cartPriceChangedAlert'));
       return;
     }
     if (deliveryMethod === 'delivery' && isQuoteBlocking) {
@@ -492,32 +545,30 @@ export default function Cart() {
       const quoteError = checkoutErrorCodeOfQuote(quote);
       if (quoteError) checkoutError(quoteError);
       hapticFeedback('error');
-      void showAlert(quote.status === 'refused' ? quote.message : quote.status === 'error'
-        ? "Yetkazib berish narxini hisoblab bo'lmadi. Qayta urinib ko'ring."
-        : "Yetkazib berish narxi hisoblanmoqda. Bir soniya kuting.");
+      void showAlert(quote.status === 'refused' ? quote.message : quote.status === 'error' ? t('cartQuoteErrorAlert') : t('cartQuoteLoadingAlert'));
       return;
     }
     if (isMinOrderNotMet) {
       checkoutError('min_order');
-      void showAlert(`Minimal buyurtma summasi ${formatMoney(minOrderLimit)}. Iltimos, yana taom qo'shing.`);
+      void showAlert(t('cartMinOrderAlert', { amount: formatMoney(minOrderLimit) }));
       return;
     }
     // The server refuses an order its store does not take this way or with this payment
     if (deliveryMethod === null) {
       checkoutError('store_closed');
       hapticFeedback('error');
-      void showAlert("Do'kon hozircha yetkazib berishni ham, olib ketishni ham qabul qilmayapti. Keyinroq urinib ko'ring.");
+      void showAlert(t('cartNoOrderTypeAlert'));
       return;
     }
     if (effectivePaymentMethod === null) {
       checkoutError('payment');
       hapticFeedback('error');
-      void showAlert("Do'kon hozircha to'lov qabul qilmayapti yoki keshbek balansi yetarli emas. Keyinroq urinib ko'ring.");
+      void showAlert(t('cartNoPaymentAlert'));
       return;
     }
     if (deliveryMethod === 'delivery' && !selectedAddress) {
       checkoutError('validation');
-      void showAlert("Iltimos, yetkazib berish manzilini tanlang yoki yangisini qo'shing!");
+      void showAlert(t('cartChooseAddressAlert'));
       return;
     }
 
@@ -525,13 +576,29 @@ export default function Cart() {
     if (deliveryMethod === 'delivery' && !deliveryPoint) {
       checkoutError('validation');
       hapticFeedback('error');
-      void showAlert("Tanlangan manzilning xaritadagi joylashuvi aniqlanmagan. Iltimos, manzilni tahrirlab, xaritada belgilang.");
+      void showAlert(t('cartAddressNoPointAlert'));
       return;
     }
 
     if (deliveryMethod === 'pickup' && !selectedBranch) {
       checkoutError('store_closed');
-      void showAlert("Kechirasiz, restoranning faol filiali topilmadi.");
+      void showAlert(t('cartNoBranchAlert'));
+      return;
+    }
+
+    // Audit au4 F5: the menu's current prices have not arrived: the saved prices of the cart may be old
+    if (!isMenuReady) {
+      checkoutError('network');
+      hapticFeedback('error');
+      if (isMenuFailed) refreshMenu();
+      void showAlert(isMenuFailed ? t('cartMenuError') : t('cartMenuWaitAlert'));
+      return;
+    }
+    // Audit au4 F1: nothing is ordered on a total the server did not give for this very cart
+    if (priced === null) {
+      checkoutError(preview.status === 'refused' ? 'validation' : 'network');
+      hapticFeedback('error');
+      void showAlert(previewRefusal ? previewRefusal.message : preview.status === 'error' ? t('cartPreviewError') : t('cartPreviewWaitAlert'));
       return;
     }
 
@@ -551,14 +618,7 @@ export default function Cart() {
     try {
       const payload = {
         store_id: parseInt(items[0].storeId),
-        items: items.map(item => ({
-          variant_id: item.variantId || item.id, // Must be UUID
-          quantity: item.quantity, // a fraction for an item sold by weight (0.5 kg)
-          // The chosen modifiers: [{id: uuid, quantity}]. Prices are never sent: the server prices every line itself
-          ...(item.modifiers && item.modifiers.length > 0 ? { modifiers: toOrderModifiers(item.modifiers) } : {}),
-          // P6-31: a combo's picks (the server prices them and checks them again)
-          ...(item.combo && item.combo.length > 0 ? { combo: toOrderCombo(item.combo) } : {}),
-        })),
+        items: orderItems,
         type: deliveryMethod, // 'delivery' or 'pickup'
         payment_method: effectivePaymentMethod === 'naqd' ? 'cash' : effectivePaymentMethod,
         notes: deliveryNote.trim() ? deliveryNote : null,
@@ -570,8 +630,14 @@ export default function Cart() {
         address: deliveryMethod === 'delivery' ? (selectedAddress?.address || "") : null,
         latitude: deliveryMethod === 'delivery' ? deliveryPoint?.lat ?? null : null,
         longitude: deliveryMethod === 'delivery' ? deliveryPoint?.lng ?? null : null,
+        // Audit au4 F3: the apartment and floor of the address (the courier reads them after the address)
+        ...(deliveryMethod === 'delivery' && selectedAddress?.apartment?.trim() ? { apartment: selectedAddress.apartment.trim() } : {}),
+        ...(deliveryMethod === 'delivery' && selectedAddress?.floor?.trim() ? { floor: selectedAddress.floor.trim() } : {}),
         // P6-34: the pickup time the customer picked (the server checks it again)
         ...(deliveryMethod === 'pickup' && pickupAt ? { pickup_at: pickupAt } : {}),
+        // Audit au4 F1/F5: the total on screen (the server's preview). The server refuses to place the order at another
+        // total (422 total_changed) and always charges its own
+        expected_total: priced.total,
       };
 
       // The same key for a retry of the same order, so a repeated tap or a dropped connection never places two
@@ -597,6 +663,9 @@ export default function Cart() {
           } else {
             window.open(paymentUrl, '_blank');
           }
+          // Audit au4 F2: placed, but not paid yet (the payment page may be closed before paying): the confirmation
+          // says the payment is awaited and can open the payment page again
+          if (placedUuid) setAwaitedPayment({ orderUuid: placedUuid, expiresAt: orderData.payment_expires_at ?? null });
         }
 
         setOrderSuccess(true);
@@ -609,11 +678,18 @@ export default function Cart() {
       checkoutError(response?.status === 422 && promoErrors ? 'validation' : checkoutErrorCode(err));
       if (response?.status === 422 && promoErrors) {
         // The server no longer accepts the promo: drop it and make the user re-check the total.
-        const promoMessage = (Array.isArray(promoErrors) ? promoErrors[0] : promoErrors) || response.data?.message || "Promo-kod yaroqsiz yoki muddati tugagan";
+        const promoMessage = (Array.isArray(promoErrors) ? promoErrors[0] : promoErrors) || response.data?.message || t('cartPromoInvalid');
         setActivePromo(null);
         setPromoError(promoMessage);
         hapticFeedback('error');
-        void showAlert(`${promoMessage}\n\nPromo-kod olib tashlandi. Iltimos, jami summani qayta tekshirib, buyurtmani qaytadan tasdiqlang.`);
+        void showAlert(t('cartPromoRemovedAlert', { message: promoMessage }));
+      } else if (response?.status === 422 && refusalReasonOf(response.data) === 'total_changed') {
+        // The total moved since it was shown (a price, the packaging, the delivery fee): nothing was placed. The menu
+        // and the total are asked for again, and the customer confirms the new one
+        hapticFeedback('error');
+        refreshMenu();
+        preview.retry();
+        void showAlert(t('cartTotalChangedAlert'));
       } else {
         // A sentence the customer can act on ("Tugadi", "bu manzilga yetkazib berilmaydi"), never a raw validation error
         const failure = describeOrderFailure(err);
@@ -630,9 +706,9 @@ export default function Cart() {
 
   const handleClearCart = async () => {
     hapticFeedback('light');
-    const confirmed = await showConfirm("Savatdagi barcha taomlar olib tashlanadi.", {
-      title: 'Savatni tozalash',
-      confirmText: 'Tozalash',
+    const confirmed = await showConfirm(t('cartClearText'), {
+      title: t('cartClear'),
+      confirmText: t('cartClearConfirm'),
       destructive: true,
     });
     if (confirmed) clearCart();
@@ -643,16 +719,17 @@ export default function Cart() {
   // edited the form's own Save/Cancel are the actions, so it steps aside.
   useMainButton({
     text: isStoreLocked
-      ? "Do'kon vaqtincha yopiq"
+      ? t('cartStoreLockedButton')
       : isNotAccepting
         ? NOT_ACCEPTING_TEXT
         : lineProblems.length > 0
-        ? "Tugaganlarni olib tashlang"
+        ? t('cartRemoveSoldOutButton')
         : priceChanges.length > 0
-          ? 'Yangi narxlarni tasdiqlang'
+          ? t('cartConfirmPricesButton')
           : isQuoteBlocking && quote.status === 'refused'
-          ? 'Bu manzilga yetkazib berilmaydi'
-          : `Buyurtma berish · ${formatMoney(total)}`,
+          ? t('cartNoDeliveryButton')
+          // The total is only ever the server's: without it the button names no sum (and cannot be pressed)
+          : total === null ? t('cartOrderButtonPlain') : t('cartOrderButton', { total: formatMoney(total) }),
     onClick: handlePlaceOrder,
     enabled: !isOrderDisabled,
     progress: isOrdering,
@@ -660,26 +737,35 @@ export default function Cart() {
   });
 
   if (orderSuccess) {
-    return <OrderPlaced orderNumber={successOrderNumber} />;
+    return <OrderPlaced orderNumber={successOrderNumber} awaitedPayment={awaitedPayment} />;
   }
 
   if (items.length === 0) {
     return (
       <div className="flex flex-col gap-4 px-4 pb-4 pt-2 animate-fade-in">
-        <PageHeader title="Savat" />
+        <PageHeader title={t('cartTitle')} />
         <EmptyState
           icon={ShoppingBag}
-          title="Savat bo'sh"
-          text="Savatga hali hech narsa qo'shmadingiz. Katalogdan taom tanlang."
+          title={t('cartEmptyTitle')}
+          text={t('cartEmptyText')}
           action={
             <Link to="/" onClick={() => hapticFeedback('light')} className={buttonClasses()}>
-              Katalogga o'tish
+              {t('cartToCatalog')}
             </Link>
           }
         />
       </div>
     );
   }
+
+  // "45-xonadon, 3-qavat": the apartment and floor of a saved address, as the courier will read them
+  const addressDetails = (address: Address): string => {
+    const apartment = address.apartment?.trim();
+    const floor = address.floor?.trim();
+    if (apartment && floor) return t('cartAddressDetails', { apartment, floor });
+    if (apartment) return t('cartAddressApartment', { apartment });
+    return floor ? t('cartAddressFloor', { floor }) : '';
+  };
 
   const radioIndicator = (selected: boolean) => (
     <span
@@ -699,17 +785,17 @@ export default function Cart() {
   return (
     <div className="flex flex-col gap-4 px-4 pb-4 pt-2 animate-fade-in">
       <PageHeader
-        title="Savat"
-        subtitle={`${storeName ? `${storeName} · ` : ''}${items.length} ta mahsulot`}
-        action={<IconButton icon={Trash2} label="Savatni tozalash" variant="danger" onClick={handleClearCart} />}
+        title={t('cartTitle')}
+        subtitle={`${storeName ? `${storeName} · ` : ''}${t('cartItemsCount', { n: items.length })}`}
+        action={<IconButton icon={Trash2} label={t('cartClear')} variant="danger" onClick={handleClearCart} />}
       />
 
       {isStoreLocked && (
         <div role="alert" className="flex items-start gap-3 rounded-card bg-danger-soft p-4 text-danger-soft-fg">
           <AlertTriangle aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
           <div>
-            <p className="text-body font-bold">Do'kon vaqtincha buyurtma qabul qilmayapti</p>
-            <p className="text-footnote">Savat saqlanadi, keyinroq urinib ko'ring.</p>
+            <p className="text-body font-bold">{t('cartStoreLockedTitle')}</p>
+            <p className="text-footnote">{t('cartSavedTryLater')}</p>
           </div>
         </div>
       )}
@@ -719,7 +805,7 @@ export default function Cart() {
           <AlertTriangle aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
           <div>
             <p className="text-body font-bold">{NOT_ACCEPTING_TEXT}</p>
-            <p className="text-footnote">Savat saqlanadi, keyinroq urinib ko'ring.</p>
+            <p className="text-footnote">{t('cartSavedTryLater')}</p>
           </div>
         </div>
       )}
@@ -728,12 +814,10 @@ export default function Cart() {
         <div role="alert" className="flex items-start gap-3 rounded-card bg-danger-soft p-4 text-danger-soft-fg">
           <AlertTriangle aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
           <div className="flex min-w-0 flex-col items-start gap-2">
-            <p className="text-body font-bold">Savatdagi ba'zi taomlar hozir buyurtma qilinmaydi</p>
-            <p className="text-footnote">
-              {lineProblems.map((issue) => issue.item.name).join(', ')}. Ularni olib tashlang yoki boshqa taom tanlang: shundan keyin buyurtma berishingiz mumkin.
-            </p>
+            <p className="text-body font-bold">{t('cartLineProblemsTitle')}</p>
+            <p className="text-footnote">{t('cartLineProblemsText', { names: lineProblems.map((issue) => issue.item.name).join(', ') })}</p>
             <Button variant="secondary" onClick={removeUnavailableLines}>
-              Tugaganlarni olib tashlash
+              {t('cartRemoveSoldOut')}
             </Button>
           </div>
         </div>
@@ -743,20 +827,18 @@ export default function Cart() {
         <div role="alert" className="flex items-start gap-3 rounded-card bg-warning-soft p-4 text-warning-soft-fg">
           <AlertTriangle aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
           <div className="flex min-w-0 flex-col items-start gap-2">
-            <p className="text-body font-bold">Ba'zi taomlarning narxi o'zgardi</p>
-            <p className="text-footnote">
-              {priceChanges.map((issue) => issue.item.name).join(', ')}. Jami summa yangi narxlar bo'yicha hisoblandi: tasdiqlang, so'ng buyurtma bering.
-            </p>
+            <p className="text-body font-bold">{t('cartPriceChangedTitle')}</p>
+            <p className="text-footnote">{t('cartPriceChangedText', { names: priceChanges.map((issue) => issue.item.name).join(', ') })}</p>
             <Button variant="secondary" onClick={acceptNewPrices}>
-              Yangi narxlarni qabul qilish
+              {t('cartAcceptPrices')}
             </Button>
           </div>
         </div>
       )}
 
       {/* Delivery or pickup: a way the store switched off stays in sight, but can't be picked */}
-      <div role="group" aria-label="Buyurtma turi" className="grid grid-cols-2 gap-1 rounded-card border border-line bg-surface p-1">
-        {ORDER_TYPE_TABS.map(({ type, label, icon: Icon }) => {
+      <div role="group" aria-label={t('cartOrderTypeLabel')} className="grid grid-cols-2 gap-1 rounded-card border border-line bg-surface p-1">
+        {ORDER_TYPE_TABS.map(({ type, labelKey, icon: Icon }) => {
           const isOffered = availableOrderTypes.includes(type);
           const isActive = deliveryMethod === type;
           return (
@@ -780,9 +862,9 @@ export default function Cart() {
             >
               <span className="flex items-center gap-2 text-body font-bold">
                 <Icon aria-hidden="true" className="size-[18px]" />
-                {label}
+                {t(labelKey)}
               </span>
-              {!isOffered && <span className="text-caption">Vaqtincha mavjud emas</span>}
+              {!isOffered && <span className="text-caption">{t('cartUnavailableNow')}</span>}
             </button>
           );
         })}
@@ -790,17 +872,17 @@ export default function Cart() {
       {deliveryMethod === null && (
         <div role="alert" className="flex items-start gap-3 rounded-card bg-danger-soft p-4 text-danger-soft-fg">
           <AlertTriangle aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
-          <p className="text-footnote">Do'kon hozircha yetkazib berishni ham, olib ketishni ham qabul qilmayapti. Savat saqlanadi, keyinroq urinib ko'ring.</p>
+          <p className="text-footnote">{t('cartNoOrderTypeNote')}</p>
         </div>
       )}
 
       {/* Where: the delivery address, or the branch to pick up from; nothing while the store takes no order at all */}
       {deliveryMethod === null ? null : deliveryMethod === 'delivery' ? (
-        <Section title="Yetkazib berish manzili">
+        <Section title={t('cartDeliveryAddress')}>
           <Card className="flex flex-col gap-3">
             {showAddressForm ? (
               <div className="flex flex-col gap-3 rounded-card border border-line p-3 animate-fade-in">
-                <p className="text-body font-bold text-fg">{editingAddressId !== null ? 'Manzilni tahrirlash' : 'Yangi manzil'}</p>
+                <p className="text-body font-bold text-fg">{editingAddressId !== null ? t('cartEditAddress') : t('cartNewAddress')}</p>
                 <AddressLocationField
                   key={editingAddressId ?? 'new'}
                   value={addressDraft}
@@ -810,16 +892,18 @@ export default function Cart() {
                 <div className="grid grid-cols-2 gap-3">
                   <input
                     type="text"
-                    placeholder="Xonadon"
-                    aria-label="Xonadon"
+                    placeholder={t('cartApartment')}
+                    aria-label={t('cartApartment')}
+                    maxLength={20}
                     value={addressDraft.apartment}
                     onChange={e => patchAddressDraft({ apartment: e.target.value })}
                     className={fieldClass}
                   />
                   <input
                     type="text"
-                    placeholder="Qavat"
-                    aria-label="Qavat"
+                    placeholder={t('cartFloor')}
+                    aria-label={t('cartFloor')}
+                    maxLength={20}
                     value={addressDraft.floor}
                     onChange={e => patchAddressDraft({ floor: e.target.value })}
                     className={fieldClass}
@@ -827,25 +911,26 @@ export default function Cart() {
                 </div>
                 <div className="flex gap-2">
                   <Button variant="secondary" onClick={closeAddressForm} className="flex-1">
-                    Bekor qilish
+                    {t('cartCancel')}
                   </Button>
                   <Button onClick={handleSaveAddress} disabled={!canSaveAddress} className="flex-1">
-                    Saqlash
+                    {t('cartSave')}
                   </Button>
                 </div>
                 {!canSaveAddress && (
                   <p className="text-center text-footnote text-fg-muted">
-                    Saqlash uchun xaritada joylashuvni belgilang va manzilni yozing
+                    {t('cartSaveAddressHint')}
                   </p>
                 )}
               </div>
             ) : (
               <>
                 {addresses.length > 0 && (
-                  <div role="radiogroup" aria-label="Manzillar" className="flex flex-col gap-2">
+                  <div role="radiogroup" aria-label={t('cartAddresses')} className="flex flex-col gap-2">
                     {addresses.map((addr) => {
                       const hasMapPoint = getAddressPoint(addr) !== null;
                       const isSelected = selectedAddressId === addr.id;
+                      const details = addressDetails(addr);
                       return (
                         <div
                           key={addr.id}
@@ -866,28 +951,30 @@ export default function Cart() {
                               <span className="flex items-center gap-2">
                                 <span className="truncate text-body font-bold text-fg">{addr.title}</span>
                                 {addr.is_default && (
-                                  <span className="shrink-0 rounded-control border border-line bg-surface px-1.5 py-0.5 text-caption font-bold text-fg-muted">Asosiy</span>
+                                  <span className="shrink-0 rounded-control border border-line bg-surface px-1.5 py-0.5 text-caption font-bold text-fg-muted">{t('cartDefaultAddress')}</span>
                                 )}
                               </span>
                               <span className="block truncate text-footnote text-fg-muted">{addr.address}</span>
+                              {/* Audit au4 F3: the apartment and floor go to the courier with the order */}
+                              {details && <span className="block truncate text-caption text-fg-muted" data-testid="address-details">{details}</span>}
                               {!hasMapPoint && (
                                 <span className="mt-0.5 flex items-center gap-1 text-caption font-bold text-danger-soft-fg">
-                                  <MapPin aria-hidden="true" className="size-3.5" /> Xaritada belgilanmagan
+                                  <MapPin aria-hidden="true" className="size-3.5" /> {t('cartNotOnMap')}
                                 </span>
                               )}
                             </span>
                           </button>
-                          <IconButton icon={Pencil} label="Manzilni tahrirlash" onClick={() => openEditAddressForm(addr)} className="mr-1" />
+                          <IconButton icon={Pencil} label={t('cartEditAddress')} onClick={() => openEditAddressForm(addr)} className="mr-1" />
                         </div>
                       );
                     })}
                   </div>
                 )}
                 <Button variant="secondary" fullWidth icon={PlusCircle} onClick={openNewAddressForm}>
-                  Yangi manzil qo'shish
+                  {t('cartAddAddress')}
                 </Button>
                 {!selectedAddress && (
-                  <p role="status" className="text-footnote text-danger-soft-fg">Iltimos, yetkazib berish manzilini tanlang</p>
+                  <p role="status" className="text-footnote text-danger-soft-fg">{t('cartChooseAddressNote')}</p>
                 )}
                 {selectedAddress && hasDeliveryLocation && (
                   <DeliveryQuoteNote
@@ -904,11 +991,9 @@ export default function Cart() {
                 )}
                 {selectedAddress && !hasDeliveryLocation && (
                   <div role="status" className="flex flex-col items-start gap-2 rounded-card bg-warning-soft p-3 text-warning-soft-fg">
-                    <p className="text-footnote">
-                      Tanlangan manzilning xaritadagi joylashuvi aniqlanmagan. Buyurtma berish uchun uni xaritada belgilang.
-                    </p>
+                    <p className="text-footnote">{t('cartAddressNoPointNote')}</p>
                     <Button variant="secondary" icon={MapPin} onClick={() => openEditAddressForm(selectedAddress)}>
-                      Xaritada belgilash
+                      {t('cartMarkOnMap')}
                     </Button>
                   </div>
                 )}
@@ -917,11 +1002,11 @@ export default function Cart() {
           </Card>
         </Section>
       ) : (
-        <Section title="Olib ketish joyi">
+        <Section title={t('cartPickupPlace')}>
           <Card className="flex flex-col gap-3">
             {storeBranches.length > 1 && (
               <label className="flex flex-col gap-1.5">
-                <span className="text-footnote text-fg-muted">Filialni tanlang</span>
+                <span className="text-footnote text-fg-muted">{t('cartChooseBranch')}</span>
                 <select
                   value={selectedBranchId || ""}
                   onChange={(e) => {
@@ -944,8 +1029,8 @@ export default function Cart() {
               <div className="flex items-start gap-3 rounded-card bg-surface-2 p-3">
                 <Store aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-brand" />
                 <div className="min-w-0">
-                  <p className="text-body font-bold text-fg">{selectedBranch.name || storeName || "Siz tanlagan oshxona"}</p>
-                  <p className="text-footnote text-fg-muted">{selectedBranch.address || storeAddress || "Filial manzili ko'rsatilmagan"}</p>
+                  <p className="text-body font-bold text-fg">{selectedBranch.name || storeName || t('cartYourKitchen')}</p>
+                  <p className="text-footnote text-fg-muted">{selectedBranch.address || storeAddress || t('cartBranchNoAddress')}</p>
                   {selectedBranch.phone && (
                     <p className="mt-1 flex items-center gap-1 text-footnote text-fg-muted">
                       <Phone aria-hidden="true" className="size-3.5" /> {selectedBranch.phone}
@@ -954,7 +1039,7 @@ export default function Cart() {
                 </div>
               </div>
             ) : (
-              <p className="text-footnote text-danger-soft-fg">Faol filiallar topilmadi</p>
+              <p className="text-footnote text-danger-soft-fg">{t('cartNoBranches')}</p>
             )}
             {selectedBranch && cartStoreId && (
               <PickupTimePicker
@@ -994,7 +1079,7 @@ export default function Cart() {
                 <div className="min-w-0 flex-1">
                   <p className="line-clamp-2 text-body font-bold text-fg">{item.name}</p>
                   {item.combo && item.combo.length > 0 && (
-                    <ul aria-label="Kombo tarkibi" className="mt-0.5 text-footnote text-fg-muted">
+                    <ul aria-label={t('cartComboParts')} className="mt-0.5 text-footnote text-fg-muted">
                       {item.combo.map((part, index) => (
                         <li key={`${part.optionUuid}-${index}`} className="flex justify-between gap-2">
                           <span className="min-w-0">{part.label}</span>
@@ -1004,7 +1089,7 @@ export default function Cart() {
                     </ul>
                   )}
                   {priced.modifiers && priced.modifiers.length > 0 && (
-                    <ul aria-label="Tanlangan qo'shimchalar" className="mt-0.5 text-footnote text-fg-muted">
+                    <ul aria-label={t('cartChosenModifiers')} className="mt-0.5 text-footnote text-fg-muted">
                       {priced.modifiers.map((modifier) => (
                         <li key={modifier.uuid}>
                           {modifier.name}
@@ -1017,7 +1102,7 @@ export default function Cart() {
                   {issue && (
                     <p role="status" className={cx('mt-1 flex flex-wrap items-center gap-1.5 text-footnote font-bold', lineBlocked ? 'text-danger-soft-fg' : 'text-warning-soft-fg')}>
                       {issue.problem === 'sold_out' && <SoldOutBadge />}
-                      {issue.problem === 'sold_out' ? 'Bu taom hozir mavjud emas' : issue.message}
+                      {issue.problem === 'sold_out' ? t('cartItemUnavailable') : issue.message}
                     </p>
                   )}
                   <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
@@ -1037,8 +1122,8 @@ export default function Cart() {
                       removeAtOne
                       removeAt={measured ? minimum : 1}
                       incrementDimmed={isAtStockLimit || lineBlocked}
-                      decrementLabel={item.quantity <= (measured ? minimum : 1) ? `${item.name}: savatdan olib tashlash` : `${item.name}: kamaytirish`}
-                      incrementLabel={`${item.name}: ko'paytirish`}
+                      decrementLabel={item.quantity <= (measured ? minimum : 1) ? t('cartRemoveLine', { name: item.name }) : t('cartDecrease', { name: item.name })}
+                      incrementLabel={t('cartIncrease', { name: item.name })}
                       onDecrement={() => {
                         hapticFeedback('medium');
                         const next = subtractQuantities(item.quantity, measured ? step : 1);
@@ -1075,7 +1160,7 @@ export default function Cart() {
 
       {/* Upsell: a few more dishes of the same restaurant */}
       {upsellRecommendations.length > 0 && (
-        <Section title="Buyurtmaga qo'shishni unutmadingizmi?">
+        <Section title={t('cartUpsellTitle')}>
           <div className="scrollbar-hide -mx-4 flex gap-3 overflow-x-auto px-4">
             {upsellRecommendations.map((product) => (
               <div key={product.id} className="flex w-36 shrink-0 flex-col gap-2 rounded-card border border-line bg-surface p-2">
@@ -1085,7 +1170,7 @@ export default function Cart() {
                   <p className="mt-0.5 text-footnote text-fg-muted">{formatMoney(getProductBasePrice(product))}{product.variants?.some((variant) => isMeasuredUnit(variant.unit)) ? ` / ${unitLabel('kg')}` : ''}</p>
                 </div>
                 <Button variant="secondary" icon={Plus} fullWidth onClick={() => upsell.start(product)}>
-                  Qo'shish
+                  {t('cartAdd')}
                 </Button>
               </div>
             ))}
@@ -1100,18 +1185,18 @@ export default function Cart() {
             <div className="flex min-h-14 items-center gap-3 px-4 py-2">
               <Ticket aria-hidden="true" className="size-5 shrink-0 text-brand" />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-body font-bold text-fg">{activePromo.code} faol</p>
+                <p className="truncate text-body font-bold text-fg">{t('cartPromoActive', { code: activePromo.code })}</p>
                 {activePromo.description && <p className="truncate text-footnote text-fg-muted">{activePromo.description}</p>}
               </div>
               <Button variant="ghost" onClick={removePromoCode}>
-                Bekor qilish
+                {t('cartCancel')}
               </Button>
             </div>
           ) : (
             <>
               <button type="button" aria-expanded={promoOpen} onClick={() => setPromoOpen((open) => !open)} className={ROW}>
                 <Ticket aria-hidden="true" className="size-5 shrink-0 text-brand" />
-                <span className="flex-1 text-body font-medium text-fg">Promo-kod</span>
+                <span className="flex-1 text-body font-medium text-fg">{t('cartPromo')}</span>
                 <ChevronDown aria-hidden="true" className={cx(CHEVRON, promoOpen && 'rotate-180')} />
               </button>
               {promoOpen && (
@@ -1120,11 +1205,11 @@ export default function Cart() {
                     type="text"
                     value={promoCodeInput}
                     onChange={(e) => setPromoCodeInput(e.target.value.toUpperCase())}
-                    placeholder="Promo-kodni kiriting"
-                    aria-label="Promo-kod"
+                    placeholder={t('cartPromoPlaceholder')}
+                    aria-label={t('cartPromo')}
                     className={`${fieldClass} flex-1`}
                   />
-                  <Button onClick={() => applyPromoCode(promoCodeInput)}>Qo'llash</Button>
+                  <Button onClick={() => applyPromoCode(promoCodeInput)}>{t('cartApply')}</Button>
                 </div>
               )}
             </>
@@ -1135,7 +1220,7 @@ export default function Cart() {
           <button type="button" aria-expanded={noteOpen} onClick={() => setNoteOpen((open) => !open)} className={ROW}>
             <MessageSquare aria-hidden="true" className="size-5 shrink-0 text-brand" />
             <span className="min-w-0 flex-1">
-              <span className="block text-body font-medium text-fg">{deliveryMethod === 'pickup' ? 'Izoh' : 'Kuryer uchun izoh'}</span>
+              <span className="block text-body font-medium text-fg">{deliveryMethod === 'pickup' ? t('cartNote') : t('cartCourierNote')}</span>
               {deliveryNote && !noteOpen && <span className="block truncate text-footnote text-fg-muted">{deliveryNote}</span>}
             </span>
             <ChevronDown aria-hidden="true" className={cx(CHEVRON, noteOpen && 'rotate-180')} />
@@ -1144,8 +1229,8 @@ export default function Cart() {
             <div className="px-4 pb-3">
               <textarea
                 rows={2}
-                placeholder="Uy raqami, podyezd, dom kodi yoki xohishlaringiz"
-                aria-label="Izoh"
+                placeholder={t('cartNotePlaceholder')}
+                aria-label={t('cartNote')}
                 value={deliveryNote}
                 onChange={(e) => setDeliveryNote(e.target.value)}
                 className={cx(fieldClass, 'resize-none py-2.5')}
@@ -1159,9 +1244,9 @@ export default function Cart() {
       {catalog && catalog.storeId === cartStoreId && <SellerInfo seller={catalog.seller} showOperator />}
 
       {/* Payment method: a vertical list of radios */}
-      <Section title="To'lov usuli">
+      <Section title={t('paymentMethod')}>
         <Card padded={false}>
-          <div role="radiogroup" aria-label="To'lov usuli" className="divide-y divide-line">
+          <div role="radiogroup" aria-label={t('paymentMethod')} className="divide-y divide-line">
             {availablePaymentMethods.map((method) => {
               const Icon = PAYMENT_ICONS[method];
               const label = getPaymentMethodLabel(method, t);
@@ -1185,7 +1270,7 @@ export default function Cart() {
                     <span className="block text-body font-medium text-fg">{label}</span>
                     {method === 'keshbek' && balance !== undefined && (
                       <span className="block text-footnote text-fg-muted">
-                        Balans: {formatMoney(balance)}{isDisabled ? " · yetarli emas" : ''}
+                        {t('cartBalance', { amount: formatMoney(balance) })}{isDisabled ? ` · ${t('cartBalanceShort')}` : ''}
                       </span>
                     )}
                   </span>
@@ -1198,8 +1283,8 @@ export default function Cart() {
         {effectivePaymentMethod === null && (
           <p role="alert" className="px-1 text-footnote text-danger-soft-fg">
             {availablePaymentMethods.length === 0
-              ? "Do'kon hozircha to'lov qabul qilmayapti. Keyinroq urinib ko'ring."
-              : "Keshbek balansi buyurtma summasiga yetmaydi, do'kon esa boshqa to'lov usullarini qabul qilmayapti."}
+              ? t('cartNoPaymentNote')
+              : t('cartKeshbekShortNote')}
           </p>
         )}
       </Section>
@@ -1210,46 +1295,86 @@ export default function Cart() {
           <div role="alert" className="flex items-start gap-3 rounded-control bg-warning-soft p-3 text-warning-soft-fg">
             <AlertTriangle aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
             <div>
-              <p className="text-footnote font-bold">Minimal buyurtma miqdori yetarli emas</p>
-              <p className="text-footnote">
-                Bu oshxonadan buyurtma berish uchun kamida {formatMoney(minOrderLimit)} lik mahsulot qo'shing (hozir: {formatMoney(subtotal)}).
-              </p>
+              <p className="text-footnote font-bold">{t('cartMinOrderTitle')}</p>
+              <p className="text-footnote">{t('cartMinOrderText', { min: formatMoney(minOrderLimit), now: formatMoney(shownSubtotal) })}</p>
             </div>
           </div>
         )}
+        {/* Audit au4 F5: no order on the cart's saved prices: the menu must have loaded */}
+        {!isMenuReady && (
+          isMenuFailed ? (
+            <div role="alert" data-testid="cart-menu-error" className="flex flex-col items-start gap-2 rounded-control bg-danger-soft p-3 text-danger-soft-fg">
+              <p className="text-footnote">{t('cartMenuError')}</p>
+              <Button variant="secondary" icon={RefreshCw} onClick={refreshMenu}>
+                {t('retry')}
+              </Button>
+            </div>
+          ) : (
+            <p role="status" className="text-footnote text-fg-muted">{t('cartMenuLoading')}</p>
+          )
+        )}
         <dl className="flex flex-col gap-2 text-body">
           <div className="flex justify-between gap-3">
-            <dt className="text-fg-muted">Taomlar qiymati</dt>
-            <dd className="font-bold text-fg">{formatMoney(subtotal)}</dd>
+            <dt className="text-fg-muted">{t('cartItemsValue')}</dt>
+            <dd className="font-bold text-fg">{formatMoney(shownSubtotal)}</dd>
           </div>
           {activePromo && (
-            <div className="flex justify-between gap-3 text-success-soft-fg">
-              <dt>Promo-kod chegirmasi ({activePromo.amount}{activePromo.type === 'percentage' ? '%' : " so'm"})</dt>
-              <dd className="shrink-0 font-bold">- {formatMoney(discountAmount)}</dd>
+            <div className="flex justify-between gap-3 text-success-soft-fg" data-testid="checkout-discount">
+              <dt>{t('cartPromoDiscount')} ({activePromo.amount}{activePromo.type === 'percentage' ? '%' : ` ${t('cartSum')}`})</dt>
+              {/* The server's figure (its cap applied); nothing is shown until it has answered for this cart */}
+              <dd className="shrink-0 font-bold">{discountAmount !== null ? `- ${formatMoney(discountAmount)}` : preview.status === 'loading' ? t('cartCalculating') : '—'}</dd>
             </div>
           )}
           {/* P6-34: the time the customer picked, in the summary he checks before ordering */}
           {deliveryMethod === 'pickup' && pickupAt && pickupLabel && (
             <div className="flex justify-between gap-3" data-testid="checkout-pickup-time">
-              <dt className="text-fg-muted">Olib ketish vaqti</dt>
+              <dt className="text-fg-muted">{t('pickupAtLabel')}</dt>
               <dd className="shrink-0 font-bold text-fg">{pickupLabel}</dd>
             </div>
           )}
           {deliveryMethod === 'delivery' && (
             <div className="flex justify-between gap-3">
-              <dt className="text-fg-muted">Kuryer xizmati</dt>
+              <dt className="text-fg-muted">{t('cartCourier')}</dt>
               <dd className="font-bold text-fg">
-                {quote.status === 'ready' || quote.status === 'unconfigured'
-                  ? deliveryFee > 0 ? formatMoney(deliveryFee) : 'Bepul'
-                  : quote.status === 'loading' ? 'Hisoblanmoqda…' : '—'}
+                {priced !== null || quote.status === 'ready' || quote.status === 'unconfigured'
+                  ? deliveryFee > 0 ? formatMoney(deliveryFee) : t('cartFree')
+                  : quote.status === 'loading' ? t('cartCalculating') : '—'}
               </dd>
             </div>
           )}
+          {/* Audit au4 F1: the branch's packaging lines (a bag, a bowl per soup), part of what the order is charged */}
+          {packagingLines.map((line, index) => (
+            <div key={`${line.name}-${index}`} className="flex justify-between gap-3" data-testid="checkout-packaging-line">
+              <dt className="min-w-0 text-fg-muted">
+                {t('packagingLabel')}: {line.name}{line.quantity > 1 ? ` × ${line.quantity}` : ''}
+              </dt>
+              <dd className="shrink-0 font-bold text-fg">{formatMoney(toAmount(line.amount))}</dd>
+            </div>
+          ))}
         </dl>
         <div className="flex items-baseline justify-between gap-3 border-t border-line pt-3">
-          <span className="text-headline font-bold text-fg">Jami</span>
-          <span className="text-title font-extrabold text-fg">{formatMoney(total)}</span>
+          <span className="text-headline font-bold text-fg">{t('total')}</span>
+          <span className="text-title font-extrabold text-fg" data-testid="checkout-total">
+            {total !== null ? formatMoney(total) : preview.status === 'loading' ? t('cartCalculating') : '—'}
+          </span>
         </div>
+        {/* The total could not be asked for, or the server would refuse this order: no order until it is put right */}
+        {preview.status === 'error' && (
+          <div role="alert" data-testid="checkout-preview-error" className="flex flex-col items-start gap-2 rounded-control bg-danger-soft p-3 text-danger-soft-fg">
+            <p className="text-footnote">{t('cartPreviewError')}</p>
+            <Button variant="secondary" icon={RefreshCw} onClick={preview.retry}>
+              {t('retry')}
+            </Button>
+          </div>
+        )}
+        {previewRefusal && previewRefusal.promoMessage === null && (
+          <div role="alert" data-testid="checkout-preview-refused" className="flex flex-col items-start gap-2 rounded-control bg-warning-soft p-3 text-warning-soft-fg">
+            <p className="text-footnote">{previewRefusal.message}</p>
+            <Button variant="secondary" icon={RefreshCw} onClick={preview.retry}>
+              {t('retry')}
+            </Button>
+          </div>
+        )}
       </Card>
 
       {/* The product sheet of an upsell dish: variant, modifiers, weight */}

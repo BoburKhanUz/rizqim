@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { ORDER_STATUSES, PAYMENT_METHODS, PAYMENT_METHOD_LABELS, STAFF_STATUS_LABELS, type OrderStatus, type PaymentMethodId } from '@rizqim/staff';
 import { tg } from '../lib/telegram';
+import { CHECKOUT_MESSAGES } from '../lib/checkoutMessages';
 
 export type Language = 'uz' | 'ru' | 'en';
 
@@ -17,6 +18,8 @@ const STAFF_WORDS = { uz: staffWords('uz'), ru: staffWords('ru'), en: staffWords
 // Every phrase of the app in uz, ru and en: the one translation table (exported for the parity test)
 export const translations = {
   uz: {
+    // The checkout: the cart, the "order placed" screen, paying an unpaid order (lib/checkoutMessages.ts)
+    ...CHECKOUT_MESSAGES.uz,
     // Menu & general
     catalog: 'Katalog',
     cart: 'Savat',
@@ -261,6 +264,18 @@ export const translations = {
     addressPinHint: 'Saqlash uchun xaritada joylashuvni belgilang',
     addressNone: "Sizda hali saqlangan manzillar yo'q",
     addressNoPin: 'Xaritada belgilanmagan: buyurtma berish uchun tahrirlab, joylashuvni belgilang',
+    outOfAreaTitle: "Bu manzilga hozircha yetkazib beradigan do'kon yo'q",
+    outOfAreaText: "Boshqa manzilni tanlab ko'ring yoki keyinroq qayta kiring.",
+    outOfAreaChange: "Manzilni o'zgartirish",
+    outOfAreaPickupTitle: "Yaqin do'konlardan olib ketish",
+    outOfAreaPickupNote: 'olib ketish mumkin',
+    outOfAreaNotify: "Do'kon ochilsa xabar bering",
+    outOfAreaNotifyHint: "Hududingizda do'kon ochilganda Telegram orqali bir marta xabar beramiz. Buning uchun manzilingizning taxminiy nuqtasi (100 metr aniqlikda) saqlanadi.",
+    outOfAreaNotifySent: "So'rov yuborildi",
+    outOfAreaNotifySentText: "Bu manzilga yetkazadigan do'kon ochilganda Telegram orqali xabar beramiz.",
+    outOfAreaNotifyCancel: "So'rovni bekor qilish",
+    outOfAreaNotifyError: "So'rov yuborilmadi. Qayta urinib ko'ring.",
+    outOfAreaNotifyCancelError: "So'rov bekor qilinmadi. Qayta urinib ko'ring.",
     addressSelect: 'Manzilni tanlash',
     addressEdit: 'Manzilni tahrirlash',
     addressDelete: "Manzilni o'chirish",
@@ -320,6 +335,8 @@ export const translations = {
     notificationsEmptyStaff: "Yangi buyurtmalar va muhim xabarlar shu yerda ko'rsatiladi.",
   },
   ru: {
+    // The checkout: the cart, the "order placed" screen, paying an unpaid order (lib/checkoutMessages.ts)
+    ...CHECKOUT_MESSAGES.ru,
     catalog: 'Каталог',
     cart: 'Корзина',
     checkout: 'Оформление',
@@ -558,6 +575,18 @@ export const translations = {
     addressPinHint: 'Чтобы сохранить, отметьте место на карте',
     addressNone: 'У вас пока нет сохранённых адресов',
     addressNoPin: 'Нет точки на карте: чтобы заказывать, отредактируйте адрес и отметьте место',
+    outOfAreaTitle: 'По этому адресу пока никто не доставляет',
+    outOfAreaText: 'Выберите другой адрес или зайдите позже.',
+    outOfAreaChange: 'Изменить адрес',
+    outOfAreaPickupTitle: 'Самовывоз из ближайших заведений',
+    outOfAreaPickupNote: 'можно забрать самому',
+    outOfAreaNotify: 'Сообщить, когда откроется',
+    outOfAreaNotifyHint: 'Когда в вашем районе откроется заведение, мы один раз напишем вам в Telegram. Для этого сохраняется примерная точка адреса (с точностью до 100 метров).',
+    outOfAreaNotifySent: 'Запрос отправлен',
+    outOfAreaNotifySentText: 'Когда появится заведение с доставкой по этому адресу, мы напишем вам в Telegram.',
+    outOfAreaNotifyCancel: 'Отменить запрос',
+    outOfAreaNotifyError: 'Запрос не отправлен. Попробуйте ещё раз.',
+    outOfAreaNotifyCancelError: 'Запрос не отменён. Попробуйте ещё раз.',
     addressSelect: 'Выбрать адрес',
     addressEdit: 'Редактировать адрес',
     addressDelete: 'Удалить адрес',
@@ -617,6 +646,8 @@ export const translations = {
     notificationsEmptyStaff: 'Здесь будут новые заказы и важные сообщения.',
   },
   en: {
+    // The checkout: the cart, the "order placed" screen, paying an unpaid order (lib/checkoutMessages.ts)
+    ...CHECKOUT_MESSAGES.en,
     catalog: 'Catalog',
     cart: 'Cart',
     checkout: 'Checkout',
@@ -855,6 +886,18 @@ export const translations = {
     addressPinHint: 'Mark the location on the map to save',
     addressNone: 'You have no saved addresses yet',
     addressNoPin: 'No map point: edit the address and mark the location to order',
+    outOfAreaTitle: 'No store delivers to this address yet',
+    outOfAreaText: 'Choose another address or check back later.',
+    outOfAreaChange: 'Change address',
+    outOfAreaPickupTitle: 'Pick up from nearby stores',
+    outOfAreaPickupNote: 'pickup available',
+    outOfAreaNotify: 'Notify me when a store opens',
+    outOfAreaNotifyHint: 'When a store opens in your area we will message you once on Telegram. For this we keep the approximate point of your address (to about 100 metres).',
+    outOfAreaNotifySent: 'Request sent',
+    outOfAreaNotifySentText: 'When a store starts delivering to this address we will message you on Telegram.',
+    outOfAreaNotifyCancel: 'Cancel request',
+    outOfAreaNotifyError: 'The request was not sent. Please try again.',
+    outOfAreaNotifyCancelError: 'The request was not cancelled. Please try again.',
     addressSelect: 'Select address',
     addressEdit: 'Edit address',
     addressDelete: 'Delete address',

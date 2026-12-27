@@ -1,12 +1,14 @@
+import { useQuery } from '@tanstack/react-query';
 import { useState, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useCartStore } from '../store/cartStore';
 import { useLanguageStore } from '../store/languageStore';
 import { selectionChanged } from '../lib/twa';
-import { useCardToCart, useFeedCards } from '../hooks/useMarketplace';
+import { useCardToCart, useFeedCards, fetchStoresPage } from '../hooks/useMarketplace';
 import { useTrackSearch } from '../hooks/useAnalytics';
 import { useAddressStore } from '../store/useAddressStore';
 import { getLocationParams } from '../lib/location';
+import OutOfAreaState from '../features/address/OutOfAreaState';
 import { cardToProduct, isAcceptingOrders, NOT_ACCEPTING_TEXT, searchCards } from '../lib/marketplace';
 import { ShoppingBag } from 'lucide-react';
 import ProductSheet from '../components/ProductSheet';
@@ -37,6 +39,14 @@ export default function CategoryDetail() {
   const products = feed.data?.products ?? NO_CARDS;
   const loading = feed.isPending;
   const error = feed.error;
+  // An empty category may be an address no store delivers to at all: asked only then
+  const serving = useQuery({
+    queryKey: ['market', 'stores', location, 'any'] as const,
+    queryFn: () => fetchStoresPage(location, 1, 1),
+    enabled: !loading && !error && products.length === 0 && Object.keys(location).length > 0,
+    staleTime: 60_000,
+  });
+  const outOfArea = products.length === 0 && serving.data?.stores.length === 0;
 
   const [selectedSubCategoryId, setSelectedSubCategoryId] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -107,6 +117,8 @@ export default function CategoryDetail() {
             </div>
           ))}
         </div>
+      ) : outOfArea ? (
+        <OutOfAreaState />
       ) : filteredProducts.length === 0 ? (
         <EmptyState
           icon={ShoppingBag}

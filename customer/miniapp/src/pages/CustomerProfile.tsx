@@ -11,6 +11,8 @@ import PhoneVerificationModal from '../components/PhoneVerificationModal';
 import AddressLocationField from '../features/address/AddressLocationField';
 import { toLatLng } from '../features/address/coordinates';
 import type { AddressLocationValue } from '../features/address/types';
+import { addressCardText, matchPlaces, namesInAddress } from '../features/address/placeNames';
+import type { PlaceNames } from '../features/address/placeNames';
 import { classifyPhoneChange } from '../lib/phone';
 import { getApiFieldError, logApiError } from '../lib/apiError';
 import { formatMoney } from '../lib/format';
@@ -60,6 +62,9 @@ export default function CustomerProfile() {
   const patchLocation = useCallback((patch: Partial<AddressLocationValue>) => {
     setLocation((prev) => ({ ...prev, ...patch }));
   }, []);
+  // Where the pin is, by name. null: it moved and nothing is known yet; undefined: not looked up in this form (a
+  // saved address), so only the address text says where it is
+  const [placeNames, setPlaceNames] = useState<PlaceNames | null | undefined>(undefined);
   const [apartmentValue, setApartmentValue] = useState("");
   const [commentValue, setCommentValue] = useState("");
   const [isAdding, setIsAdding] = useState(false);
@@ -83,13 +88,18 @@ export default function CustomerProfile() {
   const [selectedRegionId, setSelectedRegionId] = useState<number | "">("");
   const [selectedDistrictId, setSelectedDistrictId] = useState<number | "">("");
 
-  // Filter active regions and districts. A single choice is simply the value (there is nothing to pick).
+  // A pinned address takes its region and district from where the pin is (the geocoder's names, or else what the
+  // address text says), matched against the active ones; none matching leaves them empty. Only without a pin does the
+  // form pick: a single choice is simply the value.
   const activeRegions = regions.filter(r => r.is_active);
-  const regionId: number | "" = activeRegions.length === 1 ? activeRegions[0].id : selectedRegionId;
-  const activeDistsForRegion = districts.filter(
-    (dist) => dist.is_active && dist.region_id === Number(regionId)
-  );
-  const districtId: number | "" = activeDistsForRegion.length === 1 ? activeDistsForRegion[0].id : selectedDistrictId;
+  const activeDistricts = districts.filter(dist => dist.is_active);
+  const locationPoint = toLatLng(location.lat, location.lng);
+  const pinned = locationPoint === null
+    ? null
+    : matchPlaces(placeNames === undefined ? namesInAddress(location.address) : placeNames ?? { district: null, region: null }, activeRegions, activeDistricts);
+  const regionId: number | "" = pinned ? pinned.regionId : activeRegions.length === 1 ? activeRegions[0].id : selectedRegionId;
+  const activeDistsForRegion = activeDistricts.filter(dist => dist.region_id === Number(regionId));
+  const districtId: number | "" = pinned ? pinned.districtId : activeDistsForRegion.length === 1 ? activeDistsForRegion[0].id : selectedDistrictId;
 
   // Fetch fresh user details, locations, and orders count on mount
   useEffect(() => {
@@ -178,6 +188,7 @@ export default function CustomerProfile() {
   const resetAddressForm = () => {
     setAddressTitle("");
     setLocation(EMPTY_LOCATION);
+    setPlaceNames(undefined);
     setApartmentValue("");
     setCommentValue("");
     setSelectedRegionId("");
@@ -202,14 +213,13 @@ export default function CustomerProfile() {
     setEditingAddressId(addr.id);
     setAddressTitle(addr.title);
     setLocation({ address: addr.address, lat: point?.lat ?? null, lng: point?.lng ?? null });
+    setPlaceNames(undefined);
     setApartmentValue(addr.apartment ?? "");
     setCommentValue(addr.comment ?? "");
     setSelectedRegionId(addr.region_id ?? "");
     setSelectedDistrictId(addr.district_id ?? "");
     setIsAdding(true);
   };
-
-  const locationPoint = toLatLng(location.lat, location.lng);
 
   const handleSaveAddressSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -406,10 +416,10 @@ export default function CustomerProfile() {
               className={fieldClass}
             />
 
-            <select
-              required
+            {(!pinned || regionId !== '') && <select
+              required={!pinned}
               aria-label={t('addressRegion')}
-              disabled={activeRegions.length === 1}
+              disabled={pinned !== null || activeRegions.length === 1}
               value={regionId}
               onChange={(e) => {
                 const val = e.target.value;
@@ -424,12 +434,12 @@ export default function CustomerProfile() {
                   {reg.name}
                 </option>
               ))}
-            </select>
+            </select>}
 
-            <select
-              required
+            {(!pinned || districtId !== '') && <select
+              required={!pinned}
               aria-label={t('addressDistrict')}
-              disabled={!regionId || activeDistsForRegion.length === 1}
+              disabled={pinned !== null || !regionId || activeDistsForRegion.length === 1}
               value={districtId}
               onChange={(e) => {
                 const val = e.target.value;
@@ -443,10 +453,10 @@ export default function CustomerProfile() {
                   {dist.name}
                 </option>
               ))}
-            </select>
+            </select>}
 
             {/* Where exactly: find yourself, look an address up or drop a pin on the map */}
-            <AddressLocationField key={editingAddressId ?? 'new'} value={location} onChange={patchLocation} required />
+            <AddressLocationField key={editingAddressId ?? 'new'} value={location} onChange={patchLocation} onPlaceNames={setPlaceNames} required />
 
             <input
               type="text"
@@ -498,9 +508,7 @@ export default function CustomerProfile() {
                   <span className="min-w-0">
                     <span className="block text-body font-bold text-fg">{addr.title}</span>
                     <span className="block break-words text-footnote text-fg-muted">
-                      {addr.region_name ? `${addr.region_name}, ` : ''}
-                      {addr.district_name ? `${addr.district_name}, ` : ''}
-                      {addr.address}
+                      {addressCardText(addr)}
                     </span>
                     {toLatLng(addr.lat, addr.lng) === null && (
                       <span className="mt-1 block text-footnote font-medium text-danger-soft-fg">{t('addressNoPin')}</span>

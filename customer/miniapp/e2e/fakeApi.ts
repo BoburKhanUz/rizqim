@@ -434,6 +434,8 @@ export class FakeApi {
       return ok(this.pickupSlots ? { enabled: true, ...this.pickupSlots } : { enabled: false, min_lead_minutes: 0, slot_minutes: 15, slots: [] })
     }
     if (method === 'POST' && path === '/orders') return this.placeOrder(body ?? {}, idempotencyKey)
+    // The cart's total preview: priced by the code that places the order, nothing written
+    if (method === 'POST' && path === '/orders/preview') return this.placeOrder(body ?? {}, null, true)
     if (method === 'POST' && path === '/analytics/events') return this.analyticsEvents(body)
 
     const staffReply = this.staff.handle(method, path, query, body)
@@ -662,8 +664,9 @@ export class FakeApi {
     return reply(202, { success: true, message: '', data: { accepted, dropped: events.length - accepted } })
   }
 
-  // POST /orders
-  private placeOrder(body: Record<string, unknown>, idempotencyKey: string | null): ApiReply {
+  // POST /orders, and with `preview` POST /orders/preview: the same checks and prices up to the total, then nothing is
+  // placed (a cart below the zone's minimum is still priced, with meets_min_order false)
+  private placeOrder(body: Record<string, unknown>, idempotencyKey: string | null, preview = false): ApiReply {
     type Line = { variant_id: string; quantity: number; modifiers?: Array<{ id: string; quantity?: number } | string>; combo?: Array<{ option_id: string; quantity?: number }> }
     const lines = Array.isArray(body.items) ? (body.items as Line[]) : []
     const items: Order['items'] = []
@@ -762,10 +765,29 @@ export class FakeApi {
       }
     }
     const subtotal = items.reduce((sum, item) => sum + Number(item.total_price), 0)
-    if (isDelivery && this.zonesConfigured && subtotal < this.zoneMinOrder) {
+    const belowMinimum = isDelivery && this.zonesConfigured && subtotal < this.zoneMinOrder
+    if (belowMinimum && !preview) {
       return reply(422, { success: false, message: 'Bu hududda eng kam buyurtma summasi.', data: { reason: 'below_minimum_order', min_order_amount: this.zoneMinOrder.toFixed(2), subtotal: subtotal.toFixed(2) } })
     }
     const deliveryPrice = isDelivery ? this.store.delivery_fee : 0
+    const total = (subtotal + deliveryPrice).toFixed(2)
+    if (preview) {
+      return ok({
+        subtotal: subtotal.toFixed(2),
+        discount: '0.00',
+        delivery_price: deliveryPrice.toFixed(2),
+        packaging_amount: '0.00',
+        packaging_lines: [],
+        total,
+        branch_id: typeof body.branch_id === 'number' ? body.branch_id : BRANCH.id,
+        min_order_amount: (isDelivery && this.zonesConfigured ? this.zoneMinOrder : 0).toFixed(2),
+        meets_min_order: !belowMinimum,
+      })
+    }
+    // The total the customer confirmed must be the one the order is placed at
+    if (body.expected_total !== undefined && body.expected_total !== null && Number(body.expected_total) !== Number(total)) {
+      return reply(422, { success: false, message: "Buyurtma summasi o'zgardi.", code: 'total_changed', data: { reason: 'total_changed', total } })
+    }
     const address = typeof body.address === 'string' ? body.address : null
     this.idempotencyKeys.push(idempotencyKey)
     const order = this.addOrder({
@@ -778,7 +800,7 @@ export class FakeApi {
       branch_id: typeof body.branch_id === 'number' ? body.branch_id : null,
       subtotal: subtotal.toFixed(2),
       delivery_price: deliveryPrice.toFixed(2),
-      total_price: (subtotal + deliveryPrice).toFixed(2),
+      total_price: total,
       address,
       shipping_address: isDelivery ? { address, latitude: Number(body.latitude), longitude: Number(body.longitude) } : null,
       notes: typeof body.notes === 'string' ? body.notes : null,

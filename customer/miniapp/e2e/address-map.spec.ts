@@ -280,7 +280,7 @@ test.describe('the service area', () => {
     expect(api.callsTo('POST', '/orders')[0].body).toMatchObject({ address: CHILONZOR.address, latitude: CHILONZOR.lat, longitude: CHILONZOR.lng })
   })
 
-  test('a store without zones keeps the radius rule: the server refuses at checkout and the customer is told in plain Uzbek', async ({ page, api }) => {
+  test('a store without zones keeps the radius rule: the server refuses the cart and the customer is told in plain Uzbek', async ({ page, api }) => {
     api.zonesConfigured = false
     api.places = [SAMARKAND]
     await openNewAddressForm(page)
@@ -290,14 +290,13 @@ test.describe('the service area', () => {
     await page.getByRole('list', { name: 'Topilgan manzillar' }).getByRole('button', { name: SAMARKAND.address }).click()
     await saveAddress(page)
 
-    await page.getByRole('button', { name: /^Buyurtma berish/ }).click()
-
-    const alert = page.getByRole('alertdialog')
-    await expect(alert).toContainText('Bu manzilga yetkazib berilmaydi')
-    await alert.getByRole('button', { name: 'OK' }).click()
-    await expect(alert).toBeHidden()
+    // The total preview (POST /orders/preview, the code that places the order) refuses the address before anything is
+    // ordered: the cart says so where the total would be, and the order cannot be sent
+    await expect(page.getByTestId('checkout-preview-refused')).toContainText('Bu manzilga yetkazib berilmaydi')
+    await expect(page.getByRole('button', { name: /^Buyurtma berish/ })).toBeDisabled()
+    expect(api.callsTo('POST', '/orders/preview').at(-1)?.status).toBe(400)
     expect(api.orders).toHaveLength(0)
-    expect(api.callsTo('POST', '/orders')[0].status).toBe(400)
+    expect(api.callsTo('POST', '/orders')).toHaveLength(0)
     // The cart is still there
     await expect(page.getByText('Lavash (Standart)')).toBeVisible()
   })

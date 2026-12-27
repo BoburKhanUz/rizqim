@@ -110,6 +110,8 @@ test.describe('modifiers', () => {
     await openCart(page)
     await page.getByRole('button', { name: /Olib ketish/ }).click()
 
+    // The server has priced the cart (the button names its total): only then does the sauce run out
+    await expect(page.getByRole('button', { name: /^Buyurtma berish · / })).toBeEnabled()
     api.stoppedModifierIds.push(2) // the cheese sauce ran out after the cart last looked
     await page.getByRole('button', { name: /^Buyurtma berish/ }).click()
 
@@ -196,6 +198,8 @@ test.describe('sold out', () => {
     await openCart(page)
     await page.getByRole('button', { name: /Olib ketish/ }).click()
 
+    // The server has priced the cart (the button names its total): only then does the dish sell out
+    await expect(page.getByRole('button', { name: /^Buyurtma berish · / })).toBeEnabled()
     api.stoppedVariantIds = [2]
     await page.getByRole('button', { name: /^Buyurtma berish/ }).click()
 
