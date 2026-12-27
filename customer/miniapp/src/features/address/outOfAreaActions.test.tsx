@@ -39,7 +39,7 @@ const locations = {
 
 let pickupAnswer: unknown = pickupStores;
 let demandAnswer = demand(false);
-let locationsAnswer: Promise<unknown> | null = null;
+let locationsAnswer: (() => Promise<unknown>) | null = null;
 
 beforeEach(() => {
   useLanguageStore.setState({ language: 'uz' });
@@ -58,7 +58,7 @@ beforeEach(() => {
     if (url === '/stores' && params.fulfilment === 'pickup') return Promise.resolve({ data: { success: true, data: pickupAnswer } });
     if (url === '/stores') return Promise.resolve({ data: { success: true, data: [], meta: { page: 1, per_page: 20, total: 0, last_page: 1 } } });
     if (url === '/area-demand') return Promise.resolve(demandAnswer);
-    if (url === '/locations') return locationsAnswer ?? Promise.resolve({ data: { success: true, data: locations } });
+    if (url === '/locations') return locationsAnswer?.() ?? Promise.resolve({ data: { success: true, data: locations } });
     return Promise.resolve({ data: { success: true, data: { categories: [], products: [], promos: [], highlight_product: null } } });
   });
   post.mockResolvedValue(demand(true));
@@ -145,7 +145,7 @@ describe('out of the delivery area: what the customer can do', () => {
   });
 
   it('sends the request without names when the list cannot be read', async () => {
-    locationsAnswer = Promise.reject(new Error('network'));
+    locationsAnswer = () => Promise.reject(new Error('network'));
     await open();
     fireEvent.click(screen.getByRole('button', { name: "Do'kon ochilsa xabar bering" }));
     await flush();
