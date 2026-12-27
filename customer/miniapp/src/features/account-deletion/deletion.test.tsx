@@ -4,12 +4,16 @@ import { AxiosError } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { platform } from '../../platform';
 import api from '../../services/api';
+import { noteLaunchRefused, resetLaunch } from '../../lib/launch';
+import { signOut, useSessionStatus } from '../../lib/session';
+import { useAddressStore } from '../../store/useAddressStore';
 import { useAuthStore } from '../../store/authStore';
+import { useCartStore } from '../../store/cartStore';
 import { useLanguageStore } from '../../store/languageStore';
 import { makeUser } from '../../test/factories';
 import { DeletionDialog } from './DeletionDialog';
 import { WaitingScreen } from './WaitingScreen';
-import { useDeletion } from './state';
+import { setWaiting, useDeletion } from './state';
 
 const fixtures = import.meta.glob<{ data: Record<string, unknown> }>('../../../../../packages/api-spec/fixtures/customer/*.json', { eager: true, import: 'default' });
 const fixture = (name: string) => {
@@ -78,6 +82,22 @@ describe('asking for a deletion', () => {
     fireEvent.click(screen.getByRole('checkbox'));
     await click('Davom etish');
     expect(sent).toEqual([{ url: CODE, body: undefined }]);
+  });
+
+  // AccountEraser::stripOrders and ErasedAccountMarkers on the server; infra/landing/site/hisobni-ochirish.html says the same
+  it.each([
+    ['uz', /cheklar yozuvi: ismingiz, raqamingiz va manzilingizsiz/, /12 oygacha/, /Qarzingiz: 15\s000.*12 oygacha/],
+    ['ru', /чеках: без имени, номера и адреса/, /до 12 месяцев/, /Ваш долг: 15\s000.*до 12 месяцев/],
+    ['en', /receipts: without your name, number or address/, /up to 12 months/, /Your debt: 15[\s,]000.*up to 12 months/],
+  ] as const)('says what the records keep and how long a debt or a restriction is remembered (%s)', (language, orders, mark, debt) => {
+    useLanguageStore.setState({ language });
+    const { unmount } = render(<DeletionDialog onClose={onClose} />);
+    expect(text()).toMatch(orders);
+    expect(text()).toMatch(mark);
+    unmount();
+    useAuthStore.getState().setAuth('token', makeUser({ balance: '-15000.00' }), null, false);
+    render(<DeletionDialog onClose={onClose} />);
+    expect(text()).toMatch(debt);
   });
 
   it('is sent with the code and the cashback given up; Telegram then shows the waiting screen', async () => {
@@ -157,6 +177,71 @@ describe('asking for a deletion', () => {
     expect(screen.getByRole('button', { name: 'Davom etish' })).toBeDisabled();
   });
 
+  describe('cashback this screen did not know of costs no second SMS', () => {
+    const agreeAgain = async () => {
+      useAuthStore.getState().updateUser({ balance: 0 });
+      render(<DeletionDialog onClose={onClose} />);
+      await click('Davom etish');
+      serve(ASK, 422, fixture('deletion.422.keshbek_confirmation_required'));
+      await typeCode();
+      fireEvent.click(screen.getByRole('checkbox'));
+      sent.length = 0;
+    };
+
+    it('the code that was typed goes again once it is agreed to', async () => {
+      await agreeAgain();
+      serve(ASK, 200, fixture('deletion.post.pending'));
+      await click('Davom etish');
+      expect(sent).toEqual([{ url: ASK, body: { code: '123456', forfeit_keshbek: true } }]);
+      expect(useDeletion.getState().waiting).not.toBeNull();
+    });
+
+    it('a code that ran out meanwhile: the code screen, which can send a new one', async () => {
+      await agreeAgain();
+      serve(ASK, 422, fixture('deletion.422.code_invalid'));
+      await click('Davom etish');
+      expect(text()).toContain("Kod noto'g'ri");
+      serve(ASK, 200, fixture('deletion.post.pending'));
+      await typeCode('654321');
+      expect(sent.at(-1)?.body).toEqual({ code: '654321', forfeit_keshbek: true });
+    });
+
+    it('no connection: the same code can be sent once more', async () => {
+      await agreeAgain();
+      delete answers[ASK];
+      await click('Davom etish');
+      expect(screen.getByRole('alert')).toHaveTextContent("Internet yo'q");
+      serve(ASK, 200, fixture('deletion.post.pending'));
+      await click('Davom etish');
+      expect(sent.map(({ url }) => url)).toEqual([ASK, ASK]);
+    });
+
+    it('an account without a proved phone is not asked for a code, either', async () => {
+      useAuthStore.getState().updateUser({ balance: 0 });
+      serve(CODE, 422, fixture('deletion.422.phone_not_verified'));
+      serve(ASK, 422, fixture('deletion.422.keshbek_confirmation_required'));
+      render(<DeletionDialog onClose={onClose} />);
+      await click('Davom etish');
+      await click("O'chirishni so'rash");
+      fireEvent.click(screen.getByRole('checkbox'));
+      sent.length = 0;
+      serve(ASK, 200, fixture('deletion.post.pending'));
+      await click('Davom etish');
+      expect(sent).toEqual([{ url: ASK, body: { forfeit_keshbek: true } }]);
+    });
+  });
+
+  it.each([
+    ['uz', /manzillaringiz: ular faqat shu qurilmada/, /Bir martalik promokod.*12 oygacha/],
+    ['ru', /адреса: они хранятся только на этом устройстве/, /Одноразовые промокоды.*до 12 месяцев/],
+    ['en', /addresses: they are kept on this device only/, /One-time promo codes.*up to 12 months/],
+  ] as const)('says where the addresses are, and that used promo codes are remembered (%s)', (language, addresses, promo) => {
+    useLanguageStore.setState({ language });
+    render(<DeletionDialog onClose={onClose} />);
+    expect(text()).toMatch(addresses);
+    expect(text()).toMatch(promo);
+  });
+
   it('an account without a proved phone confirms with a fresh sign-in', async () => {
     useAuthStore.getState().updateUser({ balance: 0 });
     serve(CODE, 422, fixture('deletion.422.phone_not_verified'));
@@ -195,6 +280,58 @@ describe('waiting for the deletion', () => {
     render(<WaitingScreen deletion={{ executeAfter: null, heldReason: null }} />);
     await click("O'chirishni bekor qilish");
     expect(screen.getByRole('alert')).toHaveTextContent("Internet yo'q");
+  });
+
+  // The request ended every session, and a launch older than 10 minutes cannot sign in again
+  describe('asked for in a Mini App opened long ago', () => {
+    afterEach(resetLaunch);
+    const ask = async () => {
+      useAuthStore.getState().updateUser({ balance: 0 });
+      const { unmount } = render(<DeletionDialog onClose={onClose} />);
+      await click('Davom etish');
+      await typeCode();
+      unmount();
+    };
+
+    it('says to open the app again from Telegram, and sends nothing', async () => {
+      noteLaunchRefused();
+      await ask();
+      sent.length = 0;
+      const close = vi.spyOn(platform, 'close').mockImplementation(() => {});
+      render(<WaitingScreen deletion={{ executeAfter: '2027-01-29T10:00:00Z', heldReason: null }} />);
+      expect(text()).toContain("Telegram'dan qayta oching");
+      expect(screen.queryByRole('button', { name: "O'chirishni bekor qilish" })).not.toBeInTheDocument();
+      await click('Ilovani yopish');
+      expect(close).toHaveBeenCalled();
+      expect(sent).toEqual([]);
+    });
+
+    it('the launch grew too old on this very screen: the same, once it is pressed', async () => {
+      await ask();
+      render(<WaitingScreen deletion={{ executeAfter: null, heldReason: null }} />);
+      noteLaunchRefused();
+      sent.length = 0;
+      await click("O'chirishni bekor qilish");
+      expect(text()).toContain("Telegram'dan qayta oching");
+      expect(sent).toEqual([]);
+    });
+
+    it('a request in the background that ends in signing out does not put the general error in its place', async () => {
+      await ask();
+      noteLaunchRefused();
+      signOut();
+      expect(useSessionStatus.getState().error).toBeNull();
+      expect(useDeletion.getState().waiting).not.toBeNull();
+    });
+
+    it('opened again: the new session takes it back, however old the launch gets', async () => {
+      await ask();
+      useAuthStore.getState().setAuth('new token', makeUser(), null, false);
+      noteLaunchRefused();
+      render(<WaitingScreen deletion={{ executeAfter: null, heldReason: null }} />);
+      await click("O'chirishni bekor qilish");
+      expect(sent.at(-1)?.url).toBe(CANCEL);
+    });
   });
 
   it.each(['uz', 'ru', 'en'] as const)('each hold has its own text (%s)', (language) => {
@@ -245,5 +382,51 @@ describe('what the server says about it', () => {
     answer();
     await late;
     expect(useDeletion.getState().waiting).toBeNull();
+  });
+});
+
+describe('what is on the device, once the account is deleted', () => {
+  const account = (id: number, data: object = {}) => ({ success: true, data: { user: makeUser({ id }), store: null, sms_verification_required: false, ...data } });
+  const pending = { deletion: { ...fixture('deletion.get.pending').data, execute_after: new Date(Date.now() + 14 * 86_400_000).toISOString() } };
+  const hear = async (body: unknown) => {
+    serve('get /user', 200, body);
+    await api.get('/user');
+  };
+  const later = () => vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 15 * 86_400_000);
+  const addresses = () => useAddressStore.getState().addresses.length;
+
+  beforeEach(() => {
+    localStorage.removeItem(Object.keys({ ...localStorage }).find((name) => name.startsWith('deletion-asked')) ?? '');
+    useAddressStore.setState({ addresses: [{ id: 1, title: 'Uy', address: 'Chilonzor 12', lat: 41.27, lng: 69.21, is_default: true }], selectedAddressId: 1 });
+    useCartStore.setState({ items: [], specialInstructions: 'domofon 45' });
+  });
+
+  it('nothing goes while it waits, nor when it is taken back', async () => {
+    await hear(account(1, pending));
+    await hear(account(1, pending));
+    expect(addresses()).toBe(1);
+    setWaiting(null);
+    await hear(account(1));
+    later();
+    await hear(account(2));
+    expect(addresses()).toBe(1);
+  });
+
+  it('the addresses and the cart go when Telegram opens a new account in its place', async () => {
+    await hear(account(1, pending));
+    later();
+    await hear(account(2));
+    expect(addresses()).toBe(0);
+    expect(useCartStore.getState().specialInstructions).toBe('');
+    // Once: what the new account saves stays
+    useAddressStore.setState({ addresses: [{ id: 2, title: 'Ish', address: 'Yunusobod', lat: 41.3, lng: 69.3, is_default: true }] });
+    await hear(account(2));
+    expect(addresses()).toBe(1);
+  });
+
+  it('another account before its day (the number was moved): nothing goes', async () => {
+    await hear(account(1, pending));
+    await hear(account(2));
+    expect(addresses()).toBe(1);
   });
 });

@@ -32,6 +32,7 @@ export function OrderPlaced({ orderNumber, awaitedPayment }: { orderNumber?: str
 // Coming back from the payment page proves nothing: what the order is now, only the server says
 function AwaitedOrder({ orderNumber, awaitedPayment }: { orderNumber?: string; awaitedPayment: AwaitedPayment }) {
   const { t } = useLanguageStore();
+  const tx = checkoutTexts.use();
   const queryClient = useQueryClient();
   const order = usePlacedOrder(awaitedPayment.orderUuid);
   const [paying, setPaying] = useState(false);
@@ -50,12 +51,14 @@ function AwaitedOrder({ orderNumber, awaitedPayment }: { orderNumber?: string; a
   };
 
   // Not read yet: it was placed a moment ago and is not paid
-  const state = order === null || isAwaitingOnlinePayment(order) ? 'awaiting' : order.payment_status === 'paid' ? 'paid' : isClosed(order.status) ? 'closed' : 'placed';
+  const state = order === null || isAwaitingOnlinePayment(order) ? 'awaiting' : isClosed(order.status) ? 'closed' : order.payment_status === 'paid' ? 'paid' : 'placed';
+  const money = state !== 'closed' ? undefined : order?.payment_status === 'paid' ? tx('closedPaid') : order?.payment_status === 'refunded' ? tx('closedRefunded') : undefined;
   const payBy = awaitedPayment.expiresAt ? formatTime(awaitedPayment.expiresAt) : '';
   return (
     <Confirmation
       orderNumber={orderNumber}
       state={state}
+      note={money}
       payment={
         state === 'awaiting'
           ? {
@@ -83,7 +86,7 @@ const MARKS = {
   closed: { icon: CircleX, classes: 'bg-danger-soft text-danger-soft-fg' },
 };
 
-function Confirmation({ orderNumber, state, payment }: { orderNumber?: string; state: PlacedState; payment?: { hint: string; button: ReactNode } }) {
+function Confirmation({ orderNumber, state, note, payment }: { orderNumber?: string; state: PlacedState; note?: string; payment?: { hint: string; button: ReactNode } }) {
   const { t } = useLanguageStore();
   const tx = checkoutTexts.use();
   const navigate = useNavigate();
@@ -117,6 +120,7 @@ function Confirmation({ orderNumber, state, payment }: { orderNumber?: string; s
             {payment.hint}
           </p>
         )}
+        {note && <p className="mx-auto max-w-xs text-body text-fg">{note}</p>}
         {state !== 'closed' && <p className="mx-auto max-w-xs text-footnote text-fg-muted">{t('orderPlacedHint')}</p>}
       </div>
       <div className="flex w-full max-w-xs flex-col gap-2">

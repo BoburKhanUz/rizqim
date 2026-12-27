@@ -85,6 +85,17 @@ describe('OrderPlaced: an order that waits for its payment', () => {
     placedOrderWaits.poll = poll;
   });
 
+  it.each([
+    ['paid', "To'lovingiz qaytariladi"],
+    ['refunded', "To'lovingiz qaytarildi"],
+  ] as const)('cancelled after it was paid (%s): cancelled comes first, with a word about the money', async (payment_status, said) => {
+    order = { ...order, status: 'canceled', payment_status };
+    await show();
+    expect(await screen.findByRole('heading', { name: 'Buyurtma bekor qilingan' })).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(said))).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: "To'lash" })).not.toBeInTheDocument();
+  });
+
   it('says that an order cancelled meanwhile is cancelled', async () => {
     await show();
     order = { ...order, status: 'canceled' };

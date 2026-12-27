@@ -16,8 +16,10 @@ export function installDeletion(api: FakeApi, keshbek: string): Deletion {
   const refuse = (status: number, data: object) => ({ status, body: { success: false, message: 'x', data } })
   const done = (data: object = {}) => ({ status: 200, body: { success: true, message: '', data } })
   api.handle = (...args) => {
-    const [method, path, , body] = args
+    const [method, path, , body, authorization] = args
     if (method === 'POST' && path.startsWith('/me/deletion')) {
+      const user = handle('GET', '/user', {}, null, authorization)
+      if (user.status === 401) return user
       if (path === '/me/deletion/cancel') {
         deletion.state = null
         return done({ state: 'none' })
@@ -27,6 +29,8 @@ export function installDeletion(api: FakeApi, keshbek: string): Deletion {
       if (Number(keshbek) > 0 && body?.forfeit_keshbek !== true) return refuse(422, { reason: 'keshbek_confirmation_required', keshbek_at_stake: keshbek })
       if (body?.code !== '123456') return refuse(422, { reason: 'code_invalid' })
       deletion.state = { state: 'pending', execute_after: EXECUTE_AFTER }
+      // Every session of the account ends with the request, the one it came with too
+      api.expireTokens()
       return done(deletion.state)
     }
     // The number is not proved: the Mini App asks whether there is an installed app to turn the sign-in on for

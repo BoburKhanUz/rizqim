@@ -29,8 +29,7 @@ export interface OpenAttempt {
   fingerprint: string;
   // When it was sent (epoch ms): the server forgets a key after a day
   at?: number;
-  // The server refused it for good or never got it: nothing was ordered, so a changed order needs no question
-  // (lib/checkoutAttempt.ts)
+  // Left by a former build for an attempt it closed: neither asked about nor sent again (lib/checkoutAttempt.ts)
   settled?: true;
 }
 

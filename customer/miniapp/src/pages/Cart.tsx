@@ -29,7 +29,7 @@ import { availabilityView, findCartIssues, isProductUnavailable } from '../lib/m
 import { addQuantities, formatQuantity, isMeasuredUnit, subtractQuantities, unitLabel } from '../lib/quantity';
 import { toOrderModifiers } from '../lib/modifiers';
 import { toOrderCombo } from '../lib/combo';
-import { recoverAttempt, sendOrder, type PlacedOrder } from '../lib/checkoutAttempt';
+import { leaveAttempt, mayLeaveAttempt, recoverAttempt, sendOrder, type PlacedOrder } from '../lib/checkoutAttempt';
 import { checkoutTexts } from '../i18n/extra/checkout';
 import { currentLines } from '../lib/cartPricing';
 import { checkoutErrorCode, checkoutErrorCodeOfQuote, describeOrderFailure, refusalReasonOf } from '../lib/orderErrors';
@@ -70,7 +70,8 @@ interface AppliedPromo {
 }
 
 // An order that is over: found again after a lost answer, it is not shown as just accepted
-const CLOSED_STATUSES = ['canceled', 'rejected', 'refunded'];
+// Over: such an order is not shown as just placed
+const OVER_STATUSES = ['delivered', 'canceled', 'rejected', 'refunded'];
 const nothing = () => {};
 
 const ORDER_TYPE_TABS: ReadonlyArray<{ type: CartOrderType; labelKey: TranslationKey; icon: LucideIcon }> = [
@@ -169,9 +170,13 @@ export default function Cart() {
   const { offline } = useOffline();
   const [isOrdering, setIsOrdering] = useState(false);
   const orderingRef = useRef(false);
+  // The page has shown an order (a press before the next render must not send another), or is gone
+  const doneRef = useRef(false);
   const tx = checkoutTexts.use();
   // What is known of an order that was sent and not answered (lib/checkoutAttempt.ts)
   const [attemptState, setAttemptState] = useState<AttemptState | null>(null);
+  // ... and nobody can say more of it: a new order may be begun without waiting for that
+  const [canLeaveAttempt, setCanLeaveAttempt] = useState(false);
   const [orderSuccess, setOrderSuccess] = useState(false);
   const [successOrderNumber, setSuccessOrderNumber] = useState('');
   // An online order that was placed but is not paid yet: the confirmation says so and offers to pay
@@ -559,8 +564,37 @@ export default function Cart() {
     refreshLines(pricedItems.filter((line) => changed.has(line.id)));
   };
 
+  // The order as this cart would send it now; null: something it needs is not known yet
+  const orderPayload = () => {
+    if (items.length === 0 || priced === null || deliveryMethod === null || effectivePaymentMethod === null) return null;
+    return {
+      store_id: parseInt(items[0].storeId),
+      items: orderItems,
+      type: deliveryMethod, // 'delivery' or 'pickup'
+      payment_method: effectivePaymentMethod === 'naqd' ? 'cash' : effectivePaymentMethod,
+      notes: deliveryNote.trim() ? deliveryNote : null,
+      // The server computes the discount itself from the promo code
+      promo_code: activePromo?.code ?? null,
+
+      // Conditional fields based on deliveryMethod
+      branch_id: deliveryMethod === 'pickup' ? (selectedBranch ? selectedBranch.id : null) : null,
+      address: deliveryMethod === 'delivery' ? (selectedAddress?.address || "") : null,
+      latitude: deliveryMethod === 'delivery' ? deliveryPoint?.lat ?? null : null,
+      longitude: deliveryMethod === 'delivery' ? deliveryPoint?.lng ?? null : null,
+      // Audit au4 F3: the apartment and floor of the address (the courier reads them after the address)
+      ...(deliveryMethod === 'delivery' && selectedAddress?.apartment?.trim() ? { apartment: selectedAddress.apartment.trim() } : {}),
+      ...(deliveryMethod === 'delivery' && selectedAddress?.floor?.trim() ? { floor: selectedAddress.floor.trim() } : {}),
+      // P6-34: the pickup time the customer picked (the server checks it again)
+      ...(deliveryMethod === 'pickup' && pickupAt ? { pickup_at: pickupAt } : {}),
+      // Audit au4 F1/F5: the total on screen (the server's preview). The server refuses to place the order at another
+      // total (422 total_changed) and always charges its own
+      expected_total: priced.total,
+    };
+  };
+
   // The order exists: the confirmation takes the cart's place
   const showPlaced = (order: PlacedOrder, { emptied }: { emptied: boolean }) => {
+    doneRef.current = true;
     // Analytics: the order the server made (it checks the uuid is this customer's own order)
     const placedUuid = order.order_uuid || order.uuid;
     if (placedUuid) track('order_placed', { props: { order_uuid: placedUuid } });
@@ -576,49 +610,93 @@ export default function Cart() {
     if (emptied) clearCart();
   };
 
-  // An order whose answer was lost turned out to be there. Its payment page is not opened by itself: nobody pressed now
-  const showEarlier = (order: PlacedOrder, sameItems: boolean) => {
-    if (order.status && CLOSED_STATUSES.includes(order.status)) {
-      setAttemptState(null);
-      void queryClient.invalidateQueries({ queryKey: ORDERS_KEY });
-      void showAlert(checkoutTexts.get('attemptClosed'));
-      navigate('/orders');
-      return;
-    }
+  // Found late, and over by now: it is in the orders, and what is in the cart was not ordered. false: it is not over
+  const showOver = (order: PlacedOrder): boolean => {
+    if (!order.status || !OVER_STATUSES.includes(order.status)) return false;
+    doneRef.current = true;
+    setAttemptState(null);
+    void queryClient.invalidateQueries({ queryKey: ORDERS_KEY });
+    void showAlert(checkoutTexts.get('attemptClosed'));
+    navigate('/orders');
+    return true;
+  };
+
+  // An order whose answer was lost turned out to be there. Its payment page is not opened by itself: what the person
+  // has in the cart now may be something else, and then the order is said to be as it was first sent
+  const showEarlier = ({ order, sameItems, changed }: { order: PlacedOrder; sameItems: boolean; changed: boolean }) => {
+    if (showOver(order)) return;
     showPlaced(order, { emptied: sameItems });
+    if (changed) void showAlert(checkoutTexts.get(sameItems ? 'attemptAsSent' : 'attemptEarlier'));
   };
 
   // What became of an order that was sent and not answered: asked when the cart opens (the app may have been closed in
   // between), when the app comes back to the front and when the connection does. Nothing is asked when there is none
   const recover = async () => {
-    if (orderingRef.current || orderSuccess) return;
+    // A press asks for itself, and a page that is gone cannot show what it found: the next visit asks again
+    const busy = () => orderingRef.current || doneRef.current;
+    if (busy()) return;
+    // One look at a time; asked for again meanwhile (the connection came back), it is repeated if it brought nothing
+    if (lookingRef.current) {
+      lookingRef.current = 'again';
+      return;
+    }
+    lookingRef.current = 'once';
     let waited = false;
     const outcome = await recoverAttempt(
       () => orderItemsRef.current,
       () => {
         waited = true;
-        if (!orderingRef.current) setAttemptState('checking');
+        setAttemptState('checking');
       },
+      { busy, body: () => orderPayloadRef.current() },
     );
-    // Pressed meanwhile: that press asks for itself
-    if (orderingRef.current) return;
-    if (outcome?.kind === 'earlier') showEarlier(outcome.order, outcome.sameItems);
-    else if (outcome) setAttemptState(outcome.kind);
+    const again = (lookingRef.current as 'once' | 'again') === 'again';
+    lookingRef.current = null;
+    if (outcome?.kind === 'earlier') return showEarlier(outcome);
+    if (busy()) return;
+    if (again && outcome?.kind === 'unsure') return void recoverRef.current();
+    setCanLeaveAttempt(mayLeaveAttempt());
+    if (outcome) setAttemptState(outcome.kind);
     else if (waited) setAttemptState(null);
   };
   const recoverRef = useRef(recover);
+  const lookingRef = useRef<'once' | 'again' | null>(null);
   const orderItemsRef = useRef(orderItems);
+  const orderPayloadRef = useRef(orderPayload);
   useEffect(() => {
     recoverRef.current = recover;
     orderItemsRef.current = orderItems;
+    orderPayloadRef.current = orderPayload;
   });
+
+  // The server cannot say what became of the earlier order: another one is the person's own decision
+  const askForNew = async (): Promise<boolean> => {
+    const answer = await showPopup({
+      title: checkoutTexts.get('attemptAskTitle'),
+      message: checkoutTexts.get('attemptAsk'),
+      buttons: [
+        { id: 'orders', text: checkoutTexts.get('attemptAskOrders') },
+        { id: 'new', text: checkoutTexts.get('attemptAskNew') },
+      ],
+    });
+    if (answer === 'orders') navigate('/orders');
+    return answer === 'new';
+  };
+  const leaveEarlier = async () => {
+    if (orderingRef.current || !(await askForNew()) || orderingRef.current) return;
+    if (await leaveAttempt()) setAttemptState(null);
+    else void showAlert(checkoutTexts.get('attemptElsewhere'));
+  };
+
   useEffect(() => {
+    doneRef.current = false;
     const look = () => void recoverRef.current();
     look();
     const { onActivated, onForeground } = platform.lifecycle();
     const stops = [onActivated(look), onForeground(look)];
     window.addEventListener('online', look);
     return () => {
+      doneRef.current = true;
       stops.forEach((stop) => stop());
       window.removeEventListener('online', look);
     };
@@ -626,7 +704,7 @@ export default function Cart() {
 
   const handlePlaceOrder = async () => {
     // One order per press: a second tap (or a second MainButton event) while the first is being sent is dropped
-    if (items.length === 0 || orderingRef.current) return;
+    if (items.length === 0 || orderingRef.current || doneRef.current) return;
 
     // Analytics (wave P): a refusal is told by its kind only; checkout_start below once the press passed every check
     // here and the order is really sent. A push to a queue: it never waits on anything and never fails the order
@@ -742,62 +820,32 @@ export default function Cart() {
     });
 
     try {
-      const payload = {
-        store_id: parseInt(items[0].storeId),
-        items: orderItems,
-        type: deliveryMethod, // 'delivery' or 'pickup'
-        payment_method: effectivePaymentMethod === 'naqd' ? 'cash' : effectivePaymentMethod,
-        notes: deliveryNote.trim() ? deliveryNote : null,
-        // The server computes the discount itself from the promo code
-        promo_code: activePromo?.code ?? null,
-
-        // Conditional fields based on deliveryMethod
-        branch_id: deliveryMethod === 'pickup' ? (selectedBranch ? selectedBranch.id : null) : null,
-        address: deliveryMethod === 'delivery' ? (selectedAddress?.address || "") : null,
-        latitude: deliveryMethod === 'delivery' ? deliveryPoint?.lat ?? null : null,
-        longitude: deliveryMethod === 'delivery' ? deliveryPoint?.lng ?? null : null,
-        // Audit au4 F3: the apartment and floor of the address (the courier reads them after the address)
-        ...(deliveryMethod === 'delivery' && selectedAddress?.apartment?.trim() ? { apartment: selectedAddress.apartment.trim() } : {}),
-        ...(deliveryMethod === 'delivery' && selectedAddress?.floor?.trim() ? { floor: selectedAddress.floor.trim() } : {}),
-        // P6-34: the pickup time the customer picked (the server checks it again)
-        ...(deliveryMethod === 'pickup' && pickupAt ? { pickup_at: pickupAt } : {}),
-        // Audit au4 F1/F5: the total on screen (the server's preview). The server refuses to place the order at another
-        // total (422 total_changed) and always charges its own
-        expected_total: priced.total,
-      };
+      const payload = orderPayload();
+      if (payload === null) return;
 
       const result = await sendOrder({
         body: payload,
         post: async (key) => (await api.post<ApiResponse<PlacedOrder>>('/orders', payload, { headers: { 'Idempotency-Key': key } })).data,
-        mayStartNew: async () => {
-          const answer = await showPopup({
-            title: checkoutTexts.get('attemptAskTitle'),
-            message: checkoutTexts.get('attemptAsk'),
-            buttons: [
-              { id: 'orders', text: checkoutTexts.get('attemptAskOrders') },
-              { id: 'new', text: checkoutTexts.get('attemptAskNew') },
-            ],
-          });
-          if (answer === 'orders') navigate('/orders');
-          return answer === 'new';
-        },
+        mayStartNew: askForNew,
         onWaiting: () => setAttemptState('checking'),
       });
       switch (result.kind) {
         case 'placed':
-          showPlaced(result.order, { emptied: true });
+          if (showOver(result.order)) return;
+          // Changed in another tab while this one was sending: what is there now was not ordered
+          showPlaced(result.order, { emptied: JSON.stringify(orderItemsRef.current) === JSON.stringify(payload.items) });
           if (result.order.payment_url) {
             track('payment_redirect', { store_id: analyticsStoreId });
             platform.openPayment(result.order.payment_url);
           }
           return;
         case 'earlier':
-          showEarlier(result.order, result.sameItems);
-          if (!result.sameItems) void showAlert(checkoutTexts.get('attemptEarlier'));
+          showEarlier(result);
           return;
         case 'waiting':
         case 'unsure':
           hapticFeedback('error');
+          setCanLeaveAttempt(mayLeaveAttempt());
           setAttemptState(result.kind);
           return;
         case 'elsewhere':
@@ -935,7 +983,7 @@ export default function Cart() {
 
   return (
     <div inert={isOrdering} className="flex flex-col gap-4 px-4 pb-4 pt-2 animate-fade-in">
-      <AttemptNotice state={attemptState} onCheck={() => void recover()} />
+      <AttemptNotice state={attemptState} onCheck={() => void recover()} onLeave={canLeaveAttempt ? () => void leaveEarlier() : undefined} />
       <PageHeader
         title={t('cartTitle')}
         subtitle={`${storeName ? `${storeName} · ` : ''}${t('cartItemsCount', { n: items.length })}`}
@@ -1329,7 +1377,7 @@ export default function Cart() {
                   <h3 className="line-clamp-2 text-footnote font-bold text-fg">{product.name}</h3>
                   <p className="mt-0.5 text-footnote text-fg-muted">{formatMoney(getProductBasePrice(product))}{product.variants?.some((variant) => isMeasuredUnit(variant.unit)) ? ` / ${unitLabel('kg')}` : ''}</p>
                 </div>
-                <Button variant="secondary" icon={Plus} fullWidth onClick={() => upsell.start(product)}>
+                <Button variant="secondary" icon={Plus} fullWidth className="[&>svg]:shrink-0" onClick={() => upsell.start(product)}>
                   {t('cartAdd')}
                 </Button>
               </div>

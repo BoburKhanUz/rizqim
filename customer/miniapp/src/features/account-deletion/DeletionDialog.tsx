@@ -5,7 +5,7 @@ import { signinTexts } from '../../i18n/extra/signin';
 import { formatMoney } from '../../lib/format';
 import { parseAmount } from '../../lib/money';
 import { getUzPhoneDigits } from '../../lib/phone';
-import { clearSession } from '../../lib/session';
+import { leaveAccount } from '../../lib/leaveAccount';
 import { platform } from '../../platform';
 import api from '../../services/api';
 import { useAuthStore } from '../../store/authStore';
@@ -15,7 +15,7 @@ import { CodeForm } from '../signin/CodeForm';
 import { Button, Dialog, FormError } from '../signin/ui';
 import { failureText, maskedPhone } from '../signin/words';
 import { answerOf } from './server';
-import { readWaiting, setWaiting, useDeletion, type WaitingDeletion } from './state';
+import { deletionAsked, readWaiting, useDeletion, type WaitingDeletion } from './state';
 
 const RESEND_AFTER_MS = 60_000;
 
@@ -48,12 +48,14 @@ export function DeletionDialog({ onClose }: { onClose: () => void }) {
   // The server's word on the balance, when it differs from what this screen knew
   const [keshbek, setKeshbek] = useState(user?.balance ?? 0);
   const [agreed, setAgreed] = useState(false);
+  // A proof the server has not used yet: it asked about the cashback first. '': none is needed (no proved phone)
+  const [proof, setProof] = useState<string | null>(null);
   const running = useRef(false);
   const money = (amount: number) => formatMoney(amount, language);
   const digits = getUzPhoneDigits(user?.phone);
   const phone = digits ? maskedPhone(digits) : user?.phone ?? '';
 
-  const call = async (request: () => Promise<{ status?: number; data?: unknown }>, then: (answer: ServerAnswer) => void) => {
+  const call = async (request: () => Promise<{ status?: number; data?: unknown }>, then: (answer: ServerAnswer) => void, code?: string) => {
     if (running.current) return;
     running.current = true;
     setBusy(true);
@@ -62,10 +64,10 @@ export function DeletionDialog({ onClose }: { onClose: () => void }) {
     running.current = false;
     setBusy(false);
     if (answer.status >= 200 && answer.status < 300) then(answer);
-    else refused(answer);
+    else refused(answer, code);
   };
 
-  const refused = (answer: ServerAnswer) => {
+  const refused = (answer: ServerAnswer, code?: string) => {
     switch (answer.data?.reason) {
       case 'active_orders':
         return setError(t('errActiveOrders'));
@@ -79,12 +81,18 @@ export function DeletionDialog({ onClose }: { onClose: () => void }) {
         const amount = parseAmount(answer.data.keshbek_at_stake ?? answer.data.balance) ?? keshbek;
         setKeshbek(amount);
         setAgreed(false);
+        setProof(code ?? '');
         setStep({ name: 'explain' });
         return setError(t('errKeshbek', { amount: money(amount) }));
       }
       case 'account_deletion_off':
         useDeletion.setState({ available: false });
         return setError(t('errOff'));
+      case 'code_invalid':
+        // The kept one ran out meanwhile: another can be typed, or asked for
+        setProof(null);
+        if (step.name === 'explain') setStep({ name: 'code', resendAt: 0, resent: false });
+        return setError(failureText(signin, readFailure(answer, 'code')));
       default:
         return setError(failureText(signin, readFailure(answer, step.name === 'code' ? 'code' : 'step')));
     }
@@ -103,11 +111,12 @@ export function DeletionDialog({ onClose }: { onClose: () => void }) {
         // The server has ended every session, this one too. In Telegram the waiting screen takes the app's place and the
         // next request signs in again by itself; the installed app says goodbye first
         if (platform.features.signOut) setStep({ name: 'done', waiting });
-        else setWaiting(waiting);
+        else deletionAsked(waiting);
       },
+      code,
     );
 
-  const leave = () => (step.name === 'done' ? clearSession() : onClose());
+  const leave = () => (step.name === 'done' ? leaveAccount() : onClose());
 
   return (
     <Dialog open onClose={leave} busy={busy} title={step.name === 'done' ? t('doneTitle') : t('title')}>
@@ -118,11 +127,12 @@ export function DeletionDialog({ onClose }: { onClose: () => void }) {
             <Facts title={t('lostTitle')}>
               {keshbek > 0 && <li className="font-bold text-fg">{t('lostKeshbek', { amount: money(keshbek) })}</li>}
               <li>{t('lostPerson')}</li>
-              <li>{t('lostAddresses')}</li>
+              <li>{t(platform.features.signOut ? 'lostAddressesApp' : 'lostAddresses')}</li>
               <li>{t('lostSettings')}</li>
             </Facts>
             <Facts title={t('staysTitle')}>
               {keshbek < 0 ? <li className="font-bold text-fg">{t('staysDebt', { amount: money(-keshbek) })}</li> : <li>{t('staysDebtAny')}</li>}
+              <li>{t('staysPromo')}</li>
               <li>{t('staysOrders')}</li>
               <li>{t('staysReviews')}</li>
             </Facts>
@@ -134,7 +144,7 @@ export function DeletionDialog({ onClose }: { onClose: () => void }) {
               </label>
             )}
             <FormError message={error} />
-            <Button variant="danger" size="lg" fullWidth className="py-2" loading={busy} disabled={keshbek > 0 && !agreed} onClick={() => void sendCode()}>
+            <Button variant="danger" size="lg" fullWidth className="py-2" loading={busy} disabled={keshbek > 0 && !agreed} onClick={() => void (proof === null ? sendCode() : request(proof || undefined))}>
               {t('continue')}
             </Button>
             <Button variant="secondary" fullWidth disabled={busy} onClick={onClose}>

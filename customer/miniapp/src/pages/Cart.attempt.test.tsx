@@ -20,6 +20,7 @@ import placed from '../../../../packages/api-spec/fixtures/customer/attempts.200
 import inProgress from '../../../../packages/api-spec/fixtures/customer/attempts.200.in_progress.json';
 import notFound from '../../../../packages/api-spec/fixtures/customer/attempts.404.json';
 import notBuilt from '../../../../packages/api-spec/fixtures/customer/error.501.json';
+import abandoned from '../../../../packages/api-spec/fixtures/customer/order.409.attempt_abandoned.json';
 import deletionPending from '../../../../packages/api-spec/fixtures/customer/write.409.deletion_pending.json';
 
 // The cart when the answer to POST /orders is lost, late or found again (docs/PHASE9_PLAN.md 3.3)
@@ -135,7 +136,7 @@ describe('Cart: the answer to an order', () => {
     expect(useCartStore.getState().items).toEqual([]);
   });
 
-  it('never came because the request did not arrive: says so, the cart stays, the same key goes again', async () => {
+  it('never came because the request did not arrive: says so, the cart stays, a fresh key goes', async () => {
     await openCart();
     post.mockImplementationOnce(lost);
     attempts = lost;
@@ -149,7 +150,52 @@ describe('Cart: the answer to an order', () => {
     expect(useCartStore.getState().items).toHaveLength(1);
     await press();
     expect(keys()).toHaveLength(2);
-    expect(keys()[1]).toBe(keys()[0]);
+    // "Not placed" killed the first key (docs/PHASE9_PLAN.md 3.3)
+    expect(keys()[1]).not.toBe(keys()[0]);
+  });
+
+  it('says that the key is dead: nothing was sent, and the next press works', async () => {
+    await openCart();
+    post.mockImplementationOnce(refuse(409, abandoned));
+    await press();
+    expect(screen.getByTestId('checkout-attempt')).toHaveTextContent('Buyurtma yuborilmagan');
+    await press();
+    expect(screen.getByRole('heading', CONFIRMED)).toBeInTheDocument();
+    expect(new Set(keys()).size).toBe(2);
+  });
+
+  it.each(['delivered', 'canceled'])('was lost and the order is over by now (%s): it is not shown as just placed', async (status) => {
+    await openCart();
+    post.mockImplementationOnce(lost);
+    attempts = lost;
+    await press();
+    useDialogQueue.setState({ queue: [] });
+    attempts = () => Promise.resolve({ data: { ...placed, data: { ...placed.data, payment_url: null, status } } });
+    await press();
+    expect(screen.getByText('orders page')).toBeInTheDocument();
+    expect(lastAlert()).toContain('yopilgan');
+    expect(keys()).toHaveLength(1);
+    expect(useCartStore.getState().items).toHaveLength(1);
+  });
+
+  it('comes after the cart was left: the next visit shows the order', async () => {
+    await openCart();
+    post.mockImplementationOnce(lost);
+    attempts = lost;
+    await press();
+    cleanup();
+    useDialogQueue.setState({ queue: [] });
+
+    let answer = () => {};
+    attempts = () => new Promise((resolve) => { answer = () => resolve({ data: { ...placed, data: { ...placed.data, payment_url: null } } }); });
+    await openCart();
+    cleanup();
+    answer();
+    await turn();
+    expect(useCartStore.getState().items).toHaveLength(1);
+    attempts = () => Promise.resolve({ data: { ...placed, data: { ...placed.data, payment_url: null } } });
+    await openCart();
+    expect(screen.getByText('#A-1042')).toBeInTheDocument();
   });
 
   it('is still being worked on: waits, and locks the cart meanwhile', async () => {
@@ -211,6 +257,54 @@ describe('Cart: another order while one is open', () => {
     expect(screen.getByText('#A-1042')).toBeInTheDocument();
     expect(lastAlert()).toContain('Oldingi buyurtmangiz qabul qilingan');
     expect(useCartStore.getState().items[0].quantity).toBe(2);
+  });
+
+  it('only the address was changed: the order is shown, and that it is as it was first sent', async () => {
+    await openCart();
+    post.mockImplementationOnce(lost);
+    attempts = lost;
+    await press();
+    useDialogQueue.setState({ queue: [] });
+    act(() => useAddressStore.setState({ addresses: [{ id: 1, title: 'Uy', address: 'Chilonzor 14', lat: 41.27, lng: 69.21, is_default: true }] }));
+    await settle();
+    attempts = () => Promise.resolve({ data: { ...placed, data: { ...placed.data, payment_url: null } } });
+    await press();
+    expect(keys()).toHaveLength(1);
+    expect(screen.getByText('#A-1042')).toBeInTheDocument();
+    expect(lastAlert()).toContain('birinchi yuborganingizdek');
+  });
+
+  it('found when the app comes back, after the dishes were changed: says so, too', async () => {
+    let back = () => {};
+    vi.spyOn(platform, 'lifecycle').mockReturnValue({ onActivated: (listener) => ((back = listener), () => {}), onBackground: () => () => {}, onForeground: () => () => {} });
+    await loseOne();
+    attempts = () => Promise.resolve({ data: { ...placed, data: { ...placed.data, payment_url: null } } });
+    act(() => back());
+    await turn();
+    expect(screen.getByText('#A-1042')).toBeInTheDocument();
+    expect(lastAlert()).toContain('Oldingi buyurtmangiz qabul qilingan');
+    expect(useCartStore.getState().items[0].quantity).toBe(2);
+  });
+
+  it('nobody can say anything, twice: the person may order anew, after a warning', async () => {
+    await openCart();
+    post.mockImplementationOnce(lost);
+    attempts = lost;
+    await press();
+    useDialogQueue.setState({ queue: [] });
+    await change();
+    expect(screen.queryByRole('button', { name: 'Baribir yangisini berish' })).not.toBeInTheDocument();
+    await press();
+    fireEvent.click(screen.getByRole('button', { name: 'Baribir yangisini berish' }));
+    await turn();
+    expect(keys()).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Yangisini berish' }));
+    await turn();
+    expect(screen.getByTestId('checkout-attempt')).toHaveTextContent('');
+    await press();
+    expect(keys()).toHaveLength(2);
+    expect(keys()[1]).not.toBe(keys()[0]);
+    expect(screen.getByRole('heading', CONFIRMED)).toBeInTheDocument();
   });
 
   it('is not sent without a connection to ask first', async () => {

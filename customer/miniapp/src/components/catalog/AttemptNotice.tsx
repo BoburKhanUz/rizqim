@@ -14,7 +14,8 @@ const TEXT: Record<AttemptState, CheckoutText> = {
   outdated: 'outdated',
 };
 
-export function AttemptNotice({ state, onCheck }: { state: AttemptState | null; onCheck: () => void }) {
+// `onLeave`: a new order without waiting to hear of the earlier one, offered when nobody can say what became of it
+export function AttemptNotice({ state, onCheck, onLeave }: { state: AttemptState | null; onCheck: () => void; onLeave?: () => void }) {
   const t = checkoutTexts.use();
   const box = useRef<HTMLDivElement>(null);
   // "Order" is pressed from the end of a long cart: what became of it must not stay above the screen
@@ -30,9 +31,16 @@ export function AttemptNotice({ state, onCheck }: { state: AttemptState | null; 
           <div className="flex min-w-0 flex-col items-start gap-2">
             <p className="text-body font-medium">{t(TEXT[state])}</p>
             {(state === 'waiting' || state === 'unsure') && (
-              <Button variant="secondary" icon={RotateCw} onClick={onCheck}>
-                {t('attemptCheckAgain')}
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="secondary" icon={RotateCw} onClick={onCheck}>
+                  {t('attemptCheckAgain')}
+                </Button>
+                {onLeave && (
+                  <Button variant="secondary" onClick={onLeave}>
+                    {t('attemptLeave')}
+                  </Button>
+                )}
+              </div>
             )}
           </div>
         </>
