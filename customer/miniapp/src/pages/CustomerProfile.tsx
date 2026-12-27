@@ -517,6 +517,7 @@ export default function CustomerProfile() {
                   type="button"
                   aria-pressed={selected}
                   aria-label={`${t('addressSelect')}: ${addr.title}`}
+                  aria-describedby={`address-${addr.id}`}
                   onClick={() => {
                     selectionChanged();
                     setSelectedAddressId(addr.id);
@@ -526,12 +527,15 @@ export default function CustomerProfile() {
                   <MapPin aria-hidden="true" className={cx('size-5 shrink-0', selected ? 'text-brand-soft-fg' : 'text-brand')} />
                   <span className="min-w-0">
                     <span className="block text-body font-bold text-fg">{addr.title}</span>
-                    <span className="block break-words text-footnote text-fg-muted">
-                      {addressCardText(addr)}
+                    {/* Read aloud as the button's description, after its name */}
+                    <span id={`address-${addr.id}`}>
+                      <span className="block break-words text-footnote text-fg-muted">
+                        {addressCardText(addr)}
+                      </span>
+                      {toLatLng(addr.lat, addr.lng) === null && (
+                        <span className="mt-1 block text-footnote font-medium text-danger-soft-fg">{t('addressNoPin')}</span>
+                      )}
                     </span>
-                    {toLatLng(addr.lat, addr.lng) === null && (
-                      <span className="mt-1 block text-footnote font-medium text-danger-soft-fg">{t('addressNoPin')}</span>
-                    )}
                   </span>
                 </button>
                 <IconButton icon={Pencil} label={t('addressEdit')} onClick={() => handleEditAddress(addr)} />

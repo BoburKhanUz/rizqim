@@ -1,5 +1,7 @@
 // The catalogue screens in both builds (C1-W4): e2e/catalog.spec.ts runs these in the Telegram build,
 // e2e/app/catalog.spec.ts in the installed app's. The bigger shop is made here, by standing in front of FakeApi.handle.
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { deflateSync } from 'node:zlib'
 import { expect, type Locator, type Page } from '@playwright/test'
 import type { FakeApi } from './fakeApi'
@@ -235,12 +237,17 @@ export async function farRowsAreNotDrawn(rows: Locator): Promise<void> {
 
 // --- Reading the screen aloud -----------------------------------------------------------------------------------------
 
+let axeSource: string | undefined
+
 /**
  * What a screen reader could not use, checked in the page itself: a control without a name, a picture without `alt`, an
- * id used twice, a control inside another one, a hidden control the focus still reaches, a page without its h1.
- * With axe-core around (AXE_PATH=<axe.min.js>: it is not a dependency of this app) its serious and critical findings too.
+ * id used twice, a control inside another one, a hidden control the focus still reaches, a page without its h1. And
+ * axe-core's serious and critical findings.
  */
 export async function unreadable(page: Page): Promise<string[]> {
+  // Every state is judged in its own colours, never on the way from one to the next: an answer of the server that comes in
+  // the middle of this turns a button from off to on, and its half-way colour is nobody's
+  const still = await page.addStyleTag({ content: '*, ::before, ::after { transition: none !important }' })
   // Half-faded words have no colours to judge
   await page.evaluate(() => Promise.all(document.getAnimations().filter((animation) => animation.effect?.getTiming().iterations !== Infinity).map((animation) => animation.finished.catch(() => null))))
   const found = await page.evaluate(() => {
@@ -249,13 +256,14 @@ export async function unreadable(page: Page): Promise<string[]> {
     const nameOf = (element: Element): string => {
       const by = element.getAttribute('aria-labelledby')
       if (by) return by.split(/\s+/).map((id) => document.getElementById(id)?.textContent ?? '').join(' ').trim()
-      return (element.getAttribute('aria-label') ?? element.textContent ?? '').trim()
+      const labels = [...((element as HTMLInputElement).labels ?? [])].map((label) => label.textContent ?? '').join(' ')
+      return (element.getAttribute('aria-label') ?? (labels.trim() || element.textContent) ?? '').trim()
     }
     const CONTROL = 'a[href], button, input, select, textarea, [role="tab"], [role="radio"], [role="checkbox"]'
     for (const element of document.querySelectorAll(CONTROL)) {
       const hidden = element.closest('[aria-hidden="true"]')
       if (hidden && (element as HTMLElement).tabIndex >= 0) say('hidden but reached by the focus', element)
-      if (!hidden && !nameOf(element) && !element.closest('label')) say('no name', element)
+      if (!hidden && !nameOf(element)) say('no name', element)
       if (element.parentElement?.closest('a[href], button')) say('a control inside a control', element)
     }
     for (const element of document.querySelectorAll('[role="dialog"], [role="radiogroup"], [role="tablist"], section[aria-label], nav')) if (!nameOf(element)) say('no name', element)
@@ -265,13 +273,12 @@ export async function unreadable(page: Page): Promise<string[]> {
     if (document.querySelectorAll('h1').length !== 1) problems.push(`${document.querySelectorAll('h1').length} h1 on the page`)
     return problems
   })
-  if (!process.env.AXE_PATH) return found
-  const { readFileSync } = await import('node:fs')
-  await page.evaluate(readFileSync(process.env.AXE_PATH, 'utf8'))
+  if (!(await page.evaluate(() => 'axe' in window))) await page.evaluate((axeSource ??= readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8')))
   const violations = await page.evaluate(async () => {
     type Axe = { run(context: Document, options: object): Promise<{ violations: Array<{ id: string; impact: string; nodes: Array<{ html: string; failureSummary: string }> }> }> }
     const { violations } = await (window as unknown as { axe: Axe }).axe.run(document, { resultTypes: ['violations'] })
     return violations.filter(({ impact }) => impact === 'serious' || impact === 'critical').flatMap(({ id, impact, nodes }) => nodes.map(({ html, failureSummary }) => `axe ${impact} ${id}: ${html.slice(0, 160)} ${failureSummary.replace(/\s+/g, ' ').slice(0, 200)}`))
   })
+  await still.evaluate((style) => style.parentNode?.removeChild(style))
   return [...found, ...violations]
 }

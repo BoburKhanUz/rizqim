@@ -111,6 +111,7 @@ export const signinTexts = defineTexts({
     otherNumber: 'Boshqa raqam bilan kirish',
 
     // Why the sign-in is shown again
+    farewellLeft: 'Hisobdan chiqdingiz. Qayta kirish uchun raqamingizni yozing.',
     farewellEnded: 'Kirish muddati tugadi. Qaytadan kiring.',
     farewellNotMe: "Hamma telefonlardan chiqdik, shu telefondan ham. Hisobingizga qaytadan kiring.",
     farewellErased: "Bu hisob o'chirilgan. Kirsangiz, yangi hisob ochiladi.",
@@ -250,6 +251,7 @@ export const signinTexts = defineTexts({
     closedBlockedText: 'Напишите в поддержку, чтобы узнать причину и открыть аккаунт.',
     otherNumber: 'Войти с другим номером',
 
+    farewellLeft: 'Вы вышли из аккаунта. Чтобы войти снова, введите свой номер.',
     farewellEnded: 'Срок входа истёк. Войдите снова.',
     farewellNotMe: 'Мы вышли из аккаунта на всех телефонах, и на этом тоже. Войдите снова.',
     farewellErased: 'Этот аккаунт удалён. При входе откроется новый.',
@@ -384,6 +386,7 @@ export const signinTexts = defineTexts({
     closedBlockedText: 'Write to support to learn why and to open it again.',
     otherNumber: 'Use another number',
 
+    farewellLeft: 'You have signed out. To sign in again, enter your number.',
     farewellEnded: 'Your sign-in has expired. Sign in again.',
     farewellNotMe: 'We signed your account out on every phone, this one too. Sign in again.',
     farewellErased: 'This account was deleted. Signing in opens a new one.',

@@ -7255,3 +7255,24 @@ javob namunalari: `packages/api-spec/fixtures/customer/deletion.*.json`, `write.
 - Foydalanuvchi JSON'ida `deletion_requested_at` va `erased_at` ustunlari ko'rinmaydi (`User::$hidden`).
 - Diqqat ro'yxati (`GET /admin/attention`): `account_deletion_held` — pul qaytarilmagani uchun 30 kundan ortiq
   to'xtab turgan o'chirish (yorlig'i serverdan keladi, havola buyurtmaga).
+
+## Mijoz ilovasi (9-bosqich)
+
+Ilova Mini App'ning o'zi (bitta kod, ikki yig'ilish), shuning uchun menyu, savat, buyurtma, manzil va shikoyat yo'llari
+o'sha. Faqat ilovaga kerak yo'llar pastda; to'liq shakl `packages/api-spec/openapi.json` da, namunalar
+`packages/api-spec/fixtures/customer/*.json` (javoblar) va `packages/api-spec/fixtures/customer-requests.json` (ilova
+yuboradigan tanalar; `CustomerContractTest` ularni haqiqiy yo'llarda, ilova testlari esa telefon kodida tekshiradi).
+
+| Yo'l | Nima uchun |
+|---|---|
+| `GET /app/config` | ilova ochiqmi, versiya darvozasi (`X-Rizqim-App-Version`), havolalar; tokensiz, kalit o'chiq bo'lsa ham javob beradi |
+| `POST /auth/phone/send-code`, `/auth/phone/verify`, `/auth/phone/select-account` | telefon bilan kirish; `verify` da `device {type: customer_mobile, uuid}` majburiy; 200, 202 (keyingi qadam) yoki 409 (hisob tanlash) |
+| `POST /auth/phone/approval`, `…/approval/decline`, `/auth/phone/claim` | bot tasdig'i va "bu hisob meniki / meniki emas" |
+| `GET /me/sign-in-notice`, `POST /me/sign-in-notice/{id}/answer` | "boshqa qurilmadan kirildi" xabari |
+| `POST /me/phone-change`, `…/prove`, `…/finish` | raqamni almashtirish |
+| `GET /checkout/attempts/{key}` | javobi yo'qolgan `POST /orders` nima bo'ldi: `placed`, `in_progress` yoki 404 `not_found`. Mini App ham so'raydi, `CUSTOMER_APP_ENABLED` ga bog'liq emas |
+| `POST /auth/refresh`, `POST /auth/logout`, `PUT /devices/{uuid}/push-token` | sessiya va push tokeni ([AUTH.md](AUTH.md), [PUSH.md](PUSH.md)); aloqasiz chiqilgan bo'lsa `logout` keyin `refresh_token` bilan yuboriladi |
+
+- `/app/config` va `/checkout/attempts` dan boshqa yangi yo'llar `CUSTOMER_APP_ENABLED=false` da 403 `customer_app_off`.
+- Ilovadan kelgan `POST /orders` (`mobile` kanali): `Idempotency-Key` (UUID) va `expected_total` majburiy; menyu va narx Mini App'niki.
+- Ilova sahifasining origin'i `https://localhost`: CORS va Reverb ro'yxati, yoqish va o'chirish tartibi — OPERATIONS.md, 48.

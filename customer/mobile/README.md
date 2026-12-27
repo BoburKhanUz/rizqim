@@ -29,5 +29,6 @@ Namuna ma'lumoti haqiqiy ilovaga tushib qolmaydi: Vite, Gradle va `check-manifes
 * **Push:** `FIREBASE_APP_ID`, `FIREBASE_API_KEY`, `FIREBASE_SENDER_ID`, `FIREBASE_PROJECT_ID` muhit o'zgaruvchilari. Bo'lmasa
   push o'chiq, ilova qolgan hamma narsada ishlaydi.
 * **Capacitor versiyasi** shu papkada va `customer/miniapp` da bir xil bo'lishi shart.
-
-`spike/` — eski tajriba qobig'i (docs/CUSTOMER_APP_SPIKE.md). CI yangi ishga o'tkazilgach o'chiriladi.
+* **CI** (`.github/workflows/ci.yml`): `customer-app` (skriptlar, Java testlari, ikkala APK), `customer-app-web` (faqat shu papka
+  o'zgarganda: platforma chegarasi, to'plamlar, sahifa brauzerda), `customer-app-server` (`check-server.sh`).
+* **Serverda yoqish va o'chirish:** docs/OPERATIONS.md, 48.

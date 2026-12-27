@@ -1,7 +1,8 @@
 // Playwright fixtures shared by the specs: a page whose API is a FakeApi (e2e/fakeApi.ts) and which opens inside a
-// (fake) Telegram launch, so the app signs in through its normal /auth/telegram flow.
+// (fake) Telegram launch, so the app signs in through its normal /auth/telegram flow. A spec that also runs in the `app`
+// project (playwright.config.ts, SHARED) gets the installed app there, with the same customer signed in.
 import { test as base, expect, type Page, type Request } from '@playwright/test'
-import { FakeApi, TELEGRAM_ID } from './fakeApi'
+import { CUSTOMER_ID, FakeApi, TELEGRAM_ID } from './fakeApi'
 
 export { expect }
 
@@ -35,9 +36,11 @@ export async function relaunchAs(page: Page, telegramId: string, firstName = 'Al
   }, { key: LAUNCH_PARAMS_KEY, initData: buildInitData(telegramId, firstName) })
 }
 
-// The key a per-user store of the app is saved under for a Telegram account (src/lib/userStorage.ts)
-export const userStorageKey = (name: 'auth-storage' | 'cart-storage' | 'address-storage', telegramId: string = TELEGRAM_ID): string =>
-  `${name}:${telegramId}`
+// The key a per-user store is saved under (src/lib/userStorage.ts): the Telegram account's, in the installed app the customer's
+export const userStorageKey = (name: 'auth-storage' | 'cart-storage' | 'address-storage', person: string = isApp() ? String(CUSTOMER_ID) : TELEGRAM_ID): string =>
+  `${name}:${person}`
+
+const isApp = () => test.info().project.name === 'app'
 
 function jsonBody(request: Request): Record<string, unknown> | null {
   try {
@@ -77,6 +80,10 @@ interface Fixtures {
 
 export const test = base.extend<Fixtures>({
   api: async ({ page, baseURL }, use) => {
+    if (isApp()) {
+      const { openApp } = await import('./app/sessionServer')
+      return openApp(page, new URL(baseURL ?? 'http://127.0.0.1').origin, use)
+    }
     const api = new FakeApi()
     const pageErrors: string[] = []
     page.on('pageerror', (error) => pageErrors.push(error.message))

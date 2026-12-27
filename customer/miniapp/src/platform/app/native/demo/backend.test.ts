@@ -138,6 +138,11 @@ describe('the sample backend', () => {
     expect(placeOrder(open(null).call, storesOf(open(null).call)[0]).status).toBe(201);
   });
 
+  // Asked before every order (Cart.tsx, platform.update)
+  it('says that the app is open and up to date', () => {
+    expect(open().call('GET', '/app/config').data).toMatchObject({ enabled: true, release: { state: 'ok' } });
+  });
+
   it('takes a rating and a complaint, and refuses a promo code in words', () => {
     const { call } = open();
     expect(call('POST', '/stores/1/rate', { body: { rating: 5 } }).status).toBe(200);

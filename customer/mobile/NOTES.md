@@ -72,3 +72,8 @@ access). The sample build therefore keeps the permission; that it sends nothing 
     signed in; three times in two minutes the app closes.
 13. The push token: after a sign-in one device with a token at the server, after a sign-out none.
 14. A link `intent:` or `market:` in a store's text: nothing opens.
+15. Signing out without a connection: the phone is signed out at once and the cart is gone; with the connection back and the app in
+    front again, the server hears of it (`devices`: no push token, the session revoked), and no push comes in between
+    longer than that. Then another person signs in on the same phone: nothing of the first one is there.
+16. After a voluntary sign-out the sign-in screen says goodbye ("Hisobdan chiqdingiz"), not that the sign-in ran out.
+17. The version in the profile is the installed package's (`versionName`).

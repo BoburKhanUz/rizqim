@@ -40,6 +40,18 @@ async function toCode(port: SignInPort) {
   await screen.findByRole('heading', { name: 'Enter the code' });
 }
 
+/** Comes back from Telegram. The screen is drawn before its effects run: a return before anyone listens would be lost. */
+function comeBack() {
+  let listener: (() => void) | null = null;
+  return {
+    onReturn: (heard: () => void) => ((listener = heard), () => (listener = null)),
+    now: async () => {
+      await waitFor(() => expect(listener).not.toBeNull());
+      act(() => listener?.());
+    },
+  };
+}
+
 async function enterCode(port: SignInPort) {
   await toCode(port);
   fireEvent.change(screen.getByLabelText('SMS code'), { target: { value: '123456' } });
@@ -125,11 +137,11 @@ describe('Telegram approval', () => {
   });
 
   it('coming back from Telegram asks at once and goes on to "is it yours"', async () => {
-    let back: () => void = () => {};
+    const back = comeBack();
     const approval = vi.fn(() => Promise.resolve(fixture('approval.200.approved')));
-    await enterCode(approving({ approval, onReturn: (listener) => ((back = listener), () => {}) }));
+    await enterCode(approving({ approval, onReturn: back.onReturn }));
     await screen.findByText('47');
-    act(() => back());
+    await back.now();
     await screen.findByRole('heading', { name: 'This number has an account' });
     expect(screen.getByText(/opened in March 2026/)).toBeInTheDocument();
   });
@@ -150,10 +162,10 @@ describe('Telegram approval', () => {
     ['approval.410.denied', /The sign-in was refused in Telegram/],
     ['approval.410.expired', /The time to confirm in Telegram ran out/],
   ])('%s goes back to the number with the reason, the number still there', async (name, text) => {
-    let back: () => void = () => {};
-    await enterCode(approving({ approval: () => Promise.resolve(fixture(name)), onReturn: (listener) => ((back = listener), () => {}) }));
+    const back = comeBack();
+    await enterCode(approving({ approval: () => Promise.resolve(fixture(name)), onReturn: back.onReturn }));
     await screen.findByText('47');
-    act(() => back());
+    await back.now();
     expect(await screen.findByRole('alert')).toHaveTextContent(text);
     expect(screen.getByLabelText('Your phone number')).toHaveValue('90 123 45 67');
   });
@@ -206,6 +218,11 @@ describe('the rest', () => {
     fireEvent.click(button("I can't sign in"));
     fireEvent.click(button('Write to support'));
     expect(port.openUrl).toHaveBeenCalledWith('https://t.me/rizqim_bot');
+  });
+
+  it('whoever signed out is told so, not that the sign-in has expired', () => {
+    render(<SignIn port={fakePort()} farewell="left" />);
+    expect(screen.getByRole('status')).toHaveTextContent('You have signed out.');
   });
 
   it('the language is one tap away and the choice is announced', () => {

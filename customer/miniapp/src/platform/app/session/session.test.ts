@@ -207,7 +207,11 @@ describe('one phone, two people', () => {
     // The attempt's body has the phone and the address: never in localStorage; nor the token
     expect(JSON.stringify({ ...localStorage })).not.toMatch(/k-1|phone and address|access-7/);
 
-    await app.endSession();
+    const { leaveAccount } = await import('../../../lib/leaveAccount');
+    leaveAccount();
+    // Their own wish: not "your sign-in has expired"
+    expect(app.useSession.getState()).toMatchObject({ phase: 'signedOut', farewell: 'left' });
+    await vi.waitFor(() => expect(bridge.values.size).toBe(0));
     expect(bridge.signOut).toHaveBeenCalledTimes(1);
     expect(app.useCartStore.getState()).toMatchObject({ items: [], checkoutAttempt: null });
     expect(Object.keys(localStorage).filter((key) => key.includes(':7'))).toEqual([]);

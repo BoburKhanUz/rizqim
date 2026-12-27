@@ -8,6 +8,7 @@ import { nativeMainButton, nativePopup, showTelegramBackButton, startTelegramChr
 import { loadAppConfig } from './gate/appConfig';
 import { launchStart } from './launchData';
 import { native } from './native';
+import { sessionBridge } from './session/bridge';
 
 const LANGUAGES = ['uz', 'ru', 'en'];
 
@@ -30,6 +31,7 @@ export const device: PlatformDevice = {
     return LANGUAGES.includes(system) ? system : undefined;
   },
   hostName: () => native().hostName(),
+  version: () => sessionBridge().device().then((device) => device.appVersion, () => null),
   close: () => native().restart(),
   // The page is drawn anew and its requests are sent again, without a page reload
   reload: () => reloadPage(() => native().restart()),

@@ -61,6 +61,15 @@ async function open() {
   await flush();
 }
 
+it('an address is read aloud whole: two of the same name can be told apart', async () => {
+  const address = { title: 'Uy', lat: 41.28, lng: 69.2 };
+  useAddressStore.setState({ addresses: [{ ...address, id: 1, address: 'Chilonzor 9', is_default: true }, { ...address, id: 2, address: 'Yunusobod 4', is_default: false }], selectedAddressId: 1 });
+  await open();
+  const [first, second] = screen.getAllByRole('button', { name: 'Manzilni tanlash: Uy' });
+  expect(first).toHaveAccessibleDescription('Chilonzor 9');
+  expect(second).toHaveAccessibleDescription('Yunusobod 4');
+});
+
 async function addByLocation() {
   fireEvent.click(screen.getByRole('button', { name: 'Yangi manzil' }));
   fireEvent.change(screen.getByRole('textbox', { name: 'Sarlavha (masalan: Uyim, Ofis)' }), { target: { value: 'Uyi' } });

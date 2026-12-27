@@ -42,6 +42,25 @@ async function installCrossOriginApi(page: Page, api: FakeApi, pageOrigin: strin
   })
 }
 
+/** The fake backend for as long as `use` runs, and nothing that must not have happened meanwhile. */
+export async function serveApi(page: Page, origin: string, use: (api: FakeApi) => Promise<void>): Promise<void> {
+  const api = new FakeApi()
+  const pageErrors: string[] = []
+  const blockedByPolicy: string[] = []
+  page.on('pageerror', (error) => pageErrors.push(error.message))
+  // The page's Content-Security-Policy refused something: the browser says so on the console
+  page.on('console', (message) => {
+    if (message.type() === 'error' && /Content Security Policy/i.test(message.text())) blockedByPolicy.push(message.text())
+  })
+  await installNetwork(page, api, origin)
+  await installCrossOriginApi(page, api, origin)
+
+  await use(api)
+
+  expect(api.unhandled, 'API calls the e2e fake does not implement').toEqual([])
+  expect(pageErrors, 'uncaught errors in the page').toEqual([])
+  expect(blockedByPolicy, 'refused by the Content-Security-Policy').toEqual([])
+}
 
 interface Fixtures {
   /** The fake backend of this test. */
@@ -71,24 +90,5 @@ export const test = base.extend<Fixtures>({
     await use(await installFakeNative(page, nativeOptions))
   },
 
-  api: async ({ page, baseURL }, use) => {
-    const api = new FakeApi()
-    const pageErrors: string[] = []
-    const blockedByPolicy: string[] = []
-    page.on('pageerror', (error) => pageErrors.push(error.message))
-    // The page's Content-Security-Policy refused something: the browser says so on the console
-    page.on('console', (message) => {
-      if (message.type() === 'error' && /Content Security Policy/i.test(message.text())) blockedByPolicy.push(message.text())
-    })
-
-    const origin = new URL(baseURL ?? 'http://127.0.0.1').origin
-    await installNetwork(page, api, origin)
-    await installCrossOriginApi(page, api, origin)
-
-    await use(api)
-
-    expect(api.unhandled, 'API calls the e2e fake does not implement').toEqual([])
-    expect(pageErrors, 'uncaught errors in the page').toEqual([])
-    expect(blockedByPolicy, 'refused by the Content-Security-Policy').toEqual([])
-  },
+  api: ({ page, baseURL }, use) => serveApi(page, new URL(baseURL ?? 'http://127.0.0.1').origin, use),
 })

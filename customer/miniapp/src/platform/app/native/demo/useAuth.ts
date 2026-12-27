@@ -2,13 +2,14 @@
 // lives in the page.
 import { useEffect } from 'react';
 import api from '../../../../services/api';
+import { authClient } from '../../../../services/authClient';
 import { useAddressStore } from '../../../../store/useAddressStore';
 import { useAuthStore } from '../../../../store/authStore';
 import type { PlatformSession } from '../../../types';
 import { DEMO_TOKEN } from './backend';
 import { demoAdapter, demoApi, demoFetch } from './http';
 
-api.defaults.adapter = demoAdapter(demoApi());
+api.defaults.adapter = authClient.defaults.adapter = demoAdapter(demoApi());
 window.fetch = demoFetch(demoApi);
 
 const SEEDED_KEY = 'rizqim-namuna-address';

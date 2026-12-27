@@ -76,6 +76,7 @@ export const device: PlatformDevice = {
   language: () => tg.initDataUnsafe?.user?.language_code,
 
   hostName: () => tg?.platform,
+  version: () => Promise.resolve(null),
 
   // Closes the Mini App (Telegram opens it again with new launch data); outside Telegram, where there is nothing to
   // close, a reload

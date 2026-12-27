@@ -34,6 +34,8 @@ interface ApiReply {
 
 // The Telegram account every test user signs in with (the app compares it with the one Telegram reports)
 export const TELEGRAM_ID = '555000111'
+/** The fake's own customer. */
+export const CUSTOMER_ID = makeUser().id
 
 const FINISHED: readonly OrderStatus[] = ['delivered', 'canceled', 'rejected', 'refunded']
 

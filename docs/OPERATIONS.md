@@ -3287,3 +3287,64 @@ ORDER BY r.execute_after;
 
    Audit jurnaliga `account.deletion_canceled` yoziladi (bajaruvchi sifatida hisob egasi ko'rinadi: murojaat raqamini
    qo'llab-quvvatlash tizimida qoldiring).
+
+## 48. Mijoz ilovasini sinovchilar uchun yoqish va qaytarib o'chirish (9-bosqich, C1-I)
+
+Kalit bitta va hamma uchun: `CUSTOMER_APP_ENABLED`. "Faqat sinovchilarga" degan alohida ro'yxat yo'q; ilova do'konga
+chiqmagan paytda uni faqat APK berilgan odam ishlata oladi, ular esa **haqiqiy** hisob, buyurtma va pul bilan ishlaydi.
+Avval sinov serverida (`stg`) o'ting.
+
+### 48.1. Yoqish tartibi
+
+Hammasi `backend/.env` da, boshqasi aytilgan bo'lsa shu yerda yozilgan. Ro'yxatga **qo'shiladi**, eski qiymatlar o'chirilmaydi.
+
+| # | Nima | Qiymat | Bo'lmasa nima bo'ladi |
+|---|---|---|---|
+| 1 | `ACCOUNT_DELETION_MARKER_KEY` | bir marta yaratiladi (47.1) | «meniki emas» bilan naqd taqiqini aylanib o'tsa bo'ladi |
+| 2 | `CORS_ALLOWED_ORIGINS` | `...,https://localhost` | ilova ochiladi, lekin birorta so'rovi o'tmaydi |
+| 3 | `REVERB_ALLOWED_ORIGINS` (Docker'da **ildiz** `.env`) | `...,localhost` (host, `https://` siz; `*` bo'lsa shart emas) | jonli yangilanish yo'q, ilova so'rov bilan yangilanadi |
+| 4 | SMS (`SMS_DRIVER` va provayder kalitlari) | haqiqiy provayder | kirish kodi kelmaydi. Notanish raqamlar chegarasi: `CUSTOMER_APP_UNKNOWN_SMS_*` |
+| 5 | `TELEGRAM_BOT_USERNAME`, `SITE_URL` | bot va sayt | ilovadagi yordam va shartlar havolalari bo'sh yoki noto'g'ri |
+| 6 | `CUSTOMER_APP_MIN_VERSION`, `CUSTOMER_APP_LATEST_VERSION`, `CUSTOMER_APP_STORE_URL` | `0.0.0`, chiqarilgan versiya, bo'sh | sinovda darvoza kerak emas |
+| 7 | `ACCOUNT_DELETION_ENABLED` | `true`, faqat 1-qadamdan keyin | ilovada "Hisobni o'chirish hozircha ishlamaydi" |
+| 8 | Push: `FIREBASE_CREDENTIALS_JSON` serverda ([PUSH.md](PUSH.md)); APK yig'ilishida `FIREBASE_APP_ID`, `FIREBASE_API_KEY`, `FIREBASE_SENDER_ID`, `FIREBASE_PROJECT_ID` | bitta Firebase loyihasi | ilova pushsiz ishlaydi |
+| 9 | `links.<domen>` | `links` xizmati (`docker-compose.yml`, profil `links`, `ANDROID_CERT_SHA256`) va uni ko'rsatadigan proksi, **birinchi o'rnatishdan oldin** | to'lovdan keyin odam ilovaga o'zi qaytadi (Custom Tab'ni yopadi); buyurtma holati baribir to'g'ri. Hozir `infra/edge/Caddyfile` bu hostda vaqtincha sahifa beradi |
+| 10 | `CUSTOMER_APP_ENABLED` | `true`, **eng oxirida** | hamma yo'l 403 `customer_app_off` |
+
+Qo'llash (konteynerlar qayta yaratiladi, `reverb` 3-qadam uchun):
+
+```bash
+docker compose up -d --force-recreate backend queue scheduler reverb
+```
+
+Tekshirish: birinchisi `"enabled":true` ni, ikkinchisi `access-control-allow-origin: https://localhost` ni ko'rsatsin.
+
+```bash
+curl -s https://api.<domen>/api/v1/app/config
+curl -si -X OPTIONS https://api.<domen>/api/v1/orders -H 'Origin: https://localhost' \
+  -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: authorization,idempotency-key' | grep -i access-control
+```
+
+APK: `VITE_API_URL=https://api.<domen>/api/v1 customer/mobile/scripts/build.sh release` (manzil APK ichida qotib qoladi: `stg` va
+production uchun alohida yig'iladi). `android/key.properties` bo'lmasa debug kaliti bilan imzolanadi: keyin haqiqiy
+kalitli versiya uning ustiga o'rnatilmaydi, sinovchi eskisini o'chiradi. Birinchi kirgan odam bilan telefon ro'yxatidan
+o'ting: `customer/mobile/NOTES.md`, "What only a phone can show".
+
+### 48.2. O'chirish tartibi
+
+1. Yangi buyurtmani to'xtatish yetarli bo'lsa, ilovani o'chirmang: `CUSTOMER_APP_MIN_VERSION` ni chiqarilganidan baland
+   qiling. Ilova "yangilang" ekranini ko'rsatadi, buyurtmalarini kuzatish ochiq qoladi.
+2. To'liq o'chirishdan oldin 47.6: Telegram'i yo'q va hisobini o'chirishni so'ragan odamlar bekor qila olmay qoladi.
+3. `CUSTOMER_APP_ENABLED=false`, keyin `docker compose up -d --force-recreate backend queue scheduler`. Endi telefon bilan
+   yangi kirib bo'lmaydi. **Kirib bo'lganlarni kalit chiqarmaydi**: menyu, buyurtma va sessiyani yangilash hamma mijozlar uchun
+   umumiy yo'llar, ular ilovada ishlayveradi. Ularni ham to'xtatish kerak bo'lsa, 4-band (yoki 1-band: `MIN_VERSION`).
+4. Ilova serverga umuman ulanmasin desangiz: 2- va 3-sozlamadan `https://localhost` va `localhost` ni oling (`reverb` ni ham
+   qayta yarating). Telefondagi sessiya kodi (yangilash, chiqish) brauzer emas, unga CORS ta'sir qilmaydi.
+5. O'zgarmaydi: Mini App, hamkor paneli, kuryer ilovasi, kassa. `ACCOUNT_DELETION_MARKER_KEY` **o'chirilmaydi**.
+   Qaytadan yoqish: faqat 10-qadam (va 4-bandda olingan bo'lsa, 2–3).
+
+### 48.3. Matnda qotib qolgan muddatlar
+
+Ilova va Mini App'ning o'chirish oynasida "14 kun" va "12 oygacha" deb yozilgan
+(`customer/miniapp/src/i18n/extra/accountDeletion.ts`; saytda `infra/landing/site/hisobni-ochirish.html`).
+`ACCOUNT_DELETION_WAIT_DAYS` yoki `ACCOUNT_DELETION_MARKER_MONTHS` o'zgarsa, ikkalasi ham o'zgartiriladi.

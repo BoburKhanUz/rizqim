@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # The app's own session code (SessionCore over HttpWire) against the REAL server, on the JVM: no phone, no fake answers.
-# Not part of scripts/check.sh: it needs Postgres and backend/vendor. Run it when either side of the sign-in changes.
+# Not part of scripts/check.sh: it needs Postgres and backend/vendor. CI runs it when either side of the sign-in changes
+# (the customer-app-server job).
 #   scripts/check-server.sh
 # Makes a database of its own (testing_native_<pid>), serves the backend with SMS codes in the log, puts TLS in front of it
 # (scripts/lossy-proxy.mjs, which can also lose an answer), runs RealServerTest and removes everything again.
-#   NATIVE_BACKEND_PORT (18010), NATIVE_TLS_PORT (18011), NATIVE_DB_HOST/PORT/USERNAME/PASSWORD (127.0.0.1 5432 rizqim rizqim)
+#   NATIVE_BACKEND_PORT (18010), NATIVE_TLS_PORT (18011), NATIVE_DB_HOST/PORT/USERNAME/PASSWORD (127.0.0.1 5432 rizqim rizqim),
+#   NATIVE_DB_NAME (the database it makes, which must not exist yet)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mobile="$PWD"
@@ -12,11 +14,12 @@ backend="$(cd ../../backend && pwd)"
 port="${NATIVE_BACKEND_PORT:-18010}"
 tls="${NATIVE_TLS_PORT:-18011}"
 export PGHOST="${NATIVE_DB_HOST:-127.0.0.1}" PGPORT="${NATIVE_DB_PORT:-5432}" PGUSER="${NATIVE_DB_USERNAME:-rizqim}" PGPASSWORD="${NATIVE_DB_PASSWORD:-rizqim}"
-database="testing_native_$$"
+database="${NATIVE_DB_NAME:-testing_native_$$}"
 run="$(mktemp -d)"
 pids=()
 made=0
 
+# shellcheck disable=SC2317 # called by the trap
 finish() {
   # Each was started with setsid: its pid is its process group, which takes PHP's worker with it
   for pid in "${pids[@]}"; do kill -- "-$pid" 2> /dev/null || true; done
@@ -43,6 +46,7 @@ settings=(
 
 createdb "$database"
 made=1
+# shellcheck disable=SC2016 # PHP, not the shell, reads these
 used="$(cd "$backend" && env "${settings[@]}" php -r '
   require "vendor/autoload.php";
   $app = require "bootstrap/app.php";
@@ -66,6 +70,7 @@ curl -fsS -o /dev/null --noproxy '*' --cacert "$run/tls.crt" "https://localhost:
 export RIZQIM_SERVER="https://localhost:$tls/api/v1" RIZQIM_SERVER_LOG="$run/server.log" RIZQIM_SERVER_TRUST="$run/trust.jks"
 result=0
 (cd "$mobile/android" && ./gradlew --no-daemon :app:testProdDebugUnitTest --tests '*RealServerTest') || result=$?
+if [ "$result" != 0 ]; then echo 'the server said:' >&2; tail -40 "$run/server.log" >&2; fi
 
 # What it left at the server: a phone is one row a person, never a second one made by the push token
 echo "devices, with a push token, refresh tokens still good:"

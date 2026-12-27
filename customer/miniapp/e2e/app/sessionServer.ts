@@ -12,8 +12,8 @@ import type { Page } from '@playwright/test'
 import { makeUser } from '../../src/test/factories'
 import type { ApiUser } from '../../src/types'
 import type { FakeApi } from '../fakeApi'
-import { FAKE_NATIVE_KEY } from './fakeNative'
-import { APP_API_ORIGIN, expect, test as base } from './fixtures'
+import { FAKE_NATIVE_KEY, installFakeNative } from './fakeNative'
+import { APP_API_ORIGIN, expect, serveApi, test as base } from './fixtures'
 
 export { expect }
 
@@ -300,3 +300,17 @@ export const test = base.extend<{ session: SessionServer }>({
     await use(server)
   },
 })
+
+/** The installed app with the fake's customer signed in, in Uzbek: for the specs both builds share (../fixtures.ts). */
+export async function openApp(page: Page, origin: string, use: (api: FakeApi) => Promise<void>): Promise<void> {
+  await installFakeNative(page)
+  await serveApi(page, origin, async (api) => {
+    const server = new SessionServer(api)
+    await install(page, api, server, origin)
+    server.hold({ ...api.user, phone_verified_at: new Date().toISOString() }, 24 * 60)
+    await page.addInitScript((key) => {
+      if (localStorage.getItem(key) === null) localStorage.setItem(key, JSON.stringify({ state: { language: 'uz' }, version: 0 }))
+    }, 'restaurant-language-store')
+    await use(api)
+  })
+}

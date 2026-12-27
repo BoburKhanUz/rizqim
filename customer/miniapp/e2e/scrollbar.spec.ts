@@ -37,10 +37,13 @@ test('whoever takes the scrollbar while a list is still loading is not moved awa
 
   const bar = await page.evaluate(() => ({ x: (document.documentElement.clientWidth + window.innerWidth) / 2, wide: window.innerWidth - document.documentElement.clientWidth }))
   expect(bar.wide, 'no scrollbar in this browser').toBeGreaterThan(5)
+  // The browser moves the page on its own thread: the script sees the last step only when the scroll has ended
+  await page.evaluate(() => document.addEventListener('scrollend', () => { document.documentElement.dataset.scrolled = 'yes' }, { once: true }))
   await page.mouse.move(bar.x, 60)
   await page.mouse.down()
   await page.mouse.move(bar.x, 200, { steps: 6 })
   await page.mouse.up()
+  await expect(page.locator('html')).toHaveAttribute('data-scrolled', 'yes')
   const chosen = await scrollY(page)
   expect(chosen).toBeGreaterThan(50)
 

@@ -1,4 +1,4 @@
-import { freshToken, renewSession } from './session/session';
+import { endSession, freshToken, renewSession } from './session/session';
 import { identity } from './session/identity';
 
 // PlatformAccount.renew in the installed app: POST /auth/refresh through the native plugin, one at a time. null: the
@@ -10,4 +10,9 @@ export function renew(): Promise<string | null> {
 // PlatformAccount.accessToken in the installed app: the 15-minute token, renewed first when it is about to run out
 export function accessToken(): Promise<string | null> {
   return freshToken();
+}
+
+// PlatformAccount.leave in the installed app: nothing of the person stays on this phone, their cart included
+export function leave(): void {
+  void endSession('left');
 }

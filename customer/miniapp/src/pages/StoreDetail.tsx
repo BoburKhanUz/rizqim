@@ -436,7 +436,7 @@ export default function StoreDetail() {
                                 canOrder &&
                                 (needsSheet ? (
                                   <div className="ml-auto flex items-center gap-2">
-                                    {cartQty > 0 && <span className="text-footnote font-medium text-fg-muted">{text('inCart', { quantity: inCartText })}</span>}
+                                    {cartQty > 0 && <span className="whitespace-nowrap text-footnote font-medium text-fg-muted">{text('inCart', { quantity: inCartText })}</span>}
                                     <button
                                       type="button"
                                       aria-label={text('addNamed', { name: product.name })}

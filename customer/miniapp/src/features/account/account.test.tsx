@@ -101,6 +101,7 @@ describe('the profile in Telegram', () => {
     await show();
     for (const name of ['Chiqish', "Raqamni o'zgartirish"]) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
     expect(screen.queryByText('Hisob')).not.toBeInTheDocument();
+    expect(screen.queryByText(/versiyasi/)).not.toBeInTheDocument();
     expect(screen.queryByText('Buyurtma holati haqida xabar beramiz.')).not.toBeInTheDocument();
     // A proved number has nothing to turn on: nothing is asked either
     expect(sent.map(({ url }) => url)).not.toContain('get /app/config');
@@ -168,6 +169,12 @@ describe('the profile in the installed app', () => {
     fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Chiqish' }));
     await turn();
     expect(useAuthStore.getState().token).toBeNull();
+  });
+
+  it('shows its version, for whoever writes to support', async () => {
+    vi.spyOn(platform, 'version').mockResolvedValue('1.4.0');
+    await show();
+    expect(screen.getByText('Ilova versiyasi: 1.4.0')).toBeInTheDocument();
   });
 
   it('does not let the number be typed over: it changes in its own steps', async () => {

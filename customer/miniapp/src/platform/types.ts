@@ -10,9 +10,10 @@
 //
 //   PlatformDevice   `platform`                    src/platform/index.ts     call it from anywhere
 //   PlatformAccount  identity, storage, session,   #platform-impl/{launchData,storage,useAuth,signIn}
-//                    renew, accessToken
-//                                                  reached through lib/session, lib/userStorage, lib/launch,
-//                                                  lib/launchStart, hooks/useTelegramAuth, services/api (names kept)
+//                    renew, accessToken,
+//                    leave                         reached through lib/session, lib/userStorage, lib/launch,
+//                                                  lib/launchStart, lib/leaveAccount, hooks/useTelegramAuth,
+//                                                  services/api (names kept)
 //   PlatformShell    `shell`                       src/platform/shell.ts     App.tsx only
 //   AppHooks         usePullToRefresh, ...         src/platform/hooks.ts     screens (the app's implementation:
 //                                                  src/platform/app/appHooks.ts, owned by C1-W3)
@@ -150,6 +151,8 @@ export interface PlatformDevice {
   language(): string | undefined;
   /** The host's name for analytics (`android`, `ios`, `tdesktop`, `web` ...); undefined: unknown. */
   hostName(): string | undefined;
+  /** The version of the installed package, to be read out to support; null: none (Telegram: the web build is always current). */
+  version(): Promise<string | null>;
   /** Leaves the app so that it starts again (Telegram: closes the Mini App; outside it: reloads the page). */
   close(): void;
   /**
@@ -212,6 +215,8 @@ export interface PlatformAccount {
    * about to run out. null: signed out.
    */
   accessToken(): Promise<string | null>;
+  /** The person signs out by their own wish (lib/leaveAccount.ts). A session that no longer holds ends in lib/session.ts. */
+  leave(): void;
 }
 
 export interface PlatformShell {

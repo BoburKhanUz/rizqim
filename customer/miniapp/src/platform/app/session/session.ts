@@ -20,8 +20,8 @@ export type SessionPhase =
   | 'unreachable'
   | 'signedIn';
 
-/** Why the sign-in screen is shown again. null: nothing to explain (first start, or the person signed out). */
-export type Farewell = 'ended' | 'notMe' | 'erased' | null;
+/** Why the sign-in screen is shown again ('left': the person signed out). null: nothing to explain (first start). */
+export type Farewell = 'left' | 'ended' | 'notMe' | 'erased' | null;
 
 /** `deletion` of the sign-in answer and of GET /user, `null` when none is asked for. */
 export interface PendingDeletion {
@@ -148,7 +148,7 @@ function leave(farewell: Farewell): void {
 }
 
 /** Signs out: this phone forgets the person at once; the plugin tells the server (and again later if it could not). */
-export async function endSession(farewell: Farewell = null): Promise<void> {
+export async function endSession(farewell: Farewell = 'left'): Promise<void> {
   leave(farewell);
   // An attempt still on its way to the native store would land there after the plugin has emptied it
   const landing = attemptSaved();

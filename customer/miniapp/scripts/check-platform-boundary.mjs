@@ -30,6 +30,7 @@ export const SHIMS = [
   'src/lib/userStorage.ts',
   'src/lib/launch.ts',
   'src/lib/launchStart.ts',
+  'src/lib/leaveAccount.ts',
   'src/hooks/useTelegramAuth.ts',
   'src/services/api.ts',
 ]

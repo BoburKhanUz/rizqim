@@ -191,6 +191,10 @@ describe('Telegram build: device services', () => {
     expect(await device.push().token()).toBeNull();
     expect(await device.update()).toBe('ok');
   });
+
+  it('has no version of its own to show', async () => {
+    expect(await device.version()).toBeNull();
+  });
 });
 
 describe('app build: harmless defaults', () => {
@@ -286,6 +290,17 @@ describe('app build: harmless defaults', () => {
     expect(restart).toHaveBeenCalledTimes(1);
     expect(faked.lifecycle().onBackground(() => {})).toBeTypeOf('function');
     expect(faked.lifecycle().onForeground(() => {})).toBeTypeOf('function');
+  });
+
+  it('says which version the package is; nothing where there is no package', async () => {
+    expect(await device.version()).toBeNull();
+    vi.resetModules();
+    vi.stubEnv('VITE_FAKE_NATIVE', 'true');
+    const faked = (await import('./app/index')).device;
+    setNative({ session: { device: () => Promise.resolve({ sessionDevice: null, platform: 'android', appVersion: '1.4.0' }) } });
+    expect(await faked.version()).toBe('1.4.0');
+    setNative({ session: { device: () => Promise.reject(new Error('broken')) } });
+    expect(await faked.version()).toBeNull();
   });
 
   it('has no staff screens', async () => {

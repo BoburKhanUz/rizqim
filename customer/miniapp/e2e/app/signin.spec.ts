@@ -293,6 +293,8 @@ test.describe('the session', () => {
     }, user.id)
     await page.goto('/')
     await expect(home(page)).toBeVisible()
+    // A request this page still sends would be refused here, and its last word lost with the page
+    await page.waitForLoadState('networkidle')
     session.reply('/auth/refresh', { status: 401, body: { success: false, message: '', data: { reason: 'refresh_expired' } } })
     session.expireTokens()
     await page.goto('/orders')

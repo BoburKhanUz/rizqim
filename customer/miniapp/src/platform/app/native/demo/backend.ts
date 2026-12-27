@@ -78,6 +78,7 @@ export class DemoApi {
 
   private route(method: string, path: string, query: Record<string, string>, body: Record<string, unknown> | null, authorization: string | null, key: string | null): Reply {
     const at = `${method} ${path}`;
+    if (at === 'GET /app/config') return ok({ enabled: true, release: { state: 'ok', min_version: '0.0.0', latest: '0.0.0', url: '' }, links: {} });
     if (at === 'GET /user') return ok({ user: this.account(), store: null, sms_verification_required: false });
     if (at === 'POST /user/profile') return this.saveProfile(body ?? {});
     if (at === 'GET /stores') return this.stores(query);

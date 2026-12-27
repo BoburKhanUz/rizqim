@@ -4,7 +4,7 @@ import { Card, Section } from '../../components/ui';
 import { deletionTexts } from '../../i18n/extra/accountDeletion';
 import { checkoutTexts } from '../../i18n/extra/checkout';
 import { showConfirm } from '../../lib/dialogs';
-import { clearSession } from '../../lib/session';
+import { leaveAccount } from '../../lib/leaveAccount';
 import { hapticFeedback } from '../../lib/telegram';
 import { platform } from '../../platform';
 import api from '../../services/api';
@@ -51,6 +51,22 @@ function Row({ icon: Icon, title, hint, danger = false, onClick }: { icon: Lucid
   );
 }
 
+// The installed app's version: the first thing support asks for
+function AppVersion() {
+  const t = checkoutTexts.use();
+  const [version, setVersion] = useState<string | null>(null);
+  useEffect(() => {
+    let gone = false;
+    void platform.version().then((known) => {
+      if (!gone) setVersion(known);
+    });
+    return () => {
+      gone = true;
+    };
+  }, []);
+  return version && <p className="text-center text-footnote text-fg-muted">{t('appVersion', { version })}</p>;
+}
+
 type Open = 'phone' | 'enable' | 'prove' | 'delete' | null;
 
 /** The end of the profile: the number, signing out, deleting the account. Shows nothing when none of them applies. */
@@ -67,7 +83,7 @@ export function AccountSection() {
   const close = () => setOpen(null);
 
   const signOut = async () => {
-    if (await showConfirm(t('signOutConfirm'), { confirmText: t('signOut') })) clearSession();
+    if (await showConfirm(t('signOutConfirm'), { confirmText: t('signOut') })) leaveAccount();
   };
 
   return (
@@ -83,6 +99,7 @@ export function AccountSection() {
           </Card>
         </Section>
       )}
+      <AppVersion />
       {/* Outside the condition: the row goes away once it is done, the last word of the dialog stays */}
       {open === 'phone' && <PhoneChangeDialog onClose={close} />}
       {open === 'enable' && <ProveNumberDialog title={t('enablePhoneSignIn')} done={t('enablePhoneSignInDone')} onClose={close} />}

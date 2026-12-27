@@ -8,7 +8,7 @@ import { expect, test as base } from './sessionServer'
 // C1-W4: the catalogue screens of the installed app: a slow network, the dish sheet (back, swipe, its button), the
 // search keyboard, chips, long lists, one language, a screen reader.
 //
-// APP_SHOTS_DIR=<dir> also saves screenshots there; AXE_PATH=<axe.min.js> adds axe-core's findings.
+// APP_SHOTS_DIR=<dir> also saves screenshots there.
 
 // Somebody is signed in when the app opens
 const test = base.extend<{ app: void }>({

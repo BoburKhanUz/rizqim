@@ -69,7 +69,6 @@ test('the payment page: coming back only reads the order again, "paid" is the se
   await expect(awaited(page)).toBeVisible()
   expect((await native.callsTo('openPayment')).map(({ args }) => args[0])).toEqual([till.paymentUrl])
 
-  api.orders[0].payment_method = 'click'
   const reads = () => api.callsTo('GET', '/orders').length
   const before = reads()
   await native.activate()
@@ -136,6 +135,7 @@ test('the profile: signing out, and the invitation goes out through the phone', 
   await page.getByRole('button', { name: 'Chiqish' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Chiqish' }).click()
   await expect(page.getByTestId('app-sign-in-gate')).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: 'Hisobdan chiqdingiz' })).toBeVisible()
   await expect.poll(() => session.holds()).toEqual({ session: false, values: [] })
   expect(session.sent.some(({ path }) => path === '/auth/logout')).toBe(true)
 })
