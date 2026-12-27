@@ -13,6 +13,7 @@ import {
   statusLabel as staffStatusLabel,
   useBoardAction,
   useCourierApp,
+  useSeenAlerts,
   useStaffOrder,
   useStaffOrderPages,
   useStaffOrders,
@@ -41,6 +42,7 @@ import {
   todayIn,
   type BoardColumnId,
 } from './boardModel';
+import { NoPhoneNotice } from './NoPhoneNotice';
 import { OrderCard } from './OrderCard';
 import { OrderDrawer } from './OrderDrawer';
 import { useNow } from './useNow';
@@ -55,6 +57,7 @@ const DONE_COLLAPSED_KEY = 'rz_board_done_collapsed';
 const FINISHED_PAGE_SIZE = 30;
 const DEFAULT_TIME_ZONE = 'Asia/Tashkent';
 const NO_PERMISSIONS: readonly string[] = [];
+const NO_ORDERS: readonly StaffOrder[] = [];
 
 type PendingDialog = { kind: 'reject' | 'cancel' | 'courier'; order: StaffOrder; action: OrderAction };
 
@@ -101,6 +104,9 @@ export function OrdersBoard() {
   const finished = useStaffOrderPages({ scope: 'history', date: today, per_page: FINISHED_PAGE_SIZE, ...filters }, { refetchInterval: pollInterval * 2 });
   const finishedOrders = useMemo(() => finished.data?.pages.flatMap((page) => page.orders) ?? [], [finished.data]);
   const groups = useMemo(() => groupBoard(active.data?.orders ?? [], finishedOrders), [active.data, finishedOrders]);
+
+  // Phase 8 (H1-W): read with the open orders, never by itself
+  const seenAlerts = useSeenAlerts({ orders: active.data?.orders ?? NO_ORDERS, updatedAt: active.dataUpdatedAt, branchId, permissions });
 
   const [selected, setSelected] = useState<string | null>(null);
   const detail = useStaffOrder(selected ?? undefined, { refetchInterval: pollInterval, retry: false });
@@ -171,6 +177,7 @@ export function OrdersBoard() {
   return (
     <>
       <PageHeader title={t('nav_orders')} subtitle={t('board_subtitle')} />
+      <NoPhoneNotice updatedAt={active.dataUpdatedAt} />
 
       <div className="mb-4 flex flex-wrap items-end gap-3" role="search">
         <div className="flex w-full flex-col gap-1 sm:w-64">
@@ -268,6 +275,8 @@ export function OrdersBoard() {
                           primary={primary}
                           busy={busy?.uuid === order.uuid && busy.id === primary?.id}
                           showBranch={showBranch}
+                          seen={seenAlerts.of(order)}
+                          onSee={({ alert }) => void seenAlerts.see(alert)}
                           onOpen={() => setSelected(order.uuid)}
                           onAction={(action) => runAction(order, action)}
                         />

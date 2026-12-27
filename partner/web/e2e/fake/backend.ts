@@ -20,6 +20,7 @@ import { FakeKds } from './kds'
 import { FakeLan } from './lan'
 import { FakeMenu } from './menu'
 import { FakeOrders } from './orders'
+import { FakePartnerApp } from './partner'
 import { FakePermissions } from './permissions'
 import { FakeReports } from './reports'
 import { FakeShifts } from './shifts'
@@ -136,6 +137,8 @@ export class FakeBackend {
   corporate: FakeCorporate
   // Phase 7 (K1): the courier app's staff side (/v1/dispatch/*), off as in every store until a test switches it on
   couriers: FakeCouriers
+  // Phase 8 (H1-W): the partner app's alerts and its ready phones, off as in every store until a test switches it on
+  partner: FakePartnerApp
   // P6-43: gift certificates ("Sertifikatlar")
   vouchers: FakeVouchers
   // P6-53: the banquet payment schedule, cancellation, rules and the "Tadbirlar" report
@@ -177,6 +180,7 @@ export class FakeBackend {
     this.tips = new FakeTips(this)
     this.corporate = new FakeCorporate(this)
     this.couriers = new FakeCouriers(this)
+    this.partner = new FakePartnerApp(this)
     this.vouchers = new FakeVouchers(this)
     this.banquetPay = new FakeBanquetPay(this)
     this.banquets = new FakeBanquets(this)
@@ -383,6 +387,8 @@ export class FakeBackend {
 
     const dispatched = this.couriers.handleRequest(req, json)
     if (dispatched) return dispatched
+    const alerted = this.partner.handleRequest(req)
+    if (alerted) return alerted
     for (const area of [this.combos, this.billing, this.orders, this.menu, this.team, this.zones, this.customerStats, this.reports, this.fiscal, this.floor, this.shifts, this.bookings, this.permissions, this.format, this.hostess, this.terminal, this.staffPay, this.tips, this.kds, this.takeaway, this.lan, this.vouchers, this.corporate, this.banquetPay, this.banquetOps, this.banquets, this.darkKitchen, this.storeSettings, this.waiter]) {
       const reply = area.handle(req, json)
       if (reply) return reply

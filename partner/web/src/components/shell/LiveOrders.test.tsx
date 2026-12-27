@@ -602,4 +602,17 @@ describe('LiveOrdersProvider', () => {
       await waitFor(() => expect(screen.getByTestId('drawer')).toHaveTextContent('accepted'));
     });
   });
+
+  it('Phase 8: an alert that opened or closed reads the alerts again, not the orders', async () => {
+    const { echo, ordersCalls, orderCalls, queryClient } = setup();
+    await waitFor(() => expect(echo.channels).toHaveLength(1));
+    echo.connectAll();
+    await waitFor(() => expect(ordersCalls()).toBe(1));
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    echo.channel('store.3').emit('alert.closed', { alert_id: 5013, order_uuid: 'a', state: 'acked', version: 2 });
+    await waitFor(() => expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey)).toEqual([['order-alerts']]));
+    await pause(400);
+    expect(ordersCalls()).toBe(1);
+    expect(orderCalls()).toBe(0);
+  });
 });

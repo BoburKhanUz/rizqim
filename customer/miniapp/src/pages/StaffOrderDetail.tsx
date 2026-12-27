@@ -28,6 +28,7 @@ import { showAlert } from '../lib/dialogs';
 import { useDeliveryOfOrder } from '../hooks/useDeliveryOfOrder';
 import { useMainButton } from '../hooks/useMainButton';
 import { useNow } from '../hooks/useNow';
+import { useSeenOrders } from '../hooks/useSeenOrders';
 import { useStaffText } from '../hooks/useStaffText';
 import { Button, Card, CardSkeletons, EmptyState, InlineError, PageHeader, Section, StatusBadge } from '../components/ui';
 import { Pill } from '../components/staff/Pill';
@@ -35,6 +36,7 @@ import { OrderLines } from '../components/staff/OrderLines';
 import { CancelCourierWarning } from '../components/staff/CancelCourierWarning';
 import { DeliveryCodeDialog } from '../components/staff/DeliveryCodeDialog';
 import { DeliveryDecisions } from '../components/staff/DeliveryDecisions';
+import { SeenAlertStrip } from '../components/staff/SeenAlertStrip';
 import { CHANNEL_LABELS, ORDER_TEXT } from '../components/staff/orderText';
 import { StaffCancelDialog } from '../components/CancelDialogs';
 import { getApiErrorMessage, getApiErrorStatus, getApiFieldError, logApiError } from '../lib/apiError';
@@ -59,7 +61,7 @@ function primaryAction(order: StaffOrderDetailData): OrderAction | null {
   return getOrderActions(toOrderRef(order), 'manager').find((action) => !action.needsCourier && !action.needsReason && !action.destructive) ?? null;
 }
 
-function OrderDetailBody({ order }: { order: StaffOrderDetailData }) {
+function OrderDetailBody({ order, updatedAt }: { order: StaffOrderDetailData; updatedAt: number }) {
   const language = useLanguageStore((state) => state.language);
   const tx = useStaffText(ORDER_TEXT);
   const now = useNow();
@@ -67,6 +69,8 @@ function OrderDetailBody({ order }: { order: StaffOrderDetailData }) {
   const money = (value: string | number | null | undefined) => formatMoney(toAmount(value), language);
 
   const { on: courierApp, sees, delivery, permissions, failed: deliveryFailed } = useDeliveryOfOrder(order);
+  const seenOrders = useSeenOrders([order], updatedAt);
+  const seen = seenOrders.of(order);
   // Phase 7 (K1): the person is the order's courier themselves, and the customer has a code
   const [codeProblem, setCodeProblem] = useState<DeliveryCodeProblem | null>(null);
   // The cancel of an order that is with a courier; null: not asked
@@ -158,6 +162,8 @@ function OrderDetailBody({ order }: { order: StaffOrderDetailData }) {
           </p>
         )}
       </Card>
+
+      {seen && <SeenAlertStrip seen={seen} onSee={({ alert }) => void seenOrders.see(alert)} />}
 
       <DeliveryDecisions order={order} />
 
@@ -263,15 +269,17 @@ function OrderDetailBody({ order }: { order: StaffOrderDetailData }) {
             </dl>
           )}
           {stages.length > 0 && (
-            <dl className="flex flex-col gap-1 border-t border-line pt-3 text-footnote">
-              <dt className="font-bold text-fg-muted">{tx('stages')}</dt>
-              {stages.map(([label, value]) => (
-                <div key={label} className="flex justify-between gap-3">
-                  <dt className="text-fg-muted">{label}</dt>
-                  <dd className="font-bold text-fg">{value}</dd>
-                </div>
-              ))}
-            </dl>
+            <div className="flex flex-col gap-1 border-t border-line pt-3 text-footnote">
+              <p className="font-bold text-fg-muted">{tx('stages')}</p>
+              <dl className="flex flex-col gap-1">
+                {stages.map(([label, value]) => (
+                  <div key={label} className="flex justify-between gap-3">
+                    <dt className="text-fg-muted">{label}</dt>
+                    <dd className="font-bold text-fg">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
           )}
         </Card>
       </Section>
@@ -310,7 +318,7 @@ export default function StaffOrderDetail() {
   const tx = useStaffText(ORDER_TEXT);
   const realtimeConnected = useRealtimeStore((state) => state.connected);
   const pollMs = POLL_INTERVAL_MS.managerOrders;
-  const { data: order, isLoading, error, refetch, isRefetching } = useStaffOrder(uuid, {
+  const { data: order, isLoading, error, refetch, isRefetching, dataUpdatedAt } = useStaffOrder(uuid, {
     ...pollingQueryOptions(getPollInterval(pollMs, realtimeConnected)),
     staleTime: pollMs,
     // An order that is not there (another branch's, deleted) will not appear by asking again
@@ -337,5 +345,5 @@ export default function StaffOrderDetail() {
       </div>
     );
   }
-  return <OrderDetailBody order={order} />;
+  return <OrderDetailBody order={order} updatedAt={dataUpdatedAt} />;
 }

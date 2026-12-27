@@ -2,7 +2,6 @@
 // the app), the API is the same FakeApi as the Mini App's specs use, and the native side is a fake (./fakeNative.ts).
 import { test as base, expect, type Page } from '@playwright/test'
 import { E2E_APP_API_ORIGIN } from '../../playwright.config'
-import { courierServer } from '../courierServer'
 import { FakeApi } from '../fakeApi'
 import { installNetwork } from '../fixtures'
 import { installFakeNative, type FakeNative, type FakeNativeOptions } from './fakeNative'
@@ -45,7 +44,7 @@ async function installCrossOriginApi(page: Page, api: FakeApi, pageOrigin: strin
 
 /** The fake backend for as long as `use` runs, and nothing that must not have happened meanwhile. */
 export async function serveApi(page: Page, origin: string, use: (api: FakeApi) => Promise<void>): Promise<void> {
-  const api = new FakeApi(courierServer())
+  const api = new FakeApi()
   const pageErrors: string[] = []
   const blockedByPolicy: string[] = []
   page.on('pageerror', (error) => pageErrors.push(error.message))

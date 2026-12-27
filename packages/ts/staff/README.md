@@ -24,9 +24,11 @@ ilovadan keladi.
 | `src/hooks/` (POS, P3-23) | `useFiscalReadiness`, `useFiscalSettings`, `useFiscalReceipts`, `useHalls`, `useSaveFloorLayout`, `useRoomTariffs`, `useKitchenStations`, `usePrinters`, `useBookingCalendar`, `useAccounts`, `useDebtors`, `useShifts`, `useBranchShiftSummary`, ... Kalitlar `['owner', ...]` va `['pos', ...]`; yozuvlar tegishli ro'yxatlarni yangilaydi |
 | `src/api/entitlements.ts`, `src/hooks/entitlements.ts` (P4-21) | tarif nimaga yo'l qo'yadi: `GET /owner/billing/entitlements` (qo'lda yozilgan turlar: `Entitlements`, `BillingNotice`, `DeviceEntitlement` — spetsifikatsiya yangilangach yaratilganlarga almashtiriladi), `hasFeature`, `requiredPlanName`, `daysUntilLock`, `trialDaysLeft`, `billingRefusalOf(err)` (403 `plan_feature_missing` / `subscription_locked` / `device_limit`), `useEntitlements`, `useFeature('bookings')` (noma'lum bo'lsa — ochiq: hal qilishni server qiladi), `subscriptionState`, `invoiceOutstanding` |
 | `src/hooks/` | TanStack Query hook'lari shu funksiyalar ustida: `useActiveOrders`, `useOrderHistory`, `useUpdateOrderStatus`, `useCouriers`, `useOwnerProducts`, `useStopList`, `useBatches`, `useEmployees`, `useOwnerSettings`, `useOwnerFinance`, `useOwnerAnalytics`, ... Polling, `enabled` va h.k. chaqiruvchidan `options` bilan keladi |
+| `src/hooks/partner.ts`, `src/i18n/partner.ts` (H1-W) | `useSeenAlerts` (onlayn to'langan va o'zi qabul bo'lgan buyurtmadagi «Ko'rdim»: o'z taymeri yo'q, doska ro'yxati yangilanganda o'qiydi), `useSilentBranches` (tayyor telefoni yo'q filiallar, faqat ega/menejerga); do'konda `partner_app` yo'q bo'lsa bitta so'rovdan keyin hech narsa so'ralmaydi (`useStoreApp`, kuryer ilovasi bilan umumiy) |
 
 Turlar (`Order`, `Product`, `OwnerFinance`, ...) `@rizqim/api-client` ning yaratilgan `schema.d.ts` idan olinadi; qo'lda yozilgan API turi yo'q.
-Yagona istisno — `src/api/specGaps.ts`: OpenAPI spetsifikatsiyasi nohaq bo'lgan ba'zi javoblar (`GET /owner/employees` ro'yxatini `string`
+Vaqtinchalik `src/api/partner.ts` ham qo'lda yozilgan (hamkor ilovasi yo'llari, `packages/api-spec/fixtures/partner` bo'yicha tekshirilgan): klient
+qayta yaratilgach, yaratilgan turlarga almashtiriladi. Doimiy istisno — `src/api/specGaps.ts`: OpenAPI spetsifikatsiyasi nohaq bo'lgan ba'zi javoblar (`GET /owner/employees` ro'yxatini `string`
 deydi, `GET/POST /owner/settings` `payment_settings` ni noto'g'ri turlaydi, ...) uchun to'g'rilangan
 turlar, har biri qaysi endpoint va spetsifikatsiya nima deyishini aytadi. Backend annotatsiyasi to'g'rilangach, o'chiriladi.
 

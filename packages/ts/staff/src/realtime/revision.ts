@@ -53,6 +53,10 @@ export function isSingleRecordRead(url: string): boolean {
   return UUID_SEGMENT.test(url.split('#')[0] ?? url);
 }
 
+// The alerts of the partner app (GET /staff/alerts) are no list of orders: a screen that read them past a change has not read
+// its orders past it
+const isAlertsRead = (url: string): boolean => /\/staff\/alerts(\?|#|$)/.test(url);
+
 // The channel names (without the "private-" prefix, as `rev` keys them) a read scope feeds: a branch read
 // ("branch:5") feeds both branch channels, "user:9" the customer's channel, "store:3" the store's.
 export function channelsOfScope(scope: string): string[] {
@@ -215,7 +219,7 @@ export function withRevisionCapture(send: (request: Request) => Promise<Response
 
 // Shared by the fetch wrapper above and an axios interceptor: `header` reads a response header by its lower-case name
 export function noteResponseRevision(tracker: RevisionTracker, key: string, header: (name: string) => string | null | undefined): void {
-  if (isSingleRecordRead(key)) return;
+  if (isSingleRecordRead(key) || isAlertsRead(key)) return;
   const scope = header('x-revision-scope');
   const token = header('x-revision');
   if (scope && token) tracker.noteRead(scope, token, key);

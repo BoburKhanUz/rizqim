@@ -22,13 +22,13 @@ import {
   type DispatchSettings,
   type DispatchSettingsChange,
 } from '../api/dispatch';
-import { getApiErrorStatus } from '../api/errors';
 import { newIdempotencyKey } from '../api/idempotency';
 import { fetchMyPermissions } from '../api/team';
 import { conflictState, deliveryChanges, foodToReturn, isStaleDecision, isUnansweredDecision, mergeDeliveries, OPEN_DELIVERY_STATES, type DeliveryChange, type DeliveryRow } from '../orders/dispatch';
 import { boardKeys } from './board';
 import { useStaffApi } from './context';
 import { staffKeys } from './keys';
+import { APP_STALE_MS, isForbidden, useStoreApp, type StoreApp } from './storeApp';
 
 // Phase 7 (K1): the store's couriers for the panel and the Mini App. Everything read lives under ['dispatch'], so one
 // real-time event or one decision re-reads what is on screen.
@@ -46,20 +46,9 @@ export const dispatchKeys = {
   app: ['courier-app'] as const,
 };
 
-const APP_STALE_MS = 5 * 60_000;
-const APP_RETRY_MS = 500;
-
 // --- Whether the store uses the courier app -------------------------------------------------------------------------
 
-export interface CourierApp {
-  // undefined: not known (still asked, or the answer did not come)
-  on: boolean | undefined;
-  loading: boolean;
-  failed: boolean;
-  retry: () => void;
-}
-
-const isForbidden = (error: unknown): boolean => getApiErrorStatus(error) === 403;
+export type CourierApp = StoreApp;
 
 // For somebody whose permissions the screen has not loaded: the server says that a store does not use the app before it looks
 // at permissions, so one question is enough there. Only when it refuses the person are their permissions read, for the part
@@ -82,19 +71,12 @@ export function useCourierApp(permissions: readonly string[] | null, options: { 
   const api = useStaffApi();
   const queryClient = useQueryClient();
   const door = permissions && courierAppDoor(permissions);
-  const closed = permissions !== null && door === null;
-  const enabled = (options.enabled ?? true) && !closed;
-  const query = useQuery({
+  return useStoreApp({
     queryKey: dispatchKeys.app,
-    queryFn: () => (door ? fetchCourierAppOn(api, door) : fetchCourierAppFor(api, queryClient)),
-    enabled,
-    staleTime: APP_STALE_MS,
-    // A refusal stays one: it is not asked again by every screen that opens. Anything else may be a bad moment.
-    retry: (failures, error) => !isForbidden(error) && failures < 1,
-    retryDelay: APP_RETRY_MS,
-    retryOnMount: (one) => !isForbidden(one.state.error),
+    ask: () => (door ? fetchCourierAppOn(api, door) : fetchCourierAppFor(api, queryClient)),
+    closed: permissions !== null && door === null,
+    enabled: options.enabled,
   });
-  return { on: closed ? false : query.data, loading: enabled && query.isPending, failed: query.isError && query.data === undefined, retry: () => void query.refetch() };
 }
 
 // A /dispatch read; when it says the app was switched off meanwhile, everybody who asked useCourierApp learns it
