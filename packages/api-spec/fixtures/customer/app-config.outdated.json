@@ -1,0 +1,19 @@
+{
+  "success": true,
+  "message": "",
+  "data": {
+    "enabled": true,
+    "release": {
+      "state": "outdated",
+      "min_version": "1.0.0",
+      "latest": "1.4.0",
+      "url": "https://play.google.com/store/apps/details?id=uz.rizqim.app"
+    },
+    "links": {
+      "terms": "https://rizqim.uz/shartlar",
+      "privacy": "https://rizqim.uz/maxfiylik",
+      "delete_account": "https://rizqim.uz/hisobni-ochirish",
+      "support": "https://t.me/rizqim_bot"
+    }
+  }
+}

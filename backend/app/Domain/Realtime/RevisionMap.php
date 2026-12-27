@@ -328,6 +328,12 @@ final class RevisionMap
         'payout_requests' => [[self::NONE, 'RIZQIM finance (admin)']],
         'personal_access_tokens' => [[self::NONE, 'auth tokens (last_used_at is written on requests)']],
         'phone_verifications' => [[self::NONE, 'auth']],
+        // Phase 9 (customer app): sign-in bookkeeping and account deletion, platform tables without a synced screen
+        'device_account_links' => [[self::NONE, 'auth']],
+        'sign_in_notices' => [[self::NONE, 'auth: the app reads its notice once after sign-in, no polling screen']],
+        'phone_proof_handovers' => [[self::NONE, 'auth: which account took a phone\'s proof from which, read at the next proof only']],
+        'account_deletion_requests' => [[self::NONE, 'account deletion requests: read only by the account itself (GET /me/deletion), no synced screen']],
+        'erased_account_markers' => [[self::NONE, 'markers of erased accounts: read by sign-in and checkout only, never listed']],
         'platform_daily_stats' => [[self::NONE, 'RIZQIM team statistics']],
         'platform_hourly_stats' => [[self::NONE, 'RIZQIM team statistics']],
         'platform_stats_days' => [[self::NONE, 'RIZQIM team statistics']],

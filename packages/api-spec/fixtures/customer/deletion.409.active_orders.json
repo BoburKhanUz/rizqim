@@ -1,0 +1,7 @@
+{
+  "success": false,
+  "message": "Yakunlanmagan buyurtmangiz bor. U tugagach hisobni o'chirishingiz mumkin.",
+  "data": {
+    "reason": "active_orders"
+  }
+}

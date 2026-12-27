@@ -198,6 +198,30 @@ describe('FinanceView', () => {
     expect(callsTo('GET', '/finance/reports/keshbek')[0]?.query.get('period')).toMatch(/^\d{4}-\d{2}$/);
   });
 
+  it('shows what left the balances with erased accounts as a movement of its own, so the lines add up', async () => {
+    // 3 000 forfeited with erased accounts: the movement is −23 000 = +15 000 − 5 000 − 50 000 + 20 000 − 3 000
+    setup(
+      {
+        'GET /finance/reports/monthly': () => ok(report()),
+        'GET /finance/reports/keshbek': () =>
+          ok(keshbekReport({ erased: { count: 2, amount: '3000.00' }, reconciliation: { ...keshbekReport().reconciliation, movement: '-23000.00', closing: '27000.00', expected_now: '27000.00', live: '27000.00' } })),
+      },
+      { initial: { ...START, tab: 'report' } },
+    );
+    const line = await screen.findByTestId('keshbek-erased');
+    expect(line.closest('div')).toHaveTextContent(/^Hisob o'chirilganda kuygan \(qarzlar hisobdan chiqarilgani ayirilgan\)2 ta− 3 000.so'm$/);
+    const section = screen.getByRole('region', { name: 'Keshbek' });
+    expect(within(section).getByText(/− hisob o'chirilganda kuygan = yakuniy qoldiq/)).toBeInTheDocument();
+  });
+
+  it('leaves the erased line out for a backend that does not send it yet', async () => {
+    const older: Partial<ReturnType<typeof keshbekReport>> = keshbekReport();
+    delete older.erased;
+    setup({ 'GET /finance/reports/monthly': () => ok(report()), 'GET /finance/reports/keshbek': () => ok(older) }, { initial: { ...START, tab: 'report' } });
+    expect(await screen.findByTestId('keshbek-liability')).toBeInTheDocument();
+    expect(screen.queryByTestId('keshbek-erased')).not.toBeInTheDocument();
+  });
+
   it('highlights a reconciliation difference and the debts', async () => {
     setup(
       {

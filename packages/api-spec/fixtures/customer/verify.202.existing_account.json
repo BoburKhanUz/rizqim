@@ -1,0 +1,10 @@
+{
+  "success": true,
+  "message": "Bu raqamda oldin ochilgan hisob bor.",
+  "data": {
+    "reason": "existing_account",
+    "claim_token": "<claim-token>",
+    "opened_month": "2026-03",
+    "expires_in": 600
+  }
+}

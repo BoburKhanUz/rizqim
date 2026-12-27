@@ -463,7 +463,7 @@ p95 ini 0,16 s dan 9 s ga chiqardi (`docs/scale/RESULTS.md`, 3-topilma). Endi `b
 | Pul | Yo'llar (`/api/v1/...`) | Ishchilar | Cheklov |
 |---|---|---|---|
 | `critical` | `pos/*`, `staff/*` (buyurtmalar doskasi, oshxona chiptalari), `terminal*`, `devices/pair`, `devices/{uuid}/staff-session` (PIN), `auth/refresh`, `payments/click/webhook`, `payments/payme/webhook`, `health`; `/health`, `/up`; POS ilovasining (`X-Rizqim-App` + Sanctum token) aynan kassa shaklidagi so'rovlari: `catalog?channel=pos_hall` / `pos_takeaway` (+ `branch_id`, `store_id`) va `catalog/availability?store_id=...&branch_id=...` | `FPM_CRITICAL_CHILDREN` (4), `static`: doim tayyor | hech qanday nginx cheklovi yo'q |
-| `market` | Mini App mijoz ekranlarining **o'qish** (GET) so'rovlari: `stores` (ro'yxat), `stores/{id}/zones`, `catalog` (mijoz), `catalog/availability` (`branch_id` siz), `orders` (o'z buyurtmalari), `notifications`, `addresses`, `locations`, `geocode/*`, `complaints` | `FPM_MARKET_CHILDREN` (4), `ondemand`, `nice` 10 | ha (pastda) |
+| `market` | Mini App mijoz ekranlarining **o'qish** (GET) so'rovlari: `stores` (ro'yxat), `stores/{id}/zones`, `catalog` (mijoz), `catalog/availability` (`branch_id` siz), `orders` (o'z buyurtmalari), `notifications`, `addresses`, `locations`, `geocode/*`, `complaints`; mijoz ilovasi: `app/config`, `checkout/attempts/{key}` | `FPM_MARKET_CHILDREN` (4), `ondemand`, `nice` 10 | ha (pastda) |
 | `default` | qolgan hammasi: `owner/*` (hamkor panel), `admin/*`, `auth/*` (Mini App kirishi `auth/telegram` ham), `user`, `me/*`, `features`, `devices`, `couriers`, `reports/*`, `promo/validate`, `store-applications`, `telegram/webhook`, `/api/broadcasting/auth`, yuqoridagi mijoz yo'llarining **yozuvlari** (POST/PUT/DELETE: buyurtma berish `POST /orders`, bekor qilish, baho, manzil, shikoyat); buyurtma berish kutadigan o'qishlar: `delivery/quote`, `stores/{id}/branches/{id}/pickup-slots`, savatning do'koni `stores?for=checkout`; `pos_*` kanal yoki `branch_id` aytilgan, lekin kassa shaklida bo'lmagan `catalog*` so'rovlari | `FPM_DEFAULT_CHILDREN` (4), `ondemand`, `nice` 5 | yo'q |
 | `analytics` | Mini App statistikasi `POST analytics/events` (oxiridagi `/` bilan ham; P to'lqini, 2-qadam) va ilova xatolari `POST client-errors`, `POST pos/client-errors` (34-bo'lim; kassaniki ham shu yerda, `critical` da emas) va sayt ko'rishlari `POST landing/visits` (37-bo'lim): nginx'da har birining o'z `location`i | `FPM_ANALYTICS_CHILDREN` (2), `ondemand`, `nice` 15, navbat `FPM_ANALYTICS_BACKLOG` (8) | ha (pastda): tana ≤ 32 KB (statistika) / ≤ 128 KB (xatolar) / ≤ 2 KB (sayt ko'rishlari), umumiy limit zonalari, qisqa kutish |
 
@@ -3118,6 +3118,21 @@ qulf va tinch soat kerak-kerakmasligi. Umumiy qoidalar (hammasiga tegishli):
 | `2027_01_03_100300_add_shift_store_order_index_to_payments` | qisman indeks `payments_shift_store_order_index (store_id, order_id) WHERE shift_id IS NOT NULL AND status IN ('paid', 'refunded')` (foyda va kun hisoboti) | **katta** (`payments`, bo'linmagan) | `CONCURRENTLY`: kassaning `INSERT`/`UPDATE` ini to'xtatadigan qulf yo'q; jadvalni bir marta o'qiydi (million to'lovga ~1 s) va o'sha paytda ochiq tranzaksiyalar tugashini kutadi | yo'q. Narxi: har kassa to'loviga yana bitta indeks yozuvi (onlayn to'lovga yo'q) |
 | `2027_01_04_100100_add_branch_history_index_to_stock_movements` (V) | `stock_movements_branch_history_index (store_id, branch_id, id)`: «Harakatlar» sahifasi (filial bo'yicha, filtrsiz) va sahifani filialning eng yangi `id` si bilan chegaralash; dalil [scale/RESULTS_A.md](scale/RESULTS_A.md), 10-bo'lim | **katta** | `CONCURRENTLY`: `SHARE UPDATE EXCLUSIVE`, o'qish ham yozish ham to'xtamaydi; jadvalni bir marta o'qiydi (0,5 mln qator ~0,3 s; million qatorga ~0,6 s, taxmin) | yo'q. Narxi: har daftar qatoriga yana bitta indeks yozuvi (~40 bayt). Hech bir indeks o'chirilmaydi |
 
+**9-bosqich: mijoz ilovasi va hisobni o'chirish (2027_01_09)**
+
+| Migratsiya | Nima qiladi | Jadval hajmi | Qulf | Tinch soat |
+|---|---|---|---|---|
+| `2027_01_09_100300_account_deletion_add_users_columns` | `users.deletion_requested_at`, `users.erased_at` (nullable) | **katta** (`users`) | faqat metama'lumot: `ACCESS EXCLUSIVE` bir lahza, `locked()` | yo'q |
+| `2027_01_09_100310_account_deletion_create_tables` | `account_deletion_requests`, `erased_account_markers` | yangi | tashqi kalitlar uchun `users` da qisqa `SHARE ROW EXCLUSIVE`, `locked()` | yo'q |
+| `2027_01_09_100320_account_deletion_add_eraser_indexes` | `addresses`, `devices`, `store_broadcast_recipients`, `order_status_logs`, `idempotency_keys` da `…_account_deletion_…_index` | o'rta/katta | `CONCURRENTLY` | yo'q |
+| `2027_01_09_100330_account_deletion_add_erased_to_keshbek_daily_snapshots` | `keshbek_daily_snapshots.erased` (standart 0) | kichik | faqat metama'lumot, `locked()` | yo'q |
+| `2027_01_09_100400_customer_identity_add_users_is_app_review` | `users.is_app_review` (standart `false`) | **katta** (`users`) | faqat metama'lumot (doimiy standart: jadval qayta yozilmaydi), `locked()` | yo'q |
+| `2027_01_09_100410_customer_identity_create_tables` | `device_account_links`, `sign_in_notices` | yangi | `users` va `devices` da qisqa `SHARE ROW EXCLUSIVE`, `locked()` | yo'q |
+| `2027_01_09_100420_customer_identity_create_phone_proof_handovers` | `phone_proof_handovers` | yangi | `users` da qisqa `SHARE ROW EXCLUSIVE`, `locked()` | yo'q |
+
+Hech biri `orders` ga tegmaydi. Tekshirilgan (C0-I1): `users` ga yozuvchi ochiq tranzaksiya 7 soniya turganda
+migratsiya 5 soniya qayta urinib kutdi, shu vaqt ichida `users` ga boshqa yozuvlar ko'pi bilan 0,3 s kutdi.
+
 Yarim qolgan `CONCURRENTLY` qurilishni tekshirish (bo'sh qaytishi kerak):
 
 ```bash
@@ -3127,3 +3142,86 @@ docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -
 Chiqsa: `docker compose exec -u www-data scheduler php artisan migrate --force` ni qayta ishga tushiring (migratsiya
 `migrations` jadvaliga yozilmagan bo'lsa o'zi qayta quradi); yozilgan bo'lsa `DROP INDEX CONCURRENTLY <nom>` va shu
 migratsiyani qayta yurgizing (DEPLOY.md, 7-bo'lim).
+
+## 47. Hisobni o'chirish va mijoz ilovasi hisoblari (9-bosqich, C0-I1)
+
+### 47.1. Sozlamalar (`backend/.env`)
+
+| O'zgaruvchi | Standart | Ma'nosi |
+|---|---|---|
+| `ACCOUNT_DELETION_ENABLED` | `false` | Hisobni o'chirishni **so'rash** ochiqmi (`POST /me/deletion`, `POST /me/deletion/code`). O'chiq turganda ham: holatni ko'rish, bekor qilish, kutayotgan so'rovlarni kunlik ish bajarishi, kirishda belgilarni qaytarish ishlaydi |
+| `ACCOUNT_DELETION_MARKER_KEY` | bo'sh | O'chirilgan hisob belgilarining HMAC kaliti, kamida 32 belgi: `openssl rand -base64 48` |
+| `ACCOUNT_DELETION_WAIT_DAYS` | 14 | So'rovdan o'chirishgacha kutish |
+| `ACCOUNT_DELETION_MARKER_MONTHS` | 12 | Qarz yoki ishlatilgan promokod yozilgan belgi necha oy saqlanadi (faqat naqd taqiqi bo'lsa — taqiq tugaguncha) |
+| `ACCOUNT_DELETION_POSTPONE_DAYS` | 30 | Tugamagan buyurtma, qaytarish so'rovi yoki shikoyat o'chirishni ko'pi bilan necha kun ushlab turadi (mijozga qaytarilmagan pul — cheksiz) |
+| `CUSTOMER_APP_ENABLED` va boshqa `CUSTOMER_APP_*` | `false` | Mijoz ilovasining yo'llari (`config/customer_app.php`; `backend/.env.example` da izohlari bilan) |
+
+Muhitdan o'qilmaydigan, kodda turgan qiymatlar: `account_deletion.run_seconds` (100: kunlik ishning vaqt byudjeti;
+ishning o'z chegarasi 140 s, `reports` ishchisiniki 150 s, navbat ishni 180 s dan keyin qayta beradi),
+`customer_app.proof_return_days` (30), `customer_app.new_account.per_30_days` (3).
+
+**Yoqish tartibi.** (1) `ACCOUNT_DELETION_MARKER_KEY` ni yarating va `backend/.env` ga yozing; (2) kalitni parol
+menejeriga ham saqlang (zaxira nusxadan tiklashda `.env` bilan birga kerak); (3) shundan keyingina
+`ACCOUNT_DELETION_ENABLED=true`. `app:check-production` (konteyner ishga tushishida) kalitni **faqat** o'chirish
+yoqilgan bo'lsa talab qiladi: kalit yo'q va o'chirish o'chiq — deploy o'tadi; o'chirish yoqilgan va kalit yo'q yoki
+32 belgidan qisqa — deploy to'xtaydi va nima yozish kerakligini aytadi. Kalit yozilgan bo'lsa, u kalit o'chiq
+turganda ham tekshiriladi (qisqa kalit bilan birinchi belgilar yozilib qolmasin).
+
+**Kalitni yo'qotish yoki almashtirish nimaga olib keladi.** Belgi jadvalida (`erased_account_markers`) telefon ham,
+Telegram ID ham ochiq turmaydi: faqat shu kalit bilan hisoblangan HMAC. Kalit o'zgarsa yoki yo'qolsa, eski belgilar
+hech kimga mos kelmaydi: hisobini o'chirib qayta kelgan mijozning **qarzi, naqd olib ketish taqiqi va ishlatilgan bir
+martalik promokodlari qaytmaydi** (pul yo'qotish va suiiste'mol yo'li), va buni tuzatib bo'lmaydi (eski raqamlar
+bazada yo'q). Shuning uchun: kalit bir marta yaratiladi, hech qachon almashtirilmaydi, `.env` zaxirasi bilan birga
+saqlanadi. Kalit sizib chiqsa ham undan faqat «shu raqam ilgari hisob o'chirganmi» degan savolga javob olinadi.
+
+### 47.2. Jadval (scheduler)
+
+| Vaqt | Nima | Navbat |
+|---|---|---|
+| 04:10 (Toshkent), har kuni | `ErasePendingAccounts` (`account-deletion-daily`): muddati kelgan so'rovlarni bajaradi (shaxsiy ma'lumotni o'chiradi, keshbekni kuydiradi, belgi yozadi), to'siq bo'lsa to'xtatib turadi, 2 kun oldin eslatma yuboradi, o'chirilgan hisoblarning kech yozilgan tokenlarini tozalaydi | `reports` (bitta nusxa: `ShouldBeUnique`; bir yurishda ulgurmagani ertasiga) |
+| 04:50, har kuni | `customer-app:prune`: 30 kundan eski kirish xabarnomalari (`sign_in_notices`) va raqam isboti o'tkazmalari (`phone_proof_handovers`) | scheduler ichida |
+
+Kunlik ish `ACCOUNT_DELETION_ENABLED` ga qaramaydi (kalit o'chirilgandan keyin ham kutayotgan so'rovlar bajariladi).
+Kalit (`MARKER_KEY`) yo'q bo'lsa hisoblar o'chirilmaydi va so'rovlar kutib turadi. Qo'lda yurgizish:
+
+```bash
+docker compose exec -u www-data scheduler php artisan tinker --execute='dispatch_sync(new App\Domain\Account\Deletion\ErasePendingAccounts);'
+```
+
+Pul qaytarilmagani uchun 30 kundan ortiq to'xtab turgan o'chirish boshqaruv markazining «Diqqat talab qiladi»
+ro'yxatida chiqadi (`account_deletion_held`, buyurtmaga havola bilan): pulni qaytaring, shundan keyin tungi ish yangi
+kunni belgilaydi (2 kun keyin, mijozga Telegram'da xabar bilan).
+
+### 47.3. Qo'llab-quvvatlash buyruqlari
+
+```bash
+# Mijozning kirish raqamini almashtirish (SIM yo'qolgan, Telegram ham yo'q). Sabab audit jurnaliga yoziladi
+docker compose exec -u www-data scheduler php artisan customer:change-phone <users.id> +998901234567 --reason="..."
+
+# O'chirilgan hisob belgisidan telefon yoki Telegram kalitini olib tashlash (raqam boshqa odamga o'tgan:
+# yangi egasiga begona qarz yoki taqiq tushmasin). --reason va --by shart, audit jurnaliga yoziladi
+docker compose exec -u www-data scheduler php artisan account-deletion:clear-marker --phone=+998901234567 --reason="..." --by="..."
+docker compose exec -u www-data scheduler php artisan account-deletion:clear-marker --telegram=123456789 --reason="..." --by="..."
+```
+
+Audit jurnalidagi amallar: `account.deletion_requested`, `account.deletion_canceled` (mijoz o'zi, bloklangani yoki xodim
+bo'lgani uchun), `account.erased`, `account.marker_cleared`, `account.marker_clear_not_found`; raqam almashsa
+`customer.phone_changed`.
+
+### 47.4. Deploy'dan keyin nima ochiladi
+
+Ikkala kalit ham o'chiq turganda (`CUSTOMER_APP_ENABLED`, `ACCOUNT_DELETION_ENABLED`) yangi ochiladigan yo'llar:
+`GET /me/deletion` (hamma uchun `{state: "none"}`) va `POST /me/deletion/cancel` (409 `not_requested`); ikkalasi ham
+faqat chaqiruvchining o'z hisobini o'qiydi. `POST /me/deletion`, `…/code` — 403 `account_deletion_off`; mijoz
+ilovasining yo'llari — 403 `customer_app_off` (`GET /app/config` dan tashqari: u hech narsani rad etmaydi).
+
+### 47.5. Kod orqaga qaytarilsa
+
+Bot orqali yuborilgan kontakt endi `users.phone_verified_at` ni `phone_verified_via = 'telegram'` bilan to'ldiradi. Eski kod
+`phone_verified_via` ni bilmaydi va bunday raqamni SMS bilan tasdiqlangan deb hisoblaydi. Shuning uchun kod bu versiyadan
+oldingisiga qaytarilsa, eski kod ishga tushishidan oldin bitta so'rov bajariladi (yangi versiyada kontakt qayta yuborilsa,
+tasdiq qaytadi):
+
+```sql
+UPDATE users SET phone_verified_at = NULL WHERE phone_verified_via = 'telegram';
+```

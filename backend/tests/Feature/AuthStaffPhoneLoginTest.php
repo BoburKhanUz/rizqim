@@ -173,8 +173,13 @@ class AuthStaffPhoneLoginTest extends TestCase
         $this->assertSame(0, $customer->tokens()->count());
         $this->assertSame(0, RefreshToken::count());
 
-        // The customer app's sign-in is unchanged: the customer account
-        $this->withBearer(null)->postJson('/api/v1/auth/phone/verify', ['phone' => self::PHONE, 'code' => $this->sendCode()])
+        // The customer app's sign-in finds the customer account (Phase 9, C0-S1: from the app's own device, and on a new
+        // install it first asks whether the account is the caller's)
+        config(['customer_app.enabled' => true]);
+        $step = $this->withBearer(null)->postJson('/api/v1/auth/phone/verify', ['phone' => self::PHONE, 'code' => $this->sendCode(), 'device' => ['type' => 'customer_mobile', 'uuid' => '0190a3b0-0000-7000-8000-00000000aa03', 'name' => 'Pixel 8', 'platform' => 'android']])
+            ->assertStatus(202)
+            ->assertJsonPath('data.reason', 'existing_account');
+        $this->withBearer(null)->postJson('/api/v1/auth/phone/claim', ['claim_token' => $step->json('data.claim_token'), 'answer' => 'mine'])
             ->assertOk()
             ->assertJsonPath('data.user.id', $customer->id)
             ->assertJsonPath('data.user.role', 'customer');
@@ -222,7 +227,12 @@ class AuthStaffPhoneLoginTest extends TestCase
         $customer->forceFill(['phone_verified_at' => now()])->save();
 
         $this->staffLogin($this->sendCode())->assertOk()->assertJsonPath('data.user.id', $this->owner->id);
-        $this->withBearer(null)->postJson('/api/v1/auth/phone/verify', ['phone' => self::PHONE, 'code' => $this->sendCode()])
+        // Phase 9 (C0-S1): the customer sign-in is the customer app's; a new install is first asked "is it yours?"
+        config(['customer_app.enabled' => true]);
+        $step = $this->withBearer(null)->postJson('/api/v1/auth/phone/verify', ['phone' => self::PHONE, 'code' => $this->sendCode(), 'device' => ['type' => 'customer_mobile', 'uuid' => '0190a3b0-0000-7000-8000-00000000aa03', 'name' => 'Pixel 8', 'platform' => 'android']])
+            ->assertStatus(202)
+            ->assertJsonPath('data.reason', 'existing_account');
+        $this->withBearer(null)->postJson('/api/v1/auth/phone/claim', ['claim_token' => $step->json('data.claim_token'), 'answer' => 'mine'])
             ->assertOk()
             ->assertJsonPath('data.user.id', $customer->id);
     }

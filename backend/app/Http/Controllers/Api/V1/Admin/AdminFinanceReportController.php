@@ -32,7 +32,7 @@ class AdminFinanceReportController extends AdminController
 {
     private const REPORT = 'array{period: string, timezone: string, totals: array{orders: int, gmv: string, commission: string, commission_refunded: string, subscription: string, total: string, referral_count: int, referral_bonuses: string, net: string}, channels: list<array{channel: string, label: string, orders: int, gmv: string, commission: string, commission_refunded: string}>, subscriptions: array{invoices: int, invoiced: string, paid: string, outstanding: string}, stores: list<array{store: array{id: int, name: string}, orders: int, gmv: string, commission: string, commission_by_channel: array<string, string>, subscription: string, total: string}>}';
 
-    private const KESHBEK = 'array{period: string, timezone: string, as_of: string, issued: array{count: int, amount: string}, clawed_back: array{count: int, amount: string}, legacy_store_paid: array{count: int, amount: string}, spent: array{count: int, amount: string}, returned: array{count: int, amount: string}, transferred: array{count: int, amount: string}, outstanding: array{positive: string, negative: string, net: string, holders: int, debtors: int}, reconciliation: array{opening: string, movement: string, closing: string, after_period: string, expected_now: string, live: string, difference: string}, unrecorded: array{keshbek_orders_without_payment: int, invalid_payload_values: int}, paid_to_stores: array{count: int, amount: string}, reversed: array{count: int, amount: string}}';
+    private const KESHBEK = 'array{period: string, timezone: string, as_of: string, issued: array{count: int, amount: string}, clawed_back: array{count: int, amount: string}, legacy_store_paid: array{count: int, amount: string}, spent: array{count: int, amount: string}, returned: array{count: int, amount: string}, transferred: array{count: int, amount: string}, erased: array{count: int, amount: string}, outstanding: array{positive: string, negative: string, net: string, holders: int, debtors: int}, reconciliation: array{opening: string, movement: string, closing: string, after_period: string, expected_now: string, live: string, difference: string}, unrecorded: array{keshbek_orders_without_payment: int, invalid_payload_values: int}, paid_to_stores: array{count: int, amount: string}, reversed: array{count: int, amount: string}}';
 
     public function __construct(
         private readonly MonthlyRevenueReport $report,
@@ -103,7 +103,10 @@ class AdminFinanceReportController extends AdminController
      * at the refund of a legacy order whose debit left no row, `backfilled_without_debit_record`, counts as spent at
      * the order's placing and as returned at the refund); `transferred` — balances moved from one account to another
      * (an invite row merged into the account that accepted it; a debt counts negative): net 0 platform-wide, not part
-     * of the movement below. `reconciliation`:
+     * of the movement below; `erased` (Phase 9, account deletion) — what left the balances with erased accounts and
+     * has no counterpart: forfeited keshbek less the debts written off (keshbek_transfers `forfeit` and
+     * `debt_written_off`, by the record's created_at; `count` — the records), a movement: `movement` = issued −
+     * clawed_back + legacy_store_paid − spent + returned − erased. `reconciliation`:
      * `opening` (movements before the month) + `movement` = `closing` (month end, from movements); + `after_period` =
      * `expected_now`; `live` = SUM(users.balance) now; `difference` = `live` − `expected_now`, 0 while every balance
      * change is recorded. `outstanding` — positive balances (the liability) and negative ones (debts) now, not at the
@@ -172,9 +175,9 @@ class AdminFinanceReportController extends AdminController
      * `liability` — SUM(users.balance) at the day's end (every balance, debts included: the month report's
      * `reconciliation.live` of that moment); `holders` — customers with a positive balance (null on a backfilled day
      * and on a day measured more than an hour after its end: not recorded); the day's movements `issued`, `clawed_back`, `legacy_store_paid`, `redeemed` (the month report's
-     * `spent`), `returned` — the month report's rows by day, so the days of a month add up to its figures (as of the
+     * `spent`), `returned`, `erased` — the month report's rows by day, so the days of a month add up to its figures (as of the
      * last nightly run, `computed_at`); `unexplained` = liability − (the previous day's liability + issued −
-     * clawed_back + legacy_store_paid − redeemed + returned): 0.00 while every balance change is recorded, null when
+     * clawed_back + legacy_store_paid − redeemed + returned − erased): 0.00 while every balance change is recorded, null when
      * the previous day has no row. `backfilled` — the day was computed afterwards from the ledgers (the backfill, or a
      * night the job missed), not measured at its end: its `unexplained` cannot show a missing record.
      * `backfilled_from` — the first measured day after the backfilled ones (null: nothing backfilled, or nothing
@@ -209,6 +212,7 @@ class AdminFinanceReportController extends AdminController
                 'legacy_store_paid' => $money($day['legacy_store_paid']),
                 'redeemed' => $money($day['redeemed']),
                 'returned' => $money($day['returned']),
+                'erased' => $money($day['erased']),
                 'unexplained' => $money($day['unexplained']),
                 'backfilled' => $day['backfilled'],
             ], $series['days']),
@@ -270,6 +274,7 @@ class AdminFinanceReportController extends AdminController
             'spent' => $source($report['spent']),
             'returned' => $source($report['returned']),
             'transferred' => $source($report['transferred']),
+            'erased' => $source($report['erased']),
             'outstanding' => [
                 'positive' => $money($report['outstanding']['positive']),
                 'negative' => $money($report['outstanding']['negative']),

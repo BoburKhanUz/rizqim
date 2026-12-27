@@ -274,11 +274,13 @@ class AuthRefreshTokenTest extends TestCase
             return true;
         });
 
-        $this->postJson('/api/v1/auth/phone/send-code', ['phone' => '+998901234567'])->assertOk();
+        // Phase 9 (C0-S1): the customer sign-in is the customer app's: the setting on, and the install's uuid
+        config(['customer_app.enabled' => true]);
+        $this->postJson('/api/v1/auth/phone/send-code', ['phone' => '+998901234567', 'client' => 'customer_mobile'])->assertOk();
         $data = $this->postJson('/api/v1/auth/phone/verify', [
             'phone' => '+998901234567',
             'code' => $sent[0],
-            'device' => ['type' => 'customer_mobile'],
+            'device' => ['type' => 'customer_mobile', 'uuid' => '0190a3b0-0000-7000-8000-00000000aa02'],
         ])->assertOk()->json('data');
 
         $this->assertNotNull($data['refresh_token']);

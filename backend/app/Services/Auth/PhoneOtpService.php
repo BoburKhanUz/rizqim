@@ -188,8 +188,11 @@ class PhoneOtpService
         }
 
         // Counted before any check (atomic increment), so parallel requests cannot go past the daily cap either
-        $today = RateLimiter::hit('otp-verify-day:' . $phone, 86400);
+        $today = RateLimiter::hit('otp-verify-day:' . self::phoneKey($phone), 86400);
         if ($today > max(1, (int) config('auth.phone_verification.max_attempts_per_day', 30))) {
+            // (Phase 9 review, m7: every refusal costs the work of checking one code)
+            Hash::make($code);
+
             return 'Bugun urinishlar soni tugadi. Iltimos, keyinroq qayta urinib ko\'ring.';
         }
 
@@ -223,9 +226,22 @@ class PhoneOtpService
             return null;
         }
 
+        if (!$claimedAny) {
+            Hash::make($code);
+        }
+
         return $claimedAny
             ? 'Tasdiqlash kodi noto\'g\'ri.'
             : 'Urinishlar soni tugadi. Iltimos, kodni qaytadan so\'rang.';
+    }
+
+    /**
+     * A phone as part of a limiter, cache or lock key: a keyed hash (Phase 9 review, m13). A plain hash of a +998
+     * number is the number to anybody who can read the cache (a billion candidates).
+     */
+    public static function phoneKey(string $phone): string
+    {
+        return hash_hmac('sha256', $phone, (string) config('app.key'));
     }
 
     /**

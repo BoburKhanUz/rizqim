@@ -4,11 +4,17 @@ namespace App\Http\Controllers\Api\V1\Auth;
 
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use App\Actions\Auth\GenerateAuthTokenAction;
+use App\Domain\CustomerApp\CustomerAppServiceProvider;
+use App\Domain\CustomerApp\Http\EnsureCustomerAppEnabled;
+use App\Domain\CustomerApp\Identity\CustomerSignIn;
+use App\Domain\CustomerApp\Identity\DeviceInfo;
+use App\Domain\CustomerApp\Identity\IdentityRefusal;
+use App\Domain\CustomerApp\Identity\ReviewAccount;
+use App\Domain\CustomerApp\Identity\UnknownPhoneSms;
 use App\Http\Controllers\Controller;
 use Dedoc\Scramble\Attributes\Group;
 use Dedoc\Scramble\Attributes\Response as ApiDocResponse;
 use App\Models\Store;
-use App\Services\Auth\AccountLinkConflictException;
 use App\Services\Auth\AccountLinkingService;
 use App\Services\Auth\DeviceService;
 use App\Services\Auth\PhoneOtpService;
@@ -48,10 +54,16 @@ class PhoneLoginController extends Controller
         protected AuditLogger $audit,
     ) {}
 
+    /**
+     * `client: customer_mobile` (the customer app, while `customer_app.enabled` is on): a phone that holds no account
+     * yet is texted too, out of a budget of its own, and past that budget it is answered the same 200 without an SMS:
+     * the answer never says whether the phone holds an account. Without `client` nothing changes.
+     */
     public function sendCode(Request $request): JsonResponse
     {
         $request->validate([
             'phone' => 'required|string|regex:/^\+998\d{9}$/',
+            'client' => 'sometimes|string|in:customer_mobile',
         ]);
 
         // A customer app that signs new people up by phone (auth.phone_login.sms_to_unknown_phones): every phone gets
@@ -71,13 +83,22 @@ class PhoneLoginController extends Controller
             return $this->success(['code' => PhoneOtpService::exposeCode($sent['code'])], 'Tasdiqlash kodi yuborildi.');
         }
 
+        $app = $request->input('client') === 'customer_mobile' && CustomerAppServiceProvider::enabled();
+
         // Audit S3: no SMS to a phone that holds no account (anybody could make the platform text any +998 number,
         // on its budget). The answer must not tell who is registered. Wave X round 2 (R4): so the SMS goes to the
         // gateway after the response (its latency, limit or failure are not in the answer), and a used-up platform
-        // budget refuses both kinds of phone
-        $sent = $this->holdsAnAccount($request->phone)
-            ? $this->otp->sendAfterResponse($request->phone)
-            : $this->otp->answerWithoutSms();
+        // budget refuses both kinds of phone.
+        // Phase 9 (C0-S1): the customer app signs new people up, so there a phone without an account is texted the
+        // same way while the budget for such phones lasts (UnknownPhoneSms), and answered without an SMS past it;
+        // the store reviewers' phone is never texted
+        $withinShare = $app && app(UnknownPhoneSms::class)->countAddress($request);
+        $sent = match (true) {
+            $app && app(ReviewAccount::class)->appliesTo($request->phone) => $this->otp->answerWithoutSms(),
+            $this->holdsAnAccount($request->phone, $app) => $this->otp->sendAfterResponse($request->phone),
+            $app && app(UnknownPhoneSms::class)->take($withinShare) => $this->otp->sendAfterResponse($request->phone),
+            default => $this->otp->answerWithoutSms(),
+        };
 
         if ($sent['rate_limited']) {
             throw new ThrottleRequestsException('Too Many Attempts.', null, ['Retry-After' => 60]);
@@ -88,11 +109,15 @@ class PhoneLoginController extends Controller
 
     /**
      * Whether somebody proved $phone as theirs: a customer's verified phone, a staff login phone, or a platform
-     * account's (its holder gets the code and then the 403 that sends them to the control centre).
+     * account's (its holder gets the code and then the 403 that sends them to the control centre). A phone proved
+     * only by a Telegram contact (Phase 9, H1) signs in to the customer app alone: it counts for $app only.
      */
-    private function holdsAnAccount(string $phone): bool
+    private function holdsAnAccount(string $phone, bool $app = false): bool
     {
-        return User::where('phone', $phone)->whereNotNull('phone_verified_at')->exists();
+        return User::where('phone', $phone)->whereNotNull('phone_verified_at')
+            ->when(!$app, fn ($query) => $query->where(fn ($query) => $query->whereNull('phone_verified_via')->orWhere('phone_verified_via', '!=', User::PHONE_VIA_TELEGRAM)))
+            ->where('is_app_review', false)
+            ->exists();
     }
 
     /**
@@ -106,10 +131,18 @@ class PhoneLoginController extends Controller
      *
      * P4-25: a phone that only a superadmin / RIZQIM team account holds never signs in here, in either mode: 403
      * `platform_account` ("Boshqaruv markazidan kiring"). A customer or staff account with the same phone signs in as usual.
+     *
+     * Phase 9 (C0-S1): a customer signs in by phone only from the customer app: a `device` of type `customer_mobile`
+     * with its `uuid` (else 422 `device_required`), and only while the app is switched on (else 403
+     * `customer_app_off`; the code is not spent by either). The answer is the session (200), or 202
+     * `approval_required` / `existing_account` when an account already holds the phone and this install is new to it
+     * (the app goes on with POST /auth/phone/approval or /auth/phone/claim), or 409 `account_selection_required`
+     * with `accounts` of `ref` and `opened_month` (POST /auth/phone/select-account with `ref`).
      */
-    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{token: string, user: User, store: Store|null, sms_verification_required: bool, is_new_user: bool, token_expires_at?: string, refresh_token?: string, refresh_token_expires_at?: string, device?: array{uuid: string, type: string, name: string, platform: string|null, app_version: string|null, store_id: int|null, branch_id: int|null, user: array{id: int, name: string, role: string}|null, has_push_token: bool, last_seen_at: string|null, revoked_at: string|null, created_at: string|null}}}')]
-    #[ApiDocResponse(403, 'No store staff account holds this phone (account: staff), or only a superadmin / platform account does (reason: platform_account)', type: 'array{success: false, message: string, data: array{reason: string}}')]
-    #[ApiDocResponse(409, 'Several accounts: customers sharing the phone, or (account: staff) several staff accounts to pick from with POST /auth/phone/select-account', type: 'array{success: false, message: string, data: array{reason: string, selection_token?: string, selection_expires_in?: int, accounts?: list<array{user_id: int, name: string, role: string, role_label: string, store: array{id: int, name: string}, branch: array{id: int, name: string}|null}>}}')]
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{token: string, user: User, store: Store|null, sms_verification_required: bool, is_new_user: bool, token_expires_at?: string, refresh_token?: string, refresh_token_expires_at?: string, device?: array{uuid: string, type: string, name: string, platform: string|null, app_version: string|null, store_id: int|null, branch_id: int|null, user: array{id: int, name: string, role: string}|null, has_push_token: bool, last_seen_at: string|null, revoked_at: string|null, created_at: string|null}, deletion?: array{state: string, execute_after?: string, held_reason?: string}|null}}')]
+    #[ApiDocResponse(202, 'Customer app: the sign-in goes on (reason: approval_required with approval_token and match_code, or existing_account with claim_token and opened_month)', type: 'array{success: true, message: string, data: array{reason: string, approval_token?: string, match_code?: string, claim_token?: string, opened_month?: string, expires_in: int}}')]
+    #[ApiDocResponse(403, 'No store staff account holds this phone (account: staff), only a superadmin / platform account does (reason: platform_account), or the customer app is switched off (reason: customer_app_off)', type: 'array{success: false, message: string, data: array{reason: string}}')]
+    #[ApiDocResponse(409, 'Several accounts to pick from with POST /auth/phone/select-account: customer accounts (ref, opened_month) or, with account: staff, staff accounts', type: 'array{success: false, message: string, data: array{reason: string, selection_token?: string, selection_expires_in?: int, accounts?: list<array{ref?: string, opened_month?: string, user_id?: int, name?: string, role?: string, role_label?: string, store?: array{id: int, name: string}, branch?: array{id: int, name: string}|null}>}}')]
     public function verify(Request $request): JsonResponse
     {
         $staff = $request->input('account') === 'staff';
@@ -121,38 +154,78 @@ class PhoneLoginController extends Controller
             'account' => 'sometimes|string|in:customer,staff',
         ], $staff ? self::staffDeviceRules() : []));
 
+        if (!$staff) {
+            return $this->customerSignIn($request);
+        }
+
         if ($error = $this->otp->verify($request->phone, $request->code)) {
             // Round 2 (R4): one refusal for every reason while only phones that hold an account are sent a code
             // (a "wrong code" as opposed to "no code" would say the phone holds one)
             return $this->error(config('auth.phone_login.sms_to_unknown_phones') ? $error : PhoneOtpService::SIGN_IN_REFUSAL, [], 422);
         }
 
-        if ($staff) {
-            return $this->staffSignIn($request);
+        return $this->staffSignIn($request);
+    }
+
+    /**
+     * Phase 9 (C0-S1, PHASE9 plan 3.1): a customer signs in by phone from the customer app only. Refused in this
+     * order, the first two without spending the code: no customer app install (422 device_required), the app
+     * switched off (403 customer_app_off), a wrong code (422, one text for every reason), a platform account's phone
+     * (403). What follows a correct code is CustomerSignIn.
+     */
+    protected function customerSignIn(Request $request): JsonResponse
+    {
+        $device = DeviceInfo::fromInput($request->input('device'));
+        if ($device === null) {
+            throw new IdentityRefusal('device_required', 422);
         }
 
+        if (!CustomerAppServiceProvider::enabled()) {
+            return EnsureCustomerAppEnabled::refusal();
+        }
+
+        $phone = (string) $request->phone;
+        $signIn = app(CustomerSignIn::class);
+
         try {
-            ['user' => $user, 'created' => $created] = $this->linking->customerForVerifiedPhone($request->phone);
-        } catch (AccountLinkConflictException $e) {
-            return $this->error($e->getMessage(), ['reason' => 'phone_linked_to_several_accounts'], 409);
+            // The store reviewers' phone: its configured code and their own account, never anybody else's
+            $review = app(ReviewAccount::class);
+            if ($review->appliesTo($phone)) {
+                $account = $review->signIn($phone, (string) $request->code);
+
+                return $account
+                    ? $signIn->enterReview($account['user'], $phone, $device, $account['created'])
+                    : $this->error(PhoneOtpService::SIGN_IN_REFUSAL, [], 422);
+            }
+
+            if ($this->otp->verify($phone, (string) $request->code) !== null) {
+                return $this->error(PhoneOtpService::SIGN_IN_REFUSAL, [], 422);
+            }
+
+            return $signIn->signIn($phone, $device);
         } catch (PlatformAccountSignInException $e) {
             return $this->error($e->getMessage(), ['reason' => PlatformAccountSignInException::REASON], 403);
         }
-
-        [$payload] = $this->signIn($user, $request, $created);
-
-        return $this->success($payload, 'Authenticated successfully.');
     }
 
     /**
      * Finish a staff sign-in when the phone holds several staff accounts: the `selection_token` the verify call
      * answered with (single use, 5 minutes) and the chosen `user_id` from its `accounts`. A wrong, used or expired
      * token, or an account that was not offered, is 422 `selection_invalid` (sign in again with a new code).
+     *
+     * Phase 9 (C0-S1): the customer app sends `selection_token` and the chosen account's `ref` (no `user_id`, no
+     * `device`: the install is the one of the verify call) and is answered like POST /auth/phone/verify (200 or 202).
      */
-    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{token: string, user: User, store: Store|null, sms_verification_required: bool, is_new_user: bool, token_expires_at: string, refresh_token: string, refresh_token_expires_at: string, device: array{uuid: string, type: string, name: string, platform: string|null, app_version: string|null, store_id: int|null, branch_id: int|null, user: array{id: int, name: string, role: string}|null, has_push_token: bool, last_seen_at: string|null, revoked_at: string|null, created_at: string|null}}}')]
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{token: string, user: User, store: Store|null, sms_verification_required: bool, is_new_user: bool, token_expires_at: string, refresh_token: string, refresh_token_expires_at: string, device: array{uuid: string, type: string, name: string, platform: string|null, app_version: string|null, store_id: int|null, branch_id: int|null, user: array{id: int, name: string, role: string}|null, has_push_token: bool, last_seen_at: string|null, revoked_at: string|null, created_at: string|null}, deletion?: array{state: string, execute_after?: string, held_reason?: string}|null}}')]
+    #[ApiDocResponse(202, 'Customer app: the sign-in goes on, as after POST /auth/phone/verify (reason: approval_required with approval_token and match_code, or existing_account with claim_token and opened_month)', type: 'array{success: true, message: string, data: array{reason: string, approval_token?: string, match_code?: string, claim_token?: string, opened_month?: string, expires_in: int}}')]
+    #[ApiDocResponse(403, 'The chosen account is a superadmin / platform account (reason: platform_account), or the customer app is switched off (reason: customer_app_off)', type: 'array{success: false, message: string, data: array{reason: string}}')]
     #[ApiDocResponse(422, 'The selection token is unknown, expired or used, or the account was not offered', type: 'array{success: false, message: string, data: array{reason: string}}')]
     public function selectAccount(Request $request): JsonResponse
     {
+        if ($request->has('ref')) {
+            return $this->selectCustomerAccount($request);
+        }
+
         $request->validate(array_merge(DeviceRegistrationRules::rules(), [
             'selection_token' => 'required|string|max:100',
             'user_id' => 'required|integer|min:1',
@@ -168,6 +241,23 @@ class PhoneLoginController extends Controller
         }
 
         return $this->staffSignedIn($user, $request);
+    }
+
+    /**
+     * Phase 9 (C0-S1): the customer account chosen out of several by its `ref` (CustomerSignIn::select).
+     */
+    protected function selectCustomerAccount(Request $request): JsonResponse
+    {
+        $request->validate([
+            'selection_token' => 'required|string|max:100',
+            'ref' => 'required|string|max:64',
+        ]);
+
+        if (!CustomerAppServiceProvider::enabled()) {
+            return EnsureCustomerAppEnabled::refusal();
+        }
+
+        return app(CustomerSignIn::class)->select((string) $request->input('selection_token'), (string) $request->input('ref'));
     }
 
     protected function staffSignIn(Request $request): JsonResponse

@@ -1,0 +1,7 @@
+{
+  "success": false,
+  "message": "SMS yuborib bo'lmadi. Birozdan keyin qayta urinib ko'ring.",
+  "data": {
+    "reason": "sms_failed"
+  }
+}

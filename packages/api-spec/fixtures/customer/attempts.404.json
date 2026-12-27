@@ -1,0 +1,7 @@
+{
+  "success": false,
+  "message": "Topilmadi.",
+  "data": {
+    "reason": "not_found"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "success": false,
+  "message": "Avval hisob sizniki ekanini tasdiqlang.",
+  "data": {
+    "reason": "not_proved"
+  }
+}

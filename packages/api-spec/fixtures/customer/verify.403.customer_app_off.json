@@ -1,0 +1,7 @@
+{
+  "success": false,
+  "message": "Ilova orqali kirish hozircha yoqilmagan.",
+  "data": {
+    "reason": "customer_app_off"
+  }
+}

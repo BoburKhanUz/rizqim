@@ -105,7 +105,8 @@ class AccessServiceProvider extends ServiceProvider
 
             $tokenable = $accessToken->tokenable;
             // P4-31: nor a token of an account blocked in Mijozlar va yordam
-            if ($tokenable instanceof User && ($tokenable->isPlatformAccount() || $tokenable->platform_disabled_at !== null || $tokenable->blocked_at !== null)) {
+            // Phase 9 (C0-S3): nor a token of an erased account (one minted while the erasure ran)
+            if ($tokenable instanceof User && ($tokenable->isPlatformAccount() || $tokenable->platform_disabled_at !== null || $tokenable->blocked_at !== null || $tokenable->getAttribute('erased_at') !== null)) {
                 return false;
             }
 

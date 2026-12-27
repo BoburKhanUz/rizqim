@@ -1,0 +1,10 @@
+{
+  "success": true,
+  "message": "Telegram orqali tasdiqlang.",
+  "data": {
+    "reason": "approval_required",
+    "approval_token": "<approval-token>",
+    "match_code": "47",
+    "expires_in": 600
+  }
+}

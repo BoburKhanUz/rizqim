@@ -217,7 +217,10 @@ class StaffLoginPhoneSecurityTest extends TestCase
         $this->assertNull($exCourier->phone_verified_via);
 
         // The real holder of the number signs in to the customer app: a new account of their own
-        $data = $this->withBearer(null)->postJson('/api/v1/auth/phone/verify', ['phone' => '+998907770003', 'code' => $this->sendCode('+998907770003')])
+        // (Phase 9, C0-S1: the customer sign-in is the customer app's: the setting on, the install's device)
+        config(['customer_app.enabled' => true]);
+        $device = ['type' => 'customer_mobile', 'uuid' => '0190a3b0-0000-7000-8000-00000000aa03', 'name' => 'Pixel 8', 'platform' => 'android'];
+        $data = $this->withBearer(null)->postJson('/api/v1/auth/phone/verify', ['phone' => '+998907770003', 'code' => $this->sendCode('+998907770003'), 'device' => $device])
             ->assertOk()->json('data');
         $this->assertNotSame($exCourier->id, $data['user']['id']);
         $this->assertTrue($data['is_new_user']);
@@ -225,7 +228,7 @@ class StaffLoginPhoneSecurityTest extends TestCase
         // Whatever path changed the role, a vouched phone does not count for customers
         $legacy = $this->makeCustomer(0, ['phone' => '+998907770004']);
         $legacy->forceFill(['phone_verified_at' => now(), 'phone_verified_via' => User::PHONE_VIA_VOUCHED])->save();
-        $data = $this->withBearer(null)->postJson('/api/v1/auth/phone/verify', ['phone' => '+998907770004', 'code' => $this->sendCode('+998907770004')])
+        $data = $this->withBearer(null)->postJson('/api/v1/auth/phone/verify', ['phone' => '+998907770004', 'code' => $this->sendCode('+998907770004'), 'device' => $device])
             ->assertOk()->json('data');
         $this->assertNotSame($legacy->id, $data['user']['id']);
     }

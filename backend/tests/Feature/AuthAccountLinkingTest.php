@@ -47,12 +47,32 @@ class AuthAccountLinkingTest extends TestCase
         $this->travel(61)->seconds();
     }
 
+    /**
+     * Phase 9 (C0-S1): a customer signs in by phone only from the customer app: the setting on and the install's
+     * device in the request (tests/Feature/Auth/CustomerApp covers the steps).
+     */
     private function phoneLogin(string $phone = self::PHONE)
     {
+        config(['customer_app.enabled' => true]);
         $this->nextMinute();
-        $this->withBearer(null)->postJson('/api/v1/auth/phone/send-code', ['phone' => $phone])->assertOk();
+        $this->withBearer(null)->postJson('/api/v1/auth/phone/send-code', ['phone' => $phone, 'client' => 'customer_mobile'])->assertOk();
 
-        return $this->withBearer(null)->postJson('/api/v1/auth/phone/verify', ['phone' => $phone, 'code' => end($this->codes)]);
+        return $this->withBearer(null)->postJson('/api/v1/auth/phone/verify', [
+            'phone' => $phone,
+            'code' => end($this->codes),
+            'device' => ['type' => 'customer_mobile', 'uuid' => '0190a3b0-0000-7000-8000-00000000aa01', 'name' => 'Pixel 8', 'platform' => 'android'],
+        ]);
+    }
+
+    /**
+     * The account of somebody who signed in by phone and has no Telegram (what the customer app opens).
+     */
+    private function mobileAccount(string $phone = self::PHONE): User
+    {
+        $user = User::create(['name' => 'Mijoz', 'role' => UserRole::CUSTOMER]);
+        $user->forceFill(['phone' => $phone, 'phone_verified_at' => now(), 'phone_verified_via' => User::PHONE_VIA_SMS])->save();
+
+        return $user;
     }
 
     private function verifyInMiniApp(User $user, string $phone = self::PHONE)
@@ -74,7 +94,7 @@ class AuthAccountLinkingTest extends TestCase
 
         $this->assertTrue($data['is_new_user']);
         $this->assertNotEmpty($data['token']);
-        $this->assertArrayNotHasKey('refresh_token', $data);
+        $this->assertNotEmpty($data['refresh_token'], 'the app session is bound to the install');
         $user = User::sole();
         $this->assertSame(UserRole::CUSTOMER, $user->role);
         $this->assertNotNull($user->phone_verified_at);
@@ -93,17 +113,20 @@ class AuthAccountLinkingTest extends TestCase
         $this->assertSame(0, User::count());
     }
 
-    public function test_the_mobile_app_signs_into_the_telegram_account_that_verified_the_phone(): void
+    public function test_the_mobile_app_finds_the_telegram_account_that_verified_the_phone_and_asks_its_telegram(): void
     {
         $telegram = $this->telegramCustomer('8800001');
         $this->verifyInMiniApp($telegram)->assertOk();
         $this->assertNotNull($telegram->fresh()->phone_verified_at);
 
-        $data = $this->phoneLogin()->assertOk()->json('data');
+        // Phase 9 (B2): an SMS code alone no longer opens a Telegram account on a new install: no session, nothing
+        // about the account, and no second account
+        $response = $this->phoneLogin()->assertStatus(202)->assertJsonPath('data.reason', 'approval_required');
 
-        $this->assertSame($telegram->id, $data['user']['id']);
-        $this->assertFalse($data['is_new_user']);
+        $this->assertArrayNotHasKey('user', $response->json('data'));
+        $this->assertArrayNotHasKey('token', $response->json('data'));
         $this->assertSame(1, User::count());
+        $this->assertSame(0, \Laravel\Sanctum\PersonalAccessToken::count());
     }
 
     public function test_a_phone_typed_into_a_profile_without_a_code_is_never_linked(): void
@@ -137,10 +160,12 @@ class AuthAccountLinkingTest extends TestCase
         }
         $before = User::orderBy('id')->get()->map->only(['id', 'telegram_id', 'phone'])->all();
 
+        // Phase 9 (H2e): the app is given the choice (by the month each was opened), not a dead end
         $this->phoneLogin()
             ->assertStatus(409)
             ->assertJsonPath('success', false)
-            ->assertJsonPath('data.reason', 'phone_linked_to_several_accounts');
+            ->assertJsonPath('data.reason', 'account_selection_required')
+            ->assertJsonCount(2, 'data.accounts');
 
         $this->assertSame($before, User::orderBy('id')->get()->map->only(['id', 'telegram_id', 'phone'])->all());
         $this->assertSame(0, \Laravel\Sanctum\PersonalAccessToken::count());
@@ -148,7 +173,9 @@ class AuthAccountLinkingTest extends TestCase
 
     public function test_a_fresh_telegram_account_is_linked_into_the_mobile_account_holding_the_phone(): void
     {
-        $mobile = $this->phoneLogin()->assertOk()->json('data.user');
+        // With the customer app off (as today): the Mini App verification links the two. With it on nothing is merged:
+        // tests/Feature/Auth/CustomerApp/PhoneChangeTest.php (point 23)
+        $mobile = $this->mobileAccount()->only(['id']);
         $telegram = $this->telegramCustomer('8800006');
         $miniAppToken = $telegram->createToken('mobile-api')->plainTextToken;
 
@@ -165,9 +192,27 @@ class AuthAccountLinkingTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'account.linked', 'model_id' => $mobile['id']]);
     }
 
+    /**
+     * Phase 9 (H1): a contact shared in the bot proves the phone of the Telegram account that shared it. When that
+     * Telegram id moves to another account the emptied row proves nothing: left there, the customer app would offer
+     * it beside the real account once it is switched on.
+     */
+    public function test_the_contact_proof_goes_with_the_telegram_id_that_gave_it(): void
+    {
+        $telegram = $this->telegramCustomer('8800011');
+        $telegram->forceFill(['phone' => self::PHONE, 'phone_verified_at' => now(), 'phone_verified_via' => User::PHONE_VIA_TELEGRAM])->save();
+        $mobile = $this->mobileAccount();
+
+        $this->verifyInMiniApp($telegram)->assertOk()->assertJsonPath('account_linked', true)->assertJsonPath('user.id', $mobile->id);
+
+        $emptied = $telegram->fresh();
+        $this->assertSame([null, self::PHONE, null, null], [$emptied->telegram_id, $emptied->phone, $emptied->phone_verified_at, $emptied->phone_verified_via]);
+        $this->assertSame([$mobile->id], app(\App\Services\Auth\AccountLinkingService::class)->candidates(self::PHONE)->modelKeys());
+    }
+
     public function test_a_telegram_account_with_data_is_never_merged(): void
     {
-        $mobile = $this->phoneLogin()->assertOk()->json('data.user');
+        $mobile = $this->mobileAccount()->only(['id']);
         $telegram = $this->telegramCustomer('8800007');
         Address::create(['user_id' => $telegram->id, 'title' => 'Uy', 'address' => 'Chilonzor 1', 'latitude' => 41.3, 'longitude' => 69.2]);
 

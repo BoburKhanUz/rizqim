@@ -225,6 +225,11 @@ class TenantRlsInventoryTest extends TestCase
         $expected = [
             // TenantRls::asApp(): a statement that must reach another store's or a platform row
             'asApp' => [
+                // Phase 9 (account deletion): a customer has rows at every store, and the daily job and the customer's
+                // own request must see them all whoever calls
+                'app/Domain/Account/Deletion/AccountDeletion.php' => 3, // "has this customer an unfinished order", "an order that owes them money", "an undecided refund request", at any store
+                'app/Domain/Account/Deletion/AccountEraser.php' => 4, // the erasure (two passes) clears the customer's rows at every store; "did this row ever work at a store" (indexed, unindexed)
+                'app/Domain/Account/Deletion/ErasedAccountMarkers.php' => 3, // the customer's no-show pickups and promo uses at every store; clear-marker reads the account's keshbek movements at every store
                 // T3 Q5: a row of the availability journal, for the store whose own row was just saved; it must never
                 // fail the save it records (a debt lock inside a sale's ledger booking, an admin action)
                 'app/Domain/Stores/AvailabilityJournal.php' => 1,

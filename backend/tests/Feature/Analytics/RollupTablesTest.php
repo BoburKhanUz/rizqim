@@ -40,6 +40,17 @@ class RollupTablesTest extends TestCase
         'keshbek_daily_snapshots' => ['2026_12_24_100070_create_keshbek_daily_snapshots_table', false],
     ];
 
+    /**
+     * Migrations that changed a table of the list after it was created, oldest first: rolled back before the table's
+     * own migration and run again after it.
+     *
+     * @var array<string, list<string>>
+     */
+    private const LATER = [
+        // Phase 9 (account deletion): the day's keshbek that left the balances with erased accounts
+        'keshbek_daily_snapshots' => ['2027_01_09_100330_account_deletion_add_erased_to_keshbek_daily_snapshots'],
+    ];
+
     /** @return array<string, string> index name => its definition, without the "CREATE ... USING btree" head */
     private function indexes(string $table): array
     {
@@ -163,13 +174,23 @@ class RollupTablesTest extends TestCase
         foreach (self::TABLES as $table => [$file]) {
             $migration = require database_path("migrations/{$file}.php");
             $before = [$this->columns($table), $this->indexes($table), $this->security($table)];
+            $later = array_map(fn (string $name) => require database_path("migrations/{$name}.php"), self::LATER[$table] ?? []);
 
+            foreach (array_reverse($later) as $change) {
+                $change->down();
+                $this->assertNotSame($before[0], $this->columns($table), "{$table}: a later migration's change is taken back");
+                $change->down(); // nothing left to take back: no error
+            }
             $migration->down();
             $this->assertFalse(Schema::hasTable($table), "{$table} is dropped");
             $migration->down(); // nothing left to drop: no error
 
             $migration->up();
             $migration->up(); // and again: the table is there, nothing to do
+            foreach ($later as $change) {
+                $change->up();
+                $change->up(); // and again: nothing to do
+            }
             $this->assertSame($before, [$this->columns($table), $this->indexes($table), $this->security($table)], "{$table} is back as it was");
         }
     }

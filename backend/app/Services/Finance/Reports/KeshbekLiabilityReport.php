@@ -36,6 +36,8 @@ use Illuminate\Support\Facades\DB;
  *   unknown — and only plain decimals as amounts; a part whose amount is unreadable is not counted). Every rejected
  *   payload value is counted in `unrecorded.invalid_payload_values`, shown beside the difference; no value can fail
  *   the report.
+ * - erased (Phase 9, account deletion): what left the balances with erased accounts and has no counterpart
+ *   (ERASED_REASONS): forfeited keshbek minus debts written off, by the record's created_at; a movement (− erased);
  * - transferred (owner decision A): balances moved from one users row to another (keshbek_transfers, by created_at;
  *   a debt moved is negative): an unclaimed invite row's balance handed to the account that accepted the invite
  *   (User::mergeInviteInto). The same amount leaves one row and reaches another, so it nets to zero platform-wide and
@@ -72,6 +74,15 @@ use Illuminate\Support\Facades\DB;
  */
 class KeshbekLiabilityReport
 {
+    /**
+     * Phase 9 (account deletion, App\Domain\Account\Deletion): keshbek_transfers.reason of a record that has no
+     * counterpart — the balance left the ledger. `forfeit`: an erased account's unused keshbek (amount positive: the
+     * balances fell by it). `debt_written_off`: a debt nobody will pay back, set to zero (amount negative: the
+     * balances rose). Their sum is the movement `erased`, subtracted in net(). Literals on purpose: the report reads
+     * the table by them and needs neither that domain's provider nor its tables.
+     */
+    public const ERASED_REASONS = ['forfeit', 'debt_written_off'];
+
     /**
      * The keshbek rows of store_transactions, as SQL: the platform's referral bonuses and their clawbacks, and the
      * legacy store-paid bonuses. Literals, not bindings, and word for word the predicate of the partial index
@@ -110,7 +121,7 @@ class KeshbekLiabilityReport
      * tenant-bound, so nothing runs between BEGIN and it (RevisionPostgresConnection takes the tenant role only for a
      * bound store; a SET LOCAL ROLE takes no snapshot, so even then it would still be first).
      *
-     * @return array{period: string, timezone: string, as_of: string, issued: array{count: int, amount: Money}, clawed_back: array{count: int, amount: Money}, legacy_store_paid: array{count: int, amount: Money}, spent: array{count: int, amount: Money}, returned: array{count: int, amount: Money}, transferred: array{count: int, amount: Money}, outstanding: array{positive: Money, negative: Money, net: Money, holders: int, debtors: int}, reconciliation: array{opening: Money, movement: Money, closing: Money, after_period: Money, expected_now: Money, live: Money, difference: Money}, unrecorded: array{keshbek_orders_without_payment: int, invalid_payload_values: int}, paid_to_stores: array{count: int, amount: Money}, reversed: array{count: int, amount: Money}}
+     * @return array{period: string, timezone: string, as_of: string, issued: array{count: int, amount: Money}, clawed_back: array{count: int, amount: Money}, legacy_store_paid: array{count: int, amount: Money}, spent: array{count: int, amount: Money}, returned: array{count: int, amount: Money}, transferred: array{count: int, amount: Money}, erased: array{count: int, amount: Money}, outstanding: array{positive: Money, negative: Money, net: Money, holders: int, debtors: int}, reconciliation: array{opening: Money, movement: Money, closing: Money, after_period: Money, expected_now: Money, live: Money, difference: Money}, unrecorded: array{keshbek_orders_without_payment: int, invalid_payload_values: int}, paid_to_stores: array{count: int, amount: Money}, reversed: array{count: int, amount: Money}}
      */
     public function build(string $period): array
     {
@@ -124,17 +135,17 @@ class KeshbekLiabilityReport
     }
 
     /**
-     * @return array{period: string, timezone: string, as_of: string, issued: array{count: int, amount: Money}, clawed_back: array{count: int, amount: Money}, legacy_store_paid: array{count: int, amount: Money}, spent: array{count: int, amount: Money}, returned: array{count: int, amount: Money}, transferred: array{count: int, amount: Money}, outstanding: array{positive: Money, negative: Money, net: Money, holders: int, debtors: int}, reconciliation: array{opening: Money, movement: Money, closing: Money, after_period: Money, expected_now: Money, live: Money, difference: Money}, unrecorded: array{keshbek_orders_without_payment: int, invalid_payload_values: int}, paid_to_stores: array{count: int, amount: Money}, reversed: array{count: int, amount: Money}}
+     * @return array{period: string, timezone: string, as_of: string, issued: array{count: int, amount: Money}, clawed_back: array{count: int, amount: Money}, legacy_store_paid: array{count: int, amount: Money}, spent: array{count: int, amount: Money}, returned: array{count: int, amount: Money}, transferred: array{count: int, amount: Money}, erased: array{count: int, amount: Money}, outstanding: array{positive: Money, negative: Money, net: Money, holders: int, debtors: int}, reconciliation: array{opening: Money, movement: Money, closing: Money, after_period: Money, expected_now: Money, live: Money, difference: Money}, unrecorded: array{keshbek_orders_without_payment: int, invalid_payload_values: int}, paid_to_stores: array{count: int, amount: Money}, reversed: array{count: int, amount: Money}}
      */
     private function read(string $period): array
     {
         [$start, $end] = MonthlyRevenueReport::monthBounds($period);
 
         $sources = $this->movements($start, $end);
-        [$issued, $clawed, $legacy, $spent, $returned, $transferred] = [$sources['issued'], $sources['clawed_back'], $sources['legacy_store_paid'], $sources['spent'], $sources['returned'], $sources['transferred']];
+        [$issued, $clawed, $legacy, $spent, $returned, $transferred, $erased] = [$sources['issued'], $sources['clawed_back'], $sources['legacy_store_paid'], $sources['spent'], $sources['returned'], $sources['transferred'], $sources['erased']];
 
-        // + issued − clawed_back + legacy − spent + returned, per bucket
-        $net = fn (string $bucket): Money => self::net($issued[$bucket], $clawed[$bucket], $legacy[$bucket], $spent[$bucket], $returned[$bucket]);
+        // + issued − clawed_back + legacy − spent + returned − erased, per bucket
+        $net = fn (string $bucket): Money => self::net($issued[$bucket], $clawed[$bucket], $legacy[$bucket], $spent[$bucket], $returned[$bucket], $erased[$bucket]);
         $opening = $net('before');
         $movement = $net('within');
         $closing = $opening->plus($movement);
@@ -170,6 +181,7 @@ class KeshbekLiabilityReport
             'spent' => $month($spent),
             'returned' => $month($returned),
             'transferred' => $month($transferred),
+            'erased' => $month($erased),
             'outstanding' => [
                 'positive' => $positive,
                 'negative' => $negative,
@@ -200,7 +212,7 @@ class KeshbekLiabilityReport
      * bounds are timestamps in the app's time zone, as MonthlyRevenueReport::monthBounds gives them. The month report
      * and the daily series' anchor (KeshbekDailySeries) both read this, inside the caller's snapshot.
      *
-     * @return array{issued: array{before: Money, within: Money, count: int, after: Money}, clawed_back: array{before: Money, within: Money, count: int, after: Money}, legacy_store_paid: array{before: Money, within: Money, count: int, after: Money}, spent: array{before: Money, within: Money, count: int, after: Money}, returned: array{before: Money, within: Money, count: int, after: Money}, transferred: array{before: Money, within: Money, count: int, after: Money}, invalid_payload_values: int}
+     * @return array{issued: array{before: Money, within: Money, count: int, after: Money}, clawed_back: array{before: Money, within: Money, count: int, after: Money}, legacy_store_paid: array{before: Money, within: Money, count: int, after: Money}, spent: array{before: Money, within: Money, count: int, after: Money}, returned: array{before: Money, within: Money, count: int, after: Money}, transferred: array{before: Money, within: Money, count: int, after: Money}, erased: array{before: Money, within: Money, count: int, after: Money}, invalid_payload_values: int}
      */
     public function movements(string $start, string $end): array
     {
@@ -227,9 +239,12 @@ class KeshbekLiabilityReport
         $requestParts = $requests->read($partRow, 'parts');
 
         // Owner decision A: balances moved between users rows (KeshbekTransfer), by created_at. Each moves the same
-        // amount off one row and onto another: no part of the movement (net 0 platform-wide), shown apart
+        // amount off one row and onto another: no part of the movement (net 0 platform-wide), shown apart.
+        // Phase 9 (account deletion): the records without a counterpart are a movement of their own, `erased`
         $transfers = new KeshbekBuckets($start, $end);
-        $transfers->add('transferred', 'created_at', 'amount');
+        $transfers->add('transferred', 'created_at', self::transferSql(false));
+        $transfers->add('erased', 'created_at', self::transferSql(true));
+        $transferRow = $transfers->select(DB::table('keshbek_transfers'))->first();
 
         return [
             'issued' => $ledger->read($ledgerRow, 'issued'),
@@ -242,7 +257,8 @@ class KeshbekLiabilityReport
                 'count' => $requestParts['count'] + $cancellations['count'],
                 'after' => $requestParts['after']->plus($cancellations['after']),
             ],
-            'transferred' => $transfers->read($transfers->select(DB::table('keshbek_transfers'))->first(), 'transferred'),
+            'transferred' => $transfers->read($transferRow, 'transferred'),
+            'erased' => $transfers->read($transferRow, 'erased'),
             'invalid_payload_values' => (int) ($paymentRow->invalid ?? 0) + (int) ($partRow->invalid ?? 0),
         ];
     }
@@ -250,9 +266,10 @@ class KeshbekLiabilityReport
     /**
      * The same movements by Asia/Tashkent day (timezoneName): the days of [$start, $end) — either bound may be null —
      * that have one, each source from the very rows and SQL of movements() (the queries and expressions are shared),
-     * so the days of a month add up to that month's report. Transfers are no movement (net 0) and are left out.
+     * so the days of a month add up to that month's report. Transfers are no movement (net 0) and are left out; what
+     * left with erased accounts (`erased`) is one.
      *
-     * @return array<string, array{issued: Money, clawed_back: Money, legacy_store_paid: Money, redeemed: Money, returned: Money}> by day (Y-m-d), ascending
+     * @return array<string, array{issued: Money, clawed_back: Money, legacy_store_paid: Money, redeemed: Money, returned: Money, erased: Money}> by day (Y-m-d), ascending
      */
     public function dailyMovements(?string $start, ?string $end): array
     {
@@ -263,6 +280,7 @@ class KeshbekLiabilityReport
             $read(self::keshbekPayments(), $sql['spent_at'], ['spent' => 'p.amount']),
             $read(self::keshbekPayments(), $sql['give_back_at'], ['cancelled' => $sql['give_back']]),
             $read(self::keshbekPaymentParts(), $sql['part_at'], ['parts' => $sql['part']]),
+            $read(DB::table('keshbek_transfers')->whereIn('reason', self::ERASED_REASONS), 'created_at', ['erased' => 'amount']),
         ];
 
         $days = [];
@@ -281,13 +299,31 @@ class KeshbekLiabilityReport
             'legacy_store_paid' => $sums['legacy'] ?? $zero,
             'redeemed' => $sums['spent'] ?? $zero,
             'returned' => ($sums['cancelled'] ?? $zero)->plus($sums['parts'] ?? $zero),
+            'erased' => $sums['erased'] ?? $zero,
         ], $days);
     }
 
-    /** What the movements do to the customers' balances: + issued − clawed_back + legacy_store_paid − spent + returned. */
-    public static function net(Money $issued, Money $clawedBack, Money $legacyStorePaid, Money $spent, Money $returned): Money
+    /**
+     * What the movements do to the customers' balances: + issued − clawed_back + legacy_store_paid − spent + returned
+     * − erased.
+     */
+    public static function net(Money $issued, Money $clawedBack, Money $legacyStorePaid, Money $spent, Money $returned, Money $erased): Money
     {
-        return $issued->minus($clawedBack)->plus($legacyStorePaid)->minus($spent)->plus($returned);
+        return $issued->minus($clawedBack)->plus($legacyStorePaid)->minus($spent)->plus($returned)->minus($erased);
+    }
+
+    /**
+     * The amount of a keshbek_transfers row when it is ($erased) or is not one of ERASED_REASONS, else NULL (not
+     * summed, not counted). By `reason`, never by "no receiver": to_user_id is ON DELETE SET NULL, so an ordinary
+     * transfer whose receiver row was deleted later has none either.
+     */
+    private static function transferSql(bool $erased): string
+    {
+        $reasons = "'" . implode("', '", self::ERASED_REASONS) . "'";
+
+        return $erased
+            ? "CASE WHEN reason IN ({$reasons}) THEN amount END"
+            : "CASE WHEN reason IN ({$reasons}) THEN NULL ELSE amount END";
     }
 
     /**

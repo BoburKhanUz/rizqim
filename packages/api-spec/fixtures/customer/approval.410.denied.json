@@ -1,0 +1,7 @@
+{
+  "success": false,
+  "message": "Kirish rad etildi.",
+  "data": {
+    "reason": "approval_denied"
+  }
+}

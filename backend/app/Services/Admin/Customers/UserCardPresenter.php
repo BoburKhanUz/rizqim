@@ -14,6 +14,7 @@ use App\Models\Order;
 use App\Models\OrderRefundRequest;
 use App\Models\RefreshToken;
 use App\Models\User;
+use App\Services\Auth\StaffPhoneLoginService;
 use App\Services\Admin\AdminPermissionService;
 use App\Services\Admin\AdminPii;
 use App\Services\Auth\TokenService;
@@ -90,7 +91,8 @@ class UserCardPresenter
             'role' => $user->role->value,
             'role_label' => $user->role->labelUz(),
             'phone' => $this->pii->phone($member, $user->phone, 'user', (int) $user->id),
-            'phone_verified' => $user->phone_verified_at !== null,
+            // The card says "SMS bilan tasdiqlangan": a contact shared in the bot is a proof of the app's sign-in only
+            'phone_verified' => $user->phone_verified_at !== null && $user->phone_verified_via !== User::PHONE_VIA_TELEGRAM,
             'telegram' => [
                 'linked' => $user->hasTelegram(),
                 'username' => $user->hasTelegram() && filled($user->telegram_username) ? (string) $user->telegram_username : null,
@@ -406,8 +408,9 @@ class UserCardPresenter
             'branch' => $user->branch ? ['id' => (int) $user->branch->id, 'name' => (string) $user->branch->name] : null,
             'role' => $user->role->value,
             'role_label' => $user->role->labelUz(),
-            'login_phone' => $user->phone_verified_at !== null,
-            'login_phone_proof' => $user->phone_verified_at !== null ? ($user->phone_verified_via ?? User::PHONE_VIA_SMS) : null,
+            // (Phase 9: a Telegram contact, the customer app's proof, is not a login phone)
+            'login_phone' => StaffPhoneLoginService::loginPhone($user) !== null,
+            'login_phone_proof' => StaffPhoneLoginService::loginPhone($user) !== null ? ($user->phone_verified_via ?? User::PHONE_VIA_SMS) : null,
             'pin_set' => $user->hasPin(),
         ];
     }

@@ -258,6 +258,8 @@ class PlatformTeamService
     {
         $this->sessions->revokeAll($member);
         $this->tokens->revokeAllForUser($member);
+        // Phase 9 (C0-S1): sessions ended on purpose leave no known install of the customer app
+        app(\App\Domain\CustomerApp\Identity\KnownDevices::class)->forgetAll($member);
     }
 
     /**

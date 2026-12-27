@@ -1,0 +1,7 @@
+{
+  "success": false,
+  "message": "Tanlov muddati tugagan yoki noto'g'ri. Iltimos, qaytadan kiring.",
+  "data": {
+    "reason": "selection_invalid"
+  }
+}

@@ -35,6 +35,7 @@ use SensitiveParameter;
  * @property array<int, string>|null $app_authentication_recovery_codes bcrypt hashes (encrypted:array cast)
  * @property \Illuminate\Support\Carbon|null $blocked_at P4-31: blocked from Mijozlar va yordam (no sign-in, no token works)
  * @property string|null $blocked_reason
+ * @property bool $is_app_review Phase 9 (C0-S1): the store reviewers' account of the customer app
  * @property int|null $blocked_by
  */
 class User extends Authenticatable
@@ -43,6 +44,9 @@ class User extends Authenticatable
     // super admin wrote it as a staff login phone (StaffPhoneLoginService::vouch)
     public const PHONE_VIA_SMS = 'sms';
     public const PHONE_VIA_VOUCHED = 'vouched';
+    // Phase 9 (C0-S1, plan 3.1 H1): the holder of the Telegram account shared their own contact in the bot. It proves
+    // this row only, and is what the customer app's sign-in may find next to `sms`
+    public const PHONE_VIA_TELEGRAM = 'telegram';
 
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable, \App\Traits\HasPublicUuid, Auditable;
@@ -100,6 +104,12 @@ class User extends Authenticatable
         'blocked_at',
         'blocked_reason',
         'blocked_by',
+        // Phase 9 (C0-S1): the store reviewers' account (App\Domain\CustomerApp\Identity\ReviewAccount sets it)
+        'is_app_review',
+        // Phase 9 (C0-S3): account deletion's marks on the row. The clients read the `deletion` field of the sign-in
+        // answers and GET /user (and GET /me/deletion), never these columns
+        'deletion_requested_at',
+        'erased_at',
     ];
 
     /**
@@ -132,6 +142,8 @@ class User extends Authenticatable
             'app_authentication_recovery_codes' => 'encrypted:array',
             // P4-31: never mass assignable, App\Services\Admin\Customers\UserBlocking sets it
             'blocked_at' => 'datetime',
+            // Phase 9 (C0-S1): never mass assignable
+            'is_app_review' => 'boolean',
         ];
     }
 
@@ -185,6 +197,15 @@ class User extends Authenticatable
             if ($roles !== null) {
                 $user->setAttribute('platform_roles', $roles !== [] ? array_map(fn (\App\Enums\PlatformRole $role) => $role->value, $roles) : null);
                 $user->platform_role = $roles[0] ?? null;
+            }
+
+            // Phase 9 (C0-S1, H1): a Telegram contact proves a customer row only, to the customer app, which asks the
+            // row's Telegram before it lets anybody in. On a staff or platform row it would be a login phone: whoever
+            // holds the number now (a resold SIM) would sign in to that account with an SMS code
+            // (after the role is derived from the platform roles above: a row made a team member has role platform)
+            if ($user->isDirty('role') && $user->role !== \App\Enums\UserRole::CUSTOMER
+                && $user->phone_verified_via === self::PHONE_VIA_TELEGRAM) {
+                $user->phone_verified_at = null;
             }
 
             // How it was verified goes with the verification; one set without saying how came from an SMS code
@@ -304,6 +325,8 @@ class User extends Authenticatable
                 'telegram_invite_token' => null, 'pin_hash' => null, 'pin_set_at' => null,
             ])->save();
             app(\App\Services\Auth\TokenService::class)->revokeAllForUser($this);
+            // Phase 9 (C0-S1): sessions ended on purpose leave no known install of the customer app
+            app(\App\Domain\CustomerApp\Identity\KnownDevices::class)->forgetAll($this);
         });
     }
 

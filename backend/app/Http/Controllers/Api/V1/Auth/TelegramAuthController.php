@@ -33,7 +33,7 @@ class TelegramAuthController extends Controller
 
     #[ApiDocResponse(403, 'Superadmin yoki RIZQIM jamoasi hisobi: Telegram orqali kirish yopiq (`reason: platform_account`), yoki bu bot orqali kirib bo\'lmaydi', type: 'array{success: false, message: string, data: array{reason?: string}}')]
     #[ApiDocResponse(409, 'Xodim taklifi (`invite_…`) qabul qilinmadi, hech narsa o\'zgarmadi: bu Telegram hisobi boshqa do\'konda ega yoki xodim (`reason: invite_account_in_another_store`), yoki shu do\'konning egasi (`reason: invite_owner_account`)', type: 'array{success: false, message: string, data: array{reason: string}}')]
-    #[ApiDocResponse(200, description: '`device` yuborilganda `token` qisqa muddatli bo\'ladi va refresh maydonlari qo\'shiladi. `start`: ilova qaysi havola bilan ochilgani (Telegram imzolagan `start_param` bo\'yicha; so\'rov tanasidagi qiymat emas). `store_uuid` — restoran havolasi (`s_<uuid>`) yoki restoran kampaniyasi bo\'lsa, mijoz ilovasi shu restoran sahifasini ochadi; aks holda null.', type: 'array{success: true, message: string, data: array{token: string, user: User, store: Store|null, sms_verification_required: bool, start: array{kind: StartKind, store_uuid: string|null}, token_expires_at?: string, refresh_token?: string, refresh_token_expires_at?: string, device?: array{uuid: string, type: string, name: string, platform: string|null, app_version: string|null, store_id: int|null, branch_id: int|null, user: array{id: int, name: string, role: string}|null, has_push_token: bool, last_seen_at: string|null, revoked_at: string|null, created_at: string|null}}}')]
+    #[ApiDocResponse(200, description: '`device` yuborilganda `token` qisqa muddatli bo\'ladi va refresh maydonlari qo\'shiladi. `deletion` faqat hisobni o\'chirish so\'rovi kutayotgan hisobda keladi (`state`: `pending` + `execute_after`, yoki `held` + `held_reason`). `start`: ilova qaysi havola bilan ochilgani (Telegram imzolagan `start_param` bo\'yicha; so\'rov tanasidagi qiymat emas). `store_uuid` — restoran havolasi (`s_<uuid>`) yoki restoran kampaniyasi bo\'lsa, mijoz ilovasi shu restoran sahifasini ochadi; aks holda null.', type: 'array{success: true, message: string, data: array{token: string, user: User, store: Store|null, sms_verification_required: bool, start: array{kind: StartKind, store_uuid: string|null}, deletion?: array{state: string, execute_after?: string, held_reason?: string}, token_expires_at?: string, refresh_token?: string, refresh_token_expires_at?: string, device?: array{uuid: string, type: string, name: string, platform: string|null, app_version: string|null, store_id: int|null, branch_id: int|null, user: array{id: int, name: string, role: string}|null, has_push_token: bool, last_seen_at: string|null, revoked_at: string|null, created_at: string|null}}}')]
     /**
      * Telegram sign-in (Mini App)
      *
@@ -161,6 +161,21 @@ class TelegramAuthController extends Controller
             // T3 step 4: what the launch was (signed start_param only) and, for a store link, the store to open.
             // An ordinary sign-in reads nothing for it
             'start' => app(AttributionRecorder::class)->launch($user, $signedStart),
-        ], $deviceTokens?->toArray() ?? []), 'Authenticated successfully.');
+            // Phase 9 (plan 2.6): `deletion` {state, execute_after | held_reason}, ONLY for an account whose deletion is
+            // waiting; every other answer keeps the exact shape existing clients know (no key at all)
+        ], self::deletionOf($user), $deviceTokens?->toArray() ?? []), 'Authenticated successfully.');
+    }
+
+    /**
+     * The `deletion` key of an answer to an existing client (the Mini App's sign-in, GET /user): present only while
+     * the account's deletion is waiting. No query for an account that is not marked.
+     *
+     * @return array{deletion?: array{state: string, execute_after?: string, held_reason?: string}}
+     */
+    public static function deletionOf(\App\Models\User $user): array
+    {
+        $state = app(\App\Domain\Account\Deletion\AccountDeletion::class)->signInState($user);
+
+        return $state === null ? [] : ['deletion' => $state];
     }
 }

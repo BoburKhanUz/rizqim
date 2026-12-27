@@ -1,0 +1,9 @@
+{
+  "success": true,
+  "message": "",
+  "data": {
+    "state": "pending",
+    "execute_after": "2027-01-29T10:00:00Z",
+    "keshbek_at_stake": "15000.00"
+  }
+}

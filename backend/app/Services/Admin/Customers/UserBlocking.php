@@ -118,6 +118,10 @@ class UserBlocking
             ->where('name', '!=', AdminTokenGuard::NAME)
             ->delete();
 
+        // Phase 9 (C0-S1): and no install of the customer app is known to the account any more: the next sign-in
+        // from any of them is confirmed like a new one
+        app(\App\Domain\CustomerApp\Identity\KnownDevices::class)->forgetAll($user);
+
         // Signed out everywhere: no more pushes to its installs (P1-22)
         Device::query()->where('user_id', $user->id)->whereNotNull('push_token')->update(['push_token' => null]);
 

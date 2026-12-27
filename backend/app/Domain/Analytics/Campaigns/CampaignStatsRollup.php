@@ -202,7 +202,7 @@ final class CampaignStatsRollup
             ->whereNotNull('a.campaign_id')
             ->where('a.created_at', '>=', $from)->where('a.created_at', '<', $to)
             ->groupByRaw('1, 2')
-            ->selectRaw($day('a.created_at') . ' AS day, a.campaign_id AS campaign_id, 0 AS visits, COUNT(*) AS signups, COUNT(u.phone_verified_at) AS phone_verified, '
+            ->selectRaw($day('a.created_at') . ' AS day, a.campaign_id AS campaign_id, 0 AS visits, COUNT(*) AS signups, COUNT(u.phone_verified_at) FILTER (WHERE u.phone_verified_via IS DISTINCT FROM \'telegram\') AS phone_verified, '
                 . '0 AS first_orders, 0 AS orders, 0::numeric AS gmv, 0::numeric AS commission');
 
         // The window's delivered customer orders placed by a campaign's customers

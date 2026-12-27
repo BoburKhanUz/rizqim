@@ -134,6 +134,8 @@ class AdminMarketingReportTest extends TestCase
         $this->moveTo('2026-09-03 10:00');
         $a = $this->signedUp($ads, true);
         $b = $this->signedUp($ads);
+        // (Phase 9, review m2: a phone proved only by a Telegram contact is not a "verified phone" of the report)
+        $b->forceFill(['phone_verified_at' => now(), 'phone_verified_via' => User::PHONE_VIA_TELEGRAM])->save();
         $c = $this->signedUp($flyer);
         $this->moveTo('2026-09-05 12:00');
         $this->cashOrder($store, '200000.00', '20000.00', ['user_id' => $a->id]);

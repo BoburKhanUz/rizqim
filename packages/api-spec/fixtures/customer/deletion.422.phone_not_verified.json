@@ -1,0 +1,7 @@
+{
+  "success": false,
+  "message": "Hisobda tasdiqlangan telefon raqami yo'q: kod yuborilmaydi.",
+  "data": {
+    "reason": "phone_not_verified"
+  }
+}

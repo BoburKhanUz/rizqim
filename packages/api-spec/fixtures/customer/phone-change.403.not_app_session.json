@@ -1,0 +1,7 @@
+{
+  "success": false,
+  "message": "Bu amal faqat ilovada ishlaydi.",
+  "data": {
+    "reason": "not_app_session"
+  }
+}

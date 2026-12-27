@@ -101,11 +101,19 @@ class AuthenticateTelegramUserAction
         }
 
         if ($user) {
-            $user->update([
+            // Phase 9 (C0-S3): a sign-in that read the row before its erasure committed must not write the name back:
+            // the write names only a row that is not erased (an erased row has no telegram_id, so none is found later)
+            // Only when Telegram says something new: this runs on every opening of the Mini App, and a write of the row
+            // tells every open screen of the person's store to read again
+            $user->fill([
                 'name' => ($telegramUser['first_name'] ?? 'Mijoz') . (isset($telegramUser['last_name']) ? ' ' . $telegramUser['last_name'] : ''),
                 'telegram_username' => $telegramUser['username'] ?? null,
                 'telegram_photo_url' => $telegramUser['photo_url'] ?? null,
             ]);
+            if ($user->isDirty()) {
+                User::query()->whereKey($user->id)->whereNull('erased_at')->update($user->getDirty() + ['updated_at' => now()]);
+                $user->refresh();
+            }
         } else {
             $user = new User([
                 'telegram_id' => $telegramId,
@@ -125,6 +133,13 @@ class AuthenticateTelegramUserAction
             // analytics.attribution.enabled is off, and never fails the sign-in (its own savepoint, rescued).
             // (a store's own bot never gets here: it creates no account)
             app(AttributionRecorder::class)->forNewUser($user, $telegramId, $signedStart, AttributionSource::MINIAPP);
+        }
+
+        // Phase 9 (C0-S3): what an erased account of this Telegram id left behind (a debt, a cash ban, promo uses)
+        // comes back to the account that signs in with it; Telegram proved the id just now, no phone is proved here.
+        // Never on a store's own bot (its owner can sign any id). One indexed read; nothing while no marker key is set
+        if (!$botStore) {
+            app(\App\Domain\Account\Deletion\ErasedAccountMarkers::class)->applyTo($user, null, $telegramId);
         }
 
         return $user;

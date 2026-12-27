@@ -53,8 +53,11 @@ class PromoCodeService
             throw new InvalidPromoCodeException("Ushbu promo-koddan foydalanish limiti tugagan");
         }
 
+        // Phase 9 (C0-S3): plus the uses an erased account left to the account that came back by its phone or
+        // Telegram id (a "once per customer" code is not used again by deleting the account)
         if ($userId !== null && $promo->per_user_limit !== null
-            && $promo->redemptions()->where('user_id', $userId)->count() >= $promo->per_user_limit) {
+            && $promo->redemptions()->where('user_id', $userId)->count()
+                + app(\App\Domain\Account\Deletion\ErasedAccountMarkers::class)->promoUses($userId, (int) $promo->id) >= $promo->per_user_limit) {
             throw new InvalidPromoCodeException("Siz ushbu promo-koddan foydalanib bo'lgansiz");
         }
 

@@ -96,6 +96,8 @@ function movements(day: KeshbekDay): string {
     ['+', day.legacy_store_paid],
     ['−', day.redeemed],
     ['+', day.returned],
+    // What erased accounts took with them is subtracted; a negative one (debts written off) adds
+    ...(day.erased === undefined ? [] : [(day.erased.startsWith('-') ? ['+', day.erased.slice(1)] : ['−', day.erased]) as [string, string]]),
   ];
   const shown = parts.filter(([, amount]) => !isZero(amount)).map(([sign, amount]) => `${sign}${uzs(amount)}`);
   return shown.length > 0 ? shown.join(' ') : uzs('0.00');

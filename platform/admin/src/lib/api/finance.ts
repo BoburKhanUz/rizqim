@@ -257,6 +257,9 @@ export interface KeshbekReport {
   // Balances moved from one account to another (an invite row merged into the account that accepted it): net 0, not
   // part of the reconciliation's movement
   transferred: KeshbekMovement;
+  // Phase 9 (account deletion): what left the balances with erased accounts (forfeited keshbek less the debts written
+  // off; negative when the debts outweigh). A movement: − erased. Optional: an older backend does not send it.
+  erased?: KeshbekMovement;
   outstanding: { positive: string; negative: string; net: string; holders: number; debtors: number };
   reconciliation: { opening: string; movement: string; closing: string; after_period: string; expected_now: string; live: string; difference: string };
   // invalid_payload_values: payload values of keshbek payments the report could not read (an amount that is not a plain
@@ -279,6 +282,8 @@ export interface KeshbekDay {
   legacy_store_paid: string;
   redeemed: string;
   returned: string;
+  // Phase 9: the day's share of the month report's `erased` (a movement: − erased). Optional: an older backend
+  erased?: string;
   unexplained: string | null;
   backfilled: boolean;
 }

@@ -1,0 +1,8 @@
+{
+  "success": false,
+  "message": "Hisob o'chirilishi kutilmoqda. Davom etish uchun o'chirishni bekor qiling.",
+  "data": {
+    "reason": "deletion_pending",
+    "held_reason": "refund_due"
+  }
+}

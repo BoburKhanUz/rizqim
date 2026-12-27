@@ -1,0 +1,1713 @@
+{
+    "miniapp.new": {
+        "status": 200,
+        "body": {
+            "success": true,
+            "message": "Authenticated successfully.",
+            "data": {
+                "token": "<token>",
+                "user": {
+                    "telegram_id": "7200001",
+                    "store_id": null,
+                    "name": "Aziz",
+                    "telegram_username": "aziz_parity",
+                    "telegram_photo_url": null,
+                    "role": "customer",
+                    "referred_by": null,
+                    "uuid": "<uuid>",
+                    "updated_at": "<time>",
+                    "created_at": "<time>",
+                    "id": "<id>"
+                },
+                "store": null,
+                "sms_verification_required": false,
+                "start": {
+                    "kind": "none",
+                    "store_uuid": null
+                }
+            }
+        }
+    },
+    "miniapp.known": {
+        "status": 200,
+        "body": {
+            "success": true,
+            "message": "Authenticated successfully.",
+            "data": {
+                "token": "<token>",
+                "user": {
+                    "id": "<id>",
+                    "uuid": "<uuid>",
+                    "store_id": null,
+                    "name": "Aziz",
+                    "email": null,
+                    "telegram_id": "7200001",
+                    "telegram_username": "aziz_parity",
+                    "telegram_photo_url": null,
+                    "phone": null,
+                    "role": "customer",
+                    "email_verified_at": null,
+                    "created_at": "<time>",
+                    "updated_at": "<time>",
+                    "deleted_at": null,
+                    "address": null,
+                    "phone_verified_at": null,
+                    "branch_id": null,
+                    "referred_by": null,
+                    "balance": "0.00",
+                    "pin_set_at": null,
+                    "staff_code": null,
+                    "courier_type": "own",
+                    "two_factor_setup_allowed_until": null
+                },
+                "store": null,
+                "sms_verification_required": false,
+                "start": {
+                    "kind": "none",
+                    "store_uuid": null
+                }
+            }
+        }
+    },
+    "miniapp.owner": {
+        "status": 200,
+        "body": {
+            "success": true,
+            "message": "Authenticated successfully.",
+            "data": {
+                "token": "<token>",
+                "user": {
+                    "id": "<id>",
+                    "uuid": "<uuid>",
+                    "store_id": "<id>",
+                    "name": "Aziz",
+                    "email": null,
+                    "telegram_id": "700000001",
+                    "telegram_username": "aziz_parity",
+                    "telegram_photo_url": null,
+                    "phone": "+998907000001",
+                    "role": "owner",
+                    "email_verified_at": null,
+                    "created_at": "<time>",
+                    "updated_at": "<time>",
+                    "deleted_at": null,
+                    "address": null,
+                    "phone_verified_at": null,
+                    "branch_id": null,
+                    "referred_by": null,
+                    "balance": "0.00",
+                    "pin_set_at": null,
+                    "staff_code": null,
+                    "courier_type": "own",
+                    "two_factor_setup_allowed_until": null
+                },
+                "store": {
+                    "id": "<id>",
+                    "uuid": "<uuid>",
+                    "name": "Lifecycle Burger",
+                    "slug": "<random>",
+                    "is_active": true,
+                    "timezone": "Asia/Tashkent",
+                    "currency": "UZS",
+                    "language": "uz",
+                    "theme_color": "#000000",
+                    "telegram_bot_username": null,
+                    "created_at": "<time>",
+                    "updated_at": "<time>",
+                    "deleted_at": null,
+                    "payment_settings": {
+                        "cash": {
+                            "enabled": true
+                        },
+                        "click": {
+                            "enabled": true
+                        },
+                        "delivery_enabled": true,
+                        "pickup_enabled": true,
+                        "delivery_fee": 0,
+                        "working_hours": {
+                            "open": "00:00",
+                            "close": "00:00"
+                        },
+                        "uzum": {
+                            "enabled": false,
+                            "available": false
+                        },
+                        "paynet": {
+                            "enabled": false,
+                            "available": false
+                        }
+                    },
+                    "address": null,
+                    "location_url": null,
+                    "logo": null,
+                    "banner": null,
+                    "description": null,
+                    "is_open": true,
+                    "is_premium": false,
+                    "is_featured": false,
+                    "review_count": 0,
+                    "open_time": "00:00:00",
+                    "close_time": "00:00:00",
+                    "min_order_amount": "0.00",
+                    "status": "active",
+                    "accept_cash": true,
+                    "accept_click": true,
+                    "accept_payme": false,
+                    "rating": "0.00",
+                    "phone": null,
+                    "tin": null,
+                    "tax_regime": null,
+                    "logo_url": null,
+                    "banner_url": null,
+                    "min_order": 0,
+                    "delivery_fee": 0,
+                    "is_order_locked": false,
+                    "branches": [
+                        {
+                            "id": "<id>",
+                            "store_id": "<id>",
+                            "name": "Main Branch",
+                            "latitude": 41.311081,
+                            "longitude": 69.240562,
+                            "radius_km": 5,
+                            "created_at": "<time>",
+                            "updated_at": "<time>",
+                            "address": null,
+                            "phone": null,
+                            "open_time": null,
+                            "close_time": null,
+                            "is_active": true,
+                            "status": "active",
+                            "region_id": null,
+                            "district_id": null,
+                            "business_day_starts_at": "05:00:00",
+                            "pos_settings": null
+                        },
+                        {
+                            "id": "<id>",
+                            "store_id": "<id>",
+                            "name": "Second Branch",
+                            "latitude": 41.311081,
+                            "longitude": 69.240562,
+                            "radius_km": 5,
+                            "created_at": "<time>",
+                            "updated_at": "<time>",
+                            "address": null,
+                            "phone": null,
+                            "open_time": null,
+                            "close_time": null,
+                            "is_active": true,
+                            "status": "active",
+                            "region_id": null,
+                            "district_id": null,
+                            "business_day_starts_at": "05:00:00",
+                            "pos_settings": null
+                        }
+                    ]
+                },
+                "sms_verification_required": false,
+                "start": {
+                    "kind": "none",
+                    "store_uuid": null
+                }
+            }
+        }
+    },
+    "miniapp.user": {
+        "status": 200,
+        "body": {
+            "success": true,
+            "data": {
+                "user": {
+                    "id": "<id>",
+                    "uuid": "<uuid>",
+                    "store_id": null,
+                    "name": "Aziz",
+                    "email": null,
+                    "telegram_id": "7200001",
+                    "telegram_username": "aziz_parity",
+                    "telegram_photo_url": null,
+                    "phone": null,
+                    "role": "customer",
+                    "email_verified_at": null,
+                    "created_at": "<time>",
+                    "updated_at": "<time>",
+                    "deleted_at": null,
+                    "address": null,
+                    "phone_verified_at": null,
+                    "branch_id": null,
+                    "referred_by": null,
+                    "balance": "0.00",
+                    "pin_set_at": null,
+                    "staff_code": null,
+                    "courier_type": "own",
+                    "two_factor_setup_allowed_until": null,
+                    "store": null
+                },
+                "store": null,
+                "sms_verification_required": false
+            }
+        }
+    },
+    "miniapp.invalid": {
+        "status": 401,
+        "body": {
+            "success": false,
+            "message": "Invalid Telegram authentication data.",
+            "data": []
+        }
+    },
+    "miniapp.phone.send": {
+        "status": 200,
+        "body": {
+            "success": true,
+            "message": "Verification code sent.",
+            "code": null
+        }
+    },
+    "miniapp.phone.verify": {
+        "status": 200,
+        "body": {
+            "success": true,
+            "message": "Telefon raqamingiz muvaffaqiyatli tasdiqlandi.",
+            "user": {
+                "id": "<id>",
+                "uuid": "<uuid>",
+                "store_id": null,
+                "name": "Aziz",
+                "email": null,
+                "telegram_id": "7200001",
+                "telegram_username": "aziz_parity",
+                "telegram_photo_url": null,
+                "phone": "+998935550011",
+                "role": "customer",
+                "email_verified_at": null,
+                "created_at": "<time>",
+                "updated_at": "<time>",
+                "deleted_at": null,
+                "address": null,
+                "phone_verified_at": "<time>",
+                "branch_id": null,
+                "referred_by": null,
+                "balance": "0.00",
+                "pin_set_at": null,
+                "staff_code": null,
+                "courier_type": "own",
+                "two_factor_setup_allowed_until": null
+            }
+        }
+    },
+    "miniapp.user.proved": {
+        "status": 200,
+        "body": {
+            "success": true,
+            "data": {
+                "user": {
+                    "id": "<id>",
+                    "uuid": "<uuid>",
+                    "store_id": null,
+                    "name": "Aziz",
+                    "email": null,
+                    "telegram_id": "7200001",
+                    "telegram_username": "aziz_parity",
+                    "telegram_photo_url": null,
+                    "phone": "+998935550011",
+                    "role": "customer",
+                    "email_verified_at": null,
+                    "created_at": "<time>",
+                    "updated_at": "<time>",
+                    "deleted_at": null,
+                    "address": null,
+                    "phone_verified_at": "<time>",
+                    "branch_id": null,
+                    "referred_by": null,
+                    "balance": "0.00",
+                    "pin_set_at": null,
+                    "staff_code": null,
+                    "courier_type": "own",
+                    "two_factor_setup_allowed_until": null,
+                    "store": null
+                },
+                "store": null,
+                "sms_verification_required": false
+            }
+        }
+    },
+    "staff.send": {
+        "status": 200,
+        "body": {
+            "success": true,
+            "message": "Tasdiqlash kodi yuborildi.",
+            "data": {
+                "code": null
+            }
+        }
+    },
+    "web.verify": {
+        "status": 200,
+        "body": {
+            "success": true,
+            "message": "Authenticated successfully.",
+            "data": {
+                "token": "<token>",
+                "user": {
+                    "id": "<id>",
+                    "uuid": "<uuid>",
+                    "store_id": "<id>",
+                    "name": "Aziz",
+                    "email": null,
+                    "telegram_id": "700000001",
+                    "telegram_username": "aziz_parity",
+                    "telegram_photo_url": null,
+                    "phone": "+998901112233",
+                    "role": "owner",
+                    "email_verified_at": null,
+                    "created_at": "<time>",
+                    "updated_at": "<time>",
+                    "deleted_at": null,
+                    "address": null,
+                    "phone_verified_at": "<time>",
+                    "branch_id": null,
+                    "referred_by": null,
+                    "balance": "0.00",
+                    "pin_set_at": null,
+                    "staff_code": null,
+                    "courier_type": "own",
+                    "two_factor_setup_allowed_until": null
+                },
+                "store": {
+                    "id": "<id>",
+                    "uuid": "<uuid>",
+                    "name": "Lifecycle Burger",
+                    "slug": "<random>",
+                    "is_active": true,
+                    "timezone": "Asia/Tashkent",
+                    "currency": "UZS",
+                    "language": "uz",
+                    "theme_color": "#000000",
+                    "telegram_bot_username": null,
+                    "created_at": "<time>",
+                    "updated_at": "<time>",
+                    "deleted_at": null,
+                    "payment_settings": {
+                        "cash": {
+                            "enabled": true
+                        },
+                        "click": {
+                            "enabled": true
+                        },
+                        "delivery_enabled": true,
+                        "pickup_enabled": true,
+                        "delivery_fee": 0,
+                        "working_hours": {
+                            "open": "00:00",
+                            "close": "00:00"
+                        },
+                        "uzum": {
+                            "enabled": false,
+                            "available": false
+                        },
+                        "paynet": {
+                            "enabled": false,
+                            "available": false
+                        }
+                    },
+                    "address": null,
+                    "location_url": null,
+                    "logo": null,
+                    "banner": null,
+                    "description": null,
+                    "is_open": true,
+                    "is_premium": false,
+                    "is_featured": false,
+                    "review_count": 0,
+                    "open_time": "00:00:00",
+                    "close_time": "00:00:00",
+                    "min_order_amount": "0.00",
+                    "status": "active",
+                    "accept_cash": true,
+                    "accept_click": true,
+                    "accept_payme": false,
+                    "rating": "0.00",
+                    "phone": null,
+                    "tin": null,
+                    "tax_regime": null,
+                    "logo_url": null,
+                    "banner_url": null,
+                    "min_order": 0,
+                    "delivery_fee": 0,
+                    "is_order_locked": false,
+                    "branches": [
+                        {
+                            "id": "<id>",
+                            "store_id": "<id>",
+                            "name": "Main Branch",
+                            "latitude": 41.311081,
+                            "longitude": 69.240562,
+                            "radius_km": 5,
+                            "created_at": "<time>",
+                            "updated_at": "<time>",
+                            "address": null,
+                            "phone": null,
+                            "open_time": null,
+                            "close_time": null,
+                            "is_active": true,
+                            "status": "active",
+                            "region_id": null,
+                            "district_id": null,
+                            "business_day_starts_at": "05:00:00",
+                            "pos_settings": null
+                        },
+                        {
+                            "id": "<id>",
+                            "store_id": "<id>",
+                            "name": "Second Branch",
+                            "latitude": 41.311081,
+                            "longitude": 69.240562,
+                            "radius_km": 5,
+                            "created_at": "<time>",
+                            "updated_at": "<time>",
+                            "address": null,
+                            "phone": null,
+                            "open_time": null,
+                            "close_time": null,
+                            "is_active": true,
+                            "status": "active",
+                            "region_id": null,
+                            "district_id": null,
+                            "business_day_starts_at": "05:00:00",
+                            "pos_settings": null
+                        }
+                    ]
+                },
+                "sms_verification_required": false,
+                "is_new_user": false,
+                "token_expires_at": "<time>",
+                "refresh_token": "<token>",
+                "refresh_token_expires_at": "<time>",
+                "device": {
+                    "uuid": "<uuid>",
+                    "type": "web",
+                    "name": "Parity",
+                    "platform": "web",
+                    "app_version": null,
+                    "store_id": "<id>",
+                    "branch_id": null,
+                    "user": null,
+                    "has_push_token": false,
+                    "last_seen_at": "<time>",
+                    "revoked_at": null,
+                    "created_at": "<time>"
+                }
+            }
+        }
+    },
+    "web.permissions": {
+        "status": 200,
+        "body": {
+            "success": true,
+            "message": "",
+            "data": {
+                "role": "owner",
+                "store_id": "<id>",
+                "branch_id": null,
+                "branch_scoped": false,
+                "permissions": [
+                    "orders.view",
+                    "orders.manage",
+                    "orders.cancel",
+                    "orders.discount",
+                    "orders.void_item",
+                    "orders.assign_courier",
+                    "kitchen.manage",
+                    "deliveries.manage",
+                    "tables.manage",
+                    "menu.view",
+                    "menu.manage",
+                    "stoplist.manage",
+                    "batches.manage",
+                    "staff.view",
+                    "staff.manage",
+                    "staff.pin",
+                    "devices.view",
+                    "devices.manage",
+                    "reports.view",
+                    "finance.view",
+                    "finance.manage",
+                    "settings.manage",
+                    "zones.manage",
+                    "audit.view",
+                    "permissions.manage",
+                    "pos.open_shift",
+                    "pos.close_shift",
+                    "pos.cash_in_out",
+                    "pos.take_payment",
+                    "pos.reprint_bill",
+                    "branches.manage",
+                    "bookings.manage",
+                    "customer_accounts.manage",
+                    "pos.refund",
+                    "orders.transfer",
+                    "hostess.manage",
+                    "staff_pay.view",
+                    "staff_pay.manage",
+                    "tips.manage",
+                    "vouchers.manage",
+                    "banquets.manage",
+                    "costs.view",
+                    "costs.manage",
+                    "stock.view",
+                    "stock.manage",
+                    "stock.count",
+                    "stock.adjust"
+                ],
+                "device_uuid": "<uuid>",
+                "timezone": "Asia/Tashkent"
+            }
+        }
+    },
+    "web.user": {
+        "status": 200,
+        "body": {
+            "success": true,
+            "data": {
+                "user": {
+                    "id": "<id>",
+                    "uuid": "<uuid>",
+                    "store_id": "<id>",
+                    "name": "Aziz",
+                    "email": null,
+                    "telegram_id": "700000001",
+                    "telegram_username": "aziz_parity",
+                    "telegram_photo_url": null,
+                    "phone": "+998901112233",
+                    "role": "owner",
+                    "email_verified_at": null,
+                    "created_at": "<time>",
+                    "updated_at": "<time>",
+                    "deleted_at": null,
+                    "address": null,
+                    "phone_verified_at": "<time>",
+                    "branch_id": null,
+                    "referred_by": null,
+                    "balance": "0.00",
+                    "pin_set_at": null,
+                    "staff_code": null,
+                    "courier_type": "own",
+                    "two_factor_setup_allowed_until": null,
+                    "store": {
+                        "id": "<id>",
+                        "uuid": "<uuid>",
+                        "name": "Lifecycle Burger",
+                        "slug": "<random>",
+                        "is_active": true,
+                        "timezone": "Asia/Tashkent",
+                        "currency": "UZS",
+                        "language": "uz",
+                        "theme_color": "#000000",
+                        "telegram_bot_username": null,
+                        "created_at": "<time>",
+                        "updated_at": "<time>",
+                        "deleted_at": null,
+                        "payment_settings": {
+                            "cash": {
+                                "enabled": true
+                            },
+                            "click": {
+                                "enabled": true
+                            },
+                            "delivery_enabled": true,
+                            "pickup_enabled": true,
+                            "delivery_fee": 0,
+                            "working_hours": {
+                                "open": "00:00",
+                                "close": "00:00"
+                            },
+                            "uzum": {
+                                "enabled": false,
+                                "available": false
+                            },
+                            "paynet": {
+                                "enabled": false,
+                                "available": false
+                            }
+                        },
+                        "address": null,
+                        "location_url": null,
+                        "logo": null,
+                        "banner": null,
+                        "description": null,
+                        "is_open": true,
+                        "is_premium": false,
+                        "is_featured": false,
+                        "review_count": 0,
+                        "open_time": "00:00:00",
+                        "close_time": "00:00:00",
+                        "min_order_amount": "0.00",
+                        "status": "active",
+                        "accept_cash": true,
+                        "accept_click": true,
+                        "accept_payme": false,
+                        "rating": "0.00",
+                        "phone": null,
+                        "tin": null,
+                        "tax_regime": null,
+                        "logo_url": null,
+                        "banner_url": null,
+                        "min_order": 0,
+                        "delivery_fee": 0,
+                        "is_order_locked": false,
+                        "branches": [
+                            {
+                                "id": "<id>",
+                                "store_id": "<id>",
+                                "name": "Main Branch",
+                                "latitude": 41.311081,
+                                "longitude": 69.240562,
+                                "radius_km": 5,
+                                "created_at": "<time>",
+                                "updated_at": "<time>",
+                                "address": null,
+                                "phone": null,
+                                "open_time": null,
+                                "close_time": null,
+                                "is_active": true,
+                                "status": "active",
+                                "region_id": null,
+                                "district_id": null,
+                                "business_day_starts_at": "05:00:00",
+                                "pos_settings": null
+                            },
+                            {
+                                "id": "<id>",
+                                "store_id": "<id>",
+                                "name": "Second Branch",
+                                "latitude": 41.311081,
+                                "longitude": 69.240562,
+                                "radius_km": 5,
+                                "created_at": "<time>",
+                                "updated_at": "<time>",
+                                "address": null,
+                                "phone": null,
+                                "open_time": null,
+                                "close_time": null,
+                                "is_active": true,
+                                "status": "active",
+                                "region_id": null,
+                                "district_id": null,
+                                "business_day_starts_at": "05:00:00",
+                                "pos_settings": null
+                            }
+                        ]
+                    }
+                },
+                "store": {
+                    "id": "<id>",
+                    "uuid": "<uuid>",
+                    "name": "Lifecycle Burger",
+                    "slug": "<random>",
+                    "is_active": true,
+                    "timezone": "Asia/Tashkent",
+                    "currency": "UZS",
+                    "language": "uz",
+                    "theme_color": "#000000",
+                    "telegram_bot_username": null,
+                    "created_at": "<time>",
+                    "updated_at": "<time>",
+                    "deleted_at": null,
+                    "payment_settings": {
+                        "cash": {
+                            "enabled": true
+                        },
+                        "click": {
+                            "enabled": true
+                        },
+                        "delivery_enabled": true,
+                        "pickup_enabled": true,
+                        "delivery_fee": 0,
+                        "working_hours": {
+                            "open": "00:00",
+                            "close": "00:00"
+                        },
+                        "uzum": {
+                            "enabled": false,
+                            "available": false
+                        },
+                        "paynet": {
+                            "enabled": false,
+                            "available": false
+                        }
+                    },
+                    "address": null,
+                    "location_url": null,
+                    "logo": null,
+                    "banner": null,
+                    "description": null,
+                    "is_open": true,
+                    "is_premium": false,
+                    "is_featured": false,
+                    "review_count": 0,
+                    "open_time": "00:00:00",
+                    "close_time": "00:00:00",
+                    "min_order_amount": "0.00",
+                    "status": "active",
+                    "accept_cash": true,
+                    "accept_click": true,
+                    "accept_payme": false,
+                    "rating": "0.00",
+                    "phone": null,
+                    "tin": null,
+                    "tax_regime": null,
+                    "logo_url": null,
+                    "banner_url": null,
+                    "min_order": 0,
+                    "delivery_fee": 0,
+                    "is_order_locked": false,
+                    "branches": [
+                        {
+                            "id": "<id>",
+                            "store_id": "<id>",
+                            "name": "Main Branch",
+                            "latitude": 41.311081,
+                            "longitude": 69.240562,
+                            "radius_km": 5,
+                            "created_at": "<time>",
+                            "updated_at": "<time>",
+                            "address": null,
+                            "phone": null,
+                            "open_time": null,
+                            "close_time": null,
+                            "is_active": true,
+                            "status": "active",
+                            "region_id": null,
+                            "district_id": null,
+                            "business_day_starts_at": "05:00:00",
+                            "pos_settings": null
+                        },
+                        {
+                            "id": "<id>",
+                            "store_id": "<id>",
+                            "name": "Second Branch",
+                            "latitude": 41.311081,
+                            "longitude": 69.240562,
+                            "radius_km": 5,
+                            "created_at": "<time>",
+                            "updated_at": "<time>",
+                            "address": null,
+                            "phone": null,
+                            "open_time": null,
+                            "close_time": null,
+                            "is_active": true,
+                            "status": "active",
+                            "region_id": null,
+                            "district_id": null,
+                            "business_day_starts_at": "05:00:00",
+                            "pos_settings": null
+                        }
+                    ]
+                },
+                "sms_verification_required": false
+            }
+        }
+    },
+    "web.refresh": {
+        "status": 200,
+        "body": {
+            "success": true,
+            "message": "Sessiya yangilandi.",
+            "data": {
+                "token": "<token>",
+                "token_expires_at": "<time>",
+                "refresh_token": "<token>",
+                "refresh_token_expires_at": "<time>",
+                "device": {
+                    "uuid": "<uuid>",
+                    "type": "web",
+                    "name": "Parity",
+                    "platform": "web",
+                    "app_version": null,
+                    "store_id": "<id>",
+                    "branch_id": null,
+                    "user": {
+                        "id": "<id>",
+                        "name": "Aziz",
+                        "role": "owner"
+                    },
+                    "has_push_token": false,
+                    "last_seen_at": "<time>",
+                    "revoked_at": null,
+                    "created_at": "<time>"
+                }
+            }
+        }
+    },
+    "courier.verify": {
+        "status": 200,
+        "body": {
+            "success": true,
+            "message": "Authenticated successfully.",
+            "data": {
+                "token": "<token>",
+                "user": {
+                    "id": "<id>",
+                    "uuid": "<uuid>",
+                    "store_id": "<id>",
+                    "name": "Courier 3",
+                    "email": null,
+                    "telegram_id": "700000003",
+                    "telegram_username": null,
+                    "telegram_photo_url": null,
+                    "phone": "+998901112244",
+                    "role": "courier",
+                    "email_verified_at": null,
+                    "created_at": "<time>",
+                    "updated_at": "<time>",
+                    "deleted_at": null,
+                    "address": null,
+                    "phone_verified_at": "<time>",
+                    "branch_id": "<id>",
+                    "referred_by": null,
+                    "balance": "0.00",
+                    "pin_set_at": null,
+                    "staff_code": null,
+                    "courier_type": "own",
+                    "two_factor_setup_allowed_until": null
+                },
+                "store": {
+                    "id": "<id>",
+                    "uuid": "<uuid>",
+                    "name": "Lifecycle Burger",
+                    "slug": "<random>",
+                    "is_active": true,
+                    "timezone": "Asia/Tashkent",
+                    "currency": "UZS",
+                    "language": "uz",
+                    "theme_color": "#000000",
+                    "telegram_bot_username": null,
+                    "created_at": "<time>",
+                    "updated_at": "<time>",
+                    "deleted_at": null,
+                    "payment_settings": {
+                        "cash": {
+                            "enabled": true
+                        },
+                        "click": {
+                            "enabled": true
+                        },
+                        "delivery_enabled": true,
+                        "pickup_enabled": true,
+                        "delivery_fee": 0,
+                        "working_hours": {
+                            "open": "00:00",
+                            "close": "00:00"
+                        },
+                        "uzum": {
+                            "enabled": false,
+                            "available": false
+                        },
+                        "paynet": {
+                            "enabled": false,
+                            "available": false
+                        }
+                    },
+                    "address": null,
+                    "location_url": null,
+                    "logo": null,
+                    "banner": null,
+                    "description": null,
+                    "is_open": true,
+                    "is_premium": false,
+                    "is_featured": false,
+                    "review_count": 0,
+                    "open_time": "00:00:00",
+                    "close_time": "00:00:00",
+                    "min_order_amount": "0.00",
+                    "status": "active",
+                    "accept_cash": true,
+                    "accept_click": true,
+                    "accept_payme": false,
+                    "rating": "0.00",
+                    "phone": null,
+                    "tin": null,
+                    "tax_regime": null,
+                    "logo_url": null,
+                    "banner_url": null,
+                    "min_order": 0,
+                    "delivery_fee": 0,
+                    "is_order_locked": false,
+                    "branches": [
+                        {
+                            "id": "<id>",
+                            "store_id": "<id>",
+                            "name": "Main Branch",
+                            "latitude": 41.311081,
+                            "longitude": 69.240562,
+                            "radius_km": 5,
+                            "created_at": "<time>",
+                            "updated_at": "<time>",
+                            "address": null,
+                            "phone": null,
+                            "open_time": null,
+                            "close_time": null,
+                            "is_active": true,
+                            "status": "active",
+                            "region_id": null,
+                            "district_id": null,
+                            "business_day_starts_at": "05:00:00",
+                            "pos_settings": null
+                        },
+                        {
+                            "id": "<id>",
+                            "store_id": "<id>",
+                            "name": "Second Branch",
+                            "latitude": 41.311081,
+                            "longitude": 69.240562,
+                            "radius_km": 5,
+                            "created_at": "<time>",
+                            "updated_at": "<time>",
+                            "address": null,
+                            "phone": null,
+                            "open_time": null,
+                            "close_time": null,
+                            "is_active": true,
+                            "status": "active",
+                            "region_id": null,
+                            "district_id": null,
+                            "business_day_starts_at": "05:00:00",
+                            "pos_settings": null
+                        }
+                    ]
+                },
+                "sms_verification_required": false,
+                "is_new_user": false,
+                "token_expires_at": "<time>",
+                "refresh_token": "<token>",
+                "refresh_token_expires_at": "<time>",
+                "device": {
+                    "uuid": "<uuid>",
+                    "type": "courier",
+                    "name": "Parity",
+                    "platform": "android",
+                    "app_version": null,
+                    "store_id": "<id>",
+                    "branch_id": "<id>",
+                    "user": null,
+                    "has_push_token": false,
+                    "last_seen_at": "<time>",
+                    "revoked_at": null,
+                    "created_at": "<time>"
+                }
+            }
+        }
+    },
+    "partner_mobile.verify": {
+        "status": 200,
+        "body": {
+            "success": true,
+            "message": "Authenticated successfully.",
+            "data": {
+                "token": "<token>",
+                "user": {
+                    "id": "<id>",
+                    "uuid": "<uuid>",
+                    "store_id": "<id>",
+                    "name": "Aziz",
+                    "email": null,
+                    "telegram_id": "700000001",
+                    "telegram_username": "aziz_parity",
+                    "telegram_photo_url": null,
+                    "phone": "+998901112233",
+                    "role": "owner",
+                    "email_verified_at": null,
+                    "created_at": "<time>",
+                    "updated_at": "<time>",
+                    "deleted_at": null,
+                    "address": null,
+                    "phone_verified_at": "<time>",
+                    "branch_id": null,
+                    "referred_by": null,
+                    "balance": "0.00",
+                    "pin_set_at": null,
+                    "staff_code": null,
+                    "courier_type": "own",
+                    "two_factor_setup_allowed_until": null
+                },
+                "store": {
+                    "id": "<id>",
+                    "uuid": "<uuid>",
+                    "name": "Lifecycle Burger",
+                    "slug": "<random>",
+                    "is_active": true,
+                    "timezone": "Asia/Tashkent",
+                    "currency": "UZS",
+                    "language": "uz",
+                    "theme_color": "#000000",
+                    "telegram_bot_username": null,
+                    "created_at": "<time>",
+                    "updated_at": "<time>",
+                    "deleted_at": null,
+                    "payment_settings": {
+                        "cash": {
+                            "enabled": true
+                        },
+                        "click": {
+                            "enabled": true
+                        },
+                        "delivery_enabled": true,
+                        "pickup_enabled": true,
+                        "delivery_fee": 0,
+                        "working_hours": {
+                            "open": "00:00",
+                            "close": "00:00"
+                        },
+                        "uzum": {
+                            "enabled": false,
+                            "available": false
+                        },
+                        "paynet": {
+                            "enabled": false,
+                            "available": false
+                        }
+                    },
+                    "address": null,
+                    "location_url": null,
+                    "logo": null,
+                    "banner": null,
+                    "description": null,
+                    "is_open": true,
+                    "is_premium": false,
+                    "is_featured": false,
+                    "review_count": 0,
+                    "open_time": "00:00:00",
+                    "close_time": "00:00:00",
+                    "min_order_amount": "0.00",
+                    "status": "active",
+                    "accept_cash": true,
+                    "accept_click": true,
+                    "accept_payme": false,
+                    "rating": "0.00",
+                    "phone": null,
+                    "tin": null,
+                    "tax_regime": null,
+                    "logo_url": null,
+                    "banner_url": null,
+                    "min_order": 0,
+                    "delivery_fee": 0,
+                    "is_order_locked": false,
+                    "branches": [
+                        {
+                            "id": "<id>",
+                            "store_id": "<id>",
+                            "name": "Main Branch",
+                            "latitude": 41.311081,
+                            "longitude": 69.240562,
+                            "radius_km": 5,
+                            "created_at": "<time>",
+                            "updated_at": "<time>",
+                            "address": null,
+                            "phone": null,
+                            "open_time": null,
+                            "close_time": null,
+                            "is_active": true,
+                            "status": "active",
+                            "region_id": null,
+                            "district_id": null,
+                            "business_day_starts_at": "05:00:00",
+                            "pos_settings": null
+                        },
+                        {
+                            "id": "<id>",
+                            "store_id": "<id>",
+                            "name": "Second Branch",
+                            "latitude": 41.311081,
+                            "longitude": 69.240562,
+                            "radius_km": 5,
+                            "created_at": "<time>",
+                            "updated_at": "<time>",
+                            "address": null,
+                            "phone": null,
+                            "open_time": null,
+                            "close_time": null,
+                            "is_active": true,
+                            "status": "active",
+                            "region_id": null,
+                            "district_id": null,
+                            "business_day_starts_at": "05:00:00",
+                            "pos_settings": null
+                        }
+                    ]
+                },
+                "sms_verification_required": false,
+                "is_new_user": false,
+                "token_expires_at": "<time>",
+                "refresh_token": "<token>",
+                "refresh_token_expires_at": "<time>",
+                "device": {
+                    "uuid": "<uuid>",
+                    "type": "partner_mobile",
+                    "name": "Parity",
+                    "platform": "android",
+                    "app_version": null,
+                    "store_id": "<id>",
+                    "branch_id": null,
+                    "user": null,
+                    "has_push_token": false,
+                    "last_seen_at": "<time>",
+                    "revoked_at": null,
+                    "created_at": "<time>"
+                }
+            }
+        }
+    },
+    "staff.wrong_code": {
+        "status": 422,
+        "body": {
+            "success": false,
+            "message": "Tasdiqlash kodi noto'g'ri yoki muddati tugagan. Tekshirib qayta kiriting yoki yangi kod so'rang.",
+            "data": []
+        }
+    },
+    "staff.unknown_phone.send": {
+        "status": 200,
+        "body": {
+            "success": true,
+            "message": "Tasdiqlash kodi yuborildi.",
+            "data": {
+                "code": null
+            }
+        }
+    },
+    "staff.unknown_phone.verify": {
+        "status": 422,
+        "body": {
+            "success": false,
+            "message": "Tasdiqlash kodi noto'g'ri yoki muddati tugagan. Tekshirib qayta kiriting yoki yangi kod so'rang.",
+            "data": []
+        }
+    },
+    "staff.no_device": {
+        "status": 422,
+        "body": {
+            "success": false,
+            "message": "device majburiy. (va yana 1 ta xato)",
+            "errors": {
+                "device": [
+                    "device majburiy."
+                ],
+                "device.type": [
+                    "device.type majburiy."
+                ]
+            },
+            "data": {
+                "reason": "validation",
+                "errors": {
+                    "device": [
+                        "device majburiy."
+                    ],
+                    "device.type": [
+                        "device.type majburiy."
+                    ]
+                }
+            }
+        }
+    },
+    "staff.several": {
+        "status": 409,
+        "body": {
+            "success": false,
+            "message": "Bu raqam bir nechta hisobga biriktirilgan. Qaysi biriga kirishni tanlang.",
+            "data": {
+                "reason": "account_selection_required",
+                "selection_token": "<token>",
+                "selection_expires_in": 300,
+                "accounts": [
+                    {
+                        "user_id": "<id>",
+                        "name": "Manager 2",
+                        "role": "manager",
+                        "role_label": "Menejer",
+                        "store": {
+                            "id": "<id>",
+                            "name": "Lifecycle Burger"
+                        },
+                        "branch": {
+                            "id": "<id>",
+                            "name": "Main Branch"
+                        }
+                    },
+                    {
+                        "user_id": "<id>",
+                        "name": "Manager 4",
+                        "role": "manager",
+                        "role_label": "Menejer",
+                        "store": {
+                            "id": "<id>",
+                            "name": "Parity Second"
+                        },
+                        "branch": null
+                    }
+                ]
+            }
+        }
+    },
+    "staff.select": {
+        "status": 200,
+        "body": {
+            "success": true,
+            "message": "Authenticated successfully.",
+            "data": {
+                "token": "<token>",
+                "user": {
+                    "id": "<id>",
+                    "uuid": "<uuid>",
+                    "store_id": "<id>",
+                    "name": "Manager 2",
+                    "email": null,
+                    "telegram_id": "700000002",
+                    "telegram_username": null,
+                    "telegram_photo_url": null,
+                    "phone": "+998901112255",
+                    "role": "manager",
+                    "email_verified_at": null,
+                    "created_at": "<time>",
+                    "updated_at": "<time>",
+                    "deleted_at": null,
+                    "address": null,
+                    "phone_verified_at": "<time>",
+                    "branch_id": "<id>",
+                    "referred_by": null,
+                    "balance": "0.00",
+                    "pin_set_at": null,
+                    "staff_code": null,
+                    "courier_type": "own",
+                    "two_factor_setup_allowed_until": null
+                },
+                "store": {
+                    "id": "<id>",
+                    "uuid": "<uuid>",
+                    "name": "Lifecycle Burger",
+                    "slug": "<random>",
+                    "is_active": true,
+                    "timezone": "Asia/Tashkent",
+                    "currency": "UZS",
+                    "language": "uz",
+                    "theme_color": "#000000",
+                    "telegram_bot_username": null,
+                    "created_at": "<time>",
+                    "updated_at": "<time>",
+                    "deleted_at": null,
+                    "payment_settings": {
+                        "cash": {
+                            "enabled": true
+                        },
+                        "click": {
+                            "enabled": true
+                        },
+                        "delivery_enabled": true,
+                        "pickup_enabled": true,
+                        "delivery_fee": 0,
+                        "working_hours": {
+                            "open": "00:00",
+                            "close": "00:00"
+                        },
+                        "uzum": {
+                            "enabled": false,
+                            "available": false
+                        },
+                        "paynet": {
+                            "enabled": false,
+                            "available": false
+                        }
+                    },
+                    "address": null,
+                    "location_url": null,
+                    "logo": null,
+                    "banner": null,
+                    "description": null,
+                    "is_open": true,
+                    "is_premium": false,
+                    "is_featured": false,
+                    "review_count": 0,
+                    "open_time": "00:00:00",
+                    "close_time": "00:00:00",
+                    "min_order_amount": "0.00",
+                    "status": "active",
+                    "accept_cash": true,
+                    "accept_click": true,
+                    "accept_payme": false,
+                    "rating": "0.00",
+                    "phone": null,
+                    "tin": null,
+                    "tax_regime": null,
+                    "logo_url": null,
+                    "banner_url": null,
+                    "min_order": 0,
+                    "delivery_fee": 0,
+                    "is_order_locked": false,
+                    "branches": [
+                        {
+                            "id": "<id>",
+                            "store_id": "<id>",
+                            "name": "Main Branch",
+                            "latitude": 41.311081,
+                            "longitude": 69.240562,
+                            "radius_km": 5,
+                            "created_at": "<time>",
+                            "updated_at": "<time>",
+                            "address": null,
+                            "phone": null,
+                            "open_time": null,
+                            "close_time": null,
+                            "is_active": true,
+                            "status": "active",
+                            "region_id": null,
+                            "district_id": null,
+                            "business_day_starts_at": "05:00:00",
+                            "pos_settings": null
+                        },
+                        {
+                            "id": "<id>",
+                            "store_id": "<id>",
+                            "name": "Second Branch",
+                            "latitude": 41.311081,
+                            "longitude": 69.240562,
+                            "radius_km": 5,
+                            "created_at": "<time>",
+                            "updated_at": "<time>",
+                            "address": null,
+                            "phone": null,
+                            "open_time": null,
+                            "close_time": null,
+                            "is_active": true,
+                            "status": "active",
+                            "region_id": null,
+                            "district_id": null,
+                            "business_day_starts_at": "05:00:00",
+                            "pos_settings": null
+                        }
+                    ]
+                },
+                "sms_verification_required": false,
+                "is_new_user": false,
+                "token_expires_at": "<time>",
+                "refresh_token": "<token>",
+                "refresh_token_expires_at": "<time>",
+                "device": {
+                    "uuid": "<uuid>",
+                    "type": "web",
+                    "name": "Hamkor veb-panel",
+                    "platform": "web",
+                    "app_version": null,
+                    "store_id": "<id>",
+                    "branch_id": "<id>",
+                    "user": null,
+                    "has_push_token": false,
+                    "last_seen_at": "<time>",
+                    "revoked_at": null,
+                    "created_at": "<time>"
+                }
+            }
+        }
+    },
+    "staff.select.used": {
+        "status": 422,
+        "body": {
+            "success": false,
+            "message": "Tanlov muddati tugagan yoki noto'g'ri. Iltimos, qaytadan kiring.",
+            "data": {
+                "reason": "selection_invalid"
+            }
+        }
+    },
+    "till.pair": {
+        "status": 201,
+        "body": {
+            "success": true,
+            "message": "Terminal ulandi.",
+            "data": {
+                "token": "<token>",
+                "sync_key": {
+                    "key": "<token>",
+                    "kid": 1
+                },
+                "device": {
+                    "uuid": "<uuid>",
+                    "type": "pos",
+                    "name": "Kassa",
+                    "platform": "android",
+                    "app_version": null,
+                    "store_id": "<id>",
+                    "branch_id": "<id>",
+                    "user": null,
+                    "has_push_token": false,
+                    "last_seen_at": "<time>",
+                    "revoked_at": null,
+                    "created_at": "<time>"
+                },
+                "store": {
+                    "id": "<id>",
+                    "name": "Lifecycle Burger"
+                },
+                "branch": {
+                    "id": "<id>",
+                    "name": "Main Branch"
+                }
+            }
+        }
+    },
+    "till.terminal": {
+        "status": 200,
+        "body": {
+            "success": true,
+            "message": "",
+            "data": {
+                "device": {
+                    "uuid": "<uuid>",
+                    "type": "pos",
+                    "name": "Kassa",
+                    "platform": "android",
+                    "app_version": null,
+                    "store_id": "<id>",
+                    "branch_id": "<id>",
+                    "user": null,
+                    "has_push_token": false,
+                    "last_seen_at": "<time>",
+                    "revoked_at": null,
+                    "created_at": "<time>"
+                },
+                "store": {
+                    "id": "<id>",
+                    "name": "Lifecycle Burger"
+                },
+                "branch": {
+                    "id": "<id>",
+                    "name": "Main Branch"
+                },
+                "branches": [
+                    {
+                        "id": "<id>",
+                        "name": "Main Branch"
+                    }
+                ],
+                "app_release": null
+            }
+        }
+    },
+    "till.staff": {
+        "status": 200,
+        "body": {
+            "success": true,
+            "message": "",
+            "data": [
+                {
+                    "id": "<id>",
+                    "name": "Cashier 5",
+                    "role": "cashier",
+                    "staff_code": "<random>",
+                    "photo_url": null
+                }
+            ]
+        }
+    },
+    "till.pin.wrong": {
+        "status": 422,
+        "body": {
+            "success": false,
+            "message": "Xodim yoki PIN noto'g'ri.",
+            "data": {
+                "reason": "pin_invalid"
+            }
+        }
+    },
+    "till.pin": {
+        "status": 200,
+        "body": {
+            "success": true,
+            "message": "Xush kelibsiz!",
+            "data": {
+                "token": "<token>",
+                "expires_at": "<time>",
+                "user": {
+                    "id": "<id>",
+                    "name": "Cashier 5",
+                    "role": "cashier",
+                    "branch_id": "<id>"
+                },
+                "permissions": [
+                    "orders.view",
+                    "orders.manage",
+                    "tables.manage",
+                    "menu.view",
+                    "pos.open_shift",
+                    "pos.close_shift",
+                    "pos.cash_in_out",
+                    "pos.take_payment",
+                    "pos.reprint_bill",
+                    "bookings.manage"
+                ]
+            }
+        }
+    },
+    "till.session.permissions": {
+        "status": 200,
+        "body": {
+            "success": true,
+            "message": "",
+            "data": {
+                "role": "cashier",
+                "store_id": "<id>",
+                "branch_id": "<id>",
+                "branch_scoped": true,
+                "permissions": [
+                    "orders.view",
+                    "orders.manage",
+                    "tables.manage",
+                    "menu.view",
+                    "pos.open_shift",
+                    "pos.close_shift",
+                    "pos.cash_in_out",
+                    "pos.take_payment",
+                    "pos.reprint_bill",
+                    "bookings.manage"
+                ],
+                "device_uuid": "<uuid>",
+                "timezone": "Asia/Tashkent"
+            }
+        }
+    },
+    "customer.send": {
+        "status": 200,
+        "body": {
+            "success": true,
+            "message": "Tasdiqlash kodi yuborildi.",
+            "data": {
+                "code": null
+            }
+        }
+    },
+    "customer.phone_without_app": {
+        "status": 200,
+        "body": {
+            "success": true,
+            "message": "Authenticated successfully.",
+            "data": {
+                "token": "<token>",
+                "user": {
+                    "id": "<id>",
+                    "uuid": "<uuid>",
+                    "store_id": null,
+                    "name": "Customer 2",
+                    "email": null,
+                    "telegram_id": null,
+                    "telegram_username": null,
+                    "telegram_photo_url": null,
+                    "phone": "+998935550022",
+                    "role": "customer",
+                    "email_verified_at": null,
+                    "created_at": "<time>",
+                    "updated_at": "<time>",
+                    "deleted_at": null,
+                    "address": null,
+                    "phone_verified_at": "<time>",
+                    "branch_id": null,
+                    "referred_by": null,
+                    "balance": "0.00",
+                    "pin_set_at": null,
+                    "staff_code": null,
+                    "courier_type": "own",
+                    "two_factor_setup_allowed_until": null
+                },
+                "store": null,
+                "sms_verification_required": false,
+                "is_new_user": false
+            }
+        }
+    },
+    "logout.no_token": {
+        "status": 401,
+        "body": {
+            "message": "Unauthenticated."
+        }
+    },
+    "logout.bad_token": {
+        "status": 401,
+        "body": {
+            "message": "Unauthenticated."
+        }
+    },
+    "logout.miniapp": {
+        "status": 200,
+        "body": {
+            "success": true,
+            "message": "Tizimdan chiqdingiz.",
+            "data": null
+        }
+    },
+    "logout.miniapp.again": {
+        "status": 401,
+        "body": {
+            "message": "Unauthenticated."
+        }
+    },
+    "logout.miniapp.after": {
+        "status": 401,
+        "body": {
+            "message": "Unauthenticated."
+        }
+    },
+    "logout.courier": {
+        "status": 200,
+        "body": {
+            "success": true,
+            "message": "Tizimdan chiqdingiz.",
+            "data": null
+        }
+    },
+    "logout.courier.refresh_after": {
+        "status": 401,
+        "body": {
+            "success": false,
+            "message": "Sessiya muddati tugagan yoki yaroqsiz. Iltimos, qaytadan kiring.",
+            "data": {
+                "reason": "refresh_invalid"
+            }
+        }
+    },
+    "logout.partner_mobile": {
+        "status": 200,
+        "body": {
+            "success": true,
+            "message": "Tizimdan chiqdingiz.",
+            "data": null
+        }
+    },
+    "logout.web": {
+        "status": 200,
+        "body": {
+            "success": true,
+            "message": "Tizimdan chiqdingiz.",
+            "data": null
+        }
+    },
+    "logout.web.after": {
+        "status": 401,
+        "body": {
+            "message": "Unauthenticated."
+        }
+    },
+    "logout.till_session": {
+        "status": 200,
+        "body": {
+            "success": true,
+            "message": "Tizimdan chiqdingiz.",
+            "data": null
+        }
+    },
+    "logout.till_session.after": {
+        "status": 401,
+        "body": {
+            "message": "Unauthenticated."
+        }
+    }
+}

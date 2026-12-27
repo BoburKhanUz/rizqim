@@ -1,0 +1,12 @@
+{
+  "success": true,
+  "message": "",
+  "data": {
+    "notice": {
+      "id": "Zm9vYmFyYmF6cXV4MTIzNA",
+      "device_name": "Pixel 8",
+      "platform": "android",
+      "signed_in_at": "2027-01-15T10:00:00Z"
+    }
+  }
+}

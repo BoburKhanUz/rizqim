@@ -1,0 +1,416 @@
+<?php
+
+namespace App\Domain\Account\Deletion;
+
+use App\Enums\OrderChannel;
+use App\Enums\ComplaintSupportStatus;
+use App\Enums\OrderStatus;
+use App\Enums\PaymentStatus;
+use App\Enums\UserRole;
+use App\Models\User;
+use App\Services\Audit\AuditLogger;
+use App\Services\Auth\PhoneOtpService;
+use App\Services\Auth\TokenService;
+use App\Support\Money;
+use App\Support\Tenancy\TenantRls;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
+use Illuminate\Support\Facades\DB;
+use Laravel\Sanctum\PersonalAccessToken;
+
+/**
+ * Phase 9, C0-S3 (plan 3.1 "Hisobni o'chirish", contract 6.1): a customer asks for their account to be deleted, waits
+ * 14 days and may take the request back until the daily job (ErasePendingAccounts) has erased the account.
+ *
+ * - Who may ask: a customer account only. A staff account (any other role, a store on the row, a RIZQIM team member)
+ *   is refused (`staff_account`): the store's records name it. A person's own customer row is another users row and
+ *   may go; their staff row is not touched by it. An order of the account's own (the Mini App's or the mobile app's)
+ *   that is not finished refuses the request too (`active_orders`), at whichever store it is.
+ * - Proof: the SMS code sent to the phone the account PROVED (POST /me/deletion/code); an account without a proved
+ *   phone (a Telegram account) confirms with a Mini App sign-in of the last 5 minutes. A positive keshbek balance
+ *   needs `forfeit_keshbek: true`: it is lost on the day of the erasure, not now.
+ * - The request closes every session, refresh token and push token at once (TokenService::revokeAllForUser) and
+ *   marks the users row (deletion_requested_at). Nothing else changes during the wait: signing in and reading work,
+ *   writes are refused by RefuseWhilePendingDeletion, the balance stays. Taking the request back restores everything
+ *   but the sessions.
+ * - Two requests at once: both take the users row's lock; the second finds the pending row and answers it. The
+ *   partial unique index (one pending row per account) is the database's own refusal.
+ *
+ * A customer is not bound to a store: these run as the login role, outside any tenant (the customer routes are not
+ * tenant routes). The reads of orders name every store's rows on purpose and are wrapped in TenantRls::asApp, so they
+ * stay complete if a caller is ever tenant-bound.
+ */
+final class AccountDeletion
+{
+    /** users.phone_verified_via values that mean the holder proved the phone: an SMS code, or (C0-S1) their own Telegram contact */
+    public const PROVED_VIA = [User::PHONE_VIA_SMS, 'telegram'];
+
+    /** Order statuses after which nothing more happens to an order */
+    public const FINISHED = [OrderStatus::DELIVERED, OrderStatus::CANCELED, OrderStatus::REJECTED, OrderStatus::REFUNDED];
+
+    public function waitDays(): int
+    {
+        return max(1, (int) config('account_deletion.wait_days', 14));
+    }
+
+    /** The account's pending request, if any */
+    public function pending(int $userId): ?AccountDeletionRequest
+    {
+        return AccountDeletionRequest::query()->where('user_id', $userId)->where('state', AccountDeletionRequest::PENDING)->first();
+    }
+
+    /** `state` of a request whose day has passed and whose erasure is held back: it has no date to show */
+    public const HELD = 'held';
+
+    /** `held_reason`: money is still to be returned to the customer (an order that owes them, an undecided refund request) */
+    public const HELD_REFUND_DUE = 'refund_due';
+
+    /** `held_reason`: an order of the account is not finished */
+    public const HELD_OPEN_ORDER = 'open_order';
+
+    /** `held_reason`: a complaint of the account is not closed */
+    public const HELD_OPEN_COMPLAINT = 'open_complaint';
+
+    /** `held_reason`: nothing holds it any more; the night's job fixes the new day (two days ahead) and tells the person */
+    public const HELD_NEW_DATE_PENDING = 'new_date_pending';
+
+    /**
+     * The `deletion` field of a sign-in answer and of GET /user (contract 6.1): null, or the pending state. One
+     * indexed read, and only for an account that is marked.
+     *
+     * C0-I1: an erasure that is held back (its day passed, something still stands) is answered as `held` with a
+     * general `held_reason` and WITHOUT `execute_after`: the date on the row has passed and is nobody's day any
+     * more. The real day comes back, two days ahead, when the night's job fixes it (AccountEraser::SCHEDULED).
+     *
+     * @return array{state: string, execute_after?: string, held_reason?: string}|null
+     */
+    public function signInState(User $user): ?array
+    {
+        if ($user->getAttribute('deletion_requested_at') === null) {
+            return null;
+        }
+        $request = $this->pending((int) $user->getKey());
+
+        return $request === null ? null : self::shown($request);
+    }
+
+    /**
+     * GET /me/deletion.
+     *
+     * @return array{state: string, execute_after?: string, held_reason?: string, keshbek_at_stake?: string}
+     */
+    public function state(User $user): array
+    {
+        $request = $this->pending((int) $user->getKey());
+        if ($request === null) {
+            return ['state' => 'none'];
+        }
+
+        return self::shown($request) + ['keshbek_at_stake' => self::atStake($this->balance((int) $user->getKey()))->toString()];
+    }
+
+    /**
+     * A pending request as the account sees it: `pending` with its day, or `held` with the general reason.
+     *
+     * @return array{state: string, execute_after?: string, held_reason?: string}
+     */
+    public static function shown(AccountDeletionRequest $request): array
+    {
+        // Held: the eraser met something on a due day (postponed_from) and has not announced a new day since
+        if ($request->postponed_from === null || $request->final_notice_at !== null) {
+            return ['state' => AccountDeletionRequest::PENDING, 'execute_after' => $request->executeAfterIso()];
+        }
+
+        return ['state' => self::HELD, 'held_reason' => self::heldReason((int) $request->user_id)];
+    }
+
+    /**
+     * What holds the erasure NOW, in the eraser's own order (AccountEraser::eraseLocked), named generally: never an
+     * order's number or a complaint's text. Read only for a held request.
+     */
+    private static function heldReason(int $userId): string
+    {
+        return match (true) {
+            self::owedOrder($userId) !== null => self::HELD_REFUND_DUE,
+            self::hasUnfinishedOrders($userId) => self::HELD_OPEN_ORDER,
+            // Through the customer's orders at every store (the eraser reads it the same way)
+            TenantRls::asApp(fn () => DB::table('order_refund_requests')->where('status', \App\Models\OrderRefundRequest::PENDING)
+                ->whereIn('order_id', self::ownOrders($userId)->select('id'))->exists()) => self::HELD_REFUND_DUE,
+            self::hasOpenComplaint($userId) => self::HELD_OPEN_COMPLAINT,
+            default => self::HELD_NEW_DATE_PENDING,
+        };
+    }
+
+    /**
+     * POST /me/deletion/code: an SMS code to the phone the account proved.
+     *
+     * @throws AccountDeletionException
+     */
+    public function sendCode(User $user): void
+    {
+        if ($this->standing($user) !== null) {
+            // Already asked: nothing to confirm, no SMS is spent
+            return;
+        }
+        $this->refuseBlocked($user);
+        if (!self::hasProvedPhone($user)) {
+            throw AccountDeletionException::phoneNotVerified();
+        }
+
+        $sent = app(PhoneOtpService::class)->send((string) $user->phone);
+        if ($sent['rate_limited']) {
+            throw new ThrottleRequestsException('Too Many Attempts.', null, ['Retry-After' => 60]);
+        }
+        if (!$sent['sent']) {
+            throw AccountDeletionException::smsFailed();
+        }
+    }
+
+    /**
+     * POST /me/deletion. $token is the token the request came with (null: none to look at, e.g. the control centre).
+     *
+     * @throws AccountDeletionException
+     */
+    public function request(User $user, ?string $code, bool $forfeitKeshbek, ?PersonalAccessToken $token, ?string $via = null): AccountDeletionRequest
+    {
+        $userId = (int) $user->getKey();
+        if (($pending = $this->standing($user)) !== null) {
+            return $pending;
+        }
+        $this->refuseBlocked($user);
+        // Before the code is checked: a refusal here must not spend it
+        $this->requireKeshbekConfirmation($userId, $forfeitKeshbek);
+        $via ??= $token !== null && $token->getAttribute('device_id') !== null ? AccountDeletionRequest::VIA_APP : AccountDeletionRequest::VIA_MINIAPP;
+        if ($via !== AccountDeletionRequest::VIA_ADMIN) {
+            $this->requireProof($user, $code, $token);
+        }
+
+        try {
+            return DB::transaction(function () use ($userId, $forfeitKeshbek, $via) {
+                // The account's lock: a second request, a cancellation and the daily job all wait here
+                $locked = User::query()->whereKey($userId)->lockForUpdate()->firstOrFail();
+                if (($pending = $this->standing($locked)) !== null) {
+                    return $pending;
+                }
+                $this->refuseBlocked($locked);
+                $this->requireKeshbekConfirmation($userId, $forfeitKeshbek);
+
+                $now = now();
+                $request = AccountDeletionRequest::query()->create([
+                    'user_id' => $userId, 'via' => $via, 'state' => AccountDeletionRequest::PENDING,
+                    'requested_at' => $now, 'execute_after' => $now->copy()->addDays($this->waitDays()),
+                ]);
+                DB::table('users')->where('id', $userId)->update(['deletion_requested_at' => $now]);
+                app(TokenService::class)->revokeAllForUser($locked);
+                // C0-I1: every install of the customer app is new to the account again: signing in during the wait
+                // goes through the confirmation steps, never straight in on a device somebody else may hold
+                app(\App\Domain\CustomerApp\Identity\KnownDevices::class)->forgetAll($locked);
+                $this->audit('account.deletion_requested', $locked, ['via' => $via, 'execute_after' => $request->executeAfterIso()]);
+                // Review M5: the person hears of it in Telegram (queued, sent after the commit): a request made from
+                // a session somebody else holds must not pass unnoticed for 14 days
+                app(DeletionNotices::class)->requested($locked, $request);
+
+                return $request;
+            });
+        } catch (UniqueConstraintViolationException) {
+            // Two requests at once that both got past the lock's first read: the other one's row is the answer
+            return $this->pending($userId) ?? throw AccountDeletionException::notRequested();
+        }
+    }
+
+    /**
+     * POST /me/deletion/cancel: the request is taken back; the balance and everything else are as they were.
+     *
+     * @throws AccountDeletionException
+     */
+    public function cancel(User $user): void
+    {
+        $userId = (int) $user->getKey();
+        DB::transaction(function () use ($userId) {
+            $locked = User::query()->whereKey($userId)->lockForUpdate()->firstOrFail();
+            $request = AccountDeletionRequest::query()->where('user_id', $userId)->where('state', AccountDeletionRequest::PENDING)->lockForUpdate()->first();
+            if ($request === null) {
+                throw AccountDeletionException::notRequested();
+            }
+            $this->close($request, $locked, 'account.deletion_canceled', ['by' => 'customer']);
+        });
+    }
+
+    /**
+     * Ends a pending request without erasing: canceled, the users row unmarked. The caller holds the account's lock.
+     *
+     * @param  array<string, mixed>  $meta
+     */
+    public function close(AccountDeletionRequest $request, User $locked, string $action, array $meta): void
+    {
+        $request->forceFill(['state' => AccountDeletionRequest::CANCELED, 'canceled_at' => now()])->save();
+        DB::table('users')->where('id', $locked->getKey())->update(['deletion_requested_at' => null]);
+        $this->audit($action, $locked, $meta);
+    }
+
+    /**
+     * What stops a request: `staff_account`, `active_orders` or null.
+     */
+    public function blocker(User $user): ?string
+    {
+        if (self::isStaffAccount($user)) {
+            return AccountDeletionException::STAFF_ACCOUNT;
+        }
+
+        return self::hasOpenOrders((int) $user->getKey()) ? AccountDeletionException::ACTIVE_ORDERS : null;
+    }
+
+    /** Anything but a plain customer row: a store's employee or owner, a courier, a RIZQIM team member */
+    public static function isStaffAccount(User $user): bool
+    {
+        return $user->role !== UserRole::CUSTOMER || $user->store_id !== null || $user->isPlatformAccount();
+    }
+
+    /** The holder proved the phone on the row (an SMS code or their own Telegram contact); a typed or vouched number proves nothing */
+    public static function hasProvedPhone(User $user): bool
+    {
+        return filled($user->phone) && $user->phone_verified_at !== null && in_array($user->phone_verified_via, self::PROVED_VIA, true);
+    }
+
+    /**
+     * The account's own orders (placed as a customer: the Mini App's and the mobile app's; an order a former employee
+     * opened at a till carries their id too and is the store's, not theirs), at every store.
+     */
+    public static function ownOrders(int $userId): Builder
+    {
+        return DB::table('orders')->where('user_id', $userId)->whereNull('deleted_at')
+            ->where(fn (Builder $query) => $query->whereIn('channel', [OrderChannel::TELEGRAM->value, OrderChannel::MOBILE->value])->orWhereNull('channel'));
+    }
+
+    /**
+     * An own order, at any store, that something still has to happen to: an unfinished one, or one that owes the
+     * customer money (owedOrder). While one stands, a request is refused.
+     */
+    public static function hasOpenOrders(int $userId): bool
+    {
+        return self::hasUnfinishedOrders($userId) || self::owedOrder($userId) !== null;
+    }
+
+    /** An own order that is still on its way (not delivered, cancelled or rejected). Holds a due erasure, with a limit. */
+    public static function hasUnfinishedOrders(int $userId): bool
+    {
+        $finished = array_map(fn (OrderStatus $status) => $status->value, self::FINISHED);
+
+        // Every store's orders of the customer: the login role's read, also if the caller is tenant-bound
+        return TenantRls::asApp(fn () => self::ownOrders($userId)->whereNotIn('status', $finished)->exists());
+    }
+
+    /**
+     * Review M1 and the second review: the oldest own order that still owes the customer money — cancelled or
+     * rejected and still `paid` (a provider refund that failed and waits for support,
+     * OrderStatusService::flagManualRefund), or waiting for the store's manager (orders.store_refund_review_at).
+     * Somebody must be able to reach this person and pay them back: while one stands the account is NEVER erased,
+     * however long it takes (owner decision), and operations are told (HeldDeletionsSource). Its id and uuid, or null.
+     *
+     * A read of the database as it is now: the eraser asks twice in one transaction, and the answer can differ.
+     *
+     * @phpstan-impure
+     *
+     * @return object{id: int, uuid: string, short_code: string|null, store_id: int}|null
+     */
+    public static function owedOrder(int $userId): ?object
+    {
+        /** @var object{id: int, uuid: string, short_code: string|null, store_id: int}|null $order */
+        $order = TenantRls::asApp(fn () => self::ownOrders($userId)->where(fn (Builder $query) => $query
+            ->where(fn (Builder $owed) => $owed->whereIn('status', [OrderStatus::CANCELED->value, OrderStatus::REJECTED->value])->where('payment_status', PaymentStatus::PAID->value))
+            ->orWhereNotNull('store_refund_review_at'))->orderBy('id')->first(['id', 'uuid', 'short_code', 'store_id']));
+
+        return $order;
+    }
+
+    /**
+     * A complaint of the account that nobody has closed: neither the store's side (status) nor support's
+     * (support_status) is done with it. It postpones a due erasure (a refund decided on it must find the person),
+     * within the same limit as an open order; it does not refuse the request.
+     */
+    public static function hasOpenComplaint(int $userId): bool
+    {
+        return self::openComplaintIds($userId) !== [];
+    }
+
+    /** @return list<int> the ids of those complaints (what the audit names when an erasure goes ahead over them) */
+    public static function openComplaintIds(int $userId): array
+    {
+        // complaints are not under the tenant policy: a plain read sees every store's
+        return DB::table('complaints')->where('user_id', $userId)
+            ->where('status', '<>', 'closed')->where('support_status', '<>', ComplaintSupportStatus::RESOLVED->value)
+            ->orderBy('id')->pluck('id')->map(fn ($id) => (int) $id)->all();
+    }
+
+    /** What a deletion would forfeit of a balance: the positive part (a debt is not forgiven, it is carried) */
+    public static function atStake(Money $balance): Money
+    {
+        return $balance->isPositive() ? $balance : Money::zero();
+    }
+
+    private function balance(int $userId): Money
+    {
+        return Money::of((string) DB::table('users')->where('id', $userId)->value('balance'));
+    }
+
+    /**
+     * The request that already waits, looked for BEFORE what refuses a new one (contract 6.1: asking again answers the
+     * same state): the unfinished or unpaid order that holds a standing request must not answer it with
+     * `active_orders`. Only for a customer row: an account that became staff meanwhile is refused as staff.
+     */
+    private function standing(User $user): ?AccountDeletionRequest
+    {
+        return self::isStaffAccount($user) ? null : $this->pending((int) $user->getKey());
+    }
+
+    private function refuseBlocked(User $user): void
+    {
+        match ($this->blocker($user)) {
+            AccountDeletionException::STAFF_ACCOUNT => throw AccountDeletionException::staffAccount(),
+            AccountDeletionException::ACTIVE_ORDERS => throw AccountDeletionException::activeOrders(),
+            default => null,
+        };
+    }
+
+    private function requireKeshbekConfirmation(int $userId, bool $confirmed): void
+    {
+        $atStake = self::atStake($this->balance($userId));
+        if ($atStake->isPositive() && !$confirmed) {
+            throw AccountDeletionException::keshbekConfirmationRequired($atStake->toString());
+        }
+    }
+
+    /**
+     * The SMS code for an account with a proved phone; else a Mini App token (no device) minted within the last
+     * minutes, which only a fresh Telegram initData gives. A code is spent only by a success.
+     */
+    private function requireProof(User $user, ?string $code, ?PersonalAccessToken $token): void
+    {
+        if (self::hasProvedPhone($user)) {
+            if (!is_string($code) || $code === '' || app(PhoneOtpService::class)->verify((string) $user->phone, $code) !== null) {
+                throw AccountDeletionException::codeInvalid();
+            }
+
+            return;
+        }
+
+        $minutes = max(1, (int) config('account_deletion.fresh_sign_in_minutes', 5));
+        $fresh = $token !== null && $token->getAttribute('device_id') === null
+            && $token->created_at !== null && $token->created_at->greaterThanOrEqualTo(now()->subMinutes($minutes));
+        if (!$fresh) {
+            throw AccountDeletionException::reauthRequired();
+        }
+    }
+
+    /**
+     * The audit journal's row: the account's id and the facts, never a name or a number. No device and no address:
+     * a device row named here could not be deleted with the account.
+     *
+     * @param  array<string, mixed>  $meta
+     */
+    private function audit(string $action, User $user, array $meta): void
+    {
+        app(AuditLogger::class)->record($action, $user, [], [], $meta, ['actor' => $user, 'device' => null, 'store_id' => null, 'branch_id' => null, 'ip' => null]);
+    }
+}

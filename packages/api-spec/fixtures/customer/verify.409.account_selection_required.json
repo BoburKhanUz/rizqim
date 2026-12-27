@@ -1,0 +1,19 @@
+{
+  "success": false,
+  "message": "Bu raqam bir nechta hisobga biriktirilgan. Qaysi biriga kirishni tanlang.",
+  "data": {
+    "reason": "account_selection_required",
+    "selection_token": "<selection-token>",
+    "selection_expires_in": 300,
+    "accounts": [
+      {
+        "ref": "Zm9vYmFyYmF6cXV4MTIzNA",
+        "opened_month": "2025-11"
+      },
+      {
+        "ref": "cXV4YmF6YmFyZm9vNDMyMQ",
+        "opened_month": "2026-03"
+      }
+    ]
+  }
+}

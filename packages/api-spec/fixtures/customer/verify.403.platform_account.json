@@ -1,0 +1,7 @@
+{
+  "success": false,
+  "message": "Bu hisob uchun Telegram yoki telefon orqali kirish yopiq. Boshqaruv markazidan kiring.",
+  "data": {
+    "reason": "platform_account"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "success": false,
+  "message": "Raqamni o'zgartirish uchun Profil → Raqamni o'zgartirish bo'limidan foydalaning.",
+  "data": {
+    "reason": "use_phone_change"
+  }
+}

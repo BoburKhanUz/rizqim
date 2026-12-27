@@ -49,6 +49,19 @@ describe('KeshbekDaily', () => {
     expect(within(rows[3]!).getAllByRole('cell')[2]!.querySelector('[data-mismatch]')).toBeNull();
   });
 
+  it('counts what erased accounts took with them among the day\'s movements', async () => {
+    const days = keshbekDaily().days;
+    // A forfeit of 4 000 on the 3rd; a debt of 2 000 written off on the 4th (the balances rose: a plus)
+    mockFetch({ ...ME, 'GET /finance/reports/keshbek/daily': () => ok(keshbekDaily({ days: [days[0]!, days[1]!, { ...days[2]!, erased: '4000.00' }, { ...days[3]!, erased: '-2000.00' }] })) });
+    renderPage(<KeshbekDaily period="2026-10" enabled />);
+
+    const rows = within(await screen.findByRole('table', { name: 'Kunlik jadval' })).getAllByRole('row');
+    expect(within(rows[3]!).getAllByRole('cell')[1]).toHaveTextContent("−5 000 so'm −25 000 so'm −4 000 so'm");
+    expect(within(rows[4]!).getAllByRole('cell')[1]).toHaveTextContent("+20 000 so'm +2 000 so'm");
+    // A day without any: nothing added
+    expect(within(rows[2]!).getAllByRole('cell')[1]).toHaveTextContent(/^\+15 000 so'm$/);
+  });
+
   it('dashes the line across a missing day', async () => {
     const days = keshbekDaily().days;
     mockFetch({ ...ME, 'GET /finance/reports/keshbek/daily': () => ok(keshbekDaily({ days: [days[2]!, { ...days[3]!, date: '2026-10-06', backfilled: false }] })) });

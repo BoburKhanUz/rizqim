@@ -495,7 +495,8 @@ class Order extends Model
             ->when($windowDays > 0, fn ($query) => $query->where('created_at', '>=', now()->subDays($windowDays)))
             ->count();
 
-        return $failedCount >= $threshold;
+        // Phase 9 (C0-S3): or the ban an erased account left to the account that came back by its phone or Telegram id
+        return $failedCount >= $threshold || app(\App\Domain\Account\Deletion\ErasedAccountMarkers::class)->cashBanApplies($userId);
     }
 
     // --- P3-17: bookings --------------------------------------------------------------------------------------
