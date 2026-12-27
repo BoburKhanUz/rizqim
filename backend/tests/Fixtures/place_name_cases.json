@@ -9,6 +9,7 @@
   "districts": [
     { "region": "Toshkent shahri", "name": "Chilonzor tumani", "name_ru": "Чиланзарский район" },
     { "region": "Toshkent viloyati", "name": "Toshkent tumani", "name_ru": "Ташкентский район" },
+    { "region": "Toshkent viloyati", "name": "Angren shahri", "name_ru": "Ангрен" },
     { "region": "Andijon viloyati", "name": "Andijon shahri", "name_ru": "Андижан" },
     { "region": "Andijon viloyati", "name": "Andijon tumani", "name_ru": "Андижанский район" },
     { "region": "Andijon viloyati", "name": "Asaka shahri", "name_ru": "Асака" },
@@ -21,6 +22,7 @@
   "cases": [
     ["Асакинский район", "Andijon viloyati", "Andijon viloyati", "Asaka tumani"],
     ["Асакинский район", "Андижанская область", "Andijon viloyati", "Asaka tumani"],
+    ["Angiren shahri", null, "Toshkent viloyati", "Angren shahri"],
     ["Алтынкульский район", null, "Andijon viloyati", "Oltinko‘l tumani"],
     ["Андижанский район", null, "Andijon viloyati", "Andijon tumani"],
     ["Андижан", null, "Andijon viloyati", "Andijon shahri"],

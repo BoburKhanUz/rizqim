@@ -39,6 +39,9 @@ const placeWords = (name: string) =>
     .split(/[^a-z0-9]+/)
     .filter(Boolean);
 
+// A spelling the list once had: addresses saved with it still mean the town
+const OLD_SPELLINGS = new Map([['angiren', 'angren']]);
+
 function parsePlaceName(name: string): PlaceName {
   const words = placeWords(name);
   let kind: PlaceKind | null = null;
@@ -47,7 +50,8 @@ function parsePlaceName(name: string): PlaceName {
     if (found) kind = found;
     return !found && !OFFICE_WORDS.has(word);
   });
-  return { base: base.join(' '), kind };
+  const joined = base.join(' ');
+  return { base: OLD_SPELLINGS.get(joined) ?? joined, kind };
 }
 
 // "Andijon tumani" and "Andijon shahri" are different places. A name without its kind is a city's ("Toshkent")

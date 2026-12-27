@@ -397,6 +397,7 @@ export const monitoring = defineSection({
     monitoring_errors_app_pos_waiter: 'Ofitsiant',
     monitoring_errors_app_pos_kds: 'Oshxona ekrani',
     monitoring_errors_app_pos_display: 'Mijoz ekrani',
+    monitoring_errors_app_courier: 'Kuryer ilovasi',
 
     // Sabab so'raydigan oyna (o'chirish, qoida)
     monitoring_reason_label: 'Sabab',

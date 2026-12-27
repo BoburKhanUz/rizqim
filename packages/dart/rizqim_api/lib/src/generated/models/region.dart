@@ -17,6 +17,7 @@ class Region {
     required this.createdAt,
     required this.updatedAt,
     required this.sortOrder,
+    required this.nameRu,
     this.districts,
   });
 
@@ -33,6 +34,8 @@ class Region {
   final String? updatedAt;
   @JsonKey(name: 'sort_order')
   final int sortOrder;
+  @JsonKey(name: 'name_ru')
+  final String? nameRu;
   final List<District>? districts;
 
   Map<String, Object?> toJson() => _$RegionToJson(this);

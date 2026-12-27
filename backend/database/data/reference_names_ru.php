@@ -205,7 +205,7 @@ return [
     'Toshkent viloyati' => [
         'name_ru' => 'Ташкентская область',
         'districts' => [
-            'Angiren shahri' => 'Ангрен',
+            'Angren shahri' => 'Ангрен',
             'Bekabod tumani' => 'Бекабадский район',
             'Bekabod shahri' => 'Бекабад',
             'Bo‘ka tumani' => 'Букинский район',

@@ -44,6 +44,9 @@ final class PlaceNames
 
     private const OFFICE_WORDS = ['hokimiyati', 'hokimiyat', 'hokimligi', 'hokimlik', 'xokimiyati', 'xokimiyat', 'xokimligi', 'xokimlik'];
 
+    /** Spellings a list once had, by the right one: texts already stored or typed with them still mean the place */
+    private const OLD_SPELLINGS = ['angiren' => 'angren'];
+
     /** Longer than any real name: such a text is not looked at */
     private const MAX_LENGTH = 80;
 
@@ -145,6 +148,8 @@ final class PlaceNames
             }
         }
 
-        return $base === [] ? null : ['base' => implode(' ', $base), 'kind' => $kind];
+        $base = implode(' ', $base);
+
+        return $base === '' ? null : ['base' => self::OLD_SPELLINGS[$base] ?? $base, 'kind' => $kind];
     }
 }

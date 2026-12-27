@@ -194,8 +194,10 @@ Tarmoq uzilib, ilova bir so'rovni qayta yuborsa ikkinchi buyurtma yaratilmasligi
   so'rovni himoyasiz o'tkazadi). Kalit bilan qoidalar yuqoridagidek (takror: birinchi javob, boshqa tana: 409), ya'ni
   yo'lga shu middleware'ning o'zi yetarli. Spetsifikatsiyada sarlavha majburiy deb yoziladi. Kuryer va dispetcher
   yo'llari (K1 dan) shu bilan chiqadi; K0 da bironta yo'l uni ishlatmaydi. POS yo'llari avvalgidek 428 qaytaradi.
-  Kalit chaqiruvchiga bog'liq, shuning uchun middleware yo'lda qayerda yozilgan bo'lmasin auth va `tenant` dan keyin
-  ishlaydi (middleware ustuvorligi); auth'siz yo'lda **401** qaytaradi (himoyasiz o'tkazmaydi).
+  Middleware yo'lda qayerda yozilgan bo'lmasin **oxirida** ishlaydi (middleware ustuvorligi): auth va `tenant` dan
+  keyin (kalit chaqiruvchiga bog'liq), `feature:<bayroq>` va `role` tekshiruvlaridan ham keyin. Shuning uchun bayroq
+  o'chiq do'kon kalitsiz so'rovga ham 403 `courier_app_off` oladi (400 emas), saqlangan javob esa bayroq, rol va ruxsat
+  tekshiruvlaridan o'tmagan so'rovga qaytarilmaydi. Auth'siz yo'lda **401** qaytaradi (himoyasiz o'tkazmaydi).
 
 Batafsil: [MENU.md](MENU.md), 8-bo'lim.
 
@@ -596,7 +598,7 @@ tayanchi. `courier_app` bayrog'i o'chiq do'konda (standart) hech bir javob va bu
   buyurtma, biriktirish va tarix yozilgach. Takror so'rov (yo'q-amal) chaqirmaydi. K0 da hech narsa bog'lanmagan: bayroq
   o'qilmaydi ham. K1 o'z amalga oshirishini bog'laydi (`deliveries` qatori), K2 pulni.
   - **Rad etish**: `new OrderTransitionException(message, 409, reason, data)`. Buyurtma yo'llari
-    (`PUT /orders/{uuid}/status`, `POST /orders/{uuid}/assign-courier`, `POST /orders/{uuid}/complete`) 409 ni
+    (`PUT /orders/{uuid}/status`, `POST /staff/orders/{uuid}/status`, `POST /orders/{uuid}/assign-courier`, `POST /orders/{uuid}/complete`) 409 ni
     `{success: false, message, data: {reason, ...data}}` bilan qaytaradi (masalan `not_ready`; `cash_limit` limit va
     balans bilan). Boshqa kodlar (422, 403) avvalgidek bo'sh `data` bilan; bayroqsiz do'konda 409 yo'q.
   - **Holatni o'zgartirmaydigan o'tishlar** (qabul, yetib keldi, yetkaza olmadi, qaytardi) `transition` uchun yo'q-amal
@@ -7165,6 +7167,31 @@ bir marta `Log::critical` bilan yoziladi (`store_id`, `cap`).
 jadvali, `store_id` yo'q). Yopilgan (bajarilgan yoki bekor qilingan) so'rov 90 kundan keyin kundalik `model:prune`
 bilan o'chadi; hisob o'chsa so'rovlari ham o'chadi. Bu analitika emas, mijozning o'z iltimosi: `ANALYTICS_ENABLED`
 ga bog'liq emas, o'z kaliti bor (`AREA_DEMAND_ENABLED`, standart yoqilgan).
+
+### Viloyat va tuman nomlari: `name_ru` va xaritadagi nomni tanish
+
+`GET /locations`: `{regions: [{id, name, name_ru, is_active}], districts: [{id, region_id, name, name_ru, is_active}]}`.
+`name` — o'zbekcha nom (ekranda shu ko'rsatiladi). `name_ru` (`string | null`) — ruscha nom, faqat tanish uchun,
+ko'rsatilmaydi: OpenStreetMap'da o'zbekcha nom bo'lmagan joyni geokoder ruscha aytadi ("Асакинский район").
+Qiymatlar `backend/database/data/reference_names_ru.php` dan (migratsiya va `LocationSeeder`). `null` — tasdiqlangan
+ruscha nom yo'q yoki qator panelda qo'shilgan; qator boshqa joy nomiga o'zgartirilsa `name_ru` tozalanadi (o'sha
+nomning boshqacha yozilishi uni saqlaydi).
+
+**Xaritadan kelgan nom.** `GET /geocode/reverse` va `/geocode/search` tuman nomini Nominatim manzilining `county`,
+`city_district`, `district`, `city` maydonlaridan birinchi bo'sh bo'lmaganidan, viloyatni `state` dan oladi (so'ralgan
+til: standart `uz,ru`; `NominatimGeocoder`). Bu nom ro'yxat qatoriga quyidagi qoida bilan solishtiriladi (serverda
+`App\Domain\AreaDemand\PlaceNames`, Mini App'da `features/address/placeNames.ts`; ikkalasi ham
+`backend/tests/Fixtures/place_name_cases.json` jadvalidan o'tadi):
+
+- qatorning `name` va `name_ru` ikkalasi ham tekshiriladi; katta-kichik harf va apostrof turi farq qilmaydi, kirill
+  lotinga o'giriladi;
+- tur so'zi nomdan ajratiladi: "tumani" / "tuman" / "rayon" — tuman, "shahri" / "shahar" / "gorod" — shahar,
+  "viloyati" / "viloyat" / "oblast" / "respublikasi" — viloyat. Turi aytilmagan nom shahar deb olinadi ("Toshkent" =
+  "Toshkent shahri"), "Andijon tumani" va "Andijon shahri" — boshqa-boshqa joy;
+- "hokimiyati" / "hokimligi" kabi idora so'zlari tashlanadi ("Nukus shahri hokimiyati" = "Nukus shahri");
+- nom butunligicha solishtiriladi, o'zak yoki o'xshashlik bo'yicha emas. Serverda nom aynan bitta qatorni anglatsagina
+  olinadi (80 belgidan uzun matn ko'rilmaydi).
+- Angren shahrining eski yozuvi "Angiren" ham shu shaharni anglatadi.
 
 ### `GET /admin/store-demand` — talab ro'yxati (Boshqaruv markazi)
 

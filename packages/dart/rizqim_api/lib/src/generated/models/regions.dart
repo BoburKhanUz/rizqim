@@ -8,13 +8,20 @@ part 'regions.g.dart';
 
 @JsonSerializable()
 class Regions {
-  const Regions({required this.id, required this.name, required this.isActive});
+  const Regions({
+    required this.id,
+    required this.name,
+    required this.nameRu,
+    required this.isActive,
+  });
 
   factory Regions.fromJson(Map<String, Object?> json) =>
       _$RegionsFromJson(json);
 
   final int id;
   final String name;
+  @JsonKey(name: 'name_ru')
+  final String? nameRu;
   @JsonKey(name: 'is_active')
   final bool isActive;
 

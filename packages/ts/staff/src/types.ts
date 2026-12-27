@@ -24,5 +24,5 @@ export type StoreWalletTransaction = Schema<'StoreWalletTransaction'>;
 export type MenuBatch = Schema<'MenuBatch'>;
 
 // Reasons a member of staff may give when cancelling or rejecting an order (App\Enums\CancelReason::staffCases):
-// payment_timeout is the system's own.
-export type StaffCancelReason = Exclude<CancelReason, 'payment_timeout'>;
+// payment_timeout is the system's own, and a failed delivery (delivery_failed_*) is recorded by the courier flow.
+export type StaffCancelReason = Exclude<CancelReason, 'payment_timeout' | `delivery_failed_${string}`>;

@@ -66,6 +66,17 @@ describe('ReleasesTab', () => {
     await waitFor(() => expect(callsTo('GET', '/pos/releases').at(-1)?.query.get('withdrawn')).toBe('1'));
   });
 
+  it('knows the courier app: filters by it and names its versions', async () => {
+    const { callsTo } = mockFetch({ ...ME(MANAGE), 'GET /pos/releases': () => ok({ data: [release({ app: 'courier' })] }) });
+    const user = userEvent.setup();
+    renderPage(<ReleasesTab />);
+
+    const list = await screen.findByRole('list', { name: "Versiyalar ro'yxati" });
+    expect(within(list).getByRole('heading', { name: 'Kuryer ilovasi' })).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Ilova'), 'Kuryer ilovasi');
+    await waitFor(() => expect(callsTo('GET', '/pos/releases').at(-1)?.query.get('app')).toBe('courier'));
+  });
+
   it('says so when there is no version yet', async () => {
     mockFetch({ ...ME(MANAGE), 'GET /pos/releases': () => ok({ data: [] }) });
     renderPage(<ReleasesTab />);

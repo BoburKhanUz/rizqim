@@ -22899,6 +22899,7 @@
                                 "pos_waiter",
                                 "pos_kds",
                                 "pos_display",
+                                "courier",
                                 null
                             ]
                         }
@@ -52485,6 +52486,12 @@
                                                             "name": {
                                                                 "type": "string"
                                                             },
+                                                            "name_ru": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
                                                             "is_active": {
                                                                 "type": "boolean"
                                                             }
@@ -52492,6 +52499,7 @@
                                                         "required": [
                                                             "id",
                                                             "name",
+                                                            "name_ru",
                                                             "is_active"
                                                         ]
                                                     }
@@ -52510,6 +52518,12 @@
                                                             "name": {
                                                                 "type": "string"
                                                             },
+                                                            "name_ru": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
                                                             "is_active": {
                                                                 "type": "boolean"
                                                             }
@@ -52518,6 +52532,7 @@
                                                             "id",
                                                             "region_id",
                                                             "name",
+                                                            "name_ru",
                                                             "is_active"
                                                         ]
                                                     }
@@ -204117,7 +204132,7 @@
             },
             "CancelReason": {
                 "type": "string",
-                "description": "Why an order was cancelled or rejected (orders.cancel_reason). Every cancellation made from now on carries one; rows cancelled before the column existed have none. Only `no_show` counts towards the cash pickup ban (Order::cashPickupBanApplies).\n",
+                "description": "Why an order was cancelled or rejected (orders.cancel_reason). Every cancellation made from now on carries one; rows cancelled before the column existed have none. Only `no_show` counts towards the cash pickup ban (Order::cashPickupBanApplies). Phase 7 (docs/PHASE7_PLAN.md 4, 6): the three `delivery_failed_*` reasons are a delivery that failed at the customer's door. They are not in the lists staff choose from (staffCases): OrderStatusService takes them only for a delivery order that is on its way, in a store with the `courier_app` flag, and then restores no stock (restocks()): the food left the kitchen and does not come back.\n",
                 "enum": [
                     "customer_request",
                     "no_show",
@@ -204125,7 +204140,10 @@
                     "store_closed",
                     "courier_unavailable",
                     "payment_timeout",
-                    "other"
+                    "other",
+                    "delivery_failed_absent",
+                    "delivery_failed_refused",
+                    "delivery_failed_address"
                 ],
                 "title": "CancelReason"
             },
@@ -205537,12 +205555,13 @@
             },
             "DeviceApp": {
                 "type": "string",
-                "description": "P6 stage B: which POS app a terminal runs, as the app says when it pairs (POST /devices/pair `app`). A waiter's phone and a cashier till are both `pos` terminals; the branch's default LAN hub is a cashier till, never a waiter's phone (App\\Domain\\Pos\\Lan\\BranchLan). Devices paired before this was recorded have none (null). P6 review (S4): the apps also say it on every request (HEADER); GET /pos/bootstrap and GET /pos/lan record it on a terminal that has none, and a terminal saying it runs another app than the cashier's never gets the hub's role.\n",
+                "description": "P6 stage B: which POS app a terminal runs, as the app says when it pairs (POST /devices/pair `app`). A waiter's phone and a cashier till are both `pos` terminals; the branch's default LAN hub is a cashier till, never a waiter's phone (App\\Domain\\Pos\\Lan\\BranchLan). Devices paired before this was recorded have none (null). P6 review (S4): the apps also say it on every request (HEADER); GET /pos/bootstrap and GET /pos/lan record it on a terminal that has none, and a terminal saying it runs another app than the cashier's never gets the hub's role.\n| |\n|---|\n| `cashier` <br/>  |\n| `waiter` <br/>  |\n| `kds` <br/>  |\n| `customer_display` <br/>  |\n| `courier` <br/> Phase 7 (docs/PHASE7_PLAN.md 6): the courier app. A person's own install (DeviceType::COURIER, registered after the courier signed in), never a paired terminal: a pairing code keeps no app for it (deviceType()). |",
                 "enum": [
                     "cashier",
                     "waiter",
                     "kds",
-                    "customer_display"
+                    "customer_display",
+                    "courier"
                 ],
                 "title": "DeviceApp"
             },
@@ -205748,6 +205767,12 @@
                     "sort_order": {
                         "type": "integer"
                     },
+                    "name_ru": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
                     "region": {
                         "$ref": "#/components/schemas/Region"
                     }
@@ -205759,7 +205784,8 @@
                     "is_active",
                     "created_at",
                     "updated_at",
-                    "sort_order"
+                    "sort_order",
+                    "name_ru"
                 ],
                 "title": "District"
             },
@@ -209935,6 +209961,12 @@
                     "sort_order": {
                         "type": "integer"
                     },
+                    "name_ru": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
                     "districts": {
                         "type": "array",
                         "items": {
@@ -209948,7 +209980,8 @@
                     "is_active",
                     "created_at",
                     "updated_at",
-                    "sort_order"
+                    "sort_order",
+                    "name_ru"
                 ],
                 "title": "Region"
             },

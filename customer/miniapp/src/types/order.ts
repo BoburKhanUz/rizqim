@@ -17,7 +17,8 @@ export type OrderStatus =
   | 'rejected'
   | 'refunded';
 
-// Mirrors App\Enums\CancelReason. payment_timeout is the system's own: staff cannot pick it.
+// Mirrors App\Enums\CancelReason. payment_timeout is the system's own and delivery_failed_* come from the courier
+// flow: staff cannot pick them.
 export type CancelReason =
   | 'customer_request'
   | 'no_show'
@@ -25,7 +26,10 @@ export type CancelReason =
   | 'store_closed'
   | 'courier_unavailable'
   | 'payment_timeout'
-  | 'other';
+  | 'other'
+  | 'delivery_failed_absent'
+  | 'delivery_failed_refused'
+  | 'delivery_failed_address';
 
 // Mirrors App\Enums\OrderType.
 export type OrderType = 'delivery' | 'pickup' | 'dine_in';

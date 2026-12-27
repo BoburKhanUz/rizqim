@@ -95,8 +95,11 @@ describe('cancel reasons and buttons', () => {
     expect(cancelReasonLabel('out_of_stock', 'uz')).toBe('Mahsulot qolmagan');
     expect(cancelReasonLabel('store_closed', 'ru')).toBe('Магазин закрыт');
     expect(cancelReasonLabel('no_show', 'en')).toBe('Customer did not show up');
+    expect(cancelReasonLabel('delivery_failed_absent', 'uz')).toBe("Yetkazib bo'lmadi: mijoz topilmadi");
+    expect(cancelReasonLabel('delivery_failed_refused', 'ru')).toBe('Не доставлено: клиент не принял заказ');
+    expect(cancelReasonLabel('delivery_failed_address', 'en')).toBe('Delivery failed: wrong address');
     expect(cancelReasonLabel('weather', 'uz')).toBe('weather');
-    expect(Object.keys(CANCEL_REASON_LABELS)).toHaveLength(7);
+    expect(Object.keys(CANCEL_REASON_LABELS)).toHaveLength(10);
   });
 
   it('words the buttons, and the courier\'s own ones differently', () => {

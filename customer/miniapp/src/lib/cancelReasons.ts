@@ -23,6 +23,9 @@ const CUSTOMER_LABELS: Record<CancelReason, Record<Lang, string>> = {
     en: 'Payment was not made in time',
   },
   other: { uz: 'Boshqa sabab', ru: 'Другая причина', en: 'Other reason' },
+  delivery_failed_absent: { uz: 'Kuryer sizni topa olmadi', ru: 'Курьер не смог вас найти', en: 'The courier could not find you' },
+  delivery_failed_refused: { uz: 'Buyurtma qabul qilinmadi', ru: 'Заказ не был принят', en: 'The order was not accepted' },
+  delivery_failed_address: { uz: 'Manzil topilmadi', ru: 'Адрес не найден', en: 'The address was not found' },
 };
 
 const lookup = (labels: Record<CancelReason, Record<Lang, string>>, reason: string, language: string): string => {

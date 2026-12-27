@@ -12,6 +12,7 @@ class Districts {
     required this.id,
     required this.regionId,
     required this.name,
+    required this.nameRu,
     required this.isActive,
   });
 
@@ -22,6 +23,8 @@ class Districts {
   @JsonKey(name: 'region_id')
   final int regionId;
   final String name;
+  @JsonKey(name: 'name_ru')
+  final String? nameRu;
   @JsonKey(name: 'is_active')
   final bool isActive;
 
