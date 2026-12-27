@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
 import io.flutter.plugin.common.BinaryMessenger
@@ -19,6 +21,9 @@ import uz.rizqim.courier.track.EventLog
  * needs this channel: it keeps working when the Flutter engine is gone.
  */
 class CourierChannel(private val activity: Activity) : MethodChannel.MethodCallHandler {
+    private val app: Context = activity.applicationContext
+    private val main = Handler(Looper.getMainLooper())
+
     fun attach(messenger: BinaryMessenger) {
         MethodChannel(messenger, NAME).setMethodCallHandler(this)
     }
@@ -32,11 +37,13 @@ class CourierChannel(private val activity: Activity) : MethodChannel.MethodCallH
                     result.success(null)
                 }
                 "status" -> result.success(status())
-                "fieldTestLog" -> result.success(EventLog(LocationService.logPath(activity)).read())
-                "fieldTestClear" -> {
-                    EventLog(LocationService.logPath(activity)).clear()
-                    if (!LocationService.state.running) BufferFile(LocationService.bufferPath(activity)).clear()
-                    result.success(null)
+                // The journal can be 2 MB and is read every few seconds: file work goes to the service's I/O thread
+                // (the same one its own journal lines outside the service use, so a clear and a start stay in order)
+                "fieldTestLog" -> offMain(result) { EventLog(LocationService.logPath(app)).read() }
+                "fieldTestClear" -> offMain(result) {
+                    EventLog(LocationService.logPath(app)).clear()
+                    if (!LocationService.state.running) BufferFile(LocationService.bufferPath(app)).clear()
+                    null
                 }
                 "device" -> result.success(device())
                 "share" -> result.success(share(call.argument<String>("text") ?: "", call.argument<String>("subject")))
@@ -49,7 +56,22 @@ class CourierChannel(private val activity: Activity) : MethodChannel.MethodCallH
         }
     }
 
-    /** `null` when the service was asked to start; otherwise `permission`, `location_off`, `not_allowed`, `config`. */
+    /** Runs [work] on the I/O thread and answers on the main thread (where the channel must be answered). */
+    private fun offMain(result: MethodChannel.Result, work: () -> Any?) {
+        LocationService.io.execute {
+            try {
+                val value = work()
+                main.post { result.success(value) }
+            } catch (e: RuntimeException) {
+                main.post { result.error("courier_channel", e.javaClass.simpleName, null) }
+            }
+        }
+    }
+
+    /**
+     * `null` when the service was asked to start; otherwise `permission`, `permission_coarse`, `location_off`,
+     * `not_allowed`, `config`.
+     */
     private fun start(call: MethodCall): String? {
         val url = call.argument<String>("url") ?: return "config"
         val mode = call.argument<String>("mode") ?: return "config"
@@ -62,6 +84,9 @@ class CourierChannel(private val activity: Activity) : MethodChannel.MethodCallH
                 token = call.argument<String>("token"),
                 activeDelivery = call.argument<Boolean>("activeDelivery") ?: false,
                 trackIdle = call.argument<Boolean>("trackIdle") ?: true,
+                keepActive = call.argument<Boolean>("keepActive") ?: false,
+                label = call.argument<String>("label") ?: "",
+                attempt = call.argument<String>("attempt") ?: "",
             ),
         )
     }
@@ -81,6 +106,7 @@ class CourierChannel(private val activity: Activity) : MethodChannel.MethodCallH
             "lastStop" to (state.lastStop ?: TrackerPrefs.lastStop(activity)),
             "rev" to state.rev,
             "permission" to LocationService.hasLocationPermission(activity),
+            "permissionCoarse" to LocationService.hasCoarseOnly(activity),
             "locationEnabled" to LocationService.locationEnabled(activity),
         )
     }

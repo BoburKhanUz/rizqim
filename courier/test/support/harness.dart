@@ -13,6 +13,7 @@ class Harness {
     PushService push = const DisabledPush(),
     AppLanguage language = AppLanguage.uz,
     DateTime Function()? clock,
+    String fieldTestUrl = 'https://health.test.invalid/v1/health',
   }) : tracker = tracker ?? FakeLocationTracker(),
        permissions = permissions ?? FakePermissions() {
     services = CourierServices(
@@ -27,7 +28,7 @@ class Harness {
       push: push,
       language: LanguageController(initial: language),
       clock: clock ?? DateTime.now,
-      fieldTestUrl: 'https://health.test.invalid/v1/health',
+      fieldTestUrl: fieldTestUrl,
     );
   }
 

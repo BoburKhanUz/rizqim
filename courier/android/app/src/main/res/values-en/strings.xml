@@ -4,4 +4,6 @@
     <string name="tracking_channel_description">Shows that your location is being sent while the shift is open</string>
     <string name="tracking_title">Shift is open</string>
     <string name="tracking_text">Your location is being sent to the store</string>
+    <string name="tracking_test_title">Location test</string>
+    <string name="tracking_test_text">The test is running. Your location is not sent anywhere</string>
 </resources>

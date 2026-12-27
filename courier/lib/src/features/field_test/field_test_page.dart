@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../app_config.dart';
 import '../../l10n/l10n.dart';
+import '../../platform/location_tracker.dart';
 import '../../services.dart';
 import 'field_test_controller.dart';
 import 'field_test_stats.dart';
@@ -47,7 +49,7 @@ class _FieldTestPageState extends State<FieldTestPage>
     final FieldTestController controller = _controller!;
     if (await controller.needsLocationPermission()) {
       if (!mounted) return;
-      final CourierL10n tr = context.tr;
+      final AppL10n tr = context.tr;
       // The explanation comes before the system dialog (docs/PHASE7_PLAN.md section 4)
       final bool? agreed = await showDialog<bool>(
         context: context,
@@ -73,14 +75,15 @@ class _FieldTestPageState extends State<FieldTestPage>
   }
 
   Future<void> _share() async {
-    final CourierL10n tr = context.tr;
+    final AppL10n tr = context.tr;
     final FieldTestController controller = _controller!;
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     final bool shared = await controller.share(
       controller.shareText(
         rowLabel: (FieldRowKind kind) => tr.t('fieldTest.row.${kind.name}'),
-        scenarioLabel: tr.t('fieldTest.scenario.${controller.scenario.name}'),
-        runLabel: tr.t('fieldTest.run.${controller.run}'),
+        scenarioLabel: (FieldScenario scenario) =>
+            tr.t('fieldTest.scenario.${scenario.name}'),
+        attemptLabel: (int attempt) => tr.t('fieldTest.run.$attempt'),
       ),
     );
     if (!shared) {
@@ -92,7 +95,7 @@ class _FieldTestPageState extends State<FieldTestPage>
 
   @override
   Widget build(BuildContext context) {
-    final CourierL10n tr = context.tr;
+    final AppL10n tr = context.tr;
     final FieldTestController controller = _controller!;
     return Scaffold(
       appBar: AppBar(title: Text(tr.t('fieldTest.title'))),
@@ -109,7 +112,9 @@ class _FieldTestPageState extends State<FieldTestPage>
               padding: const EdgeInsets.all(16),
               children: <Widget>[
                 Text(
-                  '${controller.device.name} · Android ${controller.device.release}',
+                  key: const Key('field-test-build'),
+                  '${controller.device.name} · Android ${controller.device.release}\n'
+                  '${AppConfig.buildName}',
                   style: theme.textTheme.bodySmall,
                 ),
                 const SizedBox(height: 12),
@@ -153,14 +158,18 @@ class _FieldTestPageState extends State<FieldTestPage>
                             controller.choose(run: chosen.first),
                 ),
                 const SizedBox(height: 12),
-                Text(tr.t('fieldTest.hint.${controller.scenario.name}')),
                 if (controller.run == 2) ...<Widget>[
-                  const SizedBox(height: 8),
                   Text(
                     tr.t('fieldTest.run2Hint'),
                     style: theme.textTheme.bodySmall,
                   ),
+                  const SizedBox(height: 8),
                 ],
+                // The same steps as docs/COURIER_FIELD_TEST.md, one line a step
+                _Steps(
+                  key: const Key('field-test-steps'),
+                  text: tr.t('fieldTest.steps.${controller.scenario.name}'),
+                ),
                 const SizedBox(height: 16),
                 if (controller.running)
                   FilledButton.tonal(
@@ -187,7 +196,9 @@ class _FieldTestPageState extends State<FieldTestPage>
                     tr.t('fieldTest.problem.${controller.problem!.name}'),
                     style: TextStyle(color: theme.colorScheme.error),
                   ),
-                  if (controller.problem == FieldTestProblem.permissionBlocked)
+                  if (controller.problem ==
+                          FieldTestProblem.permissionBlocked ||
+                      controller.problem == FieldTestProblem.permissionCoarse)
                     Align(
                       alignment: AlignmentDirectional.centerStart,
                       child: TextButton(
@@ -199,7 +210,18 @@ class _FieldTestPageState extends State<FieldTestPage>
                 if (report != null) ...<Widget>[
                   const Divider(height: 32),
                   _ResultBanner(report: report),
+                  Text(
+                    key: const Key('field-test-measured'),
+                    '${tr.t('fieldTest.scenario.${report.scenario.name}')} · '
+                    '${tr.t('fieldTest.run.${report.attempt}')}',
+                    style: theme.textTheme.bodySmall,
+                  ),
                   for (final FieldRow row in report.rows) _RowTile(row: row),
+                  const SizedBox(height: 8),
+                  Text(
+                    tr.t('fieldTest.legend'),
+                    style: theme.textTheme.bodySmall,
+                  ),
                 ],
                 const SizedBox(height: 16),
                 OutlinedButton.icon(
@@ -223,15 +245,46 @@ class _FieldTestPageState extends State<FieldTestPage>
     );
   }
 
-  String _stateText(CourierL10n tr, FieldTestController controller) {
+  String _stateText(AppL10n tr, FieldTestController controller) {
     if (controller.status.running) {
       return tr.t('fieldTest.state.running', <String, Object?>{
         'minutes': controller.report?.measured.inMinutes ?? 0,
         'source': controller.status.source ?? '—',
       });
     }
-    if (controller.status.wanted) return tr.t('fieldTest.state.killed');
+    if (controller.running) return tr.t('fieldTest.state.killed');
+    if (controller.status.lastStop == TrackerStop.expired) {
+      return tr.t('fieldTest.state.expired');
+    }
     return tr.t('fieldTest.state.idle');
+  }
+}
+
+/// A numbered list: one step for each line of [text].
+class _Steps extends StatelessWidget {
+  const _Steps({super.key, required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final List<String> steps = text.split('\n');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        for (int i = 0; i < steps.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                SizedBox(width: 28, child: Text('${i + 1}.')),
+                Expanded(child: Text(steps[i])),
+              ],
+            ),
+          ),
+      ],
+    );
   }
 }
 
@@ -245,7 +298,7 @@ class _ResultBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final CourierL10n tr = context.tr;
+    final AppL10n tr = context.tr;
     final (String key, Color? color) = report.passed
         ? ('fieldTest.result.pass', _green)
         : report.failed
@@ -269,7 +322,7 @@ class _RowTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final CourierL10n tr = context.tr;
+    final AppL10n tr = context.tr;
     final (IconData icon, Color? color) = switch (row.state) {
       RowState.pass => (Icons.check_circle, _green),
       RowState.fail => (Icons.cancel, _red),

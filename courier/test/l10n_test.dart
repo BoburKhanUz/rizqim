@@ -54,10 +54,10 @@ void main() {
         en: 'Shift is closed',
       ),
     };
-    final CourierL10n ru = CourierL10n(AppLanguage.ru, texts);
+    final AppL10n ru = AppL10n(AppLanguage.ru, texts);
     expect(ru.t('x.hello', <String, Object?>{'name': 'Ali'}), 'Привет, Ali');
     expect(
-      CourierL10n(
+      AppL10n(
         AppLanguage.uz,
         texts,
       ).t('x.hello', <String, Object?>{'name': 'Ali'}),

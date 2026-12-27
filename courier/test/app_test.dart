@@ -138,12 +138,21 @@ void main() {
   test('the Android manifest asks for what the plan allows, and nothing it forbids', () {
     final String manifest = File('android/app/src/main/AndroidManifest.xml')
         .readAsStringSync();
-    final Set<String> permissions = <String>{
-      for (final RegExpMatch m in RegExp(
-        r'<uses-permission\s+android:name="([^"]+)"',
-      ).allMatches(manifest))
+    // `tools:node="remove"` entries take a permission out of the merged manifest: they are the opposite of asking
+    final Set<String> permissions = <String>{};
+    final Set<String> removed = <String>{};
+    for (final RegExpMatch m in RegExp(
+      r'<uses-permission\s+android:name="([^"]+)"([^>]*)>',
+    ).allMatches(manifest)) {
+      (m.group(2)!.contains('tools:node="remove"') ? removed : permissions).add(
         m.group(1)!,
-    };
+      );
+    }
+    expect(removed, <String>{
+      'android.permission.RECEIVE_BOOT_COMPLETED',
+      'android.permission.ACCESS_BACKGROUND_LOCATION',
+      'com.google.android.gms.permission.AD_ID',
+    });
     expect(permissions, <String>{
       'android.permission.INTERNET',
       'android.permission.ACCESS_FINE_LOCATION',
@@ -172,6 +181,28 @@ void main() {
     );
   });
 
+  test('the field test has its own notification text in every language', () {
+    // the shift's text says the location goes to the store; in the field test nothing is sent
+    for (final String folder in <String>['values', 'values-ru', 'values-en']) {
+      final String strings = File(
+        'android/app/src/main/res/$folder/strings.xml',
+      ).readAsStringSync();
+      for (final String name in <String>[
+        'tracking_title',
+        'tracking_text',
+        'tracking_test_title',
+        'tracking_test_text',
+      ]) {
+        expect(strings, contains('name="$name"'), reason: '$folder: $name');
+      }
+    }
+    final String service = File(
+      'android/app/src/main/kotlin/uz/rizqim/courier/LocationService.kt',
+    ).readAsStringSync();
+    expect(service, contains('R.string.tracking_test_title'));
+    expect(service, contains('R.string.tracking_test_text'));
+  });
+
   test('the Android build has the plan\'s SDK levels and no Firebase file', () {
     final String gradle = File('android/app/build.gradle.kts')
         .readAsStringSync();
@@ -181,5 +212,44 @@ void main() {
     // the google-services plugin (which needs the JSON file) is not applied
     expect(gradle, isNot(contains('com.google.gms')));
     expect(File('android/app/google-services.json').existsSync(), isFalse);
+  });
+
+  test('the Kotlin unit tests and the pure track package use only classes an Android unit test can compile', () {
+    // CI compiles them against android.jar (no com.sun.*, no javax.* beyond Android's); the local JVM run would not notice
+    const List<String> allowed = <String>[
+      'java.io.',
+      'java.net.',
+      'java.text.',
+      'java.util.',
+      'org.json.',
+      'org.junit.',
+      'uz.rizqim.courier.track.',
+    ];
+    final List<String> problems = <String>[];
+    for (final String dir in <String>[
+      'android/app/src/test/kotlin',
+      'android/app/src/main/kotlin/uz/rizqim/courier/track',
+    ]) {
+      for (final FileSystemEntity entry in Directory(
+        dir,
+      ).listSync(recursive: true)) {
+        if (entry is! File || !entry.path.endsWith('.kt')) continue;
+        final String source = entry.readAsStringSync();
+        for (final RegExpMatch m in RegExp(
+          r'^import\s+([\w.]+)',
+          multiLine: true,
+        ).allMatches(source)) {
+          final String name = m.group(1)!;
+          if (!allowed.any(name.startsWith)) {
+            problems.add('${entry.path}: $name');
+          }
+        }
+        // fully qualified uses slip past the imports
+        if (RegExp(r'\b(com\.sun|sun|jdk|javax)\.\w').hasMatch(source)) {
+          problems.add('${entry.path}: JDK-only class');
+        }
+      }
+    }
+    expect(problems, isEmpty);
   });
 }

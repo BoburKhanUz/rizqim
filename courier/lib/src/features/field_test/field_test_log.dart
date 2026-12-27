@@ -9,11 +9,16 @@ sealed class FieldEvent {
   final int t;
 }
 
-/// `S;t;kind`: `start`, `resume` (the app was reopened with the service gone), `stop`, `refused`.
+/// `S;t;kind[;scenario;attempt]`: `start` (a new run, with the row of the table and the attempt it measures), `stop`,
+/// `refused`, `task_removed` (the app was swiped away and the service lived on), `resume` (the app was reopened with
+/// the service gone), `alive` (reopened with the service still there), `expired` (a forgotten test ended by itself).
 class ServiceEvent extends FieldEvent {
-  const ServiceEvent(super.t, this.kind);
+  const ServiceEvent(super.t, this.kind, [this.labels = const <String>[]]);
 
   final String kind;
+
+  /// What follows the kind: for `start`, the scenario's name and the attempt.
+  final List<String> labels;
 }
 
 /// `P;t;acc;kept`: a fix.
@@ -45,19 +50,23 @@ class MemoryEvent extends FieldEvent {
   final int pssKb;
 }
 
-/// `B;t;level;charging;saver`.
+/// `B;t;level;charging;saver;screen`.
 class BatteryEvent extends FieldEvent {
   const BatteryEvent(
     super.t, {
     required this.level,
     required this.charging,
     required this.saver,
+    this.screenOn,
   });
 
   /// Percent; -1 when the phone did not say.
   final int level;
   final bool charging;
   final bool saver;
+
+  /// The screen was on; `null` in a journal of a build that did not write it.
+  final bool? screenOn;
 }
 
 /// Reads the journal, in the order it was written (the order is what tells a run's lines from the lines before its
@@ -74,7 +83,7 @@ List<FieldEvent> parseFieldLog(String text) {
     if (t == null) continue;
     int? n(int i) => i < f.length ? int.tryParse(f[i]) : null;
     final FieldEvent? event = switch (f[0]) {
-      'S' when f.length == 3 => ServiceEvent(t, f[2]),
+      'S' when f.length >= 3 => ServiceEvent(t, f[2], f.sublist(3)),
       'P' when f.length == 4 && n(2) != null => FixEvent(
         t,
         accuracyM: n(2)!,
@@ -87,11 +96,12 @@ List<FieldEvent> parseFieldLog(String text) {
         millis: n(4)!,
       ),
       'M' when f.length == 3 && n(2) != null => MemoryEvent(t, n(2)!),
-      'B' when f.length == 5 && n(2) != null => BatteryEvent(
+      'B' when (f.length == 5 || f.length == 6) && n(2) != null => BatteryEvent(
         t,
         level: n(2)!,
         charging: f[3] == '1',
         saver: f[4] == '1',
+        screenOn: f.length == 6 ? f[5] == '1' : null,
       ),
       _ => null,
     };

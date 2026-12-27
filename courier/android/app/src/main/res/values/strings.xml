@@ -6,4 +6,6 @@
     <string name="tracking_channel_description">Smena ochiq paytida joylashuv yuborilayotganini ko\'rsatadi</string>
     <string name="tracking_title">Smena ochiq</string>
     <string name="tracking_text">Joylashuvingiz do\'konga yuborilmoqda</string>
+    <string name="tracking_test_title">Joylashuv sinovi</string>
+    <string name="tracking_test_text">Sinov ishlayapti. Joylashuv hech qayerga yuborilmaydi</string>
 </resources>

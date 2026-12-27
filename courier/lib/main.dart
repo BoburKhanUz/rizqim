@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:courier_data/courier_data.dart';
 import 'package:rizqim_api/rizqim_api.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -12,12 +13,13 @@ import 'src/platform/push.dart';
 import 'src/services.dart';
 import 'src/storage/secure_storage_store.dart';
 
-Future<void> main() => CourierErrorCapture.run(
+Future<void> main() => AppErrorCapture.run(
+  app: CourierErrorApp.courier,
   release: AppConfig.fullVersion,
-  body: (CourierErrorCapture capture) => _main(capture),
+  body: (AppErrorCapture capture) => _main(capture),
 );
 
-Future<void> _main(CourierErrorCapture capture) async {
+Future<void> _main(AppErrorCapture capture) async {
   WidgetsFlutterBinding.ensureInitialized();
   final RizqimClient client = RizqimClient(
     baseUrl: AppConfig.apiBaseUrl,

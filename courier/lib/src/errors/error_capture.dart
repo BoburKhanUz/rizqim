@@ -10,14 +10,15 @@ import 'package:rizqim_api/rizqim_api.dart';
 const bool _captureEnabled = String.fromEnvironment('CLIENT_ERRORS') != 'off';
 
 /// Glue between Flutter's error hooks and [ClientErrorReporter] (courier_data). A copy of the POS apps'
-/// `CourierErrorCapture` (pos_ui; docs/PHASE7_PLAN.md K0-A: "xato yig'gich nusxasi"), so the courier app does not link the
+/// `PosErrorCapture` (pos_ui; docs/PHASE7_PLAN.md K0-A: "xato yig'gich nusxasi"), so the courier app does not link the
 /// POS packages. The one difference: reports are sent once a courier is signed in (there is no terminal token), with
 /// their own session. Used from `main()`:
 ///
 /// ```dart
-/// Future<void> main() => CourierErrorCapture.run(
+/// Future<void> main() => AppErrorCapture.run(
+///   app: CourierErrorApp.courier,
 ///   release: AppConfig.fullVersion,
-///   body: (CourierErrorCapture capture) async {
+///   body: (AppErrorCapture capture) async {
 ///     final client = RizqimClient(...);
 ///     capture.attach(client); // as early as possible: startup failures are then sent too
 ///     ...; runApp(...); });
@@ -26,12 +27,12 @@ const bool _captureEnabled = String.fromEnvironment('CLIENT_ERRORS') != 'off';
 /// The disk queue opens right away in [run] (before any client exists); [attach] only adds the sender later. Errors
 /// that happen before the folder is known wait in memory and are written once it opens. Every error is also passed
 /// to Flutter's own console report. Nothing here is awaited by UI code; capture failures are swallowed.
-class CourierErrorCapture {
-  CourierErrorCapture._(this.reporter, this._supportDirectory);
+class AppErrorCapture {
+  AppErrorCapture._(this.reporter, this._supportDirectory);
 
   /// For tests: a capture around [reporter] that opens its queue folder with [supportDirectory].
   @visibleForTesting
-  CourierErrorCapture.forTest(
+  AppErrorCapture.forTest(
     this.reporter, {
     Future<Directory> Function()? supportDirectory,
   }) : _supportDirectory = supportDirectory ?? getApplicationSupportDirectory;
@@ -43,14 +44,14 @@ class CourierErrorCapture {
   ///
   /// [persist] false keeps the queue in memory only (tests).
   static Future<void> run({
-    String app = CourierErrorApp.courier,
+    required String app,
     required String release,
-    required Future<void> Function(CourierErrorCapture capture) body,
+    required Future<void> Function(AppErrorCapture capture) body,
     bool persist = true,
     @visibleForTesting Future<Directory> Function()? supportDirectory,
     @visibleForTesting bool? enabled,
   }) async {
-    final CourierErrorCapture capture = CourierErrorCapture._(
+    final AppErrorCapture capture = AppErrorCapture._(
       ClientErrorReporter(
         app: app,
         release: release,

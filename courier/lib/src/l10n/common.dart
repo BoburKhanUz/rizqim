@@ -29,7 +29,7 @@ const L10nTable commonL10n = <String, L10nText>{
 };
 
 /// `data.reason` codes of the server that the app words itself. A code that is not here is shown with the server's
-/// own message (CourierL10n.reason). Waves K1-K3 add their codes to their own feature tables under `reason.*`.
+/// own message (AppL10n.reason). Waves K1-K3 add their codes to their own feature tables under `reason.*`.
 const L10nTable reasonL10n = <String, L10nText>{
   'reason.courier_app_off': L10nText(
     uz: "Kuryer ilovasi bu do'kon uchun yoqilmagan.",

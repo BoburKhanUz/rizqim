@@ -48,8 +48,8 @@ class L10nText {
 typedef L10nTable = Map<String, L10nText>;
 
 /// Looks texts up in the merged tables of every registered feature (lib/src/registry.dart).
-class CourierL10n {
-  CourierL10n(this.language, this._texts);
+class AppL10n {
+  AppL10n(this.language, this._texts);
 
   final AppLanguage language;
   final Map<String, L10nText> _texts;
@@ -83,7 +83,7 @@ class CourierL10n {
     return has(key) ? t(key) : fallback;
   }
 
-  static CourierL10n of(BuildContext context) {
+  static AppL10n of(BuildContext context) {
     final L10nScope? scope = context
         .dependOnInheritedWidgetOfExactType<L10nScope>();
     assert(scope != null, 'no L10nScope above this widget');
@@ -95,7 +95,7 @@ class CourierL10n {
 class L10nScope extends InheritedWidget {
   const L10nScope({super.key, required this.l10n, required super.child});
 
-  final CourierL10n l10n;
+  final AppL10n l10n;
 
   @override
   bool updateShouldNotify(L10nScope oldWidget) =>
@@ -104,7 +104,7 @@ class L10nScope extends InheritedWidget {
 
 extension L10nContext on BuildContext {
   /// `context.tr.t('shift.start')`.
-  CourierL10n get tr => CourierL10n.of(this);
+  AppL10n get tr => AppL10n.of(this);
 }
 
 /// Where the chosen language is kept between launches.

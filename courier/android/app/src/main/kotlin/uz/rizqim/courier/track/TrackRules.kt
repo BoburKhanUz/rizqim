@@ -39,6 +39,8 @@ data class TrackSettings(
     val maxAgeS: Int = 300,
     /** Never upload more often than this, whatever happens (the server allows 6 a minute per token). */
     val minUploadGapS: Int = 10,
+    /** An upload that got no answer at all is tried once more after this ([TrackRules.quickRetry]). */
+    val quickRetryS: Int = 10,
 )
 
 /** Why a fix was kept or dropped (the reason is logged in the field test, never the coordinates). */
@@ -58,7 +60,10 @@ object TrackRules {
         stillS: Long,
         batteryPct: Int?,
         settings: TrackSettings = TrackSettings(),
+        keepActive: Boolean = false,
     ): Regime = when {
+        // The field test's walking rows count fixes against the active pace: a stop at a crossing must not thin them
+        keepActive -> Regime.ACTIVE
         !activeDelivery && !trackIdle -> Regime.SILENT
         stillS > settings.stillAfterS -> Regime.PAUSED
         !activeDelivery && batteryPct != null && batteryPct < settings.lowBatteryPct -> Regime.PAUSED
@@ -79,18 +84,27 @@ object TrackRules {
      *
      * A point is kept when the courier moved by the distance and the sample time passed, or, standing still, once
      * every heartbeat. Anything inaccurate, impossible, or not newer than [last] is dropped.
+     *
+     * [elapsedSinceLastMs]: time since [last] was kept by a clock that never jumps (`elapsedRealtime`), when the
+     * caller has one. Point times are wall clock; if that clock is set back, every new fix would look older than
+     * [last] until the clock caught up. With real time having passed, the elapsed time is used in place of the
+     * difference of the two wall times.
      */
     fun judge(
         last: TrackPoint?,
         next: TrackPoint,
         sampling: Sampling,
         settings: TrackSettings = TrackSettings(),
+        elapsedSinceLastMs: Long? = null,
     ): Verdict {
         if (!next.isValid) return Verdict.DROP_INVALID
         if (next.acc > settings.maxAccuracyM) return Verdict.DROP_INACCURATE
         if (last == null) return Verdict.KEEP_MOVED
-        val dt = next.t - last.t
-        if (dt <= 0) return Verdict.DROP_OLD
+        var dt = next.t - last.t
+        if (dt <= 0) {
+            if (elapsedSinceLastMs == null || elapsedSinceLastMs < sampling.sampleS * 1000L) return Verdict.DROP_OLD
+            dt = elapsedSinceLastMs
+        }
         if (dt >= settings.heartbeatS * 1000L) {
             return if (distanceMeters(last, next) >= sampling.minDistanceM) Verdict.KEEP_MOVED else Verdict.KEEP_HEARTBEAT
         }
@@ -135,4 +149,24 @@ object TrackRules {
             Regime.IDLE, Regime.SILENT -> false
         }
     }
+
+    /**
+     * Whether a failed upload is tried once more after [TrackSettings.quickRetryS] instead of at the next regular
+     * time. Only when there was no answer at all ([status] 0): asleep in Doze the phone is woken by an alarm about
+     * every nine minutes and the radio may not be up yet, so waiting for the next alarm would double the gap. An
+     * answer of the server (429, 503, anything) keeps the pace: it is never retried faster (7.5).
+     */
+    fun quickRetry(status: Int, alreadyRetried: Boolean): Boolean = status == 0 && !alreadyRetried
+
+    /**
+     * A field test that was started and never stopped ends by itself: the longest row lasts 90 minutes, so after
+     * [maxHours] the "wanted" mark no longer restarts the tracking when the app is opened. A shift (ingest mode) is
+     * ended by the server, not by this.
+     */
+    fun testExpired(startedAt: Long, now: Long, maxHours: Int = 6): Boolean =
+        startedAt <= 0 || now < startedAt || now - startedAt > maxHours * 3_600_000L
+
+    /** The field test sends its requests to an `https://` address only (cleartext is blocked on the phone anyway). */
+    fun testUrlAllowed(url: String): Boolean =
+        url.length > "https://".length && url.startsWith("https://", ignoreCase = true)
 }

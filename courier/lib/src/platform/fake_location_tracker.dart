@@ -30,13 +30,20 @@ class FakeLocationTracker implements LocationTracker {
   int clears = 0;
   int batterySettingsOpened = 0;
   bool running = false;
+
+  /// Tracking was asked for; stays true when the test "kills" the service by setting [running] to false.
+  bool wanted = false;
   String? lastStop;
+
+  /// What the phone says about the permission now (`null`: as [startResult] implies).
+  bool? permission;
 
   @override
   Future<TrackerStartResult> start(TrackerStart config) async {
     starts.add(config);
     if (startResult == TrackerStartResult.started) {
       running = true;
+      wanted = true;
       lastStop = null;
     }
     return startResult;
@@ -46,18 +53,20 @@ class FakeLocationTracker implements LocationTracker {
   Future<void> stop() async {
     stops++;
     running = false;
+    wanted = false;
     lastStop = TrackerStop.user;
   }
 
   @override
   Future<TrackerStatus> status() async => TrackerStatus(
     running: running,
-    wanted: running,
+    wanted: wanted,
     mode: starts.isEmpty ? null : starts.last.mode.name,
     source: 'fused',
     regime: 'active',
     lastStop: lastStop,
-    permission: startResult != TrackerStartResult.permission,
+    permission: permission ?? startResult != TrackerStartResult.permission,
+    permissionCoarse: startResult == TrackerStartResult.permissionCoarse,
     locationEnabled: startResult != TrackerStartResult.locationOff,
   );
 

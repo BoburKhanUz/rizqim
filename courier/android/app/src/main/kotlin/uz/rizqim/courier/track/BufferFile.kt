@@ -12,9 +12,6 @@ import java.io.IOException
  * Every method swallows I/O errors and says so by its result: a full disk must not stop the tracking.
  */
 class BufferFile(private val file: File) {
-    /** Lines to rewrite the file after: an append-only file would grow for ever when uploads keep succeeding. */
-    private var appendedSinceRewrite = 0
-
     fun load(): List<TrackPoint> = try {
         if (!file.exists()) emptyList() else file.readLines(Charsets.UTF_8).mapNotNull(TrackPoint::parseLine)
     } catch (_: IOException) {
@@ -24,7 +21,6 @@ class BufferFile(private val file: File) {
     fun append(point: TrackPoint): Boolean = try {
         file.parentFile?.mkdirs()
         FileOutputStream(file, true).use { it.write((point.toLine() + "\n").toByteArray(Charsets.UTF_8)) }
-        appendedSinceRewrite++
         true
     } catch (_: IOException) {
         false
@@ -43,7 +39,6 @@ class BufferFile(private val file: File) {
             file.delete()
             if (!tmp.renameTo(file)) throw IOException("rename")
         }
-        appendedSinceRewrite = 0
         true
     } catch (_: IOException) {
         false
@@ -56,6 +51,5 @@ class BufferFile(private val file: File) {
         } catch (_: SecurityException) {
             // nothing to do
         }
-        appendedSinceRewrite = 0
     }
 }

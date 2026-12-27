@@ -68,7 +68,20 @@ ilova surib tashlansa ham ishlaydi; tizim o'ldirsa, ilova ochilganda o'zi qaytad
 
 ## Dala sinovi (K0-T)
 
-Bosh ekran → "Dala sinovi". Sinov va yugurish (1: zavod sozlamalari, 2: yo'riqnomadan keyin) tanlanadi, "Boshlash"
+Sinovchi uchun qadam-baqadam qo'llanma: `docs/COURIER_FIELD_TEST.md`.
+
+Bosh ekran → "Dala sinovi". Sinov va urinish (1: zavod sozlamalari, 2: sozlashdan keyin) tanlanadi, "Boshlash"
 bosiladi. Servis o'lchaydi va jurnalga yozadi (koordinatasiz: faqat vaqt va aniqlik); ekran har qatorni yashil yoki
 qizil ko'rsatadi; "Natijani ulashish" natijani matn qilib beradi. Chegaralar: reja 3.1 jadvali
 (`features/field_test/field_test_stats.dart`, `FieldLimits`).
+
+- **Sinov APK'si.** Sinov faqat `https://` manzil bilan boshlanadi (ochiq HTTP Android'da to'silgan). Oddiy
+  yig'ilishda manzil yo'q, shuning uchun CI ikkinchi juft APK yig'adi: `--dart-define=RIZQIM_API_URL=…`,
+  `RIZQIM_BUILD_LABEL=field-test`, `RIZQIM_COMMIT=<qisqa xesh>`; artefakt nomi `rizqim-kuryer-field-test-apk`.
+  Yorliq va commit bosh ekranda, sinov ekranida va ulashilgan natijada ko'rinadi.
+- **Jurnal o'z sinovini biladi.** `S;t;start;<sinov>;<urinish>` qatori: jadval doim shu sinov uchun hisoblanadi,
+  ekranda keyin nima tanlangani ta'sir qilmaydi. Boshqa `S` qatorlari: `stop`, `refused`, `task_removed` (ilova
+  surib tashlandi, servis tirik), `resume` (servis o'lgan edi, ilova ochilganda qaytdi), `alive` (ilova ochildi,
+  servis tirik ekan), `expired` (6 soatdan keyin o'zi to'xtadi). `B` qatorida ekran yoniq-o'chiqligi ham bor.
+- **Faqat sinov vaqti hisoblanadi**: `[boshlanish, boshlanish + davomiylik]`; "surib tashlash" sinovida vaqt
+  `task_removed` dan sanaladi. Yurish sinovlarida servis faol rejimdan chiqmaydi (`keepActive`).

@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rizqim_courier/src/app.dart';
+import 'package:rizqim_courier/src/app_config.dart';
 import 'package:rizqim_courier/src/features/field_test/field_test_controller.dart';
 import 'package:rizqim_courier/src/features/field_test/field_test_stats.dart';
 import 'package:rizqim_courier/src/l10n/l10n.dart';
+import 'package:rizqim_courier/src/platform/fake_location_tracker.dart';
 import 'package:rizqim_courier/src/platform/location_tracker.dart';
 import 'package:rizqim_courier/src/platform/permissions.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -50,6 +52,10 @@ void main() {
       // the field test never has a token
       expect(start.token, isNull);
       expect(start.activeDelivery, isTrue);
+      // the run is labelled, so its journal is never read as another scenario
+      expect(start.label, 'walk60');
+      expect(start.attempt, '1');
+      expect(start.keepActive, isTrue);
       expect(find.byKey(const Key('field-test-stop')), findsOneWidget);
       await leave(tester);
     },
@@ -155,14 +161,15 @@ void main() {
     '"Natijani ulashish" hands the numbers to the share sheet, without anything personal',
     (WidgetTester tester) async {
       final Journal j = Journal()
-        ..start()
+        ..start(scenario: FieldScenario.reopen, attempt: 2)
         ..resume(100)
         ..fix(104);
       final Harness h = Harness(clock: () => j.at(200));
       h.tracker.log = j.toString();
       SharedPreferences.setMockInitialValues(<String, Object>{
-        'courier.field_test.scenario': 'reopen',
-        'courier.field_test.run': 2,
+        // what is chosen on the screen now is another test: the result names the journal's own
+        'courier.field_test.scenario': 'walk60',
+        'courier.field_test.run': 1,
       });
       await openFieldTest(tester, h);
       await tester.ensureVisible(find.byKey(const Key('field-test-share')));
@@ -172,7 +179,11 @@ void main() {
       final String shared = h.tracker.shared.single;
       expect(shared, contains('Test Phone'));
       expect(shared, contains('API 34'));
-      expect(shared, contains("2: yo'riqnomadan keyin"));
+      expect(shared, contains("“Hammasini tozalash”dan keyin"));
+      expect(shared, contains('2-urinish: sozlashdan keyin'));
+      expect(shared, isNot(contains('1-urinish')));
+      // which build was measured
+      expect(shared, contains('Rizqim Kuryer 0.1.0+1'));
       expect(
         shared,
         contains('[OK] Qayta ochilgach joylashuv tiklanishi: 4 s (≤ 15 s)'),
@@ -211,6 +222,138 @@ void main() {
     await tester.tap(find.byKey(const Key('field-test-battery')));
     expect(h.tracker.batterySettingsOpened, 1);
     await leave(tester);
+  });
+
+  testWidgets(
+    'a failed walk stays a failed walk when another test is chosen afterwards',
+    (WidgetTester tester) async {
+      final Journal j = Journal()
+        ..start(scenario: FieldScenario.walk60)
+        ..fixes(5, 2100)
+        ..requests(30, 2100)
+        ..memory(0, 60)
+        ..battery(0, 80)
+        ..battery(2100, 79)
+        ..stop(2100);
+      final Harness h = Harness(clock: () => j.at(2200));
+      h.tracker.log = j.toString();
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        'courier.field_test.scenario': 'swiped30',
+      });
+      await openFieldTest(tester, h);
+      expect(find.text("O'tmadi"), findsOneWidget);
+      expect(find.text("O'tdi"), findsNothing);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('field-test-measured'))).data,
+        contains("60 daqiqa yurish, ekran o'chiq"),
+      );
+      await leave(tester);
+    },
+  );
+
+  testWidgets('the steps of the chosen test are a numbered list', (
+    WidgetTester tester,
+  ) async {
+    final Harness h = Harness();
+    await openFieldTest(tester, h);
+    final Finder steps = find.byKey(const Key('field-test-steps'));
+    for (final String number in <String>['1.', '2.', '3.', '4.', '5.', '6.']) {
+      expect(
+        find.descendant(of: steps, matching: find.text(number)),
+        findsOneWidget,
+      );
+    }
+    expect(
+      find.descendant(
+        of: steps,
+        matching: find.textContaining("60 daqiqa ko'chada yuring"),
+      ),
+      findsOneWidget,
+    );
+    // "run" is an attempt, not jogging
+    expect(find.textContaining('Yugurish'), findsNothing);
+    expect(find.textContaining('yugurish'), findsNothing);
+    expect(find.text('1-urinish: zavod sozlamalari'), findsOneWidget);
+    await leave(tester);
+  });
+
+  testWidgets('only "approximate" location is said in words, with the way to '
+      'the settings', (WidgetTester tester) async {
+    final Harness h = Harness();
+    h.tracker.startResult = TrackerStartResult.permissionCoarse;
+    await openFieldTest(tester, h);
+    await tester.tap(find.byKey(const Key('field-test-start')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('“Aniq joylashuv”ni yoqing'), findsOneWidget);
+    await tester.tap(find.text('Ilova sozlamalari'));
+    expect(h.permissions.settingsOpened, 1);
+    expect(find.byKey(const Key('field-test-start')), findsOneWidget);
+    await leave(tester);
+  });
+
+  test('a build without an https address starts nothing and says so', () async {
+    for (final String url in <String>[
+      'http://localhost/api/v1/health',
+      'health.test.invalid',
+      '',
+    ]) {
+      final FakeLocationTracker tracker = FakeLocationTracker();
+      final Harness h = Harness(tracker: tracker, fieldTestUrl: url);
+      final FieldTestController controller = FieldTestController(h.services);
+      await controller.open();
+      await controller.start();
+      expect(controller.problem, FieldTestProblem.config, reason: url);
+      expect(tracker.starts, isEmpty, reason: url);
+      expect(tracker.clears, 0, reason: 'the last result is kept');
+      controller.dispose();
+    }
+    expect(
+      AppConfig.fieldTestUrlAllowed('https://api.test/api/v1/health'),
+      isTrue,
+    );
+    expect(
+      AppConfig.fieldTestUrlAllowed('http://api.test/api/v1/health'),
+      isFalse,
+    );
+  });
+
+  test('the build is named by version, label and commit', () {
+    expect(
+      AppConfig.describeBuild(version: '0.1.0+1', label: '', commit: ''),
+      '0.1.0+1',
+    );
+    expect(
+      AppConfig.describeBuild(
+        version: '0.1.0+1',
+        label: 'field-test',
+        commit: '1a2b3c4',
+      ),
+      '0.1.0+1 · field-test · 1a2b3c4',
+    );
+  });
+
+  test('"only this time" ended with the app: the screen says why and offers '
+      'Start again', () async {
+    final Harness h = Harness();
+    final FieldTestController controller = FieldTestController(h.services);
+    await controller.open();
+    await controller.start();
+    expect(controller.running, isTrue);
+    // the app was killed; the permission went with it, so the service cannot come back by itself
+    h.tracker
+      ..running = false
+      ..permission = false;
+    await controller.refresh();
+    expect(controller.running, isFalse);
+    expect(controller.problem, FieldTestProblem.permission);
+
+    // killed with the permission still there: it returns when the app is opened, Stop stays
+    h.tracker.permission = true;
+    await controller.start();
+    h.tracker.running = false;
+    await controller.refresh();
+    expect(controller.running, isTrue);
+    controller.dispose();
   });
 
   test('the chosen scenario and run survive the app being killed', () async {

@@ -17,6 +17,9 @@ class TrackerStart {
     this.token,
     this.activeDelivery = false,
     this.trackIdle = true,
+    this.keepActive = false,
+    this.label = '',
+    this.attempt = '',
   });
 
   final TrackerMode mode;
@@ -33,12 +36,24 @@ class TrackerStart {
   /// The store's `track_idle` setting: off means no points without a delivery.
   final bool trackIdle;
 
+  /// Field test only: the service never leaves the active regime (a stop at a crossing must not thin the fixes of
+  /// a walking row).
+  final bool keepActive;
+
+  /// Field test only: the row of the table and the attempt this run measures. The service writes both into the
+  /// journal's `start` line, so a journal is never read as another scenario.
+  final String label;
+  final String attempt;
+
   Map<String, Object?> toMap() => <String, Object?>{
     'mode': mode.name,
     'url': url,
     'token': token,
     'activeDelivery': activeDelivery,
     'trackIdle': trackIdle,
+    'keepActive': keepActive,
+    'label': label,
+    'attempt': attempt,
   };
 }
 
@@ -50,6 +65,9 @@ enum TrackerStartResult {
   /// Location permission is not granted.
   permission,
 
+  /// Only "approximate" location is granted (Android 12+): every fix would be too coarse to keep.
+  permissionCoarse,
+
   /// Location is switched off on the phone.
   locationOff,
 
@@ -57,7 +75,7 @@ enum TrackerStartResult {
   /// background).
   notAllowed,
 
-  /// A wrong configuration (a bug in the caller).
+  /// A wrong configuration: a bug in the caller, or a field test in a build without an `https://` address.
   config,
 
   /// No service on this platform (tests, a desktop run).
@@ -71,6 +89,9 @@ abstract final class TrackerStop {
   static const String ingestInvalid = 'ingest_invalid';
   static const String permission = 'permission';
   static const String refused = 'refused';
+
+  /// A field test nobody stopped ended by itself after a few hours.
+  static const String expired = 'expired';
 }
 
 /// A snapshot of the service. Never a coordinate.
@@ -88,6 +109,7 @@ class TrackerStatus {
     this.lastStop,
     this.rev,
     this.permission = false,
+    this.permissionCoarse = false,
     this.locationEnabled = false,
   });
 
@@ -107,6 +129,7 @@ class TrackerStatus {
       lastStop: map['lastStop'] as String?,
       rev: map['rev'] as String?,
       permission: map['permission'] == true,
+      permissionCoarse: map['permissionCoarse'] == true,
       locationEnabled: map['locationEnabled'] == true,
     );
   }
@@ -138,8 +161,17 @@ class TrackerStatus {
 
   /// The `rev` of the last upload's answer (wave K3: a change means "ask the server what is new").
   final String? rev;
+
+  /// Precise location is granted.
   final bool permission;
+
+  /// Only "approximate" location is granted.
+  final bool permissionCoarse;
   final bool locationEnabled;
+
+  /// Tracking was asked for, the service is gone, and it cannot come back by itself: the permission was taken
+  /// away ("only this time" ends when the app is closed) or location was switched off.
+  bool get stuck => wanted && !running && (!permission || !locationEnabled);
 }
 
 /// Facts about the phone for the field test's report and for error context.
@@ -225,6 +257,7 @@ class MethodChannelLocationTracker implements LocationTracker {
       return switch (refusal) {
         null => TrackerStartResult.started,
         'permission' => TrackerStartResult.permission,
+        'permission_coarse' => TrackerStartResult.permissionCoarse,
         'location_off' => TrackerStartResult.locationOff,
         'not_allowed' => TrackerStartResult.notAllowed,
         _ => TrackerStartResult.config,

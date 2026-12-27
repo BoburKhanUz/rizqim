@@ -53,51 +53,57 @@ const L10nTable fieldTestL10n = <String, L10nText>{
     ru: 'Открыть приложение после «Очистить все»',
     en: 'Reopen the app after “Clear all”',
   ),
-  'fieldTest.hint.walk60': L10nText(
-    uz: "Boshlang, ekranni o'chiring va 60 daqiqa yuring. Keyin shu ekranga qaytib, to'xtating.",
-    ru: 'Начните, выключите экран и идите 60 минут. Затем вернитесь на этот экран и остановите.',
-    en: 'Start, switch the screen off and walk for 60 minutes. Then come back to this screen and stop.',
+  // One line a step; the page numbers them. The same steps, with more words, are in docs/COURIER_FIELD_TEST.md
+  'fieldTest.steps.walk60': L10nText(
+    uz: "Telefonni quvvatdan uzing. Batareya kamida 30% bo'lsin.\n“Boshlash”ni bosing. Ruxsat so'ralsa “Aniq” va “Ilova ishlatilayotganda”ni tanlang.\nEkranni o'chirib, telefonni cho'ntakka soling.\n60 daqiqa ko'chada yuring. Uzoq to'xtab turmang, bino ichiga kirmang.\n60 daqiqadan keyin shu ekranni ochib, “To'xtatish”ni bosing.\n“Natijani ulashish”ni bosib, natijani yuboring.",
+    ru: 'Отключите телефон от зарядки. Заряд не меньше 30%.\nНажмите «Начать». Если спросят разрешение, выберите «Точное» и «При использовании приложения».\nВыключите экран и положите телефон в карман.\nИдите по улице 60 минут. Не стойте подолгу, не заходите в здания.\nЧерез 60 минут откройте этот экран и нажмите «Остановить».\nНажмите «Поделиться результатом» и отправьте результат.',
+    en: 'Unplug the phone. The battery should be at least 30%.\nTap “Start”. If asked, choose “Precise” and “While using the app”.\nSwitch the screen off and put the phone in your pocket.\nWalk outdoors for 60 minutes. Do not stand for long, do not go inside buildings.\nAfter 60 minutes open this screen and tap “Stop”.\nTap “Share the result” and send it.',
   ),
-  'fieldTest.hint.swiped30': L10nText(
-    uz: "Boshlang, ilovani so'nggi ilovalardan surib tashlang va 30 daqiqa yuring. Keyin ilovani oching.",
-    ru: 'Начните, смахните приложение из недавних и идите 30 минут. Затем откройте приложение.',
-    en: 'Start, swipe the app away from recent apps and walk for 30 minutes. Then open the app.',
+  'fieldTest.steps.swiped30': L10nText(
+    uz: "“Boshlash”ni bosing.\nSo'nggi ilovalar ro'yxatini ochib, Rizqim Kuryer'ni surib tashlang.\nEkranni o'chirib, 30 daqiqa ko'chada yuring.\n30 daqiqadan keyin ilovani oching, “Dala sinovi”ga kirib, “To'xtatish”ni bosing.\n“Natijani ulashish”ni bosib, natijani yuboring.",
+    ru: 'Нажмите «Начать».\nОткройте список недавних приложений и смахните Rizqim Kuryer.\nВыключите экран и идите по улице 30 минут.\nЧерез 30 минут откройте приложение, зайдите в «Полевой тест» и нажмите «Остановить».\nНажмите «Поделиться результатом» и отправьте результат.',
+    en: 'Tap “Start”.\nOpen the recent apps list and swipe Rizqim Kuryer away.\nSwitch the screen off and walk outdoors for 30 minutes.\nAfter 30 minutes open the app, go to “Field test” and tap “Stop”.\nTap “Share the result” and send it.',
   ),
-  'fieldTest.hint.navigator30': L10nText(
-    uz: "Boshlang, Yandex Navigator'da yo'nalish quring va 30 daqiqa yuring. Keyin shu ekranga qayting.",
-    ru: 'Начните, постройте маршрут в Яндекс Навигаторе и двигайтесь 30 минут. Затем вернитесь сюда.',
-    en: 'Start, set a route in Yandex Navigator and move for 30 minutes. Then come back here.',
+  'fieldTest.steps.navigator30': L10nText(
+    uz: "“Boshlash”ni bosing.\nYandex Navigator'ni ochib, biror manzilga yo'nalish quring va yo'lga chiqing.\nNavigator ekranda turgan holda 30 daqiqa yuring (piyoda yoki transportda).\n30 daqiqadan keyin Rizqim Kuryer'ga qaytib, “To'xtatish”ni bosing.\n“Natijani ulashish”ni bosib, natijani yuboring.",
+    ru: 'Нажмите «Начать».\nОткройте Яндекс Навигатор, постройте маршрут и начните движение.\nДвигайтесь 30 минут с Навигатором на экране (пешком или на транспорте).\nЧерез 30 минут вернитесь в Rizqim Kuryer и нажмите «Остановить».\nНажмите «Поделиться результатом» и отправьте результат.',
+    en: 'Tap “Start”.\nOpen Yandex Navigator, set a route and set off.\nMove for 30 minutes with Navigator on the screen (on foot or by transport).\nAfter 30 minutes come back to Rizqim Kuryer and tap “Stop”.\nTap “Share the result” and send it.',
   ),
-  'fieldTest.hint.still90': L10nText(
-    uz: "Quvvatdan uzing, boshlang, ekranni o'chiring va telefonni 90 daqiqa qimirlatmang.",
-    ru: 'Отключите зарядку, начните, выключите экран и не трогайте телефон 90 минут.',
-    en: 'Unplug the charger, start, switch the screen off and leave the phone still for 90 minutes.',
+  'fieldTest.steps.still90': L10nText(
+    uz: "Telefonni quvvatdan uzing. Batareya tejash rejimi o'chiq bo'lsin.\n“Boshlash”ni bosing.\nEkranni o'chirib, telefonni stol ustiga qo'ying.\n90 daqiqa telefonga tegmang va quvvatga ulamang.\n90 daqiqadan keyin shu ekranni ochib, “To'xtatish”ni bosing.\n“Natijani ulashish”ni bosib, natijani yuboring.",
+    ru: 'Отключите телефон от зарядки. Режим энергосбережения выключен.\nНажмите «Начать».\nВыключите экран и положите телефон на стол.\n90 минут не трогайте телефон и не ставьте на зарядку.\nЧерез 90 минут откройте этот экран и нажмите «Остановить».\nНажмите «Поделиться результатом» и отправьте результат.',
+    en: 'Unplug the phone. Battery saver must be off.\nTap “Start”.\nSwitch the screen off and put the phone on a table.\nDo not touch or charge the phone for 90 minutes.\nAfter 90 minutes open this screen and tap “Stop”.\nTap “Share the result” and send it.',
   ),
-  'fieldTest.hint.stillSaver90': L10nText(
-    uz: "Batareya tejash rejimini yoqing, quvvatdan uzing, boshlang va telefonni 90 daqiqa qimirlatmang.",
-    ru: 'Включите энергосбережение, отключите зарядку, начните и не трогайте телефон 90 минут.',
-    en: 'Turn battery saver on, unplug the charger, start and leave the phone still for 90 minutes.',
+  'fieldTest.steps.stillSaver90': L10nText(
+    uz: "Telefonni quvvatdan uzing va batareya tejash rejimini yoqing.\n“Boshlash”ni bosing.\nEkranni o'chirib, telefonni stol ustiga qo'ying.\n90 daqiqa telefonga tegmang va quvvatga ulamang.\n90 daqiqadan keyin shu ekranni ochib, “To'xtatish”ni bosing.\n“Natijani ulashish”ni bosib, natijani yuboring.",
+    ru: 'Отключите телефон от зарядки и включите режим энергосбережения.\nНажмите «Начать».\nВыключите экран и положите телефон на стол.\n90 минут не трогайте телефон и не ставьте на зарядку.\nЧерез 90 минут откройте этот экран и нажмите «Остановить».\nНажмите «Поделиться результатом» и отправьте результат.',
+    en: 'Unplug the phone and turn battery saver on.\nTap “Start”.\nSwitch the screen off and put the phone on a table.\nDo not touch or charge the phone for 90 minutes.\nAfter 90 minutes open this screen and tap “Stop”.\nTap “Share the result” and send it.',
   ),
-  'fieldTest.hint.reopen': L10nText(
-    uz: "Boshlang, so'nggi ilovalarda “Hammasini tozalash”ni bosing, keyin ilovani oching va shu ekranga kiring. Boshqa hech narsa bosmang.",
-    ru: 'Начните, нажмите «Очистить все» в недавних, затем откройте приложение и этот экран. Больше ничего не нажимайте.',
-    en: 'Start, tap “Clear all” in recent apps, then open the app and this screen. Tap nothing else.',
+  'fieldTest.steps.reopen': L10nText(
+    uz: "Ko'chada, ochiq osmon ostida turing. “Boshlash”ni bosib, 1 daqiqa kuting.\nSo'nggi ilovalar ro'yxatini ochib, “Hammasini tozalash”ni bosing.\n5 daqiqa kuting. Telefonga tegmang.\nRizqim Kuryer'ni oching va darhol “Dala sinovi”ga kiring.\nJadvalda yashil yoki qizil belgi chiqishini kuting (yarim daqiqagacha), keyin “To'xtatish”ni bosing.\n“Natijani ulashish”ni bosib, natijani yuboring.",
+    ru: 'Встаньте на улице под открытым небом. Нажмите «Начать» и подождите 1 минуту.\nОткройте список недавних приложений и нажмите «Очистить все».\nПодождите 5 минут. Не трогайте телефон.\nОткройте Rizqim Kuryer и сразу зайдите в «Полевой тест».\nДождитесь зелёного или красного значка в таблице (до полминуты), затем нажмите «Остановить».\nНажмите «Поделиться результатом» и отправьте результат.',
+    en: 'Stand outdoors under open sky. Tap “Start” and wait 1 minute.\nOpen the recent apps list and tap “Clear all”.\nWait 5 minutes. Do not touch the phone.\nOpen Rizqim Kuryer and go to “Field test” at once.\nWait for a green or red mark in the table (up to half a minute), then tap “Stop”.\nTap “Share the result” and send it.',
   ),
-  'fieldTest.run': L10nText(uz: 'Yugurish', ru: 'Прогон', en: 'Run'),
+  'fieldTest.run': L10nText(uz: 'Urinish', ru: 'Попытка', en: 'Attempt'),
   'fieldTest.run.1': L10nText(
-    uz: '1: zavod sozlamalari',
-    ru: '1: заводские настройки',
-    en: '1: factory settings',
+    uz: '1-urinish: zavod sozlamalari',
+    ru: 'Попытка 1: заводские настройки',
+    en: 'Attempt 1: factory settings',
   ),
   'fieldTest.run.2': L10nText(
-    uz: "2: yo'riqnomadan keyin",
-    ru: '2: после инструкции',
-    en: '2: after the instructions',
+    uz: "2-urinish: sozlashdan keyin",
+    ru: 'Попытка 2: после настройки',
+    en: 'Attempt 2: after the set-up',
   ),
   'fieldTest.run2Hint': L10nText(
-    uz: "2-yugurishdan oldin: avtostartni yoqing, batareyani “cheklovsiz” qiling, ilovani so'nggi ilovalarda qulflang.",
-    ru: 'Перед 2-м прогоном: включите автозапуск, батарею «без ограничений», закрепите приложение в недавних.',
-    en: 'Before run 2: allow autostart, set the battery to “unrestricted”, lock the app in recent apps.',
+    uz: "2-urinishdan oldin: avtostartni yoqing, batareyani “cheklovsiz” qiling, ilovani so'nggi ilovalarda qulflang.",
+    ru: 'Перед попыткой 2: включите автозапуск, батарею «без ограничений», закрепите приложение в недавних.',
+    en: 'Before attempt 2: allow autostart, set the battery to “unrestricted”, lock the app in recent apps.',
+  ),
+  'fieldTest.legend': L10nText(
+    uz: "Yashil: o'tdi. Qizil: o'tmadi. Kulrang: hali ma'lum emas, sinov davom etmoqda.",
+    ru: 'Зелёный: пройдено. Красный: не пройдено. Серый: пока неизвестно, тест продолжается.',
+    en: 'Green: passed. Red: failed. Grey: not known yet, the test is still running.',
   ),
   'fieldTest.start': L10nText(uz: 'Boshlash', ru: 'Начать', en: 'Start'),
   'fieldTest.stop': L10nText(uz: "To'xtatish", ru: 'Остановить', en: 'Stop'),
@@ -122,9 +128,9 @@ const L10nTable fieldTestL10n = <String, L10nText>{
     en: 'Location access',
   ),
   'fieldTest.explainBody': L10nText(
-    uz: "Sinov davomida ilova joylashuvingizni o'qiydi, ekran o'chiq yoki ilova yopiq bo'lsa ham. Bildirishnomada doim ko'rinib turadi. Sinovda joylashuv hech qayerga yuborilmaydi: faqat vaqt va aniqlik hisoblanadi. Keyingi oynada “Ilova ishlatilayotganda”ni tanlang.",
-    ru: 'Во время теста приложение читает ваше местоположение, даже при выключенном экране или закрытом приложении. Это всегда видно в уведомлении. В тесте местоположение никуда не отправляется: считаются только время и точность. В следующем окне выберите «При использовании приложения».',
-    en: 'During the test the app reads your location, also with the screen off or the app closed. A notification shows it all the time. In the test the location is not sent anywhere: only time and accuracy are counted. In the next dialog choose “While using the app”.',
+    uz: "Sinov davomida ilova joylashuvingizni o'qiydi, ekran o'chiq yoki ilova yopiq bo'lsa ham. Bildirishnomada doim ko'rinib turadi. Sinovda joylashuv hech qayerga yuborilmaydi: faqat vaqt va aniqlik hisoblanadi. Keyingi oynada “Aniq” va “Ilova ishlatilayotganda”ni tanlang (“Faqat bu safar” emas).",
+    ru: 'Во время теста приложение читает ваше местоположение, даже при выключенном экране или закрытом приложении. Это всегда видно в уведомлении. В тесте местоположение никуда не отправляется: считаются только время и точность. В следующем окне выберите «Точное» и «При использовании приложения» (не «Только в этот раз»).',
+    en: 'During the test the app reads your location, also with the screen off or the app closed. A notification shows it all the time. In the test the location is not sent anywhere: only time and accuracy are counted. In the next dialog choose “Precise” and “While using the app” (not “Only this time”).',
   ),
   'fieldTest.continue': L10nText(
     uz: 'Davom etish',
@@ -140,6 +146,11 @@ const L10nTable fieldTestL10n = <String, L10nText>{
     uz: "Servis to'xtatilgan (tizim o'ldirgan). Ilova ochilganda qayta ishga tushadi.",
     ru: 'Служба остановлена (её завершила система). Она запустится снова при открытии приложения.',
     en: 'The service is gone (the system killed it). It starts again when the app is opened.',
+  ),
+  'fieldTest.state.expired': L10nText(
+    uz: "Sinov 6 soatdan keyin o'zi to'xtadi.",
+    ru: 'Тест сам остановился через 6 часов.',
+    en: 'The test stopped by itself after 6 hours.',
   ),
   'fieldTest.state.idle': L10nText(
     uz: "Sinov ishlamayapti",
@@ -157,15 +168,25 @@ const L10nTable fieldTestL10n = <String, L10nText>{
     ru: 'Продолжается',
     en: 'In progress',
   ),
+  'fieldTest.row.swiped': L10nText(
+    uz: 'Ilova surib tashlandi, servis ishlashda davom etdi',
+    ru: 'Приложение смахнули, служба продолжила работу',
+    en: 'The app was swiped away and the service went on',
+  ),
+  'fieldTest.row.screenOff': L10nText(
+    uz: "Ekran o'chiq turgan vaqt",
+    ru: 'Время с выключенным экраном',
+    en: 'Time with the screen off',
+  ),
   'fieldTest.row.duration': L10nText(
     uz: 'Davomiyligi',
     ru: 'Длительность',
     en: 'Duration',
   ),
   'fieldTest.row.share': L10nText(
-    uz: 'Kutilgan nuqtalar ulushi',
-    ru: 'Доля ожидаемых точек',
-    en: 'Share of expected points',
+    uz: 'Joylashuv olingan vaqt ulushi',
+    ru: 'Доля времени с местоположением',
+    en: 'Share of the time with a location',
   ),
   'fieldTest.row.gap': L10nText(
     uz: 'Eng uzun uzilish',
@@ -208,14 +229,24 @@ const L10nTable fieldTestL10n = <String, L10nText>{
     en: 'Battery saver on',
   ),
   'fieldTest.problem.permission': L10nText(
-    uz: 'Joylashuvga ruxsat berilmadi.',
-    ru: 'Доступ к местоположению не выдан.',
-    en: 'Location permission was not granted.',
+    uz: "Joylashuvga ruxsat yo'q. “Boshlash”ni bosib, “Ilova ishlatilayotganda”ni tanlang (“Faqat bu safar” emas).",
+    ru: 'Нет доступа к местоположению. Нажмите «Начать» и выберите «При использовании приложения» (не «Только в этот раз»).',
+    en: 'No location permission. Tap “Start” and choose “While using the app” (not “Only this time”).',
   ),
   'fieldTest.problem.permissionBlocked': L10nText(
     uz: "Joylashuvga ruxsat yopilgan. Ilova sozlamalarida yoqing.",
     ru: 'Доступ к местоположению запрещён. Включите его в настройках приложения.',
     en: 'Location permission is blocked. Allow it in the app settings.',
+  ),
+  'fieldTest.problem.permissionCoarse': L10nText(
+    uz: "Faqat “Taxminiy” joylashuvga ruxsat berilgan. Ilova sozlamalarida “Aniq joylashuv”ni yoqing.",
+    ru: 'Выдано только «Приблизительное» местоположение. Включите «Точное местоположение» в настройках приложения.',
+    en: 'Only “Approximate” location is allowed. Turn “Precise location” on in the app settings.',
+  ),
+  'fieldTest.problem.config': L10nText(
+    uz: "Bu yig'ilish sinov uchun emas: unda server manzili yo'q. “field-test” nomli APK'ni o'rnating.",
+    ru: 'Эта сборка не для теста: в ней нет адреса сервера. Установите APK с именем «field-test».',
+    en: 'This build is not for testing: it has no server address. Install the APK named “field-test”.',
   ),
   'fieldTest.problem.locationOff': L10nText(
     uz: "Telefonda joylashuv o'chiq. Yoqing va qayta urinib ko'ring.",

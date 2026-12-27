@@ -35,7 +35,7 @@ void main() {
   });
 
   test('hooks are installed: Flutter and platform errors reach the queue and the console', () {
-    final CourierErrorCapture c = CourierErrorCapture.forTest(_reporter());
+    final AppErrorCapture c = AppErrorCapture.forTest(_reporter());
     c.installHooks();
     FlutterError.onError!(
       FlutterErrorDetails(
@@ -63,12 +63,12 @@ void main() {
   test('run: zone errors reach the queue and are logged; the queue opens before any client', () async {
     final Directory dir = Directory.systemTemp.createTempSync('cap');
     addTearDown(() => dir.deleteSync(recursive: true));
-    late CourierErrorCapture captured;
-    await CourierErrorCapture.run(
+    late AppErrorCapture captured;
+    await AppErrorCapture.run(
       app: CourierErrorApp.courier,
       release: '1.0.0+1',
       supportDirectory: () async => dir,
-      body: (CourierErrorCapture capture) async {
+      body: (AppErrorCapture capture) async {
         captured = capture;
         unawaited(Future<void>(() => throw StateError('zone boom')));
         await _pump();
@@ -91,8 +91,8 @@ void main() {
 
   test('persist:false never touches the disk and does not throw', () async {
     var asked = false;
-    late CourierErrorCapture captured;
-    await CourierErrorCapture.run(
+    late AppErrorCapture captured;
+    await AppErrorCapture.run(
       app: CourierErrorApp.courier,
       release: '1.0.0+1',
       persist: false,
@@ -100,7 +100,7 @@ void main() {
         asked = true;
         throw StateError('must not be asked');
       },
-      body: (CourierErrorCapture capture) async {
+      body: (AppErrorCapture capture) async {
         captured = capture;
         capture.reporter.report(StateError('second screen'), null);
       },
@@ -119,7 +119,7 @@ void main() {
       queue: ClientErrorQueue(),
       flushInterval: const Duration(milliseconds: 10),
     );
-    final CourierErrorCapture c = CourierErrorCapture.forTest(
+    final AppErrorCapture c = AppErrorCapture.forTest(
       r,
       supportDirectory: () => throw const FileSystemException('no folder'),
     );
@@ -142,7 +142,7 @@ void main() {
 
   test('attach failure is swallowed and the reporter still starts', () async {
     final ClientErrorReporter r = _reporter();
-    final CourierErrorCapture c = CourierErrorCapture.forTest(
+    final AppErrorCapture c = AppErrorCapture.forTest(
       r,
       supportDirectory: () => throw StateError('x'),
     );

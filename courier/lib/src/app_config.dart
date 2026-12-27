@@ -70,6 +70,35 @@ abstract final class AppConfig {
   /// `<version>+<build>`: `X-Rizqim-App-Version` sarlavhasi va kirish so'rovi uchun.
   static const String fullVersion = '$version+$build';
 
+  /// Yig'ilish turi: bo'sh — oddiy; `field-test` — dala sinovi uchun CI yig'gan APK (docs/COURIER_FIELD_TEST.md).
+  static const String buildLabel = String.fromEnvironment('RIZQIM_BUILD_LABEL');
+
+  /// Yig'ilgan commit'ning qisqa xeshi (CI beradi); bo'sh — noma'lum.
+  static const String commit = String.fromEnvironment('RIZQIM_COMMIT');
+
+  /// Ekranda va ulashilgan natijada ko'rinadigan nom: `0.1.0+1 · field-test · 1a2b3c4`.
+  static String get buildName =>
+      describeBuild(version: fullVersion, label: buildLabel, commit: commit);
+
+  /// [buildName] ning sof shakli (testlar uchun).
+  static String describeBuild({
+    required String version,
+    required String label,
+    required String commit,
+  }) => <String>[
+    version,
+    if (label.isNotEmpty) label,
+    if (commit.isNotEmpty) commit,
+  ].join(' · ');
+
+  /// Dala sinovi faqat `https://` manzilga so'rov yuboradi: Android ochiq HTTP'ni to'sadi, shuning uchun boshqa
+  /// manzil bilan har bir so'rov muvaffaqiyatsiz bo'lib, jadval yolg'on qizil chiqardi. Kotlin tomonda xuddi shu
+  /// qoida: `TrackRules.testUrlAllowed`.
+  static bool fieldTestUrlAllowed(String url) {
+    final Uri? uri = Uri.tryParse(url.trim());
+    return uri != null && uri.scheme == 'https' && uri.host.isNotEmpty;
+  }
+
   /// `X-Rizqim-App` sarlavhasi (backend `DeviceApp::COURIER`).
   static const String app = 'courier';
 

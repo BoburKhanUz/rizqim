@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- The debug/profile manifests add INTERNET themselves; a release build needs it here -->
     <uses-permission android:name="android.permission.INTERNET"/>
 
@@ -15,6 +16,10 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <!-- A short, timed wake lock around each upload, so the processor does not sleep in the middle of a request -->
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <!-- Never in the shipped manifest, whatever a library brings along (CI checks the built APK too) -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" tools:node="remove"/>
+    <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove"/>
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" tools:node="remove"/>
     <!-- Not declared on purpose: REQUEST_IGNORE_BATTERY_OPTIMIZATIONS (the courier is taken to the system's battery
          page instead), SCHEDULE_EXACT_ALARM / USE_EXACT_ALARM (the heartbeat alarm is inexact),
          RECEIVE_BOOT_COMPLETED (a `location` service cannot start at boot), USE_FULL_SCREEN_INTENT. -->

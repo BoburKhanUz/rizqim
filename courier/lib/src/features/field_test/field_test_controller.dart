@@ -14,14 +14,21 @@ import 'field_test_stats.dart';
 enum FieldTestProblem {
   permission,
   permissionBlocked,
+
+  /// Only "approximate" location was granted.
+  permissionCoarse,
   locationOff,
   notAllowed,
+
+  /// This build has no `https://` address to test against (an ordinary build, not the field-test one).
+  config,
   unsupported,
 }
 
 /// The field test screen's state (docs/PHASE7_PLAN.md 3.1, K0-T). The Kotlin service does the measuring and writes
 /// the journal, also with the app swiped away or killed; this controller starts and stops it, reads the journal and
-/// computes the table. The chosen scenario and run are kept on the phone, because two of the scenarios kill the app.
+/// computes the table. The chosen scenario and attempt are kept on the phone, because two of the scenarios kill the
+/// app; the table itself is always computed for the scenario the journal's own `start` line names.
 class FieldTestController extends ChangeNotifier {
   FieldTestController(
     this.services, {
@@ -58,8 +65,12 @@ class FieldTestController extends ChangeNotifier {
   bool get busy => _busy;
   bool get loaded => _loaded;
 
-  /// The service is measuring (or was killed while measuring and returns when the app is opened).
-  bool get running => _status.running || _status.wanted;
+  /// The service is measuring (or was killed while measuring and returns when the app is opened). Not when it
+  /// cannot return by itself ([TrackerStatus.stuck]): then Start is offered again.
+  bool get running => _status.running || (_status.wanted && !_status.stuck);
+
+  /// The address the test sends its requests to.
+  String get _url => services.fieldTestUrl ?? AppConfig.fieldTestHealthUrl;
 
   /// Reads what was chosen and what the service is doing, then keeps the table fresh while the page is open.
   Future<void> open() async {
@@ -104,6 +115,10 @@ class FieldTestController extends ChangeNotifier {
     _problem = null;
     _notify();
     try {
+      if (!AppConfig.fieldTestUrlAllowed(_url)) {
+        _problem = FieldTestProblem.config;
+        return;
+      }
       PermissionState location = await services.permissions.location();
       if (location == PermissionState.denied) {
         location = await services.permissions.requestLocation();
@@ -124,16 +139,21 @@ class FieldTestController extends ChangeNotifier {
       final TrackerStartResult result = await services.tracker.start(
         TrackerStart(
           mode: TrackerMode.test,
-          url: services.fieldTestUrl ?? AppConfig.fieldTestHealthUrl,
+          url: _url,
           activeDelivery: true,
+          keepActive: _scenario.keepActive,
+          label: _scenario.name,
+          attempt: '$_run',
         ),
       );
       _problem = switch (result) {
         TrackerStartResult.started => null,
         TrackerStartResult.permission => FieldTestProblem.permission,
+        TrackerStartResult.permissionCoarse =>
+          FieldTestProblem.permissionCoarse,
         TrackerStartResult.locationOff => FieldTestProblem.locationOff,
-        TrackerStartResult.notAllowed ||
-        TrackerStartResult.config => FieldTestProblem.notAllowed,
+        TrackerStartResult.notAllowed => FieldTestProblem.notAllowed,
+        TrackerStartResult.config => FieldTestProblem.config,
         TrackerStartResult.unsupported => FieldTestProblem.unsupported,
       };
     } finally {
@@ -160,29 +180,41 @@ class FieldTestController extends ChangeNotifier {
     final String log = await services.tracker.fieldTestLog();
     if (_disposed) return;
     _status = status;
-    final FieldReport report = computeFieldReport(
+    // The journal says which scenario it was recorded for; the chosen one only serves a journal that names none
+    _report = computeFieldReport(
       parseFieldLog(log),
-      _scenario,
       services.clock(),
+      fallback: _scenario,
     );
-    _report = report.started == null ? null : report;
+    if (status.stuck && !_busy) {
+      // "Only this time" ended with the app, or location was switched off: say why nothing is measured
+      _problem = status.permissionCoarse
+          ? FieldTestProblem.permissionCoarse
+          : !status.permission
+          ? FieldTestProblem.permission
+          : FieldTestProblem.locationOff;
+    }
     _notify();
   }
 
-  /// The result as plain text for "Natijani ulashish". [rowLabel] words a row in the app's language. Holds the phone's
-  /// model and the numbers; never a coordinate, a name or a token.
+  /// The result as plain text for "Natijani ulashish"; the labels word a row, a scenario and an attempt in the app's
+  /// language. Holds the build, the phone's model and the numbers; never a coordinate, a name or a token. The
+  /// scenario and the attempt are the journal's own.
   String shareText({
     required String Function(FieldRowKind kind) rowLabel,
-    required String scenarioLabel,
-    required String runLabel,
+    required String Function(FieldScenario scenario) scenarioLabel,
+    required String Function(int attempt) attemptLabel,
   }) {
     final FieldReport? report = _report;
     final StringBuffer out = StringBuffer()
-      ..writeln('Rizqim Kuryer ${AppConfig.fullVersion}: dala sinovi')
+      ..writeln('Rizqim Kuryer ${AppConfig.buildName}: dala sinovi')
       ..writeln(
         '${_device.name} · Android ${_device.release} (API ${_device.sdk})',
       )
-      ..writeln('$scenarioLabel · $runLabel')
+      ..writeln(
+        '${scenarioLabel(report?.scenario ?? _scenario)} · '
+        '${attemptLabel(report?.attempt ?? _run)}',
+      )
       ..writeln(
         'battery_unrestricted=${_device.batteryUnrestricted} '
         'power_save=${_device.powerSave} source=${_status.source ?? '-'}',
@@ -192,9 +224,9 @@ class FieldTestController extends ChangeNotifier {
       return out.toString();
     }
     out.writeln(
-      '${report.started!.toIso8601String()} … ${report.ended!.toIso8601String()} '
+      '${report.started?.toIso8601String() ?? '-'} … ${report.ended?.toIso8601String() ?? '-'} '
       '(${report.measured.inMinutes} min, fixes=${report.fixes}, requests=${report.requests}, '
-      'finished=${report.finished})',
+      'finished=${report.finished}, complete=${report.complete})',
     );
     for (final FieldRow row in report.rows) {
       final String mark = switch (row.state) {

@@ -22,28 +22,42 @@ enum FieldScenario {
 
   const FieldScenario(this.duration);
 
-  /// How long the measurement must last.
+  /// How long the measurement lasts. Only this much of the run is judged: what the tester does after it (walks
+  /// home, plugs the charger in) does not count.
   final Duration duration;
 
-  static FieldScenario of(String? name) {
+  /// The service stays in the active regime whatever happens: the walking rows count fixes against the 10 s pace,
+  /// and a stop at a crossing must not thin them. The stationary rows measure the pause itself.
+  bool get keepActive => this != still90 && this != stillSaver90;
+
+  static FieldScenario? byName(String? name) {
     for (final FieldScenario scenario in values) {
       if (scenario.name == name) return scenario;
     }
-    return walk60;
+    return null;
   }
+
+  static FieldScenario of(String? name) => byName(name) ?? walk60;
 }
 
 /// The thresholds of docs/PHASE7_PLAN.md 3.1. Changing one changes the plan.
 abstract final class FieldLimits {
-  /// The active sampling of the service (`TrackSettings.activeSampleS` in Kotlin): one fix every 10 s is expected.
+  /// The active sampling of the service (`TrackSettings.active.sampleS` in Kotlin): a fix in every 10 s is expected.
   static const int sampleS = 10;
   static const double minShare = 0.90;
   static const int maxGapS = 120;
   static const double minHttps = 0.95;
+
+  /// The service asks every 30 s; fewer than one request a minute means the requests themselves stopped, and a
+  /// handful of lucky ones must not read as 100%.
+  static const int minRequestEveryS = 60;
   static const int maxSuccessGapS = 600;
   static const int maxRecoveryS = 15;
   static const double maxBatteryPerHour = 6;
   static const int maxMemoryMb = 180;
+
+  /// "Ekran o'chiq": the screen may be on while the tester starts and stops, not for the walk.
+  static const double minScreenOff = 0.80;
 }
 
 enum RowState {
@@ -56,6 +70,7 @@ enum RowState {
 
 /// What a row measures. The text of a row is `fieldTest.row.<name>`.
 enum FieldRowKind {
+  swiped,
   duration,
   share,
   gap,
@@ -66,6 +81,7 @@ enum FieldRowKind {
   memory,
   notCharging,
   saverOn,
+  screenOff,
 }
 
 class FieldRow {
@@ -85,23 +101,33 @@ class FieldRow {
 class FieldReport {
   const FieldReport({
     required this.scenario,
+    required this.attempt,
     required this.rows,
     required this.started,
     required this.ended,
     required this.finished,
+    required this.complete,
     required this.fixes,
     required this.requests,
   });
 
+  /// The row of the table this run measures: what its `start` line says, not what is chosen on the screen now.
   final FieldScenario scenario;
+
+  /// 1: factory settings; 2: after the maker's instructions.
+  final int attempt;
   final List<FieldRow> rows;
 
-  /// The run's `start` line; `null` when the journal has none.
+  /// Where the measurement begins (the run's `start` line; for the swipe row, the swipe). `null`: no run, or the
+  /// swipe has not happened.
   final DateTime? started;
   final DateTime? ended;
 
-  /// The service was stopped (a `stop` line): pending rows will not change any more.
+  /// The service was stopped (a `stop` line).
   final bool finished;
+
+  /// The scenario's time is over: the rows are final, whatever happens afterwards.
+  final bool complete;
   final int fixes;
   final int requests;
 
@@ -117,14 +143,18 @@ class FieldReport {
   bool get failed => rows.any((FieldRow row) => row.state == RowState.fail);
 }
 
-/// Computes the table of [scenario] from the journal's [events] (docs/PHASE7_PLAN.md 3.1: "sinov APK'si hamma sonni
-/// o'zi hisoblaydi"). The run is everything from the last `start` line to its `stop` line, or to [now] while the
-/// service is still running.
-FieldReport computeFieldReport(
+/// Computes the table of the journal's last run (docs/PHASE7_PLAN.md 3.1: "sinov APK'si hamma sonni o'zi
+/// hisoblaydi"); `null` when the journal holds no run.
+///
+/// The run is everything from the last `start` line to its `stop` line, or to [now] while the service is still
+/// running, and never more than the scenario's length. The scenario and the attempt are read from the `start` line:
+/// a journal is never judged as another scenario than the one it was recorded for ([fallback] only serves a
+/// journal whose start line names none).
+FieldReport? computeFieldReport(
   List<FieldEvent> events,
-  FieldScenario scenario,
-  DateTime now,
-) {
+  DateTime now, {
+  FieldScenario fallback = FieldScenario.walk60,
+}) {
   int startIndex = -1;
   for (int i = events.length - 1; i >= 0; i--) {
     final FieldEvent e = events[i];
@@ -133,31 +163,81 @@ FieldReport computeFieldReport(
       break;
     }
   }
-  if (startIndex < 0) {
-    return FieldReport(
-      scenario: scenario,
-      rows: const <FieldRow>[],
-      started: null,
-      ended: null,
-      finished: false,
-      fixes: 0,
-      requests: 0,
-    );
-  }
-  final int start = events[startIndex].t;
+  if (startIndex < 0) return null;
+  final ServiceEvent startLine = events[startIndex] as ServiceEvent;
+  final FieldScenario scenario =
+      FieldScenario.byName(
+        startLine.labels.isEmpty ? null : startLine.labels.first,
+      ) ??
+      fallback;
+  final int attempt = startLine.labels.length > 1 && startLine.labels[1] == '2'
+      ? 2
+      : 1;
+
   // The run's lines, in the order they were written, up to its `stop` line
-  final List<FieldEvent> window = <FieldEvent>[];
+  final List<FieldEvent> run = <FieldEvent>[];
   int? stop;
   for (final FieldEvent e in events.skip(startIndex + 1)) {
     if (e is ServiceEvent && e.kind == 'stop') {
       stop = e.t;
       break;
     }
-    window.add(e);
+    run.add(e);
   }
   final bool finished = stop != null;
+
+  // Where the measurement begins: the swipe row counts from the swipe, not from the start
+  int? anchor = startLine.t;
+  if (scenario == FieldScenario.swiped30) {
+    anchor = null;
+    for (final FieldEvent e in run) {
+      if (e is ServiceEvent && e.kind == 'task_removed') {
+        anchor = e.t;
+        break;
+      }
+    }
+  }
+  if (anchor == null) {
+    // Started, not swiped away yet: nothing is measured, and a run stopped like this is not a pass. A `resume`
+    // line without the swipe's own line means the swipe killed the service: that is the failure the row is for
+    final bool died = run.any(
+      (FieldEvent e) => e is ServiceEvent && e.kind == 'resume',
+    );
+    return FieldReport(
+      scenario: scenario,
+      attempt: attempt,
+      rows: <FieldRow>[
+        FieldRow(
+          FieldRowKind.swiped,
+          finished || died ? RowState.fail : RowState.pending,
+          died ? '✗' : '—',
+          '',
+        ),
+      ],
+      started: null,
+      ended: null,
+      finished: finished,
+      complete: false,
+      fixes: 0,
+      requests: 0,
+    );
+  }
+  final int start = anchor;
+
   int end = stop ?? now.millisecondsSinceEpoch;
   if (end < start) end = start;
+  bool complete = false;
+  if (scenario.duration > Duration.zero) {
+    final int cut = start + scenario.duration.inMilliseconds;
+    if (end >= cut) {
+      end = cut;
+      complete = true;
+    }
+  }
+  final List<FieldEvent> window = <FieldEvent>[
+    for (final FieldEvent e in run)
+      if (e.t >= start && e.t <= end) e,
+  ];
   final List<FixEvent> fixes = window.whereType<FixEvent>().toList();
   final List<RequestEvent> requests = window.whereType<RequestEvent>().toList();
   final List<BatteryEvent> battery = window
@@ -167,15 +247,21 @@ FieldReport computeFieldReport(
   final List<MemoryEvent> memory = window.whereType<MemoryEvent>().toList();
 
   final int measuredS = (end - start) ~/ 1000;
-  final bool longEnough = measuredS >= scenario.duration.inSeconds;
-  // A row whose limit is not broken is green only once the run has lasted long enough; a stopped short run is red
+  // A broken limit is red at once; an unbroken one is green only when the scenario's time is over, and a run
+  // stopped before that is red
   RowState settle(bool ok) => !ok
       ? RowState.fail
-      : longEnough
+      : complete
       ? RowState.pass
       : finished
       ? RowState.fail
       : RowState.pending;
+  // For numbers that only mean something over the whole time (a share, a rate)
+  RowState atTheEnd(bool ok) => !complete
+      ? (finished ? RowState.fail : RowState.pending)
+      : ok
+      ? RowState.pass
+      : RowState.fail;
 
   int longestGapS(Iterable<int> times) {
     int last = start;
@@ -188,34 +274,27 @@ FieldReport computeFieldReport(
     return longest ~/ 1000;
   }
 
-  final List<FieldRow> rows = <FieldRow>[];
-
   FieldRow durationRow() => FieldRow(
     FieldRowKind.duration,
-    longEnough
-        ? RowState.pass
-        : finished
-        ? RowState.fail
-        : RowState.pending,
+    atTheEnd(true),
     _minutes(measuredS),
     '≥ ${scenario.duration.inMinutes} min',
   );
 
   FieldRow shareRow() {
-    final int expected = measuredS ~/ FieldLimits.sampleS;
-    final double share = expected == 0
-        ? 0
-        : (fixes.length / expected).clamp(0, 1).toDouble();
-    // The share only means something over the whole run: undecided until then
-    final RowState state = !longEnough
-        ? (finished ? RowState.fail : RowState.pending)
-        : share >= FieldLimits.minShare
-        ? RowState.pass
-        : RowState.fail;
+    // The share of 10-second slots that hold a fix. Counting fixes instead would let a provider that answers every
+    // 5 s (or every second, next to a navigator) hide half of the time being empty.
+    final int slots = measuredS ~/ FieldLimits.sampleS;
+    final Set<int> covered = <int>{
+      for (final FixEvent f in fixes)
+        if ((f.t - start) ~/ (FieldLimits.sampleS * 1000) < slots)
+          (f.t - start) ~/ (FieldLimits.sampleS * 1000),
+    };
+    final double share = slots == 0 ? 0 : covered.length / slots;
     return FieldRow(
       FieldRowKind.share,
-      state,
-      expected == 0 ? '—' : '${(share * 100).floor()}%',
+      atTheEnd(share >= FieldLimits.minShare),
+      slots == 0 ? '—' : '${(share * 100).floor()}%',
       '≥ ${(FieldLimits.minShare * 100).round()}%',
     );
   }
@@ -233,18 +312,18 @@ FieldReport computeFieldReport(
   FieldRow httpsRow() {
     final int ok = requests.where((RequestEvent r) => r.ok).length;
     final double rate = requests.isEmpty ? 0 : ok / requests.length;
-    final RowState state = !longEnough
-        ? (finished ? RowState.fail : RowState.pending)
-        : requests.isNotEmpty && rate >= FieldLimits.minHttps
-        ? RowState.pass
-        : RowState.fail;
+    final int needed = measuredS ~/ FieldLimits.minRequestEveryS;
     return FieldRow(
       FieldRowKind.https,
-      state,
+      atTheEnd(
+        requests.isNotEmpty &&
+            requests.length >= needed &&
+            rate >= FieldLimits.minHttps,
+      ),
       requests.isEmpty
           ? '—'
           : '${(rate * 100).floor()}% ($ok/${requests.length})',
-      '≥ ${(FieldLimits.minHttps * 100).round()}%',
+      '≥ ${(FieldLimits.minHttps * 100).round()}%, ≥ $needed',
     );
   }
 
@@ -269,7 +348,7 @@ FieldReport computeFieldReport(
     return FieldRow(
       FieldRowKind.memory,
       memory.isEmpty
-          ? (finished ? RowState.fail : RowState.pending)
+          ? (finished || complete ? RowState.fail : RowState.pending)
           : settle(mb <= FieldLimits.maxMemoryMb),
       memory.isEmpty ? '—' : '$mb MB',
       '≤ ${FieldLimits.maxMemoryMb} MB',
@@ -277,29 +356,25 @@ FieldReport computeFieldReport(
   }
 
   FieldRow batteryRow() {
+    const String limit = '≤ 6%/h';
     final bool charged = battery.any((BatteryEvent b) => b.charging);
     if (battery.length < 2 || charged) {
       // On a charger the drain cannot be measured: the run does not count
       return FieldRow(
         FieldRowKind.battery,
-        charged || finished ? RowState.fail : RowState.pending,
+        charged || finished || complete ? RowState.fail : RowState.pending,
         charged ? '⚡' : '—',
-        '≤ ${FieldLimits.maxBatteryPerHour.round()}%/h',
+        limit,
       );
     }
     final double hours = (battery.last.t - battery.first.t) / 3600000;
     final int drop = battery.first.level - battery.last.level;
     final double perHour = hours <= 0 ? 0 : drop / hours;
-    final RowState state = !longEnough
-        ? (finished ? RowState.fail : RowState.pending)
-        : perHour <= FieldLimits.maxBatteryPerHour
-        ? RowState.pass
-        : RowState.fail;
     return FieldRow(
       FieldRowKind.battery,
-      state,
+      atTheEnd(perHour <= FieldLimits.maxBatteryPerHour),
       '${perHour.toStringAsFixed(1)}%/h',
-      '≤ ${FieldLimits.maxBatteryPerHour.round()}%/h',
+      limit,
     );
   }
 
@@ -324,13 +399,37 @@ FieldReport computeFieldReport(
     );
   }
 
+  FieldRow screenOffRow() {
+    final List<BatteryEvent> known = battery
+        .where((BatteryEvent b) => b.screenOn != null)
+        .toList();
+    final int off = known.where((BatteryEvent b) => b.screenOn == false).length;
+    final double share = known.isEmpty ? 0 : off / known.length;
+    return FieldRow(
+      FieldRowKind.screenOff,
+      known.isEmpty
+          ? (finished || complete ? RowState.fail : RowState.pending)
+          : atTheEnd(share >= FieldLimits.minScreenOff),
+      known.isEmpty ? '—' : '${(share * 100).floor()}%',
+      '≥ ${(FieldLimits.minScreenOff * 100).round()}%',
+    );
+  }
+
   FieldRow recoveryRow() {
-    int? resumed;
+    // The app was reopened after the kill: either the service was gone and came back (`resume`), or it outlived
+    // "clear all" (`alive` after `task_removed`), which is the best a phone can do
+    int? reopened;
+    bool removed = false;
     for (final FieldEvent e in window) {
-      if (e is ServiceEvent && e.kind == 'resume') resumed = e.t;
+      if (e is! ServiceEvent) continue;
+      if (e.kind == 'task_removed') removed = true;
+      if (e.kind == 'resume' || (e.kind == 'alive' && removed)) {
+        reopened = e.t;
+        removed = false;
+      }
     }
     const String limit = '≤ ${FieldLimits.maxRecoveryS} s';
-    if (resumed == null) {
+    if (reopened == null) {
       return FieldRow(
         FieldRowKind.recovery,
         finished ? RowState.fail : RowState.pending,
@@ -340,12 +439,12 @@ FieldReport computeFieldReport(
     }
     int? first;
     for (final FixEvent f in fixes) {
-      if (f.t >= resumed) {
+      if (f.t >= reopened) {
         first = f.t;
         break;
       }
     }
-    final int waitedMs = (first ?? end) - resumed;
+    final int waitedMs = (first ?? end) - reopened;
     final bool late = waitedMs > FieldLimits.maxRecoveryS * 1000;
     return FieldRow(
       FieldRowKind.recovery,
@@ -361,52 +460,57 @@ FieldReport computeFieldReport(
     );
   }
 
-  switch (scenario) {
-    case FieldScenario.walk60:
-      rows.addAll(<FieldRow>[
-        durationRow(),
-        shareRow(),
-        gapRow(),
-        httpsRow(),
-        batteryRow(),
-        memoryRow(),
-      ]);
-    case FieldScenario.swiped30:
-      // "Nuqtalar davom etadi": no hole longer than the limit of the other rows, for the whole half hour
-      rows.addAll(<FieldRow>[durationRow(), gapRow(), httpsRow(), memoryRow()]);
-    case FieldScenario.navigator30:
-      rows.addAll(<FieldRow>[
-        durationRow(),
-        shareRow(),
-        gapRow(),
-        httpsRow(),
-        memoryRow(),
-      ]);
-    case FieldScenario.still90:
-      rows.addAll(<FieldRow>[
-        durationRow(),
-        successGapRow(),
-        notChargingRow(),
-        memoryRow(),
-      ]);
-    case FieldScenario.stillSaver90:
-      rows.addAll(<FieldRow>[
-        durationRow(),
-        successGapRow(),
-        notChargingRow(),
-        saverRow(),
-        memoryRow(),
-      ]);
-    case FieldScenario.reopen:
-      rows.add(recoveryRow());
-  }
+  final List<FieldRow> rows = switch (scenario) {
+    FieldScenario.walk60 => <FieldRow>[
+      durationRow(),
+      shareRow(),
+      gapRow(),
+      httpsRow(),
+      batteryRow(),
+      memoryRow(),
+      screenOffRow(),
+    ],
+    // "Nuqtalar davom etadi": no hole longer than the limit of the other rows, for half an hour after the swipe
+    FieldScenario.swiped30 => <FieldRow>[
+      const FieldRow(FieldRowKind.swiped, RowState.pass, '✓', ''),
+      durationRow(),
+      gapRow(),
+      httpsRow(),
+      memoryRow(),
+    ],
+    FieldScenario.navigator30 => <FieldRow>[
+      durationRow(),
+      shareRow(),
+      gapRow(),
+      httpsRow(),
+      memoryRow(),
+    ],
+    FieldScenario.still90 => <FieldRow>[
+      durationRow(),
+      successGapRow(),
+      notChargingRow(),
+      memoryRow(),
+      screenOffRow(),
+    ],
+    FieldScenario.stillSaver90 => <FieldRow>[
+      durationRow(),
+      successGapRow(),
+      notChargingRow(),
+      saverRow(),
+      memoryRow(),
+      screenOffRow(),
+    ],
+    FieldScenario.reopen => <FieldRow>[recoveryRow()],
+  };
 
   return FieldReport(
     scenario: scenario,
+    attempt: attempt,
     rows: rows,
     started: DateTime.fromMillisecondsSinceEpoch(start),
     ended: DateTime.fromMillisecondsSinceEpoch(end),
     finished: finished,
+    complete: complete,
     fixes: fixes.length,
     requests: requests.length,
   );

@@ -40,13 +40,61 @@ void main() {
       'token': ingest,
       'activeDelivery': false,
       'trackIdle': true,
+      'keepActive': false,
+      'label': '',
+      'attempt': '',
     });
+  });
+
+  test('a field test start names its scenario and attempt', () async {
+    answer((MethodCall _) => null);
+    await tracker.start(
+      const TrackerStart(
+        mode: TrackerMode.test,
+        url: 'https://h.test/v1/health',
+        activeDelivery: true,
+        keepActive: true,
+        label: 'walk60',
+        attempt: '2',
+      ),
+    );
+    final Map<Object?, Object?> sent =
+        calls.single.arguments as Map<Object?, Object?>;
+    expect(sent['keepActive'], isTrue);
+    expect(sent['label'], 'walk60');
+    expect(sent['attempt'], '2');
+    expect(sent['token'], isNull);
+  });
+
+  test('a service that cannot come back by itself is "stuck"', () {
+    // "only this time" ended with the app: wanted, not running, no permission
+    expect(
+      const TrackerStatus(wanted: true, locationEnabled: true).stuck,
+      isTrue,
+    );
+    expect(
+      const TrackerStatus(wanted: true, permission: true).stuck,
+      isTrue,
+      reason: 'location is switched off',
+    );
+    // killed, and everything it needs is there: it returns when the app is opened
+    expect(
+      const TrackerStatus(
+        wanted: true,
+        permission: true,
+        locationEnabled: true,
+      ).stuck,
+      isFalse,
+    );
+    expect(const TrackerStatus().stuck, isFalse);
+    expect(const TrackerStatus(running: true, wanted: true).stuck, isFalse);
   });
 
   test('a refusal comes back as its reason', () async {
     for (final (String code, TrackerStartResult expected)
         in <(String, TrackerStartResult)>[
           ('permission', TrackerStartResult.permission),
+          ('permission_coarse', TrackerStartResult.permissionCoarse),
           ('location_off', TrackerStartResult.locationOff),
           ('not_allowed', TrackerStartResult.notAllowed),
           ('config', TrackerStartResult.config),
@@ -109,7 +157,8 @@ void main() {
           'lastStatus': 200,
           'lastStop': null,
           'rev': 'r7',
-          'permission': true,
+          'permission': false,
+          'permissionCoarse': true,
           'locationEnabled': true,
         },
         'device' => <String, Object?>{
@@ -134,6 +183,8 @@ void main() {
     expect(status.lastUploadAt, isNull);
     expect(status.lastStatus, 200);
     expect(status.rev, 'r7');
+    expect(status.permission, isFalse);
+    expect(status.permissionCoarse, isTrue);
     final DeviceFacts device = await tracker.device();
     expect(device.name, 'Xiaomi Redmi Note 12');
     expect(device.batteryUnrestricted, isTrue);

@@ -13,7 +13,7 @@ class HomePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final CourierL10n tr = context.tr;
+    final AppL10n tr = context.tr;
     final CourierServices services = CourierScope.of(context);
     return Scaffold(
       appBar: AppBar(title: Text(tr.t('common.appName'))),
@@ -65,8 +65,9 @@ class HomePage extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.all(16),
               child: Text(
+                key: const Key('home-version'),
                 tr.t('common.version', <String, Object?>{
-                  'version': AppConfig.fullVersion,
+                  'version': AppConfig.buildName,
                 }),
                 style: Theme.of(context).textTheme.bodySmall,
               ),

@@ -33,7 +33,7 @@ class CourierApp extends StatelessWidget {
     return ListenableBuilder(
       listenable: services.language,
       builder: (BuildContext context, Widget? _) {
-        final CourierL10n l10n = CourierL10n(services.language.language, texts);
+        final AppL10n l10n = AppL10n(services.language.language, texts);
         return MaterialApp(
           onGenerateTitle: (BuildContext _) => l10n.t('common.appName'),
           debugShowCheckedModeBanner: false,

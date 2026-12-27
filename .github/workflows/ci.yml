@@ -131,6 +131,8 @@ jobs:
               - 'customer/mobile/**'
               - 'pubspec*'
               - 'analysis_options.yaml'
+              # the flutter job runs this script and its self-test
+              - 'scripts/check-app-versions*'
               - '.github/workflows/ci.yml'
             # P3-15: the POS packages (pos/packages/*) and the shared Dart packages they build on (pos-packages job)
             pospkg:
@@ -1753,8 +1755,16 @@ jobs:
           permissions="$("$aapt2" dump permissions "$apk")"
           echo "$permissions"
           status=0
-          for forbidden in ACCESS_BACKGROUND_LOCATION REQUEST_IGNORE_BATTERY_OPTIMIZATIONS SCHEDULE_EXACT_ALARM USE_EXACT_ALARM USE_FULL_SCREEN_INTENT SYSTEM_ALERT_WINDOW; do
-            if grep -q "android.permission.$forbidden'" <<<"$permissions"; then
+          for forbidden in \
+            android.permission.ACCESS_BACKGROUND_LOCATION \
+            android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS \
+            android.permission.SCHEDULE_EXACT_ALARM \
+            android.permission.USE_EXACT_ALARM \
+            android.permission.USE_FULL_SCREEN_INTENT \
+            android.permission.SYSTEM_ALERT_WINDOW \
+            android.permission.RECEIVE_BOOT_COMPLETED \
+            com.google.android.gms.permission.AD_ID; do
+            if grep -qF "'$forbidden'" <<<"$permissions"; then
               echo "::error::Reliz APK'da taqiqlangan ruxsat bor: $forbidden"
               status=1
             fi
@@ -1784,11 +1794,54 @@ jobs:
             defines="${defines:+$defines,}$(printf '%s' "$define" | base64 -w0)"
           done
           ./gradlew :app:generateDebugResValues "-Pdart-defines=$defines"
-          generated="$(grep -rhoE 'name="(google_app_id|google_api_key|gcm_defaultSenderId|project_id)"' ../build/app/generated | sort -u | wc -l)"
+          # `|| true`: grep finding nothing must reach the message below, not end the step silently (pipefail)
+          generated="$( (grep -rhoE 'name="(google_app_id|google_api_key|gcm_defaultSenderId|project_id)"' ../build/app/generated || true) | sort -u | wc -l)"
           if [ "$generated" -ne 4 ]; then
             echo "::error::--dart-define bilan Firebase resurslari yaratilmadi ($generated / 4)"
             exit 1
           fi
+
+      # The field-test APKs (docs/COURIER_FIELD_TEST.md, docs/PHASE7_PLAN.md 3.1). The APKs checked above are built
+      # without any define, so their field test has no address to ask; these are the same code with the public HTTPS
+      # address of the API, a label and the commit, which the app shows on its screens and in the shared result.
+      # The address is the repository variable COURIER_FIELD_TEST_API_URL, or the production API of
+      # docs/SERVER_SETUP.md. No Firebase setting, no signing key: debug-signed like the ones above, nothing secret.
+      - name: Build the field-test APKs
+        working-directory: courier
+        env:
+          FIELD_TEST_API_URL: ${{ vars.COURIER_FIELD_TEST_API_URL || 'https://api.rizqim.uz/api' }}
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          case "$FIELD_TEST_API_URL" in
+            https://*/api) ;;
+            *)
+              echo "::error::COURIER_FIELD_TEST_API_URL https:// bilan boshlanib, /api bilan tugashi kerak"
+              exit 1
+              ;;
+          esac
+          # Not a gate: the server may be down for a moment, the APK is still the right one
+          if ! curl -fsS --max-time 15 -o /dev/null "$FIELD_TEST_API_URL/v1/health"; then
+            echo "::warning::Dala sinovi manzili javob bermadi: $FIELD_TEST_API_URL/v1/health"
+          fi
+          short="${COMMIT:0:7}"
+          flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64 \
+            "--dart-define=RIZQIM_API_URL=$FIELD_TEST_API_URL" \
+            --dart-define=RIZQIM_BUILD_LABEL=field-test \
+            "--dart-define=RIZQIM_COMMIT=$short"
+          mkdir -p ../field-test-apk
+          for abi in arm64-v8a armeabi-v7a; do
+            cp "build/app/outputs/flutter-apk/app-$abi-release.apk" "../field-test-apk/rizqim-kuryer-field-test-$short-$abi.apk"
+          done
+          ls -l ../field-test-apk
+
+      - name: Upload the field-test APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: rizqim-kuryer-field-test-apk
+          path: field-test-apk/*.apk
+          retention-days: 30
+          if-no-files-found: error
 
   # --- P6 Windows: Windows debug builds of the POS apps and the Windows-only tests ---------------------------------
   # There is no Windows machine in development: the Win32 code (the customer display's full-screen placement on the

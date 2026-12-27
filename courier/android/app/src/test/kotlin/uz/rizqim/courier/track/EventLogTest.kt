@@ -22,7 +22,7 @@ class EventLogTest {
         log.request(4000, ok = true, status = 200, millis = 180)
         log.request(5000, ok = false, status = 0, millis = 10_000)
         log.memory(6000, 91_234)
-        log.battery(7000, 83, charging = false, saver = true)
+        log.battery(7000, 83, charging = false, saver = true, screenOn = false)
         log.start(8000, "stop")
         assertEquals(
             listOf(
@@ -32,7 +32,7 @@ class EventLogTest {
                 "R;4000;1;200;180;.",
                 "R;5000;0;0;10000;.",
                 "M;6000;91234;.",
-                "B;7000;83;0;1;.",
+                "B;7000;83;0;1;0;.",
                 "S;8000;stop;.",
             ),
             log.read().trim().lines(),
@@ -59,5 +59,26 @@ class EventLogTest {
         assertTrue(file.length() < 260)
         log.clear()
         assertEquals("", log.read())
+    }
+
+    @Test
+    fun `a run's start line names its scenario and attempt, and the screen state is in the battery line`() {
+        val log = EventLog(File(folder.root, "log.txt"))
+        log.start(1000, "start", "walk60", "2")
+        log.start(2000, "task_removed")
+        log.start(3000, "alive")
+        log.battery(4000, 71, charging = false, saver = false, screenOn = true)
+        log.battery(5000, 70, charging = true, saver = true, screenOn = false)
+        assertEquals(
+            listOf("S;1000;start;walk60;2;.", "S;2000;task_removed;.", "S;3000;alive;.", "B;4000;71;0;0;1;.", "B;5000;70;1;1;0;."),
+            log.read().trim().lines(),
+        )
+    }
+
+    @Test
+    fun `a label cannot break the line format`() {
+        val log = EventLog(File(folder.root, "log.txt"))
+        log.start(1000, "start", "wa;lk\n60", "x.y")
+        assertEquals("S;1000;start;walk60;xy;.", log.read().trim())
     }
 }

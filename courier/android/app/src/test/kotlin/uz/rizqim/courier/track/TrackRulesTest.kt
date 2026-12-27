@@ -169,4 +169,59 @@ class TrackRulesTest {
         const val LAT = 41.3
         const val LNG = 69.2
     }
+
+    // --- after the review of K0-A -------------------------------------------------------------------------------
+
+    @Test
+    fun `the field test's walking rows never leave the active regime`() {
+        // standing at a traffic light for ten minutes must not thin the fixes the test counts
+        assertEquals(Regime.ACTIVE, TrackRules.regime(activeDelivery = true, trackIdle = true, stillS = 600, batteryPct = 50, keepActive = true))
+        assertEquals(Regime.ACTIVE, TrackRules.regime(activeDelivery = true, trackIdle = true, stillS = 600, batteryPct = 3, keepActive = true))
+        // without the flag the plan's rule holds (the stationary rows measure exactly that)
+        assertEquals(Regime.PAUSED, TrackRules.regime(activeDelivery = true, trackIdle = true, stillS = 600, batteryPct = 50))
+    }
+
+    @Test
+    fun `a wall clock set back does not silence the tracker`() {
+        val last = at(1000, 0.0)
+        // the phone's clock went back ten minutes; 30 s of real time passed since the last kept point
+        val next = at(400, 80.0)
+        assertEquals(Verdict.DROP_OLD, TrackRules.judge(last, next, active))
+        assertEquals(Verdict.KEEP_MOVED, TrackRules.judge(last, next, active, elapsedSinceLastMs = 30_000))
+        // two fixes of the same instant are still one point
+        assertEquals(Verdict.DROP_OLD, TrackRules.judge(last, at(1000, 80.0), active, elapsedSinceLastMs = 200))
+        assertEquals(Verdict.DROP_OLD, TrackRules.judge(last, at(999, 80.0), active, elapsedSinceLastMs = 9_000))
+    }
+
+    @Test
+    fun `an upload that got no answer is tried once more soon, a refusal never`() {
+        // no answer at all (the radio was still asleep when the alarm woke the phone)
+        assertTrue(TrackRules.quickRetry(status = 0, alreadyRetried = false))
+        assertFalse(TrackRules.quickRetry(status = 0, alreadyRetried = true))
+        // the server answered: 429 and 503 keep the pace (docs/PHASE7_PLAN.md 7.5), success needs nothing
+        for (status in listOf(200, 401, 422, 429, 500, 503)) {
+            assertFalse("$status", TrackRules.quickRetry(status = status, alreadyRetried = false))
+        }
+        assertEquals(10, TrackSettings().quickRetryS)
+    }
+
+    @Test
+    fun `a forgotten field test expires, a shift does not`() {
+        val hour = 3_600_000L
+        assertFalse(TrackRules.testExpired(startedAt = T0, now = T0 + 5 * hour))
+        assertTrue(TrackRules.testExpired(startedAt = T0, now = T0 + 6 * hour + 1))
+        // a start time that was never written (an older build) or lies in the future is treated as expired
+        assertTrue(TrackRules.testExpired(startedAt = 0, now = T0))
+        assertTrue(TrackRules.testExpired(startedAt = T0 + hour, now = T0))
+    }
+
+    @Test
+    fun `the field test only talks to an https address`() {
+        assertTrue(TrackRules.testUrlAllowed("https://api.example.uz/api/v1/health"))
+        assertTrue(TrackRules.testUrlAllowed("HTTPS://api.example.uz/x"))
+        assertFalse(TrackRules.testUrlAllowed("http://localhost/api/v1/health"))
+        assertFalse(TrackRules.testUrlAllowed("https://"))
+        assertFalse(TrackRules.testUrlAllowed(""))
+        assertFalse(TrackRules.testUrlAllowed("ftp://x"))
+    }
 }
