@@ -2,47 +2,37 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, unused_import, invalid_annotation_target, unnecessary_import
 
-import 'dart:io';
-
 import 'package:json_annotation/json_annotation.dart';
 
-import 'file.dart';
-import 'device10.dart';
-import 'totals3.dart';
-import 'results.dart';
-import 'skipped2.dart';
-import 'warnings.dart';
+import 'format.dart';
 
 part 'data197.g.dart';
 
 @JsonSerializable()
 class Data197 {
   const Data197({
-    required this.serverTime,
-    required this.complete,
-    required this.stoppedReason,
-    required this.file,
-    required this.device,
-    required this.totals,
-    required this.results,
-    required this.skipped,
-    required this.warnings,
+    required this.stationsCreated,
+    required this.stationsSkipped,
+    required this.categoriesCreated,
+    required this.dishesCreated,
+    required this.dishesSkipped,
+    required this.format,
   });
 
   factory Data197.fromJson(Map<String, Object?> json) =>
       _$Data197FromJson(json);
 
-  @JsonKey(name: 'server_time')
-  final String serverTime;
-  final bool complete;
-  @JsonKey(name: 'stopped_reason')
-  final String? stoppedReason;
-  final File file;
-  final Device10 device;
-  final Totals3 totals;
-  final List<Results> results;
-  final List<Skipped2> skipped;
-  final List<Warnings> warnings;
+  @JsonKey(name: 'stations_created')
+  final List<String> stationsCreated;
+  @JsonKey(name: 'stations_skipped')
+  final List<String> stationsSkipped;
+  @JsonKey(name: 'categories_created')
+  final List<String> categoriesCreated;
+  @JsonKey(name: 'dishes_created')
+  final List<String> dishesCreated;
+  @JsonKey(name: 'dishes_skipped')
+  final List<String> dishesSkipped;
+  final Format format;
 
   Map<String, Object?> toJson() => _$Data197ToJson(this);
 }

@@ -7,25 +7,23 @@ part of 'data423.dart';
 // **************************************************************************
 
 Data423 _$Data423FromJson(Map<String, dynamic> json) => Data423(
-  serverTime: json['server_time'] as String,
-  clockSkewSeconds: (json['clock_skew_seconds'] as num?)?.toInt(),
-  clockWarning: json['clock_warning'] as bool,
-  stoppedAt: (json['stopped_at'] as num?)?.toInt(),
-  results: (json['results'] as List<dynamic>)
-      .map((e) => Results2.fromJson(e as Map<String, dynamic>))
+  numbers: json['numbers'] as bool,
+  calling: json['calling'] as bool,
+  businessDate: json['business_date'] as String,
+  blockSize: (json['block_size'] as num).toInt(),
+  lowWater: (json['low_water'] as num).toInt(),
+  blocks: (json['blocks'] as List<dynamic>)
+      .map((e) => Blocks2.fromJson(e as Map<String, dynamic>))
       .toList(),
-  unreadable: (json['unreadable'] as List<dynamic>)
-      .map((e) => Unreadable.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  device: Device21.fromJson(json['device'] as Map<String, dynamic>),
+  nextNumber: (json['next_number'] as num?)?.toInt(),
 );
 
 Map<String, dynamic> _$Data423ToJson(Data423 instance) => <String, dynamic>{
-  'server_time': instance.serverTime,
-  'clock_skew_seconds': instance.clockSkewSeconds,
-  'clock_warning': instance.clockWarning,
-  'stopped_at': instance.stoppedAt,
-  'results': instance.results,
-  'unreadable': instance.unreadable,
-  'device': instance.device,
+  'numbers': instance.numbers,
+  'calling': instance.calling,
+  'business_date': instance.businessDate,
+  'block_size': instance.blockSize,
+  'low_water': instance.lowWater,
+  'blocks': instance.blocks,
+  'next_number': instance.nextNumber,
 };

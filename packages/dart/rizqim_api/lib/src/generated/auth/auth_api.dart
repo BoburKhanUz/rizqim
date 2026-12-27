@@ -30,6 +30,9 @@ abstract class AuthApi {
 
   /// POST /auth/logout: ends the session this token belongs to. A device-bound token also ends the device's refresh.
   /// tokens; a Mini App token just stops working.
+  ///
+  /// Without a valid access token (it ran out), the body's `refresh_token` names the session to end; the answer is.
+  /// the same whatever that token is.
   @POST('/v1/auth/logout')
   Future<PostV1AuthLogoutResponse> tokenLogout();
 
@@ -40,11 +43,17 @@ abstract class AuthApi {
   /// Finish a staff sign-in when the phone holds several staff accounts: the `selection_token` the verify call.
   /// answered with (single use, 5 minutes) and the chosen `user_id` from its `accounts`. A wrong, used or expired.
   /// token, or an account that was not offered, is 422 `selection_invalid` (sign in again with a new code).
+  ///
+  /// Phase 9 (C0-S1): the customer app sends `selection_token` and the chosen account's `ref` (no `user_id`, no.
+  /// `device`: the install is the one of the verify call) and is answered like POST /auth/phone/verify (200 or 202).
   @POST('/v1/auth/phone/select-account')
   Future<PostV1AuthPhoneSelectAccountResponse> phoneLoginSelectAccount({
     @Body() required V1AuthPhoneSelectAccountRequestBody body,
   });
 
+  /// `client: customer_mobile` (the customer app, while `customer_app.enabled` is on): a phone that holds no account.
+  /// yet is texted too, out of a budget of its own, and past that budget it is answered the same 200 without an SMS:.
+  /// the answer never says whether the phone holds an account. Without `client` nothing changes.
   @POST('/v1/auth/phone/send-code')
   Future<PostV1AuthPhoneSendCodeResponse> phoneLoginSendCode({
     @Body() required V1AuthPhoneSendCodeRequestBody body,
@@ -60,6 +69,15 @@ abstract class AuthApi {
   ///
   /// P4-25: a phone that only a superadmin / RIZQIM team account holds never signs in here, in either mode: 403.
   /// `platform_account` ("Boshqaruv markazidan kiring"). A customer or staff account with the same phone signs in as usual.
+  ///
+  /// Phase 9 (C0-S1): a customer signs in by phone only from the customer app: a `device` of type `customer_mobile`.
+  /// with its `uuid` (else 422 `device_required`), and only while the app is switched on (else 403.
+  /// `customer_app_off`; the code is not spent by either). The answer is the session (200), or 202.
+  /// `approval_required` / `existing_account` when an account already holds the phone and this install is new to it.
+  /// (the app goes on with POST /auth/phone/approval or /auth/phone/claim), or 409 `account_selection_required`.
+  /// with `accounts` of `ref` and `opened_month` (POST /auth/phone/select-account with `ref`). A refused code is 422.
+  /// with `reason`: `code_invalid`, or `code_expired` when it can fit no more (ask for a new one); the message is the.
+  /// same. With `account: staff` that 422 carries no reason.
   @POST('/v1/auth/phone/verify')
   Future<PostV1AuthPhoneVerifyResponse> phoneLoginVerify({
     @Body() required V1AuthPhoneVerifyRequestBody body,

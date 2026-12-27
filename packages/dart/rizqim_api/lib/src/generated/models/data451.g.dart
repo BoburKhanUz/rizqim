@@ -7,17 +7,19 @@ part of 'data451.dart';
 // **************************************************************************
 
 Data451 _$Data451FromJson(Map<String, dynamic> json) => Data451(
-  enabled: json['enabled'] as bool,
-  minLeadMinutes: (json['min_lead_minutes'] as num).toInt(),
-  slotMinutes: (json['slot_minutes'] as num).toInt(),
-  slots: (json['slots'] as List<dynamic>)
-      .map((e) => Slots11.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  id: (json['id'] as num).toInt(),
+  code: json['code'] as String,
+  type: Type10.fromJson(json['type'] as String),
+  amount: json['amount'] as num,
+  discountAmount: json['discount_amount'] as num?,
+  description: json['description'] as String,
 );
 
 Map<String, dynamic> _$Data451ToJson(Data451 instance) => <String, dynamic>{
-  'enabled': instance.enabled,
-  'min_lead_minutes': instance.minLeadMinutes,
-  'slot_minutes': instance.slotMinutes,
-  'slots': instance.slots,
+  'id': instance.id,
+  'code': instance.code,
+  'type': instance.type,
+  'amount': instance.amount,
+  'discount_amount': instance.discountAmount,
+  'description': instance.description,
 };

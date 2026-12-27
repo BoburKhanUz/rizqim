@@ -7,27 +7,23 @@ part of 'data173.dart';
 // **************************************************************************
 
 Data173 _$Data173FromJson(Map<String, dynamic> json) => Data173(
-  reservePercent: json['reserve_percent'] as String,
-  osh: Osh.fromJson(json['osh'] as Map<String, dynamic>),
-  portionWeights: (json['portion_weights'] as List<dynamic>)
-      .map((e) => PortionWeights.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  mxik: Mxik2.fromJson(json['mxik'] as Map<String, dynamic>),
-  contractTemplate: json['contract_template'] as String,
-  contractTemplateIsDefault: json['contract_template_is_default'] as bool,
-  contractPlaceholders: (json['contract_placeholders'] as List<dynamic>)
-      .map((e) => e as String)
-      .toList(),
-  version: (json['version'] as num).toInt(),
+  id: (json['id'] as num).toInt(),
+  amount: json['amount'] as String,
+  card: json['card'] as String,
+  status: Status4.fromJson(json['status'] as String),
+  notes: json['notes'] as String?,
+  resolutionNotes: json['resolution_notes'] as String?,
+  processedAt: json['processed_at'] as String?,
+  createdAt: json['created_at'] as String,
 );
 
 Map<String, dynamic> _$Data173ToJson(Data173 instance) => <String, dynamic>{
-  'reserve_percent': instance.reservePercent,
-  'osh': instance.osh,
-  'portion_weights': instance.portionWeights,
-  'mxik': instance.mxik,
-  'contract_template': instance.contractTemplate,
-  'contract_template_is_default': instance.contractTemplateIsDefault,
-  'contract_placeholders': instance.contractPlaceholders,
-  'version': instance.version,
+  'id': instance.id,
+  'amount': instance.amount,
+  'card': instance.card,
+  'status': instance.status,
+  'notes': instance.notes,
+  'resolution_notes': instance.resolutionNotes,
+  'processed_at': instance.processedAt,
+  'created_at': instance.createdAt,
 };

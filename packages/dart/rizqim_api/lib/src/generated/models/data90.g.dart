@@ -7,25 +7,13 @@ part of 'data90.dart';
 // **************************************************************************
 
 Data90 _$Data90FromJson(Map<String, dynamic> json) => Data90(
-  branchId: (json['branch_id'] as num).toInt(),
-  date: json['date'] as String,
-  businessDate: json['business_date'] as String,
-  enforced: json['enforced'] as bool,
-  setValue: json['set'] as bool,
-  productIds: Map<String, int>.from(json['product_ids'] as Map),
-  previousDate: json['previous_date'] as String?,
-  products: (json['products'] as List<dynamic>)
-      .map((e) => Products.fromJson(e as Map<String, dynamic>))
+  ingredient: Ingredient2.fromJson(json['ingredient'] as Map<String, dynamic>),
+  prices: (json['prices'] as List<dynamic>)
+      .map((e) => Prices2.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data90ToJson(Data90 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'date': instance.date,
-  'business_date': instance.businessDate,
-  'enforced': instance.enforced,
-  'set': instance.setValue,
-  'product_ids': instance.productIds,
-  'previous_date': instance.previousDate,
-  'products': instance.products,
+  'ingredient': instance.ingredient,
+  'prices': instance.prices,
 };

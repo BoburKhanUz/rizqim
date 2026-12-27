@@ -257,7 +257,8 @@ class AuthRefreshTokenTest extends TestCase
 
     public function test_refresh_is_rate_limited(): void
     {
-        for ($i = 0; $i < 30; $i++) {
+        // One token: ten a minute (Phase 9; the address has a wide ceiling of its own, AuthRateLimitTest)
+        for ($i = 0; $i < 10; $i++) {
             $this->refresh('rt_nope', '7c7d0b5e-1b7e-4a51-9d9c-2f3b9d2c1a11')->assertUnauthorized();
         }
 
@@ -274,11 +275,13 @@ class AuthRefreshTokenTest extends TestCase
             return true;
         });
 
-        $this->postJson('/api/v1/auth/phone/send-code', ['phone' => '+998901234567'])->assertOk();
+        // Phase 9 (C0-S1): the customer sign-in is the customer app's: the setting on, and the install's uuid
+        config(['customer_app.enabled' => true]);
+        $this->postJson('/api/v1/auth/phone/send-code', ['phone' => '+998901234567', 'client' => 'customer_mobile'])->assertOk();
         $data = $this->postJson('/api/v1/auth/phone/verify', [
             'phone' => '+998901234567',
             'code' => $sent[0],
-            'device' => ['type' => 'customer_mobile'],
+            'device' => ['type' => 'customer_mobile', 'uuid' => '0190a3b0-0000-7000-8000-00000000aa02'],
         ])->assertOk()->json('data');
 
         $this->assertNotNull($data['refresh_token']);

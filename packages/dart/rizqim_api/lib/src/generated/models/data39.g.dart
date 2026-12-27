@@ -7,19 +7,17 @@ part of 'data39.dart';
 // **************************************************************************
 
 Data39 _$Data39FromJson(Map<String, dynamic> json) => Data39(
-  branchId: (json['branch_id'] as num).toInt(),
-  from: json['from'] as String,
-  to: json['to'] as String,
-  reasons: json['reasons'] as List<dynamic>,
-  writeOffs: (json['write_offs'] as List<dynamic>)
-      .map((e) => WriteOffs.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  orderUuid: json['order_uuid'] as String,
+  orderNumber: json['order_number'] as String?,
+  status: json['status'] as String,
+  paymentUrl: json['payment_url'],
+  paymentExpiresAt: json['payment_expires_at'] as String?,
 );
 
 Map<String, dynamic> _$Data39ToJson(Data39 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'from': instance.from,
-  'to': instance.to,
-  'reasons': instance.reasons,
-  'write_offs': instance.writeOffs,
+  'order_uuid': instance.orderUuid,
+  'order_number': instance.orderNumber,
+  'status': instance.status,
+  'payment_url': instance.paymentUrl,
+  'payment_expires_at': instance.paymentExpiresAt,
 };

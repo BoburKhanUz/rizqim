@@ -12,7 +12,7 @@ GetV1OwnerHallsResponse _$GetV1OwnerHallsResponseFromJson(
   success: json['success'] as bool,
   message: json['message'] as String,
   data: (json['data'] as List<dynamic>)
-      .map((e) => Data130.fromJson(e as Map<String, dynamic>))
+      .map((e) => Data141.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 

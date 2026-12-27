@@ -1,0 +1,44 @@
+name: rizqim_partner
+description: Rizqim hamkor ilovasi (Android) - ega va menejer uchun buyurtmalar va signallar.
+version: 0.1.0+1
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.13.0
+  flutter: '>=3.47.0'
+
+# The courier app's package set, same versions, and no other external package (docs/PHASE8_PLAN.md section 3,
+# "Paketlar"; test/dependencies_test.dart). Declared once here, in step P, so the workspace pubspec.lock stays frozen.
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  audioplayers: ^6.8.1
+  firebase_core: ^5.3.0
+  firebase_messaging: ^17.2.0
+  flutter_local_notifications: ^23.2.0
+  flutter_secure_storage: ^11.2.0
+  partner_data:
+    path: packages/partner_data
+  path_provider: ^2.1.6
+  permission_handler: ^13.1.1
+  rizqim_api:
+    path: ../../packages/dart/rizqim_api
+  rizqim_core:
+    path: ../../packages/dart/rizqim_core
+  rizqim_ui:
+    path: ../../packages/dart/rizqim_ui
+  shared_preferences: ^2.5.6
+  url_launcher: ^6.3.3
+
+dev_dependencies:
+  dio: ^5.9.0
+  fake_async: ^1.3.3
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true

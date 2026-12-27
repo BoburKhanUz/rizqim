@@ -11,6 +11,7 @@ import {
   type StaffMember,
 } from '@rizqim/staff';
 import { hapticFeedback } from '../lib/telegram';
+import { platform } from '../platform';
 import { notificationOccurred, selectionChanged } from '../lib/twa';
 import { showAlert, showConfirm } from '../lib/dialogs';
 import { getApiErrorMessage, getApiFieldError, getApiFieldErrors, logApiError } from '../lib/apiError';
@@ -337,9 +338,7 @@ export default function OwnerEmployees() {
   };
 
   const shareLink = () => {
-    if (inviteLink && window.Telegram?.WebApp) {
-      window.Telegram.WebApp.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(inviteLink)}&text=${encodeURIComponent(tx('shareText'))}`);
-    }
+    if (inviteLink) platform.share(inviteLink, tx('shareText'), { hostOnly: true });
   };
 
   if (isLoading && !staff) {

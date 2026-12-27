@@ -4,41 +4,35 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'osh2.dart';
-import 'portion_weights2.dart';
-import 'mxik3.dart';
+import 'data173.dart';
 
 part 'data174.g.dart';
 
 @JsonSerializable()
 class Data174 {
   const Data174({
-    required this.reservePercent,
-    required this.osh,
-    required this.portionWeights,
-    required this.mxik,
-    required this.contractTemplate,
-    required this.contractTemplateIsDefault,
-    required this.contractPlaceholders,
-    required this.version,
+    required this.data,
+    required this.currentPage,
+    required this.lastPage,
+    required this.perPage,
+    required this.total,
+    required this.from,
+    required this.to,
   });
 
   factory Data174.fromJson(Map<String, Object?> json) =>
       _$Data174FromJson(json);
 
-  @JsonKey(name: 'reserve_percent')
-  final String reservePercent;
-  final Osh2 osh;
-  @JsonKey(name: 'portion_weights')
-  final List<PortionWeights2> portionWeights;
-  final Mxik3 mxik;
-  @JsonKey(name: 'contract_template')
-  final String contractTemplate;
-  @JsonKey(name: 'contract_template_is_default')
-  final bool contractTemplateIsDefault;
-  @JsonKey(name: 'contract_placeholders')
-  final List<String> contractPlaceholders;
-  final int version;
+  final List<Data173> data;
+  @JsonKey(name: 'current_page')
+  final int currentPage;
+  @JsonKey(name: 'last_page')
+  final int lastPage;
+  @JsonKey(name: 'per_page')
+  final int perPage;
+  final int total;
+  final int? from;
+  final int? to;
 
   Map<String, Object?> toJson() => _$Data174ToJson(this);
 }

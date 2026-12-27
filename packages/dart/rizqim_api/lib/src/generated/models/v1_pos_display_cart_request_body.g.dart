@@ -9,7 +9,7 @@ part of 'v1_pos_display_cart_request_body.dart';
 V1PosDisplayCartRequestBody _$V1PosDisplayCartRequestBodyFromJson(
   Map<String, dynamic> json,
 ) => V1PosDisplayCartRequestBody(
-  state: State.fromJson(json['state'] as String),
+  state: State2.fromJson(json['state'] as String),
   seq: (json['seq'] as num).toInt(),
   lines: (json['lines'] as List<dynamic>)
       .map((e) => Lines60.fromJson(e as Map<String, dynamic>))

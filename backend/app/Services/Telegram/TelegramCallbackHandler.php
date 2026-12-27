@@ -51,6 +51,11 @@ class TelegramCallbackHandler
             return $this->debtReminders($callbackQuery, $callbackData === DebtReminderService::CALLBACK_ON, $fromUser['id'] ?? null, $chatId, $messageId);
         }
 
+        // Phase 9 (C0-S1): the customer app's sign-in buttons (apv:, nme:): no order and no TelegramAction token
+        if (($answer = app(\App\Domain\CustomerApp\Identity\BotButtons::class)->handle($callbackQuery)) !== null) {
+            return $answer;
+        }
+
         // A TelegramAction token, optionally followed by ":<choice>" (a cancel reason, or "back")
         [$token, $choice] = array_pad(explode(':', (string) $callbackData, 2), 2, null);
         $telegramAction = $token !== '' ? TelegramAction::where('token', $token)->first() : null;

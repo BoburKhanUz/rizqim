@@ -4,7 +4,8 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'status4.dart';
+import 'links6.dart';
+import 'counts4.dart';
 
 part 'data162.g.dart';
 
@@ -12,12 +13,17 @@ part 'data162.g.dart';
 class Data162 {
   const Data162({
     required this.id,
-    required this.amount,
-    required this.card,
+    required this.code,
+    required this.name,
+    required this.channel,
+    required this.channelLabel,
+    required this.startsAt,
+    required this.endsAt,
+    required this.isActive,
     required this.status,
-    required this.notes,
-    required this.resolutionNotes,
-    required this.processedAt,
+    required this.statusLabel,
+    required this.links,
+    required this.counts,
     required this.createdAt,
   });
 
@@ -25,16 +31,24 @@ class Data162 {
       _$Data162FromJson(json);
 
   final int id;
-  final String amount;
-  final String card;
-  final Status4 status;
-  final String? notes;
-  @JsonKey(name: 'resolution_notes')
-  final String? resolutionNotes;
-  @JsonKey(name: 'processed_at')
-  final String? processedAt;
+  final String code;
+  final String name;
+  final dynamic channel;
+  @JsonKey(name: 'channel_label')
+  final String channelLabel;
+  @JsonKey(name: 'starts_at')
+  final String? startsAt;
+  @JsonKey(name: 'ends_at')
+  final String? endsAt;
+  @JsonKey(name: 'is_active')
+  final bool isActive;
+  final String status;
+  @JsonKey(name: 'status_label')
+  final String statusLabel;
+  final Links6 links;
+  final Counts4 counts;
   @JsonKey(name: 'created_at')
-  final String createdAt;
+  final String? createdAt;
 
   Map<String, Object?> toJson() => _$Data162ToJson(this);
 }

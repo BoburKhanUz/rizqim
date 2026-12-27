@@ -1,7 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { Clock, LockKeyhole, RotateCw, WifiOff, X } from 'lucide-react';
 import { logApiError } from '../lib/apiError';
-import { tg } from '../lib/telegram';
+import { platform } from '../platform';
 import { useLanguageStore } from '../store/languageStore';
 import { Button, Spinner } from '@rizqim/ui';
 
@@ -19,8 +19,7 @@ export const FullScreenLoader = ({ message }: { message?: string }) => {
 // Closes the Mini App (Telegram opens it again with new launch data); outside Telegram, where there is nothing to close,
 // a reload
 function closeApp() {
-  if (typeof tg.close === 'function') tg.close();
-  else window.location.reload();
+  platform.close();
 }
 
 // Signing in failed: the app cannot work at all. ONLY for that: a screen whose data failed to load shows
@@ -43,7 +42,7 @@ export const ErrorFallback = ({ error, reopen = false }: { error?: string | null
           {t('closeApp')}
         </Button>
       ) : (
-        <Button icon={RotateCw} className="mt-3 w-full max-w-xs" onClick={() => window.location.reload()}>
+        <Button icon={RotateCw} className="mt-3 w-full max-w-xs" onClick={() => platform.reload()}>
           {t('retry')}
         </Button>
       )}
@@ -71,7 +70,7 @@ const RouteLoadError = () => {
       </span>
       <h2 className="text-headline font-bold text-fg">{t('pageLoadErrorTitle')}</h2>
       <p className="max-w-xs text-footnote text-fg-muted">{t('loadErrorText')}</p>
-      <Button icon={RotateCw} className="w-full max-w-xs" onClick={() => window.location.reload()}>
+      <Button icon={RotateCw} className="w-full max-w-xs" onClick={() => platform.reload()}>
         {t('reload')}
       </Button>
     </div>

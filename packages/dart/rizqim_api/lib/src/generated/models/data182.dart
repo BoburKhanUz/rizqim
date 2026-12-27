@@ -4,49 +4,18 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'slots4.dart';
+import 'halls.dart';
 
 part 'data182.g.dart';
 
 @JsonSerializable()
 class Data182 {
-  const Data182({
-    required this.slots,
-    required this.holdHours,
-    required this.guestWarningThresholds,
-    required this.windowStart,
-    required this.windowEnd,
-    required this.advanceMxik,
-    required this.advancePackageCode,
-    required this.cancellationMxik,
-    required this.cancellationPackageCode,
-    required this.quoteCurrency,
-    required this.version,
-  });
+  const Data182({required this.halls});
 
   factory Data182.fromJson(Map<String, Object?> json) =>
       _$Data182FromJson(json);
 
-  final Slots4 slots;
-  @JsonKey(name: 'hold_hours')
-  final int holdHours;
-  @JsonKey(name: 'guest_warning_thresholds')
-  final List<int> guestWarningThresholds;
-  @JsonKey(name: 'window_start')
-  final String windowStart;
-  @JsonKey(name: 'window_end')
-  final String windowEnd;
-  @JsonKey(name: 'advance_mxik')
-  final String? advanceMxik;
-  @JsonKey(name: 'advance_package_code')
-  final String? advancePackageCode;
-  @JsonKey(name: 'cancellation_mxik')
-  final String? cancellationMxik;
-  @JsonKey(name: 'cancellation_package_code')
-  final String? cancellationPackageCode;
-  @JsonKey(name: 'quote_currency')
-  final String? quoteCurrency;
-  final int version;
+  final List<Halls> halls;
 
   Map<String, Object?> toJson() => _$Data182ToJson(this);
 }

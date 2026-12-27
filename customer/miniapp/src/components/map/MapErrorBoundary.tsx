@@ -1,5 +1,6 @@
 import { Component } from 'react';
 import type { ReactNode } from 'react';
+import { platform } from '../../platform';
 import { Button } from '../ui';
 
 interface MapErrorBoundaryProps {
@@ -33,7 +34,7 @@ export default class MapErrorBoundary extends Component<MapErrorBoundaryProps, M
         <p className="text-caption text-danger-soft-fg">
           Joylashuvni "Joylashuvimni aniqlash" tugmasi yoki manzilni qidirish orqali belgilashingiz mumkin.
         </p>
-        <Button variant="secondary" onClick={() => window.location.reload()}>
+        <Button variant="secondary" onClick={() => platform.reload()}>
           Sahifani yangilash
         </Button>
       </div>

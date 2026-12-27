@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data329.dart';
+import 'data340.dart';
 
 part 'get_v1_pos_bookings_response.g.dart';
 
@@ -21,7 +21,7 @@ class GetV1PosBookingsResponse {
 
   final bool success;
   final String message;
-  final Data329 data;
+  final Data340 data;
 
   Map<String, Object?> toJson() => _$GetV1PosBookingsResponseToJson(this);
 }

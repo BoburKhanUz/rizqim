@@ -1295,22 +1295,42 @@ qaytarish (2.3) kabi: bir marta, o'sha smenaning `refunds` va `refunds.late` ida
     qaytarilgan); (c) boshqa har qanday orqaga surish qabul qilinmaydi: kassa vaqtni uzmasdan davom ettiradi va
     kassir ogohlantiriladi. Ya'ni vaqtning quyi chegarasi — server chegarasi va kassa bergan oxirgi vaqtdan kattasi:
     orqaga surilgan soat 24 soatlik chegarani yashirmaydi (uyqudan keyin ham — monoton soat uyquda to'xtaydi).
-  - **Ilova yopiq paytda o'zgargan soat.** Kassa bergan oxirgi vaqt diskda saqlanadi (amallarning o'z vaqti, oxirgi
-    aloqa va soat yozuvi bilan birga — alohida yozuv yo'q). Qayta ochilganda soat undan orqada bo'lsa: eslab qolingan
+  - **Ilova yopiq paytda o'zgargan soat.** Kassa bergan oxirgi vaqt diskda saqlanadi: amallarning o'z vaqti, oxirgi
+    aloqa va soat yozuvi (`_clock`: `seen_ms`) bilan birga; ilova ochiq turib hech narsa yozilmasa, soat yozuvi
+    ko'pi bilan 15 daqiqada bir yangilanadi (har o'qishda emas). Soat yozuvi yozilishidan oldin sanalangan amal
+    (`seen_seq` gacha) qayta ochilganda chegarani qayta ko'tarmaydi: bir oy oldinga ketgan soatda sanalangan, keyin
+    tuzatilgan va serverga yetgan amal har oflayn qayta ochilishda kassani o'sha noto'g'ri vaqtga qaytarmaydi.
+    (Avvalgi versiyaning `seen_ms` siz yozuvida amallarning vaqti avvalgidek hisobga olinadi.) Soat yozuvi yoki
+    jurnal yonidagi boshqa yozuv o'qib bo'lmaydigan bo'lsa (noto'g'ri tur, imkonsiz son) — u yo'q deb olinadi,
+    kassa baribir ochiladi. Qayta ochilganda soat undan orqada bo'lsa: eslab qolingan
     oldinga sakrash bu qadamdan kichik bo'lmasa (va qadamning ikki baravaridan katta bo'lmasa — ilova qancha yopiq
     turgani noma'lum, shuning uchun aniq tenglik talab qilinmaydi) — yangi ko'rsatkich qabul qilinadi, paket
     sakrash joyida bo'linadi va noto'g'ri bo'lak **sakrashning o'z kattaligiga** tuzatiladi (sakrashdan oldingi
     to'g'ri sotuv o'z vaqtida qoladi). Aks holda (b)-(c) dagidek qabul qilinmaydi: 25 soat aloqasiz turgan kassada
     soat 20 soat orqaga surilib qayta ochilsa, chegara va ogohlantirish joyida qoladi, yangi amal avvalgisidan oldin
     sanalanmaydi. To'lov, yopish va chek bu holatlarning hech birida to'xtamaydi.
-  - **Ma'lum cheklovlar.** (1) Planshet aynan ma'lum orqada qolish farqi qadar (±5 daqiqa) uxlasa, bu qo'lda
-    to'g'rilash deb olinadi: kassa vaqti shu uyqu muddatiga orqada qoladi (24 soatlik chegara shuncha kech ishlaydi,
-    amallar shuncha erta sanalanadi) — serverning birinchi javobigacha; server vaqtlarni paket farqi bo'yicha
-    tuzatadi. (2) Uyqu oldinga sakrashdan farq qilmagani uchun, uyqudan keyin ilova yopiq paytda soat uyqu
-    muddatining yarmidan ko'p (lekin undan oshmaydigan) qadamga orqaga surilsa, bu "noto'g'ri bo'lak tuzatildi" deb
-    olinadi: uyqudan keyingi amallar uyqu muddatiga erta sanalanadi va chegara shuncha kech ishlaydi. (3) Oldinga
-    surilgan soat ilova sakrashdan ham uzoqroq yopiq turgandan keyin to'g'rilansa, hech narsa aniqlanmaydi: noto'g'ri
-    bo'lakdagi amallar server javobigacha o'z (noto'g'ri) vaqtida qoladi.
+  - **Ma'lum cheklovlar (24 soatlik chegarani nima aylanib o'tadi).** Uyqu va oldinga surilgan soat kassa uchun bir
+    xil ko'rinadi (monoton soat uyquda to'xtaydi), noto'g'ri bo'lakdagi sotuvni to'g'ri vaqtga qaytarish esa aynan
+    shu "oldinga sakrash + orqaga qadam" juftiga tayanadi. Shuning uchun quyidagilar ataylab qoldirilgan — haqiqiy
+    sotuvga noto'g'ri vaqt yozilishi uzoqroq oflayn chegaradan yomonroq:
+    (1) **Uyqu + shu ishga tushirishda aynan uyqu muddatiga (±5 daqiqa) orqaga surish** — "sakrash tuzatildi" deb
+    olinadi: kassa vaqti uyqu muddatiga orqaga ketadi, chegara shuncha kech ishlaydi, uyqudan keyingi amallar
+    serverga uyqu muddatiga erta vaqt bilan yetadi. (Uyqudan keyin amal bo'lmagan holatni ham rad etmaymiz: bu
+    kassir noto'g'ri soatni birinchi sotuvdan oldin to'g'rilagan holat bilan bir xil, uni rad etsak kassa noto'g'ri
+    vaqtda qolib yangi buyurtmani to'xtatardi.)
+    (2) **Uyqu, keyin sotuv, ilova yopiladi, soat uyqu muddatining yarmidan ko'p, lekin undan oshmaydigan qadamga
+    orqaga suriladi** (masalan 22 soat uyqu, 20 soat orqaga) — xuddi shunday qabul qilinadi, oqibati (1) dagidek.
+    Bu "bir kun oldinga, sotuv, yopildi, to'g'rilandi" holatidan farq qilmaydi.
+    (3) **Planshet ma'lum orqada qolish farqi qadar (±5 daqiqa) uxlasa** — qo'lda to'g'rilash deb olinadi: kassa
+    vaqti shu muddatga orqada qoladi.
+    (4) **O'chiq (yoki ilova yopiq) turgan planshet**: o'sha vaqt ichida hech narsa yozilmaydi, shuning uchun qayta
+    yoqilganda soat orqaga surilgan bo'lsa-yu, oxirgi yozilgan vaqtdan (ilova ochiq bo'lganda ko'pi bilan 15 daqiqa
+    eski) oldinga tushmasa, bu aniqlanmaydi: kassa o'chiq turgan vaqtni hisobga olmaydi.
+    (5) Oldinga surilgan soat ilova sakrashning yarmidan uzoqroq yopiq turgandan keyin to'g'rilansa, "tuzatish" deb
+    tanilmaydi: kassa server javobigacha eski vaqtda davom etadi (ogohlantirish bilan), noto'g'ri bo'lakdagi amallar
+    o'z vaqtida qoladi.
+    Bularning hammasi serverning birinchi javobida tugaydi (soat o'rganiladi, server vaqtlarni paket farqi bo'yicha
+    tuzatadi va 48 soat ichiga qisadi); hech biri to'lov, yopish yoki chekni to'xtatmaydi.
   - **Oldinga sakrash** aloqa yo'q paytda uxlab turgan planshetdan farq qilmaydi (monoton soat uyquda to'xtaydi),
     shuning uchun vaqt qurilma soatiga ergashadi va joyi eslab qolinadi. Bitta holat darhol ajratiladi: orqada ekani
     ma'lum soat kassa vaqtiga sakrasa — qo'lda to'g'rilangan, kassa vaqti o'zgarmaydi (3 soat orqadagi planshetni

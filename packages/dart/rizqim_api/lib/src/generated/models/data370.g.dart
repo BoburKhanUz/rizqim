@@ -7,25 +7,39 @@ part of 'data370.dart';
 // **************************************************************************
 
 Data370 _$Data370FromJson(Map<String, dynamic> json) => Data370(
-  branch: Branch19.fromJson(json['branch'] as Map<String, dynamic>),
-  store: json['store'] == null
-      ? null
-      : Store5.fromJson(json['store'] as Map<String, dynamic>),
-  device: Device12.fromJson(json['device'] as Map<String, dynamic>),
-  tillUuid: json['till_uuid'] as String?,
-  modules: Modules2.fromJson(json['modules'] as Map<String, dynamic>),
-  serverTime: json['server_time'] as String,
-  cart: json['cart'] == null
-      ? null
-      : Cart.fromJson(json['cart'] as Map<String, dynamic>),
+  account: Account4.fromJson(json['account'] as Map<String, dynamic>),
+  month: json['month'] as String,
+  from: json['from'] as String,
+  to: json['to'] as String,
+  days: (json['days'] as List<dynamic>).map((e) => e as String).toList(),
+  rows: (json['rows'] as List<dynamic>)
+      .map((e) => Rows22.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  dayTotals: (json['day_totals'] as List<dynamic>)
+      .map((e) => DayTotals.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  total: json['total'] as String,
+  meals: (json['meals'] as num).toInt(),
+  repaidTotal: json['repaid_total'] as String,
+  monthlyLimit: json['monthly_limit'] as String?,
+  balance: json['balance'] as String,
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  masked: json['masked'] as bool,
 );
 
 Map<String, dynamic> _$Data370ToJson(Data370 instance) => <String, dynamic>{
-  'branch': instance.branch,
-  'store': instance.store,
-  'device': instance.device,
-  'till_uuid': instance.tillUuid,
-  'modules': instance.modules,
-  'server_time': instance.serverTime,
-  'cart': instance.cart,
+  'account': instance.account,
+  'month': instance.month,
+  'from': instance.from,
+  'to': instance.to,
+  'days': instance.days,
+  'rows': instance.rows,
+  'day_totals': instance.dayTotals,
+  'total': instance.total,
+  'meals': instance.meals,
+  'repaid_total': instance.repaidTotal,
+  'monthly_limit': instance.monthlyLimit,
+  'balance': instance.balance,
+  'branch_id': instance.branchId,
+  'masked': instance.masked,
 };

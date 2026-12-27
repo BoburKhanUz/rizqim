@@ -27,9 +27,13 @@ Route::post('/devices/pair', [TerminalController::class, 'pair'])->middleware('t
 // Wave M5 S5-a: the public manifest of POS app releases (pos.rizqim.uz reads it): no auth, cached, throttled per address
 Route::get('/pos/releases', [\App\Http\Controllers\Api\V1\Device\PosReleaseManifestController::class, 'index'])->middleware('throttle:pos-releases');
 
+// Signing out: a signed-in user as below, or (Phase 9, C0-S1) the session's refresh token in the body when the access
+// token is missing or ran out. Outside the group only because `auth:sanctum` would refuse the second
+Route::post('/auth/logout', [TokenController::class, 'logout'])
+    ->middleware([\App\Http\Middleware\AuthenticateOrRefreshToken::class, 'staff.store', 'throttle:api', 'throttle:auth-logout']);
+
 // A signed-in user (Mini App, apps, staff PIN session)
 Route::middleware(['auth:sanctum', 'staff.store', 'throttle:api'])->group(function () {
-    Route::post('/auth/logout', [TokenController::class, 'logout'])->middleware('throttle:auth-logout');
     Route::get('/me/permissions', [PermissionController::class, 'show']);
 
     // Account-wide and administrative actions refuse a staff PIN session token: a terminal is for order work only

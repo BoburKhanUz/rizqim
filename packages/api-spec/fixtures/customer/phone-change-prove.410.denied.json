@@ -1,0 +1,7 @@
+{
+  "success": false,
+  "message": "O'zgartirish rad etildi.",
+  "data": {
+    "reason": "change_denied"
+  }
+}

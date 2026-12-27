@@ -1,0 +1,7 @@
+{
+  "success": false,
+  "message": "Bu raqam boshqa hisobga ulangan.",
+  "data": {
+    "reason": "phone_taken"
+  }
+}

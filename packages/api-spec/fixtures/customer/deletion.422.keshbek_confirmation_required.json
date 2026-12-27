@@ -1,0 +1,8 @@
+{
+  "success": false,
+  "message": "Hisobingizda keshbek bor: hisob o'chirilganda u yo'qoladi. Davom etish uchun buni tasdiqlang.",
+  "data": {
+    "reason": "keshbek_confirmation_required",
+    "balance": "15000.00"
+  }
+}

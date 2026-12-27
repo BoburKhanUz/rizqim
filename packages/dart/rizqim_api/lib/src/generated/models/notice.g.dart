@@ -7,19 +7,15 @@ part of 'notice.dart';
 // **************************************************************************
 
 Notice _$NoticeFromJson(Map<String, dynamic> json) => Notice(
-  level: json['level'] as String,
-  message: json['message'] as String,
-  daysOverdue: (json['days_overdue'] as num).toInt(),
-  lockAt: json['lock_at'] as String?,
-  invoice: json['invoice'] == null
-      ? null
-      : Invoice.fromJson(json['invoice'] as Map<String, dynamic>),
+  id: json['id'] as String,
+  deviceName: json['device_name'] as String?,
+  platform: json['platform'] as String?,
+  signedInAt: json['signed_in_at'] as String,
 );
 
 Map<String, dynamic> _$NoticeToJson(Notice instance) => <String, dynamic>{
-  'level': instance.level,
-  'message': instance.message,
-  'days_overdue': instance.daysOverdue,
-  'lock_at': instance.lockAt,
-  'invoice': instance.invoice,
+  'id': instance.id,
+  'device_name': instance.deviceName,
+  'platform': instance.platform,
+  'signed_in_at': instance.signedInAt,
 };

@@ -127,6 +127,11 @@ services:
     mem_limit: 32m
     cpus: 0.1
 
+  # links (faqat `links` profili bilan; sahifaning o'zi X-Robots-Tag: noindex beradi)
+  links:
+    mem_limit: 32m
+    cpus: 0.1
+
   # rizqim.uz landing (statik nginx): staging'da indekslanmaydi (robots.txt va X-Robots-Tag, frontend kabi)
   landing:
     mem_limit: 32m

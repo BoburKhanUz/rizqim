@@ -1,5 +1,5 @@
 import { newIdempotencyKey } from './idempotency';
-import { tg } from './telegram';
+import { platform as host } from '../platform';
 
 // First-party Mini App analytics, the client (wave P, step 3: docs/ANALYTICS_PLAN.md 4.1 and A.4; the contract and the
 // event list are docs/API.md "Analitika hodisalari"). Events go to our own server only (POST /analytics/events), in
@@ -640,7 +640,7 @@ export function createAppAnalytics(): AnalyticsClient {
   return createAnalytics({
     enabled: true,
     endpoint: `${apiBase}/analytics/events`,
-    platform: () => tg?.platform,
+    platform: () => host.hostName(),
     appVersion: import.meta.env.VITE_SENTRY_RELEASE || null,
   });
 }

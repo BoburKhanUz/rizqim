@@ -1,0 +1,7 @@
+{
+  "success": false,
+  "message": "Hisobni o'chirish hozircha yoqilmagan. Yordam xizmatiga murojaat qiling.",
+  "data": {
+    "reason": "account_deletion_off"
+  }
+}

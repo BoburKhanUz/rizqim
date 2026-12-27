@@ -14,9 +14,7 @@ Device _$DeviceFromJson(Map<String, dynamic> json) => Device(
   appVersion: json['app_version'] as String?,
   storeId: (json['store_id'] as num?)?.toInt(),
   branchId: (json['branch_id'] as num?)?.toInt(),
-  user: json['user'] == null
-      ? null
-      : User.fromJson(json['user'] as Map<String, dynamic>),
+  user: json['user'],
   hasPushToken: json['has_push_token'] as bool,
   lastSeenAt: json['last_seen_at'] as String?,
   revokedAt: json['revoked_at'] as String?,

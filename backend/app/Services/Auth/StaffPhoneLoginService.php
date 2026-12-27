@@ -51,6 +51,8 @@ class StaffPhoneLoginService
         return User::query()
             ->where('phone', $phone)
             ->whereNotNull('phone_verified_at')
+            // Phase 9 (C0-S1): a Telegram contact is the customer app's proof, never a login phone
+            ->where(fn ($query) => $query->whereNull('phone_verified_via')->orWhere('phone_verified_via', '!=', User::PHONE_VIA_TELEGRAM))
             ->whereIn('role', array_map(fn (UserRole $role) => $role->value, UserRole::storeRoles()))
             ->whereNotNull('store_id')
             ->whereHas('store')
@@ -216,11 +218,13 @@ class StaffPhoneLoginService
     }
 
     /**
-     * The phone an account signs in with by SMS, if any: a verified one.
+     * The phone an account signs in with by SMS, if any: a verified one (by an SMS code or a store's word; a Telegram
+     * contact, the customer app's proof, is not one).
      */
     public static function loginPhone(User $user): ?string
     {
-        return $user->phone_verified_at !== null && is_string($user->phone) && $user->phone !== '' ? $user->phone : null;
+        return $user->phone_verified_at !== null && $user->phone_verified_via !== User::PHONE_VIA_TELEGRAM
+            && is_string($user->phone) && $user->phone !== '' ? $user->phone : null;
     }
 
     private function ticketKey(string $ticket): string

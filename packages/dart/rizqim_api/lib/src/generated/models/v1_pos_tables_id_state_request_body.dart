@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'state2.dart';
+import 'state3.dart';
 
 part 'v1_pos_tables_id_state_request_body.g.dart';
 
@@ -15,7 +15,7 @@ class V1PosTablesIdStateRequestBody {
   factory V1PosTablesIdStateRequestBody.fromJson(Map<String, Object?> json) =>
       _$V1PosTablesIdStateRequestBodyFromJson(json);
 
-  final State2 state;
+  final State3 state;
 
   Map<String, Object?> toJson() => _$V1PosTablesIdStateRequestBodyToJson(this);
 }

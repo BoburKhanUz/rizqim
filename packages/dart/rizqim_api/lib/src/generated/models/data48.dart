@@ -4,55 +4,43 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'working_hours.dart';
-
 part 'data48.g.dart';
 
 @JsonSerializable()
 class Data48 {
   const Data48({
     required this.id,
-    required this.name,
-    required this.phone,
-    required this.address,
-    required this.regionId,
-    required this.districtId,
-    required this.latitude,
-    required this.longitude,
-    required this.radiusKm,
-    required this.status,
+    required this.branchId,
+    required this.hallId,
+    required this.productVariantId,
+    required this.productName,
+    required this.variantName,
+    required this.unit,
+    required this.quantityPerGuest,
     required this.isActive,
-    required this.workingHours,
-    required this.isOpenNow,
-    required this.createdAt,
-    required this.updatedAt,
+    required this.sortOrder,
   });
 
   factory Data48.fromJson(Map<String, Object?> json) => _$Data48FromJson(json);
 
   final int id;
-  final String name;
-  final String? phone;
-  final String? address;
-  @JsonKey(name: 'region_id')
-  final int? regionId;
-  @JsonKey(name: 'district_id')
-  final int? districtId;
-  final num? latitude;
-  final num? longitude;
-  @JsonKey(name: 'radius_km')
-  final num radiusKm;
-  final String status;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  @JsonKey(name: 'hall_id')
+  final int? hallId;
+  @JsonKey(name: 'product_variant_id')
+  final int productVariantId;
+  @JsonKey(name: 'product_name')
+  final String? productName;
+  @JsonKey(name: 'variant_name')
+  final String? variantName;
+  final String? unit;
+  @JsonKey(name: 'quantity_per_guest')
+  final num quantityPerGuest;
   @JsonKey(name: 'is_active')
   final bool isActive;
-  @JsonKey(name: 'working_hours')
-  final WorkingHours workingHours;
-  @JsonKey(name: 'is_open_now')
-  final bool isOpenNow;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
-  @JsonKey(name: 'updated_at')
-  final String? updatedAt;
+  @JsonKey(name: 'sort_order')
+  final int sortOrder;
 
   Map<String, Object?> toJson() => _$Data48ToJson(this);
 }

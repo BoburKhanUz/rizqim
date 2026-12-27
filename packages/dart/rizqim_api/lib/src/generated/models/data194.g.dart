@@ -7,21 +7,31 @@ part of 'data194.dart';
 // **************************************************************************
 
 Data194 _$Data194FromJson(Map<String, dynamic> json) => Data194(
-  branchId: (json['branch_id'] as num).toInt(),
-  enabled: json['enabled'] as bool,
-  locked: json['locked'] as bool,
-  orderTypes: (json['order_types'] as List<dynamic>)
-      .map((e) => OrderTypes2.fromJson(e as Map<String, dynamic>))
+  slots: Slots5.fromJson(json['slots'] as Map<String, dynamic>),
+  holdHours: (json['hold_hours'] as num).toInt(),
+  guestWarningThresholds: (json['guest_warning_thresholds'] as List<dynamic>)
+      .map((e) => (e as num).toInt())
       .toList(),
-  rows: (json['rows'] as List<dynamic>)
-      .map((e) => Rows5.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  windowStart: json['window_start'] as String,
+  windowEnd: json['window_end'] as String,
+  advanceMxik: json['advance_mxik'] as String?,
+  advancePackageCode: json['advance_package_code'] as String?,
+  cancellationMxik: json['cancellation_mxik'] as String?,
+  cancellationPackageCode: json['cancellation_package_code'] as String?,
+  quoteCurrency: json['quote_currency'] as String?,
+  version: (json['version'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data194ToJson(Data194 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'enabled': instance.enabled,
-  'locked': instance.locked,
-  'order_types': instance.orderTypes,
-  'rows': instance.rows,
+  'slots': instance.slots,
+  'hold_hours': instance.holdHours,
+  'guest_warning_thresholds': instance.guestWarningThresholds,
+  'window_start': instance.windowStart,
+  'window_end': instance.windowEnd,
+  'advance_mxik': instance.advanceMxik,
+  'advance_package_code': instance.advancePackageCode,
+  'cancellation_mxik': instance.cancellationMxik,
+  'cancellation_package_code': instance.cancellationPackageCode,
+  'quote_currency': instance.quoteCurrency,
+  'version': instance.version,
 };

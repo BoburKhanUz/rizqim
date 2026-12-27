@@ -7,23 +7,23 @@ part of 'data452.dart';
 // **************************************************************************
 
 Data452 _$Data452FromJson(Map<String, dynamic> json) => Data452(
-  id: (json['id'] as num).toInt(),
-  name: json['name'] as String,
-  polygon: Polygon5.fromJson(json['polygon'] as Map<String, dynamic>),
-  deliveryPrice: json['delivery_price'] as String,
-  minOrderAmount: json['min_order_amount'] as String,
-  freeDeliveryFrom: json['free_delivery_from'] as String?,
-  etaMinutes: (json['eta_minutes'] as num?)?.toInt(),
-  priority: (json['priority'] as num).toInt(),
+  status: json['status'] as String,
+  live: json['live'] as bool,
+  heartbeatSeconds: (json['heartbeat_seconds'] as num).toInt(),
+  silenceSeconds: (json['silence_seconds'] as num).toInt(),
+  pollSeconds: PollSeconds.fromJson(
+    json['poll_seconds'] as Map<String, dynamic>,
+  ),
+  reverb: json['reverb'] == null
+      ? null
+      : Reverb.fromJson(json['reverb'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data452ToJson(Data452 instance) => <String, dynamic>{
-  'id': instance.id,
-  'name': instance.name,
-  'polygon': instance.polygon,
-  'delivery_price': instance.deliveryPrice,
-  'min_order_amount': instance.minOrderAmount,
-  'free_delivery_from': instance.freeDeliveryFrom,
-  'eta_minutes': instance.etaMinutes,
-  'priority': instance.priority,
+  'status': instance.status,
+  'live': instance.live,
+  'heartbeat_seconds': instance.heartbeatSeconds,
+  'silence_seconds': instance.silenceSeconds,
+  'poll_seconds': instance.pollSeconds,
+  'reverb': instance.reverb,
 };

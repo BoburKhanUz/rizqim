@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'links.dart';
+import 'links2.dart';
 
 part 'v1_owner_ingredients_id_products_request_body.g.dart';
 
@@ -16,7 +16,7 @@ class V1OwnerIngredientsIdProductsRequestBody {
     Map<String, Object?> json,
   ) => _$V1OwnerIngredientsIdProductsRequestBodyFromJson(json);
 
-  final List<Links> links;
+  final List<Links2> links;
 
   Map<String, Object?> toJson() =>
       _$V1OwnerIngredientsIdProductsRequestBodyToJson(this);

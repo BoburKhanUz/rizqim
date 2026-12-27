@@ -4,48 +4,61 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'closed_by3.dart';
+import 'lines15.dart';
+
 part 'data212.g.dart';
 
 @JsonSerializable()
 class Data212 {
   const Data212({
-    required this.id,
+    required this.uuid,
     required this.branchId,
-    required this.name,
-    required this.purpose,
-    required this.connection,
-    required this.address,
-    required this.port,
-    required this.paperWidth,
-    required this.stationId,
-    required this.deviceId,
-    required this.isActive,
-    required this.encoding,
-    required this.printAsImage,
+    required this.businessDate,
+    required this.shiftUuid,
+    required this.rule,
+    required this.roles,
+    required this.roleWeights,
+    required this.poolAmount,
+    required this.tipsCount,
+    required this.distributed,
+    required this.status,
+    required this.computedAt,
+    required this.closedAt,
+    required this.closedBy,
+    required this.manualParticipants,
+    required this.lines,
   });
 
   factory Data212.fromJson(Map<String, Object?> json) =>
       _$Data212FromJson(json);
 
-  final int id;
+  final String uuid;
   @JsonKey(name: 'branch_id')
   final int branchId;
-  final String name;
-  final String purpose;
-  final String connection;
-  final String? address;
-  final int? port;
-  @JsonKey(name: 'paper_width')
-  final int paperWidth;
-  @JsonKey(name: 'station_id')
-  final int? stationId;
-  @JsonKey(name: 'device_id')
-  final String? deviceId;
-  @JsonKey(name: 'is_active')
-  final bool isActive;
-  final String? encoding;
-  @JsonKey(name: 'print_as_image')
-  final bool printAsImage;
+  @JsonKey(name: 'business_date')
+  final String businessDate;
+  @JsonKey(name: 'shift_uuid')
+  final String? shiftUuid;
+  final String rule;
+  final List<String> roles;
+  @JsonKey(name: 'role_weights')
+  final Map<String, String> roleWeights;
+  @JsonKey(name: 'pool_amount')
+  final String poolAmount;
+  @JsonKey(name: 'tips_count')
+  final int tipsCount;
+  final String distributed;
+  final String status;
+  @JsonKey(name: 'computed_at')
+  final String? computedAt;
+  @JsonKey(name: 'closed_at')
+  final String? closedAt;
+  @JsonKey(name: 'closed_by')
+  final ClosedBy3? closedBy;
+  @JsonKey(name: 'manual_participants')
+  final bool manualParticipants;
+  final List<Lines15> lines;
 
   Map<String, Object?> toJson() => _$Data212ToJson(this);
 }

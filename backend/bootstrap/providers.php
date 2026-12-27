@@ -74,4 +74,10 @@ return [
     App\Providers\AdminCustomersServiceProvider::class,
     // P4-31: Tizim and Integratsiyalar: the attention source of orders an outside POS has not confirmed
     App\Providers\AdminSystemServiceProvider::class,
+    App\Domain\CustomerApp\CustomerAppServiceProvider::class, // Phase 9 (C0-F): the customer mobile app: its configuration, the `customer-app` middleware
+    // Phase 9 (C0-S1): the customer app's account commands (customer-app:prune, customer:change-phone)
+    App\Domain\CustomerApp\Identity\IdentityServiceProvider::class,
+    // Phase 9 (C0-S3): account deletion (config defaults, the `account-deletion-code` limit, the support command,
+    // the attention source). Asking for a deletion is behind ACCOUNT_DELETION_ENABLED (config/account_deletion.php)
+    App\Domain\Account\Deletion\AccountDeletionServiceProvider::class,
 ];

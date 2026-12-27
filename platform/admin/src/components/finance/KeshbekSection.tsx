@@ -119,6 +119,11 @@ export function KeshbekSection({ period, enabled, canExport, onDone }: { period:
               {movement(t('finance_keshbekLegacy'), data.legacy_store_paid, '+')}
               {movement(t('finance_keshbekSpent'), data.spent, '−')}
               {movement(t('finance_keshbekReturned'), data.returned, '+')}
+              {/* Left the balances with erased accounts: subtracted; debts written off outweighing the forfeits make it a plus */}
+              {data.erased &&
+                (data.erased.amount.startsWith('-')
+                  ? movement(t('finance_keshbekErased'), { count: data.erased.count, amount: data.erased.amount.slice(1) }, '+', 'keshbek-erased')
+                  : movement(t('finance_keshbekErased'), data.erased, '−', 'keshbek-erased'))}
               {/* Off one account, onto another (an invite row merged into the account that accepted it): net 0 */}
               {movement(t('finance_keshbekTransferred'), data.transferred, '', 'keshbek-transferred')}
             </dl>

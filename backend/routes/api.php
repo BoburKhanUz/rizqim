@@ -1,5 +1,6 @@
 <?php
 
+use Dedoc\Scramble\Attributes\Response as ApiDocResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\V1\Auth\TelegramAuthController;
@@ -10,7 +11,7 @@ Route::prefix('v1')->group(function () {
     });
 
     Route::middleware(['auth:sanctum', 'staff.store', 'throttle:api'])->group(function () {
-        Route::get('/user', function (Request $request) {
+        Route::get('/user', #[ApiDocResponse(200, description: '`deletion` faqat hisobni o\'chirish so\'rovi kutayotgan hisobda keladi (`POST /auth/telegram` dagi kabi).', type: 'array{success: true, data: array{user: \App\Models\User, store: \App\Models\Store|null, sms_verification_required: bool, deletion?: array{state: string, execute_after?: string, held_reason?: string}}}')] function (Request $request) {
             $user = $request->user();
             $store = $user->store;
             if ($store) {
@@ -22,15 +23,21 @@ Route::prefix('v1')->group(function () {
                     'user' => $user,
                     'store' => $store,
                     'sms_verification_required' => \App\Services\Sms\SmsDriver::verificationRequired(),
+                    // Phase 9 (plan 2.6): + `deletion`, only while the account's deletion is waiting (as in POST /auth/telegram)
+                    ...\App\Http\Controllers\Api\V1\Auth\TelegramAuthController::deletionOf($user),
                 ]
             ]);
         });
 
         // Phone and profile changes (and the account linking behind them): never from a staff PIN session on a terminal
-        Route::post('/phone/send-code', [\App\Http\Controllers\Api\V1\Auth\PhoneVerificationController::class, 'sendCode'])->middleware(['not-staff-session', 'throttle:otp-send']);
-        Route::post('/phone/verify-code', [\App\Http\Controllers\Api\V1\Auth\PhoneVerificationController::class, 'verifyCode'])->middleware(['not-staff-session', 'throttle:otp-verify']);
+        // Phase 9 (C0-S3): `$whilePending` refuses the customer's writes that tie something new to an account waiting
+        // for its deletion (409 deletion_pending). Reads, the payment link, an order's cancellation, the quote and
+        // /me/deletion* are not behind it
+        $whilePending = \App\Domain\Account\Deletion\Http\RefuseWhilePendingDeletion::class;
+        Route::post('/phone/send-code', [\App\Http\Controllers\Api\V1\Auth\PhoneVerificationController::class, 'sendCode'])->middleware(['not-staff-session', $whilePending, 'throttle:otp-send']);
+        Route::post('/phone/verify-code', [\App\Http\Controllers\Api\V1\Auth\PhoneVerificationController::class, 'verifyCode'])->middleware(['not-staff-session', $whilePending, 'throttle:otp-verify']);
 
-        Route::middleware('not-staff-session')->post('/user/profile', function (Request $request) {
+        Route::middleware(['not-staff-session', $whilePending])->post('/user/profile', function (Request $request) {
             $user = $request->user();
             // The name is printed on stickers and receipts: control characters (a line break starts a printer command)
             // become one space; a name of nothing else is empty (422)
@@ -61,10 +68,10 @@ Route::prefix('v1')->group(function () {
         });
 
         Route::get('/addresses', [\App\Http\Controllers\Api\V1\User\AddressController::class, 'index']);
-        Route::post('/addresses', [\App\Http\Controllers\Api\V1\User\AddressController::class, 'store']);
+        Route::post('/addresses', [\App\Http\Controllers\Api\V1\User\AddressController::class, 'store'])->middleware($whilePending);
         // Audit S7: a numeric id only (anything else is no route: 404, never an out-of-range literal in a query)
-        Route::put('/addresses/{id}', [\App\Http\Controllers\Api\V1\User\AddressController::class, 'update'])->where('id', \App\Support\RowId::ROUTE_PATTERN);
-        Route::delete('/addresses/{id}', [\App\Http\Controllers\Api\V1\User\AddressController::class, 'destroy'])->where('id', \App\Support\RowId::ROUTE_PATTERN);
+        Route::put('/addresses/{id}', [\App\Http\Controllers\Api\V1\User\AddressController::class, 'update'])->where('id', \App\Support\RowId::ROUTE_PATTERN)->middleware($whilePending);
+        Route::delete('/addresses/{id}', [\App\Http\Controllers\Api\V1\User\AddressController::class, 'destroy'])->where('id', \App\Support\RowId::ROUTE_PATTERN)->middleware($whilePending);
         Route::get('/locations', [\App\Http\Controllers\Api\V1\LocationController::class, 'index']);
 
         // Server-side proxy to the geocoding provider (the Mini App must not call Nominatim itself)
@@ -79,7 +86,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/notifications', [\App\Http\Controllers\Api\V1\Order\OrderController::class, 'notifications'])->middleware(\App\Http\Middleware\ConditionalGet::using('user', 300));
         Route::post('/notifications/read', [\App\Http\Controllers\Api\V1\Order\OrderController::class, 'markNotificationsRead']);
         // P1-21: an Idempotency-Key header makes a retried checkout return the first order instead of placing another
-        Route::post('/orders', [\App\Http\Controllers\Api\V1\Order\OrderController::class, 'store'])->middleware(['throttle:orders', \App\Http\Middleware\EnsureIdempotency::class . ':orders.store']);
+        Route::post('/orders', [\App\Http\Controllers\Api\V1\Order\OrderController::class, 'store'])->middleware([$whilePending, 'throttle:orders', \App\Http\Middleware\EnsureIdempotency::class . ':orders.store']);
         // Audit au4 F1: what POST /orders would charge (packaging, promo, delivery fee), priced by the same code; writes nothing
         // A preview that checks another promo code counts against the limit of POST /promo/validate (CountPromoPreview)
         Route::post('/orders/preview', [\App\Http\Controllers\Api\V1\Order\OrderController::class, 'preview'])
@@ -95,7 +102,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/couriers', [\App\Http\Controllers\Api\V1\Order\OrderController::class, 'couriers'])->middleware(['tenant', 'permission:orders.assign_courier']);
         // Audit S5: reports.view (an owner may take it from the manager role), next to the owner/manager role check inside
         Route::post('/reports/export', [\App\Http\Controllers\Api\V1\Order\OrderController::class, 'exportReport'])->middleware(['tenant', 'permission:reports.view', 'throttle:report-export']);
-        Route::post('/promo/validate', [\App\Http\Controllers\Api\V1\PromoCodeController::class, 'validateCode'])->middleware('throttle:promo');
+        Route::post('/promo/validate', [\App\Http\Controllers\Api\V1\PromoCodeController::class, 'validateCode'])->middleware([$whilePending, 'throttle:promo']);
 
         // Complaints Routes
         // GET is the store's list for staff (tenant) and the customer's own list (no store: not bound)
@@ -201,6 +208,13 @@ Route::prefix('v1')->group(function () {
 
     // P1-12: refresh tokens, devices, terminal pairing, staff PIN sessions, permissions, audit log
     require __DIR__ . '/api_access.php';
+    require __DIR__ . '/api_customer.php'; // Phase 9 (C0-F): the customer mobile app's sign-in steps, account and release gate
+    // Phase 9 (C0-S3): account deletion, for the Mini App and the mobile app alike: NOT inside api_customer.php's
+    // `customer-app` group (the Mini App must reach it while the mobile app is off). Asking for a deletion is behind
+    // its own setting, ACCOUNT_DELETION_ENABLED (off: 403 account_deletion_off); the state and the cancellation
+    // always answer (EnsureAccountDeletionEnabled)
+    Route::middleware(\App\Domain\Account\Deletion\Http\EnsureAccountDeletionEnabled::class)
+        ->group(app_path('Domain/Account/Deletion/Http/routes.php'));
 
     // P1-21: menu model: availability, modifiers, batches, stop-list, channel prices, service fees (docs/MENU.md)
     require __DIR__ . '/api_menu.php';

@@ -7,43 +7,33 @@ part of 'data224.dart';
 // **************************************************************************
 
 Data224 _$Data224FromJson(Map<String, dynamic> json) => Data224(
-  enabled: json['enabled'] as bool,
-  sendTime: json['send_time'] as String,
-  recipients: json['recipients'] as String,
-  branchIds: (json['branch_ids'] as List<dynamic>?)
-      ?.map((e) => (e as num).toInt())
-      .toList(),
-  perBranch: json['per_branch'] as bool,
-  includeProfit: json['include_profit'] as bool,
-  includeLowStock: json['include_low_stock'] as bool,
-  timezone: json['timezone'] as String,
-  nextDueAt: json['next_due_at'] as String?,
-  sendTimes: (json['send_times'] as List<dynamic>)
-      .map((e) => e as String)
-      .toList(),
-  storeChatLinked: json['store_chat_linked'] as bool,
-  ownersWithTelegram: (json['owners_with_telegram'] as num).toInt(),
-  paused: json['paused'] as String?,
-  lastError: json['last_error'] as String?,
-  lastRun: json['last_run'] == null
-      ? null
-      : LastRun2.fromJson(json['last_run'] as Map<String, dynamic>),
+  id: (json['id'] as num).toInt(),
+  branchId: (json['branch_id'] as num).toInt(),
+  name: json['name'] as String,
+  purpose: json['purpose'] as String,
+  connection: json['connection'] as String,
+  address: json['address'] as String?,
+  port: (json['port'] as num?)?.toInt(),
+  paperWidth: (json['paper_width'] as num).toInt(),
+  stationId: (json['station_id'] as num?)?.toInt(),
+  deviceId: json['device_id'] as String?,
+  isActive: json['is_active'] as bool,
+  encoding: json['encoding'] as String?,
+  printAsImage: json['print_as_image'] as bool,
 );
 
 Map<String, dynamic> _$Data224ToJson(Data224 instance) => <String, dynamic>{
-  'enabled': instance.enabled,
-  'send_time': instance.sendTime,
-  'recipients': instance.recipients,
-  'branch_ids': instance.branchIds,
-  'per_branch': instance.perBranch,
-  'include_profit': instance.includeProfit,
-  'include_low_stock': instance.includeLowStock,
-  'timezone': instance.timezone,
-  'next_due_at': instance.nextDueAt,
-  'send_times': instance.sendTimes,
-  'store_chat_linked': instance.storeChatLinked,
-  'owners_with_telegram': instance.ownersWithTelegram,
-  'paused': instance.paused,
-  'last_error': instance.lastError,
-  'last_run': instance.lastRun,
+  'id': instance.id,
+  'branch_id': instance.branchId,
+  'name': instance.name,
+  'purpose': instance.purpose,
+  'connection': instance.connection,
+  'address': instance.address,
+  'port': instance.port,
+  'paper_width': instance.paperWidth,
+  'station_id': instance.stationId,
+  'device_id': instance.deviceId,
+  'is_active': instance.isActive,
+  'encoding': instance.encoding,
+  'print_as_image': instance.printAsImage,
 };

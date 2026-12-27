@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data9.dart';
+import 'data13.dart';
 
 part 'post_v1_auth_telegram_response.g.dart';
 
@@ -21,7 +21,7 @@ class PostV1AuthTelegramResponse {
 
   final bool success;
   final String message;
-  final Data9 data;
+  final Data13 data;
 
   Map<String, Object?> toJson() => _$PostV1AuthTelegramResponseToJson(this);
 }

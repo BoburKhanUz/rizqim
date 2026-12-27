@@ -1,0 +1,7 @@
+{
+  "success": false,
+  "message": "Bu imkoniyat hali ishga tushmagan.",
+  "data": {
+    "reason": "not_implemented"
+  }
+}

@@ -7,15 +7,33 @@ part of 'data292.dart';
 // **************************************************************************
 
 Data292 _$Data292FromJson(Map<String, dynamic> json) => Data292(
-  token: json['token'] as String,
-  permission: json['permission'] as String,
-  expiresAt: json['expires_at'] as String,
-  approvedBy: ApprovedBy.fromJson(json['approved_by'] as Map<String, dynamic>),
+  uuid: json['uuid'] as String,
+  branchId: (json['branch_id'] as num).toInt(),
+  receivedAt: json['received_at'] as String,
+  note: json['note'] as String?,
+  createdByName: json['created_by_name'] as String?,
+  cashMovementUuid: json['cash_movement_uuid'] as String?,
+  cashMovementCategory: json['cash_movement_category'] as String?,
+  voidedAt: json['voided_at'] as String?,
+  voidedByName: json['voided_by_name'] as String?,
+  voidReason: json['void_reason'] as String?,
+  lines: (json['lines'] as List<dynamic>)
+      .map((e) => Lines32.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  totalAmount: json['total_amount'] as String?,
 );
 
 Map<String, dynamic> _$Data292ToJson(Data292 instance) => <String, dynamic>{
-  'token': instance.token,
-  'permission': instance.permission,
-  'expires_at': instance.expiresAt,
-  'approved_by': instance.approvedBy,
+  'uuid': instance.uuid,
+  'branch_id': instance.branchId,
+  'received_at': instance.receivedAt,
+  'note': instance.note,
+  'created_by_name': instance.createdByName,
+  'cash_movement_uuid': instance.cashMovementUuid,
+  'cash_movement_category': instance.cashMovementCategory,
+  'voided_at': instance.voidedAt,
+  'voided_by_name': instance.voidedByName,
+  'void_reason': instance.voidReason,
+  'lines': instance.lines,
+  'total_amount': instance.totalAmount,
 };

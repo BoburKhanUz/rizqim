@@ -7,11 +7,15 @@ part of 'links.dart';
 // **************************************************************************
 
 Links _$LinksFromJson(Map<String, dynamic> json) => Links(
-  productId: (json['product_id'] as num).toInt(),
-  isCritical: json['is_critical'] as bool?,
+  terms: json['terms'] as String,
+  privacy: json['privacy'] as String,
+  deleteAccount: json['delete_account'] as String,
+  support: json['support'] as String,
 );
 
 Map<String, dynamic> _$LinksToJson(Links instance) => <String, dynamic>{
-  'product_id': instance.productId,
-  'is_critical': instance.isCritical,
+  'terms': instance.terms,
+  'privacy': instance.privacy,
+  'delete_account': instance.deleteAccount,
+  'support': instance.support,
 };

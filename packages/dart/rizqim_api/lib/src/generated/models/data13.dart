@@ -4,37 +4,44 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'zone.dart';
-import 'branch.dart';
-import 'eta.dart';
+import 'store.dart';
+import 'start.dart';
+import 'deletion5.dart';
+import 'device8.dart';
 
 part 'data13.g.dart';
 
 @JsonSerializable()
 class Data13 {
   const Data13({
-    required this.zone,
-    required this.branch,
-    required this.deliveryPrice,
-    required this.minOrderAmount,
-    required this.freeDeliveryApplies,
-    required this.meetsMinOrder,
-    required this.eta,
+    required this.token,
+    required this.user,
+    required this.store,
+    required this.smsVerificationRequired,
+    required this.start,
+    this.deletion,
+    this.tokenExpiresAt,
+    this.refreshToken,
+    this.refreshTokenExpiresAt,
+    this.device,
   });
 
   factory Data13.fromJson(Map<String, Object?> json) => _$Data13FromJson(json);
 
-  final Zone zone;
-  final Branch branch;
-  @JsonKey(name: 'delivery_price')
-  final String deliveryPrice;
-  @JsonKey(name: 'min_order_amount')
-  final String minOrderAmount;
-  @JsonKey(name: 'free_delivery_applies')
-  final bool freeDeliveryApplies;
-  @JsonKey(name: 'meets_min_order')
-  final bool? meetsMinOrder;
-  final Eta? eta;
+  final String token;
+  final dynamic user;
+  final Store? store;
+  @JsonKey(name: 'sms_verification_required')
+  final bool smsVerificationRequired;
+  final Start start;
+  final Deletion5? deletion;
+  @JsonKey(name: 'token_expires_at')
+  final String? tokenExpiresAt;
+  @JsonKey(name: 'refresh_token')
+  final String? refreshToken;
+  @JsonKey(name: 'refresh_token_expires_at')
+  final String? refreshTokenExpiresAt;
+  final Device8? device;
 
   Map<String, Object?> toJson() => _$Data13ToJson(this);
 }

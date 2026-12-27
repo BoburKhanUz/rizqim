@@ -1,0 +1,9 @@
+{
+  "success": true,
+  "message": "",
+  "data": {
+    "change_token": "<change-token>",
+    "method": "old_phone",
+    "expires_in": 900
+  }
+}

@@ -4,9 +4,10 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'user.dart';
 import 'store.dart';
-import 'start.dart';
-import 'device6.dart';
+import 'device3.dart';
+import 'deletion3.dart';
 
 part 'data9.g.dart';
 
@@ -17,28 +18,31 @@ class Data9 {
     required this.user,
     required this.store,
     required this.smsVerificationRequired,
-    required this.start,
-    this.tokenExpiresAt,
-    this.refreshToken,
-    this.refreshTokenExpiresAt,
-    this.device,
+    required this.isNewUser,
+    required this.tokenExpiresAt,
+    required this.refreshToken,
+    required this.refreshTokenExpiresAt,
+    required this.device,
+    this.deletion,
   });
 
   factory Data9.fromJson(Map<String, Object?> json) => _$Data9FromJson(json);
 
   final String token;
-  final dynamic user;
+  final User user;
   final Store? store;
   @JsonKey(name: 'sms_verification_required')
   final bool smsVerificationRequired;
-  final Start start;
+  @JsonKey(name: 'is_new_user')
+  final bool isNewUser;
   @JsonKey(name: 'token_expires_at')
-  final String? tokenExpiresAt;
+  final String tokenExpiresAt;
   @JsonKey(name: 'refresh_token')
-  final String? refreshToken;
+  final String refreshToken;
   @JsonKey(name: 'refresh_token_expires_at')
-  final String? refreshTokenExpiresAt;
-  final Device6? device;
+  final String refreshTokenExpiresAt;
+  final Device3 device;
+  final Deletion3? deletion;
 
   Map<String, Object?> toJson() => _$Data9ToJson(this);
 }

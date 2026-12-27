@@ -4,26 +4,24 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'release.dart';
+import 'links.dart';
+
 part 'data2.g.dart';
 
 @JsonSerializable()
 class Data2 {
   const Data2({
-    required this.available,
-    required this.requested,
-    required this.lat,
-    required this.lng,
-    required this.createdAt,
+    required this.enabled,
+    required this.release,
+    required this.links,
   });
 
   factory Data2.fromJson(Map<String, Object?> json) => _$Data2FromJson(json);
 
-  final bool available;
-  final bool requested;
-  final String lat;
-  final String lng;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
+  final bool enabled;
+  final Release release;
+  final Links links;
 
   Map<String, Object?> toJson() => _$Data2ToJson(this);
 }

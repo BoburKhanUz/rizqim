@@ -242,7 +242,7 @@ final class CampaignReports
             ->whereIntegerInRaw('a.campaign_id', $ids)
             ->where('a.created_at', '>=', $start)->where('a.created_at', '<', $end)
             ->groupBy('a.campaign_id')
-            ->selectRaw('a.campaign_id, COUNT(*) AS signups, COUNT(u.phone_verified_at) AS phone_verified' . ($money['known']
+            ->selectRaw('a.campaign_id, COUNT(*) AS signups, COUNT(u.phone_verified_at) FILTER (WHERE u.phone_verified_via IS DISTINCT FROM \'telegram\') AS phone_verified' . ($money['known']
                 ? ', COALESCE(SUM(p.gmv_30d), 0) AS gmv_30d, COALESCE(SUM(p.gmv), 0) AS gmv_all, COALESCE(SUM(p.commission_30d), 0) AS commission_30d, COALESCE(SUM(p.commission), 0) AS commission_all'
                 : ''))
             ->get();

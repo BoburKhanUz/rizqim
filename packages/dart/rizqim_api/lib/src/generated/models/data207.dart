@@ -4,48 +4,26 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'sold.dart';
-import 'redeemed.dart';
-import 'refunded.dart';
-import 'outstanding.dart';
-import 'blocked2.dart';
-import 'expired.dart';
+import 'unsigned_tills2.dart';
 
 part 'data207.g.dart';
 
 @JsonSerializable()
 class Data207 {
   const Data207({
-    required this.from,
-    required this.to,
-    required this.branchId,
-    required this.sold,
-    required this.redeemed,
-    required this.refunded,
-    required this.netChange,
-    required this.outstanding,
-    required this.blocked,
-    required this.expired,
-    required this.asOf,
+    required this.enforce,
+    required this.signingTills,
+    required this.unsignedTills,
   });
 
   factory Data207.fromJson(Map<String, Object?> json) =>
       _$Data207FromJson(json);
 
-  final String from;
-  final String to;
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
-  final Sold sold;
-  final Redeemed redeemed;
-  final Refunded refunded;
-  @JsonKey(name: 'net_change')
-  final String netChange;
-  final Outstanding outstanding;
-  final Blocked2 blocked;
-  final Expired expired;
-  @JsonKey(name: 'as_of')
-  final String asOf;
+  final bool enforce;
+  @JsonKey(name: 'signing_tills')
+  final int signingTills;
+  @JsonKey(name: 'unsigned_tills')
+  final List<UnsignedTills2> unsignedTills;
 
   Map<String, Object?> toJson() => _$Data207ToJson(this);
 }

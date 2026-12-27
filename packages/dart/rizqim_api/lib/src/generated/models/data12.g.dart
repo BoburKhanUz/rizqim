@@ -7,19 +7,17 @@ part of 'data12.dart';
 // **************************************************************************
 
 Data12 _$Data12FromJson(Map<String, dynamic> json) => Data12(
-  id: (json['id'] as num).toInt(),
-  name: json['name'] as String,
-  phone: json['phone'] as String?,
-  telegramUsername: json['telegram_username'] as String?,
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  courierType: json['courier_type'] as String,
+  token: json['token'] as String,
+  tokenExpiresAt: json['token_expires_at'] as String,
+  refreshToken: json['refresh_token'] as String,
+  refreshTokenExpiresAt: json['refresh_token_expires_at'] as String,
+  device: Device7.fromJson(json['device'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data12ToJson(Data12 instance) => <String, dynamic>{
-  'id': instance.id,
-  'name': instance.name,
-  'phone': instance.phone,
-  'telegram_username': instance.telegramUsername,
-  'branch_id': instance.branchId,
-  'courier_type': instance.courierType,
+  'token': instance.token,
+  'token_expires_at': instance.tokenExpiresAt,
+  'refresh_token': instance.refreshToken,
+  'refresh_token_expires_at': instance.refreshTokenExpiresAt,
+  'device': instance.device,
 };

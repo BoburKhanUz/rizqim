@@ -4,37 +4,83 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'kassa_status.dart';
+import 'user_role.dart';
+import 'courier_type.dart';
+import 'branch7.dart';
 
 part 'data118.g.dart';
 
 @JsonSerializable()
 class Data118 {
   const Data118({
+    required this.id,
     required this.uuid,
+    required this.storeId,
     required this.name,
+    required this.email,
+    required this.telegramId,
+    required this.telegramUsername,
+    required this.telegramPhotoUrl,
+    required this.phone,
+    required this.role,
+    required this.emailVerifiedAt,
+    required this.createdAt,
+    required this.updatedAt,
+    required this.deletedAt,
+    required this.address,
+    required this.phoneVerifiedAt,
     required this.branchId,
-    required this.smartKassa,
-    required this.fiscalKassaId,
-    required this.kassaStatus,
-    required this.lastSeenAt,
+    required this.referredBy,
+    required this.balance,
+    required this.pinSetAt,
+    required this.staffCode,
+    required this.courierType,
+    required this.branch,
+    required this.telegramInviteToken,
   });
 
   factory Data118.fromJson(Map<String, Object?> json) =>
       _$Data118FromJson(json);
 
+  final int id;
   final String uuid;
-  final String? name;
+  @JsonKey(name: 'store_id')
+  final int? storeId;
+  final String name;
+  final String? email;
+  @JsonKey(name: 'telegram_id')
+  final String? telegramId;
+  @JsonKey(name: 'telegram_username')
+  final String? telegramUsername;
+  @JsonKey(name: 'telegram_photo_url')
+  final String? telegramPhotoUrl;
+  final String? phone;
+  final UserRole role;
+  @JsonKey(name: 'email_verified_at')
+  final String? emailVerifiedAt;
+  @JsonKey(name: 'created_at')
+  final String? createdAt;
+  @JsonKey(name: 'updated_at')
+  final String? updatedAt;
+  @JsonKey(name: 'deleted_at')
+  final String? deletedAt;
+  final String? address;
+  @JsonKey(name: 'phone_verified_at')
+  final String? phoneVerifiedAt;
   @JsonKey(name: 'branch_id')
   final int? branchId;
-  @JsonKey(name: 'smart_kassa')
-  final bool smartKassa;
-  @JsonKey(name: 'fiscal_kassa_id')
-  final String? fiscalKassaId;
-  @JsonKey(name: 'kassa_status')
-  final KassaStatus? kassaStatus;
-  @JsonKey(name: 'last_seen_at')
-  final String? lastSeenAt;
+  @JsonKey(name: 'referred_by')
+  final int? referredBy;
+  final String balance;
+  @JsonKey(name: 'pin_set_at')
+  final String? pinSetAt;
+  @JsonKey(name: 'staff_code')
+  final String? staffCode;
+  @JsonKey(name: 'courier_type')
+  final CourierType courierType;
+  final Branch7? branch;
+  @JsonKey(name: 'telegram_invite_token')
+  final String? telegramInviteToken;
 
   Map<String, Object?> toJson() => _$Data118ToJson(this);
 }

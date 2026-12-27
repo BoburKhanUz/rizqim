@@ -795,10 +795,17 @@ class SyncStore {
           ).entries) {
             if (e.value is String) _aliases[e.key] = e.value! as String;
           }
+          final Object? answered = r['answered'];
           for (final Object? a
-              in (r['answered'] as List<Object?>?) ?? const <Object?>[]) {
+              in answered is List ? answered : const <Object?>[]) {
             final Map<String, Object?> m = _mapOf(a);
-            final SyncOperation op = SyncOperation.fromJson(_mapOf(m['op']));
+            final SyncOperation op;
+            try {
+              op = SyncOperation.fromJson(_mapOf(m['op']));
+            } on Object {
+              // (an answered operation that cannot be read is history only: left out)
+              continue;
+            }
             _answered.add(
               op.answered(_resultOf(op.opId, m), _dateOf(m['at']) ?? _clock()),
             );
@@ -833,7 +840,8 @@ class SyncStore {
             ),
           );
         case 'ack':
-          final String id = r['op_id']! as String;
+          final Object? id = r['op_id'];
+          if (id is! String) continue;
           final int i = _pending.indexWhere((SyncOperation o) => o.opId == id);
           if (i < 0) continue;
           if (_pending[i].seal case final SyncSeal seal) {
@@ -890,8 +898,9 @@ class SyncStore {
               _dateOf(m['taken_at']) ?? DateTime.fromMillisecondsSinceEpoch(0),
           seq: _int(m['seq']),
         );
-      } on FormatException {
-        // An unreadable copy is as good as none
+      } on Object {
+        // An unreadable copy is as good as none (not JSON, or a value of a type or a size nothing here wrote): the
+        // till opens all the same
       }
     }
     // The chain's head: the journal's word first (it is written before the note); the note when the journal has none
@@ -906,9 +915,15 @@ class SyncStore {
     }
     // Audit F9: the times this till already saw (its last contact, its own operations): the clock never goes below
     // them, so a device clock that came back behind (a dead battery, set by hand) is found at the first reading
+    // An operation stamped before the clock's state was last written is already in the last time that state carries
+    // ([TillClock.keptCovers]) and does not raise it again: one dated in a wrong stretch that was put right since (a
+    // clock a month ahead, corrected, the queue sent) must not bring that time back at every restart. A state of the
+    // version before has no such time: there every operation counts, as before.
     clock.raiseFloor(_lastContactAt);
     for (final SyncOperation o in <SyncOperation>[..._answered, ..._pending]) {
-      if (o.origin == null) clock.raiseFloor(o.occurredAt);
+      if (o.origin == null && !clock.keptCovers(o.seq)) {
+        clock.raiseFloor(o.occurredAt);
+      }
     }
   }
 
@@ -1015,7 +1030,7 @@ class SyncStore {
       v is Map ? v.cast<String, Object?>() : const <String, Object?>{};
 
   static int _int(Object? v, [int fallback = 0]) =>
-      v is num ? v.toInt() : fallback;
+      v is num && v.isFinite ? v.toInt() : fallback;
 
   static DateTime? _dateOf(Object? v) =>
       v is String ? DateTime.tryParse(v) : null;

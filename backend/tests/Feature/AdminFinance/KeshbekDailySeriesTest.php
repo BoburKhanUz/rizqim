@@ -209,7 +209,7 @@ class KeshbekDailySeriesTest extends TestCase
         $this->assertSame([null, '0.00', '0.00', '0.00', '0.00', '0.00'], array_column($series['days'], 'unexplained'));
         $this->assertSame([1, 1, 1, 1, 1, 1], array_column($series['days'], 'holders'));
         $this->assertSame(
-            ['date' => '2026-10-03', 'liability' => '10000.00', 'holders' => 1, 'issued' => '0.00', 'clawed_back' => '0.00', 'legacy_store_paid' => '0.00', 'redeemed' => '50000.00', 'returned' => '0.00', 'unexplained' => '0.00', 'backfilled' => false],
+            ['date' => '2026-10-03', 'liability' => '10000.00', 'holders' => 1, 'issued' => '0.00', 'clawed_back' => '0.00', 'legacy_store_paid' => '0.00', 'redeemed' => '50000.00', 'returned' => '0.00', 'erased' => '0.00', 'unexplained' => '0.00', 'backfilled' => false],
             $series['days'][2],
         );
 
@@ -392,7 +392,7 @@ class KeshbekDailySeriesTest extends TestCase
         $data = $this->adminJson('GET', '/finance/reports/keshbek/daily', $this->confirmedSession($both))->assertOk()->json('data');
         $this->assertSame(['from' => '2026-09-06', 'to' => '2026-10-05', 'days' => 30, 'timezone' => 'Asia/Tashkent', 'basis' => 'created_at'], $data['period']);
         $this->assertSame(
-            [['date' => '2026-10-05', 'liability' => '5000.00', 'holders' => 1, 'issued' => '0.00', 'clawed_back' => '0.00', 'legacy_store_paid' => '5000.00', 'redeemed' => '0.00', 'returned' => '0.00', 'unexplained' => null, 'backfilled' => false]],
+            [['date' => '2026-10-05', 'liability' => '5000.00', 'holders' => 1, 'issued' => '0.00', 'clawed_back' => '0.00', 'legacy_store_paid' => '5000.00', 'redeemed' => '0.00', 'returned' => '0.00', 'erased' => '0.00', 'unexplained' => null, 'backfilled' => false]],
             $data['days'],
         );
         $this->assertSame(['period', 'backfilled_from', 'computed_at', 'days'], array_keys($data));

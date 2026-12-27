@@ -6,10 +6,12 @@ part of 'links2.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Links2 _$Links2FromJson(Map<String, dynamic> json) =>
-    Links2(miniapp: json['miniapp'] as String?, bot: json['bot'] as String?);
+Links2 _$Links2FromJson(Map<String, dynamic> json) => Links2(
+  productId: (json['product_id'] as num).toInt(),
+  isCritical: json['is_critical'] as bool?,
+);
 
 Map<String, dynamic> _$Links2ToJson(Links2 instance) => <String, dynamic>{
-  'miniapp': instance.miniapp,
-  'bot': instance.bot,
+  'product_id': instance.productId,
+  'is_critical': instance.isCritical,
 };

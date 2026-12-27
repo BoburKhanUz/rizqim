@@ -4,6 +4,7 @@ import { useAuthStore } from '../store/authStore';
 import { useAddressStore } from '../store/useAddressStore';
 import type { Address } from '../store/useAddressStore';
 import { hapticFeedback } from '../lib/telegram';
+import { platform } from '../platform';
 import { selectionChanged } from '../lib/twa';
 import { ArrowDownUp, ChevronRight, Crown, ExternalLink, FileText, LifeBuoy, MapPin, Pencil, Plus, Share2, Trash2, UserRound, X } from 'lucide-react';
 import api from '../services/api';
@@ -538,14 +539,7 @@ export default function CustomerProfile() {
                   hapticFeedback('success');
                   const botUsername = import.meta.env.VITE_BOT_USERNAME || 'rizqimbot';
                   const refLink = `https://t.me/${botUsername}?start=rizqim_${user.id}`;
-                  const text = encodeURIComponent(t('inviteMessage'));
-                  const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(refLink)}&text=${text}`;
-
-                  if (typeof window !== 'undefined' && window.Telegram?.WebApp) {
-                    window.Telegram.WebApp.openTelegramLink(shareUrl);
-                  } else {
-                    window.open(shareUrl, '_blank');
-                  }
+                  platform.share(refLink, t('inviteMessage'));
                 }}
               >
                 {t('inviteShare')}

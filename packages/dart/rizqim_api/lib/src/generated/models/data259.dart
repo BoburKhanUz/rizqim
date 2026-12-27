@@ -4,6 +4,8 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'components2.dart';
+
 part 'data259.g.dart';
 
 @JsonSerializable()
@@ -13,14 +15,12 @@ class Data259 {
     required this.branchId,
     required this.userId,
     required this.userName,
-    required this.businessDate,
-    required this.clockInAt,
-    required this.clockOutAt,
-    required this.abandoned,
-    required this.open,
-    required this.minutes,
-    required this.source,
+    required this.role,
+    required this.roleLabel,
+    required this.effectiveFrom,
+    required this.components,
     required this.note,
+    required this.updatedAt,
   });
 
   factory Data259.fromJson(Map<String, Object?> json) =>
@@ -30,20 +30,18 @@ class Data259 {
   @JsonKey(name: 'branch_id')
   final int branchId;
   @JsonKey(name: 'user_id')
-  final int userId;
+  final int? userId;
   @JsonKey(name: 'user_name')
   final String? userName;
-  @JsonKey(name: 'business_date')
-  final String businessDate;
-  @JsonKey(name: 'clock_in_at')
-  final String clockInAt;
-  @JsonKey(name: 'clock_out_at')
-  final String? clockOutAt;
-  final bool abandoned;
-  final bool open;
-  final int minutes;
-  final String source;
+  final String? role;
+  @JsonKey(name: 'role_label')
+  final String? roleLabel;
+  @JsonKey(name: 'effective_from')
+  final String effectiveFrom;
+  final List<Components2> components;
   final String? note;
+  @JsonKey(name: 'updated_at')
+  final String? updatedAt;
 
   Map<String, Object?> toJson() => _$Data259ToJson(this);
 }

@@ -6,9 +6,24 @@ part of 'data20.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data20 _$Data20FromJson(Map<String, dynamic> json) =>
-    Data20(features: Map<String, bool>.from(json['features'] as Map));
+Data20 _$Data20FromJson(Map<String, dynamic> json) => Data20(
+  token: json['token'] as String,
+  syncKey: json['sync_key'] == null
+      ? null
+      : SyncKey.fromJson(json['sync_key'] as Map<String, dynamic>),
+  device: Device10.fromJson(json['device'] as Map<String, dynamic>),
+  store: json['store'] == null
+      ? null
+      : Store.fromJson(json['store'] as Map<String, dynamic>),
+  branch: json['branch'] == null
+      ? null
+      : Branch2.fromJson(json['branch'] as Map<String, dynamic>),
+);
 
 Map<String, dynamic> _$Data20ToJson(Data20 instance) => <String, dynamic>{
-  'features': instance.features,
+  'token': instance.token,
+  'sync_key': instance.syncKey,
+  'device': instance.device,
+  'store': instance.store,
+  'branch': instance.branch,
 };

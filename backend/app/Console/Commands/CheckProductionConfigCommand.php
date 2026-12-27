@@ -95,7 +95,7 @@ class CheckProductionConfigCommand extends Command
             $this->warn("OGOHLANTIRISH: HEALTHCHECKS_PING_URL bo'sh: server yoki scheduler to'xtasa hech kim xabar bermaydi. healthchecks.io da bepul tekshiruv ochib, manzilini ildizdagi .env ga yozing (docs/OPERATIONS.md, 21-bo'lim).");
         }
 
-        $problems = array_merge($problems, $this->reverbProblems(), $this->databaseRoleProblems(), $this->tenantRlsProblems(), $this->ofdMarketplaceProblems(), $this->accountProblems());
+        $problems = array_merge($problems, $this->reverbProblems(), $this->databaseRoleProblems(), $this->tenantRlsProblems(), $this->ofdMarketplaceProblems(), $this->accountProblems(), $this->accountDeletionProblems());
         $this->warnPaymentProviders();
         $this->warnPaymentCredentials();
 
@@ -357,6 +357,32 @@ class CheckProductionConfigCommand extends Command
         } catch (\Throwable $e) {
             $this->warn("OGOHLANTIRISH: to'lov tizimlari kalitlarini tekshirib bo'lmadi: " . mb_substr($e->getMessage(), 0, 200));
         }
+    }
+
+    /**
+     * Phase 9, C0-S3: account deletion keeps a debt, a cash ban and promo uses of an erased account under a keyed
+     * hash (erased_account_markers). Without ACCOUNT_DELETION_MARKER_KEY every such account fails its erasure every
+     * day with nothing but a log line.
+     *
+     * C0-I1: asked only once customers can ask for a deletion (ACCOUNT_DELETION_ENABLED, off by default). A server
+     * that has not switched it on has no request to carry out and needs no key: its deploy is not stopped. A key
+     * that IS set is checked whatever the switch says (a short one is worth hearing about before the first marker).
+     *
+     * The customer app uses the key too (third review, M1): "not mine" leaves the old account's cash ban and promo
+     * uses under it. Without the key the app works and that is not remembered: said, not refused.
+     *
+     * @return list<string>
+     */
+    private function accountDeletionProblems(): array
+    {
+        $markers = app(\App\Domain\Account\Deletion\ErasedAccountMarkers::class);
+        if (config('customer_app.enabled') === true && !$markers->keyConfigured()) {
+            $this->warn("OGOHLANTIRISH: CUSTOMER_APP_ENABLED=true, lekin ACCOUNT_DELETION_MARKER_KEY bo'sh: mijoz ilovada «Bu hisob meniki emas» deb yangi hisob ochsa, naqd taqiqi va bir martalik promokodlar unga o'tmaydi. Kalitni yozing: openssl rand -base64 48 (docs/OPERATIONS.md, 47.1).");
+        }
+
+        return \App\Domain\Account\Deletion\Http\EnsureAccountDeletionEnabled::enabled() || $markers->keyConfigured()
+            ? $markers->productionProblems()
+            : [];
     }
 
     /**

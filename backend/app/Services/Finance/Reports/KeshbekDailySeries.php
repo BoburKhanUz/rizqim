@@ -36,7 +36,7 @@ use Illuminate\Support\Facades\DB;
  * reaches the month report. So after each run: the stored days of a month add up to that month's report.
  *
  * The day check (read): unexplained(d) = liability(d) − [liability(d−1) + issued − clawed_back + legacy_store_paid −
- * redeemed + returned]: 0.00 while every balance change is recorded. It can only show between measured rows: the day
+ * redeemed + returned − erased]: 0.00 while every balance change is recorded. It can only show between measured rows: the day
  * after a backfilled day is 0 by construction, and a balance change without a record made in days that were
  * backfilled shows on the first backfilled day after a measured one (or nowhere, before the first measured row) —
  * `backfilled_from` tells the screen from which day the check means something. Even between measured rows the day is
@@ -61,7 +61,7 @@ class KeshbekDailySeries
 
     /** GET /admin/finance/reports/keshbek/daily, `data` (AdminFinanceReportController::keshbekDaily). */
     public const SHAPE = 'array{period: array{from: string, to: string, days: int, timezone: string, basis: \App\Enums\ReportBasis}, backfilled_from: string|null, computed_at: string|null, '
-        . 'days: list<array{date: string, liability: string, holders: int|null, issued: string, clawed_back: string, legacy_store_paid: string, redeemed: string, returned: string, unexplained: string|null, backfilled: bool}>}';
+        . 'days: list<array{date: string, liability: string, holders: int|null, issued: string, clawed_back: string, legacy_store_paid: string, redeemed: string, returned: string, erased: string, unexplained: string|null, backfilled: bool}>}';
 
     /** The longest range read() serves. */
     public const MAX_DAYS = 366;
@@ -80,7 +80,8 @@ class KeshbekDailySeries
     /** `holders` of a measured row whose holders were not measured (the column is NOT NULL): read() gives null. */
     public const HOLDERS_UNKNOWN = -1;
 
-    private const MOVEMENTS = ['issued', 'clawed_back', 'legacy_store_paid', 'redeemed', 'returned'];
+    /** The movement columns of a row; `erased` (Phase 9): KeshbekLiabilityReport::ERASED_REASONS */
+    private const MOVEMENTS = ['issued', 'clawed_back', 'legacy_store_paid', 'redeemed', 'returned', 'erased'];
 
     private const INSERT_CHUNK = 500;
 
@@ -168,7 +169,7 @@ class KeshbekDailySeries
 
             // The anchor: what the balances were at the end of $to = what they are now − what moved since
             $since = $this->report->movements($dayStart, $end);
-            $after = KeshbekLiabilityReport::net($since['issued']['after'], $since['clawed_back']['after'], $since['legacy_store_paid']['after'], $since['spent']['after'], $since['returned']['after']);
+            $after = KeshbekLiabilityReport::net($since['issued']['after'], $since['clawed_back']['after'], $since['legacy_store_paid']['after'], $since['spent']['after'], $since['returned']['after'], $since['erased']['after']);
             $live = DB::table('users')->selectRaw('COALESCE(SUM(balance), 0) AS total, COUNT(CASE WHEN balance > 0 THEN 1 END) AS holders')->first();
 
             return [
@@ -228,7 +229,7 @@ class KeshbekDailySeries
                 [$liability, $holders, $backfilled] = [$next->minus($nextNet), 0, true];
             }
             $next = $liability;
-            $nextNet = KeshbekLiabilityReport::net($movements['issued'], $movements['clawed_back'], $movements['legacy_store_paid'], $movements['redeemed'], $movements['returned']);
+            $nextNet = KeshbekLiabilityReport::net($movements['issued'], $movements['clawed_back'], $movements['legacy_store_paid'], $movements['redeemed'], $movements['returned'], $movements['erased']);
             $done['backfilled'] += $backfilled ? 1 : 0;
 
             $values = ['liability' => $liability->toString(), 'holders' => $holders, 'backfilled' => $backfilled];
@@ -283,7 +284,7 @@ class KeshbekDailySeries
      * after the last backfilled one (null when no day is backfilled, or none is measured after them);
      * `computed_at`: when the newest row of the range was last written.
      *
-     * @return array{backfilled_from: string|null, computed_at: string|null, days: list<array{date: string, liability: Money, holders: int|null, issued: Money, clawed_back: Money, legacy_store_paid: Money, redeemed: Money, returned: Money, unexplained: Money|null, backfilled: bool}>}
+     * @return array{backfilled_from: string|null, computed_at: string|null, days: list<array{date: string, liability: Money, holders: int|null, issued: Money, clawed_back: Money, legacy_store_paid: Money, redeemed: Money, returned: Money, erased: Money, unexplained: Money|null, backfilled: bool}>}
      */
     public function read(string $from, string $to): array
     {
@@ -300,7 +301,7 @@ class KeshbekDailySeries
                 $unexplained = null;
                 if ($previous !== null && CarbonImmutable::createFromFormat('!Y-m-d', (string) $previous->date, 'UTC')->addDay()->format('Y-m-d') === $date) {
                     $unexplained = $money('liability')->minus(Money::of((string) $previous->liability))
-                        ->minus(KeshbekLiabilityReport::net($money('issued'), $money('clawed_back'), $money('legacy_store_paid'), $money('redeemed'), $money('returned')));
+                        ->minus(KeshbekLiabilityReport::net($money('issued'), $money('clawed_back'), $money('legacy_store_paid'), $money('redeemed'), $money('returned'), $money('erased')));
                 }
                 $days[] = [
                     'date' => $date,
@@ -311,6 +312,7 @@ class KeshbekDailySeries
                     'legacy_store_paid' => $money('legacy_store_paid'),
                     'redeemed' => $money('redeemed'),
                     'returned' => $money('returned'),
+                    'erased' => $money('erased'),
                     'unexplained' => $unexplained,
                     'backfilled' => (bool) $row->backfilled,
                 ];

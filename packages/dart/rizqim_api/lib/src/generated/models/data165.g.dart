@@ -7,23 +7,11 @@ part of 'data165.dart';
 // **************************************************************************
 
 Data165 _$Data165FromJson(Map<String, dynamic> json) => Data165(
-  roles: (json['roles'] as List<dynamic>)
-      .map((e) => Roles.fromJson(e as String))
+  sets: (json['sets'] as List<dynamic>)
+      .map((e) => Sets.fromJson(e as Map<String, dynamic>))
       .toList(),
-  permissions: (json['permissions'] as List<dynamic>)
-      .map((e) => Permissions.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  matrix: (json['matrix'] as Map<String, dynamic>).map(
-    (k, e) => MapEntry(k, Map<String, bool>.from(e as Map)),
-  ),
-  defaults: (json['defaults'] as Map<String, dynamic>).map(
-    (k, e) => MapEntry(k, Map<String, bool>.from(e as Map)),
-  ),
 );
 
 Map<String, dynamic> _$Data165ToJson(Data165 instance) => <String, dynamic>{
-  'roles': instance.roles,
-  'permissions': instance.permissions,
-  'matrix': instance.matrix,
-  'defaults': instance.defaults,
+  'sets': instance.sets,
 };

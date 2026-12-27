@@ -6,14 +6,9 @@ part of 'data30.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data30 _$Data30FromJson(Map<String, dynamic> json) => Data30(
-  paymentUrl: json['payment_url'] as String,
-  paymentMethod: json['payment_method'] as String,
-  expiresAt: json['expires_at'] as String?,
-);
+Data30 _$Data30FromJson(Map<String, dynamic> json) =>
+    Data30(state: json['state'] as String);
 
 Map<String, dynamic> _$Data30ToJson(Data30 instance) => <String, dynamic>{
-  'payment_url': instance.paymentUrl,
-  'payment_method': instance.paymentMethod,
-  'expires_at': instance.expiresAt,
+  'state': instance.state,
 };

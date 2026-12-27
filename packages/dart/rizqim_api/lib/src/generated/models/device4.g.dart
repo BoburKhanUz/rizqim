@@ -7,7 +7,7 @@ part of 'device4.dart';
 // **************************************************************************
 
 Device4 _$Device4FromJson(Map<String, dynamic> json) => Device4(
-  type: json['type'] == null ? null : Type2.fromJson(json['type'] as String),
+  type: Type.fromJson(json['type'] as String),
   uuid: json['uuid'] as String?,
   name: json['name'] as String?,
   platform: json['platform'] as String?,

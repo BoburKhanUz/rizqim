@@ -52,6 +52,12 @@ class AnalyticsErasureInventoryTest extends TestCase
         'notification_preferences' => "the user's own notification settings",
         'area_demand_requests' => "the customer's own 'tell me when a store opens here' request (wave X7): account data they make and cancel themselves, deleted with the account, closed rows pruned after 90 days",
         'phone_verifications' => 'one-time phone confirmation codes: security, short-lived',
+        // Phase 9: the customer app's sign-in bookkeeping and account deletion
+        'device_account_links' => 'which installs of the customer app an account signed in on (a hash, dates): security, deleted with the account',
+        'sign_in_notices' => "'somebody signed in on a new device' notices: security, kept 30 days, deleted with the account",
+        'phone_proof_handovers' => "which account took a phone's proof from which: security, kept 30 days, deleted with either account",
+        'account_deletion_requests' => "the account's own deletion request: the id of the users row, dates and the forfeited amount, no statistics",
+        'erased_account_markers' => 'what outlives an erased account (debt, cash ban, promo uses) under keyed hashes: money and fraud control, no statistics',
         'refresh_tokens' => 'login tokens of the user: security',
         'sessions' => 'web sessions (Laravel): security, expire by themselves',
         'admin_login_challenges' => "the admin panel's second-factor challenges: security",

@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Auth\AdminTokenGuard;
 use App\Auth\DeviceTokenGuard;
 use App\Auth\SanctumTokenGuard;
+use App\Domain\ClientErrors\ClientErrorLimits;
 use App\Enums\Permission;
 use App\Models\Device;
 use App\Models\ProductVariant;
@@ -105,7 +106,8 @@ class AccessServiceProvider extends ServiceProvider
 
             $tokenable = $accessToken->tokenable;
             // P4-31: nor a token of an account blocked in Mijozlar va yordam
-            if ($tokenable instanceof User && ($tokenable->isPlatformAccount() || $tokenable->platform_disabled_at !== null || $tokenable->blocked_at !== null)) {
+            // Phase 9 (C0-S3): nor a token of an erased account (one minted while the erasure ran)
+            if ($tokenable instanceof User && ($tokenable->isPlatformAccount() || $tokenable->platform_disabled_at !== null || $tokenable->blocked_at !== null || $tokenable->getAttribute('erased_at') !== null)) {
                 return false;
             }
 
@@ -179,8 +181,21 @@ class AccessServiceProvider extends ServiceProvider
     {
         $byUser = fn (Request $request): string => $request->user() ? 'user:' . $request->user()->getAuthIdentifier() : 'ip:' . $request->ip();
 
-        // POST /auth/refresh: no user yet (the access token has expired)
-        RateLimiter::for('auth-refresh', fn (Request $request) => Limit::perMinute(30)->by('ip:' . $request->ip()));
+        // No user yet (the access token has expired), so counted by the refresh token: 10 a minute, whatever address
+        // sends it. Phase 9: a mobile operator puts thousands of phones behind one address (CGNAT), so the address has
+        // only a wide ceiling against junk. That opens no guessing: a refresh token is 256 random bits, and every
+        // request costs one indexed lookup of its hash
+        $byRefreshToken = function (Request $request): array {
+            $token = $request->input('refresh_token');
+
+            return array_merge(
+                [Limit::perMinute(600)->by('address:' . ClientErrorLimits::ipKey((string) $request->ip()))],
+                is_string($token) && $token !== '' ? [Limit::perMinute(10)->by('token:' . hash('sha256', $token))] : [],
+            );
+        };
+
+        // POST /auth/refresh
+        RateLimiter::for('auth-refresh', $byRefreshToken);
 
         // POST /devices/pair: per address and per subnet (/24, IPv6 /64), never one platform-wide bucket that anybody
         // could fill to stop every terminal pairing. An unusual total is logged (TerminalController::watchPairingVolume)
@@ -216,7 +231,8 @@ class AccessServiceProvider extends ServiceProvider
 
         RateLimiter::for('audit-logs', fn (Request $request) => Limit::perMinute(60)->by($byUser($request)));
 
-        RateLimiter::for('auth-logout', fn (Request $request) => Limit::perMinute(30)->by($byUser($request)));
+        // A signed-in caller by user; signing out with the refresh token alone, as POST /auth/refresh
+        RateLimiter::for('auth-logout', fn (Request $request) => $request->user() ? Limit::perMinute(30)->by($byUser($request)) : $byRefreshToken($request));
 
         // P4-11: admin sign-in steps per address (the per-account lockout is AdminLoginLockout's), the admin API per
         // member, the search palette (debounced in the app)

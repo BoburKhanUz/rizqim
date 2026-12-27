@@ -1,0 +1,22 @@
+{
+  // The installed app's build (vite build --mode app), type-checked: the same source with `#platform-impl` pointing at
+  // src/platform/app. A module that still reaches for something only the Telegram build has (the raw WebApp object,
+  // window.Telegram) fails here. Unit tests are the Telegram build's and are not part of this check.
+  "extends": "./tsconfig.app.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.platform-app.tsbuildinfo",
+    "paths": {
+      "react": ["./node_modules/@types/react"],
+      "react/*": ["./node_modules/@types/react/*"],
+      "react-dom": ["./node_modules/@types/react-dom"],
+      "react-dom/*": ["./node_modules/@types/react-dom/*"],
+      "lucide-react": ["./node_modules/lucide-react"],
+      "@tanstack/react-query": ["./node_modules/@tanstack/react-query"],
+      "@rizqim/api-client": ["./node_modules/@rizqim/api-client"],
+      "@rizqim/ui": ["./node_modules/@rizqim/ui/src/index.ts"],
+      "#platform-impl/*": ["./src/platform/app/*"]
+    }
+  },
+  "include": ["src"],
+  "exclude": ["src/**/*.test.ts", "src/**/*.test.tsx", "src/test", "src/platform/telegram"]
+}

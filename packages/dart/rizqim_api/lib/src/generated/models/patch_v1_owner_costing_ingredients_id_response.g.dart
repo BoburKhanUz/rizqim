@@ -11,7 +11,7 @@ _$PatchV1OwnerCostingIngredientsIdResponseFromJson(Map<String, dynamic> json) =>
     PatchV1OwnerCostingIngredientsIdResponse(
       success: json['success'] as bool,
       message: json['message'] as String,
-      data: Data77.fromJson(json['data'] as Map<String, dynamic>),
+      data: Data88.fromJson(json['data'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$PatchV1OwnerCostingIngredientsIdResponseToJson(

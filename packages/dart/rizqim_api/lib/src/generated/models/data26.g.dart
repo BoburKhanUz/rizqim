@@ -7,23 +7,17 @@ part of 'data26.dart';
 // **************************************************************************
 
 Data26 _$Data26FromJson(Map<String, dynamic> json) => Data26(
-  role: json['role'] as String,
-  storeId: (json['store_id'] as num?)?.toInt(),
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  branchScoped: json['branch_scoped'] as bool,
-  permissions: (json['permissions'] as List<dynamic>)
-      .map((e) => e as String)
-      .toList(),
-  deviceUuid: json['device_uuid'] as String?,
-  timezone: json['timezone'] as String?,
+  address: json['address'] as String,
+  lat: json['lat'] as num,
+  lng: json['lng'] as num,
+  district: json['district'] as String?,
+  region: json['region'] as String?,
 );
 
 Map<String, dynamic> _$Data26ToJson(Data26 instance) => <String, dynamic>{
-  'role': instance.role,
-  'store_id': instance.storeId,
-  'branch_id': instance.branchId,
-  'branch_scoped': instance.branchScoped,
-  'permissions': instance.permissions,
-  'device_uuid': instance.deviceUuid,
-  'timezone': instance.timezone,
+  'address': instance.address,
+  'lat': instance.lat,
+  'lng': instance.lng,
+  'district': instance.district,
+  'region': instance.region,
 };

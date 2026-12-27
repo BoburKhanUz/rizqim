@@ -16,7 +16,7 @@ Device8 _$Device8FromJson(Map<String, dynamic> json) => Device8(
   branchId: (json['branch_id'] as num?)?.toInt(),
   user: json['user'] == null
       ? null
-      : User7.fromJson(json['user'] as Map<String, dynamic>),
+      : User4.fromJson(json['user'] as Map<String, dynamic>),
   hasPushToken: json['has_push_token'] as bool,
   lastSeenAt: json['last_seen_at'] as String?,
   revokedAt: json['revoked_at'] as String?,

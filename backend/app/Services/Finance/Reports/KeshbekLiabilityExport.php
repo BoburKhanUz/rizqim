@@ -41,6 +41,8 @@ class KeshbekLiabilityExport
         $writer->addRow($line("Eski bonuslar (ovqatxona to'lagan)", $report['legacy_store_paid']));
         $writer->addRow($line('Buyurtmalarga ishlatilgan', $report['spent']));
         $writer->addRow($line('Qaytarishlarda balansga qaytgan', $report['returned']));
+        // Phase 9 (account deletion): forfeited with erased accounts, less the debts written off; part of the movement
+        $writer->addRow($line("Hisob o'chirilganda kuygan (qarzlar hisobdan chiqarilgani ayirilgan)", $report['erased']));
         // Owner decision A: off one account, onto another (net 0): not part of the month's movement
         $writer->addRow($line("Taklif hisobidan ko'chirilgan (jamiga ta'sir qilmaydi)", $report['transferred']));
         // T4 step 18: real money credited to stores for keshbek orders; information, not a balance movement
@@ -69,11 +71,13 @@ class KeshbekLiabilityExport
         if ($daily !== null) {
             $sheet = $writer->addNewSheetAndMakeItCurrent();
             $sheet->setName('Kunlik');
-            $writer->addRow(self::row(['Kun', 'Balanslar jami (kun oxiri)', 'Balansi bor mijozlar', 'Berilgan', 'Qaytarib olingan', "Eski bonuslar (ovqatxona to'lagan)", 'Ishlatilgan', 'Balansga qaytgan', 'Tushuntirilmagan farq', 'Hisoblab chiqilgan'], $bold));
+            $writer->addRow(self::row(['Kun', 'Balanslar jami (kun oxiri)', 'Balansi bor mijozlar', 'Berilgan', 'Qaytarib olingan', "Eski bonuslar (ovqatxona to'lagan)", 'Ishlatilgan', 'Balansga qaytgan', 'Tushuntirilmagan farq', 'Hisoblab chiqilgan', "Hisob o'chirilganda kuygan"], $bold));
             foreach ($daily['days'] as $day) {
                 $writer->addRow(self::row([
                     $day['date'], $number($day['liability']), $day['holders'], $number($day['issued']), $number($day['clawed_back']), $number($day['legacy_store_paid']),
                     $number($day['redeemed']), $number($day['returned']), $day['unexplained'] === null ? null : $number($day['unexplained']), $day['backfilled'] ? 'ha' : "yo'q",
+                    // The last column (added later): the sheets saved before keep their column order
+                    $number($day['erased']),
                 ]));
             }
         }

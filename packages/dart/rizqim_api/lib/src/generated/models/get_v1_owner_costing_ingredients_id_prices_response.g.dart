@@ -12,7 +12,7 @@ _$GetV1OwnerCostingIngredientsIdPricesResponseFromJson(
 ) => GetV1OwnerCostingIngredientsIdPricesResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data79.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data90.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1OwnerCostingIngredientsIdPricesResponseToJson(

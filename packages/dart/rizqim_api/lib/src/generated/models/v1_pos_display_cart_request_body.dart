@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'state.dart';
+import 'state2.dart';
 import 'lines60.dart';
 import 'payment4.dart';
 
@@ -27,7 +27,7 @@ class V1PosDisplayCartRequestBody {
   factory V1PosDisplayCartRequestBody.fromJson(Map<String, Object?> json) =>
       _$V1PosDisplayCartRequestBodyFromJson(json);
 
-  final State state;
+  final State2 state;
   final int seq;
   final String? session;
   final List<Lines60> lines;

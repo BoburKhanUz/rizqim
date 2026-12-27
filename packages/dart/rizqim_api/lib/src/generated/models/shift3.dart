@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'device16.dart';
+import 'device18.dart';
 import 'opened_by4.dart';
 import 'closed_by7.dart';
 
@@ -38,7 +38,7 @@ class Shift3 {
   final String status;
   @JsonKey(name: 'branch_id')
   final int branchId;
-  final Device16? device;
+  final Device18? device;
   @JsonKey(name: 'business_date')
   final String businessDate;
   @JsonKey(name: 'opened_at')

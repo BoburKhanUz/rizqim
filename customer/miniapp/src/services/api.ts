@@ -1,9 +1,9 @@
 import axios, { type AxiosError, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios';
-import { getInitData, tg } from '../lib/telegram';
+import { renew } from '#platform-impl/signIn';
 import { noteResponseRevision } from '@rizqim/staff';
 import { revisions } from '../lib/revisions';
 import { sessionToken, signOut } from '../lib/session';
-import { isSignInRunning, lastSignInFailureAt, signInWithTelegram } from '../lib/telegramSignIn';
+import { isSignInRunning, lastSignInFailureAt } from '../lib/telegramSignIn';
 import { clientConfig } from './authClient';
 
 
@@ -36,14 +36,6 @@ api.interceptors.request.use(
 // close and reopen the app (lib/launch.ts).
 const REAUTH_COOLDOWN_MS = 30_000;
 
-// Resolves with the new token, or null when re-authentication isn't possible (no initData, rejected, offline).
-async function reauthenticate(): Promise<string | null> {
-  const initData = getInitData();
-  if (!initData && !isSignInRunning()) return null;
-  const outcome = await signInWithTelegram(initData, tg.initDataUnsafe?.start_param || null);
-  return outcome.ok ? outcome.token : null;
-}
-
 // A token to replay a request that was refused with a 401, or null when the session cannot be renewed. `sentWith` is the
 // token that request carried. Shared by this client's interceptor below and by the fetch the staff screens' API layer
 // (@rizqim/staff, services/staffApi.ts) is given, so there is one re-authentication, one cool-down, for both.
@@ -57,7 +49,8 @@ export function recoverToken(sentWith: string | null): Promise<string | null> {
     // A sign-in just failed: don't hammer the (rate limited) login endpoint
     return Promise.resolve(null);
   }
-  return reauthenticate();
+  // The build's own way to a new token (Telegram: this launch's initData, src/platform/telegram/signIn.ts)
+  return renew();
 }
 
 // Wave M2: the change token of a single-scope read (GET /orders, GET /notifications of a customer). A poll the browser

@@ -4,18 +4,44 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'rates2.dart';
+import 'card_mode.dart';
+import 'checklist.dart';
 
 part 'data68.g.dart';
 
 @JsonSerializable()
 class Data68 {
-  const Data68({required this.rates, required this.channels});
+  const Data68({
+    required this.branchId,
+    required this.cardMode,
+    required this.cardModeLabel,
+    required this.checklist,
+    required this.checklistComplete,
+    required this.differenceThreshold,
+    required this.askBankTotal,
+    required this.sharedTerminal,
+    required this.updatedAt,
+  });
 
   factory Data68.fromJson(Map<String, Object?> json) => _$Data68FromJson(json);
 
-  final List<Rates2> rates;
-  final List<dynamic> channels;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  @JsonKey(name: 'card_mode')
+  final CardMode? cardMode;
+  @JsonKey(name: 'card_mode_label')
+  final String? cardModeLabel;
+  final List<Checklist> checklist;
+  @JsonKey(name: 'checklist_complete')
+  final bool checklistComplete;
+  @JsonKey(name: 'difference_threshold')
+  final String differenceThreshold;
+  @JsonKey(name: 'ask_bank_total')
+  final bool askBankTotal;
+  @JsonKey(name: 'shared_terminal')
+  final bool sharedTerminal;
+  @JsonKey(name: 'updated_at')
+  final String? updatedAt;
 
   Map<String, Object?> toJson() => _$Data68ToJson(this);
 }

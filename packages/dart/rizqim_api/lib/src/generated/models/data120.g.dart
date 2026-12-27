@@ -7,21 +7,35 @@ part of 'data120.dart';
 // **************************************************************************
 
 Data120 _$Data120FromJson(Map<String, dynamic> json) => Data120(
-  enabled: json['enabled'] as bool,
-  tinSet: json['tin_set'] as bool,
-  taxRegime: json['tax_regime'] as String?,
-  productsMissingMxik: (json['products_missing_mxik'] as List<dynamic>)
-      .map((e) => ProductsMissingMxik.fromJson(e as Map<String, dynamic>))
+  debtBalance: json['debt_balance'] as num,
+  walletBalance: json['wallet_balance'] as num,
+  creditLimit: json['credit_limit'] as num,
+  minPayoutReserve: json['min_payout_reserve'] as num,
+  paymentAccountType: json['payment_account_type'] as String,
+  commissionRate: json['commission_rate'] as num,
+  status: StoreStatus.fromJson(json['status'] as String),
+  isOrderLocked: json['is_order_locked'] as bool,
+  ledgerTransactions: (json['ledger_transactions'] as List<dynamic>)
+      .map((e) => StoreTransaction.fromJson(e as Map<String, dynamic>))
       .toList(),
-  chargesMissingMxik: (json['charges_missing_mxik'] as List<dynamic>)
-      .map((e) => e as String)
+  walletTransactions: (json['wallet_transactions'] as List<dynamic>)
+      .map((e) => StoreWalletTransaction.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  payoutRequests: (json['payout_requests'] as List<dynamic>)
+      .map((e) => PayoutRequests.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data120ToJson(Data120 instance) => <String, dynamic>{
-  'enabled': instance.enabled,
-  'tin_set': instance.tinSet,
-  'tax_regime': instance.taxRegime,
-  'products_missing_mxik': instance.productsMissingMxik,
-  'charges_missing_mxik': instance.chargesMissingMxik,
+  'debt_balance': instance.debtBalance,
+  'wallet_balance': instance.walletBalance,
+  'credit_limit': instance.creditLimit,
+  'min_payout_reserve': instance.minPayoutReserve,
+  'payment_account_type': instance.paymentAccountType,
+  'commission_rate': instance.commissionRate,
+  'status': instance.status,
+  'is_order_locked': instance.isOrderLocked,
+  'ledger_transactions': instance.ledgerTransactions,
+  'wallet_transactions': instance.walletTransactions,
+  'payout_requests': instance.payoutRequests,
 };

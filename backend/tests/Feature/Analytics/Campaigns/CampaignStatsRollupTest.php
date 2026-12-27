@@ -107,7 +107,8 @@ class CampaignStatsRollupTest extends TestCase
         $this->moveTo('2026-06-09 23:59');
         $late = $this->signedUp($ads, ['phone_verified_at' => now()]);
         $this->moveTo('2026-06-10 00:01');
-        $early = $this->signedUp($ads);
+        // (Phase 9, review m2: a phone proved only by a Telegram contact is not a "verified phone" of the report)
+        $early = $this->signedUp($ads, ['phone_verified_at' => now(), 'phone_verified_via' => \App\Models\User::PHONE_VIA_TELEGRAM]);
         $other = $this->signedUp($flyer, ['phone_verified_at' => now()]);
         $friend = $this->signedUp(null);
 

@@ -12,6 +12,7 @@ use App\Services\Auth\AccountBlockedException;
 use App\Services\Auth\InviteRefusedException;
 use App\Services\Auth\InviteSeats;
 use App\Services\Auth\ReferralService;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -61,10 +62,29 @@ class TelegramMessageHandler
 
         $phoneNumber = '+' . ltrim($phoneNumber, '+');
 
+        $linking = app(\App\Services\Auth\AccountLinkingService::class);
         $users = User::where('telegram_id', (string) $senderId)->get();
+        $written = true;
+        $busy = false;
         if ($users->isNotEmpty()) {
+            $written = false;
             foreach ($users as $user) {
-                $user->update(['phone' => $phoneNumber]);
+                // Phase 9 (C0-S1, H1/H1a): the contact proves the sender's own customer row when nobody else holds the
+                // proof of the number, and never replaces a phone the row proved by SMS
+                $kept = \App\Domain\CustomerApp\CustomerAppServiceProvider::enabled()
+                    && $user->phone_verified_at !== null && $user->phone_verified_via === User::PHONE_VIA_SMS
+                    && filled($user->phone) && $user->phone !== $phoneNumber;
+                try {
+                    $proved = $linking->proveByContact($user, $phoneNumber);
+                } catch (LockTimeoutException) {
+                    $busy = true;
+                    break;
+                }
+                if ($proved) {
+                    // Phase 9 (C0-I1): the contact proved the phone and Telegram the sender: an erased account's marker under either comes back
+                    app(\App\Domain\Account\Deletion\ErasedAccountMarkers::class)->applyTo($user, $phoneNumber, $senderId);
+                }
+                $written = $written || !$kept;
             }
         } else {
             $newUser = User::create([
@@ -75,6 +95,15 @@ class TelegramMessageHandler
                 'phone' => $phoneNumber,
                 'role' => UserRole::CUSTOMER->value,
             ]);
+            // The account is registered whatever comes of the proof: its referral and first touch below happen once
+            try {
+                $proved = $linking->proveByContact($newUser, $phoneNumber);
+            } catch (LockTimeoutException) {
+                [$proved, $busy] = [false, true];
+            }
+            if ($proved) {
+                app(\App\Domain\Account\Deletion\ErasedAccountMarkers::class)->applyTo($newUser, $phoneNumber, $senderId);
+            }
 
             // Registered here, before the Mini App login could consume a referral parked by /start
             $this->referrals->applyPendingReferral($newUser, (string) $senderId);
@@ -84,10 +113,27 @@ class TelegramMessageHandler
             $touch = app(AttributionRecorder::class)->forNewUser($newUser, (string) $senderId, null, AttributionSource::BOT);
         }
 
+        // Phase 9 (third review, m6): somebody else is proving the same number right now (a sign-in in the customer
+        // app holds its lock for more than 5 seconds). Not an error for Telegram: a failed webhook is sent again and
+        // again, each time waiting and registering nothing new. The sender is asked to share the number once more
+        if ($busy) {
+            $this->telegram->sendMessage($chatId, "Raqamingizni hozir tasdiqlab bo'lmadi. Bir daqiqadan keyin tugmani yana bir marta bosing 👇", [
+                'reply_markup' => [
+                    'keyboard' => [[['text' => '📱 Telefon raqamini yuborish', 'request_contact' => true]]],
+                    'resize_keyboard' => true,
+                    'one_time_keyboard' => true,
+                ],
+            ]);
+
+            return 'contact_busy';
+        }
+
         // First remove reply keyboard with a message, then the welcome with the WebApp button (only when the Mini App
         // URL is configured: without it there is nothing to open)
+        // (Phase 9: "confirmed" only when a row of the sender was written; the answer depends on the sender's own
+        // rows alone, never on who else holds the number)
         $messages = [
-            ["✅ Telefon raqamingiz muvaffaqiyatli tasdiqlandi!", [
+            [$written ? "✅ Telefon raqamingiz muvaffaqiyatli tasdiqlandi!" : "Raqamingiz o'zgartirilmadi: hisobingizdagi raqam SMS orqali tasdiqlangan.", [
                 'reply_markup' => ['remove_keyboard' => true],
             ]],
         ];

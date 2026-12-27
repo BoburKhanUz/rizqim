@@ -1,20 +1,119 @@
-import { defineConfig } from 'vite'
+import { fileURLToPath } from 'node:url'
+import { defineConfig, loadEnv, type Plugin, type UserConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
 // node_modules/<package>/ or node_modules/<scope>/<package>/ (works with / and \ separators)
 const fromPackages = (...names: string[]) =>
   new RegExp(`node_modules[\\\\/](?:${names.join('|')})[\\\\/]`)
 
+// One source, two builds (src/platform/types.ts):
+//   vite build              the Telegram Mini App  -> dist      (as it always was)
+//   vite build --mode app   the installed app      -> dist-app  (customer/mobile wraps it; no Telegram SDK, no staff screens)
+// `#platform-impl` is the folder of the build's own platform implementation.
+export const isAppMode = (mode: string): boolean => mode === 'app'
+
+const platformDir = (mode: string): string =>
+  fileURLToPath(new URL(`./src/platform/${isAppMode(mode) ? 'app' : 'telegram'}/`, import.meta.url))
+
+const originOf = (value: string | undefined): string | null => {
+  try {
+    return value && /^[a-z][a-z0-9+.-]*:\/\//i.test(value) ? new URL(value).origin : null
+  } catch {
+    return null
+  }
+}
+
+const isFakeNative = (env: Record<string, string | undefined>): boolean => env.VITE_FAKE_NATIVE === 'true'
+
+const listed = (value: string | undefined): string[] => (value ?? '').split(/[\s,]+/).filter(Boolean)
+
+// What is wrong with the settings of a build, in words for whoever runs it (an empty list: nothing).
+//   - the fake native side (VITE_FAKE_NATIVE, the e2e's stand-in for the shell) is the app's test build only: it goes
+//     to dist-app-e2e, never to dist-app (the folder customer/mobile wraps), and never into the Telegram build
+//   - the app is not on the API's origin: a release needs VITE_API_URL as an absolute https address, or every request
+//     and the Content-Security-Policy would point at the package itself
+export function appBuildProblems(mode: string, env: Record<string, string | undefined>): string[] {
+  if (!isAppMode(mode)) {
+    return isFakeNative(env) ? ['VITE_FAKE_NATIVE=true is for the test build of the app only (vite build --mode app): unset it'] : []
+  }
+  if (isFakeNative(env)) return []
+  const problems: string[] = []
+  if (!/^https:\/\/[^/]+/i.test(env.VITE_API_URL?.trim() ?? '')) {
+    problems.push(`the app build needs VITE_API_URL as an absolute https address (now: ${env.VITE_API_URL?.trim() || 'empty'})`)
+  }
+  const plain = listed(env.VITE_IMAGE_ORIGINS).filter((origin) => !/^https:\/\//i.test(origin))
+  if (plain.length > 0) problems.push(`VITE_IMAGE_ORIGINS takes https addresses only (now: ${plain.join(', ')})`)
+  return problems
+}
+
+// The Content-Security-Policy of the installed app (its code is inside the package: nothing is loaded from outside).
+// The origins the app talks to are the build's own settings: the API and its socket, the map tiles, Sentry when it is
+// on, and the hosts of pictures when they are not on the API's (VITE_IMAGE_ORIGINS: the backend's S3 address).
+export function appContentSecurityPolicy(env: Record<string, string | undefined>): string {
+  const api = originOf(env.VITE_API_URL?.trim())
+  // {s} is a subdomain picked per tile: all of the host's subdomains
+  const tileUrl = env.VITE_MAP_TILE_URL?.trim()
+  const tileOrigin = originOf(tileUrl?.replace(/\{s\}\./g, 'subdomains.').replace(/\{[^}]*\}/g, 'a'))
+  const tiles = tileOrigin ? tileOrigin.replace('://subdomains.', '://*.') : 'https://tile.openstreetmap.org'
+  // The socket (src/lib/realtime.ts): the build's own host or else the API's, on the build's port. https://… in
+  // connect-src does not cover wss://…, so the API's host is always named as a socket too.
+  const apiUrl = api ? new URL(api) : null
+  const socketHost = env.VITE_REVERB_HOST?.trim() || apiUrl?.hostname
+  const socketPort = env.VITE_REVERB_PORT?.trim()
+  const secure = (env.VITE_REVERB_SCHEME?.trim() || 'https') === 'https'
+  const defaultPort = secure ? '443' : '80'
+  const ownSocket = socketHost ? `${secure ? 'wss' : 'ws'}://${socketHost}${socketPort && socketPort !== defaultPort ? `:${socketPort}` : ''}` : null
+  const apiSocket = api ? api.replace(/^http/, 'ws') : null
+  const sentry = originOf(env.VITE_SENTRY_DSN)
+  const images = listed(env.VITE_IMAGE_ORIGINS).map(originOf)
+  const list = (...sources: Array<string | null>) => [...new Set(sources.filter((source): source is string => Boolean(source)))].join(' ')
+  return [
+    `default-src 'self'`,
+    `script-src 'self'`,
+    // Leaflet and the layout write inline styles
+    `style-src 'self' 'unsafe-inline'`,
+    `img-src ${list(`'self'`, api, ...images, tiles, 'data:', 'blob:')}`,
+    `font-src 'self' data:`,
+    `connect-src ${list(`'self'`, api, apiSocket, ownSocket, tiles, sentry)}`,
+    `media-src 'self' data: blob:`,
+    `object-src 'none'`,
+    `base-uri 'self'`,
+    `form-action 'none'`,
+  ].join('; ')
+}
+
+// index.html of the installed app: Telegram's script tag is gone (an outside script would block an offline start), and
+// the page carries its Content-Security-Policy. The Telegram build's index.html is not touched.
+function appIndexHtml(env: Record<string, string | undefined>): Plugin {
+  return {
+    name: 'rizqim-app-index-html',
+    transformIndexHtml: {
+      order: 'pre',
+      handler(html, context) {
+        const stripped = html.replace(/^[ \t]*<script\b[^>]*telegram-web-app\.js[^>]*><\/script>[ \t]*\r?\n?/m, '')
+        if (stripped === html) throw new Error('index.html: the telegram-web-app.js script tag was not found')
+        // The dev server works with inline scripts (React refresh): the policy is the built page's
+        if (context.server) return stripped
+        const policy = `<meta http-equiv="Content-Security-Policy" content="${appContentSecurityPolicy(env)}" />`
+        return stripped.replace(/(<meta charset="UTF-8" \/>\r?\n)/, `$1    ${policy}\n`)
+      },
+    },
+  }
+}
+
 // https://vite.dev/config/
-export default defineConfig({
-  plugins: [react()],
+export const configFor = (mode: string, env: Record<string, string | undefined> = process.env): UserConfig => ({
+  plugins: [react(), ...(isAppMode(mode) ? [appIndexHtml(env)] : [])],
   resolve: {
+    alias: [{ find: /^#platform-impl\//, replacement: platformDir(mode) }],
     // @rizqim/ui and @rizqim/staff (packages/ts/) are linked and compiled as source from outside this folder: their imports
     // of react, react-dom, lucide-react, @tanstack/react-query and the sibling packages must resolve to this app's copies,
     // not to a second React or a second query cache context
     dedupe: ['react', 'react-dom', 'lucide-react', '@tanstack/react-query', '@rizqim/api-client', '@rizqim/ui'],
   },
   build: {
+    // The app's test build (the fake native side) has a folder of its own: dist-app is only ever a release build
+    outDir: isAppMode(mode) ? (isFakeNative(env) ? 'dist-app-e2e' : 'dist-app') : 'dist',
     rolldownOptions: {
       output: {
         // Vendor code in a few stable chunks: they change far less often than the app, so a returning
@@ -46,4 +145,13 @@ export default defineConfig({
       }
     }
   }
+})
+
+export default defineConfig(({ mode, command, isPreview }) => {
+  const env = { ...loadEnv(mode, process.cwd(), 'VITE_'), ...process.env }
+  if (command === 'build' && !isPreview) {
+    const problems = appBuildProblems(mode, env)
+    if (problems.length > 0) throw new Error(`Build stopped:\n  - ${problems.join('\n  - ')}`)
+  }
+  return configFor(mode, env)
 })

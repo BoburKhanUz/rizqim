@@ -4,9 +4,12 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'period10.dart';
-import 'totals7.dart';
-import 'rows6.dart';
+import 'period5.dart';
+import 'summary5.dart';
+import 'by_reason.dart';
+import 'by_actor.dart';
+import 'unpaid_expired.dart';
+import 'refunds.dart';
 
 part 'data231.g.dart';
 
@@ -15,36 +18,27 @@ class Data231 {
   const Data231({
     required this.period,
     required this.branchId,
-    required this.groupBy,
-    required this.basis,
-    required this.basisLabel,
-    required this.estimate,
-    required this.hasRecipes,
-    required this.totals,
-    required this.rows,
-    required this.limits,
-    required this.generatedAt,
+    required this.summary,
+    required this.byReason,
+    required this.byActor,
+    required this.unpaidExpired,
+    required this.refunds,
   });
 
   factory Data231.fromJson(Map<String, Object?> json) =>
       _$Data231FromJson(json);
 
-  final Period10 period;
+  final Period5 period;
   @JsonKey(name: 'branch_id')
   final int? branchId;
-  @JsonKey(name: 'group_by')
-  final String groupBy;
-  final String basis;
-  @JsonKey(name: 'basis_label')
-  final String basisLabel;
-  final bool estimate;
-  @JsonKey(name: 'has_recipes')
-  final bool hasRecipes;
-  final Totals7 totals;
-  final List<Rows6> rows;
-  final List<String> limits;
-  @JsonKey(name: 'generated_at')
-  final String generatedAt;
+  final Summary5 summary;
+  @JsonKey(name: 'by_reason')
+  final List<ByReason> byReason;
+  @JsonKey(name: 'by_actor')
+  final List<ByActor> byActor;
+  @JsonKey(name: 'unpaid_expired')
+  final UnpaidExpired unpaidExpired;
+  final Refunds refunds;
 
   Map<String, Object?> toJson() => _$Data231ToJson(this);
 }

@@ -4,63 +4,31 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'staff4.dart';
-import 'holders2.dart';
-import 'recorded_by2.dart';
-import 'corrections3.dart';
+import 'order_types2.dart';
+import 'rows5.dart';
 
 part 'data205.g.dart';
 
 @JsonSerializable()
 class Data205 {
   const Data205({
-    required this.uuid,
-    required this.method,
-    required this.source,
-    required this.amount,
-    required this.originalAmount,
-    required this.mode,
-    required this.staff,
-    required this.holders,
-    required this.businessDate,
-    required this.orderUuid,
-    required this.billUuid,
-    required this.paymentUuid,
-    required this.shiftUuid,
-    required this.recordedBy,
-    required this.closed,
-    required this.corrections,
-    required this.createdAt,
+    required this.branchId,
+    required this.enabled,
+    required this.locked,
+    required this.orderTypes,
+    required this.rows,
   });
 
   factory Data205.fromJson(Map<String, Object?> json) =>
       _$Data205FromJson(json);
 
-  final String uuid;
-  final String method;
-  final String? source;
-  final String amount;
-  @JsonKey(name: 'original_amount')
-  final String originalAmount;
-  final String mode;
-  final Staff4? staff;
-  final List<Holders2> holders;
-  @JsonKey(name: 'business_date')
-  final String businessDate;
-  @JsonKey(name: 'order_uuid')
-  final String? orderUuid;
-  @JsonKey(name: 'bill_uuid')
-  final String? billUuid;
-  @JsonKey(name: 'payment_uuid')
-  final String? paymentUuid;
-  @JsonKey(name: 'shift_uuid')
-  final String? shiftUuid;
-  @JsonKey(name: 'recorded_by')
-  final RecordedBy2? recordedBy;
-  final bool closed;
-  final List<Corrections3> corrections;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  final bool enabled;
+  final bool locked;
+  @JsonKey(name: 'order_types')
+  final List<OrderTypes2> orderTypes;
+  final List<Rows5> rows;
 
   Map<String, Object?> toJson() => _$Data205ToJson(this);
 }

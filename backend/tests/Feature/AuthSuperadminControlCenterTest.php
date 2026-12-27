@@ -57,6 +57,8 @@ class AuthSuperadminControlCenterTest extends TestCase
         ]));
     }
 
+    private const APP_DEVICE = ['type' => 'customer_mobile', 'uuid' => '0190a3b0-0000-7000-8000-00000000aa03', 'name' => 'Pixel 8', 'platform' => 'android'];
+
     private function phoneLogin(array $extra = [])
     {
         $this->travel(61)->seconds();
@@ -112,7 +114,9 @@ class AuthSuperadminControlCenterTest extends TestCase
         $this->superadmin(['phone' => self::PHONE, 'phone_verified_at' => now()]);
         $before = User::count();
 
-        $this->phoneLogin()
+        // Phase 9 (C0-S1): the customer sign-in is the customer app's (the setting on, the install's device)
+        config(['customer_app.enabled' => true]);
+        $this->phoneLogin(['device' => self::APP_DEVICE])
             ->assertForbidden()
             ->assertJsonPath('data.reason', 'platform_account')
             ->assertJsonPath('message', "Bu hisob uchun Telegram yoki telefon orqali kirish yopiq. Boshqaruv markazidan kiring.");
@@ -129,7 +133,12 @@ class AuthSuperadminControlCenterTest extends TestCase
         $customer = User::create(['name' => 'Mijoz', 'role' => UserRole::CUSTOMER]);
         $customer->forceFill(['phone' => self::PHONE, 'phone_verified_at' => now(), 'phone_verified_via' => User::PHONE_VIA_SMS])->save();
 
-        $this->phoneLogin()->assertOk()->assertJsonPath('data.user.id', $customer->id);
+        // Phase 9 (C0-S1): the customer app finds the customer account (never the superadmin row); on a new install it
+        // first asks whether the account is the caller's (H2d), and "mine" signs in to it
+        config(['customer_app.enabled' => true]);
+        $step = $this->phoneLogin(['device' => self::APP_DEVICE])->assertStatus(202)->assertJsonPath('data.reason', 'existing_account');
+        $this->withBearer(null)->postJson('/api/v1/auth/phone/claim', ['claim_token' => $step->json('data.claim_token'), 'answer' => 'mine'])
+            ->assertOk()->assertJsonPath('data.user.id', $customer->id);
 
         app(\App\Services\Auth\StaffPhoneLoginService::class)->vouch($this->owner, self::PHONE);
         $this->phoneLogin(['account' => 'staff', 'device' => ['type' => 'web', 'name' => 'Panel']])

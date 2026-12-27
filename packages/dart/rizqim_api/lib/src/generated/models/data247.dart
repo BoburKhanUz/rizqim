@@ -4,67 +4,44 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'branch15.dart';
-import 'periods.dart';
-import 'sales_attributions.dart';
-import 'component_types.dart';
-import 'guarantee_modes.dart';
-import 'guarantee_per.dart';
-import 'percent_bases.dart';
-import 'event_types.dart';
-import 'roles4.dart';
-import 'staff7.dart';
-import 'rules3.dart';
-
 part 'data247.g.dart';
 
 @JsonSerializable()
 class Data247 {
   const Data247({
-    required this.branch,
-    required this.period,
-    required this.periodLabel,
-    required this.periods,
-    required this.salesAttribution,
-    required this.salesAttributionLabel,
-    required this.salesAttributions,
-    required this.componentTypes,
-    required this.guaranteeModes,
-    required this.guaranteePer,
-    required this.percentBases,
-    required this.eventTypes,
-    required this.roles,
-    required this.staff,
-    required this.rules,
+    required this.id,
+    required this.branchId,
+    required this.diningTableId,
+    required this.diningTableName,
+    required this.hallId,
+    required this.tableKind,
+    required this.dayType,
+    required this.price,
+    required this.validFrom,
+    required this.validTo,
   });
 
   factory Data247.fromJson(Map<String, Object?> json) =>
       _$Data247FromJson(json);
 
-  final Branch15 branch;
-  final String period;
-  @JsonKey(name: 'period_label')
-  final String periodLabel;
-  final List<Periods> periods;
-  @JsonKey(name: 'sales_attribution')
-  final String salesAttribution;
-  @JsonKey(name: 'sales_attribution_label')
-  final String salesAttributionLabel;
-  @JsonKey(name: 'sales_attributions')
-  final List<SalesAttributions> salesAttributions;
-  @JsonKey(name: 'component_types')
-  final List<ComponentTypes> componentTypes;
-  @JsonKey(name: 'guarantee_modes')
-  final List<GuaranteeModes> guaranteeModes;
-  @JsonKey(name: 'guarantee_per')
-  final List<GuaranteePer> guaranteePer;
-  @JsonKey(name: 'percent_bases')
-  final List<PercentBases> percentBases;
-  @JsonKey(name: 'event_types')
-  final List<EventTypes> eventTypes;
-  final List<Roles4> roles;
-  final List<Staff7> staff;
-  final List<Rules3> rules;
+  final int id;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  @JsonKey(name: 'dining_table_id')
+  final int? diningTableId;
+  @JsonKey(name: 'dining_table_name')
+  final String? diningTableName;
+  @JsonKey(name: 'hall_id')
+  final int? hallId;
+  @JsonKey(name: 'table_kind')
+  final String? tableKind;
+  @JsonKey(name: 'day_type')
+  final String dayType;
+  final String price;
+  @JsonKey(name: 'valid_from')
+  final String? validFrom;
+  @JsonKey(name: 'valid_to')
+  final String? validTo;
 
   Map<String, Object?> toJson() => _$Data247ToJson(this);
 }

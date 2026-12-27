@@ -7,35 +7,15 @@ part of 'data284.dart';
 // **************************************************************************
 
 Data284 _$Data284FromJson(Map<String, dynamic> json) => Data284(
-  branchId: (json['branch_id'] as num).toInt(),
-  seesMoney: json['sees_money'] as bool,
-  from: json['from'] as String,
-  to: json['to'] as String,
-  ingredients: (json['ingredients'] as List<dynamic>)
-      .map((e) => Ingredients6.fromJson(e as Map<String, dynamic>))
+  count: Count7.fromJson(json['count'] as Map<String, dynamic>),
+  lines: (json['lines'] as List<dynamic>)
+      .map((e) => Lines26.fromJson(e as Map<String, dynamic>))
       .toList(),
-  dishes: (json['dishes'] as List<dynamic>)
-      .map((e) => Dishes5.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  ingredientsAmount: json['ingredients_amount'] as String?,
-  ingredientsAmountPartial: json['ingredients_amount_partial'] as bool?,
-  dishesAmount: json['dishes_amount'] as String?,
-  dishesAmountPartial: json['dishes_amount_partial'] as bool?,
-  unsoldAmount: json['unsold_amount'] as String?,
-  unsoldAmountPartial: json['unsold_amount_partial'] as bool?,
+  afterCount: AfterCount.fromJson(json['after_count'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data284ToJson(Data284 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'sees_money': instance.seesMoney,
-  'from': instance.from,
-  'to': instance.to,
-  'ingredients': instance.ingredients,
-  'dishes': instance.dishes,
-  'ingredients_amount': instance.ingredientsAmount,
-  'ingredients_amount_partial': instance.ingredientsAmountPartial,
-  'dishes_amount': instance.dishesAmount,
-  'dishes_amount_partial': instance.dishesAmountPartial,
-  'unsold_amount': instance.unsoldAmount,
-  'unsold_amount_partial': instance.unsoldAmountPartial,
+  'count': instance.count,
+  'lines': instance.lines,
+  'after_count': instance.afterCount,
 };

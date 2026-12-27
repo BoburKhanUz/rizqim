@@ -1,0 +1,31 @@
+{
+  "success": true,
+  "message": "",
+  "data": {
+    "user": {
+      "id": 1000,
+      "uuid": "0190a3b0-0000-7000-8000-0000000000a0",
+      "store_id": null,
+      "name": "Aziz",
+      "email": null,
+      "telegram_id": null,
+      "telegram_username": null,
+      "telegram_photo_url": null,
+      "phone": "+998907654321",
+      "role": "customer",
+      "email_verified_at": null,
+      "created_at": "2026-03-04T08:30:00.000000Z",
+      "updated_at": "2027-01-15T10:00:00.000000Z",
+      "deleted_at": null,
+      "address": null,
+      "phone_verified_at": "2027-01-15T10:00:00.000000Z",
+      "branch_id": null,
+      "referred_by": null,
+      "balance": "15000.00",
+      "pin_set_at": null,
+      "staff_code": null,
+      "courier_type": "own",
+      "two_factor_setup_allowed_until": null
+    }
+  }
+}

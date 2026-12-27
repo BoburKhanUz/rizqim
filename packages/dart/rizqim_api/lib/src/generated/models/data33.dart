@@ -4,30 +4,33 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data32.dart';
-
 part 'data33.g.dart';
 
 @JsonSerializable()
 class Data33 {
   const Data33({
-    required this.data,
-    required this.currentPage,
-    required this.lastPage,
-    required this.perPage,
-    required this.total,
+    required this.role,
+    required this.storeId,
+    required this.branchId,
+    required this.branchScoped,
+    required this.permissions,
+    required this.deviceUuid,
+    required this.timezone,
   });
 
   factory Data33.fromJson(Map<String, Object?> json) => _$Data33FromJson(json);
 
-  final List<Data32> data;
-  @JsonKey(name: 'current_page')
-  final int currentPage;
-  @JsonKey(name: 'last_page')
-  final int lastPage;
-  @JsonKey(name: 'per_page')
-  final int perPage;
-  final int total;
+  final String role;
+  @JsonKey(name: 'store_id')
+  final int? storeId;
+  @JsonKey(name: 'branch_id')
+  final int? branchId;
+  @JsonKey(name: 'branch_scoped')
+  final bool branchScoped;
+  final List<String> permissions;
+  @JsonKey(name: 'device_uuid')
+  final String? deviceUuid;
+  final String? timezone;
 
   Map<String, Object?> toJson() => _$Data33ToJson(this);
 }

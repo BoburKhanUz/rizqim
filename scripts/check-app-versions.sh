@@ -3,6 +3,7 @@
 # (`0.1.0+1` -> version 0.1.0, build 1). The version goes to the server in X-Rizqim-App-Version, so a drift would
 # make the update notice wrong. Run from anywhere; exits 1 on any mismatch.
 # K0-A: the courier app (courier/) is checked the same way; its forced-update gate reads the same header.
+# PHASE8 P: the partner app (partner/mobile) too.
 #
 # RIZQIM_APPS_ROOT: check another tree instead of this repository (scripts/check-app-versions_test.sh).
 set -euo pipefail
@@ -17,6 +18,7 @@ apps=(
   kds:pos/apps/kds
   customer_display:pos/apps/customer_display
   courier:courier
+  partner:partner/mobile
 )
 
 for entry in "${apps[@]}"; do

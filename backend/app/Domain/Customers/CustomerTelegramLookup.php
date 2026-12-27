@@ -2,6 +2,7 @@
 
 namespace App\Domain\Customers;
 
+use App\Domain\CustomerApp\CustomerAppServiceProvider;
 use App\Domain\Pos\Booking\UzPhone;
 use App\Enums\NotificationChannel;
 use App\Enums\NotificationType;
@@ -54,7 +55,15 @@ class CustomerTelegramLookup
             ->whereNotNull('telegram_id')
             ->when($skipBlocked && !$strict, fn ($query) => $query->whereNull('blocked_at'))
             ->orderByRaw('store_id IS NULL')
-            ->orderByRaw('phone_verified_at IS NULL')
+            // Phase 9 (C0-S1): a phone proved by a Telegram contact ranks as an unproved one here (as before that
+            // proof existed): the contact proves a row to the customer app, it does not say who should get the
+            // messages about the number. With the customer app on, the newest SMS proof wins among the proved rows
+            // (a proof from before phone_verified_via was kept names no way: it is not the contact's, and a plain `=`
+            // would make the whole key null and put that row last)
+            ->orderByRaw("(phone_verified_at IS NULL OR phone_verified_via IS NOT DISTINCT FROM 'telegram')")
+            ->when(CustomerAppServiceProvider::enabled(), fn ($query) => $query->orderByRaw(
+                "CASE WHEN phone_verified_via IS NOT DISTINCT FROM 'telegram' THEN NULL ELSE phone_verified_at END DESC NULLS LAST"
+            ))
             ->orderByDesc('id')
             ->get();
 

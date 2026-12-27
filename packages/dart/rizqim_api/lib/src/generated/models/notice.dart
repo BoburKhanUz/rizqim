@@ -4,29 +4,25 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'invoice.dart';
-
 part 'notice.g.dart';
 
 @JsonSerializable()
 class Notice {
   const Notice({
-    required this.level,
-    required this.message,
-    required this.daysOverdue,
-    required this.lockAt,
-    required this.invoice,
+    required this.id,
+    required this.deviceName,
+    required this.platform,
+    required this.signedInAt,
   });
 
   factory Notice.fromJson(Map<String, Object?> json) => _$NoticeFromJson(json);
 
-  final String level;
-  final String message;
-  @JsonKey(name: 'days_overdue')
-  final int daysOverdue;
-  @JsonKey(name: 'lock_at')
-  final String? lockAt;
-  final Invoice? invoice;
+  final String id;
+  @JsonKey(name: 'device_name')
+  final String? deviceName;
+  final String? platform;
+  @JsonKey(name: 'signed_in_at')
+  final String signedInAt;
 
   Map<String, Object?> toJson() => _$NoticeToJson(this);
 }

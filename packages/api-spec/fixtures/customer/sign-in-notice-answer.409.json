@@ -1,0 +1,7 @@
+{
+  "success": false,
+  "message": "Bu xabarga javob berilgan.",
+  "data": {
+    "reason": "already_answered"
+  }
+}

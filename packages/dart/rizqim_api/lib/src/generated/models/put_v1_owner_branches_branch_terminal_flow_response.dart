@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data57.dart';
+import 'data68.dart';
 
 part 'put_v1_owner_branches_branch_terminal_flow_response.g.dart';
 
@@ -22,7 +22,7 @@ class PutV1OwnerBranchesBranchTerminalFlowResponse {
 
   final bool success;
   final String message;
-  final Data57 data;
+  final Data68 data;
 
   Map<String, Object?> toJson() =>
       _$PutV1OwnerBranchesBranchTerminalFlowResponseToJson(this);

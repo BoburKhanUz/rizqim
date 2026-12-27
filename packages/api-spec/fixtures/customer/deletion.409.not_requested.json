@@ -1,0 +1,7 @@
+{
+  "success": false,
+  "message": "Hisobni o'chirish so'ralmagan.",
+  "data": {
+    "reason": "not_requested"
+  }
+}

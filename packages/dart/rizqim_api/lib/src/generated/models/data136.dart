@@ -4,19 +4,33 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'tax_regime.dart';
+import 'fiscal_settings.dart';
+import 'tax_regimes.dart';
+
 part 'data136.g.dart';
 
 @JsonSerializable()
 class Data136 {
-  const Data136({required this.branchId, required this.ingredientId});
+  const Data136({
+    required this.tin,
+    required this.taxRegime,
+    required this.fiscalSettings,
+    required this.drivers,
+    required this.taxRegimes,
+  });
 
   factory Data136.fromJson(Map<String, Object?> json) =>
       _$Data136FromJson(json);
 
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  @JsonKey(name: 'ingredient_id')
-  final int ingredientId;
+  final String? tin;
+  @JsonKey(name: 'tax_regime')
+  final TaxRegime? taxRegime;
+  @JsonKey(name: 'fiscal_settings')
+  final FiscalSettings fiscalSettings;
+  final List<String> drivers;
+  @JsonKey(name: 'tax_regimes')
+  final List<TaxRegimes> taxRegimes;
 
   Map<String, Object?> toJson() => _$Data136ToJson(this);
 }

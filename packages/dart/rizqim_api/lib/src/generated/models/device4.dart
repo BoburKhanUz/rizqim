@@ -4,14 +4,14 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'type2.dart';
+import 'type.dart';
 
 part 'device4.g.dart';
 
 @JsonSerializable()
 class Device4 {
   const Device4({
-    this.type,
+    required this.type,
     this.uuid,
     this.name,
     this.platform,
@@ -22,7 +22,7 @@ class Device4 {
   factory Device4.fromJson(Map<String, Object?> json) =>
       _$Device4FromJson(json);
 
-  final Type2? type;
+  final Type type;
   final String? uuid;
   final String? name;
   final String? platform;

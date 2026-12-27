@@ -14,7 +14,7 @@ class Device22 {
       _$Device22FromJson(json);
 
   final String uuid;
-  final String? name;
+  final String name;
 
   Map<String, Object?> toJson() => _$Device22ToJson(this);
 }

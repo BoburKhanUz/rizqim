@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data244.dart';
+import 'data255.dart';
 
 part 'post_v1_owner_settings_upload_response.g.dart';
 
@@ -22,7 +22,7 @@ class PostV1OwnerSettingsUploadResponse {
 
   final bool success;
   final String message;
-  final Data244 data;
+  final Data255 data;
 
   Map<String, Object?> toJson() =>
       _$PostV1OwnerSettingsUploadResponseToJson(this);

@@ -7,19 +7,31 @@ part of 'data218.dart';
 // **************************************************************************
 
 Data218 _$Data218FromJson(Map<String, dynamic> json) => Data218(
-  productId: (json['product_id'] as num).toInt(),
-  quickMultipliers: (json['quick_multipliers'] as List<dynamic>?)
-      ?.map((e) => (e as num).toInt())
-      .toList(),
-  waitMinutes: (json['wait_minutes'] as num?)?.toInt(),
-  weightMode: json['weight_mode'] == null
-      ? null
-      : WeightBasis.fromJson(json['weight_mode'] as String),
+  from: json['from'] as String,
+  to: json['to'] as String,
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  sold: Sold.fromJson(json['sold'] as Map<String, dynamic>),
+  redeemed: Redeemed.fromJson(json['redeemed'] as Map<String, dynamic>),
+  refunded: Refunded.fromJson(json['refunded'] as Map<String, dynamic>),
+  netChange: json['net_change'] as String,
+  outstanding: Outstanding.fromJson(
+    json['outstanding'] as Map<String, dynamic>,
+  ),
+  blocked: Blocked2.fromJson(json['blocked'] as Map<String, dynamic>),
+  expired: Expired.fromJson(json['expired'] as Map<String, dynamic>),
+  asOf: json['as_of'] as String,
 );
 
 Map<String, dynamic> _$Data218ToJson(Data218 instance) => <String, dynamic>{
-  'product_id': instance.productId,
-  'quick_multipliers': instance.quickMultipliers,
-  'wait_minutes': instance.waitMinutes,
-  'weight_mode': instance.weightMode,
+  'from': instance.from,
+  'to': instance.to,
+  'branch_id': instance.branchId,
+  'sold': instance.sold,
+  'redeemed': instance.redeemed,
+  'refunded': instance.refunded,
+  'net_change': instance.netChange,
+  'outstanding': instance.outstanding,
+  'blocked': instance.blocked,
+  'expired': instance.expired,
+  'as_of': instance.asOf,
 };

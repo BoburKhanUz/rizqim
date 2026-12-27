@@ -4,44 +4,55 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'card_mode.dart';
-import 'checklist.dart';
+import 'plan.dart';
+import 'current_period.dart';
+import 'devices.dart';
+import 'notice2.dart';
 
 part 'data57.g.dart';
 
 @JsonSerializable()
 class Data57 {
   const Data57({
-    required this.branchId,
-    required this.cardMode,
-    required this.cardModeLabel,
-    required this.checklist,
-    required this.checklistComplete,
-    required this.differenceThreshold,
-    required this.askBankTotal,
-    required this.sharedTerminal,
-    required this.updatedAt,
+    required this.plan,
+    required this.legacy,
+    required this.period,
+    required this.status,
+    required this.trialEndsAt,
+    required this.currentPeriod,
+    required this.termEndsAt,
+    required this.lockedSince,
+    required this.lockAt,
+    required this.settingsLocked,
+    required this.features,
+    required this.requiredPlans,
+    required this.devices,
+    required this.notice,
   });
 
   factory Data57.fromJson(Map<String, Object?> json) => _$Data57FromJson(json);
 
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  @JsonKey(name: 'card_mode')
-  final CardMode? cardMode;
-  @JsonKey(name: 'card_mode_label')
-  final String? cardModeLabel;
-  final List<Checklist> checklist;
-  @JsonKey(name: 'checklist_complete')
-  final bool checklistComplete;
-  @JsonKey(name: 'difference_threshold')
-  final String differenceThreshold;
-  @JsonKey(name: 'ask_bank_total')
-  final bool askBankTotal;
-  @JsonKey(name: 'shared_terminal')
-  final bool sharedTerminal;
-  @JsonKey(name: 'updated_at')
-  final String? updatedAt;
+  final Plan? plan;
+  final bool legacy;
+  final String? period;
+  final String status;
+  @JsonKey(name: 'trial_ends_at')
+  final String? trialEndsAt;
+  @JsonKey(name: 'current_period')
+  final CurrentPeriod? currentPeriod;
+  @JsonKey(name: 'term_ends_at')
+  final String? termEndsAt;
+  @JsonKey(name: 'locked_since')
+  final String? lockedSince;
+  @JsonKey(name: 'lock_at')
+  final String? lockAt;
+  @JsonKey(name: 'settings_locked')
+  final bool settingsLocked;
+  final Map<String, bool> features;
+  @JsonKey(name: 'required_plans')
+  final Map<String, String?> requiredPlans;
+  final Devices devices;
+  final Notice2? notice;
 
   Map<String, Object?> toJson() => _$Data57ToJson(this);
 }

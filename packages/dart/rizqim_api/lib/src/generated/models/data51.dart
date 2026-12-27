@@ -4,54 +4,36 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'batches2.dart';
+import 'days.dart';
+import 'write_offs2.dart';
+
 part 'data51.g.dart';
 
 @JsonSerializable()
 class Data51 {
   const Data51({
-    required this.id,
     required this.branchId,
-    required this.name,
-    required this.basis,
-    required this.basisLabel,
-    required this.categoryId,
-    required this.productId,
-    required this.quantity,
-    required this.unitPrice,
-    required this.mxik,
-    required this.packageCode,
-    required this.unit,
-    required this.orderTypes,
-    required this.isActive,
-    required this.sortOrder,
+    required this.from,
+    required this.to,
+    required this.batches,
+    required this.days,
+    required this.writeOffs,
+    required this.inSets,
   });
 
   factory Data51.fromJson(Map<String, Object?> json) => _$Data51FromJson(json);
 
-  final int id;
   @JsonKey(name: 'branch_id')
   final int branchId;
-  final String name;
-  final String basis;
-  @JsonKey(name: 'basis_label')
-  final String basisLabel;
-  @JsonKey(name: 'category_id')
-  final int? categoryId;
-  @JsonKey(name: 'product_id')
-  final int? productId;
-  final int quantity;
-  @JsonKey(name: 'unit_price')
-  final String unitPrice;
-  final String? mxik;
-  @JsonKey(name: 'package_code')
-  final String? packageCode;
-  final String unit;
-  @JsonKey(name: 'order_types')
-  final List<String> orderTypes;
-  @JsonKey(name: 'is_active')
-  final bool isActive;
-  @JsonKey(name: 'sort_order')
-  final int sortOrder;
+  final String from;
+  final String to;
+  final List<Batches2> batches;
+  final List<Days> days;
+  @JsonKey(name: 'write_offs')
+  final List<WriteOffs2> writeOffs;
+  @JsonKey(name: 'in_sets')
+  final List<dynamic> inSets;
 
   Map<String, Object?> toJson() => _$Data51ToJson(this);
 }

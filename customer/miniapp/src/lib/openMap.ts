@@ -1,12 +1,8 @@
-import { tg } from './telegram';
+import { platform } from '../platform';
 
-// Opens a link outside the Mini App: through Telegram (openLink) when it is there, else a new tab.
+// Opens a link outside the app: through Telegram (openLink) when it is there, else a new tab (src/platform).
 export function openExternalLink(url: string): void {
-  if (typeof tg.openLink === 'function') {
-    tg.openLink(url);
-    return;
-  }
-  window.open(url, '_blank', 'noopener');
+  platform.openExternal(url);
 }
 
 const isCoordinate = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);

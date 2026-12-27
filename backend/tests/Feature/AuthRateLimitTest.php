@@ -94,6 +94,82 @@ class AuthRateLimitTest extends TestCase
         $this->assertThrottledAfter(self::LOGINS_PER_IP, $spoofing);
     }
 
+    private function refresh(string $token, string $ip)
+    {
+        return $this->withServerVariables(['REMOTE_ADDR' => $ip])->postJson('/api/v1/auth/refresh', ['refresh_token' => $token, 'device_uuid' => '9b2f7a4e-1d3c-4b5a-8e6f-0a1b2c3d4e5f']);
+    }
+
+    /** Phase 9: the phones of one mobile operator share an address; the session is what is limited */
+    public function test_refresh_is_limited_per_token_without_blocking_others_on_a_shared_ip(): void
+    {
+        for ($phone = 0; $phone < 40; $phone++) {
+            $this->refresh("rt_phone_{$phone}", '203.0.113.40')->assertUnauthorized();
+        }
+
+        $this->assertThrottledAfter(10, fn () => $this->refresh('rt_hammered', '203.0.113.40'));
+        // ... from whatever address, and nobody else is held back by it
+        $this->refresh('rt_hammered', '203.0.113.41')->assertStatus(429);
+        $this->refresh('rt_phone_1', '203.0.113.40')->assertUnauthorized();
+        // A token that is no string is counted by the address, and breaks nothing
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.40'])->postJson('/api/v1/auth/refresh', ['refresh_token' => ['x']])->assertStatus(422);
+    }
+
+    /** Signing out with the refresh token (no user yet) is the same case */
+    public function test_signing_out_by_refresh_token_is_limited_per_token_on_a_shared_ip(): void
+    {
+        $logout = fn (string $token) => $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.42'])->postJson('/api/v1/auth/logout', ['refresh_token' => $token]);
+        for ($phone = 0; $phone < 40; $phone++) {
+            $logout("rt_phone_{$phone}")->assertOk();
+        }
+
+        $this->assertThrottledAfter(10, fn () => $logout('rt_hammered'));
+        $logout('rt_phone_1')->assertOk();
+    }
+
+    private function checkCode(string $phone, string $ip, array $body = [])
+    {
+        return $this->withServerVariables(['REMOTE_ADDR' => $ip])->postJson('/api/v1/auth/phone/verify', $body + ['phone' => $phone, 'code' => '000000',
+            'device' => ['type' => 'customer_mobile', 'uuid' => '9b2f7a4e-1d3c-4b5a-8e6f-0a1b2c3d4e5f']]);
+    }
+
+    public function test_the_customer_apps_code_check_is_limited_per_phone_and_60_an_address(): void
+    {
+        config(['customer_app.enabled' => true]);
+        $phone = fn (int $n) => sprintf('+99890555%04d', $n);
+
+        $this->assertThrottledAfter(10, fn () => $this->checkCode($phone(0), '203.0.113.43'));
+        // One phone is ten a minute whatever address asks, and its neighbours behind the address go on
+        $this->checkCode($phone(0), '203.0.113.44')->assertStatus(429);
+        // (the ten above are counted by the address too, and so is the one that was refused)
+        for ($n = 1; $n <= 49; $n++) {
+            $this->checkCode($phone($n), '203.0.113.43')->assertStatus(422);
+        }
+        $this->checkCode($phone(50), '203.0.113.43')->assertStatus(429);
+        $this->checkCode($phone(50), '203.0.113.45')->assertStatus(422);
+    }
+
+    public function test_the_choice_between_accounts_is_limited_per_token_in_the_app(): void
+    {
+        config(['customer_app.enabled' => true]);
+        $choose = fn (string $token) => $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.46'])->postJson('/api/v1/auth/phone/select-account', ['selection_token' => $token, 'ref' => 'x']);
+        for ($phone = 0; $phone < 20; $phone++) {
+            $choose("sel_{$phone}")->assertStatus(422);
+        }
+        $this->assertThrottledAfter(10, fn () => $choose('sel_hammered'));
+    }
+
+    /** Staff sign-in is as it was: ten codes a minute an address, whatever the phones */
+    public function test_the_staff_code_check_stays_ten_a_minute_an_address(): void
+    {
+        config(['customer_app.enabled' => true]);
+        $n = 0;
+        $this->assertThrottledAfter(10, function () use (&$n) {
+            return $this->checkCode(sprintf('+99890666%04d', $n++), '203.0.113.47', ['account' => 'staff', 'device' => ['type' => 'courier', 'uuid' => '9b2f7a4e-1d3c-4b5a-8e6f-0a1b2c3d4e5f']]);
+        });
+        // A customer device named in a staff sign-in opens no wider door
+        $this->checkCode('+998906669999', '203.0.113.47', ['account' => 'staff'])->assertStatus(429);
+    }
+
     public function test_order_creation_is_throttled_per_user(): void
     {
         $this->assertThrottledAfter(10, fn () => $this->actingAs($this->customer, 'sanctum')->postJson('/api/v1/orders', []));

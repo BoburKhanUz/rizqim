@@ -34,7 +34,7 @@ async function newPage(width, mock = {}) {
 
 // 1. both pages, both widths
 for (const width of [375, 1440]) {
-  for (const path of ['/', '/hamkor', '/maxfiylik', '/shartlar', '/no-such-page']) {
+  for (const path of ['/', '/hamkor', '/maxfiylik', '/shartlar', '/hisobni-ochirish', '/no-such-page']) {
     const { ctx, page, problems } = await newPage(width);
     const resp = await page.goto(base + path);
     assert.equal(resp.status(), path === '/no-such-page' ? 404 : 200, path);

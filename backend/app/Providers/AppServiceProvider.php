@@ -91,7 +91,27 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
-        RateLimiter::for('otp-verify', fn (Request $request) => Limit::perMinute(10)->by($byUser($request)));
+        // 10 a minute a user; without a session 10 an address. Phase 9: except the customer app's own sign-in, where
+        // many phones share a mobile operator's address (CGNAT): 10 a minute a phone (or a selection token) whatever
+        // address asks, and 60 an address. Guessing is held by the code itself (5 tries a code, 30 a day a phone)
+        RateLimiter::for('otp-verify', function (Request $request) use ($byUser) {
+            $app = !$request->user() && \App\Domain\CustomerApp\CustomerAppServiceProvider::enabled() && match ($request->path()) {
+                'api/v1/auth/phone/verify' => $request->input('account') !== 'staff',
+                'api/v1/auth/phone/select-account' => $request->has('ref'),
+                default => false,
+            };
+            if (!$app) {
+                return Limit::perMinute(10)->by($byUser($request));
+            }
+
+            $limits = [Limit::perMinute(60)->by('app-address:' . \App\Domain\ClientErrors\ClientErrorLimits::ipKey((string) $request->ip()))];
+            $subject = $request->input($request->has('ref') ? 'selection_token' : 'phone');
+            if (is_string($subject) && $subject !== '') {
+                $limits[] = Limit::perMinute(10)->by('app-subject:' . hash_hmac('sha256', $subject, (string) config('app.key')));
+            }
+
+            return $limits;
+        });
 
         RateLimiter::for('orders', fn (Request $request) => Limit::perMinute(10)->by($byUser($request)));
 

@@ -558,6 +558,8 @@ trait TenancyWorld
         $second = fn (array $w, string $p) => ['banquet_event_id' => $w['banquet2']->id];
 
         return [
+            // Phase 9: a marker needs a key or a bound account (CHECK erased_account_markers_key_check)
+            'erased_account_markers' => fn (array $w, string $p) => ['phone_hmac' => hash('sha256', $p . 'marker')],
             'banquet_cancellations' => $second,
             'banquet_settlements' => $second,
             // Wave A1: a recipe version names exactly ONE target (CHECK recipes_one_target_check): this side's dish

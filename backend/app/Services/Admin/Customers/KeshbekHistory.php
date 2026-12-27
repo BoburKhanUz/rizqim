@@ -75,10 +75,12 @@ class KeshbekHistory
         // Owner decision A: balances moved to this account (an invite row merged into it); the friends that moved with
         // one had earned their earlier bonuses for that row, so those are inside the transfer, not shown again below
         $transfers = \App\Models\KeshbekTransfer::query()->where('to_user_id', $user->id)
-            ->orderByDesc('created_at')->orderByDesc('id')->limit($limit)->get(['amount', 'moved_friend_ids', 'created_at']);
+            ->orderByDesc('created_at')->orderByDesc('id')->limit($limit)->get(['amount', 'moved_friend_ids', 'created_at', 'reason']);
         $movedBefore = [];
         foreach ($transfers as $transfer) {
-            $entries[] = $this->entry('transfer', "Taklif hisobidan ko'chirildi", Money::of((string) $transfer->amount), null, $transfer->created_at);
+            // Phase 9 (C0-S3): a debt an erased account left, carried to the account that came back by its phone or Telegram id
+            $label = $transfer->reason === 'debt_carried' ? "O'chirilgan hisobdagi qarz ko'chirildi" : "Taklif hisobidan ko'chirildi";
+            $entries[] = $this->entry('transfer', $label, Money::of((string) $transfer->amount), null, $transfer->created_at);
             foreach ((array) $transfer->moved_friend_ids as $friendId) {
                 $at = $transfer->created_at;
                 if ($at !== null && (!isset($movedBefore[(int) $friendId]) || $at->greaterThan($movedBefore[(int) $friendId]))) {

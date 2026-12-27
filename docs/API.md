@@ -65,6 +65,10 @@ Muhim qoidalar:
   Mini App: manzil tanlangan va unga xizmat qiladigan do'kon yo'q bo'lsa "Bu manzilga hozircha yetkazib beradigan
   oshxona yo'q" va "Manzilni o'zgartirish"; manzil yo'q va ro'yxat bo'sh bo'lsa "Hozircha oshxonalar yo'q".
 - **Chiqish:** `POST /auth/logout` (joriy sessiya), `POST /auth/logout-all` (hamma qurilmalar).
+- **Mijozning telefon orqali kirishi mijoz ilovasi bilan birga yopiladi.** `CUSTOMER_APP_ENABLED=false` (standart)
+  bo'lsa `POST /auth/phone/verify` ning mijoz tarmog'i (`account=staff` siz) yopiq: `customer_mobile` qurilmasi bilan 403
+  `customer_app_off`, qurilmasiz 422 `device_required`; hech bir mijoz telefon orqali kirmaydi. Mini App (Telegram),
+  `account=staff` va kassa PIN kodi o'zgarmaydi.
 - **Xodimlar (P1-36):** `POST /auth/phone/verify` da `account=staff` faqat tasdiqlangan login telefoni bor xodim
   hisoblarini topadi; bir odam bir nechta do'konda bo'lsa `POST /auth/phone/select-account` bilan tanlaydi.
   Batafsil: [AUTH.md](AUTH.md).
@@ -144,6 +148,8 @@ ga aylantiradi; boshqa klientlar (Dart) ham shunday qilishi kerak.
 | `refresh_reused` | 401 | `/auth/refresh` | sarflangan refresh token qayta keldi, hamma sessiyalar bekor — qaytadan kirish |
 | `refresh_invalid` | 401 | `/auth/refresh` | token noma'lum, chiqishda bekor qilingan yoki boshqa qurilma uuid'i bilan keldi (oxirgi holatda butun oila ham bekor) |
 | `refresh_expired` | 401 | `/auth/refresh` | muddati tugagan |
+| `code_invalid`, `code_expired` | 422 | `/auth/phone/verify` (faqat mijoz ilovasi) | kod mos emas; kod endi yaramaydi (5 daqiqa o'tgan yoki urinishlari tugagan) — yangi kod so'rash kerak. `account: staff` da sabab yo'q |
+| `new_account_limit` | 429 | `/auth/phone/approval/decline`, `/auth/phone/claim` | bu raqamda yaqinda ko'p yangi hisob ochilgan; necha kundan keyin — `data.retry_after_days` (butun son) va `Retry-After` (soniya) |
 | `pairing_invalid` | 422 | `/devices/pair` | kod noto'g'ri, ishlatilgan yoki eskirgan (hammasiga bir xil javob) |
 | `pairing_limit` | 429 | `/owner/devices/pairing-codes` | bir vaqtdagi faol kodlar chegarasi (do'konda 5 ta) |
 | `pin_invalid` | 422 | `staff-session` | xodim yoki PIN noto'g'ri (kim borligi oshkor qilinmaydi) |
@@ -266,8 +272,9 @@ Umumiy: kirgan foydalanuvchiga daqiqasiga 300 ta (`api`). Oshsa 429 va `Retry-Af
 |---|---|
 | `POST /auth/telegram` | IP bo'yicha 300/daq, Telegram foydalanuvchi + IP bo'yicha 10/daq |
 | SMS kod yuborish | raqam va foydalanuvchi bo'yicha 1/daq va 5/soat |
-| SMS kodni tekshirish | 10/daq; bitta raqamga sutkasiga 30 urinish |
-| `POST /auth/refresh` | IP bo'yicha 30/daq |
+| SMS kodni tekshirish | 10/daq (foydalanuvchi, tokensiz — IP bo'yicha); mijoz ilovasi bilan kirishda (`/auth/phone/verify`, `ref` li `select-account`) raqam yoki tanlash tokeni bo'yicha 10/daq, IP bo'yicha 60/daq; bitta raqamga sutkasiga 30 urinish |
+| `POST /auth/refresh`; access tokensiz `POST /auth/logout` | refresh token bo'yicha 10/daq, IP bo'yicha 600/daq (operator NAT ortida ko'p telefon; IPv6 — /64) |
+| `GET /app/config` | IP bo'yicha 600/daq |
 | `POST /devices/pair` | IP bo'yicha 10/daq, tarmoq (/24, /64) bo'yicha 30/daq |
 | Ulash kodi yaratish | 5/daq, 30/soat |
 | Terminal endpointlari | terminal bo'yicha 120/daq |
@@ -4842,6 +4849,12 @@ chegaralar, `MonthlyRevenueReport::monthBounds`) — `App\Services\Finance\Repor
   `backfilled_without_debit_record: true`, `debited_at` (buyurtma berilgan vaqt). Bunday to'lov `spent` da
   `debited_at` bo'yicha (o'qib bo'lmasa — `created_at`, `invalid_payload_values` da sanaladi), `returned` da
   `refunded_at` bo'yicha sanaladi: yechish ham, qaytarish ham yozilgan bo'ladi;
+- `erased` (9-bosqich, hisobni o'chirish) — o'chirilgan hisoblar bilan balanslardan chiqib ketgan va qarshi tomoni
+  yo'q summa: kuygan keshbek, undan hisobdan chiqarilgan qarzlar ayirilgan (`keshbek_transfers`, `reason`: `forfeit`
+  va `debt_written_off`, `created_at` bo'yicha; `count` — yozuvlar soni; qarzlar ko'p bo'lsa manfiy). Bu harakat:
+  `movement` = `issued` − `clawed_back` + `legacy_store_paid` − `spent` + `returned` − `erased`. Kunlik qatorda
+  (`/reports/keshbek/daily`) ham `erased` bor va `unexplained` uni hisobga oladi; Excel'da o'z qatori va ustuni.
+  Boshqaruv markazi sahifasida qator: «Hisob o'chirilganda kuygan (qarzlar hisobdan chiqarilgani ayirilgan)»;
 - `transferred` — egasining A qarori: bir `users` qatoridan boshqasiga o'tkazilgan balans (`keshbek_transfers`,
   `created_at` bo'yicha; qarz manfiy): qabul qilinmagan taklif qatori uni qabul qilgan hisobga birlashtirilganda
   (`User::mergeInviteInto`). Bir qatordan chiqib boshqasiga kiradi — platforma bo'yicha 0, shuning uchun `movement` ga
@@ -7203,3 +7216,42 @@ til: standart `uz,ru`; `NominatimGeocoder`). Bu nom ro'yxat qatoriga quyidagi qo
 `admin.stores.view`. Ochiq so'rovlar viloyat va tuman bo'yicha, kattasi birinchi (200 qatorgacha):
 `{total, last_30_days, rows: [{region, district, open, last_30_days}]}`. Nomi yo'q nuqtalar `null` ostida sanaladi.
 Faqat sonlar: mijoz ham, nuqta ham javobda yo'q. Sahifa: Ovqatxonalar → Talab (`platform/admin`, `/stores/demand`).
+
+## Hisobni o'chirish (9-bosqich, C0-S3 / C0-I1)
+
+Mijozning o'z hisobi (Mini App ham, mijoz ilovasi ham; `auth:sanctum`). Yo'llar `customer_app.enabled` ga bog'liq
+emas; **so'rash** o'z kalitida: `ACCOUNT_DELETION_ENABLED` (standart `false`). Kod: `app/Domain/Account/Deletion`,
+javob namunalari: `packages/api-spec/fixtures/customer/deletion.*.json`, `write.*.json`.
+
+| Yo'l | Javob | Rad etish |
+|---|---|---|
+| `GET /me/deletion` | `{state: "none"}`; `{state: "pending", execute_after, keshbek_at_stake}`; `{state: "held", held_reason, keshbek_at_stake}` | 401 |
+| `POST /me/deletion/code` | 200 (tasdiqlangan raqamga SMS kod; so'rov allaqachon kutayotgan bo'lsa ham 200, SMS ketmaydi) | 403 `account_deletion_off`; 409 `active_orders`, `staff_account`; 422 `phone_not_verified`; 503 `sms_failed` |
+| `POST /me/deletion` `{code?, forfeit_keshbek?}` | `{state: "pending", execute_after}` (takror so'rov ham shu, kodsiz va buyurtmasi bo'lsa ham; to'xtab turgan bo'lsa `held` shakli) | 403 `account_deletion_off`, `reauth_required` (raqamsiz hisob: 5 daqiqadan yangi kirish kerak); 409 `active_orders`, `staff_account`; 422 `code_invalid`, `keshbek_confirmation_required` (+`keshbek_at_stake`) |
+| `POST /me/deletion/cancel` | `{state: "none"}` | 409 `not_requested` |
+
+- **Kalit o'chiq** (`account_deletion.enabled = false`): faqat `POST /me/deletion` va `POST /me/deletion/code` 403
+  `account_deletion_off` qaytaradi (SMS ketmaydi, hech narsa yozilmaydi; qo'llab-quvvatlash buyrug'i
+  `account-deletion:request` ishlayveradi). `GET /me/deletion` va `…/cancel` har doim
+  ishlaydi (so'rov yo'q bo'lsa `none` / 409 `not_requested`), kunlik ish va yozishni rad etish ham kalitga qaramaydi:
+  kalit o'chirilsa ham kutayotgan hisob o'z holatini ko'radi va bekor qila oladi. Lekin `customer_app.enabled`
+  o'chirilsa Telegram'siz hisob kira olmaydi, demak bekor ham qila olmaydi (OPERATIONS.md, 47.6).
+- **`held`**: muddat o'tgan, lekin o'chirish to'xtab turibdi. `execute_after` yo'q (o'tib ketgan sana ko'rsatilmaydi),
+  `held_reason` umumiy sababni aytadi: `refund_due` (mijozga qaytarilishi kerak pul bor), `open_order` (tugamagan
+  buyurtma), `open_complaint` (yopilmagan shikoyat), `new_date_pending` (to'siq qolmadi: yangi kun tungi ishda
+  belgilanadi, 2 kun keyinga, Telegram'da xabar bilan; shundan keyin yana `pending`). Buyurtma raqami yoki shikoyat
+  matni aytilmaydi. Muddat kuni tungi ishgacha (04:10) holat hali `pending` va sana bir necha soat o'tgan bo'lishi
+  mumkin.
+- **Kirish javoblarida `deletion`**: mijoz ilovasining kirish javobi (`POST /auth/phone/verify`, `…/select-account`,
+  `…/approval`, `…/claim`, `POST /me/phone-change/finish`) har doim `deletion: null | {state, execute_after |
+  held_reason}` beradi. Mavjud mijozlar (Mini App: `POST /auth/telegram`, `GET /user`) javobida kalit **faqat so'rov
+  kutayotgan hisobda** keladi; boshqa hech bir javob shakli o'zgarmagan (`SignInAnswersUnchangedTest`, d06c3a17 dagi
+  javoblar yozuvi bilan solishtiradi).
+- **Kutish paytida yozish rad etiladi**: 409 `deletion_pending` + `execute_after` (to'xtab turgan bo'lsa
+  `held_reason`, sanasiz): `POST /orders`, `POST|PUT|DELETE /addresses`, `POST /user/profile`, `POST /promo/validate`,
+  `POST /phone/send-code`, `POST /phone/verify-code`, `POST /me/phone-change*`. O'qish va faol buyurtmani kuzatish
+  ishlaydi.
+- O'chirilgan hisobning tokeni hech narsani ochmaydi: 401 (token tekshiruvi, `AccessServiceProvider`).
+- Foydalanuvchi JSON'ida `deletion_requested_at` va `erased_at` ustunlari ko'rinmaydi (`User::$hidden`).
+- Diqqat ro'yxati (`GET /admin/attention`): `account_deletion_held` — pul qaytarilmagani uchun 30 kundan ortiq
+  to'xtab turgan o'chirish (yorlig'i serverdan keladi, havola buyurtmaga).

@@ -282,3 +282,17 @@ Schedule::command('costing:sweep')->everyFiveMinutes()->withoutOverlapping(10);
 // was delivered more than a week after it was placed. Its jobs have their own uniqueness lock (store + window)
 Schedule::command('costing:sweep --catch-up')->dailyAt('04:17')->timezone('Asia/Tashkent')->withoutOverlapping(30);
 // --- end wave A1 ---
+
+// --- Phase 9 (C0-I1): the customer app's accounts ---
+// C0-S1: sign-in notices older than customer_app.sign_in_notice.keep_days (30) and phone-proof handovers older than
+// customer_app.proof_return_days (30) are deleted daily (App\Domain\CustomerApp\Identity\Console\PruneCustomerApp)
+Schedule::command('customer-app:prune')->dailyAt('04:50')->withoutOverlapping(30);
+// C0-S3: account deletion, daily at 04:10 Tashkent time: due requests are erased, markers past their time deleted,
+// reminders sent (App\Domain\Account\Deletion\ErasePendingAccounts; ShouldBeUnique, so a second copy is never
+// queued). It runs whatever ACCOUNT_DELETION_ENABLED says (the setting only closes NEW requests) and does nothing
+// while there is no request. On the `reports` queue: its worker is the CPU-limited one, away from the Telegram
+// messages of `default`; the run stops starting erasures after account_deletion.run_seconds (100 s, inside that
+// worker's 150 s and the queue's retry_after) and the next night takes the rest
+Schedule::job(new \App\Domain\Account\Deletion\ErasePendingAccounts, (string) config('orders.reports.queue', 'reports'))
+    ->dailyAt('04:10')->timezone(config('billing.timezone', 'Asia/Tashkent'))->name('account-deletion-daily');
+// --- end Phase 9 ---

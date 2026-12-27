@@ -522,4 +522,37 @@ yozgan formatda: P4-33 dan oldin 2FA o'rnatgan a'zolar qayta o'rnatmaydi (`App\M
 | `AUTH_PIN_MAX_ATTEMPTS_PER_USER` | 10 | bitta xodim uchun barcha terminallarda jami noto'g'ri PIN soni |
 | `AUTH_PIN_LOCKOUT_SECONDS` | 60 | birinchi bloklash, soniya (keyin ikki baravar) |
 | `AUTH_PIN_FAILURE_WINDOW_SECONDS` | 3600 | noto'g'ri PIN qancha vaqt hisobda turadi (to'g'ri PIN uni o'chirmaydi) |
+| `ACCOUNT_DELETION_ENABLED` | false | hisobni o'chirishni **so'rash** ochiqmi (`POST /me/deletion`, `…/code`); holatni ko'rish, bekor qilish va kunlik ish bunga qaramaydi (API.md, «Hisobni o'chirish») |
+| `ACCOUNT_DELETION_MARKER_KEY` | bo'sh | o'chirilgan hisob belgilarining HMAC kaliti (kamida 32 belgi). Kalit yoqishdan **oldin** yoziladi va **hech qachon almashtirilmaydi** (OPERATIONS.md, 47-bo'lim) |
+| `ACCOUNT_DELETION_WAIT_DAYS` | 14 | so'rovdan o'chirishgacha kutish, kun |
+| `CUSTOMER_APP_ENABLED` | false | mijoz ilovasining yangi yo'llari (o'chiq: 403 `customer_app_off`) |
 | `PHONE_LOGIN_SMS_TO_UNKNOWN_PHONES` | false | `POST /auth/phone/send-code` hisobi yo'q raqamga ham SMS yuboradimi (mijoz ilovasi telefon orqali ro'yxatdan o'tkazsa `true`) |
+
+## Hisobni o'chirish va kirish (9-bosqich, C0-I1)
+
+- Kutayotgan hisob kira oladi (Telegram ham, telefon ham); javobdagi `deletion` holatni aytadi (API.md, «Hisobni
+  o'chirish»). So'rov paytida hisobning hamma sessiyasi, qurilmasi va push tokeni yopiladi, mijoz ilovasi uchun
+  «tanish qurilma» yozuvlari ham unutiladi (`KnownDevices::forgetAll`): o'sha telefon keyingi kirishda yana «bu hisob
+  siznikimi?» deb so'raladi.
+- O'chirilgan hisob qatori (`users.erased_at`) uchun token ishlamaydi: token tekshiruvi (`AccessServiceProvider`) uni
+  platforma hisobi va bloklangan hisob bilan bir qatorda rad etadi (401). Telegram orqali kirish o'chirilgan qatorni
+  yangilamaydi: o'sha Telegram hisobi yangi, bo'sh qator oladi.
+- **O'chirilgan hisobdan qolgan belgi** (qarz, naqd olib ketish taqiqi, bir martalik promokod ishlatilgani) telefon
+  yoki Telegram ID isbotlangan har bir joyda yangi hisobga qaytadi (`ErasedAccountMarkers::applyTo`): mijoz ilovasida
+  SMS bilan kirish va «meniki»; Mini App'da `POST /auth/telegram` (do'kon boti emas) va `POST /phone/verify-code`;
+  botda o'z kontaktini ulashish; ilovada raqam almashtirish; `customer:change-phone`. Kalit o'rnatilmagan bo'lsa bu
+  chaqiruvlar hech narsa qilmaydi. Qator qulf ostida qayta o'qiladi: shu lahzada o'chirilgan hisobga hech narsa yozilmaydi.
+- **«Meniki emas» / «Telegram'ga kira olmayman»** ham belgi qoldiradi (`leaveForMovedProof`): eski hisobning amaldagi
+  naqd taqiqi va promokod ishlatishlari raqam xeshi ostida yangi hisobga o'tadi, qarz esa eski, tirik hisobda qoladi.
+  Eski hisob o'chirilishini kutayotgan bo'lsa, raqam xeshi so'rovda saqlanadi (`account_deletion_requests.phone_hmac`,
+  so'rov tugaganda tozalanadi) va belgi o'chirish kunida shu kalit bilan yoziladi (PHASE9_PLAN.md, 3.1).
+- **Kirish paytida hisob o'chib qolsa** (`CustomerSignIn::enter` qatorni qulf ostida qayta o'qiydi): `claim` 410
+  `claim_expired`, `select-account` 422 `selection_invalid`; tanish qurilmadan `verify` — yangi bo'sh hisob.
+- **Yangilash tokeni muddati tugab, ilova ikki marta so'rasa** qurilma «tanish» bo'lib qoladi; faqat takror ishlatilgan
+  yoki muddatidan oldin bekor qilingan token qurilmani unuttiradi (`TokenController::refresh`).
+- `POST /auth/logout` endi `auth:sanctum` guruhidan tashqarida (`AuthenticateOrRefreshToken`): access token bilan
+  chaqirgan mavjud mijozlar uchun javob o'zgarmagan (`SignInAnswersUnchangedTest`: Mini App, hamkor veb, kuryer,
+  hamkor ilova, kassa PIN sessiyasi; tokensiz 401).
+- `customer_app.enabled` o'chiq turganda bitta javob o'zgargan: `POST /auth/phone/verify` da `account: staff` siz va
+  `device` siz (mijozni telefon orqali ilovasiz kiritish) endi 422 `device_required`. Bizning hech bir mijoz dasturimiz
+  bunday chaqirmaydi (Mini App Telegram bilan, hamkor veb va kuryer `account: staff` bilan kiradi).

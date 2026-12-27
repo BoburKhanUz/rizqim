@@ -3,12 +3,18 @@
 namespace App\Http\Controllers\Api\V1\Auth;
 
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
+use App\Domain\CustomerApp\CustomerAppServiceProvider;
+use App\Domain\CustomerApp\Identity\AppSessions;
+use App\Domain\CustomerApp\Identity\IdentityRefusal;
+use App\Domain\CustomerApp\Identity\KnownDevices;
+use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use Dedoc\Scramble\Attributes\Group;
 use Dedoc\Scramble\Attributes\Response as ApiDocResponse;
 use App\Services\Auth\AccountLinkConflictException;
 use App\Services\Auth\AccountLinkingService;
 use App\Services\Auth\PhoneOtpService;
+use App\Services\Auth\TokenService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -29,7 +35,12 @@ class PhoneVerificationController extends Controller
             'phone' => 'required|string|regex:/^\+998\d{9}$/',
         ]);
 
-        $sent = $this->otp->send($request->phone);
+        // Phase 9 (C0-S1): the store reviewers' account sends no SMS, to its configured number or to any other (the
+        // number is not theirs to receive at); the answer is that of a sent code
+        $caller = $request->user();
+        $sent = $caller instanceof \App\Models\User && $caller->is_app_review
+            ? $this->otp->answerWithoutSms((string) $request->phone) + ['sent' => true]
+            : $this->otp->send($request->phone);
 
         // Review 17 M3: the gateway's own limit answers like ours (429, "Juda ko'p urinish...")
         if ($sent['rate_limited']) {
@@ -50,6 +61,7 @@ class PhoneVerificationController extends Controller
         ]);
     }
 
+    #[ApiDocResponse(403, 'A customer-app session changes its phone with POST /me/phone-change (reason: use_phone_change)', type: 'array{success: false, message: string, data: array{reason: string}}')]
     public function verifyCode(Request $request): JsonResponse
     {
         $request->validate([
@@ -58,6 +70,14 @@ class PhoneVerificationController extends Controller
         ]);
 
         $phone = $request->phone;
+
+        // Phase 9 (C0-S1, plan 3.1 "Raqamni o'zgartirish"): a customer app session proves again the phone the account
+        // has; another phone goes through POST /me/phone-change, which first asks who holds the account (a stolen
+        // session must not carry it away). Refused before the code is looked at. The Mini App's session is as before
+        $appDevice = CustomerAppServiceProvider::enabled() && $request->user() ? AppSessions::device($request) : null;
+        if ($appDevice !== null && $request->user()->phone !== $phone) {
+            throw new IdentityRefusal('use_phone_change', 403);
+        }
 
         if ($error = $this->otp->verify($phone, $request->code)) {
             return response()->json([
@@ -71,6 +91,7 @@ class PhoneVerificationController extends Controller
         $user = $request->user();
         $linked = false;
         if ($user) {
+            $previous = $user->phone;
             try {
                 ['user' => $user, 'linked' => $linked] = $this->linking->attachVerifiedPhone($user, $phone);
             } catch (AccountLinkConflictException $e) {
@@ -79,6 +100,17 @@ class PhoneVerificationController extends Controller
                     'message' => $e->getMessage(),
                     'data' => ['reason' => 'phone_linked_to_another_account'],
                 ], 409);
+            }
+
+            // Phase 9 (C0-I1): what an erased account of this phone left behind comes back to the account that just
+            // proved it (after a merge: the account the caller continues with)
+            app(\App\Domain\Account\Deletion\ErasedAccountMarkers::class)->applyTo($user, $phone);
+
+            // Phase 9: the account's phone changed from the Mini App (a session Telegram vouches for): its customer
+            // app sessions end and its installs are forgotten, so the app signs in again with the new phone
+            if (CustomerAppServiceProvider::enabled() && $appDevice === null && $previous !== $phone && $user->role === UserRole::CUSTOMER) {
+                app(TokenService::class)->revokeAppSessions($user);
+                app(KnownDevices::class)->forgetAll($user);
             }
         }
 

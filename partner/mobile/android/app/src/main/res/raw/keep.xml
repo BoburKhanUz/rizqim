@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Resource shrinking (release builds) drops what no code names by its R constant. The ring is named by a Uri string
+     (alert/AlertNotifier.kt: a notification channel keeps the Uri, and a numeric id may change with an update), and
+     the launcher icon by the manifest only, so they are kept here. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_stat_alert,@mipmap/ic_launcher,@raw/order_alert" />

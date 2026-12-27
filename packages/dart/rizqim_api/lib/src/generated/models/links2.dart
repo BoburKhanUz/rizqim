@@ -8,12 +8,14 @@ part 'links2.g.dart';
 
 @JsonSerializable()
 class Links2 {
-  const Links2({required this.miniapp, required this.bot});
+  const Links2({required this.productId, this.isCritical});
 
   factory Links2.fromJson(Map<String, Object?> json) => _$Links2FromJson(json);
 
-  final String? miniapp;
-  final String? bot;
+  @JsonKey(name: 'product_id')
+  final int productId;
+  @JsonKey(name: 'is_critical')
+  final bool? isCritical;
 
   Map<String, Object?> toJson() => _$Links2ToJson(this);
 }

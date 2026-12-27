@@ -1,0 +1,7 @@
+{
+  "success": false,
+  "message": "Tasdiqlash uchun ilovani yopib, qayta oching va 5 daqiqa ichida yana urinib ko'ring.",
+  "data": {
+    "reason": "reauth_required"
+  }
+}

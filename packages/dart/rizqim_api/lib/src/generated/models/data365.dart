@@ -4,24 +4,25 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'accounts3.dart';
+
 part 'data365.g.dart';
 
 @JsonSerializable()
 class Data365 {
   const Data365({
-    required this.channel,
-    required this.lastRemindedAt,
-    required this.nextAllowedAt,
+    required this.totalDebt,
+    required this.count,
+    required this.accounts,
   });
 
   factory Data365.fromJson(Map<String, Object?> json) =>
       _$Data365FromJson(json);
 
-  final String channel;
-  @JsonKey(name: 'last_reminded_at')
-  final String lastRemindedAt;
-  @JsonKey(name: 'next_allowed_at')
-  final String nextAllowedAt;
+  @JsonKey(name: 'total_debt')
+  final String totalDebt;
+  final int count;
+  final List<Accounts3> accounts;
 
   Map<String, Object?> toJson() => _$Data365ToJson(this);
 }

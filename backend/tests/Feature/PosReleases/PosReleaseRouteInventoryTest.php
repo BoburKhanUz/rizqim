@@ -55,6 +55,9 @@ class PosReleaseRouteInventoryTest extends TestCase
         'GET api/v1/terminal' => TerminalController::class . '@show',
         'POST api/v1/devices/pair' => TerminalController::class . '@pair',
         'GET api/v1/pos/releases' => PosReleaseManifestController::class . '@index',
+        // Phase 9 (C0-F): the customer app's own release gate (config customer_app.release, not the POS registry): it only
+        // answers `release.state`, refuses nothing and is on no till route
+        'GET api/v1/app/config' => \App\Domain\CustomerApp\Http\AppConfigController::class . '@show',
     ];
 
     /**
@@ -158,6 +161,7 @@ class PosReleaseRouteInventoryTest extends TestCase
             'app/Services/Admin/Pos/PosDevices.php',                     // the control centre's "latest"
             'app/Auth/DeviceTokenGuard.php',                             // records the header only (AppVersion::HEADER)
             'routes/console.php',                                        // the owner notice schedule
+            'app/Domain/CustomerApp/Http/AppConfigController.php',       // Phase 9: the customer app's GET /app/config reads the header for `release.state` only
         ];
         $root = base_path();
         $offenders = [];

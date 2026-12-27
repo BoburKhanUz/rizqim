@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:pos_sync/pos_sync.dart';
 import 'package:test/test.dart';
 
@@ -35,6 +37,16 @@ class _Server implements SyncTransport {
           SyncResult(opId: o.opId, seq: o.seq, status: SyncOpStatus.applied),
       ],
     );
+  }
+}
+
+class _CountingStorage extends MemorySyncStorage {
+  int clockWrites = 0;
+
+  @override
+  Future<void> writeDoc(String key, String text) {
+    if (key == '_clock') clockWrites++;
+    return super.writeDoc(key, text);
   }
 }
 
@@ -666,5 +678,211 @@ void main() {
       expect(store.clock.now(), real.add(h * 25));
       expect(store.clock.issue, TillClockIssue.setBack);
     });
+    test('third review R1: a wrong stretch corrected in the run and answered by the server '
+        'does not come back at an offline restart', () async {
+      final MemorySyncStorage disk = MemorySyncStorage();
+      final Device d = Device(real);
+      SyncStore store = await open(d, disk);
+      await store.learnServerTime(real);
+      await store.markContact();
+      d.pass(m * 10);
+      await store.enqueue('order.open', <String, Object?>{
+        'order': 'o1',
+      }, staffId: 7);
+      d.set(h * 24 * 30);
+      d.pass(m * 5);
+      await store.enqueue('order.open', <String, Object?>{
+        'order': 'o2',
+      }, staffId: 7);
+      d.set(-h * 24 * 30);
+      d.pass(m * 5);
+      expect(store.clock.now(), real.add(m * 20));
+      await store.learnServerTime(real.add(m * 20));
+      await SyncSender(store: store, transport: _Server()).drain();
+      expect(store.pendingCount, 0);
+      await store.dispose();
+
+      for (var restart = 1; restart <= 2; restart++) {
+        final Device next = Device(real.add(h * restart));
+        store = await open(next, disk);
+        expect(store.clock.now(), real.add(h * restart));
+        expect(store.clock.warning, isFalse);
+        expect(status(store).canOpenOrders, isTrue);
+        await store.dispose();
+      }
+    });
+
+    test('third review R1: the same before the server answered (the wrong operation still waits)', () async {
+      final MemorySyncStorage disk = MemorySyncStorage();
+      final Device d = Device(real);
+      SyncStore store = await open(d, disk);
+      await store.learnServerTime(real);
+      d.set(h * 24 * 30);
+      d.pass(m * 5);
+      await store.enqueue('order.open', <String, Object?>{
+        'order': 'o1',
+      }, staffId: 7);
+      d.set(-h * 24 * 30);
+      d.pass(m * 5);
+      expect(store.clock.now(), real.add(m * 10));
+      await store.dispose();
+      await Future<void>.delayed(Duration.zero);
+
+      store = await open(Device(real.add(h)), disk);
+      expect(store.clock.now(), real.add(h));
+      expect(store.clock.warning, isFalse);
+    });
+
+    test('third review R1: a clock state of the version before (no last time in it) '
+        'is still protected by the answered operations', () async {
+      final MemorySyncStorage disk = MemorySyncStorage();
+      final Device d = Device(real);
+      SyncStore store = await open(d, disk);
+      await store.learnServerTime(real);
+      d.pass(h * 6);
+      await store.enqueue('bill.pay', <String, Object?>{
+        'order': 'o1',
+      }, staffId: 7);
+      await SyncSender(store: store, transport: _Server()).drain();
+      await store.dispose();
+      final Map<String, Object?> doc =
+          (jsonDecode(disk.docs['_clock']!) as Map<String, Object?>)
+            ..remove('seen_ms')
+            ..remove('seen_seq');
+      disk.docs['_clock'] = jsonEncode(doc);
+
+      // Reopened with the device clock 5 hours back
+      store = await open(Device(real.add(h)), disk);
+      expect(store.clock.now(), real.add(h * 6));
+      expect(store.clock.issue, TillClockIssue.setBack);
+    });
+
+    test(
+      'third review N1 (b): awake a day with nothing written, the app closed, the clock set back: '
+      'the last time is on disk (at most a quarter of an hour old)',
+      () async {
+        final MemorySyncStorage disk = MemorySyncStorage();
+        final Device d = Device(real);
+        SyncStore store = await open(d, disk);
+        await store.learnServerTime(real);
+        await store.markContact();
+        // The app in front: the banner reads the clock now and then; no operation, no answer
+        for (var i = 0; i < 25 * 6; i++) {
+          d.pass(m * 10);
+          store.clock.now();
+        }
+        await Future<void>.delayed(Duration.zero);
+        await store.dispose();
+
+        store = await open(Device(real.add(h * 5)), disk);
+        expect(
+          store.clock.now().isBefore(real.add(h * 25).subtract(m * 15)),
+          isFalse,
+        );
+        final OfflineStatus s = status(store);
+        expect(s.canOpenOrders, isFalse);
+        expect(s.clockWarning, isTrue);
+        // A payment is taken all the same
+        final SyncOperation pay = await store.enqueue(
+          'bill.pay',
+          <String, Object?>{'order': 'o1'},
+          staffId: 7,
+        );
+        expect(pay.occurredAt.isBefore(real.add(h * 24)), isFalse);
+      },
+    );
+
+    test(
+      'third review N1 (b): the last time is not written at every reading',
+      () async {
+        final _CountingStorage disk = _CountingStorage();
+        final Device d = Device(real);
+        final SyncStore store = await open(d, disk);
+        await store.learnServerTime(real);
+        await Future<void>.delayed(Duration.zero);
+        final int before = disk.clockWrites;
+        for (var i = 0; i < 120; i++) {
+          d.pass(const Duration(seconds: 30));
+          store.clock.now();
+        }
+        await Future<void>.delayed(Duration.zero);
+        // One hour: four writes at most
+        expect(disk.clockWrites - before, inInclusiveRange(3, 4));
+      },
+    );
   });
+
+  group(
+    'third review R2: an unreadable document never keeps the till shut',
+    () {
+      const List<String> broken = <String>[
+        '{"offset_ms":0,"epochs":7}',
+        '{"offset_ms":0,"epochs":null,"gaps":null}',
+        '{"offset_ms":0,"epochs":"x","gaps":"y"}',
+        '{"offset_ms":0,"epochs":{"a":1},"gaps":{"b":2}}',
+        '{"offset_ms":0,"epochs":[7,"x",null,{"after_seq":"a"},{"after_seq":1e400,"correction_ms":1}]}',
+        '{"offset_ms":0,"gaps":[7,{"after_seq":1,"by_ms":"z"},{"after_seq":1,"by_ms":9e300}]}',
+        '{"offset_ms":0,"server_at_ms":99999999999999999999}',
+        '{"offset_ms":0,"server_at_ms":1e400,"seen_ms":-1e400}',
+        '{"offset_ms":0,"seen_ms":9e99,"seen_seq":"q"}',
+        '{"offset_ms":1e300,"correction_ms":1e300,"confirmed_ms":-1e300,"first_ms":1e400}',
+        '{"offset_ms":0,"event":7,"event_ms":1e400,"learned":"yes"}',
+        '{"offset_ms":"5"}',
+        '7',
+        'null',
+        '"text"',
+        '[1,2]',
+        '{broken',
+        '',
+      ];
+
+      for (final String text in broken) {
+        test('the clock state `$text`', () async {
+          final MemorySyncStorage disk = MemorySyncStorage();
+          final Device d = Device(real);
+          SyncStore store = await open(d, disk);
+          await store.enqueue('order.open', <String, Object?>{
+            'order': 'o1',
+          }, staffId: 7);
+          await store.dispose();
+          disk.docs['_clock'] = text;
+
+          d.pass(m);
+          store = await open(Device(d.wall), disk);
+          expect(store.pendingCount, 1);
+          expect(store.clock.now(), real.add(m));
+          // Sales and payments go on, the server's time is learned again
+          final SyncOperation pay = await store.enqueue(
+            'bill.pay',
+            <String, Object?>{'order': 'o1'},
+            staffId: 7,
+          );
+          expect(pay.occurredAt, real.add(m));
+          await store.learnServerTime(real.add(m));
+          expect(store.clock.learned, isTrue);
+        });
+      }
+
+      test('the other documents beside the journal', () async {
+        for (final MapEntry<String, String> bad in const <String, String>{
+          '_contact': '{"at":7}',
+          '_chain': '{"mac":7,"kid":"x","dev":[1]}',
+          'floor': '{"value":1,"seq":1e400,"taken_at":5}',
+          'menu': '{"value":{"a":1},"seq":"x","taken_at":{"y":1}}',
+          'x': '[1]',
+          'y': '{"seq":-1e400}',
+        }.entries) {
+          final MemorySyncStorage disk = MemorySyncStorage();
+          disk.docs[bad.key] = bad.value;
+          final SyncStore store = await open(Device(real), disk);
+          final SyncOperation pay = await store.enqueue(
+            'bill.pay',
+            <String, Object?>{'order': 'o1'},
+            staffId: 7,
+          );
+          expect(pay.occurredAt, real, reason: bad.key);
+        }
+      });
+    },
+  );
 }

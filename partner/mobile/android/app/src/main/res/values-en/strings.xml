@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="alert_channel_alarm">New order alarm</string>
+    <string name="alert_channel_alarm_description">Rings loudly when a new order arrives. Heard in silent and vibrate mode too; does not ring in Do Not Disturb</string>
+    <string name="alert_channel_plain">New order (ordinary sound)</string>
+    <string name="alert_channel_plain_description">For testing: the same alarm through the ordinary notification sound</string>
+    <string name="alert_channel_service">New order (fallback alarm)</string>
+    <string name="alert_channel_service_description">On some phones the app plays the alarm sound itself; its notification is shown here</string>
+    <string name="alert_channel_info">Alarm notices</string>
+    <string name="alert_channel_info_description">Who accepted the order, and alarms shown without sound. Never makes a sound</string>
+    <string name="alert_ring_title">New order</string>
+    <string name="alert_ring_body">Tap to open</string>
+    <string name="alert_test_title">Test alarm</string>
+    <string name="alert_test_body">If you heard it, open the app and confirm</string>
+    <string name="alert_stop_title">Alarm stopped</string>
+    <string name="alert_stop_body">The order was answered</string>
+    <string name="alert_service_title">Order alert is ringing</string>
+    <string name="alert_service_body">Tap to stop the sound</string>
+</resources>

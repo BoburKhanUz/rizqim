@@ -7,25 +7,17 @@ part of 'data296.dart';
 // **************************************************************************
 
 Data296 _$Data296FromJson(Map<String, dynamic> json) => Data296(
-  packages: (json['packages'] as List<dynamic>)
-      .map((e) => Packages2.fromJson(e as Map<String, dynamic>))
+  branchId: (json['branch_id'] as num).toInt(),
+  seesMoney: json['sees_money'] as bool,
+  writeoffs: (json['writeoffs'] as List<dynamic>)
+      .map((e) => Writeoffs2.fromJson(e as Map<String, dynamic>))
       .toList(),
-  extras: (json['extras'] as List<dynamic>)
-      .map((e) => Extras3.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  halls: (json['halls'] as List<dynamic>)
-      .map((e) => Halls6.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  settings: Settings6.fromJson(json['settings'] as Map<String, dynamic>),
-  eventTypes: (json['event_types'] as List<dynamic>)
-      .map((e) => EventTypes2.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  nextCursor: json['next_cursor'] as String?,
 );
 
 Map<String, dynamic> _$Data296ToJson(Data296 instance) => <String, dynamic>{
-  'packages': instance.packages,
-  'extras': instance.extras,
-  'halls': instance.halls,
-  'settings': instance.settings,
-  'event_types': instance.eventTypes,
+  'branch_id': instance.branchId,
+  'sees_money': instance.seesMoney,
+  'writeoffs': instance.writeoffs,
+  'next_cursor': instance.nextCursor,
 };

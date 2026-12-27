@@ -84,7 +84,7 @@ for (const p of pages) {
   if (p !== '404.html' && !/rel="canonical"/.test(src)) err(`${p}: canonical missing`);
 }
 
-const pageOf = { '/': 'index.html', '/hamkor': 'hamkor.html', '/maxfiylik': 'maxfiylik.html', '/shartlar': 'shartlar.html' };
+const pageOf = { '/': 'index.html', '/hamkor': 'hamkor.html', '/maxfiylik': 'maxfiylik.html', '/shartlar': 'shartlar.html', '/hisobni-ochirish': 'hisobni-ochirish.html' };
 function resolve(href) {
   const [path, hash] = href.split('#');
   const clean = path.split('?')[0];
@@ -112,6 +112,17 @@ for (const [p, src] of Object.entries(html)) {
   for (const m of src.matchAll(/data-faq-ans="([^"]+)"/g)) if (!cfg.faq || !(m[1] in cfg.faq)) err(`${p}: faq answer key ${m[1]} not in config faq`);
   for (const m of src.matchAll(/data-tariff="([^"]+)"/g)) if (!(m[1] in (cfg.tariffs || {}))) err(`${p}: tariff key ${m[1]} not in config`);
   if (!/<img\b[^>]*\balt=/.test(src) && /<img\b/.test(src)) err(`${p}: img without alt`);
+}
+// nginx.conf knows every page: /page.html and /page/ both lead to the clean address /page (a new page with a dash or
+// a forgotten name would answer 404 with a trailing slash)
+{
+  const nginx = readFileSync(join(SITE, '..', 'nginx.conf'), 'utf8');
+  const rule = (group) => { const m = nginx.match(new RegExp(`location ~ (\\^/\\(\\?<${group}>\\S+) \\{`)); if (!m) err(`nginx.conf: no redirect rule <${group}>`); return new RegExp(m ? m[1] : '^$'); };
+  const page = rule('page'), dir = rule('dir');
+  for (const path of Object.keys(pageOf).filter((p) => p !== '/')) {
+    if (page.exec(`${path}.html`)?.groups?.page !== path.slice(1)) err(`nginx.conf: ${path}.html is not redirected to ${path}`);
+    if (dir.exec(`${path}/`)?.groups?.dir !== path.slice(1)) err(`nginx.conf: ${path}/ is not redirected to ${path}`);
+  }
 }
 // sprite symbols referenced exist
 const sprite = readFileSync(join(SITE, 'img/icons.svg'), 'utf8');
@@ -158,6 +169,35 @@ for (const [p, src] of Object.entries(html)) {
   const slug = '/' + p.replace(/\.html$/, '');
   if (new RegExp('<loc>[^<]*' + slug + '</loc>').test(sm)) err(`sitemap: ${slug} contains "[Yurist" placeholders and must not be listed`);
   if (!/<meta name="robots" content="noindex">/.test(src)) err(`${p}: draft page without <meta name="robots" content="noindex">`);
+}
+
+// Phase 9, C0-S3: the account-deletion page (the web link Google Play asks for, https://rizqim.uz/hisobni-ochirish).
+// It explains the steps in the app and in the Mini App and gives the support contacts for people who can open
+// neither. The web has NO form and no request of its own (a person cannot be identified on a static page), and the
+// page must say in both languages what is deleted, what stays and what happens to keshbek and a debt.
+{
+  const p = 'hisobni-ochirish.html';
+  const src = html[p];
+  if (!src) err(`${p} is missing (the account-deletion web link)`);
+  else {
+    if (/<(form|input|textarea|select)\b/i.test(src)) err(`${p}: no form on the web (identity cannot be checked here): steps and support contacts only`);
+    if (/\/api\//.test(src) || /js\/form\.js/.test(src)) err(`${p}: the page must not call the API`);
+    for (const k of ['del.title', 'del.app.h', 'del.miniapp.h', 'del.support.h', 'del.wait.h', 'del.gone.h', 'del.kept.h', 'del.money.h']) {
+      if (!(k in uz) || !(k in ru)) err(`${p}: dictionary key ${k} missing in uz or ru`);
+      else if (!src.includes(`data-i18n="${k}"`)) err(`${p}: section ${k} is not on the page`);
+    }
+    for (const c of ['data-cfg-mailto="legal.email"', 'data-cfg-href="telegramUrl"', 'data-cfg-href="phoneHref"']) if (!src.includes(c)) err(`${p}: support contact ${c} missing`);
+    if (!/href="\/maxfiylik"/.test(src)) err(`${p}: link to the privacy policy missing`);
+    if (!/hreflang="ru" href="https:\/\/rizqim\.uz\/hisobni-ochirish\?lang=ru"/.test(src)) err(`${p}: Russian alternate link missing`);
+    // The numbers on the page are the server's defaults (backend/app/Domain/Account/Deletion/config.php): change both
+    const conf = readFileSync(join(SITE, '..', '..', '..', 'backend', 'app', 'Domain', 'Account', 'Deletion', 'config.php'), 'utf8');
+    const num = (name) => (conf.match(new RegExp(`'${name}' => (\\d+),`)) || [])[1];
+    for (const [name, keys] of Object.entries({ wait_days: ['del.wait.b', 'del.money.b'], marker_months: ['del.money.b'], postpone_days: ['del.wait.b'] })) {
+      const n = num(name);
+      if (!n) { err(`${p}: cannot read ${name} from the backend's deletion config`); continue; }
+      for (const k of keys) for (const d of [uz, ru]) if (!new RegExp(`(^|\\D)${n}(\\D|$)`).test(d[k] || '')) err(`${p}: ${k} does not name ${name} = ${n} (${d === uz ? 'uz' : 'ru'})`);
+    }
+  }
 }
 
 warn.forEach((w) => console.log('warn:', w));

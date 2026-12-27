@@ -8,8 +8,13 @@ part of 'v1_auth_phone_send_code_request_body.dart';
 
 V1AuthPhoneSendCodeRequestBody _$V1AuthPhoneSendCodeRequestBodyFromJson(
   Map<String, dynamic> json,
-) => V1AuthPhoneSendCodeRequestBody(phone: json['phone'] as String);
+) => V1AuthPhoneSendCodeRequestBody(
+  phone: json['phone'] as String,
+  client: json['client'] == null
+      ? null
+      : Client.fromJson(json['client'] as String),
+);
 
 Map<String, dynamic> _$V1AuthPhoneSendCodeRequestBodyToJson(
   V1AuthPhoneSendCodeRequestBody instance,
-) => <String, dynamic>{'phone': instance.phone};
+) => <String, dynamic>{'phone': instance.phone, 'client': instance.client};

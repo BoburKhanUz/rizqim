@@ -7,17 +7,13 @@ part of 'data2.dart';
 // **************************************************************************
 
 Data2 _$Data2FromJson(Map<String, dynamic> json) => Data2(
-  available: json['available'] as bool,
-  requested: json['requested'] as bool,
-  lat: json['lat'] as String,
-  lng: json['lng'] as String,
-  createdAt: json['created_at'] as String?,
+  enabled: json['enabled'] as bool,
+  release: Release.fromJson(json['release'] as Map<String, dynamic>),
+  links: Links.fromJson(json['links'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data2ToJson(Data2 instance) => <String, dynamic>{
-  'available': instance.available,
-  'requested': instance.requested,
-  'lat': instance.lat,
-  'lng': instance.lng,
-  'created_at': instance.createdAt,
+  'enabled': instance.enabled,
+  'release': instance.release,
+  'links': instance.links,
 };

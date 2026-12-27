@@ -4,16 +4,28 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'pos_settings2.dart';
+
 part 'data76.g.dart';
 
 @JsonSerializable()
 class Data76 {
-  const Data76({required this.deleted, required this.archived});
+  const Data76({
+    required this.branchId,
+    required this.timezone,
+    required this.businessDayStartsAt,
+    required this.posSettings,
+  });
 
   factory Data76.fromJson(Map<String, Object?> json) => _$Data76FromJson(json);
 
-  final bool deleted;
-  final bool archived;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  final String timezone;
+  @JsonKey(name: 'business_day_starts_at')
+  final String businessDayStartsAt;
+  @JsonKey(name: 'pos_settings')
+  final PosSettings2 posSettings;
 
   Map<String, Object?> toJson() => _$Data76ToJson(this);
 }

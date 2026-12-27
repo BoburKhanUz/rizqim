@@ -4,53 +4,29 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'event11.dart';
-import 'guests4.dart';
-import 'lines47.dart';
-import 'orders4.dart';
-import 'advances3.dart';
-import 'settlement5.dart';
-import 'warnings19.dart';
+import 'warnings13.dart';
 
 part 'data314.g.dart';
 
 @JsonSerializable()
 class Data314 {
   const Data314({
-    required this.event,
-    required this.guests,
+    required this.contractNo,
+    required this.text,
     required this.lines,
-    required this.packageTotal,
-    required this.hallTotal,
-    required this.extrasTotal,
-    required this.orders,
-    required this.total,
-    required this.advances,
-    required this.due,
-    required this.excess,
-    required this.settlement,
+    required this.fields,
     required this.warnings,
   });
 
   factory Data314.fromJson(Map<String, Object?> json) =>
       _$Data314FromJson(json);
 
-  final Event11 event;
-  final Guests4 guests;
-  final List<Lines47> lines;
-  @JsonKey(name: 'package_total')
-  final String packageTotal;
-  @JsonKey(name: 'hall_total')
-  final String hallTotal;
-  @JsonKey(name: 'extras_total')
-  final String extrasTotal;
-  final Orders4 orders;
-  final String total;
-  final Advances3 advances;
-  final String due;
-  final String excess;
-  final Settlement5? settlement;
-  final List<Warnings19> warnings;
+  @JsonKey(name: 'contract_no')
+  final String? contractNo;
+  final String text;
+  final List<String> lines;
+  final Map<String, String> fields;
+  final List<Warnings13> warnings;
 
   Map<String, Object?> toJson() => _$Data314ToJson(this);
 }

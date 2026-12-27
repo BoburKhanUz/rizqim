@@ -7,19 +7,23 @@ part of 'data152.dart';
 // **************************************************************************
 
 Data152 _$Data152FromJson(Map<String, dynamic> json) => Data152(
-  campaign: Campaign.fromJson(json['campaign'] as Map<String, dynamic>),
-  period: Period3.fromJson(json['period'] as Map<String, dynamic>),
-  collecting: json['collecting'] as bool,
-  totals: Totals.fromJson(json['totals'] as Map<String, dynamic>),
-  series: (json['series'] as List<dynamic>)
-      .map((e) => Series.fromJson(e as Map<String, dynamic>))
+  branchId: (json['branch_id'] as num).toInt(),
+  enabled: json['enabled'] as bool,
+  expoScope: json['expo_scope'] as String,
+  limits: Limits3.fromJson(json['limits'] as Map<String, dynamic>),
+  stations: (json['stations'] as List<dynamic>)
+      .map((e) => Stations3.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  products: (json['products'] as List<dynamic>)
+      .map((e) => Products7.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data152ToJson(Data152 instance) => <String, dynamic>{
-  'campaign': instance.campaign,
-  'period': instance.period,
-  'collecting': instance.collecting,
-  'totals': instance.totals,
-  'series': instance.series,
+  'branch_id': instance.branchId,
+  'enabled': instance.enabled,
+  'expo_scope': instance.expoScope,
+  'limits': instance.limits,
+  'stations': instance.stations,
+  'products': instance.products,
 };

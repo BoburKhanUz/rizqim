@@ -1,0 +1,8 @@
+{
+  "success": false,
+  "message": "Hisob o'chirilishi kutilmoqda. Davom etish uchun o'chirishni bekor qiling.",
+  "data": {
+    "reason": "deletion_pending",
+    "execute_after": "2027-01-29T10:00:00Z"
+  }
+}

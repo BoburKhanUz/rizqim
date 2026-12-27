@@ -7,19 +7,21 @@ part of 'data138.dart';
 // **************************************************************************
 
 Data138 _$Data138FromJson(Map<String, dynamic> json) => Data138(
-  currentPage: (json['current_page'] as num).toInt(),
-  data: (json['data'] as List<dynamic>)
-      .map((e) => Data137.fromJson(e as Map<String, dynamic>))
+  fiscal: Fiscal2.fromJson(json['fiscal'] as Map<String, dynamic>),
+  cardModes: (json['card_modes'] as List<dynamic>)
+      .map((e) => CardModes.fromJson(e as Map<String, dynamic>))
       .toList(),
-  perPage: (json['per_page'] as num).toInt(),
-  total: (json['total'] as num).toInt(),
-  lastPage: (json['last_page'] as num).toInt(),
+  checklistItems: (json['checklist_items'] as List<dynamic>)
+      .map((e) => ChecklistItems.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  branches: (json['branches'] as List<dynamic>)
+      .map((e) => Branches3.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data138ToJson(Data138 instance) => <String, dynamic>{
-  'current_page': instance.currentPage,
-  'data': instance.data,
-  'per_page': instance.perPage,
-  'total': instance.total,
-  'last_page': instance.lastPage,
+  'fiscal': instance.fiscal,
+  'card_modes': instance.cardModes,
+  'checklist_items': instance.checklistItems,
+  'branches': instance.branches,
 };

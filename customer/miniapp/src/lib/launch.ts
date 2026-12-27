@@ -13,6 +13,9 @@
 //    device clock can be off, so this only chooses what a failed sign-in screen offers; a sign-in is still tried (the
 //    server decides).
 
+// The launch data Telegram handed this page (the platform reads it, src/platform)
+import { launchInitData } from '#platform-impl/launchData';
+
 // The server's limit, and the age from which the app treats a failed sign-in as "too old" (a minute of margin)
 export const LAUNCH_MAX_AGE_S = 600;
 export const LAUNCH_STALE_AFTER_S = 540;
@@ -25,15 +28,6 @@ export function authDateOf(initData: string | null | undefined): number | null {
   try {
     const value = Number(new URLSearchParams(initData).get('auth_date') ?? NaN);
     return Number.isFinite(value) && value > 0 ? value : null;
-  } catch {
-    return null;
-  }
-}
-
-// The launch data Telegram handed this page (window.Telegram.WebApp is filled by the SDK, lib/userStorage.ts)
-function launchInitData(): string | null {
-  try {
-    return window.Telegram?.WebApp?.initData || null;
   } catch {
     return null;
   }

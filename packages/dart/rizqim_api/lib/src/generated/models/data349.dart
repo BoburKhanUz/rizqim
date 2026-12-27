@@ -4,26 +4,19 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'session2.dart';
+import 'channel4.dart';
 
 part 'data349.g.dart';
 
 @JsonSerializable()
 class Data349 {
-  const Data349({
-    required this.session,
-    required this.todayMinutes,
-    required this.businessDate,
-  });
+  const Data349({required this.channel, required this.queued});
 
   factory Data349.fromJson(Map<String, Object?> json) =>
       _$Data349FromJson(json);
 
-  final Session2? session;
-  @JsonKey(name: 'today_minutes')
-  final int todayMinutes;
-  @JsonKey(name: 'business_date')
-  final String businessDate;
+  final Channel4 channel;
+  final bool queued;
 
   Map<String, Object?> toJson() => _$Data349ToJson(this);
 }

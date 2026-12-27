@@ -6,7 +6,7 @@ import { loadRealtimeStatus } from '../lib/realtimeStatus';
 import { revisions } from '../lib/revisions';
 import { logApiError } from '../lib/apiError';
 import { isForeignSession, sessionToken } from '../lib/session';
-import { tg } from '../lib/telegram';
+import { platform } from '../platform';
 import { useAuthStore } from '../store/authStore';
 import { useRealtimeStore } from '../store/realtimeStore';
 import { boardKeys, staffKeys } from '@rizqim/staff';
@@ -32,20 +32,7 @@ const NOTIFICATIONS_KEY = ['notifications'] as const;
 
 // Telegram's own "the Mini App is in front again" (Bot API 8.0), besides the page's visibility
 function onTelegramActivated(listener: () => void): () => void {
-  const app = tg as unknown as { onEvent?: (event: string, cb: () => void) => void; offEvent?: (event: string, cb: () => void) => void } | undefined;
-  if (typeof app?.onEvent !== 'function') return () => {};
-  try {
-    app.onEvent('activated', listener);
-  } catch {
-    return () => {};
-  }
-  return () => {
-    try {
-      app.offEvent?.('activated', listener);
-    } catch {
-      // an old client
-    }
-  };
+  return platform.lifecycle().onActivated(listener);
 }
 
 // Keeps the order queries fresh from the server's events while the user is signed in:

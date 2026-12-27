@@ -4,29 +4,25 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'lines55.dart';
-import 'room_fee4.dart';
-import 'channels4.dart';
-
 part 'data337.g.dart';
 
 @JsonSerializable()
 class Data337 {
   const Data337({
-    required this.text,
-    required this.lines,
-    required this.roomFee,
-    required this.channels,
+    required this.requestId,
+    required this.printerId,
+    required this.targetDevice,
   });
 
   factory Data337.fromJson(Map<String, Object?> json) =>
       _$Data337FromJson(json);
 
-  final String text;
-  final List<Lines55> lines;
-  @JsonKey(name: 'room_fee')
-  final RoomFee4? roomFee;
-  final Channels4 channels;
+  @JsonKey(name: 'request_id')
+  final String requestId;
+  @JsonKey(name: 'printer_id')
+  final int? printerId;
+  @JsonKey(name: 'target_device')
+  final String? targetDevice;
 
   Map<String, Object?> toJson() => _$Data337ToJson(this);
 }

@@ -4,61 +4,46 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'actor.dart';
+import 'device11.dart';
+
 part 'data43.g.dart';
 
 @JsonSerializable()
 class Data43 {
   const Data43({
     required this.id,
-    required this.uuid,
+    required this.action,
+    required this.actor,
+    required this.device,
+    required this.subjectType,
+    required this.subjectId,
     required this.branchId,
-    required this.productId,
-    required this.productName,
-    required this.productVariantId,
-    required this.variantName,
-    required this.unit,
-    required this.label,
-    required this.quantityProduced,
-    required this.quantityLeft,
-    required this.writtenOffQuantity,
-    required this.isOpen,
-    required this.startedAt,
-    required this.soldOutAt,
-    required this.closedAt,
+    required this.before,
+    required this.after,
+    required this.meta,
+    required this.ip,
+    required this.createdAt,
   });
 
   factory Data43.fromJson(Map<String, Object?> json) => _$Data43FromJson(json);
 
   final int id;
-  final String uuid;
+  final String action;
+  final Actor? actor;
+  final Device11? device;
+  @JsonKey(name: 'subject_type')
+  final String? subjectType;
+  @JsonKey(name: 'subject_id')
+  final int? subjectId;
   @JsonKey(name: 'branch_id')
-  final int branchId;
-  @JsonKey(name: 'product_id')
-  final int productId;
-  @JsonKey(name: 'product_name')
-  final String productName;
-  @JsonKey(name: 'product_variant_id')
-  final int? productVariantId;
-  @JsonKey(name: 'variant_name')
-  final String? variantName;
-  final String? unit;
-  final String? label;
-  @JsonKey(name: 'quantity_produced')
-  final num? quantityProduced;
-  @JsonKey(name: 'quantity_left')
-  final num? quantityLeft;
-
-  /// P6-15: portions taken off with a reason (menu_batch_writeoffs)
-  @JsonKey(name: 'written_off_quantity')
-  final num? writtenOffQuantity;
-  @JsonKey(name: 'is_open')
-  final bool isOpen;
-  @JsonKey(name: 'started_at')
-  final String? startedAt;
-  @JsonKey(name: 'sold_out_at')
-  final String? soldOutAt;
-  @JsonKey(name: 'closed_at')
-  final String? closedAt;
+  final int? branchId;
+  final Map<String, dynamic>? before;
+  final Map<String, dynamic>? after;
+  final Map<String, dynamic>? meta;
+  final String? ip;
+  @JsonKey(name: 'created_at')
+  final String createdAt;
 
   Map<String, Object?> toJson() => _$Data43ToJson(this);
 }

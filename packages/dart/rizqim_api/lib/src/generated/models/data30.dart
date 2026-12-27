@@ -8,20 +8,11 @@ part 'data30.g.dart';
 
 @JsonSerializable()
 class Data30 {
-  const Data30({
-    required this.paymentUrl,
-    required this.paymentMethod,
-    required this.expiresAt,
-  });
+  const Data30({required this.state});
 
   factory Data30.fromJson(Map<String, Object?> json) => _$Data30FromJson(json);
 
-  @JsonKey(name: 'payment_url')
-  final String paymentUrl;
-  @JsonKey(name: 'payment_method')
-  final String paymentMethod;
-  @JsonKey(name: 'expires_at')
-  final String? expiresAt;
+  final String state;
 
   Map<String, Object?> toJson() => _$Data30ToJson(this);
 }

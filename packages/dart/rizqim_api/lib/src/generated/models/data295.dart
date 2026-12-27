@@ -4,8 +4,8 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'slots7.dart';
-import 'halls5.dart';
+import 'ingredients6.dart';
+import 'dishes5.dart';
 
 part 'data295.g.dart';
 
@@ -13,11 +13,17 @@ part 'data295.g.dart';
 class Data295 {
   const Data295({
     required this.branchId,
+    required this.seesMoney,
     required this.from,
     required this.to,
-    required this.timezone,
-    required this.slots,
-    required this.halls,
+    required this.ingredients,
+    required this.dishes,
+    this.ingredientsAmount,
+    this.ingredientsAmountPartial,
+    this.dishesAmount,
+    this.dishesAmountPartial,
+    this.unsoldAmount,
+    this.unsoldAmountPartial,
   });
 
   factory Data295.fromJson(Map<String, Object?> json) =>
@@ -25,11 +31,24 @@ class Data295 {
 
   @JsonKey(name: 'branch_id')
   final int branchId;
+  @JsonKey(name: 'sees_money')
+  final bool seesMoney;
   final String from;
   final String to;
-  final String timezone;
-  final Slots7 slots;
-  final List<Halls5> halls;
+  final List<Ingredients6> ingredients;
+  final List<Dishes5> dishes;
+  @JsonKey(name: 'ingredients_amount')
+  final String? ingredientsAmount;
+  @JsonKey(name: 'ingredients_amount_partial')
+  final bool? ingredientsAmountPartial;
+  @JsonKey(name: 'dishes_amount')
+  final String? dishesAmount;
+  @JsonKey(name: 'dishes_amount_partial')
+  final bool? dishesAmountPartial;
+  @JsonKey(name: 'unsold_amount')
+  final String? unsoldAmount;
+  @JsonKey(name: 'unsold_amount_partial')
+  final bool? unsoldAmountPartial;
 
   Map<String, Object?> toJson() => _$Data295ToJson(this);
 }

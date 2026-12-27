@@ -1,0 +1,90 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- The only permission the app asks for itself (docs/PHASE8_PLAN.md section 3, "Ruxsatlar"). Android 13+: asked at
+         run time. INTERNET and the rest of what push needs come merged from the libraries; CI (job partner-app) holds
+         the exact list of the built APK. The debug/profile manifests add INTERNET themselves. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- Any foreground service needs it (Android 9+), also the type `shortService`, which has no permission of its
+         own (developer.android.com/develop/background-work/services/fgs/service-types#short-service). Granted at
+         install, never asked. For alert/RingService only: the fallback that plays the ring on phone models whose
+         system does not (docs/PHASE8_PLAN.md 4.2, V2). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <!-- alert/RingService holds a partial wake lock while its player plays (at most 45 s, let go on every way out):
+         a high-priority push wakes the phone only for a moment. Granted at install, never asked. The push library
+         brings the same permission into the merged manifest anyway; it is named here because the app's own code
+         needs it. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <!-- Never in the shipped manifest, whatever a library brings along (CI checks the built APK too) -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" tools:node="remove"/>
+    <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove"/>
+    <!-- Not declared on purpose (section 3 "Ruxsatlar", 4.2): USE_FULL_SCREEN_INTENT, SYSTEM_ALERT_WINDOW,
+         REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, SCHEDULE_EXACT_ALARM / USE_EXACT_ALARM, ACCESS_NOTIFICATION_POLICY
+         (the app reads the Do Not Disturb state, which needs no permission, and never overrides it), and every
+         FOREGROUND_SERVICE_* type permission. -->
+
+    <application
+        android:label="Rizqim Hamkor"
+        android:name="${applicationName}"
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:theme="@style/LaunchTheme"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize">
+            <meta-data
+              android:name="io.flutter.embedding.android.NormalTheme"
+              android:resource="@style/NormalTheme"
+              />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+
+        <!-- The app's messaging service takes the place of the plugin's (docs/PHASE8_PLAN.md 4.2): an order alert is
+             handled in Kotlin, with no Dart code and no Flutter engine. It extends the plugin's service, so token
+             callbacks still reach Dart; the plugin's broadcast receiver stays and feeds a running app. -->
+        <service
+            android:name=".alert.AlertMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT"/>
+            </intent-filter>
+        </service>
+        <service
+            android:name="io.flutter.plugins.firebase.messaging.FlutterFirebaseMessagingService"
+            tools:node="remove"/>
+        <!-- The plugin starts a Flutter engine for a background message only when a Dart background handler is
+             registered; this switches that path off for good (FlutterFirebaseMessagingBackgroundGate), whatever a
+             later change in Dart registers. -->
+        <meta-data
+            android:name="firebase_messaging_background_handler_enabled"
+            android:value="false"/>
+        <!-- V2, the fallback ring (alert/RingService.kt): at most 40 s, started only by a high-priority push, never
+             sticky, never at boot. `shortService`: about three minutes at most, no type permission. -->
+        <service
+            android:name=".alert.RingService"
+            android:exported="false"
+            android:foregroundServiceType="shortService"/>
+
+        <!-- Don't delete the meta-data below.
+             This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
+        <meta-data
+            android:name="flutterEmbedding"
+            android:value="2" />
+    </application>
+    <!-- io.flutter.plugin.text.ProcessTextPlugin (Flutter engine) -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.PROCESS_TEXT"/>
+            <data android:mimeType="text/plain"/>
+        </intent>
+    </queries>
+</manifest>
