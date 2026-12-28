@@ -230,6 +230,62 @@ void main() {
     expect((books.shifts, books.movements), (0, 0));
   });
 
+  test('without a till: the manager takes the money with the button in '
+      'Telegram, once, and he leaves with the food', () async {
+    await storeWith(const <String, Object?>{'cash_limit': '0.00'});
+    final Telegram telegram = Telegram(server);
+    final int manager = server.stores[office.store]!['telegram_id']! as int;
+    final CheckPhone phone = await run.onShift(sardor, live: reverb);
+    final CourierStore app = phone.store;
+    await until('live', () => app.isLive);
+    final String d = await accepted(phone);
+    final String code = 'Buyurtma: #${app.delivery(d)!.orderCode}.';
+    expect(telegram.message(manager, code), isNull, reason: 'not asked yet');
+    await run.rejected(phone, app.pickedUp(d), SyncRejectReason.cashLimit);
+
+    // The refusal is told to who may take the money, with the sum on the button
+    await until('the notice', () => telegram.message(manager, code) != null);
+    final MapEntry<String, String> button = telegram
+        .message(manager, code)!
+        .buttons
+        .entries
+        .single;
+    expect(button.key, "✅ Pulni oldim: 50 000 so'm");
+    expect(
+      (await telegram.press(sardor.telegram, button.value)).$1,
+      'forbidden',
+      reason: 'not by the courier',
+    );
+    expect(await telegram.press(manager, button.value), (
+      'success',
+      "50 000 so'm qabul qilindi.",
+    ));
+    expect(await telegram.press(manager, button.value), (
+      'no_change',
+      "Bu pul allaqachon qabul qilingan: 50 000 so'm.",
+    ));
+    final ({String text, Map<String, String> buttons}) after = telegram.message(
+      manager,
+      code,
+    )!;
+    expect(after.text, contains("Olingan pul: 50 000 so'm."));
+    expect(after.buttons, isEmpty);
+
+    // The phone hears of it by itself
+    await until('nothing is due', () => app.cashDue(d) == null);
+    expect(await account(), '-50000.00 0.00');
+    await run.applied(phone, app.pickedUp(d));
+    await deliver(phone, d);
+    expect(await account(), '0.00 0.00');
+    final Books books = await office.books();
+    expect(books.linesOf(sardor), <String>[
+      'handover -50000.00',
+      'collected 50000.00',
+    ]);
+    expect(books.handovers, <String>['in staff 50000.00']);
+    expect((books.shifts, books.movements), (0, 0));
+  });
+
   test('food comes back: paid out at the till; food lost is a debt; an online '
       'order lost is only written down', () async {
     await storeWith(const <String, Object?>{'cash_limit': '0.00'});

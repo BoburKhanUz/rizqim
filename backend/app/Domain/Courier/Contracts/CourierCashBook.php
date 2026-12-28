@@ -97,8 +97,9 @@ interface CourierCashBook
      * The order was handed over. The row is saved: state delivered, `cash_to_collect` and `pay_mode` as they were at the door,
      * `cash_held_*` empty. Books `collected` (and `fee_kept`; `handover` with source `self` for a holder of courier_cash.manage)
      * in a savepoint and marks the row (`cash_booking`, `cash_booked_at`). NEVER throws: what fails leaves
-     * `cash_booking = due`, written before the savepoint, and RetryCourierCashBookings books it. Nothing to book (no cash,
-     * another courier_kind): `cash_booking` stays null.
+     * `cash_booking = due`, written before the savepoint, and RetryCourierCashBookings books it, by who the courier was at the door
+     * (CashOfDelivery::DUE, on the journal's `delivered` line, which is there already). Nothing to book (no cash, another
+     * courier_kind): `cash_booking` stays null.
      *
      * After a loss it depends on whose food it was. The courier's own, found and handed over (their `goods_lost`, no pickup of theirs
      * after it): its worth is on their account, a `lost_then_delivered` issue in place of an entry. Any other: it was cooked again, and

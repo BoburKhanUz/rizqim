@@ -45,7 +45,7 @@ class RealCheckServer implements CheckServer {
   final Process _staff;
   final StreamIterator<String> _answers;
 
-  /// By id: the store's `branch` and dish (`variant`), and its manager's `token`.
+  /// By id: the store's `branch` and dish (`variant`), and its manager's `token` and `telegram_id`.
   final Map<int, Json> stores = <int, Json>{};
 
   /// Where this run's phones begin: the files of `e2e/courier` meet one server, each with phones of its own.

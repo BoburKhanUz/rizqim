@@ -25,6 +25,7 @@ use App\Models\Order;
 use App\Models\User;
 use App\Services\Auth\PermissionService;
 use App\Support\Money;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Phase 7, K2-S3 (docs/PHASE7_PLAN.md 5.3, 5.4): the cash of one delivery: what its food is worth to the courier's account, and
@@ -37,6 +38,12 @@ use App\Support\Money;
  */
 class CashOfDelivery
 {
+    /**
+     * The key of the `delivered` line whose cash could not be booked: `{self: bool, paid: bool}`, who its courier was at the door:
+     * keepsTheCash(), and whether the store paid them (CourierPay). They may be promoted, demoted or gone when it is booked
+     */
+    public const DUE = 'cash_due';
+
     public function __construct(
         private readonly CashAccounts $accounts,
         private readonly PermissionService $permissions,
@@ -58,10 +65,33 @@ class CashOfDelivery
         return $mode === CourierPayMode::DELIVERY_FEE && $cash->isPositive() ? Money::max($cash->minus($order->delivery_price), 0) : $cash;
     }
 
-    /** What a delivered order adds to the balance of its courier: its cash without the fee they keep, nothing where they hand it over at once. */
+    /** What a delivered order that is not booked yet adds to the balance of its courier: its cash without the fee they keep, nothing where they hand it over at once. */
     public function expected(Order $order, Delivery $delivery): Money
     {
-        return $this->isSelf($delivery) ? Money::zero() : Money::of($delivery->cash_to_collect)->minus($this->fee($order, $delivery));
+        $then = $this->then($delivery);
+
+        return ($then['self'] ?? $this->isSelf($delivery)) ? Money::zero() : Money::of($delivery->cash_to_collect)->minus($this->fee($order, $delivery, $then));
+    }
+
+    /** The booking failed: who the courier is now goes on the journal's line. In savepoints: the delivery goes on, whatever fails here too. */
+    public function markDue(Delivery $delivery): void
+    {
+        rescue(fn () => DB::transaction(function () use ($delivery) {
+            $line = $this->deliveredLine($delivery);
+            $line?->update(['payload' => [self::DUE => ['self' => $this->isSelf($delivery), 'paid' => CourierPay::paid($delivery)]] + $line->payload]);
+        }));
+    }
+
+    /**
+     * What markDue() wrote; null: nothing (it failed too, or the line is pruned), and who they are now is asked.
+     *
+     * @return array{self: bool, paid: bool}|null
+     */
+    public function then(Delivery $delivery): ?array
+    {
+        $due = $this->deliveredLine($delivery)->payload[self::DUE] ?? null;
+
+        return is_array($due) && isset($due['self'], $due['paid']) ? ['self' => (bool) $due['self'], 'paid' => (bool) $due['paid']] : null;
     }
 
     /**
@@ -83,9 +113,10 @@ class CashOfDelivery
      * Books a delivered order: `collected`, then `fee_kept`; for a holder of courier_cash.manage `collected` and the
      * hand-over of it. The delivery's row is locked; the account is locked here. Marks the row.
      *
+     * @param  array{self: bool, paid: bool}|null  $then  a booking tried again: then()
      * @return bool whether the account changed
      */
-    public function book(Order $order, Delivery $delivery, ?int $performedBy): bool
+    public function book(Order $order, Delivery $delivery, ?int $performedBy, ?array $then = null): bool
     {
         $courierId = (int) $delivery->courier_id;
         $account = $this->accounts->lock((int) $delivery->store_id, [$courierId])[$courierId];
@@ -98,7 +129,7 @@ class CashOfDelivery
 
             return false;
         }
-        $wrote = !$collected && $this->collect($account, $order, $delivery, $performedBy ?? $courierId);
+        $wrote = !$collected && $this->collect($account, $order, $delivery, $performedBy ?? $courierId, then: $then);
         $delivery->update($wrote || $collected ? ['cash_booking' => CashBooking::BOOKED, 'cash_booked_at' => now()] : ['cash_booking' => null, 'cash_booked_at' => null]);
 
         return $wrote;
@@ -107,16 +138,17 @@ class CashOfDelivery
     /**
      * The lines of an order whose cash is with $account's courier. $account is locked.
      *
+     * @param  array{self: bool, paid: bool}|null  $then
      * @return bool whether there was anything to write
      */
-    public function collect(CourierCashAccount $account, Order $order, Delivery $delivery, int $performedBy, ?int $issueId = null): bool
+    public function collect(CourierCashAccount $account, Order $order, Delivery $delivery, int $performedBy, ?int $issueId = null, ?array $then = null): bool
     {
         $about = $this->about($delivery) + ['issue_id' => $issueId];
         $cash = Money::of($delivery->cash_to_collect);
         if ($cash->isPositive()) {
             $this->accounts->write($account, CashEntryType::COLLECTED, $cash, $performedBy, $about);
         }
-        if ($this->keepsTheCash(User::query()->find($account->courier_id), (int) $account->store_id)) {
+        if ($then['self'] ?? $this->keepsTheCash(User::query()->find($account->courier_id), (int) $account->store_id)) {
             // No more than they owe: who paid in before the pickup (as anybody may) has handed it over
             $over = Money::min($cash, $account->balance);
             if ($over->isPositive()) {
@@ -126,7 +158,7 @@ class CashOfDelivery
             return $cash->isPositive();
         }
         // The pay is the delivery's courier's: one who says they had the cash of an order somebody else has now earned nothing by it
-        $fee = $delivery->courier_id === $account->courier_id ? $this->fee($order, $delivery) : Money::zero();
+        $fee = $delivery->courier_id === $account->courier_id ? $this->fee($order, $delivery, $then) : Money::zero();
         if ($fee->isPositive()) {
             $this->accounts->write($account, CashEntryType::FEE_KEPT, $fee->negated(), $performedBy, $about);
         }
@@ -171,10 +203,14 @@ class CashOfDelivery
         return ['branch_id' => $delivery->branch_id, 'order_id' => $delivery->order_id, 'delivery_id' => $delivery->id];
     }
 
-    /** The delivery fee the courier keeps: the very sum they are shown to have earned (CourierPay), of a cash order and of one paid online alike. */
-    private function fee(Order $order, Delivery $delivery): Money
+    /**
+     * The delivery fee the courier keeps: the very sum they are shown to have earned (CourierPay), of a cash order and of one paid online alike.
+     *
+     * @param  array{self: bool, paid: bool}|null  $then
+     */
+    private function fee(Order $order, Delivery $delivery, ?array $then = null): Money
     {
-        return CourierPay::paid($delivery) ? CourierPay::fee($order, $delivery) : Money::zero();
+        return ($then['paid'] ?? CourierPay::paid($delivery)) ? CourierPay::fee($order, $delivery) : Money::zero();
     }
 
     private function handOver(CourierCashAccount $account, Delivery $delivery, Money $amount, int $performedBy): void
@@ -192,6 +228,11 @@ class CashOfDelivery
             'request_key' => "self:{$delivery->uuid}",
         ]);
         $this->accounts->write($account, CashEntryType::HANDOVER, $amount->negated(), $performedBy, $this->about($delivery) + ['handover_id' => $handover->id]);
+    }
+
+    private function deliveredLine(Delivery $delivery): ?DeliveryEvent
+    {
+        return DeliveryEvent::query()->where('delivery_id', $delivery->id)->where('type', DeliveryEventType::DELIVERED->value)->orderByDesc('id')->first();
     }
 
     private function isSelf(Delivery $delivery): bool

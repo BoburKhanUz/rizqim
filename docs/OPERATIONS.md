@@ -3513,7 +3513,17 @@ WHERE cash_booking = 'due' AND completed_at < now() - interval '30 minutes' ORDE
 SELECT a.store_id, a.courier_id, a.balance, coalesce(sum(e.amount), 0) AS yozuvlar
 FROM courier_cash_accounts a LEFT JOIN courier_cash_entries e ON e.store_id = a.store_id AND e.courier_id = a.courier_id
 GROUP BY a.id HAVING a.balance <> coalesce(sum(e.amount), 0);
+-- 30 daqiqadan beri yozilmagan daromad (bo'sh bo'lishi kerak; ilova o'chiq do'konniki qayta yoqilguncha turadi)
+SELECT store_id, delivery_id, courier_id, received_at, payload->'earning_due' AS belgi FROM delivery_events
+WHERE type = 'delivered' AND payload->'earning_due' IS NOT NULL AND received_at < now() - interval '30 minutes' ORDER BY id;
 ```
+
+- **Daromad har safar yozilmasa** (uchinchi so'rovda bir qator turaversa): `courier:cash-retry` uni har 10 daqiqada qayta urinadi va xatosini logga yozadi. Pul va
+  balansga ta'siri yo'q, kuryer faqat o'sha daromadini ko'rmaydi. Sababini log bo'yicha dasturchi tuzatadi, keyin o'zi yoziladi. **35 kundan** eski qatorga
+  urinilmaydi: shungacha tuzating. Belgini bazada o'chirmang, daromad yo'qoladi.
+- **`ReviewCashNotices` ishi** (navbat, `default`): kassa smenasi ochilganda yoki yopilganda kuryer puli xabarlarini qayta ko'radi (kassa ochiq bo'lsa tugma olinadi,
+  yopilsa qaytadi). Kassa uni kutmaydi, bir marta uriniladi. Yiqilsa hech narsa yo'qolmaydi: `courier:cards-sweep` bir soat ichida o'rnini bosadi, eskirgan tugma esa
+  bosilganda pul yozmaydi va sababini aytadi.
 
 - Yozuvlarni bazada tuzatib bo'lmaydi: o'zgartirish va o'chirishni trigger rad etadi. Xato qarz «Qarzdan kechish», yetishmagani «Qarz yozish» bilan tuzatiladi.
 - Pul do'kon va kuryer orasida: RIZQIM hamyoni, komissiya va hisob-kitobga kirmaydi.
@@ -3559,7 +3569,7 @@ bo'shatib oladi.
 
 ```bash
 courier/tool/server-check.sh   # ilova ma'lumot qatlami haqiqiy Laravel va soxta serverda, javoblar bir xil
-scripts/courier-e2e.sh         # bitta kuryer kuni: mijoz, do'kon, ilova, Reverb, Mini App; kuryer puli kassa va panel bilan
+scripts/courier-e2e.sh         # bitta kuryer kuni: mijoz, do'kon, ilova, Reverb, Mini App; kuryer puli kassa, panel va Telegram tugmasi bilan (Telegram soxta)
 ```
 
 Ikkalasi o'z bazasini (`rizqim_courier_e2e`) yaratadi va o'chiradi. CI: `courier-stack-e2e`; APK va hajmi: `courier-android`.

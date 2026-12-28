@@ -42,6 +42,10 @@ use Laravel\Pennant\Feature;
 
 $backend = $argv[1] ?? '';
 require $backend . '/vendor/autoload.php';
+if (getenv('COURIER_CHECK_TELEGRAM')) {
+    // What this process sends goes where the server's messages go
+    require dirname(__DIR__, 3) . '/tool/fake_telegram.php';
+}
 $app = require $backend . '/bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
 
@@ -99,7 +103,7 @@ $commands = [
             Feature::for($store)->activate(Features::COURIER_APP);
         }
 
-        return ['id' => $store->id, 'branch' => $branch->id, 'variant' => $variant->refresh()->uuid, 'token' => $manager->createToken('server-check')->plainTextToken];
+        return ['id' => $store->id, 'branch' => $branch->id, 'variant' => $variant->refresh()->uuid, 'telegram_id' => (int) $manager->telegram_id, 'token' => $manager->createToken('server-check')->plainTextToken];
     },
     'app_on' => function (array $c) {
         $store = Store::findOrFail($c['store']);

@@ -162,6 +162,7 @@ class CourierCash implements CourierCashBook
             // RetryCourierCashBookings books it
             $delivery->forceFill(['cash_booking' => CashBooking::DUE, 'cash_booked_at' => null])->syncOriginal();
             report($e);
+            $this->cash->markDue($delivery);
         }
     }
 

@@ -7449,7 +7449,9 @@ Balans: musbat — kuryer do'konga qarz, manfiy — do'kon kuryerga qarz.
 | `GET /pos/shifts/{uuid}/courier-cash` | `pos.close_shift` yoki `reports.view` | smena hisoboti yonidagi blok; X/Z uni kutmaydi |
 
 - Summa o'nlik satr. Ko'p bo'lsa 422 `exceeds_due`, `exceeds_credit`, `exceeds_balance` (`data.max`); hisob band bo'lsa 409 `busy` (o'sha kalit bilan qayta).
-- `charge` buyurtma bilan bir marta: 409 `already_charged` (qarz yoki `non-cash` bor). Xato qarz `shortage` bilan yopiladi.
+- `charge` buyurtma bilan bir marta. 409 `already_charged`: bu pul uning hisobida bor (qarz, naqd yoki yo'qolgan ovqat) yoki `non-cash` qilingan.
+  Xato qarz `shortage` bilan yopiladi.
+- Yetkazishning naqdi (`collected`) bir marta yoziladi, uni mijozdan olgan kuryerga; yo'qolgan ovqat (`goods_lost`) har yo'qotishga alohida, yo'qotgan kuryerga.
 - Limitdan oshgan olib ketish: 409 `cash_limit` (`due`, `delivery_uuid`, `courier_id`, `assign_first`), umumiy holat yo'lida ham. Yetkazish shu so'rovning
   o'zida yaratilgan bo'lsa u qaytarilgan va `delivery_uuid` `null`: buyurtma va `courier_id` bo'yicha davom eting. Oshirib berish faqat
   `POST /dispatch/deliveries/{uuid}/pickup {override_limit: true}` da, `courier_cash.manage` bilan.
@@ -7461,7 +7463,8 @@ Balans: musbat — kuryer do'konga qarz, manfiy — do'kon kuryerga qarz.
   - `POST /dispatch/deliveries/{uuid}/returned {result: lost, note}`: `courier_cash.manage`, izoh majburiy; naqd buyurtma puli kuryer qarziga yoziladi, onlayn
     to'langaniniki yozilmaydi;
   - `POST /dispatch/issues/{uuid}/resolve`: `cash_kept` (pul kuryerda: qarziga yoziladi), `cash_returned`, `cash_settled` (yozuvsiz yopiladi); mumkin bo'lmagan
-    qaror 422 `decision_not_allowed`;
+    qaror 422 `decision_not_allowed` (`decisions`). `cash_kept` yozadigan narsa bo'lmasa hech qachon 200 emas: naqd hisobda allaqachon bor bo'lsa 409
+    `already_charged`, muammo ochiq qoladi. Qarorlarni doim muammoning `decisions` ro'yxatidan oling;
   - `POST /courier/shift/end`: `block` da qarzi bor kuryerga 409 `cash_in_hand`;
   - `GET /courier/me` da `cash {balance, held, limit}`, yetkazishda `payment.due_at_pickup` va `earning`.
 - Hisobi yopilmagan kuryerni xodimlardan chiqarish 409 `courier_has_cash`; bunday do'konda bayroqni o'chirish 409 `courier_cash_outstanding`

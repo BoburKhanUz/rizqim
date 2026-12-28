@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:courier_data/courier_data.dart';
@@ -127,6 +128,85 @@ class MiniApp {
       if ((o! as Json)['uuid'] == order) return o as Json;
     }
     return null;
+  }
+}
+
+/// Telegram as `courier/tool/fake_telegram.php` keeps it: what the bot sent, and the buttons under it.
+class Telegram {
+  Telegram(this._server);
+
+  final RealCheckServer _server;
+  final File _sent = File(Platform.environment['COURIER_CHECK_TELEGRAM']!);
+
+  late final Dio _http = Dio(BaseOptions(baseUrl: _server.baseUrl))
+    ..httpClientAdapter = _server.adapter();
+  int _updates = 0;
+
+  /// The parameters of every call of the bot, the oldest first; of [method] alone.
+  List<Json> _calls(Set<String> methods) => <Json>[
+    for (final String line in _sent.readAsLinesSync())
+      if (jsonDecode(line)
+          case {'method': final String method, 'params': final Json params}
+          when methods.contains(method))
+        params,
+  ];
+
+  /// The newest message to [chat] with [words] in it, as it reads now; `null`: none was sent.
+  ({String text, Map<String, String> buttons})? message(
+    int chat,
+    String words,
+  ) {
+    final Json? last = _calls(const <String>{'sendMessage', 'editMessageText'})
+        .where((Json m) => '${m['chat_id']}' == '$chat')
+        .where((Json m) => '${m['text']}'.contains(words))
+        .lastOrNull;
+    if (last == null) return null;
+    final Object? markup = last['reply_markup'];
+    final Object? keys = markup is String ? jsonDecode(markup) : markup;
+    return (
+      text: '${last['text']}',
+      buttons: <String, String>{
+        for (final Object? row
+            in (keys as Json?)?['inline_keyboard'] as List<Object?>? ??
+                const <Object?>[])
+          for (final Object? b in row! as List<Object?>)
+            if (b case {
+              'text': final String text,
+              'callback_data': final String data,
+            })
+              text: data,
+      },
+    );
+  }
+
+  /// [who] presses a button, as Telegram tells the server's webhook; the server's word for what came of it, and what
+  /// the person was shown.
+  Future<(String status, String shown)> press(int who, String data) async {
+    final String id = 'press-${++_updates}-${_server.newKey()}';
+    final Response<Object?> r = await _http.post<Object?>(
+      '/v1/telegram/webhook',
+      data: <String, Object?>{
+        'update_id': _updates,
+        'callback_query': <String, Object?>{
+          'id': id,
+          'from': <String, Object?>{'id': who, 'first_name': 'Tester'},
+          'message': <String, Object?>{
+            'message_id': 42,
+            'chat': <String, Object?>{'id': who},
+          },
+          'data': data,
+        },
+      },
+      options: Options(
+        headers: <String, Object?>{
+          'X-Telegram-Bot-Api-Secret-Token':
+              Platform.environment['TELEGRAM_WEBHOOK_SECRET'],
+        },
+      ),
+    );
+    final Json shown = _calls(const <String>{'answerCallbackQuery'})
+        .singleWhere((Json a) => a['callback_query_id'] == id);
+    return ((r.data! as Json)['status']! as String, '${shown['text']}');
   }
 }
 

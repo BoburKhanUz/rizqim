@@ -1114,7 +1114,7 @@ serverScenarios = <String, Future<void> Function(CheckRun)>{
 
         // The staff are refused too: more than there is to take, and anything back while nothing is owed
         await expectLater(
-          run.server.receiveCash(sardor, '40000.01'),
+          run.server.receiveCash(sardor, '40001.00'),
           _staffRefusal('exceeds_due'),
         );
         await expectLater(

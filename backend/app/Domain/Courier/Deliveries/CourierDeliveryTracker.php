@@ -360,8 +360,9 @@ class CourierDeliveryTracker implements DeliveryTracker
             'cash_held_by' => null,
             'cash_held_amount' => null,
         ] + ($op !== null ? DeliveryWriter::donePoint($order, $op) : []));
-        $cash->delivered($order, $delivery, $move->actor);
+        // Before the cash: what cannot be booked is marked on this line (CashOfDelivery::DUE)
         $this->writer->journal($delivery, DeliveryEventType::DELIVERED, $this->source($move), $move->actor?->id, $op, ['confirm_result' => $confirm->value]);
+        $cash->delivered($order, $delivery, $move->actor);
 
         if ($confirm === ConfirmResult::OVERRIDE) {
             app(AuditLogger::class)->record('delivery.confirmed_without_code', $order, [], ['confirm_result' => $confirm->value], [

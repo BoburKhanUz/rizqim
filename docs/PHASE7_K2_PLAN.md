@@ -374,3 +374,39 @@ bo'lsa birinchi qadamdan oldin rad etadi.
 **Fiksturalar.** K7M2QX bitta hikoya: naqd 85000, yetkazish haqi 10000, `pay_mode = delivery_fee`, limit 0. Olishdan oldin 75000 to'langan, `collected` +85000, `fee_kept`
 -10000, balans 0 (`ContractFixturesTest::test_the_cash_fixtures_tell_one_story`).
 - `charge` ning `already_charged` i kengroq (nazoratchi qarori, 28.12.2026): shu buyurtma uchun kuryerning hisobida `collected` yoki `goods_lost` bo'lsa ham rad etiladi, bir ovqat uchun ikki marta undirilmaydi.
+
+## Ko'rikdan keyin (K2-FM, K2-FN, K2-FF, 28.12.2026; yuqoridagilardan ustun)
+
+Ikki mustaqil ko'rik (pul mag'zi; ilovalar, panel va Telegram) topgan xatolar va ulardan keyingi qoidalar. Pul mag'zining ikkinchi ko'rigi yana
+holatlar topdi: bir ovqatni boshqasidan ajratish qoidasi va muammolarning aniq qarorlari K2-FM2 da yoziladi.
+
+**Yo'qolgan ovqat.** Bitta buyurtmaga bir necha ovqat ketishi mumkin: yo'qolgani qayta pishiriladi. Har biri bir marta hisoblanadi.
+- Yo'qolgan ovqat uni yo'qotgan kuryerning qarzi (`goods_lost`), har yo'qotishga alohida.
+- Mijozning naqdi bir yetkazishga **bir marta** (`collected`), uni olgan kuryerga, avval kim yo'qotganidan qat'i nazar.
+- Bitta ovqat uchun ikki marta undirilmaydi: kuryer o'zi yo'qotgan ovqatni topib topshirsa, puli hisobida allaqachon bor va odam qarab chiqadigan muammo ochiladi.
+
+**`cash_kept` javobi.** Yozuv qo'shadi yoki rad etadi, hech qachon bo'sh "bo'ldi" demaydi:
+- 409 `already_charged`: bu pul hisobda allaqachon bor. Muammo ochiq qoladi;
+- 422 `decision_not_allowed`: buyurtmada naqd ham, kuryerda qoladigan haq ham yo'q.
+
+**Kechikib yoziladigan pul va daromad.** Topshirish paytida yozilmay qolsa, keyin **topshirilgan paytdagi holat** bilan yoziladi: kuryer shu orada menejer
+bo'lgan (yoki menejer kuryer bo'lgan) bo'lsa ham. Kim bo'lgani jurnalning `delivered` qatorida (`cash_due`, `earning_due`). Belgining o'zi ham yozilmay qolgan
+bo'lsa, hozirgi lavozimiga qaraladi.
+
+**Xabarlar olib ketilguncha kuzatiladi.** «Kuryer to'lagan» faqat uning puli kutayotgan **hamma** buyurtmasiga yetsa chiqadi. To'lov boshqa buyurtmaga ketsa, pul
+qaytarilsa yoki limit tushsa, xabar yana pul so'raydi. Oxirgi so'z ovqat chiqib ketgach. Ikkinchi tugma bosilsa yozilgan summa qayerga ketgani va yana qancha
+kerakligi aytiladi. Pul muammosi xabari uni hal qila oladiganlarga boradi (`courier_cash.manage` va `orders.cancel` birga). Smena ochilsa yoki yopilsa xabarlar
+qayta ko'riladi (`ReviewCashNotices`): kassa ochiq bo'lsa tugma yo'q.
+
+**Ko'riklar topgani**
+
+| Nima edi | Tuzatildi |
+|---|---|
+| Yo'qolib qayta pishgan ovqatning naqdi hech kimga yozilmasdi; `cash_kept` 200 qaytarib yozmasdi | K2-FM |
+| Yo'qolgan birinchi ovqatning masalliqlari ombordan chiqmasdi | K2-FM |
+| Migratsiyaning `down()` i daromad, ochiq naqd va limitni so'ramasdan o'chirardi | K2-FM |
+| Kuryerga qaytarilgan pul egaga boradigan hisobotda xarajat bo'lib ko'rinardi | K2-FM |
+| Bir to'lov ikki buyurtmani «to'lagan» deb belgilardi; ikkinchi tugma olingan pulni yashirardi | K2-FN |
+| Yozilmay qolgan daromad kuryer menejer bo'lsa yo'qolardi; pul ham boshqa qoida bilan yozilardi | K2-FN, K2-FF |
+| Kassada javobi yo'qolgan qabul ilova yopilsa unutilardi, qayta bossa ikki marta yozilishi mumkin edi | K2-FT |
+| O'sha xato Mini App va panelda; chalg'ituvchi qaror nomlari; qisman to'lovda «ovqatni bersangiz bo'ladi» | K2-W3 |

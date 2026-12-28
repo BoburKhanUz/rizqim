@@ -74,7 +74,7 @@ class RetryCourierCashBookings
             if ($delivery === null || $delivery->cash_booking !== CashBooking::DUE) {
                 return false;
             }
-            $wrote = $this->accounts->quickly(fn () => $this->deliveries->book($order, $delivery, null));
+            $wrote = $this->accounts->quickly(fn () => $this->deliveries->book($order, $delivery, null, $this->deliveries->then($delivery)));
             if ($wrote) {
                 $this->accounts->changed((int) $delivery->store_id, (int) $delivery->courier_id);
             }

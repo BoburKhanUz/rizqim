@@ -39,7 +39,8 @@ Telefon sinovi — [COURIER_FIELD_TEST.md](COURIER_FIELD_TEST.md).
   hisob yopiladi. Ilova o'chiq do'konda eski usulda tugagan buyurtma o'chirish paytida o'zi tenglashadi (`StoreSwitchedOff::catchUp`). Bloklash mumkin. Hisobini o'chirishni so'rasa: do'kon qarz bo'lsa to'languncha,
   kuryer qarz bo'lsa do'kon egasiga xabardan 30 kun kutiladi (`App\Domain\Courier\Staff\OpenCash`, `AccountEraser`).
 - **Topshirish paytida yozilmay qolgan pul va daromadni** `courier:cash-retry` (10 daqiqada) keyin yozadi. Daromad olib ketish paytidagi
-  qoida va topshirilgan kun bilan, bir marta. Smena hali ochiq bo'lsa uning yig'indisiga ham qo'shiladi; tugagan smenaning yig'indisi
+  qoida va topshirilgan kun bilan, bir marta. Pul ham, daromad ham kuryer **topshirgan paytda kim bo'lgani** bo'yicha yoziladi: keyin menejer qilingan
+  kuryerning qarzi va haqi, kuryer qilingan menejerniki o'zgarmaydi (belgi jurnalning `delivered` qatorida). Smena hali ochiq bo'lsa uning yig'indisiga ham qo'shiladi; tugagan smenaning yig'indisi
   o'zgarmaydi, daromad yetkazishda va «Daromad»ning o'sha kunida ko'rinadi (`RetryCourierEarnings`).
 
 ## Kuryer puli (do'kon xodimlari uchun)
@@ -68,7 +69,14 @@ Naqd buyurtmaning puli kuryer orqali keladi, shuning uchun har kuryerning do'kon
 
 - **Kassada**: smena ochiq bo'lsin, «Smena» → «Kuryerlar puli» → «Qabul qilish». Pul smena naqdiga qo'shiladi, X va Z da alohida qatorda turadi. Bu pulni **sotuv deb urmang**.
 - **Kassasiz**: panel yoki Mini App, «Pul olish». Bu pul kassa smenasiga qo'shilmaydi. Pulni kassaga qo'yadigan bo'lsangiz, kassaning o'zida qabul qiling.
-- **Telegram'da**: limit kuryerni to'xtatganda pul olish ruxsati bor xodimga «Pulni oldim» tugmasi boradi. Bu ham kassasiz qabul.
+- **Telegram'da**: limit kuryerni to'xtatganda pul olish ruxsati bor xodimga «Pulni oldim: 50 000 so'm» tugmasi boradi. Avval pulni sanab oling, keyin bosing:
+  tugmadagi summa yoziladi, ikki marta bossa ham bir marta. Bu ham kassasiz qabul.
+- **Tugma yo'q bo'lsa kassa ochiq**: xabarda «Kassa ochiq: pulni kassada qabul qiling» deb yoziladi, aks holda pul kassaga tushib, hisobotda ko'rinmay qolardi.
+  Smena yopilgach tugma o'zi qaytadi.
+- **«Kuryer to'lagan»** faqat puli kutayotgan hamma buyurtmasiga yetganda yoziladi; yetmasa xabar yana qancha to'lashini aytadi.
+  Xabar ovqat olib ketilguncha o'zi yangilanadi: «to'laydi» deb turgan bo'lsa ovqatni bermang.
+- **Buyurtma pulining bir qismi olinsa** shu summa yoziladi, qolgani kutiladi: limitdan oshib turgan kuryer hali olib keta olmaydi, ilova va xabar yana qancha
+  kerakligini ko'rsatadi.
 - Bo'lib topshirsa ham bo'ladi. Qarzidan ko'p olib bo'lmaydi. O'z pulini o'zi qabul qila olmaydi.
 - Javob kelmasa o'sha tugmani yana bosing: pul ikki marta yozilmaydi. Ikki xodim birga bossa, bittasi o'tadi.
 
@@ -78,7 +86,11 @@ Naqd buyurtmaning puli kuryer orqali keladi, shuning uchun har kuryerning do'kon
 - **Yo'qoldi yoki buzildi**: naqd buyurtma puli kuryerning qarziga yoziladi, nima bo'lgani yoziladi. Onlayn to'langan bo'lsa undan hech narsa undirilmaydi, zararni
   do'kon ko'taradi; undirmoqchi bo'lsangiz «Qarz yozish», sababi bilan.
 - **Mijoz naqd emas, o'tkazma qilgan**: «Pul» → kuryer → «Tarix» → «Naqd emas, o'tkazma ekan». Avval pul kelganini tekshiring; buyurtmaga bir marta.
-- **Bekor qilingan buyurtma pulini kuryer olib qo'ygan**: «Muammolar»da qaror bering. Pul kuryerda bo'lsa qarziga yoziladi.
+- **Bekor qilingan yoki noaniq tugagan buyurtma pulini kuryer olgan**: «Muammolar»da qaror bering.
+  - «Pul kuryerda: hisobiga yozish» — pul hali kuryerda: u do'konga qarz bo'ladi. Pulni olgan bo'lsangiz buni **bosmang**.
+  - «Kuryer pulni bergan» — pul sizda: hisobiga hech narsa yozilmaydi.
+  - «Bu buyurtma uchun kuryer hisobiga allaqachon yozilgan» deb rad etilsa: puli hisobda bor, ikki marta yozilmaydi.
+- **Yo'qolgan ovqat qayta pishirildi**: birinchisi yo'qotgan kuryerning qarzi, ikkinchisining puli uni mijozga topshirgan kuryerda.
 - **Pul kam chiqdi va do'kon kechmoqchi**: «Qarzdan kechish», sababi bilan. Orqaga qaytmaydi.
 
 **Daromad.** «Sozlamalar» → «Kuryerning yetkazish haqi»:
@@ -99,7 +111,7 @@ yopilmagan kuryer xodimlardan chiqarilmaydi va ilova o'chirilmaydi.
 | `php artisan test tests/Feature/Courier` | server |
 | `(cd courier && flutter test)`, `(cd courier/packages/courier_data && dart test)` | ilova va ma'lumot qatlami |
 | `courier/tool/server-check.sh` | har senariy haqiqiy va soxta serverda: javoblar bir xil bo'lishi shart |
-| `scripts/courier-e2e.sh` | `e2e/courier`: mijoz, do'kon, ilova, Reverb va Mini App bitta kunda; kuryer puli kassa (`pos_data`, X va Z) va panel bilan (`courier_cash_test.dart`) |
+| `scripts/courier-e2e.sh` | `e2e/courier`: mijoz, do'kon, ilova, Reverb va Mini App bitta kunda; kuryer puli kassa (`pos_data`, X va Z), panel va Telegram tugmasi bilan (`courier_cash_test.dart`; Telegram soxta, `courier/tool/fake_telegram.php`) |
 | `scripts/partner-e2e.sh` | hamkor ilovasi `cash_limit` ni oladi, kassa pulni olgach davom etadi (`courier_pays_first_test.dart`) |
 
 Server javobi o'zgarsa: fikstura, `FakeCourierServer` va `server_scenarios.dart` birga o'zgaradi.
