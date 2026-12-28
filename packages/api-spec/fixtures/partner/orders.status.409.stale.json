@@ -1,0 +1,25 @@
+{
+  "name": "orders.status.409.stale",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/staff/orders/5f0c7a52-8d1b-4a53-9a55-1c2f6f1a0001/status",
+    "query": null,
+    "headers": {},
+    "body": {
+      "status": "rejected",
+      "reason": "out_of_stock",
+      "expect_status": "new"
+    }
+  },
+  "status": 409,
+  "response": {
+    "success": false,
+    "message": "Buyurtma holati o'zgargan: hozir «Qabul qilindi». Ekranni yangilang.",
+    "data": {
+      "reason": "stale",
+      "status": "accepted",
+      "status_label": "Qabul qilindi"
+    }
+  },
+  "note": "`expect_status` is the status the person saw. The order has another one now: nothing changed; `status` is what it is. Asking for the status the order already has is not stale but 200 (a repeated accept is harmless). Without `expect_status` nothing is compared."
+}

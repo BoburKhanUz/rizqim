@@ -1,0 +1,20 @@
+{
+  "name": "alerts.list.empty",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/staff/alerts",
+    "query": null,
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "alerts": [],
+      "server_time": "2027-01-15T08:01:40.250Z"
+    }
+  },
+  "note": "Nothing rings: an empty list inside the object, never a bare list."
+}

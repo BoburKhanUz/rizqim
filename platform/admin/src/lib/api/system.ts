@@ -106,6 +106,8 @@ export interface FlagStoreRow {
   // What the store's couriers have in hand now, shown before the courier app goes off (and what is left after). Null: the
   // app is off and nothing is left; missing: a server without the courier app
   courier_app?: CourierWork | null;
+  // The server's own words about a flag that is on (Phase 8: the order alarm still shares the ordinary queue)
+  warning?: string;
 }
 
 export interface CourierWork {

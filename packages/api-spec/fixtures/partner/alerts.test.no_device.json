@@ -1,0 +1,20 @@
+{
+  "name": "alerts.test.no_device",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/staff/alerts/test",
+    "query": null,
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "send_at": "2027-01-15T08:00:15.000Z",
+      "devices": 0
+    }
+  },
+  "note": "No phone of the caller has a push token: nothing will ring. Tell the person at once."
+}

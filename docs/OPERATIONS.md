@@ -123,8 +123,13 @@ docker compose exec -T backend tar czf - -C /var/www/html/storage/app . > backup
    ```bash
    docker compose stop backend queue queue-reports queue-sweep scheduler frontend
    docker compose exec -it backup restore.sh --allow-live /backups/<fayl>.dump rizqimbot
+   # hamkor ilovasi: signal raqamlagichini oldinga surish (ilova hali yopiq paytda; sababi pastda)
+   docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT setval('"'"'order_alerts_id_seq'"'"', nextval('"'"'order_alerts_id_seq'"'"') + 100000)"'
    docker compose up -d
    ```
+   Raqamlagich nega suriladi: telefonlar chalingan signallarning raqamini (`alert_id`) eslab qoladi. Zaxiradan keyin
+   `order_alerts_id_seq` orqada qoladi va yangi signal eski raqamni oladi: telefon uni «allaqachon javob berilgan» deb bilib
+   **chalmaydi**. Buyruq bir marta, har qanday tiklashdan (shu yo'l yoki 18-bo'lim) keyin; takrorlansa zarari yo'q.
    `up` deploy qadamlarini (migratsiya, `queue:restart`) o'zi bajaradi. Zaxira koddan eski bo'lsa migratsiyalar yetishmagan qismini qo'llaydi.
 3. **Zaxiradan keyingi yo'qotish.** (Uzluksiz zaxira yoqilgan bo'lsa yo'qotish ~1–2 daqiqa va aniq vaqtga qaytarish mumkin: 18-bo'lim.) Dump olingandan keyingi buyurtmalar/to'lovlar tiklanmaydi: Click/Payme kabinetidan shu oraliqdagi to'lovlarni solishtiring, kerak bo'lsa qo'lda kiriting. Telegram webhook qayta o'rnatiladi (`up` da avtomatik).
 
@@ -137,7 +142,7 @@ docker compose exec -T backend tar czf - -C /var/www/html/storage/app . > backup
 | Ilova tirikmi | Tashqi uptime monitor (UptimeRobot, Better Stack) `https://<domen>/api/v1/health` ga har 1 daqiqada (raqamlar kerak bo'lsa `X-Health-Token` header'i bilan) | HTTP `200` emas (503 yoki javob yo'q) bo'lsa darhol |
 | Fon ishlari | Shu monitorda kalit so'z `"status":"ok"` | 5 daqiqa `ok` bo'lmasa (scheduler/navbat muammosi) |
 | Xatolar | Sentry (1-bo'lim) | Yangi xato turi, xatolar keskin oshishi |
-| Navbat | `/health` dagi `default_backlog`, `reports_backlog`, `sweep_backlog` (S to'lqini: tannarx va ombor hisobi navbati, 45-bo'lim; ichki tarmoqdan yoki `X-Health-Token` bilan) va `reports_oldest_age_seconds`, `sweep_oldest_age_seconds` (V to'lqini: eng eski tayyor vazifa necha soniyadan beri kutmoqda; 45.5); `failed_jobs` jadvali: `docker compose exec -u www-data backend php artisan queue:failed` | Backlog o'smoqda; `failed_jobs` bo'sh emas |
+| Navbat | `/health` dagi `default_backlog`, `reports_backlog`, `sweep_backlog` (S to'lqini: tannarx va ombor hisobi navbati, 45-bo'lim; ichki tarmoqdan yoki `X-Health-Token` bilan) va `reports_oldest_age_seconds`, `sweep_oldest_age_seconds` (V to'lqini: eng eski tayyor vazifa necha soniyadan beri kutmoqda; 45.5); hamkor ilovasi birorta do'konda yoqilgan bo'lsa `alerts_oldest_age_seconds` (signal navbati; `PARTNER_ALERTS_QUEUE=alerts` bo'lsa `alerts_backlog` ham): 2 daqiqadan oshsa `degraded` (21-bo'lim); `failed_jobs` jadvali: `docker compose exec -u www-data backend php artisan queue:failed` | Backlog o'smoqda; `failed_jobs` bo'sh emas |
 | Moliyaviy xato | Settlement xatolari `TELEGRAM_SUPERADMIN_CHAT_ID` ga keladi; `php artisan orders:retry-settlements` (belgisiz buyurtma — avval moliya tuzatishlarini tekshirib, `--confirm-unbooked` bilan; «Kechikkan to'lovning hisob-kitobi yiqilsa») | Har bir xabar |
 | Zaxira yangiligi | `find backups -name '*.dump' -mmin -1560 \| grep -q .` (26 soat ichida dump bor) cron'da | Dump yo'q yoki `docker compose logs backup` da `XATO` |
 | Disk | `df -h`, `docker system df`; Postgres volume va `backups/` hajmi | 80% dan oshsa |
@@ -733,6 +738,11 @@ Skript nima qiladi (har qadam ekranda raqamlangan, `1/8` ... `8/8`): nusxa to'li
 
 Repo1 ga to'liq nusxa olinmaguncha har qanday xato, Ctrl-C yoki SSH uzilishida skript **oldingi bazani o'zi qaytaradi** (`QAYTARILDI: ...`; oldingi baza o'zgarmagan). Server yoki skript butunlay to'xtab qolgan bo'lsa (elektr, `kill -9`): `scripts/pitr-switch.sh --recover`. S3 ga nusxa olinmasa almashtirish baribir tugaydi, lekin `DIQQAT` yoziladi va markaz S3 nusxasi eskirganini ko'rsatadi.
 
+**Almashtirish tugagach darhol (hamkor ilovasi yoqilgan do'kon bo'lsa): signal raqamlagichini suring.** Aks holda yangi buyurtma signali telefonlar eslab qolgan eski raqamni oladi va ular **chalmaydi** (4-bo'limdagi izoh):
+```bash
+docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT setval('"'"'order_alerts_id_seq'"'"', nextval('"'"'order_alerts_id_seq'"'"') + 100000)"'
+```
+
 **Almashtirish faqat oldinga.** Boshqa daqiqaga o'tish kerak bo'lsa (masalan, noto'g'ri vaqt tanlangan), xuddi shu yo'l qayta bajariladi: `scripts/pitr-restore.sh "<to'g'ri vaqt>" --into <yangi nom>`, so'ng `scripts/pitr-switch.sh <yangi nom>`. Har almashtirish yangi timeline oladi, zaxiralar odatdagidek davom etadi.
 
 **Avvalgi ish bazasi** diskda saqlab qo'yiladi: `scripts/pitr-restore.sh --list` da «avvalgi baza (saqlab qo'yilgan)». U qayta ishga tushirilmaydi va ish bazasi qilinmaydi (skript va `postgres` buni rad etadi): bu texnik yordamchi uchun oxirgi chora, orqaga qaytish yo'li emas. O'chirish: `scripts/pitr-restore.sh --drop <nom>` (nomini yozib tasdiqlanadi). Birinchi almashtirishdan keyin avvalgi baza `postgres_data` volume'ida qoladi; uni texnik yordamchi kamida bir hafta o'tib o'chiradi.
@@ -822,7 +832,7 @@ Shu soniyalarda kassalar oflayn rejimda sotishda davom etadi, yozuvlar keyin yub
 
 ## 21. Ogohlantirishlar
 
-Boshqaruv markazi har daqiqada (`scheduler` ichida) 28 ta qoidani tekshiradi (11-bo'lim). Ogohlantirish **Telegram**'ga `TELEGRAM_OPS_CHAT_ID` guruhiga (bo'sh bo'lsa `TELEGRAM_SUPERADMIN_CHAT_ID` ga) keladi: botni shu guruhga qo'shing, guruhga egasi va texnik yordamchi a'zo bo'lsin. Xabar ko'rinishi:
+Boshqaruv markazi har daqiqada (`scheduler` ichida) 30 ta qoidani tekshiradi (11-bo'lim). Ogohlantirish **Telegram**'ga `TELEGRAM_OPS_CHAT_ID` guruhiga (bo'sh bo'lsa `TELEGRAM_SUPERADMIN_CHAT_ID` ga) keladi: botni shu guruhga qo'shing, guruhga egasi va texnik yordamchi a'zo bo'lsin. Xabar ko'rinishi:
 ```
 [KRITIK] Baza turgan disk 91 % to'lgan, bo'sh joy 12.3 GB
 Disk to'lib bormoqda
@@ -863,6 +873,8 @@ Muammo hal bo'lganda ham xabar keladi. Yuborish qoidalari:
 | Jurnallarning oylik bo'limlari | Oldindagi oylar tayyor emas, «zaxira» bo'limda qatorlar bor yoki arxivlashda xato | oldinda kamida 2 oy; zaxira bo'limda 0 qator | KRITIK (oylar yetishmasa) / DIQQAT | `php artisan db:partitions:ensure` bajaring; xabar boshqa buyruqni aytsa, o'shani bajaring (20-bo'lim). |
 | Sweep navbati kechikmoqda (tannarx va ombor) (`sweep_queue_age`, S to'lqini) | Tannarx va ombor qoldig'ini hisoblaydigan fon vazifalari (har 5 daqiqada) navbatda uzoq kutmoqda: foyda hisoboti va qoldiqlar orqada. Sotuv, to'lov va cheklarga ta'sir qilmaydi | eng eski vazifa 15 daqiqa DIQQAT; 60 daqiqa KRITIK | DIQQAT / KRITIK | `queue-sweep` xizmatini tekshiring (`docker compose ps queue-sweep`; `docker compose logs --tail=100 queue-sweep`), kerak bo'lsa `docker compose up -d queue-sweep`. Navbat bo'shagach hisob o'zi yetib oladi (45-bo'lim). |
 | Hisobotlar navbati kechikmoqda (`reports_queue_age`, S to'lqini) | `reports` navbatidagi vazifalar (kechki Telegram hisobotlari, CSV eksport, statistika yig'malari) uzoq kutmoqda | eng eski vazifa 30 daqiqa DIQQAT; 120 daqiqa KRITIK | DIQQAT / KRITIK | `queue-reports` xizmatini tekshiring (`docker compose ps queue-reports`; loglar), kerak bo'lsa `docker compose restart queue-reports` (45-bo'lim). |
+| Buyurtma signallariga javob berilmayapti (`alerts_expired_spike`, 8-bosqich) | Yangi buyurtma signali 10 daqiqa chalindi (telefonlar, Telegram, SMS), hech kim javob bermadi | oxirgi 60 daqiqada 3 ta DIQQAT; ular 3 ta va undan ko'p ovqatxonada bo'lsa KRITIK | DIQQAT / KRITIK | Tafsilotdagi ovqatxonaga qo'ng'iroq qiling. Bir nechta ovqatxona birdan bo'lsa signalning o'zi yetmayapti: `queue` xizmati, Firebase, SMS ([PARTNER_APP.md](PARTNER_APP.md), «Signal eshitilmadi»). |
+| Signal navbati kechikmoqda (`alerts_queue_age`, 8-bosqich) | Signalni telefonlarga yuboradigan vazifalar (`PARTNER_ALERTS_QUEUE` navbati) kutib qoldi: telefonlar jim. Birorta ovqatxonada ilova yoqilmagan bo'lsa tekshirilmaydi | eng eski vazifa 2 daqiqa DIQQAT; 5 daqiqa KRITIK | DIQQAT / KRITIK | `docker compose ps queue`; buyrug'ida `--queue=alerts,default,broadcasts` borligi; `docker compose logs --tail=100 queue`; `docker compose up -d queue`. Tuzalguncha pilot ovqatxonalarni telefonda ogohlantiring. |
 | Ma'lumotlar bazasi javob bermayapti (qoida emas, har doim yoqiq) | Baza ishlamayapti: ilova va qolgan ogohlantirishlar ham ishlamaydi. Scheduler bazaga murojaat qilmasdan to'g'ridan-to'g'ri Telegram'ga yozadi; baza uzilib-ulanib tursa ham 15 daqiqada bitta xabar (necha marta uzilgani bilan); baza 3 daqiqa barqaror ishlagach «yana javob bermoqda» xabari keladi. Disk to'lgan bo'lsa ham takrorlanib ketmaydi (holat xotirada saqlanadi; u ham bo'lmasa soatda bir marta) | har 15 daqiqada bir marta | KRITIK | Serverda `docker compose ps postgres`, `docker compose logs --tail=50 postgres`; disk to'lmaganini tekshiring (`df -h`). |
 | Redis xotirasi to'lib bormoqda: Redis javob bermayapti | Redis ishlamayapti: navbat (Telegram xabarlari, fon vazifalari), kesh va real vaqt to'xtagan. Bu vaqtda scheduler va navbat ishchisi qoidalari «noma'lum» deydi (ular Redis'da yozadi), xabar bitta: Redis | javob yo'q | KRITIK | `docker compose ps redis`, `docker compose logs --tail=50 redis`; kerak bo'lsa `docker compose restart redis`. |
 | HTTPS sertifikati muddati tugayapti | Sertifikat tugashiga oz qoldi: tugasa mijozlar ilovani ocholmaydi | 14 kun DIQQAT; 3 kun KRITIK | DIQQAT / KRITIK | Sertifikatni yangilang (masalan `certbot renew`) va proksi serverni qayta yuklang. |
@@ -932,7 +944,7 @@ obyekt yo'q» deydi.
 
 **Mavjud o'rnatishda birinchi marta** (jadvallar soniga qarab bir necha soniya). Vaqti: 04:45-05:30 Toshkent. Kechki ishlar
 (Toshkent vaqti): 02:30 dan zaxira zanjiri (pgBackRest, so'ng `pg_dump` hamma jadvalni o'qish qulfida ushlaydi, so'ng
-jurnallar arxivi), 03:40 `db:partitions:archive`, 03:40 `area-demand:sweep` («Do'kon ochilsa xabar bering» so'rovlarining
+jurnallar arxivi), 03:27 `alerts:prune` va 03:47 `courier:prune` (qisqa DELETE), 03:40 `db:partitions:archive`, 03:40 `area-demand:sweep` («Do'kon ochilsa xabar bering» so'rovlarining
 tungi tekshiruvi: pastda), oyning birinchi dushanbasi 04:00 tiklash mashqi (UTC bo'yicha birinchi
 yakshanba 23:00), 05:00 `model:prune` va `queue:prune-failed` (qisqa DELETE: band jadvalni db-roles bir necha soniyadan keyin
 qayta uradi, zararsiz), 05:40 `db:partitions:ensure`. Shuning uchun 02:30-04:30 oralig'ida va oyning birinchi dushanbasida
@@ -2988,6 +3000,10 @@ Endi:
 | `/health` → `checks.queue.status = backlog` (`degraded`, HTTP 200) | `default` > `HEALTH_QUEUE_BACKLOG_WARN` (500) ta vazifa | vaqti kelgan, lekin boshlanmagan vazifa `HEALTH_REPORTS_AGE_WARN_MINUTES` (30) daqiqadan ko'p kutsa | `HEALTH_SWEEP_AGE_WARN_MINUTES` (15) daqiqadan ko'p kutsa |
 | Monitoring qoidasi | «Navbat to'planishi» (`queue_backlog`): 500 ta yoki eng eskisi 10 daqiqa | faqat «Hisobotlar navbati kechikmoqda» (`reports_queue_age`): 30 / 120 daqiqa | faqat «Sweep navbati kechikmoqda» (`sweep_queue_age`): 15 / 60 daqiqa |
 
+- **Signal navbati (8-bosqich)** ham yoshi bilan baholanadi: `/health` da `HEALTH_ALERTS_AGE_WARN_MINUTES` (2) daqiqa,
+  Monitoring'da `alerts_queue_age` (2 / 5 daqiqa), ikkalasi ham faqat birorta do'konda hamkor ilovasi yoqilgan bo'lsa.
+  Alohida navbat (`alerts`) «Navbat to'planishi» qoidasiga kirmaydi; signal hali `default` da bo'lsa `default` o'z
+  chegaralarini saqlaydi.
 - **Haqiqiy to'xtash baribir ushlanadi:** ishchi to'xtasa yoki osilib qolsa, vaqti kelgan vazifa boshlanmay turadi —
   15 (sweep) / 30 (hisobotlar) daqiqada `/health` `degraded` bo'ladi va Monitoring ogohlantiradi. Yosh — **«vaqti
   kelganidan beri qancha kutyapti»** (`QueueInspector::oldestAgeSeconds`), navbatning uch joyidan eng kattasi:
@@ -3051,7 +3067,7 @@ qulf va tinch soat kerak-kerakmasligi. Umumiy qoidalar (hammasiga tegishli):
   migratsiya xato bilan to'xtaydi (kassa emas). Qayta ishga tushirish xavfsiz: bajarilgan qadam o'tkazib yuboriladi.
   `locked()` **yo'q** migratsiyalar: `CONCURRENTLY` indeks quradiganlar (`2026_12_19_100020`, `2026_12_20_100010`,
   `2026_12_22_100000`, `2026_12_31_100120`, `2027_01_02_100200`, `2027_01_02_100210`, `2027_01_03_100300`,
-  `2027_01_04_100100`, `2027_01_09_100320`, `2027_01_11_100100`) — ularda `lock_timeout` ham, 60 s qayta urinish ham yo'q, keyingi band bo'yicha kutadi — va
+  `2027_01_04_100100`, `2027_01_09_100320`, `2027_01_11_100100_add_current_index_to_order_assignments`) — ularda `lock_timeout` ham, 60 s qayta urinish ham yo'q, keyingi band bo'yicha kutadi — va
   yuqoridagi `2026_12_21_100120`.
 - `CONCURRENTLY` indeks: `SHARE UPDATE EXCLUSIVE` — o'qish ham, yozish ham to'xtamaydi; boshlangan paytda ochiq
   tranzaksiyalar tugashini kutadi. Yarim qolgan (`INVALID`) indeksni migratsiyani qayta ishga tushirish qayta quradi.
@@ -3147,6 +3163,15 @@ qulf va tinch soat kerak-kerakmasligi. Umumiy qoidalar (hammasiga tegishli):
 | `2027_01_10_100000_add_grace_uses_to_refresh_tokens_table` | `refresh_tokens.grace_uses` (standart 0): yo'qolgan javobni takrorlash hisobi | o'rta | faqat metama'lumot: `ACCESS EXCLUSIVE` bir lahza, `locked()` | yo'q |
 | `2027_01_10_100100_create_courier_wave_k1_tables` | 8 ta yangi jadval: `courier_settings`, `courier_shifts`, `deliveries`, `delivery_events`, `delivery_declines`, `courier_ops`, `courier_sync_issues`, `telegram_order_messages`; hammasi do'kon siyosati (RLS) ostida, tashqi kalitlar `NO ACTION` | yangi (bo'sh) | tashqi kalitlar uchun `stores`, `branches`, `users`, `devices`, `orders` da qisqa `SHARE ROW EXCLUSIVE`, `locked()` | yo'q. `down()` jadvallarni **o'chiradi** (yetkazishlar tarixi bilan): kod qaytarilganda yurgizilmaydi, eski kodga xalaqit bermaydi |
 | `2027_01_11_100100_add_current_index_to_order_assignments` | qisman indeks `order_assignments_current_index (assigned_at, id) WHERE is_current` (har daqiqadagi «qabul qilinmagan biriktirish» tekshiruvi) | o'rta (buyurtmaga 1–2 qator) | `CONCURRENTLY`: yozuv to'xtamaydi | yo'q |
+
+**8-bosqich: hamkor ilovasi (2027_01_11)**
+
+| Migratsiya | Nima qiladi | Jadval hajmi | Qulf | Tinch soat |
+|---|---|---|---|---|
+| `2027_01_11_100100_create_order_alert_tables` | 3 ta yangi jadval: `order_alerts` (180 kun), `order_alert_deliveries` (30 kun), `order_alert_subscriptions`; hammasi do'kon siyosati (RLS) ostida, tashqi kalitlar `NO ACTION` | yangi (bo'sh) | tashqi kalitlar uchun `stores`, `branches`, `orders`, `users`, `devices` da qisqa `SHARE ROW EXCLUSIVE`, `locked()` | yo'q. `down()` jadvallarni signallar tarixi va xodimlarning signal sozlamalari bilan **o'chiradi**: kod qaytarilganda yurgizilmaydi, eski kodga xalaqit bermaydi |
+| `2027_01_11_100200_add_order_alert_columns_to_devices_table` | `devices.alert_ready_at`, `alert_blocked_at` (nullable) | o'rta | faqat metama'lumot: `ACCESS EXCLUSIVE` bir lahza, `locked()` | yo'q |
+| `2027_01_11_100300_add_sms_proof_to_devices_table` | `devices.sms_proof`, `sms_proof_at` (nullable; 51-bo'lim) | o'rta | faqat metama'lumot, `locked()` | yo'q. `down()` ni yangi kod ishlab turganda bajarmang: hamkor ilovasiga SMS bilan kirish shu ustunga yozadi |
+| `2027_01_11_100400_add_phone_sms_proof_to_users_table` | `users.phone_sms_proof` (nullable; 51-bo'lim) | **katta** (`users`) | faqat metama'lumot, `locked()` | yo'q. `down()` haqida yuqoridagidek: xodimning SMS bilan har kirishi shu ustunga yozadi |
 
 9-bosqich migratsiyalarining hech biri `orders` ga tegmaydi. Tekshirilgan (C0-I1): `users` ga yozuvchi ochiq tranzaksiya 7 soniya turganda
 migratsiya 5 soniya qayta urinib kutdi, shu vaqt ichida `users` ga boshqa yozuvlar ko'pi bilan 0,3 s kutdi.
@@ -3505,3 +3530,126 @@ docker compose exec -u www-data backend php artisan courier:reconcile <do'kon id
 Eski kodga qaytish: avval hamma do'konda 1–4, keyin kod. **Migratsiyalar qaytarilmaydi** (`down()` jadvallarni tarix bilan
 o'chiradi), `COURIER_CODE_KEY` ham o'chirilmaydi. Qayta yoqish: faqat 7-qadam. Eski kod yangi jadvallarni bilmaydi: kuryer tarixi
 bor filialni o'chirish xato beradi (tashqi kalit `NO ACTION`), hisob o'chirilganda esa yetkazishdagi eshik koordinatalari va izohlar qoladi.
+
+---
+
+## 50. Bekor qilingan buyurtmada qaytmay qolgan pul: bir martalik tekshiruv
+
+Bugungi kodda buyurtma faqat bitta yo'l bilan to'lanadi (keshbek ham yo to'liq, yo umuman; `OrderPaidOneWayTest`), va
+bekor qilish pulni qaytaradi yoki «qo'lda qaytarish» belgisini qo'yadi. Eski kod (2026-10-21 gacha) yoki bazaga qo'lda
+yozilgan qatorlar bundan chetda qolgan bo'lishi mumkin. So'rov **faqat o'qiydi** va hech kimga aytilmagan yoki yarim
+yo'lda qolgan pulni topadi. «Tugagan» — bekor qilingan, rad etilgan yoki qaytarilgan buyurtma. `sabab` ustuni:
+
+- `belgisiz` — buyurtma tugagan, to'lov esa hali `paid` va qo'lda qaytarish belgisi yo'q;
+- `boshqa_usul` — xuddi shu, lekin to'lov buyurtmaning usulidan emas (keshbek buyurtmada boshqa to'lov yoki aksincha);
+- `yozuvsiz` — buyurtma tugagan va o'zi `paid`, lekin birorta `paid` yoki `refunded` to'lov yozuvi yo'q (ochilib
+  to'lanmaganlari hisobga kirmaydi) va tarixida ham qaytarish izohi yo'q;
+- `so'ralgan` — RIZQIM Paylov'dan qaytarishni so'ragan, javob hali yo'q (buyurtma holati qanday bo'lmasin). `qachondan` bir
+  necha soat ichida bo'lsa odatiy hol; tizim 7 kundan beri o'zgarmagan qatorni qayta so'ramaydi, bunisi **tiqilib qolgan**;
+- `ko'rikda` — to'lov `paid`, lekin unda ovqatxona kassasidan qaytarish ko'rigi yozilgan (odatda bunday to'lov `refunded`);
+- `ortiqcha` — buyurtma tugamagan yoki yetkazilgan, lekin to'langani summasidan ko'p; faqat ortiqchasi ko'rsatiladi.
+
+**Qaysi rol bilan.** Quyidagi buyruqdagi bosh rol (`$POSTGRES_USER`) yoki `rizqim_app`: ikkovi hamma do'konni ko'radi.
+`rizqim_tenant` bilan emas. `row_security = off` shuni qo'riqlaydi: qator himoyasi biror qatorni yashiradigan rolda
+so'rov bo'sh natija emas, **xato** beradi. `statement_timeout` so'rov ish bazasini uzoq band qilmasligi uchun; shu chegaraga
+urilsa, uni oshirmang, tiklangan zaxira nusxada ishga tushiring.
+
+```bash
+docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+```
+
+```sql
+BEGIN READ ONLY;
+SET LOCAL statement_timeout = '60s';
+SET LOCAL row_security = off;
+WITH requests AS (  -- tasdiqlangan qaytarishlar, taqsimoti yozilmagani (eski) to'liq hisoblanadi
+    SELECT r.id, r.order_id, r.amount,
+           CASE WHEN jsonb_typeof(r.execution->'allocations') = 'array'
+                 AND NOT jsonb_path_exists(r.execution->'allocations', '$[*] ? (!(exists(@.payment_id)) || !(exists(@.amount)))')
+                THEN r.execution->'allocations' ELSE '[]' END AS parts
+    FROM order_refund_requests r WHERE r.status = 'approved'
+), parts AS (
+    SELECT r.order_id, (a->>'payment_id')::bigint AS payment_id, (a->>'amount')::numeric AS amount
+    FROM requests r CROSS JOIN LATERAL jsonb_array_elements(r.parts) a
+), shares AS (
+    SELECT payment_id, sum(amount) AS amount FROM parts GROUP BY 1
+), unplaced AS (  -- qaysi to'lovdan qaytgani noma'lum qism: buyurtmaning jamisidan ayriladi
+    SELECT order_id, sum(amount) AS amount FROM (
+        SELECT order_id, amount FROM requests WHERE jsonb_array_length(parts) = 0
+        UNION ALL
+        SELECT s.order_id, s.amount FROM parts s
+        WHERE NOT EXISTS (SELECT 1 FROM payments p WHERE p.id = s.payment_id AND p.order_id = s.order_id AND p.status IN ('paid', 'refunded'))
+    ) u GROUP BY 1
+), held AS (
+    SELECT o.id AS order_id, p.provider, p.amount - coalesce(s.amount, 0) AS qolgan, o.total_price,
+           coalesce(p.payload#>>'{paylov,refund,requested_at}', p.payload#>>'{store_refund_review,reported_at}')::timestamptz AS qachondan,
+           CASE WHEN p.payload#>>'{paylov,refund,status}' IN ('requested', 'retrying') THEN 'so''ralgan'
+                WHEN jsonb_typeof(p.payload->'store_refund_review') = 'object' THEN 'ko''rikda'
+                WHEN o.status NOT IN ('canceled', 'rejected', 'refunded') THEN NULL
+                WHEN (p.provider = 'keshbek') <> (coalesce(o.payment_method, '') = 'keshbek') THEN 'boshqa_usul'
+                ELSE 'belgisiz' END AS sabab
+    FROM orders o JOIN payments p ON p.order_id = o.id LEFT JOIN shares s ON s.payment_id = p.id
+    WHERE p.status = 'paid' AND o.channel NOT IN ('pos_hall', 'pos_takeaway')
+      AND p.payload->>'manual_refund_required' IS DISTINCT FROM 'true' AND p.payload->>'refunded_manually_by' IS NULL
+), money AS (
+    SELECT order_id, sabab, provider, qolgan, qachondan FROM held WHERE sabab IS NOT NULL AND qolgan > 0
+    UNION ALL
+    SELECT order_id, 'ortiqcha', string_agg(DISTINCT provider, '+'), sum(qolgan) - max(total_price), NULL
+    FROM held WHERE sabab IS NULL GROUP BY order_id HAVING sum(qolgan) > max(total_price)
+    UNION ALL
+    SELECT o.id, 'yozuvsiz', o.payment_method, o.total_price, NULL
+    FROM orders o
+    WHERE o.status IN ('canceled', 'rejected', 'refunded') AND o.payment_status = 'paid' AND o.channel NOT IN ('pos_hall', 'pos_takeaway')
+      AND NOT EXISTS (SELECT 1 FROM payments p WHERE p.order_id = o.id AND p.status IN ('paid', 'refunded'))
+      AND NOT EXISTS (SELECT 1 FROM order_status_histories h WHERE h.order_id = o.id AND h.notes LIKE '%avtomatik qaytarilmadi%')
+)
+SELECT o.uuid, to_char(o.created_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM-DD HH24:MI') AS sana,
+       o.status, o.payment_method AS usul, o.payment_owner AS hisob, o.total_price AS jami,
+       string_agg(DISTINCT m.sabab, ', ') AS sabab,
+       string_agg(m.provider || ' ' || m.qolgan, ', ' ORDER BY m.provider, m.qolgan) AS qaytmagan,
+       coalesce(max(u.amount), 0) AS taqsimsiz_qaytgan, sum(m.qolgan) - coalesce(max(u.amount), 0) AS qaytmagan_jami,
+       to_char(min(m.qachondan) AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM-DD HH24:MI') AS qachondan
+FROM money m JOIN orders o ON o.id = m.order_id LEFT JOIN unplaced u ON u.order_id = o.id
+GROUP BY o.id HAVING sum(m.qolgan) > coalesce(max(u.amount), 0)
+ORDER BY o.created_at;
+COMMIT;
+```
+
+`taqsimsiz_qaytgan` — tasdiqlangan, lekin qaysi to'lovdan ekani yozilmagan (eski) qaytarishlar: ular `qaytmagan_jami` dan
+ayrilgan, to'liq qoplagan buyurtma chiqmaydi. «Qo'lda qaytarish» belgisi bor to'lov ham chiqmaydi: u boshqaruv markazida
+ko'rinib turibdi.
+
+Bo'sh natija — qolgan pul yo'q. Qator chiqsa u **gumon**, isbot emas: avval provayder kabinetida (keshbekda — mijoz
+kartasidagi tarixda) pul haqiqatan qaytmaganini tekshiring. Keyin:
+
+- `belgisiz`, `boshqa_usul`, yetkazilgan buyurtmadagi `ortiqcha` — boshqaruv markazida shu buyurtmaga qaytarish so'rovi
+  oching (ikki xodim);
+- `so'ralgan` — Paylov kabinetida holatini ko'ring; tiqilib qolganini moliya jamoasi hal qiladi, ustidan yangi so'rov
+  ochmang (pul ikki marta qaytishi mumkin);
+- `ko'rikda` — «Diqqat talab qiladi» ro'yxatidagi ko'rikni yakunlang;
+- `yozuvsiz` va tugamagan buyurtmadagi `ortiqcha` ga so'rov ochib bo'lmaydi, ularni moliya jamoasi alohida hal qiladi.
+
+Kassa buyurtmalari kirmaydi. Bugungi kodda bekor qilinayotgan keshbek buyurtmada boshqa to'langan to'lov uchrasa, `critical`
+log yoziladi: `Keshbek order … has other paid money`. So'rov matnini `RefundCheckSqlTest` shu fayldan o'qib tekshiradi.
+
+## 51. `APP_KEY` almashtirilsa: telefon bog'lanishlari
+
+`APP_KEY` ni rejasiz almashtirmang: u bilan shifrlangan sozlamalar (to'lov, SMS, soliq kalitlari) eski kalitsiz o'qilmaydi.
+Almashtirish shart bo'lsa eskisini `APP_PREVIOUS_KEYS` ga qo'ying, shunda ular o'qilaveradi.
+
+Bittasiga `APP_PREVIOUS_KEYS` **yordam bermaydi** (8-bosqich): bir odamning turli do'konlardagi hisoblari orasidagi bog'lanish.
+Hamkor ilovasida bir do'konga kirgan telefon o'sha odamning boshqa do'kondagi hisobi signalida ham chaladi, agar raqam
+SMS kod bilan isbotlangan bo'lsa. Isbot bazada raqamning o'zi emas, `APP_KEY` bilan hisoblangan belgisi
+(`devices.sms_proof`, `users.phone_sms_proof`). Kalit o'zgargan zahoti hamma belgi mos kelmay qoladi:
+
+- **boshqa do'konning** signallari bog'langan telefonda jim bo'ladi va ilovaning «bog'langan do'konlar» ro'yxati bo'shaydi;
+- o'z do'konining signali, kirgan sessiyalar va buyurtmalar o'zgarmaydi. Faqat bog'langan telefoni bo'lgan filial
+  telefonsiz filial hisoblanadi: eslatma darhol, SMS 30 soniyada ketadi (SMS ko'payadi);
+- bog'lanish odam SMS kod bilan **qayta kirganda** o'zi tiklanadi (ikkala hisobga bir martadan). Boshqa yo'l yo'q va kerak emas.
+
+Kalitdan qat'i nazar, `users.phone_sms_proof` hisobning raqami o'zgarganda, olib tashlanganda, qayta yozilganda va odam
+do'kondan chiqqanda (`User::retireFromStore`) ham o'chadi: do'kon yozib qo'ygan (`vouched`) raqam bilan yangi ish uchun kod
+bilan yana kiriladi. Odam shu hisobda o'zi SMS bilan tasdiqlagan raqamga (`sms`) bu belgi kerak emas.
+
+Kalit almashtirilgan kuni ikki va undan ko'p do'konda ishlaydigan ega va menejerlarga ayting: ilovadan chiqib, SMS kod bilan
+qayta kirsin. Kalit sizib chiqqan bo'lsa bu yaxshi: eski kalit bilan yasalgan belgi ham ishlamaydi.

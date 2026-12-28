@@ -4,28 +4,44 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'slots11.dart';
+import 'user35.dart';
+import 'store7.dart';
+import 'branches6.dart';
+import 'linked_stores.dart';
+import 'features.dart';
+import 'alert.dart';
+import 'app.dart';
 
 part 'data484.g.dart';
 
 @JsonSerializable()
 class Data484 {
   const Data484({
-    required this.enabled,
-    required this.minLeadMinutes,
-    required this.slotMinutes,
-    required this.slots,
+    required this.user,
+    required this.store,
+    required this.branches,
+    required this.linkedStores,
+    required this.permissions,
+    required this.features,
+    required this.alert,
+    required this.app,
+    required this.serverTime,
   });
 
   factory Data484.fromJson(Map<String, Object?> json) =>
       _$Data484FromJson(json);
 
-  final bool enabled;
-  @JsonKey(name: 'min_lead_minutes')
-  final int minLeadMinutes;
-  @JsonKey(name: 'slot_minutes')
-  final int slotMinutes;
-  final List<Slots11> slots;
+  final User35 user;
+  final Store7 store;
+  final List<Branches6> branches;
+  @JsonKey(name: 'linked_stores')
+  final List<LinkedStores> linkedStores;
+  final List<String> permissions;
+  final Features features;
+  final Alert alert;
+  final App app;
+  @JsonKey(name: 'server_time')
+  final String serverTime;
 
   Map<String, Object?> toJson() => _$Data484ToJson(this);
 }

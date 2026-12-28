@@ -128,6 +128,12 @@ class OrderQueryService
         return rtrim(strtr(base64_encode((string) $payload), '+/', '-_'), '=');
     }
 
+    /** An order newer than any: encodeCursor() of it is the top of the list. */
+    public function beforeAll(): Order
+    {
+        return (new Order)->setRawAttributes(['id' => 1, 'created_at' => '9999-12-31 00:00:00'], true);
+    }
+
     /**
      * A cursor made by encodeCursor(), or null when the string is not one.
      *

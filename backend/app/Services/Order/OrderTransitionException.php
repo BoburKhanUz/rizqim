@@ -46,6 +46,32 @@ class OrderTransitionException extends RuntimeException
         return new self("Buyurtmani «{$from->label()}» holatidan «{$to->label()}» holatiga o'tkazib bo'lmaydi.", 422, 'stale');
     }
 
+    /**
+     * Phase 8 (H1): the person decided on another status than the order has (option `expect`): 409 with what it is.
+     */
+    public static function movedOn(OrderStatus $now): self
+    {
+        return new self("Buyurtma holati o'zgargan: hozir «{$now->label()}». Ekranni yangilang.", 409, 'stale', [
+            'status' => $now->value,
+            'status_label' => $now->label(),
+        ]);
+    }
+
+    /**
+     * Phase 8 (H1 review M2): the money of the order is not what the person was shown (option `expect_money`: a payment
+     * landed, or was given back): 409 with what the cancellation would do now.
+     *
+     * @param  array<string, mixed>  $preview  CancelPreview::of
+     */
+    public static function moneyMoved(OrderStatus $now, array $preview): self
+    {
+        return new self("Buyurtma to'lovi o'zgargan. Yangi ma'lumotni ko'rib, qaytadan tasdiqlang.", 409, 'stale', [
+            'status' => $now->value,
+            'status_label' => $now->label(),
+            'preview' => $preview,
+        ]);
+    }
+
     public static function forbidden(): self
     {
         return new self("Sizda bu buyurtma holatini o'zgartirishga ruxsat yo'q.", 403, 'forbidden');

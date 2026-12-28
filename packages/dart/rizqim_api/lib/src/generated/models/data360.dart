@@ -4,18 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'qrs.dart';
+import 'bill4.dart';
+import 'order7.dart';
 
 part 'data360.g.dart';
 
 @JsonSerializable()
 class Data360 {
-  const Data360({required this.qrs});
+  const Data360({required this.bill, required this.order});
 
   factory Data360.fromJson(Map<String, Object?> json) =>
       _$Data360FromJson(json);
 
-  final List<Qrs> qrs;
+  final Bill4 bill;
+  final Order7 order;
 
   Map<String, Object?> toJson() => _$Data360ToJson(this);
 }

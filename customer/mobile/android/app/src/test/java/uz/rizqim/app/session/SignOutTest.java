@@ -437,7 +437,8 @@ public class SignOutTest {
 
     @Test
     public void aSignOutThePhoneCannotReadLeavesTheSealedTokenAndSendsItOnceItCan() {
-        app.signIn("a1", "r1", 7);
+        // The sealed text is random Base64, which has no "-": "r1" alone stands in it by chance now and then
+        app.signIn("a1", "r-1", 7);
         app.core.storeSet("person", "Aziz");
         Process next = new Process(SealedVaultTest.Disk.of(app.disk.all()));
         key.failures = 1000;
@@ -445,7 +446,7 @@ public class SignOutTest {
         assertTrue(next.wire.sent.isEmpty());
         // Left: the token that ends the session, sealed, behind the mark. Nothing of the person
         assertEquals("[failed_starts, install, session/refresh, signing_out]", next.names());
-        assertFalse(next.disk.all().toString().contains("r1"));
+        assertFalse(next.disk.all().toString().contains("r-1"));
         assertNull(next.core.current());
         // Nobody signs in over it
         assertEquals(503, next.core.claim("<claim>", "mine").get("status"));
@@ -457,7 +458,7 @@ public class SignOutTest {
         assertEquals("ended", later.core.refresh().get("state"));
         later.answer(200, null);
         later.core.resendSignOuts();
-        assertEquals(Arrays.asList("r1"), later.toldTokens());
+        assertEquals(Arrays.asList("r-1"), later.toldTokens());
         assertEquals("[install]", later.names());
     }
 

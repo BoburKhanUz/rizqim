@@ -4,30 +4,24 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data65.dart';
-
 part 'data66.g.dart';
 
 @JsonSerializable()
 class Data66 {
   const Data66({
-    required this.data,
-    required this.currentPage,
-    required this.lastPage,
-    required this.perPage,
-    required this.total,
+    required this.paymentUrl,
+    required this.paymentMethod,
+    required this.expiresAt,
   });
 
   factory Data66.fromJson(Map<String, Object?> json) => _$Data66FromJson(json);
 
-  final List<Data65> data;
-  @JsonKey(name: 'current_page')
-  final int currentPage;
-  @JsonKey(name: 'last_page')
-  final int lastPage;
-  @JsonKey(name: 'per_page')
-  final int perPage;
-  final int total;
+  @JsonKey(name: 'payment_url')
+  final String paymentUrl;
+  @JsonKey(name: 'payment_method')
+  final String paymentMethod;
+  @JsonKey(name: 'expires_at')
+  final String? expiresAt;
 
   Map<String, Object?> toJson() => _$Data66ToJson(this);
 }

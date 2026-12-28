@@ -8,6 +8,7 @@ use App\Domain\Courier\Models\Delivery;
 use App\Domain\Courier\Shifts\CourierShifts;
 use App\Domain\Courier\Shifts\ShiftKey;
 use App\Domain\CustomerApp\Identity\AppSessions;
+use App\Domain\Partner\Models\OrderAlertSubscription;
 use App\Enums\DeviceType;
 use App\Enums\OrderStatus;
 use App\Enums\UserRole;
@@ -182,6 +183,57 @@ class CourierSessionEndTest extends TestCase
         $this->assertNull(app(ShiftKey::class)->get($shift->id));
         $this->assertSame(1, count(array_keys($told->getArrayCopy(), "needsReassign:{$this->courier->id}", true)));
         $this->assertNotContains("shiftEnded:{$this->courier->id}:signed_out", $told->getArrayCopy());
+    }
+
+    /** @return array<string, array{UserRole}> */
+    public static function partners(): array
+    {
+        return ['the courier themself' => [UserRole::COURIER], 'a manager who delivers' => [UserRole::MANAGER], 'an owner who delivers' => [UserRole::OWNER]];
+    }
+
+    /**
+     * Phase 8: one person, the courier app on one phone and the partner app on another, with an alarm of their own. A
+     * family that is revoked (TokenService::revokeFamily) takes what its own phone held and nothing of the other's.
+     */
+    #[DataProvider('partners')]
+    public function test_a_family_ends_only_what_its_own_phone_held(UserRole $role): void
+    {
+        $this->courier->forceFill(['role' => $role])->save();
+        $partner = Device::create(['user_id' => $this->courier->id, 'store_id' => $this->store->id, 'type' => DeviceType::PARTNER_MOBILE->value, 'name' => 'Hamkor', 'push_token' => 'partner-token', 'last_seen_at' => now()])->refresh();
+        $alarm = OrderAlertSubscription::create(['store_id' => $this->store->id, 'user_id' => $this->courier->id, 'mode' => 'ring']);
+        $rows = fn () => [$alarm->fresh()?->getAttributes(), RefreshToken::query()->where('user_id', $this->courier->id)->whereNull('used_at')->whereNull('revoked_at')->orderBy('id')->pluck('device_id')->all()];
+        $settings = $alarm->fresh()?->getAttributes();
+        $courierPhone = (int) $this->phone['device']->id;
+        $told = $this->notifier();
+
+        foreach (['refresh' => 401, 'logout' => 200] as $path => $status) {
+            // The partner phone's: a copy of its spent token turns up
+            $partner->update(['push_token' => 'partner-token']);
+            $spent = app(TokenService::class)->issuePair($this->courier, $partner->refresh())->refreshToken;
+            $next = $this->renew($spent, $partner->uuid)->assertOk()->json('data.token');
+            $this->app['auth']->forgetGuards();
+            $this->withToken($next)->getJson('/api/v1/user')->assertOk();
+            $this->assertSame([$settings, [$courierPhone, (int) $partner->id]], $rows());
+
+            $this->auth($path, ['refresh_token' => $spent, 'device_uuid' => $partner->uuid])->assertStatus($status);
+            $this->assertNull($partner->refresh()->push_token, $path);
+            $this->assertSame([$settings, [$courierPhone]], $rows(), $path);
+            $shift = $this->shiftOf($this->courier);
+            $this->assertSame([true, false], [$shift->isOpen(), $shift->needs_reassign], $path);
+            $this->assertNotNull(app(ShiftKey::class)->get($shift->id));
+            $this->assertSame(self::PUSH, $this->phone['device']->refresh()->push_token);
+            $this->assertSame([], $told->getArrayCopy(), $path);
+        }
+
+        // The courier phone's: the shift ends, the alarm rings on
+        $partner->update(['push_token' => 'partner-token']);
+        app(TokenService::class)->issuePair($this->courier, $partner->refresh());
+        $this->finish('reused');
+        $this->assertSame('signed_out', $this->shiftOf($this->courier)->end_reason?->value);
+        $this->assertNull($this->phone['device']->refresh()->push_token);
+        $this->assertSame('partner-token', $partner->refresh()->push_token);
+        $this->assertSame([$settings, [(int) $partner->id]], $rows());
+        $this->assertSame(1, count(array_keys($told->getArrayCopy(), "shiftEnded:{$this->courier->id}:signed_out", true)));
     }
 
     /** @return array<string, array{string}> */

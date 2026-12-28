@@ -1,0 +1,63 @@
+{
+  "name": "orders.status.409.stale_refund",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/staff/orders/5f0c7a52-8d1b-4a53-9a55-1c2f6f1a0002/status",
+    "query": null,
+    "headers": {},
+    "body": {
+      "status": "rejected",
+      "reason": "out_of_stock",
+      "expect_status": "new",
+      "refund": "none",
+      "paid_amount": "0.00"
+    }
+  },
+  "status": 409,
+  "response": {
+    "success": false,
+    "message": "Buyurtma to'lovi o'zgargan. Yangi ma'lumotni ko'rib, qaytadan tasdiqlang.",
+    "data": {
+      "reason": "stale",
+      "status": "new",
+      "status_label": "Yangi",
+      "preview": {
+        "status": "new",
+        "allowed": true,
+        "reasons": [
+          {
+            "value": "customer_request",
+            "label": "Mijoz so'rovi"
+          },
+          {
+            "value": "out_of_stock",
+            "label": "Mahsulot qolmagan"
+          },
+          {
+            "value": "store_closed",
+            "label": "Do'kon yopiq"
+          },
+          {
+            "value": "courier_unavailable",
+            "label": "Kuryer yo'q"
+          },
+          {
+            "value": "other",
+            "label": "Boshqa sabab"
+          }
+        ],
+        "paid_amount": "85000.00",
+        "refund": "store_own",
+        "refunds": [
+          {
+            "kind": "store_own",
+            "amount": "85000.00"
+          }
+        ],
+        "text": "85 000 so'm mijozga qaytarilishi kerak: pulni ovqatxona o'z hisobidan qaytaradi.",
+        "hold_required": true
+      }
+    }
+  },
+  "note": "`refund` and `paid_amount` are the cancel preview's, sent back as they were. A payment landed after the preview: nothing changed, `preview` is what cancelling would do now (the shape of GET .../cancel-preview): show it and let the person decide again. Only with other money: a status that moved is `orders.status.409.stale`, without `preview`."
+}

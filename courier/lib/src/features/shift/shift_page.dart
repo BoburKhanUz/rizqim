@@ -21,6 +21,8 @@ import '../orders/work_widgets.dart';
 
 /// Coming to work and going home. A section of the shell (no `Scaffold`). Both are the server's to answer: without a
 /// connection nothing is pretended. Before the start the phone is asked whether an offer could be heard on it.
+///
+/// A shift that waits on this phone (`needs_reassign`: its session had ended) goes on with the same start.
 class ShiftPage extends StatefulWidget {
   const ShiftPage({super.key});
 
@@ -209,10 +211,15 @@ class _ShiftPageState extends State<ShiftPage> {
     final bool on = store.onShift;
     final Shift? shift = store.shift;
     final OfferReadiness? ready = _readiness;
+    final bool here = on && !store.shiftOnOtherDevice;
+    final bool waits = here && (shift?.needsReassign ?? false);
     final bool refused =
-        !on &&
+        (!on || waits) &&
         ready != null &&
         _verdict(store, ready) == ShiftStartVerdict.refuse;
+    final (Color back, Color front) = waits
+        ? (c.warning, c.onWarning)
+        : (on ? (c.success, c.onSuccess) : (c.surface, c.fg));
     final String? ended = on ? null : _endedText(tr, shift?.endReason);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -224,9 +231,23 @@ class _ShiftPageState extends State<ShiftPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 12,
               children: <Widget>[
+                // Why nothing happens comes first: a small phone shows little more
+                if (_error != null)
+                  Notice(
+                    key: const Key('shift-error'),
+                    tone: NoticeTone.danger,
+                    text: _error!,
+                  ),
+                // Not in the bar: on a small phone with large text the buttons need all of it
+                if (refused)
+                  Notice(
+                    key: const Key('shift-refused'),
+                    tone: NoticeTone.danger,
+                    text: tr.t('shift.refused'),
+                  ),
                 DecoratedBox(
                   decoration: BoxDecoration(
-                    color: on ? c.success : c.surface,
+                    color: back,
                     borderRadius: BorderRadius.circular(RzRadius.card),
                     border: on ? null : Border.all(color: c.line),
                   ),
@@ -237,10 +258,12 @@ class _ShiftPageState extends State<ShiftPage> {
                       spacing: 6,
                       children: <Widget>[
                         Text(
-                          tr.t(on ? 'shift.on' : 'shift.off'),
-                          style: RzType.display.copyWith(
-                            color: on ? c.onSuccess : c.fg,
+                          tr.t(
+                            waits
+                                ? 'shift.waits'
+                                : (on ? 'shift.on' : 'shift.off'),
                           ),
+                          style: RzType.display.copyWith(color: front),
                         ),
                         Text(
                           on && shift?.startedAt != null
@@ -248,9 +271,7 @@ class _ShiftPageState extends State<ShiftPage> {
                                   'time': formatTime(shift!.startedAt),
                                 })
                               : tr.t(on ? 'shift.on.text' : 'shift.off.text'),
-                          style: RzType.headline.copyWith(
-                            color: on ? c.onSuccess : c.fg,
-                          ),
+                          style: RzType.headline.copyWith(color: front),
                         ),
                       ],
                     ),
@@ -258,16 +279,16 @@ class _ShiftPageState extends State<ShiftPage> {
                 ),
                 if (ended != null)
                   Notice(key: const Key('shift-ended'), text: ended),
-                if (on && (shift?.needsReassign ?? false))
+                if (waits)
+                  Notice(
+                    key: const Key('shift-waits'),
+                    tone: NoticeTone.warning,
+                    text: tr.t('shift.waits.text'),
+                  )
+                else if (on && (shift?.needsReassign ?? false))
                   Notice(
                     tone: NoticeTone.warning,
                     text: tr.t('shift.needsReassign'),
-                  ),
-                if (_error != null)
-                  Notice(
-                    key: const Key('shift-error'),
-                    tone: NoticeTone.danger,
-                    text: _error!,
                   ),
                 if (ready != null && OfferSignalCard.needed(ready))
                   OfferSignalCard(
@@ -280,16 +301,18 @@ class _ShiftPageState extends State<ShiftPage> {
           ),
         ),
         // The shift on another phone is the shell's notice; there is nothing to end from here
-        if (!on)
+        if (!on || waits)
           ActionBar(
-            mainKey: const Key('shift-start'),
-            label: tr.t('shift.start'),
+            mainKey: Key(waits ? 'shift-continue' : 'shift-start'),
+            label: tr.t(waits ? 'shift.continue' : 'shift.start'),
             icon: Icons.play_arrow_rounded,
-            hint: refused ? tr.t('shift.refused') : null,
             busy: _busy,
             onMain: refused ? null : () => unawaited(_start(store)),
+            lessKey: const Key('shift-end'),
+            lessLabel: waits ? tr.t('shift.end') : null,
+            onLess: () => unawaited(_end(store)),
           )
-        else if (!store.shiftOnOtherDevice)
+        else if (here)
           Padding(
             padding: const EdgeInsets.all(16),
             child: OutlinedButton.icon(

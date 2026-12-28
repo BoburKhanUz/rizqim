@@ -1,0 +1,57 @@
+{
+  "name": "alerts.list",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/staff/alerts",
+    "query": {
+      "branch_id": 12
+    },
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "alerts": [
+        {
+          "id": 5012,
+          "order_uuid": "5f0c7a52-8d1b-4a53-9a55-1c2f6f1a0001",
+          "short_code": "A12",
+          "store_id": 7,
+          "branch_id": 12,
+          "kind": "accept",
+          "state": "ringing",
+          "started_at": "2027-01-15T08:00:00.000Z",
+          "phone_ring_at": "2027-01-15T08:00:15.000Z",
+          "ring_until": "2027-01-15T08:10:00.000Z",
+          "tier": 2,
+          "ring": true,
+          "type": "delivery",
+          "paid": false,
+          "version": 3
+        },
+        {
+          "id": 5013,
+          "order_uuid": "5f0c7a52-8d1b-4a53-9a55-1c2f6f1a0002",
+          "short_code": "A13",
+          "store_id": 7,
+          "branch_id": null,
+          "kind": "seen",
+          "state": "ringing",
+          "started_at": "2027-01-15T08:01:30.000Z",
+          "phone_ring_at": "2027-01-15T08:01:30.000Z",
+          "ring_until": "2027-01-15T08:11:30.000Z",
+          "tier": 1,
+          "ring": false,
+          "type": "pickup",
+          "paid": true,
+          "version": 2
+        }
+      ],
+      "server_time": "2027-01-15T08:01:40.250Z"
+    }
+  },
+  "note": "The alerts that ring now, the oldest first. `accept`: accept or reject the order. `seen`: paid online, answer with POST /staff/alerts/{id}/ack. `tier`: the last step of the escalation done (0: the till goes first). `branch_id` null: an order without a branch. `phone_ring_at`: when the phones start (15 seconds after `started_at` when the till goes first); an open app rings then, not before, by `server_time` (its own clock may be wrong). `ring`: whether THIS person's open app sounds for the alarm, by the rule of the pushes (their choice for the branch, \"not at work\", the step of the escalation, a mute on this phone); false: the alarm is shown without a sound; true for somebody who is off where nobody else's phone may sound. Missing (an older server): as true. A 304 repeats the last body: count from the moment that body came."
+}

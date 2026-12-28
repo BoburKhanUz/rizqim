@@ -96,7 +96,7 @@ void main() {
       expect(c.isSignedIn, isFalse);
       await c.verify('+998901112233', h.server.code);
       expect(c.error, isNull);
-      expect(c.deviceUuid, FakePartnerServer.fakeDeviceUuid);
+      expect(c.deviceUuid, DemoPartnerServer.fakeDeviceUuid);
       expect(h.server.pushToken, c.token);
       expect(c.tokenSent, isTrue);
       // Firebase replaces the token: the server is told
@@ -408,7 +408,7 @@ void main() {
       'channel_alarm: importance=4 sound=own vibration=yes',
       'alarm_volume=5/7',
       'push=yes token=fcm-toke…ghij token_sent=yes',
-      'device_uuid=${FakePartnerServer.fakeDeviceUuid}',
+      'device_uuid=${DemoPartnerServer.fakeDeviceUuid}',
       'shared_at=2027-01-01T12:00:00.000Z',
       'pushes=2 rings=2 rang=2',
       'priority_high=1 priority_other=1 downgraded=1',
@@ -464,5 +464,19 @@ void main() {
         'token_rotated',
       ]),
     );
+  });
+
+  test('signing out silences the phone before the server is asked', () async {
+    final Harness h = Harness();
+    final FieldTestController c = await signedIn(h);
+    expect(h.alerts.signedInHere, isTrue);
+    bool? asked;
+    h.alerts.onSignedIn = (bool _) =>
+        asked = h.server.calls.contains('signOut');
+    await c.signOut();
+    expect(h.alerts.signedInHere, isFalse);
+    expect(asked, isFalse);
+    expect(h.server.calls, contains('signOut'));
+    c.dispose();
   });
 }

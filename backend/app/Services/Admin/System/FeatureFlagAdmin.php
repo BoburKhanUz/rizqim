@@ -21,7 +21,10 @@ final class FeatureFlagAdmin
 {
     public const FLAG = 'array{name: string, label: string, description: string, default: bool, stores_on: int, stores_off: int, stores_total: int}';
 
-    public const STORE_ROW = 'array{store: array{id: int, name: string, status: string|null}, flags: array<string, array{active: bool, stored: bool}>, courier_app: array{live_deliveries: int, open_shifts: int}|null}';
+    public const STORE_ROW = 'array{store: array{id: int, name: string, status: string|null}, flags: array<string, array{active: bool, stored: bool}>, courier_app: array{live_deliveries: int, open_shifts: int}|null, warning?: string}';
+
+    /** partner_app is on while the alarm shares the ordinary queue */
+    public const SHARED_ALARM_QUEUE = "Diqqat: buyurtma signali hozir umumiy navbatda (default) ishlaydi. Navbat 30 soniyadan ko'p kechiksa, signal o'z vaqtida chalinmaydi. Serverdagi `queue` xizmati `alerts` navbatini o'qiyotganini tekshirib, backend/.env da PARTNER_ALERTS_QUEUE=alerts qo'ying.";
 
     /**
      * @return list<array<string, mixed>>
@@ -96,7 +99,7 @@ final class FeatureFlagAdmin
                 'store' => ['id' => (int) $store->id, 'name' => (string) $store->name, 'status' => $store->status->value],
                 'flags' => $flags,
                 'courier_app' => $flags[Features::COURIER_APP]['active'] || array_sum($couriers[(int) $store->id]) > 0 ? $couriers[(int) $store->id] : null,
-            ];
+            ] + ($flags[Features::PARTNER_APP]['active'] && config('partner.alerts.queue') === 'default' ? ['warning' => self::SHARED_ALARM_QUEUE] : []);
         })->values()->all();
     }
 

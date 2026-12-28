@@ -4,17 +4,26 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'notice.dart';
-
 part 'data59.g.dart';
 
 @JsonSerializable()
 class Data59 {
-  const Data59({required this.notice});
+  const Data59({
+    required this.changeToken,
+    required this.method,
+    required this.expiresIn,
+    this.matchCode,
+  });
 
   factory Data59.fromJson(Map<String, Object?> json) => _$Data59FromJson(json);
 
-  final Notice? notice;
+  @JsonKey(name: 'change_token')
+  final String changeToken;
+  final String method;
+  @JsonKey(name: 'match_code')
+  final String? matchCode;
+  @JsonKey(name: 'expires_in')
+  final int expiresIn;
 
   Map<String, Object?> toJson() => _$Data59ToJson(this);
 }

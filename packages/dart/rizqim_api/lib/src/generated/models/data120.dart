@@ -4,9 +4,9 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'recipe3.dart';
-import 'inherited3.dart';
-import 'versions3.dart';
+import 'recipe.dart';
+import 'inherited.dart';
+import 'versions.dart';
 
 part 'data120.g.dart';
 
@@ -36,9 +36,9 @@ class Data120 {
   final String yieldUnit;
   @JsonKey(name: 'yield_in_batch_units')
   final bool yieldInBatchUnits;
-  final Recipe3? recipe;
-  final Inherited3? inherited;
-  final List<Versions3> versions;
+  final Recipe? recipe;
+  final Inherited? inherited;
+  final List<Versions> versions;
 
   Map<String, Object?> toJson() => _$Data120ToJson(this);
 }

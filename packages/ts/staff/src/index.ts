@@ -126,8 +126,14 @@ export * from './hooks/board';
 export * from './api/dispatch';
 export * from './api/deliveryCode';
 export * from './orders/dispatch';
+export * from './orders/secondPress';
 export * from './hooks/dispatch';
 export * from './i18n/dispatch';
+
+// Phase 8 (H1-W): the partner app's part of the web: "Ko'rdim" on the order cards, the branches without a ready phone
+export * from './api/partner';
+export * from './hooks/partner';
+export * from './i18n/partner';
 
 // P3-23: fiscal setup and receipts, halls and the floor layout, room tariffs, POS setup, bookings, customer accounts (nasiya)
 // and shifts with X/Z of the partner web POS screens (the Mini App's shift summary and debtors share the last two)

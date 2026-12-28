@@ -4,25 +4,22 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'card_mode.dart';
+import 'checklist.dart';
+
 part 'data93.g.dart';
 
 @JsonSerializable()
 class Data93 {
   const Data93({
     required this.branchId,
-    required this.configured,
-    required this.tableSlotMinutes,
-    required this.roomSlotMinutes,
-    required this.tapchanSlotMinutes,
-    required this.tableMinAdvanceMinutes,
-    required this.roomMinAdvanceMinutes,
-    required this.tapchanMinAdvanceMinutes,
-    required this.maxAdvanceDays,
-    required this.depositMode,
-    required this.depositModeLabel,
-    required this.depositAmount,
-    required this.depositFromGuests,
-    required this.depositRequiredToConfirm,
+    required this.cardMode,
+    required this.cardModeLabel,
+    required this.checklist,
+    required this.checklistComplete,
+    required this.differenceThreshold,
+    required this.askBankTotal,
+    required this.sharedTerminal,
     required this.updatedAt,
   });
 
@@ -30,31 +27,19 @@ class Data93 {
 
   @JsonKey(name: 'branch_id')
   final int branchId;
-  final bool configured;
-  @JsonKey(name: 'table_slot_minutes')
-  final int tableSlotMinutes;
-  @JsonKey(name: 'room_slot_minutes')
-  final int? roomSlotMinutes;
-  @JsonKey(name: 'tapchan_slot_minutes')
-  final int? tapchanSlotMinutes;
-  @JsonKey(name: 'table_min_advance_minutes')
-  final int tableMinAdvanceMinutes;
-  @JsonKey(name: 'room_min_advance_minutes')
-  final int roomMinAdvanceMinutes;
-  @JsonKey(name: 'tapchan_min_advance_minutes')
-  final int tapchanMinAdvanceMinutes;
-  @JsonKey(name: 'max_advance_days')
-  final int? maxAdvanceDays;
-  @JsonKey(name: 'deposit_mode')
-  final String depositMode;
-  @JsonKey(name: 'deposit_mode_label')
-  final String depositModeLabel;
-  @JsonKey(name: 'deposit_amount')
-  final String depositAmount;
-  @JsonKey(name: 'deposit_from_guests')
-  final int depositFromGuests;
-  @JsonKey(name: 'deposit_required_to_confirm')
-  final bool depositRequiredToConfirm;
+  @JsonKey(name: 'card_mode')
+  final CardMode? cardMode;
+  @JsonKey(name: 'card_mode_label')
+  final String? cardModeLabel;
+  final List<Checklist> checklist;
+  @JsonKey(name: 'checklist_complete')
+  final bool checklistComplete;
+  @JsonKey(name: 'difference_threshold')
+  final String differenceThreshold;
+  @JsonKey(name: 'ask_bank_total')
+  final bool askBankTotal;
+  @JsonKey(name: 'shared_terminal')
+  final bool sharedTerminal;
   @JsonKey(name: 'updated_at')
   final String? updatedAt;
 

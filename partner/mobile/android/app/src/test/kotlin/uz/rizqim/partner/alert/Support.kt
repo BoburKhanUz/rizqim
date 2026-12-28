@@ -93,8 +93,55 @@ class FakeEffects : AlertEffects {
         shown.remove(tag)
     }
 
+    /** Every shown alarm or carried notification, as the system lists them. */
+    override fun loud(): List<AlertMessage> = shown.filterValues { it.kind == "alarm" || it.kind == "carried" }.map { (tag, s) ->
+        if (tag == "test") {
+            AlertMessage.Test(0, s.title, s.body, "")
+        } else {
+            AlertPayload.listed(tag, "", "", s.title, s.body)!!
+        }
+    }
+
+    override fun cancelAll() {
+        calls.add("cancel_all")
+        shown.clear()
+    }
+
+    /** What the open app was told of. */
+    val told = ArrayList<AlertMessage>()
+
+    override fun told(message: AlertMessage) {
+        told.add(message)
+    }
+
     /** Tags whose notification is making a sound right now. */
     fun ringing(): Set<String> = shown.filterValues { it.kind == "alarm" }.keys
+}
+
+/** The in-app player: what it was asked for. */
+class FakeSound : AppSound {
+    var playing = false
+    var starts = 0
+    var watched = false
+    val states = ArrayList<String>()
+
+    override fun play() {
+        check(!playing) { "started twice" }
+        playing = true
+        starts++
+    }
+
+    override fun stop() {
+        playing = false
+    }
+
+    override fun watch(on: Boolean) {
+        watched = on
+    }
+
+    override fun told(state: String) {
+        states.add(state)
+    }
 }
 
 /** A phone: its two files, its state, clocks that can be moved, and the handler over them. */
@@ -108,6 +155,8 @@ class Phone(val dir: File, var clock: Long = 1_800_000_000_000L) {
     var path = "alarm"
     var flutter = false
     var inCall = false
+    var volume = 5
+    var locked = false
 
     /** Milliseconds since the phone started, and which start it is. */
     var sinceBoot = 86_400_000L
@@ -116,6 +165,7 @@ class Phone(val dir: File, var clock: Long = 1_800_000_000_000L) {
     /** Names of the condition reads that throw (`front`, `dnd`, `dndCheck`, `v2`, `path`, `inCall`, `flutter`). */
     val broken = HashSet<String>()
     var effects = FakeEffects()
+    var sound = FakeSound()
     var handler = build()
 
     private fun <T> read(name: String, value: T): T {
@@ -134,16 +184,35 @@ class Phone(val dir: File, var clock: Long = 1_800_000_000_000L) {
             override fun v2() = read("v2", v2)
             override fun path() = read("path", path)
             override fun inCall() = read("inCall", inCall)
+            override fun volume() = read("volume", volume)
+            override fun locked() = read("locked", locked)
             override fun flutterLoaded() = read("flutter", flutter)
         },
+        sound = sound,
         now = { Stamp(clock, sinceBoot, boot) },
     )
 
     /** The process was killed and a push started a new one: nothing in memory survives, the files do. */
     fun restart() {
         effects = FakeEffects()
+        sound = FakeSound()
         handler = build()
     }
+
+    /** The app comes to the screen, with its alarm window there. */
+    fun open() {
+        front = true
+        handler.appOpened()
+    }
+
+    /** The app leaves the screen: another app, the lock screen, a swipe out of the recents. */
+    fun leave() {
+        front = false
+        handler.appLeft()
+    }
+
+    /** How many sounds the person hears now. */
+    fun sounds(): Int = (if (sound.playing) 1 else 0) + (if (effects.ringing().isNotEmpty() || effects.serviceRunning) 1 else 0)
 
     fun push(
         data: Map<String, String?>?,
@@ -194,6 +263,9 @@ fun ring(id: String, seq: Long, vararg extra: Pair<String, String>): Map<String,
     "body" to "Chilonzor filiali · yetkazish",
     "sent_at" to "2026-12-27T10:15:00+05:00",
 ) + extra
+
+/** An open alert of the server's list. */
+fun open(id: String): AlertMessage.Ring = AlertPayload.listed(id, "0b9c2f6e-1d2a-4c3b-9e8f-a1b2c3d4e5f6", "7", "Yangi buyurtma #A$id", "Chilonzor")!!
 
 fun stop(id: String, vararg extra: Pair<String, String>): Map<String, String?> = mapOf(
     "type" to "order_alert",

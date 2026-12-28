@@ -7,19 +7,17 @@ part of 'data463.dart';
 // **************************************************************************
 
 Data463 _$Data463FromJson(Map<String, dynamic> json) => Data463(
-  shiftUuid: json['shift_uuid'] as String?,
-  businessDate: json['business_date'] as String,
-  ownOnly: json['own_only'] as bool,
-  summary: Summary19.fromJson(json['summary'] as Map<String, dynamic>),
-  tips: (json['tips'] as List<dynamic>)
-      .map((e) => Tips16.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  payment: Payment10.fromJson(json['payment'] as Map<String, dynamic>),
+  bill: Bill6.fromJson(json['bill'] as Map<String, dynamic>),
+  order: Order15.fromJson(json['order'] as Map<String, dynamic>),
+  remainder: json['remainder'] == null
+      ? null
+      : Remainder.fromJson(json['remainder'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data463ToJson(Data463 instance) => <String, dynamic>{
-  'shift_uuid': instance.shiftUuid,
-  'business_date': instance.businessDate,
-  'own_only': instance.ownOnly,
-  'summary': instance.summary,
-  'tips': instance.tips,
+  'payment': instance.payment,
+  'bill': instance.bill,
+  'order': instance.order,
+  'remainder': instance.remainder,
 };

@@ -226,6 +226,98 @@ void main() {
     });
   });
 
+  test('an alert without a branch has none: never branch 0', () async {
+    final (HttpPartnerServer api, StubAdapter http, _) = await server();
+    http.answers['GET /v1/staff/alerts'] = (
+      200,
+      ok(<String, Object?>{
+        'alerts': <Object?>[
+          for (final Object? branch in <Object?>[null, 3, 'x'])
+            <String, Object?>{
+              'id': 41,
+              'order_uuid': '0b9c2f6e-1d2a-4c3b-9e8f-a1b2c3d4e5f6',
+              'branch_id': branch,
+            },
+        ],
+      }),
+    );
+    expect(
+      <int?>[
+        for (final OpenAlert a in await api.openAlerts(branchId: 3)) a.branchId,
+      ],
+      <int?>[null, 3, null],
+    );
+  });
+
+  test('away for a length: minutes by the server\'s clock', () async {
+    final (HttpPartnerServer api, StubAdapter http, _) = await server();
+    http.answers['PUT /v1/me/order-alert-away'] = (
+      200,
+      ok(<String, Object?>{'away_until': '2027-01-15T10:00:00.000Z'}),
+    );
+    expect(
+      await api.setAwayFor(const Duration(hours: 2)),
+      DateTime.utc(2027, 1, 15, 10),
+    );
+    // a part of a minute is a whole one: "away" never ends before the person said
+    await api.setAwayFor(const Duration(seconds: 90));
+    expect(http.bodies, <Object?>[
+      <String, Object?>{'minutes': 120},
+      <String, Object?>{'minutes': 2},
+    ]);
+  });
+
+  test('the test alert answers how many phones it goes to', () async {
+    final (HttpPartnerServer api, StubAdapter http, _) = await server();
+    http.answers['POST /v1/staff/alerts/test'] = (
+      200,
+      ok(<String, Object?>{
+        'send_at': '2027-01-15T08:00:15.000Z',
+        'devices': 0,
+      }),
+    );
+    expect(await api.requestTest(), 0);
+    http.answers['POST /v1/staff/alerts/test'] = (200, ok(null));
+    expect(await api.requestTest(), isNull);
+  });
+
+  test('saving subscriptions: refused for the last listener, with the '
+      'branches', () async {
+    final (HttpPartnerServer api, StubAdapter http, _) = await server();
+    http.answers['PUT /v1/me/order-alert-subscriptions'] = (
+      409,
+      <String, Object?>{
+        'success': false,
+        'message': "Bu filialda boshqa xodim yo'q.",
+        'data': <String, Object?>{
+          'reason': 'last_listener',
+          'branches': <Object?>[
+            <String, Object?>{'id': 12, 'name': 'Chilonzor'},
+            'rubbish',
+          ],
+        },
+      },
+    );
+    await expectLater(
+      api.saveSubscriptions(const <AlertSubscription>[
+        AlertSubscription(branchId: 12, mode: 'off'),
+      ]),
+      throwsA(
+        isA<ApiException>()
+            .having((ApiException e) => e.statusCode, 'status', 409)
+            .having(
+              (ApiException e) => e.reason,
+              'reason',
+              PartnerReason.lastListener,
+            )
+            .having(PartnerReason.branchesOf, 'branches', <String>[
+              'Chilonzor',
+            ]),
+      ),
+    );
+    expect(PartnerReason.branchesOf(const ApiException(message: 'x')), isEmpty);
+  });
+
   test('a refusal is an ApiException with the server\'s reason', () async {
     final (HttpPartnerServer api, StubAdapter http, _) = await server();
     http.answers['POST /v1/staff/alerts/41/ack'] = (

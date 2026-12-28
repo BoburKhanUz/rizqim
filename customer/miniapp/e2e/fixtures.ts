@@ -1,11 +1,14 @@
 // Playwright fixtures shared by the specs: a page whose API is a FakeApi (e2e/fakeApi.ts) and which opens inside a
 // (fake) Telegram launch, so the app signs in through its normal /auth/telegram flow. A spec that also runs in the `app`
 // project (playwright.config.ts, SHARED) gets the installed app there, with the same customer signed in.
+import { readFileSync } from 'node:fs'
 import { test as base, expect, type Page, type Request } from '@playwright/test'
-import { courierServer } from './courierServer'
 import { CUSTOMER_ID, FakeApi, TELEGRAM_ID } from './fakeApi'
+import { readServerFixturesWith } from './serverFixtures'
 
 export { expect }
+
+readServerFixturesWith((file) => JSON.parse(readFileSync(new URL(`../../../packages/api-spec/fixtures/${file}`, import.meta.url), 'utf8')))
 
 // What Telegram hands the Mini App on launch (the tgWebAppData launch parameter, an initData query string).
 // The backend is the only one that verifies the hash, and here the backend is the fake. auth_date is when Telegram
@@ -85,7 +88,7 @@ export const test = base.extend<Fixtures>({
       const { openApp } = await import('./app/sessionServer')
       return openApp(page, new URL(baseURL ?? 'http://127.0.0.1').origin, use)
     }
-    const api = new FakeApi(courierServer())
+    const api = new FakeApi()
     const pageErrors: string[] = []
     page.on('pageerror', (error) => pageErrors.push(error.message))
 

@@ -13,6 +13,7 @@ use App\Services\Admin\Orders\AdminOrderQuery;
 use App\Services\Admin\Orders\Attention\LateOrdersSource;
 use App\Services\Admin\Orders\Attention\NoCourierOrdersSource;
 use App\Services\Admin\Orders\Attention\UnacceptedOrdersSource;
+use App\Services\Admin\Orders\Attention\UnseenPaidOrdersSource;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
@@ -33,6 +34,7 @@ class AdminOrdersServiceProvider extends ServiceProvider
             UnacceptedOrdersSource::class,
             LateOrdersSource::class,
             NoCourierOrdersSource::class,
+            UnseenPaidOrdersSource::class,
         ], AttentionSource::TAG);
     }
 

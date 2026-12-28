@@ -1,0 +1,22 @@
+{
+  "name": "push.ring",
+  "android": {
+    "priority": "HIGH",
+    "ttl_s": 30
+  },
+  "data": {
+    "type": "order_alert",
+    "event": "ring",
+    "alert_id": "5012",
+    "seq": "3",
+    "order_uuid": "5f0c7a52-8d1b-4a53-9a55-1c2f6f1a0001",
+    "short_code": "A12",
+    "store_id": "7",
+    "branch_id": "12",
+    "kind": "accept",
+    "title": "Yangi buyurtma #A12",
+    "body": "Osh Markazi, Chilonzor: yetkazib berish",
+    "sent_at": "2027-01-15T08:01:00.120Z"
+  },
+  "note": "Data only: no `notification` block, no collapse key. `seq`: 1, 2, 3 ... for the whole life of the alert, the same number for every phone. `body`: the store, the branch and the order's type; never a sum. `sent_at` is for measuring only. `branch_id` is an empty string for an order without a branch. FCM data values are strings."
+}

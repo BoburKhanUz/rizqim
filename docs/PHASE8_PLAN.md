@@ -111,7 +111,7 @@ yoki menyuni buzmaydimi; (c) kichik ekranda 1–2 bosishda bitadimi.
 
 | Mavzu | Standart |
 |---|---|
-| Yoqish | Pennant bayrog'i `partner_app`, do'kon bo'yicha, standart **o'chiq**. O'chiq: yangi yo'llar 403 `partner_app_off`, `order_alerts` yozilmaydi, bugungi `staff_new_order` pushi bayt-bayt o'zgarishsiz. Yoqiq: **`order_alert` oladigan odamning** (kamida bitta tokenli `partner_mobile` qurilmasi bor) `partner_mobile` va `courier` qurilmalariga `staff_new_order` **yuborilmaydi** (bir telefonda ikki signal bo'lmasin); uning `web` qurilmasi, Telegram va hamkor ilovasi yo'q odamlar bugungidek. Tegadigan fayllar: `SendStaffNewOrderPush.php`, `NotificationMessage.php` (ixtiyoriy "faqat shu qurilma turlari" maydoni), `NotificationRouter.php` (shu maydonni hisobga oladi): H0-S0 |
+| Yoqish | Pennant bayrog'i `partner_app`, do'kon bo'yicha, standart **o'chiq**. O'chiq: yangi yo'llar 403 `partner_app_off`, `order_alerts` yozilmaydi, bugungi `staff_new_order` pushi bayt-bayt o'zgarishsiz. Yoqiq: **shu buyurtma bo'yicha telefoni haqiqatan chalinadigan odamning** (rejimi `ring`, "ishda emasman" emas, filialda `orders.manage` bor, tokenli va tayyor `partner_mobile` qurilmasi bor, buyurtmaga signal ochilgan) `partner_mobile` va `courier` qurilmalariga `staff_new_order` **yuborilmaydi** (bir telefonda ikki signal bo'lmasin); uning `web` qurilmasi, Telegram va qolgan hamma odam (eskalatsiyadagi, o'chirgan, tayyor telefoni yo'q) bugungidek. Tegadigan fayllar: `SendStaffNewOrderPush.php`, `NotificationMessage.php` (ixtiyoriy "faqat shu qurilma turlari" maydoni), `NotificationRouter.php` (shu maydonni hisobga oladi): H0-S0 |
 | Android | `minSdk 26`, `targetSdk 36`, `arm64-v8a` + `armeabi-v7a`, reliz APK ≤ 25 MB (CI o'lchaydi): kuryer ilovasi bilan bir xil |
 | Paketlar | Kuryer ilovasi e'lon qilgan to'plamning o'zi (`courier/pubspec.yaml`): `firebase_core`, `firebase_messaging`, `flutter_local_notifications`, `flutter_secure_storage`, `path_provider`, `permission_handler`, `shared_preferences`, `url_launcher`, `audioplayers`. **Hamkor ilovasi yangi tashqi paket qo'shmaydi** (test: `partner/mobile` va `partner_data` bog'liqliklari shu to'plam ichida; `pubspec.lock` ni P qadami yuritadi). Biometrika paketi qo'shilmaydi |
 | Holat, tarjima | `ChangeNotifier` + servislar; uz/ru/en Dart jadvallari; har xususiyat o'z kalitlarini `features/<x>/l10n.dart` da saqlaydi va H0-A yaratgan reyestrga ulaydi (kuryer K0-A naqshi), shuning uchun parallel agentlar bitta faylda to'qnashmaydi; server xatolari `data.reason` bilan |
@@ -153,7 +153,8 @@ Eskirgan chalish telefonga yetmasligi **serverning ishi**:
 - Har qurilmaga yuborish alohida ish: `SendAlertRing` (`tries = 1`, qayta urinish va kechikish **yo'q**; F10 dagi
   umumiy `SendPushNotification` ishlatilmaydi). Ish yuborishdan oldin signal qatorini qayta o'qiydi va **tashlaydi**,
   agar: holat `ringing` emas; ishdagi `seq` qatordagi joriy `rings_sent` dan kichik; yoki `next_ring_at` o'tib ketgan
-  (navbatda turib qolgan: keyingi takror o'rnini bosadi).
+  (navbatda turib qolgan: shu ishning o'zi navbatdagi qadamni bajaradi va shu telefonni joriy `seq` bilan **darhol**
+  chaldiradi, keyingi takrorni kutmaydi).
 - FCM o'zi kechiktirsa: TTL 30 s dan keyin xabar o'ladi. Telefonda bildirishnoma `setTimeoutAfter(45 s)` bilan o'zi
   yo'qoladi. Demak server to'xtagach eng yomon holatda 30 + 45 s.
 
@@ -224,7 +225,8 @@ buyurtmani bekor qilib yubormasligi uchun ilova `expect_status: "new"` yuboradi 
 
 ### 4.4. Eskalatsiya (faqat vaqt bo'yicha, telefon javobiga bog'liq emas)
 
-Bitta `RingOrderAlert` ishi (signal bo'yicha) o'zini 30 s kechikish bilan qayta navbatga qo'yadi. Har ishga tushganda:
+Bitta `RingOrderAlert` ishi (signal bo'yicha) o'zini 30 s kechikish bilan qayta navbatga qo'yadi (avval keyingi qadam,
+keyin yuborishlar; 5 s gacha erta ishga tushgani o'z vaqtiga qaytariladi). Har ishga tushganda:
 1. signal qatorini qulflaydi (ikki ishchi bir pog'onani ikki marta yubormaydi: `tier`, `rings_sent` qatorda);
 2. **buyurtmaning o'zini o'qiydi** (`orders.status`, to'lov holati) va buyurtma allaqachon ko'chgan bo'lsa (masalan
    yopuvchi tinglovchi xato bergan) **signalni o'zi yopadi** va `stop` yuboradi;
@@ -245,7 +247,8 @@ o'lmaydi). Navbat: 3-bo'lim, "Navbat" qatori.
 
 **Tayyor telefoni yo'q filial** (4.5 ta'rifi bo'yicha `ring` yoki `escalation` dagi hech kimda tayyor qurilma yo'q, yoki
 umuman qurilma yo'q): 1-pog'ona baribir hamma tokenlarga yuboradi; **2-pog'ona darhol**, **3-pog'ona 30 s da** ishlaydi
-(Telegramga 30 s imkon, keyin SMS). Bunday filial ilovada (ega va menejerga) va panel buyurtmalar doskasida qizil
+(Telegramga 30 s imkon, keyin SMS). Signal faqat **bog'langan** telefonda (5.3) chalinadigan filial: 2-pog'ona ham, SMS
+ham **90 s da** (`escalate_after_s`), chunki kimdir eshityapti, lekin avval hisob almashtirishi kerak. Bunday filial ilovada (ega va menejerga) va panel buyurtmalar doskasida qizil
 ogohlantirish bilan ko'rinadi (H1-A2, H1-W); Mini App'da ogohlantirish **qilinmaydi**. Avtomatik telefon qo'ng'irog'i
 yo'q (provayder yo'q).
 
@@ -267,6 +270,15 @@ yo'q (provayder yo'q).
 `alert_ready_at` to'ldirilgan **va** `alert_blocked_at` bo'sh. O'z-o'zidan eskirish **yo'q**. Tayyorlik faqat shunday
 yo'qoladi: FCM `UNREGISTERED` qaytardi (token o'chadi, mavjud `PushSender` xulqi), qurilma uzildi, yoki ilova ochilganda
 ruxsat/kanal o'chiqligini aytdi. Kunlik `ping` **yo'q** (qisqartirildi).
+
+**Filial "tayyor"mi (4.4 dagi tezlashgan eskalatsiya va `bootstrap` dagi `alert_ready`, bitta qoida:
+`AlertAudience::isReady`):** faqat shu do'konning **o'z hisobida** turgan tayyor telefon hisoblanadi. Bog'langan telefon
+(5.3) 1-pog'onadan chalaveradi, sinov signali unda eshitilgan bo'lsa ham filialni "tayyor" qilmaydi: undan buyurtmani
+qabul qilib bo'lmaydi (hisob almashtirish 30–60 s), chalishi esa boshqa do'kondagi sozlama va sessiyaga bog'liq. Savol
+"kimdir eshitdimi" emas, "do'konga yetdimi". Natija: faqat bog'langan telefoni bor filialda (unda sinov eshitilgan bo'lsa)
+2-pog'ona va SMS 90 s da va qizil ogohlantirish; kimdir shu do'kon hisobiga kirib sinovni o'tkazsa yo'qoladi. (Avval SMS
+30 s da ketardi: deyarli har buyurtmaga bitta, do'kon va platforma chegaralarini yeb qo'yardi.) Faqat ilova xizmat
+qiladigan rollar (ega, menejer) sanaladi: kassirning telefoni filialni "tayyor" qilmaydi.
 
 **"Signal sog'lig'i" (ilova ichida, kirgandan keyin majburiy ro'yxat):**
 1. Bildirishnoma ruxsati va kanal yoqiq (shart).
@@ -373,21 +385,39 @@ Yangi ruxsat qo'shilmaydi. Hammasi mavjud ruxsatlar bilan, server tekshiradi; il
 - **"Ishda emasman" (har kim o'ziga, muddat bilan: 2 soat, ertalabgacha, sana):** muddat ichida shu odamning telefonlari
   **chalmaydi** (1 va 2-pog'onada ham); u standart SMS qabul qiluvchi bo'lsa SMS kelaveradi (SMS telefonning o'z ovoz
   rejimiga bo'ysunadi). Muddat tugagach o'zi qaytadi. Server rad etadi (409 `last_listener`), agar shu filialda
-  `ring` yoki `escalation` da boshqa hech kim qolmasa: bunday paytda do'konni yopish yoki "band" qilish kerak.
+  boshqa eshituvchi qolmasa: bunday paytda do'konni yopish yoki "band" qilish kerak. **Eshituvchi:** bloklanmagan,
+  filialda `orders.manage` bor, rejimi `ring` yoki `escalation`, "ishda emasman" emas, push tokeni bor kamida bitta faol
+  hamkor telefoni bor. Obunani saqlash (`PUT`) ham xuddi shu tekshiruvdan o'tadi. Faqat faol filial tekshiriladi va
+  faqat o'zgarishdan oldin chaqiruvchi eshitib turgan bo'lsa. Tekshiruv va yozuv do'kon bo'yicha bitta qulf ostida. Bu
+  o'zgartirish paytidagi himoya: keyin telefon o'chsa yoki odam bloklansa, tezlashgan eskalatsiya (4.5) ishlaydi.
 - **Bir odam ikki do'konda (ikki hisob, bitta raqam).** Hisobni almashtirish = chiqish va qayta kirish (SMS kod bilan;
   tanlov chiptasi bir martalik, `StaffPhoneLoginService.php`). Token faqat bitta qurilma qatorida turadi (F7), shu
   sababli oddiy yo'lda ikkinchi do'kon signali shu telefonga kelmas edi. **Arzon yechim, v1 ga kiradi:** qabul
   qiluvchilar **odam bo'yicha** hisoblanadi: signal oluvchi xodimning tasdiqlangan kirish telefoni bilan bir xil
   raqamli boshqa xodim hisoblari (`accountsFor`) ning tokenli `partner_mobile` qurilmalari ham ro'yxatga qo'shiladi
-  (token bo'yicha takrorsiz). Shunda 1-do'kon hisobida turgan telefon 2-do'kon buyurtmasiga ham chaladi; matnda do'kon
-  nomi bor.
+  (token bo'yicha takrorsiz). **Isbot: sessiyaning o'zi** (`LinkedPhones`, `SmsSessionProof`): telefonning joriy
+  sessiyasi P raqamiga kelgan SMS kod bilan ochilgan bo'lsa, u faqat `accountsFor(P)` beradigan hisoblar uchun chaladi:
+  kodni bilgan odam ularga baribir kira oladi, yangi huquq yo'q. **Do'kon tomonida ham shart bor:** buyurtmasi
+  chalinadigan do'kondagi hisobda raqam SMS bilan tasdiqlangan (`sms`) yoki egasi shu hisobga kamida bir marta kod bilan
+  kirgan bo'lishi kerak (`users.phone_sms_proof`: hisob va raqamning kalitli xeshi). Aks holda istalgan do'kon begona
+  raqamni o'z xodimiga yozib (`vouched`), o'sha odamning telefonini o'z buyurtmalari bilan chaldirardi. `POST /devices`, PIN yoki Telegram orqali kirish isbot emas. Isbot `devices.sms_proof` da turadi (sessiya
+  oilasi va raqamning kalitli xeshi, raqamning o'zi emas) va sessiya yangilanib tursa eskirmaydi (refresh token bir oyda,
+  audit jurnali 7 oyda ketadi). Tanlov chiptasi bilan boshqa hisobga o'tilganda ham yoziladi. Hisoblardan birining raqami
+  almashsa, olinsa, hisob bloklansa yoki do'kondan chiqsa, bog'lanish shu zahoti tugaydi; hisobda raqam qayta
+  tasdiqlansa, keyingi kirishgacha to'xtaydi. **Bu o'zgarishdan oldin ochilgan sessiyalarda isbot yo'q: ular keyingi
+  SMS kirishgacha bog'lanmaydi**; qaysi do'konlar bog'langani ilovada ko'rinadi (`bootstrap`, `linked_stores`). Hisobning
+  o'z rejimi `off` bo'lmasligi va roli ega yoki menejer bo'lishi ham shart. Isbotlar `APP_KEY` bilan xeshlangan: kalit
+  almashsa hamma bog'lanish keyingi SMS kirishgacha tugaydi (OPERATIONS.md 51). Shunda 1-do'kon hisobida turgan telefon
+  2-do'kon buyurtmasiga ham chaladi; matnda do'kon nomi bor.
   **Narxi va cheklovi (ochiq aytiladi, ilovada ham):**
   - chalinadi, lekin shu ekrandan **qabul qilib bo'lmaydi**: bosilganda "Bu buyurtma «X» do'konida. Hisobni
     almashtiring yoki Telegram'dan qabul qiling" ekrani; almashtirish SMS kod bilan, 30–60 s;
   - "Ovozni o'chirish" bunday signalda faqat telefonning o'zida ishlaydi (serverga aytilmaydi); qabul jurnali
     yuborilmaydi (o'lchovda faqat "yuborildi");
-  - serverda: signal boshiga bitta qo'shimcha so'rov (`users(phone, phone_verified_at)` indeksi bor), bitta ataylab
-    qilingan do'konlararo o'qish va uning testlari; `order_alert_deliveries` da boshqa do'kon qurilmasining id si turadi;
+  - filialni "tayyor" qilmaydi (4.5): do'konda boshqa tayyor telefon bo'lmasa 2-pog'ona va SMS 90 s da;
+  - serverda: so'rovlar soni telefonlar soniga bog'liq emas (ikkinchi hisobi yo'q odamlarga bitta; har umumiy raqamga
+    ko'pi bilan uchta va yana uchta; `users(phone, phone_verified_at)` indeksi bor), bitta ataylab qilingan
+    do'konlararo o'qish va uning testlari; `order_alert_deliveries` da boshqa do'kon qurilmasining id si turadi;
   - maxfiylik: boshqa do'konning buyurtma raqami va nomi shu raqam uchun SMS kodni o'tgan telefonga boradi; o'sha raqam
     ikkala hisobga baribir kira oladi, yangi kirish huquqi paydo bo'lmaydi; siyosat matnida aytilishi: **[YURIST]**;
   - o'chirish: `partner.alerts.ring_linked_accounts` (standart yoqiq).
@@ -417,7 +447,7 @@ Qoida: telefon hech qachon summa hisoblamaydi va kiritmaydi; oqibatni server ayt
 | Qabul qilish | ha | bitta bosish (takror zararsiz) |
 | Yangi buyurtmani rad etish | ha | sabab majburiy (mavjud ro'yxat, `CancelReason::staffCases`), bitta tasdiq oynasi; `expect_status: new` |
 | Qabul qilingan, **to'lanmagan** buyurtmani bekor qilish | ha | sabab + izoh, tasdiq oynasi |
-| **To'langan** buyurtmani bekor qilish (pul qaytadi) | ha | `GET /staff/orders/{uuid}/cancel-preview` server matnini ko'rsatadi: "85 000 so'm mijozga Paylov orqali avtomatik qaytadi" / "qo'lda qaytarish kerak" / "pulni ovqatxona o'z hisobidan qaytaradi"; sabab + izoh; tugmani **2 soniya bosib turish**; so'rovda `expect_status` |
+| **To'langan** buyurtmani bekor qilish (pul qaytadi) | ha | `GET /staff/orders/{uuid}/cancel-preview` server matnini ko'rsatadi: "85 000 so'm uchun Paylov'ga qaytarish so'rovi yuboriladi. Paylov rad etsa, pulni qo'lda qaytarish kerak bo'ladi." / "qo'lda qaytarish kerak" / "pulni ovqatxona o'z hisobidan qaytaradi"; sabab + izoh; tugmani **2 soniya bosib turish**; so'rovda `expect_status`, `refund`, `paid_amount` (oldindan ko'rishdagi qiymatlar) |
 | Yetkazilgan buyurtma pulini qaytarish | **yo'q** | do'kon xodimiga server ham ruxsat bermaydi (F9); ilovada "RIZQIM yordamiga murojaat" havolasi |
 | Narx, chegirma, summa o'zgartirish | **yo'q** | onlayn buyurtmada bunday amal yo'q |
 | Pul yechish so'rovi, hisobni to'ldirish, balans | **yo'q** (veb, Mini App) | `role:owner` yo'llari (`routes/api.php:148-149`); telefon yo'qolsa pul chiqmasin |
@@ -425,12 +455,14 @@ Qoida: telefon hech qachon summa hisoblamaydi va kiritmaydi; oqibatni server ayt
 | Kuryerdan pul qabul qilish, kuryerga qaytarish (PHASE7 K2) | **yo'q** | kassa va Mini App'da qoladi |
 | "Band" pauzasi, stop-list | ha | pauza: muddat tanlanadi, o'zi tugaydi; pul amali emas, lekin savdoni to'xtatadi: jurnalga yoziladi (mavjud `AvailabilityJournal`) |
 
-`cancel-preview` qarorni qayerdan oladi: pul oqibati `OrderStatusService` ning `protected` va yozadigan metodlarida
-(F9); K4 gacha bu faylni faqat kuryer to'lqinlari tahrirlaydi (rejalararo kelishuv). Shuning uchun **tanlov: qaror
-qoidasi `CancelPreview` sinfiga ko'chirib yoziladi (o'qiydi, yozmaydi) va tenglik testi bilan ushlanadi**: test har pul
-holatida (to'lanmagan; Paylov bilan to'langan; boshqa provayder; aralash; do'kon o'z hisobidan qaytaradigan) avval
-`cancel-preview` ni, keyin haqiqiy bekor qilishni chaqiradi va javobni tarix izohi hamda to'lov belgilari bilan
-solishtiradi. Qoida o'zgarsa test yiqiladi. K4 dan keyin sof qaror metodini ajratish: keyingi tozalash ishi.
+`cancel-preview` qarorni qayerdan oladi (H1-S2 da hal qilindi): qaror **bitta** va nusxasi yo'q. U `OrderStatusService`
+ning yozadigan metodlaridan `App\Services\Payment\RefundPlan` ga chiqarildi (faqat o'qiydi): bekor qilish uni qulflangan
+qatorlarda bajaradi (`locked`), `CancelPreview` qulfsiz aytadi (`read`). `CancelPreviewEqualityTest` avval
+`cancel-preview` ni, keyin haqiqiy bekor qilishni chaqiradi va javobni bekor qilish qoldirgan **izlar** bilan
+solishtiradi (balans, Paylov ishi, to'lov belgilari, tarix izohi): har holat, ikkala maqsad, 41 pul holati, yetkazish,
+olib ketish, zal va kassa buyurtmasi, do'kon va RIZQIM hisobi. Qo'lda qaytariladigan summa `RefundPlan` dan emas,
+belgi qo'yilgan to'lovlar yig'indisidan olinadi. `OrderStatusService.php` ga tegildi (8-bo'limdagi navbat
+qoidasidan istisno, koordinator topshirig'i): kuryer to'lqini bilan birlashtirishda shu metodlarga qarang.
 
 ## 6. Ma'lumot modeli va API shartnomasi (muzlatilgan)
 
@@ -438,9 +470,9 @@ solishtiradi. Qoida o'zgarsa test yiqiladi. K4 dan keyin sof qaror metodini ajra
 
 | Jadval | Ustunlar | To'lqin |
 |---|---|---|
-| `order_alerts` | `id`, `store_id`, `branch_id`, `order_id` (unique), `kind` (`accept`,`seen`), `state` (`ringing`,`acked`,`void`,`expired`), `started_at`, `phone_ring_at`, `ring_until`, `next_ring_at`, `tier` smallint, `rings_sent`, `acked_at`, `acked_by` (null = tizim), `ack_via`, `ack_reason`, `version`, vaqtlar. Indeks: (`state`, `next_ring_at`), (`store_id`, `branch_id`, `state`) | H0 |
-| `order_alert_deliveries` | `id`, `store_id`, `alert_id`, `user_id`, `device_id` null, `channel` (`push`,`telegram`,`sms`), `tier`, `seq`, `sent_at`, `provider_status`, `received_at`, `shown` bool, `priority_delivered`, `dnd` bool, `muted_at`. Unique (`alert_id`, `device_id`, `seq`). SMS qatorida raqam saqlanmaydi (faqat `user_id` yoki "qo'shimcha raqam №") | H0 |
-| `order_alert_subscriptions` | `store_id`, `user_id`, `branch_id` null (= hamma), `mode` null (`ring`,`escalation`,`off`; null = standart), `away_until` null (faqat `branch_id` bo'sh qatorda ma'noli); unique (`user_id`, `branch_id`). Standart: menejer `ring`; ega: doirasida hamkor ilovali menejer bo'lsa `escalation`, bo'lmasa `ring` | H0 |
+| `order_alerts` | `id`, `store_id`, `branch_id`, `order_id` (unique), `kind` (`accept`,`seen`), `state` (`ringing`,`acked`,`void`,`expired`), `started_at`, `phone_ring_at`, `ring_until`, `next_ring_at`, `tier` smallint, `rings_sent`, `acked_at`, `acked_by` (null = tizim), `ack_via`, `ack_reason`, `closed_at` (har yopilgan holatda to'ladi), `version`, vaqtlar. `id` qayta ishlatilmaydi (push `alert_id`). Indeks: `next_ring_at` (faqat `ringing`), (`store_id`, `branch_id`, `state`), javobsiz `seen` (markaz ro'yxati) | H0 |
+| `order_alert_deliveries` | `id`, `store_id`, `alert_id`, `user_id`, `device_id` null, `channel` (`push`,`telegram`,`sms`), `tier`, `seq` (faqat pushda), `extra_phone_no`, `sent_at`, `provider_status`, `received_at` (ikkalasi millisekund bilan), `received_clock` (`corrected`,`phone`), `shown` bool, `priority_delivered`, `dnd` bool, `muted_at`, `created_at`. `provider_status`: `PushStatus` qiymatlari va `dropped` (yuborishdan oldin tashlangan: javob berilgan, kechikkan yoki SMS chegarasi; `sent_at` bo'sh). SMS sanog'i uchun qisman indeks (`created_at`, `store_id`) `channel = 'sms'` da. Unique (`alert_id`, `device_id`, `seq`); Telegram va SMS uchun (signal, kanal, pog'ona, qabul qiluvchi). "Ovozni o'chirish" belgisi: `seq = 0` qatori (birinchi takrordan oldin ham bo'ladi). SMS qatorida raqam saqlanmaydi (faqat `user_id` yoki "qo'shimcha raqam №") | H0 |
+| `order_alert_subscriptions` | `id`, `store_id`, `user_id`, `branch_id` null (= hamma), `mode` null (`ring`,`escalation`,`off`; null = standart), `away_until` null (faqat `branch_id` bo'sh qatorda; baza ham shuni talab qiladi); unique (`user_id`, `branch_id`) va bo'sh `branch_id` uchun alohida (`store_id`, `user_id`). Standart: menejer `ring`; ega: doirasida hamkor ilovali menejer bo'lsa `escalation`, bo'lmasa `ring` | H0 |
 | `devices` + 2 ustun | `alert_ready_at`, `alert_blocked_at` (nullable) | H0 |
 | `partner_alert_settings` | `store_id`, `branch_id` (unique), `sms_enabled` bool (standart true), `sms_extra_phones` json (≤ 2, har biri `verified_at` bilan) | H2 |
 | `branch_pauses` | `store_id`, `branch_id`, `started_at`, `until`, `reason`, `created_by`, `ended_at`, `ended_by`, `previous_status` | H2 |
@@ -462,25 +494,29 @@ olib tashlanadi (test: ikkala yo'l bir xil xabar beradi).
 ### 6.2. Yo'llar
 
 Hammasi `/api/v1`, javob `{success, message, data}`, xato `data.reason` bilan. Bitta fayl: `routes/api_partner.php`
-(ilova boshiga bitta fayl; `require` satrini integrator qo'shadi). Guruh: `auth:sanctum, staff.store, tenant,
-feature:partner_app, not-staff-session, throttle:api`. Signal va buyurtma yo'llari `/staff/*` da: nginx'da kassalar
+(ilova boshiga bitta fayl; `require` satrini integrator qo'shadi). Guruh: `partner.envelope, auth:sanctum,
+not-staff-session, staff.store, tenant, feature:partner_app, throttle:api` (`/pos/*` yo'li `not-staff-session` siz). Signal va buyurtma yo'llari `/staff/*` da: nginx'da kassalar
 bilan bir hovuzda (`backend/docker/nginx.conf:39`), bu ataylab. **Hisobot turidagi yo'llar `/partner/*` da** (oddiy
 hovuz), nginx o'zgarmaydi. `feature` middleware bor (`EnsureFeature.php`, commit qilingan).
 
 | Yo'l | Ruxsat | Nima | To'lqin |
 |---|---|---|---|
-| `GET /staff/alerts?branch_id=` | `orders.manage` | ochiq signallar: `[{id, order_uuid, short_code, store_id, branch_id, kind, state, started_at, ring_until, tier, type, paid: bool, version}]`; ETag (`branch`) | H0 |
-| `POST /staff/alerts/{id}/ack` | `orders.manage` | faqat `kind = seen`; `kind = accept` da 422 `decision_required`; takror 200 (`acked_by` bilan); `expired` dan keyin ham qabul | H0 |
+| `GET /staff/alerts?branch_id=` | `orders.manage` | ochiq signallar: `{alerts: [{id, order_uuid, short_code, store_id, branch_id, kind, state, started_at, phone_ring_at, ring_until, tier, type, paid: bool, version}], server_time}` (ochiq ilova `phone_ring_at` da, `server_time` bo'yicha chaladi); ETag (`branch`); begona yoki o'ziniki bo'lmagan `branch_id`: 404 `not_found` | H0 |
+| `POST /staff/alerts/{id}/ack` | `orders.manage` | faqat `kind = seen`; `kind = accept` da 422 `decision_required`; takror 200 (`acked_by` bilan, o'zgarishsiz); `expired` dan keyin ham qabul (holat `expired` qoladi). Javob: `{id, order_uuid, state, acked_at, acked_by: {id, name}\|null, ack_via, ack_reason, version}` | H0 |
 | `POST /pos/order-alerts/{order_uuid}/ack` | terminal qurilma tokeni + xodim PIN sessiyasi, `orders.manage` yoki `kitchen.manage` | kassa va oshxona ekrani uchun o'sha "Ko'rdim" (`ack_via = pos`); `/staff/alerts*` terminal sessiyasiga yopiq bo'lgani uchun alohida. Server H0 da, tugma H2-P da | H0 |
-| `POST /staff/alerts/{id}/mute` `{device_uuid}` | o'z qurilmasi | shu qurilmaga takrorni to'xtatadi | H0 |
-| `POST /staff/alerts/test` | o'zi | 15 s dan keyin o'z qurilmalariga `event = test`; soatiga 6 | H0 |
-| `POST /staff/alerts/test/confirm` `{device_uuid}` | o'zi | `alert_ready_at = now`, `alert_blocked_at = null` | H0 |
-| `POST /staff/alerts/receipts` `{device_uuid, channel_enabled, items[≤50]: {alert_id, seq, received_at, shown, priority, dnd}}` | o'z qurilmasi | o'lchov; `channel_enabled = false` → `alert_blocked_at`; takror zararsiz (unique kalit) | H0 |
-| `GET/PUT /me/order-alert-subscriptions` | o'zi | filial bo'yicha `mode` | H0 |
-| `PUT /me/order-alert-away` `{until \| null}` | o'zi | "ishda emasman"; 409 `last_listener` (5.3); eng uzoq muddat 7 kun | H0 |
-| `GET /staff/app/bootstrap` | ega, menejer | `user`, `store`, `branches[]` (doiradagi, har birida `alert_ready: bool`), `linked_stores[]` (5.3: nomlar), `permissions[]`, `features`, `alert: {ready, away_until}`, `app: {min_build, latest_build, update_url}`, `server_time` | H1 |
-| `POST /staff/orders/{uuid}/status` + `expect_status` (ixtiyoriy) | mavjud | mos kelmasa 409 `stale`; maydonsiz so'rov bugungidek | H1 |
-| `GET /staff/orders/{uuid}/cancel-preview?status=canceled\|rejected` | `orders.cancel` | `{allowed, reasons[], paid_amount, refund: none\|provider_auto\|manual\|store_own, text, hold_required}`; hech narsa yozmaydi | H1 |
+| `POST /staff/alerts/{id}/mute` `{device_uuid}` | o'z qurilmasi | shu qurilmaga takrorni to'xtatadi; begona qurilma: 403 `device_mismatch` (`confirm` va `receipts` da ham) | H0 |
+| `POST /staff/alerts/test` | o'zi | 15 s dan keyin o'z qurilmalariga `event = test`; javob `{send_at, devices}`; odamiga soatiga 6 (429) | H0 |
+| `POST /staff/alerts/test/confirm` `{device_uuid}` | o'zi | `alert_ready_at = now`, `alert_blocked_at = null`; javob `{alert_ready_at}` | H0 |
+| `POST /staff/alerts/receipts` `{device_uuid, channel_enabled, items[≤50]: {alert_id, seq, received_at, clock, shown, priority, dnd}}` | o'z qurilmasi | o'lchov; `items` bo'sh bo'lishi mumkin; `clock`: `corrected` yoki `phone`; `channel_enabled = false` → `alert_blocked_at`; takror zararsiz (o'sha qator: birinchi qabul qoladi); noma'lum signal yoki takror o'tkazib yuboriladi, so'rov yiqilmaydi. Javob: **`{server_time}`** (ilova soat farqini shundan oladi) | H0 |
+| `GET/PUT /me/order-alert-subscriptions` | o'zi | `{subscriptions: [{branch_id: int\|null, mode}]}`; PUT butun ro'yxatni almashtiradi; takror yoki begona filial 422; chaqiruvchi filialning oxirgi eshituvchisi bo'lib, bu ro'yxat bilan eshitmay qolsa 409 `last_listener` (5.3, `away` dagidek). Javob: `{subscriptions, away_until}` | H0 |
+| `PUT /me/order-alert-away` `{until \| null}` yoki `{minutes}` (server soati bo'yicha; ikkalasidan aniq bittasi) | o'zi | "ishda emasman"; javob `{away_until}`; 409 `last_listener` (`data.branches: [{id, name}]`, 5.3); eng uzoq muddat 7 kun | H0 |
+| `GET /staff/app/bootstrap` | ega, menejer | `user`, `store`, `branches[]` (doiradagi, har birida `alert_ready: bool`), `linked_stores[]` (5.3: `{id, name}`, signali **shu telefonda** chaladigan boshqa do'konlar; u yerda `off` yoki "ishda emasman" bo'lsa yo'q), `permissions[]`, `features: {courier_app}`, `alert: {ready, away_until}` (`ready`: shu kirish turgan telefon), `app: {min_build, latest_build, update_url}` (reliz reyestridan; yo'q bo'lsa `null`; `min_build`: kuchga kirgan minimumlarning eng yuqorisi), `server_time`. Boshqa rol: 403 `role_not_supported` | H1 |
+| `POST /staff/orders/{uuid}/status` + `expect_status` (ixtiyoriy) | mavjud | mos kelmasa 409 `stale` (`status`, `status_label`: hozirgi holat); buyurtma so'ralgan holatda bo'lsa 200, o'zgarishsiz; maydonsiz so'rov bugungidek | H1 |
+| `POST /staff/orders/{uuid}/status` + `refund`, `paid_amount` (ixtiyoriy, faqat bekor qilish va rad etishda) | mavjud | `cancel-preview` dagi shu nomli qiymatlar. Pul endi boshqacha bo'lsa 409 `stale`: `status` va `preview` (yangi `cancel-preview`), hech narsa o'zgarmaydi: yangisini ko'rsatib qayta so'raladi; maydonsiz bugungidek | H1 |
+| `GET /staff/orders/{uuid}` va `.../status` javobi | mavjud | faqat `partner_app` yoqiq do'konda: `accepted_by: {id, name} \| null` va `next_statuses: []`: shu odam hozir qo'ya oladigan holatlar (`courier_assigned`: `assign-courier` orqali, qolgani `status` orqali). Ko'rsatma, huquq emas: yozishda hammasi qayta tekshiriladi | H1 |
+| `GET /staff/orders?q=` | mavjud | raqam odam ko'rgandek: `ORD-AB12CD`, `ordab12cd`, `ab12`, `#ORD-AB12CD` | H1 |
+| `POST /orders/{uuid}/assign-courier` + `expect_status` (ixtiyoriy) | mavjud | `status` yo'lidagidek 409 `stale`; shu kuryer allaqachon biriktirilgan bo'lsa 200; javob shakli o'zgarmagan | H1 |
+| `GET /staff/orders/{uuid}/cancel-preview?status=canceled\|rejected` | `orders.cancel` | `{status, allowed, reasons[{value, label}], paid_amount, refund: none\|balance\|provider_auto\|manual\|store_own, refunds[{kind, amount}], text, hold_required}`; hech narsa yozmaydi | H1 |
 | `POST /owner/branches/{id}/pause` `{minutes: 15\|30\|60\|120}` yoki `{until_close: true}`, `DELETE …/pause` | `branches.manage` | `status = temporarily_closed` + `branch_pauses`; muddat tugaganda `branches:end-pauses` (har daqiqa) oldingi holatga qaytaradi; filial javobiga `pause: {until}` (pastdagi izoh) | H2 |
 | `GET /partner/today?branch_id=` | `reports.view` | buyurtmalar soni holat bo'yicha, yetkazilgan tushum, bekorlar, signal medianasi, o'tkazib yuborilgan; 60 s kesh | H2 |
 | `GET /partner/alert-settings?branch_id=`, `PUT …` `{sms_enabled}`, `POST …/sms-phones` `{phone}` (SMS kod yuboradi), `POST …/sms-phones/confirm` `{phone, code}`, `DELETE …/sms-phones/{n}` | o'qish: `orders.manage`; yozish: `settings.manage` | qo'shimcha raqam faqat kod bilan tasdiqlangach ishlaydi; mavjud OTP xizmati va uning chegaralari | H2 |
@@ -503,12 +539,96 @@ panelda shu filialga zona bog'lab bo'lmaydi (`DeliveryZoneManageController.php:1
 |---|---|---|---|
 | `order_alert` | `ring` | `alert_id`, `seq`, `order_uuid`, `short_code`, `store_id`, `branch_id`, `kind`, `title`, `body`, `sent_at` (faqat o'lchov) | `HIGH`, `ttl 30s`, faqat `data`, `collapse_key` yo'q |
 | `order_alert` | `stop` | `alert_id`, `reason`, `title`, `body` ("#A12: Ali qabul qildi": xodimning ismi, mijoz ma'lumoti yo'q) | **`HIGH`**, `ttl 60s`, faqat `data`, `collapse_key` yo'q; telefonda ovozsiz ko'rinadigan bildirishnoma |
-| `order_alert` | `test` | `seq`, `title`, `body` | `HIGH`, `ttl 30s` |
+| `order_alert` | `test` | `seq` (yuborilgan payt, epoch millisekund), `title`, `body`, `sent_at`; `alert_id` yo'q | `HIGH`, `ttl 30s` |
 | `pos_alerts`, `order_updates` | mavjud | o'zgarmaydi | kanal `orders` |
 
-Hech bir xabarda telefon solishtiradigan vaqt yo'q (4.2). Reverb (mavjud `private-store.{id}`, `private-branch.{id}`):
-`alert.opened`, `alert.closed` `{alert_id, order_uuid, state, version}`. iPhone (H3): APNs `alert` + 30 soniyalik ovoz
+`seq` signal bo'yicha qat'iy o'sadi va hamma qurilmada bir xil (telefon eski yoki takror raqamni tashlaydi). Hech bir xabarda telefon solishtiradigan vaqt yo'q (4.2). Reverb (mavjud `private-store.{id}`, `private-branch.{id}`):
+`alert.opened`, `alert.closed` `{alert_id, order_uuid, state, version}`; `alert.opened` telefonlar navbati kelganda (`tier` 0 → 1) **yana bir marta** keladi, 2-pog'ona boshlanganda **yana** (`escalation` dagilarning ochiq ilovasi ham chalsin). Hech qaysi push matnida summa, mijoz ismi yoki manzil yo'q. iPhone (H3): APNs `alert` + 30 soniyalik ovoz
 fayli, `interruption-level: time-sensitive`; "critical alert" ruxsati Apple'dan so'ralmaydi **[F]**.
+
+### 6.4. H0-S0 da aniqlangan (kod va reja farqi)
+
+Tayyor Android moduli (`partner/mobile/ALERT_NOTES.md`, "Server contract") va kod rejadan farq qilgan joylar; yuqoridagi
+jadvallar shunga moslandi. Aniq shakllar: `packages/api-spec/fixtures/partner/` (README bilan).
+
+- Vaqtlar: UTC, millisekund bilan (`2027-01-15T08:00:15.250Z`). Rad javoblarida bo'sh `data` doim obyekt (`{}`).
+- Ilova yo'llarida `Idempotency-Key` yo'q: har birini takrorlash zararsiz, javob hech qayerda saqlanmaydi. Faqat
+  `/pos/order-alerts/{order_uuid}/ack` uni ixtiyoriy qabul qiladi (hamma `/pos` o'zgarishlari shunday hujjatlangan).
+- `ClientErrorApp` `backend/app/Domain/ClientErrors/` da (`Enums` da emas). Enumlar `OrderAlert*` deb nomlangan:
+  `AlertKind`, `AlertState` monitoringda band. `Contracts/` papkasi kerak bo'lmadi.
+- Filial o'chirilganda uning obuna qatorlari birga o'chadi (sozlama, tarix emas). Signal qatori buyurtma bilan birga
+  filialni ushlab turadi (mavjud rad javobi).
+- `order_alerts.next_ring_at` va `rings_sent` `RevisionMap::QUIET_COLUMNS` da: 30 soniyalik takror panel va kassaning
+  ETag larini o'zgartirmaydi. Shuning uchun `version` ham takrorda **oshmaydi** (faqat pog'ona va holat o'zgarganda).
+- H0-S1: yetkazish qatori **pushdan oldin** yoziladi (qabul xabari yuborish javobidan oldin kelishi mumkin).
+- `PUT /me/order-alert-subscriptions` ham 409 `last_listener` beradi (hal qilindi, 5.3).
+- `alerts` navbati alohida bo'lganda (`PARTNER_ALERTS_QUEUE=alerts`) `/health` va monitoring navbat ro'yxatida ko'rinadi:
+  eng kechikkan ishi 2 daqiqadan oshsa `backlog` (`HEALTH_ALERTS_AGE_WARN_MINUTES`). Umumiy navbatda (`default`) ham shu
+  chegara ishlaydi, lekin kamida bitta do'konda bayroq yoqilgach; bayroq `default` da yoqilsa admin javobida `warning` bor.
+
+### 6.5. H0-S1 da aniqlangan (signal dvigateli)
+
+- **Bazani zaxiradan tiklagandan keyin** `order_alerts` raqamlagichini oldinga suring: telefonlar eski `alert_id` va
+  `seq` ni eslaydi, takror raqamli signal **chalmaydi**. Yozish yo'li yopiq paytda, sxema egasi sifatida:
+  `SELECT setval('order_alerts_id_seq', nextval('order_alerts_id_seq') + 100000);`
+- **Kim yopganini tarix aytadi**, hodisa emas: tinglovchi ham, keyingi takror ham `order_status_history` ni o'qib bir xil
+  xulosaga keladi. Takror yopgan bo'lsa `ack_via = unknown`.
+- `ready`, kuryer va `delivered` ga o'tishlarda tinglovchi hech narsa o'qimaydi (bayroqni ham): signalni undan oldingi o'tish
+  yopgan, yopilmay qolgani keyingi takrorda yopiladi.
+- Tinglovchi signal qatorini ko'pi bilan 250 ms kutadi, keyin voz kechadi va ishchiga topshiradi.
+- `alerts:sweep` bayrog'i yoqiq do'konlarning oxirgi 10 daqiqadagi, signalsiz qolgan buyurtmalariga signal ochadi; faqat
+  bayroq o'chgani uchun tugagan signalni bayroq qaytgach **yangi `alert_id`** bilan davom ettiradi (telefon to'xtatilgan
+  raqamni eslab qoladi), birinchi 10 daqiqasi tugaguncha.
+- Signal ishlari Redis'ga alohida ulanish bilan qo'yiladi (`AlertQueue`: ulanish 1 s, javob 2 s) va birinchi rad
+  javobidan keyin to'xtaydi: Redis o'chganda buyurtmani qabul qilish har telefon uchun alohida kutmaydi.
+- `ring` rejimida telefoni bor hech kim bo'lmasa (yagona odam "ishda emasman") 2-pog'ona **darhol**; hech kimda **tayyor**
+  telefon bo'lmasa u ham, SMS 30 s da; faqat bog'langan telefon bo'lsa ikkalasi 90 s da (4.5).
+- Faqat ega va menejer chalinadi va "eshituvchi" sanaladi. Kassir yoki ofitsiant uchun `ring` yoki `escalation` ni
+  saqlash 403 `role_not_supported`; eski qatori hisobga olinmaydi (ilova ularni kiritmaydi, javob bera olmaydi).
+- SMS: yuborilganlar sanaladi (shlyuz rad etgani ham); do'kon kuni o'z vaqt mintaqasida, platforma soati soat boshidan.
+- Bayroq signal chalayotganda o'chirilsa: keyingi takrorda `void` va hamma telefonga `stop` ("Signal to'xtatildi").
+- Naqd buyurtma 10 daqiqa javobsiz: markaz ro'yxatida (`order_unaccepted`), qabul muddati uzunroq sozlangan bo'lsa ham.
+
+### 6.6. H1-S0 va H1-S2 da aniqlangan
+
+- **Keshbek** bilan to'langan buyurtma puli balansga qaytadi: `refund` ga `balance` qo'shildi. Pul bir necha yo'l bilan
+  qaytishi mumkin (Paylov va Click): `refund` eng og'iri, `refunds` hammasi, `paid_amount` ularning yig'indisi.
+- `expect_status` qulf ostida solishtiriladi, "shu holat takrori" dan keyin, qolgan hamma tekshiruvdan oldin. Mavjud `from`
+  opsiyasi (422) to'g'ri kelmaydi: unda hozirgi holat aytilmaydi. Oldindan ko'rish bilan bekor qilish orasida holat
+  o'zgarmay tushgan to'lovni `expect_status` ushlamaydi: buning uchun `refund` va `paid_amount` (qulf ostida `RefundPlan`
+  bilan solishtiriladi, hamma raddan keyin: bekor qila olmaydigan odam pul haqida hech narsa bilmaydi).
+- "Ali qabul qildi": `GET /staff/orders/{uuid}` va `POST .../status` javobida `accepted_by: {id, name} | null`, faqat
+  `partner_app` yoqiq do'konda. Tizim qabul qilgan (onlayn to'langan) buyurtmada `null`.
+- `linked_stores` ni signalning o'zi aytadi (`LinkedPhones::of` va `hearing`): isbotlanmagan raqam boshqa do'kon nomini
+  ham ko'rsatmaydi, u yerda `off` yoki "ishda emasman" bo'lgan do'kon ham chiqmaydi. Buning uchun boshqa do'kondagi obuna
+  qatorlari ataylab ijara chegarasidan tashqarida o'qiladi (`TenantRls::asApp`): faqat shu odamning o'z hisoblari,
+  tashqariga faqat "chaladi / chalmaydi" chiqadi.
+- `bootstrap` so'rovlari soni filial va xodimlar soniga bog'liq emas (test ushlab turadi).
+- Versiya siyosati mavjud reliz reyestrida (`pos_app_releases`, `app = partner`): `min_build` `minimum_from` dan keyin
+  kuchga kiradi. Keyinga e'lon qilingan yangi minimum kuchdagisini bekor qilmaydi; kassalarda ham shu xato bor edi va
+  tuzatildi (`GET /terminal`, ulash, egaga xabar). Reyestrda `ios` yo'q (H3).
+- `GET /staff/alerts` hamkor ilovasidan kassir yoki ofitsiant so'rasa 403 `role_not_supported` (1-bo'lim: ilova ega va
+  menejerniki; bo'sh ro'yxat "signal yo'q" degan noto'g'ri javob bo'lar edi). Panel va Mini App'da ular ro'yxatni
+  `orders.manage` bilan avvalgidek o'qiydi.
+- `PushContent` da to'rt maydon hali yo'q: `AlertFcmClient` qoldi, tozalash maydonlar kelgandan keyingi shartnoma qadamida.
+- H1-A uchun bor: ro'yxat (`scope`, `status`, `date`, ETag), tafsilot, holat, `GET /couriers`,
+  `POST /orders/{uuid}/assign-courier`, mijoz telefoni (`orders.manage`), jonli ulanish sozlamasi (`GET /realtime`).
+  `assign-courier` javobi boshqa shaklda (`Order`; panel va Mini App shuni o'qiydi, o'zgartirilmadi): undan keyin
+  tafsilot qayta o'qiladi. Taklif (qilinmagan): ilovaga alohida `POST /staff/orders/{uuid}/courier`, javobi tafsilot
+  shaklida. Keyingi mumkin holatlar: `next_statuses` (`NextStatuses`; test har holatni haqiqiy yo'ldan so'rab
+  solishtiradi). Kuryer ilovasi (`DeliveryTracker`) ulansa, uning radlari bu ro'yxatda hali hisobga olinmaydi.
+
+### 6.7. H1-I da aniqlangan
+
+- **Ochiq ilova va push bitta qoidada** (`AlertReach`): `GET /staff/alerts` ning har signalida `ring`. `false`: shu odam
+  shu telefonda hozir chalmaydi (`off`, "ishda emasman", 2-pog'onagacha `escalation`, shu telefonda o'chirilgan).
+  Signalning o'zi ro'yxatda qoladi, karta ko'rinadi. Boshqa hech kimning telefoni chala olmasa, `off` va "ishda emasman"
+  ga qaralmaydi: `true`. Rejim yoki hamkasb telefoni o'zgarsa ETag ham o'zgaradi; vaqt o'zi o'zgartiradigan paytda ham
+  (2-pog'ona, "ishda emasman" tugashi) eski ETag 304 bermaydi.
+- **Buyurtma raqami bo'yicha qidiruv** (`q`): to'liq raqam yozilsa o'sha buyurtma birinchi, undan keyin shu harflar bilan
+  boshlanadigan uzunroq raqamlar (avval ular ko'rinmasdi).
+- `scripts/partner-e2e.sh` va `e2e/partner`: haqiqiy server, navbat ishchilari va Reverb; ilova tomoni `partner_data`.
+  FCM va SMS shlyuzi o'rnida yozib oluvchi o'rinbosar, tashqariga bitta ham chaqiruv yo'q (bo'lsa, test qizil).
 
 ## 7. Umumiy qismlar: `packages/dart/rizqim_mobile`
 
@@ -588,7 +708,7 @@ tekshiruvi, `check-app-versions.sh`). K1–K4 kerak emas. `PushContent` o'zgaris
 
 | Kod | Ish | Fayl maydoni | Avval yiqiladigan test |
 |---|---|---|---|
-| H0-S0 | **Shartnoma** (yolg'iz): 6.1 ning H0 migratsiyalari (`order_alerts`, `order_alert_deliveries`, `order_alert_subscriptions`, `devices` + 2 ustun), modellar, enumlar, `config/partner.php`; `routes/api_partner.php` (6.2 ning H0 yo'llari: FormRequest, resurs, 501); `Features::PARTNER_APP`, `NotificationType::ORDER_ALERT`, `DeviceApp::PARTNER`, `ClientErrorApp::PARTNER_MOBILE`; `NotificationMessage` ga ixtiyoriy qurilma turlari maydoni va `NotificationRouter` da hisobga olish; `UnseenPaidOrdersSource` (bo'sh javobli) va uni ro'yxatga qo'shish; navbat nomi sozlamasi va `docker-compose.yml` satri (joylash o'zgarishi deb belgilanadi); `routes/console.php` ga ikki jadval satri (`alerts:sweep`, tozalash); fiksturalar, OpenAPI, TS va Dart klient; RLS va `RevisionMap` | `backend/database/migrations/**`; `backend/app/Domain/Partner/{Models,Enums,Http,Contracts}/**`; `backend/routes/api_partner.php`, `backend/routes/api.php` (bitta `require`), `backend/routes/console.php` (2 satr); `backend/config/partner.php`; `backend/app/Support/Tenancy/TenantRls.php`; `backend/app/Domain/Realtime/RevisionMap.php`; `backend/app/Enums/{NotificationType,DeviceApp,ClientErrorApp}.php`; `backend/app/Features/Features.php`; `backend/app/Services/Notifications/{NotificationMessage,NotificationRouter}.php`; `backend/app/Services/Admin/Orders/Attention/UnseenPaidOrdersSource.php`, `backend/app/Providers/AdminOrdersServiceProvider.php` (1 satr); `docker-compose.yml` (1 satr); `packages/api-spec/**` va yaratiladigan klientlar; `.github/workflows/ci.yml` (faqat RLS jadval soni); `backend/tests/Feature/Partner/Contract*` | yopiq dunyo tekshiruvlari; har yo'l 501 va fikstura shakliga mos; bayroq o'chiq: 403 va `SendStaffNewOrderPush` xabari bayt-bayt bugungidek; qurilma turlari maydoni bo'sh bo'lsa router bugungidek; A do'kon B qatorini ko'rmaydi; markaz roli `order_alerts` ni o'qiy oladi; navbat sozlamasi bo'sh bo'lsa ishlar `default` ga tushadi |
+| H0-S0 | **Shartnoma** (yolg'iz): 6.1 ning H0 migratsiyalari (`order_alerts`, `order_alert_deliveries`, `order_alert_subscriptions`, `devices` + 2 ustun), modellar, enumlar, `config/partner.php`; `routes/api_partner.php` (6.2 ning H0 yo'llari: FormRequest, resurs, 501); `Features::PARTNER_APP`, `NotificationType::ORDER_ALERT`, `DeviceApp::PARTNER`, `ClientErrorApp::PARTNER_MOBILE`; `NotificationMessage` ga ixtiyoriy qurilma turlari maydoni va `NotificationRouter` da hisobga olish; `UnseenPaidOrdersSource` (bo'sh javobli) va uni ro'yxatga qo'shish; navbat nomi sozlamasi va `docker-compose.yml` satri (joylash o'zgarishi deb belgilanadi); `routes/console.php` ga ikki jadval satri (`alerts:sweep`, tozalash); fiksturalar, OpenAPI, TS va Dart klient; RLS va `RevisionMap` | `backend/database/migrations/**`; `backend/app/Domain/Partner/{Models,Enums,Http,Contracts}/**`; `backend/routes/api_partner.php`, `backend/routes/api.php` (bitta `require`), `backend/routes/console.php` (2 satr); `backend/config/partner.php`; `backend/app/Support/Tenancy/TenantRls.php`; `backend/app/Domain/Realtime/RevisionMap.php`; `backend/app/Enums/{NotificationType,DeviceApp}.php`; `backend/app/Domain/ClientErrors/ClientErrorApp.php`; `backend/app/Features/Features.php`; `backend/app/Services/Notifications/{NotificationMessage,NotificationRouter}.php`; `backend/app/Services/Admin/Orders/Attention/UnseenPaidOrdersSource.php`, `backend/app/Providers/AdminOrdersServiceProvider.php` (1 satr); `docker-compose.yml` (1 satr); `packages/api-spec/**` va yaratiladigan klientlar; `.github/workflows/ci.yml` (faqat RLS jadval soni); `backend/tests/Feature/Partner/Contract*` | yopiq dunyo tekshiruvlari; har yo'l 501 va fikstura shakliga mos; bayroq o'chiq: 403 va `SendStaffNewOrderPush` xabari bayt-bayt bugungidek; qurilma turlari maydoni bo'sh bo'lsa router bugungidek; A do'kon B qatorini ko'rmaydi; markaz roli `order_alerts` ni o'qiy oladi; navbat sozlamasi bo'sh bo'lsa ishlar `default` ga tushadi |
 | H0-S1 | **Signal dvigateli**: tinglovchilar (ochish, yopish; sinxron; 4.3), `ack_via` ni so'rovdan aniqlash, `OrderAlerts` servisi; qabul qiluvchilar (obuna standarti, "ishda emasman", bog'langan hisoblar 5.3; tayyorlik filtr **emas**); "kassa birinchi" qoidasi; `RingOrderAlert` (buyurtmani qayta o'qiydi, o'zi yopadi) va `SendAlertRing` (`tries = 1`, eskirgan bo'lsa tashlaydi); `AlertFcmClient` (6.1); `alerts:sweep`; pog'onalar: Telegram eslatmasi, SMS (`SmsServiceInterface` to'g'ridan-to'g'ri, standart qabul qiluvchilar, do'kon va platforma chegarasi, navbatchi ogohlantirishi), tayyor telefonsiz tezlashish; `stop` (yuqori ustuvor), `mute`, `test` (15 s kechikish), qabul jurnali; `staff_new_order` ni ikkilanmaslik qoidasi (3-bo'lim) `SendStaffNewOrderPush` da; `UnseenPaidOrdersSource` so'rovi; yo'llar (shu jumladan `/pos/order-alerts/{uuid}/ack`, obuna, `away`); `alerts:field-test`; tozalash | `backend/app/Domain/Partner/Alerts/**`; `backend/app/Listeners/Partner*`; `backend/app/Listeners/SendStaffNewOrderPush.php`; `backend/app/Console/Commands/Alerts*`; `backend/app/Services/Admin/Orders/Attention/UnseenPaidOrdersSource.php`; `backend/tests/Feature/Partner/Alerts*` | naqd buyurtma: darhol `ringing`; to'lanmagan onlayn: signal yo'q; to'lov keldi (tarixda `user_id` bo'sh, to'langan): `kind = seen`, tizim qabuli yopmaydi; xodim to'lanmagan onlayn buyurtmani qabul qilgan, keyin to'lov: signal yo'q; ikki parallel tinglovchi = bitta qator; qabul (ilova, kassa yo'li, Telegram tugmasi) → `acked`, `ack_via` to'g'ri, har chalingan qurilmaga bitta yuqori ustuvor `stop`; **yopuvchi tinglovchi xato bersa, keyingi takror signalni o'zi yopadi va SMS ketmaydi**; **`SendAlertRing` qayta urinmaydi; holat `ringing` bo'lmasa, `seq` eski bo'lsa yoki `next_ring_at` o'tgan bo'lsa yubormaydi**; `ring` va `stop` da `collapse_key` va `notification` bloki yo'q, `ttl` to'g'ri, telefon solishtiradigan vaqt maydoni yo'q; ikki parallel `RingOrderAlert` bir pog'onani bir marta yuboradi; navbat yo'qolsa `sweep` davom ettiradi; menejer bor do'konda ega 90 s da oladi; **`alert_ready_at` bo'sh qurilmaga ham yuboriladi**; tayyor telefoni yo'q filialda 2-pog'ona darhol, SMS 30 s da; **sozlamasiz do'konda SMS egasi va menejerlarning tasdiqlangan raqamiga ketadi**; do'kon chegarasi (20) va platforma chegarasi (soatiga 200) dan oshmaydi, oshganda navbatchi ogohlantirishi; SMS matnida va jurnalda shaxsiy ma'lumot yo'q; kassa 3 daqiqa ichida ko'ringan filialda (`app` bo'sh terminal ham) 15 s gacha push yo'q, kassa ko'rinmasa darhol; `kind = seen` da kassa kechikishi yo'q; `mute` faqat o'sha qurilmani to'xtatadi; "ishda emasman": chalmaydi, oxirgi tinglovchi 409; bog'langan hisob: bir xil tasdiqlangan raqamli boshqa do'kon qurilmasi oladi, boshqa raqamli hech qachon, sozlama o'chiq bo'lsa olmaydi; **`order_alert` oladigan odamning `partner_mobile` va `courier` qurilmasiga `staff_new_order` ketmaydi, `web` ga ketadi; hamkor ilovasi yo'q odamga bugungidek**; 300 s javobsiz `seen` markaz ro'yxatida, `ack` dan keyin yo'q; 600 s → `expired`, keyin `ack` qabul qilinadi; bloklangan xodimga hech narsa; mavjud `OrderLifecycle*`, `PushNotification*`, Mini App e2e yashil |
 | H0-A | Ilova karkasi (`uz.rizqim.partner`; P bo'sh karkasni yaratgan bo'lsa uning ustida): `AppConfig`, mavzu, servislar, xususiyat ro'yxatga olish nuqtalari (`features/<x>/l10n.dart`, `routes.dart`, reyestr); Kotlin `alert/`: `AlertMessagingService` (manifestda plagin servisini almashtirish), `AlertNotifier` (ikki kanal: budilnik va oddiy; `stop` uchun ma'lumot kanali), `SeenStore` (oxirgi `seq` va to'xtatilgan signallar, fayl), `RingService` (V2, `shortService`), `ReceiptLog` (fayl), "ilova oldinda" belgisi, "Bezovta qilmang" tekshiruvi; qo'ng'iroq fayli; **sinov ekrani** (4.8: token, kirish, hisoblagichlar, ulashish); `partner_data` karkasi | **faqat** `partner/mobile/**` (shu jumladan `partner/mobile/android/**`, `partner/mobile/packages/partner_data/**`) | JVM: bir xil yoki eski `alert_id` + `seq` chalmaydi; `stop` dan keyin kelgan `ring` chalmaydi; **telefon soati ±1 soat surilganda natija o'zgarmaydi (kodda soat bilan solishtirish yo'q)**; `stop` budilnikni ovozsiz bildirishnomaga almashtiradi; ustuvorlik `NORMAL` bo'lsa V2 servisi ochilmaydi; ilova oldinda bo'lsa bildirishnoma ovozsiz; "Bezovta qilmang" da ovozsiz va `dnd` yoziladi; bog'liqliklar kuryer to'plami ichida (yangi tashqi paket yo'q); reliz APK > 25 MB qizil; **qurilmada: sovuq jarayonda Flutter dvigateli ishga tushmaydi** (H0-T dan oldin) |
 | H0-T | Dala sinovi (4.8), natija shu hujjatga | — | **[TEL]** |

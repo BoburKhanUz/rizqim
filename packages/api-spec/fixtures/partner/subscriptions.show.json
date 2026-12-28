@@ -1,0 +1,33 @@
+{
+  "name": "subscriptions.show",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/me/order-alert-subscriptions",
+    "query": null,
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "subscriptions": [
+        {
+          "branch_id": null,
+          "mode": "escalation"
+        },
+        {
+          "branch_id": 12,
+          "mode": "ring"
+        },
+        {
+          "branch_id": 13,
+          "mode": "off"
+        }
+      ],
+      "away_until": "2027-01-15T18:00:00.000Z"
+    }
+  },
+  "note": "Only what the person changed. `branch_id` null: every branch without a row of its own."
+}

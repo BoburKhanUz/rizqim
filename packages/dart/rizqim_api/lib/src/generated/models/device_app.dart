@@ -12,6 +12,7 @@ import 'package:json_annotation/json_annotation.dart';
 /// | `kds` <br/>  |.
 /// | `customer_display` <br/>  |.
 /// | `courier` <br/> Phase 7 (docs/PHASE7_PLAN.md 6): the courier app. A person's own install (DeviceType::COURIER, registered after the courier signed in), never a paired terminal: a pairing code keeps no app for it (deviceType()). |.
+/// | `partner` <br/> Phase 8 (docs/PHASE8_PLAN.md 6.1): the partner's mobile app. A person's own install (DeviceType::PARTNER_MOBILE), never a paired terminal, as COURIER. |.
 @JsonEnum()
 enum DeviceApp {
   @JsonValue('cashier')
@@ -24,6 +25,8 @@ enum DeviceApp {
   customerDisplay('customer_display'),
   @JsonValue('courier')
   courier('courier'),
+  @JsonValue('partner')
+  partner('partner'),
 
   /// Default value for all unparsed values, allows backward compatibility when adding new values on the backend.
   $unknown(null);

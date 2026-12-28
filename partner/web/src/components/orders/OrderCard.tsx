@@ -2,10 +2,11 @@
 
 import { Bike, Clock, ShoppingBag, Utensils } from 'lucide-react';
 import { Button, cx, formatMoney, formatOrderCode, StatusBadge, type ButtonVariant } from '@rizqim/ui';
-import { actionLabel, type OrderAction, type StaffOrder } from '@rizqim/staff';
+import { actionLabel, type OrderAction, type SeenAlert, type StaffOrder } from '@rizqim/staff';
 import { orderTypeLabel, statusLabel } from '@/lib/labels';
 import { useI18n } from '../I18nProvider';
 import { channelLabel, waitingOf, type WaitTone } from './boardModel';
+import { SeenAlertStrip } from './SeenAlertStrip';
 
 const TYPE_ICON = { delivery: Bike, pickup: ShoppingBag, dine_in: Utensils } as const;
 
@@ -24,6 +25,9 @@ interface OrderCardProps {
   primary?: OrderAction;
   busy: boolean;
   showBranch: boolean;
+  // Phase 8 (H1-W): somebody has to have seen this paid order; null: nothing to say
+  seen: SeenAlert | null;
+  onSee: (seen: SeenAlert) => void;
   onOpen: () => void;
   onAction: (action: OrderAction) => void;
 }
@@ -34,7 +38,7 @@ export function actionVariant(action: OrderAction): ButtonVariant {
 }
 
 // One order on the board: number, type and channel, how long it has waited, the items, the total and its next step.
-export function OrderCard({ order, now, primary, busy, showBranch, onOpen, onAction }: OrderCardProps) {
+export function OrderCard({ order, now, primary, busy, showBranch, seen, onSee, onOpen, onAction }: OrderCardProps) {
   const { t, language } = useI18n();
   const code = formatOrderCode(order);
   const waiting = waitingOf(order, now);
@@ -123,6 +127,8 @@ export function OrderCard({ order, now, primary, busy, showBranch, onOpen, onAct
           <StatusBadge status={order.status} label={statusLabel(language, order.status)} />
         )}
       </div>
+
+      {seen && <SeenAlertStrip seen={seen} onSee={() => onSee(seen)} />}
 
       {primary && (
         <Button

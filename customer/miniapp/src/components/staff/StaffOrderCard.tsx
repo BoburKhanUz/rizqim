@@ -8,6 +8,7 @@ import {
   staffText,
   type AssignableCourier,
   type OrderAction,
+  type SeenAlert,
   type StaffOrder,
 } from '@rizqim/staff';
 import { useLanguageStore } from '../../store/languageStore';
@@ -24,6 +25,7 @@ import { OrderLines } from './OrderLines';
 import { ORDER_TEXT } from './orderText';
 import { ACTION_LOOK } from './orderActions';
 import { OrderDetailsLink } from './OrderDetailsLink';
+import { SeenAlertStrip } from './SeenAlertStrip';
 
 interface StaffOrderCardProps {
   order: StaffOrder;
@@ -36,11 +38,14 @@ interface StaffOrderCardProps {
   onAction: (order: StaffOrder, action: OrderAction) => void;
   onCancel: (order: StaffOrder, mode: 'cancel' | 'reject') => void;
   busy: boolean;
+  // Phase 8 (H1-W): somebody has to have seen this paid order; null: nothing to say
+  seen: SeenAlert | null;
+  onSee: (seen: SeenAlert) => void;
 }
 
 // An open order of GET /staff/orders: who and what, how long it has been waiting, how far the kitchen is, and the buttons
 // that move it on (the package decides which; the backend still checks each press).
-export function StaffOrderCard({ order, now, showBranch, couriers, courierId, onPickCourier, onAction, onCancel, busy }: StaffOrderCardProps) {
+export function StaffOrderCard({ order, now, showBranch, couriers, courierId, onPickCourier, onAction, onCancel, busy, seen, onSee }: StaffOrderCardProps) {
   const language = useLanguageStore((state) => state.language);
   const tx = useStaffText(ORDER_TEXT);
   // The lines of an order the kitchen is cooking are open at once: that is what the cook and the manager look for
@@ -169,6 +174,8 @@ export function StaffOrderCard({ order, now, showBranch, couriers, courierId, on
           )}
         </div>
       )}
+
+      {seen && <SeenAlertStrip seen={seen} onSee={onSee} />}
 
       {/* Actions: the next step of the order, and the way out of it */}
       {(order.status === 'new' || order.status === 'accepted' || order.status === 'preparing') && (

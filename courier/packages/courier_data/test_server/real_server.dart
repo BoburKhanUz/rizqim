@@ -267,6 +267,20 @@ class RealCheckServer implements CheckServer {
     <String, Object?>{'courier': courier.id, 'seconds': d.inSeconds},
   );
   @override
+  Future<void> block(CheckCourier courier) =>
+      staff('block', <String, Object?>{'courier': courier.id});
+  @override
+  Future<void> unblock(CheckCourier courier) =>
+      staff('unblock', <String, Object?>{'courier': courier.id});
+  @override
+  Future<void> closeSessions(CheckCourier courier) =>
+      staff('close_sessions', <String, Object?>{'courier': courier.id});
+  @override
+  Future<void> revokeDevice(CheckPhone phone, CheckCourier courier) => staff(
+    'revoke_device',
+    <String, Object?>{'courier': courier.id, 'device': phone.device},
+  );
+  @override
   Future<void> appOn(int store, {required bool on}) =>
       staff('app_on', <String, Object?>{'store': store, 'on': on});
   @override

@@ -163,11 +163,14 @@ class FieldTestController extends ChangeNotifier {
     codeSent = false;
     // another person, or the same one again: what the phone saw and stopped before belongs to nobody now
     await _alerts.forget();
+    await _alerts.signedIn(true);
     await _services.tokens.signedIn(sentToken: token);
     notice = 'fieldTest.notice.signedIn';
   });
 
   Future<void> signOut() => _run(() async {
+    // before the request: it may never get through
+    await _alerts.signedIn(false);
     await _server.signOut();
     signedIn = null;
     await _alerts.forget();
@@ -239,7 +242,7 @@ class FieldTestController extends ChangeNotifier {
   Future<void> serverTest() => _run(() async {
     await _server.requestTest();
     final PartnerServer server = _server;
-    if (server is FakePartnerServer) {
+    if (server is DemoPartnerServer) {
       await _alerts.simulate(
         server.testPayload(),
         delay: const Duration(seconds: 15),

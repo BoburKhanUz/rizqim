@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'receipts2.dart';
+import 'movements.dart';
 
 part 'data312.g.dart';
 
@@ -13,7 +13,7 @@ class Data312 {
   const Data312({
     required this.branchId,
     required this.seesMoney,
-    required this.receipts,
+    required this.movements,
     required this.nextCursor,
   });
 
@@ -24,7 +24,7 @@ class Data312 {
   final int branchId;
   @JsonKey(name: 'sees_money')
   final bool seesMoney;
-  final List<Receipts2> receipts;
+  final List<Movements> movements;
   @JsonKey(name: 'next_cursor')
   final String? nextCursor;
 

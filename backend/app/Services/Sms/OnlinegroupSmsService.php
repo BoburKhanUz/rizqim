@@ -127,7 +127,8 @@ class OnlinegroupSmsService implements SmsServiceInterface
     }
 
     /**
-     * The key only travels over https; plain http is for a gateway on this machine in local development / tests.
+     * The key only travels over https; plain http is for a gateway on this machine in local development / tests (`e2e`:
+     * the fake gateway of scripts/partner-e2e.sh).
      */
     public static function safeBaseUrl(string $base): bool
     {
@@ -137,7 +138,7 @@ class OnlinegroupSmsService implements SmsServiceInterface
         }
         $host = strtolower(trim((string) parse_url($base, PHP_URL_HOST), '[]'));
 
-        return $scheme === 'http' && app()->environment('local', 'testing') && in_array($host, ['localhost', '127.0.0.1', '::1'], true);
+        return $scheme === 'http' && app()->environment('local', 'testing', 'e2e') && in_array($host, ['localhost', '127.0.0.1', '::1'], true);
     }
 
     /**

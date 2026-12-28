@@ -1,0 +1,29 @@
+{
+  "name": "error.422.validation",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/staff/alerts/test/confirm",
+    "query": null,
+    "headers": {},
+    "body": {}
+  },
+  "status": 422,
+  "response": {
+    "success": false,
+    "message": "device uuid majburiy.",
+    "errors": {
+      "device_uuid": [
+        "device uuid majburiy."
+      ]
+    },
+    "data": {
+      "reason": "validation",
+      "errors": {
+        "device_uuid": [
+          "device uuid majburiy."
+        ]
+      }
+    }
+  },
+  "note": "The API's validation envelope; `errors` is also repeated at the top level."
+}

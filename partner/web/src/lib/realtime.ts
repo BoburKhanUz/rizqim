@@ -108,6 +108,8 @@ export const KITCHEN_ITEM_EVENT = 'kitchen.item_status_changed';
 //   order.transferred              nothing                  the waiter is not on the board (also user.{id})
 //   fiscal.receipt_updated         nothing                  receipts are not on the board (store, pos-branch)
 //   delivery.*, courier.shift_changed  nothing               the couriers page listens for them (isCourierEvent)
+//   alert.opened, alert.closed     the alerts, if shown     OrderAlertBroadcast ("Ko'rdim", @rizqim/staff rereadAlerts; store and
+//                                                           branch channels only: on pos-branch the next board read)
 //   shift.changed, booking.changed, table.state_changed, waitlist.changed, queue.*, qr.*, display.cart,
 //   bill.print_requested, pos.lan_changed, menu.availability_changed: nothing (pos-branch / branch only, or the menu:
 //                                                           no order field of the board)

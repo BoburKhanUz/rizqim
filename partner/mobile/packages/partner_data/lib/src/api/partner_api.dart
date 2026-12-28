@@ -1,0 +1,430 @@
+import 'dart:io' show HttpDate;
+
+import 'package:dio/dio.dart';
+import 'package:rizqim_api/rizqim_api.dart'
+    show RizqimClient, isReplayed, userSessionExtraKey;
+
+import '../alerts/alert_models.dart';
+import '../clock/server_clock.dart';
+import '../models/bootstrap.dart';
+import '../models/json.dart';
+import '../models/order.dart';
+import '../models/phone.dart';
+import 'partner_exception.dart';
+
+/// What `GET /staff/alerts` answered. [rows] `null`: 304, as before.
+class AlertsAnswer {
+  const AlertsAnswer({this.rows, this.etag});
+  final List<OpenAlert>? rows;
+  final String? etag;
+}
+
+/// The routes of the partner app over the app's [RizqimClient]: the one place their paths, bodies and envelopes are
+/// written. Every failure leaves as [PartnerException].
+///
+/// By hand for now: the API description and the generated client of this branch are older than these routes. Nothing
+/// above this class changes when it moves to the generated one.
+class PartnerApi {
+  PartnerApi(this.client, this.clock) {
+    dio.interceptors.removeWhere((Interceptor i) => i is _PartnerRequests);
+    // Last: the token is on the request by then, and RizqimClient's conditional GET, which takes `If-None-Match` off
+    // every GET outside its own list, has done its part
+    dio.interceptors.add(_PartnerRequests(clock));
+  }
+
+  final RizqimClient client;
+  final ServerClock clock;
+  Dio get dio => client.dio;
+
+  /// Called for a 401 that is the end of the session.
+  void Function()? onUnauthorized;
+
+  /// `false`: the person signed out (the server may still have to hear of it): nothing is sent for them any more and
+  /// no answer of theirs is handed out.
+  bool open = false;
+
+  // --- the app -------------------------------------------------------------------------------------------------
+
+  Future<Bootstrap> bootstrap() async {
+    final Bootstrap b = Bootstrap.fromJson(
+      await _get('/v1/staff/app/bootstrap'),
+    );
+    if (b.userId == 0 || b.storeId == 0) {
+      throw const PartnerException(failure: ApiFailure.unexpected);
+    }
+    return b;
+  }
+
+  // --- orders --------------------------------------------------------------------------------------------------
+
+  Future<OrderPage> orders({
+    String? scope,
+    int? branchId,
+    DateTime? day,
+    String? query,
+    String? cursor,
+    int perPage = 100,
+  }) async {
+    final Response<Object?> r = await _send(
+      () => dio.get<Object?>(
+        '/v1/staff/orders',
+        queryParameters: <String, Object?>{
+          'scope': ?scope,
+          'branch_id': ?branchId,
+          if (day != null) 'date': isoDay(day),
+          'q': ?query,
+          'cursor': ?cursor,
+          'per_page': perPage,
+        },
+        options: _options(),
+      ),
+    );
+    final Json body = jsonOf(r.data)!;
+    final Object? rows = body['data'];
+    if (rows is! List) {
+      throw const PartnerException(failure: ApiFailure.unexpected);
+    }
+    return OrderPage(
+      List<PartnerOrder>.unmodifiable(<PartnerOrder>[
+        for (final Object? row in rows) ?PartnerOrder.tryParse(row),
+      ]),
+      nextCursor: stringOf(jsonOf(body['meta'])?['next_cursor']),
+      day: day,
+    );
+  }
+
+  Future<PartnerOrder> order(String uuid) async =>
+      _order(await _get('/v1/staff/orders/$uuid'));
+
+  /// [refund] and [paidAmount]: the cancel preview's, as they came; other money by now is 409 `stale` with the new
+  /// preview ([CancelPreview.renewedBy]).
+  ///
+  /// [key]: the same on every attempt of one press. The route does not ask for it today (a repeat is harmless by
+  /// [expectStatus] and the unchanged 200); it is there for the server's log and for the day it does.
+  Future<PartnerOrder> setStatus(
+    String uuid, {
+    required String status,
+    required String expectStatus,
+    String? reason,
+    String? note,
+    String? refund,
+    String? paidAmount,
+    String? key,
+  }) async => _order(
+    await _postWith('/v1/staff/orders/$uuid/status', <String, Object?>{
+      'status': status,
+      'expect_status': expectStatus,
+      'reason': ?reason,
+      'note': ?note,
+      'refund': ?refund,
+      'paid_amount': ?paidAmount,
+    }, key),
+  );
+
+  Future<CancelPreview> cancelPreview(
+    String uuid, {
+    required bool rejecting,
+  }) async => CancelPreview.fromJson(
+    await _get(
+      '/v1/staff/orders/$uuid/cancel-preview',
+      query: <String, Object?>{'status': rejecting ? 'rejected' : 'canceled'},
+    ),
+    orderUuid: uuid,
+    rejecting: rejecting,
+  );
+
+  Future<List<CourierOption>> couriers({int? branchId}) async {
+    final Response<Object?> r = await _send(
+      () => dio.get<Object?>(
+        '/v1/couriers',
+        queryParameters: <String, Object?>{'branch_id': ?branchId},
+        options: _options(),
+      ),
+    );
+    return <CourierOption>[
+      for (final Json c in jsonListOf(jsonOf(r.data)!['data']))
+        CourierOption.fromJson(c),
+    ];
+  }
+
+  /// Answers another shape than the staff routes: read the order again.
+  Future<void> assignCourier(
+    String uuid,
+    int courierId, {
+    required String expectStatus,
+  }) => _post('/v1/orders/$uuid/assign-courier', <String, Object?>{
+    'courier_id': courierId,
+    'expect_status': expectStatus,
+  });
+
+  // --- alarms --------------------------------------------------------------------------------------------------
+
+  Future<AlertsAnswer> alerts({String? etag}) async {
+    final Response<Object?> r = await _send(
+      () => dio.get<Object?>(
+        '/v1/staff/alerts',
+        options: _options(etag: etag).copyWith(
+          validateStatus: (int? s) =>
+              s != null && (s >= 200 && s < 300 || s == 304),
+        ),
+      ),
+    );
+    if (r.statusCode == 304) return AlertsAnswer(etag: etag);
+    final Json data = _data(r);
+    if (data['alerts'] is! List) {
+      throw const PartnerException(failure: ApiFailure.unexpected);
+    }
+    return AlertsAnswer(
+      rows: <OpenAlert>[
+        for (final Json a in jsonListOf(data['alerts'])) ?OpenAlert.tryParse(a),
+      ],
+      etag: r.headers.value('etag'),
+    );
+  }
+
+  Future<AlertAck> ack(int alertId) async =>
+      AlertAck.fromJson(await _post('/v1/staff/alerts/$alertId/ack'));
+
+  Future<void> mute(int alertId) => _post(
+    '/v1/staff/alerts/$alertId/mute',
+    <String, Object?>{'device_uuid': _device()},
+  );
+
+  Future<AlarmTest> testAlarm() async {
+    final Json data = await _post('/v1/staff/alerts/test');
+    return AlarmTest(
+      sendAt: timeOf(data['send_at']),
+      devices: intOf(data['devices']) ?? 0,
+    );
+  }
+
+  Future<DateTime?> confirmTest() async => timeOf(
+    (await _post('/v1/staff/alerts/test/confirm', <String, Object?>{
+      'device_uuid': _device(),
+    }))['alert_ready_at'],
+  );
+
+  Future<void> receipts({
+    required bool channelEnabled,
+    required List<ReceiptItem> items,
+  }) async {
+    await _post('/v1/staff/alerts/receipts', <String, Object?>{
+      'device_uuid': _device(),
+      'channel_enabled': channelEnabled,
+      'items': <Json>[for (final ReceiptItem i in items) i.toJson()],
+    });
+  }
+
+  Future<AlertPreferences> preferences() async =>
+      AlertPreferences.fromJson(await _get('/v1/me/order-alert-subscriptions'));
+
+  Future<AlertPreferences> savePreferences(
+    List<AlertSubscription> subscriptions,
+  ) async => AlertPreferences.fromJson(
+    await _put('/v1/me/order-alert-subscriptions', <String, Object?>{
+      'subscriptions': <Json>[
+        for (final AlertSubscription s in subscriptions) s.toJson(),
+      ],
+    }),
+  );
+
+  /// Exactly one of the two is written: [minutes], or `until` (`null`: back at work).
+  Future<DateTime?> away({int? minutes, DateTime? until}) async => timeOf(
+    (await _put(
+      '/v1/me/order-alert-away',
+      minutes != null
+          ? <String, Object?>{'minutes': minutes}
+          : <String, Object?>{'until': until == null ? null : isoUtc(until)},
+    ))['away_until'],
+  );
+
+  // --- phones --------------------------------------------------------------------------------------------------
+
+  Future<List<PartnerPhone>> devices() async {
+    final Response<Object?> r = await _send(
+      () => dio.get<Object?>('/v1/devices', options: _options()),
+    );
+    final String? mine = client.auth.user?.deviceUuid;
+    return <PartnerPhone>[
+      for (final Json d in jsonListOf(jsonOf(r.data)!['data']))
+        PartnerPhone.fromJson(d, mine: mine),
+    ];
+  }
+
+  Future<void> removeDevice(String uuid) => _send(
+    () => dio.delete<Object?>('/v1/devices/$uuid', options: _options()),
+  );
+
+  Future<void> pushToken(String? token) => _put(
+    '/v1/devices/${_device()}/push-token',
+    <String, Object?>{'push_token': token},
+  );
+
+  // --- plumbing -----------------------------------------------------------------------------------------------
+
+  String _device() =>
+      client.auth.user?.deviceUuid ?? (throw PartnerException.ended);
+
+  PartnerOrder _order(Json data) =>
+      PartnerOrder.tryParse(data) ??
+      (throw const PartnerException(failure: ApiFailure.unexpected));
+
+  /// The request belongs to the session it was made for: it never leaves with the token of the person who signed in
+  /// since ([userSessionExtraKey]).
+  Options _options({String? key, String? etag}) {
+    if (!open || client.auth.user == null) throw PartnerException.ended;
+    return Options(
+      headers: <String, Object?>{'Idempotency-Key': ?key},
+      extra: <String, Object?>{
+        userSessionExtraKey: client.auth.userSessionId,
+        _etagExtra: ?etag,
+      },
+    );
+  }
+
+  Future<Json> _get(String path, {Json? query}) async => _data(
+    await _send(
+      () => dio.get<Object?>(path, queryParameters: query, options: _options()),
+    ),
+  );
+
+  Future<Json> _post(String path, [Json? body]) => _postWith(path, body, null);
+
+  Future<Json> _postWith(String path, Json? body, String? key) async => _data(
+    await _send(
+      () => dio.post<Object?>(
+        path,
+        data: body,
+        options: _options(key: key),
+      ),
+    ),
+  );
+
+  Future<Json> _put(String path, Json body) async => _data(
+    await _send(() => dio.put<Object?>(path, data: body, options: _options())),
+  );
+
+  Future<Response<Object?>> _send(
+    Future<Response<Object?>> Function() request,
+  ) async {
+    final int session = client.auth.userSessionId;
+    final Response<Object?> r;
+    try {
+      r = await request();
+    } on Object catch (e) {
+      throw _failure(e, session);
+    }
+    if (r.statusCode != 304) {
+      final Json? body = jsonOf(r.data);
+      if (body == null || body['success'] != true) {
+        throw PartnerException(
+          failure: ApiFailure.unexpected,
+          statusCode: r.statusCode,
+        );
+      }
+    }
+    // The answer came after the person changed: it is not the present one's
+    if (!open || client.auth.userSessionId != session) {
+      throw PartnerException.ended;
+    }
+    return r;
+  }
+
+  /// A 401 is the end of the session only when the refresh said so (the user is dropped) or when the request was
+  /// refused again with a fresh token. A refresh without an answer proves nothing: it is tried again.
+  PartnerException _failure(Object error, int session) {
+    final PartnerException e = PartnerException.from(error);
+    if (!open) return PartnerException.ended;
+    final bool dropped = client.auth.user == null;
+    if (!dropped && client.auth.userSessionId != session) {
+      return PartnerException.ended;
+    }
+    if (e.failure != ApiFailure.unauthorized) return e;
+    final bool again =
+        error is DioException &&
+        error.requestOptions.extra['rizqim.retried'] == true;
+    if (!dropped && !again) {
+      return const PartnerException(
+        failure: ApiFailure.network,
+        statusCode: 401,
+      );
+    }
+    onUnauthorized?.call();
+    return e;
+  }
+
+  static Json _data(Response<Object?> r) =>
+      jsonOf(jsonOf(r.data)?['data']) ?? const <String, Object?>{};
+}
+
+/// `YYYY-MM-DD` of the day as given (the store's day, which the screen chose).
+String isoDay(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}'
+    '-${d.day.toString().padLeft(2, '0')}';
+
+const String _etagExtra = 'partner.etag';
+const String _sentExtra = 'partner.sent';
+
+class _PartnerRequests extends Interceptor {
+  _PartnerRequests(this.clock);
+
+  final ServerClock clock;
+
+  @override
+  void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
+    options.extra[_sentExtra] = clock.elapsed;
+    final Object? etag = options.extra[_etagExtra];
+    if (etag != null) options.headers['If-None-Match'] = etag;
+    handler.next(options);
+  }
+
+  @override
+  void onResponse(
+    Response<Object?> response,
+    ResponseInterceptorHandler handler,
+  ) {
+    // The API answers with an object. A Wi-Fi sign-in page says 200 to everything: no code was sent, no token was taken,
+    // and its clock is not the server's
+    if (response.data case final String page when page.trim().isNotEmpty) {
+      return handler.reject(
+        DioException.badResponse(
+          statusCode: response.statusCode ?? 0,
+          requestOptions: response.requestOptions,
+          response: response,
+        ),
+      );
+    }
+    // A body kept from before has its old times
+    if (!isReplayed(response)) _time(response);
+    handler.next(response);
+  }
+
+  @override
+  void onError(DioException err, ErrorInterceptorHandler handler) {
+    final Response<Object?>? r = err.response;
+    // Only the API's own refusals: a Wi-Fi sign-in page has a clock of its own
+    if (r != null && r.data is Map) _time(r);
+    handler.next(err);
+  }
+
+  void _time(Response<Object?> r) {
+    final Object? sent = r.requestOptions.extra[_sentExtra];
+    if (sent is! Duration) return;
+    final Duration took = clock.elapsed - sent;
+    final DateTime? exact = timeOf(
+      jsonOf(jsonOf(r.data)?['data'])?['server_time'],
+    );
+    if (exact != null) return clock.observe(exact, took: took);
+    final String? header = r.headers.value('date');
+    if (header == null) return;
+    try {
+      // Whole seconds, cut off
+      clock.observe(
+        HttpDate.parse(header),
+        took: took + const Duration(seconds: 1),
+      );
+    } on Exception {
+      // Not a date: nothing learnt
+    }
+  }
+}

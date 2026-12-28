@@ -7,11 +7,17 @@ part of 'data304.dart';
 // **************************************************************************
 
 Data304 _$Data304FromJson(Map<String, dynamic> json) => Data304(
-  already: json['already'] as bool,
-  count: Count5.fromJson(json['count'] as Map<String, dynamic>),
+  count: Count2.fromJson(json['count'] as Map<String, dynamic>),
+  lines: (json['lines'] as List<dynamic>)
+      .map((e) => Lines23.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  ingredients: (json['ingredients'] as List<dynamic>)
+      .map((e) => Ingredients5.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data304ToJson(Data304 instance) => <String, dynamic>{
-  'already': instance.already,
   'count': instance.count,
+  'lines': instance.lines,
+  'ingredients': instance.ingredients,
 };

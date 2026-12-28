@@ -11,7 +11,9 @@ import {
   createSilenceWatch,
   fetchStaffOrder,
   getApiErrorStatus,
+  isAlertEvent,
   removeBoardOrder,
+  rereadAlerts,
   fetchRealtimeStatus,
   onPageReturn,
   reverbConnectionOf,
@@ -283,6 +285,7 @@ export function LiveOrdersProvider({
             // other (review SR-3: it showed only with the list read, up to 30 + 5 s later)
             if (verdict === 'missed') listThrottle.request();
             if (event.name === KITCHEN_ITEM_EVENT) applyKitchenEvent(queryClient, event.payload);
+            else if (isAlertEvent(event.name)) void rereadAlerts(queryClient);
             else if (relevant && verdict === 'same') markStale();
             else if (relevant) {
               if (event.uuid === null) listThrottle.request();

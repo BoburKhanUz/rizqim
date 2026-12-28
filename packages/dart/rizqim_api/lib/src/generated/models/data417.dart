@@ -4,26 +4,48 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'order12.dart';
-import 'bills5.dart';
-import 'refunds6.dart';
+import 'pickup_status.dart';
 
 part 'data417.g.dart';
 
 @JsonSerializable()
 class Data417 {
   const Data417({
-    required this.order,
-    required this.bills,
-    required this.refunds,
+    required this.orderUuid,
+    required this.number,
+    required this.businessDate,
+    required this.status,
+    required this.channel,
+    required this.orderStatus,
+    required this.readyAt,
+    required this.calledAt,
+    required this.callCount,
+    required this.handedAt,
+    required this.openedAt,
   });
 
   factory Data417.fromJson(Map<String, Object?> json) =>
       _$Data417FromJson(json);
 
-  final Order12 order;
-  final List<Bills5> bills;
-  final List<Refunds6> refunds;
+  @JsonKey(name: 'order_uuid')
+  final String orderUuid;
+  final int number;
+  @JsonKey(name: 'business_date')
+  final String? businessDate;
+  final PickupStatus? status;
+  final String channel;
+  @JsonKey(name: 'order_status')
+  final String orderStatus;
+  @JsonKey(name: 'ready_at')
+  final String? readyAt;
+  @JsonKey(name: 'called_at')
+  final String? calledAt;
+  @JsonKey(name: 'call_count')
+  final int callCount;
+  @JsonKey(name: 'handed_at')
+  final String? handedAt;
+  @JsonKey(name: 'opened_at')
+  final String? openedAt;
 
   Map<String, Object?> toJson() => _$Data417ToJson(this);
 }

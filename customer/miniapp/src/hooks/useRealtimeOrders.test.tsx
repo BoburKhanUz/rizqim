@@ -875,3 +875,19 @@ describe('useRealtimeOrders: a session of another Telegram user', () => {
     expect(echoInstances).toHaveLength(1);
   });
 });
+
+describe('Phase 8 (H1-W): the partner app\'s alerts', () => {
+  it('an alert that opened or closed on the owner\'s channel reads the alerts again, not the orders', async () => {
+    signIn({ role: 'owner', store_id: 5 });
+    renderHook(() => useRealtimeOrders(), { wrapper });
+    await settle();
+    act(() => latestEcho().connectAndSubscribe());
+    await settle(5_000);
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+
+    act(() => latestEcho().emit('.alert.closed', { alert_id: 5013, order_uuid: 'u1', state: 'acked', version: 2 }, 'store.5'));
+    await settle(5_000);
+
+    expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey)).toEqual([['order-alerts']]);
+  });
+});

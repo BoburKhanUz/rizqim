@@ -20,6 +20,8 @@ return [
     // switched off: empty, zero, negative or not a number = the default.
     'reports_age_warn_minutes' => $positive(env('HEALTH_REPORTS_AGE_WARN_MINUTES'), 30),
     'sweep_age_warn_minutes' => $positive(env('HEALTH_SWEEP_AGE_WARN_MINUTES'), 15),
+    // Phase 8: the queue of the order alarm (config partner.alerts.queue), once it is not `default`: minutes too
+    'alerts_age_warn_minutes' => $positive(env('HEALTH_ALERTS_AGE_WARN_MINUTES'), 2),
     // Optional fixed size limits for the two queues; 0 (the default) = none. Set one well above the number of active
     // stores, or the nightly reports trip it.
     'reports_backlog_warn' => (int) env('HEALTH_REPORTS_BACKLOG_WARN', 0),

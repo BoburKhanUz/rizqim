@@ -22,6 +22,7 @@ use SensitiveParameter;
  * @property \Illuminate\Support\Carbon|null $pin_set_at
  * @property \Illuminate\Support\Carbon|null $phone_verified_at
  * @property string|null $phone_verified_via
+ * @property string|null $phone_sms_proof
  * @property string|null $pin_hash
  * @property string|null $staff_code
  * @property \App\Enums\CourierType $courier_type
@@ -86,6 +87,8 @@ class User extends Authenticatable
         'pin_hash',
         // Internal: decides what the phone may do (P1-34), the apps only need phone_verified_at
         'phone_verified_via',
+        // Asked by the partner app's alarm only (SmsSessionProof)
+        'phone_sms_proof',
         // An unclaimed staff invite: whoever holds it becomes that employee. Only the owner's employee list shows it
         // (OwnerEmployeeController::index makes it visible there)
         'telegram_invite_token',
@@ -208,6 +211,13 @@ class User extends Authenticatable
                 $user->phone_verified_at = null;
             }
 
+            // Phase 8 (SmsSessionProof): that a code once opened the account says nothing of a number written on it anew,
+            // the same one again included, or of another job: the holder signs in once more before phones are tied by it
+            if ((($user->getAttributes()['phone_sms_proof'] ?? null) !== null)
+                && ($user->phone_verified_at === null || $user->isDirty(['phone', 'store_id']) || !in_array($user->role, \App\Enums\UserRole::storeRoles(), true))) {
+                $user->phone_sms_proof = null;
+            }
+
             // How it was verified goes with the verification; one set without saying how came from an SMS code
             if ($user->phone_verified_at === null) {
                 $user->phone_verified_via = null;
@@ -313,7 +323,7 @@ class User extends Authenticatable
     /**
      * Takes the person out of their store and keeps the users row (OwnerEmployeeController::destroy for staff with
      * history or keshbek, mergeInviteInto for an invite row with keshbek): the customer role; no store, branch, staff
-     * code, invite token or PIN; and no session: Sanctum tokens (device-access ones included), refresh tokens and
+     * code, invite token, PIN or proof of a sign-in by code (SmsSessionProof); and no session: Sanctum tokens (device-access ones included), refresh tokens and
      * push tokens end (TokenService::revokeAllForUser). Balance and referred friends are kept. Call it on a row read
      * under its lock (lockForUpdate) when the decision depends on what the row holds.
      */
@@ -323,8 +333,9 @@ class User extends Authenticatable
             $storeId = $this->store_id !== null ? (int) $this->store_id : null;
             $this->forceFill([
                 'role' => \App\Enums\UserRole::CUSTOMER, 'store_id' => null, 'branch_id' => null, 'staff_code' => null,
-                'telegram_invite_token' => null, 'pin_hash' => null, 'pin_set_at' => null,
+                'telegram_invite_token' => null, 'pin_hash' => null, 'pin_set_at' => null, 'phone_sms_proof' => null,
             ])->save();
+            $this->forgetAlarmSettings();
             app(\App\Services\Auth\TokenService::class)->revokeAllForUser($this, $storeId);
             // Phase 9 (C0-S1): sessions ended on purpose leave no known install of the customer app
             app(\App\Domain\CustomerApp\Identity\KnownDevices::class)->forgetAll($this);
@@ -347,7 +358,12 @@ class User extends Authenticatable
     public function deleteOrRetire(): bool
     {
         try {
-            if ($this->getConnection()->transaction(fn () => $this->delete()) !== false) {
+            $deleted = $this->getConnection()->transaction(function () {
+                $this->forgetAlarmSettings();
+
+                return $this->delete();
+            });
+            if ($deleted !== false) {
                 return true;
             }
         } catch (\Illuminate\Database\QueryException $e) {
@@ -359,6 +375,15 @@ class User extends Authenticatable
         $this->retireFromStore();
 
         return false;
+    }
+
+    /**
+     * Phase 8: how the person wanted to hear the store's orders (the partner app). Settings of the job, no trace of it:
+     * they go with the job, or whoever comes back to the store would be silent (`off`, "not at work") without knowing.
+     */
+    private function forgetAlarmSettings(): void
+    {
+        \App\Domain\Partner\Models\OrderAlertSubscription::query()->where('user_id', $this->getKey())->delete();
     }
 
     /**

@@ -1,0 +1,26 @@
+{
+  "name": "alerts.ack.void",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/staff/alerts/5013/ack",
+    "query": null,
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "id": 5013,
+      "order_uuid": "5f0c7a52-8d1b-4a53-9a55-1c2f6f1a0002",
+      "state": "void",
+      "acked_at": null,
+      "acked_by": null,
+      "ack_via": null,
+      "ack_reason": null,
+      "version": 2
+    }
+  },
+  "note": "The order was cancelled meanwhile: 200, nothing is written."
+}

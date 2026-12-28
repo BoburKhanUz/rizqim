@@ -351,6 +351,32 @@ void main() {
     }
   });
 
+  test('every alarm is watched for Do Not Disturb and a call, and no quiet notice stays for ever', () {
+    const String dir = 'android/app/src/main/kotlin/uz/rizqim/partner/alert';
+    final String notifier = _read('$dir/AlertNotifier.kt');
+    String body(String signature) {
+      final int from = notifier.indexOf(signature);
+      expect(from, isNonNegative, reason: signature);
+      final int to = notifier.indexOf('\n    }\n', from);
+      return notifier.substring(from, to);
+    }
+
+    expect(body('fun postAlarm('), contains('PhoneWatch.ringing(app)'));
+    expect(body('fun startRingService('), contains('PhoneWatch.ringing(app)'));
+    expect(
+      body('fun quieten('),
+      contains('.setTimeoutAfter(AlertLimits.QUIET_NOTICE_MS)'),
+    );
+    // Listened to while something can sound, and no longer; never in the manifest
+    final String watch = _read('$dir/PhoneWatch.kt');
+    expect(
+      watch,
+      contains('main.postDelayed(end, AlertLimits.RING_TIMEOUT_MS)'),
+    );
+    expect(watch, contains('unregisterReceiver(filter)'));
+    expect(watch, contains('removeOnModeChangedListener(listener)'));
+  });
+
   test('the Android build has the plan\'s identifiers and SDK levels and no Firebase file', () {
     final String gradle = _read('android/app/build.gradle.kts');
     expect(gradle, contains('applicationId = "uz.rizqim.partner"'));

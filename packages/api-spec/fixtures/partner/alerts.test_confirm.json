@@ -1,0 +1,21 @@
+{
+  "name": "alerts.test_confirm",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/staff/alerts/test/confirm",
+    "query": null,
+    "headers": {},
+    "body": {
+      "device_uuid": "0198c0de-3333-7000-8000-000000000001"
+    }
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "alert_ready_at": "2027-01-15T08:00:40.000Z"
+    }
+  },
+  "note": "The person heard the test: the phone is ready."
+}

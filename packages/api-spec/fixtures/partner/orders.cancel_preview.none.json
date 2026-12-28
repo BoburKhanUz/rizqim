@@ -1,0 +1,49 @@
+{
+  "name": "orders.cancel_preview.none",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/staff/orders/5f0c7a52-8d1b-4a53-9a55-1c2f6f1a0002/cancel-preview",
+    "query": {
+      "status": "rejected"
+    },
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "status": "new",
+      "allowed": true,
+      "reasons": [
+        {
+          "value": "customer_request",
+          "label": "Mijoz so'rovi"
+        },
+        {
+          "value": "out_of_stock",
+          "label": "Mahsulot qolmagan"
+        },
+        {
+          "value": "store_closed",
+          "label": "Do'kon yopiq"
+        },
+        {
+          "value": "courier_unavailable",
+          "label": "Kuryer yo'q"
+        },
+        {
+          "value": "other",
+          "label": "Boshqa sabab"
+        }
+      ],
+      "paid_amount": "0.00",
+      "refund": "none",
+      "refunds": [],
+      "text": "Mijozga qaytariladigan pul yo'q.",
+      "hold_required": false
+    }
+  },
+  "note": "Not paid (or given back already): no hold."
+}

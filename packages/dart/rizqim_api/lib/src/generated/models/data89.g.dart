@@ -7,27 +7,39 @@ part of 'data89.dart';
 // **************************************************************************
 
 Data89 _$Data89FromJson(Map<String, dynamic> json) => Data89(
+  id: (json['id'] as num).toInt(),
   branchId: (json['branch_id'] as num).toInt(),
-  configured: json['configured'] as bool,
-  pickupMinLeadMinutes: (json['pickup_min_lead_minutes'] as num).toInt(),
-  pickupSlotMinutes: (json['pickup_slot_minutes'] as num).toInt(),
-  pickupMaxDaysAhead: (json['pickup_max_days_ahead'] as num).toInt(),
-  pickupPrepMinutes: (json['pickup_prep_minutes'] as num).toInt(),
-  roundTheClock: json['round_the_clock'] as bool,
-  openingHours: OpeningHours2.fromJson(
-    json['opening_hours'] as Map<String, dynamic>,
-  ),
-  updatedAt: json['updated_at'] as String?,
+  name: json['name'] as String,
+  basis: json['basis'] as String,
+  basisLabel: json['basis_label'] as String,
+  categoryId: (json['category_id'] as num?)?.toInt(),
+  productId: (json['product_id'] as num?)?.toInt(),
+  quantity: (json['quantity'] as num).toInt(),
+  unitPrice: json['unit_price'] as String,
+  mxik: json['mxik'] as String?,
+  packageCode: json['package_code'] as String?,
+  unit: json['unit'] as String,
+  orderTypes: (json['order_types'] as List<dynamic>)
+      .map((e) => e as String)
+      .toList(),
+  isActive: json['is_active'] as bool,
+  sortOrder: (json['sort_order'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data89ToJson(Data89 instance) => <String, dynamic>{
+  'id': instance.id,
   'branch_id': instance.branchId,
-  'configured': instance.configured,
-  'pickup_min_lead_minutes': instance.pickupMinLeadMinutes,
-  'pickup_slot_minutes': instance.pickupSlotMinutes,
-  'pickup_max_days_ahead': instance.pickupMaxDaysAhead,
-  'pickup_prep_minutes': instance.pickupPrepMinutes,
-  'round_the_clock': instance.roundTheClock,
-  'opening_hours': instance.openingHours,
-  'updated_at': instance.updatedAt,
+  'name': instance.name,
+  'basis': instance.basis,
+  'basis_label': instance.basisLabel,
+  'category_id': instance.categoryId,
+  'product_id': instance.productId,
+  'quantity': instance.quantity,
+  'unit_price': instance.unitPrice,
+  'mxik': instance.mxik,
+  'package_code': instance.packageCode,
+  'unit': instance.unit,
+  'order_types': instance.orderTypes,
+  'is_active': instance.isActive,
+  'sort_order': instance.sortOrder,
 };

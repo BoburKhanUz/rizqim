@@ -26,8 +26,41 @@ class AlertChannel(private val activity: Activity) : MethodChannel.MethodCallHan
     private val main = Handler(Looper.getMainLooper())
     private var channel: MethodChannel? = null
 
+    private val listener = object : AlertRuntime.Listener {
+        override fun alert(message: AlertMessage) = tell(
+            "alert",
+            when (message) {
+                is AlertMessage.Ring -> mapOf(
+                    "event" to "ring",
+                    "alertId" to message.alertId,
+                    "seq" to message.seq,
+                    "orderUuid" to message.orderUuid,
+                    "storeId" to message.storeId,
+                    "title" to message.title,
+                    "body" to message.body,
+                )
+                is AlertMessage.Stop -> mapOf("event" to "stop", "alertId" to message.alertId, "body" to message.body)
+                is AlertMessage.Test -> mapOf("event" to "test", "alertId" to AlertPayload.TEST_ID, "seq" to message.seq)
+            },
+        )
+
+        override fun ringing(state: String) = tell("ringing", state)
+    }
+
     fun attach(messenger: BinaryMessenger) {
         channel = MethodChannel(messenger, NAME).also { it.setMethodCallHandler(this) }
+        AlertRuntime.listener = listener
+    }
+
+    /** The engine goes away. */
+    fun detach() {
+        if (AlertRuntime.listener === listener) AlertRuntime.listener = null
+        channel?.setMethodCallHandler(null)
+        channel = null
+    }
+
+    private fun tell(method: String, value: Any) {
+        main.post { channel?.invokeMethod(method, value) }
     }
 
     /** A notification was tapped while the app was running: tell Dart at once (it may also ask with `takeOpened`). */
@@ -48,8 +81,41 @@ class AlertChannel(private val activity: Activity) : MethodChannel.MethodCallHan
                     result.success(null)
                 }
                 "setInAppRinger" -> {
-                    AppFront.inAppRinger = call.arguments == true
-                    result.success(null)
+                    val ready = call.arguments == true
+                    AppFront.inAppRinger = ready
+                    offMain(result) {
+                        val handler = AlertRuntime.handler(app)
+                        if (ready) handler.windowReady() else handler.appLeft()
+                        handler.inAppState()
+                    }
+                }
+                "ring" -> {
+                    val ring = call.argument<List<Map<String, Any?>>>("ring").orEmpty().mapNotNull {
+                        AlertPayload.listed(
+                            it["alertId"] as? String,
+                            it["orderUuid"] as? String,
+                            it["storeId"] as? String,
+                            it["title"] as? String,
+                            it["body"] as? String,
+                        )
+                    }
+                    val quiet = call.argument<List<String>>("quiet").orEmpty()
+                    offMain(result) { AlertRuntime.handler(app).list(ring, quiet) }
+                }
+                "closed" -> {
+                    val alertId = call.argument<String>("alertId").orEmpty()
+                    val known = call.argument<Boolean>("known") == true
+                    offMain(result) {
+                        if (alertId.isNotEmpty()) AlertRuntime.handler(app).closed(alertId, known)
+                        null
+                    }
+                }
+                "signedIn" -> {
+                    val value = call.arguments != false
+                    offMain(result) {
+                        AlertRuntime.handler(app).signedIn(value)
+                        null
+                    }
                 }
                 "receipts" -> offMain(result) { AlertRuntime.log(app).read() }
                 "clearReceipts" -> offMain(result) {
@@ -96,7 +162,7 @@ class AlertChannel(private val activity: Activity) : MethodChannel.MethodCallHan
                     }
                     val delay = (call.argument<Int>("delayMs") ?: 0).coerceIn(0, 120_000)
                     AlertRuntime.io.schedule(
-                        { AlertRuntime.handler(app).handle(data, PushPriority.HIGH, PushPriority.HIGH, "local") },
+                        { AlertRuntime.handler(app).handle(data, PushPriority.HIGH, PushPriority.HIGH, SOURCE_LOCAL) },
                         delay.toLong(),
                         TimeUnit.MILLISECONDS,
                     )
@@ -109,6 +175,12 @@ class AlertChannel(private val activity: Activity) : MethodChannel.MethodCallHan
                 "share" -> result.success(share(call.argument<String>("text").orEmpty(), call.argument<String>("subject")))
                 "openNotificationSettings" -> result.success(openNotificationSettings(call.argument<String>("channel")))
                 "openBatterySettings" -> result.success(openBatterySettings())
+                "openAppSettings" -> result.success(openAppSettings())
+                "openSoundSettings" -> result.success(launch(Intent(Settings.ACTION_SOUND_SETTINGS)))
+                "openDndSettings" -> result.success(
+                    launch(Intent(Settings.ACTION_ZEN_MODE_PRIORITY_SETTINGS)) ||
+                        launch(Intent(Settings.ACTION_SOUND_SETTINGS)),
+                )
                 else -> result.notImplemented()
             }
         } catch (e: RuntimeException) {
@@ -163,6 +235,7 @@ class AlertChannel(private val activity: Activity) : MethodChannel.MethodCallHan
             "release" to Build.VERSION.RELEASE,
             "batteryUnrestricted" to power.isIgnoringBatteryOptimizations(app.packageName),
             "powerSave" to power.isPowerSaveMode,
+            "inCall" to RingService.inCall(audio),
             "inAppRinger" to AppFront.inAppRinger,
         )
     }
@@ -197,7 +270,14 @@ class AlertChannel(private val activity: Activity) : MethodChannel.MethodCallHan
      */
     private fun openBatterySettings(): Boolean =
         launch(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) ||
-            launch(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.packageName, null)))
+            openAppSettings()
+
+    /**
+     * The system's page about this app. The battery and autostart switches of the vendors are on it or one step from
+     * it; their own pages have no documented address, so the app opens none of them (ALERT_NOTES.md, "Maker guides").
+     */
+    private fun openAppSettings(): Boolean =
+        launch(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.packageName, null)))
 
     private fun launch(intent: Intent): Boolean = try {
         activity.startActivity(intent)
@@ -215,7 +295,6 @@ class AlertChannel(private val activity: Activity) : MethodChannel.MethodCallHan
         @Volatile
         private var opened: Map<String, String>? = null
 
-        /** Remembers the alert of [intent] when it comes from one of our notifications. */
         /**
          * Remembers the alert of [intent] when it comes from one of our notifications, once: [restored] (the
          * activity was recreated) and an intent the system replays from the recents are not a new tap. The extras
@@ -231,6 +310,7 @@ class AlertChannel(private val activity: Activity) : MethodChannel.MethodCallHan
                 intent.getStringExtra(AlertNotifier.EXTRA_ALERT_ID),
                 intent.getStringExtra(AlertNotifier.EXTRA_EVENT),
                 intent.getStringExtra(AlertNotifier.EXTRA_ORDER_UUID),
+                intent.getStringExtra(AlertNotifier.EXTRA_STORE_ID),
                 replayed,
             ) ?: return
             intent.putExtra(EXTRA_TAKEN, true)

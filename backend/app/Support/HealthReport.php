@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Features\Features;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -153,6 +154,9 @@ class HealthReport
      * nothing, while a worker that stopped shows as a job that stays due, also when Redis still holds it in the
      * delayed or the reserved set. A size limit for them applies only when the environment sets one (0 = none).
      *
+     * Phase 8: the order alarm's queue, once it has one of its own (PARTNER_ALERTS_QUEUE), by the age too, in minutes: a
+     * worker that does not read it means that no phone rings.
+     *
      * @return array<string, mixed>
      */
     private function queue(): array
@@ -165,13 +169,21 @@ class HealthReport
         $sweep = $this->backlog($sweepQueue);
         $reportsAge = $this->oldestAge($reportsQueue, $reports);
         $sweepAge = $this->oldestAge($sweepQueue, $sweep);
+        $alertsQueue = (string) config('partner.alerts.queue', 'default');
+        $ownAlerts = !in_array($alertsQueue, ['default', $reportsQueue, $sweepQueue], true);
+        // Phase 8: a ring lives 30 seconds, so a queue two minutes behind is a silent alarm, whatever the queue is
+        // called. On a shared one that is looked at only once a store has the alarm: until then nothing changes here
+        $alarmInUse = $ownAlerts || $this->someStoreHasTheAlarm();
+        $alerts = $alarmInUse ? $this->backlog($alertsQueue) : 0;
+        $alertsAge = $this->oldestAge($alertsQueue, $alerts);
 
         $status = 'ok';
-        if ($default === null || $reports === null || $sweep === null) {
+        if ($default === null || $reports === null || $sweep === null || $alerts === null) {
             $status = 'unknown';
         } elseif ($default > (int) config('health.queue_backlog_warn')
             || self::over($reports, $reportsAge, (int) config('health.reports_backlog_warn', 0), (int) config('health.reports_age_warn_minutes', 30))
-            || self::over($sweep, $sweepAge, (int) config('health.sweep_backlog_warn', 0), (int) config('health.sweep_age_warn_minutes', 15))) {
+            || self::over($sweep, $sweepAge, (int) config('health.sweep_backlog_warn', 0), (int) config('health.sweep_age_warn_minutes', 15))
+            || self::over($alerts, $alertsAge, 0, (int) config('health.alerts_age_warn_minutes', 2))) {
             $status = 'backlog';
         }
 
@@ -182,7 +194,17 @@ class HealthReport
             'reports_oldest_age_seconds' => $reportsAge,
             'sweep_backlog' => $sweep,
             'sweep_oldest_age_seconds' => $sweepAge,
-        ];
+        ] + ($ownAlerts ? ['alerts_backlog' => $alerts] : []) + ($alarmInUse ? ['alerts_oldest_age_seconds' => $alertsAge] : []);
+    }
+
+    /** Read straight from Pennant's table (as Features::enabledFor); a database that is down is another check's to say. */
+    public function someStoreHasTheAlarm(): bool
+    {
+        try {
+            return DB::table('features')->where('name', Features::PARTNER_APP)->where('value', 'true')->exists();
+        } catch (Throwable) {
+            return false;
+        }
     }
 
     /** Seconds the most overdue job of a queue has been due; null when nothing is due or the queue is unreadable. */

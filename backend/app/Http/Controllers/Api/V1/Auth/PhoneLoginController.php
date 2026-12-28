@@ -19,6 +19,7 @@ use App\Services\Auth\AccountLinkingService;
 use App\Services\Auth\DeviceService;
 use App\Services\Auth\PhoneOtpService;
 use App\Services\Auth\PlatformAccountSignInException;
+use App\Services\Auth\SmsSessionProof;
 use App\Services\Auth\StaffPhoneLoginService;
 use App\Services\Audit\AuditLogger;
 use App\Enums\DeviceType;
@@ -303,7 +304,11 @@ class PhoneLoginController extends Controller
     {
         // The answer's `user` is the plain account, as in every other login (not the store/branch the lookup loaded)
         $user = $user->withoutRelations();
-        [$payload, $device] = $this->signIn($user, $request, false);
+        // Both ways here (verify, the selection ticket) found the account by the number the code was sent to
+        $proof = app(SmsSessionProof::class);
+        [$payload, $device] = $this->signIn($user, $request, false,
+            fn (Device $device) => $proof->record($user, $device, (string) $user->phone),
+            fn () => $proof->recordOnAccount($user, (string) $user->phone));
 
         $this->audit->record('staff.signed_in', $user, [], [], [
             'staff_name' => $user->name,
@@ -317,9 +322,11 @@ class PhoneLoginController extends Controller
     /**
      * The login answer: the Telegram login's shape, plus the refresh token fields when a device came with it.
      *
+     * @param  (\Closure(Device): mixed)|null  $with  written with the device's session (DeviceService::signIn)
+     * @param  (\Closure(): mixed)|null  $first  written before it, in the same transaction
      * @return array{0: array<string, mixed>, 1: Device|null}
      */
-    protected function signIn(User $user, Request $request, bool $created): array
+    protected function signIn(User $user, Request $request, bool $created, ?\Closure $with = null, ?\Closure $first = null): array
     {
         $payload = [
             'token' => null,
@@ -331,7 +338,7 @@ class PhoneLoginController extends Controller
 
         $device = null;
         if ($request->filled('device')) {
-            $issued = $this->devices->signIn($user, $request->input('device'));
+            $issued = $this->devices->signIn($user, $request->input('device'), $with, $first);
             $device = $issued->device;
             $payload = array_merge($payload, $issued->toArray());
         } else {

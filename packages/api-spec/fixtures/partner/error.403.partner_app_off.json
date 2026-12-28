@@ -1,0 +1,19 @@
+{
+  "name": "error.403.partner_app_off",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/staff/alerts",
+    "query": null,
+    "headers": {},
+    "body": null
+  },
+  "status": 403,
+  "response": {
+    "success": false,
+    "message": "Bu imkoniyat do'koningiz uchun yoqilmagan.",
+    "data": {
+      "reason": "partner_app_off"
+    }
+  },
+  "note": "The store has no partner_app flag: every route of routes/api_partner.php."
+}

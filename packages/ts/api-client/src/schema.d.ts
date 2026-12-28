@@ -2607,7 +2607,7 @@ export interface paths {
          *     backup_stale, scheduler_stale; M3: db_connections, db_long_transaction, db_lock_waits, wal_archive,
          *     pitr_backup_stale, restore_drill_stale, disk_usage, redis_memory, queue_worker_stale, realtime_down, table_bloat,
          *     partitions, tls_expiry; M5: pos_sync_signature; review 17: sms_failures; Wave H: owner_reports; Wave P: client_errors;
-         *     wave S: sweep_queue_age, reports_queue_age). `action`: what to do when it fires, one sentence. `severity` is the kind's highest (some
+         *     wave S: sweep_queue_age, reports_queue_age; Phase 8: alerts_expired_spike, alerts_queue_age). `action`: what to do when it fires, one sentence. `severity` is the kind's highest (some
          *     kinds' alerts start as a warning and become critical). `fields` says what each threshold means (label, unit, allowed range) and is null
          *     for a threshold the kind does not use; `defaults` are the built-in values. `telegram_configured`: whether an ops
          *     (or superadmin) chat is set, i.e. whether `telegram: true` reaches anyone.
@@ -6582,6 +6582,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/order-alert-away": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Ishda emasman: no alarms on the caller's phones until a moment
+         * @description `minutes` from now by the server's clock, or `until` a moment; exactly one of the two, at most seven days.
+         *     `until` null: back at work. 409 `last_listener`: in the branches of `branches` nobody else would be left who hears
+         *     the alarm (close the branch or hand it over first); nothing changes.
+         */
+        put: operations["myOrderAlert.away"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/order-alert-subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obuna: whose alarms the caller gets
+         * @description Only what the caller changed; a branch that is not here follows the row with `branch_id` null, and that one, when
+         *     it is not here or its `mode` is null, the default of the role: a manager `ring`; an owner `escalation` when a
+         *     manager of the branch has the partner app, else `ring`; anybody else none, whatever an old row says. `away_until`: null, or "not at work" until then.
+         */
+        get: operations["myOrderAlert.subscriptions"];
+        /**
+         * Obunani saqlash: replace the caller's list
+         * @description The whole list: a branch left out, or with `mode` null, goes back to the default. `away_until` is not touched. 422
+         *     `validation`: a branch twice, or one that is not a branch of the caller's. 409 `last_listener`: with this list the
+         *     caller would stop being the last person who hears the alarms of `branches` (on `ring` or `escalation`, not away,
+         *     with a phone that has a push token); nothing changes. Not refused where nobody hears them already. 403
+         *     `role_not_supported`: `ring` or `escalation` for anybody but the owner and a manager; the app is theirs, and nobody
+         *     else could answer the alarm there.
+         */
+        put: operations["myOrderAlert.updateSubscriptions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/permissions": {
         parameters: {
             query?: never;
@@ -6877,7 +6930,10 @@ export interface paths {
          * Assign a courier to an order (orders.assign_courier)
          * @description 403/422 when the order's status does not allow it or the courier is not the store's. P2-30: by permission
          *     (orders.assign_courier with orders.manage on this order: OrderPolicy::assignCourier), not by role. `user` and
-         *     `courier` in the answer are {id, name, phone} (wave X round 2).
+         *     `courier` in the answer are {id, name, phone} (wave X round 2). Phase 8: `expect_status` (optional): the status
+         *     the person saw, as on POST /staff/orders/{uuid}/status. The order has another one by now: 409 with `data.reason`
+         *     `stale` and the `status` it has, nothing changed. The courier it already has asked for again is the unchanged
+         *     200. Left out: nothing is compared.
          */
         post: operations["order.assignCourier"];
         delete?: never;
@@ -14440,6 +14496,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/pos/order-alerts/{order_uuid}/ack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ko'rdim (kassa, oshxona ekrani): answer the alert of a paid order from a terminal
+         * @description No body; an Idempotency-Key is accepted, not needed. The same as POST /staff/alerts/{id}/ack, by the order: a terminal knows the order, not the alert.
+         *     `ack_via` is `pos`. 404 `not_found`: no such order in the caller's store and branch, or it has no alert (a POS
+         *     order, or one from before the store had the partner app). 422 `decision_required`: accept or reject the order.
+         */
+        post: operations["posOrderAlert.ack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/pos/orders": {
         parameters: {
             query?: never;
@@ -16062,6 +16140,171 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/staff/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ochiq signallar: the alerts that ring now
+         * @description `ring`: whether the caller's open app sounds for the alarm, by the rule of the pushes: their choice for the branch
+         *     (`off`, `escalation` before the second step) and "not at work" are false, so is a phone that muted this alert;
+         *     nobody else's phone may sound: true all the same. False never hides an alarm: it stays on the list, without a
+         *     sound. True counts from `phone_ring_at` on. A mode, a colleague's phone or a step of the escalation changes it, with
+         *     a new ETag; `alert.opened` comes again when the second step begins.
+         *
+         *     State `ringing` only, the oldest first; the caller's branches, or `branch_id` alone (404 `not_found`: not a branch
+         *     of the caller's). `kind` accept: the order waits for a decision (POST /staff/orders/{uuid}/status); seen: paid
+         *     online, somebody must see it (POST /staff/alerts/{id}/ack). Conditional: send the last ETag in If-None-Match. 403
+         *     `role_not_supported`: asked from the partner app by a cashier or a waiter, whose app it is not (GET
+         *     /staff/app/bootstrap refuses them too); from the web panel and the Mini App they read it by orders.manage.
+         */
+        get: operations["orderAlert.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/staff/alerts/receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Qabul jurnali: which rings this phone got
+         * @description For measuring, and `channel_enabled`: false marks the phone as not ready, true takes that mark away. At most 50
+         *     items, none is allowed. An item of an alert the server does not know, or of a ring this phone was never sent, is
+         *     skipped; the same item again changes nothing (the first report of a ring stays). `server_time`: from it the phone
+         *     works out how far its own clock is off. 403 `device_mismatch`: not an active phone of the caller's with the
+         *     partner app.
+         */
+        post: operations["orderAlert.receipts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/staff/alerts/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Signalni sinash: a test alarm on the caller's own phones
+         * @description No body. Sent 15 seconds later, so that the person can lock the phone. `devices`: how many phones it goes to; 0:
+         *     none has a push token. Six an hour per person (429, Retry-After).
+         */
+        post: operations["orderAlert.test"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/staff/alerts/test/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Eshitdim: the test alarm was heard on this phone
+         * @description The phone counts as ready from now on. 403 `device_mismatch`: not an active phone of the caller's with the
+         *     partner app.
+         */
+        post: operations["orderAlert.confirmTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/staff/alerts/{id}/ack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ko'rdim: answer an alert of kind `seen`
+         * @description No body. Every phone goes quiet. Already answered: 200 with who did it first, nothing changes. `expired`: the
+         *     late answer is written, the state stays. `void`: 200, nothing is written (the `ack_*` fields are null). 422
+         *     `decision_required`: kind `accept` that nobody decided yet; only accepting or rejecting the order answers it.
+         */
+        post: operations["orderAlert.ack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/staff/alerts/{id}/mute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ovozni o'chirish: no more rings of this alert on this phone
+         * @description The other phones ring on and the escalation goes on. Works before the phone's first ring too, and on an alert
+         *     that is closed (nothing changes). `data` is an empty object. 403 `device_mismatch`: not an active phone of the
+         *     caller's with the partner app.
+         */
+        post: operations["orderAlert.mute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/staff/app/bootstrap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ilova boshlanishi: who is signed in, where, and whether an alarm would be heard
+         * @description The first request after signing in and after each return to the app. `branches`: those the caller works in, each
+         *     with `alert_ready` (false: a new order rings on no phone of the store's own accounts where the test alarm was
+         *     heard, so it escalates at once; a phone linked from another store does not count). `linked_stores`: other stores of
+         *     the same person whose alarms ring on this phone too. `alert.ready`: the phone this sign-in is on. `app`: below
+         *     `min_build` (the highest minimum in force) the app closes its other screens; the server refuses no version, on no
+         *     route. 403 `role_not_supported`: not the owner or a manager.
+         */
+        get: operations["partnerApp.bootstrap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/staff/kitchen/tickets": {
         parameters: {
             query?: never;
@@ -16116,9 +16359,10 @@ export interface paths {
          *     (with the same filters) until it is null. Filters: `branch_id` (one branch; another branch the caller does not
          *     work in is 403, another store's 404), `scope` (`active`: still in progress, `history`: delivered, cancelled,
          *     rejected, refunded), `status` (comma-separated), `type`, `channel`, `date` or `from`/`to` (days in the store's
-         *     time zone, at most 93 days), `q` (the start of the order number). Needs orders.view (owner, manager, cashier,
-         *     waiter, cook). Contact details and the address only for orders.manage. P2-30: `waiting_seconds` as on the kitchen
-         *     tickets (from acceptance, or creation, to now or to when it became ready).
+         *     time zone, at most 93 days), `q` (the start of the order number, with or without `ORD-`; the order with exactly
+         *     this number opens the first page, whatever its age). Needs orders.view (owner, manager, cashier, waiter, cook).
+         *     Contact details and the address only for orders.manage. P2-30: `waiting_seconds` as on the kitchen tickets (from
+         *     acceptance, or creation, to now or to when it became ready).
          */
         get: operations["staffOrder.index"];
         put?: never;
@@ -16143,7 +16387,10 @@ export interface paths {
          *     once a refund of money paid into the store's own provider account was recorded (the store gives it back from its
          *     own cabinet: RIZQIM holds none of it), else null; `refund_returned` whether that refund is done (the provider's
          *     cancel arrived, or a RIZQIM team member recorded the store's refund: show "refunded", never "refund it" again),
-         *     null when there is no such refund.
+         *     null when there is no such refund. Phase 8: `accepted_by`: the member of the store's staff who accepted the order
+         *     (null: nobody yet, or not one of them), and `next_statuses`: what this person may set now (draw a button
+         *     for each; empty: none) with POST /staff/orders/{uuid}/status, `courier_assigned` with POST
+         *     /orders/{uuid}/assign-courier; both only in a store with the partner app.
          */
         get: operations["staffOrder.show"];
         put?: never;
@@ -16174,6 +16421,30 @@ export interface paths {
          *     already: 200 unchanged. A line recalled (or a new one bumped) undoes the assembly. Returns the ticket.
          */
         post: operations["kitchenExpo.assembled"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/staff/orders/{uuid}/cancel-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bekor qilishdan oldin: what cancelling the order would do with its money
+         * @description Writes nothing. Show `text`; offer `reasons`; with `hold_required` make the person hold the button. `refund`: the
+         *     way back that asks most of the store, `refunds`: every one with its amount. Send `status` back as `expect_status`
+         *     and `refund` and `paid_amount` as they are with POST /staff/orders/{uuid}/status: 409 `stale` when the order or its
+         *     money moved since. `allowed` false: `text` says why, there is nothing to press. 404
+         *     `not_found`: also another store's order, or another branch's for a branch-bound caller.
+         */
+        get: operations["partnerOrder.cancelPreview"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -16250,6 +16521,12 @@ export interface paths {
          *     A POS order (pos_hall, pos_takeaway) is only moved through the kitchen here (accepted, preparing, ready): it ends
          *     at the till (POST /pos/orders/{uuid}/close or /cancel), so `delivered`, `canceled`, `rejected` and `on_the_way`
          *     are a 422 with `data.reason` `pos_order`.
+         *     Phase 8: `expect_status` (optional): the status the person saw when they decided. The order has another one by
+         *     now: 409 with `data.reason` `stale` and the `status` it has, nothing changed. The status it already has asked for
+         *     again is still the unchanged 200. Left out: nothing is compared.
+         *     `refund` and `paid_amount` (optional, only read when cancelling or rejecting): the two fields of the cancel preview
+         *     the person was shown. Other money by now (a payment landed): 409 `stale` with the new preview in `data.preview`,
+         *     nothing changed: show it and let the person decide again. Left out: not compared.
          */
         post: operations["staffOrder.updateStatus"];
         delete?: never;
@@ -16631,6 +16908,56 @@ export interface components {
          * @enum {string}
          */
         AdminPermission: "admin.today.view" | "admin.orders.view" | "admin.orders.intervene" | "admin.orders.refund_request" | "admin.orders.refund_approve" | "admin.stores.view" | "admin.stores.manage" | "admin.stores.impersonate" | "admin.reviews.moderate" | "admin.finance.view" | "admin.finance.manage" | "admin.payouts.approve" | "admin.subscriptions.manage" | "admin.devices.view" | "admin.monitoring.view" | "admin.monitoring.manage" | "admin.support.view" | "admin.support.manage" | "admin.users.view" | "admin.marketing.view" | "admin.marketing.manage" | "admin.integrations.view" | "admin.integrations.manage" | "admin.system.manage" | "admin.team.manage" | "admin.audit.view" | "admin.pii.view" | "admin.export";
+        /**
+         * AlertDeviceRequest
+         * @description The body of POST /staff/alerts/{id}/mute and POST /staff/alerts/test/confirm: the phone it is about.
+         */
+        AlertDeviceRequest: {
+            /**
+             * Format: uuid
+             * @description The caller's own phone (the device the app was given when the person signed in).
+             */
+            device_uuid: string;
+        };
+        /**
+         * AlertReceiptsRequest
+         * @description POST /staff/alerts/receipts (docs/PHASE8_PLAN.md 4.7): what a phone got since it last reported. No Idempotency-Key:
+         *     a receipt is of one ring of one phone, and the same one again changes nothing.
+         */
+        AlertReceiptsRequest: {
+            /**
+             * Format: uuid
+             * @description The caller's own phone.
+             */
+            device_uuid: string;
+            /** @description false: the alarm cannot ring (notifications or the alarm's channel off, lowered or without a sound). */
+            channel_enabled: boolean;
+            /** @description At most 50; empty: only `channel_enabled` is reported and the server's time asked for. */
+            items: {
+                alert_id: number;
+                seq: number;
+                /**
+                 * Format: date-time
+                 * @description ISO 8601 with a zone.
+                 */
+                received_at: string;
+                /**
+                 * @description corrected: the server's time, worked out by the phone; phone: its own wall clock, never used for a delay.
+                 *
+                 *     | |
+                 *     |---|
+                 *     | `corrected` <br/> The server's time, worked out by the phone from an answer's `server_time`: good for the delay of a ring |
+                 *     | `phone` <br/> The phone's own wall clock: kept, never used for a delay |
+                 */
+                clock: components["schemas"]["OrderAlertClock"];
+                /** @description The notification was posted. */
+                shown: boolean;
+                /** @description The priority the push had when it arrived. */
+                priority: components["schemas"]["OrderAlertPriority"];
+                /** @description "Do not disturb" was on: shown without a sound. */
+                dnd: boolean;
+            }[];
+        };
         /**
          * AnalyticsPlatform
          * @description Wave P, step 2 (docs/ANALYTICS_PLAN.md A.3): analytics_events.platform, from Telegram.WebApp.platform. Stored data: never renumber. A name off the list (a new Telegram client, a typo) is UNKNOWN, never a reason to lose the batch.
@@ -17522,9 +17849,10 @@ export interface components {
          *     | `kds` <br/>  |
          *     | `customer_display` <br/>  |
          *     | `courier` <br/> Phase 7 (docs/PHASE7_PLAN.md 6): the courier app. A person's own install (DeviceType::COURIER, registered after the courier signed in), never a paired terminal: a pairing code keeps no app for it (deviceType()). |
+         *     | `partner` <br/> Phase 8 (docs/PHASE8_PLAN.md 6.1): the partner's mobile app. A person's own install (DeviceType::PARTNER_MOBILE), never a paired terminal, as COURIER. |
          * @enum {string}
          */
-        DeviceApp: "cashier" | "waiter" | "kds" | "customer_display" | "courier";
+        DeviceApp: "cashier" | "waiter" | "kds" | "customer_display" | "courier" | "partner";
         /**
          * DeviceType
          * @enum {string}
@@ -18220,6 +18548,107 @@ export interface components {
             shift?: components["schemas"]["PosShift"] | null;
             booking?: components["schemas"]["Booking"] | null;
         };
+        /**
+         * OrderAlertAckReason
+         * @description Phase 8 (4.3): order_alerts.ack_reason, what the answer was.
+         *     | |
+         *     |---|
+         *     | `accepted` <br/> kind `accept` only |
+         *     | `rejected` <br/>  |
+         *     | `seen` <br/> kind `seen` only: "Ko'rdim", or a person moved the order on |
+         * @enum {string}
+         */
+        OrderAlertAckReason: "accepted" | "rejected" | "seen";
+        /**
+         * OrderAlertAckVia
+         * @description Phase 8 (4.3): order_alerts.ack_via, where the answer came from, read from the request itself (guard, device type, route name) by the listener that closes the alert.
+         *     | |
+         *     |---|
+         *     | `partner_app` <br/>  |
+         *     | `pos` <br/> A till, a waiter's phone or a kitchen display |
+         *     | `web` <br/>  |
+         *     | `miniapp` <br/>  |
+         *     | `telegram` <br/>  |
+         *     | `system` <br/>  |
+         *     | `unknown` <br/> The request could not be told: written rather than guessed |
+         * @enum {string}
+         */
+        OrderAlertAckVia: "partner_app" | "pos" | "web" | "miniapp" | "telegram" | "system" | "unknown";
+        /**
+         * OrderAlertAwayRequest
+         * @description PUT /me/order-alert-away: "not at work" for so many minutes (the server's clock counts) or until a moment, or back at
+         *     work. One of the two fields, never both.
+         */
+        OrderAlertAwayRequest: {
+            /** @description From now, by the server's clock: right on a phone whose clock is wrong. At most 7 days. Not together with `until`. */
+            minutes?: number;
+            /**
+             * Format: date-time
+             * @description ISO 8601 with a zone, in the future, at most 7 days ahead; null: back at work. One of `until` and `minutes` is required.
+             */
+            until?: string | null;
+        };
+        /**
+         * OrderAlertClock
+         * @description Phase 8 (partner/mobile/ALERT_NOTES.md): whose clock `received_at` of a receipt is.
+         *     | |
+         *     |---|
+         *     | `corrected` <br/> The server's time, worked out by the phone from an answer's `server_time`: good for the delay of a ring |
+         *     | `phone` <br/> The phone's own wall clock: kept, never used for a delay |
+         * @enum {string}
+         */
+        OrderAlertClock: "corrected" | "phone";
+        /**
+         * OrderAlertKind
+         * @description Phase 8 (docs/PHASE8_PLAN.md 4.3): order_alerts.kind, what the alert asks for.
+         *     | |
+         *     |---|
+         *     | `accept` <br/> The order waits for "accept" or "reject" (cash, keshbek): only that decision answers it, never POST .../ack |
+         *     | `seen` <br/> Paid online and accepted by the system: somebody must see it ("Ko'rdim") |
+         * @enum {string}
+         */
+        OrderAlertKind: "accept" | "seen";
+        /**
+         * OrderAlertMode
+         * @description Phase 8 (4.4, 5.3): order_alert_subscriptions.mode. No mode (null): the default of the role: a manager `ring`; an owner `escalation` when a manager of the same scope has the partner app, else `ring`.
+         *     | |
+         *     |---|
+         *     | `ring` <br/> From the first ring |
+         *     | `escalation` <br/> From the second step (90 s without an answer) |
+         *     | `off` <br/>  |
+         * @enum {string}
+         */
+        OrderAlertMode: "ring" | "escalation" | "off";
+        /**
+         * OrderAlertPriority
+         * @description Phase 8 (4.5): the priority a push had when the phone got it. FCM may lower HIGH to normal: such a ring comes late.
+         * @enum {string}
+         */
+        OrderAlertPriority: "high" | "normal" | "unknown";
+        /**
+         * OrderAlertState
+         * @description Phase 8 (4.3): order_alerts.state. `ringing` goes to one of the other three once and never comes back.
+         *     | |
+         *     |---|
+         *     | `ringing` <br/>  |
+         *     | `acked` <br/> A person answered |
+         *     | `void` <br/> Nothing to answer any more: the customer cancelled, the payment ran out, the centre stepped in |
+         *     | `expired` <br/> Nobody answered in time. A late answer is still written (acked_at), the state stays |
+         * @enum {string}
+         */
+        OrderAlertState: "ringing" | "acked" | "void" | "expired";
+        /**
+         * OrderAlertSubscriptionsRequest
+         * @description PUT /me/order-alert-subscriptions: the whole list; what it leaves out goes back to the default of the role.
+         */
+        OrderAlertSubscriptionsRequest: {
+            /** @description Each branch at most once; may be empty. */
+            subscriptions: {
+                /** @description null: every branch without a row of its own. */
+                branch_id: number | null;
+                mode: components["schemas"]["OrderAlertMode"] | null;
+            }[];
+        };
         /** OrderBill */
         OrderBill: {
             id: number;
@@ -18773,6 +19202,19 @@ export interface components {
             user?: components["schemas"]["User"];
             device?: components["schemas"]["Device"];
         };
+        /**
+         * RefundRoute
+         * @description How the money of a cancelled order goes back to the customer (App\Services\Payment\RefundPlan), the one that asks least of the store first.
+         *     | |
+         *     |---|
+         *     | `none` <br/> Nothing was paid, or nothing of it is left. |
+         *     | `balance` <br/> Keshbek: back on the customer's balance at once. |
+         *     | `provider_auto` <br/> The provider gives it back by itself (Paylov's payment/cancel). |
+         *     | `manual` <br/> Somebody has to give it back by hand. |
+         *     | `store_own` <br/> By hand too, and from the store's own provider account: RIZQIM holds none of it (StoreOwnRefund). |
+         * @enum {string}
+         */
+        RefundRoute: "none" | "balance" | "provider_auto" | "manual" | "store_own";
         /** Region */
         Region: {
             id: number;
@@ -26004,7 +26446,7 @@ export interface operations {
         parameters: {
             query?: {
                 state?: "active" | "all" | "open" | "acknowledged" | "resolved" | null;
-                kind?: "failed_jobs_spike" | "queue_backlog" | "pos_device_offline" | "fiscal_failures" | "settlement_failures" | "backup_stale" | "scheduler_stale" | "db_connections" | "db_long_transaction" | "db_lock_waits" | "wal_archive" | "pitr_backup_stale" | "restore_drill_stale" | "disk_usage" | "redis_memory" | "queue_worker_stale" | "realtime_down" | "table_bloat" | "partitions" | "tls_expiry" | "pos_sync_signature" | "sms_failures" | "owner_reports" | "client_errors" | "statement_unbalanced" | "ofd_marketplace" | "sweep_queue_age" | "reports_queue_age" | null;
+                kind?: "failed_jobs_spike" | "queue_backlog" | "pos_device_offline" | "fiscal_failures" | "settlement_failures" | "backup_stale" | "scheduler_stale" | "db_connections" | "db_long_transaction" | "db_lock_waits" | "wal_archive" | "pitr_backup_stale" | "restore_drill_stale" | "disk_usage" | "redis_memory" | "queue_worker_stale" | "realtime_down" | "table_bloat" | "partitions" | "tls_expiry" | "pos_sync_signature" | "sms_failures" | "owner_reports" | "client_errors" | "statement_unbalanced" | "ofd_marketplace" | "sweep_queue_age" | "reports_queue_age" | "alerts_expired_spike" | "alerts_queue_age" | null;
                 severity?: "critical" | "warning" | "info" | null;
                 store_id?: number | null;
                 per_page?: number | null;
@@ -26257,7 +26699,7 @@ export interface operations {
         parameters: {
             query?: {
                 status?: "all" | "open" | "resolved" | "muted" | null;
-                app?: "partner_web" | "platform_admin" | "miniapp" | "pos_cashier" | "pos_waiter" | "pos_kds" | "pos_display" | "courier" | null;
+                app?: "partner_web" | "platform_admin" | "miniapp" | "pos_cashier" | "pos_waiter" | "pos_kds" | "pos_display" | "courier" | "partner_mobile" | null;
                 q?: string | null;
                 per_page?: number | null;
                 cursor?: string | null;
@@ -32680,6 +33122,7 @@ export interface operations {
                                     live_deliveries: number;
                                     open_shifts: number;
                                 } | null;
+                                warning?: string;
                             }[];
                             current_page: number;
                             last_page: number;
@@ -32730,6 +33173,7 @@ export interface operations {
                                 live_deliveries: number;
                                 open_shifts: number;
                             } | null;
+                            warning?: string;
                         };
                     };
                 };
@@ -32790,6 +33234,7 @@ export interface operations {
                                 live_deliveries: number;
                                 open_shifts: number;
                             } | null;
+                            warning?: string;
                         };
                     };
                 };
@@ -38642,6 +39087,147 @@ export interface operations {
             422: components["responses"]["ValidationException"];
         };
     };
+    "myOrderAlert.away": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["OrderAlertAwayRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            away_until: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description partner_app_off, staff_session_not_allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description last_listener */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "myOrderAlert.subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            subscriptions: {
+                                branch_id: number | null;
+                                mode: components["schemas"]["OrderAlertMode"] | null;
+                            }[];
+                            away_until: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description partner_app_off, staff_session_not_allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "myOrderAlert.updateSubscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderAlertSubscriptionsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            subscriptions: {
+                                branch_id: number | null;
+                                mode: components["schemas"]["OrderAlertMode"] | null;
+                            }[];
+                            away_until: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description partner_app_off, staff_session_not_allowed, role_not_supported */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description last_listener */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
     "permission.show": {
         parameters: {
             query?: never;
@@ -39263,6 +39849,8 @@ export interface operations {
             content: {
                 "application/json": {
                     courier_id: number;
+                    /** @enum {string|null} */
+                    expect_status?: "new" | "accepted" | "preparing" | "ready" | "courier_assigned" | "on_the_way" | "delivery" | "delivered" | "canceled" | "rejected" | "refunded" | null;
                 };
             };
         };
@@ -39289,6 +39877,15 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description stale: the order no longer has `expect_status`; in a store with the courier app also the refusals of a delivery */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -66151,6 +66748,74 @@ export interface operations {
             };
         };
     };
+    "posOrderAlert.ack": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional: a new UUID per action, the same one when retrying it; a repeat returns the first answer. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                order_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            order_uuid: string;
+                            state: components["schemas"]["OrderAlertState"];
+                            acked_at: string | null;
+                            acked_by: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            ack_via: components["schemas"]["OrderAlertAckVia"] | null;
+                            ack_reason: components["schemas"]["OrderAlertAckReason"] | null;
+                            version: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description partner_app_off, or neither orders.manage nor kitchen.manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description decision_required */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "posOrder.index": {
         parameters: {
             query?: {
@@ -77037,6 +77702,391 @@ export interface operations {
             };
         };
     };
+    "orderAlert.index": {
+        parameters: {
+            query?: {
+                /** @description One branch of the caller's; left out: all of them. */
+                branch_id?: number | null;
+            };
+            header?: {
+                /** @description Optional: the ETag of the last 200 answer. While nothing it depends on has changed the answer is 304 with no body: keep the last body and the time it was received. */
+                "If-None-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            alerts: {
+                                id: number;
+                                order_uuid: string;
+                                short_code: string;
+                                store_id: number;
+                                branch_id: number | null;
+                                kind: components["schemas"]["OrderAlertKind"];
+                                state: components["schemas"]["OrderAlertState"];
+                                started_at: string;
+                                phone_ring_at: string;
+                                ring_until: string;
+                                tier: number;
+                                ring: boolean;
+                                type: components["schemas"]["OrderType"];
+                                paid: boolean;
+                                version: number;
+                            }[];
+                            server_time: string;
+                        };
+                    };
+                };
+            };
+            /** @description Not Modified: nothing the body depends on changed since the ETag sent in If-None-Match. */
+            304: {
+                headers: {
+                    /** @description The same ETag: the last body is still current. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description partner_app_off, staff_session_not_allowed, role_not_supported, or no orders.manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "orderAlert.receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertReceiptsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            server_time: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description partner_app_off, staff_session_not_allowed, device_mismatch */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "orderAlert.test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            send_at: string;
+                            devices: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description partner_app_off, staff_session_not_allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description More than six tests in an hour */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "orderAlert.confirmTest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertDeviceRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            alert_ready_at: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description partner_app_off, staff_session_not_allowed, device_mismatch */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "orderAlert.ack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            id: number;
+                            order_uuid: string;
+                            state: components["schemas"]["OrderAlertState"];
+                            acked_at: string | null;
+                            acked_by: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            ack_via: components["schemas"]["OrderAlertAckVia"] | null;
+                            ack_reason: components["schemas"]["OrderAlertAckReason"] | null;
+                            version: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description partner_app_off, staff_session_not_allowed, or no orders.manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description decision_required */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "orderAlert.mute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertDeviceRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: Record<string, never>;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description partner_app_off, staff_session_not_allowed, device_mismatch */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "partnerApp.bootstrap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            user: {
+                                id: number;
+                                name: string;
+                                role: components["schemas"]["UserRole"];
+                                branch_id: number | null;
+                            };
+                            store: {
+                                id: number;
+                                name: string;
+                                timezone: string;
+                            };
+                            branches: {
+                                id: number;
+                                name: string;
+                                status: components["schemas"]["BranchStatus"];
+                                alert_ready: boolean;
+                            }[];
+                            linked_stores: {
+                                id: number;
+                                name: string;
+                            }[];
+                            permissions: string[];
+                            features: {
+                                courier_app: boolean;
+                            };
+                            alert: {
+                                ready: boolean;
+                                away_until: string | null;
+                            };
+                            app: {
+                                min_build: number | null;
+                                latest_build: number | null;
+                                update_url: string | null;
+                            };
+                            server_time: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description partner_app_off, staff_session_not_allowed, role_not_supported */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "staffOrder.tickets": {
         parameters: {
             query?: {
@@ -77181,7 +78231,7 @@ export interface operations {
                 from?: string;
                 /** @description Last day (Y-m-d, store time zone), inclusive. */
                 to?: string;
-                /** @description Start of the order number (short code), 1-20 letters or digits. */
+                /** @description Start of the order number (short code) as people read it, in any case, 1-20 characters: `ORD-AB12CD`, `ordab12`, `ab12` and `#ORD-AB12CD` all find ORD-AB12CD. */
                 q?: string;
                 /** @description Page size, 1-100 (larger values are capped). */
                 per_page?: number;
@@ -77421,6 +78471,11 @@ export interface operations {
                             }[];
                             refund_by: string | null;
                             refund_returned: boolean | null;
+                            accepted_by?: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            next_statuses?: string[];
                         };
                     };
                 };
@@ -77551,6 +78606,69 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+        };
+    };
+    "partnerOrder.cancelPreview": {
+        parameters: {
+            query: {
+                /** @description The status that would be asked for: `rejected` for a new order the store does not take, else `canceled`. */
+                status: "canceled" | "rejected";
+            };
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            status: components["schemas"]["OrderStatus"];
+                            allowed: boolean;
+                            reasons: {
+                                value: components["schemas"]["CancelReason"];
+                                label: string;
+                            }[];
+                            paid_amount: string;
+                            refund: components["schemas"]["RefundRoute"];
+                            refunds: {
+                                kind: components["schemas"]["RefundRoute"];
+                                amount: string;
+                            }[];
+                            text: string;
+                            hold_required: boolean;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description partner_app_off, staff_session_not_allowed, or no orders.cancel */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
         };
     };
     "staffOrder.bumpItem": {
@@ -77796,6 +78914,11 @@ export interface operations {
                     /** @enum {string|null} */
                     reason?: "customer_request" | "no_show" | "out_of_stock" | "store_closed" | "courier_unavailable" | "other" | null;
                     note?: string | null;
+                    /** @enum {string|null} */
+                    expect_status?: "new" | "accepted" | "preparing" | "ready" | "courier_assigned" | "on_the_way" | "delivery" | "delivered" | "canceled" | "rejected" | "refunded" | null;
+                    /** @enum {string|null} */
+                    refund?: "none" | "balance" | "provider_auto" | "manual" | "store_own" | null;
+                    paid_amount?: string | null;
                 };
             };
         };
@@ -77898,12 +79021,26 @@ export interface operations {
                             }[];
                             refund_by: string | null;
                             refund_returned: boolean | null;
+                            accepted_by?: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            next_statuses?: string[];
                         };
                     };
                 };
             };
             401: components["responses"]["AuthenticationException"];
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description stale: the order no longer has `expect_status`, or its money is not `refund` / `paid_amount` any more (`data.preview`: the new cancel preview); in a store with the courier app also the refusals of a delivery */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

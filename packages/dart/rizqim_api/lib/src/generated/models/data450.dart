@@ -4,26 +4,43 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'shift6.dart';
-import 'report.dart';
-import 'shifts5.dart';
+import 'fiscal39.dart';
 
 part 'data450.g.dart';
 
 @JsonSerializable()
 class Data450 {
   const Data450({
-    required this.shift,
-    required this.report,
-    required this.shifts,
+    required this.uuid,
+    required this.orderUuid,
+    required this.billUuid,
+    required this.paymentUuid,
+    required this.amount,
+    required this.method,
+    required this.reason,
+    required this.approvedBy,
+    required this.fiscal,
+    required this.createdAt,
   });
 
   factory Data450.fromJson(Map<String, Object?> json) =>
       _$Data450FromJson(json);
 
-  final Shift6? shift;
-  final Report? report;
-  final List<Shifts5> shifts;
+  final String uuid;
+  @JsonKey(name: 'order_uuid')
+  final String? orderUuid;
+  @JsonKey(name: 'bill_uuid')
+  final String? billUuid;
+  @JsonKey(name: 'payment_uuid')
+  final String? paymentUuid;
+  final String amount;
+  final String method;
+  final String reason;
+  @JsonKey(name: 'approved_by')
+  final int? approvedBy;
+  final Fiscal39 fiscal;
+  @JsonKey(name: 'created_at')
+  final String? createdAt;
 
   Map<String, Object?> toJson() => _$Data450ToJson(this);
 }

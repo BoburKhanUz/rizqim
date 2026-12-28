@@ -7,15 +7,11 @@ part of 'data384.dart';
 // **************************************************************************
 
 Data384 _$Data384FromJson(Map<String, dynamic> json) => Data384(
-  session: json['session'] == null
-      ? null
-      : Session4.fromJson(json['session'] as Map<String, dynamic>),
-  todayMinutes: (json['today_minutes'] as num).toInt(),
-  businessDate: json['business_date'] as String,
+  accepted: (json['accepted'] as num).toInt(),
+  dropped: (json['dropped'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data384ToJson(Data384 instance) => <String, dynamic>{
-  'session': instance.session,
-  'today_minutes': instance.todayMinutes,
-  'business_date': instance.businessDate,
+  'accepted': instance.accepted,
+  'dropped': instance.dropped,
 };

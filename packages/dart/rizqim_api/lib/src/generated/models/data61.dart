@@ -8,27 +8,11 @@ part 'data61.g.dart';
 
 @JsonSerializable()
 class Data61 {
-  const Data61({
-    required this.orderUuid,
-    required this.orderNumber,
-    required this.status,
-    required this.paymentUrl,
-    required this.paymentExpiresAt,
-  });
+  const Data61({required this.state});
 
   factory Data61.fromJson(Map<String, Object?> json) => _$Data61FromJson(json);
 
-  @JsonKey(name: 'order_uuid')
-  final String orderUuid;
-  @JsonKey(name: 'order_number')
-  final String? orderNumber;
-  final String status;
-  @JsonKey(name: 'payment_url')
-  final String? paymentUrl;
-
-  /// Audit au4 F2: until when an online order waits for its payment (ISO 8601; null otherwise)
-  @JsonKey(name: 'payment_expires_at')
-  final String? paymentExpiresAt;
+  final String state;
 
   Map<String, Object?> toJson() => _$Data61ToJson(this);
 }

@@ -33,6 +33,7 @@ class AttentionCollector
         'order_late_preparation' => "Tayyorlash kechikmoqda",
         'order_late_delivery' => "Yetkazish kechikmoqda",
         'order_no_courier' => "Kuryersiz buyurtmalar",
+        'order_paid_unseen' => "To'langan, hech kim ko'rmagan buyurtmalar",
         'alert' => "Tizim ogohlantirishlari",
     ];
 

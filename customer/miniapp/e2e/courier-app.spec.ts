@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { unreadable } from './catalogFlow'
 import { expect, test } from './fixtures'
 
 // Phase 7 (K1): what the courier app adds to the Mini App: the delivery's decisions on the staff order screen, the customer's
@@ -9,9 +10,10 @@ const JASUR = { id: 42, name: 'Jasur Tursunov' }
 
 async function look(page: Page, name: string): Promise<void> {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${name} is wider than the screen`).toBe(true)
-  if (!process.env.COURIER_SHOTS) return
-  for (const scheme of ['light', 'dark'] as const) {
+  for (const scheme of ['dark', 'light'] as const) {
     await page.emulateMedia({ colorScheme: scheme })
+    expect.soft(await unreadable(page), `${name}, ${scheme}`).toEqual([])
+    if (!process.env.COURIER_SHOTS) continue
     await page.screenshot({ path: `${process.env.COURIER_SHOTS}/miniapp-${name}-${scheme}.png`, fullPage: (await page.locator('[role=dialog], [role=alertdialog]').count()) === 0, animations: 'disabled' })
   }
 }

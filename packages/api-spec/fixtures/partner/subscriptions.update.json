@@ -1,0 +1,52 @@
+{
+  "name": "subscriptions.update",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/me/order-alert-subscriptions",
+    "query": null,
+    "headers": {},
+    "body": {
+      "subscriptions": [
+        {
+          "branch_id": null,
+          "mode": "escalation"
+        },
+        {
+          "branch_id": 12,
+          "mode": "ring"
+        },
+        {
+          "branch_id": 13,
+          "mode": "off"
+        },
+        {
+          "branch_id": 14,
+          "mode": null
+        }
+      ]
+    }
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "subscriptions": [
+        {
+          "branch_id": null,
+          "mode": "escalation"
+        },
+        {
+          "branch_id": 12,
+          "mode": "ring"
+        },
+        {
+          "branch_id": 13,
+          "mode": "off"
+        }
+      ],
+      "away_until": null
+    }
+  },
+  "note": "The whole list. A branch left out, or with `mode` null (14 here), goes back to the default and is not in the answer."
+}

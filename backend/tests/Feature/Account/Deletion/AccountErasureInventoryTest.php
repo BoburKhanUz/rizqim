@@ -19,7 +19,7 @@ use Tests\TestCase;
  * 1. every foreign key to users, whatever its name;
  * 2. every column named like a person or a contact (PERSON_COLUMN);
  * 3. every column of users itself;
- * 4. every text, varchar or JSON column of the tables a customer's own rows live in (CUSTOMER_TABLES): where a note,
+ * 4. every text, varchar, char or JSON column of the tables a customer's own rows live in (CUSTOMER_TABLES): where a note,
  *    a comment, a card's last digits or a snapshot of an address can sit. The many varchar columns that hold a code
  *    the system wrote (a status, a channel, a provider's name) are listed once in ErasureInventory::SYSTEM_CODES;
  * 5. (review, minor 11) every column that can point at a user without a foreign key or a telling name: the id of a
@@ -52,6 +52,8 @@ class AccountErasureInventoryTest extends TestCase
         'device_account_links', 'sign_in_notices',
         // Phase 7, K1: the deliveries of a customer's orders, and what was written about them
         'deliveries', 'delivery_events', 'delivery_declines', 'courier_ops', 'courier_sync_issues', 'telegram_order_messages',
+        // Phase 8, H0: the alarm of a customer's order, and the phones of the staff it rang on
+        'order_alerts', 'order_alert_deliveries', 'order_alert_subscriptions',
     ];
 
     private const FREE_TEXT_COLUMN = '(note|comment|reason|description|body|message|name|title|label|error|payload)';
@@ -76,7 +78,7 @@ class AccountErasureInventoryTest extends TestCase
                 WHEN EXISTS (SELECT 1 FROM fk WHERE fk.oid = cols.oid AND fk.attnum = cols.attnum) THEN 'a foreign key to users'
                 WHEN cols.col ~ ? THEN 'named like a person or a contact'
                 WHEN cols.t = 'users' THEN 'a column of users'
-                WHEN cols.t IN ({$tables}) AND (cols.ty IN ('text', 'json', 'jsonb') OR cols.ty LIKE 'character varying%' OR cols.col ~ ?) THEN 'text of a customer table'
+                WHEN cols.t IN ({$tables}) AND (cols.ty IN ('text', 'json', 'jsonb') OR cols.ty LIKE 'character%' OR cols.col ~ ?) THEN 'text of a customer table'
             END AS why
             FROM cols ORDER BY cols.t, cols.attnum", [self::PERSON_COLUMN, self::FREE_TEXT_COLUMN]);
 

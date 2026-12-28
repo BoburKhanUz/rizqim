@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { createRefreshThrottle, createSilenceWatch, onPageReturn, type RefreshPacing, type SilenceWatch } from '@rizqim/staff';
+import { createRefreshThrottle, createSilenceWatch, isAlertEvent, onPageReturn, rereadAlerts, type RefreshPacing, type SilenceWatch } from '@rizqim/staff';
 import { getOrderChannelNames, isStaffChannel, openOrderChannels, resolveRealtimeConfig } from '../lib/realtime';
 import { loadRealtimeStatus } from '../lib/realtimeStatus';
 import { revisions } from '../lib/revisions';
@@ -185,9 +185,11 @@ export function useRealtimeOrders(): void {
           else if (verdict === 'missed') rereadPaced();
           else refetch(false);
         },
-        // Fix round 2: an event the screens do not read for only feeds the token (a gap it shows is still a gap)
-        onOtherEvent: (channel, _name, rev) => {
+        // Fix round 2: an event the screens do not read for only feeds the token (a gap it shows is still a gap). Phase 8
+        // (H1-W): an alert that opened or closed (an owner's store channel) reads the alerts again, if a screen shows them
+        onOtherEvent: (channel, name, rev) => {
           touch(channel);
+          if (isAlertEvent(name)) void rereadAlerts(queryClient);
           if (revisions.onEvent(channel, rev) === 'missed') rereadPaced();
         },
         onHeartbeat: (channel, rev) => {

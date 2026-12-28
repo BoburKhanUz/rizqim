@@ -1,0 +1,20 @@
+{
+  "name": "subscriptions.show.default",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/me/order-alert-subscriptions",
+    "query": null,
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "subscriptions": [],
+      "away_until": null
+    }
+  },
+  "note": "Nothing changed: the default of the role everywhere."
+}

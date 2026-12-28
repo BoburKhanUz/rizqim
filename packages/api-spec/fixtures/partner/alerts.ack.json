@@ -1,0 +1,29 @@
+{
+  "name": "alerts.ack",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/staff/alerts/5013/ack",
+    "query": null,
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "id": 5013,
+      "order_uuid": "5f0c7a52-8d1b-4a53-9a55-1c2f6f1a0002",
+      "state": "acked",
+      "acked_at": "2027-01-15T08:02:10.000Z",
+      "acked_by": {
+        "id": 41,
+        "name": "Ali Valiyev"
+      },
+      "ack_via": "partner_app",
+      "ack_reason": "seen",
+      "version": 2
+    }
+  },
+  "note": "The caller saw the paid order; every phone goes quiet."
+}

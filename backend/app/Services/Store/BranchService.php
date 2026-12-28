@@ -221,6 +221,8 @@ class BranchService
 
         try {
             DB::transaction(function () use ($branch, $snapshot) {
+                // Phase 8: who gets the alarm of this branch's orders is a setting, not history: it goes with the branch
+                DB::table('order_alert_subscriptions')->where('branch_id', $branch->id)->delete();
                 $branch->delete();
 
                 // The row is gone: the log keeps the store and the branch's last state (branch_id would point nowhere)

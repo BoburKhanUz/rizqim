@@ -1,0 +1,19 @@
+{
+  "name": "app.bootstrap.403.role_not_supported",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/staff/app/bootstrap",
+    "query": null,
+    "headers": {},
+    "body": null
+  },
+  "status": 403,
+  "response": {
+    "success": false,
+    "message": "Bu ilova ega va menejer uchun.",
+    "data": {
+      "reason": "role_not_supported"
+    }
+  },
+  "note": "A cashier, waiter, cook, hostess or courier signed in: show \"this app is for the owner and the manager\" and sign out."
+}

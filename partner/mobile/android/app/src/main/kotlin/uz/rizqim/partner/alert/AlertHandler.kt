@@ -10,8 +10,8 @@ enum class PushPriority(val label: String) { HIGH("high"), NORMAL("normal"), UNK
  */
 interface AlertProbe {
     /**
-     * The app is on screen and its Dart side has said it rings by itself (docs/PHASE8_PLAN.md 4.2, Q3). Only then
-     * the notification stays quiet: a visible app with nobody ringing would be a missed order. Unreadable: `false`.
+     * The app is on screen and its Dart side has said that its alarm window is there (docs/PHASE8_PLAN.md 4.2, Q3).
+     * Only then the notification stays quiet and [InAppRing] sounds. Unreadable: `false`.
      */
     fun front(): Boolean
 
@@ -30,8 +30,14 @@ interface AlertProbe {
     /** `alarm` or `plain`: the audio path of the ring, V1 and V2 alike. Unreadable: `alarm`. */
     fun path(): String
 
-    /** A phone call is ringing or going on: V2 does not play over it. Unreadable: `false`. */
+    /** A phone call is ringing or going on: nothing sounds over it. Unreadable: `false`. */
     fun inCall(): Boolean
+
+    /** The volume of the alarm path, for the in-app ring's state. Unreadable: 1. */
+    fun volume(): Int
+
+    /** The screen is locked: written next to a test ring, never acted on. Unreadable: `false`. */
+    fun locked(): Boolean
 
     /** `libflutter.so` is loaded in this process; journalled, never acted on. Unreadable: `false`. */
     fun flutterLoaded(): Boolean
@@ -71,8 +77,9 @@ interface AlertEffects {
     fun postAlarm(tag: String, message: AlertMessage, path: String): Posted
 
     /**
-     * V2: the alert's own visible notification on a channel without sound (it vibrates); [startRingService] makes
-     * the sound. Every alert has one, however many ring at once. `true`: the system shows it.
+     * The alert's own visible notification on a channel without sound (it vibrates): V2, where [startRingService]
+     * makes the sound (every alert has one, however many ring at once), and any alert during a phone call. `true`:
+     * the system shows it.
      */
     fun postCarried(tag: String, message: AlertMessage): Boolean
 
@@ -99,7 +106,19 @@ interface AlertEffects {
 
     /** Takes the notification of [tag] away. */
     fun cancel(tag: String)
+
+    /** The alerts whose notification may be sounding now (posted by any process of the app). */
+    fun loud(): List<AlertMessage>
+
+    /** Takes every notification of an alert away, the ringing and the quiet ones. */
+    fun cancelAll()
+
+    /** A new ring, a test or a stop was handled: the open app hears of it. */
+    fun told(message: AlertMessage)
 }
+
+/** The journal's `source` of a ring made on the phone itself (the field test). */
+const val SOURCE_LOCAL = "local"
 
 /**
  * The phone's rules for an order alert push (docs/PHASE8_PLAN.md 4.2 "Q2", 4.3). Pure: no Android class, no Flutter
@@ -114,8 +133,11 @@ class AlertHandler(
     private val log: ReceiptLog,
     private val effects: AlertEffects,
     private val probe: AlertProbe,
+    sound: AppSound,
     private val now: () -> Stamp,
 ) {
+    private val app = InAppRing(sound)
+
     private var unwritableNoted = false
 
     /** The outcome written to the journal; `null` when the push was not an order alert at all. */
@@ -144,9 +166,16 @@ class AlertHandler(
                 line.event = "stop"
                 line.alertId = message.alertId
                 seen.stop(message.alertId)
+                quietInApp(message.alertId)
                 effects.stopRingService(message.alertId)
+                if (seen.isSignedOut()) {
+                    effects.cancel(message.alertId)
+                    return write(line, "signed_out")
+                }
                 line.shown = effects.postInfo(message.alertId, message)
-                return write(line, "replaced")
+                val outcome = write(line, "replaced")
+                tell(message)
+                return outcome
             }
             if (message is AlertMessage.Ring) {
                 line.event = "ring"
@@ -160,6 +189,9 @@ class AlertHandler(
                 line.seq = message.seq
                 line.sentAt = message.sentAt
             }
+            // Somebody signed out here and the server does not know it yet (no connection then): not their phone now.
+            // A ring made on the phone itself is the wish of whoever holds it
+            if (source != SOURCE_LOCAL && seen.isSignedOut()) return write(line, "signed_out")
             // The test has no alert of its own and the server numbers it by its own time: only the very same
             // message again is a repeat
             when (seen.check(line.alertId, line.seq, exact = message is AlertMessage.Test)) {
@@ -177,7 +209,9 @@ class AlertHandler(
                     ringing = null
                     // Only now: a notification that could not be posted has not used up its number
                     seen.record(line.alertId, line.seq)
-                    return write(line, outcome)
+                    write(line, outcome)
+                    tell(message)
+                    return outcome
                 }
             }
         } catch (_: Throwable) {
@@ -186,8 +220,9 @@ class AlertHandler(
             val message = ringing
             if (message != null) {
                 try {
-                    // The fallback service may have been asked for already: one sound, not two
+                    // The fallback service or the in-app ring may have been asked for already: one sound, not two
                     effects.stopRingService(line.alertId)
+                    quietInApp(line.alertId)
                 } catch (_: Throwable) {
                     // it was not
                 }
@@ -213,11 +248,14 @@ class AlertHandler(
     /**
      * "Ovozni o'chirish" on this phone (4.3): the alert is remembered as muted, so the repeats that are already on
      * their way stay silent, and its notification stays on screen without a sound. The app tells the server
-     * separately (`POST /staff/alerts/{id}/mute`). The test has nothing to remember: its ring just ends.
+     * separately (`POST /staff/alerts/{id}/mute`). The test has nothing to remember: its ring just ends, but only
+     * with the app on the screen: on the locked phone the test is there to be heard.
      */
     @Synchronized
     fun mute(alertId: String) {
+        quietInApp(alertId)
         if (alertId == AlertPayload.TEST_ID) {
+            if (!read(false) { probe.front() }) return
             effects.stopRingService(alertId)
             effects.cancel(alertId)
             return
@@ -237,14 +275,172 @@ class AlertHandler(
     }
 
     /**
-     * The app came to the screen: every V2 sound ends (the person is looking), and the test ring is over. No alert
-     * is stopped by this: an order that is still unanswered rings again with its next repeat, also after it was
-     * looked at.
+     * The app came to the screen: every V2 sound ends (the person is looking), and the test ring is over. With the
+     * alarm window there, the in-app ring takes over what the notifications were ringing for. No alert is stopped by
+     * this: an order that is still unanswered rings on.
      */
     @Synchronized
     fun appOpened() {
+        takeOver()
         effects.silenceAll()
         effects.cancel(AlertPayload.TEST_ID)
+    }
+
+    /** The Dart side's alarm window is there (while the app is on screen): from now on the app itself sounds. */
+    @Synchronized
+    fun windowReady() = takeOver()
+
+    /**
+     * One sound, and no gap: every notification that may be sounding goes quiet and the in-app ring sounds for its
+     * alert, until the server's list says otherwise.
+     */
+    private fun takeOver() {
+        if (!read(false) { probe.front() }) return
+        for (message in effects.loud()) {
+            val tag = message.tag()
+            if (tag == AlertPayload.TEST_ID || !app.push(tag, message)) continue
+            effects.quieten(tag)
+            // The Dart side asks the server about it: a notification may be older than the answer to its order
+            tell(message)
+        }
+        settle()
+    }
+
+    /**
+     * The app is not on the screen any more (another app, the lock screen, swiped away), or its engine is gone. What
+     * it sounded for rings on as a notification: the system plays that whatever becomes of this process, and the
+     * server's next repeat follows. Called when [AlertProbe.front] is `false` already.
+     */
+    @Synchronized
+    fun appLeft() {
+        if (read(false) { probe.front() }) return
+        val open = app.wanted
+        app.clear()
+        settle()
+        for (message in open) handOver(message)
+    }
+
+    /** The in-app player cannot play: the notifications ring instead, also with the app on the screen. */
+    @Synchronized
+    fun soundFailed() {
+        val open = app.wanted
+        app.fail()
+        settle()
+        for (message in open) handOver(message)
+    }
+
+    /** The server's list of open alerts, from the Dart side. Heard only while the app is in front. */
+    @Synchronized
+    fun list(ring: List<AlertMessage.Ring>, silent: List<String>): String {
+        if (!read(false) { probe.front() }) return app.state
+        val fresh = app.list(ring, silent)
+        if (app.failed) for (message in fresh) handOver(message) else for (message in ring) effects.quieten(message.alertId)
+        for (id in silent) {
+            effects.stopRingService(id)
+            effects.quieten(id)
+        }
+        settle()
+        return app.state
+    }
+
+    /**
+     * The alert is over by the server's word: answered here or elsewhere, cancelled, run out ([known]), or only not in
+     * its list any more. Its sound ends at once and its notification goes; a known end also silences the repeats that
+     * are still on their way.
+     */
+    @Synchronized
+    fun closed(alertId: String, known: Boolean) {
+        // A stop push was here first: its notice ("#A12: Ali qabul qildi") stays
+        val noticed = seen.isStopped(alertId)
+        if (known && alertId != AlertPayload.TEST_ID) seen.stop(alertId)
+        quietInApp(alertId)
+        effects.stopRingService(alertId)
+        if (!noticed) effects.cancel(alertId)
+    }
+
+    /**
+     * A second went by (only while the in-app ring wants to sound): Do Not Disturb, a call and the volume are looked at
+     * again, and so is a notification the system had not listed yet when the app took over.
+     */
+    @Synchronized
+    fun tick() {
+        app.tick()
+        if (!app.failed) takeOver()
+        settle()
+    }
+
+    /**
+     * Do Not Disturb or a call began or ended while an alarm may be sounding ([PhoneWatch]). What sounds goes quiet and
+     * stays on the screen; nothing is remembered, so the server's next repeat is judged by the state it finds.
+     */
+    @Synchronized
+    fun phoneChanged() {
+        if (!app.failed) takeOver()
+        settle()
+        val silent = (read(false) { probe.dnd() } && read(true) { probe.dndCheck() }) || read(false) { probe.inCall() }
+        if (!silent) return
+        for (message in effects.loud()) {
+            effects.stopRingService(message.tag())
+            effects.quieten(message.tag())
+        }
+    }
+
+    /** What the person hears from the open app now ([InAppRing]). */
+    @Synchronized
+    fun inAppState(): String = app.state
+
+    /**
+     * Somebody is signed in, or signed out by hand or by the server. Signed out, a push that still comes (the server
+     * could not be told) shows and rings nothing. Nobody ever said: it rings.
+     */
+    @Synchronized
+    fun signedIn(value: Boolean) {
+        seen.signedOut(!value)
+        if (!value) silenceEverything()
+    }
+
+    private fun quietInApp(tag: String) {
+        app.drop(tag)
+        settle()
+    }
+
+    private fun settle() {
+        app.settle(
+            dnd = read(false) { probe.dnd() } && read(true) { probe.dndCheck() },
+            inCall = read(false) { probe.inCall() },
+            volume = read(1) { probe.volume() },
+        )
+    }
+
+    private fun silenceEverything() {
+        app.clear()
+        settle()
+        effects.silenceAll()
+        effects.cancelAll()
+    }
+
+    /** From the in-app ring to a notification, by the rules of a push; not a delivery, so nothing is journalled. */
+    private fun handOver(message: AlertMessage) {
+        try {
+            val state = conditions()
+            val tag = message.tag()
+            when {
+                state.dnd && state.dndCheck -> effects.postQuiet(tag, message)
+                state.inCall -> effects.postCarried(tag, message)
+                // V2's service needs a push to start from the background: V1 rings until the next one
+                else -> effects.postAlarm(tag, message, state.path)
+            }
+        } catch (_: Throwable) {
+            // the server's next repeat rings
+        }
+    }
+
+    private fun tell(message: AlertMessage) {
+        try {
+            effects.told(message)
+        } catch (_: Throwable) {
+            // the open app reads the list by itself
+        }
     }
 
     /** The server the app talks to, at every start: the memory of another server's alerts is dropped. */
@@ -253,10 +449,11 @@ class AlertHandler(
         seen.enter(name)
     }
 
-    /** Sign-in and sign-out: nothing of the alerts seen before is kept. */
+    /** Sign-in and sign-out: nothing of the alerts seen before is kept, and nothing of them sounds or is shown. */
     @Synchronized
     fun forget() {
         seen.clear()
+        silenceEverything()
     }
 
     /** A new ring: which notification, and what the journal says about it. */
@@ -267,17 +464,16 @@ class AlertHandler(
                 line.shown = effects.postQuiet(line.alertId, message)
                 "silent_dnd"
             }
-            state.front -> {
-                line.shown = effects.postQuiet(line.alertId, message)
-                "silent_front"
+            state.front && inApp(line, message) -> "silent_front"
+            state.inCall -> {
+                // Never over a call: the notification and its vibration are all there is
+                line.shown = effects.postCarried(line.alertId, message)
+                "silent_call"
             }
             // A downgraded message cannot start a foreground service (restrictions-bg-start): V1 stays
             state.v2 && priority == PushPriority.HIGH -> {
                 line.shown = effects.postCarried(line.alertId, message)
-                if (state.inCall) {
-                    // Never over a call: the notification and its vibration are all there is
-                    "silent_call"
-                } else if (effects.startRingService(line.alertId, message, state.path)) {
+                if (effects.startRingService(line.alertId, message, state.path)) {
                     line.v2 = 1
                     // Whether it is heard is known when the player has started: the service notes `v2_playing`
                     "v2_pending"
@@ -288,6 +484,14 @@ class AlertHandler(
             }
             else -> alarm(line, message, state.path)
         }
+    }
+
+    /** The open app sounds for it and the notification is quiet; `false`: its player failed before. */
+    private fun inApp(line: Line, message: AlertMessage): Boolean {
+        if (!app.push(line.alertId, message)) return false
+        line.shown = effects.postQuiet(line.alertId, message)
+        settle()
+        return true
     }
 
     private fun alarm(line: Line, message: AlertMessage, path: String): String {
@@ -353,14 +557,29 @@ class AlertHandler(
                 source = line.source,
             ),
         )
+        // The locked-screen test of the health list: whether the screen really was locked
+        if (line.event == "test" && line.source == "fcm") {
+            note(stamp, if (read(false) { probe.locked() }) "test_locked" else "test_unlocked", line.alertId, line.seq)
+        }
         if (seen.takeWriteFailure() && !unwritableNoted) {
             // Once a process: the phone still answers from memory, but a killed process would ring a repeat again
             // (a failed write of a mute or of a sign-in waits in the store's flag for the next push's line)
             unwritableNoted = true
-            log.note(stamp, "seen_unwritable")
+            note(stamp, "seen_unwritable")
         }
         return outcome
     }
+
+    private fun note(stamp: Stamp, text: String, alertId: String = "", seq: Long = 0) {
+        log.note(stamp, text, alertId, seq)
+    }
+}
+
+/** The name of the alert's notification. */
+fun AlertMessage.tag(): String = when (this) {
+    is AlertMessage.Ring -> alertId
+    is AlertMessage.Stop -> alertId
+    is AlertMessage.Test -> AlertPayload.TEST_ID
 }
 
 /** The message with the app's own words: what is shown when the server's words could not be. */
@@ -394,6 +613,9 @@ object AlertLimits {
 
     /** "#A12: Ali qabul qildi" is read at a glance and then is only clutter. */
     const val STOP_NOTICE_MS = 2 * 60_000L
+
+    /** No alert is open for longer (4.2): a notice that was made quiet does not stay for an order long answered. */
+    const val QUIET_NOTICE_MS = 10 * 60_000L
 
     /** The wake lock of the V2 player lets go by itself a little after the longest ring, whatever happened. */
     const val WAKE_LOCK_MS = MAX_RING_MS + 5_000L

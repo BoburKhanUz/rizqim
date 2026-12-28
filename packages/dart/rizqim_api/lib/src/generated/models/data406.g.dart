@@ -7,33 +7,25 @@ part of 'data406.dart';
 // **************************************************************************
 
 Data406 _$Data406FromJson(Map<String, dynamic> json) => Data406(
-  v: (json['v'] as num).toInt(),
-  branchId: (json['branch_id'] as num).toInt(),
-  keyId: (json['key_id'] as num).toInt(),
-  role: LanRole.fromJson(json['role'] as String),
-  device: json['device'] as String,
-  deviceKey: json['device_key'] as String,
-  beaconKey: json['beacon_key'] as String,
-  hub: Hub5.fromJson(json['hub'] as Map<String, dynamic>),
-  hubSecret: json['hub_secret'] as String?,
-  devices: (json['devices'] as List<dynamic>?)
-      ?.map((e) => Devices4.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  grant: json['grant'] as String?,
-  clockWindowSeconds: (json['clock_window_seconds'] as num).toInt(),
+  branch: Branch20.fromJson(json['branch'] as Map<String, dynamic>),
+  store: json['store'] == null
+      ? null
+      : Store6.fromJson(json['store'] as Map<String, dynamic>),
+  device: Device14.fromJson(json['device'] as Map<String, dynamic>),
+  tillUuid: json['till_uuid'] as String?,
+  modules: Modules2.fromJson(json['modules'] as Map<String, dynamic>),
+  serverTime: json['server_time'] as String,
+  cart: json['cart'] == null
+      ? null
+      : Cart.fromJson(json['cart'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data406ToJson(Data406 instance) => <String, dynamic>{
-  'v': instance.v,
-  'branch_id': instance.branchId,
-  'key_id': instance.keyId,
-  'role': instance.role,
+  'branch': instance.branch,
+  'store': instance.store,
   'device': instance.device,
-  'device_key': instance.deviceKey,
-  'beacon_key': instance.beaconKey,
-  'hub': instance.hub,
-  'hub_secret': instance.hubSecret,
-  'devices': instance.devices,
-  'grant': instance.grant,
-  'clock_window_seconds': instance.clockWindowSeconds,
+  'till_uuid': instance.tillUuid,
+  'modules': instance.modules,
+  'server_time': instance.serverTime,
+  'cart': instance.cart,
 };

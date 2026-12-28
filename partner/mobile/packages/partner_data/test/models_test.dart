@@ -1,0 +1,214 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:partner_data/partner_data.dart';
+import 'package:partner_data/testing.dart';
+import 'package:test/test.dart';
+
+void main() {
+  final PartnerFixtures fixtures = PartnerFixtures();
+
+  /// Every string of a JSON value replaced by one no build knows, numbers and flags kept.
+  Object? strange(Object? v) => switch (v) {
+    final Map<String, Object?> m => <String, Object?>{
+      for (final MapEntry<String, Object?> e in m.entries)
+        e.key: strange(e.value),
+    },
+    final List<Object?> l => l.map(strange).toList(),
+    String() => 'from_the_future',
+    _ => v,
+  };
+
+  test('every answer of the contract is read by its model', () {
+    final Set<String> read = <String>{};
+    for (final String name in fixtures.names) {
+      final Map<String, Object?> file = fixtures.fixture(name);
+      final void Function(Map<String, Object?> data)? check = switch (name) {
+        _ when fixtures.names.isEmpty => null,
+        _ when !file.containsKey('response') => null,
+        _ when fixtures.status(name) >= 400 => (_) {},
+        'app.bootstrap' || 'app.bootstrap.not_ready' => (d) {
+          final Bootstrap b = Bootstrap.fromJson(d);
+          expect(b.userId, isPositive);
+          expect(b.storeId, isPositive);
+          expect(b.role, isNot(PartnerRole.unknown));
+          expect(b.branches, isNotEmpty);
+          expect(b.can(PartnerPermission.ordersManage), isTrue);
+          expect(b.serverTime, isNotNull);
+        },
+        'alerts.list' || 'alerts.list.empty' => (d) {
+          final List<Object?> rows = d['alerts']! as List<Object?>;
+          for (final Object? r in rows) {
+            final OpenAlert a = OpenAlert.tryParse(r)!;
+            expect(a.kindOf, isNot(AlertKind.unknown));
+            expect(a.stateOf, AlertState.ringing);
+            expect(a.version, isPositive);
+            expect(a.startedAt, isNotNull);
+            expect(a.phoneRingAt, isNotNull);
+            expect(a.ringUntil, isNotNull);
+          }
+        },
+        _
+            when name.startsWith('alerts.ack') ||
+                name.startsWith('pos_alerts.ack') =>
+          (d) {
+            final AlertAck a = AlertAck.fromJson(d);
+            expect(a.alertId, isPositive);
+            expect(a.state, isNot(AlertState.unknown));
+            expect(a.version, isPositive);
+            expect(a.by == null, d['acked_by'] == null);
+          },
+        'alerts.test' || 'alerts.test.no_device' => (d) {
+          expect(d['send_at'], isNotNull);
+          expect(d['devices'], isA<int>());
+        },
+        _ when name.startsWith('orders.cancel_preview') => (d) {
+          final CancelPreview p = CancelPreview.fromJson(
+            d,
+            orderUuid: 'x',
+            rejecting: false,
+          );
+          expect(p.allowed, d['allowed']);
+          expect(p.refund, isNot(RefundRoute.unknown));
+          expect(p.holdRequired, d['hold_required']);
+          expect(p.reasons.length, (d['reasons']! as List<Object?>).length);
+          expect(p.refunds.length, (d['refunds']! as List<Object?>).length);
+          expect(p.text, isNotEmpty);
+        },
+        _ when name.startsWith('subscriptions.') => (d) {
+          final AlertPreferences p = AlertPreferences.fromJson(d);
+          expect(
+            p.subscriptions.length,
+            (d['subscriptions']! as List<Object?>).length,
+          );
+        },
+        'away.set' || 'away.set.minutes' || 'away.clear' => (d) {
+          expect(d, contains('away_until'));
+        },
+        'alerts.mute' ||
+        'alerts.receipts' ||
+        'alerts.receipts.empty' ||
+        'alerts.test_confirm' => (_) {},
+        _ => null,
+      };
+      if (check == null) {
+        expect(
+          file.containsKey('response'),
+          isFalse,
+          reason: 'a new fixture without a model: $name',
+        );
+        continue;
+      }
+      check(fixtures.data(name));
+      read.add(name);
+    }
+    expect(read.length, greaterThan(30));
+  });
+
+  test('every refusal of the contract has a reason the app knows', () {
+    for (final String name in fixtures.names) {
+      if (!fixtures.fixture(name).containsKey('response')) continue;
+      if (fixtures.status(name) < 400) continue;
+      final Object? raw = fixtures.data(name)['reason'];
+      if (raw == null || raw == 'too_many_requests') continue;
+      if (fixtures.status(name) == 401) continue;
+      expect(
+        PartnerRefusal.parse(raw),
+        isNot(PartnerRefusal.unknown),
+        reason: '$name: $raw',
+      );
+    }
+  });
+
+  test('values of a newer server crash nothing', () {
+    final Bootstrap b = Bootstrap.fromJson(
+      strange(fixtures.data('app.bootstrap'))! as Map<String, Object?>,
+    );
+    expect(b.role, PartnerRole.unknown);
+    expect(b.roleCode, 'from_the_future');
+    expect(b.serverTime, isNull);
+    expect(b.can(PartnerPermission.ordersManage), isFalse);
+
+    final OpenAlert a = OpenAlert.tryParse(
+      strange((fixtures.data('alerts.list')['alerts']! as List<Object?>).first),
+    )!;
+    expect(a.kindOf, AlertKind.unknown);
+    expect(a.stateOf, AlertState.unknown);
+    expect(a.phoneRingAt, isNull);
+
+    expect(a.ring, isTrue, reason: 'an odd value never makes it silent');
+
+    final CancelPreview p = CancelPreview.fromJson(
+      strange(fixtures.data('orders.cancel_preview'))! as Map<String, Object?>,
+      orderUuid: 'x',
+      rejecting: false,
+    );
+    expect(p.refund, RefundRoute.unknown);
+    expect(
+      AlertAck.fromJson(const <String, Object?>{}).state,
+      AlertState.unknown,
+    );
+  });
+
+  test('an order with a status, type and payment no build knows is shown, '
+      'without buttons', () async {
+    final FakePartnerServer server = FakePartnerServer();
+    final PartnerData data = server.data();
+    addTearDown(data.dispose);
+    final FakeOrder order = server.addOrder();
+    await server.signIn(data);
+    final PartnerOrder known = data.orders.find(order.uuid)!;
+    expect(known.status, OrderStatus.newOrder);
+
+    final PartnerOrder o = PartnerOrder.tryParse(<String, Object?>{
+      'uuid': 'u',
+      'status': 'teleporting',
+      'status_label': 'Uchmoqda',
+      'type': 'drone',
+      'payment_method': 'shells',
+      'items': <Object?>[
+        <String, Object?>{'id': 1, 'modifiers': null, 'quantity': 2},
+        'nonsense',
+      ],
+      'customer': 'nobody',
+      'courier': <String, Object?>{},
+      'created_at': 'yesterday',
+    })!;
+    expect(o.status, isNull);
+    expect(o.statusLabel, 'Uchmoqda');
+    expect(o.isFinished, isFalse);
+    expect(o.nextSteps, isEmpty);
+    expect(o.canAssignCourier, isFalse);
+    expect(o.lines, hasLength(1));
+    expect(o.customer, isNull);
+    expect(o.createdAt, isNull);
+    expect(PartnerOrder.tryParse(<String, Object?>{'id': 1}), isNull);
+  });
+
+  test('pushes: a ring is read, a stop, a test and rubbish are not', () {
+    final RingPush ring = RingPush.tryParse(
+      fixtures.fixture('push.ring')['data']! as Map<Object?, Object?>,
+    )!;
+    expect(ring.alertId, isPositive);
+    expect(ring.storeId, isPositive);
+    expect(ring.kind, isNot(AlertKind.unknown));
+    for (final String name in <String>['push.stop', 'push.test']) {
+      expect(
+        RingPush.tryParse(
+          fixtures.fixture(name)['data']! as Map<Object?, Object?>,
+        ),
+        isNull,
+      );
+    }
+    expect(RingPush.tryParse(const <Object?, Object?>{}), isNull);
+  });
+
+  test('the fixtures hold no key and no real customer', () {
+    for (final String name in fixtures.names) {
+      final String text = File('${fixtures.directory}/$name.json')
+          .readAsStringSync();
+      expect(jsonDecode(text), isA<Map<String, Object?>>());
+      expect(text, isNot(contains('"customer"')), reason: name);
+    }
+  });
+}

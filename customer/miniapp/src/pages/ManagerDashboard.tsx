@@ -39,6 +39,7 @@ import { formatMoney, formatOrderCode, formatTime } from '../lib/format';
 import { getPollInterval, POLL_INTERVAL_MS, pollingQueryOptions } from '../lib/polling';
 import { toOrderRef } from '../lib/staffOrders';
 import { useNow } from '../hooks/useNow';
+import { useSeenOrders } from '../hooks/useSeenOrders';
 import { useStaffText } from '../hooks/useStaffText';
 import { useNewOrderChime } from '../hooks/useNewOrderChime';
 import { StaffCancelDialog } from '../components/CancelDialogs';
@@ -138,9 +139,12 @@ export default function ManagerDashboard() {
     isLoading,
     error,
     refetch: refetchActive,
+    dataUpdatedAt,
     isRefetching: isRefetchingActive,
   } = useStaffOrders(activeQuery, { ...pollingQueryOptions(getPollInterval(pollMs, realtimeConnected)), staleTime: pollMs });
   const orders = activeData?.orders ?? NO_ORDERS;
+
+  const seenOrders = useSeenOrders(orders, dataUpdatedAt, branchId);
 
   // An order that leaves the open list has finished: the archive is refetched so it shows up there
   const seen = useRef<StaffOrder[] | null>(null);
@@ -283,7 +287,6 @@ export default function ManagerDashboard() {
                 key={key}
                 type="button"
                 aria-pressed={selected}
-                aria-label={`${filterLabel(key)}: ${countOf(key)}`}
                 onClick={() => {
                   selectionChanged();
                   setFilter(selected ? null : key);
@@ -294,10 +297,10 @@ export default function ManagerDashboard() {
                   selected ? 'border-brand bg-brand-soft' : 'border-line bg-surface',
                 )}
               >
-                <span aria-hidden="true" className={cx('text-headline font-bold', FILTER_COUNT_TONE[key])}>
+                <span className={cx('text-headline font-bold', FILTER_COUNT_TONE[key])}>
                   {countOf(key)}
                 </span>
-                <span aria-hidden="true" className="max-w-full truncate text-caption font-medium text-fg-muted">
+                <span className="max-w-full truncate text-caption font-medium text-fg-muted">
                   {filterLabel(key)}
                 </span>
               </button>
@@ -337,6 +340,8 @@ export default function ManagerDashboard() {
                 onAction={onAction}
                 onCancel={openCancelDialog}
                 busy={busyUuid === order.uuid}
+                seen={seenOrders.of(order)}
+                onSee={({ alert }) => void seenOrders.see(alert)}
               />
             ))
           )

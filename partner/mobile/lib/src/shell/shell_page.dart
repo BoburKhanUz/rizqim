@@ -1,0 +1,146 @@
+import 'package:flutter/material.dart';
+import 'package:partner_data/partner_data.dart';
+import 'package:rizqim_ui/rizqim_ui.dart';
+
+import '../features/settings/routes.dart';
+import '../l10n/l10n.dart';
+import '../registry.dart';
+import '../services.dart';
+import 'branch_picker.dart';
+import 'route_gate.dart';
+import 'session_builder.dart';
+import 'shell_notices.dart';
+import 'tabs.dart';
+import 'update_page.dart';
+
+/// The frame of the signed-in person: the title bar with the store and the way to the settings, the choice of the
+/// branch, the notices, the section on screen, and with two sections or more the bottom bar. The sections are the
+/// features' own pages ([shellTabs]).
+class ShellPage extends StatelessWidget {
+  const ShellPage({super.key, this.tabs = shellTabs});
+
+  final List<ShellTab> tabs;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppL10n tr = context.tr;
+    final PartnerServices services = PartnerScope.of(context);
+    return SessionBuilder(
+      builder: (BuildContext context, SessionRepository session) {
+        final Bootstrap? store = session.bootstrap;
+        return ValueListenableBuilder<String>(
+          valueListenable: services.tab,
+          builder: (BuildContext context, String route, Widget? _) {
+            final int at = tabs
+                .indexWhere((ShellTab t) => t.route == route)
+                .clamp(0, tabs.length - 1);
+            return Scaffold(
+              appBar: AppBar(
+                title: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(tr.t(tabs[at].titleKey)),
+                    if (store != null)
+                      Text(
+                        store.storeName,
+                        key: const Key('shell-store'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: RzType.caption.copyWith(
+                          color: context.rz.fgMuted,
+                        ),
+                      ),
+                  ],
+                ),
+                actions: <Widget>[
+                  IconButton(
+                    key: const Key('shell-settings'),
+                    tooltip: tr.t('settings.title'),
+                    icon: const Icon(Icons.settings_outlined),
+                    onPressed: () =>
+                        Navigator.of(context).pushNamed<Object?>(settingsRoute),
+                  ),
+                ],
+              ),
+              body: Column(
+                children: <Widget>[
+                  // Few and short, but at a large text size they must never push the section off the screen
+                  Flexible(
+                    flex: 0,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: MediaQuery.sizeOf(context).height * 0.4,
+                      ),
+                      child: const SingleChildScrollView(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[BranchPicker(), ShellNotices()],
+                        ),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: IndexedStack(
+                      index: at,
+                      sizing: StackFit.expand,
+                      children: <Widget>[
+                        for (final ShellTab tab in tabs)
+                          KeyedSubtree(
+                            key: Key('tab-${tab.route}'),
+                            child: _section(context, services, session, tab),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              bottomNavigationBar: tabs.length < 2
+                  ? null
+                  : NavigationBar(
+                      indicatorColor: context.rz.brandSoft,
+                      selectedIndex: at,
+                      onDestinationSelected: (int i) =>
+                          services.tab.value = tabs[i].route,
+                      destinations: <Widget>[
+                        for (final ShellTab tab in tabs)
+                          NavigationDestination(
+                            key: Key('nav-${tab.route}'),
+                            icon: Icon(tab.icon),
+                            label: tr.t(tab.titleKey),
+                          ),
+                      ],
+                    ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  static Widget _section(
+    BuildContext context,
+    PartnerServices services,
+    SessionRepository session,
+    ShellTab tab,
+  ) {
+    if (session.update == UpdateNeed.required &&
+        !keptWhenOutdated.contains(featureOf(tab.route))) {
+      final String? url = session.bootstrap?.app.updateUrl;
+      return EmptyState(
+        icon: Icons.system_update,
+        title: context.tr.t('common.update.title'),
+        message: context.tr.t('common.update.closed'),
+        actionLabel: context.tr.t('common.update.open'),
+        onAction: () => openUpdate(context, url),
+      );
+    }
+    final Widget? page = findRoute(tab.route)?.builder(context, services, null);
+    return page ??
+        EmptyState(
+          icon: tab.icon,
+          title: context.tr.t(tab.titleKey),
+          message: context.tr.t('common.tab.soon'),
+        );
+  }
+}

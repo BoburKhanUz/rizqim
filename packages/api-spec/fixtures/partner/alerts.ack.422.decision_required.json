@@ -1,0 +1,19 @@
+{
+  "name": "alerts.ack.422.decision_required",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/staff/alerts/5012/ack",
+    "query": null,
+    "headers": {},
+    "body": null
+  },
+  "status": 422,
+  "response": {
+    "success": false,
+    "message": "Buyurtma qaror kutmoqda: uni qabul qiling yoki rad eting.",
+    "data": {
+      "reason": "decision_required"
+    }
+  },
+  "note": "kind `accept` that nobody decided yet, ringing or expired. No `errors`: there is no body to validate."
+}

@@ -7,31 +7,25 @@ part of 'data255.dart';
 // **************************************************************************
 
 Data255 _$Data255FromJson(Map<String, dynamic> json) => Data255(
-  period: Period6.fromJson(json['period'] as Map<String, dynamic>),
+  period: Period4.fromJson(json['period'] as Map<String, dynamic>),
   branchId: (json['branch_id'] as num?)?.toInt(),
-  collecting: json['collecting'] as bool,
-  computedAt: json['computed_at'] as String?,
-  summary: Summary6.fromJson(json['summary'] as Map<String, dynamic>),
-  anonymous: Anonymous.fromJson(json['anonymous'] as Map<String, dynamic>),
-  months: (json['months'] as List<dynamic>)
-      .map((e) => Months.fromJson(e as Map<String, dynamic>))
+  compare: json['compare'] as String?,
+  previousPeriod: json['previous_period'] == null
+      ? null
+      : PreviousPeriod.fromJson(
+          json['previous_period'] as Map<String, dynamic>,
+        ),
+  branches: (json['branches'] as List<dynamic>)
+      .map((e) => Branches4.fromJson(e as Map<String, dynamic>))
       .toList(),
-  histogram: (json['histogram'] as List<dynamic>)
-      .map((e) => Histogram.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  top: (json['top'] as List<dynamic>?)
-      ?.map((e) => Top.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  totals: Totals5.fromJson(json['totals'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data255ToJson(Data255 instance) => <String, dynamic>{
   'period': instance.period,
   'branch_id': instance.branchId,
-  'collecting': instance.collecting,
-  'computed_at': instance.computedAt,
-  'summary': instance.summary,
-  'anonymous': instance.anonymous,
-  'months': instance.months,
-  'histogram': instance.histogram,
-  'top': instance.top,
+  'compare': instance.compare,
+  'previous_period': instance.previousPeriod,
+  'branches': instance.branches,
+  'totals': instance.totals,
 };

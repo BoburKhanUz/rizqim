@@ -31,28 +31,26 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
-        // the Dart side that promised to ring is gone
+        // The Dart side with the alarm window is gone: what the app sounded for rings on as a notification
         AppFront.inAppRinger = false
+        alertChannel?.detach()
         alertChannel = null
+        AlertRuntime.later(applicationContext) { appLeft() }
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
     override fun onStart() {
         super.onStart()
         AppFront.visible = true
-        // The person is looking at the app: the fallback service's sound ends and a test ring is over. No alert is
-        // stopped by this; an unanswered order rings again with its next repeat (AlertHandler.appOpened).
-        AlertRuntime.io.execute {
-            try {
-                AlertRuntime.handler(applicationContext).appOpened()
-            } catch (_: RuntimeException) {
-                // the sound ends by its own limit
-            }
-        }
+        // The person is looking at the app: the fallback service's sound ends, a test ring is over, and the app
+        // itself sounds for what was ringing. No alert is stopped by this (AlertHandler.appOpened).
+        AlertRuntime.later(applicationContext) { appOpened() }
     }
 
     override fun onStop() {
         AppFront.visible = false
+        // Another app, the lock screen, swiped away: what the app sounded for rings on as a notification
+        AlertRuntime.later(applicationContext) { appLeft() }
         super.onStop()
     }
 

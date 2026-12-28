@@ -4,15 +4,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'feature.dart';
+import 'features/alert/alarm_controller.dart';
+import 'features/alert/alarm_host.dart';
 import 'l10n/l10n.dart';
 import 'registry.dart';
 import 'services.dart';
 import 'shell/home_page.dart';
+import 'shell/route_gate.dart';
+import 'shell/shell_gate.dart';
 import 'theme.dart';
 
-/// The partner app. Wave H0-A: the frame (theme, three languages, the feature registry's routes) and a home page
-/// that leads to the field test. The sign-in gate, the shell and the update gate are wave H1-A2
-/// (`lib/src/shell`).
+/// The partner app: the theme, three languages, the feature registry's routes, and what is under them all: the gate of
+/// the session ([ShellGate]), or in a build without a server the home page that leads to the field test.
 class PartnerApp extends StatefulWidget {
   const PartnerApp({
     super.key,
@@ -34,7 +37,11 @@ class PartnerApp extends StatefulWidget {
 }
 
 class _PartnerAppState extends State<PartnerApp> {
-  late final AppLifecycleListener _lifecycle;
+  final GlobalKey<NavigatorState> _navigator = GlobalKey<NavigatorState>();
+  AppLifecycleListener? _lifecycle;
+
+  /// The alarm over the whole app; `null` in a build without a server.
+  AlarmController? _alarm;
 
   PartnerServices get services => widget.services;
 
@@ -42,8 +49,17 @@ class _PartnerAppState extends State<PartnerApp> {
   void initState() {
     super.initState();
     // Every start: the phone is told which server its memory of alerts belongs to (another server's alert ids
-    // mean nothing here), and the push token is uploaded, changed or not
+    // mean nothing here)
     unawaited(services.alerts.setServer(services.serverName));
+    // With a session the push token follows it (SessionLink), and the alarm is there before the first frame
+    if (services.hasData) {
+      _alarm = AlarmController(
+        services,
+        navigator: _navigator,
+        texts: mergedTexts(widget.features),
+      )..start();
+      return;
+    }
     unawaited(services.tokens.start());
     // Back on screen: a token that Firebase replaced in the meantime is uploaded
     _lifecycle = AppLifecycleListener(
@@ -53,7 +69,8 @@ class _PartnerAppState extends State<PartnerApp> {
 
   @override
   void dispose() {
-    _lifecycle.dispose();
+    _lifecycle?.dispose();
+    _alarm?.dispose();
     super.dispose();
   }
 
@@ -66,6 +83,7 @@ class _PartnerAppState extends State<PartnerApp> {
       builder: (BuildContext context, Widget? _) {
         final AppL10n l10n = AppL10n(services.language.language, texts);
         return MaterialApp(
+          navigatorKey: _navigator,
           onGenerateTitle: (BuildContext _) => l10n.t('common.appName'),
           debugShowCheckedModeBanner: false,
           theme: partnerLightTheme(),
@@ -79,23 +97,37 @@ class _PartnerAppState extends State<PartnerApp> {
           // Material's own texts (copy/paste menu, tooltips, pickers); the app's texts come from [L10nScope]
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
           // Above the navigator: dialogs and pushed routes see the services and the texts too
-          builder: (BuildContext context, Widget? child) => PartnerScope(
-            services: services,
-            child: L10nScope(
-              l10n: l10n,
-              child: child ?? const SizedBox.shrink(),
-            ),
-          ),
+          builder: (BuildContext context, Widget? child) {
+            final Widget pages = child ?? const SizedBox.shrink();
+            final AlarmController? alarm = _alarm;
+            return PartnerScope(
+              services: services,
+              child: L10nScope(
+                l10n: l10n,
+                child: alarm == null
+                    ? pages
+                    : AlarmHost(controller: alarm, child: pages),
+              ),
+            );
+          },
           onGenerateRoute: (RouteSettings settings) {
             final PartnerRoute? route = findRoute(settings.name, features);
             if (route == null) return null;
             return MaterialPageRoute<Object?>(
               settings: settings,
-              builder: (BuildContext context) =>
-                  route.builder(context, services, settings.arguments),
+              builder: (BuildContext context) {
+                final Widget page = route.builder(
+                  context,
+                  services,
+                  settings.arguments,
+                );
+                return services.hasData
+                    ? RouteGate(route: route.name, child: page)
+                    : page;
+              },
             );
           },
-          home: const HomePage(),
+          home: services.hasData ? const ShellGate() : const HomePage(),
         );
       },
     );

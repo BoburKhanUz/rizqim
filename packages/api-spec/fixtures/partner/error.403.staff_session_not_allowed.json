@@ -1,0 +1,19 @@
+{
+  "name": "error.403.staff_session_not_allowed",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/staff/alerts",
+    "query": null,
+    "headers": {},
+    "body": null
+  },
+  "status": 403,
+  "response": {
+    "success": false,
+    "message": "Bu amal terminaldagi xodim sessiyasida mavjud emas. Ilova yoki panel orqali kiring.",
+    "data": {
+      "reason": "staff_session_not_allowed"
+    }
+  },
+  "note": "A staff PIN session on a terminal: every route but POST /pos/order-alerts/{order_uuid}/ack."
+}

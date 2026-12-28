@@ -4,84 +4,74 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'staff28.dart';
-import 'device25.dart';
-import 'origin_device2.dart';
-import 'order14.dart';
-import 'unallocated_payments2.dart';
-import 'resolved_by4.dart';
+import 'device21.dart';
+import 'opened_by7.dart';
+import 'closed_by10.dart';
+import 'summary18.dart';
+import 'bank_terminal2.dart';
 
 part 'data458.g.dart';
 
 @JsonSerializable()
 class Data458 {
   const Data458({
-    required this.opId,
-    required this.seq,
-    required this.type,
-    required this.typeLabel,
+    required this.uuid,
     required this.status,
-    required this.reason,
-    required this.message,
-    required this.sigStatus,
-    required this.staffContinued,
-    required this.staff,
+    required this.branchId,
     required this.device,
-    required this.originDevice,
-    required this.occurredAt,
-    required this.receivedAt,
-    required this.appliedAt,
-    required this.clockSkewSeconds,
-    required this.order,
-    required this.payload,
-    required this.refs,
-    required this.unallocatedPayments,
-    required this.resolvedAt,
-    required this.resolvedBy,
-    required this.resolution,
-    required this.resolutionNote,
+    required this.businessDate,
+    required this.openedAt,
+    required this.openedBy,
+    required this.openingCash,
+    required this.closedAt,
+    required this.closedBy,
+    required this.expectedCash,
+    required this.countedCash,
+    required this.countedBreakdown,
+    required this.difference,
+    required this.zNumber,
+    required this.forceClosed,
+    required this.closeNote,
+    required this.summary,
+    required this.bankTerminal,
   });
 
   factory Data458.fromJson(Map<String, Object?> json) =>
       _$Data458FromJson(json);
 
-  @JsonKey(name: 'op_id')
-  final String opId;
-  final int seq;
-  final String type;
-  @JsonKey(name: 'type_label')
-  final String typeLabel;
+  final String uuid;
   final String status;
-  final String? reason;
-  final String? message;
-  @JsonKey(name: 'sig_status')
-  final String? sigStatus;
-  @JsonKey(name: 'staff_continued')
-  final bool staffContinued;
-  final Staff28? staff;
-  final Device25? device;
-  @JsonKey(name: 'origin_device')
-  final OriginDevice2? originDevice;
-  @JsonKey(name: 'occurred_at')
-  final String? occurredAt;
-  @JsonKey(name: 'received_at')
-  final String? receivedAt;
-  @JsonKey(name: 'applied_at')
-  final String? appliedAt;
-  @JsonKey(name: 'clock_skew_seconds')
-  final int? clockSkewSeconds;
-  final Order14? order;
-  final Map<String, dynamic> payload;
-  final Map<String, dynamic> refs;
-  @JsonKey(name: 'unallocated_payments')
-  final List<UnallocatedPayments2> unallocatedPayments;
-  @JsonKey(name: 'resolved_at')
-  final String? resolvedAt;
-  @JsonKey(name: 'resolved_by')
-  final ResolvedBy4? resolvedBy;
-  final String? resolution;
-  @JsonKey(name: 'resolution_note')
-  final String? resolutionNote;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  final Device21? device;
+  @JsonKey(name: 'business_date')
+  final String businessDate;
+  @JsonKey(name: 'opened_at')
+  final String openedAt;
+  @JsonKey(name: 'opened_by')
+  final OpenedBy7? openedBy;
+  @JsonKey(name: 'opening_cash')
+  final String openingCash;
+  @JsonKey(name: 'closed_at')
+  final String? closedAt;
+  @JsonKey(name: 'closed_by')
+  final ClosedBy10? closedBy;
+  @JsonKey(name: 'expected_cash')
+  final String? expectedCash;
+  @JsonKey(name: 'counted_cash')
+  final String? countedCash;
+  @JsonKey(name: 'counted_breakdown')
+  final Map<String, int>? countedBreakdown;
+  final String? difference;
+  @JsonKey(name: 'z_number')
+  final int? zNumber;
+  @JsonKey(name: 'force_closed')
+  final bool forceClosed;
+  @JsonKey(name: 'close_note')
+  final String? closeNote;
+  final Summary18? summary;
+  @JsonKey(name: 'bank_terminal')
+  final BankTerminal2? bankTerminal;
 
   Map<String, Object?> toJson() => _$Data458ToJson(this);
 }

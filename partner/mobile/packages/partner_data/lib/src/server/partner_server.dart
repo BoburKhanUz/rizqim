@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:rizqim_api/rizqim_api.dart';
 
 import '../alerts/alert_models.dart';
@@ -37,12 +38,27 @@ abstract final class PartnerReason {
   /// `POST /staff/alerts/{id}/ack` on an alert of kind `accept`: the order needs a decision, not a glance.
   static const String decisionRequired = 'decision_required';
 
-  /// `PUT /me/order-alert-away`: nobody else would be listening for this branch.
+  /// `PUT /me/order-alert-away` and `PUT /me/order-alert-subscriptions`: nobody else would hear the alarms of a
+  /// branch ([branchesOf] names them). Nothing was changed.
   static const String lastListener = 'last_listener';
+
+  /// The names of the branches of a [lastListener] refusal (`data.branches`), to show with its message; empty when
+  /// the answer named none.
+  static List<String> branchesOf(ApiException refusal) {
+    final Object? cause = refusal.cause;
+    final Object? body = cause is DioException ? cause.response?.data : null;
+    final Object? data = body is Map ? body['data'] : null;
+    final Object? rows = data is Map ? data['branches'] : null;
+    return <String>[
+      if (rows is List)
+        for (final Object? row in rows)
+          if (row is Map && row['name'] is String) row['name']! as String,
+    ];
+  }
 }
 
 /// Everything the partner app asks of the server in wave H0, behind one interface (docs/PHASE8_PLAN.md 6.2): the
-/// real calls ([HttpPartnerServer]) and the stand-in used until rows H0-S0 and H0-S1 exist ([FakePartnerServer])
+/// real calls ([HttpPartnerServer]) and the stand-in used until rows H0-S0 and H0-S1 exist ([DemoPartnerServer])
 /// are interchangeable, and no screen knows which one it has. Every failure is an [ApiException] (`reason` holds
 /// `data.reason`).
 abstract interface class PartnerServer {
@@ -85,8 +101,9 @@ abstract interface class PartnerServer {
   /// `POST /staff/alerts/{id}/mute`: the server stops repeating this alert to this install.
   Future<void> mute(int alertId);
 
-  /// `POST /staff/alerts/test`: the server sends `event = test` to the person's installs 15 s later.
-  Future<void> requestTest();
+  /// `POST /staff/alerts/test`: the server sends `event = test` to the person's installs 15 s later. Answers how
+  /// many (`devices`): 0 means that nothing will ring, no install has a push token; `null` when it did not say.
+  Future<int?> requestTest();
 
   /// `POST /staff/alerts/test/confirm`: "I heard it" (the server marks the install ready for alerts).
   Future<void> confirmTest();
@@ -106,13 +123,18 @@ abstract interface class PartnerServer {
   /// `GET /me/order-alert-subscriptions`.
   Future<List<AlertSubscription>> subscriptions();
 
-  /// `PUT /me/order-alert-subscriptions`; answers the stored list.
+  /// `PUT /me/order-alert-subscriptions`; answers the stored list. 409 [PartnerReason.lastListener] when a branch
+  /// would be left with nobody to hear its alarms.
   Future<List<AlertSubscription>> saveSubscriptions(
     List<AlertSubscription> subscriptions,
   );
 
   /// `PUT /me/order-alert-away` ("Ishda emasman"): [until] `null` ends it. 409 [PartnerReason.lastListener].
   Future<void> setAway(DateTime? until);
+
+  /// The same for [length] from now, by the server's clock: right on a phone whose clock is wrong. Counted in
+  /// minutes, a part of one as a whole one; seven days at most. Answers until when.
+  Future<DateTime?> setAwayFor(Duration length);
 
   static const int maxReceiptItems = 50;
 }

@@ -133,16 +133,35 @@ class PosAppOutdatedNoticeTest extends TestCase
     }
 
     /**
-     * Phase 7 (K1-S2): a courier's phone carries the store's id, but it is the courier's own: the app asks for its update itself.
+     * Phase 7 (K1-S2), Phase 8: a courier's, an owner's or a manager's phone carries the store's id, but it is their own:
+     * the app asks for its update itself.
      */
-    public function test_a_couriers_phone_is_no_till(): void
+    public function test_a_persons_own_phone_is_no_till(): void
     {
-        $this->release('2.0.0', ['app' => 'courier', 'is_minimum' => true, 'minimum_from' => now()->subMinute()]);
-        Device::create(['user_id' => $this->courier->id, 'store_id' => $this->store->id, 'branch_id' => $this->branch->id, 'type' => DeviceType::COURIER->value,
-            'app' => 'courier', 'name' => 'Telefon', 'platform' => 'android', 'app_version' => '1.0.0+1', 'last_seen_at' => now()]);
+        foreach (['courier' => [$this->courier, DeviceType::COURIER], 'partner' => [$this->manager, DeviceType::PARTNER_MOBILE]] as $app => [$person, $type]) {
+            $this->release('2.0.0', ['app' => $app, 'is_minimum' => true, 'minimum_from' => now()->subMinute()]);
+            Device::create(['user_id' => $person->id, 'store_id' => $this->store->id, 'branch_id' => $this->branch->id, 'type' => $type->value,
+                'app' => $app, 'name' => 'Telefon', 'platform' => 'android', 'app_version' => '1.0.0+1', 'last_seen_at' => now()]);
 
-        $this->assertSame(0, $this->notice());
-        $this->assertSame([], $this->telegram->sent);
+            $this->assertSame(0, $this->notice(), $app);
+            $this->assertSame([], $this->telegram->sent, $app);
+        }
+    }
+
+    /** H1 review 4: the next minimum, announced for later, does not silence the one that applies. */
+    public function test_a_minimum_announced_for_later_does_not_silence_the_one_in_force(): void
+    {
+        $this->release('1.2.0', ['is_minimum' => true, 'minimum_from' => now()->subMinute()]);
+        $this->release('1.4.0', ['is_minimum' => true, 'minimum_from' => now()->addDays(14)]);
+        $this->till('Kassa 1', '1.0.0+1');
+        $this->till('Kassa 2', '1.3.0+1');
+        $this->assertSame(1, $this->notice());
+        $this->assertStringContainsString('1.0.0+1 → 1.2.0+1', $this->sent()[0]['text']);
+        $this->assertStringNotContainsString('Kassa 2', $this->sent()[0]['text']);
+        $this->assertSame(0, $this->notice(), 'once');
+        Carbon::setTestNow(now()->addDays(15));
+        $this->assertSame(1, $this->notice());
+        $this->assertStringContainsString('Kassa 2', $this->sent()[1]['text']);
     }
 
     public function test_revoked_silent_other_app_and_other_platform_tills_are_not_mentioned(): void

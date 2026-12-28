@@ -19,6 +19,8 @@ enum ClientErrorApp: string
      * apps (it has no terminal token, so never through POST /pos/client-errors).
      */
     case COURIER = 'courier';
+    /** Phase 8: the partner's mobile app, with the person's own token through POST /client-errors, as COURIER. */
+    case PARTNER_MOBILE = 'partner_mobile';
 
     public function label(): string
     {
@@ -31,6 +33,7 @@ enum ClientErrorApp: string
             self::POS_KDS => 'Oshxona ekrani',
             self::POS_DISPLAY => 'Mijoz ekrani',
             self::COURIER => 'Kuryer ilovasi',
+            self::PARTNER_MOBILE => 'Hamkor ilovasi',
         };
     }
 

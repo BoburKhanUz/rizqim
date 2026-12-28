@@ -36,9 +36,59 @@ Where the documentation is silent it says so, and the point is in the phone list
   not turn an order into silence.
 * **Silence is a channel, not a flag.** A quiet alert and the notice after a `stop` go to `partner_order_info_v1`
   (low importance, no sound). The `stop` reuses the alert's notification tag, so it replaces the ringing one.
-* **"In front" needs the Dart side's word.** A notification stays quiet only while the activity is visible *and*
-  Dart has declared that it rings by itself (`setInAppRinger`). Wave H0 has no in-app ring, so it never declares
-  it: with the app open the notification rings.
+* **One sound with the app open, made by Kotlin.** A notification stays quiet only while the activity is visible
+  *and* Dart has declared that it has a window (`setInAppRinger`). Then the ring is a looping player on the alarm
+  stream in Kotlin (`InAppRing.kt`: the rules; `AppRinger.kt`: the player), under the same lock as the pushes. It is
+  in Kotlin, not in Dart, so that the sound and the notifications cannot both be on or both be off:
+  * the app comes to the front: ringing notifications are taken over, and Dart checks each with the server;
+  * the app leaves the screen, is locked, its engine goes, or Dart takes the promise back: what sounded is posted as
+    ringing notifications at once; a player that fails does the same;
+  * Dart says of the whole list what sounds and what is quiet, and the list overrides a push. Not every alarm of the
+    list sounds: only one the server says is for this person (`ring` in the answer, see "Who hears it" below), whose
+    `phone_ring_at` has come, not muted on this phone, and not while the person is off work. A push no list has spoken
+    of sounds for at most 45 s;
+  * what is left: a visible process that dies hard takes its sound with it, and an accept that is under way when the
+    app leaves is not handed over. In both the server's next repeat rings (30 s at most, not a promise of Doze).
+  No audio focus is asked for, for the reason given under "V2 and a phone call"; during a call and in Do Not Disturb
+  the player is silent, and the window and the health screen say why.
+* **What the open app shows** (`lib/src/features/alert`). The server's list decides, by the server's clock: until
+  `phone_ring_at` (the till's first 15 s) and after `ring_until` there is no window. Opening the order or the page of
+  reasons folds the window into a bar and stops nothing. Another store's alarm has no "accept": it names the store and
+  offers to switch the account. While somebody is off work there is no window, no sound and no blocking page for the
+  alarms of this account's store. "Off work" is said of one store: a push of a linked one sounds and has its window,
+  with "mute".
+* **Who hears it is the server's word**, by the same rule as the pushes. `ring` of an alarm in the list (`false`: "off",
+  "only when nobody answered" before the second step, "not at work", or muted on this phone) makes this phone silent for
+  it: no window, no sound; the order is in the list of orders. When nobody else's phone may sound it is `true` whatever
+  the person chose: the only one who hears is never silenced, except for an alarm muted on this very phone.
+  A missing field rings. `false` to `true` starts the sound with the next read, and a push starts it at once, whatever
+  the last list said: the server rang this very phone. That word of the push holds until an answer to a read that was
+  sent after it.
+* **What the phone's silence looks like.** The alarm switched off, Do Not Disturb and an alarm volume of zero are red
+  notices over every section, with the way out. The volume keys and a schedule of Do Not Disturb tell no app: the state
+  is read again with every answer of the server about the alarms, at every change of the sound and at every return.
+  "Go on without the alarm" holds until the person comes back to the app on another day of the store.
+* **The first 0.6 s of the window take no press.** A press under way when an alarm appears (or takes the place of the
+  last one) was meant for something else. The buttons are there, readable and disabled, counted from the first frame
+  that was drawn; a screen reader is told that they are disabled.
+* **On the locked phone nothing in the app ends a ring but the server's word.** The Dart side lives on in the
+  background and hears of every push. The test's "a few seconds are enough" is for the open app: Dart does not ask for
+  it off the screen, and Kotlin refuses it (`AlertHandler.mute`).
+* **Do Not Disturb or a call that begins during a ring** (`PhoneWatch.kt`). For the 45 s an alarm may sound, a receiver
+  registered at run time hears of `ACTION_INTERRUPTION_FILTER_CHANGED`
+  (https://developer.android.com/reference/android/app/NotificationManager#ACTION_INTERRUPTION_FILTER_CHANGED : "only
+  sent to registered receivers"), and on Android 12+ `AudioManager.OnModeChangedListener`
+  (https://developer.android.com/reference/android/media/AudioManager.OnModeChangedListener , API 31) of a call. No
+  permission is named for either. What rings goes quiet and stays visible; the server's next repeat is judged afresh.
+  Nothing is polled, so some cases stay open: phone list, 34 and 35.
+* **A quiet notice goes by itself** after 10 minutes, the longest life of an alert (`QUIET_NOTICE_MS`).
+* **The journal may halve itself while the app sends it.** What the halving took is subtracted from what the app then
+  drops: a line may be sent twice (the server takes it as one), none is lost unsent.
+* **Signed out: do not ring.** `alerts.signedIn(false)` is written (fsynced, `SeenStore`) before the sign-out
+  request, and at a sign-out or refusal by the server; every push after it is journalled `signed_out` and shows
+  nothing, through process deaths and restarts, until the next accepted sign-in. This is the one case where a push
+  shows no notification (against the FCM rule in the table): it lasts only until the server hears of the sign-out.
+  A phone that was never told rings. Rings made on the phone itself (the field test) are exempt.
 * **No clock decides anything.** Kotlin reads the time only to write it into the journal (`AlertRuntime.stamp`:
   wall clock, `elapsedRealtime`, `Settings.Global.BOOT_COUNT`). `sent_at` is copied and never parsed in Kotlin.
   Dedupe is `alert_id` + `seq`; a stopped alert stays stopped.
@@ -65,8 +115,10 @@ Where the documentation is silent it says so, and the point is in the phone list
 * **V2 and a phone call.** V2 does not play while the audio mode says a call is ringing or on
   (`RingService.inCall`): the alert's notification and its vibration stay, the journal says `silent_call` /
   `v2_in_call`. Audio focus is not requested: an alarm that waits for focus could wait for the whole call, and
-  from Android 15 focus needs a foreground state the cold process only just got. For V1 the system plays the
-  sound and the documentation does not say what it does in a call: a phone question.
+  from Android 15 focus needs a foreground state the cold process only just got. V1 does the same: during a call
+  the alert is posted on the silent channel with a vibration, journalled `silent_call`, because the documentation
+  does not say what the system does with an alarm channel's sound in a call. An unanswered order rings again with the
+  next repeat after the call. The risk is an app that leaves the phone in `MODE_IN_COMMUNICATION`: phone list, 27.
 * **V2 keeps the processor awake itself.** A partial wake lock taken with a 45 s limit (`WAKE_LOCK_MS`) and
   released on the one way out of the service (`leave()`); the 40 s limit of the sound is a `Handler` message,
   and the wake lock is what lets it run in sleep. The system's own limit (`onTimeout`) stays as the last resort.
@@ -118,13 +170,41 @@ for a small negative delay, and the `clock` field of the receipts item (plan 6.2
 The token is uploaded at every app start (changed or not), when the app comes back to the screen if it is not
 the one the server was last given, and on Firebase's own event while the app is open (`TokenSync`).
 
-**For wave H1.** A token that Firebase replaces while the app is closed stays unknown to the server until the
-next start: no Dart runs for a push, and Kotlin has no session to call the server with. How the server notices:
-the send to the old token fails (`UNREGISTERED`), the server drops the token and clears the device's
-`alert_ready_at`; the shop's "who gets the alarm" list then shows that phone as not ready, and the next start of
-the app uploads the new token and sets it again. H1 should (a) show "this phone is not ready" from
-`alert_ready_at` on the owner's other devices and in the web panel, and (b) decide whether Kotlin's
-`onNewToken` should keep a "token changed" mark that posts a visible "open the app" notification.
+A token that Firebase replaces while the app is closed stays unknown to the server until the next start: no Dart
+runs for a push, and Kotlin has no session to call the server with. The server notices when the send to the old token
+fails (`UNREGISTERED`): it drops the token and clears the device's `alert_ready_at`; the lists of phones show this one
+as not ready, and the next start uploads the new token. The checks of the alarm and the shell's
+notice read one state, `TokenSync.missing`.
+
+**Decided in H1-A4: no `onNewToken` mark.** A "token changed, open the app" notification from Kotlin was considered
+and left out: the server already sees the case and tells the other phones and the panel, and a first install or a
+restore fires the same event with nothing wrong.
+
+## The test on a locked screen
+
+The person asks for it (`POST /staff/alerts/test`), locks the phone, and a real push comes 15 s later. The result is
+read from the journal, never assumed, and only of a test started on the page or whose own notification was tapped: the outcome of the `test` line and, from `KeyguardManager`, the note
+`test_locked` or `test_unlocked`. "Eshitdim" is offered only for a test that could be heard on a locked phone, and as
+a second button when it was not locked (a phone without a lock screen never is); never while the phone cannot ring. Only the server's answer to it makes
+the phone ready. A test that is not here 60 s after `send_at`, by the server's clock, is said not to have come.
+
+## Maker guides
+
+`lib/src/features/onboarding/maker_guide.dart` chooses by `Build.MANUFACTURER`; the button opens the system's own page
+of the app (no vendor component is started: they are undocumented and change). Names differ by model and version, so
+the page says that the steps help and guarantee nothing, and to test at the end. Read on 2026-12-27:
+
+| Phones | Steps rest on |
+|---|---|
+| Xiaomi, Redmi, POCO | https://www.mi.com/global/support/faq/details/KA-497677/ (official; the page answered 403 here, only its search excerpt was seen), https://dontkillmyapp.com/xiaomi . Sound and lock-screen switches of the app's notifications: plan P9, no document found |
+| Samsung | https://www.samsung.com/us/support/answer/ANS00088422/ (official) |
+| OPPO, realme | https://www.realme.com/in/support/kw/doc/2085391 , https://realme.com/in/support/kw/doc/2059670 (official; search excerpts only), https://dontkillmyapp.com/oppo |
+| vivo, iQOO | https://consumer.huawei.com/en/support/content/en-us15850064 (another maker's support page that lists vivo's steps), https://dontkillmyapp.com/vivo ; no page of vivo's own found |
+| Huawei, Honor | https://consumer.huawei.com/en/support/content/en-us00428704/ , https://consumer.huawei.com/en/support/content/en-us15848660 (official) |
+| Tecno, Infinix | https://dontkillmyapp.com/tecno (widely used, not official; no official page found). Infinix is taken to be the same system |
+
+The Uzbek and Russian names of the switches are translations, with the English name next to them where it is known;
+a phone of each maker has to confirm them (phone list, 31).
 
 ## Server contract (for H0-S0)
 
@@ -158,8 +238,6 @@ What the phone side relies on. Anything else in a payload is ignored.
   lowered below default importance, or its sound removed.
 * **`DeviceApp::PARTNER`**: the sign-in sends the partner app's device type; the backend enum has no such value
   yet.
-
-## No Flutter engine in a cold process
 
 ## No Flutter engine in a cold process
 
@@ -237,3 +315,32 @@ Each is a row of the field-test screen (the name in brackets is what the shared 
     count it as `rang`.
 24. A rotated token (`token_rotated`): clear the app's Google Play services data or reinstall, do not open the
     app; what the server sees, and that the next start repairs it.
+
+### Added by H1-A4 (the open app, the checks, sign-out)
+
+25. App open, order comes: one sound, not two; it repeats without a gap. Then the home key, the power key and a swipe
+    from recents while it rings: how long is the silence until the notification sounds?
+26. Back into the app while the notification rings: no double sound, the window is there, the notification quiet.
+27. A phone call and a messenger call while the app is open and closed: silence with vibration, and the sound after it.
+    Does an app exist that leaves the phone in call mode after the call (the alarm would stay silent)?
+28. Do Not Disturb switched on while the app rings: the sound stops, and the window says why.
+29. Sign out in airplane mode, kill the app, switch the network on, send an order: nothing rings. Sign in: it rings.
+30. The test on a locked screen on each maker's phone, and on one without a lock screen (`test_unlocked`).
+31. Each maker's guide against the real settings: the names in Uzbek and Russian, and whether each button of the checks
+    opens the page it names (notifications, channel, alarm volume, Do Not Disturb, battery, the app's page).
+32. Killing a visible, ringing app (`adb shell am crash`): the next repeat rings, within about 30 s.
+33. TalkBack reads the window when it opens, and does not reach the page under it.
+
+### Added by the review of H1-A4
+
+34. Do Not Disturb switched on, by hand and by a schedule, while a notification rings with the app closed: how fast does
+    the sound end? The process may be frozen or killed soon after the push, and then hears of nothing (the system defers
+    broadcasts to cached apps: https://developer.android.com/develop/background-work/background-tasks/broadcasts); what
+    the system itself does with a ring that already sounds is not documented. The worst case: it rings out, 45 s.
+35. A call that comes in while a notification rings with the app closed: the same question; on Android 8 to 11 the app
+    is not told of it at all. Is the call's own ringtone heard, and does the alarm sound into the call?
+36. The locked-screen test rings its full 45 s with the app left open under the lock screen, not 5 s.
+37. The window's 0.6 s: a tap in the order list at the moment an order comes neither accepts nor mutes it, and on the
+    slowest phone the buttons do not feel stuck. TalkBack: is the button found again once it is enabled?
+38. The volume keys to zero, and a scheduled Do Not Disturb, with the app open: the red notice comes within one read of
+    the server (15 s, or 60 s with the live channel) and goes the same way.

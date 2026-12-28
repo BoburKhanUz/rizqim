@@ -26,6 +26,12 @@ enum DeviceApp: string
     case COURIER = 'courier';
 
     /**
+     * Phase 8 (docs/PHASE8_PLAN.md 6.1): the partner's mobile app. A person's own install (DeviceType::PARTNER_MOBILE),
+     * never a paired terminal, as COURIER.
+     */
+    case PARTNER = 'partner';
+
+    /**
      * The terminal type the app runs on (a code for another type keeps no app: the device is paired as before).
      */
     public function deviceType(): DeviceType
@@ -35,6 +41,7 @@ enum DeviceApp: string
             self::KDS => DeviceType::KDS,
             self::CUSTOMER_DISPLAY => DeviceType::DISPLAY,
             self::COURIER => DeviceType::COURIER,
+            self::PARTNER => DeviceType::PARTNER_MOBILE,
         };
     }
 }

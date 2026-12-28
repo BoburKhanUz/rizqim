@@ -188,6 +188,8 @@ export const monitoring = defineSection({
     monitoring_kind_ofd_marketplace: 'OFD marketpleys: sertifikat, tayyorgarlik va cheklar',
     monitoring_kind_sweep_queue_age: 'Sweep navbati kechikmoqda (tannarx va ombor)',
     monitoring_kind_reports_queue_age: 'Hisobotlar navbati kechikmoqda',
+    monitoring_kind_alerts_expired_spike: 'Buyurtma signallariga javob berilmayapti',
+    monitoring_kind_alerts_queue_age: 'Signal navbati kechikmoqda (yangi buyurtma)',
     monitoring_alerts_listLabel: "Ogohlantirishlar ro'yxati",
     monitoring_sev_critical: 'Kritik',
     monitoring_sev_warning: 'Diqqat',

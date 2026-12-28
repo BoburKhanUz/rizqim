@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data461.dart';
+import 'data465.dart';
 
 part 'get_v1_pos_sync_status_response.g.dart';
 
@@ -21,7 +21,7 @@ class GetV1PosSyncStatusResponse {
 
   final bool success;
   final String message;
-  final Data461 data;
+  final Data465 data;
 
   Map<String, Object?> toJson() => _$GetV1PosSyncStatusResponseToJson(this);
 }

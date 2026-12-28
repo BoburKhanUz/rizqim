@@ -6,9 +6,24 @@ part of 'data58.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data58 _$Data58FromJson(Map<String, dynamic> json) =>
-    Data58(state: json['state'] as String);
+Data58 _$Data58FromJson(Map<String, dynamic> json) => Data58(
+  role: json['role'] as String,
+  storeId: (json['store_id'] as num?)?.toInt(),
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  branchScoped: json['branch_scoped'] as bool,
+  permissions: (json['permissions'] as List<dynamic>)
+      .map((e) => e as String)
+      .toList(),
+  deviceUuid: json['device_uuid'] as String?,
+  timezone: json['timezone'] as String?,
+);
 
 Map<String, dynamic> _$Data58ToJson(Data58 instance) => <String, dynamic>{
-  'state': instance.state,
+  'role': instance.role,
+  'store_id': instance.storeId,
+  'branch_id': instance.branchId,
+  'branch_scoped': instance.branchScoped,
+  'permissions': instance.permissions,
+  'device_uuid': instance.deviceUuid,
+  'timezone': instance.timezone,
 };

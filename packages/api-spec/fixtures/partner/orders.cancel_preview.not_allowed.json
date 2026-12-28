@@ -1,0 +1,28 @@
+{
+  "name": "orders.cancel_preview.not_allowed",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/staff/orders/5f0c7a52-8d1b-4a53-9a55-1c2f6f1a0007/cancel-preview",
+    "query": {
+      "status": "canceled"
+    },
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "status": "delivered",
+      "allowed": false,
+      "reasons": [],
+      "paid_amount": "0.00",
+      "refund": "none",
+      "refunds": [],
+      "text": "Buyurtmani «Yetkazildi» holatidan «Bekor qilindi» holatiga o'tkazib bo'lmaydi.",
+      "hold_required": false
+    }
+  },
+  "note": "The order cannot be cancelled (any more): `text` is the message POST /staff/orders/{uuid}/status would refuse with. No button."
+}

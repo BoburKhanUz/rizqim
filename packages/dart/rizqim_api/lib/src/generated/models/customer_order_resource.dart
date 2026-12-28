@@ -5,7 +5,7 @@
 import 'package:json_annotation/json_annotation.dart';
 
 import 'cancel_reason.dart';
-import 'items82.dart';
+import 'items83.dart';
 import 'order_status.dart';
 import 'order_type.dart';
 import 'packaging_lines35.dart';
@@ -110,7 +110,7 @@ class CustomerOrderResource {
   final String? createdAt;
   @JsonKey(name: 'updated_at')
   final String? updatedAt;
-  final List<Items82> items;
+  final List<Items83> items;
 
   /// The seller when the order was placed (App\Domain\Receipts\SellerDetails)
   final Seller? seller;

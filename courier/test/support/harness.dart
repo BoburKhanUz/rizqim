@@ -145,6 +145,7 @@ class FakePhoneLogin {
   }
 
   FakeResponse _signedIn(int id, Map<String, Object?> body) {
+    if (server.couriers[id]!.blocked) return refusal(403, 'account_blocked');
     final Map<Object?, Object?> device =
         body['device']! as Map<Object?, Object?>;
     // The server names the device; sent back, the name counts only for the account it was given to

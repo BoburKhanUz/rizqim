@@ -7,8 +7,8 @@ part of 'data482.dart';
 // **************************************************************************
 
 Data482 _$Data482FromJson(Map<String, dynamic> json) =>
-    Data482(received: json['received'] as bool);
+    Data482(alertReadyAt: json['alert_ready_at'] as String);
 
 Map<String, dynamic> _$Data482ToJson(Data482 instance) => <String, dynamic>{
-  'received': instance.received,
+  'alert_ready_at': instance.alertReadyAt,
 };

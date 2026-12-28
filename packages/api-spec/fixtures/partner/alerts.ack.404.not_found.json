@@ -1,0 +1,19 @@
+{
+  "name": "alerts.ack.404.not_found",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/staff/alerts/999/ack",
+    "query": null,
+    "headers": {},
+    "body": null
+  },
+  "status": 404,
+  "response": {
+    "success": false,
+    "message": "Signal topilmadi.",
+    "data": {
+      "reason": "not_found"
+    }
+  },
+  "note": "No such alert in the caller's store and branch. The same for POST /staff/alerts/{id}/mute."
+}

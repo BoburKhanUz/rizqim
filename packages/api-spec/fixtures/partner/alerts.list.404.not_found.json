@@ -1,0 +1,21 @@
+{
+  "name": "alerts.list.404.not_found",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/staff/alerts",
+    "query": {
+      "branch_id": 999
+    },
+    "headers": {},
+    "body": null
+  },
+  "status": 404,
+  "response": {
+    "success": false,
+    "message": "Filial topilmadi.",
+    "data": {
+      "reason": "not_found"
+    }
+  },
+  "note": "`branch_id` is not a branch of the caller's: another store's, or not the one a branch-bound caller works in."
+}

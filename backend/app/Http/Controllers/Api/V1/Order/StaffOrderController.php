@@ -7,6 +7,7 @@ use App\Enums\OrderChannel;
 use App\Enums\OrderStatus;
 use App\Enums\OrderType;
 use App\Enums\Permission;
+use App\Enums\RefundRoute;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\ConditionalGet;
 use App\Models\Branch;
@@ -15,11 +16,13 @@ use App\Models\OrderItem;
 use App\Models\User;
 use App\Services\Notifications\OrderAlertService;
 use App\Services\Order\KitchenService;
+use App\Services\Order\OrderCodeSearch;
 use App\Services\Order\OrderQueryService;
 use App\Services\Order\OrderStatusService;
 use App\Services\Order\OrderTransitionException;
 use App\Services\Order\StaffOrderPresenter;
 use App\Services\Order\StaffOrderScope;
+use App\Support\Money;
 use App\Support\RowId;
 use App\Traits\ApiResponse;
 use Dedoc\Scramble\Attributes\Group;
@@ -51,7 +54,7 @@ class StaffOrderController extends Controller
 
     public const ORDER = 'array{uuid: string, short_code: string|null, status: string, status_label: string, type: string, channel: string, store_id: int, branch_id: int|null, branch_name: string|null, payment_method: string, payment_status: string, subtotal: string, discount: string, delivery_price: string, service_charge_amount: string, place_fee_amount: string, total_price: string, notes: string|null, guests_count: int|null, hall_ref: string|null, table_ref: string|null, cancel_reason: string|null, cancel_note: string|null, customer: array{name: string|null, phone: string|null}|null, delivery: array{address: string|null, latitude: float|null, longitude: float|null, zone_name: string|null}|null, courier: array{id: int, name: string|null, phone: string|null}|null, items_total: int, items_ready: int, items: list<' . self::ITEM . '>, created_at: string|null, updated_at: string|null, accepted_at: string|null, preparing_at: string|null, ready_at: string|null, closed_at: string|null, waiting_seconds: int}';
 
-    private const DETAIL = 'array{uuid: string, short_code: string|null, status: string, status_label: string, type: string, channel: string, store_id: int, branch_id: int|null, branch_name: string|null, payment_method: string, payment_status: string, subtotal: string, discount: string, delivery_price: string, service_charge_amount: string, place_fee_amount: string, total_price: string, notes: string|null, guests_count: int|null, hall_ref: string|null, table_ref: string|null, cancel_reason: string|null, cancel_note: string|null, customer: array{name: string|null, phone: string|null}|null, delivery: array{address: string|null, latitude: float|null, longitude: float|null, zone_name: string|null}|null, courier: array{id: int, name: string|null, phone: string|null}|null, items_total: int, items_ready: int, items: list<' . self::ITEM . '>, created_at: string|null, updated_at: string|null, accepted_at: string|null, preparing_at: string|null, ready_at: string|null, closed_at: string|null, waiting_seconds: int, status_history: list<array{from_status: string|null, status: string, created_at: string|null}>, refund_by: string|null, refund_returned: bool|null}';
+    private const DETAIL = 'array{uuid: string, short_code: string|null, status: string, status_label: string, type: string, channel: string, store_id: int, branch_id: int|null, branch_name: string|null, payment_method: string, payment_status: string, subtotal: string, discount: string, delivery_price: string, service_charge_amount: string, place_fee_amount: string, total_price: string, notes: string|null, guests_count: int|null, hall_ref: string|null, table_ref: string|null, cancel_reason: string|null, cancel_note: string|null, customer: array{name: string|null, phone: string|null}|null, delivery: array{address: string|null, latitude: float|null, longitude: float|null, zone_name: string|null}|null, courier: array{id: int, name: string|null, phone: string|null}|null, items_total: int, items_ready: int, items: list<' . self::ITEM . '>, created_at: string|null, updated_at: string|null, accepted_at: string|null, preparing_at: string|null, ready_at: string|null, closed_at: string|null, waiting_seconds: int, status_history: list<array{from_status: string|null, status: string, created_at: string|null}>, refund_by: string|null, refund_returned: bool|null, accepted_by?: array{id: int, name: string}|null, next_statuses?: list<string>}';
 
     protected const TICKET = 'array{uuid: string, short_code: string|null, status: string, type: string, channel: string, branch_id: int|null, hall_ref: string|null, table_ref: string|null, table_label: string|null, guests_count: int|null, notes: string|null, items_total: int, items_ready: int, items: list<' . self::ITEM . '>, created_at: string|null, accepted_at: string|null, preparing_at: string|null, ready_at: string|null, canceled_at: string|null, waiting_seconds: int, queue_number: int|null, pickup_status: \\App\\Domain\\Pos\\Orders\\PickupStatus|null, assembly: ' . \App\Domain\Pos\Kitchen\KitchenAssembly::SHAPE . '|null, pickup: ' . \App\Domain\Pos\Takeaway\ScheduledPickup::PICKUP . '|null}';
 
@@ -84,9 +87,10 @@ class StaffOrderController extends Controller
      * (with the same filters) until it is null. Filters: `branch_id` (one branch; another branch the caller does not
      * work in is 403, another store's 404), `scope` (`active`: still in progress, `history`: delivered, cancelled,
      * rejected, refunded), `status` (comma-separated), `type`, `channel`, `date` or `from`/`to` (days in the store's
-     * time zone, at most 93 days), `q` (the start of the order number). Needs orders.view (owner, manager, cashier,
-     * waiter, cook). Contact details and the address only for orders.manage. P2-30: `waiting_seconds` as on the kitchen
-     * tickets (from acceptance, or creation, to now or to when it became ready).
+     * time zone, at most 93 days), `q` (the start of the order number, with or without `ORD-`; the order with exactly
+     * this number opens the first page, whatever its age). Needs orders.view (owner, manager, cashier, waiter, cook).
+     * Contact details and the address only for orders.manage. P2-30: `waiting_seconds` as on the kitchen tickets (from
+     * acceptance, or creation, to now or to when it became ready).
      */
     #[QueryParameter('branch_id', description: 'One branch of the store; omit for every branch the caller works in.', type: 'int')]
     #[QueryParameter('scope', description: '`active` (in progress) or `history` (finished).', type: "'active'|'history'")]
@@ -96,7 +100,7 @@ class StaffOrderController extends Controller
     #[QueryParameter('date', description: 'One day (Y-m-d, store time zone); same as from=to=date.', type: 'string')]
     #[QueryParameter('from', description: 'First day (Y-m-d, store time zone), inclusive.', type: 'string')]
     #[QueryParameter('to', description: 'Last day (Y-m-d, store time zone), inclusive.', type: 'string')]
-    #[QueryParameter('q', description: 'Start of the order number (short code), 1-20 letters or digits.', type: 'string')]
+    #[QueryParameter('q', description: 'Start of the order number (short code) as people read it, in any case, 1-20 characters: `ORD-AB12CD`, `ordab12`, `ab12` and `#ORD-AB12CD` all find ORD-AB12CD.', type: 'string')]
     #[QueryParameter('per_page', description: 'Page size, 1-100 (larger values are capped).', type: 'int', default: self::DEFAULT_PER_PAGE)]
     #[QueryParameter('cursor', description: '`meta.next_cursor` of the previous page.', type: 'string')]
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: list<' . self::ORDER . '>, meta: array{next_cursor: string|null, per_page: int}}')]
@@ -114,7 +118,7 @@ class StaffOrderController extends Controller
             'date' => 'nullable|date_format:Y-m-d|prohibits:from,to',
             'from' => 'nullable|date_format:Y-m-d',
             'to' => 'nullable|date_format:Y-m-d|after_or_equal:from',
-            'q' => ['nullable', 'string', 'max:20', 'regex:/^[A-Za-z0-9]+$/'],
+            'q' => ['nullable', 'string', 'max:20', 'regex:/^#?[A-Za-z0-9]+(?:-[A-Za-z0-9]*)?$/D'],
             'per_page' => 'nullable|integer|min:1',
             'cursor' => 'nullable|string|max:200',
         ], [
@@ -122,7 +126,7 @@ class StaffOrderController extends Controller
             'from.date_format' => "Sana Y-m-d ko'rinishida bo'lishi kerak.",
             'to.date_format' => "Sana Y-m-d ko'rinishida bo'lishi kerak.",
             'to.after_or_equal' => "Tugash sanasi boshlanish sanasidan oldin bo'lishi mumkin emas.",
-            'q.regex' => "Buyurtma raqamida faqat harf va raqam bo'ladi.",
+            'q.regex' => "Buyurtma raqamida faqat harf, raqam va bitta chiziqcha bo'ladi.",
         ]);
 
         $wanted = [];
@@ -158,15 +162,20 @@ class StaffOrderController extends Controller
         $query->when($request->query('type'), fn ($q, $type) => $q->where('orders.order_type', $type))
             ->when($request->query('channel'), fn ($q, $channel) => $q->where('orders.channel', $channel));
 
-        if ($code = $request->query('q')) {
-            $query->where('orders.short_code', 'like', strtoupper((string) $code) . '%');
-        }
-
         $this->applyDates($request, $user, $query);
 
         $perPage = min((int) ($request->query('per_page') ?? self::DEFAULT_PER_PAGE), self::MAX_PER_PAGE);
 
         $cursor = $request->query('cursor');
+        $exact = null;
+        if ($code = (string) $request->query('q')) {
+            // The order with this very number opens the first page, however old it is
+            if ($cursor === null && ($whole = OrderCodeSearch::whole($code)) !== null) {
+                $exact = $query->clone()->with($this->presenter->relationsFor($user))->where('orders.short_code', $whole)->first();
+            }
+            OrderCodeSearch::narrow($query, $code);
+        }
+
         if ($cursor !== null) {
             $after = is_string($cursor) ? $this->orders->decodeCursor($cursor) : null;
             if ($after === null) {
@@ -176,21 +185,26 @@ class StaffOrderController extends Controller
             $query->whereRaw('(orders.created_at, orders.id) < (?, ?)', [$after['created_at'], $after['id']]);
         }
 
+        $left = $perPage - ($exact !== null ? 1 : 0);
         $rows = $query->with($this->presenter->relationsFor($user))
             ->orderByDesc('orders.created_at')
             ->orderByDesc('orders.id')
-            ->limit($perPage + 1)
+            ->limit($left + 1)
             ->get();
+        $page = $rows->take($left)->values();
+        // A page of one is full with it: the rest starts from the top
+        $last = $left > 0 ? $page->last() : $this->orders->beforeAll();
 
-        $page = $rows->take($perPage)->values();
-        $last = $page->last();
+        if ($exact !== null) {
+            $page->prepend($exact);
+        }
 
         return response()->json([
             'success' => true,
             'message' => '',
             'data' => $page->map(fn (Order $order) => $this->presenter->order($order, $user))->all(),
             'meta' => [
-                'next_cursor' => $rows->count() > $perPage && $last ? $this->orders->encodeCursor($last) : null,
+                'next_cursor' => $rows->count() > $left && $last ? $this->orders->encodeCursor($last) : null,
                 'per_page' => $perPage,
             ],
         ]);
@@ -204,7 +218,10 @@ class StaffOrderController extends Controller
      * once a refund of money paid into the store's own provider account was recorded (the store gives it back from its
      * own cabinet: RIZQIM holds none of it), else null; `refund_returned` whether that refund is done (the provider's
      * cancel arrived, or a RIZQIM team member recorded the store's refund: show "refunded", never "refund it" again),
-     * null when there is no such refund.
+     * null when there is no such refund. Phase 8: `accepted_by`: the member of the store's staff who accepted the order
+     * (null: nobody yet, or not one of them), and `next_statuses`: what this person may set now (draw a button
+     * for each; empty: none) with POST /staff/orders/{uuid}/status, `courier_assigned` with POST
+     * /orders/{uuid}/assign-courier; both only in a store with the partner app.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . self::DETAIL . '}')]
     public function show(Request $request, string $uuid): JsonResponse
@@ -228,8 +245,15 @@ class StaffOrderController extends Controller
      * A POS order (pos_hall, pos_takeaway) is only moved through the kitchen here (accepted, preparing, ready): it ends
      * at the till (POST /pos/orders/{uuid}/close or /cancel), so `delivered`, `canceled`, `rejected` and `on_the_way`
      * are a 422 with `data.reason` `pos_order`.
+     * Phase 8: `expect_status` (optional): the status the person saw when they decided. The order has another one by
+     * now: 409 with `data.reason` `stale` and the `status` it has, nothing changed. The status it already has asked for
+     * again is still the unchanged 200. Left out: nothing is compared.
+     * `refund` and `paid_amount` (optional, only read when cancelling or rejecting): the two fields of the cancel preview
+     * the person was shown. Other money by now (a payment landed): 409 `stale` with the new preview in `data.preview`,
+     * nothing changed: show it and let the person decide again. Left out: not compared.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . self::DETAIL . '}')]
+    #[ApiDocResponse(409, 'stale: the order no longer has `expect_status`, or its money is not `refund` / `paid_amount` any more (`data.preview`: the new cancel preview); in a store with the courier app also the refusals of a delivery', type: \App\Domain\Partner\Http\PartnerShapes::ERROR)]
     public function updateStatus(Request $request, string $uuid): JsonResponse
     {
         $user = $this->user($request);
@@ -238,7 +262,13 @@ class StaffOrderController extends Controller
             'status' => 'required|string|in:accepted,preparing,ready,on_the_way,delivered,canceled,rejected',
             'reason' => ['nullable', 'required_if:status,canceled,rejected', 'string', Rule::in(CancelReason::staffValues())],
             'note' => 'nullable|string|max:500',
+            'expect_status' => ['nullable', 'string', Rule::in(array_column(OrderStatus::cases(), 'value'))],
+            'refund' => ['nullable', 'string', Rule::in(array_column(RefundRoute::cases(), 'value'))],
+            'paid_amount' => ['nullable', 'string', 'regex:/^\d{1,12}(\.\d{1,2})?$/D'],
         ], [
+            'refund.*' => "Pul qaytarish turi noto'g'ri.",
+            'paid_amount.*' => "Qaytariladigan summa noto'g'ri.",
+            'expect_status.*' => "Kutilgan holat noto'g'ri.",
             'reason.required_if' => 'Bekor qilish sababini tanlang.',
             'reason.in' => "Bekor qilish sababi noto'g'ri.",
             'note.max' => "Izoh ko'pi bilan 500 belgi bo'lishi mumkin.",
@@ -263,6 +293,11 @@ class StaffOrderController extends Controller
                 'cancel_note' => $status->isCancellation() ? $request->input('note') : null,
                 'notes' => "Xodim holatni o'zgartirdi: {$status->value} ({$user->name})",
                 'staff_request' => true,
+                'expect' => OrderStatus::tryFrom((string) $request->input('expect_status')),
+                'expect_money' => [
+                    'refund' => RefundRoute::tryFrom((string) $request->input('refund')),
+                    'amount' => $request->filled('paid_amount') ? Money::of((string) $request->input('paid_amount')) : null,
+                ],
             ]);
         } catch (OrderTransitionException $e) {
             if ($e->reason === 'reason') {

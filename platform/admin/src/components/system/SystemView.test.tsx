@@ -528,4 +528,19 @@ describe('SystemView', () => {
       expect(within(on).queryByText(/smenasi shu zahoti/)).not.toBeInTheDocument();
     });
   });
+
+  // Phase 8 (H0): the alarm of a new order still shares the ordinary queue
+  it('shows what the server warns about beside the switch, and only there', async () => {
+    const PARTNER = { name: 'partner_app', label: 'Hamkor ilovasi', description: 'Menejerlar uchun ilova.', default: false, stores_on: 1, stores_off: 1, stores_total: 2 };
+    const store = (id: number, name: string, active: boolean) => ({ store: { id, name, status: 'active' }, flags: { partner_app: { active, stored: active } }, courier_app: null, ...(active ? { warning: 'Diqqat: signal umumiy navbatda.' } : {}) });
+    mockFetch({
+      'GET /auth/me': me(),
+      'GET /system/feature-flags': () => ok({ flags: [PARTNER] }),
+      'GET /system/feature-flags/stores': () => ok({ data: [store(12, 'Pilot Store', true), store(14, 'Never Store', false)], current_page: 1, last_page: 1, per_page: 30, total: 2 }),
+    });
+    renderPage(<SystemView initialTab="flags" />);
+    const warning = await screen.findByText('Diqqat: signal umumiy navbatda.');
+    expect(within(warning.closest('li')!).getByText('Pilot Store')).toBeInTheDocument();
+    expect(screen.getAllByText(/umumiy navbatda/)).toHaveLength(1);
+  });
 });

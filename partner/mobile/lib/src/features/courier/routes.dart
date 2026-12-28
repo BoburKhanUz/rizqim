@@ -1,4 +1,22 @@
-import '../../feature.dart';
+import 'package:flutter/widgets.dart';
 
-/// Routes of the `courier` feature (wave H1). Names start with `/courier`.
-const List<PartnerRoute> courierRoutes = <PartnerRoute>[];
+import '../../feature.dart';
+import '../../services.dart';
+import 'courier_page.dart';
+
+const String courierRoute = '/courier';
+
+/// Routes of the `courier` feature. `/courier` takes the order's uuid (a `String`) and pops with `true` when a courier
+/// was assigned.
+const List<PartnerRoute> courierRoutes = <PartnerRoute>[
+  PartnerRoute(courierRoute, _courier),
+];
+
+Widget _courier(
+  BuildContext context,
+  PartnerServices services,
+  Object? arguments,
+) => CourierPage(
+  data: services.data,
+  uuid: arguments is String ? arguments : '',
+);

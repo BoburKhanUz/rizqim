@@ -43,7 +43,8 @@ class Shift {
   final DateTime? endedAt;
   final ShiftEndReason? endReason;
 
-  /// Blocked or revoked with deliveries on the way: no new offers, the store hands them over.
+  /// The session of its phone ended with orders in hand: no new offers, the shift ends with the last of them. The store
+  /// may hand them over, or the courier signs in again and goes on (`CourierStore.startShift`).
   final bool needsReassign;
 
   /// `false`: the shift is open on another phone; the app offers to take it over.

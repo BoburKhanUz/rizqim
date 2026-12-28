@@ -306,6 +306,7 @@ Umumiy: kirgan foydalanuvchiga daqiqasiga 300 ta (`api`). Oshsa 429 va `Retry-Af
 | Sayt sahifa ko'rishlari (`POST /landing/visits`, umumiy `api` limitidan tashqari) | IP bo'yicha 120/daq (kalit — IP'ning HMAC'i, IP saqlanmaydi; operator NAT ortida ko'p tashrif); oldida nginx: `analytics` puli ulanish limitlari, o'z zonasi (IP bo'yicha 120/daq, `NGINX_LANDING_RATE`) va tana ≤ 2 KB |
 | Ilova xatolari (`POST /client-errors`, `POST /pos/client-errors`, umumiy `api` limitidan tashqari) | kirgan foydalanuvchi 30/daq va 300/kun; tokensiz IP bo'yicha (IPv6 — /64 bo'yicha) 10/daq va 300/kun; kassa qurilmasi 60/daq; ularning oldida nginx'ning `analytics` puli limitlari; saqlash chegaralari alohida ("Ilova xatolari" bo'limi) |
 | Qurilmalar, xodim PIN/rol, jurnal | 60/daq, 30/daq, 60/daq |
+| Sinov signali (`POST /staff/alerts/test`, 8-bosqich) | foydalanuvchi bo'yicha 6/soat |
 
 `/health` va webhooklar cheklovsiz.
 
@@ -353,6 +354,7 @@ sxemasi o'zgarmagan; `If-None-Match` yubormagan klient avvalgidek har safar `200
 | `GET /owner/ingredients` | filial yoki do'kon + barcha filiallar | darhol: stop `until` tugashi; qolgani 120 s |
 | `GET /orders` | mijoz: o'zi; ega/menejer: filial yoki do'kon; kuryer: o'zi + do'kon | 300 s (taom nomi kabi menyu o'zgarishlari tarixda) |
 | `GET /notifications` | foydalanuvchining o'zi | 300 s |
+| `GET /staff/alerts` (8-bosqich) | filial yoki do'kon + barcha filiallar (`order_alerts`, obuna, qurilma tayyorligi) | darhol: `ring` ni o'zgartiradigan vaqt (2-pog'ona, «ishda emasman» tugashi); qolgani 120 s |
 
 Shartli emas (har safar to'liq javob): `GET /pos/sync/status` (yurak urishi: navbat hajmini yozadi, `server_time`),
 `GET /pos/bills/{uuid}/qr` (provayderdan holatni yangilaydi), egasining moliya va analitika sahifalari.
@@ -369,7 +371,7 @@ terminal faqat `private-pos-branch.{branchId}` kanaliga qo'shila oladi (boshqa k
 
 | Kanal | Kim qo'shiladi | Hodisalar |
 |---|---|---|
-| `private-store.{storeId}` | ega, filialsiz menejer | `order.created`, `order.status_changed`, `order.assigned`, `menu.availability_changed` |
+| `private-store.{storeId}` | ega, filialsiz menejer | `order.created`, `order.status_changed`, `order.assigned`, `menu.availability_changed`, `alert.opened`, `alert.closed` (8-bosqich) |
 | `private-branch.{branchId}` | shu filial menejeri, ega | xuddi shu |
 | `private-pos-branch.{branchId}` (P2-11) | filialda ishlaydigan hamma: shu filialda `orders.view` huquqi bor xodim (ega va filialsiz xodim — do'konning istalgan filiali; filialga biriktirilgan menejer, kassir, ofitsiant, oshpaz — o'z filiali; terminaldagi PIN sessiyasi — faqat terminal filiali) va shu filialning ulangan POS/KDS terminali (terminal tokeni bilan; filialsiz ulangan terminal — do'konning har bir filiali) | `order.created`, `order.status_changed`, `order.assigned`, `kitchen.item_status_changed`, `menu.availability_changed`; POS hodisalari (P3-12, P3-17, P3-18), P3-26 `order.bill_requested`, P6 `bill.print_requested`, P6-21 `order.course_ready` va P6-13 `queue.preparing`, `queue.ready`, `queue.handed`, `queue.canceled`, P6-41 `qr.paid`, `qr.cancelled`, `qr.expired` |
 | `private-courier.{userId}` | kuryerning o'zi (o'rnini bosgan ega/menejer ham) | `order.status_changed`, `order.assigned` |
@@ -417,6 +419,10 @@ Hodisa tanalari:
 {"order": {"uuid": "...", "status": "delivered", "store_id": 3, "branch_id": 5, "courier_id": null, "updated_at": "..."},
  "queue": {"number": 57, "business_date": "2026-10-22", "status": "ready", "channel": "pos_takeaway", "ready_at": "...",
            "called_at": null, "call_count": 0, "handed_at": null, "called": false}}
+
+// alert.opened, alert.closed (8-bosqich, store/branch; filialsiz buyurtma faqat store): yangi buyurtma signali. Faqat ishora:
+// ilova GET /staff/alerts ni qayta o'qiydi. alert.opened bir signal uchun bir necha marta keladi (9.3-bo'lim)
+{"alert_id": 5012, "order_uuid": "...", "state": "ringing", "version": 1}
 
 // menu.availability_changed
 {"store_id": 3, "branch_id": 5, "reason": "stop_list", "items": [{"type": "variant", "id": 41, "available": false}], "changed_at": "..."}
@@ -473,6 +479,7 @@ Barchasi `/api/v1` ostida. To'liq ro'yxat, parametrlar va javob shakllari — Op
 | Yetkazish hududlari | `GET /stores/{store}/zones`, `GET /delivery/quote` | ochiq: hududlar va yetkazish narxi |
 | Buyurtmalar | `GET/POST /orders`, `POST /orders/{uuid}/status`, `/cancel`, `/complete`, `/assign-courier`, `GET /couriers` | yaratish (Idempotency-Key), ro'yxat, holat o'zgartirish, kuryer |
 | Xodim buyurtmalari (P2-11) | `GET /staff/orders`, `GET /staff/orders/{uuid}`, `POST /staff/orders/{uuid}/status` | filial doskasi (filtrlar, kursor), tafsilot, rolga qarab holat o'zgartirish |
+| Hamkor ilovasi (8-bosqich) | `GET /staff/app/bootstrap`, `GET /staff/alerts` (+ `/{id}/ack`, `/{id}/mute`, `/test`, `/test/confirm`, `/receipts`), `GET/PUT /me/order-alert-subscriptions`, `PUT /me/order-alert-away`, `GET /staff/orders/{uuid}/cancel-preview`, `POST /pos/order-alerts/{order_uuid}/ack` | yangi buyurtma signali, ilova boshlanishi, bekor qilishdan oldin pulni ko'rish (9.3-bo'lim) |
 | Oshxona ekrani (P2-11) | `GET /staff/kitchen/tickets`, `POST /staff/orders/{uuid}/items/{id}/ready`, `.../recall` | oshxona chiptalari, taom qatorini "tayyor" deb belgilash va qaytarish |
 | Buyurtma raqami (P6-13) | `GET /pos/queue`, `POST /pos/queue/blocks`, `POST /pos/orders/{uuid}/ready`, `.../call`, `.../handed` | navbat raqami bloklari, "Tayyorlanmoqda / Tayyor" taxtasi, chaqirish ("Buyurtma raqami va chaqiruv (P6-13)" bo'limi) |
 | Mijoz ekrani (P6-14) | `GET /pos/display/state`, `GET /pos/display/queue`, `POST /pos/display/cart` | mijoz ekrani qurilmasi (`display`, terminal tokeni): joriy chek, "Tayyorlanmoqda / Tayyor" taxtasi; kassa chekni ikkinchi ekranga yuboradi ("Mijoz ekrani (P6-14)" bo'limi) |
@@ -511,13 +518,17 @@ filial — 403, boshqa do'kon filiali — 404.
 **`GET /staff/orders`** (`orders.view`) — yangidan eskiga, kursor bilan. Filtrlar: `branch_id`, `scope`
 (`active` — jarayonda, `history` — yakunlangan, bekor qilingan, rad etilgan, qaytarilgan), `status` (vergul bilan:
 `new,accepted`), `type` (`delivery`, `pickup`, `dine_in`), `channel`, `date` yoki `from`/`to` (do'kon vaqt
-mintaqasidagi kunlar, `Y-m-d`, ko'pi bilan 93 kun), `q` (buyurtma raqamining boshi, 1–20 harf/raqam), `per_page`,
-`cursor`. Noto'g'ri qiymat — 422.
+mintaqasidagi kunlar, `Y-m-d`, ko'pi bilan 93 kun), `q` (buyurtma raqamining boshi, odam ko'rgandek:
+`ORD-` bilan yoki usiz, chiziqchali yoki chiziqchasiz, katta-kichik harf farqsiz; 1–20 belgi: harf, raqam, bitta
+chiziqcha, boshida `#` bo'lishi mumkin; to'liq raqam yozilsa o'sha buyurtma birinchi sahifaning boshida, keyin shu bilan
+boshlanadigan uzunroqlari), `per_page`, `cursor`. Noto'g'ri qiymat — 422.
 
 **`GET /staff/orders/{uuid}`** (`orders.view`) — tafsilot: taomlar (modifikatorlar, miqdor va birlik — `quantity`,
 `unit`, `quantity_label`: `"1.5 kg"`; narxlar; `kitchen_status`, `ready_at`), izoh, `customer`, `delivery`, `courier`,
 summalar, vaqtlar (`created_at`, `accepted_at`, `preparing_at`, `ready_at`, `closed_at`) va `status_history`.
-Ro'yxat elementida ham xuddi shu maydonlar bor (`status_history` va `refund_by` dan tashqari). Egasining 4-qarori:
+Ro'yxat elementida ham xuddi shu maydonlar bor (`status_history` va `refund_by` dan tashqari). Phase 8: hamkor
+ilovasi yoqiq do'konda tafsilotda yana `accepted_by` (`{id, name}` yoki `null`) va `next_statuses` (shu xodim hozir qo'ya
+oladigan holatlar; `courier_assigned` — `POST /orders/{uuid}/assign-courier` bilan). Egasining 4-qarori:
 `refund_by` — `store_own_account`, agar ovqatxonaning o'z to'lov hisobiga (Click, Payme, Uzum, Paynet; Paylov — RIZQIM
 qaytara olmagan bo'lsa) tushgan pulni qaytarish yozilgan bo'lsa (pulni ovqatxona o'z kabinetidan qaytaradi, RIZQIM'da u
 pul yo'q), aks holda `null` (OPERATIONS.md, 31-bo'lim); `refund_returned` — o'sha qaytarish tugaganmi (provayderning
@@ -531,8 +542,11 @@ hozirgacha, keyin tayyor bo'lgunicha, tayyor bo'lmay yopilgan bo'lsa yopilgunich
 (`courier`) faqat `orders.manage` huquqi borlarga (standart: ega, menejer, kassir, ofitsiant). Oshpazga (`orders.view` +
 `kitchen.manage`) bu maydonlar `null`, izohdagi telefon raqami niqoblanadi (`+99890*****67`).
 
-**`POST /staff/orders/{uuid}/status`** `{status, reason?, note?}` — `status`: `accepted`, `preparing`, `ready`,
-`on_the_way` (P2-30), `delivered`, `canceled`, `rejected`. Yangi holat qo'shilmagan, mavjud `OrderStatus` va uning o'tish
+**`POST /staff/orders/{uuid}/status`** `{status, reason?, note?, expect_status?, refund?, paid_amount?}` — `status`:
+`accepted`, `preparing`, `ready`, `on_the_way` (P2-30), `delivered`, `canceled`, `rejected`. Phase 8 (ixtiyoriy, yo'q
+bo'lsa solishtirilmaydi): `expect_status` — odam ko'rgan holat; `refund` va `paid_amount` — bekor qilishda
+`cancel-preview` da ko'rsatilgan qiymatlar. Mos kelmasa 409 `stale` (`status`, `status_label`, pul o'zgargan bo'lsa
+`preview`), hech narsa o'zgarmaydi. `POST /orders/{uuid}/assign-courier` ham `expect_status` ni oladi. Yangi holat qo'shilmagan, mavjud `OrderStatus` va uning o'tish
 qoidalari ishlatiladi.
 POS buyurtmasi (`channel`: `pos_hall`, `pos_takeaway`) uchun faqat `accepted`, `preparing`, `ready` qabul qilinadi:
 `delivered`, `canceled`, `rejected`, `on_the_way` — 422 `pos_order` (to'lanmagan buyurtma kassadan yo'qolib, stol
@@ -665,6 +679,100 @@ tayanchi. `courier_app` bayrog'i o'chiq do'konda (standart) hech bir javob va bu
   `POST /client-errors` ga yuboradi (`/pos/client-errors` terminallar uchun).
 - **Kuryerning `GET /orders` javobi** X to'lqinida qisqartirilgan (`CourierOrderPresenter`): komissiya, mijoz balansi,
   Telegram id yo'q. Ekran o'qiydigan maydonlar ro'yxati `tests/Feature/Courier/HooksCourierOrderShapeTest.php` da.
+
+### 9.3. Hamkor ilovasi: yangi buyurtma signali (8-bosqich, H0 va H1)
+
+Reja: [PHASE8_PLAN.md](PHASE8_PLAN.md); yoqish, nosozlik va pilot: [PARTNER_APP.md](PARTNER_APP.md). Har javob, rad, hodisa va
+pushning **to'liq namunasi**: `packages/api-spec/fixtures/partner/` (qoidalari `README.md` da). Quyida faqat ma'nosi.
+
+**Umumiy.** Hammasi `partner_app` bayrog'i yoqiq do'kon xodimi uchun (standart o'chiq, `GET /features` da ko'rinmaydi).
+Rad tanasi doim `{success: false, message, data: {reason}}`:
+
+| Kod, `reason` | Qachon |
+|---|---|
+| 401 | token yo'q yoki bekor qilingan |
+| 403 `partner_app_off` | do'konda ilova yoqilmagan |
+| 403 `staff_session_not_allowed` | terminaldagi PIN sessiyasi (`/pos/order-alerts` dan boshqa hamma yo'lda) |
+| 403 `role_not_supported` | ega yoki menejer emas: `bootstrap` da doim, `GET /staff/alerts` da ilovadan kirganda, obunada `ring`/`escalation` so'raganda |
+| 403 `device_mismatch` | `device_uuid` chaqiruvchining hamkor ilovasi o'rnatilgan faol telefoni emas |
+| 403, `data: {}` | ruxsat yo'q (`orders.manage`, `orders.cancel`) |
+| 404 `not_found` | signal, buyurtma yoki filial chaqiruvchining do'koni va filialida yo'q |
+| 409 `last_listener` | shu odamdan keyin filial signalini eshitadigan hech kim qolmaydi (`data.branches`); hech narsa o'zgarmaydi |
+| 409 `stale` | buyurtma yoki uning puli odam ko'rganidan o'zgargan (pastda) |
+| 422 `decision_required` | «Ko'rdim» emas, qabul yoki rad qilish kerak |
+| 422 `validation` | noto'g'ri maydon (`data.errors`) |
+| 429, `data: {}` | chegara; `Retry-After` |
+
+Ilova yo'llarida `Idempotency-Key` yo'q: har so'rovni takrorlash zararsiz. Vaqtlar ISO 8601, UTC, millisekund bilan;
+so'rovdagi vaqtda mintaqa shart. Mijozning ismi, raqami, manzili va buyurtma summasi signal javoblari, hodisalari va
+pushlarida yo'q. Server ilova versiyasi uchun hech qaysi yo'lda rad etmaydi.
+
+**`GET /staff/app/bootstrap`** — kirgandan keyin va ilovaga har qaytishda birinchi so'rov: `user`, `store`, `branches[]`
+(`alert_ready`: `false` bo'lsa u yerda yangi buyurtma aniq chaladigan telefon yo'q), `linked_stores[]` (signali shu telefonda ham
+chaladigan boshqa do'konlar), `permissions`, `features.courier_app`, `alert` (`ready`: shu telefon; `away_until`), `app`
+(`min_build`, `latest_build`, `update_url`: `min_build` dan eski ilova signaldan boshqa ekranlarini yopadi), `server_time`.
+
+**`GET /staff/alerts`** `?branch_id=` (`orders.manage`; shartli so'rov, 7.1) — hozir chalinayotgan signallar, eskisi birinchi:
+`{alerts: [{id, order_uuid, short_code, store_id, branch_id, kind, state, started_at, phone_ring_at, ring_until, tier, ring,
+type, paid, version}], server_time}`.
+
+- `kind`: `accept` — buyurtma qaror kutmoqda (`POST /staff/orders/{uuid}/status`); `seen` — onlayn to'langan, kimdir ko'rishi
+  kerak (`ack`).
+- `phone_ring_at`: telefonlar shu paytdan chaladi (kassasi ishlab turgan filialda birinchi 15 soniya kassaniki). Ilova
+  buni `server_time` bo'yicha sanaydi, o'z soati bo'yicha emas.
+- `tier`: bajarilgan oxirgi pog'ona (0 hali, 1 telefonlar, 2 eskalatsiya va Telegram guruhi, 3 SMS, 4 markaz).
+- `ring`: **shu odamning ochiq ilovasi shu signalda ovoz chiqarsinmi**, pushlar bilan bitta qoida. `false`: filial uchun `off`,
+  `escalation` va 2-pog'ona hali kelmagan, «Ishda emasman», yoki shu telefonda ovozi o'chirilgan. Boshqa hech kimning telefoni
+  chala olmasa, tanlovi qanday bo'lmasin `true` (yagona eshituvchi hech qachon jim qilinmaydi; faqat o'zi shu signal
+  ovozini o'chirgan telefon jim). `false` signalni **yashirmaydi**: karta ko'rinib turadi, faqat ovozsiz. Maydon yo'q
+  bo'lsa `true` deb oling. Shu signal uchun `ring` pushi kelsa ilova chaladi va ro'yxatni qayta o'qiydi.
+
+**`POST /staff/alerts/{id}/ack`** (`orders.manage`, tanasiz) — «Ko'rdim»: `{id, order_uuid, state, acked_at, acked_by, ack_via,
+ack_reason, version}`, hamma telefon jim. Allaqachon javob berilgan bo'lsa 200 va kim birinchi bo'lgani. `expired` da kech
+javob yoziladi, holat o'zgarmaydi. `accept` turida 422 `decision_required`.
+
+**`POST /staff/alerts/{id}/mute`** `{device_uuid}` — shu signal shu telefonda boshqa chalmaydi; qolgan telefonlar va
+eskalatsiya davom etadi.
+
+**`POST /staff/alerts/test`** (tanasiz) — 15 soniyadan keyin chaqiruvchining telefonlariga sinov signali: `{send_at, devices}`
+(`devices: 0` — push tokeni bor telefon yo'q). **`POST /staff/alerts/test/confirm`** `{device_uuid}` — «Eshitdim»: telefon
+endi tayyor (`alert_ready_at`).
+
+**`POST /staff/alerts/receipts`** `{device_uuid, channel_enabled, items: [{alert_id, seq, received_at, clock, shown, priority,
+dnd}]}` — telefon qaysi takrorlarni olgani (o'lchov uchun), ko'pi 50 ta, bo'sh ro'yxat ham mumkin. `channel_enabled: false`
+telefonni tayyor emas deb belgilaydi, `true` belgini oladi. Notanish yozuv o'tkazib yuboriladi. Javob `{server_time}`.
+
+**`GET` va `PUT /me/order-alert-subscriptions`** `{subscriptions: [{branch_id, mode}]}` — qaysi filial signali qanday
+keladi: `ring`, `escalation` (90 soniyada hech kim javob bermasa), `off`, `null` (odatdagidek: menejer `ring`; ega, filialda
+ilovasi bor menejer bo'lsa `escalation`, bo'lmasa `ring`). `branch_id: null` — qolgan hamma filial. `PUT` butun ro'yxatni
+almashtiradi. Ega va menejerdan boshqa xodim faqat `off`/`null` yoza oladi.
+
+**`PUT /me/order-alert-away`** `{minutes}` yoki `{until}` (bittasi, ko'pi 7 kun; `until: null` — ishga qaytdim) — «Ishda
+emasman». Ikkalasi ham oxirgi eshituvchiga 409 `last_listener` beradi.
+
+**`GET /staff/orders/{uuid}/cancel-preview`** (`orders.cancel`) — hech narsa yozmaydi: bekor qilinsa pul nima bo'lishi.
+`{status, allowed, reasons[], paid_amount, refund, refunds[], text, hold_required}`. Ilova pulni o'zi hisoblamaydi, `text` ni
+ko'rsatadi; `hold_required` da tugma bosib turiladi. `refund`: `none`, `balance`, `provider_auto`, `manual`, `store_own`
+(notanish qiymat `manual`). Keyin `POST /staff/orders/{uuid}/status` ga `status` → `expect_status`, `refund` va `paid_amount`
+o'zgartirilmasdan yuboriladi (9.1): orada o'zgargan bo'lsa 409 `stale`, pul o'zgarganida yangi `data.preview` bilan.
+Buyurtma allaqachon so'ralgan holatda bo'lsa 200: kim qabul qilgani tafsilotdagi `accepted_by` da.
+
+**`POST /pos/order-alerts/{order_uuid}/ack`** (`orders.manage` yoki `kitchen.manage`; PIN sessiyasi ham, `Idempotency-Key`
+ixtiyoriy) — kassa yoki oshxona ekranidan «Ko'rdim», buyurtma `uuid` si bo'yicha; `ack_via: pos`.
+
+**Hodisalar** (8-bo'lim): `alert.opened`, `alert.closed` — `private-store` va `private-branch` da, faqat ishora. `alert.opened`
+signal ochilganda, telefonlar navbati kelganda va 2-pog'onada keladi. Bayroq o'chiq do'konda umuman yo'q.
+
+**Push** (FCM, faqat `data`, qiymatlari satr, `android.priority: HIGH`): `type: order_alert` va `event`:
+
+| `event` | Maydonlar | Yashash |
+|---|---|---|
+| `ring` | `alert_id`, `seq` (signal umri davomida o'sadi, hamma telefonda bir xil), `order_uuid`, `short_code`, `store_id`, `branch_id`, `kind`, `title`, `body`, `sent_at` | 30 s |
+| `stop` | `alert_id`, `reason` (`accepted`, `rejected`, `seen`, `canceled`, `expired`), `title`, `body` | 60 s |
+| `test` | `seq` (epoch ms), `title`, `body`, `sent_at` | 30 s |
+
+`stop` dan keyin kelgan yoki `seq` i eski `ring` chalmaydi. Signal aniq chaladigan odamning hamkor va kuryer ilovasiga
+oddiy `staff_new_order` pushi yuborilmaydi (bir telefonda ikki ovoz bo'lmasin); Telegram va veb o'zgarmaydi.
 
 ## 10. OpenAPI spetsifikatsiyasi va klientlar
 
@@ -3094,6 +3202,8 @@ yoki 32 belgidan uzuni e'tiborga olinmaydi; versiya hech qachon so'rovni (autent
 - `state`: `ok` (eng yangisi yoki versiya noma'lum); `update_available` (yangisi bor, yoki minimumdan past lekin
   `minimum_from` hali kelmagan); `update_required` (minimumdan past **va** `minimum_from` o'tgan: qizil xabar).
   `minimum_from` — minimum e'lon qilingan kundan 14 kun keyin (ega javobi 8), xodim boshqa kun tanlamasa.
+  Keyinga e'lon qilingan yangi minimum kuchdagisini bekor qilmaydi: undan past terminalda `minimum` va `minimum_from`
+  kuchdagisiniki, `state` `update_required` bo'lib qoladi; undan yuqorisiga yangisi jim xabar bilan aytiladi.
 - `null`: terminalning ilovasi va platformasi uchun reyestrda reliz yo'q (yoki terminal platformasini aytmagan): ilova
   hech qanday xabar ko'rsatmaydi. Ilova `app` ni qurilmadagi yozuvdan, bo'lmasa `X-Rizqim-App` dan, bo'lmasa terminal
   turidan oladi.
@@ -4108,6 +4218,8 @@ Yetti ichki qoida (`kind`), har biri `alert_rules` jadvalida bitta qator (yo'q b
 | `pos_sync_signature` (M5 S3) | Kassa `window_minutes` ichida `threshold` va undan ko'p imzosi noto'g'ri (`bad`) yoki navbatdan yo'qolgan amaldan keyingi (`chain_gap`) oflayn amal yubordi; yoki shu oynada kaliti bittadan ko'p almashtirildi; yoki imzolab turgan kassa imzosiz amal yubordi (har kassa alohida; "Imzolangan navbat") | 1 ta, 1440 daqiqa | diqqat |
 | `sms_failures` (review 17) | `window_minutes` ichida SMS yuborilmadi: `config` (API kalit yo'q yoki rad etilgan 401/403, https bo'lmagan manzil, noma'lum `sms_driver`; 1 tadan, kritik), `disabled` (production'da `sms_driver = log`; 1 tadan, kritik), `delivery` (gateway 429/422/5xx/javobsiz, jami `threshold` dan; diqqat). Faqat sonlar (OPERATIONS.md §28) | 3 ta, 15 daqiqa | kritik |
 | `client_errors` (P to'lqini, 6-qadam) | Bitta ilovadan (`partner_web`, `platform_admin`, `miniapp`, `pos_*`; har ilova alohida) `window_minutes` ichida `threshold` va undan ko'p xato xabari keldi, yoki shu oynada `threshold_secondary` va undan ko'p **yangi** xato (guruh) paydo bo'ldi. "Jim" guruhlar sanalmaydi. Topilmada faqat sonlar va ilova nomi | 20 ta xabar, 5 ta yangi xato, 15 daqiqa | diqqat |
+| `alerts_expired_spike` (8-bosqich) | `window_minutes` ichida `threshold` va undan ko'p yangi buyurtma signali javobsiz tugadi (`expired`). Ular `threshold_secondary` va undan ko'p ovqatxonada bo'lsa kritik. Bitta subject (`expired`); `details`: `count`, `store_count`, `stores[{store_id, name, alerts}]` (ko'pi 5 ta). Buyurtma, mijoz va summa yo'q | 3 ta, 3 ta ovqatxona, 60 daqiqa | diqqat / kritik |
+| `alerts_queue_age` (8-bosqich) | Signal navbatidagi (`PARTNER_ALERTS_QUEUE`) eng eski vaqti kelgan vazifa `threshold` (diqqat) yoki `threshold_secondary` (kritik) daqiqadan ko'p kutmoqda; birorta do'konda `partner_app` yoqilmagan bo'lsa tekshirilmaydi | 2 / 5 daqiqa | diqqat / kritik |
 
 **"Hozir ochiq" — bitta qoida** (`App\Services\Admin\Monitoring\TerminalBusinessHours`), uni `pos_device_offline` ham,
 "Bugun → Ish vaqtida oflayn kassalar" ham ishlatadi, shuning uchun ikkalasi hech qachon ixtilof qilmaydi: ovqatxona faol va

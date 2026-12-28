@@ -1,0 +1,32 @@
+{
+  "name": "subscriptions.update.409.last_listener",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/me/order-alert-subscriptions",
+    "query": null,
+    "headers": {},
+    "body": {
+      "subscriptions": [
+        {
+          "branch_id": 12,
+          "mode": "off"
+        }
+      ]
+    }
+  },
+  "status": 409,
+  "response": {
+    "success": false,
+    "message": "Bu filialda signalni eshitadigan boshqa xodim yo'q. Avval filialni yoping yoki boshqa xodimga topshiring.",
+    "data": {
+      "reason": "last_listener",
+      "branches": [
+        {
+          "id": 12,
+          "name": "Chilonzor"
+        }
+      ]
+    }
+  },
+  "note": "With this list the caller would stop being the last person who hears the alarms of these branches. Nothing changes. Not refused when nobody hears them already before the change."
+}

@@ -35,6 +35,10 @@ use Laravel\Sanctum\HasApiTokens;
  * @property string|null $uzqr_api_key Wave P: this till's UzQR API key (encrypted at rest; never returned: UzQrTillKeys)
  * @property string|null $uzqr_api_key_last4 its last four characters (what the owner sees)
  * @property \Illuminate\Support\Carbon|null $uzqr_api_key_set_at
+ * @property \Illuminate\Support\Carbon|null $alert_ready_at Phase 8: the owner of this phone heard the test alarm
+ * @property \Illuminate\Support\Carbon|null $alert_blocked_at Phase 8: the app found that the alarm cannot ring here
+ * @property string|null $sms_proof Phase 8: the number whose SMS code opened this phone's session, hashed (App\Services\Auth\SmsSessionProof only)
+ * @property \Illuminate\Support\Carbon|null $sms_proof_at when that was
  */
 class Device extends Model implements AuthenticatableContract
 {
@@ -55,6 +59,8 @@ class Device extends Model implements AuthenticatableContract
         'paired_by',
         'last_seen_at',
         'display_for_device_id',
+        'alert_ready_at',
+        'alert_blocked_at',
     ];
 
     /**
@@ -68,6 +74,12 @@ class Device extends Model implements AuthenticatableContract
         'sync_key',
         'sync_key_prev',
         'sync_chain',
+        // Phase 8: shown by the partner app's own answers only (App\Domain\Partner), never with the device
+        'alert_ready_at',
+        'alert_blocked_at',
+        // Phase 8: SmsSessionProof
+        'sms_proof',
+        'sms_proof_at',
         // Wave P: the till's UzQR API key never leaves the server (review 12: nor its traces; the UzQR settings
         // endpoint shows them to the owner)
         'uzqr_api_key',
@@ -97,6 +109,10 @@ class Device extends Model implements AuthenticatableContract
             // Wave P: the till's UzQR API key, encrypted at rest (App\Domain\Pos\QrPayments\UzQr\UzQrTillKeys)
             'uzqr_api_key' => 'encrypted',
             'uzqr_api_key_set_at' => 'datetime',
+            // Phase 8 (docs/PHASE8_PLAN.md 4.5): is this phone ready to ring
+            'alert_ready_at' => 'datetime',
+            'alert_blocked_at' => 'datetime',
+            'sms_proof_at' => 'datetime',
         ];
     }
 

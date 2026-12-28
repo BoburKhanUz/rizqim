@@ -22,6 +22,25 @@ CI ishi: `partner-app`.
 - **Server**: `partner_data` dagi bitta interfeys (`PartnerServer`). `RIZQIM_API_URL` (faqat `https://`) berilmasa
   ilova telefondagi soxta server bilan ishlaydi va buni ekranda aytadi.
 
+## Hozirgi holat (H1-A2)
+
+- **Kirish** (`features/login`): telefon, SMS kod, do'kon tanlovi. **Qobiq** (`shell/`): `ShellGate` sessiya bosqichiga
+  qarab kirish, "ilova siz uchun emas", "aloqa yo'q" yoki `ShellPage` ni ko'rsatadi. Sessiyali qobiq faqat
+  `RIZQIM_API_URL` berilganda ochiladi (`services.hasData`); aks holda bosh sahifa va dala sinovi.
+- **Bo'lim qo'shish**: `shell/tabs.dart` ga bitta qator va `features/<x>/routes.dart` da shu marshrut. Bo'lim sahifasi
+  `Scaffold` ochmaydi, uni qobiq beradi. Bo'lim bitta bo'lsa pastki panel ko'rinmaydi.
+- **Marshrutlar** `RouteGate` orqali ochiladi: sessiya tugasa ekran yopiladi, eskirgan ilovada `keptWhenOutdated` dan
+  boshqa hamma ekran o'rniga "yangilang" chiqadi. Yangi ekran u yerga yozilmaguncha eskirgan ilovada yopiq.
+- **Push token** (`shell/session_link.dart`) server hisobni ega yoki menejer deb qabul qilgandan keyingina yuboriladi:
+  kassirga signal bir lahza ham chalmaydi. Token serverdan chiqishda va `role_not_supported` da olinadi; ilova do'konda
+  o'chirilgan bo'lsa (`partner_app_off`) qoladi: bunday do'konga server signal ochmaydi, ilova qayta yoqilsa telefon
+  darhol chaladi. Yuklab bo'lmagan token serverning keyingi yaxshi javoblaridan so'ng, oralig'i 15 soniyadan 5 daqiqagacha
+  o'sib, yetguncha qayta yuboriladi (`TokenSync.answered`); ungacha "ilova yopiq bo'lsa, bu telefon chalmaydi" deb turadi.
+- **Umumiy qismlar**: `Notice`, `LoadView` (yuklanmoqda, xato, aloqa yo'q), `errorText`, `storeTime` va `momentLabel`
+  (do'kon vaqti, telefonniki emas), `openTab`, `signOutByHand`.
+- **Ekranlarni ko'rish**: `PARTNER_SHOTS=<papka> flutter test test/shell_shots_test.dart` har ekranni uz va ru, 360x640
+  va 412x860 da rasmga oladi.
+
 ## Yig'ish
 
 ```

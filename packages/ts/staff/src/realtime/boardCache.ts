@@ -1,5 +1,6 @@
 import type { InfiniteData, Query, QueryClient } from '@tanstack/react-query';
 import type { StaffOrder, StaffOrderDetail, StaffOrdersList, StaffOrdersPage, StaffOrdersQuery } from '../api/board';
+import { codeBeginsWith } from '../orders/codeSearch';
 import { isFinishedStatus } from '../orders/status';
 
 // Wave M2 fix round 2: the owner board applies an order event to what it already holds instead of reading its lists
@@ -44,9 +45,7 @@ export function matchesBoardQuery(order: StaffOrder, query: StaffOrdersQuery, { 
   }
   if (query.type && order.type !== query.type) return false;
   if (query.channel && order.channel !== query.channel) return false;
-  if (query.q) {
-    if (!order.short_code || !order.short_code.toUpperCase().startsWith(query.q.toUpperCase())) return false;
-  }
+  if (query.q && !codeBeginsWith(order.short_code, query.q)) return false;
   const from = query.date ?? query.from;
   const to = query.date ?? query.to;
   if (from || to) {

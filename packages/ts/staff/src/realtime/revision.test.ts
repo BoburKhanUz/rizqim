@@ -258,3 +258,15 @@ describe('review SR-1/SR-3: what may vouch for a scope', () => {
     expect(revisions.onHeartbeat('pos-branch.5', '703')).toBe('fine');
   });
 });
+
+describe('the alerts of the partner app', () => {
+  it('do not vouch that the orders were read', () => {
+    const tracker = new RevisionTracker();
+    const headers: Record<string, string> = { 'x-revision': '11', 'x-revision-scope': 'branch:5' };
+    noteResponseRevision(tracker, 'GET https://x/api/v1/staff/alerts?branch_id=5', (name) => headers[name]);
+    noteResponseRevision(tracker, 'GET https://x/api/v1/staff/alerts', (name) => headers[name]);
+    expect(tracker.heldToken('pos-branch.5')).toBeNull();
+    noteResponseRevision(tracker, 'GET https://x/api/v1/staff/orders?branch_id=5', (name) => headers[name]);
+    expect(tracker.heldToken('pos-branch.5')).toBe('11');
+  });
+});

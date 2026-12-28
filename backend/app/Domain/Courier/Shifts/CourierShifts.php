@@ -9,6 +9,7 @@ use App\Domain\Courier\Enums\CourierShiftEndReason;
 use App\Domain\Courier\Enums\DeliveryState;
 use App\Domain\Courier\Events\CourierShiftChanged;
 use App\Domain\Courier\Http\CourierRefusal;
+use App\Domain\Courier\Http\Middleware\EnsureCourierAccess;
 use App\Domain\Courier\Models\CourierShift;
 use App\Domain\Courier\Models\Delivery;
 use App\Enums\OrderStatus;
@@ -17,7 +18,9 @@ use App\Http\Middleware\EnsureFeature;
 use App\Models\Device;
 use App\Models\Order;
 use App\Models\User;
+use App\Services\Auth\PermissionService;
 use App\Services\Order\OrderStatusService;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -66,6 +69,7 @@ class CourierShifts
      * moved here with $takeover (the other device loses the permission key).
      *
      * @throws CourierRefusal
+     * @throws AuthenticationException
      */
     public function start(User $courier, Device $device, bool $takeover = false): CourierShift
     {
@@ -74,6 +78,7 @@ class CourierShifts
 
         $shift = DB::transaction(function () use ($courier, $device, $takeover, $storeId, &$changed) {
             $open = $this->lockOpen((int) $courier->id, $storeId);
+            $this->refuseIfGone($courier, $storeId);
             if ($open === null) {
                 try {
                     // A savepoint: a violation must leave the transaction usable
@@ -91,6 +96,7 @@ class CourierShifts
                     // courier_shifts_open_unique: a parallel start won, or the shift is open in a store that is not
                     // this one (the store scope and the tenant policy hide its row)
                     $open = $this->lockOpen((int) $courier->id, $storeId) ?? throw CourierRefusal::shiftInAnotherStore();
+                    $this->refuseIfGone($courier, $storeId);
                 }
             }
 
@@ -120,6 +126,27 @@ class CourierShifts
         $this->reconcile((int) $courier->id, $storeId);
 
         return $shift;
+    }
+
+    /**
+     * The route let the request in before the person was blocked, taken out of the store or given another role: refused now
+     * as the route would (401 of the guard, 403 `not_courier`). Asked once the shift's row is locked (or there is none), and
+     * the person's row is only read, not locked: the shift's stays the last lock. What committed before is seen here; the
+     * sign-out of a block that commits later waits for the shift (signOutLocked()) and has the last word. A shift opened
+     * in the very moment of a block, which found none to end, is ShiftSweep's (CourierSignOut).
+     *
+     * @throws CourierRefusal
+     * @throws AuthenticationException
+     */
+    private function refuseIfGone(User $courier, int $storeId): void
+    {
+        $now = User::query()->find($courier->id);
+        if ($now === null || $now->isBlocked() || (int) $now->store_id !== $storeId) {
+            throw new AuthenticationException('Unauthenticated.', ['sanctum']);
+        }
+        if (!EnsureCourierAccess::allows(app(PermissionService::class), $now)) {
+            throw CourierRefusal::notCourier();
+        }
     }
 
     /**

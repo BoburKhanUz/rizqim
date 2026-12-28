@@ -26,6 +26,7 @@ import 'landing/landing_api.dart';
 import 'locations/locations_api.dart';
 import 'account/account_api.dart';
 import 'notifications/notifications_api.dart';
+import 'partner_app/partner_app_api.dart';
 import 'orders/orders_api.dart';
 import 'owner_analytics/owner_analytics_api.dart';
 import 'owner_audit_log/owner_audit_log_api.dart';
@@ -140,6 +141,7 @@ class RizqimApi {
   LocationsApi? _locations;
   AccountApi? _account;
   NotificationsApi? _notifications;
+  PartnerAppApi? _partnerApp;
   OrdersApi? _orders;
   OwnerAnalyticsApi? _ownerAnalytics;
   OwnerAuditLogApi? _ownerAuditLog;
@@ -272,6 +274,9 @@ class RizqimApi {
 
   NotificationsApi get notifications =>
       _notifications ??= NotificationsApi(_dio, baseUrl: _baseUrl);
+
+  PartnerAppApi get partnerApp =>
+      _partnerApp ??= PartnerAppApi(_dio, baseUrl: _baseUrl);
 
   OrdersApi get orders => _orders ??= OrdersApi(_dio, baseUrl: _baseUrl);
 

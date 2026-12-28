@@ -1,0 +1,16 @@
+{
+  "name": "push.stop",
+  "android": {
+    "priority": "HIGH",
+    "ttl_s": 60
+  },
+  "data": {
+    "type": "order_alert",
+    "event": "stop",
+    "alert_id": "5012",
+    "reason": "accepted",
+    "title": "#A12",
+    "body": "Ali qabul qildi"
+  },
+  "note": "To every phone that got a ring of the alert, the one that answered too. `reason`: accepted, rejected, seen, canceled, expired."
+}

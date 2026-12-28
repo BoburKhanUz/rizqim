@@ -259,7 +259,10 @@ class BranchDeletionReferencesTest extends TestCase
               WHERE c.contype = 'f' AND c.conparentid = 0 AND c.confrelid = 'branches'::regclass AND c.confdeltype IN ('a', 'r')",
         );
         $refusing = array_values(array_intersect(array_map(fn ($row) => (string) $row->child, $rows), \App\Support\Tenancy\TenantRls::TABLES));
-        $asked = ['orders', ...BranchService::HISTORY_TABLES, ...BranchService::COURIER_TABLES];
+        // Phase 8, H0: an alert has its order's branch, so `orders` refuses first (Partner\ContractSchemaTest: a row cannot
+        // name another branch's store); the alarm settings of the branch are deleted with it (BranchService::delete)
+        $notAsked = ['order_alerts', 'order_alert_subscriptions'];
+        $asked = ['orders', ...BranchService::HISTORY_TABLES, ...BranchService::COURIER_TABLES, ...$notAsked];
         sort($refusing);
         sort($asked);
 
