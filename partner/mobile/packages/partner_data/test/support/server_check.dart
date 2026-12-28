@@ -395,8 +395,13 @@ class FakeCheckServer implements CheckServer {
   @override
   Future<CheckStore> store({int branches = 1}) async {
     final int id = fake.addStore().id;
+    fake.addDish('Cheeseburger', storeId: id, variants: <String>['Regular']);
     return CheckStore(id, <int>[
-      for (int i = 0; i < branches; i++) fake.addBranch(storeId: id).id,
+      for (int i = 0; i < branches; i++)
+        (fake.addBranch(storeId: id)
+              ..open = null
+              ..close = null)
+            .id,
     ]);
   }
 

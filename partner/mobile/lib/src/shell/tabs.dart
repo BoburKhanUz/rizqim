@@ -31,6 +31,13 @@ const List<ShellTab> shellTabs = <ShellTab>[
     icon: Icons.receipt_long_outlined,
     titleKey: 'common.tab.orders',
   ),
+  // features/stoplist (H2-A5)
+  ShellTab(
+    route: '/stoplist',
+    icon: Icons.block,
+    titleKey: 'stoplist.title',
+    permission: PartnerPermission.stoplistManage,
+  ),
   ShellTab(
     route: '/today',
     icon: Icons.insights_outlined,

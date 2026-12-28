@@ -41,6 +41,17 @@ CI ishi: `partner-app`.
 - **Ekranlarni ko'rish**: `PARTNER_SHOTS=<papka> flutter test test/shell_shots_test.dart` har ekranni uz va ru, 360x640
   va 412x860 da rasmga oladi.
 
+## Stop-list, ish vaqti, "Band" (H2-A5)
+
+- **Stop-list** (`features/stoplist`) qobiqning ikkinchi bo'limi. `ShellTab.permission` bo'lsa, huquqi yo'q odam bo'limni ko'rmaydi
+  (`stoplist.manage`). Stop bitta filialniki: "hamma filiallar" tanlangan bo'lsa, avval filial so'raladi.
+- **"Band"** (`features/hours/pause_bar.dart`, `pause_sheet.dart`): sarlavhadagi tugma har bo'limda ko'rinadi, pauza davomida
+  bo'lim ustida qolgan vaqt va "Ochish" turadi. Vaqt server soatidan, nolda "Hozir ochiladi" (server daqiqada bir marta tugatadi).
+  Tugma `branches.manage` bilan; huquqsiz odam faqat holatni ko'radi. Javobda `pause` kaliti bo'lmasa tugma yo'q.
+- **Ish vaqti** (`/hours`): Sozlamalar ichida, `branches.manage` bilan. Faqat `open_time` va `close_time` yuboriladi.
+- **Aloqa yo'q bo'lsa** hech narsa navbatga qo'yilmaydi: "bajarilgani noma'lum" deyiladi, holat o'qilgach haqiqati ko'rsatiladi.
+- **Ekranlarni ko'rish**: `PARTNER_SHOTS=<papka> flutter test test/branch_scenes_test.dart`.
+
 ## Kuryer puli (K2-M)
 
 - Ilovada **pul amali yo'q** (egasining qarori): pul kassada, panelda, Mini App yoki Telegramda qabul qilinadi. Ilova faqat 409

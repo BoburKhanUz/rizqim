@@ -9,13 +9,17 @@ import 'package:rizqim_api/rizqim_api.dart'
 import 'package:rizqim_core/rizqim_core.dart' show OrderStatus, OrderType;
 
 import '../live/partner_live.dart';
+import '../models/branch.dart' show BranchHours;
 import '../models/enums.dart';
 import '../models/json.dart';
+import '../models/stop_list.dart' show StopSubject;
 import '../partner_data.dart';
 import 'fake_partner_live.dart';
 import 'fake_sms_settings.dart';
 import 'fake_today.dart';
 import 'partner_fixtures.dart';
+
+part 'fake_partner_branches.dart';
 
 /// What the fake answers.
 class FakeResponse {
@@ -95,6 +99,12 @@ class FakeBranch {
   final int storeId;
   String name;
   String status;
+  bool isActive = true;
+
+  /// `HH:MM`; both `null`: round the clock.
+  String? open = '09:00';
+  String? close = '23:00';
+  DateTime? pausedUntil;
 }
 
 class FakeStaff {
@@ -316,6 +326,13 @@ class FakePartnerServer {
   final Map<String, FakeDevice> devices = <String, FakeDevice>{};
   final Map<String, FakeOrder> orders = <String, FakeOrder>{};
   final Map<int, FakeAlert> alerts = <int, FakeAlert>{};
+  final Map<int, FakeDish> dishes = <int, FakeDish>{};
+
+  /// The stop-lists of all branches.
+  final Map<int, FakeStop> stops = <int, FakeStop>{};
+
+  /// So long after its time the server ends a pause: its command runs once a minute.
+  Duration pausesEndAfter = Duration.zero;
   final Map<String, _Token> _tokens = <String, _Token>{};
   final Map<String, _RefreshToken> _refreshTokens = <String, _RefreshToken>{};
   final Map<String, DateTime> _codeSent = <String, DateTime>{};
@@ -431,6 +448,7 @@ class FakePartnerServer {
   }
 
   void _tick() {
+    _endTimedOnBranches();
     for (final FakeAlert a in alerts.values.toList()) {
       if (a.state != AlertState.ringing) continue;
       if (!_now.isBefore(a.ringUntil)) {
@@ -464,6 +482,7 @@ class FakePartnerServer {
     'orders.assign_courier',
     'kitchen.manage',
     'stoplist.manage',
+    'branches.manage',
     'reports.view',
   };
 
@@ -920,7 +939,7 @@ class FakePartnerServer {
       }
       return _partner(o, me, phone, path, body);
     }
-    return _orders(o, me, path, body);
+    return _branchRoute(o, me, path, body) ?? _orders(o, me, path, body);
   }
 
   // --- the sign-in ---------------------------------------------------------------------------------------------------

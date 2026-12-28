@@ -963,6 +963,91 @@ serverScenarios = <String, Future<void> Function(CheckRun)>{
     expect(phone.data.session.bootstrap!.alertReady, isFalse);
   },
 
+  'the hours of a branch, and a dish that is off for a while':
+      (CheckRun run) async {
+        final CheckStore store = await run.server.store(branches: 2);
+        final CheckPhone phone = await run.manager(store);
+        final BranchesRepository branches = phone.data.branches;
+        await branches.read();
+        final int id = store.branch;
+        expect(branches.all.map((StoreBranch b) => b.id), <int>[id]);
+        expect(branches.find(id)!.hours.isAllDay, isTrue);
+        expect(branches.find(id)!.isOpenNow, isTrue);
+        const BranchHours night = BranchHours(open: '18:00', close: '03:00');
+        expect((await branches.setHours(id, night)).hours, night);
+        await branches.read();
+        expect(branches.find(id)!.hours, night);
+        expect(branches.find(id)!.hours.isOvernight, isTrue);
+        expect(
+          branches.find(id)!.isOpenNow,
+          !night.isOutside(phone.data.clock.now()),
+        );
+        await branches.setHours(id, const BranchHours.allDay());
+        await branches.read();
+        expect(branches.find(id)!.hours.isAllDay, isTrue);
+
+        final StopListRepository list = phone.data.stopList..show(id);
+        await list.read();
+        expect(list.entries, isEmpty);
+        final MenuDish dish = list.menu.single;
+        final DateTime until = phone.data.clock.now().add(
+          const Duration(hours: 1),
+        );
+        await list.stop(
+          StopSubject.product,
+          dish.id,
+          until: until,
+          reason: 'tugadi',
+        );
+        await list.stop(StopSubject.variant, dish.variants.single.id);
+        await list.read();
+        expect(list.entries, hasLength(2));
+        final StopEntry e = list.stopOf(StopSubject.product, dish.id)!;
+        expect(e.name, dish.name);
+        expect(e.reason, 'tugadi');
+        expect(e.by, 'Ali');
+        expect(e.until!.difference(until).inSeconds.abs(), lessThan(2));
+        for (final StopEntry x in list.entries.toList()) {
+          await list.resume(x);
+        }
+        await list.read();
+        expect(list.entries, isEmpty);
+        // Not a time to come
+        expect(
+          (await phone.raw(
+            'POST',
+            'owner/stop-list',
+            data: <String, Object?>{
+              'branch_id': id,
+              'type': 'product',
+              'id': dish.id,
+              'until': '2020-01-01T00:00:00Z',
+            },
+          )).status,
+          422,
+        );
+        // The branch next door is not this manager's
+        expect(
+          (await phone.raw(
+            'GET',
+            'owner/stop-list?branch_id=${store.branches.last}',
+          )).status,
+          403,
+        );
+        expect(
+          (await phone.raw(
+            'PATCH',
+            'owner/branches/${store.branches.last}',
+            data: <String, Object?>{
+              'open_time': '10:00',
+              'close_time': '12:00',
+            },
+          )).status,
+          403,
+        );
+        list.hide();
+      },
+
   'the server tells how to connect and how often to read':
       (CheckRun run) async {
         final CheckPhone phone = await run.manager(await run.server.store());

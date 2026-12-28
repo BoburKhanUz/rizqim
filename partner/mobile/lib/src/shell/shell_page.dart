@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:partner_data/partner_data.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
 
+import '../features/hours/pause_bar.dart';
 import '../features/settings/routes.dart';
 import '../l10n/l10n.dart';
 import '../registry.dart';
@@ -59,6 +60,7 @@ class ShellPage extends StatelessWidget {
                   ],
                 ),
                 actions: <Widget>[
+                  const PauseAction(),
                   IconButton(
                     key: const Key('shell-settings'),
                     tooltip: tr.t('settings.title'),
@@ -86,7 +88,12 @@ class ShellPage extends StatelessWidget {
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: <Widget>[BranchPicker(), ShellNotices()],
+                            children: <Widget>[
+                              BranchPicker(),
+                              // Short, and its button must be in sight
+                              PauseStrip(),
+                              ShellNotices(),
+                            ],
                           ),
                         ),
                       ),
