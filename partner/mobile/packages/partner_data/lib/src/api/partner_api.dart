@@ -10,6 +10,8 @@ import '../models/bootstrap.dart';
 import '../models/json.dart';
 import '../models/order.dart';
 import '../models/phone.dart';
+import '../models/sms_settings.dart';
+import '../models/today.dart';
 import 'partner_exception.dart';
 
 /// What `GET /staff/alerts` answered. [rows] `null`: 304, as before.
@@ -237,6 +239,66 @@ class PartnerApi {
           : <String, Object?>{'until': until == null ? null : isoUtc(until)},
     ))['away_until'],
   );
+
+  // --- today, and the SMS of the alarm -------------------------------------------------------------------------
+
+  Future<TodaySummary> today({int? branchId}) async =>
+      TodaySummary.tryParse(
+        await _get(
+          '/v1/partner/today',
+          query: <String, Object?>{'branch_id': ?branchId},
+        ),
+      ) ??
+      (throw const PartnerException(failure: ApiFailure.unexpected));
+
+  static const String _smsPath = '/v1/partner/alert-settings';
+
+  Future<SmsSettings> smsSettings(int branchId) async => _sms(
+    await _get(_smsPath, query: <String, Object?>{'branch_id': branchId}),
+  );
+
+  Future<SmsSettings> setSmsEnabled(int branchId, bool enabled) async => _sms(
+    await _put(_smsPath, <String, Object?>{
+      'branch_id': branchId,
+      'sms_enabled': enabled,
+    }),
+  );
+
+  Future<SmsCode> sendSmsCode(int branchId, String phone) async =>
+      SmsCode.fromJson(
+        await _post('$_smsPath/sms-phones', <String, Object?>{
+          'branch_id': branchId,
+          'phone': phone,
+        }),
+      );
+
+  Future<SmsSettings> confirmSmsPhone(
+    int branchId,
+    String phone,
+    String code,
+  ) async => _sms(
+    await _post('$_smsPath/sms-phones/confirm', <String, Object?>{
+      'branch_id': branchId,
+      'phone': phone,
+      'code': code,
+    }),
+  );
+
+  Future<SmsSettings> removeSmsPhone(int branchId, int n) async => _sms(
+    _data(
+      await _send(
+        () => dio.delete<Object?>(
+          '$_smsPath/sms-phones/$n',
+          queryParameters: <String, Object?>{'branch_id': branchId},
+          options: _options(),
+        ),
+      ),
+    ),
+  );
+
+  static SmsSettings _sms(Json data) =>
+      SmsSettings.tryParse(data) ??
+      (throw const PartnerException(failure: ApiFailure.unexpected));
 
   // --- phones --------------------------------------------------------------------------------------------------
 

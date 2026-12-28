@@ -1,4 +1,15 @@
-import '../../feature.dart';
+import 'package:flutter/widgets.dart';
 
-/// Routes of the `today` feature (wave H2). Names start with `/today`.
-const List<PartnerRoute> todayRoutes = <PartnerRoute>[];
+import '../../feature.dart';
+import '../../services.dart';
+import 'today_page.dart';
+
+const String todayRoute = '/today';
+
+/// Routes of the `today` feature. Names start with `/today`.
+const List<PartnerRoute> todayRoutes = <PartnerRoute>[
+  PartnerRoute(todayRoute, _page),
+];
+
+Widget _page(BuildContext context, PartnerServices services, Object? _) =>
+    const TodayPage();

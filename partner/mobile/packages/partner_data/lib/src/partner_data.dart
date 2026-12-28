@@ -27,6 +27,8 @@ import 'repository/alarms_repository.dart';
 import 'repository/orders_repository.dart';
 import 'repository/session_repository.dart';
 import 'repository/settings_repositories.dart';
+import 'repository/sms_settings_repository.dart';
+import 'repository/today_repository.dart';
 
 /// The data layer of the partner app: one per phone. See the package README.
 class PartnerData {
@@ -140,6 +142,8 @@ class PartnerData {
   late final AlarmsRepository alarms;
   late final AlertSettingsRepository alertSettings;
   late final DevicesRepository devices;
+  late final TodayRepository today = TodayRepository(api);
+  late final SmsSettingsRepository smsSettings = SmsSettingsRepository(api);
 
   late final AlarmStore _alarmStore;
   late final PartnerRefresher _refresher;

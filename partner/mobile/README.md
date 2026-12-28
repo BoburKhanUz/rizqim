@@ -49,6 +49,15 @@ CI ishi: `partner-app`.
 - Ro'yxat qatori balandligi oldindan hisoblanadi (`orders/order_tile_layout.dart`): sig'magan narsa yangi qatorga o'tadi, kesilmaydi.
   Buyurtma sahifasida katta matnda (`isTight`) xabar tepada, tugmalar ustma-ust turadi.
 
+## "Bugun" va SMS (H2-A6)
+
+- **"Bugun"** (`features/today`): qobiqning ikkinchi bo'limi. `ShellTab.permission` = `reports.view`: huquqsiz odamda bo'lim yo'q. Bo'lim
+  ochilgandagina o'qiydi, bir daqiqadan keyin qaytilsa yangilaydi. Pul `exactMoney` bilan, tiyinigacha (`Money` yaxlitlaydi).
+- **SMS** (`features/alert_settings/sms_*.dart`): Sozlamalar, "Signal" ostida; yo'li `/alert_settings/sms`, filial bo'yicha. O'qish `orders.manage`,
+  o'zgartirish `settings.manage`. Raqam qo'shish qoidalari ekransiz `SmsPhoneFlow` da: `confirm` javobi yo'qolsa sozlama qayta o'qiladi,
+  o'qilmasa "noma'lum" deyiladi.
+- Rasmlar: `PARTNER_SHOTS=<papka> flutter test test/today_sms_layout_test.dart`.
+
 ## Yig'ish
 
 ```

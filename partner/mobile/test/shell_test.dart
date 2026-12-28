@@ -167,7 +167,20 @@ void main() {
       await openApp(tester, w, signedIn: 31);
       expect(find.byKey(Key('tab-${PartnerServices.homeTab}')), findsOneWidget);
       expect(findRoute(shellTabs.first.route), isNotNull);
-      // One section: no bar with one button
+      expect(find.byType(NavigationBar), findsOneWidget);
+      await closeApp(tester, w);
+    });
+
+    testWidgets('one section only: no bar with one button', (
+      WidgetTester tester,
+    ) async {
+      final ShellWorld w = ShellWorld();
+      w.server.staff[31]!.permissions = <String>{
+        'orders.view',
+        'orders.manage',
+      };
+      await openApp(tester, w, signedIn: 31);
+      expect(find.byKey(Key('tab-${PartnerServices.homeTab}')), findsOneWidget);
       expect(find.byType(NavigationBar), findsNothing);
       await closeApp(tester, w);
     });

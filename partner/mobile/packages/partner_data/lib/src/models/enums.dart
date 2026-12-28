@@ -81,6 +81,7 @@ enum PartnerPermission {
   ordersCancel('orders.cancel'),
   ordersAssignCourier('orders.assign_courier'),
   stoplistManage('stoplist.manage'),
+  settingsManage('settings.manage'),
   reportsView('reports.view');
 
   const PartnerPermission(this.code);

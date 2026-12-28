@@ -13,6 +13,8 @@ import '../models/enums.dart';
 import '../models/json.dart';
 import '../partner_data.dart';
 import 'fake_partner_live.dart';
+import 'fake_sms_settings.dart';
+import 'fake_today.dart';
 import 'partner_fixtures.dart';
 
 /// What the fake answers.
@@ -335,6 +337,12 @@ class FakePartnerServer {
   /// How far the clock of the phones made by [data] is ahead of the server's.
   Duration phoneAhead = Duration.zero;
 
+  /// `GET /partner/today`.
+  late final FakeToday today = FakeToday(this);
+
+  /// `/partner/alert-settings*`.
+  late final FakeSmsSettings smsSettings = FakeSmsSettings(this);
+
   /// `app` of the bootstrap.
   int? minBuild;
   int? latestBuild;
@@ -500,7 +508,8 @@ class FakePartnerServer {
       permissions:
           permissions ??
           switch (role) {
-            'owner' || 'manager' => managerPermissions,
+            'owner' => const <String>{...managerPermissions, 'settings.manage'},
+            'manager' => managerPermissions,
             // A till takes orders too, but the app is not for it
             'cashier' => const <String>{'orders.view', 'orders.manage'},
             _ => const <String>{},
@@ -894,6 +903,13 @@ class FakePartnerServer {
     if (route == 'POST /auth/logout') return _logout(o, token);
     if (path == '/devices' || path.startsWith('/devices/')) {
       return _devices(o, me, phone, path, body);
+    }
+    if (path.startsWith('/partner/')) {
+      return !stores[me.storeId]!.appOn
+          ? _fixture('error.403.partner_app_off')
+          : today.answer(o, me, path) ??
+                smsSettings.answer(o, me, path, body) ??
+                _refuse(404, 'Topilmadi.');
     }
     if (path.startsWith('/staff/alerts') ||
         path == '/staff/app/bootstrap' ||

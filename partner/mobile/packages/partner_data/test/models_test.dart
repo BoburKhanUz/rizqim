@@ -130,21 +130,48 @@ void main() {
         'alerts.receipts' ||
         'alerts.receipts.empty' ||
         'alerts.test_confirm' => (_) {},
-        // Wave H2: frozen by H2-S0; H2-A5 and H2-A6 put their models here in place of the bare keys
+        // Wave H2: frozen by H2-S0; H2-A5 puts its models here in place of the bare keys
         _ when name.startsWith('pause.') => (d) {
           expect(d, contains('pause'));
         },
         'today' || 'today.all_branches' || 'today.empty' => (d) {
-          expect(d, contains('alarm'));
+          final TodaySummary t = TodaySummary.tryParse(d)!;
+          final Map<String, Object?> alarm =
+              d['alarm']! as Map<String, Object?>;
+          expect(t.day, d['date']);
+          expect(t.branchId, d['branch_id']);
+          expect(t.ordersCount, d['orders_count']);
+          expect(t.deliveredCount, d['delivered_count']);
+          expect(t.canceledCount, d['canceled_count']);
+          expect(t.refundedCount, d['refunded_count']);
+          expect(t.activeCount, d['active_count']);
+          expect(t.revenue, d['revenue']);
+          expect(t.averageCheck, d['average_check']);
+          expect(t.byStatus.length, (d['by_status']! as List<Object?>).length);
+          expect(t.answeredAlarms, alarm['answered_count']);
+          expect(t.missedAlarms, alarm['missed_count']);
+          expect(t.answerTime?.inSeconds, alarm['median_seconds']);
         },
         'sms_phones.send' => (d) {
-          expect(d['resend_in'], isA<int>());
+          final SmsCode c = SmsCode.fromJson(d);
+          expect(c.phone, d['phone']);
+          expect(c.resendIn.inSeconds, d['resend_in']);
+          expect(c.expiresIn.inSeconds, d['expires_in']);
         },
         _
             when name.startsWith('alert_settings.') ||
                 name.startsWith('sms_phones.') =>
           (d) {
-            expect(d['sms_phones'], isA<List<Object?>>());
+            final SmsSettings s = SmsSettings.tryParse(d)!;
+            expect(s.branchId, d['branch_id']);
+            expect(s.enabled, d['sms_enabled']);
+            expect(s.maxPhones, d['max_sms_phones']);
+            expect(s.phones.length, (d['sms_phones']! as List<Object?>).length);
+            for (final SmsPhone p in s.phones) {
+              expect(p.n, isPositive);
+              expect(p.phone, contains('*****'));
+              expect(p.verifiedAt, isNotNull);
+            }
           },
         // An older route; its `data` is a list
         'branches.list' => (_) {

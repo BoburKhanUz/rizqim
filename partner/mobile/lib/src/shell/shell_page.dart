@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:partner_data/partner_data.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
@@ -28,6 +30,10 @@ class ShellPage extends StatelessWidget {
     return SessionBuilder(
       builder: (BuildContext context, SessionRepository session) {
         final Bootstrap? store = session.bootstrap;
+        final List<ShellTab> tabs = <ShellTab>[
+          for (final ShellTab t in this.tabs)
+            if (t.permission == null || session.can(t.permission!)) t,
+        ];
         return ValueListenableBuilder<String>(
           valueListenable: services.tab,
           builder: (BuildContext context, String route, Widget? _) {
@@ -62,38 +68,44 @@ class ShellPage extends StatelessWidget {
                   ),
                 ],
               ),
-              body: Column(
-                children: <Widget>[
-                  // Few and short, but at a large text size they must never push the section off the screen
-                  Flexible(
-                    flex: 0,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxHeight: MediaQuery.sizeOf(context).height * 0.4,
-                      ),
-                      child: const SingleChildScrollView(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: <Widget>[BranchPicker(), ShellNotices()],
+              // Between the bars: the bottom bar and the bar of a muted alarm take their part of the screen
+              body: LayoutBuilder(
+                builder: (BuildContext context, BoxConstraints body) => Column(
+                  children: <Widget>[
+                    // Few and short, but at a large text size they must never push the section off the screen
+                    Flexible(
+                      flex: 0,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxHeight: math.min(
+                            MediaQuery.sizeOf(context).height * 0.4,
+                            body.maxHeight * 0.5,
+                          ),
+                        ),
+                        child: const SingleChildScrollView(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: <Widget>[BranchPicker(), ShellNotices()],
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  Expanded(
-                    child: IndexedStack(
-                      index: at,
-                      sizing: StackFit.expand,
-                      children: <Widget>[
-                        for (final ShellTab tab in tabs)
-                          KeyedSubtree(
-                            key: Key('tab-${tab.route}'),
-                            child: _section(context, services, session, tab),
-                          ),
-                      ],
+                    Expanded(
+                      child: IndexedStack(
+                        index: at,
+                        sizing: StackFit.expand,
+                        children: <Widget>[
+                          for (final ShellTab tab in tabs)
+                            KeyedSubtree(
+                              key: Key('tab-${tab.route}'),
+                              child: _section(context, services, session, tab),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
               bottomNavigationBar: tabs.length < 2
                   ? null

@@ -142,6 +142,23 @@ await data.alertSettings.sendReceipts(channelEnabled: true, items: items);
 data.clock.now();                    // server vaqti; telefon soati bilan solishtirmang
 ```
 
+## H2-A6: "Bugun" va SMS
+
+```dart
+final TodaySummary t = await data.today.load(branchId: 12); // null: hamma filial; raqamsiz javob xato, bo'sh kun emas
+t.revenue;     // "2975000.00": serverning satri, hisoblamang
+t.answerTime;  // null: hali hech kim javob bermagan
+
+final SmsSettings s = await data.smsSettings.load(12);
+await data.smsSettings.setEnabled(12, value: false);        // hech kimga SMS yo'q, egaga ham
+final SmsCode code = await data.smsSettings.sendCode(12, '+998930000009');   // hali hech narsa saqlanmadi
+await data.smsSettings.confirm(12, '+998930000009', '111111');
+await data.smsSettings.remove(12, s.phones.first);          // o'rnida boshqa raqam bo'lsa, o'chirmaydi
+```
+
+`PartnerException.leavesUnsure`: o'zgarish bo'lgan-bo'lmagani noma'lum, qayta o'qing. `SmsSettings.gained(raqam, since: avvalgisi)` raqam
+qo'shilganini aytadi. Testda: `server.today`, `server.smsSettings.add(12, raqam)`.
+
 ## Testlarda
 
 ```dart

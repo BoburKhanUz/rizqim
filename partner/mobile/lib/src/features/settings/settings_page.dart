@@ -38,6 +38,17 @@ class SettingsPage extends StatelessWidget {
                   if (me != null) _Profile(me),
                   SectionHeading(tr.t('settings.alarm')),
                   if (me != null) _Alarm(me),
+                  if (session.can(PartnerPermission.ordersManage))
+                    ListTile(
+                      key: const Key('settings-sms'),
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.sms_outlined),
+                      title: Text(tr.t('alertSettings.sms.title')),
+                      subtitle: Text(tr.t('alertSettings.sms.hint')),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () =>
+                          Navigator.of(context).pushNamed<Object?>(smsRoute),
+                    ),
                   ListTile(
                     key: const Key('settings-phones'),
                     contentPadding: EdgeInsets.zero,
