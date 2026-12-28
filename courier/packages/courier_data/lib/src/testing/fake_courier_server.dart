@@ -831,6 +831,7 @@ class FakeCourierServer {
     uuid: '0198c0de-5555-7000-8000-${(++_serial).toString().padLeft(12, '0')}',
     at: _now,
     orderCode: stringOf(d?.json['order_code']),
+    orderUuid: stringOf(d?.json['order_uuid']),
     note: note,
   );
 

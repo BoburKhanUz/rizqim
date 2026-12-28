@@ -26,6 +26,7 @@ class FakeCash {
     required String uuid,
     required DateTime at,
     String? orderCode,
+    String? orderUuid,
     String? note,
   }) {
     balance += amount;
@@ -35,6 +36,7 @@ class FakeCash {
       'amount': amountOf(amount),
       'balance_after': amountOf(balance),
       'order_code': orderCode,
+      'order_uuid': orderUuid,
       'note': note,
       'created_at': isoUtc(at),
     });

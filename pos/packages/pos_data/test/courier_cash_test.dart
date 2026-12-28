@@ -1,6 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
-import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:pos_core/pos_core.dart';
@@ -12,28 +10,26 @@ import 'support/harness.dart';
 
 /// K2-P: the couriers' cash. The shapes come from the contract's fixtures (`packages/api-spec/fixtures/courier/pos.*`);
 /// the fake backend is held to the same ones.
-Map<String, Object?> courierFixture(String name) {
-  Directory dir = Directory.current.absolute;
-  while (!Directory('${dir.path}/packages/api-spec').existsSync()) {
-    if (dir.parent.path == dir.path) throw StateError('no api-spec');
-    dir = dir.parent;
-  }
-  return (jsonDecode(
-    File('${dir.path}/packages/api-spec/fixtures/courier/$name.json')
-        .readAsStringSync(),
-  ) as Map<String, Object?>);
-}
-
 FakeResponse answerOf(String name) {
   final Map<String, Object?> f = courierFixture(name);
   return FakeResponse(f['status']! as int, f['response']);
 }
 
-Object? dataOf(String name) =>
-    (courierFixture(name)['response']! as Map<String, Object?>)['data'];
+/// A fixture's `data`, an object.
+Map<String, Object?> objectOf(String name) =>
+    courierFixtureData(name)! as Map<String, Object?>;
+
+/// A fixture's sum, read apart from the code under test. The till counts whole so'm.
+PosMoney moneyOf(Object? v) {
+  final RegExpMatch m = RegExp(r'^(-?\d+)\.00$').firstMatch(v! as String)!;
+  return PosMoney.som(int.parse(m.group(1)!));
+}
 
 Map<String, Object?> requestOf(String name) =>
     courierFixture(name)['request']! as Map<String, Object?>;
+
+Map<String, Object?> bodyOf(String name) =>
+    requestOf(name)['body']! as Map<String, Object?>;
 
 /// The answer's keys and value types, without the values.
 Object? shapeOf(Object? v) => switch (v) {
@@ -66,26 +62,49 @@ void main() {
       final List<PosCourierAccount> list = await h.pos.courierCash.accounts();
       expect(h.last.method, 'GET');
       expect(h.last.uri.path, requestOf('pos.courier_cash')['path']);
-      expect(list.map((PosCourierAccount a) => a.courierId), <int>[41, 42, 43]);
-      final PosCourierAccount sardor = list[0];
-      expect(sardor.name, 'Sardor Aliyev');
-      expect(sardor.active, isTrue);
-      expect(sardor.maxReceivable, const PosMoney.som(85000));
-      expect(sardor.dueOrders.single.orderCode, 'K7M2QX');
-      expect(sardor.dueOrders.single.due, const PosMoney.som(85000));
-      expect(list[1].balance, const PosMoney.som(-15000));
-      expect(list[1].maxPayout, const PosMoney.som(15000));
-      expect(list[1].limit, const PosMoney.som(200000));
+      final List<Map<String, Object?>> want =
+          (courierFixtureData('pos.courier_cash')! as List<Object?>)
+              .cast<Map<String, Object?>>();
+      expect(list, hasLength(want.length));
+      for (final (int i, PosCourierAccount a) in list.indexed) {
+        final Map<String, Object?> w = want[i];
+        final Map<String, Object?> who = w['courier']! as Map<String, Object?>;
+        expect(a.courierId, who['id']);
+        expect(a.name, who['name']);
+        expect(a.active, who['active']);
+        expect(a.balance, moneyOf(w['balance']));
+        expect(a.held, moneyOf(w['held']));
+        expect(a.limit, moneyOf(w['limit']));
+        expect(a.limitOwn, w['limit_own']);
+        expect(a.maxReceivable, moneyOf(w['max_receivable']));
+        expect(a.maxPayout, moneyOf(w['max_payout']));
+        expect(
+          a.dueOrders.map(
+            (PosCourierDueOrder d) => (d.orderCode, d.deliveryUuid, d.due),
+          ),
+          (w['due_orders']! as List<Object?>).cast<Map<String, Object?>>().map(
+            (Map<String, Object?> d) =>
+                (d['order_code'], d['delivery_uuid'], moneyOf(d['due'])),
+          ),
+        );
+      }
+      // The fixture still holds every case: to pay before the pickup, owed by the store under an own limit, left with
+      // a debt
+      expect(list[0].active, isTrue);
+      expect(list[0].dueOrders.single.due, greaterThan(PosMoney.zero));
+      expect(list[1].balance, lessThan(PosMoney.zero));
+      expect(list[1].maxPayout, greaterThan(PosMoney.zero));
       expect(list[1].limitOwn, isTrue);
       expect(list[2].active, isFalse);
-      expect(list[2].balance, const PosMoney.som(60000));
+      expect(list[2].balance, greaterThan(PosMoney.zero));
     });
 
     test('a receive: the request and the answer', () async {
       h.adapter.respond = (_) => answerOf('pos.courier_cash_receive');
+      final Map<String, Object?> data = objectOf('pos.courier_cash_receive');
       final PosCourierHandover done = await h.pos.courierCash.receive(
         41,
-        amount: const PosMoney.som(85000),
+        amount: moneyOf(bodyOf('pos.courier_cash_receive')['counted_amount']),
         shiftUuid: shiftOfFixture,
         idempotencyKey: keyOfFixture,
       );
@@ -94,25 +113,28 @@ void main() {
       expect(h.last.uri.path, want['path']);
       expect(h.last.headers['Idempotency-Key'], keyOfFixture);
       expect(Harness.bodyOf(h.last), want['body']);
-      expect(done.uuid, '0198c0de-6666-7000-8000-000000000001');
-      expect(done.cashMovementUuid, '0198c0de-7777-7000-8000-000000000001');
-      expect(done.balance, const PosMoney.som(-85000));
-      expect(done.held, PosMoney.zero);
+      expect(done.uuid, data['handover_uuid']);
+      expect(done.cashMovementUuid, data['cash_movement_uuid']);
+      expect(done.balance, moneyOf(data['balance']));
+      expect(done.balance, lessThan(PosMoney.zero), reason: 'paid in advance');
+      expect(done.held, moneyOf(data['held']));
     });
 
     test('a payout: the request and the answer (no `held`)', () async {
       h.adapter.respond = (_) => answerOf('pos.courier_cash_payout');
       final PosCourierHandover done = await h.pos.courierCash.payout(
         42,
-        amount: const PosMoney.som(15000),
+        amount: moneyOf(bodyOf('pos.courier_cash_payout')['amount']),
         shiftUuid: shiftOfFixture,
         idempotencyKey: keyOfFixture,
-        note: 'Yetkazish haqi',
+        note: bodyOf('pos.courier_cash_payout')['note']! as String,
       );
       final Map<String, Object?> want = requestOf('pos.courier_cash_payout');
       expect(h.last.uri.path, want['path']);
       expect(Harness.bodyOf(h.last), want['body']);
-      expect(done.balance, PosMoney.zero);
+      final Map<String, Object?> data = objectOf('pos.courier_cash_payout');
+      expect(done.balance, moneyOf(data['balance']));
+      expect(data, isNot(contains('held')));
       expect(done.held, isNull);
     });
 
@@ -122,11 +144,19 @@ void main() {
         shiftOfFixture,
       );
       expect(h.last.uri.path, requestOf('pos.shift_courier_cash')['path']);
-      expect(block.received, const PosMoney.som(85000));
-      expect(block.paidOut, const PosMoney.som(15000));
-      expect(block.prepaidUndelivered, const PosMoney.som(85000));
-      expect(block.outstanding.single.name, 'Bekzod Rahimov');
-      expect(block.outstanding.single.balance, const PosMoney.som(60000));
+      final Map<String, Object?> want = objectOf('pos.shift_courier_cash');
+      expect(block.received, moneyOf(want['received']));
+      expect(block.received, greaterThan(PosMoney.zero));
+      expect(block.paidOut, moneyOf(want['paid_out']));
+      expect(block.prepaidUndelivered, moneyOf(want['prepaid_undelivered']));
+      final Map<String, Object?> debtor =
+          (want['outstanding']! as List<Object?>).single!
+              as Map<String, Object?>;
+      expect(
+        block.outstanding.single.name,
+        (debtor['courier']! as Map<String, Object?>)['name'],
+      );
+      expect(block.outstanding.single.balance, moneyOf(debtor['balance']));
       expect(block.isEmpty, isFalse);
       expect(const PosShiftCourierCash().isEmpty, isTrue);
     });
@@ -174,8 +204,16 @@ void main() {
         'pos.courier_cash_receive.422.exceeds_due',
       );
       expect(due.reason, PosReasons.exceedsDue);
-      expect(due.data['max'], '85000.00');
-      expect(due.message, contains("85 000 so'm"));
+      final Map<String, Object?> frozen =
+          courierFixture(
+                'pos.courier_cash_receive.422.exceeds_due',
+              )['response']!
+              as Map<String, Object?>;
+      final Object? max = (frozen['data']! as Map<String, Object?>)['max'];
+      expect(moneyOf(max), greaterThan(PosMoney.zero));
+      expect(due.data['max'], max);
+      expect(due.message, frozen['message']);
+      expect(due.message, contains("so'm"));
 
       expect(
         (await refused('pos.courier_cash_receive.422.nothing_to_hand_over'))
@@ -190,12 +228,22 @@ void main() {
         'pos.courier_cash_payout.409.not_enough_cash',
       );
       expect(cash.reason, 'not_enough_cash');
-      expect(cash.data['expected_cash'], '10000.00');
+      expect(
+        cash.data['expected_cash'],
+        objectOf(
+          'pos.courier_cash_payout.409.not_enough_cash',
+        )['expected_cash'],
+      );
+      expect(cash.data['expected_cash'], isNotNull);
       final PosException credit = await refused(
         'pos.courier_cash_payout.422.exceeds_credit',
       );
       expect(credit.reason, PosReasons.exceedsCredit);
-      expect(credit.data['max'], '15000.00');
+      expect(
+        credit.data['max'],
+        objectOf('pos.courier_cash_payout.422.exceeds_credit')['max'],
+      );
+      expect(credit.data['max'], isNotNull);
     });
   });
 
@@ -211,7 +259,7 @@ void main() {
       );
       expect(
         (r.body! as Map<String, Object?>)['data'],
-        dataOf('pos.courier_cash'),
+        courierFixtureData('pos.courier_cash'),
       );
     });
 
@@ -241,13 +289,11 @@ void main() {
         final Map<String, Object?> got = r.body! as Map<String, Object?>;
         expect(shapeOf(got), shapeOf(want), reason: name);
         expect(got['message'], want['message'], reason: name);
-        if (got['data'] case <String, Object?>{'reason': final Object reason}) {
-          expect(
-            reason,
-            (want['data']! as Map<String, Object?>)['reason'],
-            reason: name,
-          );
-        }
+        // Everything but the ids the server draws; of a refusal nothing is left out
+        Map<String, Object?> told(Map<String, Object?> body) =>
+            <String, Object?>{...?body['data'] as Map<String, Object?>?}
+              ..removeWhere((String k, _) => k.endsWith('_uuid'));
+        expect(told(got), told(want), reason: name);
       }
 
       Map<String, Object?> receive(String amount, {String? shiftUuid}) =>
@@ -264,8 +310,16 @@ void main() {
         'approval_token': null,
       };
 
+      // The sums of the frozen requests themselves
+      String counted(String name) => bodyOf(name)['counted_amount']! as String;
+      String paid(String name) => bodyOf(name)['amount']! as String;
+
       same(
-        call('POST', 'courier-cash/41/receive', receive('100000.00')),
+        call(
+          'POST',
+          'courier-cash/41/receive',
+          receive(counted('pos.courier_cash_receive.422.exceeds_due')),
+        ),
         'pos.courier_cash_receive.422.exceeds_due',
       );
       same(
@@ -282,16 +336,30 @@ void main() {
       );
       backend.courierBusy = 1;
       same(
-        call('POST', 'courier-cash/41/receive', receive('85000.00')),
+        call(
+          'POST',
+          'courier-cash/41/receive',
+          receive(counted('pos.courier_cash_receive')),
+        ),
         'pos.courier_cash_receive.409.busy',
       );
       same(
-        call('POST', 'courier-cash/42/payout', payout('20000.00')),
+        call(
+          'POST',
+          'courier-cash/42/payout',
+          payout(paid('pos.courier_cash_payout.422.exceeds_credit')),
+        ),
         'pos.courier_cash_payout.422.exceeds_credit',
       );
-      h.state.shift!['opening_cash'] = '10000.00';
+      h.state.shift!['opening_cash'] = objectOf(
+        'pos.courier_cash_payout.409.not_enough_cash',
+      )['expected_cash'];
       same(
-        call('POST', 'courier-cash/42/payout', payout('15000.00')),
+        call(
+          'POST',
+          'courier-cash/42/payout',
+          payout(paid('pos.courier_cash_payout')),
+        ),
         'pos.courier_cash_payout.409.not_enough_cash',
       );
       backend.couriers.add(FakeCourier(3, 'Kamola Karimova')..balance = 100);
@@ -302,18 +370,26 @@ void main() {
       backend.couriers.removeLast();
       expect(backend.movements, isEmpty);
       same(
-        call('POST', 'courier-cash/41/receive', receive('85000.00')),
+        call(
+          'POST',
+          'courier-cash/41/receive',
+          receive(counted('pos.courier_cash_receive')),
+        ),
         'pos.courier_cash_receive',
       );
       same(
-        call('POST', 'courier-cash/42/payout', payout('15000.00')),
+        call(
+          'POST',
+          'courier-cash/42/payout',
+          payout(paid('pos.courier_cash_payout')),
+        ),
         'pos.courier_cash_payout',
       );
       final FakeResponse block = call('GET', 'shifts/${shift()}/courier-cash');
       same(block, 'pos.shift_courier_cash');
       expect(
         (block.body! as Map<String, Object?>)['data'],
-        dataOf('pos.shift_courier_cash'),
+        courierFixtureData('pos.shift_courier_cash'),
       );
       h.state.rolePermissions['cashier']!.remove('pos.cash_in_out');
       same(

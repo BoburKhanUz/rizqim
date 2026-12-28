@@ -675,6 +675,18 @@ void main() {
     final Json frozenCash = fixtures.data('courier.cash');
     expect(keys(cash), keys(frozenCash));
     expect(keys(first(cash['entries'])), keys(first(frozenCash['entries'])));
+    // A line names its order by code and `uuid` together, or neither, as every line of the fixture does
+    for (final Object? line in <Object?>[
+      ...cash['entries']! as List<Object?>,
+      ...frozenCash['entries']! as List<Object?>,
+    ]) {
+      final Json l = line! as Json;
+      expect(l['order_uuid'] == null, l['order_code'] == null);
+    }
+    final Json collected = first(cash['entries'])! as Json;
+    expect(collected['type'], 'collected');
+    expect(collected['order_uuid'], d.json['order_uuid']);
+    expect(collected['order_uuid'], isNotNull);
     final Json earned = await body('earnings');
     final Json frozenEarned = fixtures.data('courier.earnings');
     expect(keys(earned), keys(frozenEarned));

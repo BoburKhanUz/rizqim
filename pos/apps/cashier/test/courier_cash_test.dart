@@ -19,6 +19,27 @@ import 'support/p22.dart';
 void main() {
   Finder byKey(String key) => find.byKey(ValueKey<String>(key));
 
+  // The sums the fake seeds, from the contract's fixture, in whole so'm
+  final List<Map<String, Object?>> accounts =
+      (courierFixtureData('pos.courier_cash')! as List<Object?>)
+          .cast<Map<String, Object?>>();
+  int somOf(int courier, String field) {
+    final Map<String, Object?> a = accounts.singleWhere(
+      (Map<String, Object?> a) =>
+          (a['courier']! as Map<String, Object?>)['id'] == courier,
+    );
+    final double som = double.parse(a[field]! as String);
+    if (som <= 0 || som != som.roundToDouble()) {
+      throw StateError('the fixture: $courier $field is $som');
+    }
+    return som.round();
+  }
+
+  /// What 41 has to pay before the pickup, what the store owes 42, what 43 left with.
+  final int due = somOf(41, 'max_receivable');
+  final int credit = somOf(42, 'max_payout');
+  final int debt = somOf(43, 'balance');
+
   Iterable<RequestOptions> asked(P22 p) =>
       p.h.adapter.to('GET', '/courier-cash');
   Iterable<RequestOptions> writes(P22 p) =>
@@ -171,7 +192,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Topshirishi kerak'), findsOneWidget);
-      expect(find.text(uzs(85000)), findsWidgets);
+      expect(find.text(uzs(due)), findsWidgets);
       // Nothing counted yet: nothing is filled in for the cashier
       expect(enabled(tester, 'courier-confirm'), isFalse);
       await tapKey(tester, 'courier-all');
@@ -179,7 +200,7 @@ void main() {
       await tapKey(tester, 'courier-confirm');
       expect(
         find.text(
-          'Sardor Aliyev: ${uzs(85000)} qabul qilinadi. Pulni sanadingizmi?',
+          'Sardor Aliyev: ${uzs(due)} qabul qilinadi. Pulni sanadingizmi?',
         ),
         findsOneWidget,
       );
@@ -188,13 +209,13 @@ void main() {
       await tapButton(tester, 'Ha, sanadim');
 
       expect(bodyOf(writes(p).single), <String, Object?>{
-        'counted_amount': '85000.00',
+        'counted_amount': '$due.00',
         'note': 'ertalabki',
         'shift_uuid': p.state.shift!['uuid'],
         'approval_token': null,
       });
       expect(
-        find.text('Sardor Aliyev: ${uzs(85000)} qabul qilindi.'),
+        find.text('Sardor Aliyev: ${uzs(due)} qabul qilindi.'),
         findsOneWidget,
       );
       expect(p.drawerKicks, kicks + 1);
@@ -206,7 +227,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Kirim · Kuryer puli'), findsOneWidget);
       await top(tester);
-      expect(find.text(uzs(185000)), findsWidgets, reason: 'the drawer');
+      expect(find.text(uzs(100000 + due)), findsWidgets, reason: 'the drawer');
     },
   );
 
@@ -217,18 +238,18 @@ void main() {
     await tapKey(tester, 'courier-payout');
     expect(find.textContaining('chiqim qilib yozmang'), findsOneWidget);
     expect(tester.widget<ListTile>(byKey('courier-41')).enabled, isFalse);
-    await count(tester, 42, '15000');
+    await count(tester, 42, '$credit');
     expect(
       find.text(
-        'Jasur Tursunov: kassadan ${uzs(15000)} qaytariladi. Davom etamizmi?',
+        'Jasur Tursunov: kassadan ${uzs(credit)} qaytariladi. Davom etamizmi?',
       ),
       findsOneWidget,
     );
     await tapButton(tester, 'Ha, qaytarish');
     expect(writes(p).single.uri.path, endsWith('/courier-cash/42/payout'));
-    expect(bodyOf(writes(p).single)['amount'], '15000.00');
+    expect(bodyOf(writes(p).single)['amount'], '$credit.00');
     expect(
-      find.text('Jasur Tursunov: ${uzs(15000)} qaytarildi.'),
+      find.text('Jasur Tursunov: ${uzs(credit)} qaytarildi.'),
       findsOneWidget,
     );
     // He was the only one: told so instead of an empty list
@@ -240,7 +261,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Chiqim · Kuryer puli'), findsOneWidget);
     await top(tester);
-    expect(find.text(uzs(85000)), findsWidgets);
+    expect(find.text(uzs(100000 - credit)), findsWidgets);
   });
 
   testWidgets('nobody has money: said in words', (WidgetTester tester) async {
@@ -288,10 +309,10 @@ void main() {
     final P22 p = await till(tester);
     await tapKey(tester, 'courier-receive');
     await tapKey(tester, 'courier-41');
-    await enter(tester, 'courier-amount', '100000');
+    await enter(tester, 'courier-amount', '${due + 1}');
     expect(
       find.text(
-        "Kuryer topshirishi kerak bo'lgandan ko'p: eng ko'pi ${uzs(85000)}",
+        "Kuryer topshirishi kerak bo'lgandan ko'p: eng ko'pi ${uzs(due)}",
       ),
       findsOneWidget,
     );
@@ -737,16 +758,16 @@ void main() {
   );
 
   group('beside the X and the Z', () {
-    /// 85 000 taken and 15 000 given back in this shift.
+    /// [due] taken from 41 and [credit] given back to 42 in this shift.
     Future<P22> worked(WidgetTester tester, {SyncStore? store}) async {
       final P22 p = await till(tester, offlineStore: store);
       await tapKey(tester, 'courier-receive');
-      await count(tester, 41, '85000');
+      await count(tester, 41, '$due');
       await tapButton(tester, 'Ha, sanadim');
       await tester.pageBack();
       await tester.pumpAndSettle();
       await tapKey(tester, 'courier-payout');
-      await count(tester, 42, '15000');
+      await count(tester, 42, '$credit');
       await tapButton(tester, 'Ha, qaytarish');
       await tester.pageBack();
       await tester.pumpAndSettle();
@@ -761,9 +782,9 @@ void main() {
       expect(find.text("Kuryerlar puli (ma'lumot uchun)"), findsOneWidget);
       expect(find.text('Kuryerlardan olindi'), findsOneWidget);
       expect(find.text('Topshirmagan: Bekzod Rahimov'), findsOneWidget);
-      expect(find.text(uzs(60000)), findsOneWidget);
-      // The report's own number: 100 000 + 85 000 − 15 000
-      expect(find.text(uzs(170000)), findsWidgets);
+      expect(find.text(uzs(debt)), findsOneWidget);
+      // The report's own number: the opening cash, and what came and went
+      expect(find.text(uzs(100000 + due - credit)), findsWidgets);
       await tapButton(tester, 'Chop etish');
       expect(p.receipts.last, contains('Kuryerlardan olindi'));
       expect(p.receipts.last, contains('Topshirmagan: Bekzod'));
@@ -775,7 +796,10 @@ void main() {
       final P22 p = await worked(tester);
       await tapKey(tester, 'z-open');
       expect(find.text('Kuryerlarga qaytarildi'), findsOneWidget);
-      await enter(tester, 'denom-10000', '17');
+      // Counted exactly, note by note
+      final int cash = 100000 + due - credit;
+      expect(cash % 10000, 0);
+      await enter(tester, 'denom-10000', '${cash ~/ 10000}');
       await tapKey(tester, 'z-close');
       expect(p.state.shift, isNull);
       expect(p.receipts.last, contains('Kuryerlardan olindi'));

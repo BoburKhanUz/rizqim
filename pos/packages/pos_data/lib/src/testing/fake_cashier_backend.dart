@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'courier_fixtures.dart';
 import 'fake_banquet_backend.dart';
 import 'fake_pos_state.dart';
 import 'fake_qr_backend.dart';
@@ -2532,22 +2533,37 @@ class FakeCashierBackend {
   int courierBusy = 0;
   int _courierPrepaid = 0;
 
-  /// Switches `features.courier_app` on and fills the accounts of the contract's fixture (`pos.courier_cash`).
+  /// Switches `features.courier_app` on and takes the accounts over from the contract's fixture (`pos.courier_cash`).
   void seedCouriers() {
     state.bootstrapExtras['features'] = <String, Object?>{'courier_app': true};
     couriers
       ..clear()
       ..addAll(<FakeCourier>[
-        FakeCourier(41, 'Sardor Aliyev')
-          ..due.add((
-            code: 'K7M2QX',
-            uuid: '0198c0de-1111-7000-8000-000000000001',
-            amount: 8500000,
-          )),
-        FakeCourier(42, 'Jasur Tursunov')
-          ..balance = -1500000
-          ..ownLimit = 20000000,
-        FakeCourier(43, 'Bekzod Rahimov', active: false)..balance = 6000000,
+        for (final Object? a
+            in courierFixtureData('pos.courier_cash')! as List<Object?>)
+          _courierOf(a! as Map<String, Object?>),
+      ]);
+  }
+
+  static FakeCourier _courierOf(Map<String, Object?> account) {
+    final Map<String, Object?> who =
+        account['courier']! as Map<String, Object?>;
+    return FakeCourier(
+        who['id']! as int,
+        who['name']! as String,
+        active: who['active']! as bool,
+      )
+      ..balance = _t(account['balance'])
+      ..ownLimit = account['limit_own'] == true ? _t(account['limit']) : null
+      ..due.addAll(<({String code, String uuid, int amount})>[
+        for (final Map<String, Object?> d
+            in (account['due_orders']! as List<Object?>)
+                .cast<Map<String, Object?>>())
+          (
+            code: d['order_code']! as String,
+            uuid: d['delivery_uuid']! as String,
+            amount: _t(d['due']),
+          ),
       ]);
   }
 
