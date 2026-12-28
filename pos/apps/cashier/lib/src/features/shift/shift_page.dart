@@ -14,6 +14,8 @@ import '../../shell/routes.dart';
 import '../../shell/update_notice.dart';
 import '../../terminal/bank_terminal_view.dart';
 import '../billing/cashier_ui.dart';
+import '../courier_cash/courier_cash_attempt.dart';
+import '../courier_cash/courier_cash_page.dart';
 import 'cash_movement_dialog.dart';
 import '../../counter/counter_format.dart';
 import 'shift_report_mapping.dart';
@@ -53,6 +55,7 @@ class _ShiftPageState extends State<ShiftPage> with RefreshingState {
         _scope.realtime,
         filter: (PosEvent e) =>
             e is PosShiftChanged ||
+            e is PosCourierCashChanged ||
             e is PosOrderBillChanged ||
             e is PosBookingChanged,
         pollInterval: const Duration(seconds: 30),
@@ -165,6 +168,86 @@ class _ShiftPageState extends State<ShiftPage> with RefreshingState {
       approvalToken: approval?.token,
     );
     if (m != null && mounted) await refresh();
+  }
+
+  /// K2-P: the courier pays into the drawer, or the drawer pays the courier back; then the shift's numbers are read again.
+  Future<void> _courierCash(CourierCashDirection direction) async {
+    await CashierRoutes.push<void>(
+      context,
+      CourierCashPage(
+        direction: direction,
+        onDone: () {
+          if (mounted) unawaited(refresh());
+        },
+      ),
+    );
+    if (mounted) await refresh();
+  }
+
+  bool get _courierApp =>
+      _scope.session.bootstrap?.features.courierApp ?? false;
+
+  Widget _courierCard(RzColors c, {required bool limited}) {
+    final PosSession session = _scope.session;
+    // As the server's routes: someone who works with the drawer, themselves or with the manager's PIN
+    final bool allowed =
+        session.can(PosPermissions.cashInOut) ||
+        ((session.can(PosPermissions.openShift) ||
+                session.can(PosPermissions.closeShift)) &&
+            session.needsApproval(PosPermissions.cashInOut));
+    final String? reason = limited
+        ? offlineOnlyReason
+        : allowed
+        ? null
+        : "Bu amal uchun ruxsat yo'q: menejerga ayting.";
+    return PosCard(
+      title: 'Kuryerlar puli',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Text(
+            courierCashNotASale,
+            style: RzType.body.copyWith(color: c.fgMuted),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: <Widget>[
+              RzButton(
+                key: const ValueKey<String>('courier-receive'),
+                label: 'Kuryerdan pul qabul qilish',
+                icon: Icons.delivery_dining_outlined,
+                size: RzButtonSize.lg,
+                variant: RzButtonVariant.secondary,
+                onPressed: reason == null
+                    ? () =>
+                          unawaited(_courierCash(CourierCashDirection.receive))
+                    : null,
+              ),
+              RzButton(
+                key: const ValueKey<String>('courier-payout'),
+                label: 'Kuryerga qaytarish',
+                icon: Icons.undo_rounded,
+                size: RzButtonSize.lg,
+                variant: RzButtonVariant.secondary,
+                onPressed: reason == null
+                    ? () => unawaited(_courierCash(CourierCashDirection.payout))
+                    : null,
+              ),
+            ],
+          ),
+          if (reason != null) ...<Widget>[
+            const SizedBox(height: 8),
+            Text(
+              reason,
+              key: const ValueKey<String>('courier-off-reason'),
+              style: RzType.footnote.copyWith(color: c.fgMuted),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 
   Future<void> _xReport() async {
@@ -289,6 +372,12 @@ class _ShiftPageState extends State<ShiftPage> with RefreshingState {
                         'yerda.',
                         style: RzType.body.copyWith(color: c.fgMuted),
                       ),
+                      if (_courierApp)
+                        Text(
+                          'Kuryerlar puli ham smena ochilgach qabul qilinadi.',
+                          key: const ValueKey<String>('courier-shift-closed'),
+                          style: RzType.body.copyWith(color: c.fgMuted),
+                        ),
                       const SizedBox(height: 16),
                       MoneyField(
                         fieldKey: const ValueKey<String>('opening-cash'),
@@ -439,6 +528,10 @@ class _ShiftPageState extends State<ShiftPage> with RefreshingState {
           ],
         ),
         const SizedBox(height: 16),
+        if (_courierApp) ...<Widget>[
+          _courierCard(c, limited: limited),
+          const SizedBox(height: 16),
+        ],
         PosCard(
           title: 'X va Z hisobot',
           child: Column(

@@ -226,7 +226,8 @@ class ShiftReportView {
     ];
   }
 
-  /// `pos_core` hujjati (chop etish uchun). [counted] va [denominations] — Z uchun.
+  /// `pos_core` hujjati (chop etish uchun). [counted] va [denominations] — Z uchun. K2-P: [courierLines] — the couriers'
+  /// block, when it has come by the time of printing (apart from the sales and the drawer).
   ShiftReport toDocument({
     required ShiftReportKind kind,
     required ReceiptHeader header,
@@ -236,6 +237,7 @@ class ShiftReportView {
     Map<int, int>? denominations,
     int fiscalPending = 0,
     int openOrders = 0,
+    List<ReportAmount> courierLines = const <ReportAmount>[],
   }) {
     final DateTime? business = shift.businessDate == null
         ? null
@@ -305,7 +307,7 @@ class ShiftReportView {
           for (final MapEntry<int, int> e in denominations.entries)
             if (e.value > 0) CashDenomination(e.key, e.value),
       ],
-      extras: auditLines,
+      extras: <ReportAmount>[...auditLines, ...courierLines],
       warnings: auditNotes,
       voidedItems: voidsCount,
       voidedAmount: voidsAmount,
@@ -349,6 +351,8 @@ const Map<PosCashMovementType, Map<String, String>> movementCategories =
 const Map<String, String> reportOnlyCategories = <String, String>{
   'tips': 'Choy puli',
   'payroll': 'Ish haqi (hisob-kitob)',
+  // K2: written by "Kuryerdan pul qabul qilish" and "Kuryerga qaytarish" only
+  'courier': 'Kuryer puli',
 };
 
 /// Harakat nomi: "Bozorlik · Go'sht".

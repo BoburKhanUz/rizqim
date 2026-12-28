@@ -182,6 +182,20 @@ class FakeCashierBackend {
           : _ok(receipt);
     }
 
+    // K2-P: the couriers' cash
+    if (m == 'GET' && p == '/v1/pos/courier-cash') {
+      return _courierRefusal(r) ?? _ok(_courierAccounts());
+    }
+    if (m == 'POST' &&
+        (x = _match(r'^/v1/pos/courier-cash/(\d+)/(receive|payout)$', p)) !=
+            null) {
+      return _courierWrite(
+        int.parse(x!.group(1)!),
+        r,
+        payout: x.group(2) == 'payout',
+      );
+    }
+
     // Smena
     if ((x = _match(r'^/v1/pos/shifts/([^/]+)(?:/(.+))?$', p)) != null &&
         x!.group(1) != 'current') {
@@ -2410,6 +2424,7 @@ class FakeCashierBackend {
         'report': shift['summary'] ?? _report(shift),
       });
     }
+    if (m == 'GET' && action == 'courier-cash') return _courierBlock(uuid, r);
     if (m == 'PUT' && action == 'bank-report' && open == null) {
       return _bankReportPut(shift, r);
     }
@@ -2433,6 +2448,10 @@ class FakeCashierBackend {
         'movement_category_reserved',
         "Ish haqi hisob-kitobi kassadan faqat hisob-kitob qatori orqali to'lanadi.",
       );
+    }
+    // K2: a courier's money is written only by its own routes
+    if (category == 'courier') {
+      return _fail(422, 'movement_category_invalid', "Kategoriya noto'g'ri.");
     }
     final bool tipPayout = type == 'wage' && category == 'tips';
     final FakeResponse? denied = state.authorize(
@@ -2502,6 +2521,245 @@ class FakeCashierBackend {
       status: 201,
       message: 'Yozildi.',
     );
+  }
+
+  // --- K2-P: the couriers' cash ----------------------------------------------------------------------------------------
+
+  /// The couriers' accounts, filled by [seedCouriers].
+  final List<FakeCourier> couriers = <FakeCourier>[];
+
+  /// So many of the next writes are refused with 409 `busy` (nothing written).
+  int courierBusy = 0;
+  int _courierPrepaid = 0;
+
+  /// Switches `features.courier_app` on and fills the accounts of the contract's fixture (`pos.courier_cash`).
+  void seedCouriers() {
+    state.bootstrapExtras['features'] = <String, Object?>{'courier_app': true};
+    couriers
+      ..clear()
+      ..addAll(<FakeCourier>[
+        FakeCourier(41, 'Sardor Aliyev')
+          ..due.add((
+            code: 'K7M2QX',
+            uuid: '0198c0de-1111-7000-8000-000000000001',
+            amount: 8500000,
+          )),
+        FakeCourier(42, 'Jasur Tursunov')
+          ..balance = -1500000
+          ..ownLimit = 20000000,
+        FakeCourier(43, 'Bekzod Rahimov', active: false)..balance = 6000000,
+      ]);
+  }
+
+  bool get _courierApp =>
+      (state.bootstrapExtras['features']
+          as Map<Object?, Object?>?)?['courier_app'] ==
+      true;
+
+  static const Set<String> _courierPermissions = <String>{
+    'pos.cash_in_out',
+    'pos.open_shift',
+    'pos.close_shift',
+  };
+
+  FakeResponse? _courierRefusal(
+    FakeRequest r, [
+    Set<String> permissions = _courierPermissions,
+  ]) {
+    if (!_courierApp) {
+      return _fail(
+        403,
+        'courier_app_off',
+        "Kuryerlar bo'limi do'konda o'chirilgan.",
+      );
+    }
+    return state.permissionsOf(r.member).any(permissions.contains)
+        ? null
+        : _fail(403, null, "Bu amal uchun ruxsat yo'q.");
+  }
+
+  List<Map<String, Object?>> _courierAccounts() => <Map<String, Object?>>[
+    for (final FakeCourier c in couriers)
+      if (c.balance != 0 || c.due.isNotEmpty)
+        <String, Object?>{
+          'courier': <String, Object?>{
+            'id': c.id,
+            'name': c.name,
+            'active': c.active,
+          },
+          'balance': _m(c.balance),
+          'held': '0.00',
+          'limit': _m(c.ownLimit ?? 0),
+          'limit_own': c.ownLimit != null,
+          'max_receivable': _m(c.maxReceivable),
+          'max_payout': _m(c.maxPayout),
+          'due_orders': <Map<String, Object?>>[
+            for (final ({String code, String uuid, int amount}) d in c.due)
+              <String, Object?>{
+                'order_code': d.code,
+                'delivery_uuid': d.uuid,
+                'due': _m(d.amount),
+              },
+          ],
+        },
+  ];
+
+  FakeResponse _courierWrite(int id, FakeRequest r, {required bool payout}) {
+    final FakeResponse? off = _courierRefusal(r);
+    if (off != null) return off;
+    final FakeResponse? denied = state.authorize(
+      r.member,
+      'pos.cash_in_out',
+      r.data['approval_token'],
+    );
+    if (denied != null) return denied;
+    final String key = payout ? 'amount' : 'counted_amount';
+    final int amount = _t(r.data[key]);
+    if (amount <= 0) return _validation(key, 'Summani kiriting.');
+    FakeCourier? courier;
+    for (final FakeCourier c in couriers) {
+      if (c.id == id) courier = c;
+    }
+    if (courier == null) return _fail(404, null, 'Kuryer topilmadi.');
+    final Map<String, Object?>? shift = state.shift;
+    if (shift == null || shift['uuid'] != r.data['shift_uuid']) {
+      return _fail(409, 'shift_closed', 'Smena yopilgan.');
+    }
+    if (courierBusy > 0) {
+      courierBusy--;
+      return _fail(
+        409,
+        'busy',
+        "Kuryer hisobi band: birozdan keyin qayta urinib ko'ring.",
+      );
+    }
+    FakeResponse over(
+      int status,
+      String reason,
+      String message,
+      String k,
+      int v,
+    ) => FakeResponse(status, <String, Object?>{
+      'success': false,
+      'message': message,
+      'data': <String, Object?>{'reason': reason, k: _m(v)},
+    });
+    if (payout) {
+      if (amount > courier.maxPayout) {
+        return over(
+          422,
+          'exceeds_credit',
+          "Kuryerga buncha pul qaytarib bo'lmaydi: eng ko'pi bilan ${_som(courier.maxPayout)}.",
+          'max',
+          courier.maxPayout,
+        );
+      }
+      final int cash = _t(
+        (_report(shift)['cash']! as Map<String, Object?>)['expected'],
+      );
+      if (amount > cash) {
+        return over(
+          409,
+          'not_enough_cash',
+          "Kassada buncha naqd pul yo'q.",
+          'expected_cash',
+          cash,
+        );
+      }
+      courier.balance += amount;
+    } else {
+      if (r.member['id'] == id) {
+        return _fail(
+          422,
+          'self_receive',
+          "O'z pulingizni o'zingiz qabul qila olmaysiz.",
+        );
+      }
+      if (courier.maxReceivable <= 0) {
+        return _fail(
+          422,
+          'nothing_to_hand_over',
+          "Kuryerda topshiradigan pul yo'q.",
+        );
+      }
+      if (amount > courier.maxReceivable) {
+        return over(
+          422,
+          'exceeds_due',
+          "Kuryer buncha pul topshirmaydi: eng ko'pi bilan ${_som(courier.maxReceivable)}.",
+          'max',
+          courier.maxReceivable,
+        );
+      }
+      // The debt first, then the orders to be paid for before the pickup
+      int left = amount - math.max(0, courier.balance);
+      courier.balance -= amount;
+      while (left > 0 && courier.due.isNotEmpty) {
+        final ({String code, String uuid, int amount}) d = courier.due.removeAt(
+          0,
+        );
+        final int paid = math.min(left, d.amount);
+        _courierPrepaid += paid;
+        left -= paid;
+        if (paid < d.amount) {
+          courier.due.insert(0, (
+            code: d.code,
+            uuid: d.uuid,
+            amount: d.amount - paid,
+          ));
+        }
+      }
+    }
+    final Map<String, Object?> movement = <String, Object?>{
+      'uuid': _uuid('m'),
+      'type': payout ? 'cash_out' : 'cash_in',
+      'category': 'courier',
+      'amount': _m(amount),
+      'note': r.data['note'],
+      'employee': null,
+      'user': <String, Object?>{'id': r.member['id'], 'name': r.member['name']},
+      'approved_by': null,
+      'created_at': _iso(state.now()),
+      'shift_uuid': shift['uuid'],
+    };
+    movements.add(movement);
+    _shiftEvent(shift, 'cash_movement');
+    state.emit('courier.cash_changed', <String, Object?>{'courier_id': id});
+    return _ok(<String, Object?>{
+      'handover_uuid': _uuid('h'),
+      'cash_movement_uuid': movement['uuid'],
+      'balance': _m(courier.balance),
+      if (!payout) 'held': '0.00',
+    }, message: 'OK');
+  }
+
+  FakeResponse _courierBlock(String shiftUuid, FakeRequest r) {
+    final FakeResponse? off = _courierRefusal(r, const <String>{
+      'pos.close_shift',
+      'reports.view',
+    });
+    if (off != null) return off;
+    int moved(String type) => movements
+        .where(
+          (Map<String, Object?> x) =>
+              x['shift_uuid'] == shiftUuid &&
+              x['category'] == 'courier' &&
+              x['type'] == type,
+        )
+        .fold(0, (int s, Map<String, Object?> x) => s + _t(x['amount']));
+    return _ok(<String, Object?>{
+      'received': _m(moved('cash_in')),
+      'paid_out': _m(moved('cash_out')),
+      'prepaid_undelivered': _m(_courierPrepaid),
+      'outstanding': <Map<String, Object?>>[
+        for (final FakeCourier c in couriers)
+          if (c.balance > 0)
+            <String, Object?>{
+              'courier': <String, Object?>{'id': c.id, 'name': c.name},
+              'balance': _m(c.balance),
+            },
+      ],
+    }, message: 'OK');
   }
 
   FakeResponse _closeShift(Map<String, Object?> shift, FakeRequest r) {
@@ -5311,4 +5569,31 @@ enum FakeFiscalMode {
 
   /// Chek kutilmoqda ("fiskal kutmoqda"): `fiscal-retry` yoki [FakeCashierBackend.issuePending] chiqaradi.
   pending,
+}
+
+/// K2-P: a courier's account in the fake ([FakeCashierBackend.couriers]); money in tiyin.
+class FakeCourier {
+  FakeCourier(this.id, this.name, {this.active = true});
+
+  final int id;
+  final String name;
+  final bool active;
+
+  /// Above zero: the courier owes the store.
+  int balance = 0;
+  int? ownLimit;
+
+  /// Orders to be paid for before the pickup.
+  final List<({String code, String uuid, int amount})> due =
+      <({String code, String uuid, int amount})>[];
+
+  int get maxReceivable =>
+      math.max(0, balance) +
+      due.fold(
+        0,
+        (int s, ({String code, String uuid, int amount}) d) => s + d.amount,
+      );
+
+  int get maxPayout =>
+      math.max(0, math.min(-balance, (ownLimit ?? 0) - balance));
 }

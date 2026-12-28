@@ -8,6 +8,7 @@ import '../../menu_day/write_off_dialog.dart';
 import '../../shell/pos_scope.dart';
 import '../billing/cashier_ui.dart';
 import '../billing/receipts.dart';
+import '../courier_cash/courier_shift_block.dart';
 import 'shift_report_mapping.dart';
 
 /// X (yoki Z) hisobotning to'liq ko'rinishi: savdo, to'lov turlari (avans va nasiya alohida — ular bugungi pul emas),
@@ -273,6 +274,18 @@ Future<void> showXReport(
   BuildContext context,
   PosShift shift,
   PosShiftReport report,
+) async {
+  // K2-P: the couriers' block comes (or does not) while the report is already on the screen
+  final CourierShiftBlockController couriers = CourierShiftBlockController();
+  await _showXReport(context, shift, report, couriers);
+  couriers.dispose();
+}
+
+Future<void> _showXReport(
+  BuildContext context,
+  PosShift shift,
+  PosShiftReport report,
+  CourierShiftBlockController couriers,
 ) => showScopedDialog<void>(context, (BuildContext context) {
   final ShiftReportView view = ShiftReportView(report);
   final PosScope scope = PosScope.of(context);
@@ -282,7 +295,15 @@ Future<void> showXReport(
     ),
     content: SizedBox(
       width: 520,
-      child: SingleChildScrollView(child: ShiftReportBody(view: view)),
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            ShiftReportBody(view: view),
+            CourierShiftBlock(controller: couriers, shiftUuid: shift.uuid),
+          ],
+        ),
+      ),
     ),
     actions: <Widget>[
       RzButton(
@@ -300,6 +321,7 @@ Future<void> showXReport(
             header: printer.header,
             shift: shift,
             printedAt: scope.services.now(),
+            courierLines: courierShiftLines(couriers.value),
           );
           final bool ok = await printer.print(
             context,

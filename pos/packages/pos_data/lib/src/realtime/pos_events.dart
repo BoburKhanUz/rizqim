@@ -48,6 +48,7 @@ sealed class PosEvent {
           j,
         ),
         'shift.changed' => PosShiftChanged._(name, data, j),
+        'courier.cash_changed' => PosCourierCashChanged._(name, data, j),
         'booking.changed' => PosBookingChanged._(name, data, j),
         'fiscal.receipt_updated' => PosFiscalReceiptUpdated._(name, data, j),
         'menu.availability_changed' => PosMenuAvailabilityChanged._(
@@ -374,6 +375,15 @@ class PosShiftChanged extends PosEvent {
 
   /// `opened`, `cash_movement`, `closed`, ...
   final String? change;
+}
+
+/// `courier.cash_changed` (K2): a courier's account or limit changed. Says whose, never how much: `GET
+/// /pos/courier-cash` and the shift are read again.
+class PosCourierCashChanged extends PosEvent {
+  PosCourierCashChanged._(super.name, super.data, PosJson j)
+    : courierId = j.intOrNull('courier_id');
+
+  final int? courierId;
 }
 
 /// `booking.changed`.
