@@ -89,6 +89,12 @@ void main() {
     expect(CourierPlatform.offersChannelId, 'courier_offers_v1');
     expect(CourierPlatform.plainChannelId, 'orders');
     expect(CourierPlatform.pushType, 'courier_tasks');
+    // the service says "there is news" on the same channel when the app is not on the screen
+    expect(
+      File('android/app/src/main/kotlin/uz/rizqim/courier/LocationService.kt')
+          .readAsStringSync(),
+      contains('OFFERS_CHANNEL_ID = "${CourierPlatform.offersChannelId}"'),
+    );
     expect(
       File('android/app/src/main/res/raw/${CourierPlatform.offerRing}.wav')
           .existsSync(),

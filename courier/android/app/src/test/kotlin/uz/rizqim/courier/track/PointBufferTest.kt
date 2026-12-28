@@ -9,13 +9,14 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 
-/** docs/PHASE7_PLAN.md 7.5: the phone's buffer (2 000 points, the oldest half is thinned when full) and its file. */
+/** docs/PHASE7_PLAN.md, "Eski nuqtalar va bufer": the phone's buffer (50 points, the oldest falls out) and its file. */
 class PointBufferTest {
     @get:Rule
     val folder = TemporaryFolder()
 
     private fun point(i: Int) = TrackPoint(
         t = T0 + i * 10_000L,
+        at = E0 + i * 10_000L,
         // six decimals, as the file keeps them
         lat = (41_300_000 + i) / 1_000_000.0,
         lng = 69.2,
@@ -26,56 +27,38 @@ class PointBufferTest {
     )
 
     @Test
-    fun `a full buffer thins its oldest half and keeps the newest half whole`() {
-        val buffer = PointBuffer(capacity = 2000)
-        for (i in 0 until 2000) assertFalse(buffer.add(point(i)))
-        assertEquals(2000, buffer.size)
-
-        // the 2001st point: the oldest 1000 become 500
-        assertTrue(buffer.add(point(2000)))
-        assertEquals(1501, buffer.size)
-        val all = buffer.snapshot()
-        // the first point of the gap stays, then every second one
-        assertEquals(point(0), all[0])
-        assertEquals(point(2), all[1])
-        assertEquals(point(998), all[499])
-        // the newest half is untouched
-        assertEquals(point(1000), all[500])
-        assertEquals(point(1001), all[501])
-        assertEquals(point(2000), all.last())
-        // still in time order
-        assertEquals(all.sortedBy { it.t }, all)
+    fun `a full buffer lets its oldest point go`() {
+        val buffer = PointBuffer()
+        for (i in 0 until 50) assertFalse(buffer.add(point(i)))
+        assertEquals(50, buffer.size)
+        // true: the file must be written anew
+        assertTrue(buffer.add(point(50)))
+        assertEquals(50, buffer.size)
+        assertEquals((1..50).map(::point), buffer.snapshot())
     }
 
     @Test
     fun `a buffer never grows past its capacity, however long the gap`() {
-        val buffer = PointBuffer(capacity = 2000)
-        for (i in 0 until 20_000) buffer.add(point(i))
-        assertTrue(buffer.size <= 2000)
-        val all = buffer.snapshot()
-        // the beginning of the way is still there, and the end is whole
-        assertEquals(point(0), all.first())
-        assertEquals(point(19_999), all.last())
-        assertEquals(point(19_998), all[all.size - 2])
+        val buffer = PointBuffer()
+        for (i in 0 until 5_000) buffer.add(point(i))
+        assertEquals((4_950 until 5_000).map(::point), buffer.snapshot())
     }
 
     @Test
-    fun `a batch is at most 50 of the oldest points and is removed only when the server took it`() {
+    fun `a batch is removed only when the server took it, and only the batch`() {
         val buffer = PointBuffer()
-        for (i in 0 until 120) buffer.add(point(i))
-        val batch = buffer.batch(50)
-        assertEquals(50, batch.size)
-        assertEquals(point(0), batch.first())
-        assertEquals(point(49), batch.last())
+        for (i in 0 until 40) buffer.add(point(i))
+        val batch = buffer.batch(30)
+        assertEquals((0 until 30).map(::point), batch)
         // a refused upload (429, 503, no network) keeps everything
-        assertEquals(120, buffer.size)
-        assertEquals(batch, buffer.batch(50))
+        assertEquals(40, buffer.size)
+        assertEquals(batch, buffer.batch(30))
 
         // points taken while the request was in the air stay
-        buffer.add(point(120))
-        assertEquals(50, buffer.dropThrough(batch.last().t))
-        assertEquals(71, buffer.size)
-        assertEquals(point(50), buffer.batch(50).first())
+        buffer.add(point(40))
+        assertEquals(30, buffer.drop(batch))
+        assertEquals((30..40).map(::point), buffer.snapshot())
+        assertEquals(0, buffer.drop(emptyList()))
     }
 
     @Test
@@ -83,17 +66,16 @@ class PointBufferTest {
         val buffer = PointBuffer()
         assertTrue(buffer.batch(50).isEmpty())
         assertNull(buffer.last)
-        assertEquals(0, buffer.dropThrough(Long.MAX_VALUE))
     }
 
     @Test
     fun `points older than the server would take are expired`() {
         val buffer = PointBuffer()
-        for (i in 0 until 100) buffer.add(point(i))
-        val now = point(99).t
+        for (i in 0 until 50) buffer.add(point(i))
+        val now = point(49).at
         // 300 s at a point every 10 s: the last 31 stay
-        assertEquals(69, buffer.expire(now, maxAgeS = 300))
-        assertEquals(point(69), buffer.batch(50).first())
+        assertEquals(19, buffer.expire(now, maxAgeS = 300))
+        assertEquals(point(19), buffer.batch(50).first())
     }
 
     @Test
@@ -106,6 +88,17 @@ class PointBufferTest {
         val again = BufferFile(file).load()
         assertEquals((0 until 5).map(::point), again)
         assertEquals(5, PointBuffer(initial = again).size)
+    }
+
+    @Test
+    fun `points from before a restart of the phone are not dated by the new clock`() {
+        // both clocks agree: the service was killed and came back
+        val p = point(0)
+        assertTrue(p.sameClocks(wallNow = p.t + 60_000, elapsedNow = p.at + 60_000))
+        // the phone restarted: its running clock began at zero, 100 s ago
+        assertFalse(p.sameClocks(wallNow = p.t + 160_000, elapsedNow = 100_000))
+        // a restart long ago, the running clock is ahead again
+        assertFalse(p.sameClocks(wallNow = p.t + 90_000_000, elapsedNow = p.at + 100_000))
     }
 
     @Test
@@ -152,11 +145,12 @@ class PointBufferTest {
 
     @Test
     fun `optional fields survive the file`() {
-        val bare = TrackPoint(t = T0, lat = -33.9, lng = -70.6, acc = 3.5f, mock = true)
+        val bare = TrackPoint(t = T0, at = E0, lat = -33.9, lng = -70.6, acc = 3.5f, mock = true)
         assertEquals(bare, TrackPoint.parseLine(bare.toLine()))
     }
 
     private companion object {
         const val T0 = 1_800_000_000_000L
+        const val E0 = 7_000_000L
     }
 }

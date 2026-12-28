@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'location_tracker.dart';
 
 /// A [LocationTracker] for tests ("soxta platforma"): what the app asked is recorded, what the phone answers is set
@@ -38,6 +40,31 @@ class FakeLocationTracker implements LocationTracker {
   /// What the phone says about the permission now (`null`: as [startResult] implies).
   bool? permission;
 
+  /// Whether location is on in the phone (`null`: as [startResult] implies).
+  bool? locationEnabled;
+  String regime = 'active';
+  String? rev;
+  bool wasKilled = false;
+
+  /// Calls of [status].
+  int reads = 0;
+
+  final StreamController<void> _changes = StreamController<void>.broadcast();
+
+  @override
+  Stream<void> get changes => _changes.stream;
+
+  /// The service tells the app to look again.
+  void tell() => _changes.add(null);
+
+  /// The service stops by itself, with the token and the points ([reason]: one of [TrackerStop]).
+  void end(String reason) {
+    running = false;
+    wanted = false;
+    lastStop = reason;
+    tell();
+  }
+
   @override
   Future<TrackerStartResult> start(TrackerStart config) async {
     starts.add(config);
@@ -58,16 +85,24 @@ class FakeLocationTracker implements LocationTracker {
   }
 
   @override
-  Future<TrackerStatus> status() async => TrackerStatus(
+  Future<TrackerStatus> status() async {
+    reads++;
+    return _status;
+  }
+
+  TrackerStatus get _status => TrackerStatus(
     running: running,
     wanted: wanted,
     mode: starts.isEmpty ? null : starts.last.mode.name,
     source: 'fused',
-    regime: 'active',
+    regime: regime,
+    rev: rev,
+    wasKilled: wasKilled,
     lastStop: lastStop,
     permission: permission ?? startResult != TrackerStartResult.permission,
     permissionCoarse: startResult == TrackerStartResult.permissionCoarse,
-    locationEnabled: startResult != TrackerStartResult.locationOff,
+    locationEnabled:
+        locationEnabled ?? startResult != TrackerStartResult.locationOff,
   );
 
   @override

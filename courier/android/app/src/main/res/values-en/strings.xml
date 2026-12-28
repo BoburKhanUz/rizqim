@@ -1,9 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="tracking_channel">Location</string>
-    <string name="tracking_channel_description">Shows that your location is being sent while the shift is open</string>
-    <string name="tracking_title">Shift is open</string>
-    <string name="tracking_text">Your location is being sent to the store</string>
+    <string name="tracking_channel_description">Shows that location is on during the shift</string>
+    <string name="tracking_title">Shift is open, location is on</string>
+    <string name="tracking_text">So the store can see you on the map, and the customer their order on its way. It goes off when the shift ends</string>
     <string name="tracking_test_title">Location test</string>
     <string name="tracking_test_text">The test is running. Your location is not sent anywhere</string>
+    <string name="tracking_idle_title">Shift is open</string>
+    <string name="tracking_idle_text">There is no order now, your location is not being taken</string>
+    <string name="tracking_off_title">Location is switched off</string>
+    <string name="tracking_off_text">Switch it on in the phone, or the store cannot see you</string>
+    <string name="news_title">There is news about your orders</string>
+    <string name="news_text">Open the app</string>
 </resources>

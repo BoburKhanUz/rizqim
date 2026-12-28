@@ -9,13 +9,19 @@ import java.util.TimeZone
 
 /** The body and the answer of `POST /courier/locations` (docs/PHASE7_PLAN.md 7.2; the shape is frozen in K3-S0). */
 object IngestCodec {
-    /** `{points: [{t, lat, lng, acc, spd?, hdg?, bat?, mock?}], sent_at}`; times are ISO 8601 UTC. */
-    fun encode(points: List<TrackPoint>, sentAt: Long): String {
+    /**
+     * `{points: [{t, lat, lng, acc, spd?, hdg?, bat?, mock?}], still?, sent_at}`; times are ISO 8601 UTC.
+     *
+     * [sentAt] and [elapsed] are the phone's two clocks at this try. Every `t` is counted back from [sentAt] by how long
+     * ago the point was taken, so both come from one clock: the server shifts them together, and a wrong date on the
+     * phone, or one changed in between, does not make a point old or future.
+     */
+    fun encode(points: List<TrackPoint>, sentAt: Long, elapsed: Long, still: Boolean = false): String {
         val out = StringBuilder(64 + points.size * 96)
         out.append("{\"points\":[")
         points.forEachIndexed { i, p ->
             if (i > 0) out.append(',')
-            out.append("{\"t\":\"").append(iso(p.t)).append('"')
+            out.append("{\"t\":\"").append(iso(sentAt - (elapsed - p.at))).append('"')
             out.append(",\"lat\":").append(String.format(Locale.US, "%.6f", p.lat))
             out.append(",\"lng\":").append(String.format(Locale.US, "%.6f", p.lng))
             out.append(",\"acc\":").append(String.format(Locale.US, "%.1f", p.acc))
@@ -25,7 +31,9 @@ object IngestCodec {
             if (p.mock) out.append(",\"mock\":true")
             out.append('}')
         }
-        out.append("],\"sent_at\":\"").append(iso(sentAt)).append("\"}")
+        out.append(']')
+        if (still) out.append(",\"still\":true")
+        out.append(",\"sent_at\":\"").append(iso(sentAt)).append("\"}")
         return out.toString()
     }
 

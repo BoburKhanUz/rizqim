@@ -69,6 +69,20 @@ class BatteryEvent extends FieldEvent {
   final bool? screenOn;
 }
 
+/// The service went over to another regime (`Regime` in `track/TrackRules.kt`).
+class RegimeEvent extends FieldEvent {
+  const RegimeEvent(super.t, this.regime);
+
+  final String regime;
+}
+
+/// A fix too coarse to be a point.
+class CoarseFixEvent extends FieldEvent {
+  const CoarseFixEvent(super.t, this.accuracyM);
+
+  final int accuracyM;
+}
+
 /// Reads the journal, in the order it was written (the order is what tells a run's lines from the lines before its
 /// `start`; two lines can carry the same millisecond). Unknown, cut or malformed lines are skipped: the journal is
 /// written by a process that can be killed at any byte.
@@ -103,6 +117,8 @@ List<FieldEvent> parseFieldLog(String text) {
         saver: f[4] == '1',
         screenOn: f.length == 6 ? f[5] == '1' : null,
       ),
+      'G' when f.length == 3 => RegimeEvent(t, f[2]),
+      'C' when f.length == 3 && n(2) != null => CoarseFixEvent(t, n(2)!),
       _ => null,
     };
     if (event != null) events.add(event);

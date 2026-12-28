@@ -87,8 +87,11 @@ bo'lsa ham) skrinshot, ekran yozuvi va oxirgi ilovalar ro'yxatidagi rasm yopiq (
 
 `LocationService`: `foregroundServiceType="location"`, `START_NOT_STICKY`, faqat ilova ko'rinib turganda boshlanadi;
 ilova surib tashlansa ham ishlaydi; tizim o'ldirsa, ilova ochilganda o'zi qaytadi. Fon joylashuvi ruxsati
-(`ACCESS_BACKGROUND_LOCATION`) so'ralmaydi. Qoidalar (10 s / 25 m, to'plam, 2000 nuqtali bufer, siyraklash)
-`track/TrackRules.kt` va `track/PointBuffer.kt` da.
+(`ACCESS_BACKGROUND_LOCATION`) so'ralmaydi.
+
+Smena bilan bog'laydigan joy: `lib/src/platform/location_shift.dart` (`ShiftLocation`). Rejimlar va javob kodlari `track/TrackRules.kt` da,
+vaqt bo'yicha yurishi `track/TrackMachine.kt` da, 50 nuqtali bufer `track/PointBuffer.kt` da: hammasi sof Kotlin, JVM testlari bilan. Sonlar serverdan
+(`gps`) keladi, telefondagi chegaralar `track/TrackSettings.kt` da. To'liq qoidalar: `docs/COURIER.md`, «Kuryer joylashuvi».
 
 ## Dala sinovi (K0-T)
 
@@ -107,5 +110,7 @@ qizil ko'rsatadi; "Natijani ulashish" natijani matn qilib beradi. Chegaralar: re
   ekranda keyin nima tanlangani ta'sir qilmaydi. Boshqa `S` qatorlari: `stop`, `refused`, `task_removed` (ilova
   surib tashlandi, servis tirik), `resume` (servis o'lgan edi, ilova ochilganda qaytdi), `alive` (ilova ochildi,
   servis tirik ekan), `expired` (6 soatdan keyin o'zi to'xtadi). `B` qatorida ekran yoniq-o'chiqligi ham bor.
+  `G;t;<rejim>`: rejim almashdi; `C;t;<aniqlik>`: xaritaga yaramaydigan qo'pol o'lchov (nuqta emas). Ikkalasi natijada
+  `regimes:` va `paused fixes:` qatorlari bo'lib chiqadi, baholanmaydi.
 - **Faqat sinov vaqti hisoblanadi**: `[boshlanish, boshlanish + davomiylik]`; "surib tashlash" sinovida vaqt
   `task_removed` dan sanaladi. Yurish sinovlarida servis faol rejimdan chiqmaydi (`keepActive`).

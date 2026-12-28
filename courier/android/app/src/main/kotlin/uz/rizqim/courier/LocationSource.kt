@@ -15,6 +15,7 @@ import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
+import uz.rizqim.courier.track.Accuracy
 
 /**
  * Where fixes come from: the fused provider of Google Play services, or the platform `LocationManager` on a phone
@@ -23,8 +24,11 @@ import com.google.android.gms.location.Priority
 interface LocationSource {
     val name: String
 
-    /** [onFailure] is called when the provider refuses the request (the caller then falls back). */
-    fun start(intervalMs: Long, looper: Looper, onFix: (Location) -> Unit, onFailure: () -> Unit)
+    /**
+     * [Accuracy.BALANCED] keeps GPS off (a courier who stands still, or has no order). [onFailure] is called when the
+     * provider refuses the request (the caller then falls back).
+     */
+    fun start(accuracy: Accuracy, intervalMs: Long, looper: Looper, onFix: (Location) -> Unit, onFailure: () -> Unit)
 
     fun stop()
 
@@ -48,11 +52,15 @@ class FusedSource(context: Context) : LocationSource {
     private var callback: LocationCallback? = null
 
     @SuppressLint("MissingPermission")
-    override fun start(intervalMs: Long, looper: Looper, onFix: (Location) -> Unit, onFailure: () -> Unit) {
+    override fun start(accuracy: Accuracy, intervalMs: Long, looper: Looper, onFix: (Location) -> Unit, onFailure: () -> Unit) {
         stop()
-        // No distance filter here: a courier standing still must still give a point every five minutes, so the
-        // distance rule is applied to the fixes (TrackRules.judge), not to the request
-        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, intervalMs)
+        // No distance filter here: a fix from the same place is needed too (it says that the courier is still there), so
+        // the distance rule is applied to the fixes (TrackRules.judge), not to the request
+        val priority = when (accuracy) {
+            Accuracy.HIGH -> Priority.PRIORITY_HIGH_ACCURACY
+            Accuracy.BALANCED -> Priority.PRIORITY_BALANCED_POWER_ACCURACY
+        }
+        val request = LocationRequest.Builder(priority, intervalMs)
             .setMinUpdateIntervalMillis(intervalMs / 2)
             .setWaitForAccurateLocation(false)
             .build()
@@ -82,7 +90,7 @@ class ManagerSource(context: Context) : LocationSource {
     private var listener: LocationListener? = null
 
     @SuppressLint("MissingPermission")
-    override fun start(intervalMs: Long, looper: Looper, onFix: (Location) -> Unit, onFailure: () -> Unit) {
+    override fun start(accuracy: Accuracy, intervalMs: Long, looper: Looper, onFix: (Location) -> Unit, onFailure: () -> Unit) {
         stop()
         val created = object : LocationListener {
             override fun onLocationChanged(location: Location) = onFix(location)
@@ -97,7 +105,14 @@ class ManagerSource(context: Context) : LocationSource {
         }
         listener = created
         var asked = 0
-        for (provider in listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)) {
+        val balanced = accuracy == Accuracy.BALANCED && manager.allProviders.contains(LocationManager.NETWORK_PROVIDER)
+        val providers = if (balanced) {
+            listOf(LocationManager.NETWORK_PROVIDER)
+        } else {
+            // also a phone without a network provider that stands still: GPS at the longer interval is all it has
+            listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+        }
+        for (provider in providers) {
             try {
                 if (manager.allProviders.contains(provider)) {
                     manager.requestLocationUpdates(provider, intervalMs, 0f, created, looper)

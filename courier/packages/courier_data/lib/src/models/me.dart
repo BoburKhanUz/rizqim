@@ -67,9 +67,14 @@ class Ingest {
     url: stringOf(j['url']) ?? '',
   );
 
+  /// Opaque, a day long, and only for the location service: never logged, never written down by this package.
   final String token;
   final DateTime? expiresAt;
   final String url;
+
+  /// Without the token: this text may end up in an error.
+  @override
+  String toString() => 'Ingest';
 }
 
 /// One mode of the location rules (K3).
@@ -96,6 +101,7 @@ class GpsConfig {
   const GpsConfig({
     required this.active,
     required this.idle,
+    required this.pausedSampleS,
     required this.pausedHeartbeatS,
     required this.maxBatch,
     required this.maxAgeS,
@@ -107,6 +113,7 @@ class GpsConfig {
       final Json i => GpsMode.fromJson(i),
       null => null,
     },
+    pausedSampleS: intOf(jsonOf(j['paused'])?['sample_s']) ?? 0,
     pausedHeartbeatS: intOf(jsonOf(j['paused'])?['heartbeat_s']) ?? 0,
     maxBatch: intOf(j['max_batch']) ?? 0,
     maxAgeS: intOf(j['max_age_s']) ?? 0,
@@ -114,6 +121,11 @@ class GpsConfig {
 
   final GpsMode active;
   final GpsMode? idle;
+
+  /// With an order, standing still: how often the phone looks whether the courier has left.
+  final int pausedSampleS;
+
+  /// Without an order: one sign of life this often.
   final int pausedHeartbeatS;
   final int maxBatch;
   final int maxAgeS;

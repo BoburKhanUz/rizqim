@@ -15,6 +15,7 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import uz.rizqim.courier.track.BufferFile
 import uz.rizqim.courier.track.EventLog
+import uz.rizqim.courier.track.TrackSettings
 
 /**
  * The Dart side's door to the location service (`lib/src/platform/location_tracker.dart`). The service itself never
@@ -23,9 +24,21 @@ import uz.rizqim.courier.track.EventLog
 class CourierChannel(private val activity: Activity) : MethodChannel.MethodCallHandler {
     private val app: Context = activity.applicationContext
     private val main = Handler(Looper.getMainLooper())
+    private var listener: (() -> Unit)? = null
 
     fun attach(messenger: BinaryMessenger) {
-        MethodChannel(messenger, NAME).setMethodCallHandler(this)
+        val channel = MethodChannel(messenger, NAME)
+        channel.setMethodCallHandler(this)
+        // "Look again": the Dart side reads `status` itself; nothing of the tracking travels in the event
+        val listener: () -> Unit = { main.post { channel.invokeMethod("changed", null) } }
+        this.listener = listener
+        LocationService.listener = listener
+    }
+
+    /** The engine is going away; the service goes on without it. */
+    fun release() {
+        if (LocationService.listener === listener) LocationService.listener = null
+        listener = null
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
@@ -87,6 +100,9 @@ class CourierChannel(private val activity: Activity) : MethodChannel.MethodCallH
                 keepActive = call.argument<Boolean>("keepActive") ?: false,
                 label = call.argument<String>("label") ?: "",
                 attempt = call.argument<String>("attempt") ?: "",
+                settings = TrackSettings.of(
+                    (call.argument<Map<String, Any?>>("settings") ?: emptyMap()).mapValues { (it.value as? Number)?.toInt() },
+                ),
             ),
         )
     }
@@ -105,6 +121,7 @@ class CourierChannel(private val activity: Activity) : MethodChannel.MethodCallH
             "lastStatus" to state.lastStatus,
             "lastStop" to (state.lastStop ?: TrackerPrefs.lastStop(activity)),
             "rev" to state.rev,
+            "wasKilled" to state.wasKilled,
             "permission" to LocationService.hasLocationPermission(activity),
             "permissionCoarse" to LocationService.hasCoarseOnly(activity),
             "locationEnabled" to LocationService.locationEnabled(activity),

@@ -197,6 +197,13 @@ void main() {
         'tracking_text',
         'tracking_test_title',
         'tracking_test_text',
+        // no order in a store that follows only orders; switched off in the phone; news from the server
+        'tracking_idle_title',
+        'tracking_idle_text',
+        'tracking_off_title',
+        'tracking_off_text',
+        'news_title',
+        'news_text',
       ]) {
         expect(strings, contains('name="$name"'), reason: '$folder: $name');
       }
@@ -206,6 +213,27 @@ void main() {
     ).readAsStringSync();
     expect(service, contains('R.string.tracking_test_title'));
     expect(service, contains('R.string.tracking_test_text'));
+  });
+
+  test('the token of the location service is never in a log line', () {
+    for (final FileSystemEntity entry in Directory(
+      'android/app/src/main/kotlin',
+    ).listSync(recursive: true)) {
+      if (entry is! File || !entry.path.endsWith('.kt')) continue;
+      final String source = entry.readAsStringSync();
+      for (final RegExpMatch m in RegExp(
+        r'Log\.\w\(TAG, (.*)\)',
+      ).allMatches(source)) {
+        // the class of an error only: its message may hold an address or a header
+        expect(
+          m.group(1),
+          matches(RegExp(r'^"[a-z :]+(\$\{e\.javaClass\.simpleName\})?"$')),
+          reason: entry.path,
+        );
+      }
+      expect(source, isNot(contains('println(')), reason: entry.path);
+      expect(source, isNot(contains('printStackTrace')), reason: entry.path);
+    }
   });
 
   test('the Android build has the plan\'s SDK levels and no Firebase file', () {

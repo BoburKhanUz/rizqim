@@ -231,6 +231,7 @@ class CourierApi {
     required String idempotencyKey,
     bool takeover = false,
     bool? notificationsEnabled,
+    bool? locationEnabled,
     CourierPoint? at,
   }) => _send(
     () => dio.post<Object?>(
@@ -240,6 +241,7 @@ class CourierApi {
         'takeover': takeover,
         // Left out = unknown: the server never refuses on it
         'notifications_enabled': ?notificationsEnabled,
+        'location_enabled': ?locationEnabled,
         'lat': ?at?.lat,
         'lng': ?at?.lng,
       },

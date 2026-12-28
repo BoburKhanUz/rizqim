@@ -29,18 +29,24 @@ import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
 import uz.rizqim.courier.track.BufferFile
 import uz.rizqim.courier.track.EventLog
+import uz.rizqim.courier.track.HttpResult
 import uz.rizqim.courier.track.HttpSender
 import uz.rizqim.courier.track.IngestCodec
+import uz.rizqim.courier.track.Outcome
 import uz.rizqim.courier.track.PointBuffer
 import uz.rizqim.courier.track.Regime
+import uz.rizqim.courier.track.RevNews
+import uz.rizqim.courier.track.RevWatch
+import uz.rizqim.courier.track.Sampling
+import uz.rizqim.courier.track.TrackMachine
 import uz.rizqim.courier.track.TrackPoint
 import uz.rizqim.courier.track.TrackRules
-import uz.rizqim.courier.track.TrackSettings
 import uz.rizqim.courier.track.Verdict
 import uz.rizqim.courier.track.keeps
 import java.io.File
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 
 /**
  * The courier's location service ("N" of docs/PHASE7_PLAN.md 3.1).
@@ -49,11 +55,13 @@ import java.util.concurrent.Executors
  *   or [resumeIfWanted] when the courier opens the app): with "while in use" location permission Android 14+ throws
  *   if a `location` service is created from the background.
  * * `START_NOT_STICKY`: a service the system killed is not recreated by the system (it could not be: see above).
- * * It works without the Flutter engine: the app can be swiped away. Fixes go through [TrackRules] into a buffer
+ * * It works without the Flutter engine: the app can be swiped away. Fixes go through [TrackMachine] into a buffer
  *   kept in a file and are sent with `HttpURLConnection` ([HttpSender]); it knows the ingest token only.
+ * * It lives as long as the shift: the app stops it with the shift and with the sign-out, the server with a 401 or
+ *   `shift: ended`. Either way the token and the points are deleted.
  *
- * Everything that decides (sampling, thinning, batching, the wire format) is in the pure `track` package and is
- * tested on the JVM; this class only connects it to Android.
+ * Everything that decides (the regime, which fix is a point, when to upload, what an answer means, the wire format) is
+ * in the pure `track` package and is tested on the JVM; this class only connects it to Android.
  *
  * Threads: the tracking itself (fixes, the clock, the buffer file, the journal) runs on one worker thread; uploads
  * on their own single thread; the service's lifecycle calls on the main thread. What crosses threads is `@Volatile`
@@ -69,7 +77,6 @@ class LocationService : Service() {
     private val main = Handler(Looper.getMainLooper())
     private val lock = Any()
     private val sender = HttpSender()
-    private val settings = TrackSettings()
 
     /** Under [lock]. Filled from the file by the worker thread's first message. */
     private var buffer = PointBuffer()
@@ -83,19 +90,20 @@ class LocationService : Service() {
     @Volatile
     private var destroyed = false
 
-    @Volatile
-    private var serverUploadS: Int? = null
-
     // Worker thread only
+    private var machine = TrackMachine()
+    private val revs = RevWatch()
     private var source: LocationSource? = null
-    private var sourceIntervalMs = 0L
-    private var regime = Regime.ACTIVE
-    private var lastKept: TrackPoint? = null
-    private var lastKeptElapsed = 0L
-    private var lastMovedAt = 0L
-    private var lastUploadAt = 0L
+    private var asked: Sampling? = null
+    private var regime: Regime? = null
+    private var locationOff = false
+    private var alarmEveryS = 0
     private var lastSampleAt = 0L
     private var uploading = false
+
+    /** What the lasting notification says now. */
+    @Volatile
+    private var notice: Notice? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -109,9 +117,11 @@ class LocationService : Service() {
         instance = this
         // File work stays off the main thread; this message is the first, so everything after it sees the buffer
         handler.post {
-            val loaded = bufferFile.load()
+            val wall = System.currentTimeMillis()
+            val elapsed = SystemClock.elapsedRealtime()
+            val loaded = bufferFile.load().filter { it.sameClocks(wall, elapsed) }
             val size = synchronized(lock) {
-                buffer = PointBuffer(initial = loaded)
+                buffer = PointBuffer(loaded)
                 buffer.size
             }
             update { copy(buffered = size) }
@@ -128,9 +138,10 @@ class LocationService : Service() {
         // Enter the foreground first, whatever follows: a service started with startForegroundService must do it.
         // If the system refuses even that (the permission or location was switched off in between), there is nothing
         // left to call: the service ends, and the system may log that it never became a foreground service.
-        if (!enterForeground(test)) {
+        if (!enterForeground(Notice.of(wanted))) {
             if (test) handler.post { log.start(System.currentTimeMillis(), "refused") }
             update { copy(running = false, lastStop = "refused") }
+            tell()
             stopSelf()
             return START_NOT_STICKY
         }
@@ -170,9 +181,10 @@ class LocationService : Service() {
 
     // --- start and stop --------------------------------------------------------------------------------------------
 
-    private fun enterForeground(test: Boolean): Boolean = try {
+    private fun enterForeground(first: Notice): Boolean = try {
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0
-        ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(test), type)
+        ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(first), type)
+        notice = first
         true
     } catch (e: RuntimeException) {
         // ForegroundServiceStartNotAllowedException (started from the background) or SecurityException (the
@@ -189,15 +201,21 @@ class LocationService : Service() {
     /** On the worker thread. A second start with a new config (another regime) replaces the first. */
     private fun begin(wanted: TrackerConfig) {
         if (destroyed) return
-        val first = !tracking
+        // From the field test into a shift or back: another tracking, and the points of the one never go with the other
+        val switched = tracking && config?.mode != wanted.mode
+        val first = !tracking || switched
         config = wanted
         tracking = true
         val now = SystemClock.elapsedRealtime()
         if (first) {
-            lastMovedAt = now
-            lastUploadAt = now
-            lastKept = synchronized(lock) { buffer.last }
-            lastKeptElapsed = 0L
+            machine = TrackMachine()
+            regime = null
+            if (switched) {
+                synchronized(lock) {
+                    buffer = PointBuffer()
+                    bufferFile.clear()
+                }
+            }
             // The run's `start` line is written by start() below, on the I/O thread: a service that comes back after
             // a kill (resumeIfWanted) continues the same run. The first memory and battery line goes through that
             // thread's queue too, so it lands after the start line and belongs to the run
@@ -206,11 +224,13 @@ class LocationService : Service() {
                 io.execute { handler.post { if (tracking) sample() } }
             }
         }
+        machine.configure(wanted.activeDelivery, wanted.trackIdle, wanted.keepActive, wanted.settings, now)
         update { copy(running = true, mode = wanted.mode, lastStop = null) }
-        applyRegime(force = true)
+        applyRegime()
         handler.removeCallbacks(ticker)
         handler.postDelayed(ticker, TICK_MS)
         armAlarm()
+        if (first) tell()
     }
 
     /**
@@ -225,13 +245,14 @@ class LocationService : Service() {
         handler.post {
             source?.stop()
             source = null
-            sourceIntervalMs = 0L
+            asked = null
             if (test) log.start(System.currentTimeMillis(), "stop")
             synchronized(lock) {
                 buffer = PointBuffer()
                 bufferFile.clear()
             }
             update { copy(buffered = 0) }
+            tell()
         }
         main.post {
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
@@ -241,49 +262,55 @@ class LocationService : Service() {
 
     // --- fixes -----------------------------------------------------------------------------------------------------
 
-    private fun applyRegime(force: Boolean = false) {
+    /** What the phone is asked for now; asked again only when that has changed. */
+    private fun applyRegime() {
         val cfg = config ?: return
         val now = SystemClock.elapsedRealtime()
-        val next = TrackRules.regime(
-            activeDelivery = cfg.activeDelivery,
-            trackIdle = cfg.trackIdle,
-            stillS = (now - lastMovedAt) / 1000,
-            batteryPct = batteryLevel(),
-            settings = settings,
-            keepActive = cfg.keepActive,
-        )
-        if (next == regime && !force) return
-        regime = next
-        update { copy(regime = next.name.lowercase()) }
-        val sampling = TrackRules.sampling(next, cfg.activeDelivery, settings)
-        val interval = when (next) {
-            Regime.ACTIVE, Regime.IDLE -> sampling.sampleS * 1000L
-            // slower while standing still, fast enough to notice that the courier set off again
-            Regime.PAUSED -> maxOf(sampling.sampleS * 3, 30) * 1000L
-            Regime.SILENT -> 0L
+        val next = machine.refresh(now, batteryLevel())
+        val off = !locationEnabled(this)
+        val changed = next != regime || off != locationOff
+        // Switched on again: a fresh request brings the first fix at once instead of at its next turn
+        if (locationOff && !off) asked = null
+        locationOff = off
+        if (next != regime) {
+            regime = next
+            update { copy(regime = next.name.lowercase()) }
+            if (cfg.mode == TrackerConfig.MODE_TEST) log.regime(System.currentTimeMillis(), next)
         }
-        if (interval == sourceIntervalMs && source != null) return
+        if (changed) {
+            show(Notice.of(cfg, next, off))
+            tell()
+        }
+        if (machine.uploadEveryS != alarmEveryS) armAlarm()
+        val sampling = machine.sampling
+        if (sampling == null) {
+            source?.stop()
+            source = null
+            asked = null
+            return
+        }
+        if (source != null && asked?.accuracy == sampling.accuracy && asked?.sampleS == sampling.sampleS) return
         source?.stop()
         source = null
-        sourceIntervalMs = interval
-        if (interval == 0L) return
         if (!hasLocationPermission(this)) {
+            // Android ends the process when a permission is taken away; this is for a phone that does not
             stopTracking("permission")
             return
         }
-        startSource(LocationSource.best(this), interval)
+        asked = sampling
+        startSource(LocationSource.best(this), sampling)
     }
 
-    private fun startSource(candidate: LocationSource, intervalMs: Long) {
+    private fun startSource(candidate: LocationSource, sampling: Sampling) {
         if (destroyed || !tracking) return
         source = candidate
         update { copy(source = candidate.name) }
-        candidate.start(intervalMs, thread.looper, ::onFix) {
+        candidate.start(sampling.accuracy, sampling.sampleS * 1000L, thread.looper, ::onFix) {
             // the fused provider refused (no Play services after all): the platform one
             handler.post {
                 if (tracking && source === candidate && candidate !is ManagerSource) {
                     candidate.stop()
-                    startSource(ManagerSource(this), intervalMs)
+                    startSource(ManagerSource(this), sampling)
                 }
             }
         }
@@ -295,9 +322,12 @@ class LocationService : Service() {
         if (!tracking) return
         val wall = System.currentTimeMillis()
         val elapsed = SystemClock.elapsedRealtime()
+        // The moment of the fix by the clock that never jumps: the time a provider writes in `location.time` is the
+        // satellites' or its own, and Android does not promise that it agrees with the phone's
+        val at = (location.elapsedRealtimeNanos / 1_000_000).takeIf { it in 1..elapsed } ?: elapsed
         val point = TrackPoint(
-            // the provider's own time when it is sane, so two fixes of one second keep their order
-            t = location.time.takeIf { it > 0 && Math.abs(it - wall) < 60_000 } ?: wall,
+            t = wall - (elapsed - at),
+            at = at,
             lat = location.latitude,
             lng = location.longitude,
             acc = if (location.hasAccuracy()) location.accuracy else Float.MAX_VALUE,
@@ -306,27 +336,21 @@ class LocationService : Service() {
             bat = batteryLevel(),
             mock = isMock(location),
         )
-        val sampling = TrackRules.sampling(regime, cfg.activeDelivery, settings)
-        val verdict = TrackRules.judge(
-            lastKept,
-            point,
-            sampling,
-            settings,
-            // a wall clock that was set back must not silence the tracker until it catches up
-            elapsedSinceLastMs = if (lastKeptElapsed > 0L) elapsed - lastKeptElapsed else null,
-        )
-        if (cfg.mode == TrackerConfig.MODE_TEST && verdict != Verdict.DROP_INVALID && verdict != Verdict.DROP_INACCURATE) {
-            log.point(wall, point.acc, verdict.keeps)
+        val verdict = machine.onFix(point, elapsed)
+        if (cfg.mode == TrackerConfig.MODE_TEST) {
+            when (verdict) {
+                Verdict.DROP_INVALID -> Unit
+                Verdict.DROP_INACCURATE -> log.coarse(wall, point.acc)
+                else -> log.point(wall, point.acc, verdict.keeps)
+            }
         }
+        if (verdict != Verdict.DROP_INVALID) update { copy(lastFixAt = wall) }
         if (verdict.keeps) {
-            lastKept = point
-            lastKeptElapsed = elapsed
-            if (verdict == Verdict.KEEP_MOVED) lastMovedAt = elapsed
             val size = synchronized(lock) {
                 if (buffer.add(point)) bufferFile.rewrite(buffer.snapshot()) else bufferFile.append(point)
                 buffer.size
             }
-            update { copy(lastFixAt = wall, buffered = size) }
+            update { copy(buffered = size) }
         }
         tick()
     }
@@ -366,12 +390,14 @@ class LocationService : Service() {
         log.battery(wall, batteryLevel() ?: -1, battery.isCharging, power.isPowerSaveMode, power.isInteractive)
     }
 
+    /** The sleeping phone is woken as often as the regime uploads; in deep sleep Android makes that about nine minutes. */
     private fun armAlarm() {
+        alarmEveryS = machine.uploadEveryS
         val alarm = getSystemService(Context.ALARM_SERVICE) as AlarmManager
         // Inexact and allowed while idle: needs no exact-alarm permission
         alarm.setAndAllowWhileIdle(
             AlarmManager.ELAPSED_REALTIME_WAKEUP,
-            SystemClock.elapsedRealtime() + settings.heartbeatS * 1000L,
+            SystemClock.elapsedRealtime() + maxOf(alarmEveryS, MIN_ALARM_S) * 1000L,
             alarmIntent(),
         )
     }
@@ -394,7 +420,7 @@ class LocationService : Service() {
             try {
                 if (tracking) {
                     tick()
-                    armAlarm()
+                    if (tracking) armAlarm()
                 }
             } finally {
                 release(wake)
@@ -404,79 +430,99 @@ class LocationService : Service() {
 
     // --- uploads ---------------------------------------------------------------------------------------------------
 
+    /** On the worker thread. */
     private fun uploadIfDue(now: Long) {
-        if (uploading) return
-        val buffered = synchronized(lock) { buffer.size }
-        if (!TrackRules.uploadDue(regime, (now - lastUploadAt) / 1000, buffered, serverUploadS, settings)) return
-        startUpload(now, retry = false)
-    }
-
-    /** On the worker thread. [retry]: the one quick second try after an upload that got no answer. */
-    private fun startUpload(now: Long, retry: Boolean) {
+        if (uploading || destroyed) return
         val cfg = config ?: return
-        uploading = true
-        lastUploadAt = now
-        val wake = wakeLock(40_000)
-        uploads.execute {
-            val status = try {
-                upload(cfg)
-            } catch (e: RuntimeException) {
-                Log.w(TAG, "upload failed: ${e.javaClass.simpleName}")
-                -1
-            }
-            val again = tracking && TrackRules.quickRetry(status, alreadyRetried = retry)
-            // held across the wait, so the phone does not fall asleep again before the second try
-            val bridge = if (again) wakeLock((settings.quickRetryS + 5) * 1000L) else null
-            release(wake)
-            handler.post { uploading = false }
-            if (again) {
-                val second = Runnable {
-                    try {
-                        if (tracking && !uploading) startUpload(SystemClock.elapsedRealtime(), retry = true)
-                    } finally {
-                        release(bridge)
-                    }
-                }
-                handler.postDelayed(second, settings.quickRetryS * 1000L)
-            }
-        }
-    }
-
-    /**
-     * On the upload thread; returns the HTTP status (0: no answer). A refused or lost upload keeps the buffer; a
-     * refusal is tried again at the same pace, an upload without any answer once more soon ([TrackRules.quickRetry]).
-     */
-    private fun upload(cfg: TrackerConfig): Int {
-        val wall = System.currentTimeMillis()
+        val buffered = synchronized(lock) { buffer.size }
+        if (!machine.uploadDue(now, buffered)) return
         val test = cfg.mode == TrackerConfig.MODE_TEST
         val batch = synchronized(lock) {
-            if (!test && buffer.expire(wall, settings.maxAgeS) > 0) bufferFile.rewrite(buffer.snapshot())
-            buffer.batch(settings.maxBatch)
+            if (buffer.expire(now, cfg.settings.maxAgeS) > 0) bufferFile.rewrite(buffer.snapshot())
+            buffer.batch(cfg.settings.maxBatch)
         }
-        val result = if (test) sender.get(cfg.url) else sender.postJson(cfg.url, cfg.token, IngestCodec.encode(batch, wall))
+        val still = machine.still(now, batch)
+        uploading = true
+        machine.onUploadStarted(now)
+        val wake = wakeLock(40_000)
+        val send = Runnable {
+            val result = try {
+                // Both clocks are read here, at this very try: the server counts every age from `sent_at`
+                if (test) {
+                    sender.get(cfg.url)
+                } else {
+                    sender.postJson(
+                        cfg.url,
+                        cfg.token,
+                        IngestCodec.encode(batch, System.currentTimeMillis(), SystemClock.elapsedRealtime(), still),
+                    )
+                }
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "upload failed: ${e.javaClass.simpleName}")
+                HttpResult(0, null, 0)
+            }
+            val queued = handler.post {
+                try {
+                    uploading = false
+                    if (tracking) onAnswer(cfg, batch, still, now, result)
+                } finally {
+                    release(wake)
+                }
+            }
+            if (!queued) release(wake)
+        }
+        try {
+            uploads.execute(send)
+        } catch (_: RejectedExecutionException) {
+            // the service is being destroyed at this very moment
+            release(wake)
+        }
+    }
+
+    /** On the worker thread: what the answer means ([TrackRules.outcome]). */
+    private fun onAnswer(cfg: TrackerConfig, batch: List<TrackPoint>, still: Boolean, startedAt: Long, result: HttpResult) {
+        val wall = System.currentTimeMillis()
+        val test = cfg.mode == TrackerConfig.MODE_TEST
         if (test) log.request(wall, result.ok, result.status, result.millis)
         val reply = if (result.ok && !test) IngestCodec.parseReply(result.body) else null
+        val outcome = TrackRules.outcome(result.status, answered = reply != null || (test && result.ok), shiftOpen = reply?.shiftOpen ?: true)
+        if (outcome == Outcome.STOP) {
+            // The answer to a token that has been replaced meanwhile says nothing about the shift that is open now
+            if (config?.token != cfg.token) return
+            stopTracking(if (reply == null) "ingest_invalid" else "shift_ended")
+            update { copy(lastUploadAt = wall, lastStatus = result.status) }
+            return
+        }
+        machine.onUploaded(outcome, batch, still, reply?.accepted ?: batch.size, startedAt, reply?.uploadS)
         val size = synchronized(lock) {
-            if (result.ok && (test || reply != null) && batch.isNotEmpty()) {
-                buffer.dropThrough(batch.last().t)
-                bufferFile.rewrite(buffer.snapshot())
-            }
+            if (outcome != Outcome.KEEP && buffer.drop(batch) > 0) bufferFile.rewrite(buffer.snapshot())
             buffer.size
         }
         update { copy(lastUploadAt = wall, lastStatus = result.status, buffered = size, rev = reply?.rev ?: rev) }
-        if (reply != null) {
-            serverUploadS = reply.uploadS
-            if (!reply.shiftOpen) stopTracking("shift_ended")
-        } else if (!test && result.status == 401) {
-            // the shift ended, the device was revoked or the courier was blocked: the token is dead for good
-            stopTracking("ingest_invalid")
+        when (revs.onReply(reply?.rev, visible)) {
+            RevNews.NONE -> Unit
+            RevNews.REFRESH -> tell()
+            RevNews.ALERT -> {
+                tell()
+                alertNews()
+            }
         }
-        return result.status
     }
 
     // --- helpers ---------------------------------------------------------------------------------------------------
 
-    private fun notification(test: Boolean): Notification {
+    /** Shows [next] in the lasting notification, if it says something else now. */
+    private fun show(next: Notice) {
+        if (next == notice || !tracking) return
+        notice = next
+        try {
+            (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(NOTIFICATION_ID, notification(next))
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "notification refused: ${e.javaClass.simpleName}")
+        }
+    }
+
+    private fun notification(notice: Notice): Notification {
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL_ID, getString(R.string.tracking_channel), NotificationManager.IMPORTANCE_LOW).apply {
@@ -484,23 +530,50 @@ class LocationService : Service() {
                 setShowBadge(false)
             },
         )
-        val open = PendingIntent.getActivity(
-            this,
-            0,
-            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-        // The field test sends nothing to the store, and its notification must not say it does
+        val text = getString(notice.text)
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_courier)
-            .setContentTitle(getString(if (test) R.string.tracking_test_title else R.string.tracking_title))
-            .setContentText(getString(if (test) R.string.tracking_test_text else R.string.tracking_text))
+            .setContentTitle(getString(notice.title))
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .setContentIntent(open)
+            .setContentIntent(openApp())
             .build()
+    }
+
+    private fun openApp(): PendingIntent = PendingIntent.getActivity(
+        this,
+        0,
+        Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    /**
+     * Something of this courier's work changed while nobody looks at the app: a phone that gets no push hears of it
+     * here (docs/PHASE7_PLAN.md 7.4). The service knows nothing more, so the text says nothing more. On the offers'
+     * channel, which the app makes at its first launch; without it there is nothing to post on.
+     */
+    private fun alertNews() {
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        try {
+            if (manager.getNotificationChannel(OFFERS_CHANNEL_ID) == null) return
+            val text = getString(R.string.news_text)
+            manager.notify(
+                NEWS_ID,
+                NotificationCompat.Builder(this, OFFERS_CHANNEL_ID)
+                    .setSmallIcon(R.drawable.ic_stat_courier)
+                    .setContentTitle(getString(R.string.news_title))
+                    .setContentText(text)
+                    .setAutoCancel(true)
+                    .setContentIntent(openApp())
+                    .build(),
+            )
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "notification refused: ${e.javaClass.simpleName}")
+        }
     }
 
     private fun batteryLevel(): Int? {
@@ -535,6 +608,31 @@ class LocationService : Service() {
         }
     }
 
+    /** The lasting notification: whether the location is on, and why. Never a claim that is not true at the moment. */
+    private enum class Notice(val title: Int, val text: Int) {
+        ON(R.string.tracking_title, R.string.tracking_text),
+
+        /** No order and the store does not follow couriers without one: the phone is not asked for its location. */
+        RESTING(R.string.tracking_idle_title, R.string.tracking_idle_text),
+
+        /** Switched off in the phone. */
+        OFF(R.string.tracking_off_title, R.string.tracking_off_text),
+
+        /** The field test sends nothing to the store, and must not say it does. */
+        TEST(R.string.tracking_test_title, R.string.tracking_test_text),
+        ;
+
+        companion object {
+            fun of(config: TrackerConfig?, regime: Regime? = null, locationOff: Boolean = false): Notice = when {
+                config?.mode == TrackerConfig.MODE_TEST -> TEST
+                locationOff -> OFF
+                regime == Regime.SILENT -> RESTING
+                regime == null && config != null && !config.activeDelivery && !config.trackIdle -> RESTING
+                else -> ON
+            }
+        }
+    }
+
     /** What the Dart side reads through the channel (`status`). Never a coordinate and never the token. */
     data class State(
         val running: Boolean = false,
@@ -547,6 +645,9 @@ class LocationService : Service() {
         val lastStatus: Int? = null,
         val lastStop: String? = null,
         val rev: String? = null,
+
+        /** This shift's service was found dead when the app was opened: the phone's battery manager stops it. */
+        val wasKilled: Boolean = false,
     )
 
     companion object {
@@ -555,11 +656,36 @@ class LocationService : Service() {
         private const val CHANNEL_ID = "courier_tracking"
         private const val NOTIFICATION_ID = 7001
         private const val ALARM_REQUEST = 7002
+        private const val NEWS_ID = 7003
+
+        /** Made by the Dart side (`CourierPlatform.offersChannelId`). */
+        private const val OFFERS_CHANNEL_ID = "courier_offers_v1"
         private const val TICK_MS = 10_000L
         private const val SAMPLE_MS = 60_000L
 
+        /** While GPS works the phone does not sleep, and a timer is enough: no alarm more often than this. */
+        private const val MIN_ALARM_S = 60
+
         @Volatile
         private var instance: LocationService? = null
+
+        /** Set while the Flutter engine lives ([CourierChannel]): called when [state] is worth reading again. */
+        @Volatile
+        var listener: (() -> Unit)? = null
+
+        /** An activity of the app is on the screen. */
+        @Volatile
+        private var visible = false
+
+        private fun tell() {
+            listener?.invoke()
+        }
+
+        /** From [MainActivity]: what the courier now sees for themselves needs no notification. */
+        fun setVisible(context: Context, on: Boolean) {
+            visible = on
+            if (on) (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(NEWS_ID)
+        }
 
         private val stateLock = Any()
 
@@ -604,7 +730,7 @@ class LocationService : Service() {
         fun start(context: Context, config: TrackerConfig): String? {
             val app = context.applicationContext
             val test = config.mode == TrackerConfig.MODE_TEST
-            if (test && !TrackRules.testUrlAllowed(config.url)) return "config"
+            if (!TrackRules.urlAllowed(config.url)) return "config"
             if (!hasLocationPermission(app)) return if (hasCoarseOnly(app)) "permission_coarse" else "permission"
             if (!locationEnabled(app)) return "location_off"
             val now = System.currentTimeMillis()
@@ -613,8 +739,10 @@ class LocationService : Service() {
             if (running != null && current != null) {
                 // Already tracking: the new configuration goes straight to the service. Asking the system to start
                 // it again could be refused from the background, and a refusal must not take a running shift down
-                val next = config.copy(startedAt = current.startedAt)
+                val again = test && current.mode == config.mode
+                val next = config.copy(startedAt = if (again) current.startedAt else now)
                 TrackerPrefs.save(app, next)
+                if (test && !again) io.execute { EventLog(logPath(app)).start(now, "start", config.label, config.attempt) }
                 running.reconfigure(next)
                 return null
             }
@@ -644,6 +772,7 @@ class LocationService : Service() {
             val running = instance
             val wanted = TrackerPrefs.load(app)
             TrackerPrefs.clear(app, "user")
+            update { copy(wasKilled = false) }
             if (running == null) {
                 // The service is already gone (killed): the field test's run still ends here, and the points it
                 // left in the file go too
@@ -678,7 +807,8 @@ class LocationService : Service() {
             }
             if (!hasLocationPermission(app) || !locationEnabled(app)) return
             if (test) io.execute { EventLog(logPath(app)).start(System.currentTimeMillis(), "resume") }
-            launch(app)
+            val stayedOn = TrackRules.phoneStayedOn(wanted.startedAt, System.currentTimeMillis(), SystemClock.elapsedRealtime())
+            if (launch(app) == null && !test && stayedOn) update { copy(wasKilled = true) }
         }
 
         /** From [HeartbeatReceiver]. */

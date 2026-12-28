@@ -1,6 +1,6 @@
 name: rizqim_courier
 description: Rizqim kuryer ilovasi (Android) - smena, buyurtmalar, joylashuv, naqd pul.
-version: 0.2.0+2
+version: 0.3.0+3
 publish_to: none
 resolution: workspace
 

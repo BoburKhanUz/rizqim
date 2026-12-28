@@ -33,7 +33,7 @@ koordinata bo'lmaydi.
 5. Ikkita fayl yuborilgan bo'lsa, avval nomida **arm64-v8a** bori o'rnatiladi. U o'rnatilmasa (juda eski
    telefon), **armeabi-v7a** faylini o'rnating.
 6. "Rizqim Kuryer"ni oching. Pastda versiya yonida **field-test** yozuvi turishi kerak, masalan
-   `0.1.0+1 · field-test · 1a2b3c4`. Bu yozuv bo'lmasa, noto'g'ri fayl o'rnatilgan: sinov boshlanmaydi.
+   `0.3.0+3 · field-test · 1a2b3c4`. Bu yozuv bo'lmasa, noto'g'ri fayl o'rnatilgan: sinov boshlanmaydi.
 7. "Dala sinovi"ni bosing.
 
 ## 3. Birinchi marta "Boshlash" bosilganda
@@ -152,6 +152,12 @@ Tecno, Infinix:
 2. Sozlamalar → Batareya → Rizqim Kuryer uchun fonda ishlashga ruxsat bering.
 3. So'nggi ilovalar ro'yxatida ilovani **qulflang**.
 
+Huawei, Honor:
+
+1. Sozlamalar → Batareya → Ilovalarni ishga tushirish → Rizqim Kuryer: avtomatik boshqaruvni **o'chiring**.
+2. Chiqqan oynada uchalasini ham yoqing: avtostart, bilvosita ishga tushirish, fonda ishlash.
+3. So'nggi ilovalar ro'yxatida "Rizqim Kuryer"ni pastga suring: **qulf** belgisi chiqadi.
+
 ## 7. Nima qilmaslik kerak
 
 - Sinov paytida telefonni **quvvatga ulamang**.
@@ -187,6 +193,82 @@ o'chirilgan joylashuv yoki noto'g'ri fayl).
 
 Xabarda telefon modeli, Android versiyasi, qaysi sinov, qaysi urinish va raqamlar bo'ladi. Oxirgi qatorida
 `RESULT: PASS` (o'tdi) yoki `RESULT: FAIL` (o'tmadi) yoziladi.
+
+## 10. K3 o'lchovlari
+
+Yuqoridagi 12 ta sinovdan keyin qilinadi. A, B, C va D ni sinov APK'si bilan sinovchi o'tkazadi. E va F uchun oddiy ilova va
+joylashuv yoqilgan sinov serveri kerak: dasturchi bilan birga.
+
+Har o'lchovda yozib boring: telefon modeli, Android versiyasi, zavod sozlamasi yoki sozlangan (6-bo'lim).
+
+### A. Turgan joyda batareya sarfi
+
+1. Telefonni 80% dan ko'proq quvvatlang va quvvatdan uzing. Batareya tejash o'chiq.
+2. **4-sinovni** (qimirlamay 90 daqiqa) odatdagidek o'tkazing va natijani yuboring.
+3. Natijadagi batareya qatorini yozing.
+
+Maqsad: soatiga **6% dan oshmasin**. `regimes:` qatorida 3 daqiqadan keyin `paused` turishi kerak; bo'lmasa o'lchov hisoblanmaydi.
+
+### B. To'xtagandan keyin necha soniyada uyg'onadi
+
+1. Ko'chada turing. "Sinov" ro'yxatidan **4-sinovni** tanlang (yurish sinovlari bu o'lchovga to'g'ri kelmaydi). "Boshlash"ni bosing.
+2. Ekranni o'chirib, bir joyda **10 daqiqa** turing.
+3. Soatga qarab, yura boshlagan vaqtingizni **soniyasi bilan** yozing. To'xtamay 5 daqiqa yuring.
+4. "To'xtatish"ni bosing. Jadval qizil chiqadi (90 daqiqa to'lmagan): bu yerda bu to'g'ri.
+5. Natijani va yozgan vaqtingizni yuboring. Uch marta takrorlang: ikki marta piyoda, bir marta transportda.
+
+Hisob: `regimes:` qatoridagi `paused` dan keyingi `active` vaqti minus yozilgan vaqt. Maqsad: **90 soniyadan oshmasin**.
+
+### C. Shahar ichida GPS'siz aniqlik
+
+1. B dagi kabi 4-sinovni boshlang va bir joyda 15 daqiqa turing. To'xtating, natijani yuboring.
+2. Besh joyda takrorlang: ko'p qavatli uylar orasi, bozor, hovli, do'kon ichi, shahar chekkasi. Har natijaga joy turini yozing (manzilni emas).
+
+`paused fixes:` qatori: nechta o'lchov, o'rtachasi (median) va nechtasi 100 m dan yomon. Maqsad: median **100 m dan yaxshi**,
+100 m dan yomonlari har joyda yarmidan kam.
+
+### D. Boshqa telefonlar
+
+1. **Android 12 dan eski** telefonda 1, 4 va 6-sinovlar.
+2. **Huawei** topilsa: 1, 2 va 4-sinovlar, zavod sozlamasida va 6-bo'limdan keyin.
+3. "Telefonni sozlash" sahifasidagi "Avtostart sozlamalari" tugmasi Xiaomi, Tecno/Infinix va Huawei'da qaysi sahifani ochishini yozing (kerakli sahifa,
+   ilova ma'lumoti yoki hech narsa) va yo'riqnomadagi nomlar telefondagiga mosligini tekshiring. Bu sahifa E dagi ilovada ochiladi.
+
+### E. Haqiqiy smena (oddiy ilova va sinov serveri)
+
+Server vaqtlari shu smenaning `/courier/locations` so'rovlaridan olinadi (access log: vaqt va holat kodi yetadi).
+
+1. Kiring, "Smenani boshlash"ni bosing. **Avval** tushuntirish sahifasi, **keyin** tizim oynasi chiqishi kerak. "Roziman", "Aniq", "Ilovadan foydalanilganda".
+2. Bildirishnoma "Smena ochiq, joylashuv yoqilgan" deb turibdi. Do'kon xaritasida kuryer 1 daqiqada ko'rinadi.
+3. Buyurtma oling, 20 daqiqa yuring, ekran o'chiq. So'rovlar orasi 30 soniya atrofida.
+4. Buyurtma bilan 10 daqiqa turing. So'rovlar har 60 soniyada; do'kon xaritasidan yo'qolmaydi.
+5. Buyurtmani topshiring. Telefonni stolga qo'yib, **2 soat** tegmang: ekran o'chiq, quvvatsiz. So'rovlar orasidagi **eng uzun oraliqni** yozing.
+   Maqsad: **720 soniyadan** oshmasin. 900 soniyadan oshsa server kuryerni "aloqa yo'q" deydi.
+6. 5-qadamni batareya tejash rejimi yoqiq holda takrorlang.
+7. Ilovani surib tashlang va 30 daqiqa kuting: so'rovlar davom etadi.
+8. "Hammasini tozalash"ni bosing, 5 daqiqadan keyin ilovani oching: 15 soniyada so'rov qaytadi va sariq karta sozlash yo'riqnomasini taklif qiladi.
+9. Smenani tugating. Bildirishnoma darhol yo'qoladi va so'rovlar to'xtaydi.
+
+3–8-qadamlar Xiaomi, Samsung va Tecno (yoki Infinix)da, zavod sozlamasida va 6-bo'limdan keyin.
+
+### F. Nosozliklar (oddiy ilova va sinov serveri)
+
+Har birida buyurtma ochilishi, topshirilishi va smena tugashi tekshiriladi: ular **hech qachon** to'xtamasligi kerak.
+
+| Nima qilinadi | Nima bo'lishi kerak |
+|---|---|
+| Smena paytida telefonda joylashuvni o'chirish | Bildirishnoma "Joylashuv o'chirilgan"; kartada "Joylashuvni yoqish"; yoqilgach karta o'zi yo'qoladi |
+| Smena paytida sozlamalardan ruxsatni olib qo'yish | Ilova yopiladi; qayta ochilganda karta "Ruxsat berish" yoki "Sozlamalarni ochish"; ruxsatdan keyin servis o'zi qaytadi |
+| Faqat "Taxminiy"ni tanlash | Kartada "Aniq joylashuvni yoqish"; nuqta yuborilmaydi |
+| "Hozir emas"ni bosish | Smena boshlanadi, tizim oynasi chiqmaydi, bildirishnoma yo'q |
+| Smenani ikkinchi telefonga o'tkazish | Birinchi telefonda bildirishnoma 6 daqiqa ichida yo'qoladi (ilova ochiq bo'lsa darhol) |
+| 10 daqiqa parvoz rejimi, keyin yoqish | So'rovlar o'zi qaytadi; eski yo'l xaritaga chizilmaydi |
+| Telefon soatini 1 soat surish | Do'kon xaritasida joy to'g'ri vaqtda turadi |
+
+### Natija bilan nima qilinadi
+
+Son maqsaddan chiqsa `backend/config/courier.php` dagi `gps` o'zgaradi, ilova emas. Bitta istisno: E.5 da oraliq 900 soniyadan oshsa,
+ilovadagi rad etilgan so'rov 300 soniyalik rejimda bir marta tezroq takrorlanadigan qilinadi. Natijalar PHASE7_PLAN.md 3.1 ga yoziladi.
 
 ---
 

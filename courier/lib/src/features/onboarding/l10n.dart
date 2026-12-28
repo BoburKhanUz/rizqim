@@ -118,6 +118,162 @@ const L10nTable onboardingL10n = <String, L10nText>{
     ru: 'На открывшейся странице: Разрешения, Местоположение, затем включите и «Точное местоположение».',
     en: 'On the page that opens: Permissions, Location, then switch on "Use precise location" too.',
   ),
+  // The page Google Play asks for (location_page.dart). "Even when the app is closed or not in use" has to stay
+  'onboarding.consent.title': L10nText(
+    uz: 'Joylashuvingiz',
+    ru: 'Геолокация',
+    en: 'Your location',
+  ),
+  'onboarding.consent.main': L10nText(
+    uz: "Smena ochiq paytda Rizqim Kuryer joylashuvingizni oladi: do'kon va mijoz buyurtma qayerdaligini ko'rishi uchun. Ilova yopiq yoki ekran o'chiq bo'lsa ham.",
+    ru: 'Пока смена открыта, Rizqim Kuryer получает данные о вашем местоположении, чтобы заведение и клиент видели, где заказ. Даже когда приложение закрыто или не используется.',
+    en: 'While your shift is open, Rizqim Kuryer collects your location so that the store and the customer can see where the order is, even when the app is closed or not in use.',
+  ),
+  'onboarding.consent.store': L10nText(
+    uz: "Do'kon xodimlari sizni xaritada ko'radi: buyurtma qayerdaligi va kim yaqinroq ekani bilinadi.",
+    ru: 'Сотрудники заведения видят вас на карте: где заказ и кто ближе.',
+    en: "The store's staff see you on the map: where the order is and who is closer.",
+  ),
+  'onboarding.consent.customer': L10nText(
+    uz: "Mijoz sizni faqat uning buyurtmasini olib ketayotganingizda ko'radi, ismingiz bilan.",
+    ru: 'Клиент видит вас и ваше имя, только пока вы везёте его заказ.',
+    en: 'The customer sees you and your first name only while you are bringing their order.',
+  ),
+  'onboarding.consent.when': L10nText(
+    uz: "Smena yopilganda yoki hisobdan chiqqaningizda to'xtaydi. Yoqilganini doim bildirishnoma ko'rsatib turadi.",
+    ru: 'Останавливается, когда смена закрыта или вы вышли из аккаунта. Пока включено, это видно в уведомлении.',
+    en: 'It stops when the shift ends or you sign out. A notification always shows when it is on.',
+  ),
+  'onboarding.consent.kept': L10nText(
+    uz: "Yurgan yo'lingiz saqlanmaydi: faqat oxirgi joyingiz, bir necha daqiqaga. Eshikdagi va topshirgandagi joy 30 kun turadi.",
+    ru: 'Ваш маршрут не хранится: только последнее место, несколько минут. Место у двери и при вручении хранится 30 дней.',
+    en: 'Your route is not kept: only your last place, for a few minutes. The place at the door and at the handover is kept for 30 days.',
+  ),
+  'onboarding.consent.required': L10nText(
+    uz: "Bu do'kon joylashuvsiz smena ochmaydi.",
+    ru: 'Это заведение не открывает смену без местоположения.',
+    en: 'This store does not start a shift without a location.',
+  ),
+  'onboarding.consent.without': L10nText(
+    uz: "Rozi bo'lmasangiz ham ishlayverasiz: smena, buyurtmalar va pul hisobi o'zgarmaydi.",
+    ru: 'Без согласия тоже можно работать: смена, заказы и расчёты не меняются.',
+    en: 'You can work without it too: the shift, the orders and the cash stay the same.',
+  ),
+  'onboarding.consent.agree': L10nText(
+    uz: 'Roziman',
+    ru: 'Даю согласие',
+    en: 'I agree',
+  ),
+  'onboarding.consent.later': L10nText(
+    uz: 'Hozir emas',
+    ru: 'Не сейчас',
+    en: 'Not now',
+  ),
+  'onboarding.phone.title': L10nText(
+    uz: 'Telefonni sozlash',
+    ru: 'Настройка телефона',
+    en: 'Phone setup',
+  ),
+  'onboarding.phone.why': L10nText(
+    uz: "Ayrim telefonlar batareyani tejash uchun ilovani smena o'rtasida to'xtatadi. Shunda do'kon sizni ko'rmaydi va yangi buyurtma kechikadi. Bir marta sozlab qo'ying.",
+    ru: 'Некоторые телефоны ради батареи останавливают приложение посреди смены. Тогда заведение вас не видит, а новый заказ опаздывает. Настройте один раз.',
+    en: 'Some phones stop the app in the middle of a shift to save the battery. Then the store does not see you and a new order comes late. Set it up once.',
+  ),
+  'onboarding.phone.any': L10nText(
+    uz: 'Sizning telefoningiz',
+    ru: 'Ваш телефон',
+    en: 'Your phone',
+  ),
+  'onboarding.phone.names': L10nText(
+    uz: 'Menyu nomlari telefonda biroz boshqacha bo\'lishi mumkin. Topa olmasangiz, sozlamalar qidiruviga "batareya" yoki "avtostart" deb yozing.',
+    ru: 'Названия в меню могут немного отличаться. Если не нашли, наберите в поиске настроек «батарея» или «автозапуск».',
+    en: 'Menu names may differ a little on your phone. If you cannot find one, search the settings for "battery" or "autostart".',
+  ),
+  'onboarding.phone.openBattery': L10nText(
+    uz: 'Batareya sozlamalari',
+    ru: 'Настройки батареи',
+    en: 'Battery settings',
+  ),
+  'onboarding.phone.openAutostart': L10nText(
+    uz: 'Avtostart sozlamalari',
+    ru: 'Настройки автозапуска',
+    en: 'Autostart settings',
+  ),
+  'onboarding.phone.xiaomi': L10nText(
+    uz: 'Xiaomi, Redmi, POCO',
+    ru: 'Xiaomi, Redmi, POCO',
+    en: 'Xiaomi, Redmi, POCO',
+  ),
+  'onboarding.phone.xiaomi.1': L10nText(
+    uz: 'Sozlamalar, Ilovalar, Ilovalarni boshqarish, Rizqim Kuryer: "Avtostart"ni yoqing.',
+    ru: 'Настройки, Приложения, Управление приложениями, Rizqim Kuryer: включите «Автозапуск».',
+    en: 'Settings, Apps, Manage apps, Rizqim Kuryer: turn on "Autostart".',
+  ),
+  'onboarding.phone.xiaomi.2': L10nText(
+    uz: 'O\'sha sahifada: Batareyani tejash, "Cheklovlarsiz".',
+    ru: 'На той же странице: Экономия батареи, «Нет ограничений».',
+    en: 'On the same page: Battery saver, "No restrictions".',
+  ),
+  'onboarding.phone.xiaomi.3': L10nText(
+    uz: "So'nggi ilovalar ro'yxatida Rizqim Kuryer'ni bosib turing va qulf belgisini bosing.",
+    ru: 'В списке недавних приложений удерживайте Rizqim Kuryer и нажмите значок замка.',
+    en: 'In the list of recent apps hold Rizqim Kuryer and tap the lock.',
+  ),
+  'onboarding.phone.samsung': L10nText(
+    uz: 'Samsung',
+    ru: 'Samsung',
+    en: 'Samsung',
+  ),
+  'onboarding.phone.samsung.1': L10nText(
+    uz: 'Sozlamalar, Ilovalar, Rizqim Kuryer, Batareya: "Cheklanmagan"ni tanlang.',
+    ru: 'Настройки, Приложения, Rizqim Kuryer, Батарея: выберите «Не ограничено».',
+    en: 'Settings, Apps, Rizqim Kuryer, Battery: choose "Unrestricted".',
+  ),
+  'onboarding.phone.samsung.2': L10nText(
+    uz: 'Sozlamalar, Batareya, Fonda foydalanish chegaralari: "Hech qachon uxlamaydigan ilovalar"ga Rizqim Kuryer\'ni qo\'shing.',
+    ru: 'Настройки, Батарея, Ограничения в фоне: добавьте Rizqim Kuryer в «Приложения, которые никогда не спят».',
+    en: 'Settings, Battery, Background usage limits: add Rizqim Kuryer to "Never sleeping apps".',
+  ),
+  'onboarding.phone.tecno': L10nText(
+    uz: 'Tecno, Infinix, itel',
+    ru: 'Tecno, Infinix, itel',
+    en: 'Tecno, Infinix, itel',
+  ),
+  'onboarding.phone.tecno.1': L10nText(
+    uz: '"Phone Master" ilovasi, Ilovalarni boshqarish, Avtomatik ishga tushirish: Rizqim Kuryer\'ni yoqing.',
+    ru: 'Приложение «Phone Master», Управление приложениями, Автозапуск: включите Rizqim Kuryer.',
+    en: 'The "Phone Master" app, App management, Auto-start: turn Rizqim Kuryer on.',
+  ),
+  'onboarding.phone.tecno.2': L10nText(
+    uz: 'Sozlamalar, Batareya: Rizqim Kuryer uchun fonda ishlashga ruxsat bering.',
+    ru: 'Настройки, Батарея: разрешите Rizqim Kuryer работу в фоне.',
+    en: 'Settings, Battery: allow Rizqim Kuryer to run in the background.',
+  ),
+  'onboarding.phone.tecno.3': L10nText(
+    uz: "So'nggi ilovalar ro'yxatida Rizqim Kuryer'ni qulflang.",
+    ru: 'В списке недавних приложений закрепите Rizqim Kuryer замком.',
+    en: 'In the list of recent apps lock Rizqim Kuryer.',
+  ),
+  'onboarding.phone.huawei': L10nText(
+    uz: 'Huawei, Honor',
+    ru: 'Huawei, Honor',
+    en: 'Huawei, Honor',
+  ),
+  'onboarding.phone.huawei.1': L10nText(
+    uz: "Sozlamalar, Batareya, Ilovalarni ishga tushirish: Rizqim Kuryer'da avtomatik boshqaruvni o'chiring.",
+    ru: 'Настройки, Батарея, Запуск приложений: у Rizqim Kuryer выключите автоматическое управление.',
+    en: 'Settings, Battery, App launch: turn off automatic management for Rizqim Kuryer.',
+  ),
+  'onboarding.phone.huawei.2': L10nText(
+    uz: 'Chiqqan oynada uchalasini ham yoqing: avtostart, bilvosita ishga tushirish, fonda ishlash.',
+    ru: 'В открывшемся окне включите все три: автозапуск, косвенный запуск, работа в фоне.',
+    en: 'In the window that opens turn on all three: auto-launch, secondary launch, run in background.',
+  ),
+  'onboarding.phone.huawei.3': L10nText(
+    uz: "So'nggi ilovalar ro'yxatida Rizqim Kuryer'ni pastga suring: qulf belgisi chiqadi.",
+    ru: 'В списке недавних приложений потяните Rizqim Kuryer вниз: появится замок.',
+    en: 'In the list of recent apps pull Rizqim Kuryer down: a lock appears.',
+  ),
   'onboarding.battery.title': L10nText(
     uz: 'Batareya cheklovi',
     ru: 'Ограничение батареи',

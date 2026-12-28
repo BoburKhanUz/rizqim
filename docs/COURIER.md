@@ -43,6 +43,29 @@ Telefon sinovi — [COURIER_FIELD_TEST.md](COURIER_FIELD_TEST.md).
   kuryerning qarzi va haqi, kuryer qilingan menejerniki o'zgarmaydi (belgi jurnalning `delivered` qatorida). Smena hali ochiq bo'lsa uning yig'indisiga ham qo'shiladi; tugagan smenaning yig'indisi
   o'zgarmaydi, daromad yetkazishda va «Daromad»ning o'sha kunida ko'rinadi (`RetryCourierEarnings`).
 
+## Kuryer joylashuvi (K3)
+
+Kelishuv: [PHASE7_PLAN.md](PHASE7_PLAN.md), «K3-S0 da aniqlangan». Server `gps` va `ingest` bermasa ilova bularning birortasini qilmaydi va
+hech narsa so'ramaydi.
+
+- **Kuryer joylashuvsiz ham ishlaydi.** Buyurtma, pul va smenani yopish joylashuvni kutmaydi. Faqat `tracking_required` do'konda smena
+  joylashuvsiz **boshlanmaydi** (422 `tracking_required`), boshlangani esa davom etadi.
+- **Avval tushuntirish, keyin tizim so'rovi.** `/onboarding/location` sahifasi nima olinishini, kimga ko'rinishini va qachon to'xtashini aytadi.
+  «Roziman» bosilmaguncha ruxsat bor bo'lsa ham hech narsa olinmaydi. Orqaga qaytish rozilik emas. Rozilik telefonda, har kuryer uchun alohida saqlanadi.
+- **Servis smena bilan yuradi** (`courier/lib/src/platform/location_shift.dart`): smena boshlansa yoqiladi; smena tugasa, hisobdan chiqilsa yoki smena
+  boshqa telefonga o'tsa o'chadi va tokenni telefondan o'chiradi. 401 yoki `ended` kelsa servis to'xtaydi, ilova `/courier/me` ni so'raydi: smena ochiq bo'lsa
+  yangi token bilan davom etadi. 5 daqiqada ikkinchi marta rad etilsa o'zi urinmaydi, kartada «Qayta yoqish» chiqadi.
+- **Token** faqat `Authorization` sarlavhasida ketadi; logda, xato matnida va URL'da yo'q. Koordinata ham.
+- **Rejimlar** sof Kotlin'da (`courier/android/.../track/TrackRules.kt`, `TrackMachine.kt`), sonlar serverdan (`gps`) keladi. Bufer 50 nuqta, `max_age_s` dan eskisi
+  yuborilmaydi.
+- **`rev` o'zgarsa** ilova qayta o'qiydi; ilova ekranda bo'lmasa «Buyurtmalarda yangilik bor» bildirishnomasi chiqadi.
+- **«Joylashuv yo'qoldi»** kartasi smena sahifasida, bitta tugma bilan: ruxsat, aniq joylashuv, telefondagi joylashuv tugmasi yoki servisni qayta yoqish.
+  Telefon ilovani o'ldirgan bo'lsa «Telefonni sozlash» sahifasi (`/onboarding/phone`: Xiaomi, Samsung, Tecno/Infinix, Huawei).
+- Smena paytida ruxsat olib qo'yilsa Android ilovani o'ldiradi. Servis ilova ochilib, ruxsat qaytarilgach tiklanadi.
+
+Telefonda nimalar o'lchanishi: [COURIER_FIELD_TEST.md](COURIER_FIELD_TEST.md), «K3 o'lchovlari». Google Play talablari va manbalari:
+`courier/lib/src/platform/PLATFORM_NOTES.md`.
+
 ## Kuryer puli (do'kon xodimlari uchun)
 
 Naqd buyurtmaning puli kuryer orqali keladi, shuning uchun har kuryerning do'kon oldida hisobi bor. Panelda: «Kuryerlar» → «Pul».

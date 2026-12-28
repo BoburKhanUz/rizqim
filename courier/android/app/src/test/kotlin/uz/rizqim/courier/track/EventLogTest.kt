@@ -42,6 +42,22 @@ class EventLogTest {
     }
 
     @Test
+    fun `a change of the regime is a line - the wake-up is measured by it`() {
+        val log = EventLog(File(folder.root, "log.txt"))
+        log.regime(1000, Regime.PAUSED)
+        log.regime(2000, Regime.ACTIVE)
+        assertEquals("G;1000;paused;.\nG;2000;active;.\n", log.read())
+    }
+
+    @Test
+    fun `a fix too coarse for a map is told apart from a point`() {
+        val log = EventLog(File(folder.root, "log.txt"))
+        log.coarse(1000, 740.6f)
+        log.coarse(2000, Float.MAX_VALUE)
+        assertEquals("C;1000;740;.\nC;2000;100000;.\n", log.read())
+    }
+
+    @Test
     fun `no coordinate is ever written`() {
         val log = EventLog(File(folder.root, "log.txt"))
         log.point(1000, 9f, kept = true)

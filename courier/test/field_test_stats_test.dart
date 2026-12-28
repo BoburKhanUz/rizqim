@@ -35,6 +35,9 @@ class Journal {
     'B;${_ms(s)};$level;${charging ? 1 : 0};${saver ? 1 : 0};${screenOn ? 1 : 0};.',
   );
 
+  void regime(num s, String name) => _out.writeln('G;${_ms(s)};$name;.');
+  void coarse(num s, int acc) => _out.writeln('C;${_ms(s)};$acc;.');
+
   /// Fixes every [every] seconds in [from, to), except inside [holes].
   void fixes(
     int from,
@@ -96,6 +99,29 @@ void main() {
       expect((events[2] as RequestEvent).ok, isFalse);
       expect((events[3] as MemoryEvent).pssKb, 90 * 1024);
       expect((events[4] as BatteryEvent).saver, isTrue);
+    });
+
+    test('the regimes and the accuracy of standing still are read, coarse '
+        'fixes too', () {
+      final Journal j = Journal()
+        ..start(scenario: FieldScenario.still90)
+        ..regime(0, 'active')
+        ..fix(10, acc: 9)
+        ..regime(200, 'paused')
+        ..fix(260, acc: 35)
+        ..coarse(320, 740)
+        ..fix(380, acc: 60)
+        ..regime(400, 'active')
+        ..fix(410, acc: 11);
+      final FieldReport report = computeFieldReport(j.events, j.at(500))!;
+      expect(report.regimes.map((RegimeEvent e) => e.regime), <String>[
+        'active',
+        'paused',
+        'active',
+      ]);
+      expect(report.pausedAccuracy, <int>[35, 60, 740]);
+      // a coarse fix is no fix: the table counts the points only
+      expect(report.fixes, 4);
     });
 
     test('a line cut by a kill, an unknown line and rubbish are skipped', () {

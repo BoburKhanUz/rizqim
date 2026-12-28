@@ -1,8 +1,10 @@
 package uz.rizqim.courier.track
 
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.zip.GZIPOutputStream
 
 /** [status] 0: no answer (no network, a timeout, a broken connection). */
 data class HttpResult(val status: Int, val body: String?, val millis: Long) {
@@ -33,7 +35,10 @@ class HttpSender(private val connectTimeoutMs: Int = 10_000, private val readTim
                     requestMethod = "POST"
                     doOutput = true
                     setRequestProperty("Content-Type", "application/json")
-                    val bytes = json.toByteArray(Charsets.UTF_8)
+                    val plain = json.toByteArray(Charsets.UTF_8)
+                    // a batch of points shrinks several times; an empty one would only grow
+                    val bytes = if (plain.size >= GZIP_FROM) gzip(plain) else plain
+                    if (bytes !== plain) setRequestProperty("Content-Encoding", "gzip")
                     setFixedLengthStreamingMode(bytes.size)
                     outputStream.use { it.write(bytes) }
                 }
@@ -62,9 +67,16 @@ class HttpSender(private val connectTimeoutMs: Int = 10_000, private val readTim
         }
     }
 
+    private fun gzip(plain: ByteArray): ByteArray {
+        val out = ByteArrayOutputStream(plain.size / 2)
+        GZIPOutputStream(out).use { it.write(plain) }
+        return out.toByteArray()
+    }
+
     private fun elapsed(startedNanos: Long): Long = (System.nanoTime() - startedNanos) / 1_000_000
 
     private companion object {
         const val MAX_BODY = 16 * 1024
+        const val GZIP_FROM = 1024
     }
 }

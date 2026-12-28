@@ -1,17 +1,16 @@
 package uz.rizqim.courier.track
 
 /**
- * The phone's buffer of points not yet taken by the server (docs/PHASE7_PLAN.md 7.5): at most [capacity] points
- * (2 000); when it is full the oldest half is thinned (every second point of it goes), so a long time without a
- * connection keeps the whole way at a lower density instead of losing its beginning. Oldest first.
+ * The points the server has not taken yet (docs/PHASE7_PLAN.md, "Eski nuqtalar va bufer"): one batch at most. Only the
+ * newest point matters to anybody, so a full buffer lets the oldest go, and nothing older than `max_age_s` is sent.
+ * Oldest first.
  *
  * Not thread-safe: the owner serialises access.
  */
-class PointBuffer(private val capacity: Int = 2000, initial: List<TrackPoint> = emptyList()) {
+class PointBuffer(initial: List<TrackPoint> = emptyList()) {
     private val points = ArrayList<TrackPoint>()
 
     init {
-        require(capacity >= 4) { "capacity" }
         for (p in initial) add(p)
     }
 
@@ -21,42 +20,35 @@ class PointBuffer(private val capacity: Int = 2000, initial: List<TrackPoint> = 
 
     fun snapshot(): List<TrackPoint> = points.toList()
 
-    /** Adds [point]; returns true when the buffer was rewritten (thinned), so the file must be rewritten too. */
+    /** Adds [point]; true when an old one fell out, so the file must be rewritten. */
     fun add(point: TrackPoint): Boolean {
-        var thinned = false
-        if (points.size >= capacity) {
-            thinOldestHalf()
-            thinned = true
-        }
+        val full = points.size >= CAPACITY
+        if (full) points.removeAt(0)
         points.add(point)
-        return thinned
+        return full
     }
 
-    /** The oldest [max] points (the next batch); nothing is removed until [dropThrough]. */
+    /** The oldest [max] points (the next batch); nothing is removed until [drop]. */
     fun batch(max: Int): List<TrackPoint> = points.subList(0, minOf(max, points.size)).toList()
 
-    /** Removes every point not newer than [t] (the server took the batch that ended at it). Returns how many went. */
-    fun dropThrough(t: Long): Int {
+    /** Removes a batch, and nothing taken since. Returns how many went. */
+    fun drop(batch: List<TrackPoint>): Int {
+        val until = batch.lastOrNull()?.at ?: return 0
         val before = points.size
-        points.removeAll { it.t <= t }
+        points.removeAll { it.at <= until }
         return before - points.size
     }
 
-    /** Removes the points older than [maxAgeS] at [now] (the server would refuse them). Returns how many went. */
+    /** Removes the points older than [maxAgeS] at [now] (`elapsedRealtime`). Returns how many went. */
     fun expire(now: Long, maxAgeS: Int): Int {
         val before = points.size
         val oldest = now - maxAgeS * 1000L
-        points.removeAll { it.t < oldest }
+        points.removeAll { it.at < oldest }
         return before - points.size
     }
 
-    private fun thinOldestHalf() {
-        val half = points.size / 2
-        val kept = ArrayList<TrackPoint>(points.size - half / 2)
-        // the very first point stays (where the gap began), then every second one of the oldest half
-        for (i in 0 until half) if (i % 2 == 0) kept.add(points[i])
-        for (i in half until points.size) kept.add(points[i])
-        points.clear()
-        points.addAll(kept)
+    companion object {
+        /** `max_batch` of the contract. */
+        const val CAPACITY = 50
     }
 }

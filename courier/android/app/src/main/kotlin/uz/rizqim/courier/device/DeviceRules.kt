@@ -28,6 +28,25 @@ object DeviceRules {
         audioMode == MODE_RINGTONE || audioMode == MODE_IN_CALL || audioMode == MODE_IN_COMMUNICATION
 
     /**
+     * The makers' own "start by itself" pages, the likeliest first. None of them is documented by its maker: a page that
+     * is not there simply does not open, and the app's page of the system is shown instead. Samsung has no such list
+     * (its battery page of the app does the same).
+     */
+    fun autostartPages(manufacturer: String): List<Pair<String, String>> = when (manufacturer.trim().lowercase()) {
+        "xiaomi", "redmi", "poco" -> listOf(
+            "com.miui.securitycenter" to "com.miui.permcenter.autostart.AutoStartManagementActivity",
+        )
+        "tecno", "infinix", "itel" -> listOf(
+            "com.transsion.phonemaster" to "com.cyin.himgr.autostart.AutoStartActivity",
+        )
+        "huawei", "honor" -> listOf(
+            "com.huawei.systemmanager" to "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
+            "com.huawei.systemmanager" to "com.huawei.systemmanager.optimize.process.ProtectActivity",
+        )
+        else -> emptyList()
+    }
+
+    /**
      * A channel id the settings page may be asked for: the app's own ids are short lower-case words. Anything else
      * (nothing, or a string that is not an id) opens the app's notification page instead.
      */
