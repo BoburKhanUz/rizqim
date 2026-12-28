@@ -6,6 +6,7 @@ use App\Enums\OrderStatus;
 use App\Enums\PlatformRole;
 use App\Models\AuditLog;
 use App\Models\PromoCode;
+use App\Rules\WholeSom;
 use App\Services\Promo\InvalidPromoCodeException;
 use App\Services\Promo\PromoCodeService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -48,6 +49,26 @@ class AdminMarketingPromoCodeTest extends TestCase
         $this->assertTrue($code->refresh()->is_active);
 
         $this->adminJson('GET', '/marketing/promo-codes', $finance)->assertForbidden();
+    }
+
+    public function test_the_cap_is_in_whole_som_and_an_old_one_with_tiyin_may_stay(): void
+    {
+        $token = $this->signIn($this->makeMember());
+        $body = ['type' => 'percentage', 'value' => '12.5', 'reason' => 'Sinov'];
+        $this->adminJson('POST', '/marketing/promo-codes', $token, $body + ['code' => 'TIYIN', 'max_discount_amount' => '8000.50'])
+            ->assertStatus(422)->assertJsonPath('errors.max_discount_amount.0', WholeSom::MESSAGE);
+        foreach (['8000', '8000.00', 8000] as $i => $cap) {
+            $this->adminJson('POST', '/marketing/promo-codes', $token, $body + ['code' => "BUTUN{$i}", 'max_discount_amount' => $cap])
+                ->assertCreated()->assertJsonPath('data.max_discount_amount', '8000.00')->assertJsonPath('data.value', '12.50');
+        }
+
+        $code = $this->makeCode(['max_discount_amount' => '8000.50']);
+        $url = "/marketing/promo-codes/{$code->id}";
+        foreach ([['usage_limit' => 5], ['usage_limit' => 6, 'max_discount_amount' => '8000.50']] as $change) {
+            $this->adminJson('PATCH', $url, $token, $change + ['reason' => 'Sinov'])->assertOk()->assertJsonPath('data.max_discount_amount', '8000.50');
+        }
+        $this->adminJson('PATCH', $url, $token, ['max_discount_amount' => '9000.50', 'reason' => 'Sinov'])
+            ->assertStatus(422)->assertJsonPath('errors.max_discount_amount.0', WholeSom::MESSAGE);
     }
 
     public function test_create_normalizes_the_code_audits_and_matches_what_the_order_flow_gives(): void

@@ -13,6 +13,7 @@ use App\Models\AuditLog;
 use App\Models\CashMovement;
 use App\Models\PosApproval;
 use App\Models\User;
+use App\Rules\WholeSom;
 use App\Services\Auth\PermissionService;
 use App\Services\Telegram\TelegramMessenger;
 use App\Support\Money;
@@ -130,6 +131,18 @@ class CourierCashAtTheTillTest extends TestCase
         $this->tillReceive($deliverer, '1000')->assertStatus(404)->assertJsonPath('data.reason', 'not_found');
         $this->assertSame([0, 0], [$this->movements(), CourierCashHandover::query()->count()]);
         $this->assertSame('100000.00', $this->expected());
+    }
+
+    public function test_the_drawer_takes_and_gives_whole_som_only(): void
+    {
+        $this->accepted();
+        $this->owed($this->second, '15000');
+        $this->tillReceive($this->courier, '30000.50')->assertStatus(422)->assertJsonPath('errors.counted_amount.0', WholeSom::MESSAGE);
+        $this->tillPayout($this->second, '100.50')->assertStatus(422)->assertJsonPath('errors.amount.0', WholeSom::MESSAGE);
+        $this->assertSame(0, $this->movements());
+        $this->tillReceive($this->courier, '30000.00')->assertOk();
+        $this->tillPayout($this->second, '15000')->assertOk();
+        $this->paired();
     }
 
     /** The key is released by a refusal: the same one comes again with the manager's token. */

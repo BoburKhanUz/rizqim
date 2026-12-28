@@ -5,8 +5,11 @@ namespace Tests\Feature\PosBanquet;
 use App\Enums\UserRole;
 use App\Models\AuditLog;
 use App\Models\BanquetEvent;
+use App\Models\BanquetEventLine;
 use App\Models\BanquetExtra;
+use App\Models\BanquetHallRate;
 use App\Models\BanquetPackage;
+use App\Rules\WholeSom;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -160,6 +163,49 @@ class PosBanquetAccessTest extends TestCase
         $catalog = $this->api($this->manager, 'GET', '/api/v1/pos/banquets/catalog')->assertOk()->json('data');
         $this->assertNotContains('Standart', array_column($catalog['packages'], 'name'));
         $this->assertContains('Premium', array_column($catalog['packages'], 'name'));
+    }
+
+    public function test_banquet_prices_are_in_whole_som_and_old_ones_with_tiyin_may_stay(): void
+    {
+        $base = '/api/v1/owner/pos/banquets';
+        $refused = fn (string $method, string $url, array $body, string $field) => $this->assertSame([WholeSom::MESSAGE],
+            $this->api($this->owner, $method, $url, $body)->assertStatus(422)->json('errors')[$field] ?? null, "{$method} {$url}");
+
+        // A package; how much of a dish goes to a person keeps its fraction
+        $refused('POST', "{$base}/packages", ['name' => 'Premium', 'per_person_price' => '250000.50'], 'per_person_price');
+        $this->api($this->owner, 'POST', "{$base}/packages", ['name' => 'Premium', 'per_person_price' => '250000.00', 'items' => [['name' => 'Osh', 'quantity_per_person' => '0.25', 'unit' => 'kg']]])
+            ->assertCreated()->assertJsonPath('data.items.0.quantity_per_person', '0.250');
+        $this->package->forceFill(['per_person_price' => '150000.50'])->save();
+        $refused('PATCH', "{$base}/packages/{$this->package->id}", ['per_person_price' => '150000.75'], 'per_person_price');
+        $this->api($this->owner, 'PATCH', "{$base}/packages/{$this->package->id}", ['name' => 'Oddiy', 'per_person_price' => '150000.5'])
+            ->assertOk()->assertJsonPath('data.per_person_price', '150000.50')->assertJsonPath('data.name', 'Oddiy');
+
+        // An extra
+        $refused('POST', "{$base}/extras", ['name' => 'Gul', 'price' => '25000.50', 'pricing' => 'per_event'], 'price');
+        $this->cake->forceFill(['price' => '800000.50'])->save();
+        $refused('PATCH', "{$base}/extras/{$this->cake->id}", ['price' => '800000.25'], 'price');
+        $this->api($this->owner, 'PATCH', "{$base}/extras/{$this->cake->id}", ['name' => 'Katta tort', 'price' => '800000.5'])
+            ->assertOk()->assertJsonPath('data.price', '800000.50');
+
+        // A hall's rent: the form sends every slot
+        BanquetHallRate::where('hall_id', $this->hallA)->where('slot', 'evening')->update(['price' => '5000000.50']);
+        $refused('PUT', "{$base}/halls/{$this->hallA}/rates", ['rates' => ['morning' => '2000000.50']], 'rates.morning');
+        $this->api($this->owner, 'PUT', "{$base}/halls/{$this->hallA}/rates", ['rates' => ['morning' => '2000000', 'evening' => '5000000.5']])
+            ->assertOk()->assertJsonPath('data.rates.morning', '2000000.00')->assertJsonPath('data.rates.evening', '5000000.50');
+    }
+
+    public function test_a_free_extra_of_an_event_is_in_whole_som_and_an_old_one_with_tiyin_may_stay(): void
+    {
+        $extra = fn (string $price, array $more = []) => ['extras' => [$more + ['name' => 'Gullar', 'unit_price' => $price, 'quantity' => '1.5']]];
+        $this->hold($extra('25000.50'))->assertStatus(422)->assertJsonFragment(['extras.0.unit_price' => [WholeSom::MESSAGE]]);
+        $uuid = $this->held($extra('30000'));
+        $line = BanquetEventLine::where('name', 'Gullar')->sole();
+        $line->forceFill(['unit_price' => '30000.50'])->save();
+
+        $change = fn (array $body) => $this->api($this->manager, 'PATCH', "/api/v1/pos/banquets/{$uuid}", $body);
+        $change($extra('30000.75', ['line_uuid' => $line->uuid]))->assertStatus(422)->assertJsonFragment(['extras.0.unit_price' => [WholeSom::MESSAGE]]);
+        $change(['guests_guaranteed' => 190] + $extra('30000.5', ['line_uuid' => $line->uuid]))->assertOk();
+        $this->assertSame('30000.50', BanquetEventLine::where('name', 'Gullar')->sole()->unit_price);
     }
 
     public function test_the_bootstrap_carries_the_banquet_section_when_the_module_is_on(): void

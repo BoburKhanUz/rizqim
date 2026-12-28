@@ -19,6 +19,7 @@ export const management = defineSection({
     mgmt_phoneInvalid: "Raqamni to'liq kiriting: 90 123 45 67",
     mgmt_numberInvalid: "Son kiriting (masalan, 12000).",
     mgmt_integerInvalid: 'Butun son kiriting.',
+    mgmt_wholeSom: "Summani tiyinsiz, butun so'mda yozing (masalan 15000).",
 
     // Xodimlar
     staff_subtitle: "Xodimlar, ularning rollari, filiali va kirish raqami",
@@ -380,6 +381,7 @@ export const management = defineSection({
     mgmt_phoneInvalid: 'Введите номер полностью: 90 123 45 67',
     mgmt_numberInvalid: 'Введите число (например, 12000).',
     mgmt_integerInvalid: 'Введите целое число.',
+    mgmt_wholeSom: 'Укажите сумму в целых сумах, без тийинов (например, 15000).',
 
     staff_subtitle: 'Сотрудники, их роли, филиалы и номера для входа',
     staff_add: 'Добавить сотрудника',
@@ -734,6 +736,7 @@ export const management = defineSection({
     mgmt_phoneInvalid: 'Enter the whole number: 90 123 45 67',
     mgmt_numberInvalid: 'Enter a number (for example 12000).',
     mgmt_integerInvalid: 'Enter a whole number.',
+    mgmt_wholeSom: "Enter whole so'm, without tiyin (for example 15000).",
 
     staff_subtitle: 'Staff, their roles, branches and login numbers',
     staff_add: 'Add staff member',

@@ -3587,6 +3587,68 @@ o'chiradi; pul yozuvi bo'lsa K2 niki rad etadi), `COURIER_CODE_KEY` ham o'chiril
 qaytishda ham hisoblarni nolga keltirib, bayroqni o'chirib qayting. «Majburiy» versiyani ham oldingisiga qaytaring. Qayta yoqish: faqat 7-qadam; yetkazishlar buyurtmalarga o'zi tenglashadi, o'chiq paytda topshirilgan naqd buyurtma «hal qilinadigan»lar ro'yxatiga tushadi, balans o'zgarmaydi. Eski kod yangi jadvallarni bilmaydi: kuryer tarixi
 bor filialni o'chirish xato beradi (tashqi kalit `NO ACTION`), hisob o'chirilganda esa yetkazishdagi eshik koordinatalari va izohlar qoladi.
 
+### 49.5. Tiyinli narxlar: pilotdan oldin ko'rib chiqish
+
+Kassa va kuryer faqat butun so'm bilan ishlaydi. Narxda tiyin bo'lsa, buyurtma summasi yoki kuryer hisobi `,50` bilan tugaydi va
+uni naqd pulda oxirigacha yopib bo'lmaydi. Endi tizim **yangi** tiyinli narxni qabul qilmaydi (422), lekin **eski** saqlangani
+o'zgarmagan: yaxlitlanmaydi, egasi butun so'm yozguncha ishlayveradi. So'rov **faqat o'qiydi** va har do'konda qayerda nechta
+shunday narx qolganini ko'rsatadi. Rol va kirish buyrug'i 50-bo'limdagidek. Do'konning umumiy yetkazish narxi bu yerda **yo'q**
+(shifrlangan ustunda turadi), uni pastdagi ikkinchi buyruq o'qiydi. Ikkalasi ham hech narsa chiqarmasa, hammasi joyida.
+
+```sql
+BEGIN READ ONLY;
+SET LOCAL statement_timeout = '60s';
+SET LOCAL row_security = off;
+WITH narx (store_id, joyi, summa) AS (
+    SELECT store_id, 'hudud: yetkazish narxi', delivery_price FROM delivery_zones
+    UNION ALL
+    SELECT store_id, 'qadoq narxi', unit_price FROM branch_packaging_rules
+    UNION ALL
+    SELECT store_id, 'promo-kod: eng ko''p chegirma', max_discount_amount FROM promo_codes WHERE type = 'percentage'
+    UNION ALL
+    SELECT store_id, 'kuryer: bir yetkazish haqi', pay_amount FROM courier_settings
+    UNION ALL
+    SELECT store_id, 'kuryer: do''kon limiti', cash_limit FROM courier_settings
+    UNION ALL
+    SELECT store_id, 'kuryer: shaxsiy limit', cash_limit FROM courier_cash_accounts
+    UNION ALL
+    SELECT store_id, 'kuryer: hisobidagi qoldiq', balance FROM courier_cash_accounts
+    UNION ALL
+    SELECT store_id, 'banket: paket narxi', per_person_price FROM banquet_packages
+    UNION ALL
+    SELECT store_id, 'banket: qo''shimcha narxi', price FROM banquet_extras
+    UNION ALL
+    SELECT store_id, 'banket: zal ijarasi', price FROM banquet_hall_rates
+    UNION ALL
+    SELECT e.store_id, 'banket: ochiq tadbir narxi', l.unit_price
+    FROM banquet_event_lines l JOIN banquet_events e ON e.id = l.banquet_event_id
+    WHERE e.status NOT IN ('settled', 'cancelled')
+)
+SELECT n.store_id, coalesce(s.name, 'hamma do''kon (umumiy promo-kod)') AS dokon, n.joyi,
+       count(*) AS nechta, min(n.summa) AS eng_kichik, max(n.summa) AS eng_katta
+FROM narx n LEFT JOIN stores s ON s.id = n.store_id
+WHERE n.summa <> trunc(n.summa)
+GROUP BY n.store_id, s.name, n.joyi
+ORDER BY n.store_id NULLS FIRST, n.joyi;
+COMMIT;
+```
+
+Do'konning umumiy yetkazish narxi (`payment_settings.delivery_fee`), u ham faqat o'qiydi va boshqa sozlamani chiqarmaydi:
+
+```bash
+docker compose exec -u www-data backend php artisan tinker --execute='
+foreach (App\Models\Store::query()->withoutGlobalScopes()->orderBy("id")->cursor() as $store) {
+    try { $fee = $store->payment_settings["delivery_fee"] ?? 0; } catch (Throwable) { echo "{$store->id}: sozlama ochilmadi\n"; continue; }
+    if (is_numeric($fee) && fmod((float) $fee, 1) != 0) { echo "{$store->id} {$store->name}: {$fee}\n"; }
+}'
+```
+
+**Nima qilinadi.** Narxni do'kon egasi panelda (promo-kodni boshqaruv markazida) butun so'mga o'zgartiradi; bazada qo'lda
+yaxlitlamang. Kuryer hisobida tiyin qolgan bo'lsa: butun qismini oddiy yo'l bilan qabul qiling yoki bering, so'ng qolgan tiyinni
+aynan o'sha summada «Qarzdan kechish» (kuryer qarzdor) yoki «Qarz yozish» (do'kon qarzdor) bilan yoping: tiyinli summa faqat shu ikki
+amalda va faqat hisobni nolga tushirsa qabul qilinadi. Eski narxdagi `,50` li naqd buyurtma limiti 0 bo'lgan kuryerga berilsa,
+olib ketishdan oldingi to'lov ham `,50` chiqadi va to'liq yig'ilmaydi; shuning uchun narxlarni pilotdan **oldin** tuzating.
+
 ---
 
 ## 50. Bekor qilingan buyurtmada qaytmay qolgan pul: bir martalik tekshiruv

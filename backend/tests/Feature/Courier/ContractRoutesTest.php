@@ -9,6 +9,7 @@ use App\Domain\Courier\Http\Requests\CourierDeliveriesRequest;
 use App\Enums\UserRole;
 use App\Http\Middleware\ConditionalGet;
 use App\Models\IdempotencyKey;
+use App\Rules\WholeSom;
 use App\Services\Auth\TokenService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -399,7 +400,7 @@ class ContractRoutesTest extends TestCase
     }
 
     /**
-     * Review m14: money with two decimals at most, a reason in words for `other`, no reason of the system's own.
+     * Review m14: money in whole so'm, a reason in words for `other`, no reason of the system's own.
      */
     public function test_the_small_rules_of_the_bodies(): void
     {
@@ -409,7 +410,12 @@ class ContractRoutesTest extends TestCase
                 $this->assertArrayHasKey($field, $this->call_('PUT dispatch/settings', $this->owner, [$field => $bad], true)->assertStatus(422)->json('errors'), "{$field} {$bad}");
             }
         }
-        foreach (['7000', '7000.50', 7000, 0] as $fine) {
+        foreach (['7000.50', 7000.5] as $tiyin) {
+            foreach (['pay_amount', 'cash_limit'] as $field) {
+                $this->assertSame([WholeSom::MESSAGE], $this->call_('PUT dispatch/settings', $this->owner, [$field => $tiyin], true)->assertStatus(422)->json("errors.{$field}"));
+            }
+        }
+        foreach (['7000', '7000.00', 7000, 0] as $fine) {
             $this->assertSame(200, $this->call_('PUT dispatch/settings', $this->owner, ['pay_amount' => $fine, 'cash_limit' => $fine], true)->status(), (string) $fine);
         }
 
@@ -429,7 +435,7 @@ class ContractRoutesTest extends TestCase
     }
 
     /**
-     * K2-S0: the bodies about cash. An amount is above zero with two decimals at most; a limit may be 0 or null, but is
+     * K2-S0: the bodies about cash. An amount is above zero in whole so'm; a limit may be 0 or null, but is
      * always said; the days of the earnings are the history's.
      */
     public function test_the_small_rules_of_the_cash_bodies(): void
@@ -446,7 +452,10 @@ class ContractRoutesTest extends TestCase
             foreach (['0', '-5', '0.005', '1e9', 'abc', '10000000000', null] as $bad) {
                 $this->assertArrayHasKey($field, $this->call_($key, $this->owner, [$field => $bad] + $rest, true)->assertStatus(422)->json('errors'), "{$key} " . json_encode($bad));
             }
-            foreach (['85000', '85000.50', 85000, '0.01'] as $fine) {
+            foreach (['85000.50', 85000.5, '0.01'] as $tiyin) {
+                $this->assertSame([WholeSom::MESSAGE], $this->call_($key, $this->owner, [$field => $tiyin] + $rest, true)->assertStatus(422)->json("errors.{$field}"), "{$key} " . json_encode($tiyin));
+            }
+            foreach (['85000', '85000.00', 85000] as $fine) {
                 $this->assertNotSame(422, $this->call_($key, $this->owner, [$field => $fine] + $rest, true)->status(), "{$key} " . json_encode($fine));
             }
         }
@@ -459,7 +468,7 @@ class ContractRoutesTest extends TestCase
         }
         $this->assertNotSame(422, $charge(['order_uuid' => null])->status());
         $limit = 'PUT dispatch/cash/{courier_id}/limit';
-        foreach ([[], ['cash_limit' => '-1'], ['cash_limit' => '0.005']] as $bad) {
+        foreach ([[], ['cash_limit' => '-1'], ['cash_limit' => '0.005'], ['cash_limit' => '200000.50']] as $bad) {
             $this->assertArrayHasKey('cash_limit', $this->call_($limit, $this->owner, $bad, true)->assertStatus(422)->json('errors'), (string) json_encode($bad));
         }
         foreach ([null, 0, '200000.00'] as $fine) {

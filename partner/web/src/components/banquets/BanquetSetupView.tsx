@@ -7,7 +7,7 @@ import { Button, Card, CardSkeletons, Dialog, EmptyState, FormError, IconButton,
 import { useI18n } from '../I18nProvider';
 import { useCan } from '../management/access';
 import { errorText } from '../management/errors';
-import { Check, NumberField, parseDecimal } from '../management/fields';
+import { Check, NumberField, hasTiyin, parseDecimal } from '../management/fields';
 import { BranchSelect, useBranchChoice } from '../menu/BranchChoice';
 import { SelectField, TextField, TimeField } from '../pos/fields';
 import { DataTable, Td, Th } from '../reports/ui';
@@ -179,6 +179,10 @@ function PackageDialog({ pkg, onClose, onSaved }: { pkg: Package | null; onClose
     const min = Number(minimum);
     if (name.trim() === '' || amount === undefined || amount === null || amount < 0 || !Number.isInteger(min) || min < 0) {
       setLocal(t('bq_err_package'));
+      return;
+    }
+    if (hasTiyin(amount, pkg?.per_person_price)) {
+      setLocal(t('mgmt_wholeSom'));
       return;
     }
     const rows = [];
@@ -371,6 +375,10 @@ function ExtraDialog({ extra, onClose, onSaved }: { extra: Extra | null; onClose
       setLocal(t('bq_err_extra'));
       return;
     }
+    if (hasTiyin(amount, extra?.price)) {
+      setLocal(t('mgmt_wholeSom'));
+      return;
+    }
     setLocal(null);
     save.mutate(
       {
@@ -458,6 +466,10 @@ function HallRow({ hall, onNotice }: { hall: HallRates; onNotice: (message: stri
       const value = parseDecimal(rates[slot]);
       if (value === undefined || (value !== null && value < 0)) {
         setLocal(t('mgmt_numberInvalid'));
+        return;
+      }
+      if (hasTiyin(value, hall.rates[slot])) {
+        setLocal(t('mgmt_wholeSom'));
         return;
       }
       out[slot] = value === null ? null : String(value);

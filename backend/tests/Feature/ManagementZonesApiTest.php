@@ -6,6 +6,7 @@ use App\Enums\BranchStatus;
 use App\Enums\UserRole;
 use App\Models\AuditLog;
 use App\Models\DeliveryZone;
+use App\Rules\WholeSom;
 use App\Services\Auth\PermissionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -119,6 +120,28 @@ class ManagementZonesApiTest extends TestCase
         }
 
         $this->assertSame(0, DeliveryZone::count());
+    }
+
+    public function test_the_delivery_price_is_in_whole_som_and_an_old_one_with_tiyin_may_stay(): void
+    {
+        $url = '/api/v1/owner/delivery-zones';
+        $this->as($this->owner, 'POST', $url, $this->payload(['delivery_price' => '15000.50']))
+            ->assertStatus(422)->assertJsonPath('errors.delivery_price.0', WholeSom::MESSAGE);
+        foreach (['15000', '15000.00', 15000] as $price) {
+            $this->as($this->owner, 'POST', $url, $this->payload(['delivery_price' => $price]))->assertCreated()->assertJsonPath('data.delivery_price', '15000.00');
+        }
+
+        $zone = DeliveryZone::query()->firstOrFail();
+        $zone->forceFill(['delivery_price' => '12000.50'])->save();
+        foreach ([['name' => 'Yangi'], ['name' => 'Eski shahar', 'delivery_price' => '12000.50'], ['delivery_price' => 12000.5]] as $body) {
+            $this->as($this->owner, 'PATCH', "{$url}/{$zone->id}", $body)->assertOk()->assertJsonPath('data.delivery_price', '12000.50');
+        }
+        $this->as($this->owner, 'PATCH', "{$url}/{$zone->id}", ['delivery_price' => '12000.75'])
+            ->assertStatus(422)->assertJsonPath('errors.delivery_price.0', WholeSom::MESSAGE);
+        $this->assertSame('12000.50', $zone->refresh()->delivery_price);
+        $this->as($this->owner, 'PATCH', "{$url}/{$zone->id}", ['delivery_price' => '12000.00'])->assertOk();
+        // Whole now: the old value is not taken any more
+        $this->as($this->owner, 'PATCH', "{$url}/{$zone->id}", ['delivery_price' => '12000.50'])->assertStatus(422);
     }
 
     /**

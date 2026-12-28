@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MainButtonHost } from '../components/ui/MainButtonHost';
+import { showAlert } from '../lib/dialogs';
 import { callsTo, stubStaffApi, success, type FakeCall } from '../test/staffFetch';
 import type { OwnerStoreSettings, PaymentSettings } from '../types';
 import OwnerSettings from './OwnerSettings';
@@ -125,5 +126,31 @@ describe('OwnerSettings: delivery and pickup switches', () => {
 
     expect(sent.delivery_enabled).toBe(true);
     expect(sent.pickup_enabled).toBe(false);
+  });
+});
+
+describe('OwnerSettings: the delivery fee', () => {
+  const fee = () => screen.getByLabelText("Yetkazib berish narxi (so'm)");
+
+  it('is in whole so\'m: one with tiyin is said before it is sent', async () => {
+    await renderSettings({ delivery_fee: 12000 });
+
+    fireEvent.change(fee(), { target: { value: '15000.50' } });
+    fireEvent.click(screen.getByRole('button', { name: /Sozlamalarni saqlash/ }));
+    await vi.waitFor(() => expect(showAlert).toHaveBeenCalledWith("Yetkazib berish narxini tiyinsiz, butun so'mda yozing (masalan 15000)."));
+    expect(posts()).toHaveLength(0);
+  });
+
+  it('is sent when it is whole', async () => {
+    await renderSettings({ delivery_fee: 12000 });
+
+    fireEvent.change(fee(), { target: { value: '15000' } });
+    expect((await save()).delivery_fee).toBe(15000);
+  });
+
+  it('goes back as it is when an old one with tiyin was not touched', async () => {
+    await renderSettings({ delivery_fee: 12000.5 });
+
+    expect((await save()).delivery_fee).toBe(12000.5);
   });
 });

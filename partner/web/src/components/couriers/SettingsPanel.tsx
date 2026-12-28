@@ -6,7 +6,7 @@ import { dispatchErrorText, getApiErrorStatus, useDispatchSettings, useSaveDispa
 import type { MessageKey } from '@/i18n';
 import { useI18n } from '../I18nProvider';
 import { firstFieldError } from '../management/errors';
-import { Check, NumberField } from '../management/fields';
+import { Check, NumberField, hasTiyin } from '../management/fields';
 import { moneyToType, signOf, typedMoney } from './cash/money';
 import { Part } from './parts';
 
@@ -62,7 +62,7 @@ function parsed(key: NumberKey, value: string): number | undefined {
 }
 
 // Only what differs from the saved settings is sent, so two people changing different things do not undo each other
-function changesOf(form: Form, saved: DispatchSettings): { change: DispatchSettingsChange; invalid: InvalidKey[] } {
+function changesOf(form: Form, saved: DispatchSettings): { change: DispatchSettingsChange; invalid: InvalidKey[]; tiyin: InvalidKey[] } {
   const before = formOf(saved);
   const change: DispatchSettingsChange = {};
   if (form.offer_mode !== before.offer_mode) change.offer_mode = form.offer_mode;
@@ -70,6 +70,8 @@ function changesOf(form: Form, saved: DispatchSettings): { change: DispatchSetti
   if (form.confirmation !== before.confirmation) change.confirmation = form.confirmation;
   if (form.pickup_requires_ready !== before.pickup_requires_ready) change.pickup_requires_ready = form.pickup_requires_ready;
   const invalid: InvalidKey[] = [];
+  // Those of $invalid that are amounts, only not in whole so'm
+  const tiyin: InvalidKey[] = [];
   for (const key of NUMBER_KEYS) {
     if (form.numbers[key].trim() === before.numbers[key]) continue;
     const value = parsed(key, form.numbers[key]);
@@ -81,15 +83,17 @@ function changesOf(form: Form, saved: DispatchSettings): { change: DispatchSetti
   // The answer has amounts as strings, the request takes them as numbers
   const limit = typedMoney(form.cash_limit);
   if (limit === null) invalid.push('cash_limit');
+  else if (hasTiyin(Number(limit), saved.cash_limit)) tiyin.push('cash_limit');
   else if (Number(limit) !== Number(saved.cash_limit)) change.cash_limit = Number(limit);
   // The sum counts only where every delivery earns the same; there it has to be one
   if (form.pay_mode === 'per_delivery') {
     const amount = typedMoney(form.pay_amount);
     const touched = form.pay_mode !== before.pay_mode || form.pay_amount !== before.pay_amount;
     if (touched && (amount === null || signOf(amount) === 0)) invalid.push('pay_amount');
+    else if (amount !== null && hasTiyin(Number(amount), saved.pay_amount)) tiyin.push('pay_amount');
     else if (amount !== null && Number(amount) !== Number(saved.pay_amount)) change.pay_amount = Number(amount);
   }
-  return { change, invalid };
+  return { change, invalid: [...invalid, ...tiyin], tiyin };
 }
 
 export function SettingsPanel({ manageCash, onDone }: { manageCash: boolean; onDone: (message: string | null) => void }) {
@@ -109,7 +113,7 @@ function SettingsForm({ saved, manageCash, onDone }: { saved: DispatchSettings; 
   const [checked, setChecked] = useState(false);
   const before = formOf(saved);
   const form: Form = { ...before, ...edited, numbers: { ...before.numbers, ...edited.numbers } };
-  const { change, invalid } = changesOf(form, saved);
+  const { change, invalid, tiyin } = changesOf(form, saved);
   const dirty = invalid.length > 0 || Object.keys(change).length > 0;
 
   const set = (part: Edits) => {
@@ -182,7 +186,7 @@ function SettingsForm({ saved, manageCash, onDone }: { saved: DispatchSettings; 
               value={form.cash_limit}
               suffix={t('cour_set_moneyUnit')}
               hint={t('cour_set_cashLimitHint')}
-              error={checked && invalid.includes('cash_limit') ? t('cour_cash_amountWrong') : undefined}
+              error={checked && invalid.includes('cash_limit') ? t(tiyin.includes('cash_limit') ? 'mgmt_wholeSom' : 'cour_cash_amountWrong') : undefined}
               onChange={(value) => set({ cash_limit: value })}
             />
             <Choice name="end_shift_with_cash" legend={t('cour_set_endShift')} options={(['warn', 'block'] as const).map((id) => ({ id, label: t(`cour_set_endShift_${id}`), text: t(`cour_set_endShift_${id}Text`) }))} value={form.end_shift_with_cash} onChange={(value) => set({ end_shift_with_cash: value })} />
@@ -193,7 +197,7 @@ function SettingsForm({ saved, manageCash, onDone }: { saved: DispatchSettings; 
                   label={t('cour_set_payAmount')}
                   value={form.pay_amount}
                   suffix={t('cour_set_moneyUnit')}
-                  error={checked && invalid.includes('pay_amount') ? t('cour_set_payAmountWrong') : undefined}
+                  error={checked && invalid.includes('pay_amount') ? t(tiyin.includes('pay_amount') ? 'mgmt_wholeSom' : 'cour_set_payAmountWrong') : undefined}
                   onChange={(value) => set({ pay_amount: value })}
                 />
               )}

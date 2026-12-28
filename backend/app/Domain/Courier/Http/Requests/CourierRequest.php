@@ -2,6 +2,9 @@
 
 namespace App\Domain\Courier\Http\Requests;
 
+use App\Domain\Courier\Cash\CashAccounts;
+use App\Domain\Courier\Models\CourierCashAccount;
+use App\Support\RowId;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -20,12 +23,24 @@ abstract class CourierRequest extends FormRequest
      */
     public const VERSION = 'nullable|integer|min:1';
 
-    /** K2: cash that changes hands, in so'm: above zero, two decimals at most. Public: the API description reads the rule. */
+    /**
+     * K2: cash that changes hands, in so'm: above zero, two decimals at most; WholeSom beside it (whole so'm only). Public:
+     * the API description reads the rule.
+     */
     public const AMOUNT = 'numeric|decimal:0,2|gt:0|max:9999999999';
 
     public function authorize(): bool
     {
         return true;
+    }
+
+    /** The account at the caller's store of the courier the route names, to know a sum with tiyin that is there already. */
+    protected function cashAccount(): ?CourierCashAccount
+    {
+        $courierId = RowId::parse($this->route('courier_id'));
+        $storeId = $this->user()?->store_id;
+
+        return $courierId !== null && $storeId !== null ? app(CashAccounts::class)->find((int) $storeId, $courierId) : null;
     }
 
     /** The `version` of the body; null when it was left out (not checked). */

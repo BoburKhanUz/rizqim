@@ -114,6 +114,30 @@ describe('ZonesView: draw a new zone', () => {
     expect(screen.getByTestId('map')).toHaveAttribute('data-editing', 'no');
   });
 
+  it('takes a price in whole so\'m only, and leaves an old one with tiyin alone', async () => {
+    const { calls } = base({
+      'GET /api/v1/owner/delivery-zones': () => ok([makeZone({ delivery_price: '12000.50' })]),
+      'PATCH /api/v1/owner/delivery-zones/7': () => ok(makeZone({ name: 'Eski shahar', delivery_price: '12000.50' })),
+    });
+    const typing = userEvent.setup();
+    renderPage(<ZonesView />);
+    await typing.click(await screen.findByRole('button', { name: 'map: click first zone' }));
+    const price = await screen.findByLabelText('Yetkazish narxi');
+    await typing.clear(price);
+    await typing.type(price, '15000,50');
+    await typing.click(screen.getByRole('button', { name: 'Saqlash' }));
+    expect(screen.getByText("Summani tiyinsiz, butun so'mda yozing (masalan 15000).")).toBeInTheDocument();
+    expect(calls.some((call) => call.method === 'PATCH')).toBe(false);
+
+    await typing.clear(price);
+    await typing.type(price, '12000.50');
+    await typing.clear(screen.getByLabelText('Nomi'));
+    await typing.type(screen.getByLabelText('Nomi'), 'Eski shahar');
+    await typing.click(screen.getByRole('button', { name: 'Saqlash' }));
+    await waitFor(() => expect(calls.some((call) => call.method === 'PATCH')).toBe(true));
+    expect(await calls.find((call) => call.method === 'PATCH')!.json()).toEqual({ name: 'Eski shahar' });
+  });
+
   it('asks for a name, a number that is a number and a shape before calling the server', async () => {
     const { calls } = base();
     const typing = userEvent.setup();

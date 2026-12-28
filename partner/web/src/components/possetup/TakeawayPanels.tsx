@@ -24,7 +24,7 @@ import {
   type PickupSettingsPatch,
 } from '@rizqim/staff';
 import { useI18n } from '../I18nProvider';
-import { Check, NumberField, parseDecimal } from '../management/fields';
+import { Check, NumberField, hasTiyin, parseDecimal } from '../management/fields';
 import { errorText } from '../management/errors';
 import { Gate } from '../pos/Gate';
 import { DateField, SelectField, TextField } from '../pos/fields';
@@ -190,6 +190,7 @@ function RuleForm({ branchId, rule, onDone }: { branchId: number; rule: Packagin
     if (draft.name.trim() === '') problems.name = t('tkw_pkg_err_name');
     const price = parseDecimal(draft.price);
     if (price === undefined || price === null || price < 0 || price > 9_999_999 || Math.abs(price * 100 - Math.round(price * 100)) > 1e-6) problems.price = t('tkw_pkg_err_price');
+    else if (hasTiyin(price, rule?.unit_price)) problems.price = t('mgmt_wholeSom');
     const quantity = whole(draft.quantity, 1, 20);
     if (quantity === undefined) problems.quantity = t('tkw_pkg_err_quantity');
     const targetId = draft.basis === 'item' ? (draft.target === 'category' ? draft.categoryId : draft.productId) : '';

@@ -7,6 +7,7 @@ use App\Enums\BranchStatus;
 use App\Models\DeliveryZone;
 use App\Models\Store;
 use App\Rules\ValidGeoJsonPolygon;
+use App\Rules\WholeSom;
 use App\Support\Money;
 use App\Support\UzValidation;
 use Dedoc\Scramble\Attributes\Group;
@@ -65,7 +66,8 @@ class DeliveryZoneManageController extends ManagementController
      * `polygon`: a GeoJSON Polygon or MultiPolygon (also a Feature or a FeatureCollection of one feature, as an object
      * or a JSON string), positions [lng, lat]; at most 20 polygons and 500 points; closed rings, no zero area. It is
      * stored cleaned (6 decimals, repeated points dropped). `branch_id`: an active branch of the store that alone
-     * takes this zone's orders; empty = the nearest open branch. Money in UZS, up to two decimals.
+     * takes this zone's orders; empty = the nearest open branch. Money in UZS, up to two decimals; `delivery_price` in
+     * whole so'm.
      */
     #[ApiDocResponse(201, type: 'array{success: true, message: string, data: ' . self::ZONE . '}')]
     public function store(Request $request): JsonResponse
@@ -77,7 +79,7 @@ class DeliveryZoneManageController extends ManagementController
             'branch_id' => 'nullable|integer|min:1|max:999999999999999999',
             'priority' => 'sometimes|integer|between:' . DeliveryZone::PRIORITY_MIN . ',' . DeliveryZone::PRIORITY_MAX,
             'active' => 'sometimes|boolean',
-            'delivery_price' => 'sometimes|numeric|min:0|max:' . DeliveryZone::AMOUNT_MAX . '|decimal:0,2',
+            'delivery_price' => ['sometimes', 'numeric', 'min:0', 'max:' . DeliveryZone::AMOUNT_MAX, 'decimal:0,2', new WholeSom()],
             'min_order_amount' => 'sometimes|numeric|min:0|max:' . DeliveryZone::AMOUNT_MAX . '|decimal:0,2',
             'free_delivery_from' => 'nullable|numeric|min:0|max:' . DeliveryZone::AMOUNT_MAX . '|decimal:0,2',
             'eta_minutes' => 'nullable|integer|between:' . DeliveryZone::ETA_MIN . ',' . DeliveryZone::ETA_MAX,
@@ -105,7 +107,8 @@ class DeliveryZoneManageController extends ManagementController
     /**
      * Update a delivery zone
      *
-     * Any subset of the create fields. Orders already placed keep the price and zone name they were placed with.
+     * Any subset of the create fields (a `delivery_price` stored with tiyin may be sent back unchanged). Orders already
+     * placed keep the price and zone name they were placed with.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . self::ZONE . '}')]
     public function update(Request $request, int $id): JsonResponse
@@ -116,7 +119,7 @@ class DeliveryZoneManageController extends ManagementController
             'branch_id' => 'nullable|integer|min:1|max:999999999999999999',
             'priority' => 'sometimes|integer|between:' . DeliveryZone::PRIORITY_MIN . ',' . DeliveryZone::PRIORITY_MAX,
             'active' => 'sometimes|boolean',
-            'delivery_price' => 'sometimes|numeric|min:0|max:' . DeliveryZone::AMOUNT_MAX . '|decimal:0,2',
+            'delivery_price' => ['sometimes', 'numeric', 'min:0', 'max:' . DeliveryZone::AMOUNT_MAX, 'decimal:0,2', new WholeSom($zone->delivery_price)],
             'min_order_amount' => 'sometimes|numeric|min:0|max:' . DeliveryZone::AMOUNT_MAX . '|decimal:0,2',
             'free_delivery_from' => 'nullable|numeric|min:0|max:' . DeliveryZone::AMOUNT_MAX . '|decimal:0,2',
             'eta_minutes' => 'nullable|integer|between:' . DeliveryZone::ETA_MIN . ',' . DeliveryZone::ETA_MAX,

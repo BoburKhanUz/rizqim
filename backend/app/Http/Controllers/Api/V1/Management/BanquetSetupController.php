@@ -7,8 +7,10 @@ use App\Domain\Pos\Banquet\BanquetExtraPricing;
 use App\Domain\Pos\Banquet\BanquetSettings;
 use App\Enums\Permission;
 use App\Models\BanquetExtra;
+use App\Models\BanquetHallRate;
 use App\Models\BanquetPackage;
 use App\Models\Hall;
+use App\Rules\WholeSom;
 use App\Support\RowId;
 use Dedoc\Scramble\Attributes\Group;
 use Dedoc\Scramble\Attributes\QueryParameter;
@@ -102,7 +104,7 @@ class BanquetSetupController extends ManagementController
         $store = $this->currentStore($request);
         $data = $request->validate([
             'name' => 'required|string|max:120',
-            'per_person_price' => 'required|numeric|min:0|max:9999999999|decimal:0,2',
+            'per_person_price' => ['required', 'numeric', 'min:0', 'max:9999999999', 'decimal:0,2', new WholeSom()],
             'minimum_guests' => 'nullable|integer|min:0|max:10000',
             'included' => 'nullable|array|max:50',
             'included.*' => 'nullable|string|max:255',
@@ -135,7 +137,7 @@ class BanquetSetupController extends ManagementController
         $model = $this->findPackage((int) $store->id, $package);
         $data = $request->validate([
             'name' => 'sometimes|string|max:120',
-            'per_person_price' => 'sometimes|numeric|min:0|max:9999999999|decimal:0,2',
+            'per_person_price' => ['sometimes', 'numeric', 'min:0', 'max:9999999999', 'decimal:0,2', new WholeSom($model->per_person_price)],
             'minimum_guests' => 'sometimes|integer|min:0|max:10000',
             'included' => 'sometimes|nullable|array|max:50',
             'included.*' => 'nullable|string|max:255',
@@ -195,7 +197,7 @@ class BanquetSetupController extends ManagementController
         $store = $this->currentStore($request);
         $data = $request->validate([
             'name' => 'required|string|max:120',
-            'price' => 'required|numeric|min:0|max:9999999999|decimal:0,2',
+            'price' => ['required', 'numeric', 'min:0', 'max:9999999999', 'decimal:0,2', new WholeSom()],
             'pricing' => ['required', 'string', Rule::enum(BanquetExtraPricing::class)],
             'is_active' => 'nullable|boolean',
             'sort_order' => 'nullable|integer|min:0|max:100000',
@@ -216,7 +218,7 @@ class BanquetSetupController extends ManagementController
         $model = $this->findExtra((int) $store->id, $extra);
         $data = $request->validate([
             'name' => 'sometimes|string|max:120',
-            'price' => 'sometimes|numeric|min:0|max:9999999999|decimal:0,2',
+            'price' => ['sometimes', 'numeric', 'min:0', 'max:9999999999', 'decimal:0,2', new WholeSom($model->price)],
             'pricing' => ['sometimes', 'string', Rule::enum(BanquetExtraPricing::class)],
             'is_active' => 'sometimes|boolean',
             'sort_order' => 'sometimes|integer|min:0|max:100000',
@@ -271,7 +273,7 @@ class BanquetSetupController extends ManagementController
         $this->authorizeFor($request, Permission::BANQUETS_MANAGE, $model);
         $data = $request->validate([
             'rates' => 'required|array:morning,day,evening,custom',
-            'rates.*' => 'nullable|numeric|min:0|max:9999999999|decimal:0,2',
+            'rates.*' => ['nullable', 'numeric', 'min:0', 'max:9999999999', 'decimal:0,2', new WholeSom(...BanquetHallRate::where('hall_id', $model->id)->pluck('price')->all())],
         ]);
         $catalog = app(BanquetCatalog::class);
         $catalog->saveHallRates($model, array_map(fn ($price) => $price !== null ? (string) $price : null, $data['rates']), $request->user());

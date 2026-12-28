@@ -25,6 +25,7 @@ use App\Models\CashMovement;
 use App\Models\Order;
 use App\Models\PosShift;
 use App\Models\User;
+use App\Rules\WholeSom;
 use App\Support\Money;
 use App\Support\Tenancy\TenantContext;
 use App\Support\Tenancy\TenantRls;
@@ -33,6 +34,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
 use Tests\Support\CourierContract;
 use Tests\TestCase;
 
@@ -69,16 +71,16 @@ class CashDeskTest extends TestCase
         $this->delivered();
         $this->accepted();
         // Owed, and the food they are about to carry: paid in ahead
-        CourierContract::assertMatches('dispatch.cash_receive.422.exceeds_due', $this->receive($this->courier, '100000.01')->assertStatus(422)->json());
-        $this->receive($this->courier, '100000.01')->assertJsonPath('data.max', '100000.00')->assertJsonPath('message', "Kuryer buncha pul topshirmaydi: eng ko'pi bilan 100 000 so'm.");
-        $answer = $this->receive($this->courier, '30000.50')->assertOk();
+        CourierContract::assertMatches('dispatch.cash_receive.422.exceeds_due', $this->receive($this->courier, '100001')->assertStatus(422)->json());
+        $this->receive($this->courier, '100001')->assertJsonPath('data.max', '100000.00')->assertJsonPath('message', "Kuryer buncha pul topshirmaydi: eng ko'pi bilan 100 000 so'm.");
+        $answer = $this->receive($this->courier, '30000')->assertOk();
         CourierContract::assertMatches('dispatch.cash_receive', $answer->json());
-        $this->assertSame(['19999.50', '0.00'], [$answer->json('data.balance'), $answer->json('data.held')]);
+        $this->assertSame(['20000.00', '0.00'], [$answer->json('data.balance'), $answer->json('data.held')]);
         $handover = CourierCashHandover::query()->sole();
-        $this->assertSame([$answer->json('data.handover_uuid'), 'in', 'staff', '50000.00', '30000.50', $this->manager->id, null, null],
+        $this->assertSame([$answer->json('data.handover_uuid'), 'in', 'staff', '50000.00', '30000.00', $this->manager->id, null, null],
             [$handover->uuid, $handover->direction->value, $handover->source->value, (string) $handover->balance_before, (string) $handover->counted_amount, $handover->received_by, $handover->shift_id, $handover->cash_movement_id]);
         $audit = AuditLog::query()->where('action', 'courier_cash.receive')->sole();
-        $this->assertSame([['balance' => '50000.00'], ['balance' => '19999.50']], [$audit->before, $audit->after]);
+        $this->assertSame([['balance' => '50000.00'], ['balance' => '20000.00']], [$audit->before, $audit->after]);
 
         CourierContract::assertMatches('dispatch.cash_receive.422.nothing_to_hand_over', $this->receive($this->second, '1000')->assertStatus(422)->json());
         $this->proven();
@@ -88,7 +90,7 @@ class CashDeskTest extends TestCase
     {
         $this->accepted();
         $this->receive($this->courier, '50000')->assertOk();
-        CourierContract::assertMatches('dispatch.cash_payout.422.exceeds_credit', $this->payout($this->courier, '50000.01')->assertStatus(422)->json());
+        CourierContract::assertMatches('dispatch.cash_payout.422.exceeds_credit', $this->payout($this->courier, '50001')->assertStatus(422)->json());
         $answer = $this->payout($this->courier, '20000')->assertOk();
         CourierContract::assertMatches('dispatch.cash_payout', $answer->json());
         $this->assertSame('-30000.00', $answer->json('data.balance'));
@@ -218,10 +220,51 @@ class CashDeskTest extends TestCase
         $this->proven();
     }
 
+    /** What an old price with tiyin left on an account: the till and hands take whole so'm, a correction closes the rest. */
+    public function test_tiyin_left_on_an_account_go_only_as_the_exact_rest(): void
+    {
+        $delivery = $this->away(null, ['total_price' => '50000.50']);
+        $this->applied($this->phone, 'delivered', $delivery);
+        $this->assertSame('50000.50', $this->balance());
+        $refused = fn (TestResponse $answer, string $field) => $this->assertSame([WholeSom::MESSAGE], $answer->assertStatus(422)->json("errors.{$field}"));
+        $refused($this->receive($this->courier, '50000.50'), 'counted_amount');
+        $this->receive($this->courier, '50000')->assertOk()->assertJsonPath('data.balance', '0.50');
+        $shortage = fn (string $amount) => $this->cash("{$this->courier->id}/shortage", ['amount' => $amount, 'reason' => 'Eski narxdan qolgan tiyin']);
+        $refused($shortage('0.25'), 'amount');
+        $shortage('0.50')->assertOk()->assertJsonPath('data.balance', '0.00');
+
+        // The other way round: the order turns out to be paid by transfer, and the store owes them what it took
+        $this->cash("{$this->courier->id}/non-cash", ['order_uuid' => $delivery->order->uuid, 'note' => 'Karta'])->assertOk()->assertJsonPath('data.balance', '-50000.50');
+        $refused($this->payout($this->courier, '50000.50'), 'amount');
+        $this->payout($this->courier, '50000')->assertOk()->assertJsonPath('data.balance', '-0.50');
+        $charge = fn (string $amount) => $this->cash("{$this->courier->id}/charge", ['amount' => $amount, 'reason' => 'Eski narxdan qolgan tiyin']);
+        $refused($charge('0.25'), 'amount');
+        $charge('0.50')->assertOk();
+        $this->assertSame('0.00', $this->balance());
+        $this->proven();
+    }
+
+    public function test_a_limit_and_the_pay_saved_with_tiyin_may_stay(): void
+    {
+        $this->settings(['cash_limit' => '200000.50', 'pay_amount' => '7000.50']);
+        $save = fn (array $body) => $this->dispatch($this->owner, 'PUT', 'settings', $body);
+        $save(['max_active' => 4, 'cash_limit' => '200000.50', 'pay_amount' => 7000.5])->assertOk()
+            ->assertJsonPath('data.max_active', 4)->assertJsonPath('data.cash_limit', '200000.50')->assertJsonPath('data.pay_amount', '7000.50');
+        // Each keeps its own old value, not the other's
+        $save(['cash_limit' => '7000.50'])->assertStatus(422)->assertJsonPath('errors.cash_limit.0', WholeSom::MESSAGE);
+
+        $limit = fn (mixed $sum) => $this->dispatch($this->owner, 'PUT', "cash/{$this->courier->id}/limit", ['cash_limit' => $sum]);
+        $limit('300000.00')->assertOk();
+        CourierCashAccount::query()->where('courier_id', $this->courier->id)->update(['cash_limit' => '300000.50']);
+        $limit('300000.50')->assertOk();
+        $limit('300000.75')->assertStatus(422)->assertJsonPath('errors.cash_limit.0', WholeSom::MESSAGE);
+        $this->assertSame('300000.50', CourierCashAccount::query()->where('courier_id', $this->courier->id)->sole()->cash_limit);
+    }
+
     public function test_a_shortage_is_written_off_up_to_the_debt(): void
     {
         $this->delivered();
-        CourierContract::assertMatches('dispatch.cash_shortage.422.exceeds_balance', $this->cash("{$this->courier->id}/shortage", ['amount' => '50000.01', 'reason' => 'Kamomad'])->assertStatus(422)->json());
+        CourierContract::assertMatches('dispatch.cash_shortage.422.exceeds_balance', $this->cash("{$this->courier->id}/shortage", ['amount' => '50001', 'reason' => 'Kamomad'])->assertStatus(422)->json());
         $key = (string) Str::uuid();
         $answer = $this->cash("{$this->courier->id}/shortage", ['amount' => '20000', 'reason' => 'Mijoz Aliyev bermadi'], null, $key)->assertOk();
         CourierContract::assertMatches('dispatch.cash_shortage', $answer->json());

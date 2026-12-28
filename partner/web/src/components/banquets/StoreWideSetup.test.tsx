@@ -79,6 +79,34 @@ describe('store-wide banquet setup', () => {
     expect(screen.queryByText(NOTE)).not.toBeInTheDocument();
   });
 
+  it('takes the price of a package, an extra and a hall in whole so\'m only', async () => {
+    const { calls } = setup(owner);
+    const typing = userEvent.setup();
+    renderPage(<BanquetSetupView />);
+    const wrong = "Summani tiyinsiz, butun so'mda yozing (masalan 15000).";
+    await typing.click(await screen.findByRole('button', { name: "Paket qo'shish" }));
+    await typing.type(screen.getByLabelText('Paket nomi'), 'Premium');
+    await typing.type(screen.getByLabelText('Har mehmonga narx'), '150000.50');
+    await typing.click(screen.getByRole('button', { name: 'Saqlash' }));
+    expect(screen.getByText(wrong)).toBeInTheDocument();
+    await typing.click(screen.getByRole('button', { name: 'Bekor qilish' }));
+
+    await typing.click(screen.getByRole('tab', { name: "Qo'shimchalar" }));
+    await typing.click((await screen.findAllByRole('button', { name: "Qo'shimcha qo'shish" }))[0]!);
+    await typing.type(screen.getByLabelText('Nomi'), 'Tort');
+    await typing.type(screen.getByLabelText('Narxi'), '800000.50');
+    await typing.click(screen.getByRole('button', { name: 'Saqlash' }));
+    expect(screen.getByText(wrong)).toBeInTheDocument();
+    await typing.click(screen.getByRole('button', { name: 'Bekor qilish' }));
+
+    await typing.click(screen.getByRole('tab', { name: 'Zal ijarasi' }));
+    const rent = await screen.findByDisplayValue('5000000');
+    await typing.type(rent, '.50');
+    await typing.click(screen.getByRole('button', { name: 'Saqlash' }));
+    expect(screen.getByText(wrong)).toBeInTheDocument();
+    expect(calls.every((call) => call.method === 'GET')).toBe(true);
+  });
+
   it('shows the payment rules read-only to a branch-bound manager', async () => {
     setup(manager);
     renderPage(<PaymentRulesCard />);

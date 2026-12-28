@@ -308,6 +308,30 @@ describe('settings', () => {
     expect(screen.getByRole('checkbox', { name: /Mijozdan kod so'raladi/ })).toBeChecked();
   });
 
+  it('takes the limit and the pay in whole so\'m only, and leaves an old one with tiyin alone', async () => {
+    const saved = { ...(courierFixture('dispatch.settings').response.data as unknown as DispatchSettings), pay_mode: 'per_delivery', pay_amount: '7000.50', cash_limit: '200000.50' } as DispatchSettings;
+    const { calls } = serve({ permissions: ['staff.manage', 'courier_cash.manage'], extra: { [`GET ${D}/settings`]: () => ok(saved), [`PUT ${D}/settings`]: async (request) => ok({ ...saved, ...((await request.json()) as object) }) } });
+    renderPage(<CouriersView />);
+    await userEvent.click(await screen.findByRole('tab', { name: 'Sozlamalar' }));
+    const limit = await screen.findByDisplayValue('200 000,50');
+    const pay = screen.getByDisplayValue('7 000,50');
+    const save = screen.getByRole('button', { name: 'Saqlash' });
+    await userEvent.clear(limit);
+    await userEvent.type(limit, '300 000,50');
+    await userEvent.clear(pay);
+    await userEvent.type(pay, '8000.50');
+    await userEvent.click(save);
+    expect(screen.getAllByText("Summani tiyinsiz, butun so'mda yozing (masalan 15000).")).toHaveLength(2);
+    expect(writes(calls)).toHaveLength(0);
+    await userEvent.clear(limit);
+    await userEvent.type(limit, '200 000,50');
+    await userEvent.clear(pay);
+    await userEvent.type(pay, '8000');
+    await userEvent.click(save);
+    expect(await screen.findByText('Sozlamalar saqlandi.')).toBeInTheDocument();
+    expect(await writes(calls)[0]!.json()).toEqual({ pay_amount: 8000 });
+  });
+
   it.each([
     ['uz', "kuryerlar Mini App'ni yopib, qayta ochishi kerak"],
     ['ru', 'курьерам нужно закрыть Mini App и открыть его снова'],

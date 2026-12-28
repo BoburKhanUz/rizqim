@@ -168,6 +168,28 @@ describe('Qadoq qoidalari', () => {
     expect(await screen.findByText("Filialda ko'pi bilan 50 ta qadoq qoidasi bo'ladi.")).toBeInTheDocument();
   });
 
+  it('takes a price in whole so\'m only, and sends an old one with tiyin back as it is', async () => {
+    const { typing, calls } = await open(['packaging'], {
+      'GET /api/v1/owner/branches/1/packaging-rules': () => ok([rule({ unit_price: '1000.50' })]),
+      'PUT /api/v1/owner/branches/1/packaging-rules/1': () => ok(rule({ unit_price: '1000.50' })),
+    });
+    await typing.click(await screen.findByRole('tab', { name: 'Qadoq qoidalari' }));
+    await typing.click(await screen.findByRole('button', { name: "O'zgartirish" }));
+    const form = screen.getByRole('form', { name: 'Paket' });
+    const price = within(form).getByRole('textbox', { name: 'Narxi (bir dona)' });
+    await typing.clear(price);
+    await typing.type(price, '1500,50');
+    await typing.click(within(form).getByRole('button', { name: 'Saqlash' }));
+    expect(await screen.findByText("Summani tiyinsiz, butun so'mda yozing (masalan 15000).")).toBeInTheDocument();
+    expect(calls.filter((call) => call.method === 'PUT')).toHaveLength(0);
+
+    await typing.clear(price);
+    await typing.type(price, '1000.50');
+    await typing.click(within(form).getByRole('button', { name: 'Saqlash' }));
+    expect(await screen.findByText('Qoida saqlandi.')).toBeInTheDocument();
+    expect((await last(calls, 'PUT').json()).unit_price).toBe('1000.50');
+  });
+
   it('edits a rule and deletes one after asking', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     const { typing, calls } = await open(['packaging'], {

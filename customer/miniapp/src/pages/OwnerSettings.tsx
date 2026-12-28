@@ -231,6 +231,14 @@ function OwnerSettingsForm({ storeInfo }: { storeInfo: OwnerStoreSettings }) {
     e.preventDefault();
     hapticFeedback('medium');
 
+    // Tills and couriers take whole so'm only (the server refuses the rest); an old fee with tiyin may stay as it is
+    const fee = parseFloat(deliveryFee) || 0;
+    if (!Number.isInteger(fee) && fee !== Number(paySettings.delivery_fee)) {
+      notificationOccurred('error');
+      void showAlert(uz ? "Yetkazib berish narxini tiyinsiz, butun so'mda yozing (masalan 15000)." : 'Укажите стоимость доставки в целых сумах, без тийинов (например, 15000).');
+      return;
+    }
+
     const payload: OwnerSettingsInput = {
       logo: logo.trim() || null,
       banner: banner.trim() || null,
@@ -240,7 +248,7 @@ function OwnerSettingsForm({ storeInfo }: { storeInfo: OwnerStoreSettings }) {
       is_open: isOpen,
       min_order_amount: parseFloat(minOrderAmount) || 0,
       payment_settings: {
-        delivery_fee: parseFloat(deliveryFee) || 0,
+        delivery_fee: fee,
         delivery_enabled: deliveryEnabled,
         pickup_enabled: pickupEnabled,
         working_hours: {
@@ -423,7 +431,7 @@ function OwnerSettingsForm({ storeInfo }: { storeInfo: OwnerStoreSettings }) {
 
             <Field label="Yetkazib berish narxi (so'm)">
               {(props) => (
-                <input {...props} type="number" inputMode="numeric" value={deliveryFee} onChange={(e) => setDeliveryFee(e.target.value)} placeholder="Masalan: 12000" className={fieldClass} />
+                <input {...props} type="number" step="any" inputMode="numeric" value={deliveryFee} onChange={(e) => setDeliveryFee(e.target.value)} placeholder="Masalan: 12000" className={fieldClass} />
               )}
             </Field>
 
