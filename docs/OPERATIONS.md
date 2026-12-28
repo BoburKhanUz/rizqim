@@ -3472,8 +3472,8 @@ Tekshirish: sinov kuryeri kiradi, smena boshlaydi, bitta buyurtma biriktiriladi,
 hisobiga yoziladi va limit ishlaydi.
 
 1. **Ilovaning eng kichik versiyasi.** K1 versiyasi ishlaydi, lekin to'lanadigan summani faqat rad javobida ko'rsatadi va pul sahifasi
-   yo'q. K2 APK sini **kattaroq build raqami** bilan chiqaring (`courier/pubspec.yaml` va `lib/src/app_config.dart` birga: hozir ikkalasida ham
-   `0.1.0+1`, K1 niki bilan bir xil, shu holda server ularni ajrata olmaydi), Versiyalar sahifasida «Majburiy» qilib qo'ying, kuryerlarga o'rnating.
+   yo'q. K2 APK si **`0.2.0+2`** (K1 niki `0.1.0+1` edi; raqam `courier/pubspec.yaml` va `lib/src/app_config.dart` da birga o'zgaradi):
+   uni Versiyalar sahifasida «Majburiy» qilib qo'ying, kuryerlarga o'rnating.
 2. **Kassa ilovasi** ham K2 li bo'lsin: eskisida «Kuryerlar puli» sahifasi yo'q (pul panel yoki Mini App orqali olinadi, smenaga tushmaydi).
 3. **Limitni do'kon bilan oldindan kelishib oling.** Bayroq o'chiq paytda sozlamalar ochilmaydi (403), yoqilganda esa standart **0** darhol
    ishlaydi: kuryer to'lamasdan naqd buyurtma ololmaydi. Shuning uchun bayroqni buyurtma kam paytda, kuryerlar smena boshlashidan oldin yoqing va

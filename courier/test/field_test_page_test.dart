@@ -183,7 +183,7 @@ void main() {
       expect(shared, contains('2-urinish: sozlashdan keyin'));
       expect(shared, isNot(contains('1-urinish')));
       // which build was measured
-      expect(shared, contains('Rizqim Kuryer 0.1.0+1'));
+      expect(shared, contains('Rizqim Kuryer 0.2.0+2'));
       expect(
         shared,
         contains('[OK] Qayta ochilgach joylashuv tiklanishi: 4 s (≤ 15 s)'),
