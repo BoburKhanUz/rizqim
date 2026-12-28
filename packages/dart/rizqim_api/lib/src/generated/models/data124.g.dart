@@ -7,23 +7,25 @@ part of 'data124.dart';
 // **************************************************************************
 
 Data124 _$Data124FromJson(Map<String, dynamic> json) => Data124(
-  store: Store2.fromJson(json['store'] as Map<String, dynamic>),
-  period: Period2.fromJson(json['period'] as Map<String, dynamic>),
-  accounts: Accounts.fromJson(json['accounts'] as Map<String, dynamic>),
-  summary: (json['summary'] as List<dynamic>)
-      .map((e) => Summary4.fromJson(e as Map<String, dynamic>))
+  branchId: (json['branch_id'] as num).toInt(),
+  date: json['date'] as String?,
+  businessDate: json['business_date'] as String,
+  enforced: json['enforced'] as bool,
+  setValue: json['set'] as bool,
+  productIds: Map<String, int>.from(json['product_ids'] as Map),
+  previousDate: json['previous_date'] as String?,
+  products: (json['products'] as List<dynamic>)
+      .map((e) => Products2.fromJson(e as Map<String, dynamic>))
       .toList(),
-  net: Net.fromJson(json['net'] as Map<String, dynamic>),
-  info: Info.fromJson(json['info'] as Map<String, dynamic>),
-  checks: Checks2.fromJson(json['checks'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data124ToJson(Data124 instance) => <String, dynamic>{
-  'store': instance.store,
-  'period': instance.period,
-  'accounts': instance.accounts,
-  'summary': instance.summary,
-  'net': instance.net,
-  'info': instance.info,
-  'checks': instance.checks,
+  'branch_id': instance.branchId,
+  'date': instance.date,
+  'business_date': instance.businessDate,
+  'enforced': instance.enforced,
+  'set': instance.setValue,
+  'product_ids': instance.productIds,
+  'previous_date': instance.previousDate,
+  'products': instance.products,
 };

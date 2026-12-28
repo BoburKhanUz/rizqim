@@ -4,46 +4,28 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'lines2.dart';
+import 'pos_settings.dart';
 
 part 'data97.g.dart';
 
 @JsonSerializable()
 class Data97 {
   const Data97({
-    required this.productId,
-    required this.productName,
-    required this.inCalculator,
-    required this.personsPerKg,
-    required this.yieldQuantity,
-    required this.yieldUnit,
-    required this.yieldMissing,
-    required this.portionGrams,
-    required this.currentVersion,
-    required this.lines,
+    required this.branchId,
+    required this.timezone,
+    required this.businessDayStartsAt,
+    required this.posSettings,
   });
 
   factory Data97.fromJson(Map<String, Object?> json) => _$Data97FromJson(json);
 
-  @JsonKey(name: 'product_id')
-  final int productId;
-  @JsonKey(name: 'product_name')
-  final String productName;
-  @JsonKey(name: 'in_calculator')
-  final bool inCalculator;
-  @JsonKey(name: 'persons_per_kg')
-  final String personsPerKg;
-  @JsonKey(name: 'yield_quantity')
-  final String? yieldQuantity;
-  @JsonKey(name: 'yield_unit')
-  final String yieldUnit;
-  @JsonKey(name: 'yield_missing')
-  final bool yieldMissing;
-  @JsonKey(name: 'portion_grams')
-  final int? portionGrams;
-  @JsonKey(name: 'current_version')
-  final int currentVersion;
-  final List<Lines2> lines;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  final String timezone;
+  @JsonKey(name: 'business_day_starts_at')
+  final String businessDayStartsAt;
+  @JsonKey(name: 'pos_settings')
+  final PosSettings posSettings;
 
   Map<String, Object?> toJson() => _$Data97ToJson(this);
 }

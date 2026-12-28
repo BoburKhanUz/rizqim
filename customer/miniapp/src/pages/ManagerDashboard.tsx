@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Bell, BellOff, ClipboardList, Flag } from 'lucide-react';
 import {
   boardKeys,
+  deliveryCodeProblem,
   GROUP_STATUSES,
   isCancellation,
   OPEN_STATUSES,
@@ -14,6 +15,7 @@ import {
   useCouriers,
   useStaffOrderPages,
   useStaffOrders,
+  type DeliveryCodeProblem,
   type OrderAction,
   type StaffOrder,
   type Localized,
@@ -28,6 +30,7 @@ import { showAlert } from '../lib/dialogs';
 import { Button, CardSkeletons, EmptyState, IconButton, InlineError, PageHeader, StatusBadge, cx, fieldClass } from '../components/ui';
 import { SegmentedControl } from '../components/staff/SegmentedControl';
 import { StaffOrderCard } from '../components/staff/StaffOrderCard';
+import { DeliveryCodeDialog } from '../components/staff/DeliveryCodeDialog';
 import { OrderDetailsLink } from '../components/staff/OrderDetailsLink';
 import { ORDER_TEXT } from '../components/staff/orderText';
 import { getApiErrorMessage, getApiFieldError, logApiError } from '../lib/apiError';
@@ -114,6 +117,8 @@ export default function ManagerDashboard() {
   const [selectedCourierId, setSelectedCourierId] = useState<Record<string, number>>(NO_COURIER_CHOICES);
   const [cancelRequest, setCancelRequest] = useState<CancelRequest | null>(null);
   const [cancelError, setCancelError] = useState<string | null>(null);
+  // Phase 7 (K1): the person carries this order themselves, and the customer has a code
+  const [codeFor, setCodeFor] = useState<{ order: StaffOrder; problem: DeliveryCodeProblem } | null>(null);
 
   // The owner can work with several branches: a picker narrows the board to one of them. A manager is bound to a branch
   // by the backend, which answers with that branch's orders whatever is asked.
@@ -173,6 +178,9 @@ export default function ManagerDashboard() {
     onError: (err, variables) => {
       logApiError('Failed to update status:', err);
       notificationOccurred('error');
+      const problem = deliveryCodeProblem(err);
+      const carried = problem && orders.find((order) => order.uuid === variables.uuid);
+      if (carried) return setCodeFor({ order: carried, problem });
       const message = isPosOrderRefusal(err) ? staffText('posOrderRefused', language) : (getApiFieldError(err, 'reason') ?? getApiErrorMessage(err));
       if (variables.action.to === 'canceled' || variables.action.to === 'rejected') {
         // Shown in the reason picker, which stays open
@@ -348,6 +356,8 @@ export default function ManagerDashboard() {
           />
         )}
       </div>
+
+      {codeFor && <DeliveryCodeDialog {...codeFor} onClose={() => setCodeFor(null)} />}
 
       {cancelRequest && (
         <StaffCancelDialog

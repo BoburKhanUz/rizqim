@@ -4,34 +4,37 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'limits.dart';
-import 'stations.dart';
-import 'products5.dart';
+import 'kassa_status.dart';
 
 part 'data151.g.dart';
 
 @JsonSerializable()
 class Data151 {
   const Data151({
+    required this.uuid,
+    required this.name,
     required this.branchId,
-    required this.enabled,
-    required this.expoScope,
-    required this.limits,
-    required this.stations,
-    required this.products,
+    required this.smartKassa,
+    required this.fiscalKassaId,
+    required this.kassaStatus,
+    required this.lastSeenAt,
   });
 
   factory Data151.fromJson(Map<String, Object?> json) =>
       _$Data151FromJson(json);
 
+  final String uuid;
+  final String? name;
   @JsonKey(name: 'branch_id')
-  final int branchId;
-  final bool enabled;
-  @JsonKey(name: 'expo_scope')
-  final String expoScope;
-  final Limits limits;
-  final List<Stations> stations;
-  final List<Products5> products;
+  final int? branchId;
+  @JsonKey(name: 'smart_kassa')
+  final bool smartKassa;
+  @JsonKey(name: 'fiscal_kassa_id')
+  final String? fiscalKassaId;
+  @JsonKey(name: 'kassa_status')
+  final KassaStatus? kassaStatus;
+  @JsonKey(name: 'last_seen_at')
+  final String? lastSeenAt;
 
   Map<String, Object?> toJson() => _$Data151ToJson(this);
 }

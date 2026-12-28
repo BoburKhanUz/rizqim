@@ -1,0 +1,13 @@
+{
+  "name": "event.courier_shift_changed",
+  "channels": [
+    "private-courier.41",
+    "private-store.7",
+    "private-branch.12"
+  ],
+  "event": "courier.shift_changed",
+  "data": {
+    "courier_id": 41,
+    "state": "ended"
+  }
+}

@@ -20,7 +20,9 @@ enum _TokenKind { terminal, staff, user }
 /// 401 bo'lganda:
 /// * shaxsiy ilova tokeni: refresh (single-flight, [AuthSession.refresh]) va so'rovni yangi token bilan qayta yuborish.
 ///   Agar shu orada boshqa so'rov tokenni allaqachon yangilagan bo'lsa, refresh qilinmaydi, so'rov yangi token bilan
-///   qayta yuboriladi. Qayta yuborilgan so'rov yana 401 olsa, xato o'tkazib yuboriladi (aylanma yo'q);
+///   qayta yuboriladi. Qayta yuborilgan so'rov yana 401 olsa, xato o'tkazib yuboriladi (aylanma yo'q). A request
+///   belongs to the personal session it was made for ([userSessionExtraKey]): when another person has signed in
+///   since, it is never sent with their token and ends with [ApiException.sessionChanged] (no `response`);
 /// * xodim tokeni: sessiya yopiladi ([AuthEventKind.staffSignedOut]), xato o'tkazib yuboriladi;
 /// * terminal tokeni: terminal o'chirilgan deb olinadi ([AuthEventKind.terminalRevoked]).
 // Oddiy [Interceptor], navbatli emas: navbatli interceptor ichidan o'sha Dio bilan qayta so'rov yuborish uni qotirib
@@ -61,14 +63,31 @@ class AuthInterceptor extends Interceptor {
       token = _session.terminalToken;
       kind = _TokenKind.terminal;
     } else {
+      // Set: a repeated request or a sign-out, sent as that person or not at all
+      final int? owner = options.extra[userSessionExtraKey] as int?;
+      final int session = owner ?? _session.userSessionId;
       // Xodim sessiyasi bo'lsa u; bo'lmasa shaxsiy ilova tokeni (kerak bo'lsa avval yangilanadi)
-      if (_session.staff == null) await _session.refreshIfExpiring();
-      token = _session.currentToken;
+      if (owner != null || _session.staff == null) {
+        try {
+          await _session.refreshIfExpiring();
+        } on ApiException catch (e) {
+          return handler.reject(_changed(options, e));
+        }
+        // (nobody signed in: the request goes without a token, as before)
+        if (_session.userSessionId != session &&
+            (owner != null || _session.user != null)) {
+          return handler.reject(_changed(options));
+        }
+      }
+      token = owner != null
+          ? _session.user?.accessToken
+          : _session.currentToken;
       kind = token == null
           ? null
-          : (_session.staff?.token == token
+          : (owner == null && _session.staff?.token == token
                 ? _TokenKind.staff
                 : _TokenKind.user);
+      if (kind == _TokenKind.user) options.extra[userSessionExtraKey] = session;
     }
     if (token != null && kind != null) {
       options.headers['Authorization'] = 'Bearer $token';
@@ -97,20 +116,37 @@ class AuthInterceptor extends Interceptor {
         await _session.handleTerminalRejected(sentToken);
         return handler.next(err);
       case _TokenKind.user:
+        // Somebody else is signed in by now: this 401 says nothing about them
+        if (_session.user != null &&
+            options.extra[userSessionExtraKey] != _session.userSessionId) {
+          return handler.next(_changed(options));
+        }
         if (options.extra[_retriedKey] == true) return handler.next(err);
         try {
           // Boshqa so'rov tokenni allaqachon yangilagan bo'lsa (yuborilgan token endi joriy emas), qayta yuboramiz
           if (_session.user?.accessToken == sentToken) await _session.refresh();
           if (_session.user == null) return handler.next(err);
+          // (a session that changes from here on is caught in [onRequest] of the repeated request)
           handler.resolve(await _dio.fetch<Object?>(_retry(options)));
-        } on ApiException {
+        } on ApiException catch (e) {
           // Refresh o'ta olmadi (sessiya yopilgan yoki tarmoq yo'q): asl 401 xatosi ilovaga qaytadi
-          handler.next(err);
+          handler.next(e.isSessionChanged ? _changed(options, e) : err);
         } on DioException catch (e) {
           handler.next(e);
         }
     }
   }
+
+  /// Without a `response`: the 401 belonged to a session that is over, an app must not end the present one for it.
+  static DioException _changed(
+    RequestOptions options, [
+    ApiException error = AuthSession.changed,
+  ]) => DioException(
+    requestOptions: options,
+    type: DioExceptionType.cancel,
+    error: error,
+    message: error.message,
+  );
 
   RequestOptions _retry(RequestOptions options) {
     final Object? data = options.data;

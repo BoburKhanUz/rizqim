@@ -37,7 +37,7 @@ class AccountErasureInventoryTest extends TestCase
     private const PERSON_COLUMN = '^(.*_)?(user|customer|courier|staff|employee|guest|buyer|recipient)_id$'
         . '|^telegram_(id|username|photo_url)$|^(.*_)?phone$|^(.*_)?chat_id$'
         . '|^(ip|ip_address|user_agent|push_token|email)$|^(customer|guest|contact|buyer)_(name|phone)$'
-        . '|^(shipping_)?address(_id)?$|^(lat|lng|latitude|longitude)$|^tokenable_id$'
+        . '|^(shipping_)?address(_id)?$|^(.*_)?(lat|lng|latitude|longitude)$|^tokenable_id$'
         // 5: a user behind a polymorphic pair or a JSON list, and a payer's data
         . '|^(actor|subject|model|entity|author|causer|notifiable|owner|sender|receiver|payer)_id$|_(user|friend|customer)_ids$'
         . '|card_(number|last4|holder)|last4$|^(inn|pinfl|passport.*|birth.*|full_name|first_name|last_name)$';
@@ -50,6 +50,8 @@ class AccountErasureInventoryTest extends TestCase
         'personal_access_tokens', 'sessions', 'phone_verifications', 'client_error_reports', 'analytics_events',
         'pending_attributions', 'account_deletion_requests', 'erased_account_markers',
         'device_account_links', 'sign_in_notices',
+        // Phase 7, K1: the deliveries of a customer's orders, and what was written about them
+        'deliveries', 'delivery_events', 'delivery_declines', 'courier_ops', 'courier_sync_issues', 'telegram_order_messages',
     ];
 
     private const FREE_TEXT_COLUMN = '(note|comment|reason|description|body|message|name|title|label|error|payload)';

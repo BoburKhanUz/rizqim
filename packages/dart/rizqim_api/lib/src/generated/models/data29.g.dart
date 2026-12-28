@@ -7,15 +7,23 @@ part of 'data29.dart';
 // **************************************************************************
 
 Data29 _$Data29FromJson(Map<String, dynamic> json) => Data29(
-  state: json['state'] as String,
-  executeAfter: json['execute_after'] as String?,
-  heldReason: json['held_reason'] as String?,
-  keshbekAtStake: json['keshbek_at_stake'] as String?,
+  token: json['token'] as String,
+  syncKey: json['sync_key'] == null
+      ? null
+      : SyncKey.fromJson(json['sync_key'] as Map<String, dynamic>),
+  device: Device10.fromJson(json['device'] as Map<String, dynamic>),
+  store: json['store'] == null
+      ? null
+      : Store2.fromJson(json['store'] as Map<String, dynamic>),
+  branch: json['branch'] == null
+      ? null
+      : Branch3.fromJson(json['branch'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data29ToJson(Data29 instance) => <String, dynamic>{
-  'state': instance.state,
-  'execute_after': instance.executeAfter,
-  'held_reason': instance.heldReason,
-  'keshbek_at_stake': instance.keshbekAtStake,
+  'token': instance.token,
+  'sync_key': instance.syncKey,
+  'device': instance.device,
+  'store': instance.store,
+  'branch': instance.branch,
 };

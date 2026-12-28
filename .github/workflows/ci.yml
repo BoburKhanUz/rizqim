@@ -44,6 +44,8 @@ jobs:
       # K0-A: the courier Android app (courier-android job). Its own filter: a change under courier/ builds the
       # courier APK only, never the POS apps' Android or Windows builds
       courier: ${{ steps.filter.outputs.courier }}
+      # K1-I: the courier's day against the real backend and Reverb (courier-stack-e2e job)
+      courier_stack: ${{ steps.filter.outputs.courier_stack }}
       # PHASE8 P: the partner Android app (partner-app job). Its own filter, like the courier's
       partner: ${{ steps.filter.outputs.partner }}
       # C1-N: the customer Android app (customer-app job). Its own filter, like the courier's and the partner's
@@ -236,6 +238,56 @@ jobs:
               - 'pos/packages/pos_sync/**'
               - 'pubspec*'
               - 'scripts/check-app-versions*'
+              - '.github/workflows/ci.yml'
+            # K1-I: the courier's data layer against the real backend (courier-stack-e2e job): the data layer and what it is
+            # built on, both checks, and of the backend what an order, a sign-in and a delivery go through. The POS, billing,
+            # fiscal and stock domains have their own tests
+            courier_stack:
+              - 'courier/packages/courier_data/**'
+              - 'courier/tool/server-check.sh'
+              - 'e2e/courier/**'
+              - 'scripts/courier-e2e.sh'
+              - 'packages/api-spec/fixtures/courier/**'
+              - 'packages/dart/rizqim_api/**'
+              - 'packages/dart/rizqim_core/**'
+              - 'pos/packages/pos_sync/**'
+              - 'pubspec*'
+              - 'backend/app/Actions/Auth/**'
+              - 'backend/app/Actions/Order/**'
+              - 'backend/app/Auth/**'
+              - 'backend/app/Domain/Account/**'
+              - 'backend/app/Domain/Courier/**'
+              - 'backend/app/Domain/CustomerApp/**'
+              - 'backend/app/Domain/Delivery/**'
+              - 'backend/app/Domain/Pos/Releases/**'
+              - 'backend/app/Domain/Realtime/**'
+              - 'backend/app/Enums/**'
+              - 'backend/app/Events/**'
+              - 'backend/app/Features/**'
+              - 'backend/app/Http/Controllers/Api/V1/Auth/**'
+              - 'backend/app/Http/Controllers/Api/V1/Order/**'
+              - 'backend/app/Http/Middleware/**'
+              - 'backend/app/Http/Resources/**'
+              - 'backend/app/Jobs/**'
+              - 'backend/app/Listeners/**'
+              - 'backend/app/Models/**'
+              - 'backend/app/Policies/**'
+              - 'backend/app/Providers/**'
+              - 'backend/app/Services/Audit/**'
+              - 'backend/app/Services/Auth/**'
+              - 'backend/app/Services/Idempotency/**'
+              - 'backend/app/Services/Notifications/**'
+              - 'backend/app/Services/Order/**'
+              - 'backend/app/Services/Push/**'
+              - 'backend/app/Services/Sms/**'
+              - 'backend/app/Services/Telegram/**'
+              - 'backend/app/Support/**'
+              - 'backend/app/Traits/**'
+              - 'backend/bootstrap/**'
+              - 'backend/config/**'
+              - 'backend/database/migrations/**'
+              - 'backend/routes/**'
+              - 'backend/composer.lock'
               - '.github/workflows/ci.yml'
             # PHASE8 P: the partner app's Android build (partner-app job): the app, its data package, the shared Dart
             # packages it links, and the size gate it borrows from the courier app
@@ -475,10 +527,10 @@ jobs:
           echo "$got"
           [ "$got" = "rizqim_app|f|0|rizqim_owner" ] || { echo "::error::migrations must run as rizqim_owner and the app must connect as rizqim_app (not a superuser)"; exit 1; }
           # M4 stage 3: the app bypasses row-level security and may take the tenant role, which is bound by the
-          # policies (no login, no BYPASSRLS, not a member of the owner); the migrations put the policy on 37 tables
+          # policies (no login, no BYPASSRLS, not a member of the owner); the migrations put the policy on 45 tables
           got=$(psql -X -h 127.0.0.1 -U rizqim_app -d testing -Atc "select (select rolbypassrls from pg_roles where rolname = current_user), pg_has_role(current_user, 'rizqim_tenant', 'SET'), (select rolcanlogin or rolbypassrls or rolsuper from pg_roles where rolname = 'rizqim_tenant'), pg_has_role('rizqim_tenant', 'rizqim_owner', 'MEMBER'), (select count(*) from pg_class c join pg_policy p on p.polrelid = c.oid and p.polname = 'tenant' where c.relrowsecurity and not c.relforcerowsecurity)")
           echo "$got"
-          [ "$got" = "t|t|f|f|37" ] || { echo "::error::rizqim_app must have BYPASSRLS and SET ROLE to rizqim_tenant (NOLOGIN, NOBYPASSRLS, not a member of the owner), and 37 tables must carry the policy"; exit 1; }
+          [ "$got" = "t|t|f|f|45" ] || { echo "::error::rizqim_app must have BYPASSRLS and SET ROLE to rizqim_tenant (NOLOGIN, NOBYPASSRLS, not a member of the owner), and 45 tables must carry the policy"; exit 1; }
 
       # M4 stage 3: the whole suite with row-level security ON: every transaction of a tenant request runs as
       # rizqim_tenant, so a legitimate write that PostgreSQL would refuse fails a test here. The normal `backend-tests` job (one
@@ -1448,6 +1500,91 @@ jobs:
             e2e/pos/.run/*.log
           retention-days: 7
 
+  # K1-I: the courier app's data layer (courier_data, no phone) against the real Postgres-backed Laravel, twice. First
+  # courier/tool/server-check.sh: every scenario on Laravel and on the app's own FakeCourierServer, which must answer
+  # alike. Then scripts/courier-e2e.sh with Reverb: the customer orders in the Mini App, the store cooks and assigns, the
+  # courier delivers by the customer's code; a day offline, an order given away, a cancel, a revoked phone.
+  # The app itself: format, analyze and its tests in the flutter job, the APKs and their size in courier-android
+  courier-stack-e2e:
+    name: Courier stack e2e (Laravel, Reverb, courier_data)
+    needs: changes
+    if: needs.changes.outputs.courier_stack == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        # Same major version as docker-compose.yml
+        image: postgres:17
+        env:
+          POSTGRES_DB: rizqim
+          POSTGRES_USER: rizqim
+          POSTGRES_PASSWORD: rizqim
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U rizqim -d rizqim"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Exact version, the same as in the flutter job
+      FLUTTER_VERSION: 3.47.5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_pgsql, pgsql, redis, intl, gd, bcmath, zip
+          coverage: none
+
+      - name: Composer cache directory
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v6
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-php8.3-${{ hashFiles('backend/composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-php8.3-
+
+      # No backend/.env: the script passes the whole configuration as environment variables
+      - name: Install backend dependencies
+        working-directory: backend
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Format and analyze the test
+        run: |
+          dart format --output=none --set-exit-if-changed e2e/courier
+          flutter analyze e2e/courier
+
+      # The scripts create their own database (rizqim_courier_e2e) and drop it, and make their keys for the run
+      - name: The data layer on the real server and on its fake
+        run: courier/tool/server-check.sh
+
+      - name: A courier's day across the stack
+        run: scripts/courier-e2e.sh
+
+      # Kept by the scripts only when they fail; the codes and tokens in them are this run's
+      - name: Upload the servers' logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: courier-stack-e2e-logs
+          path: /tmp/courier-server-check.*/*.log
+          retention-days: 7
+
   # --- M3 PITR drill (runs when the pitr paths changed, see the `pitr` filter) -------------------------------------
   # The production postgres and backup services (docker-compose.yml, images built from infra/postgres and infra/backup)
   # with MinIO over TLS as the S3 repository (infra/ci/docker-compose.pitr.yml): the daemon's stanza-create, check and
@@ -1793,6 +1930,9 @@ jobs:
       - name: Install dependencies
         run: flutter pub get --enforce-lockfile
 
+      - name: Ring sound is the script's output
+        run: python3 courier/tool/make_offer_ring.py --check
+
       # The gate itself is tested first: 25 MB passes, one byte more is red, a missing ABI is red
       - name: Size gate self-test
         run: bash courier/tool/check-apk-size_test.sh
@@ -1884,6 +2024,21 @@ jobs:
           for required in ACCESS_FINE_LOCATION FOREGROUND_SERVICE FOREGROUND_SERVICE_LOCATION POST_NOTIFICATIONS INTERNET; do
             if ! grep -q "android.permission.$required'" <<<"$permissions"; then
               echo "::error::Reliz APK'da kerakli ruxsat yo'q: $required"
+              status=1
+            fi
+          done
+          # A library update must not add a permission unseen: the whole list, for both ABIs
+          expected="$(printf '%s\n' android.permission.ACCESS_COARSE_LOCATION android.permission.ACCESS_FINE_LOCATION \
+            android.permission.ACCESS_NETWORK_STATE android.permission.FOREGROUND_SERVICE \
+            android.permission.FOREGROUND_SERVICE_LOCATION android.permission.INTERNET \
+            android.permission.POST_NOTIFICATIONS android.permission.VIBRATE android.permission.WAKE_LOCK \
+            com.google.android.c2dm.permission.RECEIVE \
+            uz.rizqim.courier.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION | LC_ALL=C sort)"
+          for abi in arm64-v8a armeabi-v7a; do
+            actual="$("$aapt2" dump permissions "courier/build/app/outputs/flutter-apk/app-$abi-release.apk" \
+              | sed -n "s/^uses-permission[^:]*: name='\([^']*\)'.*/\1/p" | LC_ALL=C sort -u)"
+            if ! diff <(echo "$expected") <(echo "$actual"); then
+              echo "::error::Reliz APK ($abi) ruxsatlari kutilgan ro'yxatdan farq qiladi"
               status=1
             fi
           done

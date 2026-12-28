@@ -4,34 +4,32 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'limits3.dart';
-import 'stations3.dart';
-import 'products7.dart';
+import 'products_missing_mxik.dart';
 
 part 'data153.g.dart';
 
 @JsonSerializable()
 class Data153 {
   const Data153({
-    required this.branchId,
     required this.enabled,
-    required this.expoScope,
-    required this.limits,
-    required this.stations,
-    required this.products,
+    required this.tinSet,
+    required this.taxRegime,
+    required this.productsMissingMxik,
+    required this.chargesMissingMxik,
   });
 
   factory Data153.fromJson(Map<String, Object?> json) =>
       _$Data153FromJson(json);
 
-  @JsonKey(name: 'branch_id')
-  final int branchId;
   final bool enabled;
-  @JsonKey(name: 'expo_scope')
-  final String expoScope;
-  final Limits3 limits;
-  final List<Stations3> stations;
-  final List<Products7> products;
+  @JsonKey(name: 'tin_set')
+  final bool tinSet;
+  @JsonKey(name: 'tax_regime')
+  final String? taxRegime;
+  @JsonKey(name: 'products_missing_mxik')
+  final List<ProductsMissingMxik> productsMissingMxik;
+  @JsonKey(name: 'charges_missing_mxik')
+  final List<String> chargesMissingMxik;
 
   Map<String, Object?> toJson() => _$Data153ToJson(this);
 }

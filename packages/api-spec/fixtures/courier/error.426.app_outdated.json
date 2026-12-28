@@ -1,0 +1,26 @@
+{
+  "name": "error.426.app_outdated",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/courier/me",
+    "query": null,
+    "headers": {},
+    "body": null
+  },
+  "status": 426,
+  "response": {
+    "success": false,
+    "message": "Ilova eskirgan. Yangi versiyani o'rnating.",
+    "data": {
+      "reason": "app_outdated",
+      "current": "0.9.0+3",
+      "minimum": "1.0.0+1",
+      "url": "https://rizqim.uz/releases/courier/rizqim-kuryer-1.0.0.apk",
+      "courier": {
+        "id": 41,
+        "store_id": 7
+      }
+    }
+  },
+  "note": "Only sign-in, GET /courier/me and POST /courier/shift/start; never sync, deliveries, cash, locations."
+}

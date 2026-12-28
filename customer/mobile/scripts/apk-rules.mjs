@@ -95,7 +95,7 @@ export function apkProblems({ flavor, manifest, config, indexHtml, assets }) {
     must(apiUrl === undefined, `the sample build knows a server: ${apiUrl}`)
   } else {
     must(holding(DEMO_MARK).length === 0, `SAMPLE DATA IN THE REAL APP: ${holding(DEMO_MARK).join(', ')}`)
-    const origin = /^https:\/\/[^/]+/.exec(apiUrl ?? '')?.[0]
+    const origin = /^(https:\/\/[^/\s]+)(?:\/\S*)?$/.exec(apiUrl ?? '')?.[1]
     must(origin !== undefined, `the session plugin has no https address of the server (${apiUrl})`)
     must(connect.includes(origin), `the page and the session plugin talk to different servers (${connect.join(' ')} and ${apiUrl})`)
   }

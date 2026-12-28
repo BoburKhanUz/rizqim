@@ -20,7 +20,7 @@ Cart _$CartFromJson(Map<String, dynamic> json) => Cart(
   queueNumber: (json['queue_number'] as num?)?.toInt(),
   payment: json['payment'] == null
       ? null
-      : Payment5.fromJson(json['payment'] as Map<String, dynamic>),
+      : Payment9.fromJson(json['payment'] as Map<String, dynamic>),
   updatedAt: json['updated_at'] as String,
 );
 

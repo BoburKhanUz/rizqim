@@ -11,6 +11,7 @@ import java.security.GeneralSecurityException;
 import java.security.KeyStore;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
 
@@ -24,15 +25,17 @@ final class KeystoreVault {
     private KeystoreVault() {}
 
     static Vault open(Context context) {
-        return new SealedVault(new Preferences(context.getSharedPreferences(FILE, Context.MODE_PRIVATE)), new PhoneKey());
+        return new SealedVault(new Preferences(context.getSharedPreferences(FILE, Context.MODE_PRIVATE), () -> context.deleteSharedPreferences(FILE)), new PhoneKey());
     }
 
     static final class Preferences implements SealedVault.Shelf {
 
         private final SharedPreferences file;
+        private final BooleanSupplier delete;
 
-        Preferences(SharedPreferences file) {
+        Preferences(SharedPreferences file, BooleanSupplier delete) {
             this.file = file;
+            this.delete = delete;
         }
 
         @Override
@@ -48,6 +51,12 @@ final class KeystoreVault {
             for (Map.Entry<String, String> change : changes.entrySet()) edit.putString(change.getKey(), change.getValue()); // null removes
             // The process already sees the change; the next commit writes the whole file again
             if (!edit.commit()) throw new IOException("not on the disk");
+        }
+
+        /** The file and Android's backup of it. `file` is this process's copy: it keeps its values, and its next commit writes them all. */
+        @Override
+        public boolean erase() {
+            return delete.getAsBoolean();
         }
     }
 

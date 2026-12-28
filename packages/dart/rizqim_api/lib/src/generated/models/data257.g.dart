@@ -7,41 +7,43 @@ part of 'data257.dart';
 // **************************************************************************
 
 Data257 _$Data257FromJson(Map<String, dynamic> json) => Data257(
-  id: (json['id'] as num).toInt(),
-  name: json['name'] as String,
-  role: json['role'] as String,
-  roleLabel: json['role_label'] as String,
-  branch: json['branch'] == null
+  enabled: json['enabled'] as bool,
+  sendTime: json['send_time'] as String,
+  recipients: json['recipients'] as String,
+  branchIds: (json['branch_ids'] as List<dynamic>?)
+      ?.map((e) => (e as num).toInt())
+      .toList(),
+  perBranch: json['per_branch'] as bool,
+  includeProfit: json['include_profit'] as bool,
+  includeLowStock: json['include_low_stock'] as bool,
+  timezone: json['timezone'] as String,
+  nextDueAt: json['next_due_at'] as String?,
+  sendTimes: (json['send_times'] as List<dynamic>)
+      .map((e) => e as String)
+      .toList(),
+  storeChatLinked: json['store_chat_linked'] as bool,
+  ownersWithTelegram: (json['owners_with_telegram'] as num).toInt(),
+  paused: json['paused'] as String?,
+  lastError: json['last_error'] as String?,
+  lastRun: json['last_run'] == null
       ? null
-      : Branch13.fromJson(json['branch'] as Map<String, dynamic>),
-  courierType: json['courier_type'] as String?,
-  phone: json['phone'] as String?,
-  loginPhoneEnabled: json['login_phone_enabled'] as bool,
-  loginPhoneProof: json['login_phone_proof'] == null
-      ? null
-      : LoginPhoneProof.fromJson(json['login_phone_proof'] as String?),
-  hasPin: json['has_pin'] as bool,
-  staffCode: json['staff_code'] as String?,
-  telegramLinked: json['telegram_linked'] as bool,
-  invitePending: json['invite_pending'] as bool,
-  canEdit: json['can_edit'] as bool,
-  createdAt: json['created_at'] as String?,
+      : LastRun2.fromJson(json['last_run'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data257ToJson(Data257 instance) => <String, dynamic>{
-  'id': instance.id,
-  'name': instance.name,
-  'role': instance.role,
-  'role_label': instance.roleLabel,
-  'branch': instance.branch,
-  'courier_type': instance.courierType,
-  'phone': instance.phone,
-  'login_phone_enabled': instance.loginPhoneEnabled,
-  'login_phone_proof': instance.loginPhoneProof,
-  'has_pin': instance.hasPin,
-  'staff_code': instance.staffCode,
-  'telegram_linked': instance.telegramLinked,
-  'invite_pending': instance.invitePending,
-  'can_edit': instance.canEdit,
-  'created_at': instance.createdAt,
+  'enabled': instance.enabled,
+  'send_time': instance.sendTime,
+  'recipients': instance.recipients,
+  'branch_ids': instance.branchIds,
+  'per_branch': instance.perBranch,
+  'include_profit': instance.includeProfit,
+  'include_low_stock': instance.includeLowStock,
+  'timezone': instance.timezone,
+  'next_due_at': instance.nextDueAt,
+  'send_times': instance.sendTimes,
+  'store_chat_linked': instance.storeChatLinked,
+  'owners_with_telegram': instance.ownersWithTelegram,
+  'paused': instance.paused,
+  'last_error': instance.lastError,
+  'last_run': instance.lastRun,
 };

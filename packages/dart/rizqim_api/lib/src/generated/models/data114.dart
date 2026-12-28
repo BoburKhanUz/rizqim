@@ -4,46 +4,33 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'layout.dart';
+import 'rows.dart';
+import 'modifiers4.dart';
+import 'summary2.dart';
+import 'missing_ingredients.dart';
 
 part 'data114.g.dart';
 
 @JsonSerializable()
 class Data114 {
   const Data114({
-    required this.id,
-    required this.branchId,
-    required this.hallId,
-    required this.name,
-    required this.kind,
-    required this.seats,
-    required this.layout,
-    required this.sortOrder,
-    required this.isActive,
-    required this.minSpend,
-    required this.minSpendMode,
+    required this.rows,
+    required this.modifiers,
+    required this.summary,
+    required this.missingIngredients,
+    required this.generatedAt,
   });
 
   factory Data114.fromJson(Map<String, Object?> json) =>
       _$Data114FromJson(json);
 
-  final int id;
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  @JsonKey(name: 'hall_id')
-  final int hallId;
-  final String name;
-  final String kind;
-  final int? seats;
-  final Layout layout;
-  @JsonKey(name: 'sort_order')
-  final int sortOrder;
-  @JsonKey(name: 'is_active')
-  final bool isActive;
-  @JsonKey(name: 'min_spend')
-  final String? minSpend;
-  @JsonKey(name: 'min_spend_mode')
-  final String minSpendMode;
+  final List<Rows> rows;
+  final List<Modifiers4> modifiers;
+  final Summary2 summary;
+  @JsonKey(name: 'missing_ingredients')
+  final List<MissingIngredients> missingIngredients;
+  @JsonKey(name: 'generated_at')
+  final String generatedAt;
 
   Map<String, Object?> toJson() => _$Data114ToJson(this);
 }

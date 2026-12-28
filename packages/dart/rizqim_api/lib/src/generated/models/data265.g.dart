@@ -7,51 +7,41 @@ part of 'data265.dart';
 // **************************************************************************
 
 Data265 _$Data265FromJson(Map<String, dynamic> json) => Data265(
-  uuid: json['uuid'] as String,
-  branchId: (json['branch_id'] as num).toInt(),
-  period: json['period'] as String,
-  periodLabel: json['period_label'] as String,
-  periodFrom: json['period_from'] as String,
-  periodTo: json['period_to'] as String,
-  status: json['status'] as String,
-  statusLabel: json['status_label'] as String,
-  grossTotal: json['gross_total'] as String,
-  payableTotal: json['payable_total'] as String,
-  paidTotal: json['paid_total'] as String,
-  linesCount: (json['lines_count'] as num).toInt(),
-  warnings: (json['warnings'] as List<dynamic>)
-      .map((e) => Warnings4.fromJson(e as Map<String, dynamic>))
+  period: Period11.fromJson(json['period'] as Map<String, dynamic>),
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  channels: (json['channels'] as List<dynamic>)
+      .map((e) => e as String)
       .toList(),
-  computedAt: json['computed_at'] as String?,
-  closedAt: json['closed_at'] as String?,
-  version: (json['version'] as num).toInt(),
-  createdAt: json['created_at'] as String?,
-  lines: (json['lines'] as List<dynamic>)
-      .map((e) => Lines17.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  openShifts: (json['open_shifts'] as List<dynamic>)
-      .map((e) => OpenShifts2.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  orders: (json['orders'] as num).toInt(),
+  accepted: (json['accepted'] as num).toInt(),
+  acceptanceRate: json['acceptance_rate'] as String?,
+  canceled: (json['canceled'] as num).toInt(),
+  cancelRate: json['cancel_rate'] as String?,
+  avgAcceptSeconds: (json['avg_accept_seconds'] as num?)?.toInt(),
+  avgPrepSeconds: (json['avg_prep_seconds'] as num?)?.toInt(),
+  ratings: Ratings.fromJson(json['ratings'] as Map<String, dynamic>),
+  closedMinutes: (json['closed_minutes'] as num?)?.toInt(),
+  closedMinutesFrom: json['closed_minutes_from'] as String?,
+  closedMinutesBy: json['closed_minutes_by'] == null
+      ? null
+      : ClosedMinutesBy.fromJson(
+          json['closed_minutes_by'] as Map<String, dynamic>,
+        ),
 );
 
 Map<String, dynamic> _$Data265ToJson(Data265 instance) => <String, dynamic>{
-  'uuid': instance.uuid,
-  'branch_id': instance.branchId,
   'period': instance.period,
-  'period_label': instance.periodLabel,
-  'period_from': instance.periodFrom,
-  'period_to': instance.periodTo,
-  'status': instance.status,
-  'status_label': instance.statusLabel,
-  'gross_total': instance.grossTotal,
-  'payable_total': instance.payableTotal,
-  'paid_total': instance.paidTotal,
-  'lines_count': instance.linesCount,
-  'warnings': instance.warnings,
-  'computed_at': instance.computedAt,
-  'closed_at': instance.closedAt,
-  'version': instance.version,
-  'created_at': instance.createdAt,
-  'lines': instance.lines,
-  'open_shifts': instance.openShifts,
+  'branch_id': instance.branchId,
+  'channels': instance.channels,
+  'orders': instance.orders,
+  'accepted': instance.accepted,
+  'acceptance_rate': instance.acceptanceRate,
+  'canceled': instance.canceled,
+  'cancel_rate': instance.cancelRate,
+  'avg_accept_seconds': instance.avgAcceptSeconds,
+  'avg_prep_seconds': instance.avgPrepSeconds,
+  'ratings': instance.ratings,
+  'closed_minutes': instance.closedMinutes,
+  'closed_minutes_from': instance.closedMinutesFrom,
+  'closed_minutes_by': instance.closedMinutesBy,
 };

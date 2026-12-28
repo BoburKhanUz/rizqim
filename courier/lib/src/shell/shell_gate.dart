@@ -1,0 +1,292 @@
+import 'dart:async';
+
+import 'package:courier_data/courier_data.dart';
+import 'package:flutter/material.dart';
+
+import '../features/login/login_page.dart';
+import '../features/onboarding/routes.dart';
+import '../l10n/l10n.dart';
+import '../platform/courier_platform.dart';
+import '../platform/push_payload.dart';
+import '../services.dart';
+import 'message_page.dart';
+import 'navigation.dart';
+import 'session_controller.dart';
+import 'shell_page.dart';
+import 'update_page.dart';
+import 'wait.dart';
+
+/// The first route of the app: what is shown follows [SessionController.phase]. While a courier is at work it also
+/// connects the phone to the store: the app going to the background and back, pushes and their taps, notifications of
+/// deliveries that ended, the permission explanations.
+class ShellGate extends StatefulWidget {
+  const ShellGate({super.key});
+
+  @override
+  State<ShellGate> createState() => _ShellGateState();
+}
+
+class _ShellGateState extends State<ShellGate> {
+  late final AppLifecycleListener _lifecycle;
+  SessionController? _session;
+  late CourierPlatform _platform;
+  final List<StreamSubscription<TaskPush>> _pushes =
+      <StreamSubscription<TaskPush>>[];
+  bool _atWork = false;
+  bool _onboarding = false;
+  Set<String> _known = <String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onStateChange: _lifecycleChanged);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_session != null) return;
+    _platform = PlatformScope.of(context);
+    _platform.permissions.addListener(_explainPermissions);
+    final SessionController session = CourierScope.of(context).session;
+    _session = session;
+    session.addListener(_changed);
+    session.start().ignore();
+    _changed();
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    _session?.removeListener(_changed);
+    if (_session != null) {
+      _platform.permissions.removeListener(_explainPermissions);
+    }
+    _stopListening();
+    super.dispose();
+  }
+
+  void _lifecycleChanged(AppLifecycleState state) {
+    final SessionController session = _session!;
+    // "inactive" is still on the screen (a system dialog, the notification shade)
+    final bool front =
+        state == AppLifecycleState.resumed ||
+        state == AppLifecycleState.inactive;
+    session.store?.setForeground(front);
+    if (state != AppLifecycleState.resumed) return;
+    if (_atWork) unawaited(_clearEnded());
+    if (session.phase == SessionPhase.blocked &&
+        session.problem?.failure == ApiFailure.network) {
+      unawaited(session.retry());
+    }
+  }
+
+  void _changed() {
+    final bool atWork = _session!.phase == SessionPhase.active;
+    if (atWork != _atWork) {
+      _atWork = atWork;
+      atWork ? _begin() : _finish();
+    }
+    if (_atWork) _forgetEnded();
+  }
+
+  // --- a courier is at work ----------------------------------------------------------------------------------------
+
+  void _begin() {
+    _known = <String>{};
+    _pushes
+      ..add(_platform.push.events.listen(_tell))
+      ..add(_platform.push.taps.listen(_open));
+    // After the frame that shows the shell: a route is opened above it
+    WidgetsBinding.instance.addPostFrameCallback((Duration _) {
+      if (!mounted || !_atWork) return;
+      final TaskPush? tap = _platform.push.takePendingTap();
+      if (tap != null) _open(tap);
+      _explainPermissions();
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+    unawaited(_clearEnded());
+  }
+
+  void _finish() {
+    _stopListening();
+    // A tap nobody has seen was about the work of the courier who left
+    _platform.push.takePendingTap();
+    if (!mounted) return;
+    // Pushed screens and dialogs show the work of the courier who left
+    Navigator.of(context).popUntil((Route<Object?> r) => r.isFirst);
+    CourierScope.of(context).tab.value = CourierServices.homeTab;
+  }
+
+  void _stopListening() {
+    for (final StreamSubscription<TaskPush> s in _pushes) {
+      unawaited(s.cancel());
+    }
+    _pushes.clear();
+  }
+
+  void _tell(TaskPush push) => _session!.store?.onPush(push.event);
+
+  void _open(TaskPush push) {
+    _tell(push);
+    if (mounted && _atWork) openPush(context, push);
+  }
+
+  /// Notifications of deliveries the server no longer lists: what the push library showed while the app was closed.
+  /// The list is read inside, so that an offer which arrives meanwhile keeps its notification.
+  Future<void> _clearEnded() => _platform.push.clearEnded(() async {
+    final CourierStore store = _session!.store!;
+    final CourierOwner? owner = store.owner;
+    await store.refresh();
+    if (owner == null || store.owner != owner || store.refreshError != null) {
+      return null;
+    }
+    return <String>{for (final Delivery d in store.deliveries) d.uuid};
+  });
+
+  /// A delivery left the list while the app was running: its notification goes with it.
+  void _forgetEnded() {
+    final Set<String> now = <String>{
+      for (final Delivery d in _session!.store!.deliveries) d.uuid,
+    };
+    for (final String gone in _known.difference(now)) {
+      unawaited(_platform.push.clearDelivery(gone));
+    }
+    _known = now;
+  }
+
+  Future<void> _explainPermissions() async {
+    if (!mounted ||
+        !_atWork ||
+        _onboarding ||
+        !_platform.permissions.loaded ||
+        !_platform.permissions.shouldShow ||
+        _session!.updateBlocks) {
+      return;
+    }
+    _onboarding = true;
+    await Navigator.of(context).pushNamed<Object?>(onboardingRoute);
+    _onboarding = false;
+  }
+
+  // --- what is on the screen ---------------------------------------------------------------------------------------
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _session!,
+    builder: (BuildContext context, Widget? _) {
+      final SessionController session = _session!;
+      return switch (session.phase) {
+        SessionPhase.starting => const _Busy(),
+        SessionPhase.checking => const _Busy(textKey: 'login.checking'),
+        SessionPhase.leaving => const _Busy(textKey: 'login.leaving'),
+        SessionPhase.signedOut => const LoginPage(),
+        SessionPhase.storageFailed => _storageFailed(context, session),
+        SessionPhase.blocked => _blocked(context, session),
+        SessionPhase.active =>
+          session.updateBlocks
+              ? UpdatePage(
+                  update: session.update!,
+                  onRecheck: () => session.store!.refresh(unconditional: true),
+                  onSignOut: session.signOut,
+                )
+              : const ShellPage(),
+      };
+    },
+  );
+
+  Widget _storageFailed(BuildContext context, SessionController session) {
+    final AppL10n tr = context.tr;
+    final bool inUse = session.storageInUse;
+    return MessagePage(
+      icon: inUse ? Icons.filter_none : Icons.sd_card_alert_outlined,
+      title: tr.t(
+        inUse ? 'common.storage.inUse.title' : 'common.storage.title',
+      ),
+      text: tr.t(switch (session) {
+        _ when inUse => 'common.storage.inUse',
+        SessionController(canSignInAnew: true) => 'common.storage.tokens',
+        _ => 'common.storage.text',
+      }),
+      primary: MessageAction(
+        key: const Key('storage-retry'),
+        label: tr.t('common.retry'),
+        onPressed: session.retry,
+      ),
+      secondary: session.canSignInAnew
+          ? MessageAction(
+              key: const Key('storage-sign-in'),
+              label: tr.t('common.signInAgain'),
+              onPressed: session.signInAnew,
+            )
+          : null,
+    );
+  }
+
+  Widget _blocked(BuildContext context, SessionController session) {
+    final UpdateInfo? update = session.update;
+    if (update != null) {
+      return UpdatePage(
+        update: update,
+        onRecheck: session.retry,
+        onSignOut: session.signOut,
+      );
+    }
+    final AppL10n tr = context.tr;
+    final CourierApiException problem = session.problem!;
+    final (IconData icon, String key) = switch (problem.reason) {
+      RefusalReason.notCourier => (Icons.badge_outlined, 'login.notCourier'),
+      RefusalReason.courierAppOff => (
+        Icons.store_mall_directory_outlined,
+        'login.appOff',
+      ),
+      _ => switch (problem.failure) {
+        ApiFailure.network => (Icons.wifi_off_rounded, 'login.noConnection'),
+        ApiFailure.rateLimited => (Icons.hourglass_top, 'login.tooMany'),
+        _ => (Icons.cloud_off_outlined, 'login.serverFailed'),
+      },
+    };
+    return WaitBuilder(
+      left: () => session.retryWait,
+      builder: (BuildContext context, Duration? left) => MessagePage(
+        icon: icon,
+        title: tr.t('$key.title'),
+        text: tr.t('$key.text'),
+        primary: MessageAction(
+          key: const Key('blocked-retry'),
+          label: left == null
+              ? tr.t('common.recheck')
+              : tr.t('common.wait', <String, Object?>{'time': waitLabel(left)}),
+          onPressed: left == null ? session.retry : null,
+        ),
+        secondary: MessageAction(
+          key: const Key('blocked-sign-out'),
+          label: tr.t('login.otherNumber'),
+          onPressed: session.signOut,
+        ),
+      ),
+    );
+  }
+}
+
+class _Busy extends StatelessWidget {
+  const _Busy({this.textKey});
+
+  final String? textKey;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          const CircularProgressIndicator(),
+          if (textKey != null) ...<Widget>[
+            const SizedBox(height: 16),
+            Text(context.tr.t(textKey!), textAlign: TextAlign.center),
+          ],
+        ],
+      ),
+    ),
+  );
+}

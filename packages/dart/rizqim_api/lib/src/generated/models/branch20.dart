@@ -14,7 +14,7 @@ class Branch20 {
       _$Branch20FromJson(json);
 
   final int id;
-  final String? name;
+  final String name;
 
   Map<String, Object?> toJson() => _$Branch20ToJson(this);
 }

@@ -7,57 +7,67 @@ part of 'data259.dart';
 // **************************************************************************
 
 Data259 _$Data259FromJson(Map<String, dynamic> json) => Data259(
-  branch: Branch15.fromJson(json['branch'] as Map<String, dynamic>),
-  period: json['period'] as String,
-  periodLabel: json['period_label'] as String,
-  periods: (json['periods'] as List<dynamic>)
-      .map((e) => Periods.fromJson(e as Map<String, dynamic>))
+  businessDate: json['business_date'] as String,
+  timezone: json['timezone'] as String,
+  generatedAt: json['generated_at'] as String,
+  basis: json['basis'] as String,
+  finalValue: json['final'] as bool,
+  store: Store4.fromJson(json['store'] as Map<String, dynamic>),
+  sales: Sales.fromJson(json['sales'] as Map<String, dynamic>),
+  byTender: (json['by_tender'] as List<dynamic>)
+      .map((e) => ByTender2.fromJson(e as Map<String, dynamic>))
       .toList(),
-  salesAttribution: json['sales_attribution'] as String,
-  salesAttributionLabel: json['sales_attribution_label'] as String,
-  salesAttributions: (json['sales_attributions'] as List<dynamic>)
-      .map((e) => SalesAttributions.fromJson(e as Map<String, dynamic>))
+  byWaiter: (json['by_waiter'] as List<dynamic>)
+      .map((e) => ByWaiter.fromJson(e as Map<String, dynamic>))
       .toList(),
-  componentTypes: (json['component_types'] as List<dynamic>)
-      .map((e) => ComponentTypes.fromJson(e as Map<String, dynamic>))
+  discounts: Discounts.fromJson(json['discounts'] as Map<String, dynamic>),
+  voids: Voids.fromJson(json['voids'] as Map<String, dynamic>),
+  refunds: Refunds2.fromJson(json['refunds'] as Map<String, dynamic>),
+  cash: Cash2.fromJson(json['cash'] as Map<String, dynamic>),
+  batchWriteoffs: BatchWriteoffs.fromJson(
+    json['batch_writeoffs'] as Map<String, dynamic>,
+  ),
+  shifts: (json['shifts'] as List<dynamic>)
+      .map((e) => Shifts4.fromJson(e as Map<String, dynamic>))
       .toList(),
-  guaranteeModes: (json['guarantee_modes'] as List<dynamic>)
-      .map((e) => GuaranteeModes.fromJson(e as Map<String, dynamic>))
+  branches: (json['branches'] as List<dynamic>)
+      .map((e) => Branches5.fromJson(e as Map<String, dynamic>))
       .toList(),
-  guaranteePer: (json['guarantee_per'] as List<dynamic>)
-      .map((e) => GuaranteePer.fromJson(e as Map<String, dynamic>))
+  online: Online.fromJson(json['online'] as Map<String, dynamic>),
+  latePayments: LatePayments.fromJson(
+    json['late_payments'] as Map<String, dynamic>,
+  ),
+  grandTotal: json['grand_total'] as String,
+  unassignedPayments: UnassignedPayments.fromJson(
+    json['unassigned_payments'] as Map<String, dynamic>,
+  ),
+  topProducts: (json['top_products'] as List<dynamic>)
+      .map((e) => TopProducts2.fromJson(e as Map<String, dynamic>))
       .toList(),
-  percentBases: (json['percent_bases'] as List<dynamic>)
-      .map((e) => PercentBases.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  eventTypes: (json['event_types'] as List<dynamic>)
-      .map((e) => EventTypes.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  roles: (json['roles'] as List<dynamic>)
-      .map((e) => Roles4.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  staff: (json['staff'] as List<dynamic>)
-      .map((e) => Staff7.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  rules: (json['rules'] as List<dynamic>)
-      .map((e) => Rules3.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  compare: Compare.fromJson(json['compare'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data259ToJson(Data259 instance) => <String, dynamic>{
-  'branch': instance.branch,
-  'period': instance.period,
-  'period_label': instance.periodLabel,
-  'periods': instance.periods,
-  'sales_attribution': instance.salesAttribution,
-  'sales_attribution_label': instance.salesAttributionLabel,
-  'sales_attributions': instance.salesAttributions,
-  'component_types': instance.componentTypes,
-  'guarantee_modes': instance.guaranteeModes,
-  'guarantee_per': instance.guaranteePer,
-  'percent_bases': instance.percentBases,
-  'event_types': instance.eventTypes,
-  'roles': instance.roles,
-  'staff': instance.staff,
-  'rules': instance.rules,
+  'business_date': instance.businessDate,
+  'timezone': instance.timezone,
+  'generated_at': instance.generatedAt,
+  'basis': instance.basis,
+  'final': instance.finalValue,
+  'store': instance.store,
+  'sales': instance.sales,
+  'by_tender': instance.byTender,
+  'by_waiter': instance.byWaiter,
+  'discounts': instance.discounts,
+  'voids': instance.voids,
+  'refunds': instance.refunds,
+  'cash': instance.cash,
+  'batch_writeoffs': instance.batchWriteoffs,
+  'shifts': instance.shifts,
+  'branches': instance.branches,
+  'online': instance.online,
+  'late_payments': instance.latePayments,
+  'grand_total': instance.grandTotal,
+  'unassigned_payments': instance.unassignedPayments,
+  'top_products': instance.topProducts,
+  'compare': instance.compare,
 };

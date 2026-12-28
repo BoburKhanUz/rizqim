@@ -1,0 +1,19 @@
+{
+  "name": "courier.delivery.404.not_found",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/courier/deliveries/0198c0de-1111-7000-8000-000000000001",
+    "query": null,
+    "headers": {},
+    "body": null
+  },
+  "status": 404,
+  "response": {
+    "success": false,
+    "message": "Yetkazish topilmadi.",
+    "data": {
+      "reason": "not_found"
+    }
+  },
+  "note": "Unknown, another courier's or another store's delivery."
+}

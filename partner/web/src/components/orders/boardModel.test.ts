@@ -75,6 +75,8 @@ describe('refusals in words', () => {
     expect(actionErrorMessage(new StaffApiError(403, { message: 'x', data: { reason: 'staff_session_not_allowed' } }), t)).toMatch(/Terminaldagi/);
     expect(actionErrorMessage(new StaffApiError(404, { message: 'Not found' }), t)).toMatch(/topilmadi/);
     expect(actionErrorMessage(new StaffApiError(409, {}), t)).toMatch(/boshqa joyda/);
+    // The person carries the order themselves in a store that hands over by code
+    expect(actionErrorMessage(new StaffApiError(409, { message: 'x', data: { reason: 'confirmation_required' } }), t)).toMatch(/4 xonali kod.*Mini App/);
     expect(actionErrorMessage(new StaffApiError(429, {}), t)).toMatch(/Juda ko'p/);
   });
 

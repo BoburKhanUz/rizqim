@@ -4,93 +4,43 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'payment_settings.dart';
-import 'payment_account_type.dart';
-import 'store_status.dart';
-import 'tax_regime.dart';
-import 'telegram.dart';
-import 'fiscal_settings4.dart';
+import 'period6.dart';
+import 'summary6.dart';
+import 'anonymous.dart';
+import 'months.dart';
+import 'histogram.dart';
+import 'top.dart';
 
 part 'data255.g.dart';
 
 @JsonSerializable()
 class Data255 {
   const Data255({
-    required this.id,
-    required this.name,
-    required this.timezone,
-    required this.logo,
-    required this.logoUrl,
-    required this.banner,
-    required this.bannerUrl,
-    required this.description,
-    required this.phone,
-    required this.address,
-    required this.locationUrl,
-    required this.isOpen,
-    required this.minOrderAmount,
-    required this.paymentSettings,
-    required this.paymentAccountType,
-    required this.status,
-    required this.isOrderLocked,
-    required this.allowedMethods,
-    required this.tin,
-    required this.taxRegime,
-    required this.legalName,
-    required this.legalAddress,
-    required this.complaintContact,
-    required this.returnPolicy,
-    required this.defaultReturnPolicy,
-    required this.telegram,
-    required this.fiscalSettings,
+    required this.period,
+    required this.branchId,
+    required this.collecting,
+    required this.computedAt,
+    required this.summary,
+    required this.anonymous,
+    required this.months,
+    required this.histogram,
+    required this.top,
   });
 
   factory Data255.fromJson(Map<String, Object?> json) =>
       _$Data255FromJson(json);
 
-  final int id;
-  final String name;
-  final String timezone;
-  final String? logo;
-  @JsonKey(name: 'logo_url')
-  final String? logoUrl;
-  final String? banner;
-  @JsonKey(name: 'banner_url')
-  final String? bannerUrl;
-  final String? description;
-  final String? phone;
-  final String? address;
-  @JsonKey(name: 'location_url')
-  final String? locationUrl;
-  @JsonKey(name: 'is_open')
-  final bool isOpen;
-  @JsonKey(name: 'min_order_amount')
-  final num minOrderAmount;
-  @JsonKey(name: 'payment_settings')
-  final PaymentSettings paymentSettings;
-  @JsonKey(name: 'payment_account_type')
-  final PaymentAccountType paymentAccountType;
-  final StoreStatus status;
-  @JsonKey(name: 'is_order_locked')
-  final bool isOrderLocked;
-  @JsonKey(name: 'allowed_methods')
-  final List<String> allowedMethods;
-  final String? tin;
-  @JsonKey(name: 'tax_regime')
-  final TaxRegime? taxRegime;
-  @JsonKey(name: 'legal_name')
-  final String? legalName;
-  @JsonKey(name: 'legal_address')
-  final String? legalAddress;
-  @JsonKey(name: 'complaint_contact')
-  final String? complaintContact;
-  @JsonKey(name: 'return_policy')
-  final String? returnPolicy;
-  @JsonKey(name: 'default_return_policy')
-  final String defaultReturnPolicy;
-  final Telegram telegram;
-  @JsonKey(name: 'fiscal_settings')
-  final FiscalSettings4 fiscalSettings;
+  final Period6 period;
+  @JsonKey(name: 'branch_id')
+  final int? branchId;
+  final bool collecting;
+  @JsonKey(name: 'computed_at')
+  final String? computedAt;
+  final Summary6 summary;
+  final Anonymous anonymous;
+  final List<Months> months;
+  final List<Histogram> histogram;
+  final List<Top>? top;
 
   Map<String, Object?> toJson() => _$Data255ToJson(this);
 }

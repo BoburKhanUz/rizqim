@@ -291,11 +291,17 @@ class TelegramNotificationService
 
                     $keyboard = ['inline_keyboard' => $buttons];
 
-                    $this->sendMessage(
-                        $recipient->telegram_id,
-                        $message,
-                        $keyboard
-                    );
+                    // Phase 7 (K1): the courier's own card is remembered and rewritten when the order is over
+                    $card = $isFallback ? null : \App\Domain\Courier\Notify\CourierCards::remembered($order, $recipient);
+                    if ($card !== null) {
+                        $this->telegram->sendCard($card, $recipient->telegram_id, $message, ['parse_mode' => 'Markdown', 'reply_markup' => $keyboard]);
+                    } else {
+                        $this->sendMessage(
+                            $recipient->telegram_id,
+                            $message,
+                            $keyboard
+                        );
+                    }
                 }
             }
         }

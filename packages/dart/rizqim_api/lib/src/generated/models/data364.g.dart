@@ -7,13 +7,23 @@ part of 'data364.dart';
 // **************************************************************************
 
 Data364 _$Data364FromJson(Map<String, dynamic> json) => Data364(
-  accounts: (json['accounts'] as List<dynamic>)
-      .map((e) => Accounts2.fromJson(e as Map<String, dynamic>))
+  branchId: (json['branch_id'] as num).toInt(),
+  from: json['from'] as String,
+  to: json['to'] as String,
+  timezone: json['timezone'] as String,
+  rooms: (json['rooms'] as List<dynamic>)
+      .map((e) => Rooms.fromJson(e as Map<String, dynamic>))
       .toList(),
-  meta: Meta7.fromJson(json['meta'] as Map<String, dynamic>),
+  unassigned: (json['unassigned'] as List<dynamic>)
+      .map((e) => Unassigned.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data364ToJson(Data364 instance) => <String, dynamic>{
-  'accounts': instance.accounts,
-  'meta': instance.meta,
+  'branch_id': instance.branchId,
+  'from': instance.from,
+  'to': instance.to,
+  'timezone': instance.timezone,
+  'rooms': instance.rooms,
+  'unassigned': instance.unassigned,
 };

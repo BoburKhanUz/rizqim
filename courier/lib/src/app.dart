@@ -3,14 +3,15 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'feature.dart';
 import 'l10n/l10n.dart';
+import 'platform/private_screen.dart';
 import 'registry.dart';
 import 'services.dart';
-import 'shell/home_page.dart';
+import 'shell/shell_gate.dart';
+import 'shell/tabs.dart';
 import 'theme.dart';
 
-/// The courier app. Wave K0-A: the scaffold (theme, three languages, the feature registry's routes) and a home page
-/// that leads to the field test. The sign-in gate, the shell and the update gate are wave K1-A2
-/// (`lib/src/shell`).
+/// The courier app: the theme, three languages, the feature registry's routes, and [ShellGate] as the first route
+/// (sign-in, shell, update gate).
 class CourierApp extends StatelessWidget {
   const CourierApp({
     super.key,
@@ -57,14 +58,24 @@ class CourierApp extends StatelessWidget {
           ),
           onGenerateRoute: (RouteSettings settings) {
             final CourierRoute? route = findRoute(settings.name, features);
-            if (route == null) return null;
+            // The shell's sections have no frame of their own: they are shown by `openTab`, not pushed
+            if (route == null ||
+                shellTabs.any((ShellTab t) => t.route == route.name)) {
+              return null;
+            }
             return MaterialPageRoute<Object?>(
               settings: settings,
-              builder: (BuildContext context) =>
-                  route.builder(context, services, settings.arguments),
+              builder: (BuildContext context) {
+                final Widget page = route.builder(
+                  context,
+                  services,
+                  settings.arguments,
+                );
+                return route.private ? PrivateScreen(child: page) : page;
+              },
             );
           },
-          home: const HomePage(),
+          home: const ShellGate(),
         );
       },
     );

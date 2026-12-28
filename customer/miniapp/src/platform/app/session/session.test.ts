@@ -46,6 +46,26 @@ async function load() {
   return { ...session, useAuthStore, useCartStore };
 }
 
+interface Asked {
+  url: string;
+  authorization: string | undefined;
+}
+
+/** The server of the page's own requests (axios): every one is noted. Before load(), which brings a new axios. */
+async function serve(answerTo: (request: Asked) => { status: number; data?: unknown }): Promise<Asked[]> {
+  const { AxiosError, default: axios } = await import('axios');
+  const asked: Asked[] = [];
+  axios.defaults.adapter = (config) => {
+    if (asked.length >= 40) throw new Error('Runaway request loop');
+    const request = { url: config.url ?? '', authorization: config.headers.get('Authorization')?.toString().replace('Bearer ', '') };
+    asked.push(request);
+    const { status, data } = answerTo(request);
+    const response = { data, status, statusText: '', headers: {}, config };
+    return status < 400 ? Promise.resolve(response) : Promise.reject(new AxiosError(`${status}`, AxiosError.ERR_BAD_REQUEST, config, null, response));
+  };
+  return asked;
+}
+
 const line = { id: 'l1', productId: 1, storeId: 's', name: 'Osh', price: 1, quantity: 1 } as never;
 
 beforeEach(() => {
@@ -100,6 +120,53 @@ describe('starting', () => {
     bridgeHolder.current!.store.get = () => Promise.resolve(JSON.stringify({ user: person(7), store: null }));
     await app.startSession();
     expect(app.useSession.getState().phase).toBe('signedIn');
+  });
+
+  describe('nobody wrote down who it is', () => {
+    const held = { current: () => Promise.resolve({ accessToken: 'held', accessTokenExpiresAt: IN_10_MIN() }) };
+    const who = { status: 200, data: { data: { user: person(7), store: null } } };
+
+    it('a token that has run out though the phone says it is good (its clock is behind) is renewed, once', async () => {
+      const bridge = fakeBridge(held);
+      const asked = await serve(({ authorization }) => (authorization === 'access-new' ? who : { status: 401, data: { message: 'Unauthenticated.' } }));
+      const app = await load();
+      await app.startSession();
+      expect(app.useSession.getState().phase).toBe('signedIn');
+      expect(app.useAuthStore.getState()).toMatchObject({ token: 'access-new', user: { id: 7 } });
+      expect(asked.map(({ authorization }) => authorization)).toEqual(['held', 'access-new']);
+      expect(bridge.refresh).toHaveBeenCalledTimes(1);
+    });
+
+    it('the new token refused as well, or no connection: a way to try again, no loop and no sign-out', async () => {
+      for (const outcome of [{ state: 'renewed', session: { accessToken: 'access-new', accessTokenExpiresAt: IN_10_MIN() } }, { state: 'unavailable', status: 0 }] as RefreshOutcome[]) {
+        vi.resetModules();
+        const bridge = fakeBridge({ ...held, refresh: vi.fn(() => Promise.resolve(outcome)) });
+        const asked = await serve(() => ({ status: 401 }));
+        const app = await load();
+        await app.startSession();
+        expect(app.useSession.getState().phase).toBe('unreachable');
+        expect(asked).toHaveLength(outcome.state === 'renewed' ? 2 : 1);
+        expect(bridge.refresh).toHaveBeenCalledTimes(1);
+        expect(bridge.signOut).not.toHaveBeenCalled();
+      }
+    });
+
+    it('a session that turns out to be over: the sign-in, not "try again"', async () => {
+      fakeBridge({ ...held, refresh: vi.fn((): Promise<RefreshOutcome> => Promise.resolve({ state: 'ended', reason: 'refresh_expired' })) });
+      await serve(() => ({ status: 401 }));
+      const app = await load();
+      await app.startSession();
+      expect(app.useSession.getState()).toMatchObject({ phase: 'signedOut', farewell: 'ended' });
+    });
+
+    it('a server in trouble is no reason to renew', async () => {
+      const bridge = fakeBridge(held);
+      await serve(() => ({ status: 503 }));
+      const app = await load();
+      await app.startSession();
+      expect(app.useSession.getState().phase).toBe('unreachable');
+      expect(bridge.refresh).not.toHaveBeenCalled();
+    });
   });
 
   it('the name of a new account is asked for again after a restart, until it is answered', async () => {
@@ -337,5 +404,126 @@ describe('whoever ends the session', () => {
     await app.startSession();
     expect(await app.beginSession({ token: 'x' })).toBe(false);
     expect(app.useSession.getState().phase).toBe('signedOut');
+  });
+});
+
+describe('a request the server refuses with a 401 (services/api.ts)', () => {
+  const signedIn = async (answerTo: Parameters<typeof serve>[0], overrides: Partial<SessionBridge> = {}) => {
+    let renewed = 0;
+    const refresh = vi.fn((): Promise<RefreshOutcome> => Promise.resolve({ state: 'renewed', session: { accessToken: `renewed-${++renewed}`, accessTokenExpiresAt: IN_10_MIN() } }));
+    const bridge = fakeBridge({ refresh, ...overrides });
+    const asked = await serve(answerTo);
+    const app = await load();
+    const { default: api } = await import('../../../services/api');
+    await app.startSession();
+    await app.beginSession(signInData(7));
+    return { bridge, app, api, asked };
+  };
+  const bare = { status: 401, data: { message: 'Unauthenticated.' } };
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('is sent again with a new token', async () => {
+    const { bridge, app, api } = await signedIn(({ authorization }) => (authorization === 'renewed-1' ? { status: 200, data: 'ok' } : bare));
+    await expect(api.get('/orders')).resolves.toMatchObject({ data: 'ok' });
+    expect(bridge.refresh).toHaveBeenCalledTimes(1);
+    expect(app.useAuthStore.getState().token).toBe('renewed-1');
+  });
+
+  it.each([['the framework’s own', bare.data], ['a portal’s page', '<html>'], ['nothing', undefined], ['a reason that is none', { data: { reason: 7 } }]])('refused again without the server’s reason (%s): the request fails, the person stays signed in', async (_, data) => {
+    const { bridge, app, api, asked } = await signedIn(() => ({ status: 401, data }));
+    await expect(api.get('/orders')).rejects.toMatchObject({ response: { status: 401 } });
+    expect(asked.map(({ authorization }) => authorization)).toEqual(['access-7', 'renewed-1']);
+    expect(app.useSession.getState().phase).toBe('signedIn');
+    expect(app.useAuthStore.getState()).toMatchObject({ token: 'renewed-1', user: { id: 7 } });
+    expect(bridge.signOut).not.toHaveBeenCalled();
+  });
+
+  it('refused again with the server’s reason: the session is over', async () => {
+    const { bridge, app, api } = await signedIn(({ authorization }) => (authorization === 'renewed-1' ? { status: 401, data: { data: { reason: 'account_erased' } } } : bare));
+    await expect(api.post('/orders')).rejects.toMatchObject({ response: { status: 401 } });
+    expect(app.useSession.getState().phase).toBe('signedOut');
+    expect(app.useAuthStore.getState().token).toBeNull();
+    expect(bridge.signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it('whatever goes on asking does not renew for ever: another token was no help', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    // One address is refused, the rest of the app works
+    const { bridge, app, api, asked } = await signedIn(({ url, authorization }) => (url === '/notifications' || authorization === 'access-7' ? bare : { status: 200, data: 'ok' }));
+    for (let polls = 0; polls < 10; polls++) {
+      await expect(api.get('/notifications')).rejects.toMatchObject({ isAxiosError: true });
+      await expect(api.get('/orders')).resolves.toMatchObject({ data: 'ok' });
+    }
+    expect(bridge.refresh).toHaveBeenCalledTimes(1);
+    expect(asked.filter(({ url }) => url === '/notifications')).toHaveLength(11);
+    expect(app.useSession.getState().phase).toBe('signedIn');
+    // The token's own time still renews it, and the next one is given its chance
+    vi.setSystemTime(Date.now() + 15 * 60_000);
+    expect(await app.freshToken()).toBe('renewed-2');
+    await expect(api.get('/notifications')).rejects.toMatchObject({ response: { status: 401 } });
+    expect(bridge.refresh).toHaveBeenCalledTimes(3);
+  });
+
+  it('many at once share one renewal, and none of them ends the session', async () => {
+    const { bridge, app, api } = await signedIn(() => bare);
+    const all = await Promise.allSettled(['/orders', '/user', '/notifications', '/stores'].map((url) => api.get(url)));
+    expect(all.map(({ status }) => status)).toEqual(['rejected', 'rejected', 'rejected', 'rejected']);
+    expect(bridge.refresh).toHaveBeenCalledTimes(1);
+    expect(app.useSession.getState().phase).toBe('signedIn');
+  });
+
+  it('no connection for the renewal: the request fails, the person stays signed in', async () => {
+    const { bridge, app, api } = await signedIn(() => bare, { refresh: vi.fn((): Promise<RefreshOutcome> => Promise.resolve({ state: 'unavailable', status: 401 })) });
+    await expect(api.get('/orders')).rejects.toMatchObject({ code: 'ERR_NETWORK' });
+    expect(app.useSession.getState().phase).toBe('signedIn');
+    expect(bridge.signOut).not.toHaveBeenCalled();
+  });
+});
+
+describe('a sign-out the phone could not write down', () => {
+  it('is said on the sign-in screen, until somebody signs in', async () => {
+    fakeBridge({ signOut: vi.fn(() => Promise.resolve({ told: true, held: false as const })) });
+    const app = await load();
+    await app.startSession();
+    await app.beginSession(signInData(7));
+    await app.endSession();
+    expect(app.useSession.getState()).toMatchObject({ phase: 'signedOut', farewell: 'notHeld' });
+    await app.beginSession(signInData(8));
+    expect(app.useSession.getState()).toMatchObject({ phase: 'signedIn', farewell: null });
+  });
+
+  it('says nothing to the person who has signed in meanwhile', async () => {
+    let answer: (outcome: { told: boolean; held?: false }) => void = () => {};
+    fakeBridge({ signOut: vi.fn(() => new Promise<{ told: boolean; held?: false }>((resolve) => (answer = resolve))) });
+    const app = await load();
+    await app.startSession();
+    await app.beginSession(signInData(7));
+    const leaving = app.endSession();
+    expect(app.useSession.getState()).toMatchObject({ phase: 'signedOut', farewell: 'left' });
+    await app.beginSession(signInData(8));
+    answer({ told: true, held: false });
+    await leaving;
+    expect(app.useSession.getState()).toMatchObject({ phase: 'signedIn', farewell: null });
+  });
+
+  it('one still waiting for the native store does not sign out whoever has signed in meanwhile', async () => {
+    const bridge = fakeBridge();
+    const app = await load();
+    await app.startSession();
+    await app.beginSession(signInData(7));
+    let land = () => {};
+    const { set } = bridge.store;
+    bridge.store.set = (key, value) => (key.startsWith('checkout-attempt') ? new Promise((resolve) => (land = () => resolve(set(key, value)))) : set(key, value));
+    app.useCartStore.setState({ checkoutAttempt: { key: 'k-1', fingerprint: 'f' } as never });
+    await new Promise((resolve) => setTimeout(resolve));
+    const leaving = app.endSession();
+    const entering = app.beginSession(signInData(8));
+    land();
+    await Promise.all([leaving, entering]);
+    expect(bridge.signOut).not.toHaveBeenCalled();
+    expect(app.useAuthStore.getState().user?.id).toBe(8);
   });
 });

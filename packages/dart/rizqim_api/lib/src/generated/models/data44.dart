@@ -4,46 +4,64 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'actor.dart';
-import 'device11.dart';
+import 'offer_mode.dart';
+import 'confirmation_mode.dart';
+import 'end_shift_with_cash.dart';
+import 'courier_pay_mode.dart';
 
 part 'data44.g.dart';
 
 @JsonSerializable()
 class Data44 {
   const Data44({
-    required this.id,
-    required this.action,
-    required this.actor,
-    required this.device,
-    required this.subjectType,
-    required this.subjectId,
-    required this.branchId,
-    required this.before,
-    required this.after,
-    required this.meta,
-    required this.ip,
-    required this.createdAt,
+    required this.offerMode,
+    required this.offerTimeoutS,
+    required this.declineEnabled,
+    required this.confirmation,
+    required this.pickupRequiresReady,
+    required this.maxActive,
+    required this.failWaitS,
+    required this.failReturnAfterS,
+    required this.arrivalRadiusM,
+    required this.trackingRequired,
+    required this.trackIdle,
+    required this.endShiftWithCash,
+    required this.payMode,
+    required this.payAmount,
+    required this.cashLimit,
   });
 
   factory Data44.fromJson(Map<String, Object?> json) => _$Data44FromJson(json);
 
-  final int id;
-  final String action;
-  final Actor? actor;
-  final Device11? device;
-  @JsonKey(name: 'subject_type')
-  final String? subjectType;
-  @JsonKey(name: 'subject_id')
-  final int? subjectId;
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
-  final Map<String, dynamic>? before;
-  final Map<String, dynamic>? after;
-  final Map<String, dynamic>? meta;
-  final String? ip;
-  @JsonKey(name: 'created_at')
-  final String createdAt;
+  @JsonKey(name: 'offer_mode')
+  final OfferMode offerMode;
+  @JsonKey(name: 'offer_timeout_s')
+  final int offerTimeoutS;
+  @JsonKey(name: 'decline_enabled')
+  final bool declineEnabled;
+  final ConfirmationMode confirmation;
+  @JsonKey(name: 'pickup_requires_ready')
+  final bool pickupRequiresReady;
+  @JsonKey(name: 'max_active')
+  final int maxActive;
+  @JsonKey(name: 'fail_wait_s')
+  final int failWaitS;
+  @JsonKey(name: 'fail_return_after_s')
+  final int failReturnAfterS;
+  @JsonKey(name: 'arrival_radius_m')
+  final int arrivalRadiusM;
+  @JsonKey(name: 'tracking_required')
+  final bool trackingRequired;
+  @JsonKey(name: 'track_idle')
+  final bool trackIdle;
+  @JsonKey(name: 'end_shift_with_cash')
+  final EndShiftWithCash endShiftWithCash;
+  @JsonKey(name: 'pay_mode')
+  final CourierPayMode payMode;
+  @JsonKey(name: 'pay_amount')
+  final String payAmount;
+  @JsonKey(name: 'cash_limit')
+  final String cashLimit;
 
   Map<String, Object?> toJson() => _$Data44ToJson(this);
 }

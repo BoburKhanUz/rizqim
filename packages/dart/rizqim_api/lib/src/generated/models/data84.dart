@@ -4,37 +4,54 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'parts.dart';
-import 'combo_fiscal_mode.dart';
-import 'fiscal.dart';
-
 part 'data84.g.dart';
 
 @JsonSerializable()
 class Data84 {
   const Data84({
+    required this.id,
+    required this.branchId,
     required this.name,
+    required this.basis,
+    required this.basisLabel,
+    required this.categoryId,
+    required this.productId,
     required this.quantity,
-    required this.basePrice,
-    required this.delta,
-    required this.price,
-    required this.parts,
-    required this.fiscalMode,
-    required this.fiscal,
+    required this.unitPrice,
+    required this.mxik,
+    required this.packageCode,
+    required this.unit,
+    required this.orderTypes,
+    required this.isActive,
+    required this.sortOrder,
   });
 
   factory Data84.fromJson(Map<String, Object?> json) => _$Data84FromJson(json);
 
+  final int id;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
   final String name;
+  final String basis;
+  @JsonKey(name: 'basis_label')
+  final String basisLabel;
+  @JsonKey(name: 'category_id')
+  final int? categoryId;
+  @JsonKey(name: 'product_id')
+  final int? productId;
   final int quantity;
-  @JsonKey(name: 'base_price')
-  final String basePrice;
-  final String delta;
-  final String price;
-  final List<Parts> parts;
-  @JsonKey(name: 'fiscal_mode')
-  final ComboFiscalMode fiscalMode;
-  final Fiscal fiscal;
+  @JsonKey(name: 'unit_price')
+  final String unitPrice;
+  final String? mxik;
+  @JsonKey(name: 'package_code')
+  final String? packageCode;
+  final String unit;
+  @JsonKey(name: 'order_types')
+  final List<String> orderTypes;
+  @JsonKey(name: 'is_active')
+  final bool isActive;
+  @JsonKey(name: 'sort_order')
+  final int sortOrder;
 
   Map<String, Object?> toJson() => _$Data84ToJson(this);
 }

@@ -4,47 +4,43 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'opening_hours2.dart';
+
 part 'data89.g.dart';
 
 @JsonSerializable()
 class Data89 {
   const Data89({
-    required this.id,
-    required this.uuid,
-    required this.name,
-    required this.baseUnit,
-    required this.kind,
-    required this.supplierNote,
-    required this.archived,
-    required this.price,
-    required this.priceSince,
-    required this.priceMissing,
-    required this.hasRecipe,
-    required this.usedIn,
-    required this.locked,
+    required this.branchId,
+    required this.configured,
+    required this.pickupMinLeadMinutes,
+    required this.pickupSlotMinutes,
+    required this.pickupMaxDaysAhead,
+    required this.pickupPrepMinutes,
+    required this.roundTheClock,
+    required this.openingHours,
+    required this.updatedAt,
   });
 
   factory Data89.fromJson(Map<String, Object?> json) => _$Data89FromJson(json);
 
-  final int id;
-  final String uuid;
-  final String name;
-  @JsonKey(name: 'base_unit')
-  final String? baseUnit;
-  final String kind;
-  @JsonKey(name: 'supplier_note')
-  final String? supplierNote;
-  final bool archived;
-  final String? price;
-  @JsonKey(name: 'price_since')
-  final String? priceSince;
-  @JsonKey(name: 'price_missing')
-  final bool priceMissing;
-  @JsonKey(name: 'has_recipe')
-  final bool hasRecipe;
-  @JsonKey(name: 'used_in')
-  final int usedIn;
-  final bool locked;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  final bool configured;
+  @JsonKey(name: 'pickup_min_lead_minutes')
+  final int pickupMinLeadMinutes;
+  @JsonKey(name: 'pickup_slot_minutes')
+  final int pickupSlotMinutes;
+  @JsonKey(name: 'pickup_max_days_ahead')
+  final int pickupMaxDaysAhead;
+  @JsonKey(name: 'pickup_prep_minutes')
+  final int pickupPrepMinutes;
+  @JsonKey(name: 'round_the_clock')
+  final bool roundTheClock;
+  @JsonKey(name: 'opening_hours')
+  final OpeningHours2 openingHours;
+  @JsonKey(name: 'updated_at')
+  final String? updatedAt;
 
   Map<String, Object?> toJson() => _$Data89ToJson(this);
 }

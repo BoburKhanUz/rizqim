@@ -1,0 +1,25 @@
+{
+  "name": "dispatch.resolve_failure.409.already_returned",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/dispatch/deliveries/0198c0de-1111-7000-8000-000000000001/resolve-failure",
+    "query": null,
+    "headers": {
+      "Idempotency-Key": "0198c0de-0000-7000-8000-00000000a001"
+    },
+    "body": {
+      "decision": "retry",
+      "cancel_reason": null,
+      "version": 6
+    }
+  },
+  "status": 409,
+  "response": {
+    "success": false,
+    "message": "Ovqat do'konga qaytarilgan: buyurtmani bekor qiling yoki yangisini oching.",
+    "data": {
+      "reason": "already_returned"
+    }
+  },
+  "note": "retry after returned: the order is on its way and cannot go back to waiting for a pickup. The staff cancel it (and make a new order when the customer still wants it)."
+}

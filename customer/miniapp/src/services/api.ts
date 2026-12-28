@@ -1,5 +1,5 @@
 import axios, { type AxiosError, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios';
-import { renew } from '#platform-impl/signIn';
+import { endsSession, renew } from '#platform-impl/signIn';
 import { noteResponseRevision } from '@rizqim/staff';
 import { revisions } from '../lib/revisions';
 import { sessionToken, signOut } from '../lib/session';
@@ -81,7 +81,8 @@ api.interceptors.response.use(
 
     // Never try to recover a failed login itself, nor a request that was already replayed once (no loops)
     if (config.url?.includes('/auth/telegram') || config._authRetried) {
-      signOut();
+      // The installed app may stay signed in when a replay is refused (src/platform/app/session/session.ts)
+      if (!config._authRetried || endsSession(error.response.data, config._authToken ?? null)) signOut();
       return Promise.reject(error);
     }
 

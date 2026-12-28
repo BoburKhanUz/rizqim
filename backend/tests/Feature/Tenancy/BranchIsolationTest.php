@@ -86,7 +86,7 @@ class BranchIsolationTest extends TestCase
             }
             $called++;
             $url = preg_replace_callback('/\{(\w+)\??\}/', fn ($m) => rawurlencode((string) $params[$m[1]]), $uri);
-            $call = $this->isolatedCall($method, $url, $a['manager_token'], $body, false);
+            $call = $this->withFlagOf($entry, fn () => $this->isolatedCall($method, $url, $a['manager_token'], $body, false));
             $answered = $call['status'] >= 200 && $call['status'] < 300;
             if (!in_array($call['status'], CrossTenantRouteTest::REFUSALS, true) && !($answered && (($entry['filter'] ?? false) || ($entry['soft'] ?? []) !== []))) {
                 $failures[] = "{$key}: the first branch's manager with the second branch's ids: {$call['status']}: " . Str::limit($call['content'], 300);

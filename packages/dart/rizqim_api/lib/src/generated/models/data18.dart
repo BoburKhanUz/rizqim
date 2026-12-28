@@ -4,37 +4,69 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'zone.dart';
-import 'branch.dart';
-import 'eta.dart';
+import 'delivery_state.dart';
+import 'pickup2.dart';
+import 'dropoff2.dart';
+import 'customer2.dart';
+import 'items2.dart';
+import 'payment2.dart';
+import 'confirmation_mode.dart';
+import 'flags2.dart';
+import 'fail2.dart';
+import 'handover2.dart';
+import 'times2.dart';
 
 part 'data18.g.dart';
 
 @JsonSerializable()
 class Data18 {
   const Data18({
-    required this.zone,
-    required this.branch,
-    required this.deliveryPrice,
-    required this.minOrderAmount,
-    required this.freeDeliveryApplies,
-    required this.meetsMinOrder,
-    required this.eta,
+    required this.uuid,
+    required this.orderUuid,
+    required this.orderCode,
+    required this.state,
+    required this.version,
+    required this.sequence,
+    required this.offerExpiresAt,
+    required this.pickup,
+    required this.dropoff,
+    required this.customer,
+    required this.items,
+    required this.payment,
+    required this.confirmation,
+    required this.codeAttemptsLeft,
+    required this.earning,
+    required this.flags,
+    required this.fail,
+    required this.handover,
+    required this.times,
   });
 
   factory Data18.fromJson(Map<String, Object?> json) => _$Data18FromJson(json);
 
-  final Zone zone;
-  final Branch branch;
-  @JsonKey(name: 'delivery_price')
-  final String deliveryPrice;
-  @JsonKey(name: 'min_order_amount')
-  final String minOrderAmount;
-  @JsonKey(name: 'free_delivery_applies')
-  final bool freeDeliveryApplies;
-  @JsonKey(name: 'meets_min_order')
-  final bool? meetsMinOrder;
-  final Eta? eta;
+  final String uuid;
+  @JsonKey(name: 'order_uuid')
+  final String orderUuid;
+  @JsonKey(name: 'order_code')
+  final String orderCode;
+  final DeliveryState state;
+  final int version;
+  final int sequence;
+  @JsonKey(name: 'offer_expires_at')
+  final String? offerExpiresAt;
+  final Pickup2 pickup;
+  final Dropoff2? dropoff;
+  final Customer2? customer;
+  final List<Items2> items;
+  final Payment2 payment;
+  final ConfirmationMode confirmation;
+  @JsonKey(name: 'code_attempts_left')
+  final int? codeAttemptsLeft;
+  final String? earning;
+  final Flags2 flags;
+  final Fail2? fail;
+  final Handover2? handover;
+  final Times2 times;
 
   Map<String, Object?> toJson() => _$Data18ToJson(this);
 }

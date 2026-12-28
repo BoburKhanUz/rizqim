@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data155.dart';
+import 'data176.dart';
 
 part 'put_v1_owner_kitchen_station_routes_response.g.dart';
 
@@ -22,7 +22,7 @@ class PutV1OwnerKitchenStationRoutesResponse {
 
   final bool success;
   final String message;
-  final List<Data155> data;
+  final List<Data176> data;
 
   Map<String, Object?> toJson() =>
       _$PutV1OwnerKitchenStationRoutesResponseToJson(this);

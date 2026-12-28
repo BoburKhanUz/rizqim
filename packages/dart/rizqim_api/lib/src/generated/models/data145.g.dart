@@ -7,25 +7,23 @@ part of 'data145.dart';
 // **************************************************************************
 
 Data145 _$Data145FromJson(Map<String, dynamic> json) => Data145(
-  id: (json['id'] as num).toInt(),
-  branchId: (json['branch_id'] as num).toInt(),
-  name: json['name'] as String,
-  sortOrder: (json['sort_order'] as num).toInt(),
-  isActive: json['is_active'] as bool,
-  serviceFee: json['service_fee'] == null
-      ? null
-      : ServiceFee3.fromJson(json['service_fee'] as Map<String, dynamic>),
-  tables: (json['tables'] as List<dynamic>)
-      .map((e) => Tables4.fromJson(e as Map<String, dynamic>))
+  store: Store3.fromJson(json['store'] as Map<String, dynamic>),
+  period: Period2.fromJson(json['period'] as Map<String, dynamic>),
+  accounts: Accounts.fromJson(json['accounts'] as Map<String, dynamic>),
+  summary: (json['summary'] as List<dynamic>)
+      .map((e) => Summary4.fromJson(e as Map<String, dynamic>))
       .toList(),
+  net: Net.fromJson(json['net'] as Map<String, dynamic>),
+  info: Info.fromJson(json['info'] as Map<String, dynamic>),
+  checks: Checks2.fromJson(json['checks'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data145ToJson(Data145 instance) => <String, dynamic>{
-  'id': instance.id,
-  'branch_id': instance.branchId,
-  'name': instance.name,
-  'sort_order': instance.sortOrder,
-  'is_active': instance.isActive,
-  'service_fee': instance.serviceFee,
-  'tables': instance.tables,
+  'store': instance.store,
+  'period': instance.period,
+  'accounts': instance.accounts,
+  'summary': instance.summary,
+  'net': instance.net,
+  'info': instance.info,
+  'checks': instance.checks,
 };

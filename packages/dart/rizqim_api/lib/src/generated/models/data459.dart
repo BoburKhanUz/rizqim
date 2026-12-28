@@ -4,85 +4,29 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'items76.dart';
-import 'pickup_status.dart';
-import 'assembly4.dart';
-import 'pickup33.dart';
+import 'payment10.dart';
+import 'bill6.dart';
+import 'order15.dart';
+import 'remainder.dart';
 
 part 'data459.g.dart';
 
 @JsonSerializable()
 class Data459 {
   const Data459({
-    required this.uuid,
-    required this.shortCode,
-    required this.status,
-    required this.type,
-    required this.channel,
-    required this.branchId,
-    required this.hallRef,
-    required this.tableRef,
-    required this.tableLabel,
-    required this.guestsCount,
-    required this.notes,
-    required this.itemsTotal,
-    required this.itemsReady,
-    required this.items,
-    required this.createdAt,
-    required this.acceptedAt,
-    required this.preparingAt,
-    required this.readyAt,
-    required this.canceledAt,
-    required this.waitingSeconds,
-    required this.queueNumber,
-    required this.pickupStatus,
-    required this.assembly,
-    required this.pickup,
+    required this.payment,
+    required this.bill,
+    required this.order,
+    required this.remainder,
   });
 
   factory Data459.fromJson(Map<String, Object?> json) =>
       _$Data459FromJson(json);
 
-  final String uuid;
-  @JsonKey(name: 'short_code')
-  final String? shortCode;
-  final String status;
-  final String type;
-  final String channel;
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
-  @JsonKey(name: 'hall_ref')
-  final String? hallRef;
-  @JsonKey(name: 'table_ref')
-  final String? tableRef;
-  @JsonKey(name: 'table_label')
-  final String? tableLabel;
-  @JsonKey(name: 'guests_count')
-  final int? guestsCount;
-  final String? notes;
-  @JsonKey(name: 'items_total')
-  final int itemsTotal;
-  @JsonKey(name: 'items_ready')
-  final int itemsReady;
-  final List<Items76> items;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
-  @JsonKey(name: 'accepted_at')
-  final String? acceptedAt;
-  @JsonKey(name: 'preparing_at')
-  final String? preparingAt;
-  @JsonKey(name: 'ready_at')
-  final String? readyAt;
-  @JsonKey(name: 'canceled_at')
-  final String? canceledAt;
-  @JsonKey(name: 'waiting_seconds')
-  final int waitingSeconds;
-  @JsonKey(name: 'queue_number')
-  final int? queueNumber;
-  @JsonKey(name: 'pickup_status')
-  final PickupStatus? pickupStatus;
-  final Assembly4? assembly;
-  final Pickup33? pickup;
+  final Payment10 payment;
+  final Bill6 bill;
+  final Order15 order;
+  final Remainder? remainder;
 
   Map<String, Object?> toJson() => _$Data459ToJson(this);
 }

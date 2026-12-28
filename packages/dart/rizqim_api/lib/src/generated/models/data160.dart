@@ -4,27 +4,31 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data159.dart';
+import 'fiscal2.dart';
+import 'card_modes.dart';
+import 'checklist_items.dart';
+import 'branches3.dart';
 
 part 'data160.g.dart';
 
 @JsonSerializable()
 class Data160 {
   const Data160({
-    required this.data,
-    required this.limit,
-    required this.totalLimit,
-    required this.collecting,
+    required this.fiscal,
+    required this.cardModes,
+    required this.checklistItems,
+    required this.branches,
   });
 
   factory Data160.fromJson(Map<String, Object?> json) =>
       _$Data160FromJson(json);
 
-  final List<Data159> data;
-  final int limit;
-  @JsonKey(name: 'total_limit')
-  final int totalLimit;
-  final bool collecting;
+  final Fiscal2 fiscal;
+  @JsonKey(name: 'card_modes')
+  final List<CardModes> cardModes;
+  @JsonKey(name: 'checklist_items')
+  final List<ChecklistItems> checklistItems;
+  final List<Branches3> branches;
 
   Map<String, Object?> toJson() => _$Data160ToJson(this);
 }

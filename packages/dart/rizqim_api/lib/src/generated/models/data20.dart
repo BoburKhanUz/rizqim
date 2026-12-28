@@ -4,48 +4,42 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'user6.dart';
+import 'courier.dart';
+import 'shift.dart';
+import 'ingest.dart';
+import 'settings.dart';
+import 'gps.dart';
+import 'cash.dart';
+import 'release2.dart';
 
 part 'data20.g.dart';
 
 @JsonSerializable()
 class Data20 {
   const Data20({
-    required this.uuid,
-    required this.type,
-    required this.name,
-    required this.platform,
-    required this.appVersion,
-    required this.storeId,
-    required this.branchId,
-    required this.user,
-    required this.hasPushToken,
-    required this.lastSeenAt,
-    required this.revokedAt,
-    required this.createdAt,
+    required this.courier,
+    required this.shift,
+    required this.ingest,
+    required this.settings,
+    required this.gps,
+    required this.cash,
+    required this.release,
+    required this.serverTime,
+    required this.rev,
   });
 
   factory Data20.fromJson(Map<String, Object?> json) => _$Data20FromJson(json);
 
-  final String uuid;
-  final String type;
-  final String name;
-  final String? platform;
-  @JsonKey(name: 'app_version')
-  final String? appVersion;
-  @JsonKey(name: 'store_id')
-  final int? storeId;
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
-  final User6? user;
-  @JsonKey(name: 'has_push_token')
-  final bool hasPushToken;
-  @JsonKey(name: 'last_seen_at')
-  final String? lastSeenAt;
-  @JsonKey(name: 'revoked_at')
-  final String? revokedAt;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
+  final Courier courier;
+  final Shift? shift;
+  final Ingest? ingest;
+  final Settings settings;
+  final Gps? gps;
+  final Cash? cash;
+  final Release2 release;
+  @JsonKey(name: 'server_time')
+  final String serverTime;
+  final String rev;
 
   Map<String, Object?> toJson() => _$Data20ToJson(this);
 }

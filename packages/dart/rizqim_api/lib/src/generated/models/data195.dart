@@ -4,49 +4,37 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'slots5.dart';
+import 'status4.dart';
 
 part 'data195.g.dart';
 
 @JsonSerializable()
 class Data195 {
   const Data195({
-    required this.slots,
-    required this.holdHours,
-    required this.guestWarningThresholds,
-    required this.windowStart,
-    required this.windowEnd,
-    required this.advanceMxik,
-    required this.advancePackageCode,
-    required this.cancellationMxik,
-    required this.cancellationPackageCode,
-    required this.quoteCurrency,
-    required this.version,
+    required this.id,
+    required this.amount,
+    required this.card,
+    required this.status,
+    required this.notes,
+    required this.resolutionNotes,
+    required this.processedAt,
+    required this.createdAt,
   });
 
   factory Data195.fromJson(Map<String, Object?> json) =>
       _$Data195FromJson(json);
 
-  final Slots5 slots;
-  @JsonKey(name: 'hold_hours')
-  final int holdHours;
-  @JsonKey(name: 'guest_warning_thresholds')
-  final List<int> guestWarningThresholds;
-  @JsonKey(name: 'window_start')
-  final String windowStart;
-  @JsonKey(name: 'window_end')
-  final String windowEnd;
-  @JsonKey(name: 'advance_mxik')
-  final String? advanceMxik;
-  @JsonKey(name: 'advance_package_code')
-  final String? advancePackageCode;
-  @JsonKey(name: 'cancellation_mxik')
-  final String? cancellationMxik;
-  @JsonKey(name: 'cancellation_package_code')
-  final String? cancellationPackageCode;
-  @JsonKey(name: 'quote_currency')
-  final String? quoteCurrency;
-  final int version;
+  final int id;
+  final String amount;
+  final String card;
+  final Status4 status;
+  final String? notes;
+  @JsonKey(name: 'resolution_notes')
+  final String? resolutionNotes;
+  @JsonKey(name: 'processed_at')
+  final String? processedAt;
+  @JsonKey(name: 'created_at')
+  final String createdAt;
 
   Map<String, Object?> toJson() => _$Data195ToJson(this);
 }

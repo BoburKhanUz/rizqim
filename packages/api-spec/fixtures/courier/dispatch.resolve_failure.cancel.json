@@ -1,0 +1,27 @@
+{
+  "name": "dispatch.resolve_failure.cancel",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/dispatch/deliveries/0198c0de-1111-7000-8000-000000000001/resolve-failure",
+    "query": null,
+    "headers": {
+      "Idempotency-Key": "0198c0de-0000-7000-8000-00000000a001"
+    },
+    "body": {
+      "decision": "cancel",
+      "cancel_reason": "delivery_failed_absent",
+      "version": 5
+    }
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "uuid": "0198c0de-1111-7000-8000-000000000001",
+      "state": "canceled",
+      "version": 6
+    }
+  },
+  "note": "The delivery is return_pending from here on (unless the food is back already): the courier brings the food back."
+}

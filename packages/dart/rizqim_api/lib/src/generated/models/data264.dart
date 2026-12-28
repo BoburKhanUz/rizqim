@@ -4,71 +4,47 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'warnings3.dart';
-import 'lines16.dart';
-import 'open_shifts.dart';
+import 'period10.dart';
+import 'totals7.dart';
+import 'rows6.dart';
 
 part 'data264.g.dart';
 
 @JsonSerializable()
 class Data264 {
   const Data264({
-    required this.uuid,
-    required this.branchId,
     required this.period,
-    required this.periodLabel,
-    required this.periodFrom,
-    required this.periodTo,
-    required this.status,
-    required this.statusLabel,
-    required this.grossTotal,
-    required this.payableTotal,
-    required this.paidTotal,
-    required this.linesCount,
-    required this.warnings,
-    required this.computedAt,
-    required this.closedAt,
-    required this.version,
-    required this.createdAt,
-    required this.lines,
-    required this.openShifts,
+    required this.branchId,
+    required this.groupBy,
+    required this.basis,
+    required this.basisLabel,
+    required this.estimate,
+    required this.hasRecipes,
+    required this.totals,
+    required this.rows,
+    required this.limits,
+    required this.generatedAt,
   });
 
   factory Data264.fromJson(Map<String, Object?> json) =>
       _$Data264FromJson(json);
 
-  final String uuid;
+  final Period10 period;
   @JsonKey(name: 'branch_id')
-  final int branchId;
-  final String period;
-  @JsonKey(name: 'period_label')
-  final String periodLabel;
-  @JsonKey(name: 'period_from')
-  final String periodFrom;
-  @JsonKey(name: 'period_to')
-  final String periodTo;
-  final String status;
-  @JsonKey(name: 'status_label')
-  final String statusLabel;
-  @JsonKey(name: 'gross_total')
-  final String grossTotal;
-  @JsonKey(name: 'payable_total')
-  final String payableTotal;
-  @JsonKey(name: 'paid_total')
-  final String paidTotal;
-  @JsonKey(name: 'lines_count')
-  final int linesCount;
-  final List<Warnings3> warnings;
-  @JsonKey(name: 'computed_at')
-  final String? computedAt;
-  @JsonKey(name: 'closed_at')
-  final String? closedAt;
-  final int version;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
-  final List<Lines16> lines;
-  @JsonKey(name: 'open_shifts')
-  final List<OpenShifts> openShifts;
+  final int? branchId;
+  @JsonKey(name: 'group_by')
+  final String groupBy;
+  final String basis;
+  @JsonKey(name: 'basis_label')
+  final String basisLabel;
+  final bool estimate;
+  @JsonKey(name: 'has_recipes')
+  final bool hasRecipes;
+  final Totals7 totals;
+  final List<Rows6> rows;
+  final List<String> limits;
+  @JsonKey(name: 'generated_at')
+  final String generatedAt;
 
   Map<String, Object?> toJson() => _$Data264ToJson(this);
 }

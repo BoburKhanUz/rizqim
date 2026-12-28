@@ -4,50 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'summary7.dart';
-import 'orders.dart';
-import 'stations8.dart';
-import 'products8.dart';
-import 'hours2.dart';
-import 'expo.dart';
+import 'voucher.dart';
+import 'entries.dart';
 
 part 'data241.g.dart';
 
 @JsonSerializable()
 class Data241 {
-  const Data241({
-    required this.branchId,
-    required this.from,
-    required this.to,
-    required this.timezone,
-    required this.dayStartsAt,
-    required this.stationId,
-    required this.summary,
-    required this.orders,
-    required this.stations,
-    required this.products,
-    required this.hours,
-    required this.expo,
-  });
+  const Data241({required this.voucher, required this.entries});
 
   factory Data241.fromJson(Map<String, Object?> json) =>
       _$Data241FromJson(json);
 
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  final String from;
-  final String to;
-  final String timezone;
-  @JsonKey(name: 'day_starts_at')
-  final String dayStartsAt;
-  @JsonKey(name: 'station_id')
-  final int? stationId;
-  final Summary7 summary;
-  final Orders orders;
-  final List<Stations8> stations;
-  final List<Products8> products;
-  final List<Hours2> hours;
-  final Expo? expo;
+  final Voucher voucher;
+  final List<Entries> entries;
 
   Map<String, Object?> toJson() => _$Data241ToJson(this);
 }

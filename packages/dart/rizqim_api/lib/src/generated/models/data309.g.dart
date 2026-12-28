@@ -7,23 +7,17 @@ part of 'data309.dart';
 // **************************************************************************
 
 Data309 _$Data309FromJson(Map<String, dynamic> json) => Data309(
-  persons: (json['persons'] as num).toInt(),
-  personsPerKg: json['persons_per_kg'] as String,
-  oshKg: json['osh_kg'] as String,
-  ingredients: (json['ingredients'] as List<dynamic>)
-      .map((e) => Ingredients7.fromJson(e as Map<String, dynamic>))
+  branchId: (json['branch_id'] as num).toInt(),
+  seesMoney: json['sees_money'] as bool,
+  movements: (json['movements'] as List<dynamic>)
+      .map((e) => Movements.fromJson(e as Map<String, dynamic>))
       .toList(),
-  kazans: (json['kazans'] as List<dynamic>)
-      .map((e) => Kazans.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  kazanCapacityKg: json['kazan_capacity_kg'] as String,
+  nextCursor: json['next_cursor'] as String?,
 );
 
 Map<String, dynamic> _$Data309ToJson(Data309 instance) => <String, dynamic>{
-  'persons': instance.persons,
-  'persons_per_kg': instance.personsPerKg,
-  'osh_kg': instance.oshKg,
-  'ingredients': instance.ingredients,
-  'kazans': instance.kazans,
-  'kazan_capacity_kg': instance.kazanCapacityKg,
+  'branch_id': instance.branchId,
+  'sees_money': instance.seesMoney,
+  'movements': instance.movements,
+  'next_cursor': instance.nextCursor,
 };

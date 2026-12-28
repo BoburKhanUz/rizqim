@@ -6,9 +6,24 @@ part of 'data330.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data330 _$Data330FromJson(Map<String, dynamic> json) =>
-    Data330(event: Event13.fromJson(json['event'] as Map<String, dynamic>));
+Data330 _$Data330FromJson(Map<String, dynamic> json) => Data330(
+  persons: (json['persons'] as num).toInt(),
+  personsPerKg: json['persons_per_kg'] as String,
+  oshKg: json['osh_kg'] as String,
+  ingredients: (json['ingredients'] as List<dynamic>)
+      .map((e) => Ingredients7.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  kazans: (json['kazans'] as List<dynamic>)
+      .map((e) => Kazans.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  kazanCapacityKg: json['kazan_capacity_kg'] as String,
+);
 
 Map<String, dynamic> _$Data330ToJson(Data330 instance) => <String, dynamic>{
-  'event': instance.event,
+  'persons': instance.persons,
+  'persons_per_kg': instance.personsPerKg,
+  'osh_kg': instance.oshKg,
+  'ingredients': instance.ingredients,
+  'kazans': instance.kazans,
+  'kazan_capacity_kg': instance.kazanCapacityKg,
 };

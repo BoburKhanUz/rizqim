@@ -84,6 +84,21 @@ enum OrderStatus: string
      */
     public static function withCourier(): array
     {
-        return [self::COURIER_ASSIGNED, self::ON_THE_WAY, self::DELIVERY];
+        return [self::COURIER_ASSIGNED, ...self::onTheWay()];
+    }
+
+    public function isOnTheWay(): bool
+    {
+        return in_array($this, self::onTheWay(), true);
+    }
+
+    /**
+     * Statuses in which the food has left with the courier (`delivery` is the older word for `on_the_way`).
+     *
+     * @return list<self>
+     */
+    public static function onTheWay(): array
+    {
+        return [self::ON_THE_WAY, self::DELIVERY];
     }
 }

@@ -2,6 +2,9 @@
 
 namespace App\Services\Notifications;
 
+use App\Domain\Courier\Enums\DeliveryState;
+use App\Domain\Courier\Models\Delivery;
+use App\Domain\Courier\Notify\CourierCards;
 use App\Domain\Delivery\Geometry;
 use App\Enums\NotificationType;
 use App\Enums\OrderType;
@@ -76,7 +79,7 @@ class OrderAlertService
                           . "🔢 *Buyurtma ID:* #{$order->short_code}\n"
                           . "📍 *Manzil:* {$displayAddress}\n"
                           . "Yetkazib berishni boshlashingiz mumkin.";
-                    $this->send($order->courier, NotificationType::COURIER_TASKS, $text, $order->id, 'telegram_courier_ready', $keyboard, $this->pushMessages->forCourier($order, assigned: false));
+                    $this->send($order->courier, NotificationType::COURIER_TASKS, $text, $order->id, 'telegram_courier_ready', $keyboard, $this->pushMessages->forCourier($order, assigned: false), CourierCards::remembered($order, $order->courier));
                 } else {
                     // Otherwise notify all couriers in this branch
                     $couriers = $this->router->onlyReachable(User::where('store_id', $order->store_id)
@@ -130,13 +133,17 @@ class OrderAlertService
             if ($courier !== null && $this->router->reachable($courier)) {
                 list($displayAddress, $keyboard) = $this->addressAndKeyboard($order->delivery_address, $order->shipping_address);
 
-                $text = "🚚 *Yangi buyurtma biriktirildi!*\n\n"
+                // Phase 7 (K1): in a store with the courier app the push is the CourierNotifier's (offer or assigned)
+                $card = CourierCards::remembered($order, $courier);
+                $offered = $card !== null && Delivery::query()->where('order_id', $order->id)->where('courier_id', $courier->id)->where('state', DeliveryState::OFFERED->value)->exists();
+
+                $text = ($offered ? "🚚 *Yangi buyurtma taklif qilindi!*\n\n" : "🚚 *Yangi buyurtma biriktirildi!*\n\n")
                       . "🔢 *Buyurtma ID:* #{$order->short_code}\n"
                       . "📍 *Manzil:* {$displayAddress}\n"
                       . "💰 *Jami summa:* " . number_format((float) $order->total_price, 0, '.', ' ') . " UZS\n\n"
                       . "Ilovadan buyurtmani qabul qiling va yo'lga chiqing! 🚀";
 
-                $this->send($courier, NotificationType::COURIER_TASKS, $text, $order->id, 'telegram_courier_assigned', $keyboard, $this->pushMessages->forCourier($order, assigned: true));
+                $this->send($courier, NotificationType::COURIER_TASKS, $text, $order->id, 'telegram_courier_assigned', $keyboard, $card === null ? $this->pushMessages->forCourier($order, assigned: true) : null, $card);
             }
         } catch (\Exception $e) {
             Log::error("Failed to send telegram notification to courier {$order->courier_id}: " . $e->getMessage());
@@ -145,8 +152,10 @@ class OrderAlertService
 
     /**
      * Telegram (as always) and, when given, the app push, each over the channels the recipient keeps on for $type.
+     *
+     * @param array{store_id: int, order_id: int, user_id: int}|null $card CourierCards::remembered()
      */
-    protected function send(User $recipient, NotificationType $type, string $text, int $orderId, string $logType, array $replyMarkup = [], ?PushContent $push = null): void
+    protected function send(User $recipient, NotificationType $type, string $text, int $orderId, string $logType, array $replyMarkup = [], ?PushContent $push = null, ?array $card = null): void
     {
         $this->router->send($recipient, new NotificationMessage(
             $type,
@@ -154,7 +163,7 @@ class OrderAlertService
                 'user_id' => $recipient->id,
                 'order_id' => $orderId,
                 'type' => $logType,
-            ]),
+            ], $card),
             push: $push,
         ));
     }

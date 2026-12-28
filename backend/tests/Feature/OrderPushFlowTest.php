@@ -276,6 +276,15 @@ class OrderPushFlowTest extends TestCase
         $this->assertNotNull($branchApp->fresh()->push_token);
     }
 
+    public function test_of_two_branches_at_the_same_distance_the_older_one_gets_the_delivery(): void
+    {
+        $this->makeBranch($this->store, 'Same place');
+        // An update moves the row to the end of the table: without an order the newer branch is read first
+        $this->branch->update(['name' => 'Renamed']);
+
+        $this->assertSame($this->branch->id, $this->checkout($this->customer, type: 'delivery')->branch_id);
+    }
+
     public function test_a_store_without_managers_pushes_to_the_owner(): void
     {
         $this->fakeFirebase();

@@ -1,0 +1,23 @@
+{
+  "name": "dispatch.issue_resolve.404.not_found",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/dispatch/issues/0198c0de-3333-7000-8000-000000000001/resolve",
+    "query": null,
+    "headers": {
+      "Idempotency-Key": "0198c0de-0000-7000-8000-00000000a001"
+    },
+    "body": {
+      "decision": "mark_delivered",
+      "note": "Kuryer bilan gaplashildi"
+    }
+  },
+  "status": 404,
+  "response": {
+    "success": false,
+    "message": "Muammo topilmadi.",
+    "data": {
+      "reason": "not_found"
+    }
+  }
+}

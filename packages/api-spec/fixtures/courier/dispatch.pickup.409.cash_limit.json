@@ -1,0 +1,26 @@
+{
+  "name": "dispatch.pickup.409.cash_limit",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/dispatch/deliveries/0198c0de-1111-7000-8000-000000000001/pickup",
+    "query": null,
+    "headers": {
+      "Idempotency-Key": "0198c0de-0000-7000-8000-00000000a001"
+    },
+    "body": {
+      "override_limit": false,
+      "version": 2
+    }
+  },
+  "status": 409,
+  "response": {
+    "success": false,
+    "message": "Kuryer avval kassaga pul to'lashi kerak.",
+    "data": {
+      "reason": "cash_limit",
+      "due": "85000.00",
+      "assign_first": false
+    }
+  },
+  "note": "K2. assign_first is true only on an order route that would pick the courier itself."
+}

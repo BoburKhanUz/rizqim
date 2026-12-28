@@ -20,7 +20,7 @@ _$V1OwnerPosBanquetsPackagesPackageRequestBodyFromJson(
   isActive: json['is_active'] as bool?,
   sortOrder: (json['sort_order'] as num?)?.toInt(),
   items: (json['items'] as List<dynamic>?)
-      ?.map((e) => Items9.fromJson(e as Map<String, dynamic>))
+      ?.map((e) => Items13.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 

@@ -48,6 +48,11 @@ describe('the session bridge over the native plugin', () => {
     await bridge.store.remove('person');
   });
 
+  it('hands on that a sign-out did not hold', async () => {
+    const bridge = createSessionBridge(fakePlugin({ signOut: async () => ({ told: true, held: false }) }));
+    await expect(bridge.signOut()).resolves.toEqual({ told: true, held: false });
+  });
+
   it('takes a plugin that failed for "no answer", never for a sign-out', async () => {
     const broken = () => Promise.reject(new Error('session'));
     const bridge = createSessionBridge(fakePlugin({ verify: broken, refresh: broken, signOut: broken }));

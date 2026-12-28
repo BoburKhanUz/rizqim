@@ -4,18 +4,18 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'packages.dart';
+import 'sets.dart';
 
 part 'data187.g.dart';
 
 @JsonSerializable()
 class Data187 {
-  const Data187({required this.packages});
+  const Data187({required this.sets});
 
   factory Data187.fromJson(Map<String, Object?> json) =>
       _$Data187FromJson(json);
 
-  final List<Packages> packages;
+  final List<Sets> sets;
 
   Map<String, Object?> toJson() => _$Data187ToJson(this);
 }

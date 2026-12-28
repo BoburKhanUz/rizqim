@@ -4,33 +4,17 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'shift4.dart';
+
 part 'data34.g.dart';
 
 @JsonSerializable()
 class Data34 {
-  const Data34({
-    required this.role,
-    required this.storeId,
-    required this.branchId,
-    required this.branchScoped,
-    required this.permissions,
-    required this.deviceUuid,
-    required this.timezone,
-  });
+  const Data34({required this.shift});
 
   factory Data34.fromJson(Map<String, Object?> json) => _$Data34FromJson(json);
 
-  final String role;
-  @JsonKey(name: 'store_id')
-  final int? storeId;
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
-  @JsonKey(name: 'branch_scoped')
-  final bool branchScoped;
-  final List<String> permissions;
-  @JsonKey(name: 'device_uuid')
-  final String? deviceUuid;
-  final String? timezone;
+  final Shift4 shift;
 
   Map<String, Object?> toJson() => _$Data34ToJson(this);
 }

@@ -7,29 +7,23 @@ part of 'data172.dart';
 // **************************************************************************
 
 Data172 _$Data172FromJson(Map<String, dynamic> json) => Data172(
-  uuid: json['uuid'] as String,
-  provider: json['provider'] as String,
-  providerTransactionId: json['provider_transaction_id'] as String?,
-  status: json['status'] as String,
-  amount: json['amount'] as String,
-  paidAt: json['paid_at'] as String?,
-  cancelledAt: json['cancelled_at'] as String?,
-  createdAt: json['created_at'] as String,
-  order: Order3.fromJson(json['order'] as Map<String, dynamic>),
-  fiscal: json['fiscal'] == null
-      ? null
-      : Fiscal3.fromJson(json['fiscal'] as Map<String, dynamic>),
+  branchId: (json['branch_id'] as num).toInt(),
+  enabled: json['enabled'] as bool,
+  expoScope: json['expo_scope'] as String,
+  limits: Limits.fromJson(json['limits'] as Map<String, dynamic>),
+  stations: (json['stations'] as List<dynamic>)
+      .map((e) => Stations.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  products: (json['products'] as List<dynamic>)
+      .map((e) => Products5.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data172ToJson(Data172 instance) => <String, dynamic>{
-  'uuid': instance.uuid,
-  'provider': instance.provider,
-  'provider_transaction_id': instance.providerTransactionId,
-  'status': instance.status,
-  'amount': instance.amount,
-  'paid_at': instance.paidAt,
-  'cancelled_at': instance.cancelledAt,
-  'created_at': instance.createdAt,
-  'order': instance.order,
-  'fiscal': instance.fiscal,
+  'branch_id': instance.branchId,
+  'enabled': instance.enabled,
+  'expo_scope': instance.expoScope,
+  'limits': instance.limits,
+  'stations': instance.stations,
+  'products': instance.products,
 };

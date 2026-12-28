@@ -25,7 +25,7 @@ class CheckProductionConfigCommand extends Command
      *
      * @var string
      */
-    protected $description = 'Fail (exit 1) on production-unsafe settings (APP_ENV production or staging): APP_DEBUG, APP_KEY, TELEGRAM_ALLOW_MOCK_AUTH, TELEGRAM_WEBHOOK_SECRET, TELEGRAM_WEBAPP_URL, Reverb keys, default super admin password; warns on a payment provider in test mode or switched off (production) and on an active Click/Payme platform account missing merchant_id / service_id / secret_key';
+    protected $description = 'Fail (exit 1) on production-unsafe settings (APP_ENV production or staging): APP_DEBUG, APP_KEY, TELEGRAM_ALLOW_MOCK_AUTH, TELEGRAM_WEBHOOK_SECRET, TELEGRAM_WEBAPP_URL, Reverb keys, default super admin password, COURIER_CODE_KEY lost while deliveries wait for a code; warns on a payment provider in test mode or switched off (production) and on an active Click/Payme platform account missing merchant_id / service_id / secret_key';
 
     private const DEFAULT_SEED_PASSWORD = '12345678';
 
@@ -95,7 +95,7 @@ class CheckProductionConfigCommand extends Command
             $this->warn("OGOHLANTIRISH: HEALTHCHECKS_PING_URL bo'sh: server yoki scheduler to'xtasa hech kim xabar bermaydi. healthchecks.io da bepul tekshiruv ochib, manzilini ildizdagi .env ga yozing (docs/OPERATIONS.md, 21-bo'lim).");
         }
 
-        $problems = array_merge($problems, $this->reverbProblems(), $this->databaseRoleProblems(), $this->tenantRlsProblems(), $this->ofdMarketplaceProblems(), $this->accountProblems(), $this->accountDeletionProblems());
+        $problems = array_merge($problems, $this->reverbProblems(), $this->databaseRoleProblems(), $this->tenantRlsProblems(), $this->ofdMarketplaceProblems(), $this->courierCodeProblems(), $this->accountProblems(), $this->accountDeletionProblems());
         $this->warnPaymentProviders();
         $this->warnPaymentCredentials();
 
@@ -383,6 +383,47 @@ class CheckProductionConfigCommand extends Command
         return \App\Domain\Account\Deletion\Http\EnsureAccountDeletionEnabled::enabled() || $markers->keyConfigured()
             ? $markers->productionProblems()
             : [];
+    }
+
+    /**
+     * Phase 7 (docs/PHASE7_PLAN.md Z4): the customer's delivery code is made with COURIER_CODE_KEY. A delivery is in code
+     * mode only if the key was there when it was made: with one still open and no key, the key was lost, and none of
+     * these deliveries can be confirmed (every try of the courier fails). Refused, in a store with the courier app on. A
+     * store that only chose the code is a warning: its new deliveries ask for none until the key is set, and a store's
+     * own setting must not keep the platform from starting. Before the migrations of wave K1 there is nothing to ask.
+     *
+     * @return list<string>
+     */
+    private function courierCodeProblems(): array
+    {
+        if (filled(config('courier.confirmation.code_key'))) {
+            return [];
+        }
+
+        try {
+            if (!Schema::hasTable('deliveries') || !Schema::hasTable('courier_settings') || !Schema::hasTable('features')) {
+                return [];
+            }
+            $on = fn (int|string $storeId) => \App\Features\Features::enabledFor(\App\Features\Features::COURIER_APP, (int) $storeId);
+            $code = \App\Domain\Courier\Enums\ConfirmationMode::CODE->value;
+            $stuck = DB::table('deliveries')->where('confirm_mode', $code)->whereNull('ended_at')
+                ->groupBy('store_id')->orderBy('store_id')->selectRaw('store_id, count(*) AS open')->pluck('open', 'store_id')
+                ->filter(fn ($open, $storeId) => $on($storeId));
+            $chosen = DB::table('courier_settings')->where('confirmation', $code)->orderBy('store_id')->pluck('store_id')->filter($on);
+        } catch (\Throwable $e) {
+            $this->warn("OGOHLANTIRISH: COURIER_CODE_KEY kerakligini tekshirib bo'lmadi: " . mb_substr($e->getMessage(), 0, 200));
+
+            return [];
+        }
+
+        if ($stuck->isNotEmpty()) {
+            return ["COURIER_CODE_KEY o'rnatilmagan, lekin {$stuck->sum()} ta ochiq yetkazish mijoz kodini kutmoqda (do'kon ID: {$stuck->keys()->implode(', ')}) — kuryerlar ularni topshira olmaydi. Avvalgi kalitni backend/.env ga qaytaring"];
+        }
+        if ($chosen->isNotEmpty()) {
+            $this->warn("OGOHLANTIRISH: COURIER_CODE_KEY o'rnatilmagan: mijoz kodini tanlagan do'konlarda (ID: {$chosen->implode(', ')}) yetkazish kodsiz tasdiqlanadi. Kalit yarating (openssl rand -hex 32) va backend/.env ga yozing.");
+        }
+
+        return [];
     }
 
     /**

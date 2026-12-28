@@ -6,16 +6,9 @@ part of 'data202.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data202 _$Data202FromJson(Map<String, dynamic> json) => Data202(
-  settings: Settings.fromJson(json['settings'] as Map<String, dynamic>),
-  merchants: (json['merchants'] as List<dynamic>)
-      .map((e) => Merchants.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  options: Options4.fromJson(json['options'] as Map<String, dynamic>),
-);
+Data202 _$Data202FromJson(Map<String, dynamic> json) =>
+    Data202(deleted: json['deleted'] as bool);
 
 Map<String, dynamic> _$Data202ToJson(Data202 instance) => <String, dynamic>{
-  'settings': instance.settings,
-  'merchants': instance.merchants,
-  'options': instance.options,
+  'deleted': instance.deleted,
 };

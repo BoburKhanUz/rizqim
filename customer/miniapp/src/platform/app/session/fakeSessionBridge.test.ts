@@ -131,6 +131,60 @@ describe('the stand-in for the session plugin', () => {
     expect(bodies()[2].body).toEqual({ refresh_token: 'kept-2' });
   });
 
+  const other = { ...pair(2), data: { ...pair(2).data, user: { ...known.data.user, id: 2000 } } };
+
+  it('a sign-out during a sign-in ends the one who was there, not the one who comes', async () => {
+    let answer: (response: Response) => void = () => {};
+    const { bridge, bodies } = setUp(json(200, pair(1)), new Promise<Response>((resolve) => (answer = resolve)), json(200, {}));
+    await bridge.verify({ phone: 'p', code: 'c' });
+    const step = bridge.verify({ phone: 'q', code: 'c' });
+    const leaving = bridge.signOut();
+    expect(await bridge.current()).toBeNull();
+    answer(json(200, other));
+    expect(await step).toMatchObject({ status: 200, data: { token: 'access-2' } });
+    expect(await leaving).toEqual({ told: true });
+    expect(bodies()[2].body).toEqual({ refresh_token: 'kept-1' });
+    expect((await bridge.current())?.accessToken).toBe('access-2');
+  });
+
+  it('a sign-out behind a renewal does not end whoever signs in meanwhile either', async () => {
+    let answer: (response: Response) => void = () => {};
+    const { bridge, bodies } = setUp(json(200, pair(1)), new Promise<Response>((resolve) => (answer = resolve)), json(200, other), json(200, {}));
+    await bridge.verify({ phone: 'p', code: 'c' });
+    const renewing = bridge.refresh();
+    const leaving = bridge.signOut();
+    await bridge.verify({ phone: 'q', code: 'c' });
+    await bridge.store.set('a', '2');
+    answer(json(200, pair(3)));
+    expect(await renewing).toEqual({ state: 'ended', reason: null });
+    expect(await leaving).toEqual({ told: true });
+    expect(bodies()[3].body).toEqual({ refresh_token: 'kept-3' });
+    expect((await bridge.current())?.accessToken).toBe('access-2');
+    expect(await bridge.store.get('a')).toBe('2');
+  });
+
+  it('a renewal refused after somebody else has signed in is not theirs', async () => {
+    let answer: (response: Response) => void = () => {};
+    const { bridge } = setUp(json(200, pair(1)), new Promise<Response>((resolve) => (answer = resolve)), json(200, other));
+    await bridge.verify({ phone: 'p', code: 'c' });
+    const renewing = bridge.refresh();
+    await bridge.verify({ phone: 'q', code: 'c' });
+    answer(json(401, { message: '', data: { reason: 'account_erased' } }));
+    expect(await renewing).toEqual({ state: 'ended', reason: null });
+    expect((await bridge.current())?.accessToken).toBe('access-2');
+  });
+
+  it('a sign-out with nobody signed in leaves the sign-in that is on its way alone', async () => {
+    let answer: (response: Response) => void = () => {};
+    const { bridge, bodies } = setUp(new Promise<Response>((resolve) => (answer = resolve)));
+    const step = bridge.verify({ phone: 'p', code: 'c' });
+    expect(await bridge.signOut()).toEqual({ told: true });
+    answer(json(200, pair(1)));
+    expect((await step).status).toBe(200);
+    expect((await bridge.current())?.accessToken).toBe('access-1');
+    expect(bodies()).toHaveLength(1);
+  });
+
   it('says how long to wait', async () => {
     const { bridge } = setUp(json(429, { message: 'Too Many Attempts.' }, { 'Retry-After': '30' }));
     expect(await bridge.verify({ phone: 'p', code: 'c' })).toEqual({ status: 429, data: null, message: 'Too Many Attempts.', retryAfter: 30 });

@@ -7,19 +7,11 @@ part of 'data315.dart';
 // **************************************************************************
 
 Data315 _$Data315FromJson(Map<String, dynamic> json) => Data315(
-  contractNo: json['contract_no'] as String?,
-  text: json['text'] as String,
-  lines: (json['lines'] as List<dynamic>).map((e) => e as String).toList(),
-  fields: Map<String, String>.from(json['fields'] as Map),
-  warnings: (json['warnings'] as List<dynamic>)
-      .map((e) => Warnings13.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  already: json['already'] as bool,
+  receipt: Receipt2.fromJson(json['receipt'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data315ToJson(Data315 instance) => <String, dynamic>{
-  'contract_no': instance.contractNo,
-  'text': instance.text,
-  'lines': instance.lines,
-  'fields': instance.fields,
-  'warnings': instance.warnings,
+  'already': instance.already,
+  'receipt': instance.receipt,
 };

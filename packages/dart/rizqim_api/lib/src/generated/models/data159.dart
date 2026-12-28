@@ -4,51 +4,33 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'links3.dart';
-import 'counts.dart';
+import 'tax_regime.dart';
+import 'fiscal_settings2.dart';
+import 'tax_regimes2.dart';
 
 part 'data159.g.dart';
 
 @JsonSerializable()
 class Data159 {
   const Data159({
-    required this.id,
-    required this.code,
-    required this.name,
-    required this.channel,
-    required this.channelLabel,
-    required this.startsAt,
-    required this.endsAt,
-    required this.isActive,
-    required this.status,
-    required this.statusLabel,
-    required this.links,
-    required this.counts,
-    required this.createdAt,
+    required this.tin,
+    required this.taxRegime,
+    required this.fiscalSettings,
+    required this.drivers,
+    required this.taxRegimes,
   });
 
   factory Data159.fromJson(Map<String, Object?> json) =>
       _$Data159FromJson(json);
 
-  final int id;
-  final String code;
-  final String name;
-  final dynamic channel;
-  @JsonKey(name: 'channel_label')
-  final String channelLabel;
-  @JsonKey(name: 'starts_at')
-  final String? startsAt;
-  @JsonKey(name: 'ends_at')
-  final String? endsAt;
-  @JsonKey(name: 'is_active')
-  final bool isActive;
-  final String status;
-  @JsonKey(name: 'status_label')
-  final String statusLabel;
-  final Links3 links;
-  final Counts counts;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
+  final String? tin;
+  @JsonKey(name: 'tax_regime')
+  final TaxRegime? taxRegime;
+  @JsonKey(name: 'fiscal_settings')
+  final FiscalSettings2 fiscalSettings;
+  final List<String> drivers;
+  @JsonKey(name: 'tax_regimes')
+  final List<TaxRegimes2> taxRegimes;
 
   Map<String, Object?> toJson() => _$Data159ToJson(this);
 }

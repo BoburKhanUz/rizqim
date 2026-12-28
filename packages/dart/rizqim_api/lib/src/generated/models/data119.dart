@@ -4,83 +4,39 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'user_role.dart';
-import 'courier_type.dart';
-import 'branch7.dart';
+import 'recipe2.dart';
+import 'inherited2.dart';
+import 'versions2.dart';
 
 part 'data119.g.dart';
 
 @JsonSerializable()
 class Data119 {
   const Data119({
-    required this.id,
-    required this.uuid,
-    required this.storeId,
+    required this.target,
+    required this.targetId,
     required this.name,
-    required this.email,
-    required this.telegramId,
-    required this.telegramUsername,
-    required this.telegramPhotoUrl,
-    required this.phone,
-    required this.role,
-    required this.emailVerifiedAt,
-    required this.createdAt,
-    required this.updatedAt,
-    required this.deletedAt,
-    required this.address,
-    required this.phoneVerifiedAt,
-    required this.branchId,
-    required this.referredBy,
-    required this.balance,
-    required this.pinSetAt,
-    required this.staffCode,
-    required this.courierType,
-    required this.branch,
-    required this.telegramInviteToken,
+    required this.yieldUnit,
+    required this.yieldInBatchUnits,
+    required this.recipe,
+    required this.inherited,
+    required this.versions,
   });
 
   factory Data119.fromJson(Map<String, Object?> json) =>
       _$Data119FromJson(json);
 
-  final int id;
-  final String uuid;
-  @JsonKey(name: 'store_id')
-  final int? storeId;
+  final String target;
+  @JsonKey(name: 'target_id')
+  final int targetId;
   final String name;
-  final String? email;
-  @JsonKey(name: 'telegram_id')
-  final String? telegramId;
-  @JsonKey(name: 'telegram_username')
-  final String? telegramUsername;
-  @JsonKey(name: 'telegram_photo_url')
-  final String? telegramPhotoUrl;
-  final String? phone;
-  final UserRole role;
-  @JsonKey(name: 'email_verified_at')
-  final String? emailVerifiedAt;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
-  @JsonKey(name: 'updated_at')
-  final String? updatedAt;
-  @JsonKey(name: 'deleted_at')
-  final String? deletedAt;
-  final String? address;
-  @JsonKey(name: 'phone_verified_at')
-  final String? phoneVerifiedAt;
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
-  @JsonKey(name: 'referred_by')
-  final int? referredBy;
-  final String balance;
-  @JsonKey(name: 'pin_set_at')
-  final String? pinSetAt;
-  @JsonKey(name: 'staff_code')
-  final String? staffCode;
-  @JsonKey(name: 'courier_type')
-  final CourierType courierType;
-  final Branch7? branch;
-  @JsonKey(name: 'telegram_invite_token')
-  final String? telegramInviteToken;
+  @JsonKey(name: 'yield_unit')
+  final String yieldUnit;
+  @JsonKey(name: 'yield_in_batch_units')
+  final bool yieldInBatchUnits;
+  final Recipe2? recipe;
+  final Inherited2? inherited;
+  final List<Versions2> versions;
 
   Map<String, Object?> toJson() => _$Data119ToJson(this);
 }

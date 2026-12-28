@@ -2,6 +2,7 @@
 
 namespace App\Services\Auth;
 
+use App\Domain\Courier\Models\Delivery;
 use App\Enums\UserRole;
 use App\Models\Store;
 use App\Models\User;
@@ -19,7 +20,9 @@ use Illuminate\Support\Collection;
  *   became of the store: an invite never takes an owner out of their store.
  * - a STALE seat does not refuse: the store is deleted or switched off (nobody is left to take the person out), or
  *   the person is blocked on that seat (they cannot use it). Without this such a person could never accept an
- *   invite again. A stale seat is released when the invite is applied (release()).
+ *   invite again. A stale seat is released when the invite is applied (release()). Not yet stale: the seat of a blocked
+ *   courier who has a delivery that is not over in a store that still works (Phase 7: the owner's delete refuses it too,
+ *   Delivery::unfinishedWith). The store gives the order to somebody else or ends it first.
  *
  * A seat in the invite's own store is not looked at here (the invite gives that account its role).
  */
@@ -88,19 +91,19 @@ final class InviteSeats
         if ($seat->role === UserRole::OWNER) {
             return null;
         }
-        if ($seat->blocked_at !== null) {
-            return self::BLOCKED;
-        }
-
         // Round 2 review: gone for good only. A soft-deleted store is not found (the model's scope); a suspended or
         // rejected one is closed by the team. A store waiting to be activated (pending, under review: `is_active`
         // false) or switched off for a while still has its staff: that seat is live, an invite elsewhere is refused
         $status = Store::query()->whereKey($seat->store_id)->value('status');
         $status = $status instanceof \BackedEnum ? $status->value : $status;
 
-        return $status === null || in_array($status, [\App\Enums\StoreStatus::SUSPENDED->value, \App\Enums\StoreStatus::REJECTED->value], true)
-            ? self::STORE_INACTIVE
-            : null;
+        $gone = $status === null || in_array($status, [\App\Enums\StoreStatus::SUSPENDED->value, \App\Enums\StoreStatus::REJECTED->value], true);
+        if ($seat->blocked_at !== null) {
+            // Nobody is left in a store that is gone to sort a delivery out: it holds nobody back
+            return $gone || !Delivery::unfinishedWith($seat) ? self::BLOCKED : null;
+        }
+
+        return $gone ? self::STORE_INACTIVE : null;
     }
 
     /**

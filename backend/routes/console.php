@@ -296,3 +296,40 @@ Schedule::command('customer-app:prune')->dailyAt('04:50')->withoutOverlapping(30
 Schedule::job(new \App\Domain\Account\Deletion\ErasePendingAccounts, (string) config('orders.reports.queue', 'reports'))
     ->dailyAt('04:10')->timezone(config('billing.timezone', 'Asia/Tashkent'))->name('account-deletion-daily');
 // --- end Phase 9 ---
+
+// --- Phase 7, K1-S2 (docs/PHASE7_PLAN.md 5.1, 5.2, section 6): the courier app's own clock. Nothing here is on the way of
+// an order, a payment or a refund, and a store without the `courier_app` flag has no row any of it reads ---
+// An offer nobody answered goes to the next courier or back to the store; the second push at half of its time
+Artisan::command('courier:offers-expire', function () {
+    $done = app(\App\Domain\Courier\Dispatch\DeliveryOffers::class)->run();
+    $this->info("{$done['expired']} offer(s) ran out, {$done['reminded']} courier(s) reminded");
+
+    return 0;
+})->purpose('Pass on the delivery offers nobody answered (every minute)');
+Schedule::command('courier:offers-expire')->everyMinute()->withoutOverlapping(5);
+// A courier's Telegram card that still shows a customer although the order is over (Telegram refused the edit)
+Artisan::command('courier:cards-sweep', function () {
+    $this->info(app(\App\Domain\Courier\Notify\CourierCards::class)->sweep() . ' card(s) to rewrite');
+
+    return 0;
+})->purpose('Rewrite the Telegram courier cards of finished orders that could not be edited at once (hourly)');
+Schedule::command('courier:cards-sweep')->hourlyAt(23)->withoutOverlapping(30);
+// A shift left open for 16 hours, or waiting for food that is no longer out, or on a phone with no session left
+Artisan::command('courier:shifts-sweep', function () {
+    $this->info(app(\App\Domain\Courier\Staff\ShiftSweep::class)->run() . ' shift(s) ended');
+
+    return 0;
+})->purpose('End the courier shifts nobody ended (every 5 minutes)');
+Schedule::command('courier:shifts-sweep')->everyFiveMinutes()->withoutOverlapping(10);
+// The courier who has not left 15 minutes after the assignment (CheckUnacceptedAssignmentsJob) is on the schedule of
+// bootstrap/app.php, once for every store
+// Journals and door coordinates after their time (config courier.retention)
+Artisan::command('courier:prune', function () {
+    foreach (app(\App\Domain\Courier\Prune\CourierPrune::class)->run() as $what => $rows) {
+        $this->line("{$what}: {$rows}");
+    }
+
+    return 0;
+})->purpose('Remove the courier app\'s old journals and coordinates (daily)');
+Schedule::command('courier:prune')->dailyAt('03:47')->timezone('Asia/Tashkent')->withoutOverlapping(60);
+// --- end Phase 7, K1-S2 ---

@@ -1,0 +1,324 @@
+import 'dart:async';
+
+import 'package:courier_data/courier_data.dart';
+import 'package:flutter/material.dart';
+import 'package:rizqim_core/rizqim_core.dart';
+import 'package:rizqim_ui/rizqim_ui.dart';
+
+import '../../l10n/l10n.dart';
+import '../../platform/courier_platform.dart';
+import '../../platform/offer_readiness.dart';
+import '../../services.dart';
+import '../../shell/error_text.dart';
+import '../../shell/navigation.dart';
+import '../../shell/notice.dart';
+import '../../shell/takeover.dart';
+import '../onboarding/offer_signal_card.dart';
+import '../onboarding/routes.dart';
+import '../orders/delivery_words.dart';
+import '../orders/routes.dart';
+import '../orders/work_widgets.dart';
+
+/// Coming to work and going home. A section of the shell (no `Scaffold`). Both are the server's to answer: without a
+/// connection nothing is pretended. Before the start the phone is asked whether an offer could be heard on it.
+class ShiftPage extends StatefulWidget {
+  const ShiftPage({super.key});
+
+  @override
+  State<ShiftPage> createState() => _ShiftPageState();
+}
+
+class _ShiftPageState extends State<ShiftPage> {
+  late final AppLifecycleListener _lifecycle;
+  CourierPlatform? _platform;
+  OfferReadiness? _readiness;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    // Back from the system's settings
+    _lifecycle = AppLifecycleListener(onResume: () => unawaited(_check()));
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_platform != null) return;
+    _platform = PlatformScope.of(context);
+    unawaited(_check());
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  Future<OfferReadiness> _check() async {
+    final OfferReadiness now = await _platform!.offers.check();
+    if (mounted) setState(() => _readiness = now);
+    return now;
+  }
+
+  ShiftStartVerdict _verdict(CourierStore store, OfferReadiness readiness) =>
+      shiftStartVerdict(
+        offerMode: store.settings?.offerMode.code ?? '',
+        readiness: readiness,
+      );
+
+  Future<void> _start(CourierStore store) async {
+    if (_busy) return;
+    final AppL10n tr = context.tr;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    String? error;
+    var takeOver = false;
+    // As the phone is now, not as it was when the page opened
+    final OfferReadiness readiness = await _check();
+    if (_verdict(store, readiness) != ShiftStartVerdict.refuse) {
+      try {
+        await store.startShift(
+          notificationsEnabled: readiness.notificationsEnabled,
+        );
+      } on CourierApiException catch (e) {
+        takeOver = e.canTakeOver;
+        if (!takeOver) error = errorText(tr, e);
+        if (e.reason == RefusalReason.notificationsRequired && mounted) {
+          unawaited(Navigator.of(context).pushNamed<Object?>(onboardingRoute));
+        }
+      } on StateError {
+        return; // the session ended
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _error = error;
+    });
+    if (takeOver) await takeOverShift(context);
+  }
+
+  Future<void> _end(CourierStore store) async {
+    if (_busy) return;
+    final AppL10n tr = context.tr;
+    final List<Delivery> inHand = store.signOutCheck.onTheWay;
+    if (inHand.isNotEmpty) {
+      return _blocked(<String>[for (final Delivery d in inHand) d.orderCode]);
+    }
+    final bool sure = await askSure(
+      context,
+      title: tr.t('shift.end.ask'),
+      text: <String>[
+        ?_cashWarning(tr, store),
+        tr.t('shift.end.text'),
+      ].join('\n\n'),
+      yes: tr.t('shift.end.yes'),
+      yesKey: const Key('shift-end-sure'),
+    );
+    if (!sure || !mounted || _busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    String? error;
+    List<String>? still;
+    try {
+      await store.endShift();
+    } on CourierApiException catch (e) {
+      switch (e.reason) {
+        case RefusalReason.activeDeliveries:
+          still = <String>[
+            for (final DeliveryRef d in e.deliveries) d.orderCode,
+          ];
+        case RefusalReason.cashInHand when e.balance != null:
+          error = tr.t('shift.cash.block', <String, Object?>{
+            'sum': moneyText(tr, e.balance!),
+          });
+        default:
+          error = errorText(tr, e);
+      }
+    } on StateError {
+      return; // the session ended
+    }
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _error = error;
+    });
+    if (still != null) await _blocked(still);
+  }
+
+  /// The store's money that is still with the courier (`me.cash`, K2). The place for K2-A5's own screen: until then
+  /// the sum and what the store wants are said in the question.
+  String? _cashWarning(AppL10n tr, CourierStore store) {
+    final CashSummary? cash = store.me?.cash;
+    if (cash == null || Money.parse(cash.balance) <= Money.zero) return null;
+    return tr.t(
+      store.settings?.endShiftWithCash == EndShiftWithCash.block
+          ? 'shift.cash.block'
+          : 'shift.cash.warn',
+      <String, Object?>{'sum': moneyText(tr, cash.balance)},
+    );
+  }
+
+  Future<void> _blocked(List<String> orders) async {
+    final AppL10n tr = context.tr;
+    await showDialog<void>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        scrollable: true,
+        title: Text(tr.t('shift.blocked.title')),
+        content: Text(
+          tr.t('shift.blocked.text', <String, Object?>{
+            'orders': orders.join(', '),
+          }),
+        ),
+        actions: <Widget>[
+          FilledButton(
+            key: const Key('shift-blocked-ok'),
+            onPressed: () => Navigator.of(context).pop(),
+            style: FilledButton.styleFrom(minimumSize: const Size(96, 56)),
+            child: Text(tr.t('shift.blocked.open')),
+          ),
+        ],
+      ),
+    );
+    if (mounted) openTab(context, ordersRoute);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final CourierServices services = CourierScope.of(context);
+    return ListenableBuilder(
+      listenable: services.session,
+      builder: (BuildContext context, Widget? _) {
+        final CourierStore? store = services.session.store;
+        if (store == null) return const SizedBox.shrink();
+        return _content(context, store);
+      },
+    );
+  }
+
+  Widget _content(BuildContext context, CourierStore store) {
+    final AppL10n tr = context.tr;
+    final RzColors c = context.rz;
+    final bool on = store.onShift;
+    final Shift? shift = store.shift;
+    final OfferReadiness? ready = _readiness;
+    final bool refused =
+        !on &&
+        ready != null &&
+        _verdict(store, ready) == ShiftStartVerdict.refuse;
+    final String? ended = on ? null : _endedText(tr, shift?.endReason);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 12,
+              children: <Widget>[
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: on ? c.success : c.surface,
+                    borderRadius: BorderRadius.circular(RzRadius.card),
+                    border: on ? null : Border.all(color: c.line),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 6,
+                      children: <Widget>[
+                        Text(
+                          tr.t(on ? 'shift.on' : 'shift.off'),
+                          style: RzType.display.copyWith(
+                            color: on ? c.onSuccess : c.fg,
+                          ),
+                        ),
+                        Text(
+                          on && shift?.startedAt != null
+                              ? tr.t('shift.since', <String, Object?>{
+                                  'time': formatTime(shift!.startedAt),
+                                })
+                              : tr.t(on ? 'shift.on.text' : 'shift.off.text'),
+                          style: RzType.headline.copyWith(
+                            color: on ? c.onSuccess : c.fg,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (ended != null)
+                  Notice(key: const Key('shift-ended'), text: ended),
+                if (on && (shift?.needsReassign ?? false))
+                  Notice(
+                    tone: NoticeTone.warning,
+                    text: tr.t('shift.needsReassign'),
+                  ),
+                if (_error != null)
+                  Notice(
+                    key: const Key('shift-error'),
+                    tone: NoticeTone.danger,
+                    text: _error!,
+                  ),
+                if (ready != null && OfferSignalCard.needed(ready))
+                  OfferSignalCard(
+                    readiness: ready,
+                    onFix: (OfferProblem p) =>
+                        unawaited(_platform!.offers.openFix(p)),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        // The shift on another phone is the shell's notice; there is nothing to end from here
+        if (!on)
+          ActionBar(
+            mainKey: const Key('shift-start'),
+            label: tr.t('shift.start'),
+            icon: Icons.play_arrow_rounded,
+            hint: refused ? tr.t('shift.refused') : null,
+            busy: _busy,
+            onMain: refused ? null : () => unawaited(_start(store)),
+          )
+        else if (!store.shiftOnOtherDevice)
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: OutlinedButton.icon(
+              key: const Key('shift-end'),
+              onPressed: _busy ? null : () => unawaited(_end(store)),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(60),
+                textStyle: RzType.headline,
+                foregroundColor: c.fg,
+              ),
+              icon: _busy
+                  ? const SizedBox.square(
+                      dimension: 22,
+                      child: CircularProgressIndicator(strokeWidth: 3),
+                    )
+                  : const Icon(Icons.stop_circle_outlined),
+              label: Text(tr.t('shift.end')),
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// Why the shift is over, when it was not the courier who ended it.
+  String? _endedText(AppL10n tr, ShiftEndReason? reason) => switch (reason) {
+    null || ShiftEndReason.manual || ShiftEndReason.unknown => null,
+    ShiftEndReason.forced => tr.t('shift.ended.forced'),
+    ShiftEndReason.stale => tr.t('shift.ended.stale'),
+    ShiftEndReason.max => tr.t('shift.ended.max'),
+    ShiftEndReason.signedOut => tr.t('shift.ended.signedOut'),
+  };
+}

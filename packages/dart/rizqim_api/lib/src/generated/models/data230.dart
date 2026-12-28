@@ -2,32 +2,47 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, unused_import, invalid_annotation_target, unnecessary_import
 
+import 'dart:io';
+
 import 'package:json_annotation/json_annotation.dart';
 
-import 'weight_basis.dart';
+import 'file.dart';
+import 'device12.dart';
+import 'totals3.dart';
+import 'results2.dart';
+import 'skipped2.dart';
+import 'warnings.dart';
 
 part 'data230.g.dart';
 
 @JsonSerializable()
 class Data230 {
   const Data230({
-    required this.productId,
-    required this.quickMultipliers,
-    required this.waitMinutes,
-    required this.weightMode,
+    required this.serverTime,
+    required this.complete,
+    required this.stoppedReason,
+    required this.file,
+    required this.device,
+    required this.totals,
+    required this.results,
+    required this.skipped,
+    required this.warnings,
   });
 
   factory Data230.fromJson(Map<String, Object?> json) =>
       _$Data230FromJson(json);
 
-  @JsonKey(name: 'product_id')
-  final int productId;
-  @JsonKey(name: 'quick_multipliers')
-  final List<int>? quickMultipliers;
-  @JsonKey(name: 'wait_minutes')
-  final int? waitMinutes;
-  @JsonKey(name: 'weight_mode')
-  final WeightBasis? weightMode;
+  @JsonKey(name: 'server_time')
+  final String serverTime;
+  final bool complete;
+  @JsonKey(name: 'stopped_reason')
+  final String? stoppedReason;
+  final File file;
+  final Device12 device;
+  final Totals3 totals;
+  final List<Results2> results;
+  final List<Skipped2> skipped;
+  final List<Warnings> warnings;
 
   Map<String, Object?> toJson() => _$Data230ToJson(this);
 }

@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'branch21.dart';
+import 'branch22.dart';
 import 'sale6.dart';
 import 'buyer6.dart';
 import 'fiscal41.dart';
@@ -53,7 +53,7 @@ class Voucher2 {
   final String status;
   @JsonKey(name: 'status_label')
   final String statusLabel;
-  final Branch21? branch;
+  final Branch22? branch;
   final Sale6 sale;
   final Buyer6 buyer;
   final String? note;

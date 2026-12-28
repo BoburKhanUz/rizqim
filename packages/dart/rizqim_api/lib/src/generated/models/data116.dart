@@ -4,46 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'layout4.dart';
+import 'copied.dart';
+import 'skipped.dart';
 
 part 'data116.g.dart';
 
 @JsonSerializable()
 class Data116 {
-  const Data116({
-    required this.id,
-    required this.branchId,
-    required this.hallId,
-    required this.name,
-    required this.kind,
-    required this.seats,
-    required this.layout,
-    required this.sortOrder,
-    required this.isActive,
-    required this.minSpend,
-    required this.minSpendMode,
-  });
+  const Data116({required this.copied, required this.skipped});
 
   factory Data116.fromJson(Map<String, Object?> json) =>
       _$Data116FromJson(json);
 
-  final int id;
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  @JsonKey(name: 'hall_id')
-  final int hallId;
-  final String name;
-  final String kind;
-  final int? seats;
-  final Layout4 layout;
-  @JsonKey(name: 'sort_order')
-  final int sortOrder;
-  @JsonKey(name: 'is_active')
-  final bool isActive;
-  @JsonKey(name: 'min_spend')
-  final String? minSpend;
-  @JsonKey(name: 'min_spend_mode')
-  final String minSpendMode;
+  final List<Copied> copied;
+  final List<Skipped> skipped;
 
   Map<String, Object?> toJson() => _$Data116ToJson(this);
 }

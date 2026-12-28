@@ -19,6 +19,10 @@ enum AuthScope {
 
 const String scopeExtraKey = 'rizqim.scope';
 
+/// `Options.extra`: the personal session ([AuthSession.userSessionId]) the request belongs to. [AuthInterceptor] sends
+/// it with that session's token or not at all.
+const String userSessionExtraKey = 'rizqim.userSession';
+
 Options scoped(AuthScope scope, [Options? options]) =>
     (options ?? Options()).copyWith(
       extra: <String, Object?>{...?options?.extra, scopeExtraKey: scope},
@@ -441,6 +445,13 @@ class AuthRemote {
       PhoneLoginDevice.normalizePhone(phone) ??
       (throw const InvalidPhoneException());
 
+  /// How long a refresh waits for the connection and for the answer (other requests: `RizqimClient`). The server takes
+  /// a refresh token it has already spent once more for 30 s (`auth.tokens.refresh_grace_seconds`), for an app that
+  /// never got the answer; later it is a stolen one (`refresh_reused`) and the person is signed out. So a refresh
+  /// that hangs gives up well inside those 30 s, and the next attempt still counts as the same one.
+  static const Duration refreshConnectTimeout = Duration(seconds: 8);
+  static const Duration refreshReceiveTimeout = Duration(seconds: 10);
+
   /// `POST /v1/auth/refresh`: eski refresh token sarflanadi, yangi juftlik qaytadi. Faqat [AuthSession] chaqiradi
   /// (bir vaqtda bittadan: single-flight).
   Future<UserSession> refresh({
@@ -454,7 +465,13 @@ class AuthRemote {
           'refresh_token': refreshToken,
           'device_uuid': deviceUuid,
         },
-        options: scoped(AuthScope.none),
+        options: scoped(
+          AuthScope.none,
+          Options(
+            connectTimeout: refreshConnectTimeout,
+            receiveTimeout: refreshReceiveTimeout,
+          ),
+        ),
       ),
     );
     // Javobdagi `device.uuid` bo'lmasa ham, qurilma o'zgarmaydi
@@ -464,9 +481,17 @@ class AuthRemote {
     });
   }
 
-  /// `POST /v1/auth/logout` (joriy sessiya tokeni bilan).
-  Future<void> logout() async {
-    await _raw(() => _dio.post<Object?>('/v1/auth/logout'));
+  /// `POST /v1/auth/logout` (joriy sessiya tokeni bilan). [userSession] ([AuthSession.userSessionId]): only with the
+  /// token of that session, never of the person who signed in since.
+  Future<void> logout({int? userSession}) async {
+    await _raw(
+      () => _dio.post<Object?>(
+        '/v1/auth/logout',
+        options: Options(
+          extra: <String, Object?>{userSessionExtraKey: ?userSession},
+        ),
+      ),
+    );
   }
 
   Future<Map<String, Object?>> _send(

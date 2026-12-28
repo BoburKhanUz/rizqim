@@ -7,17 +7,13 @@ part of 'data466.dart';
 // **************************************************************************
 
 Data466 _$Data466FromJson(Map<String, dynamic> json) => Data466(
-  id: (json['id'] as num).toInt(),
-  name: json['name'] as String,
-  role: json['role'] as String,
-  staffCode: json['staff_code'] as String?,
-  photoUrl: json['photo_url'] as String?,
+  voucher: Voucher2.fromJson(json['voucher'] as Map<String, dynamic>),
+  entries: (json['entries'] as List<dynamic>)
+      .map((e) => Entries12.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data466ToJson(Data466 instance) => <String, dynamic>{
-  'id': instance.id,
-  'name': instance.name,
-  'role': instance.role,
-  'staff_code': instance.staffCode,
-  'photo_url': instance.photoUrl,
+  'voucher': instance.voucher,
+  'entries': instance.entries,
 };

@@ -758,7 +758,7 @@ class LedgerService
             ];
             $bookedInvoices = [];
             foreach ($debtRows()->where('type', StoreTransactionType::TOPUP->value)->whereNotNull('subscription_invoice_id')
-                ->groupBy('subscription_invoice_id')->selectRaw('subscription_invoice_id, SUM(amount) AS total')->toBase()->get() as $row) {
+                ->groupBy('subscription_invoice_id')->orderBy('subscription_invoice_id')->selectRaw('subscription_invoice_id, SUM(amount) AS total')->toBase()->get() as $row) {
                 $bookedInvoices[(int) $row->subscription_invoice_id] = Money::of((string) $row->total)->negated();
             }
 

@@ -10,6 +10,7 @@
 import { createHash } from 'node:crypto'
 import { createServer, type Server } from 'node:http'
 import { expect, test } from '@playwright/test'
+import { courierServer } from './courierServer'
 import { FakeApi } from './fakeApi'
 import { installTelegram } from './fixtures'
 import { E2E_API_PORT } from '../playwright.config'
@@ -76,7 +77,7 @@ test.afterAll(async () => {
 })
 
 test.beforeEach(async ({ page }) => {
-  api = new FakeApi()
+  api = new FakeApi(courierServer())
   exchanges = []
   await installTelegram(page)
 })

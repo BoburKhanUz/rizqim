@@ -1,0 +1,19 @@
+{
+  "name": "error.404.not_found",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/courier/deliveries/not-a-uuid",
+    "query": null,
+    "headers": {},
+    "body": null
+  },
+  "status": 404,
+  "response": {
+    "success": false,
+    "message": "Topilmadi.",
+    "data": {
+      "reason": "not_found"
+    }
+  },
+  "note": "A path under /courier/ or /dispatch/ that is no route: a {uuid} that is no UUID, an {id} that is no number of at most 18 digits. An id that could be one but is nobody's is the 404 of its own route."
+}

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Bike, CheckCircle2, Clock, MapPin, Navigation, PackageCheck, Phone, StickyNote, Wallet } from 'lucide-react';
 import {
   actionLabel,
+  deliveryCodeProblem,
   formatLineQuantity,
   getShippingAddress,
   GROUP_STATUSES,
@@ -9,6 +10,7 @@ import {
   staffText,
   useCompleteOrder,
   useUpdateOrderStatus,
+  type DeliveryCodeProblem,
   type Order,
 } from '@rizqim/staff';
 import { useLanguageStore } from '../store/languageStore';
@@ -19,6 +21,7 @@ import { showAlert } from '../lib/dialogs';
 import { Button, CardSkeletons, EmptyState, InlineError, PageHeader, StatusBadge, cx } from '../components/ui';
 import { SegmentedControl } from '../components/staff/SegmentedControl';
 import { Pill } from '../components/staff/Pill';
+import { DeliveryCodeDialog } from '../components/staff/DeliveryCodeDialog';
 import { useMainButton } from '../hooks/useMainButton';
 import { getApiErrorMessage, logApiError } from '../lib/apiError';
 import { sumAmounts, toAmount } from '../lib/money';
@@ -161,11 +164,17 @@ export default function CourierDashboard() {
   const startOfToday = new Date(Math.max(dataUpdatedAt, openedAt)).setHours(0, 0, 0, 0);
   const history = useStaffOrderHistory('courier', { since: startOfToday, pageSize: 50 });
 
+  // Phase 7 (K1): the store asked for the customer's code; the dialog hands the order over with it
+  const [codeFor, setCodeFor] = useState<{ order: Order; problem: DeliveryCodeProblem } | null>(null);
+
   // Complete order mutation (the package refetches the order lists after it)
   const completeMutation = useCompleteOrder({
     onMutate: () => hapticFeedback('medium'),
     onSuccess: () => notificationOccurred('success'),
-    onError: (err) => {
+    onError: (err, uuid) => {
+      const problem = deliveryCodeProblem(err);
+      const order = allOrders.find((one) => one.uuid === uuid);
+      if (problem && order) return setCodeFor({ order, problem });
       logApiError('Failed to complete order:', err);
       notificationOccurred('error');
       void showAlert(staffText('completeFailed', language));
@@ -231,6 +240,7 @@ export default function CourierDashboard() {
   return (
     <div className="flex flex-col gap-3 px-4 pt-2">
       <PageHeader title={user?.name} subtitle={staffText('courierSubtitle', language)} />
+      {codeFor && <DeliveryCodeDialog {...codeFor} onClose={() => setCodeFor(null)} />}
 
       <div className="grid grid-cols-2 gap-2">
         <div className="flex flex-col gap-0.5 rounded-card border border-line bg-surface px-3 py-2.5">

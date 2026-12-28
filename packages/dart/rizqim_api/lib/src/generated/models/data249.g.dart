@@ -7,17 +7,13 @@ part of 'data249.dart';
 // **************************************************************************
 
 Data249 _$Data249FromJson(Map<String, dynamic> json) => Data249(
-  branchId: (json['branch_id'] as num).toInt(),
-  weekendDays: (json['weekend_days'] as List<dynamic>)
-      .map((e) => (e as num).toInt())
-      .toList(),
-  holidays: (json['holidays'] as List<dynamic>)
-      .map((e) => e as String)
+  productId: (json['product_id'] as num).toInt(),
+  prices: (json['prices'] as List<dynamic>)
+      .map((e) => Prices6.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data249ToJson(Data249 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'weekend_days': instance.weekendDays,
-  'holidays': instance.holidays,
+  'product_id': instance.productId,
+  'prices': instance.prices,
 };

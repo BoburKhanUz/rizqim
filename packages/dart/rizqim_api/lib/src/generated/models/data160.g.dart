@@ -7,17 +7,21 @@ part of 'data160.dart';
 // **************************************************************************
 
 Data160 _$Data160FromJson(Map<String, dynamic> json) => Data160(
-  data: (json['data'] as List<dynamic>)
-      .map((e) => Data159.fromJson(e as Map<String, dynamic>))
+  fiscal: Fiscal2.fromJson(json['fiscal'] as Map<String, dynamic>),
+  cardModes: (json['card_modes'] as List<dynamic>)
+      .map((e) => CardModes.fromJson(e as Map<String, dynamic>))
       .toList(),
-  limit: (json['limit'] as num).toInt(),
-  totalLimit: (json['total_limit'] as num).toInt(),
-  collecting: json['collecting'] as bool,
+  checklistItems: (json['checklist_items'] as List<dynamic>)
+      .map((e) => ChecklistItems.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  branches: (json['branches'] as List<dynamic>)
+      .map((e) => Branches3.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data160ToJson(Data160 instance) => <String, dynamic>{
-  'data': instance.data,
-  'limit': instance.limit,
-  'total_limit': instance.totalLimit,
-  'collecting': instance.collecting,
+  'fiscal': instance.fiscal,
+  'card_modes': instance.cardModes,
+  'checklist_items': instance.checklistItems,
+  'branches': instance.branches,
 };

@@ -25,6 +25,13 @@ interface Vault {
     /** Tries once more what could not be written. */
     void settle();
 
+    /**
+     * What a new process would find is what was written last, or, where the disk does not take that, nothing at all: the
+     * whole file is deleted, which needs no space. This process goes on with everything it knows, and stores all of it once
+     * the disk takes it. false: not even that, an older state still lies there.
+     */
+    boolean dropOld();
+
     /** The value is there and the phone did not open it: nobody may take it for missing. */
     final class Unreadable extends RuntimeException {}
 }

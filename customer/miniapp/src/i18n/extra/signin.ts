@@ -115,6 +115,7 @@ export const signinTexts = defineTexts({
     farewellEnded: 'Kirish muddati tugadi. Qaytadan kiring.',
     farewellNotMe: "Hamma telefonlardan chiqdik, shu telefondan ham. Hisobingizga qaytadan kiring.",
     farewellErased: "Bu hisob o'chirilgan. Kirsangiz, yangi hisob ochiladi.",
+    farewellNotHeld: "Hisobdan chiqdingiz, lekin telefon buni saqlay olmadi: ilova qayta ochilganda hisob yana ochilishi mumkin. Telefon xotirasidan joy bo'shating, ilovani qayta oching va hisob ochiq bo'lsa, yana chiqing.",
 
     // Held a session, nobody to ask whose
     unreachableTitle: "Hisobingizni ocha olmadik",
@@ -255,6 +256,7 @@ export const signinTexts = defineTexts({
     farewellEnded: 'Срок входа истёк. Войдите снова.',
     farewellNotMe: 'Мы вышли из аккаунта на всех телефонах, и на этом тоже. Войдите снова.',
     farewellErased: 'Этот аккаунт удалён. При входе откроется новый.',
+    farewellNotHeld: 'Вы вышли, но телефон не смог это сохранить: при следующем запуске аккаунт может открыться снова. Освободите место в памяти телефона, откройте приложение заново и, если аккаунт открыт, выйдите ещё раз.',
 
     unreachableTitle: 'Не удалось открыть аккаунт',
     unreachableText: 'Проверьте интернет и попробуйте ещё раз.',
@@ -390,6 +392,7 @@ export const signinTexts = defineTexts({
     farewellEnded: 'Your sign-in has expired. Sign in again.',
     farewellNotMe: 'We signed your account out on every phone, this one too. Sign in again.',
     farewellErased: 'This account was deleted. Signing in opens a new one.',
+    farewellNotHeld: 'Your phone could not save that you signed out: the account may open again the next time you start the app. Free some space on the phone, open the app again and, if the account is open, sign out once more.',
 
     unreachableTitle: 'We could not open your account',
     unreachableText: 'Check your internet and try again.',

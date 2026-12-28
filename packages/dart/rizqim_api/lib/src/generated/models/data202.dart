@@ -4,26 +4,16 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'settings.dart';
-import 'merchants.dart';
-import 'options4.dart';
-
 part 'data202.g.dart';
 
 @JsonSerializable()
 class Data202 {
-  const Data202({
-    required this.settings,
-    required this.merchants,
-    required this.options,
-  });
+  const Data202({required this.deleted});
 
   factory Data202.fromJson(Map<String, Object?> json) =>
       _$Data202FromJson(json);
 
-  final Settings settings;
-  final List<Merchants> merchants;
-  final Options4 options;
+  final bool deleted;
 
   Map<String, Object?> toJson() => _$Data202ToJson(this);
 }

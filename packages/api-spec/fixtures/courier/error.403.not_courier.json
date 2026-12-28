@@ -1,0 +1,19 @@
+{
+  "name": "error.403.not_courier",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/courier/me",
+    "query": null,
+    "headers": {},
+    "body": null
+  },
+  "status": 403,
+  "response": {
+    "success": false,
+    "message": "Bu hisob kuryer sifatida ishlay olmaydi.",
+    "data": {
+      "reason": "not_courier"
+    }
+  },
+  "note": "courier.access: the caller holds neither deliveries.manage nor orders.assign_courier. /courier/* only."
+}

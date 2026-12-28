@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { Button, Dialog, fieldClass, InlineError, Spinner } from '@rizqim/ui';
 import {
   CANCEL_NOTE_MAX_LENGTH,
@@ -20,11 +20,13 @@ interface ReasonDialogProps {
   kind: 'reject' | 'cancel';
   busy: boolean;
   error: string | null;
+  // What the person should know before they press (a courier has the order)
+  warning?: ReactNode;
   onConfirm: (reason: StaffCancelReason, note: string) => void;
   onClose: () => void;
 }
 
-export function ReasonDialog({ order, kind, busy, error, onConfirm, onClose }: ReasonDialogProps) {
+export function ReasonDialog({ order, kind, busy, error, warning, onConfirm, onClose }: ReasonDialogProps) {
   const { t, language } = useI18n();
   const noteId = useId();
   const [reason, setReason] = useState<StaffCancelReason | null>(null);
@@ -60,6 +62,7 @@ export function ReasonDialog({ order, kind, busy, error, onConfirm, onClose }: R
         </>
       }
     >
+      {warning}
       <fieldset className="flex flex-col gap-1">
         <legend className="mb-1 text-footnote font-bold text-fg-muted">{t('board_reasonLabel')}</legend>
         {reasons.map((value) => (

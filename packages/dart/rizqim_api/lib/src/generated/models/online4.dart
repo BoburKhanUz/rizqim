@@ -4,10 +4,10 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'customer3.dart';
-import 'delivery6.dart';
-import 'courier3.dart';
-import 'items59.dart';
+import 'customer7.dart';
+import 'delivery7.dart';
+import 'courier8.dart';
+import 'items63.dart';
 
 part 'online4.g.dart';
 
@@ -94,14 +94,14 @@ class Online4 {
   final String? cancelReason;
   @JsonKey(name: 'cancel_note')
   final String? cancelNote;
-  final Customer3? customer;
-  final Delivery6? delivery;
-  final Courier3? courier;
+  final Customer7? customer;
+  final Delivery7? delivery;
+  final Courier8? courier;
   @JsonKey(name: 'items_total')
   final int itemsTotal;
   @JsonKey(name: 'items_ready')
   final int itemsReady;
-  final List<Items59> items;
+  final List<Items63> items;
   @JsonKey(name: 'created_at')
   final String? createdAt;
   @JsonKey(name: 'updated_at')

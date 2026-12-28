@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'items4.dart';
+import 'items8.dart';
 
 part 'v1_owner_kds_targets_products_request_body.g.dart';
 
@@ -21,7 +21,7 @@ class V1OwnerKdsTargetsProductsRequestBody {
 
   @JsonKey(name: 'branch_id')
   final int? branchId;
-  final List<Items4> items;
+  final List<Items8> items;
 
   Map<String, Object?> toJson() =>
       _$V1OwnerKdsTargetsProductsRequestBodyToJson(this);

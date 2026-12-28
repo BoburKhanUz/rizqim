@@ -11,7 +11,7 @@ PostV1MePhoneChangeFinishResponse _$PostV1MePhoneChangeFinishResponseFromJson(
 ) => PostV1MePhoneChangeFinishResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data36.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data57.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1MePhoneChangeFinishResponseToJson(

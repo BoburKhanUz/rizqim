@@ -7,19 +7,27 @@ part of 'data147.dart';
 // **************************************************************************
 
 Data147 _$Data147FromJson(Map<String, dynamic> json) => Data147(
-  entryId: (json['entry_id'] as num).toInt(),
-  branchId: (json['branch_id'] as num).toInt(),
-  ingredientId: (json['ingredient_id'] as num).toInt(),
-  reason: json['reason'] as String,
-  until: json['until'] as String?,
-  closedProductIds: Map<String, int>.from(json['closed_product_ids'] as Map),
+  id: (json['id'] as num).toInt(),
+  type: json['type'] as String,
+  amount: json['amount'] as String,
+  balanceBefore: json['balance_before'] as String,
+  balanceAfter: json['balance_after'] as String,
+  order: json['order'] == null
+      ? null
+      : Order2.fromJson(json['order'] as Map<String, dynamic>),
+  referenceId: json['reference_id'] as String?,
+  notes: json['notes'] as String?,
+  createdAt: json['created_at'] as String,
 );
 
 Map<String, dynamic> _$Data147ToJson(Data147 instance) => <String, dynamic>{
-  'entry_id': instance.entryId,
-  'branch_id': instance.branchId,
-  'ingredient_id': instance.ingredientId,
-  'reason': instance.reason,
-  'until': instance.until,
-  'closed_product_ids': instance.closedProductIds,
+  'id': instance.id,
+  'type': instance.type,
+  'amount': instance.amount,
+  'balance_before': instance.balanceBefore,
+  'balance_after': instance.balanceAfter,
+  'order': instance.order,
+  'reference_id': instance.referenceId,
+  'notes': instance.notes,
+  'created_at': instance.createdAt,
 };

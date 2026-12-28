@@ -1,0 +1,24 @@
+{
+  "name": "dispatch.reassign.422.courier_unavailable",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/dispatch/deliveries/0198c0de-1111-7000-8000-000000000001/reassign",
+    "query": null,
+    "headers": {
+      "Idempotency-Key": "0198c0de-0000-7000-8000-00000000a001"
+    },
+    "body": {
+      "courier_id": 42,
+      "version": 3
+    }
+  },
+  "status": 422,
+  "response": {
+    "success": false,
+    "message": "Bu kuryerga biriktirib bo'lmaydi.",
+    "data": {
+      "reason": "courier_unavailable"
+    }
+  },
+  "note": "Not assignable staff of the store or branch, blocked, at max_active, or the courier declined this order."
+}

@@ -4,19 +4,35 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'settings5.dart';
+import 'period4.dart';
+import 'previous_period.dart';
+import 'branches4.dart';
+import 'totals5.dart';
 
 part 'data252.g.dart';
 
 @JsonSerializable()
 class Data252 {
-  const Data252({required this.channels, required this.settings});
+  const Data252({
+    required this.period,
+    required this.branchId,
+    required this.compare,
+    required this.previousPeriod,
+    required this.branches,
+    required this.totals,
+  });
 
   factory Data252.fromJson(Map<String, Object?> json) =>
       _$Data252FromJson(json);
 
-  final List<dynamic> channels;
-  final List<Settings5> settings;
+  final Period4 period;
+  @JsonKey(name: 'branch_id')
+  final int? branchId;
+  final String? compare;
+  @JsonKey(name: 'previous_period')
+  final PreviousPeriod? previousPeriod;
+  final List<Branches4> branches;
+  final Totals5 totals;
 
   Map<String, Object?> toJson() => _$Data252ToJson(this);
 }

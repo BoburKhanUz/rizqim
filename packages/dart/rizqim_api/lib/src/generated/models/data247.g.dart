@@ -7,13 +7,11 @@ part of 'data247.dart';
 // **************************************************************************
 
 Data247 _$Data247FromJson(Map<String, dynamic> json) => Data247(
-  calendar: Calendar.fromJson(json['calendar'] as Map<String, dynamic>),
-  tariffs: (json['tariffs'] as List<dynamic>)
-      .map((e) => Tariffs.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  changed: json['changed'] as String,
+  brandId: (json['brand_id'] as num?)?.toInt(),
 );
 
 Map<String, dynamic> _$Data247ToJson(Data247 instance) => <String, dynamic>{
-  'calendar': instance.calendar,
-  'tariffs': instance.tariffs,
+  'changed': instance.changed,
+  'brand_id': instance.brandId,
 };

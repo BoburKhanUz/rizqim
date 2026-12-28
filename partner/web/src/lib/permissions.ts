@@ -1,6 +1,7 @@
 import {
   Armchair,
   BadgeCheck,
+  Bike,
   CalendarCheck,
   CalendarDays,
   CalendarHeart,
@@ -50,6 +51,8 @@ import type { MessageKey } from '@/i18n';
 //   zones      draw delivery zones (zones.manage, owner only)
 //   floor      halls, places, the floor map, room tariffs, per-guest items (tables.manage; tariffs and guest items inside need
 //              settings.manage, changing halls the owner or manager role)
+//   couriers   who is on shift, deliveries, issues and the courier settings (orders.assign_courier / orders.cancel / staff.manage),
+//              only in a store that uses the courier app (feature `courierApp`; Phase 7 K1)
 //   bookings   the booking calendar (bookings.manage)
 //   banquets   the events calendar, an event, packages and prices (banquets.manage; P6-51/P6-52, module banquet)
 //   accounts   customer accounts, nasiya (customer_accounts.manage)
@@ -71,6 +74,7 @@ import type { MessageKey } from '@/i18n';
 export type NavKey =
   | 'dashboard'
   | 'orders'
+  | 'couriers'
   | 'bookings'
   | 'banquets'
   | 'floor'
@@ -114,11 +118,17 @@ export interface NavItem {
   base?: string;
   // Pages of the section, listed under it in the sidebar; with `anyOf` a page shows only with one of them
   children?: ReadonlyArray<{ href: string; label: MessageKey; anyOf?: readonly string[] }>;
+  // Shown only while the store has this feature on
+  feature?: NavFeature;
 }
+
+export type NavFeature = 'courierApp';
+const NO_FEATURES: readonly NavFeature[] = [];
 
 export const NAV_ITEMS: readonly NavItem[] = [
   { key: 'dashboard', href: '/dashboard', label: 'nav_dashboard', anyOf: ['orders.view', 'reports.view'], icon: LayoutDashboard },
   { key: 'orders', href: '/orders', label: 'nav_orders', anyOf: ['orders.view'], icon: ClipboardList },
+  { key: 'couriers', href: '/couriers', label: 'cour_nav', anyOf: ['orders.assign_courier', 'orders.cancel', 'staff.manage'], icon: Bike, feature: 'courierApp' },
   { key: 'bookings', href: '/bookings', label: 'nav_bookings', anyOf: ['bookings.manage'], icon: CalendarDays },
   // P6-51/P6-52: the to'yxona's events (halls × dates × slots), packages and prices
   { key: 'banquets', href: '/banquets', label: 'bq_nav', anyOf: ['banquets.manage'], icon: CalendarHeart },
@@ -205,9 +215,9 @@ function withOpenChildren(item: NavItem, permissions: readonly string[]): NavIte
   return { ...item, href, children };
 }
 
-// The sections `permissions` opens, in menu order
-export const visibleNav = (permissions: readonly string[]): NavItem[] =>
-  NAV_ITEMS.filter((item) => canOpen(item, permissions)).map((item) => withOpenChildren(item, permissions));
+// The sections `permissions` opens, in menu order; one that belongs to a feature only with it among the store's `features`
+export const visibleNav = (permissions: readonly string[], features: readonly NavFeature[] = NO_FEATURES): NavItem[] =>
+  NAV_ITEMS.filter((item) => canOpen(item, permissions) && (!item.feature || features.includes(item.feature))).map((item) => withOpenChildren(item, permissions));
 
 const inPath = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);
 const inSection = (pathname: string, item: NavItem) => inPath(pathname, item.base ?? item.href);

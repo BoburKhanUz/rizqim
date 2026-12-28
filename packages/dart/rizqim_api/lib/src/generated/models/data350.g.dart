@@ -7,11 +7,11 @@ part of 'data350.dart';
 // **************************************************************************
 
 Data350 _$Data350FromJson(Map<String, dynamic> json) => Data350(
-  channel: Channel4.fromJson(json['channel'] as String),
-  queued: json['queued'] as bool,
+  staff: (json['staff'] as List<dynamic>)
+      .map((e) => Staff11.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data350ToJson(Data350 instance) => <String, dynamic>{
-  'channel': instance.channel,
-  'queued': instance.queued,
+  'staff': instance.staff,
 };

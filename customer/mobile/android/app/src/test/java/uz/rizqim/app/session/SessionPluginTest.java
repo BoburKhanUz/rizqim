@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import org.junit.Test;
@@ -173,6 +174,20 @@ public class SessionPluginTest {
         for (int i = 0; i < 200 && vault.read("unheard_sign_outs") != null; i++) Thread.sleep(10);
         assertEquals(sent + 1, wire.sent.size());
         assertEquals("/auth/logout", wire.sent.get(sent).path);
+    }
+
+    /** Before the page's next call is looked at, whatever the threads behind it are busy with. */
+    @Test
+    public void aSignOutIsWrittenDownBeforeItsCallReturns() throws Exception {
+        plugin.start(new SessionCore(wire, vault, "Phone", "1.0.0"));
+        wire.replies.add(new Wire.Reply(200, secretPair(), null));
+        call("verify");
+        wire.hold = new CountDownLatch(1);
+        Call out = new Call("signOut", map());
+        plugin.signOut(out);
+        assertEquals("1", vault.read(Vault.SIGNING_OUT));
+        wire.hold.countDown();
+        assertEquals("{\"told\":false}", out.answer.poll(10, TimeUnit.SECONDS));
     }
 
     @Test

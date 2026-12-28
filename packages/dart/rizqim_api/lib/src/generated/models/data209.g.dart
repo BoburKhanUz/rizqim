@@ -7,31 +7,31 @@ part of 'data209.dart';
 // **************************************************************************
 
 Data209 _$Data209FromJson(Map<String, dynamic> json) => Data209(
-  serverTime: json['server_time'] as String,
-  complete: json['complete'] as bool,
-  stoppedReason: json['stopped_reason'] as String?,
-  file: File.fromJson(json['file'] as Map<String, dynamic>),
-  device: Device12.fromJson(json['device'] as Map<String, dynamic>),
-  totals: Totals3.fromJson(json['totals'] as Map<String, dynamic>),
-  results: (json['results'] as List<dynamic>)
-      .map((e) => Results.fromJson(e as Map<String, dynamic>))
+  id: (json['id'] as num).toInt(),
+  uuid: json['uuid'] as String,
+  name: json['name'] as String,
+  perPersonPrice: json['per_person_price'] as String,
+  minimumGuests: (json['minimum_guests'] as num).toInt(),
+  included: (json['included'] as List<dynamic>)
+      .map((e) => e as String)
       .toList(),
-  skipped: (json['skipped'] as List<dynamic>)
-      .map((e) => Skipped2.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  warnings: (json['warnings'] as List<dynamic>)
-      .map((e) => Warnings.fromJson(e as Map<String, dynamic>))
+  description: json['description'] as String?,
+  isActive: json['is_active'] as bool,
+  sortOrder: (json['sort_order'] as num).toInt(),
+  items: (json['items'] as List<dynamic>)
+      .map((e) => Items10.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data209ToJson(Data209 instance) => <String, dynamic>{
-  'server_time': instance.serverTime,
-  'complete': instance.complete,
-  'stopped_reason': instance.stoppedReason,
-  'file': instance.file,
-  'device': instance.device,
-  'totals': instance.totals,
-  'results': instance.results,
-  'skipped': instance.skipped,
-  'warnings': instance.warnings,
+  'id': instance.id,
+  'uuid': instance.uuid,
+  'name': instance.name,
+  'per_person_price': instance.perPersonPrice,
+  'minimum_guests': instance.minimumGuests,
+  'included': instance.included,
+  'description': instance.description,
+  'is_active': instance.isActive,
+  'sort_order': instance.sortOrder,
+  'items': instance.items,
 };

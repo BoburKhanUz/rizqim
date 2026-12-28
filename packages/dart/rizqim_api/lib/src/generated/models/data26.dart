@@ -4,25 +4,37 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'zone.dart';
+import 'branch2.dart';
+import 'eta.dart';
+
 part 'data26.g.dart';
 
 @JsonSerializable()
 class Data26 {
   const Data26({
-    required this.address,
-    required this.lat,
-    required this.lng,
-    required this.district,
-    required this.region,
+    required this.zone,
+    required this.branch,
+    required this.deliveryPrice,
+    required this.minOrderAmount,
+    required this.freeDeliveryApplies,
+    required this.meetsMinOrder,
+    required this.eta,
   });
 
   factory Data26.fromJson(Map<String, Object?> json) => _$Data26FromJson(json);
 
-  final String address;
-  final num lat;
-  final num lng;
-  final String? district;
-  final String? region;
+  final Zone zone;
+  final Branch2 branch;
+  @JsonKey(name: 'delivery_price')
+  final String deliveryPrice;
+  @JsonKey(name: 'min_order_amount')
+  final String minOrderAmount;
+  @JsonKey(name: 'free_delivery_applies')
+  final bool freeDeliveryApplies;
+  @JsonKey(name: 'meets_min_order')
+  final bool? meetsMinOrder;
+  final Eta? eta;
 
   Map<String, Object?> toJson() => _$Data26ToJson(this);
 }

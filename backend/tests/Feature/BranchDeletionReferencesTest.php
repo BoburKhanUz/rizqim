@@ -259,12 +259,26 @@ class BranchDeletionReferencesTest extends TestCase
               WHERE c.contype = 'f' AND c.conparentid = 0 AND c.confrelid = 'branches'::regclass AND c.confdeltype IN ('a', 'r')",
         );
         $refusing = array_values(array_intersect(array_map(fn ($row) => (string) $row->child, $rows), \App\Support\Tenancy\TenantRls::TABLES));
-        $asked = ['orders', ...BranchService::HISTORY_TABLES];
+        $asked = ['orders', ...BranchService::HISTORY_TABLES, ...BranchService::COURIER_TABLES];
         sort($refusing);
         sort($asked);
 
         $this->assertSame($asked, $refusing);
         $this->assertSame(count($asked), count(array_unique($asked)));
+    }
+
+    /** Phase 7 (K1): a branch a courier worked a shift in keeps it, and the refusal says so in its own words. */
+    public function test_a_branch_with_a_courier_shift_is_refused_in_its_own_words(): void
+    {
+        $courier = $this->makeStaff(UserRole::COURIER, $this->doomed);
+        \App\Domain\Courier\Models\CourierShift::create([
+            'store_id' => $this->doomed->store_id, 'branch_id' => $this->doomed->id, 'courier_id' => $courier->id,
+            'started_at' => now()->subHours(3), 'ended_at' => now()->subHour(), 'end_reason' => 'manual',
+        ]);
+
+        $this->assertSame(BranchService::COURIER_REFUSAL, app(BranchService::class)->deletionRefusal($this->doomed));
+        $this->deleteDoomed()->assertStatus(422)->assertJsonPath('message', BranchService::COURIER_REFUSAL);
+        $this->assertNotNull(Branch::find($this->doomed->id));
     }
 
     public function test_the_older_reasons_still_come_first_and_carry_the_counts(): void

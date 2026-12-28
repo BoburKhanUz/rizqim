@@ -4,46 +4,19 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'settings6.dart';
+
 part 'data273.g.dart';
 
 @JsonSerializable()
 class Data273 {
-  const Data273({
-    required this.uuid,
-    required this.branchId,
-    required this.userId,
-    required this.userName,
-    required this.businessDate,
-    required this.clockInAt,
-    required this.clockOutAt,
-    required this.abandoned,
-    required this.open,
-    required this.minutes,
-    required this.source,
-    required this.note,
-  });
+  const Data273({required this.channels, required this.settings});
 
   factory Data273.fromJson(Map<String, Object?> json) =>
       _$Data273FromJson(json);
 
-  final String uuid;
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  @JsonKey(name: 'user_id')
-  final int userId;
-  @JsonKey(name: 'user_name')
-  final String? userName;
-  @JsonKey(name: 'business_date')
-  final String businessDate;
-  @JsonKey(name: 'clock_in_at')
-  final String clockInAt;
-  @JsonKey(name: 'clock_out_at')
-  final String? clockOutAt;
-  final bool abandoned;
-  final bool open;
-  final int minutes;
-  final String source;
-  final String? note;
+  final List<dynamic> channels;
+  final List<Settings6> settings;
 
   Map<String, Object?> toJson() => _$Data273ToJson(this);
 }

@@ -4,42 +4,100 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'account6.dart';
-import 'entries11.dart';
+import 'store5.dart';
+import 'branch18.dart';
+import 'device13.dart';
+import 'user23.dart';
+import 'stations10.dart';
+import 'station_routes.dart';
+import 'printers.dart';
+import 'staff20.dart';
+import 'halls11.dart';
+import 'tables5.dart';
+import 'shift5.dart';
+import 'quick_items.dart';
+import 'offline3.dart';
+import 'terminal_flow.dart';
+import 'staff_pay.dart';
+import 'format2.dart';
+import 'tips7.dart';
+import 'entitlements.dart';
+import 'queue2.dart';
+import 'booking_rules.dart';
+import 'labels.dart';
+import 'takeaway.dart';
+import 'lan.dart';
+import 'banquet.dart';
 
 part 'data379.g.dart';
 
 @JsonSerializable()
 class Data379 {
   const Data379({
-    required this.account,
-    required this.from,
-    required this.to,
-    required this.openingBalance,
-    required this.closingBalance,
-    required this.chargesTotal,
-    required this.repaymentsTotal,
-    required this.adjustmentsTotal,
-    required this.entries,
+    required this.serverTime,
+    required this.menuVersion,
+    required this.store,
+    required this.branch,
+    required this.device,
+    required this.user,
+    required this.stations,
+    required this.stationRoutes,
+    required this.printers,
+    required this.staff,
+    required this.halls,
+    required this.tables,
+    required this.shift,
+    required this.quickItems,
+    required this.offline,
+    required this.terminalFlow,
+    required this.staffPay,
+    required this.format,
+    required this.tips,
+    required this.entitlements,
+    required this.queue,
+    required this.bookingRules,
+    required this.labels,
+    required this.takeaway,
+    required this.lan,
+    required this.banquet,
   });
 
   factory Data379.fromJson(Map<String, Object?> json) =>
       _$Data379FromJson(json);
 
-  final Account6 account;
-  final String from;
-  final String to;
-  @JsonKey(name: 'opening_balance')
-  final String openingBalance;
-  @JsonKey(name: 'closing_balance')
-  final String closingBalance;
-  @JsonKey(name: 'charges_total')
-  final String chargesTotal;
-  @JsonKey(name: 'repayments_total')
-  final String repaymentsTotal;
-  @JsonKey(name: 'adjustments_total')
-  final String adjustmentsTotal;
-  final List<Entries11> entries;
+  @JsonKey(name: 'server_time')
+  final String serverTime;
+  @JsonKey(name: 'menu_version')
+  final String menuVersion;
+  final Store5 store;
+  final Branch18 branch;
+  final Device13? device;
+  final User23 user;
+  final List<Stations10> stations;
+  @JsonKey(name: 'station_routes')
+  final StationRoutes stationRoutes;
+  final List<Printers> printers;
+  final List<Staff20> staff;
+  final List<Halls11> halls;
+  final List<Tables5> tables;
+  final Shift5? shift;
+  @JsonKey(name: 'quick_items')
+  final List<QuickItems> quickItems;
+  final Offline3 offline;
+  @JsonKey(name: 'terminal_flow')
+  final TerminalFlow? terminalFlow;
+  @JsonKey(name: 'staff_pay')
+  final StaffPay? staffPay;
+  final Format2 format;
+  final Tips7 tips;
+  final Entitlements entitlements;
+  final Queue2 queue;
+  @JsonKey(name: 'booking_rules')
+  final BookingRules? bookingRules;
+  final Labels? labels;
+  final Takeaway takeaway;
+  final Lan? lan;
+  final Banquet? banquet;
 
   Map<String, Object?> toJson() => _$Data379ToJson(this);
 }

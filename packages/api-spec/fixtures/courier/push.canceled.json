@@ -1,0 +1,10 @@
+{
+  "name": "push.canceled",
+  "channel_id": "orders",
+  "ttl_s": 600,
+  "data": {
+    "type": "courier_tasks",
+    "event": "canceled",
+    "delivery_uuid": "0198c0de-1111-7000-8000-000000000001"
+  }
+}

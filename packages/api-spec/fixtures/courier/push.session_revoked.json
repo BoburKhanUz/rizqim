@@ -1,0 +1,9 @@
+{
+  "name": "push.session_revoked",
+  "channel_id": "orders",
+  "ttl_s": 300,
+  "data": {
+    "type": "courier_tasks",
+    "event": "session_revoked"
+  }
+}

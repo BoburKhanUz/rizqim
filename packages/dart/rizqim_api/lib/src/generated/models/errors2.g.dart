@@ -40,7 +40,7 @@ Errors2 _$Errors2FromJson(Map<String, dynamic> json) => Errors2(
   resolvedAt: json['resolved_at'] as String?,
   resolvedBy: json['resolved_by'] == null
       ? null
-      : ResolvedBy3.fromJson(json['resolved_by'] as Map<String, dynamic>),
+      : ResolvedBy5.fromJson(json['resolved_by'] as Map<String, dynamic>),
   resolution: json['resolution'] as String?,
   resolutionNote: json['resolution_note'] as String?,
 );

@@ -7,39 +7,41 @@ part of 'data64.dart';
 // **************************************************************************
 
 Data64 _$Data64FromJson(Map<String, dynamic> json) => Data64(
-  id: (json['id'] as num).toInt(),
-  branchId: (json['branch_id'] as num).toInt(),
-  name: json['name'] as String,
-  basis: json['basis'] as String,
-  basisLabel: json['basis_label'] as String,
-  categoryId: (json['category_id'] as num?)?.toInt(),
-  productId: (json['product_id'] as num?)?.toInt(),
-  quantity: (json['quantity'] as num).toInt(),
-  unitPrice: json['unit_price'] as String,
-  mxik: json['mxik'] as String?,
-  packageCode: json['package_code'] as String?,
-  unit: json['unit'] as String,
-  orderTypes: (json['order_types'] as List<dynamic>)
-      .map((e) => e as String)
+  period: Period.fromJson(json['period'] as String?),
+  summary: Summary.fromJson(json['summary'] as Map<String, dynamic>),
+  byStatus: Map<String, int>.from(json['by_status'] as Map),
+  byPaymentMethod: (json['by_payment_method'] as List<dynamic>)
+      .map((e) => ByPaymentMethod.fromJson(e as Map<String, dynamic>))
       .toList(),
-  isActive: json['is_active'] as bool,
-  sortOrder: (json['sort_order'] as num).toInt(),
+  byOrderType: (json['by_order_type'] as List<dynamic>)
+      .map((e) => ByOrderType.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  byChannel: (json['by_channel'] as List<dynamic>)
+      .map((e) => ByChannel.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  topProducts: (json['top_products'] as List<dynamic>)
+      .map((e) => TopProducts.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  couriers: (json['couriers'] as List<dynamic>)
+      .map((e) => Couriers.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  times: Times5.fromJson(json['times'] as Map<String, dynamic>),
+  daily: (json['daily'] as List<dynamic>)
+      .map((e) => Daily.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  generatedAt: json['generated_at'] as String,
 );
 
 Map<String, dynamic> _$Data64ToJson(Data64 instance) => <String, dynamic>{
-  'id': instance.id,
-  'branch_id': instance.branchId,
-  'name': instance.name,
-  'basis': instance.basis,
-  'basis_label': instance.basisLabel,
-  'category_id': instance.categoryId,
-  'product_id': instance.productId,
-  'quantity': instance.quantity,
-  'unit_price': instance.unitPrice,
-  'mxik': instance.mxik,
-  'package_code': instance.packageCode,
-  'unit': instance.unit,
-  'order_types': instance.orderTypes,
-  'is_active': instance.isActive,
-  'sort_order': instance.sortOrder,
+  'period': instance.period,
+  'summary': instance.summary,
+  'by_status': instance.byStatus,
+  'by_payment_method': instance.byPaymentMethod,
+  'by_order_type': instance.byOrderType,
+  'by_channel': instance.byChannel,
+  'top_products': instance.topProducts,
+  'couriers': instance.couriers,
+  'times': instance.times,
+  'daily': instance.daily,
+  'generated_at': instance.generatedAt,
 };

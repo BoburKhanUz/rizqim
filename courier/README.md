@@ -4,7 +4,9 @@ Kuryer ilovasi (Android): smena, push, fon joylashuvi, navigatsiya, topshirishni
 Reja: [docs/PHASE7_PLAN.md](../docs/PHASE7_PLAN.md). Stek: Flutter, umumiy paketlar `packages/dart` dan, ma'lumot qatlami
 `packages/courier_data` da. Paket nomi `rizqim_courier`, Android identifikatori `uz.rizqim.courier`.
 
-Hozir (K0-A to'lqini): karkas, joylashuv servisi va dala sinovi ekrani. Kirish, smena va buyurtmalar K1 dan boshlab.
+Hozir (K1): kirish, smena, buyurtmalar (taklif, qabul, olib ketish, topshirish, yetkazib bo'lmagan holat), joylashuv servisi va
+dala sinovi ekrani. Naqd pul va daromad K2, xaritada ko'rsatish K3. Umumiy qoidalar: [docs/COURIER.md](../docs/COURIER.md),
+do'konga yoqish va o'chirish: [docs/OPERATIONS.md](../docs/OPERATIONS.md), 49.
 
 ## Tuzilishi
 
@@ -19,6 +21,7 @@ Hozir (K0-A to'lqini): karkas, joylashuv servisi va dala sinovi ekrani. Kirish, 
 | `lib/src/features/field_test/` | Dala sinovi ekrani (reja 3.1) |
 | `android/app/src/main/kotlin/uz/rizqim/courier/` | Kotlin joylashuv servisi; `track/` paketi Android'ga bog'liq emas va JVM'da sinaladi |
 | `packages/courier_data/` | Ma'lumot qatlami (Flutter'siz, `dart test`) |
+| `tool/server-check.sh` | Ma'lumot qatlami haqiqiy server (Laravel) bilan: pastdagi bo'lim |
 | `tool/check-apk-size.sh` | Reliz APK hajmi chegarasi (25 MB) |
 
 Yangi xususiyat: `features/<nom>/` ichida `l10n.dart` (kalitlar `<nom>.` bilan boshlanadi) va `routes.dart`
@@ -50,6 +53,7 @@ Imzo: `android/key.properties` (gitda yo'q) bo'lsa reliz shu kalit bilan imzolan
 ```bash
 flutter analyze && flutter test                              # ilova
 (cd packages/courier_data && dart test)                      # ma'lumot qatlami
+tool/server-check.sh                                         # o'sha qatlam haqiqiy serverda (1-2 daqiqa)
 bash tool/check-apk-size_test.sh                             # hajm chegarasi testi
 (cd android && ./gradlew :app:testDebugUnitTest)             # Kotlin qoidalari (Android SDK kerak; CI da ishlaydi)
 flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64
@@ -58,6 +62,26 @@ bash tool/check-apk-size.sh build/app/outputs/flutter-apk    # 25 MB dan katta b
 
 Android SDK: `compileSdk 37` (androidx.core 1.19 talabi), `targetSdk 36`, `minSdk 26`. CI ishi: `courier-android`
 (`.github/workflows/ci.yml`), POS ilovalari yig'ilishidan alohida.
+
+## Haqiqiy server bilan tekshiruv
+
+`tool/server-check.sh` bo'sh bazada Laravel'ni ishga tushiradi, SMS'dagi kod bilan kiradi va kuryer kunini hamda undagi
+nosozliklarni haydaydi: token yangilanishi, yo'qolgan javob, aloqasiz to'plam, boshqa kuryerga o'tkazish, bekor qilish,
+ikkinchi telefon, o'chirilgan do'kon, eskirgan ilova. Har ssenariy (`packages/courier_data/test/support/
+server_scenarios.dart`) ikki marta yuradi: haqiqiy serverda va `FakeCourierServer` da; javoblar bir xil bo'lishi shart.
+Soxta server oddiy `dart test` da ham shu ssenariylardan o'tadi.
+
+Kerak: PHP (`pdo_pgsql`), backendda `composer install`, Dart, `psql`, `curl`, Postgres. Redis va navbat kerak emas.
+Sozlamalar fayl boshida (`COURIER_CHECK_*`). Baza **tozalanadi**: nomida `e2e` yoki `testing` bo'lishi shart. Kalitlar
+har safar yangi yasaladi va hech qayerga yozilmaydi. Bitta ssenariy: `tool/server-check.sh -- --name takeover`; ikkala
+serverning javoblarini ko'rish: `COURIER_CHECK_SHOW=1`.
+
+Butun stek (Reverb, do'kon tomoni va Mini App bilan) bitta kuryer kunida: `scripts/courier-e2e.sh`, senariylar `e2e/courier` da.
+
+## Skrinshot
+
+Mijoz yoki pul ko'rinadigan ekran `routes.dart` da `private: true` bilan yoziladi: ochiq turganida (ustida boshqa ekran
+bo'lsa ham) skrinshot, ekran yozuvi va oxirgi ilovalar ro'yxatidagi rasm yopiq (`FLAG_SECURE`).
 
 ## Joylashuv servisi
 

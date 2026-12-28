@@ -1,0 +1,15 @@
+{
+  "name": "event.delivery_released",
+  "channels": [
+    "private-courier.41",
+    "private-store.7",
+    "private-branch.12"
+  ],
+  "event": "delivery.released",
+  "data": {
+    "delivery_uuid": "0198c0de-1111-7000-8000-000000000001",
+    "state": "released",
+    "version": 4
+  },
+  "note": "To the courier the delivery was taken from."
+}

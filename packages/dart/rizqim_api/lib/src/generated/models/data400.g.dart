@@ -7,31 +7,27 @@ part of 'data400.dart';
 // **************************************************************************
 
 Data400 _$Data400FromJson(Map<String, dynamic> json) => Data400(
-  orderUuid: json['order_uuid'] as String,
-  number: (json['number'] as num).toInt(),
-  businessDate: json['business_date'] as String?,
-  status: json['status'] == null
-      ? null
-      : PickupStatus.fromJson(json['status'] as String),
-  channel: json['channel'] as String,
-  orderStatus: json['order_status'] as String,
-  readyAt: json['ready_at'] as String?,
-  calledAt: json['called_at'] as String?,
-  callCount: (json['call_count'] as num).toInt(),
-  handedAt: json['handed_at'] as String?,
-  openedAt: json['opened_at'] as String?,
+  account: Account6.fromJson(json['account'] as Map<String, dynamic>),
+  from: json['from'] as String,
+  to: json['to'] as String,
+  openingBalance: json['opening_balance'] as String,
+  closingBalance: json['closing_balance'] as String,
+  chargesTotal: json['charges_total'] as String,
+  repaymentsTotal: json['repayments_total'] as String,
+  adjustmentsTotal: json['adjustments_total'] as String,
+  entries: (json['entries'] as List<dynamic>)
+      .map((e) => Entries11.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data400ToJson(Data400 instance) => <String, dynamic>{
-  'order_uuid': instance.orderUuid,
-  'number': instance.number,
-  'business_date': instance.businessDate,
-  'status': instance.status,
-  'channel': instance.channel,
-  'order_status': instance.orderStatus,
-  'ready_at': instance.readyAt,
-  'called_at': instance.calledAt,
-  'call_count': instance.callCount,
-  'handed_at': instance.handedAt,
-  'opened_at': instance.openedAt,
+  'account': instance.account,
+  'from': instance.from,
+  'to': instance.to,
+  'opening_balance': instance.openingBalance,
+  'closing_balance': instance.closingBalance,
+  'charges_total': instance.chargesTotal,
+  'repayments_total': instance.repaymentsTotal,
+  'adjustments_total': instance.adjustmentsTotal,
+  'entries': instance.entries,
 };

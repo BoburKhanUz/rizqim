@@ -212,5 +212,12 @@ export const system = defineSection({
     system_flag_resetTitle: '{{name}}: standartga qaytarilsinmi?',
     system_flag_resetText: "Ovqatxonaning o'z qiymatlari o'chadi; har funksiya standartiga qaytadi.",
     system_flag_resetDone: '{{name}}: funksiyalar standartga qaytarildi.',
+    system_courier_now: 'Hozir: {{deliveries}} ta yetkazish, {{shifts}} ta ochiq smena',
+    system_courier_left: "O'chirilgan, lekin hali tugamagan: {{deliveries}} ta yetkazish, {{shifts}} ta ochiq smena",
+    system_courier_busy: 'Hozir {{deliveries}} ta yetkazish davom etyapti, {{shifts}} ta smena ochiq.',
+    system_courier_idle: "Hozir yetkazish ham, ochiq smena ham yo'q.",
+    system_courier_unknown: 'Kuryerlarda hozir nima borligini bilib bo\'lmadi.',
+    system_courier_offText: "O'chirilsa kuryerlarning smenasi shu zahoti tugaydi va ilova yopiladi. Kuryerdagi buyurtmalar yo'qolmaydi: ular avvalgi usulda yakunlanadi.",
+    system_courier_checking: 'Yangilanmoqda…',
   },
 });

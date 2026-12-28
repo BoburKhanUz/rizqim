@@ -62,6 +62,21 @@ export function boardChannelNames(access: ChannelAccess, selectedBranchId: numbe
   return [...new Set(branchIds)].map((id) => `pos-branch.${id}`);
 }
 
+// Phase 7 (K1): the events about couriers and deliveries come on store.{id} and branch.{id} (and the courier's own channel),
+// not on pos-branch.{id}. The channel to listen on besides the board's: null when the board's own already carries them
+// (all branches of the owner or a store-wide manager) or none is open to this person (they then poll).
+export function courierChannelName(access: ChannelAccess, selectedBranchId: number | null): { name: string | null; onBoard: boolean } {
+  const none = { name: null, onBoard: false };
+  const branchId = access.branchScoped ? access.branchId : selectedBranchId;
+  const storeWide = access.role === 'owner' || (access.role === 'manager' && access.branchId === null);
+  if (branchId === null) return { name: null, onBoard: storeWide && access.storeId !== null };
+  if (access.role === 'owner' || (access.role === 'manager' && access.branchId === branchId)) return { name: `branch.${branchId}`, onBoard: false };
+  return storeWide && access.storeId !== null ? { name: `store.${access.storeId}`, onBoard: false } : none;
+}
+
+const COURIER_EVENTS = new Set(['delivery.updated', 'delivery.released', 'courier.shift_changed']);
+export const isCourierEvent = (name: string): boolean => COURIER_EVENTS.has(name);
+
 // --- The events --------------------------------------------------------------------------------------------------
 
 // Wave M2: every 30 s on the staff channels, with the channel's token
@@ -92,6 +107,7 @@ export const KITCHEN_ITEM_EVENT = 'kitchen.item_status_changed';
 //   order.bill_requested           nothing                  bill_requested_at is not on the board
 //   order.transferred              nothing                  the waiter is not on the board (also user.{id})
 //   fiscal.receipt_updated         nothing                  receipts are not on the board (store, pos-branch)
+//   delivery.*, courier.shift_changed  nothing               the couriers page listens for them (isCourierEvent)
 //   shift.changed, booking.changed, table.state_changed, waitlist.changed, queue.*, qr.*, display.cart,
 //   bill.print_requested, pos.lan_changed, menu.availability_changed: nothing (pos-branch / branch only, or the menu:
 //                                                           no order field of the board)
@@ -256,6 +272,32 @@ export function openBoardChannels(echo: EchoLike, channelNames: readonly string[
       echo.disconnect();
       socketUp = false;
       report();
+    },
+  };
+}
+
+// Phase 7 (K1): one more channel over a socket the board opened, for the couriers page only. It never changes what the board
+// says about its connection: `onHeard(true)` when it is subscribed (also again, after a drop: something may have been
+// missed), false when it is refused; a refused one is not asked for again, the page polls faster instead.
+export function openCourierChannel(echo: EchoLike, name: string, handlers: { onEvent: (event: BoardEvent) => void; onHeard: (heard: boolean) => void }): ChannelSession {
+  let closed = false;
+  echo
+    .private(name)
+    .listenToAll((event, payload) => {
+      const plain = event.replace(/^\./, '');
+      if (!closed && isCourierEvent(plain)) handlers.onEvent(parseBoardEvent(plain, payload, name));
+    })
+    .subscribed(() => {
+      if (!closed) handlers.onHeard(true);
+    })
+    .error(() => {
+      if (!closed) handlers.onHeard(false);
+    });
+  return {
+    close: () => {
+      if (closed) return;
+      closed = true;
+      echo.leave(name);
     },
   };
 }

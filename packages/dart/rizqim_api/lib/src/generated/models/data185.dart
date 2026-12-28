@@ -4,41 +4,31 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'osh.dart';
-import 'portion_weights.dart';
-import 'mxik2.dart';
+import 'campaign.dart';
+import 'period3.dart';
+import 'totals.dart';
+import 'series.dart';
 
 part 'data185.g.dart';
 
 @JsonSerializable()
 class Data185 {
   const Data185({
-    required this.reservePercent,
-    required this.osh,
-    required this.portionWeights,
-    required this.mxik,
-    required this.contractTemplate,
-    required this.contractTemplateIsDefault,
-    required this.contractPlaceholders,
-    required this.version,
+    required this.campaign,
+    required this.period,
+    required this.collecting,
+    required this.totals,
+    required this.series,
   });
 
   factory Data185.fromJson(Map<String, Object?> json) =>
       _$Data185FromJson(json);
 
-  @JsonKey(name: 'reserve_percent')
-  final String reservePercent;
-  final Osh osh;
-  @JsonKey(name: 'portion_weights')
-  final List<PortionWeights> portionWeights;
-  final Mxik2 mxik;
-  @JsonKey(name: 'contract_template')
-  final String contractTemplate;
-  @JsonKey(name: 'contract_template_is_default')
-  final bool contractTemplateIsDefault;
-  @JsonKey(name: 'contract_placeholders')
-  final List<String> contractPlaceholders;
-  final int version;
+  final Campaign campaign;
+  final Period3 period;
+  final bool collecting;
+  final Totals totals;
+  final List<Series> series;
 
   Map<String, Object?> toJson() => _$Data185ToJson(this);
 }

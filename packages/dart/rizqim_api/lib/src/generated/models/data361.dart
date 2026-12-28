@@ -4,26 +4,18 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'session2.dart';
+import 'qr.dart';
 
 part 'data361.g.dart';
 
 @JsonSerializable()
 class Data361 {
-  const Data361({
-    required this.session,
-    required this.todayMinutes,
-    required this.businessDate,
-  });
+  const Data361({required this.qr});
 
   factory Data361.fromJson(Map<String, Object?> json) =>
       _$Data361FromJson(json);
 
-  final Session2? session;
-  @JsonKey(name: 'today_minutes')
-  final int todayMinutes;
-  @JsonKey(name: 'business_date')
-  final String businessDate;
+  final Qr qr;
 
   Map<String, Object?> toJson() => _$Data361ToJson(this);
 }

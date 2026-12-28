@@ -7,11 +7,25 @@ part of 'data105.dart';
 // **************************************************************************
 
 Data105 _$Data105FromJson(Map<String, dynamic> json) => Data105(
-  branchId: (json['branch_id'] as num).toInt(),
-  productIds: json['product_ids'] as List<dynamic>,
+  name: json['name'] as String,
+  quantity: (json['quantity'] as num).toInt(),
+  basePrice: json['base_price'] as String,
+  delta: json['delta'] as String,
+  price: json['price'] as String,
+  parts: (json['parts'] as List<dynamic>)
+      .map((e) => Parts.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  fiscalMode: ComboFiscalMode.fromJson(json['fiscal_mode'] as String),
+  fiscal: Fiscal.fromJson(json['fiscal'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data105ToJson(Data105 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'product_ids': instance.productIds,
+  'name': instance.name,
+  'quantity': instance.quantity,
+  'base_price': instance.basePrice,
+  'delta': instance.delta,
+  'price': instance.price,
+  'parts': instance.parts,
+  'fiscal_mode': instance.fiscalMode,
+  'fiscal': instance.fiscal,
 };

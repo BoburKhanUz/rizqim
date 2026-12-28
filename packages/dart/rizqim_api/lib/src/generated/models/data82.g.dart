@@ -8,22 +8,38 @@ part of 'data82.dart';
 
 Data82 _$Data82FromJson(Map<String, dynamic> json) => Data82(
   id: (json['id'] as num).toInt(),
-  uuid: json['uuid'] as String,
-  productId: (json['product_id'] as num).toInt(),
-  productName: json['product_name'] as String?,
-  prices: (json['prices'] as List<dynamic>).map((e) => e as String).toList(),
+  name: json['name'] as String,
+  phone: json['phone'] as String?,
+  address: json['address'] as String?,
+  regionId: (json['region_id'] as num?)?.toInt(),
+  districtId: (json['district_id'] as num?)?.toInt(),
+  latitude: json['latitude'] as num?,
+  longitude: json['longitude'] as num?,
+  radiusKm: json['radius_km'] as num,
+  status: json['status'] as String,
   isActive: json['is_active'] as bool,
-  slots: (json['slots'] as List<dynamic>)
-      .map((e) => Slots2.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  workingHours: WorkingHours2.fromJson(
+    json['working_hours'] as Map<String, dynamic>,
+  ),
+  isOpenNow: json['is_open_now'] as bool,
+  createdAt: json['created_at'] as String?,
+  updatedAt: json['updated_at'] as String?,
 );
 
 Map<String, dynamic> _$Data82ToJson(Data82 instance) => <String, dynamic>{
   'id': instance.id,
-  'uuid': instance.uuid,
-  'product_id': instance.productId,
-  'product_name': instance.productName,
-  'prices': instance.prices,
+  'name': instance.name,
+  'phone': instance.phone,
+  'address': instance.address,
+  'region_id': instance.regionId,
+  'district_id': instance.districtId,
+  'latitude': instance.latitude,
+  'longitude': instance.longitude,
+  'radius_km': instance.radiusKm,
+  'status': instance.status,
   'is_active': instance.isActive,
-  'slots': instance.slots,
+  'working_hours': instance.workingHours,
+  'is_open_now': instance.isOpenNow,
+  'created_at': instance.createdAt,
+  'updated_at': instance.updatedAt,
 };

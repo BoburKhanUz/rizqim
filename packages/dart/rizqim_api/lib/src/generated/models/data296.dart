@@ -4,51 +4,25 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'ingredients6.dart';
-import 'dishes5.dart';
-
 part 'data296.g.dart';
 
 @JsonSerializable()
 class Data296 {
   const Data296({
-    required this.branchId,
-    required this.seesMoney,
-    required this.from,
-    required this.to,
-    required this.ingredients,
-    required this.dishes,
-    this.ingredientsAmount,
-    this.ingredientsAmountPartial,
-    this.dishesAmount,
-    this.dishesAmountPartial,
-    this.unsoldAmount,
-    this.unsoldAmountPartial,
+    required this.userId,
+    required this.staffCode,
+    required this.pinSetAt,
   });
 
   factory Data296.fromJson(Map<String, Object?> json) =>
       _$Data296FromJson(json);
 
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  @JsonKey(name: 'sees_money')
-  final bool seesMoney;
-  final String from;
-  final String to;
-  final List<Ingredients6> ingredients;
-  final List<Dishes5> dishes;
-  @JsonKey(name: 'ingredients_amount')
-  final String? ingredientsAmount;
-  @JsonKey(name: 'ingredients_amount_partial')
-  final bool? ingredientsAmountPartial;
-  @JsonKey(name: 'dishes_amount')
-  final String? dishesAmount;
-  @JsonKey(name: 'dishes_amount_partial')
-  final bool? dishesAmountPartial;
-  @JsonKey(name: 'unsold_amount')
-  final String? unsoldAmount;
-  @JsonKey(name: 'unsold_amount_partial')
-  final bool? unsoldAmountPartial;
+  @JsonKey(name: 'user_id')
+  final int userId;
+  @JsonKey(name: 'staff_code')
+  final String? staffCode;
+  @JsonKey(name: 'pin_set_at')
+  final String? pinSetAt;
 
   Map<String, Object?> toJson() => _$Data296ToJson(this);
 }

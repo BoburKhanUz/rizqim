@@ -1,0 +1,19 @@
+{
+  "name": "error.501.not_implemented",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/courier/me",
+    "query": null,
+    "headers": {},
+    "body": null
+  },
+  "status": 501,
+  "response": {
+    "success": false,
+    "message": "Bu yo'l hali qurilmagan.",
+    "data": {
+      "reason": "not_implemented"
+    }
+  },
+  "note": "What every K1 route answers until K1-S1 / K1-S2 build it. K1-I checks that none is left."
+}

@@ -1,0 +1,91 @@
+{
+  "name": "courier.delivery.failed",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/courier/deliveries/0198c0de-1111-7000-8000-000000000001",
+    "query": null,
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "uuid": "0198c0de-1111-7000-8000-000000000001",
+      "order_uuid": "5f0c7a52-8d1b-4a53-9a55-1c2f6f1a0001",
+      "order_code": "K7M2QX",
+      "state": "failed",
+      "version": 5,
+      "sequence": 1,
+      "offer_expires_at": null,
+      "pickup": {
+        "branch_name": "Chilonzor filiali",
+        "address": "Chilonzor 9-kvartal, 12-uy",
+        "phone": "+998712000001",
+        "lat": 41.2756,
+        "lng": 69.2034
+      },
+      "dropoff": {
+        "address": "Bunyodkor ko'chasi, 42-uy",
+        "entrance": "2",
+        "floor": "4",
+        "apartment": "37",
+        "note": "Domofon ishlamaydi, qo'ng'iroq qiling",
+        "lat": 41.2861,
+        "lng": 69.2112
+      },
+      "customer": {
+        "first_name": "Dilnoza",
+        "phone": "+998901234567"
+      },
+      "items": [
+        {
+          "name": "Cheeseburger (Regular)",
+          "quantity": 2,
+          "note": "Piyozsiz"
+        },
+        {
+          "name": "Kartoshka fri",
+          "quantity": 1,
+          "note": null
+        }
+      ],
+      "payment": {
+        "method": "cash",
+        "paid": false,
+        "cash_to_collect": "85000.00",
+        "total": "85000.00",
+        "delivery_fee": "10000.00",
+        "due_at_pickup": "0.00"
+      },
+      "confirmation": "code",
+      "code_attempts_left": 5,
+      "earning": null,
+      "flags": {
+        "disputed": false,
+        "far_from_dropoff": false,
+        "handover_pending": false,
+        "return_pending": false,
+        "unpaid_online": false
+      },
+      "fail": {
+        "reason": "absent",
+        "note": "Telefonni ko'tarmadi",
+        "failed_at": "2027-01-15T09:42:00.000000Z",
+        "can_return_at": "2027-01-15T10:02:00.000000Z"
+      },
+      "handover": null,
+      "times": {
+        "assigned_at": "2027-01-15T09:00:00.000000Z",
+        "accepted_at": "2027-01-15T09:01:10.000000Z",
+        "picked_up_at": "2027-01-15T09:12:00.000000Z",
+        "arrived_at": "2027-01-15T09:31:00.000000Z",
+        "completed_at": null,
+        "returned_at": null,
+        "ended_at": null
+      }
+    }
+  },
+  "note": "fail is filled; can_return_at = failed_at + fail_return_after_s."
+}

@@ -7,25 +7,39 @@ part of 'data84.dart';
 // **************************************************************************
 
 Data84 _$Data84FromJson(Map<String, dynamic> json) => Data84(
+  id: (json['id'] as num).toInt(),
+  branchId: (json['branch_id'] as num).toInt(),
   name: json['name'] as String,
+  basis: json['basis'] as String,
+  basisLabel: json['basis_label'] as String,
+  categoryId: (json['category_id'] as num?)?.toInt(),
+  productId: (json['product_id'] as num?)?.toInt(),
   quantity: (json['quantity'] as num).toInt(),
-  basePrice: json['base_price'] as String,
-  delta: json['delta'] as String,
-  price: json['price'] as String,
-  parts: (json['parts'] as List<dynamic>)
-      .map((e) => Parts.fromJson(e as Map<String, dynamic>))
+  unitPrice: json['unit_price'] as String,
+  mxik: json['mxik'] as String?,
+  packageCode: json['package_code'] as String?,
+  unit: json['unit'] as String,
+  orderTypes: (json['order_types'] as List<dynamic>)
+      .map((e) => e as String)
       .toList(),
-  fiscalMode: ComboFiscalMode.fromJson(json['fiscal_mode'] as String),
-  fiscal: Fiscal.fromJson(json['fiscal'] as Map<String, dynamic>),
+  isActive: json['is_active'] as bool,
+  sortOrder: (json['sort_order'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data84ToJson(Data84 instance) => <String, dynamic>{
+  'id': instance.id,
+  'branch_id': instance.branchId,
   'name': instance.name,
+  'basis': instance.basis,
+  'basis_label': instance.basisLabel,
+  'category_id': instance.categoryId,
+  'product_id': instance.productId,
   'quantity': instance.quantity,
-  'base_price': instance.basePrice,
-  'delta': instance.delta,
-  'price': instance.price,
-  'parts': instance.parts,
-  'fiscal_mode': instance.fiscalMode,
-  'fiscal': instance.fiscal,
+  'unit_price': instance.unitPrice,
+  'mxik': instance.mxik,
+  'package_code': instance.packageCode,
+  'unit': instance.unit,
+  'order_types': instance.orderTypes,
+  'is_active': instance.isActive,
+  'sort_order': instance.sortOrder,
 };

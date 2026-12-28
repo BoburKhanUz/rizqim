@@ -6,22 +6,9 @@ part of 'data307.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data307 _$Data307FromJson(Map<String, dynamic> json) => Data307(
-  branchId: (json['branch_id'] as num).toInt(),
-  from: json['from'] as String,
-  to: json['to'] as String,
-  timezone: json['timezone'] as String,
-  slots: Slots7.fromJson(json['slots'] as Map<String, dynamic>),
-  halls: (json['halls'] as List<dynamic>)
-      .map((e) => Halls5.fromJson(e as Map<String, dynamic>))
-      .toList(),
-);
+Data307 _$Data307FromJson(Map<String, dynamic> json) =>
+    Data307(count: Count8.fromJson(json['count'] as Map<String, dynamic>));
 
 Map<String, dynamic> _$Data307ToJson(Data307 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'from': instance.from,
-  'to': instance.to,
-  'timezone': instance.timezone,
-  'slots': instance.slots,
-  'halls': instance.halls,
+  'count': instance.count,
 };

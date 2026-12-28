@@ -7,23 +7,39 @@ part of 'data130.dart';
 // **************************************************************************
 
 Data130 _$Data130FromJson(Map<String, dynamic> json) => Data130(
-  uuid: json['uuid'] as String,
-  name: json['name'] as String?,
+  id: (json['id'] as num).toInt(),
+  name: json['name'] as String,
   branchId: (json['branch_id'] as num?)?.toInt(),
-  smartKassa: json['smart_kassa'] as bool,
-  fiscalKassaId: json['fiscal_kassa_id'] as String?,
-  kassaStatus: json['kassa_status'] == null
+  branch: json['branch'] == null
       ? null
-      : KassaStatus.fromJson(json['kassa_status'] as Map<String, dynamic>),
-  lastSeenAt: json['last_seen_at'] as String?,
+      : Branch7.fromJson(json['branch'] as Map<String, dynamic>),
+  polygon: Polygon4.fromJson(json['polygon'] as Map<String, dynamic>),
+  bbox: Bbox4.fromJson(json['bbox'] as Map<String, dynamic>),
+  areaKm2: json['area_km2'] as String,
+  deliveryPrice: json['delivery_price'] as String,
+  minOrderAmount: json['min_order_amount'] as String,
+  freeDeliveryFrom: json['free_delivery_from'] as String?,
+  etaMinutes: (json['eta_minutes'] as num?)?.toInt(),
+  priority: (json['priority'] as num).toInt(),
+  active: json['active'] as bool,
+  createdAt: json['created_at'] as String?,
+  updatedAt: json['updated_at'] as String?,
 );
 
 Map<String, dynamic> _$Data130ToJson(Data130 instance) => <String, dynamic>{
-  'uuid': instance.uuid,
+  'id': instance.id,
   'name': instance.name,
   'branch_id': instance.branchId,
-  'smart_kassa': instance.smartKassa,
-  'fiscal_kassa_id': instance.fiscalKassaId,
-  'kassa_status': instance.kassaStatus,
-  'last_seen_at': instance.lastSeenAt,
+  'branch': instance.branch,
+  'polygon': instance.polygon,
+  'bbox': instance.bbox,
+  'area_km2': instance.areaKm2,
+  'delivery_price': instance.deliveryPrice,
+  'min_order_amount': instance.minOrderAmount,
+  'free_delivery_from': instance.freeDeliveryFrom,
+  'eta_minutes': instance.etaMinutes,
+  'priority': instance.priority,
+  'active': instance.active,
+  'created_at': instance.createdAt,
+  'updated_at': instance.updatedAt,
 };

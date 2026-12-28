@@ -1,0 +1,2 @@
+# One server and one database for every test
+concurrency: 1

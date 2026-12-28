@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FakeEcho } from '@/test/fakeEcho';
-import { boardChannelNames, channelAuthorizer, isBoardRelevant, openBoardChannels, parseBoardEvent, realtimeConfigFromEnv, RESUBSCRIBE_BASE_MS } from './realtime';
+import { boardChannelNames, channelAuthorizer, courierChannelName, isBoardRelevant, openBoardChannels, openCourierChannel, parseBoardEvent, realtimeConfigFromEnv, RESUBSCRIBE_BASE_MS } from './realtime';
 
 afterEach(() => vi.useRealTimers());
 
@@ -153,5 +153,38 @@ describe('channelAuthorizer', () => {
     const callback = vi.fn();
     channelAuthorizer('https://api.test/x', async () => new Response('', { status: 403 }))({ socketId: '1', channelName: 'c' }, callback);
     await vi.waitFor(() => expect(callback).toHaveBeenCalledWith(expect.any(Error), null));
+  });
+});
+
+describe('courier events (Phase 7, K1)', () => {
+  const manager = { role: 'manager', storeId: 3, branchId: null, branchScoped: false };
+
+  it('come on a channel the person may open (routes/channels.php)', () => {
+    const owner = { ...manager, role: 'owner' };
+    expect(courierChannelName(owner, null)).toEqual({ name: null, onBoard: true });
+    expect(courierChannelName(owner, 5)).toEqual({ name: 'branch.5', onBoard: false });
+    expect(courierChannelName(manager, 5)).toEqual({ name: 'store.3', onBoard: false });
+    expect(courierChannelName({ ...manager, branchId: 5, branchScoped: true }, null)).toEqual({ name: 'branch.5', onBoard: false });
+    expect(courierChannelName({ ...manager, role: 'cashier', branchId: 5, branchScoped: true }, null)).toEqual({ name: null, onBoard: false });
+  });
+
+  it('are told apart from the others, and say when they cannot be heard', () => {
+    const echo = new FakeEcho();
+    const onEvent = vi.fn();
+    const onHeard = vi.fn();
+    const session = openCourierChannel(echo, 'branch.5', { onEvent, onHeard });
+    const channel = echo.channel('branch.5');
+    channel.onSubscribed?.();
+    channel.emit('order.created', {});
+    channel.emit('delivery.updated', {});
+    channel.onError?.(new Error('403'));
+    expect(onHeard.mock.calls).toEqual([[true], [false]]);
+    expect(onEvent.mock.calls.map(([event]) => event.name)).toEqual(['delivery.updated']);
+    session.close();
+    channel.emit('delivery.updated', {});
+    expect(onEvent).toHaveBeenCalledTimes(1);
+    expect(echo.left).toEqual(['branch.5']);
+    // The board's own connection is not touched
+    expect(echo.disconnected).toBe(false);
   });
 });

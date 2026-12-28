@@ -80,7 +80,8 @@ export function actionErrorMessage(error: unknown, t: Translate): string {
     case 404:
       return t('board_err_notFound');
     case 409:
-      return t('board_err_conflict');
+      // The person is the order's courier, and the customer has a code: the Mini App has the field for it
+      return error.reason === 'confirmation_required' ? t('board_err_codeRequired') : t('board_err_conflict');
     case 422: {
       if (isPosOrderRefusal(error)) return t('board_err_posOrder');
       const field = error.fieldError('reason') ?? error.fieldError('status') ?? error.fieldError('courier_id') ?? error.fieldError('note');

@@ -104,6 +104,28 @@ trait TenancyWorld
         return $this->world[$side];
     }
 
+    /**
+     * $call with the feature a manifest entry names in `flag_off` switched off for A's store.
+     *
+     * @template T
+     *
+     * @param  array<string, mixed>  $entry
+     * @param  callable(): T  $call
+     * @return T
+     */
+    protected function withFlagOf(array $entry, callable $call): mixed
+    {
+        if (!isset($entry['flag_off'])) {
+            return $call();
+        }
+        \Laravel\Pennant\Feature::for($this->world['A']['store'])->deactivate($entry['flag_off']);
+        try {
+            return $call();
+        } finally {
+            \Laravel\Pennant\Feature::for($this->world['A']['store'])->activate($entry['flag_off']);
+        }
+    }
+
     /** The side being built: B's amounts are A's plus 317, so no B amount (and no sum with one) is an A amount. */
     private string $building = 'A';
 
@@ -119,6 +141,8 @@ trait TenancyWorld
         $w = &$this->world[$side];
         $this->store = $store = $this->makeStore($p . 'Store');
         $store->forceFill(['timezone' => 'Asia/Tashkent'])->save();
+        // Phase 7 K1-S1: both stores have the courier app, so the order routes run with the delivery side behind them
+        \Laravel\Pennant\Feature::for($store)->activate(\App\Features\Features::COURIER_APP);
         $this->branch = $branch = $this->makeBranch($store, $p . 'Branch');
         $modules = [];
         foreach (PosModule::cases() as $module) {
@@ -528,6 +552,31 @@ trait TenancyWorld
         $this->own($o, 'POST', "/orders/{$w['courier_order']->uuid}/assign-courier", ['courier_id' => $w['courier']->id]);
         $this->own($w['courier_token'], 'POST', "/orders/{$w['courier_order']->uuid}/status", ['status' => 'on_the_way']);
 
+        // Phase 7 K1-S1: the owner stands in as a courier, on a phone of their own (a shift and a sync are bound to the
+        // token's device), with an open shift and an offer to answer
+        $w['phone'] = \App\Models\Device::create(['user_id' => $w['owner']->id, 'store_id' => $w['store']->id, 'branch_id' => null, 'type' => DeviceType::COURIER->value,
+            'app' => \App\Enums\DeviceApp::COURIER->value, 'name' => $p . 'Telefon', 'platform' => 'android', 'app_version' => '1.0.0+1', 'last_seen_at' => now()])->refresh();
+        $w['owner_phone_token'] = app(\App\Services\Auth\TokenService::class)->createDeviceToken($w['owner'], $w['phone'], \App\Services\Auth\TokenService::ACCESS_TOKEN_NAME, ['*'], now()->addDays(30))->plainTextToken;
+        $this->own($w['owner_phone_token'], 'POST', '/courier/shift/start', ['device_uuid' => $w['phone']->uuid, 'notifications_enabled' => true]);
+        $w['offer_order'] = Order::create([
+            'store_id' => $w['store']->id, 'branch_id' => $w['branch']->id, 'user_id' => $this->customer->id, 'status' => OrderStatus::READY,
+            'order_type' => 'delivery', 'payment_method' => 'cash', 'total_price' => $this->n('21000'), 'commission_amount' => 0,
+            'shipping_address' => ['address' => $p . 'Manzil 3', 'latitude' => 41.311081, 'longitude' => 69.240562],
+        ]);
+        $this->own($o, 'POST', "/orders/{$w['offer_order']->uuid}/assign-courier", ['courier_id' => $w['owner']->id]);
+        $w['delivery'] = \App\Domain\Courier\Models\Delivery::query()->where('order_id', $w['offer_order']->id)->firstOrFail();
+        // K1-S2: a delivery on its way, and one that failed at the door (the staff decide about it)
+        $w['away_delivery'] = \App\Domain\Courier\Models\Delivery::query()->where('order_id', $w['courier_order']->id)->firstOrFail();
+        $w['failed_order'] = Order::create([
+            'store_id' => $w['store']->id, 'branch_id' => $w['branch']->id, 'user_id' => $this->customer->id, 'status' => OrderStatus::READY,
+            'order_type' => 'delivery', 'payment_method' => 'cash', 'total_price' => $this->n('19000'), 'commission_amount' => 0,
+            'shipping_address' => ['address' => $p . 'Manzil', 'latitude' => 41.31, 'longitude' => 69.24],
+        ]);
+        $this->own($o, 'POST', "/orders/{$w['failed_order']->uuid}/assign-courier", ['courier_id' => $w['courier']->id]);
+        $this->own($w['courier_token'], 'POST', "/orders/{$w['failed_order']->uuid}/status", ['status' => 'on_the_way']);
+        $w['failed_delivery'] = \App\Domain\Courier\Models\Delivery::query()->where('order_id', $w['failed_order']->id)->firstOrFail();
+        $w['failed_delivery']->update(['state' => 'failed', 'failed_at' => now(), 'fail_reason' => 'absent']);
+
         // A closed staff-pay statement (reopen, pay a line); the store's wallet has money for a payout
         $this->own($o, 'POST', '/owner/staff-pay/rules', ['branch_id' => $w['branch']->id, 'user_id' => $w['hostess']->id, 'effective_from' => '2026-05-01', 'components' => [['type' => 'shift_rate', 'amount' => $this->n('80000')]]]);
         $this->own($o, 'POST', '/owner/staff-pay/work-sessions', ['branch_id' => $w['branch']->id, 'user_id' => $w['hostess']->id, 'clock_in_at' => '2026-05-20T09:00:00+05:00', 'clock_out_at' => '2026-05-20T18:00:00+05:00', 'reason' => $p . 'Unutdi']);
@@ -579,6 +628,13 @@ trait TenancyWorld
 
                 return ['type' => 'referral_bonus', 'balance_before' => $debt, 'balance_after' => $debt, 'created_at' => now(), 'updated_at' => now()];
             },
+            // Phase 7, K1 (the courier app): the filler delivery is an accepted one whose goods nobody holds (a row may not
+            // contradict its state: deliveries_*_check); the coded columns without a CHECK take a value of their enum; a
+            // Telegram message is unique by chat and message id, so each side gets its own
+            'deliveries' => fn (array $w, string $p) => ['state' => 'accepted', 'cash_held_by' => null, 'cash_held_amount' => null],
+            'delivery_events' => fn (array $w, string $p) => ['type' => 'offered'],
+            'courier_sync_issues' => fn (array $w, string $p) => ['reason' => 'too_old'],
+            'telegram_order_messages' => fn (array $w, string $p) => ['kind' => 'courier_card', 'chat_id' => (int) $w['owner']->id, 'message_id' => (int) $w['owner']->id],
         ];
     }
 

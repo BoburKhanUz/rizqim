@@ -1,0 +1,33 @@
+{
+  "name": "courier.sync.422.validation",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/courier/sync",
+    "query": null,
+    "headers": {},
+    "body": {
+      "device_uuid": "7b6d1f1e-52a4-4d0e-9f0b-3f5d7c9e1a01",
+      "sent_at": "2027-01-15T09:45:00.000000Z",
+      "ops": []
+    }
+  },
+  "status": 422,
+  "response": {
+    "success": false,
+    "message": "Amallar maydoni to‘ldirilishi shart.",
+    "errors": {
+      "ops": [
+        "Amallar maydoni to‘ldirilishi shart."
+      ]
+    },
+    "data": {
+      "reason": "validation",
+      "errors": {
+        "ops": [
+          "Amallar maydoni to‘ldirilishi shart."
+        ]
+      }
+    }
+  },
+  "note": "A malformed batch: none of its ops is applied."
+}

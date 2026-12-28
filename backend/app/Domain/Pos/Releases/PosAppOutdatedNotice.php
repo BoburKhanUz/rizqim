@@ -61,14 +61,15 @@ class PosAppOutdatedNotice
     }
 
     /**
-     * The minimum of every app and platform that has one.
+     * The minimum of every terminal app and platform that has one.
      *
      * @return list<PosAppRelease>
      */
     private function minimums(): array
     {
         $minimums = [];
-        foreach (PosAppRelease::query()->active()->where('is_minimum', true)->get() as $release) {
+        // Phase 7 (K1): a courier's phone is their own, not the store's till; the courier app has an update gate of its own
+        foreach (PosAppRelease::query()->active()->where('is_minimum', true)->where('app', '!=', \App\Enums\DeviceApp::COURIER->value)->get() as $release) {
             $key = $release->app . '/' . $release->platform;
             if (!isset($minimums[$key]) || AppVersion::compare(['version' => $release->version, 'build' => $release->build], ['version' => $minimums[$key]->version, 'build' => $minimums[$key]->build]) > 0) {
                 $minimums[$key] = $release;

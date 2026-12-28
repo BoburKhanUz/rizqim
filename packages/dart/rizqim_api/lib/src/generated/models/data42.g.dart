@@ -7,13 +7,13 @@ part of 'data42.dart';
 // **************************************************************************
 
 Data42 _$Data42FromJson(Map<String, dynamic> json) => Data42(
-  paymentUrl: json['payment_url'] as String,
-  paymentMethod: json['payment_method'] as String,
-  expiresAt: json['expires_at'] as String?,
+  issues: (json['issues'] as List<dynamic>)
+      .map((e) => Issues.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  nextCursor: json['next_cursor'] as String?,
 );
 
 Map<String, dynamic> _$Data42ToJson(Data42 instance) => <String, dynamic>{
-  'payment_url': instance.paymentUrl,
-  'payment_method': instance.paymentMethod,
-  'expires_at': instance.expiresAt,
+  'issues': instance.issues,
+  'next_cursor': instance.nextCursor,
 };

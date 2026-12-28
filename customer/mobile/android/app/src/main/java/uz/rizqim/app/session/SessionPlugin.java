@@ -86,7 +86,9 @@ public class SessionPlugin extends Plugin {
 
     @PluginMethod
     public void signOut(PluginCall call) {
-        answer(call, core::signOut);
+        // Here, on the one thread that brings the page's calls in their order: who leaves is whoever is signed in now
+        Supplier<Map<String, Object>> rest = core.askToLeave();
+        answer(call, rest::get);
     }
 
     @PluginMethod

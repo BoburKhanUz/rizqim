@@ -1,0 +1,19 @@
+{
+  "name": "error.403.courier_app_off",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/courier/me",
+    "query": null,
+    "headers": {},
+    "body": null
+  },
+  "status": 403,
+  "response": {
+    "success": false,
+    "message": "Bu imkoniyat do'koningiz uchun yoqilmagan.",
+    "data": {
+      "reason": "courier_app_off"
+    }
+  },
+  "note": "The store has no courier_app flag: every /courier/* and /dispatch/* route."
+}

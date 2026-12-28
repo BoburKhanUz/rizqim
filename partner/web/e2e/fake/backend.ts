@@ -8,6 +8,7 @@ import { FakeBilling } from './billing'
 import { FakeBookings } from './bookings'
 import { FakeCombos } from './combos'
 import { FakeCorporate } from './corporate'
+import { FakeCouriers } from './couriers'
 import { FakeCustomerStats } from './customerstats'
 import { FakeDarkKitchen } from './darkkitchen'
 import { FakeFiscal } from './fiscal'
@@ -133,6 +134,8 @@ export class FakeBackend {
   tips: FakeTips
   // P6-44: customer accounts with a corporate one ("Korxona hisobi")
   corporate: FakeCorporate
+  // Phase 7 (K1): the courier app's staff side (/v1/dispatch/*), off as in every store until a test switches it on
+  couriers: FakeCouriers
   // P6-43: gift certificates ("Sertifikatlar")
   vouchers: FakeVouchers
   // P6-53: the banquet payment schedule, cancellation, rules and the "Tadbirlar" report
@@ -173,6 +176,7 @@ export class FakeBackend {
     this.staffPay = new FakeStaffPay(this)
     this.tips = new FakeTips(this)
     this.corporate = new FakeCorporate(this)
+    this.couriers = new FakeCouriers(this)
     this.vouchers = new FakeVouchers(this)
     this.banquetPay = new FakeBanquetPay(this)
     this.banquets = new FakeBanquets(this)
@@ -301,7 +305,7 @@ export class FakeBackend {
     const reply = this.route(req, json)
     // A multipart form is recorded as its fields (the product form's `variants` as the JSON it carries)
     const recorded = req.body instanceof FormData ? formFields(req.body) : json
-    this.calls.push({ method: req.method, path: req.path, query: req.query, body: recorded, status: reply.status })
+    this.calls.push({ method: req.method, path: req.path, query: req.query, body: recorded, status: reply.status, idempotencyKey: req.idempotencyKey })
     return reply
   }
 
@@ -360,6 +364,9 @@ export class FakeBackend {
       const channel = String(json?.channel_name ?? '')
       const account = record.account
       const allowed = account.branchId === null ? [`private-store.${account.storeId}`] : [`private-pos-branch.${account.branchId}`]
+      // branch.{id}: the owner of the store and the branch's own manager (routes/channels.php)
+      const branch = /^private-branch\.(\d+)$/.exec(channel)
+      if (branch && (account.role === 'owner' || (account.role === 'manager' && account.branchId === Number(branch[1])))) allowed.push(channel)
       if (!allowed.includes(channel) && !/^private-pos-branch\.\d+$/.test(channel)) return fail(403, 'Forbidden')
       return { status: 200, body: { auth: 'e2e-key:fake-signature' } }
     }
@@ -374,6 +381,8 @@ export class FakeBackend {
       if (reply) return reply
     }
 
+    const dispatched = this.couriers.handleRequest(req, json)
+    if (dispatched) return dispatched
     for (const area of [this.combos, this.billing, this.orders, this.menu, this.team, this.zones, this.customerStats, this.reports, this.fiscal, this.floor, this.shifts, this.bookings, this.permissions, this.format, this.hostess, this.terminal, this.staffPay, this.tips, this.kds, this.takeaway, this.lan, this.vouchers, this.corporate, this.banquetPay, this.banquetOps, this.banquets, this.darkKitchen, this.storeSettings, this.waiter]) {
       const reply = area.handle(req, json)
       if (reply) return reply

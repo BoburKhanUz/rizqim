@@ -1,0 +1,23 @@
+{
+  "name": "courier.decline.403.decline_disabled",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/courier/deliveries/0198c0de-1111-7000-8000-000000000001/decline",
+    "query": null,
+    "headers": {
+      "Idempotency-Key": "0198c0de-0000-7000-8000-00000000a001"
+    },
+    "body": {
+      "reason": "too_far",
+      "note": null
+    }
+  },
+  "status": 403,
+  "response": {
+    "success": false,
+    "message": "Do'kon rad etishni o'chirgan. Do'konga qo'ng'iroq qiling.",
+    "data": {
+      "reason": "decline_disabled"
+    }
+  }
+}

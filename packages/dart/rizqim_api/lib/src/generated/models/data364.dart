@@ -4,20 +4,32 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'accounts2.dart';
-import 'meta7.dart';
+import 'rooms.dart';
+import 'unassigned.dart';
 
 part 'data364.g.dart';
 
 @JsonSerializable()
 class Data364 {
-  const Data364({required this.accounts, required this.meta});
+  const Data364({
+    required this.branchId,
+    required this.from,
+    required this.to,
+    required this.timezone,
+    required this.rooms,
+    required this.unassigned,
+  });
 
   factory Data364.fromJson(Map<String, Object?> json) =>
       _$Data364FromJson(json);
 
-  final List<Accounts2> accounts;
-  final Meta7 meta;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  final String from;
+  final String to;
+  final String timezone;
+  final List<Rooms> rooms;
+  final List<Unassigned> unassigned;
 
   Map<String, Object?> toJson() => _$Data364ToJson(this);
 }

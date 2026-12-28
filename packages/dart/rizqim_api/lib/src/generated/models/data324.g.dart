@@ -7,23 +7,19 @@ part of 'data324.dart';
 // **************************************************************************
 
 Data324 _$Data324FromJson(Map<String, dynamic> json) => Data324(
-  event: Event9.fromJson(json['event'] as Map<String, dynamic>),
-  guests: Guests2.fromJson(json['guests'] as Map<String, dynamic>),
-  stations: (json['stations'] as List<dynamic>)
-      .map((e) => Stations9.fromJson(e as Map<String, dynamic>))
+  branchId: (json['branch_id'] as num).toInt(),
+  from: json['from'] as String,
+  to: json['to'] as String,
+  entries: (json['entries'] as List<dynamic>)
+      .map((e) => Entries3.fromJson(e as Map<String, dynamic>))
       .toList(),
-  osh: json['osh'] == null
-      ? null
-      : Osh5.fromJson(json['osh'] as Map<String, dynamic>),
-  warnings: (json['warnings'] as List<dynamic>)
-      .map((e) => Warnings17.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  summary: Summary10.fromJson(json['summary'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data324ToJson(Data324 instance) => <String, dynamic>{
-  'event': instance.event,
-  'guests': instance.guests,
-  'stations': instance.stations,
-  'osh': instance.osh,
-  'warnings': instance.warnings,
+  'branch_id': instance.branchId,
+  'from': instance.from,
+  'to': instance.to,
+  'entries': instance.entries,
+  'summary': instance.summary,
 };

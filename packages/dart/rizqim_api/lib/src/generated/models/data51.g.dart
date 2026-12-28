@@ -7,19 +7,13 @@ part of 'data51.dart';
 // **************************************************************************
 
 Data51 _$Data51FromJson(Map<String, dynamic> json) => Data51(
-  branchId: (json['branch_id'] as num).toInt(),
-  from: json['from'] as String,
-  to: json['to'] as String,
-  reasons: json['reasons'] as List<dynamic>,
-  writeOffs: (json['write_offs'] as List<dynamic>)
-      .map((e) => WriteOffs.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  state: json['state'] as String,
+  executeAfter: json['execute_after'] as String?,
+  heldReason: json['held_reason'] as String?,
 );
 
 Map<String, dynamic> _$Data51ToJson(Data51 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'from': instance.from,
-  'to': instance.to,
-  'reasons': instance.reasons,
-  'write_offs': instance.writeOffs,
+  'state': instance.state,
+  'execute_after': instance.executeAfter,
+  'held_reason': instance.heldReason,
 };

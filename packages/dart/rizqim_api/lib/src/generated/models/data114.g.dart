@@ -7,29 +7,23 @@ part of 'data114.dart';
 // **************************************************************************
 
 Data114 _$Data114FromJson(Map<String, dynamic> json) => Data114(
-  id: (json['id'] as num).toInt(),
-  branchId: (json['branch_id'] as num).toInt(),
-  hallId: (json['hall_id'] as num).toInt(),
-  name: json['name'] as String,
-  kind: json['kind'] as String,
-  seats: (json['seats'] as num?)?.toInt(),
-  layout: Layout.fromJson(json['layout'] as Map<String, dynamic>),
-  sortOrder: (json['sort_order'] as num).toInt(),
-  isActive: json['is_active'] as bool,
-  minSpend: json['min_spend'] as String?,
-  minSpendMode: json['min_spend_mode'] as String,
+  rows: (json['rows'] as List<dynamic>)
+      .map((e) => Rows.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  modifiers: (json['modifiers'] as List<dynamic>)
+      .map((e) => Modifiers4.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  summary: Summary2.fromJson(json['summary'] as Map<String, dynamic>),
+  missingIngredients: (json['missing_ingredients'] as List<dynamic>)
+      .map((e) => MissingIngredients.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  generatedAt: json['generated_at'] as String,
 );
 
 Map<String, dynamic> _$Data114ToJson(Data114 instance) => <String, dynamic>{
-  'id': instance.id,
-  'branch_id': instance.branchId,
-  'hall_id': instance.hallId,
-  'name': instance.name,
-  'kind': instance.kind,
-  'seats': instance.seats,
-  'layout': instance.layout,
-  'sort_order': instance.sortOrder,
-  'is_active': instance.isActive,
-  'min_spend': instance.minSpend,
-  'min_spend_mode': instance.minSpendMode,
+  'rows': instance.rows,
+  'modifiers': instance.modifiers,
+  'summary': instance.summary,
+  'missing_ingredients': instance.missingIngredients,
+  'generated_at': instance.generatedAt,
 };

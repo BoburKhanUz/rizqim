@@ -7,11 +7,23 @@ part of 'data33.dart';
 // **************************************************************************
 
 Data33 _$Data33FromJson(Map<String, dynamic> json) => Data33(
-  preferences: (json['preferences'] as List<dynamic>)
-      .map((e) => Preferences2.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  courier: Courier2.fromJson(json['courier'] as Map<String, dynamic>),
+  onShift: json['on_shift'] as bool,
+  online: json['online'] as bool,
+  needsReassign: json['needs_reassign'] as bool,
+  activeDeliveries: (json['active_deliveries'] as num).toInt(),
+  lastSeenS: (json['last_seen_s'] as num?)?.toInt(),
+  position: json['position'] == null
+      ? null
+      : Position.fromJson(json['position'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data33ToJson(Data33 instance) => <String, dynamic>{
-  'preferences': instance.preferences,
+  'courier': instance.courier,
+  'on_shift': instance.onShift,
+  'online': instance.online,
+  'needs_reassign': instance.needsReassign,
+  'active_deliveries': instance.activeDeliveries,
+  'last_seen_s': instance.lastSeenS,
+  'position': instance.position,
 };

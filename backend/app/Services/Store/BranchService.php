@@ -47,6 +47,14 @@ class BranchService
 
     public const HISTORY_REFUSAL = "Filialda kassa smenalari yoki pul harakatlari tarixi bor, uni o'chirib bo'lmaydi. O'rniga uni faol emas qiling.";
 
+    /**
+     * Phase 7 (K1): the courier app's tables with a NO ACTION branch key (a courier's shifts, the deliveries, the
+     * sync issues awaiting the staff). Asked like HISTORY_TABLES, with a sentence of their own.
+     */
+    public const COURIER_TABLES = ['courier_shifts', 'deliveries', 'courier_sync_issues'];
+
+    public const COURIER_REFUSAL = "Filialda kuryer smenalari yoki yetkazishlar tarixi bor, uni o'chirib bo'lmaydi. O'rniga uni faol emas qiling.";
+
     public function __construct(
         private readonly AuditLogger $audit,
         private readonly ZoneResolver $zones,
@@ -145,6 +153,11 @@ class BranchService
         foreach (self::HISTORY_TABLES as $table) {
             if (DB::table($table)->where('branch_id', $branch->id)->exists()) {
                 return self::HISTORY_REFUSAL;
+            }
+        }
+        foreach (self::COURIER_TABLES as $table) {
+            if (DB::table($table)->where('branch_id', $branch->id)->exists()) {
+                return self::COURIER_REFUSAL;
             }
         }
         if (!Branch::where('store_id', $branch->store_id)->whereKeyNot($branch->id)->exists()) {

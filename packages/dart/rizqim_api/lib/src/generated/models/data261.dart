@@ -4,44 +4,32 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'components3.dart';
+import 'period8.dart';
+import 'hours.dart';
+import 'peak.dart';
+import 'totals6.dart';
 
 part 'data261.g.dart';
 
 @JsonSerializable()
 class Data261 {
   const Data261({
-    required this.uuid,
+    required this.period,
     required this.branchId,
-    required this.userId,
-    required this.userName,
-    required this.role,
-    required this.roleLabel,
-    required this.effectiveFrom,
-    required this.components,
-    required this.note,
-    required this.updatedAt,
+    required this.hours,
+    required this.peak,
+    required this.totals,
   });
 
   factory Data261.fromJson(Map<String, Object?> json) =>
       _$Data261FromJson(json);
 
-  final String uuid;
+  final Period8 period;
   @JsonKey(name: 'branch_id')
-  final int branchId;
-  @JsonKey(name: 'user_id')
-  final int? userId;
-  @JsonKey(name: 'user_name')
-  final String? userName;
-  final String? role;
-  @JsonKey(name: 'role_label')
-  final String? roleLabel;
-  @JsonKey(name: 'effective_from')
-  final String effectiveFrom;
-  final List<Components3> components;
-  final String? note;
-  @JsonKey(name: 'updated_at')
-  final String? updatedAt;
+  final int? branchId;
+  final List<Hours> hours;
+  final Peak? peak;
+  final Totals6 totals;
 
   Map<String, Object?> toJson() => _$Data261ToJson(this);
 }

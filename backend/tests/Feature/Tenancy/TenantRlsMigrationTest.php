@@ -35,6 +35,9 @@ class TenantRlsMigrationTest extends TestCase
         'stock_receipts', 'stock_movements', 'ingredient_stocks',
         // Wave A3 (2026_12_31_100100): stock control
         'stock_thresholds', 'stock_counts', 'stock_count_lines', 'stock_writeoffs', 'stock_sweep_cursors',
+        // Phase 7, K1 (2027_01_10_100100): the courier app
+        'courier_settings', 'courier_shifts', 'deliveries', 'delivery_events', 'delivery_declines', 'courier_ops', 'courier_sync_issues',
+        'telegram_order_messages',
     ];
 
     private function state(): array

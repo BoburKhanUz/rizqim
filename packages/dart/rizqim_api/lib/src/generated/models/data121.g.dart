@@ -7,35 +7,29 @@ part of 'data121.dart';
 // **************************************************************************
 
 Data121 _$Data121FromJson(Map<String, dynamic> json) => Data121(
-  debtBalance: json['debt_balance'] as num,
-  walletBalance: json['wallet_balance'] as num,
-  creditLimit: json['credit_limit'] as num,
-  minPayoutReserve: json['min_payout_reserve'] as num,
-  paymentAccountType: json['payment_account_type'] as String,
-  commissionRate: json['commission_rate'] as num,
-  status: StoreStatus.fromJson(json['status'] as String),
-  isOrderLocked: json['is_order_locked'] as bool,
-  ledgerTransactions: (json['ledger_transactions'] as List<dynamic>)
-      .map((e) => StoreTransaction.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  walletTransactions: (json['wallet_transactions'] as List<dynamic>)
-      .map((e) => StoreWalletTransaction.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  payoutRequests: (json['payout_requests'] as List<dynamic>)
-      .map((e) => PayoutRequests.fromJson(e as Map<String, dynamic>))
+  target: json['target'] as String,
+  targetId: (json['target_id'] as num).toInt(),
+  name: json['name'] as String,
+  yieldUnit: json['yield_unit'] as String,
+  yieldInBatchUnits: json['yield_in_batch_units'] as bool,
+  recipe: json['recipe'] == null
+      ? null
+      : Recipe4.fromJson(json['recipe'] as Map<String, dynamic>),
+  inherited: json['inherited'] == null
+      ? null
+      : Inherited4.fromJson(json['inherited'] as Map<String, dynamic>),
+  versions: (json['versions'] as List<dynamic>)
+      .map((e) => Versions4.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data121ToJson(Data121 instance) => <String, dynamic>{
-  'debt_balance': instance.debtBalance,
-  'wallet_balance': instance.walletBalance,
-  'credit_limit': instance.creditLimit,
-  'min_payout_reserve': instance.minPayoutReserve,
-  'payment_account_type': instance.paymentAccountType,
-  'commission_rate': instance.commissionRate,
-  'status': instance.status,
-  'is_order_locked': instance.isOrderLocked,
-  'ledger_transactions': instance.ledgerTransactions,
-  'wallet_transactions': instance.walletTransactions,
-  'payout_requests': instance.payoutRequests,
+  'target': instance.target,
+  'target_id': instance.targetId,
+  'name': instance.name,
+  'yield_unit': instance.yieldUnit,
+  'yield_in_batch_units': instance.yieldInBatchUnits,
+  'recipe': instance.recipe,
+  'inherited': instance.inherited,
+  'versions': instance.versions,
 };

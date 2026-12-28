@@ -1,0 +1,17 @@
+{
+  "name": "dispatch.issues.403.forbidden",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/dispatch/issues",
+    "query": null,
+    "headers": {},
+    "body": null
+  },
+  "status": 403,
+  "response": {
+    "success": false,
+    "message": "Ruxsat etilmagan",
+    "data": {}
+  },
+  "note": "The issues need orders.cancel."
+}

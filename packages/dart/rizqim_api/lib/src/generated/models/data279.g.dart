@@ -7,11 +7,11 @@ part of 'data279.dart';
 // **************************************************************************
 
 Data279 _$Data279FromJson(Map<String, dynamic> json) => Data279(
-  replayed: json['replayed'] as bool,
-  count: Count.fromJson(json['count'] as Map<String, dynamic>),
+  staff: Staff6.fromJson(json['staff'] as Map<String, dynamic>),
+  inviteLink: json['invite_link'] as String,
 );
 
 Map<String, dynamic> _$Data279ToJson(Data279 instance) => <String, dynamic>{
-  'replayed': instance.replayed,
-  'count': instance.count,
+  'staff': instance.staff,
+  'invite_link': instance.inviteLink,
 };

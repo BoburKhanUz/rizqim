@@ -7,41 +7,49 @@ part of 'data170.dart';
 // **************************************************************************
 
 Data170 _$Data170FromJson(Map<String, dynamic> json) => Data170(
-  id: (json['id'] as num).toInt(),
   uuid: json['uuid'] as String,
-  name: json['name'] as String,
-  nameI18n: (json['name_i18n'] as Map<String, dynamic>?)?.map(
-    (k, e) => MapEntry(k, e as String),
-  ),
-  minSelect: (json['min_select'] as num).toInt(),
-  maxSelect: (json['max_select'] as num?)?.toInt(),
-  isRequired: json['is_required'] as bool,
-  displayMode: json['display_mode'] as String,
-  sortOrder: (json['sort_order'] as num).toInt(),
-  isActive: json['is_active'] as bool,
-  modifiers: (json['modifiers'] as List<dynamic>)
-      .map((e) => Modifiers7.fromJson(e as Map<String, dynamic>))
+  number: json['number'] as String,
+  period: json['period'] as String,
+  periodStart: json['period_start'] as String,
+  periodEnd: json['period_end'] as String,
+  plan: json['plan'] == null
+      ? null
+      : Plan2.fromJson(json['plan'] as Map<String, dynamic>),
+  terminalsCount: (json['terminals_count'] as num).toInt(),
+  includedTerminals: (json['included_terminals'] as num).toInt(),
+  baseFee: json['base_fee'] as num,
+  feePerTerminal: json['fee_per_terminal'] as num,
+  lines: (json['lines'] as List<dynamic>)
+      .map((e) => Lines12.fromJson(e as Map<String, dynamic>))
       .toList(),
-  productIds: (json['product_ids'] as List<dynamic>)
-      .map((e) => (e as num).toInt())
-      .toList(),
-  productRules: ProductRules2.fromJson(
-    json['product_rules'] as Map<String, dynamic>,
-  ),
+  amount: json['amount'] as num,
+  kind: json['kind'] as String,
+  paidAmount: json['paid_amount'] as String,
+  status: json['status'] as String,
+  dueDate: json['due_date'] as String,
+  issuedAt: json['issued_at'] as String,
+  paidAt: json['paid_at'] as String?,
+  voidedAt: json['voided_at'] as String?,
 );
 
 Map<String, dynamic> _$Data170ToJson(Data170 instance) => <String, dynamic>{
-  'id': instance.id,
   'uuid': instance.uuid,
-  'name': instance.name,
-  'name_i18n': instance.nameI18n,
-  'min_select': instance.minSelect,
-  'max_select': instance.maxSelect,
-  'is_required': instance.isRequired,
-  'display_mode': instance.displayMode,
-  'sort_order': instance.sortOrder,
-  'is_active': instance.isActive,
-  'modifiers': instance.modifiers,
-  'product_ids': instance.productIds,
-  'product_rules': instance.productRules,
+  'number': instance.number,
+  'period': instance.period,
+  'period_start': instance.periodStart,
+  'period_end': instance.periodEnd,
+  'plan': instance.plan,
+  'terminals_count': instance.terminalsCount,
+  'included_terminals': instance.includedTerminals,
+  'base_fee': instance.baseFee,
+  'fee_per_terminal': instance.feePerTerminal,
+  'lines': instance.lines,
+  'amount': instance.amount,
+  'kind': instance.kind,
+  'paid_amount': instance.paidAmount,
+  'status': instance.status,
+  'due_date': instance.dueDate,
+  'issued_at': instance.issuedAt,
+  'paid_at': instance.paidAt,
+  'voided_at': instance.voidedAt,
 };

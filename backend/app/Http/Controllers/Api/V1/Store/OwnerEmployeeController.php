@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Store;
 
+use App\Domain\Courier\Models\Delivery;
 use App\Http\Controllers\Controller;
 use Dedoc\Scramble\Attributes\Group;
 use Dedoc\Scramble\Attributes\Response as ApiDocResponse;
@@ -156,6 +157,9 @@ class OwnerEmployeeController extends Controller
 
     /**
      * Delete an employee.
+     *
+     * 409 `data.reason` = `courier_has_deliveries` in a store with `courier_app`: a delivery of theirs is not over, or
+     * they still hold the food of one that went to somebody else.
      */
     public function destroy(Request $request, $id)
     {
@@ -182,6 +186,10 @@ class OwnerEmployeeController extends Controller
             if (!$employee) {
                 return false;
             }
+            // Phase 7 (K1): somebody else takes their deliveries over first
+            if (Delivery::unfinishedWith($employee)) {
+                return null;
+            }
 
             // T5: hasHistory is the cheap first answer, not the complete one: the foreign keys into the tables under
             // the tenant policy are NO ACTION, and a row it does not ask about (orders.manager_id, vouchers.sold_by,
@@ -196,6 +204,9 @@ class OwnerEmployeeController extends Controller
             return true;
         });
 
+        if ($found === null) {
+            return $this->error("Kuryerda yakunlanmagan yetkazish bor. Avval uni boshqa kuryerga bering yoki yakunlang.", ['reason' => 'courier_has_deliveries'], 409);
+        }
         if (!$found) {
             return $this->error('Xodim topilmadi', [], 404);
         }

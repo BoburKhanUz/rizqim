@@ -70,7 +70,7 @@ const NEXT: Partial<Record<OrderStatus, readonly OrderStatus[]>> = {
   preparing: ['ready', 'canceled'],
   ready: ['courier_assigned', 'delivered', 'canceled'],
   courier_assigned: ['on_the_way', 'canceled'],
-  on_the_way: ['delivered'],
+  on_the_way: ['delivered', 'canceled'],
 }
 
 const STAFF_REASONS = ['customer_request', 'no_show', 'out_of_stock', 'store_closed', 'courier_unavailable', 'other']

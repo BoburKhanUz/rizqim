@@ -4,18 +4,34 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'rates2.dart';
+import 'variants.dart';
 
 part 'data80.g.dart';
 
 @JsonSerializable()
 class Data80 {
-  const Data80({required this.rates, required this.channels});
+  const Data80({
+    required this.productId,
+    required this.name,
+    required this.description,
+    required this.imageUrl,
+    required this.batchTracked,
+    required this.variants,
+  });
 
   factory Data80.fromJson(Map<String, Object?> json) => _$Data80FromJson(json);
 
-  final List<Rates2> rates;
-  final List<dynamic> channels;
+  @JsonKey(name: 'product_id')
+  final int productId;
+  final String name;
+  final String? description;
+  @JsonKey(name: 'image_url')
+  final String? imageUrl;
+
+  /// P2-30: sold from a batch (kazan): without an open batch on the branch it is sold out (docs/MENU.md §4)
+  @JsonKey(name: 'batch_tracked')
+  final bool batchTracked;
+  final List<Variants> variants;
 
   Map<String, Object?> toJson() => _$Data80ToJson(this);
 }

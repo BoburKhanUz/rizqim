@@ -4,38 +4,26 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'branch19.dart';
-import 'store5.dart';
-import 'device14.dart';
-import 'modules2.dart';
-import 'cart.dart';
+import 'session2.dart';
 
 part 'data382.g.dart';
 
 @JsonSerializable()
 class Data382 {
   const Data382({
-    required this.branch,
-    required this.store,
-    required this.device,
-    required this.tillUuid,
-    required this.modules,
-    required this.serverTime,
-    required this.cart,
+    required this.session,
+    required this.todayMinutes,
+    required this.businessDate,
   });
 
   factory Data382.fromJson(Map<String, Object?> json) =>
       _$Data382FromJson(json);
 
-  final Branch19 branch;
-  final Store5? store;
-  final Device14 device;
-  @JsonKey(name: 'till_uuid')
-  final String? tillUuid;
-  final Modules2 modules;
-  @JsonKey(name: 'server_time')
-  final String serverTime;
-  final Cart? cart;
+  final Session2? session;
+  @JsonKey(name: 'today_minutes')
+  final int todayMinutes;
+  @JsonKey(name: 'business_date')
+  final String businessDate;
 
   Map<String, Object?> toJson() => _$Data382ToJson(this);
 }

@@ -7,35 +7,39 @@ part of 'data44.dart';
 // **************************************************************************
 
 Data44 _$Data44FromJson(Map<String, dynamic> json) => Data44(
-  id: (json['id'] as num).toInt(),
-  action: json['action'] as String,
-  actor: json['actor'] == null
-      ? null
-      : Actor.fromJson(json['actor'] as Map<String, dynamic>),
-  device: json['device'] == null
-      ? null
-      : Device11.fromJson(json['device'] as Map<String, dynamic>),
-  subjectType: json['subject_type'] as String?,
-  subjectId: (json['subject_id'] as num?)?.toInt(),
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  before: json['before'] as Map<String, dynamic>?,
-  after: json['after'] as Map<String, dynamic>?,
-  meta: json['meta'] as Map<String, dynamic>?,
-  ip: json['ip'] as String?,
-  createdAt: json['created_at'] as String,
+  offerMode: OfferMode.fromJson(json['offer_mode'] as String),
+  offerTimeoutS: (json['offer_timeout_s'] as num).toInt(),
+  declineEnabled: json['decline_enabled'] as bool,
+  confirmation: ConfirmationMode.fromJson(json['confirmation'] as String),
+  pickupRequiresReady: json['pickup_requires_ready'] as bool,
+  maxActive: (json['max_active'] as num).toInt(),
+  failWaitS: (json['fail_wait_s'] as num).toInt(),
+  failReturnAfterS: (json['fail_return_after_s'] as num).toInt(),
+  arrivalRadiusM: (json['arrival_radius_m'] as num).toInt(),
+  trackingRequired: json['tracking_required'] as bool,
+  trackIdle: json['track_idle'] as bool,
+  endShiftWithCash: EndShiftWithCash.fromJson(
+    json['end_shift_with_cash'] as String,
+  ),
+  payMode: CourierPayMode.fromJson(json['pay_mode'] as String),
+  payAmount: json['pay_amount'] as String,
+  cashLimit: json['cash_limit'] as String,
 );
 
 Map<String, dynamic> _$Data44ToJson(Data44 instance) => <String, dynamic>{
-  'id': instance.id,
-  'action': instance.action,
-  'actor': instance.actor,
-  'device': instance.device,
-  'subject_type': instance.subjectType,
-  'subject_id': instance.subjectId,
-  'branch_id': instance.branchId,
-  'before': instance.before,
-  'after': instance.after,
-  'meta': instance.meta,
-  'ip': instance.ip,
-  'created_at': instance.createdAt,
+  'offer_mode': instance.offerMode,
+  'offer_timeout_s': instance.offerTimeoutS,
+  'decline_enabled': instance.declineEnabled,
+  'confirmation': instance.confirmation,
+  'pickup_requires_ready': instance.pickupRequiresReady,
+  'max_active': instance.maxActive,
+  'fail_wait_s': instance.failWaitS,
+  'fail_return_after_s': instance.failReturnAfterS,
+  'arrival_radius_m': instance.arrivalRadiusM,
+  'tracking_required': instance.trackingRequired,
+  'track_idle': instance.trackIdle,
+  'end_shift_with_cash': instance.endShiftWithCash,
+  'pay_mode': instance.payMode,
+  'pay_amount': instance.payAmount,
+  'cash_limit': instance.cashLimit,
 };

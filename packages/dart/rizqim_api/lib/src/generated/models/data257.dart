@@ -4,59 +4,59 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'branch13.dart';
-import 'login_phone_proof.dart';
+import 'last_run2.dart';
 
 part 'data257.g.dart';
 
 @JsonSerializable()
 class Data257 {
   const Data257({
-    required this.id,
-    required this.name,
-    required this.role,
-    required this.roleLabel,
-    required this.branch,
-    required this.courierType,
-    required this.phone,
-    required this.loginPhoneEnabled,
-    required this.loginPhoneProof,
-    required this.hasPin,
-    required this.staffCode,
-    required this.telegramLinked,
-    required this.invitePending,
-    required this.canEdit,
-    required this.createdAt,
+    required this.enabled,
+    required this.sendTime,
+    required this.recipients,
+    required this.branchIds,
+    required this.perBranch,
+    required this.includeProfit,
+    required this.includeLowStock,
+    required this.timezone,
+    required this.nextDueAt,
+    required this.sendTimes,
+    required this.storeChatLinked,
+    required this.ownersWithTelegram,
+    required this.paused,
+    required this.lastError,
+    required this.lastRun,
   });
 
   factory Data257.fromJson(Map<String, Object?> json) =>
       _$Data257FromJson(json);
 
-  final int id;
-  final String name;
-  final String role;
-  @JsonKey(name: 'role_label')
-  final String roleLabel;
-  final Branch13? branch;
-  @JsonKey(name: 'courier_type')
-  final String? courierType;
-  final String? phone;
-  @JsonKey(name: 'login_phone_enabled')
-  final bool loginPhoneEnabled;
-  @JsonKey(name: 'login_phone_proof')
-  final LoginPhoneProof? loginPhoneProof;
-  @JsonKey(name: 'has_pin')
-  final bool hasPin;
-  @JsonKey(name: 'staff_code')
-  final String? staffCode;
-  @JsonKey(name: 'telegram_linked')
-  final bool telegramLinked;
-  @JsonKey(name: 'invite_pending')
-  final bool invitePending;
-  @JsonKey(name: 'can_edit')
-  final bool canEdit;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
+  final bool enabled;
+  @JsonKey(name: 'send_time')
+  final String sendTime;
+  final String recipients;
+  @JsonKey(name: 'branch_ids')
+  final List<int>? branchIds;
+  @JsonKey(name: 'per_branch')
+  final bool perBranch;
+  @JsonKey(name: 'include_profit')
+  final bool includeProfit;
+  @JsonKey(name: 'include_low_stock')
+  final bool includeLowStock;
+  final String timezone;
+  @JsonKey(name: 'next_due_at')
+  final String? nextDueAt;
+  @JsonKey(name: 'send_times')
+  final List<String> sendTimes;
+  @JsonKey(name: 'store_chat_linked')
+  final bool storeChatLinked;
+  @JsonKey(name: 'owners_with_telegram')
+  final int ownersWithTelegram;
+  final String? paused;
+  @JsonKey(name: 'last_error')
+  final String? lastError;
+  @JsonKey(name: 'last_run')
+  final LastRun2? lastRun;
 
   Map<String, Object?> toJson() => _$Data257ToJson(this);
 }

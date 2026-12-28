@@ -9,19 +9,24 @@ part 'flags2.g.dart';
 @JsonSerializable()
 class Flags2 {
   const Flags2({
-    required this.flag,
-    required this.opId,
-    required this.amount,
-    required this.name,
+    required this.disputed,
+    required this.farFromDropoff,
+    required this.handoverPending,
+    required this.returnPending,
+    required this.unpaidOnline,
   });
 
   factory Flags2.fromJson(Map<String, Object?> json) => _$Flags2FromJson(json);
 
-  final String flag;
-  @JsonKey(name: 'op_id')
-  final String? opId;
-  final String? amount;
-  final String? name;
+  final bool disputed;
+  @JsonKey(name: 'far_from_dropoff')
+  final bool farFromDropoff;
+  @JsonKey(name: 'handover_pending')
+  final bool handoverPending;
+  @JsonKey(name: 'return_pending')
+  final bool returnPending;
+  @JsonKey(name: 'unpaid_online')
+  final bool unpaidOnline;
 
   Map<String, Object?> toJson() => _$Flags2ToJson(this);
 }

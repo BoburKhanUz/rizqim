@@ -18,6 +18,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 import org.junit.After;
 import org.junit.Test;
 
@@ -230,6 +231,206 @@ public class SignOutTest {
         assertEquals("ended", both[0].get(5, TimeUnit.SECONDS).get("state"));
         assertEquals(map("told", true), both[1].get(5, TimeUnit.SECONDS));
         assertEquals("[install]", app.names());
+    }
+
+    // --- a sign-in step that waits for the server while somebody signs out
+
+    /** Person 8's step is on its way; its answer comes when `app.wire.hold` is let go. */
+    private Future<Map<String, Object>> aHangingSignIn() throws Exception {
+        app.disk.landed.clear();
+        app.wire.sent.clear();
+        app.wire.hold = new CountDownLatch(1);
+        Future<Map<String, Object>> step = threads.submit(() -> app.core.verify("+998907654321", "123456"));
+        await("the step is on its way", () -> !app.wire.sent.isEmpty());
+        return step;
+    }
+
+    /** Whoever was signed in leaves, whoever signs in stays, and so it is after the process died at any moment. */
+    @Test
+    public void aSignOutDuringASignInEndsTheOneWhoWasThereAndNotTheOneWhoComes() throws Exception {
+        for (boolean heard : new boolean[] { true, false }) {
+            app.wire.hold = null;
+            app.signIn("a1", "r1", 7);
+            app.core.storeSet("person", "Aziz");
+            Future<Map<String, Object>> step = aHangingSignIn();
+            Future<Map<String, Object>> out = threads.submit(app.core::signOut);
+            await("the mark is not on the disk", () -> !app.disk.landed.isEmpty());
+            assertNull(app.core.current());
+            app.answer(200, pair("b1", "q1", 8));
+            if (heard) app.answer(200, null);
+            app.wire.hold.countDown();
+
+            assertEquals(200, step.get(5, TimeUnit.SECONDS).get("status"));
+            assertEquals(map("told", heard), out.get(5, TimeUnit.SECONDS));
+            assertEquals(Arrays.asList("r1"), app.toldTokens());
+            assertEquals("b1", app.core.current().get("accessToken"));
+            assertNull(app.core.storeGet("person"));
+
+            List<Map<String, String>> steps = new ArrayList<>(app.disk.landed);
+            assertTrue("steps: " + steps.size(), steps.size() >= 2);
+            for (int i = 0; i < steps.size(); i++) {
+                String where = "heard " + heard + ", killed after step " + i + " of " + steps.size();
+                Process next = new Process(SealedVaultTest.Disk.of(steps.get(i)));
+                String signedIn = i == 0 ? null : "b1"; // the answer had not come: nobody
+                assertEquals(where, signedIn, next.core.current() == null ? null : next.core.current().get("accessToken"));
+                next.answer(200, null);
+                next.core.resendSignOuts();
+                assertEquals(where, heard && i == steps.size() - 1 ? "[]" : "[r1]", next.toldTokens().toString());
+                assertEquals(where, signedIn, next.core.current() == null ? null : next.core.current().get("accessToken"));
+            }
+        }
+    }
+
+    @Test
+    public void aSignOutWithNobodySignedInDoesNotTouchTheSignInThatFollows() throws Exception {
+        assertEquals(map("told", true), app.core.signOut());
+        Future<Map<String, Object>> step = aHangingSignIn();
+        // It has nothing to wait for either
+        assertEquals(map("told", true), threads.submit(app.core::signOut).get(2, TimeUnit.SECONDS));
+        assertFalse(step.isDone());
+        assertNull(new Process(SealedVaultTest.Disk.of(app.disk.left())).core.current());
+        app.answer(200, pair("b1", "q1", 8));
+        app.wire.hold.countDown();
+        assertEquals(200, step.get(5, TimeUnit.SECONDS).get("status"));
+        for (Process seen : new Process[] { app, new Process(SealedVaultTest.Disk.of(app.disk.left())) }) {
+            seen.core.resendSignOuts();
+            assertEquals("b1", seen.core.current().get("accessToken"));
+            assertTrue(seen.toldTokens().isEmpty());
+        }
+    }
+
+    @Test
+    public void aSignOutAfterTheAnswerOfASignInEndsThatSession() throws Exception {
+        app.signIn("a1", "r1", 7);
+        Future<Map<String, Object>> step = aHangingSignIn();
+        app.answer(200, pair("b1", "q1", 8));
+        app.wire.hold.countDown();
+        assertEquals(200, step.get(5, TimeUnit.SECONDS).get("status"));
+        app.wire.hold = null;
+        app.disk.landed.clear();
+        app.core.signOut(); // nobody answers
+        assertEquals(Arrays.asList("q1"), app.toldTokens());
+        for (Map<String, String> left : app.disk.landed) {
+            Process next = new Process(SealedVaultTest.Disk.of(left));
+            assertNull(next.core.current());
+            next.answer(200, null);
+            next.core.resendSignOuts();
+            assertEquals(Arrays.asList("q1"), next.toldTokens());
+            assertEquals("[install]", next.names());
+        }
+    }
+
+    /** Asked while person 7 was signed in, carried out when person 8 already is: a thread may take its time. */
+    @Test
+    public void whoLeavesIsDecidedWhenItIsAskedNotWhenItIsDone() throws Exception {
+        app.signIn("a1", "r1", 7);
+        Future<Map<String, Object>> step = aHangingSignIn();
+        Supplier<Map<String, Object>> rest = app.core.askToLeave();
+        app.answer(200, pair("b1", "q1", 8));
+        app.wire.hold.countDown();
+        assertEquals(200, step.get(5, TimeUnit.SECONDS).get("status"));
+        app.answer(200, null);
+        assertEquals(map("told", true), rest.get());
+        assertEquals(Arrays.asList("r1"), app.toldTokens());
+        assertEquals("b1", app.core.current().get("accessToken"));
+    }
+
+    /** A step that brings no session (a code to type, an account to choose) leaves the sign-out as it was. */
+    @Test
+    public void aSignOutDuringAStepWithoutASessionIsFinishedAsAlways() throws Exception {
+        app.signIn("a1", "r1", 7);
+        Future<Map<String, Object>> step = aHangingSignIn();
+        Future<Map<String, Object>> out = threads.submit(app.core::signOut);
+        await("the mark is not on the disk", () -> !app.disk.landed.isEmpty());
+        app.answer(202, null);
+        app.answer(200, null);
+        app.wire.hold.countDown();
+        assertEquals(202, step.get(5, TimeUnit.SECONDS).get("status"));
+        assertEquals(map("told", true), out.get(5, TimeUnit.SECONDS));
+        assertEquals("[install]", app.names());
+    }
+
+    /** The token of who left can be put nowhere: nobody signs in over it, and the page does not hear "signed in". */
+    @Test
+    public void aSignInThatCannotPutTheLeavingTokenAsideIsNone() throws Exception {
+        app.signIn("a1", "r1", 7);
+        Future<Map<String, Object>> step = aHangingSignIn();
+        Future<Map<String, Object>> out = threads.submit(app.core::signOut);
+        await("the mark is not on the disk", () -> !app.disk.landed.isEmpty());
+        key.failures = 1000;
+        app.answer(200, pair("b1", "q1", 8));
+        app.answer(200, null); // the session nobody has is ended
+        app.wire.hold.countDown();
+        assertEquals(503, step.get(5, TimeUnit.SECONDS).get("status"));
+        assertEquals(map("told", false), out.get(5, TimeUnit.SECONDS));
+        assertEquals(Arrays.asList("q1", "r1"), app.toldTokens());
+        assertNull(app.core.current());
+        key.failures = 0;
+        Process next = new Process(SealedVaultTest.Disk.of(app.disk.left()));
+        assertNull(next.core.current());
+        next.answer(200, null);
+        next.core.resendSignOuts();
+        assertEquals(Arrays.asList("r1"), next.toldTokens());
+    }
+
+    // --- a disk that takes nothing
+
+    @Test
+    public void aSignOutOnAFullDiskHoldsAndIsToldFromTheMemoryOfTheProcess() {
+        for (boolean heard : new boolean[] { true, false }) {
+            Process app = new Process(new SealedVaultTest.Disk());
+            app.signIn("a1", "r1", 7);
+            app.core.storeSet("person", "Aziz");
+            app.disk.full = true;
+            if (heard) app.answer(200, null);
+            assertEquals(map("told", heard), app.core.signOut());
+            assertEquals(Arrays.asList("r1"), app.toldTokens());
+            assertNull(app.core.current());
+
+            Process next = new Process(SealedVaultTest.Disk.of(app.disk.left()));
+            assertNull("heard " + heard, next.core.current());
+            assertNull(next.core.storeGet("person"));
+            assertEquals("ended", next.core.refresh().get("state"));
+
+            // This process goes on: told again while the disk is still full, the rest stored once there is room
+            app.answer(200, null);
+            app.core.resendSignOuts();
+            assertEquals(heard ? 1 : 2, app.toldTokens().size());
+            app.disk.full = false;
+            app.core.resendSignOuts();
+            assertEquals("[install]", new TreeSet<>(app.disk.left().keySet()).toString());
+        }
+    }
+
+    @Test
+    public void aSignOutThatNothingCanMakeHoldSaysSo() {
+        app.signIn("a1", "r1", 7);
+        app.disk.full = true;
+        app.disk.stuck = true;
+        app.answer(200, null);
+        assertEquals(map("told", true, "held", false), app.core.signOut());
+        assertNull(app.core.current());
+        // The truth it told: the next process would find the former person
+        assertNotNull(new Process(SealedVaultTest.Disk.of(app.disk.left())).core.current());
+        // Tried again whenever the app comes to the front
+        app.disk.full = false;
+        app.core.resendSignOuts();
+        assertNull(new Process(SealedVaultTest.Disk.of(app.disk.left())).core.current());
+    }
+
+    /** Full only after the mark: that lies there and is enough, and the token stays to be told. */
+    @Test
+    public void aDiskThatFillsUpBehindTheMarkKeepsTheTokenThere() throws Exception {
+        Future<Map<String, Object>>[] both = signOutBehindAHangingRefresh();
+        app.disk.full = true;
+        app.wire.hold.countDown();
+        assertEquals(map("told", false), both[1].get(5, TimeUnit.SECONDS));
+        Process next = new Process(SealedVaultTest.Disk.of(app.disk.left()));
+        assertNull(next.core.current());
+        next.answer(200, null);
+        next.core.resendSignOuts();
+        assertEquals(Arrays.asList("r1"), next.toldTokens());
+        assertEquals("[install]", next.names());
     }
 
     // --- a phone whose key does not work at that moment

@@ -1,0 +1,52 @@
+<?php
+
+namespace App\Domain\Courier;
+
+use App\Domain\Courier\Confirmation\HmacDeliveryConfirmation;
+use App\Domain\Courier\Contracts\CourierNotifier;
+use App\Domain\Courier\Contracts\DeliveryConfirmation;
+use App\Domain\Courier\Contracts\DeliveryDispatcher;
+use App\Domain\Courier\Contracts\DeliveryTracker;
+use App\Domain\Courier\Deliveries\CourierDeliveryTracker;
+use App\Domain\Courier\Dispatch\OrderDispatcher;
+use App\Domain\Courier\Http\Middleware\CourierEnvelope;
+use App\Domain\Courier\Http\Middleware\EnsureCourierAccess;
+use App\Domain\Courier\Notify\CourierNotices;
+use App\Domain\Courier\Notify\RevokedPhones;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Router;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\ServiceProvider;
+
+/**
+ * Phase 7 (docs/PHASE7_PLAN.md), the courier app. Wave K1-S0 registers what the frozen contract needs to stand: the
+ * `courier.access` and `courier.envelope` middleware and the `courier` rate limit of routes/api_courier.php.
+ *
+ * The contracts of App\Domain\Courier\Contracts are bound here by the rows that implement them, one line each:
+ * DeliveryTracker and DeliveryConfirmation by K1-S1 (register()), DeliveryDispatcher and CourierNotifier by K1-S2.
+ * For a store without the `courier_app` flag OrderStatusService::transition does exactly what it did before.
+ */
+class CourierServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        // K1-S1
+        $this->app->bind(DeliveryTracker::class, CourierDeliveryTracker::class);
+        $this->app->bind(DeliveryConfirmation::class, HmacDeliveryConfirmation::class);
+        // K1-S2
+        $this->app->bind(DeliveryDispatcher::class, OrderDispatcher::class);
+        $this->app->bind(CourierNotifier::class, CourierNotices::class);
+        $this->app->scoped(RevokedPhones::class);
+    }
+
+    public function boot(Router $router): void
+    {
+        $router->aliasMiddleware('courier.access', EnsureCourierAccess::class);
+        $router->aliasMiddleware('courier.envelope', CourierEnvelope::class);
+
+        // GET /courier/* and POST /courier/sync: per caller (never per IP: couriers of one store share a network)
+        RateLimiter::for('courier', fn (Request $request) => Limit::perMinute((int) config('courier.rate_limit_per_minute'))
+            ->by('courier:' . ($request->user()?->getAuthIdentifier() ?? $request->ip())));
+    }
+}

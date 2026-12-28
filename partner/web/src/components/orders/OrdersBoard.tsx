@@ -6,10 +6,13 @@ import { ChevronLeft, ChevronRight, Search, X } from 'lucide-react';
 import { Button, cx, fieldClass, IconButton, InlineError, Skeleton, PageHeader } from '@rizqim/ui';
 import {
   boardKeys,
+  courierCancelActions,
+  courierOnCancel,
   getBoardActions,
   getApiErrorStatus,
   statusLabel as staffStatusLabel,
   useBoardAction,
+  useCourierApp,
   useStaffOrder,
   useStaffOrderPages,
   useStaffOrders,
@@ -22,6 +25,7 @@ import { formatOrderCode } from '@rizqim/ui';
 import { orderTypeLabel } from '@/lib/labels';
 import { readStored, writeStored } from '@/lib/storage';
 import { useAccess } from '../AuthProvider';
+import { CancelCourierWarning } from '../couriers/CancelCourierWarning';
 import { useI18n } from '../I18nProvider';
 import { useBranchScope } from '../shell/BranchScope';
 import { useLiveOrders } from '../shell/LiveOrders';
@@ -61,6 +65,8 @@ export function OrdersBoard() {
   const permissions = access?.permissions ?? NO_PERMISSIONS;
   const { branchId, branches } = useBranchScope();
   const { pollInterval } = useLiveOrders();
+  // Phase 7 (K1): with the courier app an order can be cancelled after the hand-over too, with a warning
+  const courierApp = useCourierApp(permissions).on === true;
   const now = useNow(30_000);
   const searchId = useId();
   const typeId = useId();
@@ -283,7 +289,7 @@ export function OrdersBoard() {
           detailLoading={detail.isPending}
           detailError={detail.isError}
           onRetry={() => void detail.refetch()}
-          actions={getBoardActions(detail.data ?? selectedOrder, permissions)}
+          actions={[...getBoardActions(detail.data ?? selectedOrder, permissions), ...courierCancelActions(detail.data ?? selectedOrder, permissions, courierApp)]}
           busyAction={busy?.uuid === selected ? busy.id : null}
           now={now}
           onAction={(action) => runAction(detail.data ?? selectedOrder, action)}
@@ -297,6 +303,7 @@ export function OrdersBoard() {
           kind={dialog.kind}
           busy={busy !== null}
           error={dialogError}
+          warning={courierApp && courierOnCancel(dialog.order) !== null ? <CancelCourierWarning order={dialog.order} permissions={permissions} /> : undefined}
           onClose={() => setDialog(null)}
           onConfirm={(reason, note) => void send(dialog.order, dialog.action, { reason, note: note || undefined }, true)}
         />

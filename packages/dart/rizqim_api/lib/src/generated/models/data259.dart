@@ -4,67 +4,89 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'branch15.dart';
-import 'periods.dart';
-import 'sales_attributions.dart';
-import 'component_types.dart';
-import 'guarantee_modes.dart';
-import 'guarantee_per.dart';
-import 'percent_bases.dart';
-import 'event_types.dart';
-import 'roles4.dart';
-import 'staff7.dart';
-import 'rules3.dart';
+import 'store4.dart';
+import 'sales.dart';
+import 'by_tender2.dart';
+import 'by_waiter.dart';
+import 'discounts.dart';
+import 'voids.dart';
+import 'refunds2.dart';
+import 'cash2.dart';
+import 'batch_writeoffs.dart';
+import 'shifts4.dart';
+import 'branches5.dart';
+import 'online.dart';
+import 'late_payments.dart';
+import 'unassigned_payments.dart';
+import 'top_products2.dart';
+import 'compare.dart';
 
 part 'data259.g.dart';
 
 @JsonSerializable()
 class Data259 {
   const Data259({
-    required this.branch,
-    required this.period,
-    required this.periodLabel,
-    required this.periods,
-    required this.salesAttribution,
-    required this.salesAttributionLabel,
-    required this.salesAttributions,
-    required this.componentTypes,
-    required this.guaranteeModes,
-    required this.guaranteePer,
-    required this.percentBases,
-    required this.eventTypes,
-    required this.roles,
-    required this.staff,
-    required this.rules,
+    required this.businessDate,
+    required this.timezone,
+    required this.generatedAt,
+    required this.basis,
+    required this.finalValue,
+    required this.store,
+    required this.sales,
+    required this.byTender,
+    required this.byWaiter,
+    required this.discounts,
+    required this.voids,
+    required this.refunds,
+    required this.cash,
+    required this.batchWriteoffs,
+    required this.shifts,
+    required this.branches,
+    required this.online,
+    required this.latePayments,
+    required this.grandTotal,
+    required this.unassignedPayments,
+    required this.topProducts,
+    required this.compare,
   });
 
   factory Data259.fromJson(Map<String, Object?> json) =>
       _$Data259FromJson(json);
 
-  final Branch15 branch;
-  final String period;
-  @JsonKey(name: 'period_label')
-  final String periodLabel;
-  final List<Periods> periods;
-  @JsonKey(name: 'sales_attribution')
-  final String salesAttribution;
-  @JsonKey(name: 'sales_attribution_label')
-  final String salesAttributionLabel;
-  @JsonKey(name: 'sales_attributions')
-  final List<SalesAttributions> salesAttributions;
-  @JsonKey(name: 'component_types')
-  final List<ComponentTypes> componentTypes;
-  @JsonKey(name: 'guarantee_modes')
-  final List<GuaranteeModes> guaranteeModes;
-  @JsonKey(name: 'guarantee_per')
-  final List<GuaranteePer> guaranteePer;
-  @JsonKey(name: 'percent_bases')
-  final List<PercentBases> percentBases;
-  @JsonKey(name: 'event_types')
-  final List<EventTypes> eventTypes;
-  final List<Roles4> roles;
-  final List<Staff7> staff;
-  final List<Rules3> rules;
+  @JsonKey(name: 'business_date')
+  final String businessDate;
+  final String timezone;
+  @JsonKey(name: 'generated_at')
+  final String generatedAt;
+  final String basis;
+
+  /// The name has been replaced because it contains a keyword. Original name: `final`.
+  @JsonKey(name: 'final')
+  final bool finalValue;
+  final Store4 store;
+  final Sales sales;
+  @JsonKey(name: 'by_tender')
+  final List<ByTender2> byTender;
+  @JsonKey(name: 'by_waiter')
+  final List<ByWaiter> byWaiter;
+  final Discounts discounts;
+  final Voids voids;
+  final Refunds2 refunds;
+  final Cash2 cash;
+  @JsonKey(name: 'batch_writeoffs')
+  final BatchWriteoffs batchWriteoffs;
+  final List<Shifts4> shifts;
+  final List<Branches5> branches;
+  final Online online;
+  @JsonKey(name: 'late_payments')
+  final LatePayments latePayments;
+  @JsonKey(name: 'grand_total')
+  final String grandTotal;
+  @JsonKey(name: 'unassigned_payments')
+  final UnassignedPayments unassignedPayments;
+  @JsonKey(name: 'top_products')
+  final List<TopProducts2> topProducts;
+  final Compare compare;
 
   Map<String, Object?> toJson() => _$Data259ToJson(this);
 }

@@ -8,14 +8,13 @@ part 'courier4.g.dart';
 
 @JsonSerializable()
 class Courier4 {
-  const Courier4({required this.id, required this.name, required this.phone});
+  const Courier4({required this.id, required this.name});
 
   factory Courier4.fromJson(Map<String, Object?> json) =>
       _$Courier4FromJson(json);
 
   final int id;
-  final String? name;
-  final String? phone;
+  final String name;
 
   Map<String, Object?> toJson() => _$Courier4ToJson(this);
 }

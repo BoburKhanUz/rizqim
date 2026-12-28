@@ -1,0 +1,19 @@
+{
+  "name": "error.400.idempotency_key_required",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/courier/shift/end",
+    "query": null,
+    "headers": {},
+    "body": {}
+  },
+  "status": 400,
+  "response": {
+    "success": false,
+    "message": "Idempotency-Key sarlavhasi shart: har amal uchun yangi UUID, qayta yuborishda o'sha kalit.",
+    "data": {
+      "reason": "idempotency_key_required"
+    }
+  },
+  "note": "Every write but POST /courier/sync."
+}

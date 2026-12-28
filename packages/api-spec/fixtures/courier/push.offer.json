@@ -1,0 +1,13 @@
+{
+  "name": "push.offer",
+  "channel_id": "courier_offers_v1",
+  "ttl_s": 180,
+  "data": {
+    "type": "courier_tasks",
+    "event": "offer",
+    "delivery_uuid": "0198c0de-1111-7000-8000-000000000001",
+    "order_uuid": "5f0c7a52-8d1b-4a53-9a55-1c2f6f1a0001",
+    "expires_at": "2027-01-15T09:03:00.000000Z"
+  },
+  "note": "ttl_s = what is left of the offer; a second push at half time while the offer is open. FCM data values are strings."
+}

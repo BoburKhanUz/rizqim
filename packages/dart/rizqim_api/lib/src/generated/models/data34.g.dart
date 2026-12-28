@@ -6,24 +6,9 @@ part of 'data34.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data34 _$Data34FromJson(Map<String, dynamic> json) => Data34(
-  role: json['role'] as String,
-  storeId: (json['store_id'] as num?)?.toInt(),
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  branchScoped: json['branch_scoped'] as bool,
-  permissions: (json['permissions'] as List<dynamic>)
-      .map((e) => e as String)
-      .toList(),
-  deviceUuid: json['device_uuid'] as String?,
-  timezone: json['timezone'] as String?,
-);
+Data34 _$Data34FromJson(Map<String, dynamic> json) =>
+    Data34(shift: Shift4.fromJson(json['shift'] as Map<String, dynamic>));
 
 Map<String, dynamic> _$Data34ToJson(Data34 instance) => <String, dynamic>{
-  'role': instance.role,
-  'store_id': instance.storeId,
-  'branch_id': instance.branchId,
-  'branch_scoped': instance.branchScoped,
-  'permissions': instance.permissions,
-  'device_uuid': instance.deviceUuid,
-  'timezone': instance.timezone,
+  'shift': instance.shift,
 };

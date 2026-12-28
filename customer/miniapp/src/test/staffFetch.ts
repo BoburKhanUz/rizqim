@@ -11,6 +11,7 @@ export interface FakeCall {
   query: Record<string, string>;
   body: unknown; // the parsed JSON body, a FormData for a multipart one, undefined without a body
   authorization: string | null;
+  idempotencyKey?: string; // only when the request carries one
 }
 
 export class FakeReply {
@@ -52,6 +53,8 @@ export function stubStaffApi(handler: Handler) {
       body,
       authorization: request.headers.get('Authorization'),
     };
+    const idempotencyKey = request.headers.get('Idempotency-Key');
+    if (idempotencyKey !== null) call.idempotencyKey = idempotencyKey;
     calls.push(call);
     const answer = await handler(call);
     const { status, payload } = answer instanceof FakeReply ? { status: answer.status, payload: answer.body } : { status: 200, payload: answer };

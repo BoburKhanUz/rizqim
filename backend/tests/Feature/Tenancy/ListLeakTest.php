@@ -66,7 +66,7 @@ class ListLeakTest extends TestCase
         $answered = 0;
         foreach ($calls as [$key, $uri, $actor, $device, $query]) {
             $token = $actor === 'device' ? $this->world['A'][$device . '_token'] : $this->world['A'][$actor . '_token'];
-            $call = $this->isolatedCall('GET', $uri, $token, $query, false);
+            $call = $this->withFlagOf($manifest['routes'][$key] ?? [], fn () => $this->isolatedCall('GET', $uri, $token, $query, false));
             $label = "{$key} as {$actor}" . ($query !== [] ? ' ?' . http_build_query($query) : '');
             if ($call['status'] >= 500) {
                 $failures[] = "{$label}: {$call['status']}: " . Str::limit($call['content'], 300);

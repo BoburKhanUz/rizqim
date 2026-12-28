@@ -14,10 +14,14 @@ typedef CourierPageBuilder = Widget Function(
 /// (`/orders`, `/orders/detail`), so two features can never collide.
 @immutable
 class CourierRoute {
-  const CourierRoute(this.name, this.builder);
+  const CourierRoute(this.name, this.builder, {this.private = false});
 
   final String name;
   final CourierPageBuilder builder;
+
+  /// Shows a customer or money (docs/PHASE7_PLAN.md, section 4): no screenshot, no picture in the list of recent apps
+  /// while it is open, also under another screen.
+  final bool private;
 }
 
 /// A feature as the app sees it: its texts and its routes. The registry (lib/src/registry.dart) lists them all.

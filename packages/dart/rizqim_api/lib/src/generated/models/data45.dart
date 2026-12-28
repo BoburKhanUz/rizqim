@@ -4,30 +4,64 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data44.dart';
+import 'offer_mode.dart';
+import 'confirmation_mode.dart';
+import 'end_shift_with_cash.dart';
+import 'courier_pay_mode.dart';
 
 part 'data45.g.dart';
 
 @JsonSerializable()
 class Data45 {
   const Data45({
-    required this.data,
-    required this.currentPage,
-    required this.lastPage,
-    required this.perPage,
-    required this.total,
+    required this.offerMode,
+    required this.offerTimeoutS,
+    required this.declineEnabled,
+    required this.confirmation,
+    required this.pickupRequiresReady,
+    required this.maxActive,
+    required this.failWaitS,
+    required this.failReturnAfterS,
+    required this.arrivalRadiusM,
+    required this.trackingRequired,
+    required this.trackIdle,
+    required this.endShiftWithCash,
+    required this.payMode,
+    required this.payAmount,
+    required this.cashLimit,
   });
 
   factory Data45.fromJson(Map<String, Object?> json) => _$Data45FromJson(json);
 
-  final List<Data44> data;
-  @JsonKey(name: 'current_page')
-  final int currentPage;
-  @JsonKey(name: 'last_page')
-  final int lastPage;
-  @JsonKey(name: 'per_page')
-  final int perPage;
-  final int total;
+  @JsonKey(name: 'offer_mode')
+  final OfferMode offerMode;
+  @JsonKey(name: 'offer_timeout_s')
+  final int offerTimeoutS;
+  @JsonKey(name: 'decline_enabled')
+  final bool declineEnabled;
+  final ConfirmationMode confirmation;
+  @JsonKey(name: 'pickup_requires_ready')
+  final bool pickupRequiresReady;
+  @JsonKey(name: 'max_active')
+  final int maxActive;
+  @JsonKey(name: 'fail_wait_s')
+  final int failWaitS;
+  @JsonKey(name: 'fail_return_after_s')
+  final int failReturnAfterS;
+  @JsonKey(name: 'arrival_radius_m')
+  final int arrivalRadiusM;
+  @JsonKey(name: 'tracking_required')
+  final bool trackingRequired;
+  @JsonKey(name: 'track_idle')
+  final bool trackIdle;
+  @JsonKey(name: 'end_shift_with_cash')
+  final EndShiftWithCash endShiftWithCash;
+  @JsonKey(name: 'pay_mode')
+  final CourierPayMode payMode;
+  @JsonKey(name: 'pay_amount')
+  final String payAmount;
+  @JsonKey(name: 'cash_limit')
+  final String cashLimit;
 
   Map<String, Object?> toJson() => _$Data45ToJson(this);
 }

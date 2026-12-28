@@ -4,8 +4,6 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'lines32.dart';
-
 part 'data293.g.dart';
 
 @JsonSerializable()
@@ -13,16 +11,16 @@ class Data293 {
   const Data293({
     required this.uuid,
     required this.branchId,
-    required this.receivedAt,
+    required this.userId,
+    required this.userName,
+    required this.businessDate,
+    required this.clockInAt,
+    required this.clockOutAt,
+    required this.abandoned,
+    required this.open,
+    required this.minutes,
+    required this.source,
     required this.note,
-    required this.createdByName,
-    required this.cashMovementUuid,
-    required this.cashMovementCategory,
-    required this.voidedAt,
-    required this.voidedByName,
-    required this.voidReason,
-    required this.lines,
-    this.totalAmount,
   });
 
   factory Data293.fromJson(Map<String, Object?> json) =>
@@ -31,24 +29,21 @@ class Data293 {
   final String uuid;
   @JsonKey(name: 'branch_id')
   final int branchId;
-  @JsonKey(name: 'received_at')
-  final String receivedAt;
+  @JsonKey(name: 'user_id')
+  final int userId;
+  @JsonKey(name: 'user_name')
+  final String? userName;
+  @JsonKey(name: 'business_date')
+  final String businessDate;
+  @JsonKey(name: 'clock_in_at')
+  final String clockInAt;
+  @JsonKey(name: 'clock_out_at')
+  final String? clockOutAt;
+  final bool abandoned;
+  final bool open;
+  final int minutes;
+  final String source;
   final String? note;
-  @JsonKey(name: 'created_by_name')
-  final String? createdByName;
-  @JsonKey(name: 'cash_movement_uuid')
-  final String? cashMovementUuid;
-  @JsonKey(name: 'cash_movement_category')
-  final String? cashMovementCategory;
-  @JsonKey(name: 'voided_at')
-  final String? voidedAt;
-  @JsonKey(name: 'voided_by_name')
-  final String? voidedByName;
-  @JsonKey(name: 'void_reason')
-  final String? voidReason;
-  final List<Lines32> lines;
-  @JsonKey(name: 'total_amount')
-  final String? totalAmount;
 
   Map<String, Object?> toJson() => _$Data293ToJson(this);
 }

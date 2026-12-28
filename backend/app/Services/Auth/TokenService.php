@@ -156,26 +156,27 @@ class TokenService
 
         // Spent before: somebody else holds a copy of it. A logged-out (revoked) one is simply dead
         if ($current->used_at !== null || $current->revoked_at !== null) {
-            $this->endFamily($current->family_id);
+            $this->endFamily($current->family_id, $device);
 
             return $current->used_at !== null ? 'reused' : 'invalid';
         }
 
         if (!$device || !$rightDevice) {
-            $this->endFamily($current->family_id);
+            $this->endFamily($current->family_id, $device);
 
             return 'invalid';
         }
 
         if ($current->expires_at->isPast() || !$user) {
             $current->forceFill(['revoked_at' => now()])->save();
+            $this->sessionEnded($device);
 
             return 'expired';
         }
 
         // P4-25: a superadmin / platform account holds no app session; a refresh token it got earlier mints nothing
         if ($user->isPlatformAccount()) {
-            $this->endFamily($current->family_id);
+            $this->endFamily($current->family_id, $device);
 
             return 'invalid';
         }
@@ -263,27 +264,33 @@ class TokenService
         $this->deviceTokens($user, $device)->delete();
         // Signed out: this install must not keep receiving the person's pushes (P1-22)
         $device->forceFill(['push_token' => null])->save();
+        $this->sessionEnded($device);
     }
 
     /**
-     * Log a user out everywhere: every token (Mini App, apps, staff PIN sessions) and refresh token.
+     * Log a user out everywhere: every token (Mini App, apps, staff PIN sessions) and refresh token. $storeId: the store
+     * they worked in, when their row no longer says it. $ownDoing: the person asked for it themself (CourierSignOut::account).
      */
-    public function revokeAllForUser(User $user): void
+    public function revokeAllForUser(User $user, ?int $storeId = null, bool $ownDoing = false): void
     {
         self::revokeRefreshTokens(RefreshToken::where('user_id', $user->id));
         $user->tokens()->delete();
+        // Phase 7 (K1): signed out everywhere, a courier's shift ends too, or waits for the staff (food on the way)
+        app(\App\Domain\Courier\Shifts\CourierSignOut::class)->account($user, $storeId, $ownDoing);
         Device::where('user_id', $user->id)->whereNotNull('push_token')->update(['push_token' => null]);
     }
 
     /**
      * End the user's app sessions on every device (refresh token families and their access tokens), e.g. when their
      * staff login phone changes or is cleared (P1-34). The Mini App token (Telegram) and terminal PIN sessions
-     * (bound to a paired terminal and the PIN, not to the phone) stay.
+     * (bound to a paired terminal and the PIN, not to the phone) stay. $ownDoing: as for revokeAllForUser().
      */
-    public function revokeAppSessions(User $user): void
+    public function revokeAppSessions(User $user, bool $ownDoing = false): void
     {
         self::revokeRefreshTokens(RefreshToken::where('user_id', $user->id));
         $user->tokens()->where('name', self::ACCESS_TOKEN_NAME)->delete();
+        // Phase 7 (K1): signed out everywhere, a courier's shift ends too, or waits for the staff (food on the way)
+        app(\App\Domain\Courier\Shifts\CourierSignOut::class)->account($user, ownDoing: $ownDoing);
         // The apps signed out must not keep receiving the person's pushes (P1-22)
         Device::where('user_id', $user->id)->whereNotNull('push_token')->update(['push_token' => null]);
     }
@@ -297,20 +304,30 @@ class TokenService
         PersonalAccessToken::where('device_id', $device->id)->delete();
     }
 
-    public function revokeFamily(string $familyId): void
+    /** $device: the family's own (a family never leaves the device it was issued to). */
+    public function revokeFamily(string $familyId, ?Device $device): void
     {
         self::revokeRefreshTokens(RefreshToken::where('family_id', $familyId));
         $accessTokens = RefreshToken::where('family_id', $familyId)->whereNotNull('access_token_id')->pluck('access_token_id');
         PersonalAccessToken::whereIn('id', $accessTokens->all())->delete();
+        $this->sessionEnded($device);
+    }
+
+    /** Phase 7 (K1): a courier's shift ends with the last session of its phone, after the commit */
+    private function sessionEnded(?Device $device): void
+    {
+        if ($device !== null) {
+            app(\App\Domain\Courier\Shifts\CourierSignOut::class)->session($device);
+        }
     }
 
     /**
      * revokeFamily() for spend(), which already holds a row of the family: the others are locked without waiting.
      */
-    private function endFamily(string $familyId): void
+    private function endFamily(string $familyId, ?Device $device): void
     {
         RefreshToken::where('family_id', $familyId)->whereNull('revoked_at')->lock('for update nowait')->pluck('id');
-        $this->revokeFamily($familyId);
+        $this->revokeFamily($familyId, $device);
     }
 
     /**

@@ -1,0 +1,213 @@
+{
+  "name": "courier.sync.failed_returned",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/courier/sync",
+    "query": null,
+    "headers": {},
+    "body": {
+      "device_uuid": "7b6d1f1e-52a4-4d0e-9f0b-3f5d7c9e1a01",
+      "sent_at": "2027-01-15T10:05:10.000000Z",
+      "ops": [
+        {
+          "op_id": "0198c0de-4444-7000-8000-000000000001",
+          "seq": 21,
+          "type": "failed",
+          "delivery_uuid": "0198c0de-1111-7000-8000-000000000001",
+          "occurred_at": "2027-01-15T09:42:00.000000Z",
+          "offline": true,
+          "payload": {
+            "reason": "absent",
+            "note": "Telefonni ko'tarmadi",
+            "call_attempts": 3,
+            "lat": 41.2861,
+            "lng": 69.2112
+          }
+        },
+        {
+          "op_id": "0198c0de-4444-7000-8000-000000000002",
+          "seq": 22,
+          "type": "returned",
+          "delivery_uuid": "0198c0de-1111-7000-8000-000000000001",
+          "occurred_at": "2027-01-15T10:05:00.000000Z",
+          "offline": false,
+          "payload": {}
+        }
+      ]
+    }
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "results": [
+        {
+          "op_id": "0198c0de-4444-7000-8000-000000000001",
+          "status": "applied",
+          "reason": null,
+          "data": null,
+          "delivery": {
+            "uuid": "0198c0de-1111-7000-8000-000000000001",
+            "order_uuid": "5f0c7a52-8d1b-4a53-9a55-1c2f6f1a0001",
+            "order_code": "K7M2QX",
+            "state": "failed",
+            "version": 5,
+            "sequence": 1,
+            "offer_expires_at": null,
+            "pickup": {
+              "branch_name": "Chilonzor filiali",
+              "address": "Chilonzor 9-kvartal, 12-uy",
+              "phone": "+998712000001",
+              "lat": 41.2756,
+              "lng": 69.2034
+            },
+            "dropoff": {
+              "address": "Bunyodkor ko'chasi, 42-uy",
+              "entrance": "2",
+              "floor": "4",
+              "apartment": "37",
+              "note": "Domofon ishlamaydi, qo'ng'iroq qiling",
+              "lat": 41.2861,
+              "lng": 69.2112
+            },
+            "customer": {
+              "first_name": "Dilnoza",
+              "phone": "+998901234567"
+            },
+            "items": [
+              {
+                "name": "Cheeseburger (Regular)",
+                "quantity": 2,
+                "note": "Piyozsiz"
+              },
+              {
+                "name": "Kartoshka fri",
+                "quantity": 1,
+                "note": null
+              }
+            ],
+            "payment": {
+              "method": "cash",
+              "paid": false,
+              "cash_to_collect": "85000.00",
+              "total": "85000.00",
+              "delivery_fee": "10000.00",
+              "due_at_pickup": "0.00"
+            },
+            "confirmation": "code",
+            "code_attempts_left": 5,
+            "earning": null,
+            "flags": {
+              "disputed": false,
+              "far_from_dropoff": false,
+              "handover_pending": false,
+              "return_pending": false,
+              "unpaid_online": false
+            },
+            "fail": {
+              "reason": "absent",
+              "note": "Telefonni ko'tarmadi",
+              "failed_at": "2027-01-15T09:42:00.000000Z",
+              "can_return_at": "2027-01-15T10:02:00.000000Z"
+            },
+            "handover": null,
+            "times": {
+              "assigned_at": "2027-01-15T09:00:00.000000Z",
+              "accepted_at": "2027-01-15T09:01:10.000000Z",
+              "picked_up_at": "2027-01-15T09:12:00.000000Z",
+              "arrived_at": "2027-01-15T09:31:00.000000Z",
+              "completed_at": null,
+              "returned_at": null,
+              "ended_at": null
+            }
+          }
+        },
+        {
+          "op_id": "0198c0de-4444-7000-8000-000000000002",
+          "status": "applied",
+          "reason": null,
+          "data": null,
+          "delivery": {
+            "uuid": "0198c0de-1111-7000-8000-000000000001",
+            "order_uuid": "5f0c7a52-8d1b-4a53-9a55-1c2f6f1a0001",
+            "order_code": "K7M2QX",
+            "state": "failed",
+            "version": 6,
+            "sequence": 1,
+            "offer_expires_at": null,
+            "pickup": {
+              "branch_name": "Chilonzor filiali",
+              "address": "Chilonzor 9-kvartal, 12-uy",
+              "phone": "+998712000001",
+              "lat": 41.2756,
+              "lng": 69.2034
+            },
+            "dropoff": {
+              "address": "Bunyodkor ko'chasi, 42-uy",
+              "entrance": "2",
+              "floor": "4",
+              "apartment": "37",
+              "note": "Domofon ishlamaydi, qo'ng'iroq qiling",
+              "lat": 41.2861,
+              "lng": 69.2112
+            },
+            "customer": {
+              "first_name": "Dilnoza",
+              "phone": "+998901234567"
+            },
+            "items": [
+              {
+                "name": "Cheeseburger (Regular)",
+                "quantity": 2,
+                "note": "Piyozsiz"
+              },
+              {
+                "name": "Kartoshka fri",
+                "quantity": 1,
+                "note": null
+              }
+            ],
+            "payment": {
+              "method": "cash",
+              "paid": false,
+              "cash_to_collect": "85000.00",
+              "total": "85000.00",
+              "delivery_fee": "10000.00",
+              "due_at_pickup": "0.00"
+            },
+            "confirmation": "code",
+            "code_attempts_left": 5,
+            "earning": null,
+            "flags": {
+              "disputed": false,
+              "far_from_dropoff": false,
+              "handover_pending": false,
+              "return_pending": false,
+              "unpaid_online": false
+            },
+            "fail": {
+              "reason": "absent",
+              "note": "Telefonni ko'tarmadi",
+              "failed_at": "2027-01-15T09:42:00.000000Z",
+              "can_return_at": "2027-01-15T10:02:00.000000Z"
+            },
+            "handover": null,
+            "times": {
+              "assigned_at": "2027-01-15T09:00:00.000000Z",
+              "accepted_at": "2027-01-15T09:01:10.000000Z",
+              "picked_up_at": "2027-01-15T09:12:00.000000Z",
+              "arrived_at": "2027-01-15T09:31:00.000000Z",
+              "completed_at": null,
+              "returned_at": "2027-01-15T10:05:00.000000Z",
+              "ended_at": null
+            }
+          }
+        }
+      ],
+      "rev": "48213377",
+      "server_time": "2027-01-15T10:05:11.000000Z"
+    }
+  },
+  "note": "failed (queued), then returned, more than fail_return_after_s later: the state stays failed, returned_at is set and the shift is free to end."
+}

@@ -4,71 +4,56 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'warnings4.dart';
-import 'lines17.dart';
-import 'open_shifts2.dart';
+import 'period11.dart';
+import 'ratings.dart';
+import 'closed_minutes_by.dart';
 
 part 'data265.g.dart';
 
 @JsonSerializable()
 class Data265 {
   const Data265({
-    required this.uuid,
-    required this.branchId,
     required this.period,
-    required this.periodLabel,
-    required this.periodFrom,
-    required this.periodTo,
-    required this.status,
-    required this.statusLabel,
-    required this.grossTotal,
-    required this.payableTotal,
-    required this.paidTotal,
-    required this.linesCount,
-    required this.warnings,
-    required this.computedAt,
-    required this.closedAt,
-    required this.version,
-    required this.createdAt,
-    required this.lines,
-    required this.openShifts,
+    required this.branchId,
+    required this.channels,
+    required this.orders,
+    required this.accepted,
+    required this.acceptanceRate,
+    required this.canceled,
+    required this.cancelRate,
+    required this.avgAcceptSeconds,
+    required this.avgPrepSeconds,
+    required this.ratings,
+    required this.closedMinutes,
+    required this.closedMinutesFrom,
+    required this.closedMinutesBy,
   });
 
   factory Data265.fromJson(Map<String, Object?> json) =>
       _$Data265FromJson(json);
 
-  final String uuid;
+  final Period11 period;
   @JsonKey(name: 'branch_id')
-  final int branchId;
-  final String period;
-  @JsonKey(name: 'period_label')
-  final String periodLabel;
-  @JsonKey(name: 'period_from')
-  final String periodFrom;
-  @JsonKey(name: 'period_to')
-  final String periodTo;
-  final String status;
-  @JsonKey(name: 'status_label')
-  final String statusLabel;
-  @JsonKey(name: 'gross_total')
-  final String grossTotal;
-  @JsonKey(name: 'payable_total')
-  final String payableTotal;
-  @JsonKey(name: 'paid_total')
-  final String paidTotal;
-  @JsonKey(name: 'lines_count')
-  final int linesCount;
-  final List<Warnings4> warnings;
-  @JsonKey(name: 'computed_at')
-  final String? computedAt;
-  @JsonKey(name: 'closed_at')
-  final String? closedAt;
-  final int version;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
-  final List<Lines17> lines;
-  @JsonKey(name: 'open_shifts')
-  final List<OpenShifts2> openShifts;
+  final int? branchId;
+  final List<String> channels;
+  final int orders;
+  final int accepted;
+  @JsonKey(name: 'acceptance_rate')
+  final String? acceptanceRate;
+  final int canceled;
+  @JsonKey(name: 'cancel_rate')
+  final String? cancelRate;
+  @JsonKey(name: 'avg_accept_seconds')
+  final int? avgAcceptSeconds;
+  @JsonKey(name: 'avg_prep_seconds')
+  final int? avgPrepSeconds;
+  final Ratings ratings;
+  @JsonKey(name: 'closed_minutes')
+  final int? closedMinutes;
+  @JsonKey(name: 'closed_minutes_from')
+  final String? closedMinutesFrom;
+  @JsonKey(name: 'closed_minutes_by')
+  final ClosedMinutesBy? closedMinutesBy;
 
   Map<String, Object?> toJson() => _$Data265ToJson(this);
 }

@@ -4,46 +4,26 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'count2.dart';
+import 'lines23.dart';
+import 'ingredients5.dart';
+
 part 'data301.g.dart';
 
 @JsonSerializable()
 class Data301 {
   const Data301({
-    required this.id,
-    required this.branchId,
-    required this.type,
-    required this.subjectId,
-    required this.subjectUuid,
-    required this.name,
-    required this.reason,
-    required this.until,
-    required this.createdBy,
-    required this.createdByName,
-    required this.createdAt,
+    required this.count,
+    required this.lines,
+    required this.ingredients,
   });
 
   factory Data301.fromJson(Map<String, Object?> json) =>
       _$Data301FromJson(json);
 
-  final int id;
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  final String type;
-  @JsonKey(name: 'subject_id')
-  final int subjectId;
-  @JsonKey(name: 'subject_uuid')
-  final dynamic subjectUuid;
-  final dynamic name;
-  final String? reason;
-  final String? until;
-  @JsonKey(name: 'created_by')
-  final int? createdBy;
-
-  /// The store's own staff only (a super admin's entry shows no name)
-  @JsonKey(name: 'created_by_name')
-  final String? createdByName;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
+  final Count2 count;
+  final List<Lines23> lines;
+  final List<Ingredients5> ingredients;
 
   Map<String, Object?> toJson() => _$Data301ToJson(this);
 }

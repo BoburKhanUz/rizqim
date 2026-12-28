@@ -132,6 +132,19 @@ class PosAppOutdatedNoticeTest extends TestCase
         $this->assertStringContainsString('Kassa 3', $this->sent()[2]['text']); // 1.2.0 is below 1.3.0 now
     }
 
+    /**
+     * Phase 7 (K1-S2): a courier's phone carries the store's id, but it is the courier's own: the app asks for its update itself.
+     */
+    public function test_a_couriers_phone_is_no_till(): void
+    {
+        $this->release('2.0.0', ['app' => 'courier', 'is_minimum' => true, 'minimum_from' => now()->subMinute()]);
+        Device::create(['user_id' => $this->courier->id, 'store_id' => $this->store->id, 'branch_id' => $this->branch->id, 'type' => DeviceType::COURIER->value,
+            'app' => 'courier', 'name' => 'Telefon', 'platform' => 'android', 'app_version' => '1.0.0+1', 'last_seen_at' => now()]);
+
+        $this->assertSame(0, $this->notice());
+        $this->assertSame([], $this->telegram->sent);
+    }
+
     public function test_revoked_silent_other_app_and_other_platform_tills_are_not_mentioned(): void
     {
         $this->release('1.2.0', ['is_minimum' => true, 'minimum_from' => now()->subMinute()]);

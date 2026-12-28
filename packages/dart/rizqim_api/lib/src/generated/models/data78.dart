@@ -4,17 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'write_off.dart';
+import 'batch.dart';
+
 part 'data78.g.dart';
 
 @JsonSerializable()
 class Data78 {
-  const Data78({required this.brands, required this.channelsAvailable});
+  const Data78({required this.writeOff, required this.batch});
 
   factory Data78.fromJson(Map<String, Object?> json) => _$Data78FromJson(json);
 
-  final List<String> brands;
-  @JsonKey(name: 'channels_available')
-  final List<dynamic> channelsAvailable;
+  @JsonKey(name: 'write_off')
+  final WriteOff writeOff;
+  final Batch batch;
 
   Map<String, Object?> toJson() => _$Data78ToJson(this);
 }

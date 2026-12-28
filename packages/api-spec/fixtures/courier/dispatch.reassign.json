@@ -1,0 +1,26 @@
+{
+  "name": "dispatch.reassign",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/dispatch/deliveries/0198c0de-1111-7000-8000-000000000001/reassign",
+    "query": null,
+    "headers": {
+      "Idempotency-Key": "0198c0de-0000-7000-8000-00000000a001"
+    },
+    "body": {
+      "courier_id": 42,
+      "version": 3
+    }
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "uuid": "0198c0de-1111-7000-8000-000000000001",
+      "state": "offered",
+      "version": 4
+    }
+  },
+  "note": "Before the pickup: a new offer (offered) or an assignment (accepted). On the way: picked_up with handover_pending. A version never goes back."
+}

@@ -76,6 +76,9 @@ class OrderStatusService
      */
     public function transition(Order $order, OrderStatus $to, ?User $actor, array $options = []): OrderTransitionResult
     {
+        // Phase 7: the store's courier app flag is read here, not under the lock
+        $this->courierAppOn($order);
+
         return DB::transaction(function () use ($order, $to, $actor, $options) {
             $order = Order::whereKey($order->getKey())->lockForUpdate()->firstOrFail();
             $from = $order->status;
@@ -299,7 +302,10 @@ class OrderStatusService
             // Both events dispatch after commit (ShouldDispatchAfterCommit)
             // Phase 7 (K0): a hand-over on the way is not quiet for the listener: the customer part alone is left out
             // (customerQuiet), so the new courier gets the "on its way" card with its own `complete` button
-            event($to->isCancellation() ? new OrderCancelled($order) : new OrderStatusUpdated($order, $quiet && !$handover, $handover));
+            // Phase 7 (K1-S2): with the courier app the customer hears of a courier when it is certain, not of every offer
+            // (App\Domain\Courier\Notify\CustomerCourier)
+            $customerQuiet = $handover || ($move !== null && $to === OrderStatus::COURIER_ASSIGNED);
+            event($to->isCancellation() ? new OrderCancelled($order) : new OrderStatusUpdated($order, $quiet && !$handover, $customerQuiet));
             // Real-time hints for the Mini App (Reverb; queued, after commit, ids and status only)
             event(new OrderStatusChangedBroadcast($order, $previousCourierId));
             if ($courier) {
@@ -328,14 +334,15 @@ class OrderStatusService
      * is the system (an offer that expired, a shift that ended). An order on its way is refused with 409
      * `already_picked_up`; an order that waits for no courier (released already, or finished) is the no-op.
      *
-     * @param  array<string, mixed>  $options  `notes`, `from` (as transition())
+     * @param  array<string, mixed>  $options  `notes`, `from` (as transition()); `delivery_cause` and `delivery_source` for
+     *                                         the DeliveryTracker (K1: CourierDeliveryTracker), who let go and where from
      *
      * @throws OrderTransitionException
      */
     public function releaseCourier(Order $order, ?User $actor, array $options = []): OrderTransitionResult
     {
         // The target is read under the lock (releaseTarget); READY only fills the parameter
-        return $this->transition($order, OrderStatus::READY, $actor, ['courier_release' => true] + array_intersect_key($options, array_flip(['notes', 'from'])));
+        return $this->transition($order, OrderStatus::READY, $actor, ['courier_release' => true] + array_intersect_key($options, array_flip(['notes', 'from', 'delivery_cause', 'delivery_source'])));
     }
 
     /**
@@ -393,29 +400,38 @@ class OrderStatusService
         if (!$order->items()->exists()) {
             return [$before, false];
         }
-        // As KitchenService decides "ready" on the last bump: no line is still to cook, no assembly is awaited
-        $cooking = $order->items()->whereIn('kitchen_status', \App\Enums\KitchenItemStatus::cookingValues())->exists()
-            || (app()->bound(\App\Domain\Pos\Contracts\AssemblyTracker::class)
-                && app(\App\Domain\Pos\Contracts\AssemblyTracker::class)->awaitsAssembly($order));
-
-        return $cooking
+        return $this->kitchenStillWorks($order)
             ? [OrderStatus::PREPARING, false]
             : [OrderStatus::READY, $before === OrderStatus::PREPARING];
     }
 
     /**
-     * The bound DeliveryTracker when the order's store has the `courier_app` flag, else null. Nothing is bound until
-     * wave K1, and the flag is read (never written: Features::enabledFor) only when something is.
+     * As KitchenService decides "ready" on the last bump: a line is still to cook, or an assembly is awaited. Read under
+     * the order's lock (a release; Phase 7 K1: a pickup in a store with `pickup_requires_ready`).
+     */
+    public function kitchenStillWorks(Order $order): bool
+    {
+        return $order->items()->whereIn('kitchen_status', \App\Enums\KitchenItemStatus::cookingValues())->exists()
+            || (app()->bound(\App\Domain\Pos\Contracts\AssemblyTracker::class)
+                && app(\App\Domain\Pos\Contracts\AssemblyTracker::class)->awaitsAssembly($order));
+    }
+
+    /**
+     * The bound DeliveryTracker when the order's store has the `courier_app` flag, else null.
      */
     protected function deliveryTracker(Order $order): ?\App\Domain\Courier\Contracts\DeliveryTracker
     {
-        if (!app()->bound(\App\Domain\Courier\Contracts\DeliveryTracker::class)) {
-            return null;
-        }
+        return $this->courierAppOn($order) ? app(\App\Domain\Courier\Contracts\DeliveryTracker::class) : null;
+    }
 
-        return \App\Features\Features::enabledFor(\App\Features\Features::COURIER_APP, (int) $order->store_id)
-            ? app(\App\Domain\Courier\Contracts\DeliveryTracker::class)
-            : null;
+    /**
+     * The `courier_app` flag of the order's store: read (never written) once per store and request, and only when a
+     * DeliveryTracker is bound.
+     */
+    private function courierAppOn(Order $order): bool
+    {
+        return app()->bound(\App\Domain\Courier\Contracts\DeliveryTracker::class)
+            && \App\Features\Features::enabledInRequest(\App\Features\Features::COURIER_APP, (int) $order->store_id);
     }
 
     /**
@@ -678,7 +694,7 @@ class OrderStatusService
         // Phase 7 (K0): a delivery that failed at the door: a delivery order on its way (appliesTo), and only in a store
         // with the courier app (with the flag off no reason, list or stock rule differs from before)
         if ($reason->isDeliveryFailure()
-            && (!$reason->appliesTo($order->order_type, $from) || !\App\Features\Features::enabledFor(\App\Features\Features::COURIER_APP, (int) $order->store_id))) {
+            && (!$reason->appliesTo($order->order_type, $from) || !\App\Features\Features::enabledInRequest(\App\Features\Features::COURIER_APP, (int) $order->store_id))) {
             throw OrderTransitionException::reasonNotAllowed();
         }
         if (!$reason->appliesTo($order->order_type, $from)) {
@@ -711,6 +727,13 @@ class OrderStatusService
 
         if (!$to->isWithCourier() || $order->courier_id) {
             return null;
+        }
+
+        // Phase 7 (K1-S2): in a store with the courier app the system gives an order only to somebody on shift who has
+        // not declined it and has a hand free; with nobody, the staff choose
+        if ($this->deliveryTracker($order) !== null && app()->bound(\App\Domain\Courier\Contracts\DeliveryDispatcher::class)) {
+            return app(\App\Domain\Courier\Dispatch\OrderDispatcher::class)->choose($order)
+                ?? throw new OrderTransitionException("Smenada bo'sh kuryer topilmadi: avval kuryerni o'zingiz biriktiring.", 409, 'courier_unavailable');
         }
 
         return $this->leastLoadedCourier($order) ?? throw OrderTransitionException::noCourier();

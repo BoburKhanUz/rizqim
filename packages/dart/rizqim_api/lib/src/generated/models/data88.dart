@@ -4,16 +4,43 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'opening_hours.dart';
+
 part 'data88.g.dart';
 
 @JsonSerializable()
 class Data88 {
-  const Data88({required this.deleted, required this.archived});
+  const Data88({
+    required this.branchId,
+    required this.configured,
+    required this.pickupMinLeadMinutes,
+    required this.pickupSlotMinutes,
+    required this.pickupMaxDaysAhead,
+    required this.pickupPrepMinutes,
+    required this.roundTheClock,
+    required this.openingHours,
+    required this.updatedAt,
+  });
 
   factory Data88.fromJson(Map<String, Object?> json) => _$Data88FromJson(json);
 
-  final bool deleted;
-  final bool archived;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  final bool configured;
+  @JsonKey(name: 'pickup_min_lead_minutes')
+  final int pickupMinLeadMinutes;
+  @JsonKey(name: 'pickup_slot_minutes')
+  final int pickupSlotMinutes;
+  @JsonKey(name: 'pickup_max_days_ahead')
+  final int pickupMaxDaysAhead;
+  @JsonKey(name: 'pickup_prep_minutes')
+  final int pickupPrepMinutes;
+  @JsonKey(name: 'round_the_clock')
+  final bool roundTheClock;
+  @JsonKey(name: 'opening_hours')
+  final OpeningHours openingHours;
+  @JsonKey(name: 'updated_at')
+  final String? updatedAt;
 
   Map<String, Object?> toJson() => _$Data88ToJson(this);
 }

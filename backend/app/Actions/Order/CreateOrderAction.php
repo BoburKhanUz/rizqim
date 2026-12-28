@@ -224,6 +224,8 @@ class CreateOrderAction
                 
                 $branches = \App\Models\Branch::where('store_id', $storeId)
                     ->where('status', \App\Enums\BranchStatus::ACTIVE->value)
+                    // Two branches at the same distance: the lower id, as ZoneResolver::nearestOpenBranch
+                    ->orderBy('id')
                     ->get();
                     
                 if ($branches->isEmpty()) {

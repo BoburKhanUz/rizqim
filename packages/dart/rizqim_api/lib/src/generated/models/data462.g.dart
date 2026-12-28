@@ -7,11 +7,15 @@ part of 'data462.dart';
 // **************************************************************************
 
 Data462 _$Data462FromJson(Map<String, dynamic> json) => Data462(
-  rating: json['rating'] as String,
-  reviewCount: (json['review_count'] as num).toInt(),
+  id: (json['id'] as num).toInt(),
+  name: json['name'] as String,
+  serviceState: json['service_state'] as String?,
+  serviceStateAt: json['service_state_at'] as String?,
 );
 
 Map<String, dynamic> _$Data462ToJson(Data462 instance) => <String, dynamic>{
-  'rating': instance.rating,
-  'review_count': instance.reviewCount,
+  'id': instance.id,
+  'name': instance.name,
+  'service_state': instance.serviceState,
+  'service_state_at': instance.serviceStateAt,
 };

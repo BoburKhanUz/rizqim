@@ -4,35 +4,40 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'period4.dart';
-import 'previous_period.dart';
-import 'branches4.dart';
-import 'totals5.dart';
+import 'totals4.dart';
+import 'by_day.dart';
+import 'by_staff2.dart';
+import 'staff.dart';
 
 part 'data231.g.dart';
 
 @JsonSerializable()
 class Data231 {
   const Data231({
-    required this.period,
     required this.branchId,
-    required this.compare,
-    required this.previousPeriod,
-    required this.branches,
+    required this.from,
+    required this.to,
     required this.totals,
+    required this.byDay,
+    required this.byStaff,
+    required this.undistributed,
+    required this.staff,
   });
 
   factory Data231.fromJson(Map<String, Object?> json) =>
       _$Data231FromJson(json);
 
-  final Period4 period;
   @JsonKey(name: 'branch_id')
-  final int? branchId;
-  final String? compare;
-  @JsonKey(name: 'previous_period')
-  final PreviousPeriod? previousPeriod;
-  final List<Branches4> branches;
-  final Totals5 totals;
+  final int branchId;
+  final String from;
+  final String to;
+  final Totals4 totals;
+  @JsonKey(name: 'by_day')
+  final List<ByDay> byDay;
+  @JsonKey(name: 'by_staff')
+  final List<ByStaff2> byStaff;
+  final String undistributed;
+  final List<Staff> staff;
 
   Map<String, Object?> toJson() => _$Data231ToJson(this);
 }

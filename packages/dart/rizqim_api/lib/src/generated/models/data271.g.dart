@@ -6,32 +6,9 @@ part of 'data271.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data271 _$Data271FromJson(Map<String, dynamic> json) => Data271(
-  uuid: json['uuid'] as String,
-  branchId: (json['branch_id'] as num).toInt(),
-  userId: (json['user_id'] as num).toInt(),
-  userName: json['user_name'] as String?,
-  businessDate: json['business_date'] as String,
-  clockInAt: json['clock_in_at'] as String,
-  clockOutAt: json['clock_out_at'] as String?,
-  abandoned: json['abandoned'] as bool,
-  open: json['open'] as bool,
-  minutes: (json['minutes'] as num).toInt(),
-  source: json['source'] as String,
-  note: json['note'] as String?,
-);
+Data271 _$Data271FromJson(Map<String, dynamic> json) =>
+    Data271(id: (json['id'] as num).toInt());
 
 Map<String, dynamic> _$Data271ToJson(Data271 instance) => <String, dynamic>{
-  'uuid': instance.uuid,
-  'branch_id': instance.branchId,
-  'user_id': instance.userId,
-  'user_name': instance.userName,
-  'business_date': instance.businessDate,
-  'clock_in_at': instance.clockInAt,
-  'clock_out_at': instance.clockOutAt,
-  'abandoned': instance.abandoned,
-  'open': instance.open,
-  'minutes': instance.minutes,
-  'source': instance.source,
-  'note': instance.note,
+  'id': instance.id,
 };

@@ -4,26 +4,18 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'qr4.dart';
+
 part 'data441.g.dart';
 
 @JsonSerializable()
 class Data441 {
-  const Data441({
-    required this.id,
-    required this.name,
-    required this.serviceState,
-    required this.serviceStateAt,
-  });
+  const Data441({required this.qr});
 
   factory Data441.fromJson(Map<String, Object?> json) =>
       _$Data441FromJson(json);
 
-  final int id;
-  final String name;
-  @JsonKey(name: 'service_state')
-  final String? serviceState;
-  @JsonKey(name: 'service_state_at')
-  final String? serviceStateAt;
+  final Qr4 qr;
 
   Map<String, Object?> toJson() => _$Data441ToJson(this);
 }

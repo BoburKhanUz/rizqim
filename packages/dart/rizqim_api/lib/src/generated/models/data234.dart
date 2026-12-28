@@ -4,43 +4,61 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'period6.dart';
-import 'summary6.dart';
-import 'anonymous.dart';
-import 'months.dart';
-import 'histogram.dart';
-import 'top.dart';
+import 'closed_by3.dart';
+import 'lines15.dart';
 
 part 'data234.g.dart';
 
 @JsonSerializable()
 class Data234 {
   const Data234({
-    required this.period,
+    required this.uuid,
     required this.branchId,
-    required this.collecting,
+    required this.businessDate,
+    required this.shiftUuid,
+    required this.rule,
+    required this.roles,
+    required this.roleWeights,
+    required this.poolAmount,
+    required this.tipsCount,
+    required this.distributed,
+    required this.status,
     required this.computedAt,
-    required this.summary,
-    required this.anonymous,
-    required this.months,
-    required this.histogram,
-    required this.top,
+    required this.closedAt,
+    required this.closedBy,
+    required this.manualParticipants,
+    required this.lines,
   });
 
   factory Data234.fromJson(Map<String, Object?> json) =>
       _$Data234FromJson(json);
 
-  final Period6 period;
+  final String uuid;
   @JsonKey(name: 'branch_id')
-  final int? branchId;
-  final bool collecting;
+  final int branchId;
+  @JsonKey(name: 'business_date')
+  final String businessDate;
+  @JsonKey(name: 'shift_uuid')
+  final String? shiftUuid;
+  final String rule;
+  final List<String> roles;
+  @JsonKey(name: 'role_weights')
+  final Map<String, String> roleWeights;
+  @JsonKey(name: 'pool_amount')
+  final String poolAmount;
+  @JsonKey(name: 'tips_count')
+  final int tipsCount;
+  final String distributed;
+  final String status;
   @JsonKey(name: 'computed_at')
   final String? computedAt;
-  final Summary6 summary;
-  final Anonymous anonymous;
-  final List<Months> months;
-  final List<Histogram> histogram;
-  final List<Top>? top;
+  @JsonKey(name: 'closed_at')
+  final String? closedAt;
+  @JsonKey(name: 'closed_by')
+  final ClosedBy3? closedBy;
+  @JsonKey(name: 'manual_participants')
+  final bool manualParticipants;
+  final List<Lines15> lines;
 
   Map<String, Object?> toJson() => _$Data234ToJson(this);
 }

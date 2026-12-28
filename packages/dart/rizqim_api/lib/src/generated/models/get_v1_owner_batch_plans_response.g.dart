@@ -11,7 +11,7 @@ GetV1OwnerBatchPlansResponse _$GetV1OwnerBatchPlansResponseFromJson(
 ) => GetV1OwnerBatchPlansResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data50.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data71.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1OwnerBatchPlansResponseToJson(

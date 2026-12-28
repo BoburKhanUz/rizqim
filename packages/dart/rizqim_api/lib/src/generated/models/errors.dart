@@ -9,7 +9,7 @@ import 'device24.dart';
 import 'origin_device.dart';
 import 'order13.dart';
 import 'unallocated_payments.dart';
-import 'resolved_by.dart';
+import 'resolved_by3.dart';
 
 part 'errors.g.dart';
 
@@ -77,7 +77,7 @@ class Errors {
   @JsonKey(name: 'resolved_at')
   final String? resolvedAt;
   @JsonKey(name: 'resolved_by')
-  final ResolvedBy? resolvedBy;
+  final ResolvedBy3? resolvedBy;
   final String? resolution;
   @JsonKey(name: 'resolution_note')
   final String? resolutionNote;

@@ -47,6 +47,15 @@ export interface Sent {
   native: boolean
 }
 
+interface Held {
+  access: string
+  refresh: string
+  expiresAt: string
+  device: string
+  /** Its person signed out and waits for a running renewal: nobody's session, only to be revoked. */
+  leaving?: boolean
+}
+
 type Path = string
 type Answer = Reply | (() => Reply) | 'offline'
 
@@ -55,7 +64,10 @@ export class SessionServer {
   readonly sent: Sent[] = []
   /** What each path answers next: a list is used up one by one, its last entry stays. */
   private answers = new Map<Path, Answer[]>()
-  private held: { access: string; refresh: string; expiresAt: string; device: string } | null = null
+  private held: Held | null = null
+  private refreshing: Promise<unknown> | null = null
+  /** false: the phone can neither write a sign-out down nor delete what it stored (a full, broken disk). */
+  signOutHolds = true
   /** The device the server named in the last pair it gave out. */
   device = ''
   /** Whose `values` they are. */
@@ -139,14 +151,18 @@ export class SessionServer {
 
   /** What the plugin holds of a session: nothing after a sign-out. */
   holds(): { session: boolean; values: string[] } {
-    return { session: this.held !== null, values: [...this.values.keys()] }
+    return { session: this.held !== null && !this.held.leaving, values: [...this.values.keys()] }
   }
 
   private keep(data: Json): void {
-    this.held = { access: String(data.token), refresh: String(data.refresh_token), expiresAt: String(data.token_expires_at), device: String((data.device as Json).uuid) }
+    this.held = this.sessionOf(data)
     const id = (data.user as Json).id
     if (id !== this.person) this.values.clear()
     this.person = id
+  }
+
+  private sessionOf(data: Json): Held {
+    return { access: String(data.token), refresh: String(data.refresh_token), expiresAt: String(data.token_expires_at), device: String((data.device as Json).uuid) }
   }
 
   private take(path: Path): Reply | null {
@@ -184,6 +200,37 @@ export class SessionServer {
     return { status: reply.status, data, message: reply.body.message ?? '', retryAfter: reply.headers?.['retry-after'] ? Number(reply.headers['retry-after']) : null }
   }
 
+  private async refresh(): Promise<Json> {
+    const mine = this.held
+    if (!mine || mine.leaving) return { state: 'ended', reason: null }
+    const reply = await this.post('/auth/refresh', { refresh_token: mine.refresh, device_uuid: mine.device })
+    if (reply?.status === 200) Object.assign(mine, this.sessionOf(reply.body.data as Json))
+    // Signed out meanwhile (the new pair is the one to revoke), or somebody else signed in
+    if (mine.leaving || this.held !== mine) return { state: 'ended', reason: null }
+    if (reply?.status === 200) return { state: 'renewed', session: { accessToken: mine.access, accessTokenExpiresAt: mine.expiresAt } }
+    const reason = (reply?.body.data as Json | null)?.reason
+    if (reply && isSessionRefused(reply.status, reason)) {
+      if (reason === 'account_erased') this.wipe()
+      else this.held = null
+      return { state: 'ended', reason }
+    }
+    return { state: 'unavailable', status: reply?.status ?? 0 }
+  }
+
+  private async signOut(): Promise<Json> {
+    // Whoever is signed in now; a step on its way brings somebody else, who stays
+    const ending = this.held
+    this.person = null
+    this.values.clear()
+    if (!ending) return { told: true }
+    ending.leaving = true
+    await this.refreshing
+    if (this.held === ending) this.wipe()
+    const reply = await this.post('/auth/logout', { refresh_token: ending.refresh })
+    const told = reply !== null && isSignOutHeard(reply.status, (reply.body.data as Json | null)?.reason, reply.body.message)
+    return this.signOutHolds ? { told } : { told, held: false }
+  }
+
   /** The plugin's side of SessionBridge: what the page may call. */
   async plugin(method: string, input: Json): Promise<unknown> {
     switch (method) {
@@ -198,31 +245,14 @@ export class SessionServer {
       case 'claim':
         return this.step('/auth/phone/claim', input)
       case 'current':
-        return this.held && { accessToken: this.held.access, accessTokenExpiresAt: this.held.expiresAt }
-      case 'refresh': {
-        if (!this.held) return { state: 'ended', reason: null }
-        const reply = await this.post('/auth/refresh', { refresh_token: this.held.refresh, device_uuid: this.held.device })
-        if (reply?.status === 200) {
-          this.keep(reply.body.data as Json)
-          return { state: 'renewed', session: { accessToken: this.held.access, accessTokenExpiresAt: this.held.expiresAt } }
-        }
-        const reason = (reply?.body.data as Json | null)?.reason
-        if (reply && isSessionRefused(reply.status, reason)) {
-          if (reason === 'account_erased') this.wipe()
-          else this.held = null
-          return { state: 'ended', reason }
-        }
-        return { state: 'unavailable', status: reply?.status ?? 0 }
-      }
-      case 'signOut': {
-        const ending = this.held
-        this.wipe()
-        if (!ending) return { told: true }
-        const reply = await this.post('/auth/logout', { refresh_token: ending.refresh })
-        return { told: reply !== null && isSignOutHeard(reply.status, (reply.body.data as Json | null)?.reason, reply.body.message) }
-      }
+        return this.held && !this.held.leaving ? { accessToken: this.held.access, accessTokenExpiresAt: this.held.expiresAt } : null
+      case 'refresh':
+        // One at a time, as the plugin does: a call made meanwhile gets the same outcome
+        return (this.refreshing ??= this.refresh().finally(() => (this.refreshing = null)))
+      case 'signOut':
+        return this.signOut()
       case 'device':
-        return { sessionDevice: this.held?.device ?? null, platform: 'android', appVersion: '1.0.0' }
+        return { sessionDevice: this.held && !this.held.leaving ? this.held.device : null, platform: 'android', appVersion: '1.0.0' }
       case 'store.get':
         return this.values.get(String(input.key)) ?? null
       case 'store.set':

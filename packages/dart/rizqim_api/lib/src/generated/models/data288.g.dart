@@ -7,17 +7,51 @@ part of 'data288.dart';
 // **************************************************************************
 
 Data288 _$Data288FromJson(Map<String, dynamic> json) => Data288(
+  uuid: json['uuid'] as String,
   branchId: (json['branch_id'] as num).toInt(),
-  seesMoney: json['sees_money'] as bool,
-  movements: (json['movements'] as List<dynamic>)
-      .map((e) => Movements.fromJson(e as Map<String, dynamic>))
+  period: json['period'] as String,
+  periodLabel: json['period_label'] as String,
+  periodFrom: json['period_from'] as String,
+  periodTo: json['period_to'] as String,
+  status: json['status'] as String,
+  statusLabel: json['status_label'] as String,
+  grossTotal: json['gross_total'] as String,
+  payableTotal: json['payable_total'] as String,
+  paidTotal: json['paid_total'] as String,
+  linesCount: (json['lines_count'] as num).toInt(),
+  warnings: (json['warnings'] as List<dynamic>)
+      .map((e) => Warnings6.fromJson(e as Map<String, dynamic>))
       .toList(),
-  nextCursor: json['next_cursor'] as String?,
+  computedAt: json['computed_at'] as String?,
+  closedAt: json['closed_at'] as String?,
+  version: (json['version'] as num).toInt(),
+  createdAt: json['created_at'] as String?,
+  lines: (json['lines'] as List<dynamic>)
+      .map((e) => Lines19.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  openShifts: (json['open_shifts'] as List<dynamic>)
+      .map((e) => OpenShifts4.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data288ToJson(Data288 instance) => <String, dynamic>{
+  'uuid': instance.uuid,
   'branch_id': instance.branchId,
-  'sees_money': instance.seesMoney,
-  'movements': instance.movements,
-  'next_cursor': instance.nextCursor,
+  'period': instance.period,
+  'period_label': instance.periodLabel,
+  'period_from': instance.periodFrom,
+  'period_to': instance.periodTo,
+  'status': instance.status,
+  'status_label': instance.statusLabel,
+  'gross_total': instance.grossTotal,
+  'payable_total': instance.payableTotal,
+  'paid_total': instance.paidTotal,
+  'lines_count': instance.linesCount,
+  'warnings': instance.warnings,
+  'computed_at': instance.computedAt,
+  'closed_at': instance.closedAt,
+  'version': instance.version,
+  'created_at': instance.createdAt,
+  'lines': instance.lines,
+  'open_shifts': instance.openShifts,
 };

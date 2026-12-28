@@ -1,0 +1,22 @@
+{
+  "name": "courier.shift_end.409.cash_in_hand",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/courier/shift/end",
+    "query": null,
+    "headers": {
+      "Idempotency-Key": "0198c0de-0000-7000-8000-00000000a001"
+    },
+    "body": {}
+  },
+  "status": 409,
+  "response": {
+    "success": false,
+    "message": "Qo'lingizda do'kon puli bor: avval topshiring.",
+    "data": {
+      "reason": "cash_in_hand",
+      "balance": "85000.00"
+    }
+  },
+  "note": "K2, and only when the store set end_shift_with_cash = block."
+}

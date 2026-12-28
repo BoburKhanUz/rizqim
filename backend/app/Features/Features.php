@@ -5,6 +5,8 @@ namespace App\Features;
 use App\Models\Store;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
+use Laravel\Pennant\Events as FlagEvents;
 use Laravel\Pennant\Feature;
 
 /**
@@ -50,11 +52,19 @@ final class Features
         ],
     ];
 
+    /** The container's name for what enabledFor() read in this request or job (scoped: the next one starts empty) */
+    private const READ = 'features.read';
+
     /**
      * Registers every flag with Pennant and resolves the default scope to the signed-in user's store.
      */
     public static function register(): void
     {
+        app()->scoped(self::READ, fn () => new \ArrayObject());
+        // Switched in this very request (the control center): read again
+        Event::listen([FlagEvents\FeatureUpdated::class, FlagEvents\FeatureUpdatedForAllScopes::class, FlagEvents\FeatureDeleted::class,
+            FlagEvents\FeaturesPurged::class, FlagEvents\AllFeaturesPurged::class], fn () => app()->forgetInstance(self::READ));
+
         Feature::resolveScopeUsing(fn (): ?Store => Auth::user()?->store);
 
         foreach (self::FLAGS as $name => $definition) {
@@ -118,7 +128,43 @@ final class Features
         $scope = $store instanceof Store ? $store : (new Store)->forceFill(['id' => $store]);
         $value = DB::table('features')->where('name', $flag)->where('scope', Feature::serializeScope($scope))->value('value');
 
-        return $value !== null ? json_decode((string) $value, true) === true : $default;
+        $on = $value !== null ? json_decode((string) $value, true) === true : $default;
+        app(self::READ)["{$flag}:{$scope->id}"] = $on;
+
+        return $on;
+    }
+
+    /**
+     * enabledFor(), read once per store in a request or a job: for the hooks of an order's move, which run under the
+     * order's lock, and more than once in a request that moves several orders. Whoever needs the value of this very moment
+     * asks enabledFor().
+     */
+    public static function enabledInRequest(string $flag, int $storeId): bool
+    {
+        return app(self::READ)["{$flag}:{$storeId}"] ?? self::enabledFor($flag, $storeId);
+    }
+
+    /**
+     * enabledInRequest() for several stores with one read: which of them have the flag on. No store, no read.
+     *
+     * @param  array<int>  $storeIds
+     * @return list<int>
+     */
+    public static function enabledAmong(string $flag, array $storeIds): array
+    {
+        $storeIds = array_values(array_unique($storeIds));
+        $read = app(self::READ);
+        $unread = array_values(array_filter($storeIds, fn (int $id) => !isset($read["{$flag}:{$id}"])));
+        if ($unread !== []) {
+            $scopes = array_map(fn (int $id) => Feature::serializeScope((new Store)->forceFill(['id' => $id])), $unread);
+            $values = DB::table('features')->where('name', $flag)->whereIn('scope', $scopes)->pluck('value', 'scope');
+            foreach ($unread as $i => $id) {
+                $value = $values[$scopes[$i]] ?? null;
+                $read["{$flag}:{$id}"] = $value !== null ? json_decode((string) $value, true) === true : (bool) (self::FLAGS[$flag]['default'] ?? false);
+            }
+        }
+
+        return array_values(array_filter($storeIds, fn (int $id) => $read["{$flag}:{$id}"] === true));
     }
 
     /**

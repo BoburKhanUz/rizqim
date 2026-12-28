@@ -7,31 +7,33 @@ part of 'data96.dart';
 // **************************************************************************
 
 Data96 _$Data96FromJson(Map<String, dynamic> json) => Data96(
-  saved: json['saved'] as bool,
-  target: json['target'] as String,
-  targetId: (json['target_id'] as num).toInt(),
-  name: json['name'] as String,
-  yieldUnit: json['yield_unit'] as String,
-  yieldInBatchUnits: json['yield_in_batch_units'] as bool,
-  recipe: json['recipe'] == null
-      ? null
-      : Recipe.fromJson(json['recipe'] as Map<String, dynamic>),
-  inherited: json['inherited'] == null
-      ? null
-      : Inherited.fromJson(json['inherited'] as Map<String, dynamic>),
-  versions: (json['versions'] as List<dynamic>)
-      .map((e) => Versions.fromJson(e as Map<String, dynamic>))
+  branchId: (json['branch_id'] as num).toInt(),
+  configured: json['configured'] as bool,
+  size: json['size'] as String,
+  sizeLabel: json['size_label'] as String,
+  widthMm: (json['width_mm'] as num).toInt(),
+  heightMm: (json['height_mm'] as num).toInt(),
+  scope: json['scope'] as String,
+  scopeLabel: json['scope_label'] as String,
+  categoryIds: (json['category_ids'] as List<dynamic>)
+      .map((e) => (e as num).toInt())
       .toList(),
+  perUnit: json['per_unit'] as bool,
+  bagLabel: json['bag_label'] as bool,
+  updatedAt: json['updated_at'] as String?,
 );
 
 Map<String, dynamic> _$Data96ToJson(Data96 instance) => <String, dynamic>{
-  'saved': instance.saved,
-  'target': instance.target,
-  'target_id': instance.targetId,
-  'name': instance.name,
-  'yield_unit': instance.yieldUnit,
-  'yield_in_batch_units': instance.yieldInBatchUnits,
-  'recipe': instance.recipe,
-  'inherited': instance.inherited,
-  'versions': instance.versions,
+  'branch_id': instance.branchId,
+  'configured': instance.configured,
+  'size': instance.size,
+  'size_label': instance.sizeLabel,
+  'width_mm': instance.widthMm,
+  'height_mm': instance.heightMm,
+  'scope': instance.scope,
+  'scope_label': instance.scopeLabel,
+  'category_ids': instance.categoryIds,
+  'per_unit': instance.perUnit,
+  'bag_label': instance.bagLabel,
+  'updated_at': instance.updatedAt,
 };

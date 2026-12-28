@@ -70,7 +70,7 @@ class FcmClient
             'priority' => 'HIGH',
             'notification' => [
                 'sound' => 'default',
-                'channel_id' => (string) config('push.android_channel_id'),
+                'channel_id' => $content->channelId ?? (string) config('push.android_channel_id'),
             ],
         ];
         $apns = [
@@ -84,6 +84,12 @@ class FcmClient
             $android['notification']['tag'] = $content->collapseKey;
             $apns['headers']['apns-collapse-id'] = substr($content->collapseKey, 0, 64);
             $apns['payload']['aps']['thread-id'] = $content->collapseKey;
+        }
+
+        // Phase 7 (K1): a phone that was offline does not ring for an offer that is over
+        if ($content->expiresAt !== null) {
+            $android['ttl'] = max(0, $content->expiresAt - now()->getTimestamp()) . 's';
+            $apns['headers']['apns-expiration'] = (string) $content->expiresAt;
         }
 
         $message = [

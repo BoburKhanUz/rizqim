@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { useLanguageStore } from '../store/languageStore';
 import { CANCEL_NOTE_MAX_LENGTH, getStaffCancelReasonLabel, getStaffCancelReasons } from '../lib/cancelReasons';
 import { hapticFeedback } from '../lib/telegram';
@@ -110,12 +110,14 @@ interface StaffCancelDialogProps {
   mode: 'cancel' | 'reject';
   isPending: boolean;
   error: string | null;
+  // Read before the reason is chosen (an order that is with a courier)
+  warning?: ReactNode;
   onConfirm: (payload: { reason: StaffCancelReason; note: string }) => void;
   onClose: () => void;
 }
 
 // The reason picker for staff who cancel or reject an order: a reason is required, a note is optional.
-export function StaffCancelDialog({ order, mode, isPending, error, onConfirm, onClose }: StaffCancelDialogProps) {
+export function StaffCancelDialog({ order, mode, isPending, error, warning, onConfirm, onClose }: StaffCancelDialogProps) {
   const language = useLanguageStore((state) => state.language);
   const [reason, setReason] = useState<StaffCancelReason | null>(null);
   const [note, setNote] = useState('');
@@ -145,6 +147,7 @@ export function StaffCancelDialog({ order, mode, isPending, error, onConfirm, on
         />
       }
     >
+      {warning}
       <fieldset className="flex flex-col gap-2" disabled={isPending}>
         <legend className="mb-2 text-footnote font-bold text-fg-muted">
           {pick(language, { uz: 'Sababni tanlang', ru: 'Выберите причину', en: 'Choose a reason' })}

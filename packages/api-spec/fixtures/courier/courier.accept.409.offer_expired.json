@@ -1,0 +1,20 @@
+{
+  "name": "courier.accept.409.offer_expired",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/courier/deliveries/0198c0de-1111-7000-8000-000000000001/accept",
+    "query": null,
+    "headers": {
+      "Idempotency-Key": "0198c0de-0000-7000-8000-00000000a001"
+    },
+    "body": {}
+  },
+  "status": 409,
+  "response": {
+    "success": false,
+    "message": "Taklif muddati tugadi.",
+    "data": {
+      "reason": "offer_expired"
+    }
+  }
+}

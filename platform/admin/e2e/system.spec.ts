@@ -167,6 +167,28 @@ test('a feature flag is switched for one store', async ({ page, api, signIn }) =
   await expect(page.getByText("2 ta ovqatxonada yoqilgan, 1 tasida o'chiq (jami 3)")).toBeVisible()
 })
 
+test('switching the courier app off says first what the couriers have in hand', async ({ page, api, signIn }) => {
+  api.system.courierApp = new Map([[12, true]])
+  api.system.courierWork.set(12, { live_deliveries: 1, open_shifts: 1 })
+  await page.setViewportSize({ width: 360, height: 780 })
+  await openSignedIn(page, signIn, '/system?tab=flags', undefined, { confirmed: true })
+  const courierSwitch = page.getByRole('switch', { name: 'Kuryer ilovasi: Lazzat Oshxona' })
+  await expect(page.getByText('Hozir: 1 ta yetkazish, 1 ta ochiq smena')).toBeVisible()
+  // More work came since the list was read: the dialog asks again
+  api.system.courierWork.set(12, { live_deliveries: 3, open_shifts: 2 })
+  await courierSwitch.click()
+  const dialog = page.getByRole('dialog', { name: "Lazzat Oshxona: «Kuryer ilovasi» o'chirilsinmi?" })
+  await expect(dialog).toContainText('Hozir 3 ta yetkazish davom etyapti, 2 ta smena ochiq.')
+  await expect(dialog).toContainText("Kuryerdagi buyurtmalar yo'qolmaydi")
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/admin-courier-off.png`, animations: 'disabled' })
+  expect(api.system.courierApp.get(12)).toBe(true)
+  await dialog.getByLabel('Sabab').fill('Pilot tugadi')
+  await dialog.getByRole('button', { name: "O'chirish" }).click()
+  await expect(page.getByText("O'chirilgan, lekin hali tugamagan: 3 ta yetkazish, 0 ta ochiq smena")).toBeVisible()
+  expect(api.system.courierApp.get(12)).toBe(false)
+})
+
 test('a member without system.manage sees neither the menu item nor the page', async ({ page, signIn }) => {
   await openSignedIn(page, signIn, '/system', 'sardor@rizqim.uz')
   await expect(page.getByRole('navigation', { name: 'Asosiy menyu' }).getByRole('link', { name: 'Tizim sozlamalari' })).toHaveCount(0)

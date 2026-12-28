@@ -1,0 +1,42 @@
+{
+  "name": "dispatch.couriers_live",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/dispatch/couriers/live",
+    "query": null,
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": [
+      {
+        "courier": {
+          "id": 41,
+          "name": "Sardor Aliyev"
+        },
+        "on_shift": true,
+        "online": true,
+        "needs_reassign": false,
+        "active_deliveries": 2,
+        "last_seen_s": null,
+        "position": null
+      },
+      {
+        "courier": {
+          "id": 42,
+          "name": "Jasur Tursunov"
+        },
+        "on_shift": false,
+        "online": false,
+        "needs_reassign": false,
+        "active_deliveries": 0,
+        "last_seen_s": null,
+        "position": null
+      }
+    ]
+  },
+  "note": "Wave K1: no tracking, so online = on shift, last_seen_s and position are null (K3: position {lat, lng, age_s}). K2 adds cash_balance for callers with courier_cash.manage."
+}

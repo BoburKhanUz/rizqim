@@ -70,6 +70,12 @@ final class TenantRls
         // lines, the stock counts with their lines, the write-off headers and the cooked-void cursor of the sweep.
         // Written by the owner's stock pages (a tenant request, its own store) and by the sweeper (the login role)
         'stock_thresholds', 'stock_counts', 'stock_count_lines', 'stock_writeoffs', 'stock_sweep_cursors',
+        // Phase 7, wave K1 (migration 2027_01_10_100100_create_courier_wave_k1_tables): the courier app's shifts and
+        // deliveries with their journal, declines, op registry, sync issues, the store's courier settings and the
+        // Telegram messages that carried an order to a courier. Written by the courier and dispatch routes and by the
+        // order moves (tenant requests, their own store) and by the offer-expiry and prune jobs (the login role)
+        'courier_settings', 'courier_shifts', 'deliveries', 'delivery_events', 'delivery_declines', 'courier_ops',
+        'courier_sync_issues', 'telegram_order_messages',
     ];
 
     /** The policy's expression, as the migration writes it (setupProblems() compares what the catalog holds with it) */

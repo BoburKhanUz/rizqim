@@ -30,6 +30,9 @@ class SealedVault implements Vault {
 
         /** All or none, on the disk when it returns; null removes. A disk that did not take it: IOException. */
         void change(Map<String, String> changes) throws IOException;
+
+        /** Nothing is left on the disk (false: it is); `all` stays as it is, and the next change that lands brings it back whole. */
+        boolean erase();
     }
 
     interface Key {
@@ -139,6 +142,12 @@ class SealedVault implements Vault {
             }
         }
         if (!unstored.isEmpty()) store(Collections.emptyMap(), 1);
+    }
+
+    @Override
+    public synchronized boolean dropOld() {
+        settle();
+        return unstored.isEmpty() || shelf.erase();
     }
 
     private static Map<String, String> secretsOf(Map<String, String> changes) {

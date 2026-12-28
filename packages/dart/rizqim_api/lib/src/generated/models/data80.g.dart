@@ -7,13 +7,21 @@ part of 'data80.dart';
 // **************************************************************************
 
 Data80 _$Data80FromJson(Map<String, dynamic> json) => Data80(
-  rates: (json['rates'] as List<dynamic>)
-      .map((e) => Rates2.fromJson(e as Map<String, dynamic>))
+  productId: (json['product_id'] as num).toInt(),
+  name: json['name'] as String,
+  description: json['description'] as String?,
+  imageUrl: json['image_url'] as String?,
+  batchTracked: json['batch_tracked'] as bool,
+  variants: (json['variants'] as List<dynamic>)
+      .map((e) => Variants.fromJson(e as Map<String, dynamic>))
       .toList(),
-  channels: json['channels'] as List<dynamic>,
 );
 
 Map<String, dynamic> _$Data80ToJson(Data80 instance) => <String, dynamic>{
-  'rates': instance.rates,
-  'channels': instance.channels,
+  'product_id': instance.productId,
+  'name': instance.name,
+  'description': instance.description,
+  'image_url': instance.imageUrl,
+  'batch_tracked': instance.batchTracked,
+  'variants': instance.variants,
 };

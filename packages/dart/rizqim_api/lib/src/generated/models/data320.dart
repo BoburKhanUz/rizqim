@@ -4,32 +4,19 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'event5.dart';
-import 'summary13.dart';
-import 'rows14.dart';
-import 'entries6.dart';
-import 'cancellation3.dart';
+import 'writeoff2.dart';
 
 part 'data320.g.dart';
 
 @JsonSerializable()
 class Data320 {
-  const Data320({
-    required this.event,
-    required this.summary,
-    required this.rows,
-    required this.entries,
-    required this.cancellation,
-  });
+  const Data320({required this.already, required this.writeoff});
 
   factory Data320.fromJson(Map<String, Object?> json) =>
       _$Data320FromJson(json);
 
-  final Event5 event;
-  final Summary13 summary;
-  final List<Rows14> rows;
-  final List<Entries6> entries;
-  final Cancellation3? cancellation;
+  final bool already;
+  final Writeoff2 writeoff;
 
   Map<String, Object?> toJson() => _$Data320ToJson(this);
 }

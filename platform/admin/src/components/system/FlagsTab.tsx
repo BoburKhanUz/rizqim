@@ -6,6 +6,7 @@ import { Button, Card, cx, Field, fieldClass, InlineError, Notice, Pill, Switch,
 import { resetFlags, setFlag, useFlagAction, useFlags, useFlagStores, type FeatureFlag, type FlagStoreRow } from '@/lib/api/system';
 import { errorText, fieldError } from '@/lib/errors';
 import { useT } from '../I18nProvider';
+import { COURIER_APP, CourierSwitchNote, CourierWorkLine, turnsCourierAppOff } from './CourierAppSwitch';
 import { ListState, Pager, ReasonDialog } from './parts';
 
 // Funksiyalar: the feature flags declared in the backend's code (App\Features\Features), switched per store the way the old
@@ -37,6 +38,13 @@ export function FlagsTab() {
   if (flags.isError) return <InlineError title={t('system_loadError')} message={errorText(flags.error, t)} retryLabel={t('retry')} retrying={flags.isFetching} onRetry={() => void flags.refetch()} />;
   if (!flags.data) return <CardSkeletons count={2} lines={3} label={t('loading')} />;
   const list = flags.data;
+  // The dialog reads the row as it is now: opening it reads the couriers' work again
+  const rowNow = (row: FlagStoreRow) => stores.data?.data.find((other) => other.store.id === row.store.id) ?? row;
+  const ask = (next: Pending) => {
+    setPending(next);
+    if (next.kind === 'reset' ? COURIER_APP in next.store.flags : next.flag.name === COURIER_APP) void stores.refetch();
+  };
+  const courierOff = pending !== null && turnsCourierAppOff(pending.kind === 'set' ? { flag: pending.flag.name, active: pending.active } : 'reset', rowNow(pending.store), list);
 
   return (
     <div className="flex max-w-5xl flex-col gap-4">
@@ -85,7 +93,7 @@ export function FlagsTab() {
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="min-w-0 flex-1 break-words text-body font-bold text-fg">{row.store.name}</span>
                     {Object.values(row.flags).some((value) => value.stored) && (
-                      <Button variant="ghost" aria-label={t('system_flag_resetLabel', { name: row.store.name })} onClick={() => setPending({ kind: 'reset', store: row })}>
+                      <Button variant="ghost" aria-label={t('system_flag_resetLabel', { name: row.store.name })} onClick={() => ask({ kind: 'reset', store: row })}>
                         {t('system_flag_reset')}
                       </Button>
                     )}
@@ -97,7 +105,8 @@ export function FlagsTab() {
                         <li key={flag.name} className="flex flex-wrap items-center gap-2 rounded-control bg-surface-2 px-3 py-1">
                           <span className="min-w-0 flex-1 text-footnote text-fg">{flag.label}</span>
                           <Pill tone={value.stored ? 'info' : 'neutral'}>{value.stored ? t('system_flag_own') : t('system_flag_followsDefault')}</Pill>
-                          <Switch checked={value.active} label={t('system_flag_switch', { flag: flag.label, store: row.store.name })} onChange={(active) => setPending({ kind: 'set', store: row, flag, active })} />
+                          <Switch checked={value.active} label={t('system_flag_switch', { flag: flag.label, store: row.store.name })} onChange={(active) => ask({ kind: 'set', store: row, flag, active })} />
+                          {flag.name === COURIER_APP && <CourierWorkLine work={row.courier_app} active={value.active} />}
                         </li>
                       );
                     })}
@@ -115,6 +124,7 @@ export function FlagsTab() {
           title={pending.kind === 'set' ? t(pending.active ? 'system_flag_onTitle' : 'system_flag_offTitle', { flag: pending.flag.label, store: pending.store.store.name }) : t('system_flag_resetTitle', { name: pending.store.store.name })}
           text={pending.kind === 'reset' ? t('system_flag_resetText') : undefined}
           submitLabel={pending.kind === 'set' ? (pending.active ? t('system_flag_on') : t('system_flag_off')) : t('system_flag_reset')}
+          tone={courierOff ? 'danger' : 'primary'}
           busy={action.isPending}
           error={action.error ? errorText(action.error, t) : null}
           reasonError={fieldError(action.error, 'reason')}
@@ -133,7 +143,9 @@ export function FlagsTab() {
               },
             )
           }
-        />
+        >
+          {courierOff && <CourierSwitchNote work={rowNow(pending.store).courier_app} checking={stores.isFetching} failed={stores.isError} />}
+        </ReasonDialog>
       )}
     </div>
   );

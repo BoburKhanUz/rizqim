@@ -7,25 +7,49 @@ part of 'data465.dart';
 // **************************************************************************
 
 Data465 _$Data465FromJson(Map<String, dynamic> json) => Data465(
-  device: Device28.fromJson(json['device'] as Map<String, dynamic>),
-  store: json['store'] == null
-      ? null
-      : Store6.fromJson(json['store'] as Map<String, dynamic>),
+  uuid: json['uuid'] as String,
+  code: json['code'] as String,
+  kind: json['kind'] as String,
+  faceValue: json['face_value'] as String,
+  balance: json['balance'] as String,
+  currency: json['currency'] as String,
+  validFrom: json['valid_from'] as String,
+  validUntil: json['valid_until'] as String?,
+  status: json['status'] as String,
+  statusLabel: json['status_label'] as String,
   branch: json['branch'] == null
       ? null
-      : Branch22.fromJson(json['branch'] as Map<String, dynamic>),
-  branches: (json['branches'] as List<dynamic>)
-      .map((e) => Branches6.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  appRelease: json['app_release'] == null
+      : Branch21.fromJson(json['branch'] as Map<String, dynamic>),
+  sale: Sale5.fromJson(json['sale'] as Map<String, dynamic>),
+  buyer: Buyer5.fromJson(json['buyer'] as Map<String, dynamic>),
+  note: json['note'] as String?,
+  fiscal: Fiscal40.fromJson(json['fiscal'] as Map<String, dynamic>),
+  blocked: json['blocked'] == null
       ? null
-      : AppRelease.fromJson(json['app_release'] as Map<String, dynamic>),
+      : Blocked6.fromJson(json['blocked'] as Map<String, dynamic>),
+  print: json['print'] == null
+      ? null
+      : Print5.fromJson(json['print'] as Map<String, dynamic>),
+  createdAt: json['created_at'] as String?,
 );
 
 Map<String, dynamic> _$Data465ToJson(Data465 instance) => <String, dynamic>{
-  'device': instance.device,
-  'store': instance.store,
+  'uuid': instance.uuid,
+  'code': instance.code,
+  'kind': instance.kind,
+  'face_value': instance.faceValue,
+  'balance': instance.balance,
+  'currency': instance.currency,
+  'valid_from': instance.validFrom,
+  'valid_until': instance.validUntil,
+  'status': instance.status,
+  'status_label': instance.statusLabel,
   'branch': instance.branch,
-  'branches': instance.branches,
-  'app_release': instance.appRelease,
+  'sale': instance.sale,
+  'buyer': instance.buyer,
+  'note': instance.note,
+  'fiscal': instance.fiscal,
+  'blocked': instance.blocked,
+  'print': instance.print,
+  'created_at': instance.createdAt,
 };

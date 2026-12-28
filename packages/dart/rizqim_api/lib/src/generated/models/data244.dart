@@ -4,56 +4,48 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'period11.dart';
-import 'ratings.dart';
-import 'closed_minutes_by.dart';
-
 part 'data244.g.dart';
 
 @JsonSerializable()
 class Data244 {
   const Data244({
-    required this.period,
+    required this.id,
     required this.branchId,
-    required this.channels,
-    required this.orders,
-    required this.accepted,
-    required this.acceptanceRate,
-    required this.canceled,
-    required this.cancelRate,
-    required this.avgAcceptSeconds,
-    required this.avgPrepSeconds,
-    required this.ratings,
-    required this.closedMinutes,
-    required this.closedMinutesFrom,
-    required this.closedMinutesBy,
+    required this.name,
+    required this.purpose,
+    required this.connection,
+    required this.address,
+    required this.port,
+    required this.paperWidth,
+    required this.stationId,
+    required this.deviceId,
+    required this.isActive,
+    required this.encoding,
+    required this.printAsImage,
   });
 
   factory Data244.fromJson(Map<String, Object?> json) =>
       _$Data244FromJson(json);
 
-  final Period11 period;
+  final int id;
   @JsonKey(name: 'branch_id')
-  final int? branchId;
-  final List<String> channels;
-  final int orders;
-  final int accepted;
-  @JsonKey(name: 'acceptance_rate')
-  final String? acceptanceRate;
-  final int canceled;
-  @JsonKey(name: 'cancel_rate')
-  final String? cancelRate;
-  @JsonKey(name: 'avg_accept_seconds')
-  final int? avgAcceptSeconds;
-  @JsonKey(name: 'avg_prep_seconds')
-  final int? avgPrepSeconds;
-  final Ratings ratings;
-  @JsonKey(name: 'closed_minutes')
-  final int? closedMinutes;
-  @JsonKey(name: 'closed_minutes_from')
-  final String? closedMinutesFrom;
-  @JsonKey(name: 'closed_minutes_by')
-  final ClosedMinutesBy? closedMinutesBy;
+  final int branchId;
+  final String name;
+  final String purpose;
+  final String connection;
+  final String? address;
+  final int? port;
+  @JsonKey(name: 'paper_width')
+  final int paperWidth;
+  @JsonKey(name: 'station_id')
+  final int? stationId;
+  @JsonKey(name: 'device_id')
+  final String? deviceId;
+  @JsonKey(name: 'is_active')
+  final bool isActive;
+  final String? encoding;
+  @JsonKey(name: 'print_as_image')
+  final bool printAsImage;
 
   Map<String, Object?> toJson() => _$Data244ToJson(this);
 }

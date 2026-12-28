@@ -5,7 +5,7 @@
 import 'package:json_annotation/json_annotation.dart';
 
 import 'lines61.dart';
-import 'payment5.dart';
+import 'payment9.dart';
 
 part 'cart.g.dart';
 
@@ -37,7 +37,7 @@ class Cart {
   final String total;
   @JsonKey(name: 'queue_number')
   final int? queueNumber;
-  final Payment5? payment;
+  final Payment9? payment;
   @JsonKey(name: 'updated_at')
   final String updatedAt;
 

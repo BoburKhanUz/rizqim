@@ -109,6 +109,7 @@ export class FakeServer {
       query: Object.fromEntries(url.searchParams),
       body,
       authorization: req.headers.authorization ?? null,
+      idempotencyKey: String(req.headers['idempotency-key'] ?? '') || null,
     })
     const headers: Record<string, string> = { 'Content-Type': 'application/json', ...reply.headers }
     const raw = reply.raw ?? JSON.stringify(reply.body)

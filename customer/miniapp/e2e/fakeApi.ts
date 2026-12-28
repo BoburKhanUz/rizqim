@@ -1,6 +1,7 @@
 // An in-memory stand-in for the backend API (/api/v1), shaped like the real responses (see src/types).
 // The browser never reaches a server: e2e/fixtures.ts routes every API request of the page into FakeApi.handle().
 import { makeOrder, makeOrderItem, makeProduct, makeStore, makeUser, makeVariant } from '../src/test/factories'
+import type { FakeCouriers } from './fakeCouriers'
 import { FakeStaff } from './fakeStaff'
 import type {
   ApiUser,
@@ -277,6 +278,20 @@ export class FakeApi {
     changeStatus: (order, body) => this.changeStatus(order, body),
   })
 
+  private readonly courierSide?: FakeCouriers
+
+  /** couriers: courierServer() in the browser tests; the sample app has none. */
+  constructor(couriers?: FakeCouriers) {
+    this.courierSide = couriers
+  }
+
+  /** Phase 7: the courier app's side (/dispatch/*, the customer's code), off until a test switches it on (e2e/fakeCouriers.ts). */
+  get couriers(): FakeCouriers {
+    if (!this.courierSide) throw new Error('This FakeApi was made without couriers: new FakeApi(courierServer())')
+    return this.courierSide
+  }
+
+
   /** What GET /geocode/search finds: the places whose address contains the query (case-insensitive). */
   places: FakePlace[] = []
   /** What GET /geocode/reverse answers for any point; null = "no address there" (404), like the real endpoint. */
@@ -478,6 +493,8 @@ export class FakeApi {
     if (method === 'POST' && path === '/orders/preview') return this.placeOrder(body ?? {}, null, true)
     if (method === 'POST' && path === '/analytics/events') return this.analyticsEvents(body)
 
+    const courierReply = this.courierSide?.answer(method, path, query, body, idempotencyKey, this.user)
+    if (courierReply) return courierReply
     const staffReply = this.staff.handle(method, path, query, body)
     if (staffReply) return staffReply
 
@@ -487,7 +504,7 @@ export class FakeApi {
       if (!order) return fail(404, 'Buyurtma topilmadi.')
       if (orderAction[2] === 'cancel') return this.cancelByCustomer(order, body ?? {})
       if (orderAction[2] === 'status') return this.changeStatus(order, body ?? {})
-      return this.complete(order)
+      return this.courierSide?.refuseCode(order, this.user, body?.code) ?? this.complete(order)
     }
 
     this.unhandled.push(`${method} ${path}`)
@@ -888,7 +905,13 @@ export class FakeApi {
   // POST /orders/{uuid}/status: staff move the order along, or cancel / reject it with a reason
   private changeStatus(order: Order, body: Record<string, unknown>): ApiReply {
     const next = body.status as OrderStatus
-    if (!NEXT_STATUSES[order.status]?.includes(next)) {
+    // CourierDeliveryTracker::refuseUnconfirmed: this route takes no code, and the order's own courier needs one
+    if (next === 'delivered' && this.courierSide?.refuseCode(order, this.user, undefined)) {
+      return { status: 409, body: { success: false, message: "Kodni ilova yoki Mini App'da kiriting.", data: { reason: 'confirmation_required' } } }
+    }
+    // With the courier app an order can be cancelled after the hand-over too
+    const withCourier = this.courierSide?.on === true && next === 'canceled' && ['courier_assigned', 'on_the_way'].includes(order.status)
+    if (!withCourier && !NEXT_STATUSES[order.status]?.includes(next)) {
       return fail(422, `Buyurtmani "${order.status}" holatidan "${String(next)}" holatiga o'tkazib bo'lmaydi.`)
     }
     if (next === 'canceled' || next === 'rejected') {

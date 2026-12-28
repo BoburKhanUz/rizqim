@@ -7,43 +7,29 @@ part of 'data193.dart';
 // **************************************************************************
 
 Data193 _$Data193FromJson(Map<String, dynamic> json) => Data193(
-  from: json['from'] as String,
-  to: json['to'] as String,
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  events: (json['events'] as num).toInt(),
-  cancelled: (json['cancelled'] as num).toInt(),
-  byStatus: (json['by_status'] as List<dynamic>)
-      .map((e) => ByStatus.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  guests: (json['guests'] as num).toInt(),
-  total: json['total'] as String,
-  received: json['received'] as String,
-  paid: json['paid'] as String,
-  outstanding: json['outstanding'] as String,
-  overdue: Overdue.fromJson(json['overdue'] as Map<String, dynamic>),
-  retained: json['retained'] as String,
-  refunded: json['refunded'] as String,
-  transferPending: json['transfer_pending'] as String,
-  rows: (json['rows'] as List<dynamic>)
-      .map((e) => Rows3.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  uuid: json['uuid'] as String,
+  provider: json['provider'] as String,
+  providerTransactionId: json['provider_transaction_id'] as String?,
+  status: json['status'] as String,
+  amount: json['amount'] as String,
+  paidAt: json['paid_at'] as String?,
+  cancelledAt: json['cancelled_at'] as String?,
+  createdAt: json['created_at'] as String,
+  order: Order3.fromJson(json['order'] as Map<String, dynamic>),
+  fiscal: json['fiscal'] == null
+      ? null
+      : Fiscal3.fromJson(json['fiscal'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data193ToJson(Data193 instance) => <String, dynamic>{
-  'from': instance.from,
-  'to': instance.to,
-  'branch_id': instance.branchId,
-  'events': instance.events,
-  'cancelled': instance.cancelled,
-  'by_status': instance.byStatus,
-  'guests': instance.guests,
-  'total': instance.total,
-  'received': instance.received,
-  'paid': instance.paid,
-  'outstanding': instance.outstanding,
-  'overdue': instance.overdue,
-  'retained': instance.retained,
-  'refunded': instance.refunded,
-  'transfer_pending': instance.transferPending,
-  'rows': instance.rows,
+  'uuid': instance.uuid,
+  'provider': instance.provider,
+  'provider_transaction_id': instance.providerTransactionId,
+  'status': instance.status,
+  'amount': instance.amount,
+  'paid_at': instance.paidAt,
+  'cancelled_at': instance.cancelledAt,
+  'created_at': instance.createdAt,
+  'order': instance.order,
+  'fiscal': instance.fiscal,
 };

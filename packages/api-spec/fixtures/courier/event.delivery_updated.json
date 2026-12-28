@@ -1,0 +1,15 @@
+{
+  "name": "event.delivery_updated",
+  "channels": [
+    "private-courier.41",
+    "private-store.7",
+    "private-branch.12"
+  ],
+  "event": "delivery.updated",
+  "data": {
+    "delivery_uuid": "0198c0de-1111-7000-8000-000000000001",
+    "state": "picked_up",
+    "version": 3
+  },
+  "note": "Ids and state only: the app reads the list again on every event."
+}

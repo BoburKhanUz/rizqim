@@ -45,7 +45,7 @@ CustomerOrderResource _$CustomerOrderResourceFromJson(
   createdAt: json['created_at'] as String?,
   updatedAt: json['updated_at'] as String?,
   items: (json['items'] as List<dynamic>)
-      .map((e) => Items78.fromJson(e as Map<String, dynamic>))
+      .map((e) => Items82.fromJson(e as Map<String, dynamic>))
       .toList(),
   seller: json['seller'] == null
       ? null
@@ -56,6 +56,7 @@ CustomerOrderResource _$CustomerOrderResourceFromJson(
   refund: json['refund'] == null
       ? null
       : Refund2.fromJson(json['refund'] as Map<String, dynamic>),
+  deliveryCode: json['delivery_code'] as String?,
 );
 
 Map<String, dynamic> _$CustomerOrderResourceToJson(
@@ -92,4 +93,5 @@ Map<String, dynamic> _$CustomerOrderResourceToJson(
   'seller': instance.seller,
   'receipts': instance.receipts,
   'refund': instance.refund,
+  'delivery_code': instance.deliveryCode,
 };

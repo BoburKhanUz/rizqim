@@ -4,7 +4,8 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { LogOut, Menu, X } from 'lucide-react';
 import { Button, IconButton, InlineError } from '@rizqim/ui';
-import { canOpen, homePath, sectionOf, visibleNav, type NavItem } from '@/lib/permissions';
+import { useCourierApp } from '@rizqim/staff';
+import { canOpen, homePath, sectionOf, visibleNav, type NavFeature, type NavItem } from '@/lib/permissions';
 import { useAuth } from './AuthProvider';
 import { FullPageStatus } from './FullPageStatus';
 import { useT } from './I18nProvider';
@@ -15,6 +16,7 @@ import { LiveOrdersProvider, useLiveOrders } from './shell/LiveOrders';
 import { TopBar } from './shell/TopBar';
 
 const NO_PERMISSIONS: readonly string[] = [];
+const COURIER_APP: readonly NavFeature[] = ['courierApp'];
 
 // The frame of every signed-in page: restores the session, keeps people without a session or without access out, and
 // draws the sidebar. The sections a person sees follow the backend's permissions (GET /me/permissions).
@@ -37,6 +39,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const section = sectionOf(pathname);
   const permissions = state.status === 'ready' ? state.access.permissions : NO_PERMISSIONS;
+  // Phase 7 (K1): asked once of a person who could use it; "Kuryerlar" appears when the store has the courier app on
+  const courierApp = useCourierApp(permissions).on === true;
   const blocked = state.status === 'ready' && section !== undefined && !canOpen(section, permissions);
   useEffect(() => {
     // A section the backend would refuse: go to the first one the person may open
@@ -53,7 +57,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     );
   }
 
-  const nav = visibleNav(state.access.permissions);
+  const nav = visibleNav(state.access.permissions, courierApp ? COURIER_APP : undefined);
   if (nav.length === 0) {
     return (
       <FullPageStatus>

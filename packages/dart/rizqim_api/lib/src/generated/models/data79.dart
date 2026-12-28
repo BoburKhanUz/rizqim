@@ -4,18 +4,55 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'rates.dart';
+import 'plan.dart';
+import 'current_period.dart';
+import 'devices.dart';
+import 'notice2.dart';
 
 part 'data79.g.dart';
 
 @JsonSerializable()
 class Data79 {
-  const Data79({required this.rates, required this.channels});
+  const Data79({
+    required this.plan,
+    required this.legacy,
+    required this.period,
+    required this.status,
+    required this.trialEndsAt,
+    required this.currentPeriod,
+    required this.termEndsAt,
+    required this.lockedSince,
+    required this.lockAt,
+    required this.settingsLocked,
+    required this.features,
+    required this.requiredPlans,
+    required this.devices,
+    required this.notice,
+  });
 
   factory Data79.fromJson(Map<String, Object?> json) => _$Data79FromJson(json);
 
-  final List<Rates> rates;
-  final List<dynamic> channels;
+  final Plan? plan;
+  final bool legacy;
+  final String? period;
+  final String status;
+  @JsonKey(name: 'trial_ends_at')
+  final String? trialEndsAt;
+  @JsonKey(name: 'current_period')
+  final CurrentPeriod? currentPeriod;
+  @JsonKey(name: 'term_ends_at')
+  final String? termEndsAt;
+  @JsonKey(name: 'locked_since')
+  final String? lockedSince;
+  @JsonKey(name: 'lock_at')
+  final String? lockAt;
+  @JsonKey(name: 'settings_locked')
+  final bool settingsLocked;
+  final Map<String, bool> features;
+  @JsonKey(name: 'required_plans')
+  final Map<String, String?> requiredPlans;
+  final Devices devices;
+  final Notice2? notice;
 
   Map<String, Object?> toJson() => _$Data79ToJson(this);
 }

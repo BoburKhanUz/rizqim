@@ -22,7 +22,7 @@ import 'credit6.dart';
 import 'tips13.dart';
 import 'vouchers4.dart';
 import 'banquets3.dart';
-import 'cash5.dart';
+import 'cash6.dart';
 import 'movements4.dart';
 import 'pending_receipts.dart';
 
@@ -88,7 +88,7 @@ class Summary17 {
   final Tips13 tips;
   final Vouchers4 vouchers;
   final Banquets3 banquets;
-  final Cash5 cash;
+  final Cash6 cash;
   final List<Movements4> movements;
   @JsonKey(name: 'open_orders')
   final List<String>? openOrders;

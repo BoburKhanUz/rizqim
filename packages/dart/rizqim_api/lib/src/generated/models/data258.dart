@@ -4,20 +4,23 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'staff6.dart';
-
 part 'data258.g.dart';
 
 @JsonSerializable()
 class Data258 {
-  const Data258({required this.staff, required this.inviteLink});
+  const Data258({
+    required this.queued,
+    required this.businessDate,
+    required this.chats,
+  });
 
   factory Data258.fromJson(Map<String, Object?> json) =>
       _$Data258FromJson(json);
 
-  final Staff6 staff;
-  @JsonKey(name: 'invite_link')
-  final String inviteLink;
+  final bool queued;
+  @JsonKey(name: 'business_date')
+  final String businessDate;
+  final int chats;
 
   Map<String, Object?> toJson() => _$Data258ToJson(this);
 }

@@ -136,6 +136,8 @@ export interface Order {
   pickup_at?: string | null;
   packaging_amount?: Decimal;
   packaging_lines?: OrderPackagingLine[] | null;
+  // Phase 7 (K1): the 4 digits the customer tells the courier; null unless the order is on its way and the store hands over by code
+  delivery_code?: string | null;
   created_at: string;
   updated_at: string;
   deleted_at: string | null;

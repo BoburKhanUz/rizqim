@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data34.dart';
+import 'data55.dart';
 
 part 'get_v1_me_permissions_response.g.dart';
 
@@ -21,7 +21,7 @@ class GetV1MePermissionsResponse {
 
   final bool success;
   final String message;
-  final Data34 data;
+  final Data55 data;
 
   Map<String, Object?> toJson() => _$GetV1MePermissionsResponseToJson(this);
 }

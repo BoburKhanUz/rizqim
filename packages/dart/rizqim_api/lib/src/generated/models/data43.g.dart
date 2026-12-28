@@ -7,41 +7,39 @@ part of 'data43.dart';
 // **************************************************************************
 
 Data43 _$Data43FromJson(Map<String, dynamic> json) => Data43(
-  period: Period.fromJson(json['period'] as String?),
-  summary: Summary.fromJson(json['summary'] as Map<String, dynamic>),
-  byStatus: Map<String, int>.from(json['by_status'] as Map),
-  byPaymentMethod: (json['by_payment_method'] as List<dynamic>)
-      .map((e) => ByPaymentMethod.fromJson(e as Map<String, dynamic>))
+  uuid: json['uuid'] as String,
+  type: CourierOpType.fromJson(json['type'] as String),
+  reason: CourierIssueReason.fromJson(json['reason'] as String),
+  createdAt: json['created_at'] as String,
+  courier: Courier5.fromJson(json['courier'] as Map<String, dynamic>),
+  deliveryUuid: json['delivery_uuid'] as String?,
+  orderUuid: json['order_uuid'] as String?,
+  orderCode: json['order_code'] as String?,
+  decisions: (json['decisions'] as List<dynamic>)
+      .map((e) => CourierIssueDecision.fromJson(e as String))
       .toList(),
-  byOrderType: (json['by_order_type'] as List<dynamic>)
-      .map((e) => ByOrderType.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  byChannel: (json['by_channel'] as List<dynamic>)
-      .map((e) => ByChannel.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  topProducts: (json['top_products'] as List<dynamic>)
-      .map((e) => TopProducts.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  couriers: (json['couriers'] as List<dynamic>)
-      .map((e) => Couriers.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  times: Times.fromJson(json['times'] as Map<String, dynamic>),
-  daily: (json['daily'] as List<dynamic>)
-      .map((e) => Daily.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  generatedAt: json['generated_at'] as String,
+  resolvedAt: json['resolved_at'] as String?,
+  decision: json['decision'] == null
+      ? null
+      : CourierIssueDecision.fromJson(json['decision'] as String),
+  resolvedBy: json['resolved_by'] == null
+      ? null
+      : ResolvedBy2.fromJson(json['resolved_by'] as Map<String, dynamic>),
+  note: json['note'] as String?,
 );
 
 Map<String, dynamic> _$Data43ToJson(Data43 instance) => <String, dynamic>{
-  'period': instance.period,
-  'summary': instance.summary,
-  'by_status': instance.byStatus,
-  'by_payment_method': instance.byPaymentMethod,
-  'by_order_type': instance.byOrderType,
-  'by_channel': instance.byChannel,
-  'top_products': instance.topProducts,
-  'couriers': instance.couriers,
-  'times': instance.times,
-  'daily': instance.daily,
-  'generated_at': instance.generatedAt,
+  'uuid': instance.uuid,
+  'type': instance.type,
+  'reason': instance.reason,
+  'created_at': instance.createdAt,
+  'courier': instance.courier,
+  'delivery_uuid': instance.deliveryUuid,
+  'order_uuid': instance.orderUuid,
+  'order_code': instance.orderCode,
+  'decisions': instance.decisions,
+  'resolved_at': instance.resolvedAt,
+  'decision': instance.decision,
+  'resolved_by': instance.resolvedBy,
+  'note': instance.note,
 };

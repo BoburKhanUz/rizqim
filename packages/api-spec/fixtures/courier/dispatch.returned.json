@@ -1,0 +1,27 @@
+{
+  "name": "dispatch.returned",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/dispatch/deliveries/0198c0de-1111-7000-8000-000000000001/returned",
+    "query": null,
+    "headers": {
+      "Idempotency-Key": "0198c0de-0000-7000-8000-00000000a001"
+    },
+    "body": {
+      "result": "received",
+      "note": null,
+      "version": 6
+    }
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "uuid": "0198c0de-1111-7000-8000-000000000001",
+      "state": "canceled",
+      "version": 7
+    }
+  },
+  "note": "A cancelled delivery whose food came back: return_pending is cleared and it leaves the courier's active list."
+}

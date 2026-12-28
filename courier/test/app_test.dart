@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:fake_async/fake_async.dart';
@@ -5,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rizqim_courier/src/app.dart';
 import 'package:rizqim_courier/src/app_config.dart';
+import 'package:rizqim_courier/src/features/settings/routes.dart';
 import 'package:rizqim_courier/src/l10n/l10n.dart';
 import 'package:rizqim_courier/src/platform/push.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -30,8 +32,11 @@ void main() {
       await tester.pumpWidget(CourierApp(services: h.services));
       await tester.pump();
       expect(find.text('Rizqim Kuryer'), findsOneWidget);
-      expect(find.textContaining("Push o'chiq"), findsOneWidget);
       expect(find.text('Versiya ${AppConfig.fullVersion}'), findsOneWidget);
+      final NavigatorState navigator = tester.state(find.byType(Navigator));
+      unawaited(navigator.pushNamed(settingsRoute));
+      await tester.pumpAndSettle();
+      expect(find.text("Push bildirishnomalar o'chiq"), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
