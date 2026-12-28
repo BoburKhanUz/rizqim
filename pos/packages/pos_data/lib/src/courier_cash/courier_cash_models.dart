@@ -67,17 +67,13 @@ class PosCourierAccount {
   PosMoney dueBeyondDebt(PosCourierDueOrder order) =>
       order.due > debt ? order.due - debt : PosMoney.zero;
 
-  /// What the courier has to hand over now: the [debt] and what the orders to be paid for ask on top of it. Never more
-  /// than takes all of them out at once (`maxReceivable - limit`: food over the limit is in the `due` of each).
+  /// What the courier has to hand over now to take everything that waits for them. [maxReceivable] is balance + food in
+  /// hand + food that waits, so what of it is over the [limit] is the server's own reckoning for all of it at once; the
+  /// `due` of single orders does not add up to it, for each has the whole balance and the whole limit in it. Never less
+  /// than the [debt]; with nothing to be paid for, the debt alone.
   PosMoney get toHandOver {
-    if (dueOrders.isEmpty) return debt;
-    final PosMoney sum = dueOrders.fold(
-      debt,
-      (PosMoney s, PosCourierDueOrder o) => s + dueBeyondDebt(o),
-    );
     final PosMoney all = maxReceivable - limit;
-    final PosMoney most = all > debt ? all : debt;
-    return sum > most ? most : sum;
+    return dueOrders.isEmpty || all < debt ? debt : all;
   }
 }
 

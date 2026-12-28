@@ -1,20 +1,10 @@
-import { formatMoney, formatNumber, toAmount, type Language } from '@rizqim/ui';
+import { cashMoney } from '@rizqim/staff';
+import { formatNumber, toAmount } from '@rizqim/ui';
 
-// Amounts of the couriers' accounts. They are exact to the tiyin on the server, and what a person confirms must be the very sum
-// that is booked, so tiyin are shown when there are any (the rest of the panel rounds them away).
+// Amounts of the couriers' accounts, exact to the tiyin (@rizqim/staff format/cashMoney.ts)
+export { cashMoney };
 
 const inTiyin = (value: string | number): number => Math.round(toAmount(value) * 100);
-
-// "-85000.00" → "-85 000 so'm", "1500.50" → "1 500,50 so'm"
-export function cashMoney(value: string | number, language: Language): string {
-  const tiyin = inTiyin(value);
-  const rest = Math.abs(tiyin) % 100;
-  if (rest === 0) return formatMoney(tiyin / 100, language);
-  const whole = formatMoney(Math.trunc(Math.abs(tiyin) / 100), language);
-  // After the last digit of the number, before the currency
-  const exact = whole.replace(/\d(?=\D*$)/, (digit) => `${digit}${language === 'en' ? '.' : ','}${String(rest).padStart(2, '0')}`);
-  return tiyin < 0 ? `-${exact}` : exact;
-}
 
 export const signOf = (value: string | number): -1 | 0 | 1 => Math.sign(inTiyin(value)) as -1 | 0 | 1;
 export const addMoney = (a: string, b: string, times: 1 | -1 = 1): number => (inTiyin(a) + times * inTiyin(b)) / 100;

@@ -15,6 +15,7 @@ interface Entry {
   type: string
   amount: string
   balance_after: string
+  order_uuid: string | null
   order_code: string | null
   note: string | null
   created_at: string
@@ -56,6 +57,7 @@ export class FakeCourierCash {
       type,
       amount: sum(amount),
       balance_after: sum(account.balance),
+      order_uuid: null,
       order_code: null,
       note: null,
       created_at: new Date().toISOString(),
@@ -93,7 +95,7 @@ export class FakeCourierCash {
       return this.once(req, person, () => {
         if (!delivery.held) return this.refusal('dispatch.returned.409.invalid_state')
         const worth = this.cashOf(delivery)
-        if (worth > 0) this.book(account, 'goods_lost', worth, { order_code: delivery.order_code, note: String(req.body?.note ?? '') })
+        if (worth > 0) this.book(account, 'goods_lost', worth, { order_uuid: delivery.order_uuid, order_code: delivery.order_code, note: String(req.body?.note ?? '') })
         Object.assign(delivery, { held: false, flags: { ...delivery.flags, return_pending: false }, version: delivery.version + 1 })
         return ok({ uuid: delivery.uuid, state: delivery.state, version: delivery.version })
       })
@@ -169,11 +171,10 @@ export class FakeCourierCash {
         this.book(account, 'charge', amount, { note })
         return ok({ balance: sum(account.balance) })
       default: {
-        const code = this.dispatch.orderCode(String(body.order_uuid))
-        const taken = account.entries.find((one) => one.type === 'collected' && one.order_code === code)
+        const taken = account.entries.find((one) => one.type === 'collected' && one.order_uuid === body.order_uuid)
         if (!taken) return this.refusal('dispatch.cash_non_cash.422.not_collected')
-        if (account.entries.some((one) => one.type === 'non_cash' && one.order_code === code)) return this.refusal('dispatch.cash_non_cash.409.already_reversed')
-        this.book(account, 'non_cash', -Number(taken.amount), { order_code: code, note })
+        if (account.entries.some((one) => one.type === 'non_cash' && one.order_uuid === taken.order_uuid)) return this.refusal('dispatch.cash_non_cash.409.already_reversed')
+        this.book(account, 'non_cash', -Number(taken.amount), { order_uuid: taken.order_uuid, order_code: taken.order_code, note })
         return ok({ balance: sum(account.balance) })
       }
     }

@@ -1,21 +1,21 @@
 'use client';
 
 import { Button, CardSkeletons, Dialog, formatDateTime, InlineError } from '@rizqim/ui';
+import { cashEntryLabel, nonCashEntries, useCashEntries, type CourierCashAccount } from '@rizqim/staff';
 import { useI18n } from '../../I18nProvider';
 import { StaleNote } from '../parts';
-import type { CashAccount, CashEntry } from './api';
-import { useCashEntries } from './hooks';
+import type { NonCashEntry } from './dialogs';
 import { cashMoney, signOf } from './money';
-import { balanceText, cashErrorText, entryText } from './words';
+import { balanceText, cashErrorText } from './words';
 
 // The entries of a courier's account, the newest first, 50 at a time. Nothing in it changes or disappears: a mistake is put right
 // by another entry. A cash order that turns out to be paid by transfer is taken off the debt from here.
-export function HistoryDialog({ account, onClose, onNonCash }: { account: CashAccount; onClose: () => void; onNonCash: (entry: CashEntry & { order_code: string }) => void }) {
+export function HistoryDialog({ account, onClose, onNonCash }: { account: CourierCashAccount; onClose: () => void; onNonCash: (entry: NonCashEntry) => void }) {
   const { t, language } = useI18n();
   const list = useCashEntries(account.courier.id);
   const entries = list.data?.pages.flatMap((page) => page.entries) ?? [];
-  // An order's cash is taken off once, by either of the two; both are newer than the `collected` they undo, so already read
-  const undone = new Set(entries.filter((entry) => entry.type === 'non_cash' || entry.type === 'adjustment').map((entry) => entry.order_code));
+  // An order's cash is taken off once; what undid it is newer than its `collected`, so already read
+  const undoable = new Map(nonCashEntries(entries).map((entry) => [entry.uuid, entry]));
 
   return (
     <Dialog
@@ -39,13 +39,13 @@ export function HistoryDialog({ account, onClose, onNonCash }: { account: CashAc
       ) : (
         <ul aria-label={t('cour_cash_historyTitle', { name: account.courier.name })} className="flex flex-col divide-y divide-line">
           {entries.map((entry) => {
-            const { order_code } = entry;
+            const cashOrder = undoable.get(entry.uuid);
             return (
               <li key={entry.uuid} className="flex flex-col gap-1 py-3">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3">
                   <p className="min-w-0 break-words text-body font-bold text-fg">
-                    {entryText(entry.type, t)}
-                    {order_code && ` · ${order_code}`}
+                    {cashEntryLabel(entry.type, language)}
+                    {entry.order_code && ` · ${entry.order_code}`}
                   </p>
                   <p className="text-body font-bold text-fg">
                     {signOf(entry.amount) > 0 ? '+' : ''}
@@ -56,8 +56,8 @@ export function HistoryDialog({ account, onClose, onNonCash }: { account: CashAc
                   {formatDateTime(entry.created_at, language)}. {t('cour_cash_historyBalance', { balance: balanceText(entry.balance_after, t, language) })}
                 </p>
                 {entry.note && <p className="break-words text-footnote text-fg">{entry.note}</p>}
-                {entry.type === 'collected' && order_code && !undone.has(order_code) && (
-                  <Button variant="ghost" className="self-start" aria-label={t('cour_cash_nonCashAria', { code: order_code })} onClick={() => onNonCash({ ...entry, order_code })}>
+                {cashOrder && (
+                  <Button variant="ghost" className="self-start" aria-label={t('cour_cash_nonCashAria', { code: cashOrder.order_code })} onClick={() => onNonCash(cashOrder)}>
                     {t('cour_cash_nonCash')}
                   </Button>
                 )}

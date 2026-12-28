@@ -1,7 +1,7 @@
 import type { CourierIssue, CourierIssueDecision, Delivery, DeliveryDecisionKind, DeliveryState } from '../api/dispatch';
 import { cashLimitRefusal, cashMaximum, type CashEntryType, type CashLimitRefusal } from '../api/courierCash';
 import { isStaffApiError } from '../api/errors';
-import { formatMoney } from '../format';
+import { cashMoney } from '../format';
 import { courierOnCancel, moneyOnCancel, paidWith, paymentOfOrder, type DeliveryChange, type MoneyOnCancel, type PaidWith } from '../orders/dispatch';
 import { fillParams, isLanguage, localize, type Language, type Localized } from './localize';
 
@@ -74,9 +74,9 @@ const ISSUE_REASONS: Record<CourierIssue['reason'], { title: Text; text: Text }>
   over_limit: {
     title: { uz: "Kuryer pulini to'lamasdan olib ketgan", ru: 'Курьер забрал заказ, не внеся деньги', en: 'The courier left without paying in first' },
     text: {
-      uz: "Kuryer internetsiz ishlagan va naqd limitidan oshib ketgan. Buyurtma to'xtatilmaydi: pulni qaytganda oling.",
-      ru: 'Курьер работал без интернета и превысил лимит наличных. Заказ не останавливается: примите деньги, когда он вернется.',
-      en: 'The courier was offline and went above their cash limit. The order goes on: take the money when they are back.',
+      uz: "Kuryer naqd limitidan oshib ketgan. Buyurtma to'xtatilmaydi: pulni qaytganda oling.",
+      ru: 'Курьер превысил лимит наличных. Заказ не останавливается: примите деньги, когда он вернется.',
+      en: 'The courier went above their cash limit. The order goes on: take the money when they are back.',
     },
   },
   cash_unsettled: {
@@ -107,16 +107,25 @@ const ISSUE_DECISIONS: Record<CourierIssueDecision, { label: Text; text: Text }>
     text: { uz: "Muammo yopiladi, buyurtma hozirgi holida qoladi.", ru: 'Вопрос закроется, заказ останется как есть.', en: 'The issue is closed and the order stays as it is.' },
   },
   cash_kept: {
-    label: { uz: "Pul do'konda qoldi", ru: 'Деньги остались в заведении', en: 'The store keeps the money' },
-    text: { uz: "Mijoz ovqatni oldi va to'ladi: pul do'konda qoladi.", ru: 'Клиент взял заказ и заплатил: деньги остаются в заведении.', en: 'The customer took the food and paid: the store keeps the money.' },
+    // It puts the order's cash on the courier's account: the words must not sound as if the store had the money already
+    label: { uz: 'Pul kuryerda: hisobiga yozish', ru: 'Деньги у курьера: записать на его счет', en: 'The courier has the money: put it on their account' },
+    text: {
+      uz: "Mijoz ovqatni oldi va to'ladi, pul hali kuryerda: kuryer do'konga qarz bo'ladi.",
+      ru: 'Клиент взял заказ и заплатил, деньги пока у курьера: курьер будет должен заведению.',
+      en: 'The customer took the food and paid, and the courier still has the money: the courier will owe it to the store.',
+    },
   },
   cash_returned: {
     label: { uz: 'Pul mijozga qaytarildi', ru: 'Деньги вернули клиенту', en: 'The money went back to the customer' },
     text: { uz: 'Avval pulni mijozga bering, keyin belgilang.', ru: 'Сначала верните деньги клиенту, потом отметьте.', en: 'Give the money back first, then mark it.' },
   },
   cash_settled: {
-    label: { uz: 'Pul masalasi hal qilingan', ru: 'С деньгами уже разобрались', en: 'The cash is already settled' },
-    text: { uz: "Kuryer pulni tizimdan tashqarida bergan yoki qaytargan: hisobiga hech narsa yozilmaydi.", ru: 'Курьер отдал или вернул деньги вне системы: на его счет ничего не запишется.', en: 'The courier handed the money over or gave it back outside the system: nothing is written to their account.' },
+    label: { uz: 'Kuryer pulni bergan', ru: 'Курьер уже отдал деньги', en: 'The courier has handed the money over' },
+    text: {
+      uz: "Kuryer pulni do'konga bergan yoki mijozga qaytargan: hisobiga hech narsa yozilmaydi.",
+      ru: 'Курьер уже отдал деньги заведению или вернул клиенту: на его счет ничего не запишется.',
+      en: 'The courier gave the money to the store or back to the customer: nothing is written to their account.',
+    },
   },
 };
 
@@ -578,7 +587,7 @@ const REFUSALS: Record<string, DispatchWord> = {
   not_implemented: 'errCashOff',
 };
 
-const moneyIn = (language: Language | string) => (amount: string) => formatMoney(amount, isLanguage(language) ? language : 'uz');
+const moneyIn = (language: Language | string) => (amount: string) => cashMoney(amount, isLanguage(language) ? language : 'uz');
 
 // 409 `cash_limit` in plain words: to the staff, or (`own`) to the courier who pressed
 export function cashLimitText({ due, assignFirst }: CashLimitRefusal, language: Language | string, own = false): string {

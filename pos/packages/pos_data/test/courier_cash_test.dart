@@ -608,6 +608,28 @@ void main() {
         som(120000),
       );
     });
+
+    test(
+      'what was paid ahead and the limit count once, not once per order',
+      () {
+        expect(
+          account(
+            balance: -20000,
+            most: 80000,
+            due: <int>[30000, 30000],
+          ).toHandOver,
+          som(80000),
+        );
+        expect(
+          account(
+            limit: 50000,
+            most: 200000,
+            due: <int>[50000, 50000],
+          ).toHandOver,
+          som(150000),
+        );
+      },
+    );
   });
 
   group('the fake counts as the server', () {

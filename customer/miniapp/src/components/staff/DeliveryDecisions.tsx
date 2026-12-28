@@ -94,7 +94,8 @@ function Delivery({ delivery, permissions }: Pick<ReturnType<typeof useDeliveryO
     );
   }
 
-  const decisions = getDeliveryDecisions(row, permissions, viewerId, { cashKept: kept });
+  // Without courier_cash.manage the couriers' list does not say that the cash is kept; the store has the courier app, so it is
+  const decisions = getDeliveryDecisions(row, permissions, viewerId, { cashKept: kept || !permissions.includes(CASH_PERMISSION) });
   const main = mainDecision(row, decisions);
   return (
     <Section title={tx('section')}>

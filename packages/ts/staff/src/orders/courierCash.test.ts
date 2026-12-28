@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { CourierCashAccount } from '../api/courierCash';
+import type { CashEntry, CourierCashAccount } from '../api/courierCash';
 import type { CourierIssue, Delivery } from '../api/dispatch';
 import { courierFixture } from '../test/courierFixtures';
-import { allowedIssueDecisions, cashAccountActions, cashMark, cashStanding, cashWaiting, isCashIssue, mayBeCharged, mayBeNonCash } from './courierCash';
+import { wholeSomText } from '../i18n/courierCash';
+import { allowedIssueDecisions, cashAccountActions, cashMark, cashMost, cashStanding, cashToHandOver, cashWaiting, dueBeyondDebt, isCashIssue, isWholeEnough, mayBeCharged, mayBeNonCash, nonCashEntries } from './courierCash';
 import { getDeliveryDecisions } from './dispatch';
 
 const accounts = courierFixture('dispatch.cash').response.data as unknown as CourierCashAccount[];
@@ -13,6 +14,7 @@ const waiting: Delivery = { ...SAMPLE!, uuid: SARDOR.due_orders[0]!.delivery_uui
 const DUE = SARDOR.due_orders[0]!.due;
 const CASH_TO_COLLECT = waiting.payment.cash_to_collect;
 const CASH = 'courier_cash.manage';
+const plain = (text: string) => text.replace(/\s/g, ' ');
 
 describe('cashStanding', () => {
   it('says who owes whom, and tells money to give back from money paid in for food on the way', () => {
@@ -59,11 +61,90 @@ describe('cashMark', () => {
   });
 });
 
+describe('cashToHandOver', () => {
+  const account = ({ balance = 0, limit = 0, most = 0, due = [] as number[] }): CourierCashAccount => ({
+    ...SARDOR,
+    balance: balance.toFixed(2),
+    limit: limit.toFixed(2),
+    max_receivable: most.toFixed(2),
+    due_orders: due.map((sum) => ({ order_code: 'A', delivery_uuid: 'd', due: sum.toFixed(2) })),
+  });
+
+  // The till's cases (pos_data courier_cash_test.dart): the two must say the same sum
+  it.each([
+    ['food in hand or within the limit is nobody’s debt', { limit: 500000, most: 300000 }, '0.00'],
+    ['the store owes the courier', { balance: -20000, most: 80000 }, '0.00'],
+    ['a debt', { balance: 60000, most: 160000 }, '60000.00'],
+    ['nobody owes: the sum of the orders to be paid for', { most: 90000, due: [50000, 40000] }, '90000.00'],
+    ['a debt is in the `due` of every order and is counted once', { balance: 50000, most: 125000, due: [125000] }, '125000.00'],
+    ['food over the limit is in the `due` of every order too', { limit: 300000, most: 420000, due: [110000, 110000] }, '120000.00'],
+    ['what was paid ahead is counted once, not once per order', { balance: -20000, most: 80000, due: [30000, 30000] }, '80000.00'],
+    ['the limit is there once, not once per order', { limit: 50000, most: 200000, due: [50000, 50000] }, '150000.00'],
+    ['a debt that covers what the orders ask', { balance: 150000, limit: 100000, most: 200000, due: [100000] }, '150000.00'],
+  ])('%s', (_, given, expected) => {
+    expect(cashToHandOver(account(given))).toBe(expected);
+  });
+
+  it('names what an order asks for beyond the debt', () => {
+    expect(dueBeyondDebt(account({ balance: 50000 }), '125000.00')).toBe('75000.00');
+    expect(dueBeyondDebt(account({ balance: 150000 }), '100000.00')).toBe('0.00');
+    expect(dueBeyondDebt(account({ balance: -20000 }), '30000.00')).toBe('30000.00');
+  });
+});
+
+describe('whole so\'m', () => {
+  it('changes hands in whole so\'m; only a decision may close an old rest, and only to the end', () => {
+    for (const kind of ['receive', 'payout', 'shortage', 'charge'] as const) expect(isWholeEnough(kind, '50000.00', '7.50')).toBe(true);
+    for (const kind of ['receive', 'payout'] as const) expect(isWholeEnough(kind, '50000.50', '50000.50')).toBe(false);
+    expect(isWholeEnough('shortage', '0.50', '0.50')).toBe(true);
+    expect(isWholeEnough('shortage', '0.25', '0.50')).toBe(false);
+    expect(isWholeEnough('shortage', '0.50', '-0.50')).toBe(false);
+    expect(isWholeEnough('charge', '0.50', '-0.50')).toBe(true);
+    expect(isWholeEnough('charge', '0.50', '0.50')).toBe(false);
+    expect(isWholeEnough('charge', '0.50')).toBe(false);
+  });
+
+  it('offers no tiyin where none can be typed', () => {
+    const account = { ...SARDOR, balance: '50000.50', max_receivable: '80000.50', max_payout: '0.50' };
+    expect([cashMost('receive', account), cashMost('payout', account), cashMost('shortage', account), cashMost('charge', account)]).toEqual(['80000.00', '0.00', '50000.50', undefined]);
+    // Nothing whole to take or to give
+    expect(cashAccountActions({ ...account, max_receivable: '0.50' }, [CASH], 7)).toEqual(['shortage', 'charge']);
+  });
+
+  it('says it in plain words, with the only sum that may have tiyin', () => {
+    expect(wholeSomText('receive', '50000.50', 'uz')).toBe("Summani tiyinsiz, butun so'mda yozing (masalan 15000).");
+    expect(plain(wholeSomText('shortage', '50000.50', 'uz'))).toContain("50 000,50 so'm");
+    expect(plain(wholeSomText('charge', '-0.50', 'ru'))).toContain('0,50 сум');
+    expect(wholeSomText('charge', '0.50', 'en')).not.toContain('0.50');
+    expect(wholeSomText('charge', undefined, 'en')).toMatch(/^Enter whole so'm/);
+  });
+});
+
+describe('nonCashEntries', () => {
+  const entries = courierFixture('dispatch.cash_entries').response.data.entries as CashEntry[];
+  const collected = entries.find((entry) => entry.type === 'collected')!;
+  const of = (type: string, over: Partial<CashEntry> = {}) => ({ ...collected, uuid: type, type, ...over }) as CashEntry;
+
+  it('offers the cash of an order until it is taken off, as a transfer or by a correction', () => {
+    expect(nonCashEntries([collected, of('fee_kept')]).map((entry) => entry.uuid)).toEqual([collected.uuid]);
+    for (const type of ['non_cash', 'adjustment']) {
+      expect(nonCashEntries([of(type), collected])).toEqual([]);
+      expect(nonCashEntries([of(type, { order_uuid: null }), of(type, { order_uuid: 'another' }), collected])).toHaveLength(1);
+    }
+  });
+
+  it('needs the order the server wants', () => {
+    expect(nonCashEntries([of('collected', { order_uuid: null }), of('collected', { order_code: null })])).toEqual([]);
+  });
+});
+
 describe('what somebody may do', () => {
   it('with an account: only with the permission, never with their own', () => {
     expect(accounts.map((account) => cashAccountActions(account, [CASH], 7))).toEqual([['receive', 'charge'], ['payout', 'charge'], ['receive', 'shortage', 'charge']]);
     expect(cashAccountActions(FORMER, ['orders.cancel', 'staff.manage'], 7)).toEqual([]);
     expect(cashAccountActions(JASUR, [CASH], JASUR.courier.id)).toEqual([]);
+    // An unanswered movement can be settled although nothing is left to take
+    expect(cashAccountActions(JASUR, [CASH], 7, ['receive', 'charge'])).toEqual(['receive', 'payout', 'charge']);
   });
 
   it('with food that is out: lost only where the cash is kept', () => {

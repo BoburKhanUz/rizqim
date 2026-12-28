@@ -1,3 +1,4 @@
+import { useState, useSyncExternalStore } from 'react';
 import { useMutation, useInfiniteQuery, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { StaffApi } from '../api/client';
 import {
@@ -6,19 +7,18 @@ import {
   fetchOwnCash,
   fetchOwnDeliveries,
   fetchOwnEarnings,
-  isCashBusy,
   isCourierCashOff,
-  moveCourierCash,
   setCourierCashLimit,
   type CashMove,
-  type CashMoveAnswer,
   type CashMoveKind,
 } from '../api/courierCash';
 import { newIdempotencyKey } from '../api/idempotency';
-import { isUnansweredDecision } from '../orders/dispatch';
+import { isCourierAppOff } from '../api/dispatch';
+import { openCashMove, sendCashMove, subscribeCashMoves } from './cashAttempts';
+import type { CashAccountAction } from '../orders/courierCash';
 import { cashKeptKey, setCashKept, useCashKept } from './cashKept';
 import { useStaffApi } from './context';
-import { AT_ONCE, dispatchKeys, KEY_KEPT_MS, readOpenDeliveries, useDispatchRead, type ReadOptions } from './dispatch';
+import { AT_ONCE, dispatchKeys, readOpenDeliveries, useDispatchRead, type ReadOptions } from './dispatch';
 
 // Wave K2: the couriers' cash for the panel and the Mini App. Everything read lives under ['courier-cash'], so one movement
 // or one event re-reads what is on screen. Whether anything is asked at all: `useCashKept` (cashKept.ts).
@@ -44,7 +44,7 @@ export async function rereadCourierCash(queryClient: QueryClient): Promise<void>
   await rereadCashNumbers(queryClient);
 }
 
-// A read of a cash route: its answer says whether the server keeps the cash
+// A read of a cash route: its answer says whether the server keeps the cash, and that the store left the courier app
 function useCashRead() {
   const api = useStaffApi();
   const queryClient = useQueryClient();
@@ -55,6 +55,7 @@ function useCashRead() {
       return answer;
     } catch (error) {
       if (isCourierCashOff(error)) setCashKept(queryClient, false);
+      if (isCourierAppOff(error)) queryClient.setQueryData(dispatchKeys.app, false);
       throw error;
     }
   };
@@ -71,11 +72,12 @@ export function useCourierCashAccounts(options: ReadOptions = {}) {
 }
 
 export function useCashEntries(courierId: number, options: ReadOptions = {}) {
-  const api = useStaffApi();
+  // A 404 here is an unknown courier, so it says nothing about the cash being kept
+  const read = useDispatchRead();
   return useInfiniteQuery({
     ...options,
     queryKey: courierCashKeys.entries(courierId),
-    queryFn: ({ pageParam }) => fetchCashEntries(api, courierId, pageParam),
+    queryFn: ({ pageParam }) => read((api) => fetchCashEntries(api, courierId, pageParam)),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
@@ -89,92 +91,43 @@ export function useOpenDeliveries(options: ReadOptions = {}) {
 
 // --- A movement of cash ---------------------------------------------------------------------------------------------
 
-// Money changes hands once, however often the button is pressed. Per courier and kind of movement one attempt is remembered
-// (not per dialog: closing and opening one forgets nothing):
-//   - pressed again while it runs: the same promise, no second request;
-//   - no answer came (nobody knows whether it was written): the same movement goes again with the same key, and another amount
-//     is not taken until the first is answered (`unanswered`: the dialog shows it and locks its fields);
-//   - `busy`: nothing was written; the same movement keeps its key, another one is free to go;
-//   - answered: forgotten, so the same amount a second time is a second movement.
-interface Attempt {
-  move: CashMove;
-  key: string;
-  at: number;
-  open: boolean;
-  running: Promise<CashMoveAnswer> | null;
-}
-const attempts = new WeakMap<QueryClient, Map<string, Attempt>>();
-
-const slotOf = (courierId: number, kind: CashMoveKind, orderUuid?: string) => [courierId, kind, orderUuid ?? ''].join(':');
-const isSame = (a: CashMove, b: CashMove) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
-
-function attemptsOf(queryClient: QueryClient): Map<string, Attempt> {
-  const known = attempts.get(queryClient) ?? new Map<string, Attempt>();
-  attempts.set(queryClient, known);
-  return known;
-}
-
-function lastAttempt(queryClient: QueryClient, slot: string): Attempt | undefined {
-  const last = attemptsOf(queryClient).get(slot);
-  return last && (last.running !== null || Date.now() - last.at < KEY_KEPT_MS) ? last : undefined;
-}
-
-// Another movement was asked for while nobody knows what became of `move`: it has to be answered first
-export class CashMoveUnansweredError extends Error {
-  readonly move: CashMove;
-
-  constructor(move: CashMove) {
-    super('An earlier movement of this cash has not been answered');
-    this.name = 'CashMoveUnansweredError';
-    this.move = move;
-  }
-}
-
-export async function sendCashMove(queryClient: QueryClient, api: StaffApi, courierId: number, move: CashMove): Promise<CashMoveAnswer> {
-  const known = attemptsOf(queryClient);
-  const slot = slotOf(courierId, move.kind, 'orderUuid' in move ? move.orderUuid : undefined);
-  const last = lastAttempt(queryClient, slot);
-  const again = last !== undefined && isSame(last.move, move);
-  if (last?.running && again) return last.running;
-  if (last?.open && !again) throw new CashMoveUnansweredError(last.move);
-
-  const attempt: Attempt = { move, key: again ? last.key : newIdempotencyKey(), at: Date.now(), open: true, running: null };
-  known.set(slot, attempt);
-  const send = async () => {
-    try {
-      const answer = await moveCourierCash(api, courierId, move, attempt.key);
-      known.delete(slot);
-      return answer;
-    } catch (error) {
-      if (isCashBusy(error)) attempt.open = false;
-      else if (!isUnansweredDecision(error)) known.delete(slot);
-      throw error;
-    } finally {
-      attempt.running = null;
-      attempt.at = Date.now();
-    }
-  };
-  attempt.running = send();
-  return attempt.running;
-}
-
-export function useCashMove(courierId: number) {
+// One dialog's movement (cashAttempts.ts). `lost`: the movement of this kind nobody knows the outcome of, from this dialog, an
+// earlier one, before a reload or from another tab. While it is there the dialog shows it and nothing else, and whatever is asked
+// for, it is what goes, with its own key. The answer says which movement it was. A function finds the movement out first (an order
+// by its number); that nothing was found is not a lost answer.
+export function useCashMove(courierId: number, kind: CashMoveKind, orderUuid?: string) {
   const api = useStaffApi();
   const queryClient = useQueryClient();
+  const open = () => openCashMove(queryClient, api, courierId, kind, orderUuid);
+  const [lost, setLost] = useState(open);
   const mutation = useMutation({
     ...AT_ONCE,
-    mutationFn: (move: CashMove) => sendCashMove(queryClient, api, courierId, move),
-    // Whatever was said, the accounts on screen are read again: after a lost answer they show whether it was written
-    onSettled: () => rereadCashNumbers(queryClient),
-  });
-  return {
-    ...mutation,
-    // The movement nobody knows the outcome of, for a dialog that opens: it is offered again as it was
-    unanswered: (kind: CashMoveKind, orderUuid?: string): CashMove | null => {
-      const last = lastAttempt(queryClient, slotOf(courierId, kind, orderUuid));
-      return last?.open ? last.move : null;
+    mutationFn: async (asked: CashMove | (() => Promise<CashMove>)) => {
+      const move = lost ? lost.move : typeof asked === 'function' ? await asked() : asked;
+      return { ...(await sendCashMove(queryClient, api, courierId, move, lost ?? undefined)), move };
     },
-  };
+    onError: (error) => {
+      if (isCourierAppOff(error)) queryClient.setQueryData(dispatchKeys.app, false);
+    },
+    // Whatever was said, the accounts on screen are read again: after a lost answer they show whether it was written
+    onSettled: () => {
+      setLost(open());
+      return rereadCashNumbers(queryClient);
+    },
+  });
+  return { ...mutation, lost: lost?.move ?? null };
+}
+
+const KINDS_OF_AN_ACCOUNT: readonly CashAccountAction[] = ['receive', 'payout', 'shortage', 'charge'];
+
+// The kinds with an unanswered movement: their button stays although the account has nothing left to take, or the movement would
+// wait there to be offered in place of the next one
+export function useOpenCashMoves(courierId: number): CashAccountAction[] {
+  const api = useStaffApi();
+  const queryClient = useQueryClient();
+  const open = () => KINDS_OF_AN_ACCOUNT.filter((kind) => openCashMove(queryClient, api, courierId, kind) !== null).join();
+  const kinds = useSyncExternalStore(subscribeCashMoves, open, () => '');
+  return KINDS_OF_AN_ACCOUNT.filter((kind) => kinds.split(',').includes(kind));
 }
 
 export function useSetCourierCashLimit() {
@@ -214,3 +167,4 @@ export function useOwnDeliveries(options: ReadOptions = {}) {
 }
 
 export { useCashKept };
+export { CashMoveUnansweredError, sendCashMove } from './cashAttempts';

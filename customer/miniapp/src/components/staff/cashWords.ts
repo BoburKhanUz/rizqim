@@ -41,6 +41,13 @@ export const CASH_TEXT = {
   done: { uz: 'Yozildi. {{standing}}', ru: 'Записано. {{standing}}', en: 'Written. {{standing}}' },
   doneNow: { uz: "Pul yozildi. Endi ovqatni bersangiz bo'ladi.", ru: 'Деньги записаны. Теперь можно отдать еду.', en: 'The money is written down. You can hand the food over now.' },
 
+  donePart: { uz: "Pul yozildi, lekin yana {{amount}} kerak. Ovqatni hali bermang.", ru: 'Деньги записаны, но нужно еще {{amount}}. Еду пока не отдавайте.', en: 'The money is written down, but {{amount}} more is needed. Do not hand the food over yet.' },
+  doneTry: {
+    uz: "Pul yozildi. Buyurtmani yana berib ko'ring: pul yetmasa, qancha kerakligi chiqadi.",
+    ru: 'Деньги записаны. Попробуйте отдать заказ еще раз: если денег не хватит, будет видно сколько.',
+    en: 'The money is written down. Try to hand the order over again: if more is needed, it says how much.',
+  },
+
   limitTitle: { uz: "Avval pul, keyin ovqat", ru: 'Сначала деньги, потом еда', en: 'Money first, then the food' },
   limitNoRight: {
     uz: "Pulni qabul qilishga yoki pul olmasdan berishga ruxsatingiz yo'q: do'kon egasini yoki kuryerlar puliga javob beradigan xodimni chaqiring.",

@@ -21,6 +21,7 @@ let calls: FakeCall[];
 let dispatch: ReturnType<typeof makeFakeDispatch>;
 let permissions: string[];
 let drop: boolean;
+let refuse: number | null;
 let client: QueryClient;
 
 beforeEach(() => {
@@ -30,12 +31,14 @@ beforeEach(() => {
   useCourierCashStore.setState({ kept: true });
   permissions = ['orders.view', 'orders.assign_courier', 'orders.cancel', 'courier_cash.manage'];
   drop = false;
+  refuse = null;
   dispatch = makeFakeDispatch();
   Object.assign(dispatch, { on: true, cash: true });
   dispatch.addCourier(41, NAME);
   dispatch.book(41, 'collected', '200000.00');
   ({ calls } = stubStaffApi((call) => {
     if (call.path === '/me/permissions') return success({ role: 'manager', store_id: 1, branch_id: 1, permissions });
+    if (refuse && call.method === 'POST') return reply(refuse);
     const answer = answerDispatch(dispatch, call, permissions) ?? reply(404);
     if (drop && call.method === 'POST') throw new TypeError('Failed to fetch');
     return answer;
@@ -45,6 +48,7 @@ beforeEach(() => {
 
 afterEach(() => {
   client.clear();
+  localStorage.clear();
   useCourierCashStore.setState({ kept: false });
   useAuthStore.getState().logout();
 });
@@ -59,12 +63,43 @@ const press = (name: string | RegExp, inside: HTMLElement = document.body) => fi
 const writes = () => calls.filter((call) => call.method === 'POST');
 const type = (label: RegExp | string, value: string) => fireEvent.change(screen.getByRole('textbox', { name: label }), { target: { value } });
 
+const finishedOrder = (over: object = {}) => ({ uuid: 'o-1', short_code: 'C1', status: 'delivered', type: 'delivery', payment_method: 'cash', courier: { id: 41, name: NAME, phone: null }, total_price: '85000.00', ...over }) as never;
+
 describe('the page', () => {
-  it('asks nothing where nothing has said that the cash is kept', () => {
+  it('opens on a new device: the store has the courier app, so the cash is kept', async () => {
     useCourierCashStore.setState({ kept: false });
     show();
-    expect(screen.getByText('Kuryerlar puli bu yerda yuritilmaydi')).toBeInTheDocument();
-    expect(calls).toEqual([]);
+    expect(await screen.findByRole('article', { name: NAME })).toBeInTheDocument();
+    await waitFor(() => expect(useCourierCashStore.getState().kept).toBe(true));
+  });
+
+  it('asks one question per launch in a store without the courier app, whatever is opened', async () => {
+    useCourierCashStore.setState({ kept: false });
+    dispatch.on = false;
+    for (let screenful = 0; screenful < 3; screenful++) {
+      const { unmount } = show();
+      expect(await screen.findByText('Kuryerlar puli bu yerda yuritilmaydi')).toBeInTheDocument();
+      unmount();
+    }
+    show(<OrderCourierCash order={finishedOrder()} />);
+    expect(calls.map((call) => call.path)).toEqual(['/dispatch/couriers/live']);
+    expect(useCourierCashStore.getState().kept).toBe(false);
+  });
+
+  it('does not take a failure for "not kept": it is asked again', async () => {
+    useCourierCashStore.setState({ kept: false });
+    let down = true;
+    ({ calls } = stubStaffApi((call) => {
+      if (down) return reply(503);
+      if (call.path === '/me/permissions') return success({ role: 'manager', store_id: 1, branch_id: 1, permissions });
+      return answerDispatch(dispatch, call, permissions) ?? reply(404);
+    }));
+    show();
+    const retry = await screen.findByRole('button', { name: /Qayta/ }, { timeout: 5000 });
+    expect(screen.queryByText('Kuryerlar puli bu yerda yuritilmaydi')).not.toBeInTheDocument();
+    down = false;
+    fireEvent.click(retry);
+    expect(await screen.findByRole('article', { name: NAME })).toBeInTheDocument();
   });
 
   it('learns from the server that the cash is no longer kept, and remembers it', async () => {
@@ -114,6 +149,44 @@ describe('the page', () => {
     expect(within(card).getAllByRole('button')).toHaveLength(1);
   });
 
+  it('takes whole so\'m only; the rest of an old price is written off by the exact sum', async () => {
+    dispatch.book(41, 'collected', '0.50');
+    show();
+    const card = await screen.findByRole('article', { name: NAME });
+    expect(card).toHaveTextContent(/200\s000,50 so'm/);
+    press(`${NAME}: Pul olish`, card);
+    type(/Sanab olingan pul/, '200 000,50');
+    press('Davom etish');
+    expect(screen.getByRole('alert')).toHaveTextContent("Summani tiyinsiz, butun so'mda yozing (masalan 15000).");
+    press(/^Hozir topshirishi kerak: 200\s000\sso'm$/);
+    expect(screen.getByRole('textbox', { name: /Sanab olingan pul/ })).toHaveValue('200000');
+    press('Davom etish');
+    press('Ha');
+    await waitFor(() => expect(dispatch.account(41).balance).toBe(50));
+    await waitFor(() => expect(screen.queryByRole('button', { name: `${NAME}: Pul olish` })).not.toBeInTheDocument());
+    press(`${NAME}: Qarzdan kechish`);
+    type('Sababi', 'Eski narx');
+    type(/Summa/, '0,25');
+    press('Davom etish');
+    expect(screen.getByRole('alert')).toHaveTextContent(/to'liq yopadigan summa bo'ladi: 0,50\sso'm/);
+    press(/^Hammasi: 0,50/);
+    press('Davom etish');
+    press('Ha');
+    await waitFor(() => expect(dispatch.account(41).balance).toBe(0));
+    expect(writes().map((call) => call.body)).toEqual([{ counted_amount: '200000.00' }, { amount: '0.50', reason: 'Eski narx' }]);
+  });
+
+  it('counts a debt once beside the orders it is in', async () => {
+    // Owes 200 000 already; the order that waits asks for its own sum on top
+    const order = dispatch.addDelivery({ state: 'accepted', held: false, courier: { id: 41, name: NAME } });
+    const own = Number(order.payment.cash_to_collect);
+    const total = String(200_000 + own).replace(/\B(?=(\d{3})+$)/g, ' ');
+    show();
+    const card = await screen.findByRole('article', { name: NAME });
+    await waitFor(() => expect(card.textContent!.replace(/\s/g, ' ')).toContain(`Kuryer to'lashi kerak: ${String(own).replace(/\B(?=(\d{3})+$)/g, ' ')} so'm`));
+    expect(card.textContent!.replace(/\s/g, ' ')).toContain(`Hozir topshirishi kerak: ${total} so'm`);
+  });
+
   it('shows the unanswered movement in a dialog opened anew, and sends exactly that', async () => {
     show();
     press(`${NAME}: Pul olish`, await screen.findByRole('article', { name: NAME }));
@@ -133,6 +206,34 @@ describe('the page', () => {
     expect(dispatch.account(41).balance).toBe(150_000_00);
     expect(new Set(writes().map((call) => call.idempotencyKey)).size).toBe(1);
     expect(writes()).toHaveLength(2);
+  });
+
+  it('shows it after the app was closed and long after, and says why it did not go through', async () => {
+    const first = show();
+    press(`${NAME}: Pul olish`, await screen.findByRole('article', { name: NAME }));
+    type(/Sanab olingan pul/, '50 000');
+    press('Davom etish');
+    drop = true;
+    press('Ha');
+    expect(await screen.findByText(/ikki marta yozilmaydi/)).toBeInTheDocument();
+    first.unmount();
+    drop = false;
+    client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 6 * 60_000);
+    show();
+    press(`${NAME}: Pul olish`, await screen.findByRole('article', { name: NAME }));
+    expect(screen.getByRole('alertdialog')).toHaveTextContent(/50\s000 so'm oldingizmi/);
+    // A refusal that says nothing about the first request: still nobody knows
+    refuse = 403;
+    press('Yana yuborish');
+    await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2));
+    expect(screen.getByText(/ikki marta yozilmaydi/)).toBeInTheDocument();
+    refuse = null;
+    press('Yana yuborish');
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    expect(dispatch.account(41).balance).toBe(150_000_00);
+    expect(new Set(writes().map((call) => call.idempotencyKey)).size).toBe(1);
+    vi.mocked(Date.now).mockRestore();
   });
 
   it('offers only the decisions the server allows: an order that goes on can only be settled', async () => {
@@ -159,12 +260,11 @@ describe('the page', () => {
 });
 
 describe('a finished order', () => {
-  const order = (over: object = {}) => ({ uuid: 'o-1', short_code: 'C1', status: 'delivered', type: 'delivery', payment_method: 'cash', courier: { id: 41, name: NAME, phone: null }, total_price: '85000.00', ...over }) as never;
 
   it('takes the cash of an order off the account when the customer paid by a transfer', async () => {
     dispatch.addDelivery({ order_uuid: 'o-1', state: 'delivered', held: false, courier: { id: 41, name: NAME } });
     dispatch.book(41, 'collected', '85000.00', { order: dispatch.deliveries[0]! });
-    show(<OrderCourierCash order={order()} />);
+    show(<OrderCourierCash order={finishedOrder()} />);
     fireEvent.click(await screen.findByRole('button', { name: "Naqd emas, o'tkazma ekan" }));
     press('Davom etish');
     expect(screen.getByRole('alert')).toHaveTextContent('Sababini yozing');
@@ -177,7 +277,7 @@ describe('a finished order', () => {
   });
 
   it('charges the courier for a cancelled order that was paid online, with the order', async () => {
-    show(<OrderCourierCash order={order({ status: 'canceled', payment_method: 'payme' })} />);
+    show(<OrderCourierCash order={finishedOrder({ status: 'canceled', payment_method: 'payme' })} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Qarz yozish' }));
     type(/Summa/, '40000');
     type('Sababi', "Ovqat yo'qolgan");
@@ -187,10 +287,32 @@ describe('a finished order', () => {
     expect(writes().map((call) => call.body)).toEqual([{ amount: '40000.00', reason: "Ovqat yo'qolgan", order_uuid: 'o-1' }]);
   });
 
+  it('settles an unanswered charge about another order first, and still offers its own', async () => {
+    const canceled = (uuid: string) => <OrderCourierCash order={finishedOrder({ uuid, status: 'canceled', payment_method: 'payme' })} />;
+    const first = show(canceled('o-1'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Qarz yozish' }));
+    type(/Summa/, '40000');
+    type('Sababi', "Ovqat yo'qolgan");
+    press('Davom etish');
+    drop = true;
+    press('Ha');
+    expect(await screen.findByText(/ikki marta yozilmaydi/)).toBeInTheDocument();
+    first.unmount();
+    drop = false;
+    show(canceled('o-2'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Qarz yozish' }));
+    press('Yana yuborish');
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    expect(screen.queryByText(/^Yozildi\./)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Qarz yozish' })).toBeInTheDocument();
+    expect(writes().map((call) => call.body)).toEqual(Array(2).fill({ amount: '40000.00', reason: "Ovqat yo'qolgan", order_uuid: 'o-1' }));
+    expect(dispatch.account(41).balance).toBe(240_000_00);
+  });
+
   it('says and asks nothing for any other order, or where no cash is kept', () => {
-    const { container } = show(<OrderCourierCash order={order({ status: 'on_the_way' })} />);
+    const { container } = show(<OrderCourierCash order={finishedOrder({ status: 'on_the_way' })} />);
     useCourierCashStore.setState({ kept: false });
-    show(<OrderCourierCash order={order()} />);
+    show(<OrderCourierCash order={finishedOrder()} />);
     expect(container).toBeEmptyDOMElement();
     expect(calls).toEqual([]);
   });

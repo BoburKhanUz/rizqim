@@ -2,12 +2,11 @@
 
 import { useState, type ReactNode } from 'react';
 import { Button, Dialog, Field, fieldClass } from '@rizqim/ui';
-import { useDispatchSettings, type StaffApi } from '@rizqim/staff';
-import type { MessageKey } from '@/i18n';
+import { cashMost, cashToHandOver, fetchStaffOrders, isUnansweredDecision, isWholeEnough, setCourierCashLimit, useCashMove, useDispatchSettings, useStaffApi, wholeSom, wholeSomText, type CashMove, type CourierCashAccount, type nonCashEntries, type StaffApi } from '@rizqim/staff';
+import type { Language, MessageKey, Translate } from '@/i18n';
 import { useI18n } from '../../I18nProvider';
-import { NumberField } from '../../management/fields';
-import { chargeCourier, findOrderUuid, markNonCash, payOutCash, receiveCash, setCourierLimit, writeOffShortage, type CashAccount, type CashEntry } from './api';
-import { isUnanswered, useConfirmed } from './hooks';
+import { hasTiyin, NumberField } from '../../management/fields';
+import { useConfirmed } from './hooks';
 import { addMoney, cashMoney, moneyToType, signOf, typedMoney } from './money';
 import { balanceText, cashErrorText, limitText } from './words';
 
@@ -55,12 +54,13 @@ function NoteField({ label, value, error, disabled, onChange }: { label: string;
   );
 }
 
-// An order is typed or shown by its code, the server wants its uuid
+// An order is typed by its code, the server wants its uuid. The search takes the start of a code: only the very order counts.
 class OrderMissing extends Error {}
 async function orderUuidOf(api: StaffApi, code: string): Promise<string> {
-  const uuid = await findOrderUuid(api, code);
-  if (uuid === null) throw new OrderMissing();
-  return uuid;
+  const { orders } = await fetchStaffOrders(api, { q: code });
+  const order = orders.find((one) => one.short_code === code);
+  if (!order) throw new OrderMissing();
+  return order.uuid;
 }
 
 // --- Take, pay back, write off, charge --------------------------------------------------------------------------------
@@ -74,51 +74,63 @@ interface Confirmed {
   order: string;
 }
 interface Action {
-  // The largest sum possible as last read; null: no bound of its own
-  max: (account: CashAccount) => string | null;
+  // Offered in the field: money that changes hands is mostly all of it; how much a decision is about the person says themselves
+  offered?: (account: CourierCashAccount) => string;
   // What the amount does to the balance (above zero: the courier's debt)
   times: 1 | -1;
-  send: (api: StaffApi, courierId: number, input: Confirmed, key: string) => Promise<{ balance: string }>;
+  move: (api: StaffApi, input: Confirmed) => CashMove | Promise<CashMove>;
   done: MessageKey;
   // Nothing changes hands: it is the store's decision, with a reason
   decision: boolean;
 }
 const ACTIONS: Record<AmountAction, Action> = {
-  receive: { max: (account) => account.max_receivable, times: -1, send: (api, id, { amount, text }, key) => receiveCash(api, id, amount, text, key), done: 'cour_cash_received', decision: false },
-  payout: { max: (account) => account.max_payout, times: 1, send: (api, id, { amount, text }, key) => payOutCash(api, id, amount, text, key), done: 'cour_cash_paidOut', decision: false },
-  shortage: { max: (account) => account.balance, times: -1, send: (api, id, { amount, text }, key) => writeOffShortage(api, id, amount, text, key), done: 'cour_cash_writtenOff', decision: true },
+  receive: { offered: (account) => wholeSom(cashToHandOver(account)), times: -1, move: (_, { amount, text }) => ({ kind: 'receive', amount, note: text }), done: 'cour_cash_received', decision: false },
+  payout: { offered: (account) => wholeSom(account.max_payout), times: 1, move: (_, { amount, text }) => ({ kind: 'payout', amount, note: text }), done: 'cour_cash_paidOut', decision: false },
+  shortage: { times: -1, move: (_, { amount, text }) => ({ kind: 'shortage', amount, reason: text }), done: 'cour_cash_writtenOff', decision: true },
   charge: {
-    max: () => null,
     times: 1,
-    send: async (api, id, { amount, text, order }, key) => chargeCourier(api, id, { amount, reason: text, orderUuid: order === '' ? null : await orderUuidOf(api, order) }, key),
+    move: async (api, { amount, text, order }) => ({ kind: 'charge', amount, reason: text, ...(order === '' ? {} : { orderUuid: await orderUuidOf(api, order) }) }),
     done: 'cour_cash_charged',
     decision: true,
   },
 };
 
-export function AmountDialog({ action, account, onClose, onDone }: { action: AmountAction; account: CashAccount; onClose: () => void; onDone: (message: string) => void }) {
+// What went wrong. A movement nobody knows the outcome of is said first; why it did not go through this time only when the server
+// said so.
+function moneyError(money: { lost: CashMove | null; error: Error | null; isPending: boolean }, t: Translate, language: Language): string | null {
+  const { lost, error } = money;
+  if (error instanceof OrderMissing) return t('cour_cash_orderMissing');
+  const why = error && !(lost && isUnansweredDecision(error)) ? cashErrorText(error, t, language) : null;
+  return lost ? [why, money.isPending ? null : t('cour_cash_again')].filter(Boolean).join(' ') || null : why;
+}
+
+// `mayFindOrder`: the person may search the store's orders, so a debt can name one
+export function AmountDialog({ action, account, mayFindOrder, onClose, onDone }: { action: AmountAction; account: CourierCashAccount; mayFindOrder: boolean; onClose: () => void; onDone: (message: string) => void }) {
   const { t, language } = useI18n();
-  const { max, times, send, done, decision } = ACTIONS[action];
+  const api = useStaffApi();
+  const { offered, times, move, done, decision } = ACTIONS[action];
   const { id, name } = account.courier;
-  const most = max(account);
-  // What the balance was: the same amount confirmed again on another one is another booking, with another key
-  const seen = [id, account.balance, account.held, most, account.last_received_at];
-  const money = useConfirmed(action, seen, (api, input: Confirmed, key) => send(api, id, input, key));
-  // Money that changes hands is mostly all of it; how much a decision is about the person says themselves
-  const [typed, setTyped] = useState(decision || most === null ? '' : moneyToType(most));
+  // The largest sum possible as last read; undefined: no bound of its own
+  const most = cashMost(action, account);
+  const money = useCashMove(id, action);
+  // Nobody knows whether it was booked: only the very same thing may be sent again, a changed amount would be a second booking
+  const lost = money.lost !== null && money.lost.kind !== 'non_cash' ? money.lost : null;
+  const locked = lost !== null || money.isPending;
+  const [typed, setTyped] = useState(() => (offered && signOf(offered(account)) > 0 ? moneyToType(offered(account)) : ''));
   const [text, setText] = useState('');
   const [order, setOrder] = useState('');
   const [checked, setChecked] = useState(false);
-  const amount = typedMoney(typed);
-  const good = amount !== null && signOf(amount) > 0;
-  // Nobody knows whether it was booked: only the very same thing may be sent again, a changed amount would be a second booking
-  const missing = money.error instanceof OrderMissing;
-  const unanswered = money.error !== null && !missing && isUnanswered(money.error);
+  const amount = lost ? lost.amount : typedMoney(typed);
+  const written = amount !== null && signOf(amount) > 0;
+  // Tills and couriers take whole so'm; an unanswered movement goes again as it was
+  const good = written && (lost !== null || isWholeEnough(action, amount, account.balance));
 
   const submit = () => {
     setChecked(true);
-    if (!good || (decision && text.trim() === '')) return;
-    money.confirm({ amount, text: text.trim(), order: order.trim().replace(/^#/, '').toUpperCase() }, (answer) => onDone(t(done, { name, amount: cashMoney(amount, language), balance: balanceText(answer.balance, t, language) })));
+    if (!good || (!lost && decision && text.trim() === '')) return;
+    money.mutate(async () => move(api, { amount, text: text.trim(), order: order.trim().replace(/^#/, '').toUpperCase() }), {
+      onSuccess: (answer) => onDone(t(done, { name, amount: cashMoney('amount' in answer.move ? answer.move.amount : amount, language), balance: balanceText(answer.balance, t, language) })),
+    });
   };
 
   return (
@@ -127,79 +139,82 @@ export function AmountDialog({ action, account, onClose, onDone }: { action: Amo
       text={t(`cour_cash_${action}Text`)}
       confirm={t(`cour_cash_${action}Confirm`)}
       danger={decision}
-      pending={money.pending}
-      error={money.error && (missing ? t('cour_cash_orderMissing') : unanswered ? t('cour_cash_again') : cashErrorText(money.error, t, language))}
+      pending={money.isPending}
+      error={moneyError(money, t, language)}
       onConfirm={submit}
       onClose={onClose}
     >
       <NumberField
         label={t(`cour_cash_${action}Amount`)}
-        value={typed}
+        value={lost ? moneyToType(lost.amount) : typed}
         suffix={t('cour_set_moneyUnit')}
-        disabled={unanswered || money.pending}
-        hint={most === null ? undefined : t('cour_cash_upTo', { amount: cashMoney(most, language) })}
-        error={checked && !good ? t('cour_cash_amountWrong') : undefined}
+        disabled={locked}
+        hint={most === undefined ? undefined : t('cour_cash_upTo', { amount: cashMoney(most, language) })}
+        error={checked && !good ? (written ? wholeSomText(action, account.balance, language) : t('cour_cash_amountWrong')) : undefined}
         onChange={setTyped}
       />
       <NoteField
         label={t(decision ? 'cour_cash_reason' : 'cour_cash_note')}
-        value={text}
-        disabled={unanswered || money.pending}
-        error={decision && checked && text.trim() === '' ? t('cour_cash_reasonMissing') : undefined}
+        value={lost ? (('reason' in lost ? lost.reason : lost.note) ?? '') : text}
+        disabled={locked}
+        error={!lost && decision && checked && text.trim() === '' ? t('cour_cash_reasonMissing') : undefined}
         onChange={setText}
       />
-      {action === 'charge' && (
+      {action === 'charge' && mayFindOrder && !(lost && order === '') && (
         <Field label={t('cour_cash_chargeOrder')} hint={t('cour_cash_chargeOrderHint')}>
-          {(control) => <input {...control} type="text" autoComplete="off" maxLength={20} disabled={unanswered || money.pending} className={fieldClass} value={order} onChange={(event) => setOrder(event.target.value)} />}
+          {(control) => <input {...control} type="text" autoComplete="off" maxLength={20} disabled={locked} className={fieldClass} value={order} onChange={(event) => setOrder(event.target.value)} />}
         </Field>
       )}
-      {good && <p className="text-footnote text-fg">{t('cour_cash_after', { balance: balanceText(addMoney(account.balance, amount, times), t, language) })}</p>}
+      {good && !lost && <p className="text-footnote text-fg">{t('cour_cash_after', { balance: balanceText(addMoney(account.balance, amount, times), t, language) })}</p>}
     </MoneyDialog>
   );
 }
 
 // --- A cash order that was paid by transfer ---------------------------------------------------------------------------
 
-export function NonCashDialog({ account, entry, onClose, onDone }: { account: CashAccount; entry: CashEntry & { order_code: string }; onClose: () => void; onDone: (message: string) => void }) {
+export type NonCashEntry = ReturnType<typeof nonCashEntries>[number];
+
+export function NonCashDialog({ account, entry, onClose, onDone }: { account: CourierCashAccount; entry: NonCashEntry; onClose: () => void; onDone: (message: string) => void }) {
   const { t, language } = useI18n();
   const { id, name } = account.courier;
   const code = entry.order_code;
-  // Relative to the entry itself: an order's cash is taken off once
-  const money = useConfirmed('non-cash', [id, entry.uuid], async (api, note: string, key) => markNonCash(api, id, await orderUuidOf(api, code), note, key));
+  const money = useCashMove(id, 'non_cash', entry.order_uuid);
+  const lost = money.lost?.kind === 'non_cash' ? money.lost : null;
   const [note, setNote] = useState('');
   const [checked, setChecked] = useState(false);
-  const missing = money.error instanceof OrderMissing;
-  const unanswered = money.error !== null && !missing && isUnanswered(money.error);
 
   return (
     <MoneyDialog
       title={t('cour_cash_nonCashTitle', { code })}
       text={t('cour_cash_nonCashText', { amount: cashMoney(entry.amount, language) })}
       confirm={t('cour_cash_nonCashConfirm')}
-      pending={money.pending}
-      error={money.error && (missing ? t('cour_cash_orderMissing') : unanswered ? t('cour_cash_again') : cashErrorText(money.error, t, language))}
+      pending={money.isPending}
+      error={moneyError(money, t, language)}
       onConfirm={() => {
         setChecked(true);
-        if (note.trim() !== '') money.confirm(note.trim(), (answer) => onDone(t('cour_cash_nonCashDone', { name, code, balance: balanceText(answer.balance, t, language) })));
+        if (!lost && note.trim() === '') return;
+        money.mutate({ kind: 'non_cash', orderUuid: entry.order_uuid, note: note.trim() }, { onSuccess: (answer) => onDone(t('cour_cash_nonCashDone', { name, code, balance: balanceText(answer.balance, t, language) })) });
       }}
       onClose={onClose}
     >
-      <NoteField label={t('cour_cash_nonCashNote')} value={note} disabled={unanswered || money.pending} error={checked && note.trim() === '' ? t('cour_cash_reasonMissing') : undefined} onChange={setNote} />
+      <NoteField label={t('cour_cash_nonCashNote')} value={lost ? lost.note : note} disabled={lost !== null || money.isPending} error={!lost && checked && note.trim() === '' ? t('cour_cash_reasonMissing') : undefined} onChange={setNote} />
     </MoneyDialog>
   );
 }
 
 // --- The limit of one courier ---------------------------------------------------------------------------------------
 
-export function LimitDialog({ account, onClose, onDone }: { account: CashAccount; onClose: () => void; onDone: (message: string) => void }) {
+export function LimitDialog({ account, onClose, onDone }: { account: CourierCashAccount; onClose: () => void; onDone: (message: string) => void }) {
   const { t, language } = useI18n();
   const { id, name } = account.courier;
   const store = useDispatchSettings().data?.cash_limit ?? (account.limit_own ? null : account.limit);
-  const save = useConfirmed('limit', [id, account.limit, account.limit_own], (api, limit: string | null, key) => setCourierLimit(api, id, limit, key));
+  const save = useConfirmed('limit', [id, account.limit, account.limit_own], (api, limit: string | null, key) => setCourierCashLimit(api, id, limit, key));
   const [ownLimit, setOwnLimit] = useState(account.limit_own);
   const [typed, setTyped] = useState(moneyToType(account.limit));
   const [checked, setChecked] = useState(false);
   const limit = typedMoney(typed);
+  // Their own old limit with tiyin may stay as it is
+  const tiyin = limit !== null && hasTiyin(Number(limit), account.limit_own ? account.limit : null);
 
   return (
     <MoneyDialog
@@ -210,7 +225,7 @@ export function LimitDialog({ account, onClose, onDone }: { account: CashAccount
       error={save.error && cashErrorText(save.error, t, language)}
       onConfirm={() => {
         setChecked(true);
-        if (ownLimit && limit === null) return;
+        if (ownLimit && (limit === null || tiyin)) return;
         save.confirm(ownLimit ? limit : null, () => onDone(t('cour_cash_limitSaved', { name })));
       }}
       onClose={onClose}
@@ -233,7 +248,7 @@ export function LimitDialog({ account, onClose, onDone }: { account: CashAccount
           value={typed}
           suffix={t('cour_set_moneyUnit')}
           hint={t('cour_cash_limitHint')}
-          error={checked && limit === null ? t('cour_cash_amountWrong') : undefined}
+          error={checked && (limit === null || tiyin) ? t(tiyin ? 'mgmt_wholeSom' : 'cour_cash_amountWrong') : undefined}
           onChange={setTyped}
         />
       )}

@@ -33,7 +33,7 @@ import { SegmentedControl } from '../components/staff/SegmentedControl';
 import { Pill } from '../components/staff/Pill';
 import { DeliveryCodeDialog } from '../components/staff/DeliveryCodeDialog';
 import { OwnCashCard } from '../components/staff/OwnCashCard';
-import { useKeptCash } from '../hooks/useKeptCash';
+import { useCourierCash } from '../hooks/useKeptCash';
 import { useMainButton } from '../hooks/useMainButton';
 import { getApiErrorMessage, logApiError } from '../lib/apiError';
 import { sumAmounts, toAmount } from '../lib/money';
@@ -188,8 +188,8 @@ export default function CourierDashboard() {
   const startOfToday = new Date(Math.max(dataUpdatedAt, openedAt)).setHours(0, 0, 0, 0);
   const history = useStaffOrderHistory('courier', { since: startOfToday, pageSize: 50 });
 
-  // Phase 7 (K2): the courier's own cash, only where the server keeps it; without it the screen asks nothing more than before
-  const { kept, limitOf, reread } = useKeptCash();
+  // Phase 7 (K2): the courier's own cash, only where the server keeps it; without it the screen is as before
+  const { kept, limitOf, reread } = useCourierCash();
   const cashPollMs = getPollInterval(POLL_INTERVAL_MS.courierOrders, useRealtimeStore((state) => state.connected));
   const ownDeliveries = useOwnDeliveries({ enabled: kept, refetchInterval: cashPollMs });
   const today = storeDay(Math.max(dataUpdatedAt, openedAt));

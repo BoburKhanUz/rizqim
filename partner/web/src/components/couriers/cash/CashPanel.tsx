@@ -3,29 +3,29 @@
 import { useState } from 'react';
 import { Wallet } from 'lucide-react';
 import { Button, Card, CardSkeletons, cx, EmptyState, formatDateTime, InlineError, Pill } from '@rizqim/ui';
-import { isStaffApiError } from '@rizqim/staff';
+import { cashAmountText, cashMost, cashToHandOver, dueBeyondDebt, isStaffApiError, useCourierCashAccounts, useOpenCashMoves, type CourierCashAccount } from '@rizqim/staff';
 import { useI18n } from '../../I18nProvider';
 import { useLiveOrders } from '../../shell/LiveOrders';
 import { Part, StaleNote } from '../parts';
-import type { CashAccount, CashEntry } from './api';
-import { AmountDialog, LimitDialog, NonCashDialog, type AmountAction } from './dialogs';
+import { AmountDialog, LimitDialog, NonCashDialog, type AmountAction, type NonCashEntry } from './dialogs';
 import { HistoryDialog } from './HistoryDialog';
-import { useCashAccounts } from './hooks';
 import { addMoney, cashMoney, signOf } from './money';
 import { balanceText, cashErrorText, limitText } from './words';
 
 type Asking =
-  | { what: AmountAction | 'limit' | 'history'; account: CashAccount }
-  | { what: 'nonCash'; account: CashAccount; entry: CashEntry & { order_code: string } };
+  | { what: AmountAction | 'limit' | 'history'; account: CourierCashAccount }
+  | { what: 'nonCash'; account: CourierCashAccount; entry: NonCashEntry };
 
 // The couriers' accounts (courier_cash.manage): who owes whom, and what is done about it. Former and blocked couriers stay in the
 // list while money is open. The limit of one courier is a setting of the store and needs staff.manage, as on the server.
 export function CashPanel({ permissions, onDone }: { permissions: readonly string[]; onDone: (message: string | null) => void }) {
   const { t, language } = useI18n();
   const { courierPollInterval } = useLiveOrders();
-  const accounts = useCashAccounts({ refetchInterval: courierPollInterval });
+  const accounts = useCourierCashAccounts({ refetchInterval: courierPollInterval, retry: false });
   const [asking, setAsking] = useState<Asking | null>(null);
   const mayLimit = permissions.includes('staff.manage');
+  // The orders are searched with orders.view; without it a debt is written down without an order
+  const mayFindOrder = permissions.includes('orders.view');
   const close = () => setAsking(null);
   const done = (message: string) => {
     onDone(message);
@@ -81,7 +81,7 @@ export function CashPanel({ permissions, onDone }: { permissions: readonly strin
       )}
 
       {/* The account as it was when the dialog opened: the confirmation is about the balance the person saw */}
-      {asking && asking.what !== 'limit' && asking.what !== 'history' && asking.what !== 'nonCash' && <AmountDialog action={asking.what} account={asking.account} onClose={close} onDone={done} />}
+      {asking && asking.what !== 'limit' && asking.what !== 'history' && asking.what !== 'nonCash' && <AmountDialog action={asking.what} account={asking.account} mayFindOrder={mayFindOrder} onClose={close} onDone={done} />}
       {asking?.what === 'limit' && <LimitDialog account={asking.account} onClose={close} onDone={done} />}
       {asking?.what === 'history' && <HistoryDialog account={asking.account} onClose={close} onNonCash={(entry) => setAsking({ what: 'nonCash', account: asking.account, entry })} />}
       {asking?.what === 'nonCash' && <NonCashDialog account={asking.account} entry={asking.entry} onClose={close} onDone={done} />}
@@ -89,10 +89,12 @@ export function CashPanel({ permissions, onDone }: { permissions: readonly strin
   );
 }
 
-function AccountCard({ account, mayLimit, onAsk }: { account: CashAccount; mayLimit: boolean; onAsk: (what: AmountAction | 'limit' | 'history') => void }) {
+function AccountCard({ account, mayLimit, onAsk }: { account: CourierCashAccount; mayLimit: boolean; onAsk: (what: AmountAction | 'limit' | 'history') => void }) {
   const { t, language } = useI18n();
   const { courier, balance, held } = account;
   const sign = signOf(balance);
+  // With an unanswered movement the button stays although nothing is left to take: it has to be settled
+  const open = useOpenCashMoves(courier.id);
   return (
     <Card className="flex h-full flex-col gap-3" data-testid={`cash-${courier.id}`}>
       <div className="flex flex-wrap items-center gap-2">
@@ -115,10 +117,12 @@ function AccountCard({ account, mayLimit, onAsk }: { account: CashAccount; mayLi
           <ul>
             {account.due_orders.map((order) => (
               <li key={order.delivery_uuid}>
-                {order.order_code}: {cashMoney(order.due, language)}
+                {order.order_code}
+                {signOf(dueBeyondDebt(account, order.due)) > 0 && `: ${cashMoney(dueBeyondDebt(account, order.due), language)}`}
               </li>
             ))}
           </ul>
+          <p className="mt-1 font-bold">{cashAmountText('toHandOver', cashToHandOver(account), language)}</p>
         </div>
       )}
       <div className="text-footnote text-fg-muted">
@@ -129,8 +133,8 @@ function AccountCard({ account, mayLimit, onAsk }: { account: CashAccount; mayLi
         <p>{account.last_received_at ? t('cour_cash_last', { time: formatDateTime(account.last_received_at, language) }) : t('cour_cash_never')}</p>
       </div>
       <div role="group" aria-label={t('cour_cash_actions', { name: courier.name })} className="mt-auto flex flex-wrap gap-2 border-t border-line pt-3">
-        {signOf(account.max_receivable) > 0 && <Button onClick={() => onAsk('receive')}>{t('cour_cash_receive')}</Button>}
-        {signOf(account.max_payout) > 0 && <Button onClick={() => onAsk('payout')}>{t('cour_cash_payout')}</Button>}
+        {(signOf(cashMost('receive', account) ?? 0) > 0 || open.includes('receive')) && <Button onClick={() => onAsk('receive')}>{t('cour_cash_receive')}</Button>}
+        {(signOf(cashMost('payout', account) ?? 0) > 0 || open.includes('payout')) && <Button onClick={() => onAsk('payout')}>{t('cour_cash_payout')}</Button>}
         <Button variant="secondary" onClick={() => onAsk('history')}>
           {t('cour_cash_history')}
         </Button>
@@ -139,7 +143,7 @@ function AccountCard({ account, mayLimit, onAsk }: { account: CashAccount; mayLi
             {t('cour_cash_limit')}
           </Button>
         )}
-        {sign > 0 && (
+        {(sign > 0 || open.includes('shortage')) && (
           <Button variant="ghost" onClick={() => onAsk('shortage')}>
             {t('cour_cash_shortage')}
           </Button>

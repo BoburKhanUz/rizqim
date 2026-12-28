@@ -12,7 +12,7 @@ const NO_FLAGS = { disputed: false, far_from_dropoff: false, handover_pending: f
 
 function seed(api: FakeBackend) {
   const { couriers } = api
-  const { cash } = couriers
+  const { money: cash } = couriers
   couriers.on = true
   couriers.addCourier(SARDOR.id, SARDOR.name)
   const sardor = cash.addAccount(SARDOR.id, SARDOR.name)
@@ -35,8 +35,7 @@ for (const { width, theme } of [
   test(`the money of a day at ${width} px, ${theme}`, async ({ page, api, signIn, reverb }) => {
     void reverb
     const { cash, sardor, bekzod, waiting, due } = seed(api)
-    api.orders.add({ uuid: 'e5a1c0de-0000-4000-8000-000000000001', short_code: 'ESKI01', type: 'delivery', status: 'delivered' })
-    cash.book(bekzod, 'collected', 60_000, { order_code: 'ESKI01' })
+    cash.book(bekzod, 'collected', 60_000, { order_uuid: 'e5a1c0de-0000-4000-8000-000000000001', order_code: 'ESKI01' })
     cash.book(bekzod, 'something_new', 5_000)
     await page.setViewportSize({ width, height: 900 })
     await page.emulateMedia({ colorScheme: theme })
@@ -137,12 +136,21 @@ test('an answer lost on the way books the money once', async ({ page, api, signI
     await route.abort()
   })
   const dialog = page.getByRole('alertdialog')
+  await dialog.getByRole('textbox', { name: 'Beriladigan pul' }).fill('10 000')
   await dialog.getByRole('button', { name: 'Pulni berdim' }).click()
   await expect(dialog.getByRole('alert')).toContainText('pul ikki marta yozilmaydi')
+  // Also after the page was opened anew: the dialog has nothing but that movement
+  await page.reload()
+  await openMoney(page)
+  await expect(account(page, 42)).toContainText("5 000 so'm")
+  await account(page, 42).getByRole('button', { name: 'Pul berish' }).click()
+  await expect(dialog.getByRole('textbox', { name: 'Beriladigan pul' })).toHaveValue('10 000')
+  await expect(dialog.getByRole('textbox', { name: 'Beriladigan pul' })).toBeDisabled()
+  await expect(dialog.getByRole('alert')).toContainText('pul ikki marta yozilmaydi')
   await dialog.getByRole('button', { name: 'Pulni berdim' }).click()
-  await expect(page.getByText(/^Jasur Tursunov: .* berildi\. Qarz yo'q\.$/)).toBeVisible()
+  await expect(page.getByText(/^Jasur Tursunov: 10\s000\sso'm berildi\./)).toBeVisible()
   expect(jasur.entries.filter((one) => one.type === 'payout')).toHaveLength(1)
-  expect(jasur.balance).toBe(0)
+  expect(jasur.balance).toBe(-5_000)
 })
 
 test('food goes out above the limit only when told to, and lost food becomes a debt', async ({ page, api, signIn, reverb }) => {
@@ -165,6 +173,23 @@ test('food goes out above the limit only when told to, and lost food becomes a d
   await expect(page.getByTestId('delivery-YOQ01')).toHaveCount(0)
   expect(sardor.balance).toBe(due)
   expect(sardor.entries[0]).toMatchObject({ type: 'goods_lost', note: "Yo'lda to'kilgan" })
+})
+
+test('somebody who has only the money starts there, and nothing is asked that is not theirs', async ({ page, api, signIn, reverb }) => {
+  void reverb
+  seed(api)
+  await openSignedIn(page, signIn, '/', { ...OWNER, role: 'manager', permissions: ['courier_cash.manage'] })
+  await expect(page).toHaveURL(/\/couriers$/)
+  await expect(account(page, 42)).toContainText('Jasur Tursunov')
+  await expect(page.getByRole('navigation').getByRole('link')).toHaveText(['Kuryerlar'])
+  await account(page, 42).getByRole('button', { name: 'Qarz yozish' }).click()
+  const dialog = page.getByRole('alertdialog')
+  await expect(dialog.getByLabel(/Buyurtma raqami/)).toHaveCount(0)
+  await dialog.getByLabel('Qarzga yoziladigan summa').fill('20 000')
+  await dialog.getByLabel('Sababi').fill("Ovqatni yo'qotgan")
+  await dialog.getByRole('button', { name: 'Qarzga yozish' }).click()
+  await expect(account(page, 42)).toContainText("Do'konga qarzi 5 000 so'm")
+  expect(api.calls.filter((call) => call.status === 403)).toEqual([])
 })
 
 test('without courier_cash.manage there is no money on the page and no request for it', async ({ page, api, signIn, reverb }) => {

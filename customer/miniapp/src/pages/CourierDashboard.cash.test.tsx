@@ -28,7 +28,7 @@ let earningsStatus: number;
 let client: QueryClient;
 
 beforeEach(() => {
-  client = new QueryClient();
+  client = new QueryClient({ defaultOptions: { queries: { staleTime: 5 * 60_000 } } }); // as in the app
   useLanguageStore.setState({ language: 'uz' });
   useAuthStore.getState().setAuth('token', makeUser({ ...ME, role: 'courier' }), makeStore(), false);
   earningsStatus = 200;
@@ -68,14 +68,27 @@ const show = () =>
 const cashCalls = () => calls.filter((call) => call.path.startsWith('/courier/'));
 
 describe('the courier’s cash', () => {
-  it('asks nothing and counts the pay as before until something says that the cash is kept', async () => {
-    dispatch.cash = false;
+  it('is there on a new device from the first look on, and is remembered', async () => {
+    show();
+    expect(await screen.findByTestId('own-cash')).toBeInTheDocument();
+    expect(await screen.findByText(/^Avval .* to'lang$/)).toBeInTheDocument();
+    expect(calls.filter((call) => call.method === 'POST')).toEqual([]);
+    await waitFor(() => expect(useCourierCashStore.getState().kept).toBe(true));
+  });
+
+  it.each([
+    ['without the courier app', () => (dispatch.on = false)],
+    ['whose server keeps no cash', () => (dispatch.cash = false)],
+  ])('asks once per launch in a store %s, and counts the pay as before', async (_, without) => {
+    without();
+    show().unmount();
     show();
     expect(await screen.findByText(/^12\s000 so'm$/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Yo'lga chiqdim/ }));
     await waitFor(() => expect(calls.some((call) => call.method === 'POST')).toBe(true));
     await waitFor(() => expect(client.isFetching()).toBe(0));
-    expect(cashCalls()).toEqual([]);
+    expect(cashCalls().map((call) => call.path)).toEqual(['/courier/cash']);
+    expect(useCourierCashStore.getState().kept).toBe(false);
     expect(screen.queryByTestId('own-cash')).not.toBeInTheDocument();
   });
 

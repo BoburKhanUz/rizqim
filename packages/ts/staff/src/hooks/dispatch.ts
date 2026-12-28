@@ -27,7 +27,7 @@ import { newIdempotencyKey } from '../api/idempotency';
 import { fetchMyPermissions } from '../api/team';
 import { conflictState, deliveryChanges, foodToReturn, isStaleDecision, isUnansweredDecision, mergeDeliveries, OPEN_DELIVERY_STATES, type DeliveryChange, type DeliveryRow } from '../orders/dispatch';
 import { boardKeys } from './board';
-import { learnCashKept, setCashKept } from './cashKept';
+import { learnCashKept, learnFromCourierApp, setCashKept } from './cashKept';
 import { useStaffApi } from './context';
 import { staffKeys } from './keys';
 import { APP_STALE_MS, isForbidden, useStoreApp, type StoreApp } from './storeApp';
@@ -77,7 +77,11 @@ export function useCourierApp(permissions: readonly string[] | null, options: { 
   const door = permissions && courierAppDoor(permissions);
   return useStoreApp({
     queryKey: dispatchKeys.app,
-    ask: () => (door ? fetchCourierAppOn(api, door, (kept) => setCashKept(queryClient, kept)) : fetchCourierAppFor(api, queryClient)),
+    ask: async () => {
+      const on = await (door ? fetchCourierAppOn(api, door, (kept) => setCashKept(queryClient, kept)) : fetchCourierAppFor(api, queryClient));
+      learnFromCourierApp(queryClient, on);
+      return on;
+    },
     closed: permissions !== null && door === null,
     enabled: options.enabled,
   });
@@ -100,6 +104,8 @@ export function useDispatchRead() {
 export interface ReadOptions {
   enabled?: boolean;
   refetchInterval?: number | false;
+  // false: a failure is shown at once, not tried again first
+  retry?: false;
 }
 
 export function useLiveCouriers(options: ReadOptions = {}) {

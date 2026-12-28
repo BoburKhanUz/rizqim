@@ -69,13 +69,13 @@ describe('a movement of cash', () => {
     expect(fake.account(41).balance).toBe(150_000_00);
     await expect(sendCashMove(queryClient, testApi(), 41, receive('60000.00'))).rejects.toThrow(CashMoveUnansweredError);
     // A dialog opened anew is told what is open
-    const { result } = renderHook(() => useCashMove(41), { wrapper: wrapperFor(queryClient) });
-    expect(result.current.unanswered('receive')).toEqual(receive());
-    expect(result.current.unanswered('shortage')).toBeNull();
+    const open = (kind: CashMove['kind']) => renderHook(() => useCashMove(41, kind), { wrapper: wrapperFor(queryClient) }).result.current.lost;
+    expect(open('receive')).toEqual(receive());
+    expect(open('shortage')).toBeNull();
     await expect(sendCashMove(queryClient, testApi(), 41, receive())).resolves.toMatchObject({ balance: '150000.00' });
     expect(fake.account(41).balance).toBe(150_000_00);
     expect(new Set(keysOf(calls)).size).toBe(1);
-    expect(result.current.unanswered('receive')).toBeNull();
+    expect(open('receive')).toBeNull();
     // Answered: the same amount once more is another payment
     await sendCashMove(queryClient, testApi(), 41, receive());
     expect(fake.account(41).balance).toBe(100_000_00);
@@ -94,15 +94,15 @@ describe('a movement of cash', () => {
     expect(keys[2]).not.toBe(keys[0]);
   });
 
-  it('forgets its key after a refusal, and after a while without an answer', async () => {
+  it('forgets its key after a refusal, and after a while of a busy account', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
-    const replies: Array<() => Response> = [() => answer('dispatch.cash_receive.422.exceeds_due'), () => json({}, 503), () => answer('dispatch.cash_receive')];
+    const replies: Array<() => Response> = [() => answer('dispatch.cash_receive.422.exceeds_due'), () => answer('dispatch.cash_receive.409.busy'), () => answer('dispatch.cash_receive')];
     const { calls } = mockFetch({ [RECEIVE]: () => replies.shift()!() });
     const queryClient = makeQueryClient();
     await expect(sendCashMove(queryClient, testApi(), 41, receive())).rejects.toThrow(StaffApiError);
     await expect(sendCashMove(queryClient, testApi(), 41, receive())).rejects.toThrow(StaffApiError);
     vi.setSystemTime(Date.now() + 6 * 60_000);
-    await sendCashMove(queryClient, testApi(), 41, receive('60000.00'));
+    await sendCashMove(queryClient, testApi(), 41, receive());
     expect(new Set(keysOf(calls)).size).toBe(3);
   });
 
@@ -117,7 +117,7 @@ describe('a movement of cash', () => {
   it('has the accounts on screen read again', async () => {
     const fake = owing();
     serve(fake);
-    const { result } = renderHook(() => ({ accounts: useCourierCashAccounts(), move: useCashMove(41) }), { wrapper: wrapperFor(makeQueryClient()) });
+    const { result } = renderHook(() => ({ accounts: useCourierCashAccounts(), move: useCashMove(41, 'receive') }), { wrapper: wrapperFor(makeQueryClient()) });
     await waitFor(() => expect(result.current.accounts.data?.[0]?.balance).toBe('200000.00'));
     await act(() => result.current.move.mutateAsync(receive()));
     await waitFor(() => expect(result.current.accounts.data?.[0]?.balance).toBe('150000.00'));
@@ -127,7 +127,7 @@ describe('a movement of cash', () => {
     const fake = owing();
     const order = fake.addDelivery({ state: 'accepted', held: false, courier: { id: 41, name: 'Sardor Aliyev' } });
     serve(fake);
-    const { result } = renderHook(() => ({ open: useOpenDeliveries(), move: useCashMove(41) }), { wrapper: wrapperFor(makeQueryClient()) });
+    const { result } = renderHook(() => ({ open: useOpenDeliveries(), move: useCashMove(41, 'receive') }), { wrapper: wrapperFor(makeQueryClient()) });
     const due = () => result.current.open.data?.find((one) => one.uuid === order.uuid)?.payment.due_at_pickup;
     await waitFor(() => expect(Number(due())).toBeGreaterThan(0));
     await act(async () => void (await result.current.move.mutateAsync(receive(due()))));
@@ -162,6 +162,20 @@ describe('useCashKept', () => {
     }
   });
 
+  it('is said by the courier app itself: on, it is kept, also when the answer does not name the cash; off, it is not', async () => {
+    let asked = () => json({ success: true, message: '', data: [] });
+    mockFetch({ [`GET ${D}/couriers/live`]: () => asked(), [`GET ${D}/settings`]: () => answer('dispatch.settings') });
+    const learn = async (permissions: string[] | null, expected: boolean) => {
+      const { result } = renderHook(() => ({ kept: useCashKept(), app: useCourierApp(permissions) }), kept());
+      await waitFor(() => expect(result.current.app.loading).toBe(false));
+      expect(result.current.kept).toBe(expected);
+    };
+    await learn(null, true);
+    await learn(['staff.manage'], true);
+    asked = () => answer('error.403.courier_app_off');
+    await learn(null, false);
+  });
+
   it('is not said by an empty list of couriers', async () => {
     mockFetch({ [`GET ${D}/couriers/live`]: () => json({ success: true, message: '', data: [] }) });
     const { result } = renderHook(() => ({ kept: useCashKept(), live: useLiveCouriers() }), kept());
@@ -193,6 +207,16 @@ describe('useCashKept', () => {
     await waitFor(() => expect(result.current.kept).toBe(false));
     expect(calls).toHaveLength(1);
   });
+});
+
+it('a cash route that says the store left the courier app says it for every screen', async () => {
+  let on = true;
+  mockFetch({ [`GET ${D}/couriers/live`]: () => answer('dispatch.couriers_live.cash'), [`GET ${D}/cash`]: () => answer(on ? 'dispatch.cash' : 'error.403.courier_app_off') });
+  const { result } = renderHook(() => ({ app: useCourierApp(null), accounts: useCourierCashAccounts() }), { wrapper: wrapperFor(makeQueryClient()) });
+  await waitFor(() => expect(result.current).toMatchObject({ app: { on: true }, accounts: { isSuccess: true } }));
+  on = false;
+  await act(() => result.current.accounts.refetch());
+  await waitFor(() => expect(result.current.app.on).toBe(false));
 });
 
 it('a limit is saved with a key of its own on every press', async () => {

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Button, Dialog, Field, fieldClass, formatMoney, InlineError, Spinner } from '@rizqim/ui';
 import {
+  cashLimitRefusal,
   deliveryChangeTexts,
   DeliveryChangedError,
   deliveryDecisionWords,
@@ -21,7 +22,7 @@ import {
 import { useI18n } from '../I18nProvider';
 import { Check } from '../management/fields';
 import { useFoodLost, usePickupOverLimit } from './cash/hooks';
-import { cashLimitOf, courierErrorText, limitHandOverText } from './cash/words';
+import { courierErrorText, limitHandOverText } from './cash/words';
 
 const REASON_MIN = 3;
 const NOTE_MAX = 255;
@@ -43,7 +44,7 @@ export function DecisionDialog({ row, kind, manageCash, onClose, onDone }: { row
 
   const words = deliveryDecisionWords(kind, row, language, { format: (amount) => formatMoney(amount, language), foodOut: foodToReturn(row), money: moneyOnCancel(row) });
   // The courier has to pay in first: asked for only after the server says so, it alone knows the account
-  const limit = cashLimitOf(decide.error);
+  const limit = cashLimitRefusal(decide.error);
   // Food that is on the way already goes over to another courier only within that courier's limit: nothing passes it
   const limited = limit !== null && kind === 'pickup' && !row.flags.handover_pending;
   const { pending, error } = limited && unpaid && overLimit.error ? overLimit : isLost ? lost : { pending: decide.isPending || overLimit.pending, error: decide.error };

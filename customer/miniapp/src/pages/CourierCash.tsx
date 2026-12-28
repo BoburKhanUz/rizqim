@@ -6,15 +6,19 @@ import {
   cashAmountText,
   cashLimitLabel,
   cashMark,
+  cashMost,
   cashStanding,
   cashStandingText,
   cashText,
+  cashToHandOver,
   cashWaiting,
   dispatchErrorText,
+  dueBeyondDebt,
   useCashEntries,
   useCourierCashAccounts,
   useMyPermissions,
   useOpenDeliveries,
+  useOpenCashMoves,
   type CashAccountAction,
   type CourierCashAccount,
   type Delivery,
@@ -26,7 +30,7 @@ import { CashMoveDialog } from '../components/staff/CashMoveDialog';
 import { CASH_TEXT } from '../components/staff/cashWords';
 import { Pill } from '../components/staff/Pill';
 import { Button, Card, CardSkeletons, cx, EmptyState, InlineError, PageHeader } from '../components/ui';
-import { useKeptCash } from '../hooks/useKeptCash';
+import { useStaffCash } from '../hooks/useKeptCash';
 import { useStaffText } from '../hooks/useStaffText';
 import { toAmount } from '../lib/money';
 import { getPollInterval, POLL_INTERVAL_MS } from '../lib/polling';
@@ -37,20 +41,15 @@ import { useRealtimeStore } from '../store/realtimeStore';
 
 type CashOrder = { uuid: string; code: string; total: string };
 const NO_DELIVERIES: Delivery[] = [];
-// The most the server takes for each movement; a charge has none
-const MOST: Record<CashAccountAction, (account: CourierCashAccount) => string | undefined> = {
-  receive: (account) => account.max_receivable,
-  payout: (account) => account.max_payout,
-  shortage: (account) => account.balance,
-  charge: () => undefined,
-};
+// Offered beside the field: what the courier has to hand over, or all there is to give back or to write off
+const OFFER = { receive: cashToHandOver, payout: (account: CourierCashAccount) => account.max_payout, shortage: (account: CourierCashAccount) => account.balance, charge: () => undefined };
 
 // Phase 7 (K2): the couriers' cash for a manager without a computer: who owes, who has paid for which order, taking and
 // giving money, and what has to be decided. Opened from the orders screen of a store whose server keeps the cash.
 export default function CourierCash() {
   const language = useLanguageStore((state) => state.language);
   const tx = useStaffText(CASH_TEXT);
-  const { kept } = useKeptCash();
+  const { kept, unknown, app } = useStaffCash();
   const permissions = useMyPermissions({ enabled: kept });
   const pollMs = getPollInterval(POLL_INTERVAL_MS.managerOrders, useRealtimeStore((state) => state.connected));
   const may = permissions.data?.permissions ?? [];
@@ -68,6 +67,9 @@ export default function CourierCash() {
     </div>
   );
 
+  // Opened directly on a new device
+  if (unknown && app.loading) return page(<CardSkeletons count={3} lines={3} label={tx('loading')} />);
+  if (unknown && app.failed) return page(<InlineError title={tx('loadError')} onRetry={app.retry} />);
   if (!kept) return page(<EmptyState icon={Wallet} title={tx('offTitle')} text={tx('offText')} />);
   const failed = permissions.isError && !permissions.data ? permissions : accounts.isError && !accounts.data ? accounts : null;
   if (failed) return page(<InlineError title={tx('loadError')} message={dispatchErrorText(failed.error, language)} retrying={failed.isFetching} onRetry={() => void failed.refetch()} />);
@@ -109,7 +111,7 @@ function Account({ account, waiting, toTake, listed, permissions }: { account: C
   const [nonCash, setNonCash] = useState<CashOrder | null>(null);
   const { name } = account.courier;
   const standing = cashStanding(account, toTake);
-  const actions = cashAccountActions(account, permissions, viewerId);
+  const actions = cashAccountActions(account, permissions, viewerId, useOpenCashMoves(account.courier.id));
   const written = ({ balance }: { balance: string }) => {
     setAction(null);
     setNonCash(null);
@@ -135,7 +137,7 @@ function Account({ account, waiting, toTake, listed, permissions }: { account: C
             {waiting.map((delivery) => (
               <li key={delivery.uuid} className="flex flex-col gap-1">
                 <span className="text-footnote font-bold text-fg">{delivery.order_code}</span>
-                <CashMarkPill account={account} delivery={delivery} />
+                <CashMarkPill account={account} delivery={delivery} besideDebt />
               </li>
             ))}
           </ul>
@@ -144,11 +146,14 @@ function Account({ account, waiting, toTake, listed, permissions }: { account: C
           <ul aria-label={tx('ordersOf', { name })} className="flex flex-col gap-1">
             {account.due_orders.map((order) => (
               <li key={order.delivery_uuid} className="text-footnote text-warning-soft-fg">
-                <span className="font-bold">{order.order_code}</span>: {cashAmountText('markOwes', order.due, language)}
+                <span className="font-bold">{order.order_code}</span>
+                {toAmount(dueBeyondDebt(account, order.due)) > 0 && `: ${cashAmountText('markOwes', dueBeyondDebt(account, order.due), language)}`}
               </li>
             ))}
           </ul>
         )}
+
+        {account.due_orders.length > 0 && <p className="text-footnote font-bold text-warning-soft-fg">{cashAmountText('toHandOver', cashToHandOver(account), language)}</p>}
 
         <p role="status" className={done ? 'text-footnote font-bold text-success-soft-fg' : 'sr-only'}>
           {done}
@@ -184,7 +189,7 @@ function Account({ account, waiting, toTake, listed, permissions }: { account: C
         </button>
         {history && <History courierId={account.courier.id} name={name} onNonCash={account.courier.id === viewerId ? undefined : setNonCash} />}
       </article>
-      {action && <CashMoveDialog kind={action} courier={account.courier} max={MOST[action](account)} onClose={() => setAction(null)} onDone={written} />}
+      {action && <CashMoveDialog kind={action} courier={account.courier} balance={account.balance} max={cashMost(action, account)} offer={OFFER[action](account)} onClose={() => setAction(null)} onDone={written} />}
       {nonCash && <CashMoveDialog kind="non_cash" courier={account.courier} order={nonCash} onClose={() => setNonCash(null)} onDone={written} />}
     </Card>
   );

@@ -271,7 +271,7 @@ describe('issues', () => {
     await userEvent.click(await screen.findByRole('tab', { name: 'Muammolar' }));
     expect(await screen.findByText('Bekor qilingan buyurtma topshirilgan')).toBeInTheDocument();
     const actions = screen.getByRole('group', { name: 'K7M2QX: qaror' });
-    expect(within(actions).getAllByRole('button').map((one) => one.textContent)).toEqual(["Pul do'konda qoldi", 'Pul mijozga qaytarildi', "Hech narsa o'zgartirmaslik"]);
+    expect(within(actions).getAllByRole('button').map((one) => one.textContent)).toEqual(["Pul kuryerda: hisobiga yozish", 'Pul mijozga qaytarildi', "Hech narsa o'zgartirmaslik"]);
     await userEvent.click(within(actions).getByRole('button', { name: 'Pul mijozga qaytarildi' }));
     const dialog = await screen.findByRole('alertdialog');
     expect(dialog).toHaveTextContent('Avval pulni mijozga bering');

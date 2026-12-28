@@ -1,6 +1,6 @@
-import type { CashStanding, CashMark } from '../orders/courierCash';
+import { exactRest, type CashStanding, type CashMark } from '../orders/courierCash';
 import type { CashMoveKind } from '../api/courierCash';
-import { formatMoney } from '../format';
+import { cashMoney } from '../format';
 import { fillParams, isLanguage, localize, type Language, type Localized } from './localize';
 
 // Wave K2: the words about a courier's cash that the panel and the Mini App say alike. Refusals, entry types, issue reasons and
@@ -26,6 +26,9 @@ const CASH_WORDS = {
   limitZero: { uz: "Buyurtma pulini avval to'laydi, keyin olib ketadi", ru: 'Сначала платит за заказ, потом забирает', en: 'Pays for the order first, then takes it' },
   ownLimit: { uz: "{{amount}} gacha pul to'lamasdan olib ketasiz", ru: 'Забираете без оплаты до {{amount}}', en: 'You take orders without paying up to {{amount}}' },
   ownLimitZero: { uz: "Buyurtma pulini avval to'laysiz, keyin olib ketasiz", ru: 'Сначала платите за заказ, потом забираете', en: 'You pay for the order first, then take it' },
+
+  // The debt and the orders to be paid for together (cashToHandOver)
+  toHandOver: { uz: 'Hozir topshirishi kerak: {{amount}}', ru: 'Сейчас должен сдать: {{amount}}', en: 'Has to hand over now: {{amount}}' },
 
   // Beside an order whose food is still at the store
   markOwes: { uz: "Kuryer to'lashi kerak: {{amount}}", ru: 'Курьер должен внести: {{amount}}', en: 'The courier has to pay in {{amount}}' },
@@ -70,6 +73,12 @@ const CASH_WORDS = {
     ru: 'Отметьте, если курьер не брал наличные за этот заказ: сумма заказа снимется с его счета. Сначала проверьте, что деньги пришли заведению.',
     en: "Mark this if the courier took no cash for this order: its amount leaves their account. Check first that the money has reached the store.",
   },
+  wholeSom: { uz: "Summani tiyinsiz, butun so'mda yozing (masalan 15000).", ru: 'Укажите сумму в целых сумах, без тийинов (например, 15000).', en: "Enter whole so'm, without tiyin (for example 15000)." },
+  wholeSomOrRest: {
+    uz: "Summani tiyinsiz, butun so'mda yozing. Tiyin bilan faqat hisobni to'liq yopadigan summa bo'ladi: {{amount}}.",
+    ru: 'Укажите сумму в целых сумах, без тийинов. С тийинами можно только сумму, которая полностью закрывает счет: {{amount}}.',
+    en: "Enter whole so'm, without tiyin. Only the sum that closes the account to the end may have them: {{amount}}.",
+  },
   // The same movement goes again after a lost answer
   unanswered: {
     uz: "Javob kelmadi: yozilgan-yozilmagani noma'lum. Yana bosing, ikki marta yozilmaydi.",
@@ -90,11 +99,17 @@ export type CashWord = keyof typeof CASH_WORDS;
 // Every text, for the test that reads them all
 export const COURIER_CASH_TEXTS: Record<string, Text> = CASH_WORDS;
 
-const money = (amount: string, language: Language | string) => formatMoney(amount, isLanguage(language) ? language : 'uz');
+const money = (amount: string, language: Language | string) => cashMoney(amount, isLanguage(language) ? language : 'uz');
 
 export const cashText = (word: CashWord, language: Language | string, params?: Record<string, string | number>): string => fillParams(localize(CASH_WORDS[word], language), params);
 // The same with an amount of the server's in it
 export const cashAmountText = (word: CashWord, amount: string, language: Language | string, params?: Record<string, string>): string => cashText(word, language, { ...params, amount: money(amount, language) });
+
+// Why a sum with tiyin is not taken (isWholeEnough)
+export function wholeSomText(kind: CashMoveKind, balance: string | undefined, language: Language | string): string {
+  const rest = exactRest(kind, balance);
+  return rest === null ? cashText('wholeSom', language) : cashAmountText('wholeSomOrRest', rest, language);
+}
 
 const STANDING: Record<'store' | 'own', Record<CashStanding['kind'], CashWord>> = {
   store: { owes: 'owes', owed: 'owed', prepaid: 'prepaid', even: 'even' },

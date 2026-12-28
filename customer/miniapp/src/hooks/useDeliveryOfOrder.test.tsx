@@ -7,10 +7,10 @@ import { answerDispatch, makeFakeDispatch } from '../test/fakeDispatch';
 import { reply, stubStaffApi } from '../test/staffFetch';
 import { useDeliveryOfOrder } from './useDeliveryOfOrder';
 
-// Phase 7 (K2): an order that is opened also teaches whether the couriers' cash is kept, with the one question asked anyway
+// Phase 7 (K2): an order that is opened also teaches that the couriers' cash is kept, with the one question asked anyway
 it.each([
   ["somebody in charge of the couriers' cash", ['orders.assign_courier', 'orders.cancel', 'staff.manage', 'courier_cash.manage'], '/dispatch/couriers/live', true],
-  ['somebody else, by the route they had', ['orders.assign_courier', 'orders.cancel', 'staff.manage'], '/dispatch/settings', undefined],
+  ['somebody else, by the route they had', ['orders.assign_courier', 'orders.cancel', 'staff.manage'], '/dispatch/settings', true],
 ] as const)('asks one question for %s', async (_, permissions, route, kept) => {
   const dispatch = makeFakeDispatch();
   Object.assign(dispatch, { on: true, cash: true });

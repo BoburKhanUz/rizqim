@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware';
 import { userPersistStorage } from '../lib/userStorage';
 
 // Phase 7 (K2): whether the store's server keeps the couriers' cash, as this person's screens last learned it (see
-// hooks/useKeptCash.ts). Remembered so that the screens have their cash part from the next launch on without asking anybody.
+// hooks/useKeptCash.ts). Remembered so that the screens have their cash part from the first look on without asking anybody.
 interface CourierCashState {
   kept: boolean;
   remember: (kept: boolean) => void;

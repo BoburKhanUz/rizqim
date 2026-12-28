@@ -1,12 +1,12 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { Delivery, DispatchSettings, LiveCourier } from '@rizqim/staff';
-import { describe, expect, it, vi } from 'vitest';
+import type { CashEntry, CourierCashAccount as CashAccount, Delivery, DispatchSettings, LiveCourier } from '@rizqim/staff';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Language } from '@/i18n';
 import { courierFixture } from '@/test/courierFixtures';
 import { json, mockFetch, renderPage } from '@/test/helpers';
+import { setPerson } from '@/lib/session/client';
 import { CouriersView } from '../CouriersView';
-import type { CashAccount, CashEntry } from './api';
 import { cashMoney, moneyToType } from './money';
 
 const D = '/api/v1/dispatch';
@@ -58,6 +58,11 @@ async function openAction(one: CashAccount, action: string) {
   return screen.findByRole('alertdialog');
 }
 
+afterEach(() => {
+  setPerson(null, null);
+  localStorage.clear();
+});
+
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }), usePathname: () => '/couriers' }));
 
 describe('who sees the couriers’ money', () => {
@@ -72,6 +77,35 @@ describe('who sees the couriers’ money', () => {
     expect(await screen.findByText('Mijozga topshirish')).toBeInTheDocument();
     expect(screen.queryByText('Kuryerlar puli')).not.toBeInTheDocument();
     expect(cash(calls)).toHaveLength(0);
+  });
+
+  it('opens to somebody who has only the money, and asks nothing the server refuses them', async () => {
+    const { calls } = serve({ permissions: ['courier_cash.manage'], extra: { [`GET ${D}/cash/42/entries`]: answer('dispatch.cash_entries') } });
+    renderPage(<CouriersView />);
+    const card = await cardOf(JASUR);
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+    expect(within(card).queryByRole('button', { name: "Limitni o'zgartirish" })).not.toBeInTheDocument();
+    await press('Tarix', card);
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Yetkazish haqi');
+    await userEvent.click(within(screen.getByRole('dialog')).getAllByRole('button', { name: 'Yopish' })[0]!);
+    // The orders are not theirs to search: a debt is written down without one
+    await press('Qarz yozish', card);
+    const dialog = await screen.findByRole('alertdialog');
+    expect(within(dialog).getByLabelText('Sababi')).toBeInTheDocument();
+    expect(within(dialog).queryByLabelText('Buyurtma raqami (ixtiyoriy)')).not.toBeInTheDocument();
+    const paths = new Set(calls.map((call) => new URL(call.url).pathname));
+    paths.delete('/api/session/refresh');
+    expect([...paths].sort()).toEqual([`${D}/cash`, `${D}/cash/42/entries`, '/api/v1/me/permissions'].sort());
+  });
+
+  it('says that the store left the courier app when the money itself says so', async () => {
+    let on = true;
+    serve({ extra: { [`GET ${D}/cash`]: () => (on ? ok([SARDOR]) : answer('error.403.courier_app_off')()), [`POST ${D}/cash/41/receive`]: answer('dispatch.cash_receive') } });
+    await openMoney();
+    await press('Pul olish', await cardOf(SARDOR));
+    on = false;
+    await press('Pulni oldim', await screen.findByRole('alertdialog'));
+    expect(await screen.findByText('Kuryer ilovasi yoqilmagan')).toBeInTheDocument();
   });
 
   it('asks nothing about money in a store without the courier app', async () => {
@@ -189,6 +223,93 @@ describe('taking and paying money', () => {
     expect(new Set(sent.map(keyOf)).size).toBe(1);
   });
 
+  it('offers only the unanswered movement in a dialog opened anew, on another balance and after a reload', async () => {
+    setPerson(7, 1);
+    const lost = () => Promise.reject(new TypeError('Failed to fetch'));
+    const refused = () => json({ success: false, message: 'x', data: { reason: 'permission_missing' } }, 403);
+    const answers = [lost, refused, answer('dispatch.cash_receive')];
+    const { calls, state } = serve({ extra: { [`POST ${D}/cash/41/receive`]: () => answers.shift()!() } });
+    let dialog = await openAction(SARDOR, 'Pul olish');
+    const field = () => within(dialog).getByLabelText('Sanab olingan pul');
+    await userEvent.clear(field());
+    await userEvent.type(field(), '50 000');
+    await press('Pulni oldim', dialog);
+    await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveTextContent('pul ikki marta yozilmaydi'));
+    // It was booked, and nothing is left to take: the movement can still be settled
+    state.accounts = [{ ...SARDOR, balance: '0.00', max_receivable: '0.00', due_orders: [] }, JASUR, BEKZOD];
+    await press('Orqaga', dialog);
+    await press('Pul olish', await cardOf(SARDOR));
+    dialog = await screen.findByRole('alertdialog');
+    expect(field()).toBeDisabled();
+    expect(field()).toHaveValue('50 000');
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('pul ikki marta yozilmaydi');
+    // A refusal that says nothing about the first request settles nothing
+    await press('Pulni oldim', dialog);
+    await waitFor(() => expect(writes(calls)).toHaveLength(2));
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Pulni oldim' })).toBeEnabled());
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('pul ikki marta yozilmaydi');
+    cleanup();
+    dialog = await openAction(SARDOR, 'Pul olish');
+    expect(field()).toHaveValue('50 000');
+    await press('Pulni oldim', dialog);
+    expect(await screen.findByText(/^Sardor Aliyev: 50 000 so'm olindi\./)).toBeInTheDocument();
+    expect(new Set(writes(calls).map(keyOf)).size).toBe(1);
+    expect(await Promise.all(writes(calls).map((call) => call.json()))).toEqual(Array(3).fill({ counted_amount: '50000.00' }));
+    expect(localStorage).toHaveLength(0);
+  });
+
+  it('offers what has to be paid now, not all that may be taken', async () => {
+    const { state } = serve();
+    // 200 000 of food on the way and 100 000 accepted, all within the limit
+    state.accounts = [{ ...SARDOR, balance: '0.00', held: '200000.00', limit: '500000.00', max_receivable: '300000.00', due_orders: [] }, JASUR, BEKZOD];
+    const dialog = await openAction(SARDOR, 'Pul olish');
+    expect(within(dialog).getByLabelText('Sanab olingan pul')).toHaveValue('');
+    expect(dialog).toHaveTextContent(/300 000 so'm/);
+  });
+
+  it('counts a debt once beside the orders it is in, on the card and in the field', async () => {
+    const { state } = serve();
+    state.accounts = [{ ...SARDOR, balance: '50000.00', held: '0.00', limit: '0.00', max_receivable: '125000.00', due_orders: [{ ...DUE, due: '125000.00' }] }, JASUR, BEKZOD];
+    const dialog = await openAction(SARDOR, 'Pul olish');
+    expect(within(dialog).getByLabelText('Sanab olingan pul')).toHaveValue('125 000');
+    const card = await cardOf(SARDOR);
+    expect(card).toHaveTextContent(`${DUE.order_code}: 75 000 so'm`);
+    expect(card).toHaveTextContent("Hozir topshirishi kerak: 125 000 so'm");
+  });
+
+  it('takes money in whole so\'m only, and says so before anything is sent', async () => {
+    const { calls, state } = serve();
+    state.accounts = [{ ...SARDOR, balance: '50000.50', max_receivable: '50000.50', due_orders: [] }, JASUR, BEKZOD];
+    const dialog = await openAction(SARDOR, 'Pul olish');
+    const field = within(dialog).getByLabelText('Sanab olingan pul');
+    expect(field).toHaveValue('50 000');
+    await userEvent.clear(field);
+    await userEvent.type(field, '50 000,50');
+    await press('Pulni oldim', dialog);
+    expect(within(dialog).getByRole('alert')).toHaveTextContent("Summani tiyinsiz, butun so'mda yozing (masalan 15000).");
+    expect(writes(calls)).toHaveLength(0);
+  });
+
+  it.each([
+    ['shortage', 'Qarzdan kechish', 'Qarzdan kechish', 'Kechiladigan summa', '0.50'],
+    ['charge', 'Qarz yozish', 'Qarzga yozish', 'Qarzga yoziladigan summa', '-0.50'],
+  ])('closes an old rest with tiyin only by the exact sum (%s)', async (route, action, confirm, label, balance) => {
+    const { calls, state } = serve({ extra: { [`POST ${D}/cash/41/${route}`]: () => ok({ balance: '0.00' }) } });
+    state.accounts = [{ ...SARDOR, balance, due_orders: [] }, JASUR, BEKZOD];
+    const dialog = await openAction(SARDOR, action);
+    const field = within(dialog).getByLabelText(label);
+    await userEvent.type(field, '0,25');
+    await userEvent.type(within(dialog).getByLabelText('Sababi'), 'Eski narx');
+    await press(confirm, dialog);
+    expect(within(dialog).getByRole('alert')).toHaveTextContent("hisobni to'liq yopadigan summa bo'ladi: 0,50 so'm.");
+    expect(writes(calls)).toHaveLength(0);
+    await userEvent.clear(field);
+    await userEvent.type(field, '0,50');
+    await press(confirm, dialog);
+    await waitFor(() => expect(writes(calls)).toHaveLength(1));
+    expect(await writes(calls)[0]!.json()).toEqual({ amount: '0.50', reason: 'Eski narx' });
+  });
+
   it('takes a new key once the server has refused, or when the balance is another one', async () => {
     const { calls, state } = serve({ extra: { [`POST ${D}/cash/41/receive`]: answer('dispatch.cash_receive.422.exceeds_due') } });
     let dialog = await openAction(SARDOR, 'Pul olish');
@@ -249,7 +370,8 @@ describe('a debt put on a courier by hand', () => {
   });
 
   it('names the order by its number, and says when that order is charged already or not found', async () => {
-    const orders = [{ uuid: 'o-1', short_code: 'ORD-AB12' }];
+    // The search takes the start of a number: only the very order counts
+    const orders = [{ uuid: 'other', short_code: 'ORD-AB12X' }, { uuid: 'o-1', short_code: 'ORD-AB12' }];
     const { calls } = serve({ extra: { ...search(orders), [charge]: () => json({ success: false, message: 'x', data: { reason: 'already_charged' } }, 409) } });
     const dialog = await openAction(JASUR, 'Qarz yozish');
     await userEvent.type(within(dialog).getByLabelText('Qarzga yoziladigan summa'), '20000');
@@ -291,13 +413,11 @@ describe('history', () => {
     expect(cash(calls).filter((call) => call.url.includes('entries'))).toHaveLength(2);
   });
 
-  const ORDER = { uuid: '5f0c7a52-8d1b-4a53-9a55-1c2f6f1a0001', short_code: 'K7M2QX' };
+  const ORDER_UUID = ENTRIES.find((entry) => entry.type === 'collected')!.order_uuid!;
   it('takes a cash order paid by transfer off the debt, once, with a note', async () => {
     const { calls } = serve({
       extra: {
         [`GET ${D}/cash/41/entries`]: answer('dispatch.cash_entries'),
-        // The search takes the start of a number: only the very order counts
-        'GET /api/v1/staff/orders': () => json({ success: true, message: 'OK', data: [{ uuid: 'other', short_code: 'K7M2QXA' }, ORDER], meta: { next_cursor: null } }),
         [`POST ${D}/cash/41/non-cash`]: answer('dispatch.cash_non_cash'),
       },
     });
@@ -311,19 +431,38 @@ describe('history', () => {
     await userEvent.type(within(dialog).getByLabelText('Pul qayerga tushgan'), 'Humo kartaga');
     await press('Qarzdan chiqarish', dialog);
     expect(await screen.findByText(/K7M2QX puli qarzidan chiqarildi/)).toBeInTheDocument();
-    expect(await writes(calls)[0]!.json()).toEqual({ order_uuid: ORDER.uuid, note: 'Humo kartaga' });
+    expect(await writes(calls)[0]!.json()).toEqual({ order_uuid: ORDER_UUID, note: 'Humo kartaga' });
+    // The entry names its order: nothing is searched
+    expect(calls.some((call) => call.url.includes('/staff/orders'))).toBe(false);
   });
 
-  it('does not offer it for an order already taken off', async () => {
-    serve({ extra: { [`GET ${D}/cash/41/entries`]: () => ok({ entries: [{ ...ENTRIES[2], uuid: 'n', type: 'non_cash', amount: '-85000.00' }, ...ENTRIES], next_cursor: null }) } });
+  it.each(['non_cash', 'adjustment'])('does not offer it for an order already taken off (%s)', async (type) => {
+    serve({ extra: { [`GET ${D}/cash/41/entries`]: () => ok({ entries: [{ ...ENTRIES[2], uuid: 'n', type, amount: '-85000.00' }, ...ENTRIES], next_cursor: null }) } });
     await openMoney();
     await press('Tarix', await cardOf(SARDOR));
-    expect(await screen.findByText(/Naqd emas, o'tkazma ekan/)).toBeInTheDocument();
+    expect(await screen.findByText(/^(Naqd emas, o'tkazma ekan|Hisob tuzatildi)/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /o'tkazma ekan/ })).not.toBeInTheDocument();
   });
 });
 
 describe('limits', () => {
+  it('takes a limit in whole so\'m, and leaves an old one of their own alone', async () => {
+    const { calls, state } = serve({ extra: { [`PUT ${D}/cash/41/limit`]: answer('dispatch.cash_limit') } });
+    state.accounts = [{ ...SARDOR, limit: '300000.50', limit_own: true }, JASUR, BEKZOD];
+    const dialog = await openAction(SARDOR, "Limitni o'zgartirish");
+    const field = within(dialog).getByLabelText('Limit', { selector: 'input[type=text]' });
+    await userEvent.clear(field);
+    await userEvent.type(field, '300 000,75');
+    await press('Saqlash', dialog);
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Summani tiyinsiz');
+    expect(writes(calls)).toHaveLength(0);
+    await userEvent.clear(field);
+    await userEvent.type(field, '300 000,50');
+    await press('Saqlash', dialog);
+    await waitFor(() => expect(writes(calls)).toHaveLength(1));
+    expect(await writes(calls)[0]!.json()).toEqual({ cash_limit: '300000.50' });
+  });
+
   it('gives one courier a limit of their own, and the store’s again', async () => {
     const { calls } = serve({ extra: { [`PUT ${D}/cash/41/limit`]: answer('dispatch.cash_limit'), [`PUT ${D}/cash/42/limit`]: answer('dispatch.cash_limit') } });
     let dialog = await openAction(SARDOR, "Limitni o'zgartirish");

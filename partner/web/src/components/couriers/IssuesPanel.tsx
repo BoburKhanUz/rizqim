@@ -3,10 +3,10 @@
 import { useState } from 'react';
 import { CircleCheck } from 'lucide-react';
 import { Button, Card, CardSkeletons, cx, Dialog, EmptyState, Field, fieldClass, formatDateTime, InlineError } from '@rizqim/ui';
-import { dispatchErrorText, useCourierIssues, useResolveCourierIssue, type CourierIssue, type CourierIssueDecision } from '@rizqim/staff';
+import { dispatchErrorText, issueReasonText, useCourierIssues, useResolveCourierIssue, type CourierIssue, type CourierIssueDecision } from '@rizqim/staff';
 import { useI18n } from '../I18nProvider';
 import { useLiveOrders } from '../shell/LiveOrders';
-import { courierErrorText, decisionsFor, decisionWords, reasonWords } from './cash/words';
+import { courierErrorText, decisionsFor, decisionWords } from './cash/words';
 import { Part, StaleNote } from './parts';
 
 // What a courier's phone reported that did not fit the order: a person decides, once. The oldest open one first.
@@ -50,7 +50,7 @@ export function IssuesPanel({ manageCash, onDone }: { manageCash: boolean; onDon
       ) : (
         <ul aria-label={resolved ? t('cour_iss_resolved') : t('cour_iss_open')} className="flex flex-col gap-3">
           {issues.map((issue) => {
-            const words = reasonWords(issue.reason, t, language);
+            const words = issueReasonText(issue.reason, language);
             const offered = decisionsFor(issue, manageCash);
             return (
               <li key={issue.uuid}>

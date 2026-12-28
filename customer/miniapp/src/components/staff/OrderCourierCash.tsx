@@ -39,8 +39,10 @@ export function OrderCourierCash({ order }: { order: Pick<StaffOrder, 'uuid' | '
           courier={{ id: order.courier.id, name: order.courier.name ?? '' }}
           order={{ uuid: order.uuid, code, total: String(order.total_price) }}
           onClose={() => setOpen(false)}
-          onDone={({ balance }) => {
+          onDone={({ balance, move }) => {
             setOpen(false);
+            // An unanswered charge about something else was settled: this order's is still to be made
+            if (move.kind === 'charge' && move.orderUuid !== order.uuid) return;
             const owes = Number(balance) > 0;
             setDone(tx('done', { standing: owes ? cashStandingText({ kind: 'owes', amount: balance }, language) : '' }).trim());
           }}

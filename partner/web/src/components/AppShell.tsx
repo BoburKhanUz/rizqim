@@ -40,12 +40,15 @@ export function AppShell({ children }: { children: ReactNode }) {
   const section = sectionOf(pathname);
   const permissions = state.status === 'ready' ? state.access.permissions : NO_PERMISSIONS;
   // Phase 7 (K1): asked once of a person who could use it; "Kuryerlar" appears when the store has the courier app on
-  const courierApp = useCourierApp(permissions).on === true;
+  const app = useCourierApp(permissions);
+  const courierApp = app.on === true;
   const blocked = state.status === 'ready' && section !== undefined && !canOpen(section, permissions);
+  // Whoever may open nothing but "Kuryerlar" (K2: only the couriers' money is theirs) starts there; with nowhere to go, they stay
+  const home = homePath(permissions) ?? (courierApp ? '/couriers' : null);
   useEffect(() => {
     // A section the backend would refuse: go to the first one the person may open
-    if (blocked) router.replace(homePath(permissions) ?? '/');
-  }, [blocked, permissions, router]);
+    if (blocked && home !== null) router.replace(home);
+  }, [blocked, home, router]);
 
   if (state.status === 'loading' || state.status === 'anonymous') return <FullPageStatus />;
 
@@ -58,6 +61,15 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   const nav = visibleNav(state.access.permissions, courierApp ? COURIER_APP : undefined);
+  // "No access" is said only when it is known that the couriers are not theirs either
+  if (nav.length === 0 && app.loading) return <FullPageStatus />;
+  if (nav.length === 0 && app.failed) {
+    return (
+      <FullPageStatus>
+        <InlineError title={t('loadErrorTitle')} message={t('networkError')} retryLabel={t('retry')} onRetry={app.retry} className="w-full max-w-md" />
+      </FullPageStatus>
+    );
+  }
   if (nav.length === 0) {
     return (
       <FullPageStatus>

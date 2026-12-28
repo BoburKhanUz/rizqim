@@ -57,6 +57,8 @@ beforeEach(() => {
   postAnswer = success({});
   ({ calls } = stubStaffApi((call) => {
     if (call.method === 'POST') return postAnswer;
+    // A store without the courier app
+    if (/^\/(courier|dispatch)\//.test(call.path)) return reply(403, { success: false, message: 'x', data: { reason: 'courier_app_off' } });
     if (call.path !== '/orders' && call.path !== '/staff/orders') return success([]); // GET /couriers
     if (ordersStatus !== null) return reply(ordersStatus);
     if (call.path === '/staff/orders') {

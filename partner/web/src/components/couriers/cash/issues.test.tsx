@@ -45,9 +45,9 @@ describe('issues about money', () => {
     await openIssues();
     const labels = () => screen.getAllByRole('group', { name: 'K7M2QX: qaror' }).map((group) => within(group).queryAllByRole('button').map((button) => button.textContent));
     await screen.findAllByRole('group', { name: 'K7M2QX: qaror' });
-    expect(labels()).toEqual([["Hech narsa o'zgartirmaslik"], ["Pul do'konda qoldi", 'Pul masalasi hal qilingan'], ["Hech narsa o'zgartirmaslik", "Pul do'konda qoldi"]]);
-    await userEvent.click(screen.getByRole('button', { name: 'Pul masalasi hal qilingan' }));
-    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Pul masalasi hal qilingan' }));
+    expect(labels()).toEqual([["Hech narsa o'zgartirmaslik"], ["Pul kuryerda: hisobiga yozish", 'Kuryer pulni bergan'], ["Hech narsa o'zgartirmaslik", "Pul kuryerda: hisobiga yozish"]]);
+    await userEvent.click(screen.getByRole('button', { name: 'Kuryer pulni bergan' }));
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Kuryer pulni bergan' }));
     expect(await screen.findByText('K7M2QX: hal qilindi.')).toBeInTheDocument();
     expect(await calls.find((call) => call.url.endsWith('/resolve'))!.json()).toEqual({ decision: 'cash_settled' });
   });
@@ -55,6 +55,6 @@ describe('issues about money', () => {
   it('without courier_cash.manage says who decides about the cash', async () => {
     show(ISSUES, ['orders.cancel']);
     expect(await screen.findAllByText('Pul haqidagi qarorni kuryerlar puliga ruxsati bor xodim beradi.')).toHaveLength(2);
-    expect(screen.queryByRole('button', { name: "Pul do'konda qoldi" })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: "Pul kuryerda: hisobiga yozish" })).not.toBeInTheDocument();
   });
 });

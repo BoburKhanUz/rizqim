@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { createRefreshThrottle, dispatchKeys } from '@rizqim/staff';
+import { courierCashKeys, createRefreshThrottle, dispatchKeys } from '@rizqim/staff';
 import { ORDER_READ_PACING, useLiveOrders } from '../shell/LiveOrders';
 
 // Keeps the couriers page fresh the way the board is: a real-time event asks for one paced read of what is on screen
@@ -11,7 +11,9 @@ export function useDispatchNews(): void {
   const { subscribe } = useLiveOrders();
   const queryClient = useQueryClient();
   useEffect(() => {
-    const throttle = createRefreshThrottle(() => void queryClient.invalidateQueries({ queryKey: dispatchKeys.all }), ORDER_READ_PACING);
+    const throttle = createRefreshThrottle(() => {
+      for (const queryKey of [dispatchKeys.all, courierCashKeys.all]) void queryClient.invalidateQueries({ queryKey });
+    }, ORDER_READ_PACING);
     const stop = subscribe(() => throttle.request());
     return () => {
       stop();

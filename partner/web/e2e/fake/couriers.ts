@@ -13,8 +13,8 @@ const FIXTURES = join(__dirname, '../../../../packages/api-spec/fixtures/courier
 export const courierFixture = (name: string) => JSON.parse(readFileSync(join(FIXTURES, `${name}.json`), 'utf8')) as CourierFixture
 
 export class FakeCouriers extends FakeDispatch {
-  /** The couriers' accounts (K2), answered only where the store has the courier app on */
-  readonly cash = new FakeCourierCash(this)
+  /** The couriers' accounts (K2), answered only where the store has the courier app on (`cash`: the shared fake has its own; off here) */
+  readonly money = new FakeCourierCash(this)
 
   constructor(private readonly backend: FakeBackend) {
     super(courierFixture)
@@ -41,12 +41,8 @@ export class FakeCouriers extends FakeDispatch {
     return { delivery, order: row }
   }
 
-  orderCode(uuid: string): string | null {
-    return this.backend.orders.find(uuid)?.short_code ?? null
-  }
-
   override handle(req: DispatchRequest, person: DispatchPerson): DispatchReply | null {
-    return (this.on ? this.cash.handle(req, person) : null) ?? super.handle(req, person)
+    return (this.on ? this.money.handle(req, person) : null) ?? super.handle(req, person)
   }
 
   handleRequest(req: FakeRequest, body: Record<string, unknown> | null): Reply | null {

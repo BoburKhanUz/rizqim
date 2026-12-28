@@ -43,9 +43,9 @@ test('the courier pays in first, takes the food, and sees the account and the ea
   await page.goto('/courier')
   const card = page.getByRole('article', { name: /N500/ })
   const pickUp = page.getByRole('button', { name: /Yo'lga chiqdim/ })
-  await expect(card).toBeVisible()
-  // Nothing has said yet that the cash is kept: the screen asks nothing about it
-  expect(api.calls.filter((call) => call.path.startsWith('/courier/'))).toEqual([])
+  // A new device: the account is there from the first look on, and so is what the order takes
+  await expect(page.getByTestId('own-cash')).toBeVisible()
+  await expect(card).toContainText(/Avval 85\s000\sso'm to'lang/)
 
   await pickUp.click()
   const said = page.getByRole('alertdialog')
@@ -79,8 +79,9 @@ test('the manager takes the money, sees who has paid, and hands the food over', 
   await page.goto('/manager')
   const card = page.getByRole('article', { name: /N501/ })
   const handOver = card.getByRole('button', { name: /Yo'lga chiqdi/ })
-  await expect(card).toBeVisible()
-  expect(api.calls.filter((call) => call.path.startsWith('/dispatch/'))).toEqual([])
+  // A new device: who has to pay is there from the first look on
+  await expect(card).toContainText(/Kuryer to'lashi kerak: 85\s000\sso'm/)
+  await expect(page.getByRole('button', { name: 'Kuryerlar puli' })).toBeVisible()
 
   await handOver.click()
   const dialog = page.locator('[role=dialog], [role=alertdialog]')
@@ -109,11 +110,8 @@ test('the page of the couriers’ cash: pay back, write off, charge, history, is
   waitingOrder(api, SARDOR, 'N502')
   api.couriers.addCourier(JASUR.id, JASUR.name)
   api.couriers.book(JASUR.id, 'collected', '60000.00')
-  // Learned on the orders screen, from the refused pickup
   await page.goto('/manager')
-  await page.getByRole('article', { name: /N502/ }).getByRole('button', { name: /Yo'lga chiqdi/ }).click()
   const dialog = page.locator('[role=dialog], [role=alertdialog]')
-  await dialog.getByRole('button', { name: 'Yopish' }).click()
   await page.getByRole('button', { name: 'Kuryerlar puli' }).click()
 
   const jasur = page.getByRole('article', { name: JASUR.name })
@@ -165,8 +163,14 @@ test('a lost answer: the same movement goes again and is written once', async ({
   await dialog.getByRole('button', { name: 'Ha', exact: true }).click()
   await expect(dialog.getByRole('alert')).toContainText('ikki marta yozilmaydi')
   await look(page, 'unanswered')
+  // The app is closed and opened again: the dialog has nothing but that movement
+  await page.reload()
+  await page.getByRole('button', { name: 'Kuryerlar puli' }).click()
+  await page.getByRole('button', { name: `${SARDOR.name}: Pul olish` }).click()
+  await expect(dialog).toContainText(/85\s000\sso'm oldingizmi/)
+  await expect(dialog).toContainText('ikki marta yozilmaydi')
   await dialog.getByRole('button', { name: 'Yana yuborish' }).click()
-  await expect(dialog).toContainText('Pul yozildi')
+  await expect(dialog).toHaveCount(0)
   expect(api.couriers.account(SARDOR.id).balance).toBe(-85_000_00)
 })
 
@@ -227,4 +231,19 @@ test('a server that keeps no cash: the screens are as before and ask nothing new
   await expect.poll(() => order.status).toBe('on_the_way')
   await expect(page.getByRole('button', { name: 'Kuryerlar puli' })).toHaveCount(0)
   expect(api.calls.filter((call) => call.path.startsWith('/dispatch/cash') || call.path.startsWith('/courier/'))).toEqual([])
+})
+
+test('a store without the courier app: one question per launch, and the screens are as before', async ({ page, api }) => {
+  api.signInAs('manager')
+  const { order } = waitingOrder(api, SARDOR, 'N507')
+  api.couriers.on = false
+  const asked = () => api.calls.filter((call) => /^\/(dispatch|courier)\//.test(call.path)).map((call) => call.path)
+  await page.goto('/manager')
+  await page.getByRole('button', { name: '#N507 buyurtmasi: batafsil' }).click()
+  await expect(page.getByRole('heading', { name: /N507/ })).toBeVisible()
+  await page.goBack()
+  await page.getByRole('article', { name: /N507/ }).getByRole('button', { name: /Yo'lga chiqdi/ }).click()
+  await expect.poll(() => order.status).toBe('on_the_way')
+  await expect(page.getByRole('button', { name: 'Kuryerlar puli' })).toHaveCount(0)
+  expect(asked()).toEqual(['/dispatch/couriers/live'])
 })

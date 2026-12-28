@@ -51,8 +51,9 @@ import type { MessageKey } from '@/i18n';
 //   zones      draw delivery zones (zones.manage, owner only)
 //   floor      halls, places, the floor map, room tariffs, per-guest items (tables.manage; tariffs and guest items inside need
 //              settings.manage, changing halls the owner or manager role)
-//   couriers   who is on shift, deliveries, issues and the courier settings (orders.assign_courier / orders.cancel / staff.manage),
-//              only in a store that uses the courier app (feature `courierApp`; Phase 7 K1)
+//   couriers   who is on shift, deliveries, issues, the courier settings and the couriers' money (orders.assign_courier /
+//              orders.cancel / staff.manage / courier_cash.manage), only in a store that uses the courier app (feature
+//              `courierApp`; Phase 7 K1, K2)
 //   bookings   the booking calendar (bookings.manage)
 //   banquets   the events calendar, an event, packages and prices (banquets.manage; P6-51/P6-52, module banquet)
 //   accounts   customer accounts, nasiya (customer_accounts.manage)
@@ -128,7 +129,7 @@ const NO_FEATURES: readonly NavFeature[] = [];
 export const NAV_ITEMS: readonly NavItem[] = [
   { key: 'dashboard', href: '/dashboard', label: 'nav_dashboard', anyOf: ['orders.view', 'reports.view'], icon: LayoutDashboard },
   { key: 'orders', href: '/orders', label: 'nav_orders', anyOf: ['orders.view'], icon: ClipboardList },
-  { key: 'couriers', href: '/couriers', label: 'cour_nav', anyOf: ['orders.assign_courier', 'orders.cancel', 'staff.manage'], icon: Bike, feature: 'courierApp' },
+  { key: 'couriers', href: '/couriers', label: 'cour_nav', anyOf: ['orders.assign_courier', 'orders.cancel', 'staff.manage', 'courier_cash.manage'], icon: Bike, feature: 'courierApp' },
   { key: 'bookings', href: '/bookings', label: 'nav_bookings', anyOf: ['bookings.manage'], icon: CalendarDays },
   // P6-51/P6-52: the to'yxona's events (halls × dates × slots), packages and prices
   { key: 'banquets', href: '/banquets', label: 'bq_nav', anyOf: ['banquets.manage'], icon: CalendarHeart },

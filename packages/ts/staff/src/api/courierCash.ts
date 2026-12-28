@@ -114,6 +114,10 @@ export const isCourierCashOff = (error: unknown): boolean => isStaffApiError(err
 // The account is held by another action, nothing was written: the same request again, with the same key
 export const isCashBusy = (error: unknown): boolean => isStaffApiError(error) && error.status === 409 && error.reason === 'busy';
 
+// A refusal of the movement itself: the server looked at it and it is not written. After a lost answer nothing else settles it: a
+// 401, 403, 501, a proxy's 404 or `busy` say nothing about the first request.
+export const cashMoveSettled = (error: unknown): boolean => isStaffApiError(error) && (error.status === 422 || ((error.status === 404 || error.status === 409) && error.reason !== undefined && error.reason !== 'busy'));
+
 export interface CashLimitRefusal {
   // What the courier pays in first
   due: string;
