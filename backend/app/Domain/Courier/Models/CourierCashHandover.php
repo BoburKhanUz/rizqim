@@ -13,7 +13,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * Phase 7, K2 (docs/PHASE7_K2_PLAN.md 2.1): cash that changed hands between a courier and the store, counted once per
  * `request_key` (the Idempotency-Key of the till or the Mini App, the id of the Telegram button), with one entry of the
- * account each; at a till with one movement of the shift's drawer too. Under row-level security (TenantRls::TABLES).
+ * account each; at a till with one movement of the shift's drawer too, written before it. Append only as the entries are
+ * (nothing but `note` can be taken out). Under row-level security (TenantRls::TABLES).
  *
  * @property int $id
  * @property string $uuid

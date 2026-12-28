@@ -56,7 +56,7 @@ class ContractFixturesTest extends TestCase
         'dispatch.issue_resolve.422.decision_not_allowed' => 422, 'dispatch.issue_resolve.409.already_resolved' => 409,
         'dispatch.issue_resolve.404.not_found' => 404,
         // K2-S0 (docs/PHASE7_K2_PLAN.md 2.2)
-        'dispatch.cash.404.not_found' => 404, 'dispatch.cash_non_cash.409.already_reversed' => 409,
+        'dispatch.cash.404.not_found' => 404, 'dispatch.cash_charge.409.already_charged' => 409, 'dispatch.cash_non_cash.409.already_reversed' => 409,
         'dispatch.cash_non_cash.422.not_collected' => 422, 'dispatch.cash_payout.422.exceeds_credit' => 422,
         'dispatch.cash_receive.409.busy' => 409, 'dispatch.cash_receive.422.exceeds_due' => 422,
         'dispatch.cash_receive.422.nothing_to_hand_over' => 422, 'dispatch.cash_receive.422.self_receive' => 422,
@@ -140,6 +140,8 @@ class ContractFixturesTest extends TestCase
             $data = CourierContract::response($name)['data'];
             $this->assertSame(['reason', 'due', 'assign_first', 'delivery_uuid', 'courier_id'], array_keys($data), $name);
             $this->assertSame($assignFirst, $data['assign_first'], $name);
+            // The delivery this very move made is gone with it: no uuid that leads to a 404
+            $assignFirst ? $this->assertNull($data['delivery_uuid'], $name) : $this->assertIsString($data['delivery_uuid'], $name);
         }
         // K2: what is too much names the most there is
         foreach (self::REFUSALS as $name => $status) {
@@ -223,7 +225,7 @@ class ContractFixturesTest extends TestCase
         $this->assertCount(count(CourierSyncRejectReason::cases()), $files, 'A reject fixture without its enum case');
 
         // What a rejection carries: only these three, and only these keys
-        $this->assertSame(['due' => '85000.00'], CourierContract::response('courier.sync.result.rejected.cash_limit')['data']['results'][0]['data']);
+        $this->assertSame(['due' => '75000.00'], CourierContract::response('courier.sync.result.rejected.cash_limit')['data']['results'][0]['data']);
         $this->assertSame(['attempts_left' => 4], CourierContract::response('courier.sync.result.rejected.code_invalid')['data']['results'][0]['data']);
         $this->assertSame(['wait_s' => 240], CourierContract::response('courier.sync.result.rejected.wait_required')['data']['results'][0]['data']);
         // No longer the courier's: nothing of the delivery comes back
@@ -546,7 +548,8 @@ class ContractFixturesTest extends TestCase
         foreach (['courier.cash', 'dispatch.cash_entries'] as $name) {
             $entries = CourierContract::response($name)['data']['entries'];
             foreach ($entries as $index => $entry) {
-                $this->assertSame(['uuid', 'type', 'amount', 'balance_after', 'order_code', 'note', 'created_at'], array_keys($entry), $name);
+                $this->assertSame(['uuid', 'type', 'amount', 'balance_after', 'order_code', 'order_uuid', 'note', 'created_at'], array_keys($entry), $name);
+                $this->assertSame($entry['order_code'] === null, $entry['order_uuid'] === null, "{$name}: {$index}: the number and the uuid are one order's");
                 CashEntryType::from($entry['type']);
                 // Newest first: each balance is the one below it and its own amount
                 $below = $entries[$index + 1]['balance_after'] ?? '0.00';
@@ -554,7 +557,7 @@ class ContractFixturesTest extends TestCase
                 $lines++;
             }
         }
-        $this->assertSame(8, $lines);
+        $this->assertSame(10, $lines);
         $cash = CourierContract::response('courier.cash')['data'];
         $this->assertSame(['balance', 'held', 'limit', 'max_payout', 'entries', 'next_cursor'], array_keys($cash));
         $this->assertSame($cash['entries'][0]['balance_after'], $cash['balance']);
@@ -580,6 +583,78 @@ class ContractFixturesTest extends TestCase
         $this->assertSame('lost', CourierContract::fixture('dispatch.returned.lost')['request']['body']['result']);
         $this->assertNotNull(CourierContract::fixture('dispatch.returned.lost')['request']['body']['note']);
         $this->assertNotSame('0.00', CourierContract::response('courier.delivery.cash_due')['data']['payment']['due_at_pickup']);
+    }
+
+    /**
+     * The story of order K7M2QX (`pay_mode` delivery_fee, limit 0) by the formulas of docs/PHASE7_PLAN.md 5.4, over every sample that
+     * tells a part of it: S = the cash without the fee; paid in S, collected the cash, kept the fee: the account is at zero.
+     */
+    public function test_the_cash_fixtures_tell_one_story(): void
+    {
+        $payment = CourierContract::response('courier.delivery.cash_due')['data']['payment'];
+        $order = CourierContract::response('courier.delivery.cash_due')['data']['order_code'];
+        $goods = bcsub($payment['cash_to_collect'], $payment['delivery_fee'], 2);
+
+        // Every order of the samples has one fee, and what a delivered one earned is that fee
+        $fees = [];
+        foreach (CourierContract::names() as $name) {
+            foreach ($this->deliveriesIn(CourierContract::fixture($name)['response'] ?? null) as $delivery) {
+                $this->assertSame($fees[$delivery['order_code']] ??= $delivery['payment']['delivery_fee'], $delivery['payment']['delivery_fee'], $name);
+                $this->assertContains($delivery['earning'], [null, $delivery['payment']['delivery_fee']], $name);
+            }
+        }
+
+        $journal = CourierContract::response('courier.cash')['data'];
+        $entries = array_reverse($journal['entries']);
+        $same = fn (array $entry) => array_intersect_key($entry, array_flip(['uuid', 'type', 'amount', 'balance_after', 'order_code', 'order_uuid', 'created_at']));
+        $this->assertSame(array_map($same, $journal['entries']), array_map($same, CourierContract::response('dispatch.cash_entries')['data']['entries']), 'the courier and the store read one journal');
+        $this->assertSame($journal['balance'], array_reduce($entries, fn (string $sum, array $entry) => bcadd($sum, $entry['amount'], 2), '0.00'));
+        $this->assertSame(array_column($entries, 'created_at'), collect($entries)->pluck('created_at')->sort()->values()->all(), 'in the order they were written');
+        foreach ($entries as $entry) {
+            $sign = CashEntryType::from($entry['type'])->sign();
+            $this->assertTrue($sign === null || bccomp($entry['amount'], '0', 2) === $sign, $entry['type']);
+            if ($entry['type'] === 'fee_kept' && isset($fees[$entry['order_code']])) {
+                $this->assertSame('-' . $fees[$entry['order_code']], $entry['amount'], $entry['order_code']);
+            }
+        }
+        $of = fn (string $type) => array_values(array_filter($entries, fn (array $entry) => $entry['type'] === $type));
+        $about = array_values(array_filter($entries, fn (array $entry) => $entry['order_code'] === $order));
+        $this->assertSame([['collected', $payment['cash_to_collect']], ['fee_kept', '-' . $payment['delivery_fee']]], array_map(fn (array $entry) => [$entry['type'], $entry['amount']], $about));
+        $this->assertSame(['-' . $goods], array_column($of('handover'), 'amount'), 'what was due before the pickup, and no more');
+        // The line names its order as the corrections want it
+        $this->assertSame(CourierContract::fixture('dispatch.cash_non_cash')['request']['body']['order_uuid'], $about[0]['order_uuid']);
+        $this->assertSame(CourierContract::response('courier.delivery.cash_due')['data']['order_uuid'], $about[0]['order_uuid']);
+        $this->assertSame('0.00', $about[1]['balance_after'], 'who paid in owes nothing after the delivery');
+
+        // B = 0, H = 0, L = 0: the same due on every screen that asks for it, and the most that can be received
+        $due = CourierContract::response('dispatch.cash')['data'][0];
+        $this->assertSame(['0.00', '0.00', '0.00', $order], [$due['balance'], $due['held'], $due['limit'], $due['due_orders'][0]['order_code']]);
+        $rejected = CourierContract::response('courier.sync.result.rejected.cash_limit')['data']['results'][0];
+        foreach ([
+            'due_at_pickup' => $payment['due_at_pickup'], 'due_orders' => $due['due_orders'][0]['due'], 'max_receivable' => $due['max_receivable'],
+            'pickup' => CourierContract::response('dispatch.pickup.409.cash_limit')['data']['due'], 'order route' => CourierContract::response('order.status.409.cash_limit')['data']['due'],
+            'sync' => $rejected['data']['due'], 'sync delivery' => $rejected['delivery']['payment']['due_at_pickup'],
+            'most' => CourierContract::response('dispatch.cash_receive.422.exceeds_due')['data']['max'], 'most at the till' => CourierContract::response('pos.courier_cash_receive.422.exceeds_due')['data']['max'],
+        ] as $where => $sum) {
+            $this->assertSame($goods, $sum, $where);
+        }
+        foreach (['dispatch.cash_receive', 'pos.courier_cash_receive'] as $name) {
+            $this->assertSame([$goods, "-{$goods}"], [CourierContract::fixture($name)['request']['body']['counted_amount'], CourierContract::response($name)['data']['balance']], $name);
+        }
+        $push = CourierContract::fixture('push.cash_received')['data'];
+        $this->assertSame([$goods, "-{$goods}"], [$push['amount'], $push['balance']]);
+        $shift = CourierContract::response('pos.shift_courier_cash')['data'];
+        $this->assertSame([$goods, $of('payout')[0]['amount'], $goods], [$shift['received'], $shift['paid_out'], $shift['prepaid_undelivered']]);
+
+        // Corrections of the account at zero: its cash was none after all, and food charged by hand
+        $this->assertSame('-' . $payment['cash_to_collect'], CourierContract::response('dispatch.cash_non_cash')['data']['balance']);
+        $charge = CourierContract::fixture('dispatch.cash_charge');
+        $this->assertSame($charge['request']['body']['amount'], $charge['response']['data']['balance']);
+        $this->assertSame($charge['request']['path'], CourierContract::fixture('dispatch.cash_charge.409.already_charged')['request']['path']);
+
+        // The day of the journal in the earnings: the two fees kept that day
+        $days = array_column(CourierContract::response('courier.earnings')['data']['days'], 'amount', 'date');
+        $this->assertSame(bcmul(array_reduce($of('fee_kept'), fn (string $sum, array $entry) => bcadd($sum, $entry['amount'], 2), '0'), '-1', 2), $days['2027-01-15']);
     }
 
     /**

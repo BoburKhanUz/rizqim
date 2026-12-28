@@ -213,7 +213,8 @@ class CourierShifts
     }
 
     /**
-     * K2, `end_shift_with_cash: block`. Asked without the account's lock: a delivery on the way was refused before this, and what is
+     * K2, `end_shift_with_cash: block`: the balance, with what the deliveries whose booking failed (`cash_booking = due`) are still to
+     * add to it (outstanding() counts them in). Asked without the account's lock: a delivery on the way was refused before this, and what is
      * paid in meanwhile only makes the balance smaller.
      *
      * @throws CourierRefusal

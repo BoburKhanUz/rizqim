@@ -59,6 +59,7 @@ Route::middleware(['courier.envelope', 'auth:sanctum', 'not-staff-session', 'sta
         Route::post('/{courier_id}/payout', [DispatchCashController::class, 'payout'])->where('courier_id', '[0-9]{1,18}')->middleware('idempotency.required:dispatch.cash_payout');
         Route::post('/{courier_id}/non-cash', [DispatchCashController::class, 'nonCash'])->where('courier_id', '[0-9]{1,18}')->middleware('idempotency.required:dispatch.cash_non_cash');
         Route::post('/{courier_id}/shortage', [DispatchCashController::class, 'shortage'])->where('courier_id', '[0-9]{1,18}')->middleware('idempotency.required:dispatch.cash_shortage');
+        Route::post('/{courier_id}/charge', [DispatchCashController::class, 'charge'])->where('courier_id', '[0-9]{1,18}')->middleware('idempotency.required:dispatch.cash_charge');
     });
 
     Route::middleware('permission:staff.manage')->group(function () {

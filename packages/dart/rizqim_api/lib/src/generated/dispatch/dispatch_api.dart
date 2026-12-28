@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:retrofit/retrofit.dart';
 
 import '../models/delivery_state.dart';
+import '../models/dispatch_cash_charge_request.dart';
 import '../models/dispatch_cash_limit_request.dart';
 import '../models/dispatch_cash_non_cash_request.dart';
 import '../models/dispatch_cash_payout_request.dart';
@@ -25,6 +26,7 @@ import '../models/get_v1_dispatch_couriers_live_response.dart';
 import '../models/get_v1_dispatch_deliveries_response.dart';
 import '../models/get_v1_dispatch_issues_response.dart';
 import '../models/get_v1_dispatch_settings_response.dart';
+import '../models/post_v1_dispatch_cash_courier_id_charge_response.dart';
 import '../models/post_v1_dispatch_cash_courier_id_non_cash_response.dart';
 import '../models/post_v1_dispatch_cash_courier_id_payout_response.dart';
 import '../models/post_v1_dispatch_cash_courier_id_receive_response.dart';
@@ -54,6 +56,22 @@ abstract class DispatchApi {
   /// pickup, with what is still missing for each. Permission: courier_cash.manage.
   @GET('/v1/dispatch/cash')
   Future<GetV1DispatchCashResponse> dispatchCashIndex();
+
+  /// Qarz yozish: charge a courier by hand.
+  ///
+  /// `amount` more is owed, for a reason somebody answers for: food that nobody's line says was lost, a mistake put right. With.
+  /// `order_uuid` it is that order's one correction: 409 `already_charged` when the order has a charge, or a `non-cash`,.
+  /// already. A wrong charge is taken back with `shortage`; a second one for the same order goes without `order_uuid`. 409.
+  /// `busy`. 404 `not_found`: no such courier of the store, or an order this courier never carried in it. Permission:.
+  /// courier_cash.manage.
+  ///
+  /// [idempotencyKey] - Required: a new UUID per action, the same one when retrying it (428 or 400 without).
+  @POST('/v1/dispatch/cash/{courier_id}/charge')
+  Future<PostV1DispatchCashCourierIdChargeResponse> dispatchCashCharge({
+    @Path('courier_id') required String courierId,
+    @Header('Idempotency-Key') required String idempotencyKey,
+    @Body() required DispatchCashChargeRequest body,
+  });
 
   /// Kuryer puli tarixi: the lines of an account.
   ///

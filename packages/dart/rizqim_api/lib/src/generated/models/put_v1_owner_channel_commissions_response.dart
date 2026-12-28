@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data113.dart';
+import 'data114.dart';
 
 part 'put_v1_owner_channel_commissions_response.g.dart';
 
@@ -22,7 +22,7 @@ class PutV1OwnerChannelCommissionsResponse {
 
   final bool success;
   final String message;
-  final Data113 data;
+  final Data114 data;
 
   Map<String, Object?> toJson() =>
       _$PutV1OwnerChannelCommissionsResponseToJson(this);

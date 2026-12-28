@@ -272,7 +272,7 @@
             },
             "confirmation": "code",
             "code_attempts_left": 5,
-            "earning": "7000.00",
+            "earning": "10000.00",
             "flags": {
               "disputed": false,
               "far_from_dropoff": false,

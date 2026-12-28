@@ -193,7 +193,8 @@ class StaffDeliveries
 
     /**
      * Move 12: the food of a failed or cancelled delivery is in the store, or (`lost`, K2) never will be: the courier owes its
-     * worth. Needs courier_cash.manage; refused while no courier's cash is kept.
+     * worth. Needs courier_cash.manage; refused while no courier's cash is kept, and when nobody holds the food on paper
+     * (it was let go of already): there is nobody to charge here, that is a charge by hand (POST /dispatch/cash/{courier_id}/charge).
      *
      * @throws CourierRefusal
      */
@@ -211,6 +212,9 @@ class StaffDeliveries
                 throw new CourierRefusal("Qaytariladigan ovqat yo'q.", 409, 'invalid_state');
             }
             if ($result === ReturnResult::LOST) {
+                if ($delivery->cash_held_by === null) {
+                    throw new CourierRefusal("Ovqat hozir hech kimning qo'lida emas.", 409, 'invalid_state');
+                }
                 $this->cash->lost($delivery, $staff, $note);
             }
             // The note may name the customer: into the delivery's journal, which an account erasure reaches, not the audit

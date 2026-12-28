@@ -5,7 +5,7 @@
   "data": {
     "type": "courier_tasks",
     "event": "cash_received",
-    "amount": "85000.00",
-    "balance": "0.00"
+    "amount": "75000.00",
+    "balance": "-75000.00"
   }
 }

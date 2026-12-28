@@ -51636,6 +51636,12 @@
                                                                     "null"
                                                                 ]
                                                             },
+                                                            "order_uuid": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
                                                             "note": {
                                                                 "type": [
                                                                     "string",
@@ -51652,6 +51658,7 @@
                                                             "amount",
                                                             "balance_after",
                                                             "order_code",
+                                                            "order_uuid",
                                                             "note",
                                                             "created_at"
                                                         ]
@@ -55926,6 +55933,127 @@
                 }
             }
         },
+        "/v1/dispatch/cash/{courier_id}/charge": {
+            "post": {
+                "operationId": "dispatchCash.charge",
+                "description": "`amount` more is owed, for a reason somebody answers for: food that nobody's line says was lost, a mistake put right. With\n`order_uuid` it is that order's one correction: 409 `already_charged` when the order has a charge, or a `non-cash`,\nalready. A wrong charge is taken back with `shortage`; a second one for the same order goes without `order_uuid`. 409\n`busy`. 404 `not_found`: no such courier of the store, or an order this courier never carried in it. Permission:\ncourier_cash.manage.",
+                "summary": "Qarz yozish: charge a courier by hand",
+                "tags": [
+                    "Dispatch"
+                ],
+                "parameters": [
+                    {
+                        "name": "courier_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "required": true,
+                        "description": "Required: a new UUID per action, the same one when retrying it (428 or 400 without).",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/DispatchCashChargeRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "501": {
+                        "description": "not_implemented (until K2-S3)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "balance": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "balance"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "courier_app_off (data.reason), or the permission is missing (no reason)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "not_found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "already_charged, busy",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/v1/dispatch/cash/{courier_id}/entries": {
             "get": {
                 "operationId": "dispatchCash.entries",
@@ -56012,6 +56140,12 @@
                                                                     "null"
                                                                 ]
                                                             },
+                                                            "order_uuid": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
                                                             "note": {
                                                                 "type": [
                                                                     "string",
@@ -56028,6 +56162,7 @@
                                                             "amount",
                                                             "balance_after",
                                                             "order_code",
+                                                            "order_uuid",
                                                             "note",
                                                             "created_at"
                                                         ]
@@ -213750,7 +213885,7 @@
             },
             "CashEntryType": {
                 "type": "string",
-                "description": "Phase 7, K2 (docs/PHASE7_PLAN.md 5.3, docs/PHASE7_K2_PLAN.md 2.1): what an entry of a courier's account is (`courier_cash_entries.type`). The sign is the account's: above zero the courier owes the store more.\n| |\n|---|\n| `collected` <br/> + the cash of a delivered order |\n| `handover` <br/> − cash the store received from the courier (a courier_cash_handovers row) |\n| `payout` <br/> + cash the store gave the courier back (a courier_cash_handovers row) |\n| `fee_kept` <br/> − the delivery fee, where the fee is the courier's pay |\n| `goods_lost` <br/> + food that did not come back |\n| `shortage` <br/> − a debt the store gives up (audited) |\n| `non_cash` <br/> − an order booked as cash whose customer paid by transfer |\n| `adjustment` <br/> ± a correction by hand |",
+                "description": "Phase 7, K2 (docs/PHASE7_PLAN.md 5.3, docs/PHASE7_K2_PLAN.md 2.1): what an entry of a courier's account is (`courier_cash_entries.type`). The sign is the account's: above zero the courier owes the store more.\n| |\n|---|\n| `collected` <br/> + the cash of a delivered order |\n| `handover` <br/> − cash the store received from the courier (a courier_cash_handovers row) |\n| `payout` <br/> + cash the store gave the courier back (a courier_cash_handovers row) |\n| `fee_kept` <br/> − the delivery fee, where the fee is the courier's pay |\n| `goods_lost` <br/> + food that did not come back |\n| `shortage` <br/> − a debt the store gives up (audited) |\n| `non_cash` <br/> − an order booked as cash whose customer paid by transfer |\n| `adjustment` <br/> ± a correction by hand; above zero a charge (POST /dispatch/cash/{courier_id}/charge). One per delivery, `non_cash` counted in |",
                 "enum": [
                     "collected",
                     "handover",
@@ -214365,7 +214500,7 @@
             },
             "CourierIssueReason": {
                 "type": "string",
-                "description": "Phase 7 (5.2, 5.3): why a row of courier_sync_issues was opened (`reason`; its `type` is the op that raised it, a CourierOpType). Each reason allows its own decisions (POST /dispatch/issues/{uuid}/resolve; any other is 422 `decision_not_allowed`). The last three are K2's (the courier's cash): the book opens them itself, with no op behind them (`type` is then the step they are about: picked_up for `over_limit`, delivered for `cash_unsettled`).\n| |\n|---|\n| `too_old` <br/> A queued op older than 72 hours: the order is still open |\n| `not_assigned` <br/> An op of the courier the delivery was taken from (reassigned while offline): the order is still open |\n| `order_canceled` <br/> An op that arrived after the order was cancelled (it never leaves `canceled`); K2: the cash may be in hand |\n| `unpaid_online` <br/> An online order that was never paid was delivered: nothing is booked |\n| `code_mismatch` <br/> A wrong code, or none, sent offline in code mode: delivered and disputed (Z5) |\n| `over_limit` <br/> K2: food left the store (offline, or in a step nobody told us of) with the courier above their cash limit |\n| `cash_unsettled` <br/> K2: the order ended while the courier app was off, with the courier's cash not booked: a person says what became of it |\n| `lost_then_delivered` <br/> K2: the food was written off as lost, and the courier's `delivered` came after it |",
+                "description": "Phase 7 (5.2, 5.3): why a row of courier_sync_issues was opened (`reason`; its `type` is the op that raised it, a CourierOpType). Each reason allows its own decisions (POST /dispatch/issues/{uuid}/resolve; any other is 422 `decision_not_allowed`). The last three are K2's (the courier's cash): the book opens them itself, with no op behind them (`type` is then the step they are about: picked_up for `over_limit`, delivered for `cash_unsettled`).\n| |\n|---|\n| `too_old` <br/> A queued op older than 72 hours: the order is still open |\n| `not_assigned` <br/> An op of the courier the delivery was taken from (reassigned while offline): the order is still open |\n| `order_canceled` <br/> An op that arrived after the order was cancelled (it never leaves `canceled`); K2: the cash may be in hand |\n| `unpaid_online` <br/> An online order that was never paid was delivered: nothing is booked |\n| `code_mismatch` <br/> A wrong code, or none, sent offline in code mode: delivered and disputed (Z5) |\n| `over_limit` <br/> K2: food left the store (offline, or in a step nobody told us of) with the courier above their cash limit |\n| `cash_unsettled` <br/> K2: the order ended, or was taken from the courier who had the food, while the courier app was off: a person says what became of it. `cash_kept` only where the order ended so (StaffIssues::decisions) |\n| `lost_then_delivered` <br/> K2: the food was written off as lost, and the courier's `delivered` came after it |",
                 "enum": [
                     "too_old",
                     "not_assigned",
@@ -215742,6 +215877,34 @@
                     "tapchan"
                 ],
                 "title": "DiningTableKind"
+            },
+            "DispatchCashChargeRequest": {
+                "type": "object",
+                "description": "POST /dispatch/cash/{courier_id}/charge (K2): a sum the courier owes that no line of their account says.",
+                "properties": {
+                    "amount": {
+                        "type": "string",
+                        "description": "What the courier owes more, a decimal string."
+                    },
+                    "reason": {
+                        "type": "string",
+                        "description": "Kept as the note of the line and in the audit log.",
+                        "maxLength": 255
+                    },
+                    "order_uuid": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "uuid",
+                        "description": "The order it is about, one the courier carried: charged once. Left out: no order."
+                    }
+                },
+                "required": [
+                    "amount",
+                    "reason"
+                ],
+                "title": "DispatchCashChargeRequest"
             },
             "DispatchCashLimitRequest": {
                 "type": "object",

@@ -57,7 +57,7 @@
         "cash_to_collect": "85000.00",
         "total": "85000.00",
         "delivery_fee": "10000.00",
-        "due_at_pickup": "85000.00"
+        "due_at_pickup": "75000.00"
       },
       "confirmation": "code",
       "code_attempts_left": 5,
@@ -82,5 +82,5 @@
       }
     }
   },
-  "note": "K2: with this limit and balance the courier pays 85000 in before the pickup. 0.00 when nothing is due, and once the food is theirs."
+  "note": "K2: limit 0, balance 0, pay_mode delivery_fee: the courier pays the cash without their fee in before the pickup (85000 - 10000). 0.00 when nothing is due, and once the food is theirs."
 }

@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data509.dart';
+import 'data510.dart';
 
 part 'get_v1_stores_store_zones_response.g.dart';
 
@@ -21,7 +21,7 @@ class GetV1StoresStoreZonesResponse {
 
   final bool success;
   final String message;
-  final List<Data509> data;
+  final List<Data510> data;
 
   Map<String, Object?> toJson() => _$GetV1StoresStoreZonesResponseToJson(this);
 }

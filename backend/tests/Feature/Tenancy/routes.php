@@ -1123,6 +1123,7 @@ $courierCash = [
     'POST api/v1/dispatch/cash/{courier_id}/payout' => ['params' => $cashOf, 'body' => $paidOut, 'ok' => $o(501, 501, 403)],
     'POST api/v1/dispatch/cash/{courier_id}/non-cash' => ['params' => $cashOf, 'body' => fn (array $s) => ['order_uuid' => $s['courier_order']->uuid, 'note' => "Kartaga o'tkazgan"], 'ok' => $o(501, 501, 403)],
     'POST api/v1/dispatch/cash/{courier_id}/shortage' => ['params' => $cashOf, 'body' => fn (array $s) => ['amount' => '1000', 'reason' => 'Kamomad'], 'ok' => $o(501, 501, 403)],
+    'POST api/v1/dispatch/cash/{courier_id}/charge' => ['params' => $cashOf, 'body' => fn (array $s) => ['amount' => '1000', 'reason' => "Taom yo'qoldi", 'order_uuid' => $s['courier_order']->uuid], 'ok' => $o(501, 501, 403)],
     'GET api/v1/pos/courier-cash' => ['ok' => $o(501)],
     'POST api/v1/pos/courier-cash/{courier_id}/receive' => ['params' => $cashOf, 'body' => fn (array $s) => $counted($s) + ['shift_uuid' => $s['shift']->uuid], 'ok' => $o(501)],
     'POST api/v1/pos/courier-cash/{courier_id}/payout' => ['params' => $cashOf, 'body' => fn (array $s) => $paidOut($s) + ['shift_uuid' => $s['shift']->uuid], 'ok' => $o(501)],

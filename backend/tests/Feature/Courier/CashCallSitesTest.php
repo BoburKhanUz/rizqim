@@ -6,6 +6,7 @@ use App\Domain\Courier\Cash\NullCashBook;
 use App\Domain\Courier\Cash\RetryCourierCashBookings;
 use App\Domain\Courier\Contracts\CourierCashBook;
 use App\Domain\Courier\Contracts\CourierEarningsBook;
+use App\Domain\Courier\Deliveries\DeliveryAdoption;
 use App\Domain\Courier\Deliveries\DeliveryOp;
 use App\Domain\Courier\Earnings\NullEarningsBook;
 use App\Domain\Courier\Enums\CashBooking;
@@ -23,6 +24,7 @@ use App\Enums\UserRole;
 use App\Models\Branch;
 use App\Models\Order;
 use App\Models\User;
+use App\Services\Order\OrderStatusService;
 use App\Services\Order\OrderTransitionException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -267,10 +269,59 @@ class CashCallSitesTest extends TestCase
         $this->assertSame(["moved:{$id}:-", "closedUnseen:{$id}:50000.00"], $this->told($book));
     }
 
+    /** The app off, the food out, and the order no longer theirs: the goods leave the account with a word, whatever comes next. */
+    public function test_food_let_go_of_while_the_app_was_off_is_told_about(): void
+    {
+        [$first, $second] = [$this->courier->id, $this->second->id];
+        $moves = [
+            // Nobody's again: the row is released
+            'released' => [['status' => 'ready', 'courier_id' => null], ["moved:{$first}:-", "closedUnseen:{$first}:50000.00"], DeliveryState::RELEASED],
+            // Another courier's, who has yet to leave with it
+            'taken' => [['status' => 'courier_assigned', 'courier_id' => $second], ["moved:{$first}:-", "closedUnseen:{$first}:50000.00"], DeliveryState::ACCEPTED],
+            // Another courier's, on the way: the goods go over to them
+            'away' => [['status' => 'on_the_way', 'courier_id' => $second], ["moved:{$first}:{$second}"], DeliveryState::PICKED_UP],
+        ];
+        foreach ($moves as $name => [$order, $calls, $state]) {
+            $delivery = $this->bring($this->phone, $this->assigned(null, $this->cash()), 'picked_up');
+            $book = $this->book();
+            // As the general routes of a store without the app leave it: the order moved, its delivery did not
+            Order::query()->whereKey($delivery->order_id)->update($order);
+            app(OrderStatusService::class)->locked($delivery->order->refresh(), fn (Order $locked) => app(DeliveryAdoption::class)->adopt($locked));
+            $this->assertSame($calls, $this->told($book), $name);
+            $this->assertSame([$state, null], [$delivery->refresh()->state, $delivery->cash_booking], $name);
+            $this->assertSame($name === 'away' ? $second : null, $delivery->cash_held_by, $name);
+            // Said once: in line with its order there is nothing more to tell
+            app(OrderStatusService::class)->locked($delivery->order->refresh(), fn (Order $locked) => app(DeliveryAdoption::class)->adopt($locked));
+            $this->assertSame([], $this->told($book), $name);
+        }
+
+        // An order let go of before the pickup held nothing
+        $waiting = $this->bring($this->phone, $this->assigned(null, $this->cash()), 'accepted');
+        $book = $this->book();
+        Order::query()->whereKey($waiting->order_id)->update(['status' => 'ready', 'courier_id' => null]);
+        app(OrderStatusService::class)->locked($waiting->order->refresh(), fn (Order $locked) => app(DeliveryAdoption::class)->adopt($locked));
+        $this->assertSame([], $this->told($book));
+    }
+
+    /** Food nobody holds on paper cannot be lost by anybody: the book is not asked for a holder it has not got. */
+    public function test_lost_needs_somebody_who_holds_the_food(): void
+    {
+        $delivery = $this->bring($this->phone, $this->assigned(null, $this->cash()), 'failed');
+        Delivery::whereKey($delivery->id)->update(['cash_held_by' => null, 'cash_held_amount' => null]);
+        $book = $this->book();
+        $path = "deliveries/{$delivery->uuid}/returned";
+        $refusal = $this->dispatch($this->manager, 'POST', $path, ['result' => 'lost', 'note' => 'Tushirib yubordi'])->assertStatus(409);
+        $this->assertSame(['reason' => 'invalid_state'], $refusal->json('data'));
+        $this->assertSame([[], DeliveryState::FAILED, null], [$this->told($book), $delivery->refresh()->state, $delivery->returned_at]);
+        // Brought back it may still be
+        $this->dispatch($this->manager, 'POST', $path, ['result' => 'received'])->assertOk();
+    }
+
     public function test_a_decision_about_cash_is_booked_by_whoever_answers_for_it(): void
     {
         $issue = function (): CourierSyncIssue {
             $delivery = $this->assigned(null, $this->cash());
+            $delivery->update(['cash_booking' => CashBooking::REVIEW]);
 
             return CourierSyncIssue::create([
                 'store_id' => $this->store->id, 'branch_id' => $this->branch->id, 'courier_id' => $this->courier->id, 'delivery_id' => $delivery->id,
@@ -286,6 +337,14 @@ class CashCallSitesTest extends TestCase
         $this->dispatch($this->manager, 'POST', "issues/{$two->uuid}/resolve", ['decision' => 'cash_kept'])->assertStatus(403);
         $this->assertNull($two->refresh()->resolved_at);
         $this->assertSame([], $this->told($book));
+
+        // The order went on without them: whoever delivers it has its cash, and the issue is only settled
+        $two->delivery->update(['cash_booking' => null]);
+        $refused = $this->dispatch($this->owner, 'POST', "issues/{$two->uuid}/resolve", ['decision' => 'cash_kept'])->assertStatus(422);
+        $this->assertSame(['reason' => 'decision_not_allowed', 'decisions' => ['cash_settled']], $refused->json('data'));
+        $this->assertSame([], $this->told($book));
+        $this->dispatch($this->owner, 'POST', "issues/{$two->uuid}/resolve", ['decision' => 'cash_settled'])->assertOk();
+        $this->assertSame(['settledIssue:cash_settled:open'], $this->told($book));
 
         // Nothing is kept (wave K1): a word in the journal, as before
         $this->app->bind(CourierCashBook::class, NullCashBook::class);
@@ -330,9 +389,30 @@ class CashCallSitesTest extends TestCase
         $this->assertSame(array_keys($fixture['response']['data']), array_keys($answer->json('data')));
         CourierContract::assertMatches('order.status.409.cash_limit', $answer->json());
         $this->assertTrue($answer->json('data.assign_first'));
+        $this->assertNull($answer->json('data.delivery_uuid'), 'made in this move, and gone with it');
         $this->assertContains($answer->json('data.courier_id'), [$this->courier->id, $this->second->id]);
         // Nothing is left of it: the order is ready and nobody's
         $this->assertSame(['ready', null], [$order->refresh()->status->value, $order->courier_id]);
+        $this->assertNull($this->deliveryOf($order));
+    }
+
+    public function test_the_refusal_names_only_a_delivery_that_is_still_there(): void
+    {
+        $book = $this->book();
+        $book->refuse = CourierCashBook::CASH_LIMIT;
+        $out = fn (Order $order) => $this->actingAs($this->manager, 'sanctum')->postJson("/api/v1/orders/{$order->uuid}/status", ['status' => 'on_the_way'])->assertStatus(409)->json('data');
+
+        // Let go of before: the row waits for its next courier, who is chosen here
+        $released = $this->assigned(null, $this->cash());
+        $this->dispatch($this->manager, 'POST', "deliveries/{$released->uuid}/release")->assertOk();
+        $data = $out($released->order);
+        $this->assertSame([true, $released->uuid], [$data['assign_first'], $data['delivery_uuid']]);
+        $this->assertSame(DeliveryState::RELEASED, $released->refresh()->state);
+
+        // Assigned before the store had the app: its delivery is made on the way to the refusal
+        $order = $this->deliveryOrder(OrderStatus::COURIER_ASSIGNED, $this->cash() + ['courier_id' => $this->courier->id]);
+        $data = $out($order);
+        $this->assertSame([false, null, $this->courier->id], [$data['assign_first'], $data['delivery_uuid'], $data['courier_id']]);
         $this->assertNull($this->deliveryOf($order));
     }
 
@@ -503,13 +583,13 @@ class CashCallSitesTest extends TestCase
         $this->dispatch($this->manager, 'POST', "deliveries/{$next->uuid}/pickup", ['override_limit' => true])->assertOk();
     }
 
-    public function test_the_event_goes_to_every_till_of_the_store(): void
+    public function test_the_event_goes_to_the_store_and_to_every_till_of_it(): void
     {
         Branch::create(['store_id' => $this->makeStore('Boshqa')->id, 'name' => 'Begona', 'address' => 'Yunusobod', 'latitude' => 41.3, 'longitude' => 69.2]);
         $branches = Branch::query()->where('store_id', $this->store->id)->orderBy('id')->pluck('id')->all();
         $this->assertGreaterThan(1, count($branches));
         $event = CourierCashChanged::of($this->store->id, $this->courier->id);
         $this->assertSame($branches, $event->branchIds);
-        $this->assertSame(["private-courier.{$this->courier->id}", ...array_map(fn (int $id) => "private-pos-branch.{$id}", $branches)], array_map(fn ($channel) => $channel->name, $event->broadcastOn()));
+        $this->assertSame(["private-courier.{$this->courier->id}", "private-store.{$this->store->id}", ...array_map(fn (int $id) => "private-pos-branch.{$id}", $branches)], array_map(fn ($channel) => $channel->name, $event->broadcastOn()));
     }
 }

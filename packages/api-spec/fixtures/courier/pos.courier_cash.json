@@ -22,13 +22,13 @@
         "held": "0.00",
         "limit": "0.00",
         "limit_own": false,
-        "max_receivable": "85000.00",
+        "max_receivable": "75000.00",
         "max_payout": "0.00",
         "due_orders": [
           {
             "order_code": "K7M2QX",
             "delivery_uuid": "0198c0de-1111-7000-8000-000000000001",
-            "due": "85000.00"
+            "due": "75000.00"
           }
         ]
       },

@@ -7,15 +7,19 @@ part of 'data198.dart';
 // **************************************************************************
 
 Data198 _$Data198FromJson(Map<String, dynamic> json) => Data198(
-  links: Links7.fromJson(json['links'] as Map<String, dynamic>),
-  counts: Counts5.fromJson(json['counts'] as Map<String, dynamic>),
-  totals: Totals2.fromJson(json['totals'] as Map<String, dynamic>),
+  campaign: Campaign.fromJson(json['campaign'] as Map<String, dynamic>),
+  period: Period3.fromJson(json['period'] as Map<String, dynamic>),
   collecting: json['collecting'] as bool,
+  totals: Totals.fromJson(json['totals'] as Map<String, dynamic>),
+  series: (json['series'] as List<dynamic>)
+      .map((e) => Series.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data198ToJson(Data198 instance) => <String, dynamic>{
-  'links': instance.links,
-  'counts': instance.counts,
-  'totals': instance.totals,
+  'campaign': instance.campaign,
+  'period': instance.period,
   'collecting': instance.collecting,
+  'totals': instance.totals,
+  'series': instance.series,
 };

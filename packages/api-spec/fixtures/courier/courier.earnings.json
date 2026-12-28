@@ -15,7 +15,7 @@
     "success": true,
     "message": "OK",
     "data": {
-      "total": "45000.00",
+      "total": "40000.00",
       "deliveries": 3,
       "cash_collected": "170000.00",
       "days": [
@@ -27,7 +27,7 @@
         {
           "date": "2027-01-15",
           "deliveries": 2,
-          "amount": "30000.00"
+          "amount": "25000.00"
         }
       ]
     }

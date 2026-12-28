@@ -374,7 +374,7 @@ terminal faqat `private-pos-branch.{branchId}` kanaliga qo'shila oladi (boshqa k
 | `private-store.{storeId}` | ega, filialsiz menejer | `order.created`, `order.status_changed`, `order.assigned`, `menu.availability_changed`, `alert.opened`, `alert.closed` (8-bosqich) |
 | `private-branch.{branchId}` | shu filial menejeri, ega | xuddi shu |
 | `private-pos-branch.{branchId}` (P2-11) | filialda ishlaydigan hamma: shu filialda `orders.view` huquqi bor xodim (ega va filialsiz xodim — do'konning istalgan filiali; filialga biriktirilgan menejer, kassir, ofitsiant, oshpaz — o'z filiali; terminaldagi PIN sessiyasi — faqat terminal filiali) va shu filialning ulangan POS/KDS terminali (terminal tokeni bilan; filialsiz ulangan terminal — do'konning har bir filiali) | `order.created`, `order.status_changed`, `order.assigned`, `kitchen.item_status_changed`, `menu.availability_changed`; POS hodisalari (P3-12, P3-17, P3-18), P3-26 `order.bill_requested`, P6 `bill.print_requested`, P6-21 `order.course_ready` va P6-13 `queue.preparing`, `queue.ready`, `queue.handed`, `queue.canceled`, P6-41 `qr.paid`, `qr.cancelled`, `qr.expired` |
-| `private-courier.{userId}` | kuryerning o'zi (o'rnini bosgan ega/menejer ham) | `order.status_changed`, `order.assigned`; kuryer ilovasi hodisalari, K2 dan `courier.cash_changed` (`{courier_id}`; `private-pos-branch.{id}` ga ham, do'konning har filialiga) |
+| `private-courier.{userId}` | kuryerning o'zi (o'rnini bosgan ega/menejer ham) | `order.status_changed`, `order.assigned`; kuryer ilovasi hodisalari, K2 dan `courier.cash_changed` (`{courier_id}`; `private-store.{id}` ga va do'konning har filiali `private-pos-branch.{id}` siga ham) |
 | `private-user.{userId}` | mijozning o'zi | `order.status_changed` |
 | `menu.{storeId}` | ochiq, obunasiz | `menu.availability_changed` |
 | `private-platform.ops` (P4-11) | RIZQIM jamoasi: `admin.today.view` ruxsati bor a'zo, faqat **admin tokeni** bilan | `ops.ping` (sinov); 2-bosqichda yangi buyurtmalar, muammolar, ogohlantirishlar |
@@ -7441,12 +7441,15 @@ Balans: musbat — kuryer do'konga qarz, manfiy — do'kon kuryerga qarz.
 | `GET /courier/cash?cursor` | kuryer | balans, qo'lidagi mahsulot, limit, tarix (50 tadan) |
 | `GET /courier/earnings?from&to` | kuryer | daromad, kunlar bo'yicha (90 kungacha) |
 | `GET /dispatch/cash`, `/dispatch/cash/{courier_id}/entries` | `courier_cash.manage` | kuryerlar hisobi, bittasining tarixi |
-| `POST /dispatch/cash/{courier_id}/receive`, `/payout`, `/non-cash`, `/shortage` | `courier_cash.manage` | kassasiz qabul, qaytarish, "mijoz o'tkazma qilgan", kamomadni yopish |
+| `POST /dispatch/cash/{courier_id}/receive`, `/payout`, `/non-cash`, `/shortage`, `/charge` | `courier_cash.manage` | kassasiz qabul, qaytarish, "mijoz o'tkazma qilgan", kamomadni yopish, qo'lda qarz yozish (`{amount, reason, order_uuid?}`) |
 | `PUT /dispatch/cash/{courier_id}/limit` | `staff.manage` | kuryerning o'z limiti (`null` — do'konniki) |
-| `GET /pos/courier-cash`, `POST /pos/courier-cash/{courier_id}/receive`, `/payout` | `pos.cash_in_out` yoki menejer tasdig'i (`approval_token`) | kassada: ochiq smenaga `courier` toifali kirim yoki chiqim |
+| `GET /pos/courier-cash` | `pos.cash_in_out`, `pos.open_shift` yoki `pos.close_shift` | kassadagi ro'yxat |
+| `POST /pos/courier-cash/{courier_id}/receive`, `/payout` | `pos.cash_in_out` yoki menejer tasdig'i (`approval_token`) | kassada: ochiq smenaga `courier` toifali kirim yoki chiqim |
 | `GET /pos/shifts/{uuid}/courier-cash` | `pos.close_shift` yoki `reports.view` | smena hisoboti yonidagi blok; X/Z uni kutmaydi |
 
 - Summa o'nlik satr. Ko'p bo'lsa 422 `exceeds_due`, `exceeds_credit`, `exceeds_balance` (`data.max`); hisob band bo'lsa 409 `busy` (o'sha kalit bilan qayta).
-- Limitdan oshgan olib ketish: 409 `cash_limit` (`due`, `delivery_uuid`, `courier_id`, `assign_first?`), umumiy holat yo'lida ham. Oshirib berish faqat
+- `charge` buyurtma bilan bir marta: 409 `already_charged` (qarz yoki `non-cash` bor). Xato qarz `shortage` bilan yopiladi.
+- Limitdan oshgan olib ketish: 409 `cash_limit` (`due`, `delivery_uuid`, `courier_id`, `assign_first`), umumiy holat yo'lida ham. Yetkazish shu so'rovning
+  o'zida yaratilgan bo'lsa u qaytarilgan va `delivery_uuid` `null`: buyurtma va `courier_id` bo'yicha davom eting. Oshirib berish faqat
   `POST /dispatch/deliveries/{uuid}/pickup {override_limit: true}` da, `courier_cash.manage` bilan.
 - `courier_cash.manage` standart rollarda ega va menejerda; kuryerga berib bo'lmaydi.

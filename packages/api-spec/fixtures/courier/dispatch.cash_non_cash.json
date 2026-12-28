@@ -17,7 +17,8 @@
     "success": true,
     "message": "OK",
     "data": {
-      "balance": "0.00"
+      "balance": "-85000.00"
     }
-  }
+  },
+  "note": "The courier's account was at zero (paid in, delivered, the fee kept): without the cash of this order the store owes them all of it."
 }

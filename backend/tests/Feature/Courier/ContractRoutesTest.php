@@ -78,6 +78,7 @@ class ContractRoutesTest extends TestCase
         'POST dispatch/cash/{courier_id}/payout' => [['permission:courier_cash.manage', 'idempotency.required:dispatch.cash_payout'], ['amount' => '15000.00'], ['amount' => '-1'], 'dispatch.cash_payout'],
         'POST dispatch/cash/{courier_id}/non-cash' => [['permission:courier_cash.manage', 'idempotency.required:dispatch.cash_non_cash'], ['order_uuid' => self::UUID, 'note' => "Kartaga o'tkazgan"], ['order_uuid' => self::UUID], 'dispatch.cash_non_cash'],
         'POST dispatch/cash/{courier_id}/shortage' => [['permission:courier_cash.manage', 'idempotency.required:dispatch.cash_shortage'], ['amount' => '10000.00', 'reason' => 'Kamomad'], ['amount' => '10000.00'], 'dispatch.cash_shortage'],
+        'POST dispatch/cash/{courier_id}/charge' => [['permission:courier_cash.manage', 'idempotency.required:dispatch.cash_charge'], ['amount' => '40000.00', 'reason' => "Taom yo'qoldi", 'order_uuid' => self::UUID], ['amount' => '40000.00'], 'dispatch.cash_charge'],
     ];
 
     /**
@@ -88,6 +89,7 @@ class ContractRoutesTest extends TestCase
         'GET courier/cash', 'GET courier/earnings',
         'GET dispatch/cash', 'GET dispatch/cash/{courier_id}/entries', 'PUT dispatch/cash/{courier_id}/limit', 'POST dispatch/cash/{courier_id}/receive',
         'POST dispatch/cash/{courier_id}/payout', 'POST dispatch/cash/{courier_id}/non-cash', 'POST dispatch/cash/{courier_id}/shortage',
+        'POST dispatch/cash/{courier_id}/charge',
     ];
 
     protected function setUp(): void
@@ -441,6 +443,7 @@ class ContractRoutesTest extends TestCase
             'POST dispatch/cash/{courier_id}/receive' => ['counted_amount', []],
             'POST dispatch/cash/{courier_id}/payout' => ['amount', []],
             'POST dispatch/cash/{courier_id}/shortage' => ['amount', ['reason' => 'Kamomad']],
+            'POST dispatch/cash/{courier_id}/charge' => ['amount', ['reason' => 'Kamomad']],
         ];
         foreach ($bodies as $key => [$field, $rest]) {
             foreach (['0', '-5', '0.005', '1e9', 'abc', '10000000000', null] as $bad) {
@@ -450,6 +453,14 @@ class ContractRoutesTest extends TestCase
                 $this->assertNotSame(422, $this->call_($key, $this->owner, [$field => $fine] + $rest, true)->status(), "{$key} " . json_encode($fine));
             }
         }
+        // A charge is for a reason; its order may be left out
+        $charge = fn (array $body) => $this->call_('POST dispatch/cash/{courier_id}/charge', $this->owner, $body + ['amount' => '40000.00', 'reason' => 'Kamomad'], true);
+        foreach (['reason' => [null, '', str_repeat('a', 256)], 'order_uuid' => ['K7M2QX', 5]] as $field => $wrong) {
+            foreach ($wrong as $bad) {
+                $this->assertArrayHasKey($field, $charge([$field => $bad])->assertStatus(422)->json('errors'), (string) json_encode($bad));
+            }
+        }
+        $this->assertNotSame(422, $charge(['order_uuid' => null])->status());
         $limit = 'PUT dispatch/cash/{courier_id}/limit';
         foreach ([[], ['cash_limit' => '-1'], ['cash_limit' => '0.005']] as $bad) {
             $this->assertArrayHasKey('cash_limit', $this->call_($limit, $this->owner, $bad, true)->assertStatus(422)->json('errors'), (string) json_encode($bad));

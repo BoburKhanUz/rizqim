@@ -4,8 +4,8 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'order_types2.dart';
-import 'rows5.dart';
+import 'order_types.dart';
+import 'rows4.dart';
 
 part 'data239.g.dart';
 
@@ -27,8 +27,8 @@ class Data239 {
   final bool enabled;
   final bool locked;
   @JsonKey(name: 'order_types')
-  final List<OrderTypes2> orderTypes;
-  final List<Rows5> rows;
+  final List<OrderTypes> orderTypes;
+  final List<Rows4> rows;
 
   Map<String, Object?> toJson() => _$Data239ToJson(this);
 }

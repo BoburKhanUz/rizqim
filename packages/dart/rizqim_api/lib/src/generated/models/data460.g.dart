@@ -6,18 +6,9 @@ part of 'data460.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data460 _$Data460FromJson(Map<String, dynamic> json) => Data460(
-  businessDate: json['business_date'] as String,
-  preparing: (json['preparing'] as List<dynamic>)
-      .map((e) => Preparing2.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  ready: (json['ready'] as List<dynamic>)
-      .map((e) => Ready2.fromJson(e as Map<String, dynamic>))
-      .toList(),
-);
+Data460 _$Data460FromJson(Map<String, dynamic> json) =>
+    Data460(qr: Qr6.fromJson(json['qr'] as Map<String, dynamic>));
 
 Map<String, dynamic> _$Data460ToJson(Data460 instance) => <String, dynamic>{
-  'business_date': instance.businessDate,
-  'preparing': instance.preparing,
-  'ready': instance.ready,
+  'qr': instance.qr,
 };

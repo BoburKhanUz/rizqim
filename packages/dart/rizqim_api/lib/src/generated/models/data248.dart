@@ -4,20 +4,19 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'settings4.dart';
-import 'options6.dart';
+import 'tips.dart';
 
 part 'data248.g.dart';
 
 @JsonSerializable()
 class Data248 {
-  const Data248({required this.settings, required this.options});
+  const Data248({required this.tips, required this.truncated});
 
   factory Data248.fromJson(Map<String, Object?> json) =>
       _$Data248FromJson(json);
 
-  final Settings4 settings;
-  final Options6 options;
+  final List<Tips> tips;
+  final bool truncated;
 
   Map<String, Object?> toJson() => _$Data248ToJson(this);
 }

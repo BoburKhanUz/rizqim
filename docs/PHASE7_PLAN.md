@@ -506,7 +506,7 @@ Delivery {uuid, order_uuid, order_code, state, version, sequence, offer_expires_
   times {assigned_at, accepted_at?, picked_up_at?, arrived_at?, completed_at?, returned_at?, ended_at?}}
 Shift {uuid, state "open"|"ended", started_at, ended_at?, end_reason?, needs_reassign, this_device}
 Ingest {token, expires_at, url}
-CashEntry {uuid, type, amount, balance_after, order_code?, note?, created_at}
+CashEntry {uuid, type, amount, balance_after, order_code?, order_uuid?, note?, created_at}
 ```
 
 - **Taklif** filial, manzil va pulni ko'rsatadi, mijozning ismi va telefonini emas. Masofa maydoni yo'q: ilova uni
@@ -604,6 +604,7 @@ topshirishga aylanib qolmaydi. Smena yopish, muammo qarori va sozlamalarda `vers
 | `POST /dispatch/cash/{courier_id}/receive` | o'sha | `{counted_amount, note?}` → `{handover_uuid, balance}` | 422 `exceeds_due` (`data.max`), `nothing_to_hand_over` (`B + H + A ≤ 0`) |
 | `POST /dispatch/cash/{courier_id}/non-cash` | o'sha | `{order_uuid, note}` → `{balance}` | 422 `not_collected`; 409 `already_reversed` |
 | `POST /dispatch/cash/{courier_id}/shortage` | o'sha | `{amount, reason}` → `{balance}` (audit) | 422 `exceeds_balance` (summa > `max(B, 0)`) |
+| `POST /dispatch/cash/{courier_id}/charge` | o'sha | `{amount, reason, order_uuid?}` → `{balance}` (audit) | 404 `not_found`; 409 `already_charged` |
 | `GET/PUT /dispatch/settings` | `staff.manage` | `courier_settings` (audit) | 422 |
 | `GET /pos/courier-cash` | `pos.cash_in_out` | → `[{courier, balance, held, limit, max_receivable, max_payout, due_orders [{order_code, due}]}]`: balansi yoki to'lanadigan buyurtmasi bor kuryerlar | — |
 | `POST /pos/courier-cash/{courier_id}/payout` | o'sha | `{amount, shift_uuid, note?, approval_token?}` → `{handover_uuid, cash_movement_uuid, balance}` | 422 `exceeds_credit`, `shift_closed`; 409 `busy`, `not_enough_cash` (`data.expected_cash`) |
@@ -633,7 +634,7 @@ Kod: `HMAC(COURIER_CODE_KEY, order uuid) mod 10^4`, saqlanmaydi, kuryer ilovasig
 | `private-courier.{userId}` | `delivery.offered` | `{delivery_uuid, order_uuid, expires_at}` |
 | `private-courier.{userId}`, filial kanallari | `delivery.updated`, `delivery.released` | `{delivery_uuid, state, version}` |
 | o'sha | `courier.shift_changed` | `{courier_id, state}` |
-| `private-courier.{userId}`, `pos-branch.{id}` | `courier.cash_changed` (qabul, qaytarish, limit, `received`, `lost`) | `{courier_id}` |
+| `private-courier.{userId}`, `store.{id}`, `pos-branch.{id}` | `courier.cash_changed` (qabul, qaytarish, limit, `received`, `lost`) | `{courier_id}` |
 
 Ilova har hodisada ro'yxatni qayta o'qiydi. `courier.*` kanalida yurak urishi yo'q: ilova jimlikni xato demaydi,
 so'rovga tayanadi (jonli 60 s, jonli emas 15 s, har ~110 s shartsiz).

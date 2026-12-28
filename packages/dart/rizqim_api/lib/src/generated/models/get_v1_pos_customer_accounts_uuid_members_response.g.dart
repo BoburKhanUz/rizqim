@@ -12,7 +12,7 @@ _$GetV1PosCustomerAccountsUuidMembersResponseFromJson(
 ) => GetV1PosCustomerAccountsUuidMembersResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data408.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data409.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1PosCustomerAccountsUuidMembersResponseToJson(

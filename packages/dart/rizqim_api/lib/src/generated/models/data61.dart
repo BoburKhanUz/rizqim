@@ -8,11 +8,15 @@ part 'data61.g.dart';
 
 @JsonSerializable()
 class Data61 {
-  const Data61({required this.state});
+  const Data61({required this.state, this.executeAfter, this.heldReason});
 
   factory Data61.fromJson(Map<String, Object?> json) => _$Data61FromJson(json);
 
   final String state;
+  @JsonKey(name: 'execute_after')
+  final String? executeAfter;
+  @JsonKey(name: 'held_reason')
+  final String? heldReason;
 
   Map<String, Object?> toJson() => _$Data61ToJson(this);
 }

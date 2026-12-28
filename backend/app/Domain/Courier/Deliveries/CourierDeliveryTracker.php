@@ -104,7 +104,8 @@ class CourierDeliveryTracker implements DeliveryTracker
         if ($move->order->order_type !== OrderType::DELIVERY || $move->to === OrderStatus::REFUNDED) {
             return;
         }
-        $this->catchUp($move);
+        // A row made in this move is gone again if the move is refused
+        $made = $this->catchUp($move);
 
         if ($move->release) {
             $this->release($move);
@@ -114,10 +115,10 @@ class CourierDeliveryTracker implements DeliveryTracker
             $this->handOver($move);
         } else {
             if ($move->courier !== null) {
-                $this->assign($move, $move->courier);
+                $made = $this->assign($move, $move->courier) || $made;
             }
             if ($this->isPickup($move)) {
-                $this->pickUp($move);
+                $this->pickUp($move, $made);
             } elseif ($move->to === OrderStatus::DELIVERED) {
                 $this->deliver($move);
             }
@@ -174,8 +175,12 @@ class CourierDeliveryTracker implements DeliveryTracker
 
     // --- record()
 
-    /** Moves 1, 2 and 13 before the pickup: the order is this courier's, offered or at once. */
-    private function assign(DeliveryMove $move, User $courier): void
+    /**
+     * Moves 1, 2 and 13 before the pickup: the order is this courier's, offered or at once.
+     *
+     * @return bool whether its delivery was made here
+     */
+    private function assign(DeliveryMove $move, User $courier): bool
     {
         $order = $move->order;
         $settings = CourierSettings::forStore((int) $order->store_id);
@@ -229,6 +234,8 @@ class CourierDeliveryTracker implements DeliveryTracker
         } elseif ($move->to === OrderStatus::COURIER_ASSIGNED) {
             $this->notifier()?->assigned($delivery);
         }
+
+        return $delivery->wasRecentlyCreated;
     }
 
     /** Move 4 with nobody next: the row waits for the next assignment of its order. */
@@ -261,7 +268,7 @@ class CourierDeliveryTracker implements DeliveryTracker
     }
 
     /** Move 5. From an offer it is the accept as well. */
-    private function pickUp(DeliveryMove $move): void
+    private function pickUp(DeliveryMove $move, bool $made): void
     {
         $delivery = $this->writer->of($move->order);
         if ($delivery === null || !$delivery->state->isBeforePickup()) {
@@ -271,7 +278,7 @@ class CourierDeliveryTracker implements DeliveryTracker
         $at = $op !== null ? $op->occurredAt : now();
         $offered = $delivery->state === DeliveryState::OFFERED;
         $courierId = (int) $delivery->courier_id;
-        $this->refuseOverLimit($move, $delivery, $courierId, $op);
+        $this->refuseOverLimit($move, $delivery, $courierId, $op, $made);
 
         $this->writer->save($delivery, [
             'state' => DeliveryState::PICKED_UP,
@@ -289,17 +296,18 @@ class CourierDeliveryTracker implements DeliveryTracker
     /**
      * K2: the courier's cash limit, under the lock of their account. Refused here, the whole move is rolled back: an order whose
      * courier the system chose in this very move has none again (`assign_first`), so that somebody can be named and pay in.
+     * A delivery that this move made ($made) goes with it: `delivery_uuid` is null then, and the client goes on by the order and `courier_id`.
      *
      * @throws OrderTransitionException
      */
-    private function refuseOverLimit(DeliveryMove $move, Delivery $delivery, int $courierId, ?DeliveryOp $op): void
+    private function refuseOverLimit(DeliveryMove $move, Delivery $delivery, int $courierId, ?DeliveryOp $op, bool $made): void
     {
         try {
             app(CourierCashBook::class)->beforePickup($move->order, $delivery, $courierId, $op, !empty($move->options[self::OVERRIDE_LIMIT]));
         } catch (OrderTransitionException $e) {
             throw $e->reason !== CourierCashBook::CASH_LIMIT ? $e : new OrderTransitionException($e->getMessage(), $e->status, $e->reason, $e->data + [
                 'assign_first' => $move->courierAutoPicked,
-                'delivery_uuid' => $delivery->uuid,
+                'delivery_uuid' => $made ? null : $delivery->uuid,
                 'courier_id' => $courierId,
             ]);
         }
@@ -467,13 +475,16 @@ class CourierDeliveryTracker implements DeliveryTracker
      * Risk X15: whatever the store's orders did while the app was off, the move starts from a delivery that says what its
      * order said just before it: the same courier (never the one the row was left with), the same step.
      */
-    private function catchUp(DeliveryMove $move): void
+    private function catchUp(DeliveryMove $move): bool
     {
         if ($move->release && !Delivery::query()->where('order_id', $move->order->id)->exists()) {
             // An order the app never had is with nobody again: nothing to track
-            return;
+            return false;
         }
-        $this->adoption->adopt((clone $move->order)->forceFill(['status' => $move->from, 'courier_id' => $move->previousCourierId]));
+
+        $delivery = $this->adoption->adopt((clone $move->order)->forceFill(['status' => $move->from, 'courier_id' => $move->previousCourierId]));
+
+        return $delivery !== null && $delivery->wasRecentlyCreated;
     }
 
     private function isPickup(DeliveryMove $move): bool

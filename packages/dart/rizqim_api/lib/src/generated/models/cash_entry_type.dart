@@ -14,7 +14,7 @@ import 'package:json_annotation/json_annotation.dart';
 /// | `goods_lost` <br/> + food that did not come back |.
 /// | `shortage` <br/> − a debt the store gives up (audited) |.
 /// | `non_cash` <br/> − an order booked as cash whose customer paid by transfer |.
-/// | `adjustment` <br/> ± a correction by hand |.
+/// | `adjustment` <br/> ± a correction by hand; above zero a charge (POST /dispatch/cash/{courier_id}/charge). One per delivery, `non_cash` counted in |.
 @JsonEnum()
 enum CashEntryType {
   @JsonValue('collected')
