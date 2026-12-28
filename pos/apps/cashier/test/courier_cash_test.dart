@@ -231,6 +231,78 @@ void main() {
     },
   );
 
+  /// A courier on the way with 200 000 of food, 100 000 more accepted, both within a limit of 500 000.
+  FakeCourier carrying() => FakeCourier(44, 'Olim Karimov')
+    ..ownLimit = 50000000
+    ..held = 20000000
+    ..orders.add((code: 'Q2W3E4', uuid: 'd-44', goods: 10000000));
+
+  testWidgets(
+    'food within the limit is nobody\'s debt: nothing "to hand over", the most is named and never filled in',
+    (WidgetTester tester) async {
+      final P22 p = await till(tester);
+      p.backend.couriers.add(carrying());
+      await tapKey(tester, 'courier-receive');
+      expect(
+        find.descendant(
+          of: byKey('courier-44'),
+          matching: find.textContaining("Topshiradigan puli yo'q"),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(uzs(300000)), findsNothing);
+      await tapKey(tester, 'courier-44');
+      expect(find.text('Topshirishi kerak'), findsNothing);
+      expect(find.textContaining("Kuryerdagi do'kon puli"), findsNothing);
+      expect(byKey('courier-all'), findsNothing);
+      expect(
+        find.descendant(
+          of: byKey('courier-most'),
+          matching: find.text(uzs(300000)),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester.widget<TextField>(byKey('courier-amount')).controller!.text,
+        isEmpty,
+      );
+      // He may still pay ahead
+      await enter(tester, 'courier-amount', '300001');
+      expect(enabled(tester, 'courier-confirm'), isFalse);
+      await enter(tester, 'courier-amount', '100000');
+      await tapKey(tester, 'courier-confirm');
+      await tapButton(tester, 'Ha, sanadim');
+      expect(moves(p), hasLength(1));
+    },
+  );
+
+  testWidgets(
+    'a debt and an order to be paid for: the debt is asked for once, the food in hand not at all',
+    (WidgetTester tester) async {
+      final P22 p = await till(tester);
+      // The server's `due` of the order has the debt in it: 125 000
+      p.backend.couriers.add(
+        FakeCourier(44, 'Olim Karimov')
+          ..balance = 5000000
+          ..orders.add((code: 'Q2W3E4', uuid: 'd-44', goods: 7500000)),
+      );
+      await tapKey(tester, 'courier-receive');
+      await tapKey(tester, 'courier-44');
+      Finder due(int som) => find.descendant(
+        of: byKey('courier-due'),
+        matching: find.text(uzs(som)),
+      );
+      expect(due(125000), findsOneWidget);
+      expect(find.text(uzs(50000)), findsOneWidget);
+      expect(find.text(uzs(75000)), findsOneWidget);
+      await tapKey(tester, 'courier-all');
+      await tapKey(tester, 'courier-confirm');
+      await tapButton(tester, 'Ha, sanadim');
+      expect(bodyOf(writes(p).single)['counted_amount'], '125000.00');
+      expect(moves(p), hasLength(1));
+    },
+  );
+
   testWidgets('payout: the courier is paid back out of the drawer', (
     WidgetTester tester,
   ) async {
@@ -311,9 +383,7 @@ void main() {
     await tapKey(tester, 'courier-41');
     await enter(tester, 'courier-amount', '${due + 1}');
     expect(
-      find.text(
-        "Kuryer topshirishi kerak bo'lgandan ko'p: eng ko'pi ${uzs(due)}",
-      ),
+      find.text("Bundan ko'p qabul qilib bo'lmaydi: eng ko'pi ${uzs(due)}"),
       findsOneWidget,
     );
     expect(enabled(tester, 'courier-confirm'), isFalse);

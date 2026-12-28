@@ -9,6 +9,7 @@ import 'package:pos_hardware/pos_hardware.dart';
 import 'package:pos_hardware/testing.dart';
 import 'package:rizqim_api/rizqim_api.dart';
 import 'package:rizqim_cashier/src/app.dart';
+import 'package:rizqim_cashier/src/features/courier_cash/unanswered_courier_cash.dart';
 import 'package:rizqim_cashier/src/hardware/cashier_hardware.dart';
 import 'package:rizqim_cashier/src/printing/printing_service.dart';
 import 'package:rizqim_cashier/src/services.dart';
@@ -25,6 +26,7 @@ class CashierHarness {
     Directory? Function()? exportDirectory,
     SecureKeyValueStore? store,
     FakePosAdapter? adapter,
+    UnansweredCourierCash? courierCash,
   }) {
     this.adapter = adapter ?? FakePosAdapter(clock: () => now);
     // Sex printeri testda matn rejimida (rasm rejimi Flutter dvigatelini kutadi)
@@ -47,6 +49,7 @@ class CashierHarness {
       clock: () => now,
       offlineStore: offlineStore,
       exportDirectory: exportDirectory,
+      courierCash: courierCash,
       // P6 hardware: discovery, scanners and the second screen with fake channels (default: none, not Android)
       hardware: hardware ?? CashierHardware(android: false),
       printing: CashierPrinting(

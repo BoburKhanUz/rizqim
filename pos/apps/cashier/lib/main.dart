@@ -10,6 +10,7 @@ import 'package:rizqim_api/rizqim_api.dart';
 
 import 'src/app.dart';
 import 'src/app_config.dart';
+import 'src/features/courier_cash/unanswered_courier_cash.dart';
 import 'src/hardware/customer_screen_app.dart';
 import 'src/services.dart';
 import 'src/storage/journal_start.dart';
@@ -59,6 +60,11 @@ Future<void> _main(PosErrorCapture capture) async {
         journalFailed: offline.failed,
         // P6 local bridge: the hub's keys (never in the plain offline copy)
         lanStore: SecureStorageStore(),
+        // K2: apart from the journal, which is emptied when the terminal is disconnected (and may not open)
+        courierCash: UnansweredCourierCash(
+          storage: FileSyncStorage(Directory('${support.path}/courier_cash')),
+          secrets: SecureStorageStore(),
+        ),
       ),
     ),
   );

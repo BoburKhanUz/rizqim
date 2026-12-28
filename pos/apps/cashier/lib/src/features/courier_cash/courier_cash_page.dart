@@ -23,6 +23,10 @@ const String courierCashNotASale =
 const String _courierPayoutNote =
     "Kuryerga qaytarilgan pulni chiqim qilib yozmang: u faqat shu yerda yoziladi.";
 
+/// Whose couriers: a movement kept on the device is only ever shown and sent in its own store.
+int courierCashStore(PosSession session) =>
+    session.bootstrap?.store.id ?? session.terminal?.store?.id ?? 0;
+
 /// K2-P: "Kuryerdan pul qabul qilish" and "Kuryerga qaytarish": choose the courier, see the sum, count, confirm. The
 /// money goes into (or out of) the open shift's drawer; [CourierCashAttempt] sees that it does so once.
 class CourierCashPage extends StatefulWidget {
@@ -55,6 +59,20 @@ class _CourierCashPageState extends State<CourierCashPage>
   /// [_sending] waits for a person (the question, the manager's PIN), not for the server.
   bool _asking = false;
 
+  /// What the disk kept from an earlier run has been read (or given up on): nothing is offered before.
+  bool _keptRead = false;
+
+  /// The server has no such courier or shift: only a person can end this one.
+  bool _notFound = false;
+
+  UnansweredCourierCash get _kept => _scope.services.courierCash;
+
+  /// The person changes only with this page gone.
+  late final int _store = courierCashStore(_scope.session);
+
+  CourierCashSlot _slotOf(PosCourierAccount a) =>
+      CourierCashSlot(_store, widget.direction, a.courierId);
+
   PosScope get _scope => PosScope.of(context);
   bool get _receive => widget.direction == CourierCashDirection.receive;
 
@@ -69,6 +87,11 @@ class _CourierCashPageState extends State<CourierCashPage>
       pollInterval: const Duration(seconds: 30),
     );
     unawaited(refresh());
+    unawaited(
+      _kept.load().then((_) {
+        if (mounted) setState(() => _keptRead = true);
+      }),
+    );
   }
 
   @override
@@ -111,14 +134,18 @@ class _CourierCashPageState extends State<CourierCashPage>
   PosMoney _most(PosCourierAccount a) =>
       _receive ? a.maxReceivable : a.maxPayout;
 
+  /// What the courier has to hand over, or what there is to give back: named and offered, never filled in.
+  PosMoney _expected(PosCourierAccount a) =>
+      _receive ? a.toHandOver : a.maxPayout;
+
   CourierCashAttempt _attemptOf(PosCourierAccount a) =>
       _attempts[a.courierId] ??= () {
         final PosScope scope = _scope;
         final PosCourierCashRepository cash = scope.data.courierCash;
         return CourierCashAttempt(
-          direction: widget.direction,
-          courierId: a.courierId,
-          memory: scope.services.lostRequests,
+          slot: _slotOf(a),
+          staffId: scope.session.staffId,
+          kept: _kept,
           newKey: scope.data.http.newKey,
           send: (CourierCashRequest r, String key, String? token) =>
               (_receive ? cash.receive : cash.payout)(
@@ -135,6 +162,7 @@ class _CourierCashPageState extends State<CourierCashPage>
   void _pick(PosCourierAccount? a) => setState(() {
     _picked = a;
     _refusal = null;
+    _notFound = false;
     _amount.clear();
     _note.clear();
   });
@@ -201,6 +229,7 @@ class _CourierCashPageState extends State<CourierCashPage>
       _sending = true;
       _resending = true;
       _refusal = null;
+      _notFound = false;
     });
     // The lost answer has put the till into the limited mode: this read finds the connection back
     await refresh();
@@ -239,9 +268,19 @@ class _CourierCashPageState extends State<CourierCashPage>
       _pick(null);
     } on PosApprovalCancelled {
       // The window was closed: nothing was written, the form stays
+      if (mounted && _resending) {
+        setState(
+          () => _refusal = _receive
+              ? "Server javob berdi: bu pul yozilmagan. Pul kassada bo'lsa, uni qaytadan kiriting."
+              : 'Server javob berdi: bu pul yozilmagan. Pul kuryerga berilgan bo\'lsa, uni qaytadan kiriting.',
+        );
+      }
     } on PosException catch (e) {
       if (!mounted) return;
-      setState(() => _refusal = _wordsOf(e, a));
+      setState(() {
+        _refusal = _wordsOf(e, a);
+        _notFound = e is PosNotFound && _attemptOf(a).pending != null;
+      });
       if (e.reason == PosReasons.shiftClosed) {
         await reloadShift(scope);
         widget.onDone?.call();
@@ -259,7 +298,7 @@ class _CourierCashPageState extends State<CourierCashPage>
 
   /// What to tell the cashier; `null`: the notice about the unanswered request says it.
   String? _wordsOf(PosException e, PosCourierAccount a) {
-    if (_attemptOf(a).pending != null) return null;
+    if (_attemptOf(a).pending != null) return _whyStillOpen(e);
     final PosMoney? cash = PosMoney.tryParse(e.data['expected_cash']);
     return switch (e) {
       final PosValidationException v => v.firstError,
@@ -269,6 +308,38 @@ class _CourierCashPageState extends State<CourierCashPage>
         '${e.message} Kassada ${cash.format()} bor.',
       _ => e.message,
     };
+  }
+
+  /// The server answered, but not whether the money was written: what to do about it.
+  static String? _whyStillOpen(PosException e) => switch (e) {
+    _ when e.reason == PosReasons.busy => 'Kuryer hisobi hozir band. Birozdan keyin yana «Qayta yuborish»ni bosing.',
+    _ when e.reason == PosReasons.selfReceive =>
+      "Bu o'zingizning pulingiz: boshqa xodim o'z PIN'i bilan kirib yuborsin.",
+    _ when e.reason == PosReasons.courierAppOff => e.message,
+    PosForbidden() => "Sizda bu amal uchun ruxsat yo'q: ruxsati bor xodim o'z PIN'i bilan kirib yuborsin.",
+    PosNotFound() =>
+      '${e.message} Kuryer hisobini tekshiring: pul yozilgan yoki yozilmagani serverdan bilinmadi.',
+    PosConflict() => "Server bu amalni hali tugatmagan. Birozdan keyin yana bosing yoki boshqa xodim o'z PIN'i bilan kirib yuborsin.",
+    _ => null,
+  };
+
+  /// "Tekshirdim": a person has looked, the movement is not offered any more.
+  Future<void> _dismiss(PosCourierAccount a) async {
+    final bool sure = await confirmAction(
+      context,
+      title: 'Tekshirdingizmi?',
+      message:
+          "${a.name}: smenadagi «Kuryer puli» harakatlarini va kuryer hisobini ko'rdingizmi? Pul yozilgan bo'lsa, uni "
+          'qaytadan kiritmang.',
+      confirmLabel: 'Ha, tekshirdim',
+    );
+    if (!sure || !mounted) return;
+    _kept.dismiss(_slotOf(a));
+    setState(() {
+      _refusal = null;
+      _notFound = false;
+    });
+    await refresh();
   }
 
   @override
@@ -299,7 +370,22 @@ class _CourierCashPageState extends State<CourierCashPage>
                           : _courierPayoutNote,
                     ),
                     const SizedBox(height: 16),
-                    if (picked == null) _list(c) else _form(c, picked),
+                    if (_keptRead && _kept.loadFailed) ...<Widget>[
+                      const NoticeBanner(
+                        key: ValueKey<String>('courier-kept-unread'),
+                        icon: Icons.sd_card_alert_outlined,
+                        message:
+                            "Qurilma diski o'qilmadi: oldin yuborilgan, javobi kelmagan kuryer puli bo'lishi mumkin. "
+                            "Avval smenadagi «Kuryer puli» harakatlarini tekshiring.",
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+                    if (!_keptRead)
+                      const LoadingBox()
+                    else if (picked == null)
+                      _list(c)
+                    else
+                      _form(c, picked),
                   ],
                 ),
               ),
@@ -312,12 +398,13 @@ class _CourierCashPageState extends State<CourierCashPage>
 
   Widget _list(RzColors c) {
     final List<PosCourierAccount>? known = _accounts;
-    final Map<int, CourierCashRequest> unanswered =
-        CourierCashAttempt.unanswered(
-          _scope.services.lostRequests,
-          widget.direction,
-        );
-    if (known == null && unanswered.isEmpty) {
+    final Map<int, CourierCashSending> unanswered = _kept.of(
+      _store,
+      widget.direction,
+    );
+    final Set<int> damaged = _kept.damagedOf(_store, widget.direction);
+    final Set<int> open = <int>{...unanswered.keys, ...damaged};
+    if (known == null && open.isEmpty) {
       return _error == null
           ? const LoadingBox()
           : InlineError(
@@ -328,22 +415,27 @@ class _CourierCashPageState extends State<CourierCashPage>
             );
     }
     final List<PosCourierAccount> list = <PosCourierAccount>[
-      for (final MapEntry<int, CourierCashRequest> e in unanswered.entries)
+      for (final int id in open)
         if (!(known ?? const <PosCourierAccount>[]).any(
-          (PosCourierAccount a) => a.courierId == e.key,
+          (PosCourierAccount a) => a.courierId == id,
         ))
-          PosCourierAccount(courierId: e.key, name: e.value.courierName),
+          PosCourierAccount(
+            courierId: id,
+            name: unanswered[id]?.request.courierName ?? 'Kuryer №$id',
+          ),
       ...?known,
     ];
-    int rank(PosCourierAccount a) => unanswered.containsKey(a.courierId)
+    int rank(PosCourierAccount a) => open.contains(a.courierId)
         ? 0
-        : _most(a).isPositive
+        : _expected(a).isPositive
         ? 1
-        : 2;
+        : _most(a).isPositive
+        ? 2
+        : 3;
     final List<PosCourierAccount> rows = <PosCourierAccount>[
-      for (var r = 0; r < 3; r++) ...list.where((a) => rank(a) == r),
+      for (var r = 0; r < 4; r++) ...list.where((a) => rank(a) == r),
     ];
-    if (rows.every((PosCourierAccount a) => rank(a) == 2)) {
+    if (rows.every((PosCourierAccount a) => rank(a) == 3)) {
       return PosCard(
         child: Text(
           _receive
@@ -360,15 +452,27 @@ class _CourierCashPageState extends State<CourierCashPage>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           for (final PosCourierAccount a in rows)
-            _row(c, a, unanswered[a.courierId]),
+            _row(
+              c,
+              a,
+              unanswered[a.courierId]?.request,
+              damaged: damaged.contains(a.courierId),
+            ),
         ],
       ),
     );
   }
 
-  Widget _row(RzColors c, PosCourierAccount a, CourierCashRequest? unanswered) {
+  Widget _row(
+    RzColors c,
+    PosCourierAccount a,
+    CourierCashRequest? unanswered, {
+    required bool damaged,
+  }) {
+    final PosMoney expected = _expected(a);
     final PosMoney most = _most(a);
-    final bool open = unanswered != null || most.isPositive;
+    final bool stuck = unanswered != null || damaged;
+    final bool open = stuck || most.isPositive;
     return ListTile(
       contentPadding: EdgeInsets.zero,
       key: ValueKey<String>('courier-${a.courierId}'),
@@ -378,24 +482,28 @@ class _CourierCashPageState extends State<CourierCashPage>
       subtitle: Text(
         unanswered != null
             ? 'Javobi kelmagan: ${unanswered.amount.format()}'
-            : !open
-            ? (_receive
-                  ? "Topshiradigan puli yo'q"
-                  : "Qaytariladigan puli yo'q")
+            : damaged
+            ? "Javobi kelmagan amal bor, uni tekshirish kerak"
+            : !expected.isPositive
+            ? (!_receive
+                  ? "Qaytariladigan puli yo'q"
+                  : open
+                  ? "Topshiradigan puli yo'q, oldindan to'lashi mumkin"
+                  : "Topshiradigan puli yo'q")
             : _receive && a.dueOrders.isNotEmpty
             ? 'Buyurtma: ${a.dueOrders.map((PosCourierDueOrder o) => o.orderCode).join(', ')}'
             : (_receive ? "Do'kon puli kuryerda" : 'Kuryerga tegishli'),
       ),
-      trailing: open && unanswered == null
+      trailing: stuck
+          ? Icon(Icons.help_outline_rounded, color: c.warningSoftFg)
+          : expected.isPositive
           ? Text(
-              most.format(),
+              expected.format(),
               style: RzType.headline.copyWith(
                 color: c.fg,
                 fontWeight: FontWeight.w700,
               ),
             )
-          : unanswered != null
-          ? Icon(Icons.help_outline_rounded, color: c.warningSoftFg)
           : null,
       onTap: open ? () => _pick(a) : null,
     );
@@ -418,6 +526,10 @@ class _CourierCashPageState extends State<CourierCashPage>
         children: <Widget>[
           if (unanswered != null)
             ..._unansweredView(c, a, unanswered)
+          else if (_kept
+              .damagedOf(_store, widget.direction)
+              .contains(a.courierId))
+            ..._damagedView(a)
           else
             ..._countView(c, a),
         ],
@@ -439,6 +551,14 @@ class _CourierCashPageState extends State<CourierCashPage>
           : "${r.amount.format()} qaytarish yuborildi, lekin serverdan javob kelmadi. «Qayta yuborish»ni bosing: pul "
                 "ikki marta yozilmaydi. Kuryerga pulni qaytadan bermang.",
     ),
+    if (!_kept.onDisk(_slotOf(a))) ...<Widget>[
+      const SizedBox(height: 12),
+      const NoticeBanner(
+        key: ValueKey<String>('courier-not-on-disk'),
+        icon: Icons.sd_card_alert_outlined,
+        message: "Qurilma diski yozmayapti: javob kelguncha ilovani yopmang.",
+      ),
+    ],
     if (_refusal != null) ...<Widget>[const SizedBox(height: 12), _refused()],
     const SizedBox(height: 16),
     RzButton(
@@ -450,9 +570,37 @@ class _CourierCashPageState extends State<CourierCashPage>
       loading: _resending && !_asking,
       onPressed: _asking ? null : () => unawaited(_resend(a)),
     ),
+    if (_notFound) ...<Widget>[const SizedBox(height: 12), _dismissButton(a)],
+  ];
+
+  Widget _dismissButton(PosCourierAccount a) => RzButton(
+    key: const ValueKey<String>('courier-dismiss'),
+    label: 'Tekshirdim',
+    icon: Icons.fact_check_outlined,
+    size: RzButtonSize.lg,
+    variant: RzButtonVariant.secondary,
+    fullWidth: true,
+    onPressed: _sending ? null : () => unawaited(_dismiss(a)),
+  );
+
+  List<Widget> _damagedView(PosCourierAccount a) => <Widget>[
+    NoticeBanner(
+      key: const ValueKey<String>('courier-damaged'),
+      icon: Icons.help_outline_rounded,
+      message: _receive
+          ? "Bu kuryerdan oldin pul qabul qilingan, lekin serverdan javob kelmagan. Qurilmadagi yozuv buzilgan, uni "
+                "qayta yuborib bo'lmaydi. Smenadagi «Kuryer puli» harakatlarini va kuryer hisobini tekshiring: pul "
+                "yozilgan bo'lsa, uni qaytadan olmang."
+          : "Bu kuryerga oldin pul qaytarilgan, lekin serverdan javob kelmagan. Qurilmadagi yozuv buzilgan, uni qayta "
+                "yuborib bo'lmaydi. Smenadagi «Kuryer puli» harakatlarini va kuryer hisobini tekshiring: pul "
+                "yozilgan bo'lsa, uni qaytadan bermang.",
+    ),
+    const SizedBox(height: 16),
+    _dismissButton(a),
   ];
 
   List<Widget> _countView(RzColors c, PosCourierAccount a) {
+    final PosMoney expected = _expected(a);
     final PosMoney most = _most(a);
     final PosMoney? amount = parseMoney(_amount.text);
     final bool over = amount != null && amount > most;
@@ -465,7 +613,7 @@ class _CourierCashPageState extends State<CourierCashPage>
         for (final PosCourierDueOrder o in a.dueOrders)
           AmountRow(
             label: 'Buyurtma ${o.orderCode} (olib ketishdan oldin)',
-            amount: o.due,
+            amount: a.dueBeyondDebt(o),
           ),
       ] else if (a.balance.isNegative && a.balance.abs() > most)
         AmountRow(
@@ -473,20 +621,40 @@ class _CourierCashPageState extends State<CourierCashPage>
           amount: a.balance.abs(),
           muted: true,
         ),
-      AmountRow(
-        key: const ValueKey<String>('courier-most'),
-        label: _receive ? 'Topshirishi kerak' : "Qaytarish mumkin",
-        amount: most,
-        bold: true,
-        large: true,
-      ),
-      if (!most.isPositive)
+      if (!_receive)
+        AmountRow(
+          key: const ValueKey<String>('courier-most'),
+          label: 'Qaytarish mumkin',
+          amount: most,
+          bold: true,
+          large: true,
+        )
+      else ...<Widget>[
+        if (expected.isPositive)
+          AmountRow(
+            key: const ValueKey<String>('courier-due'),
+            label: 'Topshirishi kerak',
+            amount: expected,
+            bold: true,
+            large: true,
+          ),
+        if (most.isPositive)
+          AmountRow(
+            key: const ValueKey<String>('courier-most'),
+            label: "Eng ko'pi",
+            amount: most,
+            muted: true,
+          ),
+      ],
+      if (!expected.isPositive)
         Padding(
           padding: const EdgeInsets.only(top: 8),
           child: Text(
-            _receive
-                ? "Kuryerda topshiradigan pul yo'q."
-                : "Kuryerga qaytariladigan pul yo'q.",
+            !_receive
+                ? "Kuryerga qaytariladigan pul yo'q."
+                : most.isPositive
+                ? "Kuryerda topshiradigan pul yo'q. Qo'lidagi yoki olib ketadigan ovqat uchun oldindan to'lashi mumkin."
+                : "Kuryerda topshiradigan pul yo'q.",
             style: RzType.body.copyWith(color: c.fgMuted),
           ),
         ),
@@ -498,23 +666,23 @@ class _CourierCashPageState extends State<CourierCashPage>
         label: _receive ? 'Sanalgan pul' : 'Qaytariladigan pul',
         errorText: over
             ? (_receive
-                  ? "Kuryer topshirishi kerak bo'lgandan ko'p: eng ko'pi ${most.format()}"
+                  ? "Bundan ko'p qabul qilib bo'lmaydi: eng ko'pi ${most.format()}"
                   : "Qaytarish mumkin bo'lgandan ko'p: eng ko'pi ${most.format()}")
             : null,
         onChanged: (_) => setState(() => _refusal = null),
       ),
-      if (most.isPositive) ...<Widget>[
+      if (expected.isPositive) ...<Widget>[
         const SizedBox(height: 8),
         Align(
           alignment: Alignment.centerLeft,
           child: ActionChip(
             key: const ValueKey<String>('courier-all'),
-            label: Text('Hammasi: ${most.format()}'),
+            label: Text('Hammasi: ${expected.format()}'),
             materialTapTargetSize: MaterialTapTargetSize.padded,
             onPressed: _sending
                 ? null
                 : () => setState(() {
-                    _amount.text = moneyText(most);
+                    _amount.text = moneyText(expected);
                     _refusal = null;
                   }),
           ),

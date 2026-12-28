@@ -5,11 +5,10 @@ import 'package:pos_core/pos_core.dart';
 import 'package:pos_data/pos_data.dart';
 import 'package:rizqim_api/rizqim_api.dart';
 import 'package:rizqim_cashier/src/features/courier_cash/courier_cash_attempt.dart';
-import 'package:rizqim_cashier/src/shell/lost_request_memory.dart';
 
 /// K2-P: which key and approval go out with each send, and when a request may be forgotten.
 void main() {
-  late LostRequestMemory memory;
+  late UnansweredCourierCash kept;
   late List<(int amount, String key, String? token)> sent;
   late List<Object> answers;
   late int keys;
@@ -28,8 +27,14 @@ void main() {
     courierName: 'Sardor',
   );
 
+  const CourierCashSlot slot = CourierCashSlot(
+    7,
+    CourierCashDirection.receive,
+    41,
+  );
+
   setUp(() {
-    memory = LostRequestMemory()..ownedBy(3);
+    kept = UnansweredCourierCash();
     sent = <(int, String, String?)>[];
     answers = <Object>[];
     keys = 0;
@@ -37,10 +42,10 @@ void main() {
     cancelPin = false;
   });
 
-  CourierCashAttempt attempt() => CourierCashAttempt(
-    direction: CourierCashDirection.receive,
-    courierId: 41,
-    memory: memory,
+  CourierCashAttempt attempt({int staffId = 3}) => CourierCashAttempt(
+    slot: slot,
+    staffId: staffId,
+    kept: kept,
     newKey: () => 'key-${++keys}',
     send: (CourierCashRequest r, String key, String? token) async {
       sent.add((r.amount.wholeSom, key, token));
@@ -92,7 +97,7 @@ void main() {
       (85000, 'key-1', null),
       (85000, 'key-2', null),
     ]);
-    expect(memory.length, 0);
+    expect(attempt().pending, isNull);
   });
 
   test('a second press while it is on its way is the same request', () async {
@@ -100,9 +105,8 @@ void main() {
         Completer<PosCourierHandover>();
     var sends = 0;
     final CourierCashAttempt a = CourierCashAttempt(
-      direction: CourierCashDirection.receive,
-      courierId: 41,
-      memory: memory,
+      slot: slot,
+      kept: kept,
       newKey: () => 'k',
       send: (_, _, _) {
         sends++;
@@ -222,6 +226,8 @@ void main() {
       PosException(message: '', statusCode: 401),
       PosForbidden(message: '', statusCode: 403, reason: 'courier_app_off'),
       PosException(message: '', statusCode: 429),
+      PosException(message: '', statusCode: 501, reason: 'not_implemented'),
+      PosConflict(message: '', statusCode: 409, reason: 'busy'),
     ];
     answers = <Object>[lost, ...early, conflict('shift_closed')];
     final CourierCashAttempt a = attempt();
@@ -254,21 +260,94 @@ void main() {
     expect(prompts, CourierCashAttempt.maxPrompts);
   });
 
-  test('kept per courier and direction; another person starts clean', () async {
-    answers = <Object>[lost];
+  test(
+    'kept per store, direction and courier; whoever sends it again',
+    () async {
+      answers = <Object>[lost, done];
+      await run(attempt(), take);
+      expect(
+        kept
+            .of(7, CourierCashDirection.receive)
+            .map((int id, CourierCashSending s) => MapEntry(id, s.key)),
+        <int, String>{41: 'key-1'},
+      );
+      expect(kept.of(7, CourierCashDirection.payout), isEmpty);
+      expect(kept.of(8, CourierCashDirection.receive), isEmpty);
+      await run(attempt(staffId: 2), less);
+      expect(sent.map((s) => (s.$1, s.$2)), <(int, String)>[
+        (85000, 'key-1'),
+        (85000, 'key-1'),
+      ]);
+      expect(attempt().pending, isNull);
+    },
+  );
+
+  test(
+    '`busy` after a lost answer: neither another sum nor another key',
+    () async {
+      answers = <Object>[lost, conflict('busy'), done, done];
+      await run(attempt(), take);
+      await run(attempt(), less);
+      expect(attempt().pending?.amount, const PosMoney.som(85000));
+      await run(attempt(), less);
+      expect(attempt().pending, isNull);
+      await run(attempt(), less);
+      expect(sent.map((s) => (s.$1, s.$2)), <(int, String)>[
+        (85000, 'key-1'),
+        (85000, 'key-1'),
+        (85000, 'key-1'),
+        (50000, 'key-2'),
+      ]);
+    },
+  );
+
+  test("one's own money: the sender is refused before the key, the approver after it", () async {
+    const PosRejected own = PosRejected(
+      message: '',
+      statusCode: 422,
+      reason: 'self_receive',
+    );
+    answers = <Object>[lost, own, own];
     await run(attempt(), take);
-    expect(
-      CourierCashAttempt.unanswered(
-        memory,
-        CourierCashDirection.receive,
-      ).map((int id, CourierCashRequest r) => MapEntry(id, r.courierName)),
-      <int, String>{41: 'Sardor'},
-    );
-    expect(
-      CourierCashAttempt.unanswered(memory, CourierCashDirection.payout),
-      isEmpty,
-    );
-    memory.ownedBy(2);
+    await run(attempt(staffId: 41), take);
+    expect(attempt().pending, isNotNull);
+    await run(attempt(), take);
     expect(attempt().pending, isNull);
   });
+
+  test('a shift or a courier the server does not find: a first send is over, an unanswered one is not', () async {
+    const PosNotFound none = PosNotFound(
+      message: '',
+      statusCode: 404,
+      reason: 'not_found',
+    );
+    answers = <Object>[none, lost, none];
+    await run(attempt(), take);
+    expect(attempt().pending, isNull);
+    await run(attempt(), take);
+    await run(attempt(), take);
+    expect(attempt().pending, isNotNull);
+  });
+
+  test(
+    'the late answer to an earlier one does not take a newer one away',
+    () async {
+      final Completer<PosCourierHandover> slow =
+          Completer<PosCourierHandover>();
+      final CourierCashAttempt first = CourierCashAttempt(
+        slot: slot,
+        kept: kept,
+        newKey: () => 'key-0',
+        send: (_, _, _) => slow.future,
+      );
+      final Future<CourierCashDone> late = first.run(take, approve: pin);
+      // The page was left and opened again: the same request, answered
+      answers = <Object>[done, lost];
+      await run(attempt(), take);
+      await run(attempt(), less);
+      slow.complete(done);
+      await late;
+      expect(attempt().pending?.amount, const PosMoney.som(50000));
+    },
+  );
 }

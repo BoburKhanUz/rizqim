@@ -49,7 +49,8 @@ class PosCourierAccount {
   /// The limit is this courier's own, not the store's.
   final bool limitOwn;
 
-  /// The most the till may take from the courier now.
+  /// The most the till may take from the courier now: food they carry or are about to is part of it, so it is not what
+  /// they owe ([toHandOver]).
   final PosMoney maxReceivable;
 
   /// The most the till may give back to the courier now.
@@ -57,6 +58,27 @@ class PosCourierAccount {
 
   /// Orders the courier pays for before picking them up.
   final List<PosCourierDueOrder> dueOrders;
+
+  /// What the courier owes the store; zero when the store owes them.
+  PosMoney get debt => balance.isPositive ? balance : PosMoney.zero;
+
+  /// What [order] asks for on top of the [debt]. The server counts an open debt into the `due` of every order
+  /// (balance + held + goods - limit), so the two are not simply added up.
+  PosMoney dueBeyondDebt(PosCourierDueOrder order) =>
+      order.due > debt ? order.due - debt : PosMoney.zero;
+
+  /// What the courier has to hand over now: the [debt] and what the orders to be paid for ask on top of it. Never more
+  /// than takes all of them out at once (`maxReceivable - limit`: food over the limit is in the `due` of each).
+  PosMoney get toHandOver {
+    if (dueOrders.isEmpty) return debt;
+    final PosMoney sum = dueOrders.fold(
+      debt,
+      (PosMoney s, PosCourierDueOrder o) => s + dueBeyondDebt(o),
+    );
+    final PosMoney all = maxReceivable - limit;
+    final PosMoney most = all > debt ? all : debt;
+    return sum > most ? most : sum;
+  }
 }
 
 /// An order whose money the courier hands over before the pickup.

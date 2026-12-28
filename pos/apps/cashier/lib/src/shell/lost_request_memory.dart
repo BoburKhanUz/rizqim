@@ -23,9 +23,6 @@ class LostRequestMemory {
 
   LostRequestEntry? entry(String scope) => _entries[scope];
 
-  /// The scopes with an unanswered request (K2-P: a courier who is no longer on the list is still shown).
-  Iterable<String> get scopes => _entries.keys;
-
   void remove(String scope) => _entries.remove(scope);
 
   void put(String scope, LostRequestEntry entry) {

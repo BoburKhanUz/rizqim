@@ -553,6 +553,107 @@ void main() {
     });
   });
 
+  group('what a courier has to hand over', () {
+    PosMoney som(int v) => PosMoney.som(v);
+    PosCourierAccount account({
+      int balance = 0,
+      int limit = 0,
+      int most = 0,
+      List<int> due = const <int>[],
+    }) => PosCourierAccount(
+      courierId: 1,
+      name: 'x',
+      balance: som(balance),
+      limit: som(limit),
+      maxReceivable: som(most),
+      dueOrders: <PosCourierDueOrder>[
+        for (final int d in due)
+          PosCourierDueOrder(orderCode: '$d', due: som(d)),
+      ],
+    );
+
+    test('food in hand or within the limit is nobody\'s debt', () {
+      expect(account(limit: 500000, most: 300000).toHandOver, PosMoney.zero);
+      expect(account(balance: -20000, most: 80000).toHandOver, PosMoney.zero);
+      expect(account(balance: 60000, most: 160000).toHandOver, som(60000));
+    });
+
+    test('nobody owes: the sum of the orders to be paid for', () {
+      expect(
+        account(most: 90000, due: <int>[50000, 40000]).toHandOver,
+        som(90000),
+      );
+    });
+
+    test('a debt is in the `due` of every order and is counted once', () {
+      // Owes 50 000, an order of 75 000, no limit: the server asks 125 000
+      final PosCourierAccount a = account(
+        balance: 50000,
+        most: 125000,
+        due: <int>[125000],
+      );
+      expect(a.debt, som(50000));
+      expect(a.dueBeyondDebt(a.dueOrders.single), som(75000));
+      expect(a.toHandOver, som(125000));
+    });
+
+    test('food over the limit is in the `due` of every order too', () {
+      // Carries 400 000 over a limit of 300 000, two orders of 10 000
+      expect(
+        account(
+          limit: 300000,
+          most: 420000,
+          due: <int>[110000, 110000],
+        ).toHandOver,
+        som(120000),
+      );
+    });
+  });
+
+  group('the fake counts as the server', () {
+    test(
+      'food in hand and orders within the limit: may be paid, not due',
+      () async {
+        backend.couriers.add(
+          FakeCourier(90, 'Yangi')
+            ..ownLimit = 50000000
+            ..held = 10000000
+            ..orders.add((code: 'A-1', uuid: 'u-1', goods: 20000000)),
+        );
+        final PosCourierAccount a = (await h.pos.courierCash.accounts())
+            .singleWhere((PosCourierAccount a) => a.courierId == 90);
+        expect(a.balance, PosMoney.zero);
+        expect(a.dueOrders, isEmpty);
+        expect(a.maxReceivable, const PosMoney.som(300000));
+        expect(a.toHandOver, PosMoney.zero);
+      },
+    );
+
+    test('a key is the store\'s: another person gets the same movement, another sum `key_used`', () async {
+      Future<PosCourierHandover> take(int som) => h.pos.courierCash.receive(
+        43,
+        amount: PosMoney.som(som),
+        shiftUuid: shift(),
+        idempotencyKey: keyOfFixture,
+      );
+      final PosCourierHandover first = await take(20000);
+      // A day later the short memory of requests is gone, the movement is not
+      h.state.replayIdempotent = false;
+      final PosCourierHandover again = await take(20000);
+      expect(again.uuid, first.uuid);
+      expect(
+        backend.movements.where((m) => m['category'] == 'courier'),
+        hasLength(1),
+      );
+      await expectLater(
+        take(30000),
+        throwsA(
+          isA<PosException>().having((e) => e.reason, 'reason', 'key_used'),
+        ),
+      );
+    });
+  });
+
   test('offline: nothing is sent and nothing is queued', () async {
     final SyncStore store = await SyncStore.open(MemorySyncStorage());
     final PosData till = PosData(

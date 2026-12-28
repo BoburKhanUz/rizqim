@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:pos_sync/pos_sync.dart';
-import 'package:pos_sync/src/crc32.dart';
 import 'package:test/test.dart';
 
 /// Wave M5 S3, fixes after the two reviews (signed offline queue, the till's journal).
