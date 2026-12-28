@@ -687,6 +687,8 @@ Qurilmagan yo'l 501 `not_implemented`: `ContractRoutesTest::NOT_BUILT` va `Tenan
 - **Kimga**: ega(lar), keyin qo'shimcha 1 va 2, keyin menejerlar; bir raqam bir marta, jami ko'pi bilan 3 ta (`max_recipients`).
 - **Tasdiqlash**: `POST …/sms-phones` kod yuboradi va **hech narsa saqlamaydi**; `confirm` raqam va kodni birga oladi, raqam shundan keyin birinchi
   bo'sh `n` ga yoziladi. Allaqachon bor raqamning `confirm` i kodsiz ham 200 (yo'qolgan javob); `phone_limit` bo'lsa kod sarflanmaydi.
+  Ro'yxat to'la va raqam shu ro'yxatda bo'lsa `POST …/sms-phones` avval **`phone_exists`** deydi (`phone_limit` emas): raqam allaqachon SMS oladi, hech narsani o'chirish
+  shart emas. Beshinchi xato kodning o'zi `code_expired` (urinishlar tugadi, yangi kod kerak); undan oldingilari `code_invalid`.
 - **Kod boshqa hech narsani ochmaydi**: `phone_verifications.purpose = partner_sms_phone`. Aks holda do'kon begona odamdan "SMS sozlamasi kodi" ni
   so'rab olib, uning hisobiga kirar edi. H2-S3: `PhoneOtpService` ga `purpose` parametri; kirish yo'llari faqat `purpose IS NULL` ni, bu yo'l faqat
   o'zinikini ko'radi, qidirishda ham, sarflashda ham, eski kodlarni tozalashda ham (avval yiqiladigan test: bu kod bilan kirib bo'lmaydi, kirish kodi bilan raqam qo'shib
@@ -698,6 +700,10 @@ Qurilmagan yo'l 501 `not_implemented`: `ContractRoutesTest::NOT_BUILT` va `Tenan
 - **O'chirish**: `n` bo'yicha, ikkinchi raqamning `n` i o'zgarmaydi; yo'q raqamni o'chirish 200.
 - **Yashirish**: javobda, jurnalda, logda faqat `+99890*****67` (`AuditRedactor::maskPhone`), egaga ham. To'liq raqam faqat so'rov tanasida va
   `partner_alert_settings` da; `order_alert_deliveries` da faqat `extra_phone_no`. Raqam egasi hisobini o'chirsa, raqami hamma do'kon sozlamasidan ketadi (tayyor).
+
+**Kassa "Ko'rdim" ni qachon ko'rsatadi**
+
+- `GET /pos/orders?scope=open` qatorida `awaits_seen: true`: buyurtma signali `kind = seen`, holati `ringing` yoki `expired`, `acked_at` bo'sh. Boshqa payt kalit yo'q. Shu ro'yxatning o'z so'rovi ichida, qo'shimcha so'rov ham, flag o'qish ham yo'q; `ETag` filial reviziyasi bilan yangilanadi (`order_alerts` uni siljitadi).
 
 ## 7. Umumiy qismlar: `packages/dart/rizqim_mobile`
 

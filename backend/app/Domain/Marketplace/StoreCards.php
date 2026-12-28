@@ -23,7 +23,7 @@ final class StoreCards
 
     /**
      * @param  array<string, mixed>  $card  a store's toArray()
-     * @param  array{flag: bool, open: string|null, close: string|null, tz: string}  $schedule
+     * @param  array{flag: bool, open: string|null, close: string|null, tz: string, paused: bool}  $schedule
      * @return array<string, mixed>
      */
     public function present(array $card, array $schedule, ?int $offlineMinutes, bool $cashBanned, bool $acceptingField = true): array

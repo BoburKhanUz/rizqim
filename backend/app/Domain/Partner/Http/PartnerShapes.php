@@ -83,9 +83,6 @@ final class PartnerShapes
     /** 409 last_listener: the branches nobody would be left to hear. */
     public const ERROR_LAST_LISTENER = 'array{success: false, message: string, data: array{reason: string, branches: list<array{id: int, name: string}>}}';
 
-    /** 501: a route of the frozen contract its row has not built yet (Http\NotImplemented). */
-    public const NOT_IMPLEMENTED = self::ERROR;
-
     /** 429: `data` is an empty object; Retry-After says when. */
     public const ERROR_EMPTY = 'array{success: false, message: string, data: object}';
 }

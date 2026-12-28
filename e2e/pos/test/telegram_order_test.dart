@@ -313,6 +313,7 @@ void main() {
         final PosOpenOrder row = await queued(uuid);
         expect(row.status, 'accepted');
         expect(row.online!.isPaid, isTrue);
+        expect(row.awaitsSeen, isTrue);
         expect(
           await alarm(uuid),
           allOf(containsPair('kind', 'seen'), containsPair('state', 'ringing')),

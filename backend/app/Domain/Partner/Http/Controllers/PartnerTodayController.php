@@ -2,10 +2,16 @@
 
 namespace App\Domain\Partner\Http\Controllers;
 
-use App\Domain\Partner\Http\NotImplemented;
+use App\Domain\Partner\Http\PartnerAnswer;
+use App\Domain\Partner\Http\PartnerBranch;
 use App\Domain\Partner\Http\PartnerShapes;
+use App\Domain\Partner\Http\PartnerTime;
 use App\Domain\Partner\Http\Requests\TodayRequest;
+use App\Domain\Partner\Today\TodayFigures;
+use App\Enums\Permission;
 use App\Http\Controllers\Controller;
+use App\Services\Auth\PermissionService;
+use Carbon\CarbonImmutable;
 use Dedoc\Scramble\Attributes\Group;
 use Dedoc\Scramble\Attributes\Response as ApiDocResponse;
 use Illuminate\Http\JsonResponse;
@@ -28,9 +34,16 @@ class PartnerTodayController extends Controller
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . PartnerShapes::TODAY . '}')]
     #[ApiDocResponse(403, 'partner_app_off, staff_session_not_allowed, or no reports.view', type: PartnerShapes::ERROR)]
     #[ApiDocResponse(404, 'not_found', type: PartnerShapes::ERROR)]
-    #[ApiDocResponse(501, 'not_implemented (until H2-S3)', type: PartnerShapes::NOT_IMPLEMENTED)]
     public function show(TodayRequest $request): JsonResponse
     {
-        return NotImplemented::response();
+        $user = $request->user();
+        $branchId = $request->validated('branch_id');
+        // Without a branch: the whole store, or the one branch the caller works in
+        $branchId = $branchId !== null ? (int) $branchId : app(PermissionService::class)->actingBranchId($user);
+        if ($branchId !== null && PartnerBranch::find($user, $branchId, Permission::REPORTS_VIEW) === null) {
+            return PartnerAnswer::noSuchBranch();
+        }
+
+        return PartnerAnswer::ok(app(TodayFigures::class)->of($user->store, $branchId) + ['server_time' => PartnerTime::iso(CarbonImmutable::now())]);
     }
 }

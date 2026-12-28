@@ -219,13 +219,16 @@ extension FakePartnerBranches on FakePartnerServer {
     final List<String> parts = path.split('/');
     final FakeBranch? b = branches[intOf(parts[3])];
     final bool pause = parts.length == 5 && parts[4] == 'pause';
-    if (b == null || b.storeId != me.storeId) {
-      return pause
+    if (pause) {
+      // Another branch of the store does not exist for a person of one branch
+      return b == null || b.storeId != me.storeId || !me.inBranch(b.id)
           ? _fixture('pause.start.404.not_found')
-          : _refuse(404, 'Filial topilmadi.');
+          : _pause(o, b, body);
+    }
+    if (b == null || b.storeId != me.storeId) {
+      return _refuse(404, 'Filial topilmadi.');
     }
     if (!me.inBranch(b.id)) return _forbidden;
-    if (pause) return _pause(o, b, body);
     if (o.method == 'GET') return _ok(_branchJson(b), message: '');
     if (o.method != 'PATCH') return _refuse(405, 'Method not allowed.');
     final bool open = body.containsKey('open_time');

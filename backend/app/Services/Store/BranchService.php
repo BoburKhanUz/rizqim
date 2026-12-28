@@ -123,19 +123,24 @@ class BranchService
     }
 
     /**
+     * One transaction: another status ends the branch's pause (Phase 8: Branch::updated, BranchPauses::statusChanged), and
+     * the two must not come apart.
+     *
      * @param  array<string, mixed>  $data  validated
      */
     public function update(Branch $branch, array $data): Branch
     {
-        $before = $this->snapshot($branch);
-        $branch->fill($this->attributes($data))->save();
-        $after = $this->snapshot($branch->refresh());
+        return DB::transaction(function () use ($branch, $data) {
+            $before = $this->snapshot($branch);
+            $branch->fill($this->attributes($data))->save();
+            $after = $this->snapshot($branch->refresh());
 
-        if ($before != $after) {
-            $this->audit->record('branch.updated', $branch, $before, $after, [], ['branch_id' => (int) $branch->id]);
-        }
+            if ($before != $after) {
+                $this->audit->record('branch.updated', $branch, $before, $after, [], ['branch_id' => (int) $branch->id]);
+            }
 
-        return $branch;
+            return $branch;
+        });
     }
 
     /**
@@ -223,6 +228,8 @@ class BranchService
 
         try {
             DB::transaction(function () use ($branch, $snapshot) {
+                // A pause or a setting being written this moment (it holds the row) is committed before the look below
+                Branch::query()->whereKey($branch->id)->lockForUpdate()->first(['id']);
                 // Phase 8: who gets the alarm of this branch's orders is a setting, not history: it goes with the branch;
                 // so do its SMS settings, and its pauses (the availability journal keeps when it was closed)
                 foreach (['order_alert_subscriptions', 'partner_alert_settings', 'branch_pauses'] as $table) {

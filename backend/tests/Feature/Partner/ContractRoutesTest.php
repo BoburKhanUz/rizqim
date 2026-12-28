@@ -76,15 +76,14 @@ class ContractRoutesTest extends TestCase
     ];
 
     /**
-     * Routes frozen but not built: 501 `not_implemented` after the guards and the validation. H2-S3 takes its routes out
-     * of here (and out of `uncovered` in Tenancy/routes.php) with the code; H2-I: empty.
+     * Routes frozen but not built: they would answer 501 `not_implemented` and the document would say so
+     * (ContractSpecTest). None: H2-S3 built the last ones. A wave that freezes routes first lists them here.
+     *
+     * @var list<string>
      */
-    public const NOT_BUILT = [
-        'POST owner/branches/{id}/pause', 'DELETE owner/branches/{id}/pause', 'GET partner/today', 'GET partner/alert-settings', 'PUT partner/alert-settings',
-        'POST partner/alert-settings/sms-phones', 'POST partner/alert-settings/sms-phones/confirm', 'DELETE partner/alert-settings/sms-phones/{n}',
-    ];
+    public const NOT_BUILT = [];
 
-    /** What the action itself answers to those bodies (an unknown alert, a phone that is not the caller's); the rest 200 */
+    /** What the action itself answers to those bodies (an unknown alert or branch, a phone that is not the caller's); the rest 200 */
     private const ANSWERS = [
         'POST staff/alerts/{id}/ack' => [404, 'not_found'],
         'POST staff/alerts/{id}/mute' => [403, 'device_mismatch'],
@@ -92,6 +91,14 @@ class ContractRoutesTest extends TestCase
         'POST staff/alerts/receipts' => [403, 'device_mismatch'],
         'POST pos/order-alerts/{order_uuid}/ack' => [404, 'not_found'],
         'GET staff/orders/{uuid}/cancel-preview' => [404, 'not_found'],
+        // No such branch: what they do with one is in BranchPauseTest and AlertSmsSettingsTest
+        'POST owner/branches/{id}/pause' => [404, 'not_found'],
+        'DELETE owner/branches/{id}/pause' => [404, 'not_found'],
+        'GET partner/alert-settings' => [404, 'not_found'],
+        'PUT partner/alert-settings' => [404, 'not_found'],
+        'POST partner/alert-settings/sms-phones' => [404, 'not_found'],
+        'POST partner/alert-settings/sms-phones/confirm' => [404, 'not_found'],
+        'DELETE partner/alert-settings/sms-phones/{n}' => [404, 'not_found'],
     ];
 
     /** Routes that are the owner's and the managers' by role, not by a permission: anybody else 403 role_not_supported */
@@ -309,23 +316,21 @@ class ContractRoutesTest extends TestCase
             $request = $fixture['request'];
             $this->freshLimits($request['path']);
             $response = $this->actingAs($this->owner, 'sanctum')->json($request['method'], $request['path'], $request['query'] ?? $request['body'] ?? []);
-            // The fixtures' orders are nobody's here: 404 where the answer is about one. A route of H2 not built yet: 501
-            $this->assertContains($response->status(), self::NOT_BUILT !== [] ? [200, 403, 404, 501] : [200, 403, 404], "{$name}: " . $response->getContent());
+            // The fixtures' orders are nobody's here: 404 where the answer is about one. The state of a branch may be
+            // another than the fixture's (closed already, no code asked for): a refusal of the action's own, never of
+            // the request
+            $this->assertContains($response->status(), str_contains($name, 'pause.') || str_starts_with($name, 'sms_phones.') ? [200, 403, 404, 409, 422] : [200, 403, 404], "{$name}: " . $response->getContent());
+            $this->assertNotSame('validation', $response->json('data.reason'), $name);
         }
     }
 
-    public function test_a_route_that_is_not_built_says_so_and_no_other_does(): void
+    public function test_every_route_is_built(): void
     {
         $this->partnerApp(true);
-        $this->assertSame([], array_diff(self::NOT_BUILT, array_keys(self::ROUTES)));
+        $this->assertSame([], self::NOT_BUILT);
         foreach (array_keys(self::ROUTES) as $key) {
             $this->freshLimits($key);
-            $response = $this->send($key, $this->owner);
-            if (in_array($key, self::NOT_BUILT, true)) {
-                $this->assertSame(['success' => false, 'message' => "Bu yo'l hali qurilmagan.", 'data' => ['reason' => 'not_implemented']], $response->assertStatus(501)->json(), $key);
-            } else {
-                $this->assertNotSame(501, $response->status(), $key);
-            }
+            $this->assertLessThan(500, $this->send($key, $this->owner)->status(), $key);
         }
     }
 
@@ -399,7 +404,7 @@ class ContractRoutesTest extends TestCase
     /** Past the guards and the body's validation, into the action. */
     private function reached(string $key, TestResponse $response): bool
     {
-        [$status, $reason] = in_array($key, self::NOT_BUILT, true) ? [501, 'not_implemented'] : self::ANSWERS[$key] ?? [200, null];
+        [$status, $reason] = self::ANSWERS[$key] ?? [200, null];
 
         return [$response->status(), $response->json('data.reason')] === [$status, $reason];
     }

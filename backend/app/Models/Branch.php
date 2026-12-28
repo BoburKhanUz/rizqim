@@ -33,6 +33,12 @@ class Branch extends Model
         // it (BranchService, OwnerSettingsController...). Never throws and never fails the save
         static::updated(fn (Branch $branch) => \App\Domain\Stores\AvailabilityJournal::branchUpdated($branch));
         static::created(fn (Branch $branch) => \App\Domain\Stores\AvailabilityJournal::branchCreated($branch));
+        // Phase 8 (H2): another status set by hand ends the branch's pause, whoever saves it
+        static::updated(function (Branch $branch) {
+            if ($branch->wasChanged('status')) {
+                app(\App\Domain\Partner\Pause\BranchPauses::class)->statusChanged($branch);
+            }
+        });
     }
 
     protected function casts(): array

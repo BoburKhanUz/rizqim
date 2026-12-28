@@ -2,6 +2,7 @@
 
 namespace App\Domain\Marketplace;
 
+use App\Domain\Partner\Pause\PausedStores;
 use App\Models\Store;
 use App\Support\StoreTimezone;
 use Carbon\CarbonInterface;
@@ -10,13 +11,15 @@ use Carbon\CarbonInterface;
  * A store's "open now", computed at read time from the raw schedule a document keeps (the is_open switch, open_time,
  * close_time, the time zone), so a cached card is never open or closed by the clock of its build. The rule is the
  * one of Store::getIsOpenAttribute (and of the old feed query): no hours or equal hours = always, overnight hours wrap.
+ * Phase 8 (H2): and closed while its only working branch is paused (`paused`: as of the document's build; the start and
+ * the end of a pause write the branch, which moves the store's revision and with it every document that keeps this).
  */
 final class StoreSchedule
 {
     /**
      * The raw schedule of a loaded store, as the documents keep it.
      *
-     * @return array{flag: bool, open: string|null, close: string|null, tz: string}
+     * @return array{flag: bool, open: string|null, close: string|null, tz: string, paused: bool}
      */
     public static function of(Store $store): array
     {
@@ -25,15 +28,17 @@ final class StoreSchedule
             'open' => self::time($store->getRawOriginal('open_time')),
             'close' => self::time($store->getRawOriginal('close_time')),
             'tz' => StoreTimezone::of($store),
+            // Phase 8 (H2): only on a store loaded through PausedStores::mark()
+            'paused' => PausedStores::is($store),
         ];
     }
 
     /**
-     * @param  array{flag: bool, open: string|null, close: string|null, tz: string}  $schedule
+     * @param  array{flag: bool, open: string|null, close: string|null, tz: string, paused: bool}  $schedule
      */
     public static function isOpen(array $schedule, ?CarbonInterface $at = null): bool
     {
-        if (!$schedule['flag']) {
+        if (!$schedule['flag'] || $schedule['paused']) {
             return false;
         }
 

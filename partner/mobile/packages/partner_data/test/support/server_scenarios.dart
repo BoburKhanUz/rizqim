@@ -1048,6 +1048,407 @@ serverScenarios = <String, Future<void> Function(CheckRun)>{
         list.hide();
       },
 
+  'a pause: started, changed, ended by hand and by itself, refused':
+      (CheckRun run) async {
+        final CheckStore store = await run.server.store(branches: 2);
+        final CheckPhone phone = await run.manager(store);
+        final BranchesRepository branches = phone.data.branches;
+        final int id = store.branch;
+        await branches.read();
+        expect(branches.find(id)!.knowsPause, isTrue);
+        expect(branches.find(id)!.state, BranchState.open);
+        void lasts(StoreBranch b, int minutes) {
+          expect(b.state, BranchState.paused);
+          expect(b.status, 'temporarily_closed');
+          expect(b.isOpenNow, isFalse);
+          expect(
+            b.pauseLeft(phone.data.clock.now())!.inSeconds,
+            inInclusiveRange(minutes * 60 - 30, minutes * 60 + 2),
+          );
+        }
+
+        lasts(await branches.pause(id, minutes: 30), 30);
+        await branches.read();
+        lasts(branches.find(id)!, 30);
+        // Longer or shorter: the new end counts
+        lasts(await branches.pause(id, minutes: 120), 120);
+        lasts(await branches.pause(id, minutes: 15), 15);
+        // "Ochish", and once more: nothing to end
+        for (int i = 0; i < 2; i++) {
+          final StoreBranch b = await branches.resume(id);
+          expect(b.state, BranchState.open);
+          expect(b.isOpenNow, isTrue);
+        }
+        await branches.read();
+        expect(branches.find(id)!.state, BranchState.open);
+
+        // Nobody ends it: it opens by itself
+        await branches.pause(id, minutes: 60);
+        await run.server.passPause(id);
+        await branches.read();
+        expect(branches.find(id)!.state, BranchState.open);
+        expect(branches.find(id)!.status, 'active');
+
+        // Until the end of the working hours
+        await expectLater(
+          branches.pause(id),
+          refusal(PartnerRefusal.noClosingTime, 422),
+        );
+        BranchHours window(int from, int to) {
+          String at(int hours) => phone.data.clock
+              .now()
+              .toUtc()
+              .add(Duration(hours: 5 + hours))
+              .toIso8601String()
+              .substring(11, 16);
+          return BranchHours(open: at(from), close: at(to));
+        }
+
+        final BranchHours now = window(-2, 2);
+        await branches.setHours(id, now);
+        final DateTime closes = now.closesAfter(phone.data.clock.now())!;
+        expect((await branches.pause(id)).pausedUntil, closes);
+        // Other hours meanwhile: the pause goes on, with the end it has
+        final BranchHours later = window(2, 4);
+        expect((await branches.setHours(id, later)).pausedUntil, closes);
+        expect((await branches.resume(id)).state, BranchState.offHours);
+        await expectLater(
+          branches.pause(id),
+          refusal(PartnerRefusal.outsideHours, 422),
+        );
+        lasts(await branches.pause(id, minutes: 15), 15);
+        await branches.resume(id);
+        await branches.setHours(id, const BranchHours.allDay());
+
+        // Closed by hand: no pause, and none to end
+        await run.server.setBranchStatus(id, 'inactive');
+        await expectLater(
+          branches.pause(id, minutes: 15),
+          refusal(PartnerRefusal.branchNotOpen, 409),
+        );
+        expect((await branches.resume(id)).state, BranchState.closedByHand);
+        await run.server.setBranchStatus(id, 'active');
+
+        // One of the two, and only the lengths there are
+        for (final Json body in const <Json>[
+          <String, Object?>{},
+          <String, Object?>{'minutes': 45},
+          <String, Object?>{'minutes': 15, 'until_close': true},
+        ]) {
+          expect(
+            (await phone.raw(
+              'POST',
+              'owner/branches/$id/pause',
+              data: body,
+            )).status,
+            422,
+          );
+        }
+        // The branch next door is not this manager's
+        final String other = 'owner/branches/${store.branches.last}/pause';
+        for (final String method in const <String>['POST', 'DELETE']) {
+          final ({int status, Json body}) r = await phone.raw(
+            method,
+            other,
+            data: method == 'POST' ? <String, Object?>{'minutes': 15} : null,
+          );
+          expect(r.status, 404);
+          expect(jsonOf(r.body['data'])!['reason'], 'not_found');
+        }
+        await branches.read();
+        expect(branches.find(id)!.state, BranchState.open);
+      },
+
+  '"Bugun": of the store and of a branch, kept for a minute':
+      (CheckRun run) async {
+        final CheckStore store = await run.server.store(branches: 2);
+        final CheckPhone phone = await run.manager(store);
+        final CheckPhone owner = await run.phone(name: 'Phone of Vali');
+        await owner.signIn(
+          await run.server.person(store, 'Vali', role: 'owner'),
+        );
+        final TodaySummary none = await owner.data.today.load();
+        expect(none.branchId, isNull);
+        expect(none.isEmpty, isTrue);
+        expect(none.byStatus, isEmpty);
+        expect(
+          <String>[none.revenue, none.averageCheck],
+          <String>['0.00', '0.00'],
+        );
+        expect(none.answerTime, isNull);
+
+        final OrdersRepository orders = phone.data.orders;
+        final String sold = await run.server.order(store, type: 'pickup');
+        final String taken = await run.server.order(store, type: 'pickup');
+        final String gone = await run.server.order(store, type: 'pickup');
+        await run.server.order(store, type: 'pickup');
+        await run.server.order(
+          store,
+          type: 'pickup',
+          branch: store.branches.last,
+        );
+        await phone.data.refresh();
+        await orders.accept(sold).result;
+        for (final OrderStatus s in const <OrderStatus>[
+          OrderStatus.preparing,
+          OrderStatus.ready,
+          OrderStatus.delivered,
+        ]) {
+          await orders.setStatus(sold, s);
+        }
+        await orders.accept(taken).result;
+        await run.server.cancelled(gone);
+
+        // A person of one branch gets that one, asked for or not
+        final TodaySummary mine = await phone.data.today.load();
+        expect(mine.branchId, store.branch);
+        expect(mine.day, none.day);
+        expect(
+          <int>[
+            mine.ordersCount,
+            mine.deliveredCount,
+            mine.canceledCount,
+            mine.refundedCount,
+            mine.activeCount,
+          ],
+          <int>[4, 1, 1, 0, 2],
+        );
+        expect(
+          <String>[mine.revenue, mine.averageCheck],
+          <String>['100000.00', '100000.00'],
+        );
+        expect(
+          mine.byStatus.map((TodayStatus s) => '${s.code} ${s.count}'),
+          <String>['new 1', 'accepted 1', 'delivered 1', 'canceled 1'],
+        );
+        // The cancelled order's alarm needed no answer any more
+        expect(mine.answeredAlarms, 2);
+        expect(mine.missedAlarms, 0);
+        expect(mine.answerTime!.inSeconds, inInclusiveRange(0, 60));
+        expect(
+          (await phone.data.today.load(branchId: store.branch)).computedAt,
+          mine.computedAt,
+        );
+        await expectLater(
+          phone.data.today.load(branchId: store.branches.last),
+          refusal(PartnerRefusal.notFound, 404),
+        );
+
+        final TodaySummary second = await owner.data.today.load(
+          branchId: store.branches.last,
+        );
+        expect(second.branchId, store.branches.last);
+        expect(second.ordersCount, 1);
+        // The store's own figures are still those of the first look
+        final TodaySummary kept = await owner.data.today.load();
+        expect(kept.computedAt, none.computedAt);
+        expect(kept.isEmpty, isTrue);
+      },
+
+  "SMS of the alarm: on and off, a number, its code, away again": (CheckRun run) async {
+    final CheckStore store = await run.server.store(branches: 2);
+    final int id = store.branch;
+    final CheckPerson vali = await run.server.person(
+      store,
+      'Vali',
+      role: 'owner',
+    );
+    final CheckPhone owner = await run.phone(name: 'Phone of Vali');
+    await owner.signIn(vali);
+    final CheckPhone manager = await run.manager(store);
+    final SmsSettingsRepository sms = owner.data.smsSettings;
+    final SmsSettings first = await sms.load(id);
+    expect(first.branchId, id);
+    expect(first.enabled, isTrue);
+    expect(first.phones, isEmpty);
+    expect(first.maxPhones, 2);
+    expect((await sms.setEnabled(id, value: false)).enabled, isFalse);
+    expect((await sms.load(id)).enabled, isFalse);
+    expect((await sms.load(store.branches.last)).enabled, isTrue);
+    expect((await sms.setEnabled(id, value: true)).enabled, isTrue);
+
+    Future<SmsCode> send(String phone) async {
+      await run.server.passCodeMinute(phone, by: vali);
+      return sms.sendCode(id, phone);
+    }
+
+    // The number of a colleague: the code opens nothing but this
+    final CheckPerson nodira = await run.server.person(
+      store,
+      'Nodira',
+      branch: id,
+    );
+    final SmsCode sent = await send(nodira.phone);
+    expect(sent.phone, endsWith(nodira.phone.substring(11)));
+    expect(sent.phone, contains('*****'));
+    expect(sent.expiresIn, const Duration(minutes: 5));
+    expect(sent.resendIn, const Duration(minutes: 1));
+    await expectLater(
+      sms.sendCode(id, '+998930000001'),
+      throwsA(
+        isA<PartnerException>()
+            .having(
+              (PartnerException e) => e.failure,
+              'failure',
+              ApiFailure.rateLimited,
+            )
+            .having(
+              (PartnerException e) => e.retryAfter?.inSeconds,
+              'retryAfter',
+              inInclusiveRange(1, 60),
+            ),
+      ),
+    );
+    final String code = await run.server.smsCode(nodira.phone);
+    final String wrong = code == '000000' ? '000001' : '000000';
+    final CheckPhone thief = await run.phone(name: 'Phone of nobody');
+    await expectLater(
+      thief.data.session.verify(phone: nodira.phone, code: code),
+      failure(ApiFailure.refused, 422),
+    );
+    expect((await sms.load(id)).phones, isEmpty);
+    await expectLater(
+      sms.confirm(id, nodira.phone, wrong),
+      refusal(PartnerRefusal.codeInvalid, 422),
+    );
+    final SmsSettings one = await sms.confirm(id, nodira.phone, code);
+    expect(one.phones.single.n, 1);
+    expect(one.phones.single.phone, sent.phone);
+    expect(one.phones.single.verifiedAt, isNotNull);
+    expect(one.gained(nodira.phone, since: first), isTrue);
+    // The answer was lost and the app asks again: the same, whatever the code
+    expect((await sms.confirm(id, nodira.phone, wrong)).phones, hasLength(1));
+    await expectLater(
+      send(nodira.phone),
+      refusal(PartnerRefusal.phoneExists, 409),
+    );
+
+    const String second = '+998930000002';
+    const String third = '+998930000003';
+    await send(second);
+    final String secondCode = await run.server.smsCode(second);
+    await send(third);
+    final String thirdCode = await run.server.smsCode(third);
+    expect(
+      (await sms.confirm(
+        id,
+        second,
+        secondCode,
+      )).phones.map((SmsPhone p) => p.n),
+      <int>[1, 2],
+    );
+    // Full: a third one does not fit; one that is there is said to be there
+    await expectLater(
+      send('+998930000004'),
+      refusal(PartnerRefusal.phoneLimit, 409),
+    );
+    await expectLater(send(second), refusal(PartnerRefusal.phoneExists, 409));
+    await expectLater(
+      sms.confirm(id, third, thirdCode),
+      refusal(PartnerRefusal.phoneLimit, 409),
+    );
+    // The first goes: the second keeps its place, and the code was not spent
+    final SmsSettings left = await sms.remove(id, one.phones.single);
+    expect(left.phones.single.n, 2);
+    expect((await sms.remove(id, one.phones.single)).phones, hasLength(1));
+    final SmsSettings full = await sms.confirm(id, third, thirdCode);
+    expect(full.phones.map((SmsPhone p) => p.n), <int>[1, 2]);
+    expect(full.phones.first.phone, endsWith('03'));
+    expect(
+      (await owner.raw(
+        'DELETE',
+        'partner/alert-settings/sms-phones/7?branch_id=$id',
+      )).status,
+      200,
+    );
+    expect((await sms.load(id)).phones, hasLength(2));
+
+    // A manager reads, and changes nothing; the other branch is not theirs
+    final SmsSettingsRepository read = manager.data.smsSettings;
+    expect((await read.load(id)).phones, hasLength(2));
+    await expectLater(
+      read.setEnabled(id, value: false),
+      failure(ApiFailure.refused, 403),
+    );
+    await expectLater(
+      read.sendCode(id, '+998930000005'),
+      failure(ApiFailure.refused, 403),
+    );
+    await expectLater(
+      read.load(store.branches.last),
+      refusal(PartnerRefusal.notFound, 404),
+    );
+    expect(
+      (await owner.raw(
+        'POST',
+        'partner/alert-settings/sms-phones',
+        data: <String, Object?>{'branch_id': id, 'phone': '901234567'},
+      )).status,
+      anyOf(422, 429),
+    );
+  },
+
+  'the codes to extra numbers: five tries, ten a day for the store':
+      (CheckRun run) async {
+        final CheckStore store = await run.server.store();
+        final int id = store.branch;
+        final CheckPerson vali = await run.server.person(
+          store,
+          'Vali',
+          role: 'owner',
+        );
+        final CheckPhone owner = await run.phone(name: 'Phone of Vali');
+        await owner.signIn(vali);
+        final SmsSettingsRepository sms = owner.data.smsSettings;
+        Future<void> send(int n) async {
+          final String phone = '+9989311111${'$n'.padLeft(2, '0')}';
+          await run.server.passCodeMinute(phone, by: vali);
+          await sms.sendCode(id, phone);
+        }
+
+        // Nothing was sent to it
+        await expectLater(
+          sms.confirm(id, '+998931111100', '000000'),
+          refusal(PartnerRefusal.codeExpired, 422),
+        );
+        await send(1);
+        final String code = await run.server.smsCode('+998931111101');
+        final String wrong = code == '000000' ? '000001' : '000000';
+        for (int i = 1; i <= 5; i++) {
+          await expectLater(
+            sms.confirm(id, '+998931111101', wrong),
+            refusal(
+              i < 5 ? PartnerRefusal.codeInvalid : PartnerRefusal.codeExpired,
+              422,
+            ),
+          );
+        }
+        await expectLater(
+          sms.confirm(id, '+998931111101', code),
+          refusal(PartnerRefusal.codeExpired, 422),
+        );
+        for (int n = 2; n <= 10; n++) {
+          await send(n);
+        }
+        await expectLater(
+          send(11),
+          throwsA(
+            isA<PartnerException>()
+                .having(
+                  (PartnerException e) => e.failure,
+                  'failure',
+                  ApiFailure.rateLimited,
+                )
+                .having(
+                  (PartnerException e) => e.retryAfter?.inHours,
+                  'retryAfter',
+                  inInclusiveRange(23, 24),
+                ),
+          ),
+        );
+        expect((await sms.load(id)).phones, isEmpty);
+      },
+
   'the server tells how to connect and how often to read':
       (CheckRun run) async {
         final CheckPhone phone = await run.manager(await run.server.store());

@@ -109,7 +109,8 @@ class StoreController extends Controller
         // read model (App\Domain\Marketplace\StoreDirectory) answers in the same order
         $query->orderBy('id');
 
-        $stores = $query->get();
+        // Phase 8 (H2): closed while its only working branch is paused, as the read model says it
+        $stores = \App\Domain\Partner\Pause\PausedStores::mark($query)->get();
 
         $user = $request->user('sanctum') ?: $request->user();
         if ($user) {

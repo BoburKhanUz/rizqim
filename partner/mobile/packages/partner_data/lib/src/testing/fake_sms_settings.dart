@@ -54,6 +54,13 @@ class FakeSmsSettings {
       ..sort((a, b) => a.n.compareTo(b.n));
   }
 
+  /// The minute between two codes is over (and the hour that has five), for the person and for the number.
+  void passCodeMinute(int person, String phone) {
+    _asked
+      ..remove('user:$person')
+      ..remove('phone:$phone');
+  }
+
   /// `null`: not one of these routes.
   FakeResponse? answer(RequestOptions o, FakeStaff me, String path, Json body) {
     if (!path.startsWith(_path)) return null;
@@ -152,8 +159,12 @@ class FakeSmsSettings {
       return _fixture('sms_phones.confirm.422.code_expired');
     }
     if (code != _server.code) {
-      sent.tries++;
-      return _fixture('sms_phones.confirm.422.code_invalid');
+      // The last try says at once that another code is needed
+      return _fixture(
+        ++sent.tries < codeTries
+            ? 'sms_phones.confirm.422.code_invalid'
+            : 'sms_phones.confirm.422.code_expired',
+      );
     }
     _codes.remove(phone);
     add(branch, phone);
