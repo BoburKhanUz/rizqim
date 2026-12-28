@@ -20,7 +20,7 @@ class DispatchCashShortageRequest {
   /// The part of the debt, a decimal string.
   final String amount;
 
-  /// Kept as the note of the line and in the audit log.
+  /// Kept as the note of the line. The audit log has the sums, not these words.
   final String reason;
 
   Map<String, Object?> toJson() => _$DispatchCashShortageRequestToJson(this);

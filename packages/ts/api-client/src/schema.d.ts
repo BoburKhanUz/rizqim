@@ -6207,7 +6207,8 @@ export interface paths {
         /**
          * Kuryer limiti: set a courier's own limit
          * @description Counts from the next pickup on; food that is out already stays out. `limit`: the one that holds now (the courier's
-         *     own, or the store's after null). Permission: staff.manage.
+         *     own, or the store's after null). 409 `busy`: the account is in use, nothing was written, try again with the same key.
+         *     Permission: staff.manage.
          */
         put: operations["dispatchCash.limit"];
         post?: never;
@@ -8810,8 +8811,9 @@ export interface paths {
          * @description 409 `data.reason` = `courier_has_deliveries` in a store with `courier_app`: a delivery of theirs is not over, or
          *     they still hold the food of one that went to somebody else.
          *     409 `data.reason` = `courier_has_cash`, whether the store has `courier_app` or not: the courier and the store still owe
-         *     each other. `data.balance` (what the courier owes; below zero: the store owes them) and `data.held` (goods in their
-         *     hands, or cash not booked yet). Blocking the person stays possible.
+         *     each other. `data.balance` (what the courier owes, the cash of a delivered order that is not booked yet included; below
+         *     zero: the store owes them) and `data.held` (goods in their hands: the store says first what became of them). Blocking
+         *     the person stays possible.
          */
         delete: operations["ownerEmployee.destroy"];
         options?: never;
@@ -18246,7 +18248,7 @@ export interface components {
         DispatchCashChargeRequest: {
             /** @description What the courier owes more, a decimal string. */
             amount: string;
-            /** @description Kept as the note of the line and in the audit log. */
+            /** @description Kept as the note of the line. The audit log has the sums and the order, not these words. */
             reason: string;
             /**
              * Format: uuid
@@ -18300,7 +18302,7 @@ export interface components {
         DispatchCashShortageRequest: {
             /** @description The part of the debt, a decimal string. */
             amount: string;
-            /** @description Kept as the note of the line and in the audit log. */
+            /** @description Kept as the note of the line. The audit log has the sums, not these words. */
             reason: string;
         };
         /**
@@ -38490,6 +38492,15 @@ export interface operations {
             };
             /** @description not_found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description busy */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

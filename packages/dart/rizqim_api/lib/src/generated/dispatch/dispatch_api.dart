@@ -87,7 +87,8 @@ abstract class DispatchApi {
   /// Kuryer limiti: set a courier's own limit.
   ///
   /// Counts from the next pickup on; food that is out already stays out. `limit`: the one that holds now (the courier's.
-  /// own, or the store's after null). Permission: staff.manage.
+  /// own, or the store's after null). 409 `busy`: the account is in use, nothing was written, try again with the same key.
+  /// Permission: staff.manage.
   ///
   /// [idempotencyKey] - Required: a new UUID per action, the same one when retrying it (428 or 400 without).
   @PUT('/v1/dispatch/cash/{courier_id}/limit')

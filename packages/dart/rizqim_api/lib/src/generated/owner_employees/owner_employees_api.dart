@@ -44,8 +44,9 @@ abstract class OwnerEmployeesApi {
   /// 409 `data.reason` = `courier_has_deliveries` in a store with `courier_app`: a delivery of theirs is not over, or.
   /// they still hold the food of one that went to somebody else.
   /// 409 `data.reason` = `courier_has_cash`, whether the store has `courier_app` or not: the courier and the store still owe.
-  /// each other. `data.balance` (what the courier owes; below zero: the store owes them) and `data.held` (goods in their.
-  /// hands, or cash not booked yet). Blocking the person stays possible.
+  /// each other. `data.balance` (what the courier owes, the cash of a delivered order that is not booked yet included; below.
+  /// zero: the store owes them) and `data.held` (goods in their hands: the store says first what became of them). Blocking.
+  /// the person stays possible.
   @DELETE('/v1/owner/employees/{id}')
   Future<DeleteV1OwnerEmployeesIdResponse> ownerEmployeeDestroy({
     @Path('id') required String id,

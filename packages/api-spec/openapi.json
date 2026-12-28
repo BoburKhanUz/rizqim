@@ -56214,7 +56214,7 @@
         "/v1/dispatch/cash/{courier_id}/limit": {
             "put": {
                 "operationId": "dispatchCash.limit",
-                "description": "Counts from the next pickup on; food that is out already stays out. `limit`: the one that holds now (the courier's\nown, or the store's after null). Permission: staff.manage.",
+                "description": "Counts from the next pickup on; food that is out already stays out. `limit`: the one that holds now (the courier's\nown, or the store's after null). 409 `busy`: the account is in use, nothing was written, try again with the same key.\nPermission: staff.manage.",
                 "summary": "Kuryer limiti: set a courier's own limit",
                 "tags": [
                     "Dispatch"
@@ -56301,6 +56301,16 @@
                     },
                     "404": {
                         "description": "not_found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "busy",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -77741,7 +77751,7 @@
         "/v1/owner/employees/{id}": {
             "delete": {
                 "operationId": "ownerEmployee.destroy",
-                "description": "409 `data.reason` = `courier_has_deliveries` in a store with `courier_app`: a delivery of theirs is not over, or\nthey still hold the food of one that went to somebody else.\n409 `data.reason` = `courier_has_cash`, whether the store has `courier_app` or not: the courier and the store still owe\neach other. `data.balance` (what the courier owes; below zero: the store owes them) and `data.held` (goods in their\nhands, or cash not booked yet). Blocking the person stays possible.",
+                "description": "409 `data.reason` = `courier_has_deliveries` in a store with `courier_app`: a delivery of theirs is not over, or\nthey still hold the food of one that went to somebody else.\n409 `data.reason` = `courier_has_cash`, whether the store has `courier_app` or not: the courier and the store still owe\neach other. `data.balance` (what the courier owes, the cash of a delivered order that is not booked yet included; below\nzero: the store owes them) and `data.held` (goods in their hands: the store says first what became of them). Blocking\nthe person stays possible.",
                 "summary": "Delete an employee",
                 "tags": [
                     "Owner: employees"
@@ -215796,7 +215806,7 @@
                     },
                     "reason": {
                         "type": "string",
-                        "description": "Kept as the note of the line and in the audit log.",
+                        "description": "Kept as the note of the line. The audit log has the sums and the order, not these words.",
                         "maxLength": 255
                     },
                     "order_uuid": {
@@ -215904,7 +215914,7 @@
                     },
                     "reason": {
                         "type": "string",
-                        "description": "Kept as the note of the line and in the audit log.",
+                        "description": "Kept as the note of the line. The audit log has the sums, not these words.",
                         "maxLength": 255
                     }
                 },

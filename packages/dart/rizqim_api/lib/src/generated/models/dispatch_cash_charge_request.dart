@@ -21,7 +21,7 @@ class DispatchCashChargeRequest {
   /// What the courier owes more, a decimal string.
   final String amount;
 
-  /// Kept as the note of the line and in the audit log.
+  /// Kept as the note of the line. The audit log has the sums and the order, not these words.
   final String reason;
 
   /// The order it is about, one the courier carried: charged once. Left out: no order.
