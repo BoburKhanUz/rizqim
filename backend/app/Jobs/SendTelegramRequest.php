@@ -38,7 +38,7 @@ class SendTelegramRequest implements ShouldQueueAfterCommit
     /**
      * Phase 7 (K1): the order card this message is (TelegramMessenger::sendCard), null for anything else.
      *
-     * @var array{store_id: int, order_id: int, user_id: int}|null
+     * @var array{store_id: int, order_id: int, user_id: int, kind?: string}|null
      */
     public ?array $card = null;
 
@@ -67,7 +67,7 @@ class SendTelegramRequest implements ShouldQueueAfterCommit
     }
 
     /**
-     * @param array{store_id: int, order_id: int, user_id: int} $card
+     * @param array{store_id: int, order_id: int, user_id: int, kind?: string} $card
      * @return $this
      */
     public function asCard(array $card): static

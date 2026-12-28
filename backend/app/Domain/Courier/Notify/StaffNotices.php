@@ -6,6 +6,7 @@ use App\Domain\Courier\Enums\CourierIssueReason;
 use App\Domain\Courier\Enums\DeliveryState;
 use App\Domain\Courier\Enums\FailReason;
 use App\Domain\Courier\Enums\FailureDecision;
+use App\Domain\Courier\Enums\TelegramOrderMessageKind;
 use App\Domain\Courier\Models\CourierShift;
 use App\Domain\Courier\Models\CourierSyncIssue;
 use App\Domain\Courier\Models\Delivery;
@@ -88,6 +89,12 @@ class StaffNotices
             CourierIssueReason::CASH_UNSETTLED => "buyurtma puli kuryer hisobiga yozilmagan",
             CourierIssueReason::LOST_THEN_DELIVERED => "yo'qolgan deb belgilangan buyurtma topshirildi",
         };
+        // K2: an issue about cash goes to whoever manages the couriers' cash
+        if (TelegramOrderMessageKind::ofIssue($issue->reason) !== null) {
+            app(CashNotices::class)->issue($issue, $delivery, $what);
+
+            return;
+        }
         $this->tell($delivery, 'issue', 'Kuryer muammosi', "{$this->code($delivery)}: {$what}. Muammolar ro'yxatida hal qiling.", '❗', subject: $issue);
     }
 

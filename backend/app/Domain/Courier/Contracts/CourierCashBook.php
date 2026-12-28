@@ -170,7 +170,8 @@ interface CourierCashBook
      * What $courierId would have to pay in before this pickup, as things stand (`payment.due_at_pickup`); "0.00": nothing. Locks
      * nothing: beforePickup() has the last word.
      *
-     * Called from DeliveryPresenter::shape() for a delivery that somebody has yet to pick up or to take over; once per row of a list,
+     * Called from CashAsks (K2-S5: the staff's notice of a refused pickup, once per notice) and from
+     * DeliveryPresenter::shape() for a delivery that somebody has yet to pick up or to take over; once per row of a list,
      * so an implementation must not query per row: it reads the store's settings, accounts and goods once for the request and forgets
      * them whenever it writes or is told of a change (one POST /courier/sync reads, moves and reads again). No method to preload:
      * the first row's call is enough for the rest.

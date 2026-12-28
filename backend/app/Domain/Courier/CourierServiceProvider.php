@@ -15,14 +15,21 @@ use App\Domain\Courier\Contracts\DeliveryTracker;
 use App\Domain\Courier\Deliveries\CourierDeliveryTracker;
 use App\Domain\Courier\Dispatch\OrderDispatcher;
 use App\Domain\Courier\Earnings\EarningsBook;
+use App\Domain\Courier\Events\CourierCashChanged;
+use App\Domain\Courier\Events\DeliveryReleased;
+use App\Domain\Courier\Events\DeliveryUpdated;
 use App\Domain\Courier\Http\Middleware\CourierEnvelope;
 use App\Domain\Courier\Http\Middleware\EnsureCourierAccess;
+use App\Domain\Courier\Notify\CashNotices;
+use App\Domain\Courier\Notify\CashRefusals;
 use App\Domain\Courier\Notify\CourierNotices;
 use App\Domain\Courier\Notify\RevokedPhones;
 use App\Domain\Pos\Setup\PosBootstrap;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Events\TransactionRolledBack;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Router;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
@@ -50,6 +57,8 @@ class CourierServiceProvider extends ServiceProvider
         $this->app->bind(CourierCashBook::class, CourierCash::class);
         $this->app->scoped(CashGlance::class);
         $this->app->bind(CourierEarningsBook::class, EarningsBook::class);
+        // K2-S5: a pickup refused by the cash limit, until its transaction is rolled back
+        $this->app->scoped(CashRefusals::class);
         $this->app->tag([PosFeaturesSection::class], PosBootstrap::CONTRIBUTORS);
     }
 
@@ -57,6 +66,12 @@ class CourierServiceProvider extends ServiceProvider
     {
         $router->aliasMiddleware('courier.access', EnsureCourierAccess::class);
         $router->aliasMiddleware('courier.envelope', CourierEnvelope::class);
+
+        // K2-S5: what the staff were told about a courier's cash follows what happens to it (all three events come after the commit)
+        Event::listen(CourierCashChanged::class, static fn (CourierCashChanged $event) => rescue(fn () => app(CashNotices::class)->accountChanged($event->storeId)));
+        Event::listen([DeliveryUpdated::class, DeliveryReleased::class],
+            static fn (DeliveryUpdated|DeliveryReleased $event) => rescue(fn () => app(CashNotices::class)->deliveryMoved($event->storeId, $event->deliveryUuid, $event->courierId)));
+        Event::listen(TransactionRolledBack::class, static fn () => app(CashRefusals::class)->rolledBack());
 
         // GET /courier/* and POST /courier/sync: per caller (never per IP: couriers of one store share a network)
         RateLimiter::for('courier', fn (Request $request) => Limit::perMinute((int) config('courier.rate_limit_per_minute'))

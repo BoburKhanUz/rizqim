@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Log;
 /**
  * Phase 7, K1-S2: rewrites one remembered courier card without the customer's details (CourierCards). The row goes once
  * the message is rewritten, or can never be; it stays after any other failure, for the hourly sweep.
+ * K2-S5: EditCashNotice edits by the same rules a notice that may go on (edit(): `last` false keeps the row).
  */
 class EditCourierCard implements ShouldQueueAfterCommit
 {
@@ -27,12 +28,12 @@ class EditCourierCard implements ShouldQueueAfterCommit
 
     public function __construct(public int $messageRowId) {}
 
-    public function handle(TelegramBotApi $telegram, CourierCards $cards): void
+    public function handle(TelegramBotApi $telegram): void
     {
         $row = TelegramOrderMessage::query()->with('order')->find($this->messageRowId);
         // Read when the job runs: the order may be back with the same courier
-        $text = $row !== null ? $cards->textFor($row) : null;
-        if ($row === null || $text === null || !$telegram->isConfigured()) {
+        $edit = $row !== null ? $this->edit($row) : null;
+        if ($row === null || $edit === null || !$telegram->isConfigured()) {
             return;
         }
 
@@ -40,9 +41,7 @@ class EditCourierCard implements ShouldQueueAfterCommit
             $response = $telegram->call('editMessageText', [
                 'chat_id' => $row->chat_id,
                 'message_id' => $row->message_id,
-                'text' => $text,
-                'parse_mode' => 'Markdown',
-                'reply_markup' => json_encode(['inline_keyboard' => []]),
+                ...$edit['params'],
             ]);
         } catch (ConnectionException $e) {
             $this->again($telegram->redact($e->getMessage()));
@@ -57,13 +56,28 @@ class EditCourierCard implements ShouldQueueAfterCommit
             Log::warning('A courier card can never be rewritten', ['order_id' => $row->order_id, 'error' => $response->body()]);
         }
         if ($response->successful() || $final) {
-            $row->delete();
+            // Not modified: the message says it already, and is still there
+            if ($edit['last'] || ($final && !str_contains((string) $response->json('description'), 'not modified'))) {
+                $row->delete();
+            }
         } elseif ($telegram->isRetryable($response)) {
             $this->again($response->body(), $telegram->retryAfter($response));
         } else {
             // 401, 404: the bot's own token (being changed, or wrong): the sweep tries again
             Log::warning('A courier card could not be rewritten', ['order_id' => $row->order_id, 'error' => $response->body()]);
         }
+    }
+
+    /**
+     * What the message says from now on; null: it stays as it is.
+     *
+     * @return array{params: array<string, mixed>, last: bool}|null  last: nothing is to be edited after this
+     */
+    protected function edit(TelegramOrderMessage $row): ?array
+    {
+        $text = app(CourierCards::class)->textFor($row);
+
+        return $text === null ? null : ['params' => ['text' => $text, 'parse_mode' => 'Markdown', 'reply_markup' => json_encode(['inline_keyboard' => []])], 'last' => true];
     }
 
     private function again(string $error, ?int $after = null): void

@@ -12,6 +12,7 @@ use App\Models\Order;
 use App\Models\User;
 use App\Services\Notifications\TelegramNotificationService;
 use App\Services\Order\OrderQueryService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Bus;
 
 /**
@@ -48,31 +49,39 @@ class CourierCards
     /**
      * Telegram delivered the card. The order may have moved on while it waited in the queue: then it is rewritten now.
      *
-     * @param  array{store_id: int, order_id: int, user_id: int}  $card
+     * K2: a notice about a courier's cash comes with its `kind` and is CashMessages' from here on.
+     *
+     * @param  array{store_id: int, order_id: int, user_id: int, kind?: string}  $card
      */
     public function remember(array $card, int $chatId, int $messageId): void
     {
         $row = TelegramOrderMessage::create($card + ['chat_id' => $chatId, 'message_id' => $messageId, 'kind' => TelegramOrderMessageKind::COURIER_CARD, 'created_at' => now()]);
+        if ($row->kind !== TelegramOrderMessageKind::COURIER_CARD) {
+            app(CashMessages::class)->remembered($row);
+
+            return;
+        }
         $this->rewriteIfOver($row);
     }
 
     /** The order moved: the cards that no longer belong to its courier are rewritten. */
     public function orderMoved(int $orderId): void
     {
-        TelegramOrderMessage::query()->where('order_id', $orderId)->orderBy('id')->get()->each(fn (TelegramOrderMessage $row) => $this->rewriteIfOver($row));
+        $this->cards()->where('order_id', $orderId)->orderBy('id')->get()->each(fn (TelegramOrderMessage $row) => $this->rewriteIfOver($row));
     }
 
     /** Whatever was missed: a failed edit, an order that ended after the store switched the app off. */
     public function sweep(): int
     {
         $queued = 0;
-        TelegramOrderMessage::query()->with('order')->chunkById(500, function ($rows) use (&$queued) {
+        $this->cards()->with('order')->chunkById(500, function ($rows) use (&$queued) {
             foreach ($rows as $row) {
                 $queued += rescue(fn () => $this->rewriteIfOver($row), false) ? 1 : 0;
             }
         });
 
-        return $queued;
+        // K2: and the notices about the couriers' cash
+        return $queued + rescue(fn () => app(CashMessages::class)->sweep(), 0);
     }
 
     /** What the message says from now on; null while the order is still that courier's. */
@@ -87,6 +96,12 @@ class CourierCards
         }
 
         return (int) $order->courier_id === $row->user_id ? null : "*Buyurtma #{$order->short_code}* endi sizda emas.";
+    }
+
+    /** @return Builder<TelegramOrderMessage> */
+    private function cards(): Builder
+    {
+        return TelegramOrderMessage::query()->where('kind', TelegramOrderMessageKind::COURIER_CARD->value);
     }
 
     private function rewriteIfOver(TelegramOrderMessage $row): bool

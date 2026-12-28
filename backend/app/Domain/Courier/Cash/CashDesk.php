@@ -9,6 +9,7 @@ use App\Domain\Courier\Http\CourierRefusal;
 use App\Domain\Courier\Models\CourierCashAccount;
 use App\Domain\Courier\Models\CourierCashEntry;
 use App\Domain\Courier\Models\CourierCashHandover;
+use App\Domain\Courier\Notify\CashNotices;
 use App\Domain\Courier\Staff\StaffDeliveries;
 use App\Services\Audit\AuditLogger;
 use App\Services\Auth\PermissionService;
@@ -87,6 +88,7 @@ class CashDesk
         }
         if (!$result->replayed) {
             $this->accounts->changed($request->storeId, $request->courierId);
+            CashNotices::handedOver($result);
         }
 
         return $result;

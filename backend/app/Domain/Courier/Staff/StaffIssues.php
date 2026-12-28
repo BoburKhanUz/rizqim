@@ -14,6 +14,7 @@ use App\Domain\Courier\Enums\DeliveryEventSource;
 use App\Domain\Courier\Http\CourierRefusal;
 use App\Domain\Courier\Models\CourierSyncIssue;
 use App\Domain\Courier\Models\Delivery;
+use App\Domain\Courier\Notify\CashNotices;
 use App\Enums\OrderStatus;
 use App\Enums\Permission;
 use App\Models\Order;
@@ -109,6 +110,8 @@ class StaffIssues
                 'courier_id' => $issue->courier_id,
                 // Not the note: it may name the customer, and nothing can be taken out of this journal. It is on the issue
             ], fn ($value) => $value !== null), ['actor' => $staff]);
+
+            CashNotices::issueSettled($issue);
 
             return $issue->load(self::RELATIONS);
         };

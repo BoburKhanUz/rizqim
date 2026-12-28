@@ -65,6 +65,12 @@ class TelegramCallbackHandler
             return ['status' => 'error', 'message' => 'Invalid token'];
         }
 
+        // Phase 7 (K2-S5): "Pulni oldim" under the notice of a courier who must pay: about their cash, not the order's status.
+        // Before the token's own checks: a button of an older sum is not "done already"
+        if (\App\Domain\Courier\Notify\CashButton::owns($telegramAction)) {
+            return app(\App\Domain\Courier\Notify\CashButton::class)->press($telegramAction, (string) $callbackQuery['id'], $fromUser['id'] ?? null);
+        }
+
         if ($telegramAction->used_at) {
             $this->telegram->answerCallbackQuery($callbackQuery['id'], 'Bu amal allaqachon bajarilgan!', true);
             return ['status' => 'error', 'message' => 'Already used'];

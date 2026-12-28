@@ -16,6 +16,7 @@ use App\Domain\Courier\Models\CourierCashAccount;
 use App\Domain\Courier\Models\CourierSettings;
 use App\Domain\Courier\Models\CourierSyncIssue;
 use App\Domain\Courier\Models\Delivery;
+use App\Domain\Courier\Notify\CashRefusals;
 use App\Models\Order;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
@@ -107,6 +108,8 @@ class CourierCash implements CourierCashBook
 
             return;
         }
+
+        rescue(fn () => app(CashRefusals::class)->add((int) $order->id, $courierId));
 
         throw new OrderTransitionException(self::LIMIT_TEXT, 409, self::CASH_LIMIT, ['due' => $due->toString()]);
     }
