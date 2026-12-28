@@ -18,7 +18,8 @@ class DispatchCashChargeRequest {
   factory DispatchCashChargeRequest.fromJson(Map<String, Object?> json) =>
       _$DispatchCashChargeRequestFromJson(json);
 
-  /// What the courier owes more, a decimal string.
+  /// What the courier owes more, a decimal string in whole so'm; with tiyin only what exactly closes an account the.
+  /// store owes on.
   final String amount;
 
   /// Kept as the note of the line. The audit log has the sums and the order, not these words.

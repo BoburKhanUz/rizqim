@@ -14,7 +14,7 @@ class DispatchCashLimitRequest {
   factory DispatchCashLimitRequest.fromJson(Map<String, Object?> json) =>
       _$DispatchCashLimitRequestFromJson(json);
 
-  /// The courier's own limit, a decimal string; null: the store's (`cash_limit` of the settings) again.
+  /// The courier's own limit, a decimal string in whole so'm; null: the store's (`cash_limit` of the settings) again.
   @JsonKey(name: 'cash_limit')
   final String? cashLimit;
 

@@ -87,11 +87,11 @@ class DispatchSettingsRequest {
   @JsonKey(name: 'pay_mode')
   final CourierPayMode? payMode;
 
-  /// So'm per delivery (pay_mode per_delivery).
+  /// Whole so'm per delivery (pay_mode per_delivery).
   @JsonKey(name: 'pay_amount')
   final num? payAmount;
 
-  /// K2: the store's money a courier may hold before paying in; 0 (the default): a cash order is paid for before the pickup.
+  /// K2: the store's money a courier may hold before paying in, whole so'm; 0 (the default): a cash order is paid for before the pickup.
   @JsonKey(name: 'cash_limit')
   final num? cashLimit;
 

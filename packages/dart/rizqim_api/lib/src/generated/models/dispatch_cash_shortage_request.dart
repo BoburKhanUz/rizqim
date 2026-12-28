@@ -17,7 +17,7 @@ class DispatchCashShortageRequest {
   factory DispatchCashShortageRequest.fromJson(Map<String, Object?> json) =>
       _$DispatchCashShortageRequestFromJson(json);
 
-  /// The part of the debt, a decimal string.
+  /// The part of the debt, a decimal string in whole so'm; with tiyin only the exact debt (the rest of an old price).
   final String amount;
 
   /// Kept as the note of the line. The audit log has the sums, not these words.

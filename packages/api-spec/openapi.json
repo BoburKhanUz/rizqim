@@ -18513,7 +18513,7 @@
             },
             "post": {
                 "operationId": "admin.marketing.promo_codes.created",
-                "description": "`code` (3-50 letters, digits, `-` or `_`; stored upper case, one per code), `type` (`percentage` or `fixed`),\n`value` (percentage: above 0, up to 100, two decimals; fixed: whole so'm above 0), `min_order_amount` (so'm,\ndefault 0), `max_discount_amount` (a cap in so'm, only for `percentage`; ignored for `fixed`), `usage_limit`\n(total uses, empty = unlimited), `per_user_limit` (uses per customer, empty = unlimited), `store_id` (empty = every\nstore), `is_active` (default true), `expires_at` (ISO 8601, in the future, empty = never), `reason`. Answers the\nrow (201). 422 `invalid_value` when the value does not fit the type.",
+                "description": "`code` (3-50 letters, digits, `-` or `_`; stored upper case, one per code), `type` (`percentage` or `fixed`),\n`value` (percentage: above 0, up to 100, two decimals; fixed: whole so'm above 0), `min_order_amount` (so'm,\ndefault 0), `max_discount_amount` (a cap in whole so'm, only for `percentage`; ignored for `fixed`), `usage_limit`\n(total uses, empty = unlimited), `per_user_limit` (uses per customer, empty = unlimited), `store_id` (empty = every\nstore), `is_active` (default true), `expires_at` (ISO 8601, in the future, empty = never), `reason`. Answers the\nrow (201). 422 `invalid_value` when the value does not fit the type.",
                 "summary": "New promo code",
                 "tags": [
                     "Admin"
@@ -75039,7 +75039,7 @@
             },
             "post": {
                 "operationId": "deliveryZoneManage.store",
-                "description": "`polygon`: a GeoJSON Polygon or MultiPolygon (also a Feature or a FeatureCollection of one feature, as an object\nor a JSON string), positions [lng, lat]; at most 20 polygons and 500 points; closed rings, no zero area. It is\nstored cleaned (6 decimals, repeated points dropped). `branch_id`: an active branch of the store that alone\ntakes this zone's orders; empty = the nearest open branch. Money in UZS, up to two decimals.",
+                "description": "`polygon`: a GeoJSON Polygon or MultiPolygon (also a Feature or a FeatureCollection of one feature, as an object\nor a JSON string), positions [lng, lat]; at most 20 polygons and 500 points; closed rings, no zero area. It is\nstored cleaned (6 decimals, repeated points dropped). `branch_id`: an active branch of the store that alone\ntakes this zone's orders; empty = the nearest open branch. Money in UZS, up to two decimals; `delivery_price` in\nwhole so'm.",
                 "summary": "Create a delivery zone",
                 "tags": [
                     "Owner: delivery zones"
@@ -75524,7 +75524,7 @@
             },
             "patch": {
                 "operationId": "deliveryZoneManage.update",
-                "description": "Any subset of the create fields. Orders already placed keep the price and zone name they were placed with.",
+                "description": "Any subset of the create fields (a `delivery_price` stored with tiyin may be sent back unchanged). Orders already\nplaced keep the price and zone name they were placed with.",
                 "summary": "Update a delivery zone",
                 "tags": [
                     "Owner: delivery zones"
@@ -215802,7 +215802,7 @@
                 "properties": {
                     "amount": {
                         "type": "string",
-                        "description": "What the courier owes more, a decimal string."
+                        "description": "What the courier owes more, a decimal string in whole so'm; with tiyin only what exactly closes an account the\nstore owes on."
                     },
                     "reason": {
                         "type": "string",
@@ -215833,7 +215833,7 @@
                             "string",
                             "null"
                         ],
-                        "description": "The courier's own limit, a decimal string; null: the store's (`cash_limit` of the settings) again."
+                        "description": "The courier's own limit, a decimal string in whole so'm; null: the store's (`cash_limit` of the settings) again."
                     }
                 },
                 "required": [
@@ -215868,7 +215868,7 @@
                 "properties": {
                     "amount": {
                         "type": "string",
-                        "description": "What the courier is given, a decimal string."
+                        "description": "What the courier is given, a decimal string in whole so'm."
                     },
                     "note": {
                         "type": [
@@ -215889,7 +215889,7 @@
                 "properties": {
                     "counted_amount": {
                         "type": "string",
-                        "description": "The cash that was counted, a decimal string."
+                        "description": "The cash that was counted, a decimal string in whole so'm."
                     },
                     "note": {
                         "type": [
@@ -215910,7 +215910,7 @@
                 "properties": {
                     "amount": {
                         "type": "string",
-                        "description": "The part of the debt, a decimal string."
+                        "description": "The part of the debt, a decimal string in whole so'm; with tiyin only the exact debt (the rest of an old price)."
                     },
                     "reason": {
                         "type": "string",
@@ -216157,13 +216157,13 @@
                     },
                     "pay_amount": {
                         "type": "number",
-                        "description": "So'm per delivery (pay_mode per_delivery).",
+                        "description": "Whole so'm per delivery (pay_mode per_delivery).",
                         "minimum": 0,
                         "maximum": 9999999999
                     },
                     "cash_limit": {
                         "type": "number",
-                        "description": "K2: the store's money a courier may hold before paying in; 0 (the default): a cash order is paid for before the pickup.",
+                        "description": "K2: the store's money a courier may hold before paying in, whole so'm; 0 (the default): a cash order is paid for before the pickup.",
                         "minimum": 0,
                         "maximum": 9999999999
                     }
@@ -219532,7 +219532,7 @@
                 "properties": {
                     "amount": {
                         "type": "string",
-                        "description": "What the courier is given, a decimal string."
+                        "description": "What the courier is given, a decimal string in whole so'm."
                     },
                     "shift_uuid": {
                         "type": "string",
@@ -219567,7 +219567,7 @@
                 "properties": {
                     "counted_amount": {
                         "type": "string",
-                        "description": "The cash that was counted, a decimal string."
+                        "description": "The cash that was counted, a decimal string in whole so'm."
                     },
                     "shift_uuid": {
                         "type": "string",

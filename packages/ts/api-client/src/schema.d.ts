@@ -1898,7 +1898,7 @@ export interface paths {
          * New promo code
          * @description `code` (3-50 letters, digits, `-` or `_`; stored upper case, one per code), `type` (`percentage` or `fixed`),
          *     `value` (percentage: above 0, up to 100, two decimals; fixed: whole so'm above 0), `min_order_amount` (so'm,
-         *     default 0), `max_discount_amount` (a cap in so'm, only for `percentage`; ignored for `fixed`), `usage_limit`
+         *     default 0), `max_discount_amount` (a cap in whole so'm, only for `percentage`; ignored for `fixed`), `usage_limit`
          *     (total uses, empty = unlimited), `per_user_limit` (uses per customer, empty = unlimited), `store_id` (empty = every
          *     store), `is_active` (default true), `expires_at` (ISO 8601, in the future, empty = never), `reason`. Answers the
          *     row (201). 422 `invalid_value` when the value does not fit the type.
@@ -8556,7 +8556,8 @@ export interface paths {
          * @description `polygon`: a GeoJSON Polygon or MultiPolygon (also a Feature or a FeatureCollection of one feature, as an object
          *     or a JSON string), positions [lng, lat]; at most 20 polygons and 500 points; closed rings, no zero area. It is
          *     stored cleaned (6 decimals, repeated points dropped). `branch_id`: an active branch of the store that alone
-         *     takes this zone's orders; empty = the nearest open branch. Money in UZS, up to two decimals.
+         *     takes this zone's orders; empty = the nearest open branch. Money in UZS, up to two decimals; `delivery_price` in
+         *     whole so'm.
          */
         post: operations["deliveryZoneManage.store"];
         delete?: never;
@@ -8586,7 +8587,8 @@ export interface paths {
         head?: never;
         /**
          * Update a delivery zone
-         * @description Any subset of the create fields. Orders already placed keep the price and zone name they were placed with.
+         * @description Any subset of the create fields (a `delivery_price` stored with tiyin may be sent back unchanged). Orders already
+         *     placed keep the price and zone name they were placed with.
          */
         patch: operations["deliveryZoneManage.update"];
         trace?: never;
@@ -18246,7 +18248,10 @@ export interface components {
          * @description POST /dispatch/cash/{courier_id}/charge (K2): a sum the courier owes that no line of their account says.
          */
         DispatchCashChargeRequest: {
-            /** @description What the courier owes more, a decimal string. */
+            /**
+             * @description What the courier owes more, a decimal string in whole so'm; with tiyin only what exactly closes an account the
+             *     store owes on.
+             */
             amount: string;
             /** @description Kept as the note of the line. The audit log has the sums and the order, not these words. */
             reason: string;
@@ -18261,7 +18266,7 @@ export interface components {
          * @description PUT /dispatch/cash/{courier_id}/limit (K2).
          */
         DispatchCashLimitRequest: {
-            /** @description The courier's own limit, a decimal string; null: the store's (`cash_limit` of the settings) again. */
+            /** @description The courier's own limit, a decimal string in whole so'm; null: the store's (`cash_limit` of the settings) again. */
             cash_limit: string | null;
         };
         /**
@@ -18282,7 +18287,7 @@ export interface components {
          * @description POST /dispatch/cash/{courier_id}/payout (K2): cash given back to the courier, without a till.
          */
         DispatchCashPayoutRequest: {
-            /** @description What the courier is given, a decimal string. */
+            /** @description What the courier is given, a decimal string in whole so'm. */
             amount: string;
             note?: string | null;
         };
@@ -18291,7 +18296,7 @@ export interface components {
          * @description POST /dispatch/cash/{courier_id}/receive (K2): cash the courier handed over, without a till.
          */
         DispatchCashReceiveRequest: {
-            /** @description The cash that was counted, a decimal string. */
+            /** @description The cash that was counted, a decimal string in whole so'm. */
             counted_amount: string;
             note?: string | null;
         };
@@ -18300,7 +18305,7 @@ export interface components {
          * @description POST /dispatch/cash/{courier_id}/shortage (K2): the store writes a part of the courier's debt off.
          */
         DispatchCashShortageRequest: {
-            /** @description The part of the debt, a decimal string. */
+            /** @description The part of the debt, a decimal string in whole so'm; with tiyin only the exact debt (the rest of an old price). */
             amount: string;
             /** @description Kept as the note of the line. The audit log has the sums, not these words. */
             reason: string;
@@ -18444,9 +18449,9 @@ export interface components {
             track_idle?: boolean;
             end_shift_with_cash?: components["schemas"]["EndShiftWithCash"];
             pay_mode?: components["schemas"]["CourierPayMode"];
-            /** @description So'm per delivery (pay_mode per_delivery). */
+            /** @description Whole so'm per delivery (pay_mode per_delivery). */
             pay_amount?: number;
-            /** @description K2: the store's money a courier may hold before paying in; 0 (the default): a cash order is paid for before the pickup. */
+            /** @description K2: the store's money a courier may hold before paying in, whole so'm; 0 (the default): a cash order is paid for before the pickup. */
             cash_limit?: number;
         };
         /** District */
@@ -19362,7 +19367,7 @@ export interface components {
          * @description POST /pos/courier-cash/{courier_id}/payout (K2): cash given back to the courier from the till.
          */
         PosCourierCashPayoutRequest: {
-            /** @description What the courier is given, a decimal string. */
+            /** @description What the courier is given, a decimal string in whole so'm. */
             amount: string;
             /**
              * Format: uuid
@@ -19378,7 +19383,7 @@ export interface components {
          * @description POST /pos/courier-cash/{courier_id}/receive (K2): cash the courier handed over at the till.
          */
         PosCourierCashReceiveRequest: {
-            /** @description The cash that was counted, a decimal string. */
+            /** @description The cash that was counted, a decimal string in whole so'm. */
             counted_amount: string;
             /**
              * Format: uuid

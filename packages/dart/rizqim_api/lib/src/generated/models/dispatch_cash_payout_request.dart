@@ -14,7 +14,7 @@ class DispatchCashPayoutRequest {
   factory DispatchCashPayoutRequest.fromJson(Map<String, Object?> json) =>
       _$DispatchCashPayoutRequestFromJson(json);
 
-  /// What the courier is given, a decimal string.
+  /// What the courier is given, a decimal string in whole so'm.
   final String amount;
   final String? note;
 

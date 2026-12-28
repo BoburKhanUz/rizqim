@@ -19,7 +19,7 @@ class PosCourierCashPayoutRequest {
   factory PosCourierCashPayoutRequest.fromJson(Map<String, Object?> json) =>
       _$PosCourierCashPayoutRequestFromJson(json);
 
-  /// What the courier is given, a decimal string.
+  /// What the courier is given, a decimal string in whole so'm.
   final String amount;
 
   /// The open shift whose drawer the cash comes from.

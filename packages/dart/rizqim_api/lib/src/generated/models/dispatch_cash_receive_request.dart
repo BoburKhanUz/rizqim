@@ -14,7 +14,7 @@ class DispatchCashReceiveRequest {
   factory DispatchCashReceiveRequest.fromJson(Map<String, Object?> json) =>
       _$DispatchCashReceiveRequestFromJson(json);
 
-  /// The cash that was counted, a decimal string.
+  /// The cash that was counted, a decimal string in whole so'm.
   @JsonKey(name: 'counted_amount')
   final String countedAmount;
   final String? note;
