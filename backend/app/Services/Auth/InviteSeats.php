@@ -2,6 +2,7 @@
 
 namespace App\Services\Auth;
 
+use App\Domain\Courier\Contracts\CourierCashBook;
 use App\Domain\Courier\Models\Delivery;
 use App\Enums\UserRole;
 use App\Models\Store;
@@ -22,7 +23,9 @@ use Illuminate\Support\Collection;
  *   the person is blocked on that seat (they cannot use it). Without this such a person could never accept an
  *   invite again. A stale seat is released when the invite is applied (release()). Not yet stale: the seat of a blocked
  *   courier who has a delivery that is not over in a store that still works (Phase 7: the owner's delete refuses it too,
- *   Delivery::unfinishedWith). The store gives the order to somebody else or ends it first.
+ *   Delivery::unfinishedWith). The store gives the order to somebody else or ends it first. Nor the seat of a blocked courier
+ *   whose cash that store has not settled (K2, I-13; whatever its flag says: CourierCashBook::outstanding): a release would
+ *   take them off the list of those the store still has to square up with. In a store that is gone the account just stays.
  *
  * A seat in the invite's own store is not looked at here (the invite gives that account its role).
  */
@@ -35,11 +38,26 @@ final class InviteSeats
     public function __construct(private readonly AuditLogger $audit) {}
 
     /**
-     * Whether $telegramId holds a live seat in another store than $invite's.
+     * The refusal when $telegramId holds a live seat in another store than $invite's, or null.
      */
-    public static function holdsLiveSeat(User $invite, string $telegramId): bool
+    public static function refusal(User $invite, string $telegramId): ?InviteRefusedException
     {
-        return self::others($invite, $telegramId)->contains(fn (User $seat) => self::staleReason($seat) === null);
+        return self::refusalOf(self::others($invite, $telegramId));
+    }
+
+    /**
+     * @param  Collection<int, User>  $seats
+     */
+    private static function refusalOf(Collection $seats): ?InviteRefusedException
+    {
+        $live = $seats->first(fn (User $seat) => self::staleReason($seat) === null);
+        if ($live === null) {
+            return null;
+        }
+        // Held by the cash alone: said in its own words, the person is off the list as soon as it is settled
+        $cash = $live->role !== UserRole::OWNER && $live->isBlocked() && !Delivery::unfinishedWith($live) ? self::openCash($live) : null;
+
+        return new InviteRefusedException(InviteRefusedException::ANOTHER_STORE, $cash);
     }
 
     /**
@@ -61,8 +79,8 @@ final class InviteSeats
     public function release(User $invite, string $telegramId): int
     {
         $seats = self::others($invite, $telegramId, lock: true);
-        if ($seats->contains(fn (User $seat) => self::staleReason($seat) === null)) {
-            throw new InviteRefusedException(InviteRefusedException::ANOTHER_STORE);
+        if ($refusal = self::refusalOf($seats)) {
+            throw $refusal;
         }
 
         foreach ($seats as $seat) {
@@ -99,11 +117,19 @@ final class InviteSeats
 
         $gone = $status === null || in_array($status, [\App\Enums\StoreStatus::SUSPENDED->value, \App\Enums\StoreStatus::REJECTED->value], true);
         if ($seat->blocked_at !== null) {
-            // Nobody is left in a store that is gone to sort a delivery out: it holds nobody back
-            return $gone || !Delivery::unfinishedWith($seat) ? self::BLOCKED : null;
+            // Nobody is left in a store that is gone to sort a delivery or the cash out: it holds nobody back
+            return $gone || (!Delivery::unfinishedWith($seat) && self::openCash($seat) === null) ? self::BLOCKED : null;
         }
 
         return $gone ? self::STORE_INACTIVE : null;
+    }
+
+    /**
+     * @return array{balance: string, held: string}|null
+     */
+    private static function openCash(User $seat): ?array
+    {
+        return app(CourierCashBook::class)->outstanding((int) $seat->id, (int) $seat->store_id);
     }
 
     /**

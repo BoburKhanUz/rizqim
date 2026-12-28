@@ -112,6 +112,8 @@ export class FakeSystem {
   // Phase 7 (K1): the courier app's switch, once a test sets it: store id → on, and what each store's couriers have in hand
   courierApp: Map<number, boolean> | null = null
   courierWork = new Map<number, { live_deliveries: number; open_shifts: number }>()
+  /** The couriers whose cash is not settled, by store: the switch goes off by force only (409 `courier_cash_outstanding`) */
+  courierCash = new Map<number, { courier_id: number; name: string; balance: string; held: string }[]>()
   stores = [
     { id: 12, name: 'Lazzat Oshxona', status: 'active' },
     { id: 13, name: 'Lazzat Express', status: 'active' },
@@ -172,8 +174,14 @@ export class FakeSystem {
     if (!this.courierApp) return { store, flags }
     // `courier_app`: what the couriers have in hand; null when the app is off and nothing is left to finish
     const active = this.courierApp.get(store.id) ?? false
-    const work = this.courierWork.get(store.id) ?? { live_deliveries: 0, open_shifts: 0 }
-    return { store, flags: { ...flags, courier_app: { active, stored: this.courierApp.has(store.id) } }, courier_app: active || work.live_deliveries + work.open_shifts > 0 ? work : null }
+    const work = { live_deliveries: 0, open_shifts: 0, ...this.courierWork.get(store.id), cash_outstanding: this.courierCash.get(store.id)?.length ?? 0 }
+    return { store, flags: { ...flags, courier_app: { active, stored: this.courierApp.has(store.id) } }, courier_app: active || work.live_deliveries + work.open_shifts + work.cash_outstanding > 0 ? work : null }
+  }
+
+  private cashRefusal(storeId: number, body: Record<string, unknown>): Reply | null {
+    const couriers = this.courierCash.get(storeId) ?? []
+    if (!this.courierApp?.get(storeId) || couriers.length === 0 || body.force === true) return null
+    return fail(409, `${couriers.length} ta kuryer bilan hisob-kitob yopilmagan.`, { reason: 'courier_cash_outstanding', couriers })
   }
 
   /** The reply for a path below /v1/admin, or null when it is not a Tizim path */
@@ -346,6 +354,8 @@ export class FakeSystem {
         if (flag[1] !== 'new-checkout-copy' && !courier) return fail(404, "Bunday funksiya yo'q.", { reason: 'not_found' })
         if (typeof body.active !== 'boolean') return validation('active', 'Qiymat majburiy.')
         if (courier) {
+          const refusal = body.active ? null : this.cashRefusal(store.id, body)
+          if (refusal) return refusal
           this.courierApp!.set(store.id, body.active)
           // Switching off ends the shifts; the orders on the way are finished the old way
           if (!body.active) this.courierWork.set(store.id, { live_deliveries: this.courierWork.get(store.id)?.live_deliveries ?? 0, open_shifts: 0 })
@@ -353,6 +363,8 @@ export class FakeSystem {
         return ok(this.flagRow(store))
       }
       if (req.method === 'DELETE' && !flag[1]) {
+        const refusal = this.cashRefusal(store.id, body)
+        if (refusal) return refusal
         this.flagValues.delete(store.id)
         this.courierApp?.delete(store.id)
         return ok(this.flagRow(store))

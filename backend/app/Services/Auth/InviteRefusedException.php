@@ -2,6 +2,7 @@
 
 namespace App\Services\Auth;
 
+use App\Domain\Courier\Staff\OpenCash;
 use App\Enums\UserRole;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
@@ -21,6 +22,10 @@ use Illuminate\Http\JsonResponse;
  * - `invite_owner_account`: the Telegram id is the owner of the inviting store itself. An invite never changes an
  *   owner's role (ownership moves with POST /owner/employees/transfer).
  *
+ * K2 (I-13): a blocked courier's seat that is live only because the cash is not settled there is refused with the same
+ * reason (the Mini App signs the person in without the invite on a reason `invite_…` only), its own message, and
+ * `data.cause` = `courier_has_cash` with the two sums.
+ *
  * The Mini App answer is 409 with `data.reason`; the bot sends the message to the chat.
  */
 class InviteRefusedException extends \RuntimeException
@@ -28,11 +33,24 @@ class InviteRefusedException extends \RuntimeException
     public const ANOTHER_STORE = 'invite_account_in_another_store';
     public const OWNER_ACCOUNT = 'invite_owner_account';
 
-    public function __construct(public readonly string $reason)
+    /**
+     * @param  array{balance: string, held: string}|null  $cash  what is open between the person and the other store, when only that refuses
+     */
+    public function __construct(public readonly string $reason, public readonly ?array $cash = null)
     {
-        parent::__construct($reason === self::OWNER_ACCOUNT
-            ? "Siz bu do'konning egasisiz: taklif havolasi ega rolini o'zgartira olmaydi."
-            : "Siz boshqa do'konda xodim yoki ega sifatida ro'yxatdan o'tgansiz, shuning uchun bu taklif qabul qilinmadi. Avval o'sha do'kon egasi sizni xodimlar ro'yxatidan chiqarsin, keyin havolani qayta oching.");
+        parent::__construct(match (true) {
+            $reason === self::OWNER_ACCOUNT => "Siz bu do'konning egasisiz: taklif havolasi ega rolini o'zgartira olmaydi.",
+            $cash !== null => "Siz kuryer bo'lib ishlagan do'kon bilan hisob-kitob yopilmagan (" . OpenCash::words($cash) . "), shuning uchun bu taklif qabul qilinmadi. Avval o'sha do'kon bilan hisobni yoping, keyin havolani qayta oching.",
+            default => "Siz boshqa do'konda xodim yoki ega sifatida ro'yxatdan o'tgansiz, shuning uchun bu taklif qabul qilinmadi. Avval o'sha do'kon egasi sizni xodimlar ro'yxatidan chiqarsin, keyin havolani qayta oching.",
+        });
+    }
+
+    /**
+     * @return array{reason: string, cause?: string, balance?: string, held?: string}
+     */
+    public function data(): array
+    {
+        return ['reason' => $this->reason] + ($this->cash !== null ? ['cause' => 'courier_has_cash', 'balance' => $this->cash['balance'], 'held' => $this->cash['held']] : []);
     }
 
     /**
@@ -40,8 +58,8 @@ class InviteRefusedException extends \RuntimeException
      */
     public static function for(User $invite, string $telegramId): ?self
     {
-        if (InviteSeats::holdsLiveSeat($invite, $telegramId)) {
-            return new self(self::ANOTHER_STORE);
+        if ($refusal = InviteSeats::refusal($invite, $telegramId)) {
+            return $refusal;
         }
 
         $ownsThisStore = User::where('telegram_id', $telegramId)
@@ -66,7 +84,7 @@ class InviteRefusedException extends \RuntimeException
         return response()->json([
             'success' => false,
             'message' => $this->getMessage(),
-            'data' => ['reason' => $this->reason],
+            'data' => $this->data(),
         ], 409);
     }
 }

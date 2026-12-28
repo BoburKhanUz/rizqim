@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Admin;
 
+use App\Domain\Courier\Staff\CashOutstandingException;
 use App\Http\Requests\Admin\AdminRules;
 use App\Models\Store;
 use App\Services\Admin\AdminAudit;
@@ -21,6 +22,8 @@ use Illuminate\Http\Request;
 class AdminSystemFeatureFlagController extends AdminController
 {
     private const ERROR = 'array{success: false, message: string, code: string, data: array{reason: string}}';
+
+    private const CASH_OUTSTANDING = 'array{success: false, message: string, code: string, data: array{reason: string, couriers: list<' . FeatureFlagAdmin::COURIER_CASH . '>}}';
 
     public function __construct(
         private readonly FeatureFlagAdmin $flags,
@@ -62,12 +65,17 @@ class AdminSystemFeatureFlagController extends AdminController
      * Switch a flag for a store
      *
      * `active` (true | false), `reason`. Answers the store's row.
+     *
+     * `courier_app` is not switched off while a courier's cash is not settled with the store: 409 `courier_cash_outstanding` with
+     * the sums. `force` = true switches it off all the same: the store's owners are sent the list, and the balances stay as
+     * they are until the app is on again.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . FeatureFlagAdmin::STORE_ROW . '}')]
     #[ApiDocResponse(404, 'No such flag or store (not_found)', type: self::ERROR)]
+    #[ApiDocResponse(409, 'The couriers\' cash is not settled (courier_cash_outstanding)', type: self::CASH_OUTSTANDING)]
     public function set(Request $request, string $flag, int $storeId): JsonResponse
     {
-        $data = $request->validate(['active' => 'required|boolean', 'reason' => AdminRules::reason()], UzValidation::messages());
+        $data = $request->validate(['active' => 'required|boolean', 'reason' => AdminRules::reason(), 'force' => 'nullable|boolean'], UzValidation::messages());
         if (!$this->flags->exists($flag)) {
             return $this->refuse('Bunday funksiya yo\'q.', 'not_found', 404);
         }
@@ -77,10 +85,14 @@ class AdminSystemFeatureFlagController extends AdminController
         }
 
         $active = (bool) $data['active'];
-        $before = $this->flags->set($store, $flag, $active);
+        try {
+            ['before' => $before, 'cash' => $cash] = $this->flags->set($store, $flag, $active, (bool) ($data['force'] ?? false));
+        } catch (CashOutstandingException $e) {
+            return $this->refuse($e->getMessage(), CashOutstandingException::REASON, 409, ['couriers' => $e->couriers]);
+        }
 
         // The flag's name goes to the meta, not as a key: a future name could look secret to the redactor
-        $audit = AdminAudit::for($request)->subject($store)->store((int) $store->id)->changes(['active' => $before], ['active' => $active])->meta(['flag' => $flag]);
+        $audit = AdminAudit::for($request)->subject($store)->store((int) $store->id)->changes(['active' => $before], ['active' => $active])->meta(['flag' => $flag] + self::forced($cash));
         if ($before === $active) {
             // Already so (a default that is now the store's own value is no change anyone would look for)
             $audit->skip();
@@ -92,24 +104,41 @@ class AdminSystemFeatureFlagController extends AdminController
     /**
      * Back to the defaults
      *
-     * `reason`. Forgets every own value of the store (the old panel's "Standartga qaytarish"). Answers the store's row.
+     * `reason`. Forgets every own value of the store (the old panel's "Standartga qaytarish"). Answers the store's row. When that
+     * switches `courier_app` off: 409 `courier_cash_outstanding` and `force`, as with the switch itself.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . FeatureFlagAdmin::STORE_ROW . '}')]
     #[ApiDocResponse(404, 'No such store (not_found)', type: self::ERROR)]
+    #[ApiDocResponse(409, 'The couriers\' cash is not settled (courier_cash_outstanding)', type: self::CASH_OUTSTANDING)]
     public function reset(Request $request, int $storeId): JsonResponse
     {
-        $request->validate(['reason' => AdminRules::reason()], UzValidation::messages());
+        $data = $request->validate(['reason' => AdminRules::reason(), 'force' => 'nullable|boolean'], UzValidation::messages());
         $store = Store::query()->find($storeId);
         if ($store === null) {
             return $this->refuse('Ovqatxona topilmadi.', 'not_found', 404);
         }
 
-        $had = $this->flags->reset($store);
-        $audit = AdminAudit::for($request)->subject($store)->store((int) $store->id)->meta(['flags' => $had]);
+        try {
+            ['had' => $had, 'cash' => $cash] = $this->flags->reset($store, (bool) ($data['force'] ?? false));
+        } catch (CashOutstandingException $e) {
+            return $this->refuse($e->getMessage(), CashOutstandingException::REASON, 409, ['couriers' => $e->couriers]);
+        }
+        $audit = AdminAudit::for($request)->subject($store)->store((int) $store->id)->meta(['flags' => $had] + self::forced($cash));
         if ($had === []) {
             $audit->skip();
         }
 
         return $this->success($this->flags->storeRows([$store])[0], 'Ovqatxona funksiyalari standartga qaytarildi.');
+    }
+
+    /**
+     * What the audit entry says of a courier app that was switched off by force: the sums, courier by courier (no names).
+     *
+     * @param  list<array{courier_id: int, name: string, balance: string, held: string}>  $cash
+     * @return array{forced?: true, courier_cash?: list<array{courier_id: int, balance: string, held: string}>}
+     */
+    private static function forced(array $cash): array
+    {
+        return $cash === [] ? [] : ['forced' => true, 'courier_cash' => array_map(fn (array $courier) => ['courier_id' => $courier['courier_id'], 'balance' => $courier['balance'], 'held' => $courier['held']], $cash)];
     }
 }

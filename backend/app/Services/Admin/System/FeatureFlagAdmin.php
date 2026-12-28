@@ -2,6 +2,11 @@
 
 namespace App\Services\Admin\System;
 
+use App\Domain\Courier\Models\CourierCashAccount;
+use App\Domain\Courier\Shifts\CourierShifts;
+use App\Domain\Courier\Staff\CashOutstandingException;
+use App\Domain\Courier\Staff\OpenCash;
+use App\Domain\Courier\Staff\OwnerCashNotice;
 use App\Domain\Courier\Staff\StoreSwitchedOff;
 use App\Features\Features;
 use App\Models\Store;
@@ -21,7 +26,10 @@ final class FeatureFlagAdmin
 {
     public const FLAG = 'array{name: string, label: string, description: string, default: bool, stores_on: int, stores_off: int, stores_total: int}';
 
-    public const STORE_ROW = 'array{store: array{id: int, name: string, status: string|null}, flags: array<string, array{active: bool, stored: bool}>, courier_app: array{live_deliveries: int, open_shifts: int}|null, warning?: string}';
+    public const STORE_ROW = 'array{store: array{id: int, name: string, status: string|null}, flags: array<string, array{active: bool, stored: bool}>, courier_app: array{live_deliveries: int, open_shifts: int, cash_outstanding: int}|null, warning?: string}';
+
+    /** Who has unsettled cash with the store: `balance` what they owe it (below zero: it owes them), `held` not in the balance yet */
+    public const COURIER_CASH = 'array{courier_id: int, name: string, balance: string, held: string}';
 
     /** partner_app is on while the alarm shares the ordinary queue */
     public const SHARED_ALARM_QUEUE = "Diqqat: buyurtma signali hozir umumiy navbatda (default) ishlaydi. Navbat 30 soniyadan ko'p kechiksa, signal o'z vaqtida chalinmaydi. Serverdagi `queue` xizmati `alerts` navbatini o'qiyotganini tekshirib, backend/.env da PARTNER_ALERTS_QUEUE=alerts qo'ying.";
@@ -104,44 +112,96 @@ final class FeatureFlagAdmin
     }
 
     /**
-     * Switches one flag for one store. Answers its value before.
+     * Switches one flag for one store. Answers its value before, and the unsettled cash the courier app was switched off over
+     * ($force).
+     *
+     * @return array{before: bool, cash: list<array{courier_id: int, name: string, balance: string, held: string}>}
+     *
+     * @throws CashOutstandingException the courier app is not switched off while a courier's cash is not settled
      */
-    public function set(Store $store, string $flag, bool $active): bool
+    public function set(Store $store, string $flag, bool $active, bool $force = false): array
     {
         $before = $this->valueFor($store, $flag);
-        $active ? Feature::for($store)->activate($flag) : Feature::for($store)->deactivate($flag);
-        if (!$active && $flag === Features::COURIER_APP) {
-            $this->endCourierShifts($store);
+        $switch = fn () => $active ? Feature::for($store)->activate($flag) : Feature::for($store)->deactivate($flag);
+        $cash = $flag === Features::COURIER_APP ? $this->switchCourierApp($store, $active, $force, $switch) : [];
+        if ($flag !== Features::COURIER_APP) {
+            $switch();
         }
 
-        return $before;
+        return ['before' => $before, 'cash' => $cash];
     }
 
     /**
-     * Forgets every stored flag value of the store (it follows the defaults again). Answers the flags that had one.
+     * Forgets every stored flag value of the store (it follows the defaults again). Answers the flags that had one, and the
+     * unsettled cash the courier app was switched off over ($force).
      *
-     * @return list<string>
+     * @return array{had: list<string>, cash: list<array{courier_id: int, name: string, balance: string, held: string}>}
+     *
+     * @throws CashOutstandingException as set()
      */
-    public function reset(Store $store): array
+    public function reset(Store $store, bool $force = false): array
     {
         $had = DB::table('features')->whereIn('name', Features::names())->where('scope', Feature::serializeScope($store))->pluck('name')->map(fn ($name) => (string) $name)->sort()->values()->all();
+        $cash = [];
         if ($had !== []) {
-            Feature::for($store)->forget(Features::names());
+            $forget = fn () => Feature::for($store)->forget(Features::names());
             if (in_array(Features::COURIER_APP, $had, true)) {
-                $this->endCourierShifts($store);
+                $cash = $this->switchCourierApp($store, (bool) (Features::defaults()[Features::COURIER_APP] ?? false), $force, $forget);
+            } else {
+                $forget();
             }
         }
 
-        return $had;
+        return ['had' => $had, 'cash' => $cash];
     }
 
     /**
-     * Phase 7 (K1): the courier app goes off with the store's shifts and their keys. The orders stay with their couriers.
-     * After the flag: a shift started before this looks is ended, and none is started once the flag is off.
+     * Phase 7: the courier app goes off (K1) with the store's shifts and their keys; the orders stay with their couriers. After
+     * the flag: a shift started before this looks is ended, and none is started once the flag is off.
+     *
+     * K2 (I-12; owner decision of 28.12.2026): not while a courier's cash is not settled, unless forced. Then the store's owners
+     * get the list, and the balances stay as they are: nothing is written to them while the app is off. The accounts are locked
+     * from the question to the switch, so no hand-over or booking slips in between; an order that is being delivered at that very
+     * moment, whose move read the flag before the switch, is still booked after it (as every move of K1 is finished).
+     *
+     * On again: the deliveries catch up with their orders (StoreSwitchedOff::switchedOn).
+     *
+     * @param  callable(): mixed  $switch
+     * @return list<array{courier_id: int, name: string, balance: string, held: string}> what it was switched off over
+     *
+     * @throws CashOutstandingException
      */
-    private function endCourierShifts(Store $store): void
+    private function switchCourierApp(Store $store, bool $active, bool $force, callable $switch): array
     {
-        app(\App\Domain\Courier\Shifts\CourierShifts::class)->signOutStore((int) $store->id);
+        $storeId = (int) $store->id;
+        $before = $this->valueFor($store, Features::COURIER_APP);
+        if ($active) {
+            $switch();
+            if (!$before) {
+                app(StoreSwitchedOff::class)->switchedOn($storeId);
+            }
+
+            return [];
+        }
+
+        $cash = DB::transaction(function () use ($storeId, $before, $force, $switch) {
+            CourierCashAccount::query()->where('store_id', $storeId)->orderBy('courier_id')->lockForUpdate()->pluck('id');
+            // Off already: there is nothing left to refuse
+            $cash = $before ? app(OpenCash::class)->inStore($storeId) : [];
+            if ($cash !== [] && !$force) {
+                throw new CashOutstandingException($cash);
+            }
+            $switch();
+
+            return $cash;
+        });
+        app(CourierShifts::class)->signOutStore($storeId);
+        if ($cash !== []) {
+            // The switch stands whatever becomes of the message; the list is in the audit entry too
+            rescue(fn () => app(OwnerCashNotice::class)->switchedOff($storeId, $cash));
+        }
+
+        return $cash;
     }
 
     public function valueFor(Store $store, string $flag): bool

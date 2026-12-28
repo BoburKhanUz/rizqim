@@ -189,6 +189,31 @@ test('switching the courier app off says first what the couriers have in hand', 
   expect(api.system.courierApp.get(12)).toBe(false)
 })
 
+test('a courier app with unsettled cash goes off by force only', async ({ page, api, signIn }) => {
+  api.system.courierApp = new Map([[12, true]])
+  api.system.courierCash.set(12, [
+    { courier_id: 5, name: 'Karimov Sardor', balance: '70000.00', held: '50000.00' },
+    { courier_id: 6, name: 'Aliyev Bekzod', balance: '-15000.00', held: '0.00' },
+  ])
+  await page.setViewportSize({ width: 360, height: 780 })
+  await openSignedIn(page, signIn, '/system?tab=flags', undefined, { confirmed: true })
+  await page.getByRole('switch', { name: 'Kuryer ilovasi: Lazzat Oshxona' }).click()
+  const dialog = page.getByRole('dialog', { name: "Lazzat Oshxona: «Kuryer ilovasi» o'chirilsinmi?" })
+  await dialog.getByLabel('Sabab').fill('Ilovada xato')
+  await dialog.getByRole('button', { name: "O'chirish" }).click()
+  await expect(dialog.getByRole('list', { name: 'Hisobi yopilmagan kuryerlar' })).toContainText("Karimov Sardor: do'konga 70\u00a0000\u00a0so'm qarz")
+  expect(api.system.courierApp.get(12)).toBe(true)
+  const force = dialog.getByRole('button', { name: "Majburan o'chirish" })
+  await expect(force).toBeDisabled()
+  await dialog.getByRole('checkbox').check()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/admin-courier-cash.png`, animations: 'disabled' })
+  await force.click()
+  await expect(dialog).toBeHidden()
+  await expect(page.getByText('2 ta kuryer bilan hisob-kitob yopilmagan')).toBeVisible()
+  expect(api.system.courierApp.get(12)).toBe(false)
+})
+
 test('a member without system.manage sees neither the menu item nor the page', async ({ page, signIn }) => {
   await openSignedIn(page, signIn, '/system', 'sardor@rizqim.uz')
   await expect(page.getByRole('navigation', { name: 'Asosiy menyu' }).getByRole('link', { name: 'Tizim sozlamalari' })).toHaveCount(0)

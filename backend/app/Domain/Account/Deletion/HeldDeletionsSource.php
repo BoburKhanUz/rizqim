@@ -2,20 +2,22 @@
 
 namespace App\Domain\Account\Deletion;
 
+use App\Domain\Courier\Staff\OpenCash;
 use App\Enums\AdminPermission;
 use App\Services\Admin\Attention\AttentionItem;
 use App\Services\Admin\Today\Attention\TodayAttentionSource;
 
 /**
  * Phase 9, C0-S3 (second review, owner decision): "Bugun → Diqqat talab qiladi" — account deletions held back for
- * more than account_deletion.postpone_days past the day they were due. Only money owed to the customer holds an
- * erasure that long (a cancelled order still paid, a refund waiting for the store's manager): every other reason
- * ends at that limit. The person asked to be forgotten and the platform still owes them: somebody has to pay the
- * order back. The row opens that order; it names the request and the order, nothing of the person.
+ * more than account_deletion.postpone_days past the day they were due. Only money owed to the person holds an
+ * erasure that long: a customer's (a cancelled order still paid, a refund waiting for the store's manager), or, since K2, a
+ * former courier's (a store owes them: AccountDeletion::HELD_COURIER_CREDIT); every other reason ends at that limit. The
+ * person asked to be forgotten and is still owed: somebody has to pay. The row opens that order, or the page of that
+ * store; it names the request, the order or the store and the sum, nothing of the person.
  *
  * Registered by AccountDeletionServiceProvider (tagged AttentionSource::TAG): present once deletion is wired.
  * One small query on account_deletion_requests (state, execute_after index; pending rows are few), then one indexed
- * order lookup per listed row.
+ * order lookup per listed row, and for a row without such an order the courier's cash.
  */
 class HeldDeletionsSource extends TodayAttentionSource
 {
@@ -31,7 +33,7 @@ class HeldDeletionsSource extends TodayAttentionSource
 
     public function label(): string
     {
-        return "Hisobni o'chirish to'xtab turibdi: mijozga pul qaytarilmagan";
+        return "Hisobni o'chirish to'xtab turibdi: pul qaytarilmagan";
     }
 
     public function severity(): string
@@ -49,17 +51,25 @@ class HeldDeletionsSource extends TodayAttentionSource
         $items = [];
         foreach ((clone $query)->orderBy('postponed_from')->orderBy('id')->limit($limit)->get() as $request) {
             $order = AccountDeletion::owedOrder((int) $request->user_id);
+            // The largest one first: the store to call
+            $credit = $order === null ? collect(AccountDeletion::courierCash((int) $request->user_id)['credit'])->sortBy(fn (array $cash) => OpenCash::net($cash)->toFloat())->first() : null;
             $days = (int) $request->postponed_from->diffInDays($now);
             $items[] = new AttentionItem(
                 kind: $this->kind(),
                 severity: $this->severity(),
                 title: $this->join(["O'chirish so'rovi №{$request->id}", $order !== null ? '#' . ($order->short_code ?? substr($order->uuid, 0, 8)) : null]) ?? '',
-                subtitle: $order !== null
-                    ? "Buyurtma puli mijozga qaytarilmagan · o'chirish {$days} kun kechikdi"
-                    : "O'chirish {$days} kun kechikdi, sababi topilmadi: keyingi tungi ishda hal bo'ladi",
-                href: $order !== null ? '/orders/' . $order->uuid : '/customers?deletion_request=' . $request->id,
+                subtitle: match (true) {
+                    $order !== null => "Buyurtma puli mijozga qaytarilmagan · o'chirish {$days} kun kechikdi",
+                    $credit !== null => "Do'kon sobiq kuryerga " . $this->money(OpenCash::net($credit)->abs()) . " qarz, to'lanmagan · o'chirish {$days} kun kechikdi",
+                    default => "O'chirish {$days} kun kechikdi, sababi topilmadi: keyingi tungi ishda hal bo'ladi",
+                },
+                href: match (true) {
+                    $order !== null => '/orders/' . $order->uuid,
+                    $credit !== null => '/stores/' . $credit['store_id'],
+                    default => '/customers?deletion_request=' . $request->id,
+                },
                 since: $this->iso($request->postponed_from),
-                storeId: $order !== null ? (int) $order->store_id : null,
+                storeId: $order !== null ? (int) $order->store_id : ($credit['store_id'] ?? null),
             );
         }
 

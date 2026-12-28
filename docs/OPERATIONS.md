@@ -3243,7 +3243,10 @@ docker compose exec -u www-data scheduler php artisan tinker --execute='dispatch
 
 Pul qaytarilmagani uchun 30 kundan ortiq to'xtab turgan o'chirish boshqaruv markazining «Diqqat talab qiladi»
 ro'yxatida chiqadi (`account_deletion_held`, buyurtmaga havola bilan): pulni qaytaring, shundan keyin tungi ish yangi
-kunni belgilaydi (2 kun keyin, mijozga Telegram'da xabar bilan).
+kunni belgilaydi (2 kun keyin, mijozga Telegram'da xabar bilan). Do'kon sobiq kuryerga qarz bo'lsa ham shu yerda chiqadi
+(havola do'kon sahifasiga): do'kon pulni bersin va kuryerlar hisobida belgilasin. Kuryer do'konga qarz bo'lsa ro'yxatga chiqmaydi:
+do'kon egasiga xabar boradi va o'sha kundan 30 kun o'tgach hisob o'chadi, qarz va ism do'kon yozuvida qoladi. Har do'konga
+aytilgani uning jurnalida: `account.deletion_courier_cash`.
 
 ### 47.3. Qo'llab-quvvatlash buyruqlari
 
@@ -3518,8 +3521,11 @@ Ikkalasi o'z bazasini (`rizqim_courier_e2e`) yaratadi va o'chiradi. CI: `courier
 ### 49.4. O'chirish va kodni qaytarish
 
 1. **Yangi biriktirishni to'xtating**: do'kon kuryerni ilovadan tashqari tanlaydi, kuryerlar smenani tugatadi.
-2. **Yo'ldagilarni tugating.** Bayroq yonida jonli yetkazish va ochiq smena soni turadi: ikkalasi 0 bo'lsin.
-3. **Bayroqni o'chiring.** Ilova 403 `courier_app_off` oladi va buni ekranda aytadi; smenalar tugaydi (yo'lda ovqati bori
+2. **Yo'ldagilarni tugating va hisobni yoping.** Bayroq yonida jonli yetkazish, ochiq smena va hisobi yopilmagan kuryerlar soni
+   turadi: uchalasi 0 bo'lsin.
+3. **Bayroqni o'chiring.** Hisobi yopilmagan kuryer bo'lsa boshqaruv markazi rad etadi va summalarni ko'rsatadi. Shoshilinch bo'lsa
+   shu oynada belgi qo'yib, sabab yozib majburan o'chiring: ro'yxat do'kon egasiga boradi, summalar ilova qayta yoqilguncha
+   o'zgarmaydi (ilova o'chiq paytda ularni yopib ham bo'lmaydi). Ilova 403 `courier_app_off` oladi va buni ekranda aytadi; smenalar tugaydi (yo'lda ovqati bori
    belgilanib qoladi). Buyurtmalar kuryerida qoladi va Mini App'dan eski usulda tugaydi.
 4. **Tekislang** (2-qadam 0 bo'lmagan bo'lsa shart). Buyurtmaga tegmaydi, bayroq yoqiq bo'lsa rad etadi:
 
@@ -3529,7 +3535,7 @@ docker compose exec -u www-data backend php artisan courier:reconcile <do'kon id
 ```
 
 Eski kodga qaytish: avval hamma do'konda 1–4, keyin kod. **Migratsiyalar qaytarilmaydi** (`down()` jadvallarni tarix bilan
-o'chiradi), `COURIER_CODE_KEY` ham o'chirilmaydi. Qayta yoqish: faqat 7-qadam. Eski kod yangi jadvallarni bilmaydi: kuryer tarixi
+o'chiradi), `COURIER_CODE_KEY` ham o'chirilmaydi. Qayta yoqish: faqat 7-qadam; yetkazishlar buyurtmalarga o'zi tenglashadi, o'chiq paytda topshirilgan naqd buyurtma «hal qilinadigan»lar ro'yxatiga tushadi, balans o'zgarmaydi. Eski kod yangi jadvallarni bilmaydi: kuryer tarixi
 bor filialni o'chirish xato beradi (tashqi kalit `NO ACTION`), hisob o'chirilganda esa yetkazishdagi eshik koordinatalari va izohlar qoladi.
 
 ---

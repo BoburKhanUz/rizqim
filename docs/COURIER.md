@@ -34,6 +34,9 @@ Telefon sinovi — [COURIER_FIELD_TEST.md](COURIER_FIELD_TEST.md).
 - **Xodim izohi `audit_logs` ga yozilmaydi**: u yerdan hech narsa o'chmaydi. Joyi: muammo qatori yoki yetkazish jurnali (`note`).
 - **Hisob o'chirilganda** mijozning joyi, xabari va izohlari yetkazish qatorlaridan ketadi, navbatchilik va pul qatorlari qoladi
   (`App\Domain\Account\Deletion\ErasureInventory`). Yangi ustun shu ro'yxatga yozilmasa test yiqiladi.
+- **Hisob yopilmaguncha** (balans nol emas, qo'lida mahsulot yoki hisobga o'tmagan naqd bor) kuryer xodimlardan chiqarilmaydi: 409
+  `courier_has_cash`, bayroq o'chiq bo'lsa ham. Bloklash mumkin. Hisobini o'chirishni so'rasa: do'kon qarz bo'lsa to'languncha,
+  kuryer qarz bo'lsa do'kon egasiga xabardan 30 kun kutiladi (`App\Domain\Courier\Staff\OpenCash`, `AccountEraser`).
 
 ## Tekshiruvlar
 
@@ -48,5 +51,5 @@ Server javobi o'zgarsa: fikstura, `FakeCourierServer` va `server_scenarios.dart`
 
 ## O'chirish tartibi
 
-Yangi biriktirishni to'xtatish → yo'ldagilarni tugatish → bayroqni o'chirish → `courier:reconcile` (avval ko'rish, keyin `--apply`).
+Yangi biriktirishni to'xtatish → yo'ldagilarni tugatish → kuryerlar hisobini yopish → bayroqni o'chirish → `courier:reconcile` (avval ko'rish, keyin `--apply`).
 To'liq: [OPERATIONS.md](OPERATIONS.md), 49.4.

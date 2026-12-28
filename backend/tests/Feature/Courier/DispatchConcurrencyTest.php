@@ -188,7 +188,7 @@ class DispatchConcurrencyTest extends TestCase
     {
         $scope = \Laravel\Pennant\Feature::serializeScope($this->store);
         $results = $this->race(2, fn (int $i) => $i === 0
-            ? json_encode(app(FeatureFlagAdmin::class)->set($this->store, 'courier_app', false))
+            ? json_encode(app(FeatureFlagAdmin::class)->set($this->store, 'courier_app', false)['before'])
             : (string) $this->startShift($this->phone)->getStatusCode(), fn () => DB::table('features')->where('name', 'courier_app')->where('scope', $scope)->lockForUpdate()->first());
 
         // It did start: the flag was on until the switch went through
