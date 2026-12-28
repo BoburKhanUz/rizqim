@@ -19,6 +19,8 @@ export interface FakeBranch {
   is_open_now: boolean
   created_at: string | null
   updated_at: string | null
+  /** Only while it is paused (fake/partner.ts shows it) */
+  pause?: { until: string } | null
 }
 
 export interface FakeMember {
@@ -141,7 +143,13 @@ export class FakeTeam {
 
     if (req.method === 'GET' && path === '/v1/owner/branches') {
       const bound = this.bound()
-      return ok(this.branches.filter((branch) => bound === null || branch.id === bound))
+      return ok(this.branches.filter((branch) => bound === null || branch.id === bound).map((branch) => this.backend.partner.shownBranch(branch)))
+    }
+    if ((match = /^\/v1\/owner\/branches\/(\d+)$/.exec(path)) && req.method === 'PATCH') {
+      const branch = this.branches.find((candidate) => candidate.id === Number(match![1]) && (this.bound() === null || candidate.id === this.bound()))
+      if (!branch) return fail(404, 'Filial topilmadi.')
+      this.backend.partner.changeBranch(branch, input)
+      return ok(this.backend.partner.shownBranch(branch))
     }
     if (req.method === 'GET' && path === '/v1/locations') return ok(LOCATIONS)
 

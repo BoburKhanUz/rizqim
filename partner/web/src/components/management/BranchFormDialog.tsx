@@ -3,7 +3,9 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Button, Dialog, Field, fieldClass, FormError } from '@rizqim/ui';
 import {
+  branchTime,
   getApiFieldError,
+  pauseText,
   useCreateBranch,
   useRegionsAndDistricts,
   useUpdateBranch,
@@ -26,7 +28,7 @@ const asStatus = (value: string): Status => (STATUSES.includes(value as Status) 
 // "24 soat" for none) and whether it takes orders. A change sends only what was edited. The server judges every value
 // (422 with a message per field, shown under it).
 export function BranchFormDialog({ branch, onClose, onSaved }: { branch: ManagedBranch | null; onClose: () => void; onSaved: (branch: ManagedBranch, created: boolean) => void }) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const editing = branch !== null;
   const locations = useRegionsAndDistricts();
   const [name, setName] = useState(branch?.name ?? '');
@@ -189,7 +191,11 @@ export function BranchFormDialog({ branch, onClose, onSaved }: { branch: Managed
           )}
         </fieldset>
 
-        <Field label={t('branches_status')} error={errors.status}>
+        <Field
+          label={t('branches_status')}
+          error={errors.status}
+          hint={branch?.pause ? pauseText('formHint', language, { time: branchTime(branch.pause.until, branch.working_hours) }) : undefined}
+        >
           {(props) => (
             <select {...props} value={status} onChange={(event) => setStatus(asStatus(event.target.value))} className={fieldClass}>
               {STATUSES.map((value) => (

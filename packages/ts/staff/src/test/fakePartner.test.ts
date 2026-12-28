@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DispatchReply } from './fakeDispatch';
-import { FakePartner, type PartnerPerson } from './fakePartner';
+import { FakePartner, type FakePausable, type PartnerPerson } from './fakePartner';
 import { partnerFixture } from './partnerFixtures';
 
 // The browser tests are only as good as the server they talk to: the fake is held against the frozen answers of the contract.
@@ -75,5 +75,72 @@ describe('the partner app server of the browser tests', () => {
     fake.on = false;
     same(ask(fake, 'alerts.list', cook), 'error.403.partner_app_off');
     expect(fake.handle({ method: 'GET', path: '/v1/staff/orders', query: {} }, ALI)).toBeNull();
+  });
+
+  describe('a branch\'s pause', () => {
+    const OWNER: PartnerPerson = { ...ALI, permissions: ['branches.manage'] };
+    const branches = (over: Partial<FakePausable> = {}) => {
+      const fake = start();
+      fake.setTime('2027-01-15T08:00:00.000Z');
+      fake.premises = (partnerFixture('branches.list').response.data as unknown as FakePausable[]).map((branch) => ({ ...branch, status: 'active', is_open_now: true, pause: undefined, ...over }));
+      return { fake, branch: fake.premises[0]! };
+    };
+    const press = (fake: FakePartner, name: string, person = OWNER) => {
+      const { request } = partnerFixture(name);
+      return fake.handle({ method: request.method, path: request.path.replace('/api', ''), query: {}, body: request.body as Record<string, unknown> | null }, person);
+    };
+    const night = { open: '18:00', close: '03:00', all_day: false, overnight: true, timezone: 'Asia/Tashkent' };
+
+    it('is started, replaced and ended in the frozen shape', () => {
+      const { fake, branch } = branches();
+      for (const name of ['pause.start', 'pause.start.replaced', 'pause.start.until_close', 'pause.end', 'pause.end.not_paused']) {
+        if (name === 'pause.end.not_paused') fake.changeBranch(branch, { status: 'temporarily_closed' });
+        const reply = press(fake, name);
+        same(reply, name);
+        const [now, frozen] = [reply!.body, partnerFixture(name).response].map((body) => (body as { data: { status: string; is_open_now: boolean; pause: { until: string } | null } }).data) as [never, never];
+        const seen = ({ status, is_open_now, pause }: { status: string; is_open_now: boolean; pause: { until: string } | null }) => ({ status, is_open_now, until: pause?.until.slice(0, 16) });
+        expect(seen(now), name).toEqual(seen(frozen));
+      }
+    });
+
+    it('is refused as the contract says', () => {
+      same(press(branches().fake, 'pause.start.404.not_found'), 'pause.start.404.not_found');
+      same(press(branches().fake, 'pause.start', { ...OWNER, branchId: 13 }), 'pause.start.404.not_found');
+      same(press(branches({ status: 'temporarily_closed' }).fake, 'pause.start.409.branch_not_open'), 'pause.start.409.branch_not_open');
+      same(press(branches({ is_active: false }).fake, 'pause.start.409.branch_not_open'), 'pause.start.409.branch_not_open');
+      same(press(branches({ working_hours: { ...night, open: null, close: null, all_day: true } }).fake, 'pause.start.422.no_closing_time'), 'pause.start.422.no_closing_time');
+      same(press(branches({ working_hours: night }).fake, 'pause.start.422.outside_hours'), 'pause.start.422.outside_hours');
+      same(press(branches().fake, 'pause.start', ALI), 'error.403.forbidden');
+      const { fake } = branches();
+      expect(fake.handle({ method: 'POST', path: '/v1/owner/branches/12/pause', query: {}, body: { minutes: 45 } }, OWNER)?.status).toBe(422);
+      expect(fake.handle({ method: 'POST', path: '/v1/owner/branches/12/pause', query: {}, body: { minutes: 30, until_close: true } }, OWNER)?.status).toBe(422);
+      fake.on = false;
+      same(press(fake, 'pause.start', ALI), 'error.403.partner_app_off');
+    });
+
+    it('until the closing after midnight ends that very night', () => {
+      const { fake, branch } = branches({ working_hours: night });
+      fake.setTime('2027-01-15T15:00:00.000Z');
+      press(fake, 'pause.start.until_close');
+      expect(branch.pause).toEqual({ until: '2027-01-15T22:00:00.000Z' });
+    });
+
+    it('ends with a status changed by hand, stands when the same one is sent, and ends by itself', () => {
+      const { fake, branch } = branches();
+      press(fake, 'pause.start');
+      fake.changeBranch(branch, { status: 'temporarily_closed', name: 'Markaz' });
+      expect(fake.shownBranch(branch).pause).not.toBeNull();
+      fake.changeBranch(branch, { status: 'inactive' });
+      expect(fake.shownBranch(branch)).toMatchObject({ status: 'inactive', pause: null });
+      branch.status = 'active';
+      press(fake, 'pause.start');
+      fake.endPauses();
+      expect(branch.status).toBe('temporarily_closed');
+      fake.setTime('2027-01-15T08:31:00.000Z');
+      fake.endPauses();
+      expect(fake.shownBranch(branch)).toMatchObject({ status: 'active', is_open_now: true, pause: null });
+      fake.on = false;
+      expect(fake.shownBranch(branch)).not.toHaveProperty('pause');
+    });
   });
 });

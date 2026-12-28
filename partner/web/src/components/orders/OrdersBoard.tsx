@@ -46,6 +46,7 @@ import {
 import { NoPhoneNotice } from './NoPhoneNotice';
 import { OrderCard } from './OrderCard';
 import { OrderDrawer } from './OrderDrawer';
+import { PauseNotice } from './PauseNotice';
 import { useNow } from './useNow';
 
 // The live orders board (P2-21): the open orders of the chosen branch scope in columns by status (GET /staff/orders,
@@ -179,6 +180,7 @@ export function OrdersBoard() {
   return (
     <>
       <PageHeader title={t('nav_orders')} subtitle={t('board_subtitle')} />
+      <PauseNotice updatedAt={active.dataUpdatedAt} permissions={permissions} onDone={(ok, text) => setNotice({ tone: ok ? 'success' : 'error', text })} />
       <NoPhoneNotice updatedAt={active.dataUpdatedAt} />
 
       <div className="mb-4 flex flex-wrap items-end gap-3" role="search">

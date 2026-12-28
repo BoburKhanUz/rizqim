@@ -140,6 +140,10 @@ export * from './i18n/courierCash';
 export * from './api/partner';
 export * from './hooks/partner';
 export * from './i18n/partner';
+// Phase 8 (H2-W): a branch's pause ("Band"): its state, starting and ending it, the paused branches of the orders board
+export * from './api/pause';
+export * from './hooks/pause';
+export * from './i18n/pause';
 
 // P3-23: fiscal setup and receipts, halls and the floor layout, room tariffs, POS setup, bookings, customer accounts (nasiya)
 // and shifts with X/Z of the partner web POS screens (the Mini App's shift summary and debtors share the last two)
