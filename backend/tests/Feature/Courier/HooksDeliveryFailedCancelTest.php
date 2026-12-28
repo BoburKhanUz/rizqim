@@ -276,8 +276,8 @@ class HooksDeliveryFailedCancelTest extends TestCase
 
     public function test_the_cancellation_posts_nothing_to_the_ingredient_ledger(): void
     {
-        // The waste of a failed delivery is in the status history and the audit record only: the ingredient ledger's
-        // write-off of the cooked food is wave K2's (docs/PHASE7_PLAN.md 8, K2-S)
+        // The move writes the waste to the status history and the audit record only: the ingredient ledger is written
+        // later, by the sweep (K2-S6: Tests\Feature\Stock\Sweep\WastedDeliverySweepTest)
         $this->courierApp(true);
         $order = $this->onTheWay();
         $before = [\App\Models\StockMovement::count(), \App\Models\StockWriteoff::count()];

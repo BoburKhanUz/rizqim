@@ -90,7 +90,9 @@ use Illuminate\Support\Facades\Log;
  *   voided after deduction and never sent to the kitchen get their ingredients back (StockSweep). A failure of
  *   either pass is logged and never stops the costing;
  * - A3: last, the till lines that reached the kitchen and were voided unpaid are posted as `waste` (CookedVoids: a
- *   cursor of its own, no cost row). A failure is logged and never stops the costing either.
+ *   cursor of its own, no cost row). A failure is logged and never stops the costing either;
+ * - K2-S6: after them, the online orders cancelled without restocking (a failed delivery) are posted as `waste`
+ *   (WastedDeliveries; no cost row either: an online order is costed when it is delivered, and only then).
  * It writes to its own table and through StockLedger only; the sale path stays untouched (SalePathUntouchedTest).
  */
 final class CostSweeper
@@ -175,6 +177,8 @@ final class CostSweeper
         $this->stockPass('returns', $storeId, fn () => $this->stock['returns'] = $this->stockSweep->returns($storeId, $this->shifts[self::shiftKey($storeId, $paidSince)] ?? self::reading(fn () => $this->shiftIds($storeId, $paidSince))));
         // A3: the lines that were cooked and voided unpaid leave the store room as waste (a run with a window: the repair)
         $this->stockPass('cooked voids', $storeId, fn () => $this->stockSweep->cookedVoids($storeId, $from !== null ? $paidSince : null));
+        // K2-S6: so does the food of a delivery that failed and was cancelled (after the lines: a sale is a sale)
+        $this->stockPass('wasted deliveries', $storeId, fn () => $this->stockSweep->wastedDeliveries($storeId, $paidSince));
 
         return $done;
     }
