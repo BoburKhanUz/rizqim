@@ -215,6 +215,27 @@ class HooksTest extends TestCase
         $this->assertTrue($pushed(), 'no permission');
     }
 
+    /** Laravel finds the listeners in the order the disk lists the files, another one on every machine. */
+    public function test_the_push_knows_of_the_alarm_whatever_the_order_of_the_listeners(): void
+    {
+        $this->setUpPush();
+        $this->fakeFirebase();
+        $this->partnerApp(true);
+        $this->phone($this->manager, DeviceType::PARTNER_MOBILE, 'a')->forceFill(['alert_ready_at' => now()])->save();
+        foreach (['as found', 'the other way round'] as $which) {
+            Bus::fake([SendPushNotification::class]);
+            event(new OrderCreated($order = $this->makeOrder(OrderStatus::NEW)));
+            Bus::assertNotDispatched(SendPushNotification::class);
+            $this->assertSame(1, OrderAlert::query()->where('order_id', $order->id)->count(), $which);
+
+            $listeners = app('events')->getRawListeners()[OrderCreated::class];
+            app('events')->forget(OrderCreated::class);
+            foreach (array_reverse($listeners) as $listener) {
+                app('events')->listen(OrderCreated::class, $listener);
+            }
+        }
+    }
+
     /** The alarm's tables cannot be read, or the alert could not be opened: today's push goes out. */
     public function test_a_broken_alarm_leaves_todays_push(): void
     {

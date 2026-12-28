@@ -31,10 +31,13 @@ class SendStaffNewOrderPush
         protected NotificationRouter $router,
         protected PushSender $push,
         protected OrderPushMessages $messages,
+        protected PartnerOrderAlert $alarm,
     ) {}
 
     public function handle(OrderCreated $event): void
     {
+        $this->alarm->created($event); // first: whom it rings gets no push (peopleWithTheAlarm)
+
         try {
             if (!$this->push->isConfigured()) {
                 return;

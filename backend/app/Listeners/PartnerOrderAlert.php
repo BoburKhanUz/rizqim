@@ -20,7 +20,8 @@ class PartnerOrderAlert
 {
     public function __construct(private readonly OrderAlerts $alerts) {}
 
-    public function handleCreated(OrderCreated $event): void
+    /** Called by SendStaffNewOrderPush, whose push depends on it: the listeners themselves run in no certain order. */
+    public function created(OrderCreated $event): void
     {
         $this->alerts->orderCreated($event->order);
     }

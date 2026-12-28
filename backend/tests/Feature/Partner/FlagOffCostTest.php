@@ -57,7 +57,7 @@ class FlagOffCostTest extends TestCase
         {
             public function __construct() {}
 
-            public function handleCreated(\App\Events\OrderCreated $event): void {}
+            public function created(\App\Events\OrderCreated $event): void {}
 
             public function handleMoved(\App\Events\OrderStatusUpdated $event): void {}
 

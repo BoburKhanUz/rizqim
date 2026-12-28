@@ -23,6 +23,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
+use Tests\Concerns\AsSchemaOwner;
 use Tests\TestCase;
 
 /**
@@ -426,12 +427,15 @@ class FinanceLatePaymentSettlementFailureTest extends TestCase
      * Review (query cost): the window is read through payments_paid_at_index (paid payments by paid time), never by
      * reading every payment; EXPLAIN of the query the check and the Today list run.
      */
+    #[AsSchemaOwner]
     public function test_the_window_reads_payments_through_the_paid_at_index(): void
     {
         $query = \App\Services\Finance\SettlementRecoveryService::unbookedLatePayments()->toBase()->selectRaw('count(*)');
 
         $plan = DB::transaction(function () use ($query) {
             DB::statement('SET LOCAL enable_seqscan = off');
+            // On an empty table that was vacuumed the two indexes cost the same, and either may be taken
+            DB::statement('DROP INDEX payments_order_id_index');
 
             return implode("\n", array_column(array_map(fn ($row) => (array) $row, DB::select('EXPLAIN ' . $query->toSql(), $query->getBindings())), 'QUERY PLAN'));
         });
