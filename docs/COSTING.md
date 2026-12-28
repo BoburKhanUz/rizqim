@@ -73,7 +73,7 @@ A sold line's cost is written **once, after the sale**, by `Sweep\CostSweeper`, 
 `sweep` queue (its own worker, `queue-sweep`; OPERATIONS §45). It only reads the order tables (under `statement_timeout`, no row locks). The rows are inserted
 under the store's stock ledger lock, after a check for existing ones, together with the line's stock movements
 ([STOCK.md](STOCK.md) §4). Only stores that have a recipe are swept. The same run writes off lines that were cooked
-and voided unpaid ([STOCK.md](STOCK.md) §10).
+and voided unpaid, and of failed deliveries that were cancelled ([STOCK.md](STOCK.md) §10).
 
 **Which lines are final** (not deleted, not voided, not a combo's part line, no cost row yet):
 

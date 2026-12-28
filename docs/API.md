@@ -671,9 +671,10 @@ tayanchi. `courier_app` bayrog'i o'chiq do'konda (standart) hech bir javob va bu
   tiklamaydi** (`CancelReason::restocks()`): ovqat oshxonadan chiqib ketgan. Isrof yozuvi: holat tarixida "Ovqat omborga
   qaytarilmadi (isrof): …" va `order.cancelled` jurnal yozuvida `no_restock: true`, `wasted_items: [{product_variant_id,
   product_name, quantity}]`. Komissiya yozilmaydi (u faqat `delivered` da); keshbek va to'lov qaytarimi har qanday bekor
-  qilishdagidek. Bekor qilingan (`void`) qator isrofga kirmaydi; qozon porsiyasi ham tiklanmaydi. **Masalliq daftariga
-  isrof harakati hali yozilmaydi** (retseptli do'konda masalliq qoldig'i shu buyurtma uchun kamaymaydi): K2 vazifasi
-  (K2-S6). Hisobotlar: bu uch sabab do'konning bekor qilish ulushiga kirmasligi kerak (K4-6; bugun kiradi).
+  qilishdagidek. Bekor qilingan (`void`) qator isrofga kirmaydi; qozon porsiyasi ham tiklanmaydi. **Masalliq daftari**
+  (K2-S6): retseptli do'konda bu ovqatning masalliqlarini 5 daqiqalik supurish `waste` harakati bilan bir marta yozadi
+  (bekor qilish vaqti bilan, isrof hisobotida `voided_cooked`; [STOCK.md](STOCK.md) 10-bo'lim); bekor qilishning o'zi
+  daftarga tegmaydi. Hisobotlar: bu uch sabab do'konning bekor qilish ulushiga kirmasligi kerak (K4-6; bugun kiradi).
 - **Ilova turlari**: `DeviceApp::COURIER` (`courier`, `X-Rizqim-App: courier`; shaxsiy qurilma, juftlash kodi bilan
   terminalga yozilmaydi) va `ClientErrorApp::COURIER` (`courier`): kuryer ilovasi xatolarini foydalanuvchi tokeni bilan
   `POST /client-errors` ga yuboradi (`/pos/client-errors` terminallar uchun).
