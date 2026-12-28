@@ -6,9 +6,14 @@ part of 'data290.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data290 _$Data290FromJson(Map<String, dynamic> json) =>
-    Data290(hallId: (json['hall_id'] as num).toInt());
+Data290 _$Data290FromJson(Map<String, dynamic> json) => Data290(
+  channels: json['channels'] as List<dynamic>,
+  settings: (json['settings'] as List<dynamic>)
+      .map((e) => Settings6.fromJson(e as Map<String, dynamic>))
+      .toList(),
+);
 
 Map<String, dynamic> _$Data290ToJson(Data290 instance) => <String, dynamic>{
-  'hall_id': instance.hallId,
+  'channels': instance.channels,
+  'settings': instance.settings,
 };

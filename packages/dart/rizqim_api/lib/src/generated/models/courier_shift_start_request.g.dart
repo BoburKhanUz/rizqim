@@ -12,6 +12,7 @@ CourierShiftStartRequest _$CourierShiftStartRequestFromJson(
   deviceUuid: json['device_uuid'] as String,
   takeover: json['takeover'] as bool?,
   notificationsEnabled: json['notifications_enabled'] as bool?,
+  locationEnabled: json['location_enabled'] as bool?,
   lat: json['lat'] as num?,
   lng: json['lng'] as num?,
 );
@@ -22,6 +23,7 @@ Map<String, dynamic> _$CourierShiftStartRequestToJson(
   'device_uuid': instance.deviceUuid,
   'takeover': instance.takeover,
   'notifications_enabled': instance.notificationsEnabled,
+  'location_enabled': instance.locationEnabled,
   'lat': instance.lat,
   'lng': instance.lng,
 };

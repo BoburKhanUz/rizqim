@@ -1,0 +1,83 @@
+{
+  "name": "dispatch.couriers_live.tracking",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/dispatch/couriers/live",
+    "query": null,
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": [
+      {
+        "courier": {
+          "id": 41,
+          "name": "Sardor Aliyev"
+        },
+        "on_shift": true,
+        "online": true,
+        "needs_reassign": false,
+        "active_deliveries": 2,
+        "last_seen_s": 12,
+        "position": {
+          "lat": 41.28433,
+          "lng": 69.20518,
+          "age_s": 14
+        }
+      },
+      {
+        "courier": {
+          "id": 43,
+          "name": "Dilshod Karimov"
+        },
+        "on_shift": true,
+        "online": false,
+        "needs_reassign": false,
+        "active_deliveries": 1,
+        "last_seen_s": 640,
+        "position": null
+      },
+      {
+        "courier": {
+          "id": 44,
+          "name": "Aziz Rahimov"
+        },
+        "on_shift": true,
+        "online": true,
+        "needs_reassign": false,
+        "active_deliveries": 1,
+        "last_seen_s": 8,
+        "position": null,
+        "mock_location": true
+      },
+      {
+        "courier": {
+          "id": 45,
+          "name": "Bekzod Umarov"
+        },
+        "on_shift": true,
+        "online": true,
+        "needs_reassign": false,
+        "active_deliveries": 0,
+        "last_seen_s": 290,
+        "position": null
+      },
+      {
+        "courier": {
+          "id": 42,
+          "name": "Jasur Tursunov"
+        },
+        "on_shift": false,
+        "online": false,
+        "needs_reassign": false,
+        "active_deliveries": 0,
+        "last_seen_s": null,
+        "position": null
+      }
+    ]
+  },
+  "note": "K3, a tracked store. Silent for 640 s with an order: not online, no position. mock_location: a mock provider is on in the phone: its points are not taken (the key is there only then). Without an order and track_idle: a signal every 5 minutes, no position, online. last_seen_s null: nothing known (off shift, or an app that never tracked: then online = on shift)."
+}

@@ -6,26 +6,9 @@ part of 'data427.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data427 _$Data427FromJson(Map<String, dynamic> json) => Data427(
-  branch: Branch20.fromJson(json['branch'] as Map<String, dynamic>),
-  store: json['store'] == null
-      ? null
-      : Store6.fromJson(json['store'] as Map<String, dynamic>),
-  device: Device14.fromJson(json['device'] as Map<String, dynamic>),
-  tillUuid: json['till_uuid'] as String?,
-  modules: Modules2.fromJson(json['modules'] as Map<String, dynamic>),
-  serverTime: json['server_time'] as String,
-  cart: json['cart'] == null
-      ? null
-      : Cart.fromJson(json['cart'] as Map<String, dynamic>),
-);
+Data427 _$Data427FromJson(Map<String, dynamic> json) =>
+    Data427(stored: json['stored'] as bool);
 
 Map<String, dynamic> _$Data427ToJson(Data427 instance) => <String, dynamic>{
-  'branch': instance.branch,
-  'store': instance.store,
-  'device': instance.device,
-  'till_uuid': instance.tillUuid,
-  'modules': instance.modules,
-  'server_time': instance.serverTime,
-  'cart': instance.cart,
+  'stored': instance.stored,
 };

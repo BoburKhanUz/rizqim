@@ -6,12 +6,9 @@ part of 'data63.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data63 _$Data63FromJson(Map<String, dynamic> json) => Data63(
-  preferences: (json['preferences'] as List<dynamic>)
-      .map((e) => Preferences.fromJson(e as Map<String, dynamic>))
-      .toList(),
-);
+Data63 _$Data63FromJson(Map<String, dynamic> json) =>
+    Data63(state: json['state'] as String);
 
 Map<String, dynamic> _$Data63ToJson(Data63 instance) => <String, dynamic>{
-  'preferences': instance.preferences,
+  'state': instance.state,
 };

@@ -6,24 +6,9 @@ part of 'data227.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data227 _$Data227FromJson(Map<String, dynamic> json) => Data227(
-  scheduleTemplate: (json['schedule_template'] as List<dynamic>)
-      .map((e) => ScheduleTemplate.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  cancellationRules: (json['cancellation_rules'] as List<dynamic>)
-      .map((e) => CancellationRules.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  reminderDays: (json['reminder_days'] as List<dynamic>)
-      .map((e) => (e as num).toInt())
-      .toList(),
-  overdueReminders: json['overdue_reminders'] as bool,
-  version: (json['version'] as num).toInt(),
-);
+Data227 _$Data227FromJson(Map<String, dynamic> json) =>
+    Data227(deleted: json['deleted'] as bool);
 
 Map<String, dynamic> _$Data227ToJson(Data227 instance) => <String, dynamic>{
-  'schedule_template': instance.scheduleTemplate,
-  'cancellation_rules': instance.cancellationRules,
-  'reminder_days': instance.reminderDays,
-  'overdue_reminders': instance.overdueReminders,
-  'version': instance.version,
+  'deleted': instance.deleted,
 };

@@ -4,84 +4,26 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'customer_account_kind.dart';
-import 'talon_mode.dart';
-
 part 'data410.g.dart';
 
 @JsonSerializable()
 class Data410 {
   const Data410({
-    required this.uuid,
-    required this.name,
-    required this.phone,
-    required this.groupName,
-    required this.branchId,
-    required this.creditLimit,
+    required this.handoverUuid,
+    required this.cashMovementUuid,
     required this.balance,
-    required this.availableCredit,
-    required this.isBlocked,
-    required this.note,
-    required this.kind,
-    required this.kindLabel,
-    required this.companyName,
-    required this.inn,
-    required this.contactName,
-    required this.contactPhone,
-    required this.invoiceEmail,
-    required this.monthlyLimit,
-    required this.chargeApproval,
-    required this.talonMode,
-    required this.membersCount,
-    required this.lastRemindedAt,
-    required this.createdAt,
-    required this.updatedAt,
+    required this.held,
   });
 
   factory Data410.fromJson(Map<String, Object?> json) =>
       _$Data410FromJson(json);
 
-  final String uuid;
-  final String name;
-  final String? phone;
-  @JsonKey(name: 'group_name')
-  final String? groupName;
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
-  @JsonKey(name: 'credit_limit')
-  final String? creditLimit;
+  @JsonKey(name: 'handover_uuid')
+  final String handoverUuid;
+  @JsonKey(name: 'cash_movement_uuid')
+  final String cashMovementUuid;
   final String balance;
-  @JsonKey(name: 'available_credit')
-  final String? availableCredit;
-  @JsonKey(name: 'is_blocked')
-  final bool isBlocked;
-  final String? note;
-  final CustomerAccountKind kind;
-  @JsonKey(name: 'kind_label')
-  final String kindLabel;
-  @JsonKey(name: 'company_name')
-  final String? companyName;
-  final String? inn;
-  @JsonKey(name: 'contact_name')
-  final String? contactName;
-  @JsonKey(name: 'contact_phone')
-  final String? contactPhone;
-  @JsonKey(name: 'invoice_email')
-  final String? invoiceEmail;
-  @JsonKey(name: 'monthly_limit')
-  final String? monthlyLimit;
-  @JsonKey(name: 'charge_approval')
-  final bool chargeApproval;
-  @JsonKey(name: 'talon_mode')
-  final TalonMode talonMode;
-  @JsonKey(name: 'members_count')
-  final int membersCount;
-  @JsonKey(name: 'last_reminded_at')
-  final String? lastRemindedAt;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
-  @JsonKey(name: 'updated_at')
-  final String? updatedAt;
+  final String held;
 
   Map<String, Object?> toJson() => _$Data410ToJson(this);
 }

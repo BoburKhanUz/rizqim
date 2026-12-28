@@ -1,0 +1,28 @@
+// coverage:ignore-file
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: type=lint, unused_import, invalid_annotation_target, unnecessary_import
+
+import 'package:json_annotation/json_annotation.dart';
+
+import 'data78.dart';
+
+part 'get_v1_orders_uuid_tracking_response.g.dart';
+
+@JsonSerializable()
+class GetV1OrdersUuidTrackingResponse {
+  const GetV1OrdersUuidTrackingResponse({
+    required this.success,
+    required this.message,
+    required this.data,
+  });
+
+  factory GetV1OrdersUuidTrackingResponse.fromJson(Map<String, Object?> json) =>
+      _$GetV1OrdersUuidTrackingResponseFromJson(json);
+
+  final bool success;
+  final String message;
+  final Data78 data;
+
+  Map<String, Object?> toJson() =>
+      _$GetV1OrdersUuidTrackingResponseToJson(this);
+}

@@ -4,29 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'payment10.dart';
-import 'bill6.dart';
-import 'order15.dart';
-import 'remainder.dart';
+import 'errors.dart';
+import 'meta8.dart';
 
 part 'data485.g.dart';
 
 @JsonSerializable()
 class Data485 {
-  const Data485({
-    required this.payment,
-    required this.bill,
-    required this.order,
-    required this.remainder,
-  });
+  const Data485({required this.errors, required this.meta});
 
   factory Data485.fromJson(Map<String, Object?> json) =>
       _$Data485FromJson(json);
 
-  final Payment10 payment;
-  final Bill6 bill;
-  final Order15 order;
-  final Remainder? remainder;
+  final List<Errors> errors;
+  final Meta8 meta;
 
   Map<String, Object?> toJson() => _$Data485ToJson(this);
 }

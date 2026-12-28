@@ -53,7 +53,8 @@ class CourierController extends Controller
      * (POST /courier/shift/start with `takeover: true`). `settings`: what the app
      * needs of the store's courier settings (`decline_reasons` and `fail_reasons` are codes; the app holds the texts).
      * `cash`: what the courier owes the store (`balance`, below zero: the store owes them), the cash worth of the food they carry
-     * (`held`) and their limit; null while the server keeps no courier's cash. `ingest` and `gps` (K3) are null until that wave. `release`: `state` ok | update_available |
+     * (`held`) and their limit; null while the server keeps no courier's cash. `ingest` (the token of
+     * POST /courier/locations) and `gps` (how often to look and to send) are null while the store's couriers are not tracked, and `ingest` off shift: the app then tracks nothing. `release`: `state` ok | update_available |
      * update_required with the latest version and its download address. `rev`: the caller's revision (the same one
      * GET /courier/deliveries carries). Conditional: send the last ETag in If-None-Match. `server_time`: when this
      * answer was made; a 304 brings none and the app keeps the last one, so the clock skew is worked out of the answer
@@ -132,11 +133,12 @@ class CourierController extends Controller
      *
      * Opens the courier's shift on this device (`device_uuid`). Already open on this device: the same answer. Open
      * on another device: 409 `shift_on_other_device` with `takeover: true`; sent again with `takeover: true` (a new
-     * Idempotency-Key) the shift moves here and the other device is signed out of it. `ingest` and `gps`: K3 (null
-     * until then).
+     * Idempotency-Key) the shift moves here and the other device is signed out of it. `ingest` and `gps`: as in
+     * GET /courier/me.
      *
      * Refusals (ShiftStartRefusal): 422 `notifications_required` (only when the app says `notifications_enabled: false`
-     * and the store offers deliveries; left out = unknown, not refused); 422 `tracking_required` (from K3 on); 426
+     * and the store offers deliveries; left out = unknown, not refused); 422 `tracking_required` (only when the app says
+     * `location_enabled: false`, the store's couriers are tracked and it requires it; from K3-S5 on); 426
      * `app_outdated`. A blocked account is a 401 here as on every route.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . CourierShapes::SHIFT_START . '}')]

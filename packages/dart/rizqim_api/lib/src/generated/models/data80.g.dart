@@ -8,26 +8,34 @@ part of 'data80.dart';
 
 Data80 _$Data80FromJson(Map<String, dynamic> json) => Data80(
   id: (json['id'] as num).toInt(),
-  branchId: (json['branch_id'] as num).toInt(),
-  hallId: (json['hall_id'] as num?)?.toInt(),
-  productVariantId: (json['product_variant_id'] as num).toInt(),
-  productName: json['product_name'] as String?,
-  variantName: json['variant_name'] as String?,
-  unit: json['unit'] as String?,
-  quantityPerGuest: json['quantity_per_guest'] as num,
-  isActive: json['is_active'] as bool,
-  sortOrder: (json['sort_order'] as num).toInt(),
+  action: json['action'] as String,
+  actor: json['actor'] == null
+      ? null
+      : Actor.fromJson(json['actor'] as Map<String, dynamic>),
+  device: json['device'] == null
+      ? null
+      : Device11.fromJson(json['device'] as Map<String, dynamic>),
+  subjectType: json['subject_type'] as String?,
+  subjectId: (json['subject_id'] as num?)?.toInt(),
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  before: json['before'] as Map<String, dynamic>?,
+  after: json['after'] as Map<String, dynamic>?,
+  meta: json['meta'] as Map<String, dynamic>?,
+  ip: json['ip'] as String?,
+  createdAt: json['created_at'] as String,
 );
 
 Map<String, dynamic> _$Data80ToJson(Data80 instance) => <String, dynamic>{
   'id': instance.id,
+  'action': instance.action,
+  'actor': instance.actor,
+  'device': instance.device,
+  'subject_type': instance.subjectType,
+  'subject_id': instance.subjectId,
   'branch_id': instance.branchId,
-  'hall_id': instance.hallId,
-  'product_variant_id': instance.productVariantId,
-  'product_name': instance.productName,
-  'variant_name': instance.variantName,
-  'unit': instance.unit,
-  'quantity_per_guest': instance.quantityPerGuest,
-  'is_active': instance.isActive,
-  'sort_order': instance.sortOrder,
+  'before': instance.before,
+  'after': instance.after,
+  'meta': instance.meta,
+  'ip': instance.ip,
+  'created_at': instance.createdAt,
 };

@@ -6,16 +6,9 @@ part of 'data84.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data84 _$Data84FromJson(Map<String, dynamic> json) => Data84(
-  branchId: (json['branch_id'] as num).toInt(),
-  modules: Modules.fromJson(json['modules'] as Map<String, dynamic>),
-  plans: (json['plans'] as List<dynamic>)
-      .map((e) => e as List<dynamic>)
-      .toList(),
-);
+Data84 _$Data84FromJson(Map<String, dynamic> json) =>
+    Data84(id: (json['id'] as num).toInt());
 
 Map<String, dynamic> _$Data84ToJson(Data84 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'modules': instance.modules,
-  'plans': instance.plans,
+  'id': instance.id,
 };

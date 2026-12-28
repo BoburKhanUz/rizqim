@@ -3,12 +3,12 @@
 # isolation; docs/DEPLOY.md, docs/OPERATIONS.md "PHP-FPM pullari"). Run by supervisord (supervisord.conf):
 #   pools.sh php-fpm         defaults exported, then php-fpm in the foreground (php-fpm.conf reads the ${FPM_*} values)
 #   pools.sh nginx           rizqim-pools-*.conf rendered into /etc/nginx, then nginx in the foreground
-#   pools.sh render <dir>    only render the three nginx includes into <dir> (the image build, scripts/scale-test)
+#   pools.sh render <dir>    only render the nginx includes into <dir> (the image build, scripts/scale-test)
 #   pools.sh env             print the effective values as `export NAME=value` lines (scripts/scale-test)
 #   pools.sh check           render into /etc/nginx, then `nginx -t` and `php-fpm -t` (entrypoint.sh, before supervisord)
 #   pools.sh wait-for NAME HOST PORT   wait until HOST:PORT accepts connections, at most STARTUP_WAIT_SECONDS (entrypoint.sh)
 # A value that is not a whole number in range, or a combination that defeats the isolation (one client able to fill
-# the market or analytics pool, more php-fpm workers than PgBouncer server connections, TLS to a pooler that has none), stops the
+# the market, analytics or geo pool, more php-fpm workers than PgBouncer server connections, TLS to a pooler that has none), stops the
 # container (entrypoint.sh runs `check` before supervisord): a typo must not start a pool of 0 workers.
 set -eu
 
@@ -32,6 +32,15 @@ set -eu
 : "${NGINX_ANALYTICS_IP_BURST:=100}"  # ...plus this many at once; above: 429
 : "${NGINX_LANDING_RATE:=120}"        # rizqim.uz visit beacons per MINUTE per address (its own zone; carrier NAT; Laravel: 120/min)...
 : "${NGINX_LANDING_BURST:=20}"        # ...plus this many at once; above: 429
+: "${FPM_GEO_CHILDREN:=2}"           # couriers' positions (POST /api/v1/courier/locations): Redis only, never PostgreSQL
+: "${FPM_GEO_BACKLOG:=16}"           # listen queue of the geo pool
+: "${FPM_GEO_PRIORITY:=10}"          # nice of the geo workers: as the market's
+: "${NGINX_GEO_RATE:=6}"             # batches per MINUTE per phone (address + shift and courier of its token; it sends 2)...
+: "${NGINX_GEO_BURST:=6}"            # ...plus this many at once; above: 429
+: "${NGINX_GEO_IP_RATE:=300}"        # batches per MINUTE per address (carrier NAT: 150 couriers on the road)...
+: "${NGINX_GEO_IP_BURST:=60}"        # ...plus this many at once; above: 429
+: "${NGINX_GEO_ALL_RATE:=25}"        # batches per SECOND of this container (0.4 of a core at 15 ms; 750 couriers)...
+: "${NGINX_GEO_ALL_BURST:=50}"       # ...plus this many at once; above: 429
 : "${NGINX_RETRY_AFTER:=2}"          # Retry-After (seconds) of those 503/429 answers
 : "${STARTUP_WAIT_SECONDS:=120}"     # how long the entrypoint waits for Postgres / PgBouncer before it gives up
 
@@ -60,6 +69,12 @@ check FPM_ANALYTICS_CHILDREN "$FPM_ANALYTICS_CHILDREN" 1 64
 check NGINX_ANALYTICS_MAX_INFLIGHT "$NGINX_ANALYTICS_MAX_INFLIGHT" 2 65535
 : "${NGINX_ANALYTICS_CONN_PER_CLIENT:=$(( NGINX_ANALYTICS_MAX_INFLIGHT / 4 > 0 ? NGINX_ANALYTICS_MAX_INFLIGHT / 4 : 1 ))}"
 : "${NGINX_ANALYTICS_CONN_PER_IP:=$(( NGINX_ANALYTICS_MAX_INFLIGHT / 2 > 0 ? NGINX_ANALYTICS_MAX_INFLIGHT / 2 : 1 ))}"
+check FPM_GEO_CHILDREN "$FPM_GEO_CHILDREN" 1 64
+# Batches in PHP at once (the workers plus three times as many waiting); above: 503, the phone keeps its points
+: "${NGINX_GEO_MAX_INFLIGHT:=$((FPM_GEO_CHILDREN * 4))}"
+check NGINX_GEO_MAX_INFLIGHT "$NGINX_GEO_MAX_INFLIGHT" 2 65535
+: "${NGINX_GEO_CONN_PER_CLIENT:=$(( NGINX_GEO_MAX_INFLIGHT / 4 > 0 ? NGINX_GEO_MAX_INFLIGHT / 4 : 1 ))}"
+: "${NGINX_GEO_CONN_PER_IP:=$(( NGINX_GEO_MAX_INFLIGHT / 2 > 0 ? NGINX_GEO_MAX_INFLIGHT / 2 : 1 ))}"
 check FPM_MAX_REQUESTS "$FPM_MAX_REQUESTS" 0 1000000
 check FPM_MARKET_BACKLOG "$FPM_MARKET_BACKLOG" 1 65535
 check FPM_MARKET_PRIORITY "$FPM_MARKET_PRIORITY" 0 19
@@ -79,6 +94,16 @@ check NGINX_ANALYTICS_IP_RATE "$NGINX_ANALYTICS_IP_RATE" 1 1000000
 check NGINX_ANALYTICS_IP_BURST "$NGINX_ANALYTICS_IP_BURST" 1 100000
 check NGINX_ANALYTICS_CONN_PER_CLIENT "$NGINX_ANALYTICS_CONN_PER_CLIENT" 1 65535
 check NGINX_ANALYTICS_CONN_PER_IP "$NGINX_ANALYTICS_CONN_PER_IP" 1 65535
+check FPM_GEO_BACKLOG "$FPM_GEO_BACKLOG" 1 65535
+check FPM_GEO_PRIORITY "$FPM_GEO_PRIORITY" 0 19
+check NGINX_GEO_RATE "$NGINX_GEO_RATE" 1 100000
+check NGINX_GEO_BURST "$NGINX_GEO_BURST" 1 100000
+check NGINX_GEO_IP_RATE "$NGINX_GEO_IP_RATE" 1 1000000
+check NGINX_GEO_IP_BURST "$NGINX_GEO_IP_BURST" 1 100000
+check NGINX_GEO_ALL_RATE "$NGINX_GEO_ALL_RATE" 1 100000
+check NGINX_GEO_ALL_BURST "$NGINX_GEO_ALL_BURST" 1 100000
+check NGINX_GEO_CONN_PER_CLIENT "$NGINX_GEO_CONN_PER_CLIENT" 1 65535
+check NGINX_GEO_CONN_PER_IP "$NGINX_GEO_CONN_PER_IP" 1 65535
 check NGINX_RETRY_AFTER "$NGINX_RETRY_AFTER" 1 3600
 check STARTUP_WAIT_SECONDS "$STARTUP_WAIT_SECONDS" 1 3600
 
@@ -109,7 +134,19 @@ fi
 [ "$NGINX_ANALYTICS_MAX_INFLIGHT" -le $((FPM_ANALYTICS_CHILDREN + FPM_ANALYTICS_BACKLOG)) ] \
     || fail "NGINX_ANALYTICS_MAX_INFLIGHT=$NGINX_ANALYTICS_MAX_INFLIGHT FPM_ANALYTICS_CHILDREN + FPM_ANALYTICS_BACKLOG ($((FPM_ANALYTICS_CHILDREN + FPM_ANALYTICS_BACKLOG))) dan oshmasin"
 
-# Through PgBouncer (DB_POOLER=pgbouncer), the four pools share one PgBouncer pool of PGBOUNCER_POOL_SIZE server
+# The same rules for the geo pool (Phase 7, K3): one phone or address cannot fill it, and nginx answers before php-fpm refuses
+[ $((NGINX_GEO_CONN_PER_CLIENT * 2)) -le "$NGINX_GEO_MAX_INFLIGHT" ] \
+    || fail "NGINX_GEO_CONN_PER_CLIENT=$NGINX_GEO_CONN_PER_CLIENT NGINX_GEO_MAX_INFLIGHT=$NGINX_GEO_MAX_INFLIGHT ning yarmidan oshmasin (bitta telefon butun joylashuv pulini egallab qo'yadi)"
+if [ "$NGINX_GEO_CONN_PER_IP" -ge "$NGINX_GEO_MAX_INFLIGHT" ] || [ "$NGINX_GEO_CONN_PER_IP" -lt "$NGINX_GEO_CONN_PER_CLIENT" ]; then
+    fail "NGINX_GEO_CONN_PER_IP=$NGINX_GEO_CONN_PER_IP NGINX_GEO_CONN_PER_CLIENT ($NGINX_GEO_CONN_PER_CLIENT) dan kam bo'lmasin va NGINX_GEO_MAX_INFLIGHT ($NGINX_GEO_MAX_INFLIGHT) dan kam bo'lsin"
+fi
+if [ "$NGINX_GEO_IP_RATE" -lt "$NGINX_GEO_RATE" ] || [ "$NGINX_GEO_IP_BURST" -lt "$NGINX_GEO_BURST" ]; then
+    fail "NGINX_GEO_IP_RATE/NGINX_GEO_IP_BURST ($NGINX_GEO_IP_RATE/$NGINX_GEO_IP_BURST) bitta telefonning NGINX_GEO_RATE/NGINX_GEO_BURST ($NGINX_GEO_RATE/$NGINX_GEO_BURST) dan kam bo'lmasin"
+fi
+[ "$NGINX_GEO_MAX_INFLIGHT" -le $((FPM_GEO_CHILDREN + FPM_GEO_BACKLOG)) ] \
+    || fail "NGINX_GEO_MAX_INFLIGHT=$NGINX_GEO_MAX_INFLIGHT FPM_GEO_CHILDREN + FPM_GEO_BACKLOG ($((FPM_GEO_CHILDREN + FPM_GEO_BACKLOG))) dan oshmasin"
+
+# Through PgBouncer (DB_POOLER=pgbouncer), the four pools that use PostgreSQL (all but geo) share one PgBouncer pool of PGBOUNCER_POOL_SIZE server
 # connections (one database, one user). Every php-fpm worker needs at most one at a time, so isolation holds only
 # while all of this container's workers fit (M1 review R2-5): else a saturated market pool takes the connections a
 # till waits for. docker-compose.yml passes the pooler's PGBOUNCER_POOL_SIZE to this container too.
@@ -131,7 +168,9 @@ VARS="FPM_CRITICAL_CHILDREN FPM_MARKET_CHILDREN FPM_DEFAULT_CHILDREN FPM_ANALYTI
     NGINX_MARKET_BURST NGINX_MARKET_IP_RATE NGINX_MARKET_IP_BURST NGINX_MARKET_CONN_PER_CLIENT NGINX_MARKET_CONN_PER_IP
     FPM_ANALYTICS_BACKLOG FPM_ANALYTICS_PRIORITY NGINX_ANALYTICS_MAX_INFLIGHT NGINX_ANALYTICS_RATE NGINX_ANALYTICS_BURST
     NGINX_ANALYTICS_IP_RATE NGINX_ANALYTICS_IP_BURST NGINX_ANALYTICS_CONN_PER_CLIENT NGINX_ANALYTICS_CONN_PER_IP
-    NGINX_LANDING_RATE NGINX_LANDING_BURST NGINX_RETRY_AFTER"
+    NGINX_LANDING_RATE NGINX_LANDING_BURST FPM_GEO_CHILDREN FPM_GEO_BACKLOG FPM_GEO_PRIORITY NGINX_GEO_MAX_INFLIGHT NGINX_GEO_RATE
+    NGINX_GEO_BURST NGINX_GEO_IP_RATE NGINX_GEO_IP_BURST NGINX_GEO_ALL_RATE NGINX_GEO_ALL_BURST NGINX_GEO_CONN_PER_CLIENT
+    NGINX_GEO_CONN_PER_IP NGINX_RETRY_AFTER"
 for v in $VARS; do export "${v?}"; done
 
 render() { # dir
@@ -150,6 +189,12 @@ limit_conn_zone \$rizqim_analytics_client zone=rizqim_analytics_client:10m;
 limit_conn_zone \$rizqim_analytics_ip zone=rizqim_analytics_ip:10m;
 limit_conn_zone \$rizqim_analytics_all zone=rizqim_analytics_all:1m;
 limit_req_zone \$rizqim_landing_ip zone=rizqim_landing_rate:10m rate=${NGINX_LANDING_RATE}r/m;
+limit_req_zone \$rizqim_geo_client zone=rizqim_geo_rate:10m rate=${NGINX_GEO_RATE}r/m;
+limit_req_zone \$rizqim_geo_ip zone=rizqim_geo_ip_rate:10m rate=${NGINX_GEO_IP_RATE}r/m;
+limit_req_zone \$rizqim_geo_all zone=rizqim_geo_all_rate:1m rate=${NGINX_GEO_ALL_RATE}r/s;
+limit_conn_zone \$rizqim_geo_client zone=rizqim_geo_client:10m;
+limit_conn_zone \$rizqim_geo_ip zone=rizqim_geo_ip:10m;
+limit_conn_zone \$rizqim_geo_all zone=rizqim_geo_all:1m;
 map \$host \$rizqim_retry_after { default ${NGINX_RETRY_AFTER}; }
 EOF
     # location context (location @rizqim_market of nginx.conf)
@@ -186,6 +231,20 @@ limit_conn rizqim_analytics_all ${NGINX_ANALYTICS_MAX_INFLIGHT};
 limit_conn rizqim_analytics_ip ${NGINX_ANALYTICS_CONN_PER_IP};
 limit_conn rizqim_analytics_client ${NGINX_ANALYTICS_CONN_PER_CLIENT};
 limit_req zone=rizqim_landing_rate burst=${NGINX_LANDING_BURST} nodelay;
+limit_conn_status 503;
+limit_req_status 429;
+limit_conn_log_level warn;
+limit_req_log_level warn;
+EOF
+    # location context (the couriers' positions, nginx.conf)
+    cat > "$1/rizqim-pools-geo.conf" <<EOF
+# Rendered by backend/docker/pools.sh from the environment; do not edit.
+limit_conn rizqim_geo_all ${NGINX_GEO_MAX_INFLIGHT};
+limit_conn rizqim_geo_ip ${NGINX_GEO_CONN_PER_IP};
+limit_conn rizqim_geo_client ${NGINX_GEO_CONN_PER_CLIENT};
+limit_req zone=rizqim_geo_rate burst=${NGINX_GEO_BURST} nodelay;
+limit_req zone=rizqim_geo_ip_rate burst=${NGINX_GEO_IP_BURST} nodelay;
+limit_req zone=rizqim_geo_all_rate burst=${NGINX_GEO_ALL_BURST} nodelay;
 limit_conn_status 503;
 limit_req_status 429;
 limit_conn_log_level warn;

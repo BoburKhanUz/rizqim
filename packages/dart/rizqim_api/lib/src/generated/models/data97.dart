@@ -4,54 +4,58 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'working_hours2.dart';
+import 'pause2.dart';
+
 part 'data97.g.dart';
 
 @JsonSerializable()
 class Data97 {
   const Data97({
     required this.id,
-    required this.branchId,
     required this.name,
-    required this.basis,
-    required this.basisLabel,
-    required this.categoryId,
-    required this.productId,
-    required this.quantity,
-    required this.unitPrice,
-    required this.mxik,
-    required this.packageCode,
-    required this.unit,
-    required this.orderTypes,
+    required this.phone,
+    required this.address,
+    required this.regionId,
+    required this.districtId,
+    required this.latitude,
+    required this.longitude,
+    required this.radiusKm,
+    required this.status,
     required this.isActive,
-    required this.sortOrder,
+    required this.workingHours,
+    required this.isOpenNow,
+    required this.createdAt,
+    required this.updatedAt,
+    this.pause,
   });
 
   factory Data97.fromJson(Map<String, Object?> json) => _$Data97FromJson(json);
 
   final int id;
-  @JsonKey(name: 'branch_id')
-  final int branchId;
   final String name;
-  final String basis;
-  @JsonKey(name: 'basis_label')
-  final String basisLabel;
-  @JsonKey(name: 'category_id')
-  final int? categoryId;
-  @JsonKey(name: 'product_id')
-  final int? productId;
-  final int quantity;
-  @JsonKey(name: 'unit_price')
-  final String unitPrice;
-  final String? mxik;
-  @JsonKey(name: 'package_code')
-  final String? packageCode;
-  final String unit;
-  @JsonKey(name: 'order_types')
-  final List<String> orderTypes;
+  final String? phone;
+  final String? address;
+  @JsonKey(name: 'region_id')
+  final int? regionId;
+  @JsonKey(name: 'district_id')
+  final int? districtId;
+  final num? latitude;
+  final num? longitude;
+  @JsonKey(name: 'radius_km')
+  final num radiusKm;
+  final String status;
   @JsonKey(name: 'is_active')
   final bool isActive;
-  @JsonKey(name: 'sort_order')
-  final int sortOrder;
+  @JsonKey(name: 'working_hours')
+  final WorkingHours2 workingHours;
+  @JsonKey(name: 'is_open_now')
+  final bool isOpenNow;
+  @JsonKey(name: 'created_at')
+  final String? createdAt;
+  @JsonKey(name: 'updated_at')
+  final String? updatedAt;
+  final Pause2? pause;
 
   Map<String, Object?> toJson() => _$Data97ToJson(this);
 }

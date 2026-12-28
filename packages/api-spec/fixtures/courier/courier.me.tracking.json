@@ -79,6 +79,7 @@
           "upload_s": 120
         },
         "paused": {
+          "sample_s": 60,
           "heartbeat_s": 300
         },
         "max_batch": 50,

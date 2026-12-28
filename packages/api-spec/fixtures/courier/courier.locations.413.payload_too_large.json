@@ -1,0 +1,24 @@
+{
+  "name": "courier.locations.413.payload_too_large",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/courier/locations",
+    "query": null,
+    "headers": {
+      "Authorization": "Bearer ingest-token-sample"
+    },
+    "body": {
+      "points": [],
+      "sent_at": "2027-01-15T09:45:00.000000Z"
+    }
+  },
+  "status": 413,
+  "response": {
+    "success": false,
+    "message": "So'rov hajmi juda katta.",
+    "data": {
+      "reason": "payload_too_large"
+    }
+  },
+  "note": "(The sample's body stands for one that is too long.) Over 16 KB, packed or unpacked (nginx answers the same body). Fifty points are under 8 KB: no app of ours sends it. The phone drops the batch, as on a 422."
+}

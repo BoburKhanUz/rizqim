@@ -1,0 +1,25 @@
+{
+  "name": "order.tracking.delivering_other",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/orders/5f0c7a52-8d1b-4a53-9a55-1c2f6f1a0001/tracking",
+    "query": null,
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "state": "delivering_other",
+      "courier": {
+        "first_name": "Sardor"
+      },
+      "position": null,
+      "eta_minutes": 25,
+      "next_poll_s": 15
+    }
+  },
+  "note": "Another customer of this courier comes first (a smaller sequence): the place would show that customer's address."
+}

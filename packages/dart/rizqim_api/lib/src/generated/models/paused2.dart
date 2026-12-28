@@ -8,11 +8,13 @@ part 'paused2.g.dart';
 
 @JsonSerializable()
 class Paused2 {
-  const Paused2({required this.heartbeatS});
+  const Paused2({required this.sampleS, required this.heartbeatS});
 
   factory Paused2.fromJson(Map<String, Object?> json) =>
       _$Paused2FromJson(json);
 
+  @JsonKey(name: 'sample_s')
+  final int sampleS;
   @JsonKey(name: 'heartbeat_s')
   final int heartbeatS;
 

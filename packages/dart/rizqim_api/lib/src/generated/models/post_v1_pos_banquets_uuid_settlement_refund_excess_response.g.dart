@@ -12,7 +12,7 @@ _$PostV1PosBanquetsUuidSettlementRefundExcessResponseFromJson(
 ) => PostV1PosBanquetsUuidSettlementRefundExcessResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data369.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data371.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic>

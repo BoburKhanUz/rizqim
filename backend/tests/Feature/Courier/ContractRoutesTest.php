@@ -27,6 +27,8 @@ use Tests\TestCase;
  *
  * K2-S0 (docs/PHASE7_K2_PLAN.md 2.2): the couriers' cash and earnings join under the same rules; the ones not built yet
  * answer 501 (NOT_BUILT). The till's routes: CashTillContractTest.
+ *
+ * K3-S0: POST /courier/locations has guards of its own and is left out here (APART): TrackingContractTest.
  */
 class ContractRoutesTest extends TestCase
 {
@@ -82,8 +84,11 @@ class ContractRoutesTest extends TestCase
         'POST dispatch/cash/{courier_id}/charge' => [['permission:courier_cash.manage', 'idempotency.required:dispatch.cash_charge'], ['amount' => '40000.00', 'reason' => "Taom yo'qoldi", 'order_uuid' => self::UUID], ['amount' => '40000.00'], 'dispatch.cash_charge'],
     ];
 
+    /** Routes of the prefixes that take no session: TrackingContractTest */
+    private const APART = ['POST courier/locations'];
+
     /**
-     * The routes that still answer 501: none. K1-S1 built courier/*, K1-S2 dispatch/*, K2-S3 the cash, K2-S4 the earnings. The
+     * The routes that still answer 501: none here (K3's two: TrackingContractTest::NOT_BUILT). K1-S1 built courier/*, K1-S2 dispatch/*, K2-S3 the cash, K2-S4 the earnings. The
      * document names a 501 for these alone (ContractSpecTest).
      *
      * @var list<string>
@@ -110,7 +115,7 @@ class ContractRoutesTest extends TestCase
         }
         ksort($expected);
 
-        $this->assertSame(array_keys($expected), array_keys($found), 'The routes of 7.2 and 7.3, no more and no fewer (K3: locations)');
+        $this->assertSame(array_keys($expected), array_keys($found), 'The routes of 7.2 and 7.3, no more and no fewer');
         $this->assertSame($expected, $found);
     }
 
@@ -280,12 +285,14 @@ class ContractRoutesTest extends TestCase
                 continue;
             }
             $request = $fixture['request'];
-            // pos.*: CashTillContractTest; order.*: CashCallSitesTest
-            if (preg_match('#^/api/v1/(courier|dispatch)/#', $request['path']) !== 1) {
+            // pos.*: CashTillContractTest; order.*: CashCallSitesTest; the positions: TrackingContractTest
+            if (preg_match('#^/api/v1/(courier|dispatch)/#', $request['path']) !== 1 || str_ends_with($request['path'], '/courier/locations')) {
                 continue;
             }
             $payload = $request['method'] === 'GET' ? array_filter($request['query'] ?? [], fn ($value) => $value !== null) : ($request['body'] ?? []);
-            $response = $this->actingAs($this->owner, 'sanctum')->json($request['method'], $request['path'], $payload, ['Idempotency-Key' => (string) Str::uuid()]);
+            // The samples' couriers (41 to 43) may be ids this run gave its own people: a courier who is nobody
+            $path = (string) preg_replace('#/(cash|couriers)/\d+/#', '/$1/999999999/', $request['path']);
+            $response = $this->actingAs($this->owner, 'sanctum')->json($request['method'], $path, $payload, ['Idempotency-Key' => (string) Str::uuid()]);
             $route = preg_match('#^/api/v1/(dispatch/couriers/live|courier/(?:shift/(?:start|end)|[a-z]+)|dispatch/[a-z]+)(/.+)?$#', $request['path'], $m) === 1
                 ? $request['method'] . ' ' . preg_replace('#^courier/#', '', $m[1]) . (isset($m[2]) ? '/*' : '') : $request['path'];
             $this->assertArrayHasKey($route, $handled, $name);
@@ -514,7 +521,7 @@ class ContractRoutesTest extends TestCase
     {
         $routes = [];
         foreach (Route::getRoutes() as $route) {
-            if (preg_match('#^api/v1/((courier|dispatch)/.*)$#', $route->uri(), $m) === 1) {
+            if (preg_match('#^api/v1/((courier|dispatch)/.*)$#', $route->uri(), $m) === 1 && !in_array($route->methods()[0] . ' ' . $m[1], self::APART, true)) {
                 $routes[$route->methods()[0] . ' ' . $m[1]] = $route;
             }
         }

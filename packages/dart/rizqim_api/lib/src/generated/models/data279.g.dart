@@ -7,31 +7,39 @@ part of 'data279.dart';
 // **************************************************************************
 
 Data279 _$Data279FromJson(Map<String, dynamic> json) => Data279(
-  period: Period10.fromJson(json['period'] as Map<String, dynamic>),
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  groupBy: json['group_by'] as String,
-  basis: json['basis'] as String,
-  basisLabel: json['basis_label'] as String,
-  estimate: json['estimate'] as bool,
-  hasRecipes: json['has_recipes'] as bool,
-  totals: Totals7.fromJson(json['totals'] as Map<String, dynamic>),
-  rows: (json['rows'] as List<dynamic>)
-      .map((e) => Rows6.fromJson(e as Map<String, dynamic>))
+  branchId: (json['branch_id'] as num).toInt(),
+  from: json['from'] as String,
+  to: json['to'] as String,
+  timezone: json['timezone'] as String,
+  dayStartsAt: json['day_starts_at'] as String,
+  stationId: (json['station_id'] as num?)?.toInt(),
+  summary: Summary7.fromJson(json['summary'] as Map<String, dynamic>),
+  orders: Orders.fromJson(json['orders'] as Map<String, dynamic>),
+  stations: (json['stations'] as List<dynamic>)
+      .map((e) => Stations8.fromJson(e as Map<String, dynamic>))
       .toList(),
-  limits: (json['limits'] as List<dynamic>).map((e) => e as String).toList(),
-  generatedAt: json['generated_at'] as String,
+  products: (json['products'] as List<dynamic>)
+      .map((e) => Products8.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  hours: (json['hours'] as List<dynamic>)
+      .map((e) => Hours2.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  expo: json['expo'] == null
+      ? null
+      : Expo.fromJson(json['expo'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data279ToJson(Data279 instance) => <String, dynamic>{
-  'period': instance.period,
   'branch_id': instance.branchId,
-  'group_by': instance.groupBy,
-  'basis': instance.basis,
-  'basis_label': instance.basisLabel,
-  'estimate': instance.estimate,
-  'has_recipes': instance.hasRecipes,
-  'totals': instance.totals,
-  'rows': instance.rows,
-  'limits': instance.limits,
-  'generated_at': instance.generatedAt,
+  'from': instance.from,
+  'to': instance.to,
+  'timezone': instance.timezone,
+  'day_starts_at': instance.dayStartsAt,
+  'station_id': instance.stationId,
+  'summary': instance.summary,
+  'orders': instance.orders,
+  'stations': instance.stations,
+  'products': instance.products,
+  'hours': instance.hours,
+  'expo': instance.expo,
 };

@@ -659,6 +659,8 @@ Xodimga xabarlar: 4-bo'lim.
 
 ### 7.5. Joylashuv qoidalari va yuk byudjeti
 
+Aniq sonlar va qoidalar: oxirgi bo'lim, «K3-S0 da aniqlangan» (farq bo'lsa o'sha ustun).
+
 | Rejim | Namuna | Yuborish |
 |---|---|---|
 | faol (`accepted` … `at_customer`) | 10 s, 25 m, aniqlik ≤ 100 m | har 30 s yoki 6 nuqta |
@@ -827,7 +829,7 @@ Qaytarish: bayroq. Yozilgan `cash_movements` qoladi (pul haqiqati).
 
 ### K3 — Joylashuv
 
-Bog'liqlik: K2 merge; K0-T natijasi.
+Bog'liqlik: K2 merge; K0-T natijasi. K3-S0 bajarildi: qarorlar oxirgi bo'limda («K3-S0 da aniqlangan»), qolgan qatorlar shunga quradi.
 
 | Kod | Ish | Fayl maydoni | Avval yiqiladigan test |
 |---|---|---|---|
@@ -1061,3 +1063,155 @@ MINOR (hammasi qabul, istisnolar belgilangan):
 | M5 Qulf tartibi | 5.4 "Qulflar" |
 | M6 `override_limit` va ilovasiz yo'llar; M7 kichik do'kon | 5.4 "Do'kon tomoni", 7.3, K2-W, D13 |
 | M8 Kassa hisoboti va chek vaqti | 5.4, 7.3, D3; chek vaqti yuristga |
+
+## K3-S0 da aniqlangan (28.12.2026; joylashuv bo'yicha yuqoridagilardan ustun)
+
+Muzlatilgan shakl: `packages/api-spec/fixtures/courier` (`courier.locations*`, `order.tracking*`, `courier.me.tracking`, `courier.shift_start.tracking`,
+`dispatch.couriers_live.tracking`, `push.location_lost`). Hamma son `backend/config/courier.php`, `gps` da; quyidagi jadvallarda faqat sababi bilan.
+Ikki yangi yo'l qo'riqchilari ortida 501 qaytaradi (`TrackingContractTest::NOT_BUILT`). Hech narsa yoqilmagan: hamma do'konda bugungidek.
+
+### Kalitlar
+
+| Nima | Qoida |
+|---|---|
+| Uch kalit | Server: `COURIER_GPS_ENABLED=true` **va** `COURIER_INGEST_KEY` (kamida 32 belgi). Do'kon: `courier_gps` bayrog'i `courier_app` bilan birga (Superadmin, standart o'chiq; rejadagi `gps.enabled` shu). Yagona tekshiruv: `Tracking\Gps::enabledFor()` |
+| Bittasi o'chiq | `ingest` va `gps` `null`, "onlayn = smena ochiq", `stale` va `location_lost` yo'q, kuzatuv `unavailable` |
+| Bayroq o'chirilganda | Joylashuv yo'li do'kon bayrog'ini **ko'rmaydi** (PostgreSQL ochmaydi). Server kaliti o'chsa hamma telefon keyingi to'plamda 401 olib to'xtaydi; do'kon bayrog'i o'chsa ilova keyingi `/courier/me` da (`ingest: null`) to'xtaydi. S5: `courier_gps` o'chirilganda shu do'kon signal va nuqtalarini ham o'chiradi |
+
+### Token va yo'l (K3-S5, K3-A6)
+
+| Nima | Qoida |
+|---|---|
+| Token | `v1.{smena}.{kuryer}.{do'kon}.{qurilma}.{muddat}.{imzo}`, HMAC-SHA256, o'z kaliti (`Tracking\IngestToken`). Ilova uni o'qimaydi; nginx undan faqat smena va kuryer raqamini o'qiydi (tezlik chegarasi). Muddat 24 soat; `/courier/me` har safar yangisini beradi |
+| O'tish sharti | Imzo va muddat to'g'ri, ruxsat kaliti bor va kuryer, do'kon, qurilma uchalasi mos. Aks holda bitta javob: 401 `ingest_invalid`, sababi aytilmaydi |
+| Umumiy Redis javob bermasa | 503 `geo_unavailable`, hech qachon 401 emas: bizning uzilishimiz telefonni butunlay to'xtatmasin |
+| Yo'l | Sessiya, `tenant`, bayroq va `throttle:` yo'q: PostgreSQL'ga so'rov 0 ta (test). `geo` ishchilari shuning uchun PgBouncer hisobiga kirmaydi; bu yo'lga bazani o'qiydigan narsa **qo'shilmaydi** |
+| Tana | 16 KB: nginx'da ham, ochilgan holda PHP'da ham (gzip bomba ochilib bo'lmasdan 413). gzip ixtiyoriy. 50 nuqta to'liq maydonlari bilan ≈ 8 KB |
+| Ilova javobga qarab | 200: to'plamni unutadi (`accepted` nechta bo'lsa ham). 401 yoki `shift: ended`: to'xtaydi, token va buferni o'chiradi, `/courier/me` ni so'raydi. 413, 422: to'plamni tashlaydi. 429, 503, tarmoq yo'q: nuqtalar qoladi, **odatdagi tezlikda** davom etadi. nginx'ning o'z 429/503 ida `data.reason` yo'q: faqat holat kodiga qaraladi |
+| `rev` | Faqat o'qiladi (`peekUser`); noma'lum bo'lsa `null`, ilova uni "o'zgarmadi" deb biladi |
+
+### Telefon rejimlari (K3-A6) — birinchi ochiq savol
+
+`PAUSED` dagi 30 soniyalik `HIGH_ACCURACY` olib tashlanadi. Android hujjati: `HIGH_ACCURACY` GPS'ni yoqadi va batareyani sezilarli yeydi, `BALANCED` GPS'ni juda
+kam ishlatadi (Wi-Fi va antennalar); Doze'da `setAndAllowWhileIdle` 9 daqiqada ko'pi bilan bir marta ishlaydi.
+
+| Rejim | Aniqlik | Namuna | Yuborish |
+|---|---|---|---|
+| Buyurtma bor, harakatda | `HIGH_ACCURACY` | 10 s, 25 m | 30 s yoki 6 nuqta |
+| Buyurtma bor, 3 daqiqadan beri joyida | `BALANCED` | 60 s | har 60 s, bo'sh to'plam va `still: true` (yangi nuqta bo'lsa nuqta bilan) |
+| Buyurtma yo'q, `track_idle` yoqiq | `BALANCED` | 60 s, 150 m | 120 s |
+| O'sha, joyida yoki batareya < 10% | `BALANCED` | 300 s | 300 s |
+| Buyurtma yo'q, `track_idle` o'chiq (standart) | joylashuv so'ralmaydi | — | har 300 s bo'sh to'plam |
+
+- Uyg'onish: nuqta to'xtagan joydan `max(50 m, acc)` dan uzoq bo'lsa darhol faol rejim. `BALANCED` nuqta 100 m dan qo'pol bo'lsa yuborilmaydi, lekin uyg'onishga ishlatiladi.
+- `still: true` = "oxirgi yuborgan nuqtam hozir ham to'g'ri": server saqlangan nuqtaning vaqtini yangilaydi (joyini emas). Shusiz eshik oldida yoki tirbandlikda turgan
+  kuryer 120 soniyada mijoz xaritasidan yo'qolardi. Saqlangan nuqta bo'lmasa (180 s o'tgan) `still` hech narsa yaratmaydi: faqat signal; ilova yangi nuqta oladi.
+- `ManagerSource` (Play xizmatlari yo'q telefon): to'xtaganda `NETWORK_PROVIDER`.
+- Faqat taxminiy joylashuvga ruxsat berilgan bo'lsa bu "joylashuv yoqilmagan" (`location_enabled: false`).
+- `upload_s` javobda faol rejim tezligi: ilova o'z rejimi va javobdagi sonning **kattasini** oladi.
+
+### Eski nuqtalar va bufer — ikkinchi ochiq savol
+
+Server eski nuqtalarni **qabul qilmaydi**: iz saqlanmaydi, faqat eng yangi nuqta kerak. Shuning uchun 2 000 nuqtali bufer va siyraklash bekor.
+
+| Nima | Qoida |
+|---|---|
+| Telefon buferi | 50 nuqta (= `max_batch`), to'lsa eng eskisi tushadi. `max_age_s` (300) dan eskisi yuborishdan oldin o'chiriladi |
+| Server tashlaydi (rad etmaydi, `accepted` ga kirmaydi) | 300 s dan eski; `acc` > 100 m; saqlangan nuqtadan 150 km/soat dan tez; `mock`; 60 s dan ko'p "kelajakda"; saqlangandan eski |
+| Soat farqi | Server har `t` ni (qabul vaqti − `sent_at`) ga suradi: telefon soati noto'g'ri bo'lsa ham yosh to'g'ri. 60 s gacha kelajak = hozir. `t` va `sent_at` bitta soatdan: ilova `t` ni `elapsedRealtimeNanos` dan hisoblaydi (Android: GPS vaqti va tizim soati bir xil bo'lishi kafolatlanmagan), `sent_at` har urinishda yangidan |
+| Soxta joylashuv | Nuqta hech kimga ko'rsatilmaydi, signal hisoblanadi. Xodim ro'yxatida `mock_location: true` (kalit faqat shunda bor). Hech kim avtomatik jazolanmaydi |
+| Smena tugagandan keyin | Kalit o'chgan: 401, nuqta hech qayerga yozilmaydi. Smena tugashi `pos` va `hb` ni ham o'chiradi (S5) |
+
+### Mijoz kuryerni qachon ko'radi (K3-S5, K3-W; C1-W6 ham shu yo'l)
+
+| `state` | Qachon | Kuryer ismi | Nuqta | Taxmin |
+|---|---|---|---|---|
+| `unavailable` | ilova yoki GPS o'chiq, olib ketish, yetkazish yo'q | — | — | — |
+| `waiting` | olib ketilmagan; yo'lda boshqa kuryerga berilgan va u hali olmagan (`handover_pending`); eshikda topshirilmay, do'kon hal qilyapti | — | — | — |
+| `delivering` | `picked_up`, kuryerning yo'ldagilari ichida `sequence` eng kichigi | bor | bor | bor |
+| `delivering_other` | yo'lda, lekin undan oldin boshqa mijoz | bor | **yo'q** (boshqaning manzili ochilardi) | bor, har oldingi mijozga +3 daqiqa |
+| `no_signal` | navbat shu mijozniki, nuqta 120 s dan eski yoki yo'q | bor | yo'q | yo'q |
+| `arrived` | `at_customer`, nuqta yangi (aks holda `no_signal`) | bor | bor | yo'q |
+| `finished` | buyurtma yetkazilgan yoki bekor | — | — | — |
+
+- Nuqta shu yetkazish olib ketilgandan (yoki shu kuryerga o'tgandan) **keyingi** bo'lsa ko'rsatiladi.
+- Holat va kuryer hech qachon keshlanmaydi (faqat "bu buyurtma uniki" 60 s): topshirilgan yoki boshqaga berilgan soniyada eski kuryer yo'qoladi.
+- Telefon raqami va familiya yo'q. Begona buyurtma 404 `not_found` (do'kon xodimiga ham: unda dispetcher ekrani bor).
+- `finished` va `unavailable` da so'rash to'xtaydi. ETag (`If-None-Match`, 304) `age_s` va `next_poll_s` ga bog'liq emas: 304 da yoshni sahifa o'zi sanaydi, 120 s dan oshsa nuqtani o'zi yashiradi.
+- `Cache-Control: private, no-cache`. Mijozga 20/daqiqa (keragi 4; rejadagi 6 sahifa yangilanganda yetmasdi); nginx `market` chegarasi (5/s, 20 birdaniga) sig'adi.
+- Taxmin: to'g'ri chiziq × 1,3, 20 km/soat, 5 daqiqagacha yuqoriga yaxlitlanadi.
+
+### Signal yo'qolsa (K3-S5)
+
+Rejadagi 180 s va 5 daqiqa buyurtmasiz kuryerga to'g'ri kelmaydi: u 5 daqiqada bir signal beradi, uxlagan telefonda esa 9 daqiqada bir.
+
+| | Buyurtma bor (`accepted` … `at_customer`) | Buyurtma yo'q |
+|---|---|---|
+| "Onlayn" | 180 s gacha | 720 s gacha |
+| Kuryerga `location_lost` pushi | 300 s | 900 s |
+| Xodimga xabar (`courierSilent`) | yo'lda buyurtma bilan 600 s, bir jimlikda bir marta | — |
+| `stale` | yo'lda bo'lsa **hech qachon**; faqat olib ketilmagani bo'lsa 1800 s (ular boshqa kuryerga o'tadi) | 1800 s |
+
+- `courier:hb:{kuryer}` (`redis-geo`): `{shift, loc, seen, mock}`; `loc` = joylashuv to'plami, `seen` = har kuryer so'rovi. Jimlik = `max(loc, seen)` dan beri. TTL 35 daqiqa emas, **24 soat**:
+  35 da yo'qolgan yozuv "noma'lum" bilan "30 daqiqa jim" ni farqlab bo'lmas qilardi.
+- Yozuv yo'q, `redis-geo` jim yoki `loc` hech qachon bo'lmagan (eski ilova, ruxsat berilmagan) = **noma'lum**: onlayn, push yo'q, `stale` yo'q.
+- Yozuv `shift/start` da `location_enabled: true` bilan boshlanadi: ilova birinchi to'plamgacha o'lsa ham jimlik ko'rinadi. Boshqa smenaning yozuvi hisoblanmaydi.
+- Push 30 daqiqada ko'pi bilan bir marta. Oflayn kuryer taklif navbatida **oxirida**, chiqarib tashlanmaydi.
+- **Bosim** (`geo:pressure`): `upload_s` 30 → 60 → 120 → 300, `next_poll_s` 60. Bosimda buyurtma bor ustunidagi 180/300/600 kamida 3 × `upload_s` ga ko'tariladi, aks holda
+  server o'zi sekinlatgan kuryerlarni "yo'qoldi" derdi.
+
+**Qo'lida do'kon puli bor kuryer:**
+- `stale` faqat smenani yopadi. Balans, qarz va qo'ldagi mahsulot o'zgarmaydi, `end_shift_with_cash = block` uni **to'xtatmaydi** (to'siq faqat kuryerning o'z tugmasiga), pul uchun jazo yozilmaydi.
+- Yo'lda ovqat bo'lsa smena ochiq qoladi va xodimga xabar boradi. Balansi musbat bo'lsa xabarda "unda do'kon puli bor" deyiladi (summasiz; S5 kitobdan o'qiydi). Hech narsa "yo'qolgan" deb avtomatik belgilanmaydi.
+- Smenasi `stale` bilan yopilgan kuryer kassada pulini odatdagidek topshiradi.
+
+### Smenani boshlash
+
+`location_enabled` (ixtiyoriy) `shift/start` ga qo'shildi. Yo'q = noma'lum, **rad etilmaydi** (eski ilova). `false` + do'kon kuzatadi + `tracking_required` → 422 `tracking_required`. S5 gacha
+e'tiborga olinmaydi.
+
+### Nima qayerda va qancha turadi
+
+| Nima | Qayerda | Qancha |
+|---|---|---|
+| Oxirgi nuqta `courier:pos:{kuryer}` | `redis-geo` (diskka yozmaydi, `allkeys-lru`) | 180 s, smena tugashi bilan o'chadi |
+| Signal `courier:hb:{kuryer}` | `redis-geo` | 24 soat, smena tugashi bilan o'chadi |
+| Ruxsat kaliti `courier:shift:{smena}` | umumiy Redis | 24 soat |
+| Yuborilmagan nuqtalar | telefon, ilova ichidagi fayl | 5 daqiqa; to'xtaganda va chiqishda o'chadi |
+| PostgreSQL | **joylashuv to'plamidan hech narsa**. Avvalgidek faqat "keldim" va "topshirdim" nuqtasi | 30 kun |
+
+Koordinata URL'da, jurnalda, xato xabarida (`client-errors` ham), validatsiya javobida, Reverb hodisasida va pushda yo'q. `redis-geo` xatosi buyruqsiz yoziladi. Token faqat `Authorization` da.
+
+### Kim nima quradi
+
+| Qator | Qiladi |
+|---|---|
+| K3-S5 | Ikki yo'l (501 olinadi, `NOT_BUILT` bo'shaydi, spetsifikatsiya qayta chiqariladi); `me` va `shift/start` da `ingest`, `gps` (`IngestToken::issue`, `Gps::rules`); `tracking_required`; `hb` yozish va o'chirish; push va xabarlar (`CourierNotifier::locationLost`, `courierSilent` tayyor, chaqirilmaydi); `redis-geo` konteyneri; bosim; edge; `app:check-production` da kalit va `redis-geo` tekshiruvi. **Avval**: pastdagi "Ruxsat kaliti va deploy" |
+| K3-S5, yopiq papkalarda | `Shifts/ShiftKey` (pastda), `Staff/StaffCouriers::live` (`position`, `last_seen_s`, `online`, `mock_location`), `Staff/StaffDeliveries` (`last_contact_s`), smena ishi (`stale`), `Dispatch` nomzodlar tartibi (oflayn oxirida) |
+| K3-A6 | Rejimlar jadvali, bufer 50, `sent_at` har urinishda, `t` ni hisoblash, `still`, gzip, 413/422 da tashlash, `location_enabled`, `gps.paused.sample_s` (yangi maydon), 401 dan keyin `/courier/me` |
+| K3-W | Mijoz xaritasi `state` bo'yicha, 304 da yosh; ro'yxatda `last_seen_s`, `mock_location` ("soxta joylashuv yoqilgan") |
+| K3-L | nginx 25/s kesishi, handler ≤ 15 ms, `geo` 2 ishchi yetadimi |
+| K3-I | e2e; `NOT_BUILT` bo'sh; OPERATIONS 14 va 49 |
+
+**Ruxsat kaliti va deploy (S5 da birinchi ish).** `ShiftKey` keshda (`REDIS_CACHE_DB`) turibdi, `optimize:clear` esa o'sha bazani butunlay tozalaydi. Joylashuv yoqilgach har shunday tozalash hamma
+telefonga 401 berib kuzatuvni o'chirardi. Kalit tozalanmaydigan bazaga (`REDIS_DB`, navbat turgan joy) ko'chiriladi, bir versiya ikkalasidan o'qiydi. Ilova esa 401 dan keyin `/courier/me` ni so'raydi: smena ochiq bo'lsa
+yangi token bilan davom etadi (Dart tirik bo'lsa).
+
+### Nimani telefonsiz isbotlab bo'ladi
+
+| Telefonsiz (PHPUnit, JVM, e2e, K3-L) | Faqat dala sinovi (K0-T) |
+|---|---|
+| Token, kalit, 401/413/422/429/503; PostgreSQL ochilmasligi; koordinata sizmasligi | `BALANCED` 60 s da batareya sarfi (soatiga %, ekran o'chiq) |
+| Soat surilishi, tashlanadigan nuqtalar, `still`, soxta nuqta | To'xtagandan keyin uyg'onish necha soniya: maqsad ≤ 90 s |
+| Mijoz ko'radigan holatlar, ikki buyurtma, qayta biriktirish | Shahar ichida `BALANCED` aniqligi 100 m dan yaxshimi |
+| Jimlik chegaralari, push soni, pul bilan `stale` | Doze, Xiaomi/Samsung/Tecno da servis tirikligi va bo'sh to'plamlar oralig'i (720 va 900 s yetadimi) |
+| Rejim tanlash qoidalari (`TrackRules`, sof Kotlin) | Batareya tejash rejimi, Android 12 dan eski telefon, faqat taxminiy ruxsat |
+
+Dala sinovi boshqa son ko'rsatsa faqat `config/courier.php` o'zgaradi (`gps` telefonga serverdan boradi); shartnoma emas.
+
+### Egasidan kerak
+
+1. **Yoqish tartibi** (har qadam qaytariladi): (a) yangi obrazni chiqarish: `geo` puli birinchi so'rovgacha ishchi ochmaydi, hech narsa o'zgarmaydi; (b) S5 dan keyin `redis-geo`;
+   (c) `COURIER_INGEST_KEY` (`openssl rand -hex 32`) va `COURIER_GPS_ENABLED=true`; (d) pilot do'konda `courier_gps` bayrog'i.
+2. **K0-T dala sinovi** haqiqiy telefonlarda: yuqoridagi o'ng ustun.
+3. **Maxfiylik matni**: kuryerga smenada joylashuvi olinishi, mijozga ismi va joyi ko'rinishi (Play talabi va siyosat matni; yurist).

@@ -7,7 +7,7 @@ part of 'data322.dart';
 // **************************************************************************
 
 Data322 _$Data322FromJson(Map<String, dynamic> json) =>
-    Data322(count: Count8.fromJson(json['count'] as Map<String, dynamic>));
+    Data322(count: Count6.fromJson(json['count'] as Map<String, dynamic>));
 
 Map<String, dynamic> _$Data322ToJson(Data322 instance) => <String, dynamic>{
   'count': instance.count,

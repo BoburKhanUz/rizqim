@@ -93,6 +93,54 @@ return [
     // GET /courier/* and POST /courier/sync, per caller per minute (throttle:courier)
     'rate_limit_per_minute' => 120,
 
+    // K3, where the couriers are (docs/PHASE7_PLAN.md 5.1, 7.5 and "K3-S0 da aniqlangan"). Every number of the wave is here
+    'gps' => [
+        // The server's switch; the store's own is the `courier_gps` flag (App\Domain\Courier\Tracking\Gps). Off: waves K1-K2
+        'enabled' => (bool) env('COURIER_GPS_ENABLED', false),
+        // Signs the ingest tokens (32 characters at least, else tracking stays off). Its own key, not APP_KEY
+        'ingest_key' => env('COURIER_INGEST_KEY'),
+
+        // What the phone is told (`gps` of GET /courier/me). With an order; without one (track_idle); standing still
+        'active' => ['sample_s' => 10, 'min_distance_m' => 25, 'upload_s' => 30],
+        'idle' => ['sample_s' => 60, 'min_distance_m' => 150, 'upload_s' => 120],
+        'paused' => ['sample_s' => 60, 'heartbeat_s' => 300],
+        // Points in a batch, and the oldest one worth sending: only the newest is kept
+        'max_batch' => 50,
+        'max_age_s' => 300,
+        // As sent and unpacked; nginx's cap too (docker/nginx.conf)
+        'max_body_bytes' => 16384,
+
+        // A point outside these is left out
+        'max_accuracy_m' => 100,
+        'max_speed_kmh' => 150,
+        // How far ahead of the server a shifted time may be: taken as now up to here, left out above
+        'future_tolerance_s' => 60,
+
+        // The Redis of the positions (config database.redis.geo): courier:pos:{courier}, courier:hb:{courier}
+        'connection' => 'geo',
+        'position_ttl_s' => 180,
+        'signal_ttl_hours' => 24,
+
+        // Seconds without a signal. on_delivery: accepted ... at_customer (a batch every 30-60 s); waiting: the rest (one
+        // every 5 minutes, and Android's Doze lets the alarm through once in 9)
+        'online' => ['on_delivery_s' => 180, 'waiting_s' => 720],
+        'lost' => ['on_delivery_s' => 300, 'waiting_s' => 900, 'push_every_s' => 1800, 'staff_after_s' => 600],
+        'stale_after_s' => 1800,
+
+        // `geo:pressure`: the steps of upload_s
+        'pressure_upload_s' => [30, 60, 120, 300],
+
+        // GET /orders/{uuid}/tracking
+        'tracking' => [
+            'visible_s' => 120,
+            'poll_s' => 15,
+            'poll_pressure_s' => 60,
+            'rate_per_minute' => 20,
+            // Added to the ETA for every customer who comes first
+            'stop_minutes' => 3,
+        ],
+    ],
+
     // Straight line x 1.3, 20 km/h, rounded up to 5 minutes (section 4 "Masofa va ETA")
     'eta' => [
         'detour_factor' => 1.3,

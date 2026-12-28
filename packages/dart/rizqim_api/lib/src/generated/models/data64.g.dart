@@ -8,7 +8,7 @@ part of 'data64.dart';
 
 Data64 _$Data64FromJson(Map<String, dynamic> json) => Data64(
   preferences: (json['preferences'] as List<dynamic>)
-      .map((e) => Preferences2.fromJson(e as Map<String, dynamic>))
+      .map((e) => Preferences.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 

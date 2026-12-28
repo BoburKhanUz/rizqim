@@ -12,7 +12,7 @@ _$DeleteV1OwnerCostingIngredientsIdResponseFromJson(
 ) => DeleteV1OwnerCostingIngredientsIdResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data124.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data126.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$DeleteV1OwnerCostingIngredientsIdResponseToJson(

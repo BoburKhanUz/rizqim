@@ -1,0 +1,23 @@
+{
+  "name": "order.tracking.unavailable",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/orders/5f0c7a52-8d1b-4a53-9a55-1c2f6f1a0001/tracking",
+    "query": null,
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "state": "unavailable",
+      "courier": null,
+      "position": null,
+      "eta_minutes": null,
+      "next_poll_s": 60
+    }
+  },
+  "note": "Nothing to follow: a pickup order, a store without the courier app or its tracking, a courier without the app. Stop asking; the page is as before K3."
+}

@@ -8,13 +8,13 @@ part 'data504.g.dart';
 
 @JsonSerializable()
 class Data504 {
-  const Data504({required this.alertReadyAt});
+  const Data504({required this.serverTime});
 
   factory Data504.fromJson(Map<String, Object?> json) =>
       _$Data504FromJson(json);
 
-  @JsonKey(name: 'alert_ready_at')
-  final String alertReadyAt;
+  @JsonKey(name: 'server_time')
+  final String serverTime;
 
   Map<String, Object?> toJson() => _$Data504ToJson(this);
 }

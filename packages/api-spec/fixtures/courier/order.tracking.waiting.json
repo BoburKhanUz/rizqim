@@ -1,0 +1,23 @@
+{
+  "name": "order.tracking.waiting",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/orders/5f0c7a52-8d1b-4a53-9a55-1c2f6f1a0001/tracking",
+    "query": null,
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "state": "waiting",
+      "courier": null,
+      "position": null,
+      "eta_minutes": null,
+      "next_poll_s": 15
+    }
+  },
+  "note": "Nobody has this order's food on the road now: not picked up yet, handed to another courier who has not taken it over, or not handed over at the door and the store is deciding. Nobody's name or place is shown. Go on asking: it may leave (again)."
+}

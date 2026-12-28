@@ -7,21 +7,33 @@ part of 'data130.dart';
 // **************************************************************************
 
 Data130 _$Data130FromJson(Map<String, dynamic> json) => Data130(
-  prices: (json['prices'] as List<dynamic>)
-      .map((e) => Prices3.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  rows: (json['rows'] as List<dynamic>)
-      .map((e) => Rows2.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  modifiers: (json['modifiers'] as List<dynamic>)
-      .map((e) => Modifiers5.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  summary: Summary3.fromJson(json['summary'] as Map<String, dynamic>),
+  id: (json['id'] as num).toInt(),
+  uuid: json['uuid'] as String,
+  name: json['name'] as String,
+  baseUnit: json['base_unit'] as String?,
+  kind: json['kind'] as String,
+  supplierNote: json['supplier_note'] as String?,
+  archived: json['archived'] as bool,
+  price: json['price'] as String?,
+  priceSince: json['price_since'] as String?,
+  priceMissing: json['price_missing'] as bool,
+  hasRecipe: json['has_recipe'] as bool,
+  usedIn: (json['used_in'] as num).toInt(),
+  locked: json['locked'] as bool,
 );
 
 Map<String, dynamic> _$Data130ToJson(Data130 instance) => <String, dynamic>{
-  'prices': instance.prices,
-  'rows': instance.rows,
-  'modifiers': instance.modifiers,
-  'summary': instance.summary,
+  'id': instance.id,
+  'uuid': instance.uuid,
+  'name': instance.name,
+  'base_unit': instance.baseUnit,
+  'kind': instance.kind,
+  'supplier_note': instance.supplierNote,
+  'archived': instance.archived,
+  'price': instance.price,
+  'price_since': instance.priceSince,
+  'price_missing': instance.priceMissing,
+  'has_recipe': instance.hasRecipe,
+  'used_in': instance.usedIn,
+  'locked': instance.locked,
 };

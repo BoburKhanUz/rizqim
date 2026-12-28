@@ -1,0 +1,57 @@
+{
+  "name": "courier.locations.dropped",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/courier/locations",
+    "query": null,
+    "headers": {
+      "Authorization": "Bearer ingest-token-sample"
+    },
+    "body": {
+      "points": [
+        {
+          "t": "2027-01-15T09:32:10.000000Z",
+          "lat": 41.29102,
+          "lng": 69.19871,
+          "acc": 12.5
+        },
+        {
+          "t": "2027-01-15T09:44:40.000000Z",
+          "lat": 41.2851,
+          "lng": 69.2034,
+          "acc": 1400.0
+        },
+        {
+          "t": "2027-01-15T09:44:52.000000Z",
+          "lat": 41.31101,
+          "lng": 69.27967,
+          "acc": 5.0,
+          "mock": true
+        },
+        {
+          "t": "2027-01-15T09:44:58.000000Z",
+          "lat": 41.28433,
+          "lng": 69.20518,
+          "acc": 10.4,
+          "spd": 6.8,
+          "hdg": 119.0,
+          "bat": 71
+        }
+      ],
+      "sent_at": "2027-01-15T09:45:00.000000Z"
+    }
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "accepted": 1,
+      "upload_s": 30,
+      "sample_s": 10,
+      "rev": "48213377",
+      "shift": "open"
+    }
+  },
+  "note": "Older than max_age_s, rougher than 100 m, a mock one: left out without a refusal; accepted counts the rest. The app forgets the whole batch on any 200."
+}

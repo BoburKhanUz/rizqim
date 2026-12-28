@@ -228,6 +228,8 @@ void main() {
           name.startsWith('dispatch.') ||
           name.startsWith('pos.') ||
           name.startsWith('order.') ||
+          // The Kotlin tracker's route, not this client's: it goes by the status alone (nginx's own 429 and 503)
+          name.startsWith('courier.locations.') ||
           name.startsWith('error.401')) {
         continue;
       }

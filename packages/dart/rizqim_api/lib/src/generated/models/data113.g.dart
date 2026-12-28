@@ -8,16 +8,18 @@ part of 'data113.dart';
 
 Data113 _$Data113FromJson(Map<String, dynamic> json) => Data113(
   branchId: (json['branch_id'] as num).toInt(),
-  timezone: json['timezone'] as String,
-  businessDayStartsAt: json['business_day_starts_at'] as String,
-  posSettings: PosSettings2.fromJson(
-    json['pos_settings'] as Map<String, dynamic>,
-  ),
+  status: BranchStatus.fromJson(json['status'] as String),
+  isOpenNow: json['is_open_now'] as bool,
+  pause: json['pause'] == null
+      ? null
+      : Pause6.fromJson(json['pause'] as Map<String, dynamic>),
+  serverTime: json['server_time'] as String,
 );
 
 Map<String, dynamic> _$Data113ToJson(Data113 instance) => <String, dynamic>{
   'branch_id': instance.branchId,
-  'timezone': instance.timezone,
-  'business_day_starts_at': instance.businessDayStartsAt,
-  'pos_settings': instance.posSettings,
+  'status': instance.status,
+  'is_open_now': instance.isOpenNow,
+  'pause': instance.pause,
+  'server_time': instance.serverTime,
 };

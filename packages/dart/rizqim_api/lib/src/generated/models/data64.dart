@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'preferences2.dart';
+import 'preferences.dart';
 
 part 'data64.g.dart';
 
@@ -14,7 +14,7 @@ class Data64 {
 
   factory Data64.fromJson(Map<String, Object?> json) => _$Data64FromJson(json);
 
-  final List<Preferences2> preferences;
+  final List<Preferences> preferences;
 
   Map<String, Object?> toJson() => _$Data64ToJson(this);
 }

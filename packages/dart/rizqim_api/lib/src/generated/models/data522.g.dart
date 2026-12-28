@@ -7,21 +7,17 @@ part of 'data522.dart';
 // **************************************************************************
 
 Data522 _$Data522FromJson(Map<String, dynamic> json) => Data522(
-  user: User.fromJson(json['user'] as Map<String, dynamic>),
-  store: json['store'] == null
-      ? null
-      : Store.fromJson(json['store'] as Map<String, dynamic>),
-  smsVerificationRequired: json['sms_verification_required'] as bool,
-  deletion: json['deletion'] == null
-      ? null
-      : Deletion6.fromJson(json['deletion'] as Map<String, dynamic>),
-  accountDeletion: json['account_deletion'] as bool?,
+  id: (json['id'] as num).toInt(),
+  name: json['name'] as String,
+  role: json['role'] as String,
+  staffCode: json['staff_code'] as String?,
+  photoUrl: json['photo_url'] as String?,
 );
 
 Map<String, dynamic> _$Data522ToJson(Data522 instance) => <String, dynamic>{
-  'user': instance.user,
-  'store': instance.store,
-  'sms_verification_required': instance.smsVerificationRequired,
-  'deletion': instance.deletion,
-  'account_deletion': instance.accountDeletion,
+  'id': instance.id,
+  'name': instance.name,
+  'role': instance.role,
+  'staff_code': instance.staffCode,
+  'photo_url': instance.photoUrl,
 };

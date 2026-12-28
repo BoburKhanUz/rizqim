@@ -11,7 +11,7 @@ GetV1OwnerAuditLogsResponse _$GetV1OwnerAuditLogsResponseFromJson(
 ) => GetV1OwnerAuditLogsResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data79.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data81.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1OwnerAuditLogsResponseToJson(

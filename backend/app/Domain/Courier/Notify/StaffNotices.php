@@ -115,6 +115,25 @@ class StaffNotices
             ['type' => 'dispatch', 'event' => 'needs_reassign'], "dispatch-shift-{$shift->uuid}"));
     }
 
+    /** K3: no signal from the phone of a courier who is on the way. Silent about it when nothing is on the way any more. */
+    public function courierSilent(int $shiftId): void
+    {
+        $shift = CourierShift::query()->with('courier:id,name')->find($shiftId);
+        if ($shift === null || !$shift->isOpen()) {
+            return;
+        }
+        $away = Delivery::query()->with('order:id,short_code')->where('store_id', $shift->store_id)->where('courier_id', $shift->courier_id)->taken()
+            ->orderBy('id')->get()->filter(fn (Delivery $delivery) => $delivery->isOnTheWay());
+        if ($away->isEmpty()) {
+            return;
+        }
+        $name = $shift->courier->name ?? 'Kuryer';
+        $codes = $away->map(fn (Delivery $delivery) => $this->code($delivery))->implode(', ');
+        $text = "{$name} telefonidan signal kelmayapti. Yo'ldagi buyurtmalari: {$codes}. Kuryerga qo'ng'iroq qiling.";
+        $this->send((int) $shift->store_id, $shift, "Kuryer bilan aloqa yo'q", $text, '📡', new PushContent("Kuryer bilan aloqa yo'q", $text,
+            ['type' => 'dispatch', 'event' => 'courier_silent'], "dispatch-silent-{$shift->uuid}"));
+    }
+
     /** What a button decides. */
     public static function decision(string $action): ?FailureDecision
     {

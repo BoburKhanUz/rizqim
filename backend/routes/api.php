@@ -95,6 +95,8 @@ Route::prefix('v1')->group(function () {
             ->middleware(['throttle:order-preview', \App\Http\Middleware\CountPromoPreview::class]);
         // Audit au4 F2: the checkout link of the caller's own unpaid online order, again (not bound to a tenant, like cancel)
         Route::post('/orders/{uuid}/payment-link', [\App\Http\Controllers\Api\V1\Order\OrderController::class, 'paymentLink'])->middleware('throttle:order-payment-link');
+        // Phase 7 (K3): where the courier of the caller's own order is (not bound to a tenant, like cancel): the market pool
+        Route::get('/orders/{uuid}/tracking', [\App\Domain\Courier\Http\Controllers\OrderTrackingController::class, 'show'])->whereUuid('uuid')->middleware('throttle:order-tracking');
         Route::post('/orders/{uuid}/complete', [\App\Http\Controllers\Api\V1\Order\OrderController::class, 'complete'])->middleware('tenant');
         // Not bound to a tenant (M4 stage 2): the caller's own order as a customer (user_id), whichever store it is at
         Route::post('/orders/{uuid}/cancel', [\App\Http\Controllers\Api\V1\Order\OrderController::class, 'cancel'])->middleware('throttle:order-cancel');

@@ -4,32 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'event9.dart';
-import 'guests2.dart';
-import 'stations9.dart';
-import 'osh5.dart';
-import 'warnings17.dart';
+import 'schedule.dart';
+import 'entry.dart';
 
 part 'data366.g.dart';
 
 @JsonSerializable()
 class Data366 {
-  const Data366({
-    required this.event,
-    required this.guests,
-    required this.stations,
-    required this.osh,
-    required this.warnings,
-  });
+  const Data366({required this.schedule, required this.entry});
 
   factory Data366.fromJson(Map<String, Object?> json) =>
       _$Data366FromJson(json);
 
-  final Event9 event;
-  final Guests2 guests;
-  final List<Stations9> stations;
-  final Osh5? osh;
-  final List<Warnings17> warnings;
+  final Schedule schedule;
+  final Entry entry;
 
   Map<String, Object?> toJson() => _$Data366ToJson(this);
 }

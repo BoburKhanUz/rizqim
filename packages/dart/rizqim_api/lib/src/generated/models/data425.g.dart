@@ -6,9 +6,14 @@ part of 'data425.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data425 _$Data425FromJson(Map<String, dynamic> json) =>
-    Data425(stored: json['stored'] as bool);
+Data425 _$Data425FromJson(Map<String, dynamic> json) => Data425(
+  account: Account5.fromJson(json['account'] as Map<String, dynamic>),
+  entry: Entry4.fromJson(json['entry'] as Map<String, dynamic>),
+  fiscal: Fiscal32.fromJson(json['fiscal'] as Map<String, dynamic>),
+);
 
 Map<String, dynamic> _$Data425ToJson(Data425 instance) => <String, dynamic>{
-  'stored': instance.stored,
+  'account': instance.account,
+  'entry': instance.entry,
+  'fiscal': instance.fiscal,
 };

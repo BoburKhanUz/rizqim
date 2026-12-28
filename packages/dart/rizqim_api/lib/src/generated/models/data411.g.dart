@@ -7,15 +7,13 @@ part of 'data411.dart';
 // **************************************************************************
 
 Data411 _$Data411FromJson(Map<String, dynamic> json) => Data411(
-  totalDebt: json['total_debt'] as String,
-  count: (json['count'] as num).toInt(),
   accounts: (json['accounts'] as List<dynamic>)
-      .map((e) => Accounts3.fromJson(e as Map<String, dynamic>))
+      .map((e) => Accounts2.fromJson(e as Map<String, dynamic>))
       .toList(),
+  meta: Meta7.fromJson(json['meta'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data411ToJson(Data411 instance) => <String, dynamic>{
-  'total_debt': instance.totalDebt,
-  'count': instance.count,
   'accounts': instance.accounts,
+  'meta': instance.meta,
 };

@@ -7,21 +7,25 @@ part of 'data269.dart';
 // **************************************************************************
 
 Data269 _$Data269FromJson(Map<String, dynamic> json) => Data269(
-  timezone: json['timezone'] as String,
-  months: (json['months'] as num).toInt(),
-  collecting: json['collecting'] as bool,
-  computedAt: json['computed_at'] as String?,
-  basis: ReportBasis.fromJson(json['basis'] as String),
-  cohorts: (json['cohorts'] as List<dynamic>)
-      .map((e) => Cohorts.fromJson(e as Map<String, dynamic>))
+  period: Period4.fromJson(json['period'] as Map<String, dynamic>),
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  compare: json['compare'] as String?,
+  previousPeriod: json['previous_period'] == null
+      ? null
+      : PreviousPeriod.fromJson(
+          json['previous_period'] as Map<String, dynamic>,
+        ),
+  branches: (json['branches'] as List<dynamic>)
+      .map((e) => Branches4.fromJson(e as Map<String, dynamic>))
       .toList(),
+  totals: Totals5.fromJson(json['totals'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data269ToJson(Data269 instance) => <String, dynamic>{
-  'timezone': instance.timezone,
-  'months': instance.months,
-  'collecting': instance.collecting,
-  'computed_at': instance.computedAt,
-  'basis': instance.basis,
-  'cohorts': instance.cohorts,
+  'period': instance.period,
+  'branch_id': instance.branchId,
+  'compare': instance.compare,
+  'previous_period': instance.previousPeriod,
+  'branches': instance.branches,
+  'totals': instance.totals,
 };

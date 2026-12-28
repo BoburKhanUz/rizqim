@@ -1,0 +1,25 @@
+{
+  "name": "order.tracking.no_signal",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/orders/5f0c7a52-8d1b-4a53-9a55-1c2f6f1a0001/tracking",
+    "query": null,
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "state": "no_signal",
+      "courier": {
+        "first_name": "Sardor"
+      },
+      "position": null,
+      "eta_minutes": null,
+      "next_poll_s": 15
+    }
+  },
+  "note": "On the way to this customer, the newest point is older than 120 s: no old place is shown as if it were now."
+}

@@ -4,7 +4,7 @@ namespace App\Domain\Courier\Enums;
 
 /**
  * Phase 7 (7.4): `data.event` of a push to the courier app (`data.type` is always TYPE). The notification text names
- * the order code and the branch only, never the customer. K3 adds location_lost.
+ * the order code and the branch only, never the customer. K3: location_lost.
  */
 enum CourierPushEvent: string
 {
@@ -31,6 +31,8 @@ enum CourierPushEvent: string
     case CASH_RECEIVED = 'cash_received';
     /** K2: the store gave the courier cash back. The same keys */
     case CASH_PAID_OUT = 'cash_paid_out';
+    /** K3: the phone went silent during a shift. No key: a tap opens the app, which starts the tracking again */
+    case LOCATION_LOST = 'location_lost';
 
     public function channel(): string
     {
@@ -46,7 +48,7 @@ enum CourierPushEvent: string
         return match ($this) {
             self::OFFER => null,
             self::ASSIGNED, self::RELEASED, self::CANCELED, self::REASSIGNED, self::RETURN_FOOD => 600,
-            self::SHIFT_ENDED, self::SESSION_REVOKED => 300,
+            self::SHIFT_ENDED, self::SESSION_REVOKED, self::LOCATION_LOST => 300,
             self::CASH_RECEIVED, self::CASH_PAID_OUT => 3600,
         };
     }
@@ -62,7 +64,7 @@ enum CourierPushEvent: string
             self::OFFER => ['delivery_uuid', 'order_uuid', 'expires_at'],
             self::ASSIGNED => ['delivery_uuid', 'order_uuid'],
             self::RELEASED, self::CANCELED, self::REASSIGNED, self::RETURN_FOOD => ['delivery_uuid'],
-            self::SHIFT_ENDED, self::SESSION_REVOKED => [],
+            self::SHIFT_ENDED, self::SESSION_REVOKED, self::LOCATION_LOST => [],
             self::CASH_RECEIVED, self::CASH_PAID_OUT => ['amount', 'balance'],
         };
     }

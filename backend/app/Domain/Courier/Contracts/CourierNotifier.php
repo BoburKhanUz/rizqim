@@ -47,6 +47,12 @@ interface CourierNotifier
     /** `session_revoked`: the courier was blocked, removed or their device revoked: the app signs out, the journal stays. */
     public function sessionRevoked(User $courier): void;
 
+    /** K3 `location_lost`: the courier's phone went silent during a shift (config courier.gps.lost): open the app. */
+    public function locationLost(CourierShift $shift): void;
+
+    /** K3, to the staff: silent for longer (`lost.staff_after_s`) with a delivery on the way: call them. Once per silence. */
+    public function courierSilent(CourierShift $shift): void;
+
     /** To the staff: a delivery failed at the door and waits for their decision (retry or cancel). */
     public function deliveryFailed(Delivery $delivery): void;
 

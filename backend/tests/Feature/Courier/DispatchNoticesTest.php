@@ -265,6 +265,34 @@ class DispatchNoticesTest extends TestCase
         Log::shouldHaveReceived('warning')->withArgs(fn (string $message) => str_contains($message, 'Nobody of the store'))->once();
     }
 
+    /** K3: what is said when a phone goes silent; who calls these and when is K3-S5's */
+    public function test_a_silent_phone_is_told_to_open_the_app_and_the_staff_only_with_food_out(): void
+    {
+        $this->manager->update(['telegram_id' => '5001']);
+        $shift = $this->shiftOf($this->courier) ?? $this->fail('no shift');
+        $notifier = app(CourierNotifier::class);
+        $delivery = $this->bring($this->phone, $this->assigned(), 'accepted');
+        $this->forgetMessages();
+
+        $notifier->locationLost($shift);
+        $this->assertPush(self::TOKEN, CourierPushEvent::LOCATION_LOST, null);
+
+        // Nothing on the way: nobody to worry about
+        $notifier->courierSilent($shift);
+        $this->assertSame([], $this->telegram('sendMessage', '5001'));
+
+        $this->bring($this->phone, $this->assigned(), 'picked_up');
+        $away = Delivery::query()->where('courier_id', $this->courier->id)->whereNotNull('picked_up_at')->firstOrFail();
+        $this->forgetMessages();
+        $notifier->courierSilent($shift);
+        $said = $this->telegram('sendMessage', '5001');
+        $this->assertCount(1, $said);
+        $this->assertStringContainsString($this->courier->name, $said[0]['text']);
+        $this->assertStringContainsString("#{$away->order->short_code}", $said[0]['text']);
+        $this->assertStringNotContainsString("#{$delivery->order->short_code}", $said[0]['text']);
+        $this->assertNamesNoCustomer($away->order, $said);
+    }
+
     public function test_a_blocked_courier_with_food_out_and_a_sync_issue_reach_the_staff(): void
     {
         $this->manager->update(['telegram_id' => '5001']);

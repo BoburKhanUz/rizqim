@@ -4,28 +4,16 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'slots11.dart';
-
 part 'data517.g.dart';
 
 @JsonSerializable()
 class Data517 {
-  const Data517({
-    required this.enabled,
-    required this.minLeadMinutes,
-    required this.slotMinutes,
-    required this.slots,
-  });
+  const Data517({required this.received});
 
   factory Data517.fromJson(Map<String, Object?> json) =>
       _$Data517FromJson(json);
 
-  final bool enabled;
-  @JsonKey(name: 'min_lead_minutes')
-  final int minLeadMinutes;
-  @JsonKey(name: 'slot_minutes')
-  final int slotMinutes;
-  final List<Slots11> slots;
+  final bool received;
 
   Map<String, Object?> toJson() => _$Data517ToJson(this);
 }

@@ -7441,12 +7441,22 @@ namunalar va har rad javobi `packages/api-spec/fixtures/courier/*.json` da (shar
 | `GET /dispatch/issues`, `POST …/{uuid}/resolve` | server qabul qilmagan oflayn amallar |
 | `GET`, `PUT /dispatch/settings` | do'kon sozlamalari (`staff.manage`) |
 
-- `Idempotency-Key` `/courier/sync` dan boshqa har yozuvda majburiy. Rad javobida `data` doim obyekt, sabab `data.reason` da.
+- `Idempotency-Key` `/courier/sync` va `/courier/locations` dan boshqa har yozuvda majburiy. Rad javobida `data` doim obyekt, sabab `data.reason` da.
 - Mijoz: `GET /orders` da `delivery_code` (4 raqam) faqat buyurtma yo'lda va topshirish kod bilan bo'lsa, aks holda `null`.
   Mini App kuryeri `POST /orders/{uuid}/complete` ga shu kodni `code` da yuboradi.
 - Kanal `private-courier.{userId}`: `delivery.offered`, `delivery.updated`, `delivery.released`, `courier.shift_changed`, `courier.cash_changed` (K2); faqat id va
   versiya, shaxsiy ma'lumotsiz.
 - Yoqish va o'chirish — OPERATIONS.md, 49; umumiy qoidalar — [COURIER.md](COURIER.md).
+
+### Joylashuv (K3)
+
+Qoidalar: [PHASE7_PLAN.md](PHASE7_PLAN.md), «K3-S0 da aniqlangan». Server (`COURIER_GPS_ENABLED`, `COURIER_INGEST_KEY`) va do'kon (`courier_gps` bayrog'i) yoqmaguncha
+`ingest` va `gps` `null`. **Ikkala yo'l hozircha 501** (K3-S5 quradi).
+
+| Yo'l | Kim | Nima uchun |
+|---|---|---|
+| `POST /courier/locations` | telefon, `Authorization: Bearer <ingest.token>` (sessiya emas) | nuqtalar (≤ 50, tana ≤ 16 KB, gzip mumkin) va signal; 401 `ingest_invalid` = to'xta; 413, 422 = to'plamni tashla; 429, 503 = keyinroq |
+| `GET /orders/{uuid}/tracking` | mijoz, faqat o'z buyurtmasi (aks holda 404) | `state`, kuryer ismi, nuqta, taxminiy vaqt, `next_poll_s`; ETag; 20/daqiqa |
 
 ### Kuryer puli va daromadi (K2)
 

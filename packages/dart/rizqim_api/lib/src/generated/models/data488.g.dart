@@ -7,15 +7,13 @@ part of 'data488.dart';
 // **************************************************************************
 
 Data488 _$Data488FromJson(Map<String, dynamic> json) => Data488(
-  id: (json['id'] as num).toInt(),
-  name: json['name'] as String,
-  serviceState: json['service_state'] as String?,
-  serviceStateAt: json['service_state_at'] as String?,
+  payment: Payment11.fromJson(json['payment'] as Map<String, dynamic>),
+  refund: Refund.fromJson(json['refund'] as String?),
+  order: Order16.fromJson(json['order'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data488ToJson(Data488 instance) => <String, dynamic>{
-  'id': instance.id,
-  'name': instance.name,
-  'service_state': instance.serviceState,
-  'service_state_at': instance.serviceStateAt,
+  'payment': instance.payment,
+  'refund': instance.refund,
+  'order': instance.order,
 };

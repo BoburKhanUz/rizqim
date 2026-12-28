@@ -6,12 +6,9 @@ part of 'data374.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data374 _$Data374FromJson(Map<String, dynamic> json) => Data374(
-  warnings: (json['warnings'] as List<dynamic>)
-      .map((e) => Warnings22.fromJson(e as Map<String, dynamic>))
-      .toList(),
-);
+Data374 _$Data374FromJson(Map<String, dynamic> json) =>
+    Data374(event: Event13.fromJson(json['event'] as Map<String, dynamic>));
 
 Map<String, dynamic> _$Data374ToJson(Data374 instance) => <String, dynamic>{
-  'warnings': instance.warnings,
+  'event': instance.event,
 };

@@ -83,7 +83,7 @@ Hodisa: `{name, channels[], event, data}`. Push: `{name, channel_id, ttl_s, data
     qaytardi): avval biriktiring, pulni oling, keyin olib ketish. Umumiy holat yo'lida ham shu maydonlar (`order.status.409.cash_limit`).
     **`delivery_uuid` `null` bo'lishi mumkin**: yetkazish shu amalning o'zida yaratilgan va u bilan qaytarilgan. Mijoz buyurtma va
     `courier_id` bo'yicha davom etadi, `delivery_uuid` ga tayanmaydi.
-20. `couriers_live[].cash_balance` **1-qoidadan yagona istisno**: kalit faqat pul hisobi yuritilganda va so'ragan xodimda
+20. `couriers_live[].cash_balance` **1-qoidadan istisno**: kalit faqat pul hisobi yuritilganda va so'ragan xodimda
     `courier_cash.manage` bo'lsa bor (`dispatch.couriers_live.cash`).
 21. **Kassa yo'llari kassa konvertida**: kalitsiz yozuv 428 `idempotency_key_required`, menejer PIN tasdig'i `approval_token`. Kassa
     bootstrap'ida `features.courier_app`: `false` bo'lsa ilova bu yo'llarni so'ramaydi.
@@ -92,6 +92,10 @@ Hodisa: `{name, channels[], event, data}`. Push: `{name, channel_id, ttl_s, data
     Xato qarz `shortage` bilan yopiladi. `non-cash` va `charge` uchun buyurtma `entries[].order_uuid` da (`order_code` bilan birga `null`).
 24. **Bitta hikoya**: K7M2QX namunalari `delivery_fee` rejimida, limit 0: naqd 85000, haqi 10000, olishdan oldin 75000. Jurnal, `due` va
     balanslar shu formuladan (`docs/PHASE7_PLAN.md` 5.4); yangi namuna ham shunga mos bo'lsin.
+25. **Joylashuv** (`courier.locations*`): sessiya emas, `ingest.token`; `Idempotency-Key` yo'q. Yaroqsiz nuqta rad emas, `accepted` ga kirmaydi; ilova har 200 da to'plamni unutadi.
+    nginx'ning 429 va 503 ida `data` yo'q, `error` bor: ilova bu yo'lda faqat holat kodiga qaraydi. `still: true` = oxirgi nuqta hozir ham to'g'ri.
+26. **Kuzatuv** (`order.tracking.*`): ekran `state` ga qarab chiziladi, har holatga bitta fayl. `position` faqat `delivering` va `arrived` da. Noma'lum `state` = `unavailable` dek.
+27. `couriers_live[].mock_location`: 1-qoidadan ikkinchi istisno, kalit faqat `true` bo'lganda bor (`dispatch.couriers_live.tracking`).
 
 ## Shaklni solishtirish (testlar)
 
@@ -116,4 +120,5 @@ K2: `/courier/cash`, `/courier/earnings`, `/dispatch/cash/*`, `/pos/courier-cash
 `CashTillContractTest::NOT_BUILT`). K2-S3 gacha K1 yo'llarida hech narsa o'zgarmaydi: `me.cash` `null`, `due_at_pickup` 0, `returned` ning
 `result: lost` qiymati 422 `decision_not_allowed`, `override_limit` e'tiborga olinmaydi, `cash_limit` va `cash_in_hand` qaytmaydi.
 
-Yo'q (K3): `/courier/locations`, `/orders/{uuid}/tracking`.
+K3 (S0, shakl muzlatilgan): `/courier/locations`, `/orders/{uuid}/tracking`, `push.location_lost`, `mock_location`, `shift/start` da `location_enabled`. Ikkala
+yo'l K3-S5 gacha 501 (`TrackingContractTest::NOT_BUILT`), `ingest` va `gps` esa `null`.

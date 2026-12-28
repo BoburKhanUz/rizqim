@@ -12,9 +12,9 @@ Data144 _$Data144FromJson(Map<String, dynamic> json) => Data144(
   branchId: (json['branch_id'] as num?)?.toInt(),
   branch: json['branch'] == null
       ? null
-      : Branch6.fromJson(json['branch'] as Map<String, dynamic>),
-  polygon: Polygon3.fromJson(json['polygon'] as Map<String, dynamic>),
-  bbox: Bbox3.fromJson(json['bbox'] as Map<String, dynamic>),
+      : Branch4.fromJson(json['branch'] as Map<String, dynamic>),
+  polygon: Polygon.fromJson(json['polygon'] as Map<String, dynamic>),
+  bbox: Bbox.fromJson(json['bbox'] as Map<String, dynamic>),
   areaKm2: json['area_km2'] as String,
   deliveryPrice: json['delivery_price'] as String,
   minOrderAmount: json['min_order_amount'] as String,

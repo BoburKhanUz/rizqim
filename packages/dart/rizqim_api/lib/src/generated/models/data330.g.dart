@@ -7,11 +7,11 @@ part of 'data330.dart';
 // **************************************************************************
 
 Data330 _$Data330FromJson(Map<String, dynamic> json) => Data330(
-  already: json['already'] as bool,
-  receipt: Receipt2.fromJson(json['receipt'] as Map<String, dynamic>),
+  replayed: json['replayed'] as bool,
+  receipt: Receipt.fromJson(json['receipt'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data330ToJson(Data330 instance) => <String, dynamic>{
-  'already': instance.already,
+  'replayed': instance.replayed,
   'receipt': instance.receipt,
 };

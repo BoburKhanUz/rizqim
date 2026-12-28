@@ -7,39 +7,39 @@ part of 'data54.dart';
 // **************************************************************************
 
 Data54 _$Data54FromJson(Map<String, dynamic> json) => Data54(
-  offerMode: OfferMode.fromJson(json['offer_mode'] as String),
-  offerTimeoutS: (json['offer_timeout_s'] as num).toInt(),
-  declineEnabled: json['decline_enabled'] as bool,
-  confirmation: ConfirmationMode.fromJson(json['confirmation'] as String),
-  pickupRequiresReady: json['pickup_requires_ready'] as bool,
-  maxActive: (json['max_active'] as num).toInt(),
-  failWaitS: (json['fail_wait_s'] as num).toInt(),
-  failReturnAfterS: (json['fail_return_after_s'] as num).toInt(),
-  arrivalRadiusM: (json['arrival_radius_m'] as num).toInt(),
-  trackingRequired: json['tracking_required'] as bool,
-  trackIdle: json['track_idle'] as bool,
-  endShiftWithCash: EndShiftWithCash.fromJson(
-    json['end_shift_with_cash'] as String,
-  ),
-  payMode: CourierPayMode.fromJson(json['pay_mode'] as String),
-  payAmount: json['pay_amount'] as String,
-  cashLimit: json['cash_limit'] as String,
+  uuid: json['uuid'] as String,
+  type: CourierOpType.fromJson(json['type'] as String),
+  reason: CourierIssueReason.fromJson(json['reason'] as String),
+  createdAt: json['created_at'] as String,
+  courier: Courier6.fromJson(json['courier'] as Map<String, dynamic>),
+  deliveryUuid: json['delivery_uuid'] as String?,
+  orderUuid: json['order_uuid'] as String?,
+  orderCode: json['order_code'] as String?,
+  decisions: (json['decisions'] as List<dynamic>)
+      .map((e) => CourierIssueDecision.fromJson(e as String))
+      .toList(),
+  resolvedAt: json['resolved_at'] as String?,
+  decision: json['decision'] == null
+      ? null
+      : CourierIssueDecision.fromJson(json['decision'] as String),
+  resolvedBy: json['resolved_by'] == null
+      ? null
+      : ResolvedBy2.fromJson(json['resolved_by'] as Map<String, dynamic>),
+  note: json['note'] as String?,
 );
 
 Map<String, dynamic> _$Data54ToJson(Data54 instance) => <String, dynamic>{
-  'offer_mode': instance.offerMode,
-  'offer_timeout_s': instance.offerTimeoutS,
-  'decline_enabled': instance.declineEnabled,
-  'confirmation': instance.confirmation,
-  'pickup_requires_ready': instance.pickupRequiresReady,
-  'max_active': instance.maxActive,
-  'fail_wait_s': instance.failWaitS,
-  'fail_return_after_s': instance.failReturnAfterS,
-  'arrival_radius_m': instance.arrivalRadiusM,
-  'tracking_required': instance.trackingRequired,
-  'track_idle': instance.trackIdle,
-  'end_shift_with_cash': instance.endShiftWithCash,
-  'pay_mode': instance.payMode,
-  'pay_amount': instance.payAmount,
-  'cash_limit': instance.cashLimit,
+  'uuid': instance.uuid,
+  'type': instance.type,
+  'reason': instance.reason,
+  'created_at': instance.createdAt,
+  'courier': instance.courier,
+  'delivery_uuid': instance.deliveryUuid,
+  'order_uuid': instance.orderUuid,
+  'order_code': instance.orderCode,
+  'decisions': instance.decisions,
+  'resolved_at': instance.resolvedAt,
+  'decision': instance.decision,
+  'resolved_by': instance.resolvedBy,
+  'note': instance.note,
 };

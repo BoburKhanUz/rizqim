@@ -7,19 +7,15 @@ part of 'data27.dart';
 // **************************************************************************
 
 Data27 _$Data27FromJson(Map<String, dynamic> json) => Data27(
-  id: (json['id'] as num).toInt(),
-  name: json['name'] as String,
-  phone: json['phone'] as String?,
-  telegramUsername: json['telegram_username'] as String?,
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  courierType: json['courier_type'] as String,
+  results: (json['results'] as List<dynamic>)
+      .map((e) => Results.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  rev: json['rev'] as String,
+  serverTime: json['server_time'] as String,
 );
 
 Map<String, dynamic> _$Data27ToJson(Data27 instance) => <String, dynamic>{
-  'id': instance.id,
-  'name': instance.name,
-  'phone': instance.phone,
-  'telegram_username': instance.telegramUsername,
-  'branch_id': instance.branchId,
-  'courier_type': instance.courierType,
+  'results': instance.results,
+  'rev': instance.rev,
+  'server_time': instance.serverTime,
 };

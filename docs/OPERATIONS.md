@@ -378,7 +378,7 @@ Hisob (production, `max_connections = 100`):
   ishga tushirgan buyruqlar ≤ 6, reverb 1, backup 1, migratsiya 1, qo'lda `psql`/`artisan` 3–4) + 3 superuser zaxirasi = **49 < 100**.
 - php-fpm tomoni: har konteynerda `FPM_CRITICAL_CHILDREN + FPM_MARKET_CHILDREN + FPM_DEFAULT_CHILDREN + FPM_ANALYTICS_CHILDREN`
   (standart 4+4+4+2 = 14) ulanish; konteynerlar soni × 14 ≤ `PGBOUNCER_MAX_CLIENT_CONN` (1000). Ishchilarni ko'paytirish uchun `max_connections` ni
-  oshirish shart emas, lekin **ishchilarni erkin qo'shib bo'lmaydi**: to'rttala php-fpm puli PgBouncer'ning bitta pulini
+  oshirish shart emas, lekin **ishchilarni erkin qo'shib bo'lmaydi**: to'rttala php-fpm puli (beshinchisi, `geo`, bazaga ulanmaydi) PgBouncer'ning bitta pulini
   (`PGBOUNCER_POOL_SIZE` ta server ulanishi) bo'lishadi. Har ishchiga bir vaqtda ko'pi bilan bitta ulanish kerak, shuning
   uchun **konteynerlar soni × (to'rttala pul ishchilari yig'indisi) ≤ `PGBOUNCER_POOL_SIZE`** bo'lishi shart: aks holda bazada
   sekinlashgan bozor so'rovlari barcha ulanishlarni olib, kassa so'rovi bo'sh ulanish kutib qoladi (sinovda pul 4, ishchilar
@@ -462,7 +462,7 @@ urinish o'tadi). Hozircha o'zgartirilmadi; shikoyat bo'lsa IP chegarasini ovqatx
 ## 14. PHP-FPM pullari: kassa bozor yukidan ajratilgan (M1)
 
 **Nima uchun.** Avval kassa ham, Mini App ham bitta php-fpm pulida edi: 250 mijozlik bozor to'lqini kassa so'rovlarining
-p95 ini 0,16 s dan 9 s ga chiqardi (`docs/scale/RESULTS.md`, 3-topilma). Endi `backend` konteynerida to'rtta pul bor va nginx
+p95 ini 0,16 s dan 9 s ga chiqardi (`docs/scale/RESULTS.md`, 3-topilma). Endi `backend` konteynerida beshta pul bor va nginx
 (`backend/docker/nginx.conf`) so'rovni yo'liga qarab yuboradi:
 
 | Pul | Yo'llar (`/api/v1/...`) | Ishchilar | Cheklov |
@@ -471,6 +471,7 @@ p95 ini 0,16 s dan 9 s ga chiqardi (`docs/scale/RESULTS.md`, 3-topilma). Endi `b
 | `market` | Mini App mijoz ekranlarining **o'qish** (GET) so'rovlari: `stores` (ro'yxat), `stores/{id}/zones`, `catalog` (mijoz), `catalog/availability` (`branch_id` siz), `orders` (o'z buyurtmalari), `notifications`, `addresses`, `locations`, `geocode/*`, `complaints`; mijoz ilovasi: `app/config`, `checkout/attempts/{key}` | `FPM_MARKET_CHILDREN` (4), `ondemand`, `nice` 10 | ha (pastda) |
 | `default` | qolgan hammasi: `owner/*` (hamkor panel), `partner/*` (hamkor ilovasi, 8-bosqich), `admin/*`, `auth/*` (Mini App kirishi `auth/telegram` ham), `user`, `me/*`, `features`, `devices`, `couriers`, `reports/*`, `promo/validate`, `store-applications`, `telegram/webhook`, `/api/broadcasting/auth`, yuqoridagi mijoz yo'llarining **yozuvlari** (POST/PUT/DELETE: buyurtma berish `POST /orders`, bekor qilish, baho, manzil, shikoyat); buyurtma berish kutadigan o'qishlar: `delivery/quote`, `stores/{id}/branches/{id}/pickup-slots`, savatning do'koni `stores?for=checkout`; `pos_*` kanal yoki `branch_id` aytilgan, lekin kassa shaklida bo'lmagan `catalog*` so'rovlari | `FPM_DEFAULT_CHILDREN` (4), `ondemand`, `nice` 5 | yo'q |
 | `analytics` | Mini App statistikasi `POST analytics/events` (oxiridagi `/` bilan ham; P to'lqini, 2-qadam) va ilova xatolari `POST client-errors`, `POST pos/client-errors` (34-bo'lim; kassaniki ham shu yerda, `critical` da emas) va sayt ko'rishlari `POST landing/visits` (37-bo'lim): nginx'da har birining o'z `location`i | `FPM_ANALYTICS_CHILDREN` (2), `ondemand`, `nice` 15, navbat `FPM_ANALYTICS_BACKLOG` (8) | ha (pastda): tana ≤ 32 KB (statistika) / ≤ 128 KB (xatolar) / ≤ 2 KB (sayt ko'rishlari), umumiy limit zonalari, qisqa kutish |
+| `geo` | kuryerlar joylashuvi `POST courier/locations` (7-bosqich, K3; o'z `location`i). Joylashuv yoqilmaguncha so'rov kelmaydi va ishchi ochilmaydi | `FPM_GEO_CHILDREN` (2), `ondemand`, `nice` 10, navbat `FPM_GEO_BACKLOG` (16) | ha (pastda) |
 
 Kuryer ilovasining navbati (`POST courier/sync`) ham `default` pulida, lekin nginx'da o'z `location`i bor: tana 64 KB dan
 katta bo'lsa (`chunked` ham) nginx PHP'ga yetkazmasdan **413** `payload_too_large` qaytaradi; boshqa nginx cheklovi yo'q.
@@ -514,6 +515,12 @@ tashlaydi) — bu qabul qilingan narx; buyurtma berish sekinlashmaydi. Laravel'n
 20/daq, IP 600/daq, kunlik byudjet; `docs/API.md`, «Analitika hodisalari») shundan keyin ishlaydi. `pools.sh` bozordagi
 qoidalarni bu pulga ham qo'llaydi (bitta mijoz/IP pulni to'ldira olmaydi; in-flight ≤ ishchilar + navbat).
 
+**Joylashuv puli (`geo`).** Yo'ldagi har telefon 30 soniyada bir to'plam yuboradi. Ishchilari PostgreSQL ochmaydi (faqat Redis),
+shuning uchun PgBouncer hisobiga kirmaydi. Chegaralar: tana 16 KB (**413**); bir vaqtda `NGINX_GEO_MAX_INFLIGHT` (ishchilar × 4 = 8; bir IP
+yarmi, bir telefon chorak qismi) — **503**; bir telefon (IP + tokendagi smena va kuryer raqami) daqiqasiga `NGINX_GEO_RATE` (6) + `NGINX_GEO_BURST` (6),
+bir IP daqiqasiga `NGINX_GEO_IP_RATE` (300) + `NGINX_GEO_IP_BURST` (60), hammasi **soniyasiga** `NGINX_GEO_ALL_RATE` (25) + `NGINX_GEO_ALL_BURST` (50) — **429**.
+Rad etilgan to'plam yo'qolmaydi: telefon nuqtalarni keyingisiga qo'shadi. Yoqish: `docs/PHASE7_PLAN.md`, «K3-S0 da aniqlangan».
+
 **Bozor cheklovlari** (faqat `market` puliga; `critical` va `default` ga hech qachon):
 - butun pul: bir vaqtda PHP'dagi bozor so'rovlari `NGINX_MARKET_MAX_INFLIGHT` dan (standart ishchilar × 4 = 16) oshsa, nginx darhol
   **503** + `Retry-After: 2` qaytaradi (soniyalab navbatda kutmaydi);
@@ -536,7 +543,7 @@ qoidalarni bu pulga ham qo'llaydi (bitta mijoz/IP pulni to'ldira olmaydi; in-fli
 - `FPM_MARKET_BACKLOG` (32) — market pulining `listen.backlog` i; `FPM_MARKET_PRIORITY` (10) va `FPM_DEFAULT_PRIORITY` (5) —
   ishchilarning `nice` qiymati: protsessor yetmaganda kassa ishchilari oldin oladi.
 
-**O'lchamlarni tanlash.** Har ishchi ~30–50 MB xotira (opcache umumiy). Standart 4+4+4+2 = 14 ishchi (avval 5): ~0,5–0,7 GB.
+**O'lchamlarni tanlash.** Har ishchi ~30–50 MB xotira (opcache umumiy). Standart 4+4+4+2 = 14 ishchi (avval 5): ~0,5–0,7 GB; joylashuv yoqilsa yana `geo` ning 2 tasi (bazaga ulanmaydi).
 `critical` ni filialdagi bir vaqtda ishlaydigan kassa+oshxona ekranlari soniga qarab (har 10–15 qurilmaga ~1 ishchi; ular
 ko'pincha 50–150 ms li qisqa so'rovlar), `market` ni protsessor yadrolariga qarab (yadro × 1–2) tanlang. Bazaga ulanishlar
 hisobi (konteynerlar × 14 ishchi): 12-bo'lim. `analytics` ni oshirishga odatda hojat yo'q (har paket bitta `INSERT`).
@@ -548,6 +555,7 @@ hisobi (konteynerlar × 14 ishchi): 12-bo'lim. `analytics` ni oshirishga odatda 
 - nginx'da `limiting connections by zone "rizqim_market_all"` — bozor 503 berdi; `"rizqim_market_client"` / `"rizqim_market_ip"` —
   bitta mijoz / IP o'z ulushidan oshdi; `limiting requests ... "rizqim_market_rate"` (`"rizqim_market_ip_rate"`) — bir mijoz (IP)
   429 oldi. Bular ko'p va doimiy bo'lsa, `FPM_MARKET_CHILDREN`/`NGINX_MARKET_MAX_INFLIGHT` ni (protsessor yetsa) oshiring.
+- `"rizqim_geo_*"` zonalari — joylashuv to'plami rad etildi (telefon keyin yuboradi); `"rizqim_geo_all_rate"` doimiy bo'lsa kuryerlar bitta serverga ko'p;
 - `"rizqim_analytics_*"` zonalari — statistika paketlari rad etildi (yo'qotilsa ham bo'ladi); `client intended to send too
   large body` — 32 KB dan katta statistika tanasi (413).
 O'zgartirish: `backend/.env` da qiymat, so'ng `docker compose up -d backend`. Qaytarish: qatorni o'chiring (standart qaytadi).

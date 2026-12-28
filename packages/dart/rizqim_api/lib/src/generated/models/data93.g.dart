@@ -7,21 +7,11 @@ part of 'data93.dart';
 // **************************************************************************
 
 Data93 _$Data93FromJson(Map<String, dynamic> json) => Data93(
-  productId: (json['product_id'] as num).toInt(),
-  name: json['name'] as String,
-  description: json['description'] as String?,
-  imageUrl: json['image_url'] as String?,
-  batchTracked: json['batch_tracked'] as bool,
-  variants: (json['variants'] as List<dynamic>)
-      .map((e) => Variants.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  writeOff: WriteOff.fromJson(json['write_off'] as Map<String, dynamic>),
+  batch: Batch.fromJson(json['batch'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data93ToJson(Data93 instance) => <String, dynamic>{
-  'product_id': instance.productId,
-  'name': instance.name,
-  'description': instance.description,
-  'image_url': instance.imageUrl,
-  'batch_tracked': instance.batchTracked,
-  'variants': instance.variants,
+  'write_off': instance.writeOff,
+  'batch': instance.batch,
 };

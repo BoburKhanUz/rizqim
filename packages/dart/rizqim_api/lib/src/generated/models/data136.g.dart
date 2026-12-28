@@ -14,12 +14,12 @@ Data136 _$Data136FromJson(Map<String, dynamic> json) => Data136(
   yieldInBatchUnits: json['yield_in_batch_units'] as bool,
   recipe: json['recipe'] == null
       ? null
-      : Recipe4.fromJson(json['recipe'] as Map<String, dynamic>),
+      : Recipe2.fromJson(json['recipe'] as Map<String, dynamic>),
   inherited: json['inherited'] == null
       ? null
-      : Inherited4.fromJson(json['inherited'] as Map<String, dynamic>),
+      : Inherited2.fromJson(json['inherited'] as Map<String, dynamic>),
   versions: (json['versions'] as List<dynamic>)
-      .map((e) => Versions4.fromJson(e as Map<String, dynamic>))
+      .map((e) => Versions2.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 

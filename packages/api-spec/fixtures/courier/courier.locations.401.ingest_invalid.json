@@ -1,0 +1,24 @@
+{
+  "name": "courier.locations.401.ingest_invalid",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/courier/locations",
+    "query": null,
+    "headers": {
+      "Authorization": "Bearer ingest-token-sample"
+    },
+    "body": {
+      "points": [],
+      "sent_at": "2027-01-15T09:45:00.000000Z"
+    }
+  },
+  "status": 401,
+  "response": {
+    "success": false,
+    "message": "Joylashuv yuborish tugadi. Ilovani oching.",
+    "data": {
+      "reason": "ingest_invalid"
+    }
+  },
+  "note": "No token, a forged or an old one, the shift over, moved to another phone, the courier blocked, tracking switched off: one answer for all. The phone stops, forgets the token and its points; GET /courier/me says what now."
+}

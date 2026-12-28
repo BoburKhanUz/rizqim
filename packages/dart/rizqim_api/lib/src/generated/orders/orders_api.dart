@@ -5,6 +5,7 @@
 import 'package:dio/dio.dart';
 import 'package:retrofit/retrofit.dart';
 
+import '../models/get_v1_orders_uuid_tracking_response.dart';
 import '../models/get_v1_stores_store_branches_branch_pickup_slots_response.dart';
 import '../models/post_v1_orders_preview_response.dart';
 import '../models/post_v1_orders_response.dart';
@@ -208,6 +209,24 @@ abstract class OrdersApi {
   Future<PostV1OrdersUuidStatusResponse> orderUpdateStatus({
     @Path('uuid') required String uuid,
     @Body() required V1OrdersUuidStatusRequestBody body,
+  });
+
+  /// Kuryer qayerda: follow the courier of an own order (customer).
+  ///
+  /// `position` only while the courier is on the way to this customer next (`delivering`, `arrived`) and was heard of in.
+  /// the last two minutes; else null, and `state` says why. `delivering_other`: another customer comes first, `eta_minutes` counts that stop. No surname and no phone number.
+  /// `eta_minutes`: a rough one, in steps of five; null when unknown.
+  ///
+  /// Ask again after `next_poll_s`; stop at `finished` and `unavailable`. The ETag is weak and covers everything but.
+  /// `age_s` and `next_poll_s`: after a 304 the page goes on counting the age itself.
+  ///
+  /// 404 `not_found` for an order that is not the caller's.
+  ///
+  /// [ifNoneMatch] - Optional: the ETag of the last 200 answer.
+  @GET('/v1/orders/{uuid}/tracking')
+  Future<GetV1OrdersUuidTrackingResponse> orderTrackingShow({
+    @Path('uuid') required String uuid,
+    @Header('If-None-Match') String? ifNoneMatch,
   });
 
   /// Pickup times of a branch.

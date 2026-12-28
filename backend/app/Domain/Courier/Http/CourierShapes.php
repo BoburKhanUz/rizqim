@@ -76,8 +76,11 @@ final class CourierShapes
 
     public const GPS_MODE = 'array{sample_s: int, min_distance_m: int, upload_s: int}';
 
-    /** K3. `idle`: null unless the store tracks couriers without an order (track_idle). */
-    public const GPS = 'array{active: ' . self::GPS_MODE . ', idle: ' . self::GPS_MODE . '|null, paused: array{heartbeat_s: int}, max_batch: int, max_age_s: int}';
+    /**
+     * K3. `idle`: null unless the store tracks couriers without an order (track_idle). `paused`: standing still: a saving fix
+     * every `sample_s`; with an order the batch leaves as often, without one every `heartbeat_s`.
+     */
+    public const GPS = 'array{active: ' . self::GPS_MODE . ', idle: ' . self::GPS_MODE . '|null, paused: array{sample_s: int, heartbeat_s: int}, max_batch: int, max_age_s: int}';
 
     /**
      * K2: the courier's cash account; null while the server keeps none. `balance`: what the courier owes the store (below
@@ -159,9 +162,16 @@ final class CourierShapes
 
     public const SYNC = 'array{results: list<' . self::SYNC_RESULT . '>, rev: string, server_time: string}';
 
-    /** 7.3 GET /dispatch/couriers/live. `position`, `last_seen_s`: K3 (null until then). `cash_balance` (K2): there only for a holder of courier_cash.manage. */
+    /** 7.3 GET /dispatch/couriers/live. `position`, `last_seen_s`: K3 (null until then, and for a courier who is not tracked). `mock_location` (K3): there, and true, only while the phone sends points of a mock provider (`position` is null then). `cash_balance` (K2): there only for a holder of courier_cash.manage. */
     public const LIVE_COURIER = 'array{courier: ' . self::PERSON . ', on_shift: bool, online: bool, needs_reassign: bool, active_deliveries: int, last_seen_s: int|null, '
-        . 'position: array{lat: float, lng: float, age_s: int}|null, cash_balance?: string}';
+        . 'position: array{lat: float, lng: float, age_s: int}|null, mock_location?: bool, cash_balance?: string}';
+
+    /** K3: POST /courier/locations. `shift`: `ended` means the same as a 401: stop. */
+    public const LOCATIONS = 'array{accepted: int, upload_s: int, sample_s: int, rev: string|null, shift: ' . self::E . '\IngestShift}';
+
+    /** K3: GET /orders/{uuid}/tracking. `courier`: null until the food has left and after the end. */
+    public const TRACKING = 'array{state: ' . self::E . '\TrackingState, courier: array{first_name: string}|null, position: array{lat: float, lng: float, age_s: int}|null, '
+        . 'eta_minutes: int|null, next_poll_s: int}';
 
     public const STAFF_DELIVERIES = 'array{deliveries: list<' . self::STAFF_DELIVERY . '>, next_cursor: string|null}';
 

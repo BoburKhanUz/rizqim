@@ -1,0 +1,56 @@
+{
+  "name": "courier.locations",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/courier/locations",
+    "query": null,
+    "headers": {
+      "Authorization": "Bearer ingest-token-sample"
+    },
+    "body": {
+      "points": [
+        {
+          "t": "2027-01-15T09:44:35.000000Z",
+          "lat": 41.28512,
+          "lng": 69.20344,
+          "acc": 12.5,
+          "spd": 6.2,
+          "hdg": 118.0,
+          "bat": 71
+        },
+        {
+          "t": "2027-01-15T09:44:47.000000Z",
+          "lat": 41.28471,
+          "lng": 69.20431,
+          "acc": 9.8,
+          "spd": 7.1,
+          "hdg": 121.5,
+          "bat": 71
+        },
+        {
+          "t": "2027-01-15T09:44:58.000000Z",
+          "lat": 41.28433,
+          "lng": 69.20518,
+          "acc": 10.4,
+          "spd": 6.8,
+          "hdg": 119.0,
+          "bat": 71
+        }
+      ],
+      "sent_at": "2027-01-15T09:45:00.000000Z"
+    }
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "accepted": 3,
+      "upload_s": 30,
+      "sample_s": 10,
+      "rev": "48213377",
+      "shift": "open"
+    }
+  },
+  "note": "With an order: a batch every 30 s. No session: the Authorization header is ingest.token of courier.me.tracking. Every body of this route may be sent with Content-Encoding: gzip."
+}

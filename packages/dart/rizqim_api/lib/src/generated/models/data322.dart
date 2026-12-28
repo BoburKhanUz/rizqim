@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'count8.dart';
+import 'count6.dart';
 
 part 'data322.g.dart';
 
@@ -15,7 +15,7 @@ class Data322 {
   factory Data322.fromJson(Map<String, Object?> json) =>
       _$Data322FromJson(json);
 
-  final Count8 count;
+  final Count6 count;
 
   Map<String, Object?> toJson() => _$Data322ToJson(this);
 }

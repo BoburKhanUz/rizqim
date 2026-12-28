@@ -13,6 +13,7 @@ class CourierShiftStartRequest {
     required this.deviceUuid,
     this.takeover,
     this.notificationsEnabled,
+    this.locationEnabled,
     this.lat,
     this.lng,
   });
@@ -31,6 +32,11 @@ class CourierShiftStartRequest {
   /// explicit false in a store that offers deliveries (offer_mode = offer) is 422 `notifications_required`.
   @JsonKey(name: 'notifications_enabled')
   final bool? notificationsEnabled;
+
+  /// K3: whether the app can track: the exact location permission, and location switched on. Left out = unknown,.
+  /// never refused; an explicit false in a tracked store that requires it is 422 `tracking_required`.
+  @JsonKey(name: 'location_enabled')
+  final bool? locationEnabled;
 
   /// Where the shift starts; never stored.
   final num? lat;

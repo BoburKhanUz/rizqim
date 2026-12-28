@@ -4,16 +4,26 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'account5.dart';
+import 'entry4.dart';
+import 'fiscal32.dart';
+
 part 'data425.g.dart';
 
 @JsonSerializable()
 class Data425 {
-  const Data425({required this.stored});
+  const Data425({
+    required this.account,
+    required this.entry,
+    required this.fiscal,
+  });
 
   factory Data425.fromJson(Map<String, Object?> json) =>
       _$Data425FromJson(json);
 
-  final bool stored;
+  final Account5 account;
+  final Entry4 entry;
+  final Fiscal32 fiscal;
 
   Map<String, Object?> toJson() => _$Data425ToJson(this);
 }

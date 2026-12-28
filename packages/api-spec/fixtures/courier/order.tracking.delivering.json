@@ -1,0 +1,29 @@
+{
+  "name": "order.tracking.delivering",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/orders/5f0c7a52-8d1b-4a53-9a55-1c2f6f1a0001/tracking",
+    "query": null,
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "state": "delivering",
+      "courier": {
+        "first_name": "Sardor"
+      },
+      "position": {
+        "lat": 41.28433,
+        "lng": 69.20518,
+        "age_s": 14
+      },
+      "eta_minutes": 10,
+      "next_poll_s": 15
+    }
+  },
+  "note": "On the way to this customer next. The ETag is weak and covers all but age_s and next_poll_s: a 304 means the same point, and the page counts its age on."
+}

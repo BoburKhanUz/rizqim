@@ -7,31 +7,29 @@ part of 'data135.dart';
 // **************************************************************************
 
 Data135 _$Data135FromJson(Map<String, dynamic> json) => Data135(
-  saved: json['saved'] as bool,
-  target: json['target'] as String,
-  targetId: (json['target_id'] as num).toInt(),
-  name: json['name'] as String,
+  productId: (json['product_id'] as num).toInt(),
+  productName: json['product_name'] as String,
+  inCalculator: json['in_calculator'] as bool,
+  personsPerKg: json['persons_per_kg'] as String,
+  yieldQuantity: json['yield_quantity'] as String?,
   yieldUnit: json['yield_unit'] as String,
-  yieldInBatchUnits: json['yield_in_batch_units'] as bool,
-  recipe: json['recipe'] == null
-      ? null
-      : Recipe3.fromJson(json['recipe'] as Map<String, dynamic>),
-  inherited: json['inherited'] == null
-      ? null
-      : Inherited3.fromJson(json['inherited'] as Map<String, dynamic>),
-  versions: (json['versions'] as List<dynamic>)
-      .map((e) => Versions3.fromJson(e as Map<String, dynamic>))
+  yieldMissing: json['yield_missing'] as bool,
+  portionGrams: (json['portion_grams'] as num?)?.toInt(),
+  currentVersion: (json['current_version'] as num).toInt(),
+  lines: (json['lines'] as List<dynamic>)
+      .map((e) => Lines2.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data135ToJson(Data135 instance) => <String, dynamic>{
-  'saved': instance.saved,
-  'target': instance.target,
-  'target_id': instance.targetId,
-  'name': instance.name,
+  'product_id': instance.productId,
+  'product_name': instance.productName,
+  'in_calculator': instance.inCalculator,
+  'persons_per_kg': instance.personsPerKg,
+  'yield_quantity': instance.yieldQuantity,
   'yield_unit': instance.yieldUnit,
-  'yield_in_batch_units': instance.yieldInBatchUnits,
-  'recipe': instance.recipe,
-  'inherited': instance.inherited,
-  'versions': instance.versions,
+  'yield_missing': instance.yieldMissing,
+  'portion_grams': instance.portionGrams,
+  'current_version': instance.currentVersion,
+  'lines': instance.lines,
 };

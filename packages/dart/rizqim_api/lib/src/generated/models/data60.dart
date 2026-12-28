@@ -4,26 +4,19 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'regions.dart';
+import 'districts.dart';
+
 part 'data60.g.dart';
 
 @JsonSerializable()
 class Data60 {
-  const Data60({
-    required this.state,
-    this.executeAfter,
-    this.heldReason,
-    this.keshbekAtStake,
-  });
+  const Data60({required this.regions, required this.districts});
 
   factory Data60.fromJson(Map<String, Object?> json) => _$Data60FromJson(json);
 
-  final String state;
-  @JsonKey(name: 'execute_after')
-  final String? executeAfter;
-  @JsonKey(name: 'held_reason')
-  final String? heldReason;
-  @JsonKey(name: 'keshbek_at_stake')
-  final String? keshbekAtStake;
+  final List<Regions> regions;
+  final List<Districts> districts;
 
   Map<String, Object?> toJson() => _$Data60ToJson(this);
 }

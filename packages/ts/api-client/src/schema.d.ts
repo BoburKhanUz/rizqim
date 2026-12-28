@@ -5847,6 +5847,37 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/courier/locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Joylashuv: the phone's points and its signal
+         * @description Not the session: `Authorization: Bearer <ingest.token>` of GET /courier/me or POST /courier/shift/start, good for
+         *     this route alone and for as long as the shift is open on that phone. The body may be packed (`Content-Encoding:
+         *     gzip`), at most 16 KB either way. No Idempotency-Key: a batch sent twice does no harm.
+         *
+         *     Only the newest good point is kept, for three minutes; there is no history. Left out without a word (they are not in `accepted`): a
+         *     point older than `gps.max_age_s`, rougher than 100 m, one that would need more than 150 km/h, a mock one. Every batch, an
+         *     empty one too, is the phone's signal. The answer sets the pace: `upload_s` and `sample_s` from now on (longer when
+         *     the server is busy); a `rev` other than the last one: read the deliveries again (null: nothing known); `shift: ended`: stop, as after a 401.
+         *
+         *     401 `ingest_invalid`: the shift ended, moved to another phone, or tracking was switched off: stop and forget the
+         *     token; GET /courier/me says what now. 413 and 422: drop the batch. 429 and 503 (nginx's own too: `error` instead of `data.reason`): keep
+         *     the points and send them with the next batch at the usual pace.
+         */
+        post: operations["courierLocation.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/courier/me": {
         parameters: {
             query?: never;
@@ -5861,7 +5892,8 @@ export interface paths {
          *     (POST /courier/shift/start with `takeover: true`). `settings`: what the app
          *     needs of the store's courier settings (`decline_reasons` and `fail_reasons` are codes; the app holds the texts).
          *     `cash`: what the courier owes the store (`balance`, below zero: the store owes them), the cash worth of the food they carry
-         *     (`held`) and their limit; null while the server keeps no courier's cash. `ingest` and `gps` (K3) are null until that wave. `release`: `state` ok | update_available |
+         *     (`held`) and their limit; null while the server keeps no courier's cash. `ingest` (the token of
+         *     POST /courier/locations) and `gps` (how often to look and to send) are null while the store's couriers are not tracked, and `ingest` off shift: the app then tracks nothing. `release`: `state` ok | update_available |
          *     update_required with the latest version and its download address. `rev`: the caller's revision (the same one
          *     GET /courier/deliveries carries). Conditional: send the last ETag in If-None-Match. `server_time`: when this
          *     answer was made; a 304 brings none and the app keeps the last one, so the clock skew is worked out of the answer
@@ -5915,11 +5947,12 @@ export interface paths {
          * Smenani boshlash: start the shift
          * @description Opens the courier's shift on this device (`device_uuid`). Already open on this device: the same answer. Open
          *     on another device: 409 `shift_on_other_device` with `takeover: true`; sent again with `takeover: true` (a new
-         *     Idempotency-Key) the shift moves here and the other device is signed out of it. `ingest` and `gps`: K3 (null
-         *     until then).
+         *     Idempotency-Key) the shift moves here and the other device is signed out of it. `ingest` and `gps`: as in
+         *     GET /courier/me.
          *
          *     Refusals (ShiftStartRefusal): 422 `notifications_required` (only when the app says `notifications_enabled: false`
-         *     and the store offers deliveries; left out = unknown, not refused); 422 `tracking_required` (from K3 on); 426
+         *     and the store offers deliveries; left out = unknown, not refused); 422 `tracking_required` (only when the app says
+         *     `location_enabled: false`, the store's couriers are tracked and it requires it; from K3-S5 on); 426
          *     `app_outdated`. A blocked account is a 401 here as on every route.
          */
         post: operations["courier.shiftStart"];
@@ -7266,6 +7299,33 @@ export interface paths {
          *     {id, name, phone} (round 2).
          */
         post: operations["order.updateStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{uuid}/tracking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kuryer qayerda: follow the courier of an own order (customer)
+         * @description `position` only while the courier is on the way to this customer next (`delivering`, `arrived`) and was heard of in
+         *     the last two minutes; else null, and `state` says why. `delivering_other`: another customer comes first, `eta_minutes` counts that stop. No surname and no phone number.
+         *     `eta_minutes`: a rough one, in steps of five; null when unknown.
+         *
+         *     Ask again after `next_poll_s`; stop at `finished` and `unavailable`. The ETag is weak and covers everything but
+         *     `age_s` and `next_poll_s`: after a 304 the page goes on counting the age itself.
+         *
+         *     404 `not_found` for an order that is not the caller's.
+         */
+        get: operations["orderTracking.show"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -17984,6 +18044,45 @@ export interface components {
          */
         CourierIssueReason: "too_old" | "not_assigned" | "order_canceled" | "unpaid_online" | "code_mismatch" | "over_limit" | "cash_unsettled" | "lost_then_delivered";
         /**
+         * CourierLocationsRequest
+         * @description POST /courier/locations (7.2, 7.5): where the phone was. Only a body that no version of the app sends is a 422 (the app
+         *     drops that batch); a point that is merely of no use (too old, too rough, too fast, mock) is left out of `accepted`
+         *     and nothing else happens. The body is at most 16 KB (413), plain or gzip.
+         */
+        CourierLocationsRequest: {
+            /** @description Oldest first, at most 50. Empty: the phone is there and has nothing to say (the signal alone). */
+            points: {
+                /**
+                 * Format: date-time
+                 * @description When the phone was there, by the same clock as `sent_at`.
+                 */
+                t: string;
+                lat: number;
+                lng: number;
+                /** @description Accuracy, metres (the radius of 68%). */
+                acc: number;
+                /** @description Speed, metres a second. */
+                spd?: number | null;
+                /** @description Heading, degrees from the north. */
+                hdg?: number | null;
+                /** @description Battery, per cent. */
+                bat?: number | null;
+                /** @description true: the phone says the point comes from a mock provider (Location.isMock). */
+                mock?: boolean | null;
+            }[];
+            /**
+             * @description true: the phone has not moved since the last point it sent: the server takes that point as true now. Left
+             *     out = false.
+             */
+            still?: boolean | null;
+            /**
+             * Format: date-time
+             * @description The phone's clock when the batch left, written anew at every try: the server shifts every `t` by the
+             *     difference.
+             */
+            sent_at: string;
+        };
+        /**
          * CourierOpType
          * @description Phase 7 (7.2, Z7, Z8): the delivery actions of POST /courier/sync, the only ones a phone queues offline.
          * @enum {string}
@@ -18030,6 +18129,11 @@ export interface components {
              *     explicit false in a store that offers deliveries (offer_mode = offer) is 422 `notifications_required`.
              */
             notifications_enabled?: boolean | null;
+            /**
+             * @description K3: whether the app can track: the exact location permission, and location switched on. Left out = unknown,
+             *     never refused; an explicit false in a tracked store that requires it is 422 `tracking_required`.
+             */
+            location_enabled?: boolean | null;
             /** @description Where the shift starts; never stored. */
             lat?: number | null;
             lng?: number | null;
@@ -18723,6 +18827,16 @@ export interface components {
          * @enum {string}
          */
         HandoverRole: "from" | "to";
+        /**
+         * IngestShift
+         * @description Phase 7, K3: `shift` of the answer of POST /courier/locations.
+         *     | |
+         *     |---|
+         *     | `open` <br/>  |
+         *     | `ended` <br/> The shift is over: the phone stops, as after a 401 `ingest_invalid` (which is what it nearly always meets) |
+         * @enum {string}
+         */
+        IngestShift: "open" | "ended";
         /** Ingredient */
         Ingredient: {
             id: number;
@@ -20211,6 +20325,21 @@ export interface components {
          * @enum {string}
          */
         TipPoolRule: "equal" | "hours" | "sales" | "role_weights";
+        /**
+         * TrackingState
+         * @description Phase 7, K3 (docs/PHASE7_PLAN.md 7.3): `state` of GET /orders/{uuid}/tracking, what the customer is told about their courier. `position` is there for DELIVERING and ARRIVED only.
+         *     | |
+         *     |---|
+         *     | `unavailable` <br/> Nothing to follow: no delivery of the courier app (its flag off, a pickup order, a courier who is not tracked) |
+         *     | `waiting` <br/> Nobody has the food on the road: not picked up, being handed to another courier, or failed at the door and the store decides. It may leave (again): go on asking |
+         *     | `delivering` <br/> On the way to this customer next |
+         *     | `delivering_other` <br/> On the way, but to somebody else first: where the courier is would show another customer's address |
+         *     | `no_signal` <br/> On the way to this customer, and the phone has said nothing for `courier.gps.tracking.visible_s` |
+         *     | `arrived` <br/> At the door |
+         *     | `finished` <br/> The order is delivered or cancelled: nobody to follow any more. Stop asking |
+         * @enum {string}
+         */
+        TrackingState: "unavailable" | "waiting" | "delivering" | "delivering_other" | "no_signal" | "arrived" | "finished";
         /**
          * UpdateAlertSettingsRequest
          * @description PUT /partner/alert-settings.
@@ -37551,6 +37680,76 @@ export interface operations {
             422: components["responses"]["ValidationException"];
         };
     };
+    "courierLocation.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CourierLocationsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            accepted: number;
+                            upload_s: number;
+                            sample_s: number;
+                            rev: string | null;
+                            shift: components["schemas"]["IngestShift"];
+                        };
+                    };
+                };
+            };
+            /** @description ingest_invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description payload_too_large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description not_implemented (until K3-S5) */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description geo_unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "courier.me": {
         parameters: {
             query?: never;
@@ -37627,6 +37826,7 @@ export interface operations {
                                     upload_s: number;
                                 } | null;
                                 paused: {
+                                    sample_s: number;
                                     heartbeat_s: number;
                                 };
                                 max_batch: number;
@@ -37784,6 +37984,7 @@ export interface operations {
                                     upload_s: number;
                                 } | null;
                                 paused: {
+                                    sample_s: number;
                                     heartbeat_s: number;
                                 };
                                 max_batch: number;
@@ -38988,6 +39189,7 @@ export interface operations {
                                 lng: number;
                                 age_s: number;
                             } | null;
+                            mock_location?: boolean;
                             cash_balance?: string;
                         }[];
                     };
@@ -41343,6 +41545,74 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
+        };
+    };
+    "orderTracking.show": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional: the ETag of the last 200 answer. */
+                "If-None-Match"?: string;
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            state: components["schemas"]["TrackingState"];
+                            courier: {
+                                first_name: string;
+                            } | null;
+                            position: {
+                                lat: number;
+                                lng: number;
+                                age_s: number;
+                            } | null;
+                            eta_minutes: number | null;
+                            next_poll_s: number;
+                        };
+                    };
+                };
+            };
+            /** @description Not Modified: the state and the point are the last ones. No body. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": null;
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_implemented (until K3-S5) */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     "ownerAnalytics.index": {

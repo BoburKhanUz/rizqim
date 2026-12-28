@@ -13,7 +13,7 @@ _$GetV1OwnerBranchesBranchPackagingRulesResponseFromJson(
   success: json['success'] as bool,
   message: json['message'] as String,
   data: (json['data'] as List<dynamic>)
-      .map((e) => Data97.fromJson(e as Map<String, dynamic>))
+      .map((e) => Data99.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 

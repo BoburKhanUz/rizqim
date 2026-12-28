@@ -159,6 +159,10 @@ trait CourierAppFixtures
 
             public function sessionRevoked(User $courier): void { $this->told[] = "sessionRevoked:{$courier->id}"; }
 
+            public function locationLost(CourierShift $shift): void { $this->told[] = "locationLost:{$shift->courier_id}"; }
+
+            public function courierSilent(CourierShift $shift): void { $this->told[] = "courierSilent:{$shift->courier_id}"; }
+
             public function deliveryFailed(Delivery $delivery): void { $this->told[] = "deliveryFailed:{$delivery->id}"; }
 
             public function syncIssue(CourierSyncIssue $issue): void { $this->told[] = "syncIssue:{$issue->delivery_id}:{$issue->reason->value}"; }

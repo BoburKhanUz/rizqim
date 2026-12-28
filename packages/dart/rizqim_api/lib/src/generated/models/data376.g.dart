@@ -7,11 +7,11 @@ part of 'data376.dart';
 // **************************************************************************
 
 Data376 _$Data376FromJson(Map<String, dynamic> json) => Data376(
-  requestId: json['request_id'] as String,
-  claimed: json['claimed'] as bool,
+  warnings: (json['warnings'] as List<dynamic>)
+      .map((e) => Warnings22.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data376ToJson(Data376 instance) => <String, dynamic>{
-  'request_id': instance.requestId,
-  'claimed': instance.claimed,
+  'warnings': instance.warnings,
 };

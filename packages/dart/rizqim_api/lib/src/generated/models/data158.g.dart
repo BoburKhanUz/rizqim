@@ -7,27 +7,11 @@ part of 'data158.dart';
 // **************************************************************************
 
 Data158 _$Data158FromJson(Map<String, dynamic> json) => Data158(
-  id: (json['id'] as num).toInt(),
-  type: json['type'] as String,
-  amount: json['amount'] as String,
-  balanceBefore: json['balance_before'] as String,
-  balanceAfter: json['balance_after'] as String,
-  order: json['order'] == null
-      ? null
-      : Order.fromJson(json['order'] as Map<String, dynamic>),
-  referenceId: json['reference_id'] as String?,
-  notes: json['notes'] as String?,
-  createdAt: json['created_at'] as String,
+  employee: User.fromJson(json['employee'] as Map<String, dynamic>),
+  inviteLink: json['invite_link'] as String,
 );
 
 Map<String, dynamic> _$Data158ToJson(Data158 instance) => <String, dynamic>{
-  'id': instance.id,
-  'type': instance.type,
-  'amount': instance.amount,
-  'balance_before': instance.balanceBefore,
-  'balance_after': instance.balanceAfter,
-  'order': instance.order,
-  'reference_id': instance.referenceId,
-  'notes': instance.notes,
-  'created_at': instance.createdAt,
+  'employee': instance.employee,
+  'invite_link': instance.inviteLink,
 };
