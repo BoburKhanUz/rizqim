@@ -15,6 +15,7 @@ import '../../printing/label_printing.dart';
 import '../billing/cashier_ui.dart';
 import '../order/takeaway_widgets.dart' show pickupTimeLabel;
 import '../settings/cashier_prefs.dart';
+import 'unseen_paid_orders.dart';
 
 /// Barcha kanallar navbati (POS_SPEC 2.5; 13-ekranlar 5, 14): qabul kutayotgan Telegram va mobil buyurtmalar (ovoz,
 /// N daqiqadan oshsa ogohlantirish; qabul qilish yoki rad etish), "fiskal kutmoqda" ro'yxati (qayta urinish) va hamma
@@ -37,6 +38,12 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
   bool _onlineAllowed = true;
   final Set<String> _seen = <String>{};
   final Set<String> _busy = <String>{};
+
+  /// H2-P: "Ko'rdim" is done with for these, whatever a list read before the press still says.
+  final Set<String> _alarmDone = <String>{};
+
+  /// H2-P: "Ko'rdim" did not get through; it may be pressed again.
+  final Set<String> _alarmLater = <String>{};
   bool _firstLoad = true;
   _Filter _filter = _Filter.all;
   Timer? _ticker;
@@ -199,6 +206,50 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
     await refresh();
   }
 
+  /// H2-P: "Ko'rdim". Never a dialog and never an error: the phones and the panel can answer too.
+  Future<void> _markSeen(PosOpenOrder o) async {
+    if (_busy.contains(o.uuid)) return;
+    setState(() {
+      _busy.add(o.uuid);
+      _alarmLater.remove(o.uuid);
+    });
+    final PosOrderSeen seen = await _online.seen(o.uuid);
+    if (!mounted) return;
+    setState(() {
+      _busy.remove(o.uuid);
+      (seen == PosOrderSeen.later ? _alarmLater : _alarmDone).add(o.uuid);
+    });
+  }
+
+  /// H2-P: the paid online orders whose alarm waits for a "Ko'rdim" this cashier may say. Offline: none, nothing is kept
+  /// to be sent later.
+  Widget _unseenColumn() => StreamBuilder<PosConnectivityState>(
+    stream: _scope.data.connectivity.changes,
+    builder: (BuildContext context, _) {
+      final PosConnectivityState net = _scope.data.connectivity.state;
+      final List<PosOpenOrder> unseen = <PosOpenOrder>[
+        if (net.online &&
+            !net.lan &&
+            _scope.session.can(PosPermissions.ordersManage))
+          for (final PosOpenOrder o in _open ?? const <PosOpenOrder>[])
+            if (o.awaitsSeen && !_alarmDone.contains(o.uuid)) o,
+      ];
+      if (unseen.isEmpty) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.only(top: 16),
+        child: UnseenPaidOrders(
+          key: const ValueKey<String>('queue-unseen'),
+          orders: unseen,
+          texts: SeenTexts.uz,
+          busy: _busy,
+          later: _alarmLater,
+          ageMinutes: _ageMinutes,
+          onSeen: _markSeen,
+        ),
+      );
+    },
+  );
+
   /// Kutilayotgan sotuv cheklarini qayta so'raydi; chiqqanini chop etadi.
   Future<void> _retryFiscal(PosOpenOrder o) async {
     setState(() => _busy.add(o.uuid));
@@ -266,7 +317,11 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
     } else {
       body = LayoutBuilder(
         builder: (BuildContext context, BoxConstraints box) {
-          final Widget online = _onlineColumn(c);
+          // The paid ones under the new ones: "Qabul qilish" never moves under the finger
+          final Widget online = Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[_onlineColumn(c), _unseenColumn()],
+          );
           final Widget rest = _openColumn(c, open);
           if (box.maxWidth < 900) {
             return ListView(

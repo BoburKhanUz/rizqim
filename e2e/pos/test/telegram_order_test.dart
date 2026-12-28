@@ -1,17 +1,20 @@
 /// A customer orders from the Telegram bot (the Mini App's `POST /orders`, a pickup order on the cash method); the
 /// order appears in the cashier's incoming queue, the cashier accepts it at the till and it goes to the kitchen: the
 /// cook marks the lines ready, the order becomes ready and is handed over. A second order is rejected, which needs the
-/// manager's PIN. The customer is the only part of this test that does not go through `pos_data`.
+/// manager's PIN. A third one is paid by Click and accepted by itself: the phones of the store ring until the cashier says
+/// "Ko'rdim" at the till (H2-P). The customer and Click are the only parts of this test that do not go through `pos_data`.
 @Timeout(Duration(minutes: 3))
 library;
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:pos_data/pos_data.dart';
 import 'package:rizqim_api/rizqim_api.dart';
 import 'package:test/test.dart';
 
+import 'support/backend.dart';
 import 'support/kitchen.dart';
 import 'support/menu.dart';
 import 'support/stack.dart';
@@ -59,7 +62,11 @@ void main() {
   });
 
   /// `POST /orders`: what the Mini App sends for a pickup at the branch.
-  Future<String> placeOrder(List<Dish> dishes, {required String notes}) async {
+  Future<String> placeOrder(
+    List<Dish> dishes, {
+    required String notes,
+    String payment = 'cash',
+  }) async {
     final Response<Object?> response = await customer.post<Object?>(
       '/v1/orders',
       options: Options(
@@ -69,7 +76,7 @@ void main() {
         'store_id': config.seed.storeId,
         'branch_id': config.seed.branchId,
         'type': 'pickup',
-        'payment_method': 'cash',
+        'payment_method': payment,
         'notes': notes,
         'items': <Map<String, Object?>>[
           for (final Dish d in dishes)
@@ -260,4 +267,100 @@ void main() {
       );
     },
   );
+
+  group('paid by Click (H2-P)', () {
+    Future<Object?> outside(String action, String id) async =>
+        jsonDecode(await phpScript('paid_order.php', <String>[action, id]));
+
+    Future<Map<String, Object?>?> alarm(String uuid) async =>
+        (await outside('alarm', uuid) as Map<Object?, Object?>?)
+            ?.cast<String, Object?>();
+
+    setUpAll(() => outside('on', '${config.seed.storeId}'));
+    tearDownAll(() => outside('off', '${config.seed.storeId}'));
+
+    Future<String> paidOrder(String notes) async {
+      final String uuid = await placeOrder(
+        <Dish>[Dish.of('Shashlik', 2)],
+        notes: notes,
+        payment: 'click',
+      );
+      for (final Object? form
+          in await outside('click', uuid) as List<Object?>) {
+        final Response<Object?> r = await customer.post<Object?>(
+          '/v1/payments/click/webhook',
+          data: form,
+        );
+        expect((r.data! as Map<Object?, Object?>)['error'], 0);
+      }
+      return uuid;
+    }
+
+    Future<PosOpenOrder> queued(String uuid) async =>
+        (await till.pos.orders.openOrders()).singleWhere(
+          (PosOpenOrder o) => o.uuid == uuid,
+        );
+
+    test(
+      'it accepts itself, the phones ring, and "Ko\'rdim" at the till ends it',
+      () async {
+        final String uuid = await paidOrder("To'langan");
+        // It never waits in the incoming queue: it is among the open orders at once, paid
+        expect(
+          (await online.pending()).where((PosOnlineOrder o) => o.uuid == uuid),
+          isEmpty,
+        );
+        final PosOpenOrder row = await queued(uuid);
+        expect(row.status, 'accepted');
+        expect(row.online!.isPaid, isTrue);
+        expect(
+          await alarm(uuid),
+          allOf(containsPair('kind', 'seen'), containsPair('state', 'ringing')),
+        );
+
+        expect(await online.seen(uuid), PosOrderSeen.done);
+        final Map<String, Object?>? answered = await alarm(uuid);
+        expect(answered, containsPair('state', 'acked'));
+        expect(answered, containsPair('ack_via', 'pos'));
+        expect(
+          answered,
+          containsPair('acked_by', config.seed.staff('cashier').id),
+        );
+        // The order itself is as it was, and the row asks for nothing any more
+        final PosOpenOrder after = await queued(uuid);
+        expect((after.status, after.version), (row.status, row.version));
+        expect(after.awaitsSeen, isFalse);
+
+        // Pressed again: the same answer, nothing written
+        expect(await online.seen(uuid), PosOrderSeen.done);
+        expect(await alarm(uuid), answered);
+      },
+    );
+
+    test('from the kitchen display too (kitchen.manage)', () async {
+      final String uuid = await paidOrder("To'langan, oshxona");
+      expect(
+        await OnlineOrderRepository(kds.pos.http).seen(uuid),
+        PosOrderSeen.done,
+      );
+      expect(await alarm(uuid), containsPair('state', 'acked'));
+    });
+
+    test('nothing to answer: no error, whatever the reason', () async {
+      // Not paid online: it waits to be accepted, not to be seen
+      final String cash = await placeOrder(<Dish>[
+        Dish.of('Shashlik', 1),
+      ], notes: 'Naqd');
+      expect(await online.seen(cash), PosOrderSeen.gone);
+      expect(await alarm(cash), containsPair('state', 'ringing'));
+      expect((await online.accept(cash)).status, 'accepted');
+      // No such order
+      expect(await online.seen(till.pos.http.newKey()), PosOrderSeen.gone);
+      // The store without the partner app
+      final String uuid = await paidOrder('Ilovasiz');
+      await outside('off', '${config.seed.storeId}');
+      expect(await online.seen(uuid), PosOrderSeen.gone);
+      expect(till.pos.connectivity.state.online, isTrue);
+    });
+  });
 }
