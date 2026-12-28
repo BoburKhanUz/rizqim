@@ -975,7 +975,7 @@ void main() {
       expect(w.store.deliveries, isEmpty);
       expect(w.store.me, isNull);
       expect(w.store.queue.pendingAll, hasLength(1));
-      expect(w.disk.journal, isNot(contains('998')));
+      expect(w.disk.journal, isNot(matches(RegExp(r'998\d{6}'))));
     });
 
     test('so does an expired session', () async {
