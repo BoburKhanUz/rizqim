@@ -102,12 +102,14 @@ class PosHttp {
   /// Yangi kalit (testlarda [Random] bilan takrorlanadigan).
   String newKey() => newIdempotencyKey(_random);
 
-  /// `GET` va natijani [parse] bilan o'qish.
+  /// `GET` va natijani [parse] bilan o'qish. [reportFailure] `false` (K2-P): a lost answer does not say that the till is
+  /// offline (an information block must never put the till into the limited mode).
   Future<T> get<T>(
     String path,
     T Function(Object? data) parse, {
     Map<String, Object?>? query,
     AuthScope? scope,
+    bool reportFailure = true,
   }) async {
     final PosResponse r = await raw(
       'GET',
@@ -115,6 +117,7 @@ class PosHttp {
       query: query,
       scope: scope,
       idempotent: false,
+      reportFailure: reportFailure,
     );
     return decode(r, parse);
   }
@@ -163,6 +166,7 @@ class PosHttp {
     AuthScope? scope,
     bool idempotent = true,
     String? idempotencyKey,
+    bool reportFailure = true,
   }) async {
     final String? key = idempotent && method != 'GET'
         ? (idempotencyKey ?? newKey())
@@ -192,7 +196,7 @@ class PosHttp {
     } on DioException catch (e) {
       final PosException error = mapError(e, idempotencyKey: key);
       if (error is PosNetworkException) {
-        connectivity.reportFailure(error);
+        if (reportFailure) connectivity.reportFailure(error);
       } else {
         final Response<Object?>? refused = e.response;
         if (refused != null) {

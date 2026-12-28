@@ -12,6 +12,7 @@ import '../../shell/pos_scope.dart';
 import '../../terminal/bank_total_section.dart';
 import '../billing/cashier_ui.dart';
 import '../billing/receipts.dart';
+import '../courier_cash/courier_shift_block.dart';
 import 'shift_report_mapping.dart';
 
 /// Smenani yopish (Z, POS_SPEC 2.3): naqd kupyura bo'yicha sanaladi, kutilgan summa bilan solishtiriladi va farq
@@ -37,9 +38,13 @@ class _ZClosePageState extends State<ZClosePage> {
   /// P6-16: bank terminalining kunlik jami (ixtiyoriy; smena yopilishiga hech qachon to'sqinlik qilmaydi).
   final BankTotalController _bank = BankTotalController();
 
+  /// K2-P: the couriers' block; the close and the Z print take what has come and never wait.
+  final CourierShiftBlockController _couriers = CourierShiftBlockController();
+
   @override
   void dispose() {
     _bank.dispose();
+    _couriers.dispose();
     for (final TextEditingController t in _counts.values) {
       t.dispose();
     }
@@ -111,6 +116,7 @@ class _ZClosePageState extends State<ZClosePage> {
         printedAt: scope.services.now(),
         counted: closed.countedCash ?? counted,
         denominations: closed.countedBreakdown ?? breakdown,
+        courierLines: courierShiftLines(_couriers.value),
       );
       await printer.print(
         context,
@@ -313,6 +319,7 @@ class _ZClosePageState extends State<ZClosePage> {
             ],
           ),
         ),
+        CourierShiftBlock(controller: _couriers, shiftUuid: widget.shift.uuid),
         if (widget.report.batchWriteoffs.items.isNotEmpty) ...<Widget>[
           const SizedBox(height: 16),
           PosCard(

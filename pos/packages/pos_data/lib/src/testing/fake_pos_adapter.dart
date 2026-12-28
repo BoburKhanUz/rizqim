@@ -24,6 +24,10 @@ class FakePosAdapter implements HttpClientAdapter {
   /// Berilsa, o'zgartiruvchi so'rovlar shu tugaguncha javob kutadi (yuklanish holatini ko'rish uchun).
   Completer<void>? hold;
 
+  /// A request whose path contains the key (a `GET` too) is answered only when its completer is done: one slow endpoint
+  /// beside the others.
+  final Map<String, Completer<void>> holdPaths = <String, Completer<void>>{};
+
   /// Berilsa, [offline] paytida chiqqan so'rov xatosi shu tugaguncha qaytmaydi (dio interceptorlari ushlab turgandek: so'rov
   /// internetsiz chiqdi, javobi hali yo'lda).
   Completer<void>? holdOffline;
@@ -51,6 +55,9 @@ class FakePosAdapter implements HttpClientAdapter {
     final Completer<void>? gate = hold;
     if (response == null && gate != null && options.method != 'GET') {
       await gate.future;
+    }
+    for (final MapEntry<String, Completer<void>> h in holdPaths.entries) {
+      if (options.uri.path.contains(h.key)) await h.value.future;
     }
     final String? auth = options.headers['Authorization'] as String?;
     response ??= state.handle(

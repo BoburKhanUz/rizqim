@@ -282,6 +282,21 @@ abstract final class PosReasons {
   /// P6-53 (S4): 403 — a bank transfer is recorded only in the web panel, never from a terminal PIN session.
   static const String panelOnly = 'panel_only';
 
+  /// K2-P: 409 — the courier's account is taken by another write: nothing was written, send it again with the same
+  /// `Idempotency-Key`.
+  static const String busy = 'busy';
+
+  /// K2-P: 422 — more than the courier has to hand over / than may be given back (`max`).
+  static const String exceedsDue = 'exceeds_due';
+  static const String exceedsCredit = 'exceeds_credit';
+
+  /// K2-P: 422 — the courier has nothing to hand over; nobody takes their own money.
+  static const String nothingToHandOver = 'nothing_to_hand_over';
+  static const String selfReceive = 'self_receive';
+
+  /// K2-P: 403 — the couriers' app is switched off for the store.
+  static const String courierAppOff = 'courier_app_off';
+
   /// Tarif / to'lanmagan hisob-faktura rad etishlari ([PosPlanRefused]).
   static const Set<String> planRefusals = <String>{
     planFeatureMissing,
@@ -405,6 +420,12 @@ abstract final class PosReasons {
     transferDuplicate:
         "Bu raqamli bank o'tkazmasi shu tadbirda allaqachon yozilgan.",
     panelOnly: "Bank o'tkazmasi faqat boshqaruv panelida yoziladi: kassada naqd, karta yoki QR bilan oling.",
+    busy: "Kuryer hisobi band: birozdan keyin qayta urinib ko'ring.",
+    exceedsDue: "Bu kuryer topshirishi kerak bo'lgan puldan ko'p.",
+    exceedsCredit: "Bu kuryerga qaytarish mumkin bo'lgan puldan ko'p.",
+    nothingToHandOver: "Kuryerda topshiradigan pul yo'q.",
+    selfReceive: "O'z pulingizni o'zingiz qabul qila olmaysiz.",
+    courierAppOff: "Kuryerlar bo'limi do'konda o'chirilgan.",
     noChannel:
         "Yuborib bo'lmadi: mehmon telefoni do'kon Telegram botiga ulanmagan, SMS esa filial sozlamasida o'chirilgan. "
         "Matnni nusxa olib o'zingiz yuboring yoki chop etib bering.",
