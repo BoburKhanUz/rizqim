@@ -6,6 +6,7 @@ use App\Domain\Courier\Cash\CashDesk;
 use App\Domain\Courier\Cash\CashDrawer;
 use App\Domain\Courier\Cash\CashHandover;
 use App\Domain\Courier\Cash\CashOffice;
+use App\Domain\Courier\Cash\CashPages;
 use App\Domain\Courier\Cash\CashText;
 use App\Domain\Courier\Cash\DrawerMovement;
 use App\Domain\Courier\Cash\RequestKey;
@@ -22,6 +23,7 @@ use App\Enums\OrderStatus;
 use App\Enums\UserRole;
 use App\Models\AuditLog;
 use App\Models\CashMovement;
+use App\Models\IdempotencyKey;
 use App\Models\Order;
 use App\Models\PosShift;
 use App\Models\User;
@@ -259,6 +261,62 @@ class CashDeskTest extends TestCase
         $limit('300000.50')->assertOk();
         $limit('300000.75')->assertStatus(422)->assertJsonPath('errors.cash_limit.0', WholeSom::MESSAGE);
         $this->assertSame('300000.50', CourierCashAccount::query()->where('courier_id', $this->courier->id)->sole()->cash_limit);
+    }
+
+    /** The list tells when somebody last brought money: the last row of each courier, not every hand-over the store ever had. */
+    public function test_the_list_does_not_read_the_history(): void
+    {
+        $second = $this->second->id;
+        $row = ['store_id' => $this->store->id, 'balance_before' => 0, 'counted_amount' => 1000, 'direction' => 'in', 'source' => 'staff', 'received_by' => $this->owner->id];
+        DB::table('courier_cash_handovers')->insert(array_map(fn (int $i) => ['uuid' => (string) Str::uuid(), 'courier_id' => $i % 2 ? $this->courier->id : $second, 'request_key' => "old-{$i}",
+            'created_at' => now()->subDays(400)->addMinutes($i)] + $row, range(1, 2000)));
+        // Later, and not money brought by them: paid out, and a manager's own
+        foreach ([['direction' => 'out'], ['source' => 'self', 'received_by' => $second]] as $i => $more) {
+            DB::table('courier_cash_handovers')->insert($more + ['uuid' => (string) Str::uuid(), 'courier_id' => $second, 'request_key' => "other-{$i}", 'created_at' => now()] + $row);
+        }
+        DB::unprepared('ANALYZE courier_cash_handovers');
+        $asked = [];
+        DB::listen(function ($query) use (&$asked) {
+            if (str_contains($query->sql, 'courier_cash_handovers') && !str_starts_with($query->sql, 'EXPLAIN')) {
+                $asked[] = [$query->sql, $query->bindings];
+            }
+        });
+        $accounts = collect(app(CashPages::class)->accounts($this->store->id))->keyBy('courier.id');
+        $this->assertSame([now()->subDays(400)->addMinutes(1999)->toJSON(), now()->subDays(400)->addMinutes(2000)->toJSON()],
+            [$accounts[$this->courier->id]['last_received_at'], $accounts[$second]['last_received_at']]);
+        $this->assertNull($accounts[$this->manager->id]['last_received_at'] ?? null);
+
+        $this->assertCount(1, $asked);
+        $read = 0;
+        $walk = function (array $node) use (&$walk, &$read): void {
+            if (($node['Relation Name'] ?? null) === 'courier_cash_handovers') {
+                $read += ($node['Actual Rows'] + ($node['Rows Removed by Filter'] ?? 0)) * $node['Actual Loops'];
+            }
+            array_map($walk, $node['Plans'] ?? []);
+        };
+        $walk(json_decode(DB::selectOne('EXPLAIN (ANALYZE, FORMAT JSON) ' . $asked[0][0], $asked[0][1])->{'QUERY PLAN'}, true)[0]['Plan']);
+        $this->assertLessThanOrEqual(count($accounts), $read);
+    }
+
+    /** The key is spent in the transaction of the line: a process that died before it answered leaves no repeat a refusal of what worked. */
+    public function test_the_key_of_a_correction_is_spent_with_its_line(): void
+    {
+        $order = $this->delivered();
+        $applied = 0;
+        DB::listen(function ($query) use (&$applied) {
+            $applied += (int) (str_starts_with($query->sql, 'update "idempotency_keys"') && !str_contains($query->sql, 'response_status" =') && str_contains($query->sql, '"locked_until" = ?') && $query->bindings[0] === null);
+        });
+        foreach (['shortage' => ['amount' => '1000', 'reason' => 'Kamomad'], 'charge' => ['amount' => '1000', 'reason' => 'Idish'], 'non-cash' => ['order_uuid' => $order->uuid, 'note' => "O'tkazma"]] as $path => $body) {
+            [$applied, $key] = [0, (string) Str::uuid()];
+            $this->cash("{$this->courier->id}/{$path}", $body, null, $key)->assertOk();
+            $this->assertSame(1, $applied, $path);
+            // No answer was stored: the repeat never hears that it was refused for the first one's work
+            IdempotencyKey::query()->where('key', $key)->update(['response_status' => null, 'response_body' => null, 'response_content_type' => null, 'locked_until' => null]);
+            config(['menu.idempotency.wait_seconds' => 0]);
+            $lines = $this->lines();
+            $this->assertNull($this->cash("{$this->courier->id}/{$path}", $body, null, $key)->assertStatus(409)->json('data.reason'), $path);
+            $this->assertSame($lines, $this->lines());
+        }
     }
 
     public function test_a_shortage_is_written_off_up_to_the_debt(): void

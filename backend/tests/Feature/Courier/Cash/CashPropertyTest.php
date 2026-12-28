@@ -4,19 +4,26 @@ namespace Tests\Feature\Courier\Cash;
 
 use App\Domain\Courier\Cash\CashOffice;
 use App\Domain\Courier\Cash\RetryCourierCashBookings;
+use App\Domain\Courier\Deliveries\DeliveryMoves;
+use App\Domain\Courier\Deliveries\DeliveryOp;
+use App\Domain\Courier\Deliveries\DeliveryWriter;
+use App\Domain\Courier\Enums\FailReason;
 use App\Domain\Courier\Http\CourierRefusal;
 use App\Domain\Courier\Models\Delivery;
 use App\Enums\OrderStatus;
 use App\Enums\UserRole;
 use App\Models\Order;
 use App\Models\User;
+use App\Services\Order\OrderStatusService;
 use App\Support\Money;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
- * Phase 7, K2-S3 (docs/PHASE7_K2_PLAN.md 3: I-1, I-2): 500 actions chosen at random by four processes at once, on the same three
+ * Phase 7, K2-S3 (docs/PHASE7_K2_PLAN.md 3: I-1, I-2): 600 actions chosen at random by four processes at once, on the same three
  * couriers; whatever each came to, the books add up. A failure names its seed: RIZQIM_CASH_SEED repeats the choices.
+ * Some orders go the long way: failed at the door, the food lost, cooked again, given to another courier (or the same one) and
+ * delivered. What was lost is owed by whoever had it, and the customer's cash by whoever delivered.
  */
 class CashPropertyTest extends TestCase
 {
@@ -24,20 +31,33 @@ class CashPropertyTest extends TestCase
 
     private const WORKERS = 4;
 
-    private const ACTIONS = 125;
+    private const ACTIONS = 150;
+
+    /** @var array<int, array{device: \App\Models\Device, token: string, user: User}> by courier id */
+    private array $phones = [];
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->setUpRaces('120000');
+        // As many orders at once as a store may allow
+        $this->settings(['max_active' => 10]);
     }
 
     public function test_the_books_add_up_whatever_happens(): void
     {
         $seed = (int) (getenv('RIZQIM_CASH_SEED') ?: random_int(1, 1_000_000));
         $third = $this->makeStaff(UserRole::COURIER, $this->branch);
-        $this->startShift($this->phone($third))->assertOk();
+        $this->phones = [$this->courier->id => $this->phone, $this->second->id => $this->theirs, $third->id => $this->phone($third)];
+        $this->startShift($this->phones[$third->id])->assertOk();
         $couriers = [$this->courier, $this->second, $third];
+        // Whatever the dice say, one order has gone the long way
+        $long = $this->away();
+        $this->assertSame('200', $this->failed($long));
+        $this->dispatch($this->manager, 'POST', "deliveries/{$long->uuid}/returned", ['result' => 'lost', 'note' => "Yo'lda tushib qolgan"])->assertOk();
+        $this->dispatch($this->manager, 'POST', "deliveries/{$long->uuid}/reassign", ['courier_id' => $this->second->id])->assertOk();
+        $this->assertSame('applied', $this->takeOver($long->refresh()));
+        $this->setStatus($long->order, $this->owner, 'delivered')->assertOk();
         $before = $this->deadlocks();
 
         $results = $this->race(self::WORKERS, function (int $i) use ($seed, $couriers) {
@@ -65,19 +85,75 @@ class CashPropertyTest extends TestCase
         ksort($total);
         $summary = "seed {$seed}: " . json_encode($total);
         $types = DB::table('courier_cash_entries')->where('store_id', $this->store->id)->distinct()->pluck('type')->sort()->values()->all();
-        foreach (['collected', 'handover', 'shortage'] as $type) {
+        foreach (['collected', 'goods_lost', 'handover', 'shortage'] as $type) {
             $this->assertContains($type, $types, $summary);
         }
 
         app(RetryCourierCashBookings::class)->run();
         $this->assertSame(0, Delivery::query()->where('store_id', $this->store->id)->where('cash_booking', 'due')->count(), $summary);
         $this->proven();
-        // Every cash order that was handed over is on somebody's account, and nobody holds the food of one
-        $this->assertSame(0, Delivery::query()->where('store_id', $this->store->id)->where('state', 'delivered')->where('cash_to_collect', '>', 0)
-            ->whereNotExists(fn ($query) => $query->from('courier_cash_entries as e')->whereColumn('e.delivery_id', 'deliveries.id')->whereIn('e.type', ['collected', 'goods_lost']))->count(), $summary);
+        $this->everyFoodIsAccountedForOnce($summary);
         $this->assertSame(0, Delivery::query()->where('store_id', $this->store->id)->where('state', 'delivered')->whereNotNull('cash_held_by')->count(), $summary);
         usleep(1_200_000);
         $this->assertSame($before, $this->deadlocks(), $summary);
+    }
+
+    /**
+     * Every loss is one line of whoever had that food. The customer's cash of a delivered order is a line of the courier who delivered it;
+     * only where that is the very food they were charged for (they picked nothing up after they lost it) there is an issue in place of a second line.
+     */
+    private function everyFoodIsAccountedForOnce(string $summary): void
+    {
+        $again = 0;
+        foreach (Delivery::query()->where('store_id', $this->store->id)->where('cash_to_collect', '>', 0)->orderBy('id')->get() as $delivery) {
+            $what = "delivery {$delivery->id}, {$summary}";
+            $lines = DB::table('courier_cash_entries')->where('delivery_id', $delivery->id)->orderBy('id')->get(['courier_id', 'type', 'amount']);
+            $journal = DB::table('delivery_events')->where('delivery_id', $delivery->id)->orderBy('id')->selectRaw("type, courier_id, payload->>'result' as result")->get();
+            $lost = $journal->where('type', 'return_confirmed')->where('result', 'lost');
+            $this->assertSame($lost->pluck('courier_id')->sort()->values()->all(), $lines->where('type', 'goods_lost')->pluck('courier_id')->sort()->values()->all(), "each loss once: {$what}");
+            foreach ($lines->whereIn('type', ['goods_lost', 'collected']) as $line) {
+                $this->assertSame((string) $delivery->cash_to_collect, (string) $line->amount, $what);
+            }
+            $collected = $lines->where('type', 'collected')->pluck('courier_id')->values()->all();
+            if ($delivery->state->value !== 'delivered') {
+                $this->assertSame([], $collected, $what);
+
+                continue;
+            }
+            $theirs = $lost->where('courier_id', $delivery->courier_id)->keys()->last();
+            $sameFood = $theirs !== null && !$journal->contains(fn (object $event, int $i) => $event->type === 'picked_up' && $event->courier_id === $delivery->courier_id && $i > $theirs);
+            $found = DB::table('courier_sync_issues')->where('delivery_id', $delivery->id)->where('reason', 'lost_then_delivered')->count();
+            $this->assertSame($sameFood ? [[], 1] : [[$delivery->courier_id], 0], [$collected, $found], $what);
+            $again += (int) ($lost->isNotEmpty() && !$sameFood);
+        }
+        $this->assertGreaterThan(0, $again, "no food was cooked again: {$summary}");
+    }
+
+    /** The courier could not hand it over (what the phone's `failed` does once its rules are met: a fork cannot wait ten minutes). */
+    private function failed(Delivery $one): string
+    {
+        try {
+            app(OrderStatusService::class)->locked($one->order, function (Order $order) use ($one) {
+                $delivery = app(DeliveryWriter::class)->of($order);
+                if ($delivery === null || $delivery->handover_pending || !in_array($delivery->state->value, ['picked_up', 'at_customer'], true)) {
+                    throw new CourierRefusal('', 409, 'invalid_state');
+                }
+                app(DeliveryMoves::class)->fail($order, $delivery, User::query()->findOrFail($delivery->courier_id), FailReason::ABSENT, DeliveryOp::unseen());
+            });
+
+            return '200';
+        } catch (CourierRefusal $e) {
+            return "{$e->status}:{$e->reason}";
+        }
+    }
+
+    /** Given on while on the way: the new courier says that they have the food. */
+    private function takeOver(Delivery $one): string
+    {
+        $this->app['auth']->forgetGuards();
+        $result = $this->act($this->phones[$one->courier_id], 'picked_up', $one);
+
+        return $result['status'] . (isset($result['reason']) ? ":{$result['reason']}" : '');
     }
 
     /**
@@ -89,9 +165,10 @@ class CashPropertyTest extends TestCase
     private function something(array $couriers): array
     {
         $courier = $couriers[mt_rand(0, 2)];
-        $pick = function (array $states, bool $holding = false): ?Delivery {
+        $pick = function (array $states, bool $holding = false, bool $pending = false): ?Delivery {
             $rows = Delivery::query()->where('store_id', $this->store->id)->whereIn('state', $states)
-                ->when($holding, fn ($query) => $query->whereNotNull('cash_held_by'))->with('order')->orderBy('id')->get();
+                ->when($holding, fn ($query) => $query->whereNotNull('cash_held_by'))
+                ->when($pending, fn ($query) => $query->where('handover_pending', true))->with('order')->orderBy('id')->get();
 
             return $rows->isEmpty() ? null : $rows[mt_rand(0, $rows->count() - 1)];
         };
@@ -99,7 +176,7 @@ class CashPropertyTest extends TestCase
         $say = fn (string $action, $answer) => [$action, $answer->getStatusCode() . ($answer->json('data.reason') !== null ? ":{$answer->json('data.reason')}" : '')];
 
         switch (true) {
-            case ($dice = mt_rand(1, 104)) <= 22:
+            case ($dice = mt_rand(1, 134)) <= 22:
                 $order = Order::create(['store_id' => $this->store->id, 'branch_id' => $this->branch->id, 'user_id' => $this->customer->id, 'status' => OrderStatus::READY, 'order_type' => 'delivery',
                     'payment_method' => 'cash', 'total_price' => $sum(), 'commission_amount' => 0, 'shipping_address' => ['address' => 'Amir Temur 1', 'latitude' => 41.311081, 'longitude' => 69.240562]]);
                 $answer = $this->actingAs($this->manager, 'sanctum')->postJson("/api/v1/orders/{$order->uuid}/assign-courier", ['courier_id' => $courier->id]);
@@ -136,6 +213,20 @@ class CashPropertyTest extends TestCase
                 } catch (CourierRefusal $e) {
                     return ['charge', "{$e->status}:{$e->reason}"];
                 }
+            case $dice <= 111:
+                return ($one = $pick(['picked_up', 'at_customer'], true)) === null ? ['fail', 'none'] : ['fail', $this->failed($one)];
+            case $dice <= 118:
+                return ($one = $pick(['failed'], true)) === null ? ['lost', 'none']
+                    : $say('lost', $this->dispatch($this->manager, 'POST', "deliveries/{$one->uuid}/returned", ['result' => 'lost', 'note' => "Yo'lda tushib qolgan"]));
+            case $dice <= 124:
+                if (($one = $pick(['failed'])) === null) {
+                    return ['again', 'none'];
+                }
+                $others = array_values(array_filter($couriers, fn (User $other) => $other->id !== $one->courier_id));
+
+                return $say('again', $this->dispatch($this->manager, 'POST', "deliveries/{$one->uuid}/reassign", ['courier_id' => $others[mt_rand(0, 1)]->id]));
+            case $dice <= 131:
+                return ($one = $pick(['picked_up'], false, true)) === null ? ['take', 'none'] : ['take', $this->takeOver($one)];
             default:
                 // What a move could not book in half a second
                 return ['retry', app(RetryCourierCashBookings::class)->run() > 0 ? 'booked' : 'nothing'];

@@ -110,18 +110,22 @@ class CashSchemaTest extends TestCase
         $of = fn (CashEntryType $type, int $amount) => $this->entry(['type' => $type, 'amount' => $amount, 'delivery_id' => $delivery->id, 'order_id' => $delivery->order_id]);
         $of(CashEntryType::COLLECTED, 50000);
         $this->assertRefused('23505', fn () => $of(CashEntryType::COLLECTED, 50000));
-        $this->assertRefused('23505', fn () => $of(CashEntryType::GOODS_LOST, 50000), 'lost and then delivered is one debt');
+        // Food that was lost, cooked again and lost again: a line for each, beside the customer's cash for the last one
+        $of(CashEntryType::GOODS_LOST, 50000);
+        $of(CashEntryType::GOODS_LOST, 50000);
         $of(CashEntryType::FEE_KEPT, -7000);
         $this->assertRefused('23505', fn () => $of(CashEntryType::FEE_KEPT, -7000));
         $of(CashEntryType::NON_CASH, -50000);
         $this->assertRefused('23505', fn () => $of(CashEntryType::NON_CASH, -50000));
         $this->assertRefused('23505', fn () => $of(CashEntryType::ADJUSTMENT, -50000));
-        // The other order of the two: charged by hand (or lost a second time), and then taken off
+        // The other order of the two: charged by hand, and then taken off
         $charged = $this->delivery();
         $about = fn (array $over) => $this->entry($over + ['type' => CashEntryType::ADJUSTMENT, 'amount' => 40000, 'delivery_id' => $charged->id, 'order_id' => $charged->order_id]);
         $about([]);
         $this->assertRefused('23505', fn () => $about([]), 'already_charged');
         $this->assertRefused('23505', fn () => $about(['type' => CashEntryType::NON_CASH, 'amount' => -40000]));
+        // Of one courier: another one's collected cash is given back whatever was charged here
+        $about(['type' => CashEntryType::NON_CASH, 'amount' => -40000, 'courier_id' => $this->manager->id]);
         // The index counts deliveries: a line about an order cannot hide from it by leaving its delivery out
         $this->assertRefused('23514', fn () => $about(['delivery_id' => null]), 'an order without its delivery');
         // Without an order at all there may be many
@@ -181,6 +185,35 @@ class CashSchemaTest extends TestCase
         $this->assertTrue(Schema::hasColumn('deliveries', 'cash_booking'));
         $this->assertSame(['courier_sync_issues_decisions_check'], DB::table('pg_constraint')->whereRaw("conrelid = 'courier_sync_issues'::regclass")->where('conname', 'like', '%decision%')->pluck('conname')->all());
         $this->assertTrue((bool) DB::scalar("SELECT to_regclass('deliveries_cash_due_index') IS NOT NULL AND to_regclass('deliveries_cash_unbooked_index') IS NULL"));
+    }
+
+    /** What a courier earned, an order whose cash is still to be booked or decided about, and a limit somebody set are money too. */
+    #[AsSchemaOwner]
+    public function test_the_wave_is_not_rolled_back_over_earnings_bookings_and_limits(): void
+    {
+        $refused = function (string $what): void {
+            try {
+                (require database_path('migrations/2027_01_12_100100_create_courier_wave_k2_tables.php'))->down();
+            } catch (\RuntimeException $e) {
+                $this->assertStringContainsString($what, $e->getMessage());
+                $this->assertTrue(Schema::hasTable('courier_earnings') && Schema::hasColumn('deliveries', 'cash_booking'), 'nothing was changed');
+
+                return;
+            }
+            $this->fail("down() went on over {$what}");
+        };
+        $delivery = $this->delivery();
+        foreach (['due', 'review'] as $booking) {
+            $delivery->update(['cash_booking' => $booking]);
+            $refused('1 delivery(s) whose cash is to be booked or decided about');
+        }
+        $delivery->update(['cash_booking' => null]);
+        $account = CourierCashAccount::create(['store_id' => $this->store->id, 'courier_id' => $this->courier->id, 'balance' => 0, 'cash_limit' => 0]);
+        $refused('1 courier(s) with a limit of their own');
+        $account->update(['cash_limit' => null]);
+        CourierEarning::create(['store_id' => $this->store->id, 'branch_id' => $this->branch->id, 'courier_id' => $this->courier->id, 'kind' => CourierEarningKind::DELIVERY,
+            'amount' => 7000, 'delivery_id' => $delivery->id, 'rule' => [], 'business_date' => '2027-01-15']);
+        $refused('courier_earnings has 1 row(s)');
     }
 
     public function test_an_earning_is_one_per_delivery(): void

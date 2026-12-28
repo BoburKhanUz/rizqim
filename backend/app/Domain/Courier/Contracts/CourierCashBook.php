@@ -58,8 +58,10 @@ interface CourierCashBook
      *  - $override (a person with courier_cash.manage, checked by the caller): it passes, one `courier_cash.limit_overridden` audit;
      *  - `offline` or `filled`: the food left already. NEVER refused: one `over_limit` issue.
      *
-     * Food that was written off as lost (`goods_lost` of this delivery) and is with the same courier after all is in B already:
-     * its goods are not added to what is compared with L, so that nobody is said to be above the limit by the same food twice.
+     * Food that was written off as lost and is handed over by the same courier after all (a `filled` step of a row that is out, no
+     * pickup of theirs since the `goods_lost`) is in B already: its goods are not added to what is compared with L, so that nobody is
+     * said to be above the limit by the same food twice. What leaves the store after a loss, or is taken over on the way, was cooked
+     * again: it is asked about as any other food, also of the courier who lost the first one, and dueAtPickup() says the same.
      *
      * An account that stays locked: OrderTransitionException(409, BUSY), but not for a `filled` step: that one goes on without
      * the check, because its move may be the end of the order (a `delivered` never fails for a courier's money).
@@ -96,7 +98,11 @@ interface CourierCashBook
      * `cash_held_*` empty. Books `collected` (and `fee_kept`; `handover` with source `self` for a holder of courier_cash.manage)
      * in a savepoint and marks the row (`cash_booking`, `cash_booked_at`). NEVER throws: what fails leaves
      * `cash_booking = due`, written before the savepoint, and RetryCourierCashBookings books it. Nothing to book (no cash,
-     * another courier_kind): `cash_booking` stays null. After `goods_lost`: a `lost_then_delivered` issue in place of an entry.
+     * another courier_kind): `cash_booking` stays null.
+     *
+     * After a loss it depends on whose food it was. The courier's own, found and handed over (their `goods_lost`, no pickup of theirs
+     * after it): its worth is on their account, a `lost_then_delivered` issue in place of an entry. Any other: it was cooked again, and
+     * `collected` is written as ever, to the courier who delivered, whoever lost the first one.
      *
      * No cash is not nothing to book: in the mode `delivery_fee` an order paid online books `fee_kept` alone, with no `collected`
      * before it (the store owes the courier their fee), and its row is `due` and `booked` as any other.
@@ -130,7 +136,10 @@ interface CourierCashBook
 
     /**
      * The staff say the food did not come back: `goods_lost` for whoever holds it ($delivery->cash_held_by, not courier_id), with an
-     * audit. The row is not touched yet: it still says who and how much; the caller empties it next (DeliveryMoves::confirmReturn).
+     * audit; one for every food of the order that was lost. The row is not touched yet: it still says who and how much; the caller
+     * empties it next (DeliveryMoves::confirmReturn), in the same transaction, and writes `return_confirmed` with `result: lost` in the
+     * journal: by it the next food is told from this one.
+     *
      * May refuse with BUSY. An amount of 0 (an order paid online): no entry, the audit alone; what the store wants for that
      * food is a charge by hand.
      *
@@ -148,8 +157,13 @@ interface CourierCashBook
      * One case lets go of nothing: `cash_settled` of a `cash_unsettled` whose row is not in `review` (closedUnseen()). The goods
      * $issue->courier_id had are off the paper already, and whoever `cash_held_by` names now is another courier with the food in hand.
      *
-     * After `goods_lost` of the same delivery `cash_kept` books nothing: the unique index holds one `collected` or
-     * `goods_lost` per delivery, and the debt is in the account already. The issue is closed all the same.
+     * `cash_kept` writes a line or is refused, it never closes an issue over nothing:
+     *  - 409 `already_charged`: the customer's cash is on an account already, or this courier was charged for this very food (their
+     *    `goods_lost` with no pickup of theirs after it, or a charge by hand). Another courier's loss is no reason: that was another food;
+     *  - 422 `decision_not_allowed`: the order has no cash and no fee the courier keeps.
+     * The issue stays open and is closed with another decision (`dismiss`, `cash_settled`, `cash_returned`).
+     *
+     * Food that was cooked again and is with another courier on paper stays there when the word is about the food $issue->courier_id lost.
      *
      * Called from StaffIssues::resolve(), the permission courier_cash.manage checked, only while active() and for an issue with an order.
      *

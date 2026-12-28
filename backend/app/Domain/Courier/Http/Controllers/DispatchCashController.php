@@ -149,7 +149,8 @@ class DispatchCashController extends Controller
     {
         /** @var User $user */
         $user = $request->user();
-        $balance = app(CashOffice::class)->nonCash((int) $user->store_id, (int) $courier_id, $request->validated('order_uuid'), $request->validated('note'), $user);
+        $balance = app(CashOffice::class)->nonCash((int) $user->store_id, (int) $courier_id, $request->validated('order_uuid'), $request->validated('note'), $user,
+            fn () => app(IdempotencyService::class)->markApplied(request()));
 
         return $this->success(['balance' => $balance->toString()], 'OK');
     }

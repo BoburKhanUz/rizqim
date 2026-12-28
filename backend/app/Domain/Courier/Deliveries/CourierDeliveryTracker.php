@@ -52,7 +52,9 @@ use Illuminate\Support\Facades\DB;
  *  - DeliveryOp::OPTION: the action of the courier app behind the move (K1-S1's sync);
  *  - CODE_OK (`delivery_code_ok`, true): the courier's code was checked under this order's lock (HandoverCode);
  *  - OVERRIDE_LIMIT (`delivery_override_limit`, true): the staff hand the food over above the courier's cash limit
- *    (StaffDeliveries::pickup, which checked their permission; K2).
+ *    (StaffDeliveries::pickup, which checked their permission; K2);
+ *  - SAME_FOOD (`delivery_same_food`, true): with `reassign_on_the_way`: back to the courier who has had the food all along, also when
+ *    it was written off meanwhile (StaffIssues, "mark delivered"): there is no hand-over to confirm (K2).
  */
 class CourierDeliveryTracker implements DeliveryTracker
 {
@@ -65,6 +67,8 @@ class CourierDeliveryTracker implements DeliveryTracker
     public const BY = 'delivery_by';
 
     public const OVERRIDE_LIMIT = 'delivery_override_limit';
+
+    public const SAME_FOOD = 'delivery_same_food';
 
     public function __construct(
         private readonly DeliveryWriter $writer,
@@ -434,12 +438,12 @@ class CourierDeliveryTracker implements DeliveryTracker
         if ($delivery === null || $delivery->state->isFinal()) {
             return;
         }
-        $back = $delivery->handover_pending && $delivery->cash_held_by === (int) $courier->id;
+        $back = $delivery->handover_pending && ($delivery->cash_held_by === (int) $courier->id || ($delivery->cash_held_by === null && !empty($move->options[self::SAME_FOOD])));
 
         $this->writer->save($delivery, [
             'courier_id' => $courier->id,
             'state' => DeliveryState::PICKED_UP,
-            // Given back to the one who still holds the food: nothing is left to hand over
+            // Given back to the one who still holds the food, or had it all along (SAME_FOOD): nothing is left to hand over
             'handover_pending' => !$back,
             'offers_count' => 0,
             'code_attempts' => 0,

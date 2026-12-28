@@ -110,6 +110,8 @@ return new class extends Migration
                 });
                 if (DB::getDriverName() === 'pgsql') {
                     DB::statement('CREATE UNIQUE INDEX courier_cash_handovers_cash_movement_id_unique ON courier_cash_handovers (cash_movement_id) WHERE cash_movement_id IS NOT NULL');
+                    // When somebody last took money from a courier (CashPages::lastReceived, on every opening of the list)
+                    DB::statement("CREATE INDEX courier_cash_handovers_received_index ON courier_cash_handovers (store_id, courier_id, created_at) WHERE direction = 'in' AND source <> 'self'");
                     DB::statement("ALTER TABLE courier_cash_handovers ADD CONSTRAINT courier_cash_handovers_direction_check CHECK (direction IN ('in', 'out'))");
                     DB::statement("ALTER TABLE courier_cash_handovers ADD CONSTRAINT courier_cash_handovers_source_check CHECK (source IN ('till', 'staff', 'self'))");
                     DB::statement('ALTER TABLE courier_cash_handovers ADD CONSTRAINT courier_cash_handovers_amount_check CHECK (counted_amount > 0)');
@@ -161,9 +163,11 @@ return new class extends Migration
                     DB::statement('ALTER TABLE courier_cash_entries ADD CONSTRAINT courier_cash_entries_seq_check CHECK (seq >= 1)');
                     // What goes back to an order, or is charged for one, names its delivery: the unique index below counts by it
                     DB::statement("ALTER TABLE courier_cash_entries ADD CONSTRAINT courier_cash_entries_reversed_check CHECK (type NOT IN ('non_cash', 'adjustment') OR order_id IS NULL OR delivery_id IS NOT NULL)");
-                    // A delivery's cash is booked once, given back once, its fee kept once; a hand-over is one entry
-                    DB::statement("CREATE UNIQUE INDEX courier_cash_entries_collected_unique ON courier_cash_entries (delivery_id) WHERE type IN ('collected', 'goods_lost')");
-                    DB::statement("CREATE UNIQUE INDEX courier_cash_entries_reversed_unique ON courier_cash_entries (delivery_id) WHERE type IN ('non_cash', 'adjustment') AND delivery_id IS NOT NULL");
+                    // A delivery's cash is booked once, its fee kept once, a courier corrected for it once; a hand-over is one entry. Not
+                    // `goods_lost`: food that was lost is cooked again, may be lost again, and the customer pays for the last one
+                    // (App\Domain\Courier\Cash\CashOfDelivery; one line per loss: the lock of the delivery and its `cash_held_by`)
+                    DB::statement("CREATE UNIQUE INDEX courier_cash_entries_collected_unique ON courier_cash_entries (delivery_id) WHERE type = 'collected'");
+                    DB::statement("CREATE UNIQUE INDEX courier_cash_entries_reversed_unique ON courier_cash_entries (delivery_id, courier_id) WHERE type IN ('non_cash', 'adjustment') AND delivery_id IS NOT NULL");
                     DB::statement("CREATE UNIQUE INDEX courier_cash_entries_fee_kept_unique ON courier_cash_entries (delivery_id) WHERE type = 'fee_kept'");
                     DB::statement('CREATE UNIQUE INDEX courier_cash_entries_handover_id_unique ON courier_cash_entries (handover_id) WHERE handover_id IS NOT NULL');
                 } else {
@@ -256,8 +260,9 @@ return new class extends Migration
     }
 
     /**
-     * Refused, before anything is changed, once the wave holds money: an entry of an account, or an issue decided with
-     * `cash_settled` (which the CHECK of K1 does not know). Neither is thrown away or rewritten here.
+     * Refused, before anything is changed, once the wave holds money: an entry of an account, an issue decided with `cash_settled`
+     * (which the CHECK of K1 does not know), what a courier earned, a delivery whose cash is still to be booked or decided about, a
+     * courier's own limit. None of it is thrown away or rewritten here.
      */
     public function down(): void
     {
@@ -289,8 +294,12 @@ return new class extends Migration
     {
         $settled = DB::table('courier_sync_issues')->where('decision', 'cash_settled')->count();
         $entries = Schema::hasTable('courier_cash_entries') ? DB::table('courier_cash_entries')->count() : 0;
-        if ($settled > 0 || $entries > 0) {
-            throw new RuntimeException("Wave K2 is not rolled back: courier_cash_entries has {$entries} row(s) and {$settled} issue(s) were decided with cash_settled. "
+        $earnings = Schema::hasTable('courier_earnings') ? DB::table('courier_earnings')->count() : 0;
+        $limits = Schema::hasTable('courier_cash_accounts') ? DB::table('courier_cash_accounts')->whereNotNull('cash_limit')->count() : 0;
+        $open = Schema::hasColumn('deliveries', 'cash_booking') ? DB::table('deliveries')->whereIn('cash_booking', ['due', 'review'])->count() : 0;
+        if ($settled + $entries + $earnings + $limits + $open > 0) {
+            throw new RuntimeException("Wave K2 is not rolled back: courier_cash_entries has {$entries} row(s) and {$settled} issue(s) were decided with cash_settled; "
+                . "courier_earnings has {$earnings} row(s); there are {$open} delivery(s) whose cash is to be booked or decided about and {$limits} courier(s) with a limit of their own. "
                 . 'That is money between couriers and stores. Nothing was changed; go forward with a new migration (docs/OPERATIONS.md).');
         }
     }

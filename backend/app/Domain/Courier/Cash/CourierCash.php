@@ -33,6 +33,8 @@ class CourierCash implements CourierCashBook
 {
     public const LIMIT_TEXT = "Kuryer avval kassaga pul to'lashi kerak.";
 
+    public const NO_CASH_TEXT = "Bu buyurtmada kuryer olgan naqd pul yo'q.";
+
     public function __construct(
         private readonly CashAccounts $accounts,
         private readonly CashPositions $positions,
@@ -88,8 +90,9 @@ class CourierCash implements CourierCashBook
         }
         $position = $this->positions->of($storeId, $courierId, $account, $settings);
         $due = $position->missingFor($goods);
-        // Written off as lost, and the same courier has it after all: its worth is in the balance already, not in hand again
-        if (!$due->isPositive() || $this->cash->charge($delivery)?->courier_id === $courierId) {
+        // Written off as lost, and the same courier hands it over after all: its worth is in the balance already, not in hand again. Only
+        // of a row that is out: what is picked up at the store, or taken over on the way, was cooked again (dueAtPickup() says the same)
+        if (!$due->isPositive() || ($delivery->state->hasLeftStore() && !$delivery->handover_pending && $this->cash->isTheLostFood($delivery, $courierId))) {
             return;
         }
         if ($op !== null && ($op->offline || $op->filled)) {
@@ -196,13 +199,9 @@ class CourierCash implements CourierCashBook
         $this->accounts->quicklyOrBusy(function () use ($delivery, $staff, $note, $goods) {
             // Paid online: nothing to charge, but who lost it is written down all the same (below)
             $account = $goods->isPositive() ? $this->accounts->lock((int) $delivery->store_id, [$delivery->cash_held_by])[$delivery->cash_held_by] : null;
-            // One `collected` or `goods_lost` per delivery: the food of an order cooked again and lost again is a correction, once
-            if ($account !== null && $this->cash->charge($delivery) === null) {
+            // Every food that was lost, also the second one of an order: once, for the caller takes it out of their hands in this transaction
+            if ($account !== null) {
                 $this->accounts->write($account, CashEntryType::GOODS_LOST, $goods, (int) $staff->id, ['note' => $note] + $this->cash->about($delivery));
-            } elseif ($account !== null && $this->cash->reversal($delivery) === null) {
-                $this->accounts->write($account, CashEntryType::ADJUSTMENT, $goods, (int) $staff->id, ['note' => $note] + $this->cash->about($delivery));
-            } elseif ($account !== null) {
-                throw new OrderTransitionException(CashOffice::REVERSED_TEXT, 409, 'already_reversed');
             }
             // Not the note: it may name the customer
             $this->audit->record('courier_cash.goods_lost', $delivery->order, [], [], [
@@ -233,14 +232,19 @@ class CourierCash implements CourierCashBook
             $kept = $decision === CourierIssueDecision::CASH_KEPT;
             // Goods that vanished from a row that went on: off the paper already, and what is on it now is the next courier's
             $elsewhere = $decision === CourierIssueDecision::CASH_SETTLED && $issue->reason === CourierIssueReason::CASH_UNSETTLED && $delivery->cash_booking !== CashBooking::REVIEW;
-            // On an account once: lost by the same courier or another (`goods_lost`), or booked since, nothing is added (a
-            // correction of who owes it is CashOffice::charge and ::shortage)
-            if ($kept && $delivery->cash_booking !== CashBooking::BOOKED && $this->cash->charge($delivery) === null) {
-                if ($this->cash->reversal($delivery) !== null) {
-                    // Charged by hand meanwhile: the same food is not asked for twice. The issue is settled instead
+            $lost = $this->cash->isTheLostFood($delivery, $courierId);
+            // Nor is it theirs when they lost their own: the food on paper was cooked again
+            $elsewhere = $elsewhere || ($lost && $delivery->cash_held_by !== null && $delivery->cash_held_by !== $courierId);
+            if ($kept) {
+                if ($lost || $this->cash->collected($delivery) !== null || $this->cash->reversal($delivery, $courierId) !== null) {
+                    // The customer's cash is on an account, or this courier was charged for this very food: not asked for twice, and not
+                    // passed over in silence. The issue is closed with another decision; who owes it is put right by CashOffice
                     throw new OrderTransitionException(CashOffice::CHARGED_TEXT, 409, 'already_charged');
                 }
-                $this->cash->collect($account, $order, $delivery, (int) $staff->id, (int) $issue->id);
+                if (!$this->cash->collect($account, $order, $delivery, (int) $staff->id, (int) $issue->id)) {
+                    throw new OrderTransitionException(self::NO_CASH_TEXT, 422, 'decision_not_allowed', ['decisions' => array_values(array_map(fn (CourierIssueDecision $one) => $one->value,
+                        array_filter($issue->reason->decisions(), fn (CourierIssueDecision $one) => $one !== CourierIssueDecision::CASH_KEPT)))]);
+                }
             }
             if ($delivery->cash_booking === CashBooking::REVIEW) {
                 $delivery->update($kept ? ['cash_booking' => CashBooking::BOOKED, 'cash_booked_at' => now()] : ['cash_booking' => null]);

@@ -270,9 +270,9 @@ final class CookedVoids
             ->where(fn (Builder $after) => $after->where('oi.voided_at', '>', $at)
                 ->orWhere(fn (Builder $same) => $same->where('oi.voided_at', '=', $at)->where('oi.id', '>', $afterId)))
             ->where('oi.voided_at', '<=', $until->format('Y-m-d H:i:s'))
-            // Sold and deducted (it keeps its sale row), or posted as waste already
+            // Sold and deducted (it keeps its sale row), or posted as waste already (seq 0: not food lost before it, WastedDeliveries)
             ->whereNotExists(fn (Builder $rows) => $rows->selectRaw('1')->from('stock_movements as m')
-                ->where('m.source_type', StockMovement::SOURCE_ORDER_ITEM)->whereColumn('m.source_id', 'oi.id')
+                ->where('m.source_type', StockMovement::SOURCE_ORDER_ITEM)->whereColumn('m.source_id', 'oi.id')->where('m.seq', 0)
                 ->whereIn('m.kind', [StockMovementKind::SALE->value, StockMovementKind::WASTE->value]))
             ->orderBy('oi.voided_at')->orderBy('oi.id')
             ->limit(self::BATCH)
@@ -323,12 +323,13 @@ final class CookedVoids
 
     /**
      * The `waste` postings of one line of cooked food nobody paid for, by the book it was cooked with. $lines: the line
-     * itself, or the kitchen lines of a combo's parts. K2-S6: the lines of a delivery that failed too (WastedDeliveries).
+     * itself, or the kitchen lines of a combo's parts. K2-S6: the lines of a delivery that failed too (WastedDeliveries, which alone
+     * gives a $seq: StockPosting::cookedVoid).
      *
      * @param  array<int, object>  $lines  order_items columns: product_variant_id, quantity, unit, modifiers, set_parts, batch_id
      * @return list<StockPosting>
      */
-    public static function postings(int $storeId, CostBook $book, int $branchId, int $orderItemId, array $lines, CarbonImmutable $at): array
+    public static function postings(int $storeId, CostBook $book, int $branchId, int $orderItemId, array $lines, CarbonImmutable $at, int $seq = 0): array
     {
         $calculator = new CostCalculator($book);
         $consumption = new Consumption($book);
@@ -342,7 +343,7 @@ final class CookedVoids
 
                 continue;
             }
-            $postings[] = StockPosting::cookedVoid($branchId, (int) $ingredientId, $quantity, $orderItemId, $at, LineStock::unitCost($book, (int) $ingredientId));
+            $postings[] = StockPosting::cookedVoid($branchId, (int) $ingredientId, $quantity, $orderItemId, $at, LineStock::unitCost($book, (int) $ingredientId), $seq);
         }
 
         return $postings;
@@ -416,6 +417,7 @@ final class CookedVoids
             ->where('store_id', $storeId)
             ->where('source_type', StockMovement::SOURCE_ORDER_ITEM)
             ->whereIn('source_id', array_keys($plan))
+            ->where('seq', 0)
             ->whereIn('kind', [StockMovementKind::SALE->value, StockMovementKind::WASTE->value])
             ->distinct()->pluck('source_id')->map(fn ($id) => (int) $id)->all());
         $postings = [];

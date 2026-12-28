@@ -43,31 +43,33 @@ class CashOffice
     ) {}
 
     /**
-     * "Mijoz o'tkazma bilan to'lagan": the whole cash of a delivered order off the account, once.
+     * "Mijoz o'tkazma bilan to'lagan": the whole cash of a delivered order off the account it is on, once. $commit as in shortage().
      *
+     * @param  (\Closure(): void)|null  $commit
      * @return Money the balance
      *
      * @throws CourierRefusal 404 not_found; 422 not_collected; 409 already_reversed, busy
      */
-    public function nonCash(int $storeId, int $courierId, string $orderUuid, string $note, User $staff): Money
+    public function nonCash(int $storeId, int $courierId, string $orderUuid, string $note, User $staff, ?\Closure $commit = null): Money
     {
         $this->refuseStranger($storeId, $courierId);
         $order = $this->order($storeId, $orderUuid);
         $this->bookings->ofCourier($storeId, $courierId);
 
         // The order first, as in every move of a delivery
-        return $this->answer($storeId, $courierId, fn () => $this->orders->locked($order, function (Order $order) use ($storeId, $courierId, $note, $staff) {
+        return $this->answer($storeId, $courierId, fn () => $this->orders->locked($order, function (Order $order) use ($storeId, $courierId, $note, $staff, $commit) {
             $delivery = $this->writer->of($order);
 
-            return $this->accounts->quicklyOrBusy(function () use ($storeId, $courierId, $order, $delivery, $note, $staff) {
+            return $this->accounts->quicklyOrBusy(function () use ($storeId, $courierId, $order, $delivery, $note, $staff, $commit) {
                 $account = $this->accounts->lock($storeId, [$courierId])[$courierId];
-                $collected = $delivery !== null ? $this->cash->charge($delivery) : null;
+                $collected = $delivery !== null ? $this->cash->collected($delivery) : null;
                 // Delivered by a manager: the hand-over of it is on the books already, nothing of it is owed
-                if ($delivery === null || $collected === null || $collected->type !== CashEntryType::COLLECTED || $collected->courier_id !== $courierId
+                if ($delivery === null || $collected === null || $collected->courier_id !== $courierId
                     || CourierCashHandover::query()->where('store_id', $storeId)->where('source', HandoverSource::SELF->value)->where('request_key', "self:{$delivery->uuid}")->exists()) {
                     throw new CourierRefusal('Bu buyurtma puli kuryer hisobiga yozilmagan.', 422, 'not_collected');
                 }
-                if ($this->cash->reversal($delivery) !== null) {
+                // Their own: what another courier was charged with by hand is not this cash
+                if ($this->cash->reversal($delivery, $courierId) !== null) {
                     throw new CourierRefusal(self::REVERSED_TEXT, 409, 'already_reversed');
                 }
                 $amount = Money::of($collected->amount);
@@ -75,6 +77,9 @@ class CashOffice
                 // Not the note: it may name the customer, and nothing can be taken out of this journal
                 $this->audit->record('courier_cash.non_cash', $order, ['balance' => $entry->balance_before], ['balance' => $entry->balance_after],
                     ['short_code' => $order->short_code, 'courier_id' => $courierId, 'amount' => $amount->toString()], ['actor' => $staff]);
+                if ($commit !== null) {
+                    $commit();
+                }
 
                 return Money::of($entry->balance_after);
             });
@@ -114,7 +119,7 @@ class CashOffice
 
     /**
      * "Qarz yozish": a sum the courier owes that no line of theirs says: food that another account was charged with, a mistake. With
-     * an order it is that order's one correction (the partial unique index of the entries). $commit as in shortage().
+     * an order it is that order's one correction, whoever's. $commit as in shortage().
      *
      * @param  (\Closure(): void)|null  $commit
      * @return Money the balance
@@ -132,8 +137,8 @@ class CashOffice
 
         $write = fn (?Delivery $delivery) => $this->accounts->quicklyOrBusy(function () use ($storeId, $courierId, $amount, $reason, $staff, $commit, $order, $delivery) {
             $account = $this->accounts->lock($storeId, [$courierId])[$courierId];
-            // Their own `collected` or `goods_lost` already asks this courier for the order
-            if ($delivery !== null && ($this->cash->reversal($delivery) !== null || $this->cash->charge($delivery)?->courier_id === $courierId)) {
+            // Their own `collected`, or `goods_lost` of the food they had last, already asks this courier for it
+            if ($delivery !== null && ($this->cash->reversal($delivery) !== null || $this->cash->collected($delivery)?->courier_id === $courierId || $this->cash->isTheLostFood($delivery, $courierId))) {
                 throw new CourierRefusal(self::CHARGED_TEXT, 409, 'already_charged');
             }
             $entry = $this->accounts->write($account, CashEntryType::ADJUSTMENT, $amount, (int) $staff->id, ['note' => $reason]

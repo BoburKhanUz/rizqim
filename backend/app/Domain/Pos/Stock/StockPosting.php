@@ -175,11 +175,12 @@ final class StockPosting
     /**
      * A3: what a line that reached the kitchen and was voided before payment took of one ingredient ($quantity > 0):
      * kind `waste`, source the order item. `$voidedAt`: when the line was voided. `$unitCost`: the price in force
-     * when it was cooked (null: none).
+     * when it was cooked (null: none). `$seq` (K2): 0 is the line's last food; 1, 2, ... one that was lost before it and cooked again
+     * (WastedDeliveries).
      */
-    public static function cookedVoid(int $branchId, int $ingredientId, string $quantity, int $orderItemId, CarbonInterface $voidedAt, ?string $unitCost = null): self
+    public static function cookedVoid(int $branchId, int $ingredientId, string $quantity, int $orderItemId, CarbonInterface $voidedAt, ?string $unitCost = null, int $seq = 0): self
     {
-        return new self($branchId, $ingredientId, StockMovementKind::WASTE, '-' . self::positive($quantity), StockMovement::SOURCE_ORDER_ITEM, $orderItemId, $voidedAt, $unitCost);
+        return new self($branchId, $ingredientId, StockMovementKind::WASTE, '-' . self::positive($quantity), StockMovement::SOURCE_ORDER_ITEM, $orderItemId, $voidedAt, $unitCost, null, $seq);
     }
 
     private static function positive(string $quantity): string

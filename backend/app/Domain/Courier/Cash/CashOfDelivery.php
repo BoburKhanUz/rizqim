@@ -11,12 +11,15 @@ use App\Domain\Courier\Enums\CourierIssueReason;
 use App\Domain\Courier\Enums\CourierKind;
 use App\Domain\Courier\Enums\CourierOpType;
 use App\Domain\Courier\Enums\CourierPayMode;
+use App\Domain\Courier\Enums\DeliveryEventType;
 use App\Domain\Courier\Enums\HandoverDirection;
 use App\Domain\Courier\Enums\HandoverSource;
+use App\Domain\Courier\Enums\ReturnResult;
 use App\Domain\Courier\Models\CourierCashAccount;
 use App\Domain\Courier\Models\CourierCashEntry;
 use App\Domain\Courier\Models\CourierCashHandover;
 use App\Domain\Courier\Models\Delivery;
+use App\Domain\Courier\Models\DeliveryEvent;
 use App\Enums\Permission;
 use App\Models\Order;
 use App\Models\User;
@@ -26,12 +29,14 @@ use App\Support\Money;
 /**
  * Phase 7, K2-S3 (docs/PHASE7_PLAN.md 5.3, 5.4): the cash of one delivery: what its food is worth to the courier's account, and
  * the lines a delivered one makes. Used inside the move (CourierCash) and by the retry (RetryCourierCashBookings).
+ *
+ * One delivery may see more than one food: what was lost is cooked again and leaves once more. Each is accounted for once. A lost
+ * one is a `goods_lost` of the courier who had it, as many as were lost; the customer pays once, and that is the one `collected`, of
+ * the courier who took the cash, whoever lost what before. The two are the same money only where they are the same food: the
+ * courier's own, written off and not picked up anew since (isTheLostFood()).
  */
 class CashOfDelivery
 {
-    /** What an entry of a delivery's cash may be: one of them per delivery (the partial unique index of the table) */
-    private const CHARGES = [CashEntryType::COLLECTED, CashEntryType::GOODS_LOST];
-
     public function __construct(
         private readonly CashAccounts $accounts,
         private readonly PermissionService $permissions,
@@ -84,17 +89,17 @@ class CashOfDelivery
     {
         $courierId = (int) $delivery->courier_id;
         $account = $this->accounts->lock((int) $delivery->store_id, [$courierId])[$courierId];
-        $charged = $this->charge($delivery)?->type;
-        if ($charged === CashEntryType::GOODS_LOST) {
-            // What it was worth is on an account already: a second line would ask for the same money twice
+        // On the account already: a person said so meanwhile (`cash_kept`)
+        $collected = $this->collected($delivery) !== null;
+        if (!$collected && $this->isTheLostFood($delivery, $courierId)) {
+            // Lost, found and handed over by the same courier: what it was worth is on their account, a second line would ask for it twice
             $this->issues->open($delivery, $courierId, CourierIssueReason::LOST_THEN_DELIVERED, CourierOpType::DELIVERED, null);
             $delivery->update(['cash_booking' => null, 'cash_booked_at' => null]);
 
             return false;
         }
-        // On the account already: a person said so meanwhile (`cash_kept`)
-        $wrote = $charged === null && $this->collect($account, $order, $delivery, $performedBy ?? $courierId);
-        $delivery->update($wrote || $charged !== null ? ['cash_booking' => CashBooking::BOOKED, 'cash_booked_at' => now()] : ['cash_booking' => null, 'cash_booked_at' => null]);
+        $wrote = !$collected && $this->collect($account, $order, $delivery, $performedBy ?? $courierId);
+        $delivery->update($wrote || $collected ? ['cash_booking' => CashBooking::BOOKED, 'cash_booked_at' => now()] : ['cash_booking' => null, 'cash_booked_at' => null]);
 
         return $wrote;
     }
@@ -129,16 +134,32 @@ class CashOfDelivery
         return $cash->isPositive() || $fee->isPositive();
     }
 
-    /** The line that put this delivery's cash on somebody's account, if any did: `collected` or `goods_lost`. */
-    public function charge(Delivery $delivery): ?CourierCashEntry
+    /** The line of the customer's cash, whoever's account it is on: one per delivery (the partial unique index of the table). */
+    public function collected(Delivery $delivery): ?CourierCashEntry
     {
-        return CourierCashEntry::query()->where('delivery_id', $delivery->id)->whereIn('type', array_column(self::CHARGES, 'value'))->first();
+        return CourierCashEntry::query()->where('delivery_id', $delivery->id)->where('type', CashEntryType::COLLECTED->value)->first();
     }
 
-    /** The line that took it off again: `non_cash`, or a correction. */
-    public function reversal(Delivery $delivery): ?CourierCashEntry
+    /**
+     * Whether the food $courierId has (or had last) is the very one they were charged for: their `goods_lost`, and no pickup of
+     * theirs after it. Food they picked up since was cooked again, and is on no line yet; what another courier lost says nothing
+     * about them. Ask it with the delivery's row locked: the two lines of its journal are told apart by their ids, which that lock puts in order.
+     */
+    public function isTheLostFood(Delivery $delivery, int $courierId): bool
     {
-        return CourierCashEntry::query()->where('delivery_id', $delivery->id)
+        if (!CourierCashEntry::query()->where('delivery_id', $delivery->id)->where('courier_id', $courierId)->where('type', CashEntryType::GOODS_LOST->value)->exists()) {
+            return false;
+        }
+        $theirs = fn () => DeliveryEvent::query()->where('delivery_id', $delivery->id)->where('courier_id', $courierId);
+        $lost = $theirs()->where('type', DeliveryEventType::RETURN_CONFIRMED->value)->where('payload->result', ReturnResult::LOST->value)->max('id');
+
+        return $lost === null || !$theirs()->where('type', DeliveryEventType::PICKED_UP->value)->where('id', '>', $lost)->exists();
+    }
+
+    /** A correction about this delivery, `non_cash` or one by hand: $courierId's own, or anybody's. One per courier and delivery. */
+    public function reversal(Delivery $delivery, ?int $courierId = null): ?CourierCashEntry
+    {
+        return CourierCashEntry::query()->where('delivery_id', $delivery->id)->when($courierId !== null, fn ($query) => $query->where('courier_id', $courierId))
             ->whereIn('type', [CashEntryType::NON_CASH->value, CashEntryType::ADJUSTMENT->value])->first();
     }
 

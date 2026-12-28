@@ -4,6 +4,9 @@ namespace Tests\Feature\Courier\Till;
 
 use App\Domain\Courier\Cash\CashOffice;
 use App\Domain\Courier\Cash\Till\ShiftCourierCash;
+use App\Domain\Pos\Reports\DayReport;
+use App\Domain\Pos\Reports\DayReportText;
+use App\Domain\Pos\Shifts\ShiftOwnerSummary;
 use App\Enums\UserRole;
 use App\Models\CashMovement;
 use App\Models\Payment;
@@ -79,6 +82,24 @@ class ShiftCourierCashTest extends TestCase
         $this->app->offsetUnset(ShiftCourierCash::class);
         $this->assertSame($block, $this->block());
         $this->paired();
+    }
+
+    /** Money given back to a courier was never the store's: the owner's messages show it apart, and never as an expense. */
+    public function test_cash_given_back_to_a_courier_does_not_read_as_an_expense(): void
+    {
+        $this->accepted($this->theirs);
+        $this->tillReceive($this->second, '45000')->assertOk();
+        $this->tillPayout($this->second, '15000')->assertOk();
+        $summary = fn () => app(ShiftOwnerSummary::class)->text($this->shift->refresh(), $this->pos('GET', "/shifts/{$this->shift->uuid}/x-report")->assertOk()->json('data.report'));
+        $day = fn () => app(DayReportText::class)->render(app(DayReport::class)->build($this->store, app(DayReport::class)->branchesOf($this->store), $this->shift->business_date->toDateString()));
+        $this->assertStringContainsString("Kassadan chiqim: 0 so'm\nKuryerlarga qaytarildi (xarajat emas): 15 000 so'm", $summary());
+        $this->assertStringNotContainsString('Kassadan chiqim', $day());
+        $this->assertStringContainsString('Kuryerlarga qaytarildi (xarajat emas): 15 000', $day());
+
+        // Beside a real expense: neither its sum nor its name
+        $this->pos('POST', "/shifts/{$this->shift->uuid}/cash-movements", ['type' => 'cash_out', 'category' => 'supplies', 'amount' => '7000', 'note' => 'Salfetka'])->assertCreated();
+        $this->assertStringContainsString("Kassadan chiqim: 7 000 so'm\nKuryerlarga qaytarildi (xarajat emas): 15 000 so'm", $summary());
+        $this->assertStringContainsString("Kassadan chiqim: 7 000 (xo'jalik mollari 7 000)\nKuryerlarga qaytarildi (xarajat emas): 15 000", $day());
     }
 
     /** What a courier paid in ahead is not what the store owes them, until the food is back. */

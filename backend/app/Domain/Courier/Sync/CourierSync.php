@@ -17,11 +17,13 @@ use App\Domain\Courier\Enums\CourierOpType;
 use App\Domain\Courier\Enums\CourierSyncRejectReason;
 use App\Domain\Courier\Enums\CourierSyncStatus;
 use App\Domain\Courier\Enums\DeliveryEventSource;
+use App\Domain\Courier\Enums\DeliveryEventType;
 use App\Domain\Courier\Enums\DeliveryState;
 use App\Domain\Courier\Enums\FailReason;
 use App\Domain\Courier\Models\CourierOp;
 use App\Domain\Courier\Models\CourierSettings;
 use App\Domain\Courier\Models\Delivery;
+use App\Domain\Courier\Models\DeliveryEvent;
 use App\Domain\Pos\Sync\TransientDatabaseError;
 use App\Enums\OrderStatus;
 use App\Models\Device;
@@ -358,7 +360,7 @@ class CourierSync
         }
 
         if ($canceled) {
-            if ($type === CourierOpType::PICKED_UP && $delivery->cash_held_by === null) {
+            if ($type === CourierOpType::PICKED_UP && $delivery->cash_held_by === null && !$this->isBackSince($delivery, $courier, $op)) {
                 $this->moves->tookCancelledFood($order, $delivery, $courier, $op);
             }
             $this->issues->open($delivery, (int) $courier->id, CourierIssueReason::ORDER_CANCELED, $type, $opId);
@@ -406,6 +408,16 @@ class CourierSync
                 ? SyncOutcome::rejected($reason, isset($e->data['due']) ? ['due' => (string) $e->data['due']] : null)
                 : SyncOutcome::rejected(CourierSyncRejectReason::INVALID_STATE);
         }
+    }
+
+    /**
+     * K2: a pickup told late, of food the staff have taken back from this courier, or written off, since: it is not in their hands again,
+     * and nobody is asked for it twice.
+     */
+    private function isBackSince(Delivery $delivery, User $courier, DeliveryOp $op): bool
+    {
+        return DeliveryEvent::query()->where('delivery_id', $delivery->id)->where('courier_id', $courier->id)
+            ->where('type', DeliveryEventType::RETURN_CONFIRMED->value)->where('occurred_at', '>=', $op->occurredAt)->exists();
     }
 
     /** K2: a money action of the store holds the courier's account: nothing is decided, the phone sends the op again (`retry`). */

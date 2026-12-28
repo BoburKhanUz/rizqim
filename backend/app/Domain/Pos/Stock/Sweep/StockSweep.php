@@ -278,21 +278,28 @@ final class StockSweep
     /**
      * K2-S6: the food of the orders cancelled since $since that nothing was given back for (a failed delivery), as `waste`
      * rows. Returns the number of ledger rows written. Under the store's lock the ledger is asked again: a line another
-     * worker posted meanwhile, or the cost sweeper took as a `sale`, is left alone.
+     * worker posted meanwhile, or the cost sweeper took as a `sale`, is left alone. Then the food that was lost since $since and cooked
+     * again, which left beside whatever became of the order's last food (its sale is no reason to leave it out).
      */
     public function wastedDeliveries(int $storeId, CarbonImmutable $since): int
     {
-        $post = fn (array $plan): int => (int) $this->ledger->locked($storeId, function () use ($storeId, $plan) {
+        $post = fn (int $seq) => fn (array $plan): int => (int) $this->ledger->locked($storeId, function () use ($storeId, $plan, $seq) {
             $ids = array_keys($plan);
-            $owed = array_diff_key($plan, array_flip($this->ledger->wastedIds($storeId, $ids)), $this->ledger->saleRows($storeId, $ids)->all());
+            $owed = array_diff_key($plan, array_flip($this->ledger->wastedIds($storeId, $ids, $seq)), $seq === 0 ? $this->ledger->saleRows($storeId, $ids)->all() : []);
 
             return $owed === [] ? 0 : count($this->ledger->post($storeId, array_merge(...array_values($owed))));
         });
 
         $written = 0;
         // Resolved when the pass runs, as the cooked voids'
-        foreach (app(WastedDeliveries::class)->plans($storeId, $since) as $plan) {
-            $written += $this->each($storeId, $plan, $post, 'wasted delivery');
+        $wasted = app(WastedDeliveries::class);
+        // One read of the audit for both: a run with neither, nearly every one, asks nothing more
+        $orders = $wasted->orders($storeId, $since);
+        foreach ($orders['cancelled'] !== [] ? $wasted->plans($storeId, $since) : [] as $plan) {
+            $written += $this->each($storeId, $plan, $post(0), 'wasted delivery');
+        }
+        foreach ($wasted->lost($storeId, $orders['lost']) as $seq => $plan) {
+            $written += $this->each($storeId, $plan, $post($seq), 'lost food');
         }
 
         return $written;

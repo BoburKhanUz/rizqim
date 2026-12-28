@@ -18,6 +18,7 @@ use App\Domain\Courier\Models\CourierSettings;
 use App\Domain\Courier\Models\CourierSyncIssue;
 use App\Enums\OrderStatus;
 use App\Models\AuditLog;
+use App\Services\Order\OrderTransitionException;
 use App\Support\Money;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -292,22 +293,32 @@ class CashLimitTest extends TestCase
         $this->proven();
     }
 
-    /** The pickup filled in for a courier who was charged for this very food. */
+    /** The pickup filled in for a courier who was charged for this very food; the same courier at the counter gets another one. */
     public function test_food_on_the_balance_is_not_counted_in_the_hand_again(): void
     {
         $this->settings(['cash_limit' => '60000']);
         $delivery = $this->accepted();
         $this->writeLine(CashEntryType::GOODS_LOST, '50000', $delivery->id);
         $book = app(CourierCashBook::class);
+        // A pickup at the store is of food that nobody has lost yet, whatever is on the account: as due_at_pickup says
+        $this->assertSame('40000.00', $book->dueAtPickup($delivery->order, $delivery, $this->courier->id));
+        try {
+            $book->beforePickup($delivery->order, $delivery, $this->courier->id, null, false);
+            $this->fail('not asked for');
+        } catch (OrderTransitionException $e) {
+            $this->assertSame(['cash_limit', '40000.00'], [$e->reason, $e->data['due']]);
+        }
+        // Out already, and handed over by whoever lost it
+        $delivery->forceFill(['state' => 'at_customer', 'picked_up_at' => now()])->save();
+        $delivery->order->forceFill(['status' => OrderStatus::ON_THE_WAY])->save();
         $book->beforePickup($delivery->order, $delivery, $this->courier->id, DeliveryOp::unseen(), false);
-        $book->beforePickup($delivery->order, $delivery, $this->courier->id, null, false);
         $this->assertSame([], $this->issues($delivery));
         // And delivered: an issue in place of a second line
         $this->applied($this->phone, 'delivered', $delivery);
         $this->assertSame([['goods_lost:50000.00'], ['lost_then_delivered:delivered'], null], [$this->lines(), $this->issues($delivery), $delivery->refresh()->cash_booking]);
         $issue = CourierSyncIssue::query()->sole();
-        $this->dispatch($this->manager, 'POST', "issues/{$issue->uuid}/resolve", ['decision' => 'cash_kept'])->assertOk();
-        $this->assertSame(['goods_lost:50000.00'], $this->lines(), 'kept: it is on the account');
+        $this->dispatch($this->manager, 'POST', "issues/{$issue->uuid}/resolve", ['decision' => 'cash_kept'])->assertStatus(409)->assertJsonPath('data.reason', 'already_charged');
+        $this->assertSame([['goods_lost:50000.00'], null], [$this->lines(), $issue->refresh()->resolved_at], 'it is on the account, and that is said');
     }
 
     // --- the app was off (I-12)

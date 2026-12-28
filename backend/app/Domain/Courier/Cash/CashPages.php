@@ -45,8 +45,7 @@ class CashPages
         $working = $this->people->working($storeId);
         $open = $accounts->filter(fn (CourierCashAccount $account) => !Money::of($account->balance)->isZero())->keys()->merge(array_keys($held))->unique();
         $former = User::query()->whereKey($open->diff($working->modelKeys())->values()->all())->orderBy('name')->orderBy('id')->get();
-        $received = CourierCashHandover::query()->where('store_id', $storeId)->where('direction', HandoverDirection::IN->value)->where('source', '!=', HandoverSource::SELF->value)
-            ->groupBy('courier_id')->selectRaw('courier_id, max(created_at) as at')->toBase()->pluck('at', 'courier_id');
+        $received = $this->lastReceived($storeId, [...$working->modelKeys(), ...$former->modelKeys()]);
 
         $rows = [];
         foreach ([[$working, true], [$former, false]] as [$people, $active]) {
@@ -75,6 +74,21 @@ class CashPages
         }
 
         return $rows;
+    }
+
+    /**
+     * When somebody last took money from each of these couriers: the last entry of each in courier_cash_handovers_received_index, never the
+     * store's whole history. Its condition is written out as the index has it: with a bound value it would not be known to fit.
+     *
+     * @param  list<int>  $couriers
+     * @return array<int, string>
+     */
+    private function lastReceived(int $storeId, array $couriers): array
+    {
+        return User::query()->whereKey($couriers)->toBase()->select('users.id')
+            ->selectSub(CourierCashHandover::query()->where('store_id', $storeId)->whereColumn('courier_id', 'users.id')
+                ->whereRaw("direction = '" . HandoverDirection::IN->value . "' AND source <> '" . HandoverSource::SELF->value . "'")->selectRaw('max(created_at)'), 'at')
+            ->pluck('at', 'id')->filter()->all();
     }
 
     /**
