@@ -8,11 +8,11 @@ part 'data38.g.dart';
 
 @JsonSerializable()
 class Data38 {
-  const Data38({required this.balance});
+  const Data38({required this.limit});
 
   factory Data38.fromJson(Map<String, Object?> json) => _$Data38FromJson(json);
 
-  final String balance;
+  final String limit;
 
   Map<String, Object?> toJson() => _$Data38ToJson(this);
 }

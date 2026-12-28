@@ -53,9 +53,13 @@ interface CourierCashBook
      *
      * Above the limit:
      *  - an online pickup ($op null, or neither `offline` nor `filled`) is refused: OrderTransitionException(409,
-     *    CASH_LIMIT, data `due`), and the whole move is rolled back. The caller adds `assign_first`, `delivery_uuid`, `courier_id`;
+     *    CASH_LIMIT, data `due`), and the whole move is rolled back. The caller adds `assign_first`, `courier_id` and
+     *    `delivery_uuid` (null when this move made the delivery: it is rolled back with the move);
      *  - $override (a person with courier_cash.manage, checked by the caller): it passes, one `courier_cash.limit_overridden` audit;
      *  - `offline` or `filled`: the food left already. NEVER refused: one `over_limit` issue.
+     *
+     * Food that was written off as lost (`goods_lost` of this delivery) and is with the same courier after all is in B already:
+     * its goods are not added to what is compared with L, so that nobody is said to be above the limit by the same food twice.
      *
      * An account that stays locked: OrderTransitionException(409, BUSY), but not for a `filled` step: that one goes on without
      * the check, because its move may be the end of the order (a `delivered` never fails for a courier's money).
@@ -94,25 +98,44 @@ interface CourierCashBook
      * `cash_booking = due`, written before the savepoint, and RetryCourierCashBookings books it. Nothing to book (no cash,
      * another courier_kind): `cash_booking` stays null. After `goods_lost`: a `lost_then_delivered` issue in place of an entry.
      *
+     * No cash is not nothing to book: in the mode `delivery_fee` an order paid online books `fee_kept` alone, with no `collected`
+     * before it (the store owes the courier their fee), and its row is `due` and `booked` as any other.
+     *
+     * The marks go on $delivery itself, the instance passed in, also when the savepoint was rolled back (`due` again, clean):
+     * the caller reads `cash_booking` from it right after (the shift's `cash_collected`).
+     *
      * Called from CourierDeliveryTracker::deliver() only, before the courier's shift is locked. $actor: who made the move.
      */
     public function delivered(Order $order, Delivery $delivery, ?User $actor): void;
 
     /**
-     * The order ended, or went to another courier and ended, while the app was off, and $holder still held goods worth $amount on paper
-     * (the row, saved already, holds nothing any more). Nobody knows what became of the cash: `cash_booking = review` and one
-     * `cash_unsettled` issue for $holder, never an entry. An amount of 0: nothing. NEVER throws.
+     * While the app was off $holder lost goods worth $amount on paper: the row, saved already, holds nothing any more, and nobody
+     * said what became of them. Goods never leave an account without a word (I-12): one `cash_unsettled` issue for $holder in
+     * every case, never an entry. An amount of 0: nothing. NEVER throws.
      *
-     * Called from DeliveryAdoption::close() only.
+     *  - The row is final (the order ended; also with another courier): `cash_booking = review` too, for the cash of this row is what is
+     *    asked about. Decisions: `cash_kept` (booked for $holder), `cash_settled`.
+     *  - It is not (the order was let go of, or is another courier's now and has yet to leave): the row goes on, its `cash_booking`
+     *    is not touched, and whoever delivers it is booked as ever. StaffIssues offers `cash_settled` alone; what $holder
+     *    really owes is a charge by hand (POST /dispatch/cash/{courier_id}/charge). `cash_kept` would take the one `collected` a
+     *    delivery has from the courier who delivers it.
+     *
+     * One open issue per delivery and reason (SyncIssues): a second call joins it. `payload.held` lists every call as
+     * {courier_id, amount}, for the row forgets both; where the row is final now, the issue's `courier_id` becomes $holder.
+     *
+     * Called from DeliveryAdoption::letGo() only: by close(), by release(), and by take() for food nobody has seen leave. When the
+     * order is on its way with another courier the goods go over to them on paper instead (moved()), without an issue.
      */
     public function closedUnseen(Delivery $delivery, int $holder, string $amount): void;
 
     /**
      * The staff say the food did not come back: `goods_lost` for whoever holds it ($delivery->cash_held_by, not courier_id), with an
      * audit. The row is not touched yet: it still says who and how much; the caller empties it next (DeliveryMoves::confirmReturn).
-     * May refuse with BUSY.
+     * May refuse with BUSY. An amount of 0 (an order paid online): no entry, the audit alone; what the store wants for that
+     * food is a charge by hand.
      *
-     * Called from StaffDeliveries::returned() (`result: lost`), the permission courier_cash.manage checked, only while active().
+     * Called from StaffDeliveries::returned() (`result: lost`), the permission courier_cash.manage checked, only while active() and
+     * while somebody holds the food: with `cash_held_by` null the caller refuses `lost` itself (409 `invalid_state`).
      *
      * @throws \App\Services\Order\OrderTransitionException
      */
@@ -121,6 +144,12 @@ interface CourierCashBook
     /**
      * An issue is being closed with a decision about cash (CourierIssueDecision::isAboutCash): `cash_kept` books `collected`; all
      * three let go of the goods on paper (through DeliveryWriter::save). The issue's row is locked and not updated yet. May refuse.
+     *
+     * One case lets go of nothing: `cash_settled` of a `cash_unsettled` whose row is not in `review` (closedUnseen()). The goods
+     * $issue->courier_id had are off the paper already, and whoever `cash_held_by` names now is another courier with the food in hand.
+     *
+     * After `goods_lost` of the same delivery `cash_kept` books nothing: the unique index holds one `collected` or
+     * `goods_lost` per delivery, and the debt is in the account already. The issue is closed all the same.
      *
      * Called from StaffIssues::resolve(), the permission courier_cash.manage checked, only while active() and for an issue with an order.
      *
@@ -141,15 +170,23 @@ interface CourierCashBook
      * What $courierId would have to pay in before this pickup, as things stand (`payment.due_at_pickup`); "0.00": nothing. Locks
      * nothing: beforePickup() has the last word.
      *
-     * Called from DeliveryPresenter::shape() for a delivery that somebody has yet to pick up or to take over; once per delivery of a list.
+     * Called from DeliveryPresenter::shape() for a delivery that somebody has yet to pick up or to take over; once per row of a list,
+     * so an implementation must not query per row: it reads the store's settings, accounts and goods once for the request and forgets
+     * them whenever it writes or is told of a change (one POST /courier/sync reads, moves and reads again). No method to preload:
+     * the first row's call is enough for the rest.
      */
     public function dueAtPickup(Order $order, Delivery $delivery, int $courierId): string;
 
     /**
-     * What is open between a courier and a store ($storeId null: all their stores), whatever the flag says: null when both are zero.
+     * What is open between a courier and a store ($storeId null: all their stores), whatever the flag says: null when both are zero
+     * in every store.
      *
-     * Called from CourierShifts::end() (`end_shift_with_cash: block`). Also OwnerEmployeeController (the owner's delete)
-     * and InviteSeats (409 `courier_has_cash`), and OpenCash: an account's deletion and the courier app switched off.
+     * `balance`: the account's balance and what the rows with `cash_booking = due` are still to add to it (their cash without the fee
+     * the courier keeps): money that is with the courier now, whether or not the booking has worked. `held`: the goods in
+     * their hands alone. Not summary()'s split, where the `due` rows are in `held` until they are booked; the sum of the two is the same.
+     *
+     * Called from CourierShifts::end() (`end_shift_with_cash: block`), which looks at `balance` only. Also OwnerEmployeeController
+     * (the owner's delete) and InviteSeats (409 `courier_has_cash`), and OpenCash: an account's deletion and the courier app switched off.
      *
      * @return array{balance: string, held: string}|null
      */

@@ -21,6 +21,9 @@ return new class extends Migration
     /** Children first: the order down() drops them in */
     private const TABLES = ['courier_earnings', 'courier_cash_entries', 'courier_cash_handovers', 'courier_cash_accounts'];
 
+    /** The journal and the hand-overs it stands on: nothing but `note` is ever taken out of a row */
+    private const APPEND_ONLY = ['courier_cash_entries', 'courier_cash_handovers'];
+
     /** When {table}_store_match fires: on insert, and when one of the columns it checks is changed */
     private const STORE_MATCH_EVENTS = [
         'courier_cash_handovers' => 'BEFORE INSERT OR UPDATE OF store_id, branch_id, shift_id, cash_movement_id',
@@ -37,7 +40,8 @@ return new class extends Migration
      *   owes them, a cash order paid for before the pickup). Its row lock is the lock of the account.
      * - courier_cash_entries: the account's journal, numbered without a gap (`seq`). Append only: the trigger refuses every
      *   DELETE and every UPDATE but one that empties `note` (an account erasure).
-     * - courier_cash_handovers: cash that changed hands (`in` from the courier, `out` to them), once per request key.
+     * - courier_cash_handovers: cash that changed hands (`in` from the courier, `out` to them), once per request key. Append
+     *   only by the same trigger: a row is written whole (the till's cash movement before it) and never changed.
      * - courier_earnings: what a courier earned with a delivery, once per delivery.
      * - deliveries.cash_booking: where the cash of a delivered order stands: `due` (to be booked again by the job),
      *   `booked`, `review` (a person decides); null: nothing is to be booked. A delivery from before this wave stays null.
@@ -154,6 +158,9 @@ return new class extends Migration
                     DB::statement('ALTER TABLE courier_cash_entries ADD CONSTRAINT courier_cash_entries_amount_check CHECK (amount <> 0 AND balance_after = balance_before + amount)');
                     DB::statement("ALTER TABLE courier_cash_entries ADD CONSTRAINT courier_cash_entries_sign_check CHECK ((type NOT IN ('collected', 'goods_lost', 'payout') OR amount > 0) AND (type NOT IN ('handover', 'fee_kept', 'shortage', 'non_cash') OR amount < 0))");
                     DB::statement("ALTER TABLE courier_cash_entries ADD CONSTRAINT courier_cash_entries_handover_check CHECK ((type IN ('handover', 'payout')) = (handover_id IS NOT NULL))");
+                    DB::statement('ALTER TABLE courier_cash_entries ADD CONSTRAINT courier_cash_entries_seq_check CHECK (seq >= 1)');
+                    // What goes back to an order, or is charged for one, names its delivery: the unique index below counts by it
+                    DB::statement("ALTER TABLE courier_cash_entries ADD CONSTRAINT courier_cash_entries_reversed_check CHECK (type NOT IN ('non_cash', 'adjustment') OR order_id IS NULL OR delivery_id IS NOT NULL)");
                     // A delivery's cash is booked once, given back once, its fee kept once; a hand-over is one entry
                     DB::statement("CREATE UNIQUE INDEX courier_cash_entries_collected_unique ON courier_cash_entries (delivery_id) WHERE type IN ('collected', 'goods_lost')");
                     DB::statement("CREATE UNIQUE INDEX courier_cash_entries_reversed_unique ON courier_cash_entries (delivery_id) WHERE type IN ('non_cash', 'adjustment') AND delivery_id IS NOT NULL");
@@ -218,7 +225,7 @@ return new class extends Migration
 
         $this->storeMatch(true);
         DB::unprepared(<<<'SQL'
-            CREATE OR REPLACE FUNCTION courier_cash_entries_append_only() RETURNS trigger LANGUAGE plpgsql AS $$
+            CREATE OR REPLACE FUNCTION courier_cash_append_only() RETURNS trigger LANGUAGE plpgsql AS $$
             BEGIN
                 IF TG_OP = 'UPDATE' AND NEW.note IS NULL THEN
                     -- An account erasure takes the staff's words out, and nothing else
@@ -227,7 +234,7 @@ return new class extends Migration
                         RETURN NEW;
                     END IF;
                 END IF;
-                RAISE EXCEPTION 'courier_cash_entries is append only' USING ERRCODE = 'check_violation';
+                RAISE EXCEPTION '% is append only', TG_TABLE_NAME USING ERRCODE = 'check_violation';
             END
             $$;
             SQL);
@@ -237,8 +244,8 @@ return new class extends Migration
                 if (isset(self::STORE_MATCH_EVENTS[$table]) && !$this->hasTrigger($table, "{$table}_store_match")) {
                     DB::statement("CREATE TRIGGER {$table}_store_match " . self::STORE_MATCH_EVENTS[$table] . " ON {$table} FOR EACH ROW EXECUTE FUNCTION courier_row_store_match()");
                 }
-                if ($table === 'courier_cash_entries' && !$this->hasTrigger($table, 'courier_cash_entries_append_only')) {
-                    DB::statement('CREATE TRIGGER courier_cash_entries_append_only BEFORE UPDATE OR DELETE ON courier_cash_entries FOR EACH ROW EXECUTE FUNCTION courier_cash_entries_append_only()');
+                if (in_array($table, self::APPEND_ONLY, true) && !$this->hasTrigger($table, "{$table}_append_only")) {
+                    DB::statement("CREATE TRIGGER {$table}_append_only BEFORE UPDATE OR DELETE ON {$table} FOR EACH ROW EXECUTE FUNCTION courier_cash_append_only()");
                 }
                 if (!(bool) DB::scalar("SELECT EXISTS (SELECT 1 FROM pg_policy WHERE polrelid = '{$table}'::regclass AND polname = 'tenant')")) {
                     DB::statement("CREATE POLICY tenant ON {$table} USING (" . self::POLICY . ')');
@@ -249,11 +256,13 @@ return new class extends Migration
     }
 
     /**
-     * Fails while an issue was decided with `cash_settled` (the CHECK of K1 does not know it): such a row is money
-     * somebody settled, and is not rewritten here.
+     * Refused, before anything is changed, once the wave holds money: an entry of an account, or an issue decided with
+     * `cash_settled` (which the CHECK of K1 does not know). Neither is thrown away or rewritten here.
      */
     public function down(): void
     {
+        $this->refuseToLoseMoney();
+
         $pgsql = DB::getDriverName() === 'pgsql';
         if ($pgsql) {
             $this->check('courier_sync_issues', 'courier_sync_issues_decision_check', $this->decisions(self::DECISIONS));
@@ -266,12 +275,23 @@ return new class extends Migration
             $this->locked(fn () => Schema::dropIfExists($table));
         }
         if ($pgsql) {
-            DB::unprepared('DROP FUNCTION IF EXISTS courier_cash_entries_append_only();');
+            DB::unprepared('DROP FUNCTION IF EXISTS courier_cash_append_only();');
             $this->storeMatch(false);
         }
         if (Schema::hasColumn('deliveries', 'cash_booking')) {
             // Its CHECK goes with it
             $this->locked(fn () => Schema::table('deliveries', fn (Blueprint $table) => $table->dropColumn('cash_booking')));
+        }
+    }
+
+    /** A second down() after one that stopped halfway finds the tables gone, and goes on. */
+    private function refuseToLoseMoney(): void
+    {
+        $settled = DB::table('courier_sync_issues')->where('decision', 'cash_settled')->count();
+        $entries = Schema::hasTable('courier_cash_entries') ? DB::table('courier_cash_entries')->count() : 0;
+        if ($settled > 0 || $entries > 0) {
+            throw new RuntimeException("Wave K2 is not rolled back: courier_cash_entries has {$entries} row(s) and {$settled} issue(s) were decided with cash_settled. "
+                . 'That is money between couriers and stores. Nothing was changed; go forward with a new migration (docs/OPERATIONS.md).');
         }
     }
 

@@ -5,6 +5,7 @@ namespace App\Domain\Courier\Http\Controllers;
 use App\Domain\Courier\Http\CourierShapes;
 use App\Domain\Courier\Http\NotImplemented;
 use App\Domain\Courier\Http\Requests\CourierCashRequest;
+use App\Domain\Courier\Http\Requests\DispatchCashChargeRequest;
 use App\Domain\Courier\Http\Requests\DispatchCashLimitRequest;
 use App\Domain\Courier\Http\Requests\DispatchCashNonCashRequest;
 use App\Domain\Courier\Http\Requests\DispatchCashPayoutRequest;
@@ -134,6 +135,25 @@ class DispatchCashController extends Controller
     #[ApiDocResponse(409, 'busy', type: CourierShapes::ERROR)]
     #[ApiDocResponse(501, 'not_implemented (until K2-S3)', type: CourierShapes::NOT_IMPLEMENTED)]
     public function shortage(DispatchCashShortageRequest $request, string $courier_id): JsonResponse
+    {
+        return NotImplemented::response();
+    }
+
+    /**
+     * Qarz yozish: charge a courier by hand
+     *
+     * `amount` more is owed, for a reason somebody answers for: food that nobody's line says was lost, a mistake put right. With
+     * `order_uuid` it is that order's one correction: 409 `already_charged` when the order has a charge, or a `non-cash`,
+     * already. A wrong charge is taken back with `shortage`; a second one for the same order goes without `order_uuid`. 409
+     * `busy`. 404 `not_found`: no such courier of the store, or an order this courier never carried in it. Permission:
+     * courier_cash.manage.
+     */
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . CourierShapes::CASH_BALANCE . '}')]
+    #[ApiDocResponse(403, 'courier_app_off (data.reason), or the permission is missing (no reason)', type: CourierShapes::ERROR)]
+    #[ApiDocResponse(404, 'not_found', type: CourierShapes::ERROR)]
+    #[ApiDocResponse(409, 'already_charged, busy', type: CourierShapes::ERROR)]
+    #[ApiDocResponse(501, 'not_implemented (until K2-S3)', type: CourierShapes::NOT_IMPLEMENTED)]
+    public function charge(DispatchCashChargeRequest $request, string $courier_id): JsonResponse
     {
         return NotImplemented::response();
     }

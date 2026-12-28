@@ -6,9 +6,10 @@ use App\Models\Branch;
 use Illuminate\Broadcasting\PrivateChannel;
 
 /**
- * courier.cash_changed (7.4, K2): a courier's account or limit changed, to the courier (`courier.{id}`) and to the tills of
- * every branch of the store (`pos-branch.{id}`: a courier pays in at whichever till is open). Not on `store.{id}` or
- * `branch.{id}`. Says whose, never how much: the reader asks GET /courier/me, /courier/cash or /pos/courier-cash.
+ * courier.cash_changed (7.4, K2): a courier's account or limit changed, to the courier (`courier.{id}`), to the store's screens
+ * (`store.{id}`, as the other events of a courier: a store without a till has no other) and to the tills of every branch
+ * of the store (`pos-branch.{id}`: a courier pays in at whichever till is open). Not on `branch.{id}`: the account is the
+ * store's. Says whose, never how much: the reader asks GET /courier/me, /courier/cash, /dispatch/cash or /pos/courier-cash.
  *
  * Dispatched by the CourierCashBook's side (K2-S3) once per commit that wrote an entry or a limit:
  * `event(CourierCashChanged::of($storeId, $courierId))`.
@@ -46,6 +47,6 @@ class CourierCashChanged extends CourierBroadcast
      */
     protected function staffChannels(): array
     {
-        return array_map(fn (int $id) => new PrivateChannel("pos-branch.{$id}"), $this->branchIds);
+        return [new PrivateChannel("store.{$this->storeId}"), ...array_map(fn (int $id) => new PrivateChannel("pos-branch.{$id}"), $this->branchIds)];
     }
 }

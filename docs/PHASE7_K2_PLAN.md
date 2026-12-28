@@ -57,8 +57,8 @@ triggeri (filial, buyurtma, yetkazish, topshirish boshqa do'konniki bo'lsa 23514
 | Jadval | Ustunlar | Unikal, CHECK, indeks |
 |---|---|---|
 | `courier_cash_accounts` | id, store_id → stores, courier_id → users, balance (standart 0, manfiy bo'lishi mumkin), cash_limit (null = do'kon sozlamasi), entries_count (standart 0), timestamps | unikal `(store_id, courier_id)`; indeks `(courier_id)`; CHECK `cash_limit IS NULL OR cash_limit >= 0`, `entries_count >= 0` |
-| `courier_cash_entries` | id, uuid, store_id, branch_id?, courier_id → users, seq, type, amount (ishorali), balance_before, balance_after, order_id?, delivery_id?, handover_id?, issue_id? → courier_sync_issues, performed_by? → users, note? (255), created_at | unikal `(uuid)`; unikal `(store_id, courier_id, seq)` (zanjir uzilmaydi); qisman unikal `(delivery_id)` uch marta: `type IN ('collected','goods_lost')`, `type IN ('non_cash','adjustment') AND delivery_id IS NOT NULL`, `type = 'fee_kept'`; qisman unikal `(handover_id) WHERE handover_id IS NOT NULL`; indeks `(courier_id, id)`, `(order_id)`, `(delivery_id)`, `(performed_by)`, `(branch_id)`. CHECK: `type IN ('collected','handover','payout','fee_kept','goods_lost','shortage','non_cash','adjustment')`; `amount <> 0`; `balance_after = balance_before + amount`; ishora: `collected, goods_lost, payout > 0`; `handover, fee_kept, shortage, non_cash < 0`; `(type IN ('handover','payout')) = (handover_id IS NOT NULL)`. Trigger `courier_cash_entries_append_only`: `DELETE` va har `UPDATE` rad, faqat `note → NULL` mumkin (hisobni o'chirish) |
-| `courier_cash_handovers` | id, uuid, store_id, branch_id?, courier_id → users, direction (`in`\|`out`), balance_before, counted_amount, source (`till`\|`staff`\|`self`), received_by → users, shift_id? → pos_shifts, cash_movement_id? → cash_movements, request_key (64), note? (255), created_at | unikal `(uuid)`; unikal `(store_id, request_key)` (kassa, Mini App va Telegram tugmasi bitta kalit bilan bitta pul); qisman unikal `(cash_movement_id) WHERE cash_movement_id IS NOT NULL`; indeks `(courier_id, id)`, `(shift_id)`, `(received_by)`, `(branch_id)`. CHECK: `counted_amount > 0`; `(source = 'till') = (shift_id IS NOT NULL AND cash_movement_id IS NOT NULL)`; `received_by <> courier_id OR source = 'self'`; `source <> 'self' OR direction = 'in'` |
+| `courier_cash_entries` | id, uuid, store_id, branch_id?, courier_id → users, seq, type, amount (ishorali), balance_before, balance_after, order_id?, delivery_id?, handover_id?, issue_id? → courier_sync_issues, performed_by? → users, note? (255), created_at | unikal `(uuid)`; unikal `(store_id, courier_id, seq)` (zanjir uzilmaydi); qisman unikal `(delivery_id)` uch marta: `type IN ('collected','goods_lost')`, `type IN ('non_cash','adjustment') AND delivery_id IS NOT NULL`, `type = 'fee_kept'`; qisman unikal `(handover_id) WHERE handover_id IS NOT NULL`; indeks `(courier_id, id)`, `(order_id)`, `(delivery_id)`, `(performed_by)`, `(branch_id)`. CHECK: `type IN ('collected','handover','payout','fee_kept','goods_lost','shortage','non_cash','adjustment')`; `amount <> 0`; `balance_after = balance_before + amount`; ishora: `collected, goods_lost, payout > 0`; `handover, fee_kept, shortage, non_cash < 0`; `(type IN ('handover','payout')) = (handover_id IS NOT NULL)`; `seq >= 1`; `type NOT IN ('non_cash','adjustment') OR order_id IS NULL OR delivery_id IS NOT NULL`. Trigger `courier_cash_entries_append_only`: `DELETE` va har `UPDATE` rad, faqat `note → NULL` mumkin (hisobni o'chirish) |
+| `courier_cash_handovers` | id, uuid, store_id, branch_id?, courier_id → users, direction (`in`\|`out`), balance_before, counted_amount, source (`till`\|`staff`\|`self`), received_by → users, shift_id? → pos_shifts, cash_movement_id? → cash_movements, request_key (64), note? (255), created_at | unikal `(uuid)`; unikal `(store_id, request_key)` (kassa, Mini App va Telegram tugmasi bitta kalit bilan bitta pul); qisman unikal `(cash_movement_id) WHERE cash_movement_id IS NOT NULL`; indeks `(courier_id, id)`, `(shift_id)`, `(received_by)`, `(branch_id)`. CHECK: `counted_amount > 0`; `(source = 'till') = (shift_id IS NOT NULL AND cash_movement_id IS NOT NULL)`; `received_by <> courier_id OR source = 'self'`; `source <> 'self' OR direction = 'in'`. Trigger `courier_cash_handovers_append_only`: yozuvlardagi kabi, faqat `note → NULL` |
 | `courier_earnings` | id, uuid, store_id, branch_id?, courier_id → users, courier_shift_id? → courier_shifts, kind (`delivery`\|`adjustment`), amount, delivery_id?, rule jsonb, business_date, created_at | unikal `(uuid)`; qisman unikal `(delivery_id) WHERE kind = 'delivery'`; indeks `(courier_id, business_date)`, `(delivery_id)`, `(courier_shift_id)`, `(branch_id)`; CHECK `kind` ro'yxati, `kind <> 'delivery' OR (delivery_id IS NOT NULL AND amount >= 0)` |
 
 Mavjud jadvallarga (faqat qo'shadi):
@@ -92,7 +92,8 @@ Hammasi `feature:courier_app` ortida. Yozuvchilar `Idempotency-Key` majburiy; pu
 | `POST /dispatch/cash/{courier_id}/payout` | o'sha | `{amount, note?}` → `{handover_uuid, balance}` | 422 `exceeds_credit` (`max`); 409 `busy` |
 | `POST /dispatch/cash/{courier_id}/non-cash` | o'sha | `{order_uuid, note}` → `{balance}` | 422 `not_collected`; 409 `already_reversed` |
 | `POST /dispatch/cash/{courier_id}/shortage` | o'sha | `{amount, reason}` → `{balance}` (audit) | 422 `exceeds_balance` (`max`) |
-| `POST /dispatch/deliveries/{uuid}/pickup` (K1) | `orders.assign_courier`; `override_limit`: `courier_cash.manage` | `{override_limit?, version?}` → `Natija` | 409 `cash_limit` (`due`, `assign_first?`, `courier_id`); 403 (`override_limit` ruxsatsiz) |
+| `POST /dispatch/cash/{courier_id}/charge` | o'sha | `{amount, reason, order_uuid?}` → `{balance}` (audit): qo'lda qarz, musbat `adjustment` | 404 `not_found`; 409 `already_charged`, `busy` |
+| `POST /dispatch/deliveries/{uuid}/pickup` (K1) | `orders.assign_courier`; `override_limit`: `courier_cash.manage` | `{override_limit?, version?}` → `Natija` | 409 `cash_limit` (`due`, `assign_first`, `delivery_uuid`, `courier_id`); 403 (`override_limit` ruxsatsiz) |
 | `POST /dispatch/deliveries/{uuid}/returned` (K1) | `lost`: `courier_cash.manage` | `{result, note?, version?}` → `Natija` | `lost` endi ishlaydi; 409 `invalid_state` |
 | `POST /dispatch/issues/{uuid}/resolve` (K1) | `cash_*` qarorlari: `courier_cash.manage` | `{decision, note}`; `cash_kept` → `collected`; `cash_returned`/`cash_settled` → H bo'shaydi, yozuvsiz | 422 `decision_not_allowed`; 409 |
 | `GET /dispatch/couriers/live` (K1) | — | `cash_balance` faqat `courier_cash.manage` bilan | — |
@@ -102,23 +103,23 @@ Hammasi `feature:courier_app` ortida. Yozuvchilar `Idempotency-Key` majburiy; pu
 | `GET /pos/shifts/{uuid}/courier-cash` | `pos.close_shift` yoki `reports.view` | → `{received, paid_out, prepaid_undelivered, outstanding[{courier, balance}]}` | 404 |
 
 `shift_closed` kassada 409 (reja 422 degan): mavjud kassa kodi shunday qaytaradi **[T]** (`ShiftService.php:218-220`).
-`CashEntry {uuid, type, amount, balance_after, order_code?, note?, created_at}` — o'zgarmaydi.
+`CashEntry {uuid, type, amount, balance_after, order_code?, order_uuid?, note?, created_at}` — ikkala ro'yxatda bitta shakl; `order_uuid` ni `non-cash` va `charge` so'raydi (S0b).
 
 ### 2.3. Sabab kodlari, hodisalar, push
 
 - Yangi `reason`: `exceeds_due`, `exceeds_credit`, `exceeds_balance`, `nothing_to_hand_over`, `not_collected`,
-  `already_reversed`, `self_receive`, `busy`, `not_enough_cash`, `courier_has_cash` (xodimni o'chirish, taklif o'rnini
+  `already_reversed`, `already_charged`, `self_receive`, `busy`, `not_enough_cash`, `courier_has_cash` (xodimni o'chirish, taklif o'rnini
   bo'shatish), `courier_cash_outstanding` (admin: bayroqni o'chirish). K1 da muzlagan, endi qaytadigan: `cash_limit`,
   `cash_in_hand`.
 - Muammo sabablari: `over_limit` (qarorlar: `dismiss`), `cash_unsettled` (`cash_kept`, `cash_settled`),
   `lost_then_delivered` (`dismiss`, `cash_kept`).
-- Hodisa `courier.cash_changed {courier_id}`: `private-courier.{userId}` va `pos-branch.{id}` (do'konning har filiali);
+- Hodisa `courier.cash_changed {courier_id}`: `private-courier.{userId}`, `store.{id}` va `pos-branch.{id}` (do'konning har filiali);
   sinf `Events/CourierCashChanged` (yo'q, S0 yaratadi). Har yozuvdan keyin, commit'dan so'ng.
 - Push (`type = courier_tasks`): `cash_received {amount, balance}`, `cash_paid_out {amount, balance}`, kanal `orders`, 1 soat
   (`CourierPushEvent` ga ikki holat).
 - Xodimga Telegram (`courier_cash.manage` egalari): `cash_limit` ga urilganda "Pulni oldim: N" (aynan `due`, tugma id'si
   `request_key`), `over_limit`, `cash_unsettled`, mahsulot qaytdi/yo'qoldi.
-- Audit: `courier_cash.receive`, `.payout`, `.non_cash`, `.shortage`, `.goods_lost`, `.limit_changed`, `.limit_overridden`.
+- Audit: `courier_cash.receive`, `.payout`, `.non_cash`, `.shortage`, `.charge`, `.goods_lost`, `.limit_changed`, `.limit_overridden`.
 
 ### 2.4. Ichki shartnoma (S0 yozadi, S3/S4 bajaradi)
 
@@ -297,7 +298,7 @@ ga `channel->isPos()` istisnosi kerak); K1 paneli va hamkor ilovasi noma'lum `re
 - Smena hisoblagichlari (`courier_shifts.cash_collected`, `earnings`) chaqiruv nuqtasida qo'shiladi: S3 va S4 smenaga tegmaydi.
 
 **Shartnoma metodlari.** Rejadagidan ortiq uchta: `active()` (pul hisobi yuritiladimi; Null: yo'q, shunda K1 javoblari o'zgarmaydi),
-`closedUnseen()` (ilova o'chiq paytda tugagan: `review` + `cash_unsettled`), `balances()` (jonli ro'yxat uchun bitta so'rov). `due` va `review` ni
+`closedUnseen()` (ilova o'chiq paytda qo'ldan ketgan mahsulot: `cash_unsettled`; tugagan bo'lsa `review` ham), `balances()` (jonli ro'yxat uchun bitta so'rov). `due` va `review` ni
 kitobning o'zi yozadi. Har metodning chaqiruvchilari va qoidasi interfeys izohida.
 
 **Baza**
@@ -312,7 +313,8 @@ kitobning o'zi yozadi. Har metodning chaqiruvchilari va qoidasi interfeys izohid
 - Uchta `/pos/courier-cash*` yo'li `permission:pos.cash_in_out,pos.open_shift,pos.close_shift` ortida (rejada faqat birinchisi): `pos.cash_in_out` siz
   kassir menejer PIN tasdig'i (`approval_token`) bilan ishlaydi, qo'lda kassa harakatidagi kabi. Tekshiruv S3T da (403 `approval_required`).
 - Kalitsiz yozuv: kassada 428 `idempotency_key_required`.
-- 409 `cash_limit` da `delivery_uuid` ham bor (panelda ham), `assign_first` bilan: rad butun amalni, biriktirishni ham qaytaradi.
+- 409 `cash_limit` da `delivery_uuid` ham bor (panelda ham), `assign_first` bilan: rad butun amalni, biriktirishni ham qaytaradi. Yetkazish qatori shu
+  amalning o'zida yaratilgan bo'lsa u ham qaytadi va `delivery_uuid` `null` (S0b).
 - Summa hamma joyda bitta qoida (`CourierRequest::AMOUNT`): o'nlik satr, > 0, tiyingacha, eng ko'pi 9 999 999 999.
 - `courier_cash.manage` ni kuryer roliga berib bo'lmaydi.
 - `CourierCashChanged::of($storeId, $courierId)` do'kon filiallarini o'zi topadi: S3 va S3T commit'dan keyin shuni yuboradi.
@@ -336,3 +338,39 @@ Shuning uchun **har topshirish yozuvida `performed_by` to'ldiriladi** (S3 sharti
   oshirmaydi: `cash_limit` matni shundan qisqa bo'lsin (S3).
 - Hali tekshirilmagan: K1 kuryer ilovasida `delivery.earning` ko'rinishi va `courier.cash_changed` dan keyin `me` qayta o'qilishi (K2-A5); hamkor mobil
   ilovasida 409 `cash_limit` matni (K2-M).
+
+### S0b: mustaqil tekshiruvdan keyingi tuzatishlar (28.12.2026; yuqoridagilardan ham ustun)
+
+**Qarorlar**
+- **Yo'lda topshirishda `override_limit` yo'q** (`DeliveryMoves::takeOver`): yangi kuryer limitdan oshsa rad oladi. Menejer pulini oladi yoki o'sha
+  kuryerning **o'z** limitini oshiradi (`PUT /dispatch/cash/{courier_id}/limit`).
+- **`GET /pos/courier-cash` smenani ochadigan yoki yopadigan kassirga ham** (`pos.open_shift`, `pos.close_shift`): u boshlaydi, menejer tasdiqlaydi.
+  `receive` va `payout` uchun baribir `pos.cash_in_out` yoki menejer tasdig'i (`approval_token`) kerak.
+- **Qo'lda qarz** (egasining 4-qarori): `POST /dispatch/cash/{courier_id}/charge {amount, reason, order_uuid?}`, musbat `adjustment`.
+  - Buyurtma bilan: yozuv `order_id` va `delivery_id` ni birga oladi (CHECK; qisman unikal indeks yetkazish bo'yicha sanaydi). Bitta yetkazishga `non_cash` va
+    `adjustment` dan **bittasi**: ikkinchisi 409 `already_charged`, qarzdan keyingi `non-cash` esa 409 `already_reversed`.
+  - "Olib yurgan" = yetkazish hozir uniki yoki jurnalda uning `picked_up` yoki `delivered` qatori bor, shu do'konda; aks holda 404. Faqat taklif olgani yetmaydi.
+  - Noto'g'ri qarz `shortage` bilan yopiladi. O'sha buyurtma uchun yana qarz kerak bo'lsa `order_uuid` siz, sababi bilan.
+
+**Ilova o'chiq paytda qo'ldan ketgan mahsulot** (I-12). `closedUnseen()` endi `DeliveryAdoption` ning `release()` va `take()` (yo'lga chiqmagan) holatida ham
+chaqiriladi: har holda `cash_unsettled` muammosi.
+- Yetkazish tugagan: `cash_booking = review`, qarorlar `cash_kept` va `cash_settled`.
+- Tugamagan (bo'shatilgan yoki boshqa kuryerda): `cash_booking` ga tegilmaydi, qaror faqat `cash_settled` (`StaffIssues` ro'yxatdan `cash_kept` ni oladi, 422
+  `decision_not_allowed`). Aks holda yetkazishning yagona `collected` yozuvi noto'g'ri odamga tushardi. Qarz bo'lsa `charge` bilan yoziladi. Bu qaror `cash_held_*` ga
+  tegmaydi: ovqat endi boshqa kuryer qo'lida.
+
+**Kitob qoidalari** (to'lig'i interfeys izohida)
+- `lost`: ovqat qog'ozda hech kimda bo'lmasa 409 `invalid_state`, kitob chaqirilmaydi.
+- `outstanding()`: `balance` ga hali yozilmagan (`cash_booking = due`) yetkazishlarning sof summasi ham kiradi, `held` faqat qo'ldagi mahsulot. Smenani
+  `block` bilan yopish shu balansga qaraydi.
+- `dueAtPickup()` ro'yxatning har qatorida chaqiriladi: so'rov qatorga emas, bitta javobga bir marta.
+- Onlayn buyurtmada ham (`delivery_fee`) `fee_kept` yoziladi.
+
+**Baza.** `courier_cash_handovers` ham faqat qo'shiladi: kassa harakati (`cash_movements`) topshirishdan **oldin** yoziladi. `down()` yozuv yoki `cash_settled` qarori
+bo'lsa birinchi qadamdan oldin rad etadi.
+
+**Hodisa.** `courier.cash_changed` `store.{id}` ga ham: kassasiz do'kon paneli eshitadi.
+
+**Fiksturalar.** K7M2QX bitta hikoya: naqd 85000, yetkazish haqi 10000, `pay_mode = delivery_fee`, limit 0. Olishdan oldin 75000 to'langan, `collected` +85000, `fee_kept`
+-10000, balans 0 (`ContractFixturesTest::test_the_cash_fixtures_tell_one_story`).
+- `charge` ning `already_charged` i kengroq (nazoratchi qarori, 28.12.2026): shu buyurtma uchun kuryerning hisobida `collected` yoki `goods_lost` bo'lsa ham rad etiladi, bir ovqat uchun ikki marta undirilmaydi.

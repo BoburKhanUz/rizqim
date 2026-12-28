@@ -7,7 +7,7 @@ part of 'data228.dart';
 // **************************************************************************
 
 Data228 _$Data228FromJson(Map<String, dynamic> json) => Data228(
-  slots: Slots5.fromJson(json['slots'] as Map<String, dynamic>),
+  slots: Slots4.fromJson(json['slots'] as Map<String, dynamic>),
   holdHours: (json['hold_hours'] as num).toInt(),
   guestWarningThresholds: (json['guest_warning_thresholds'] as List<dynamic>)
       .map((e) => (e as num).toInt())

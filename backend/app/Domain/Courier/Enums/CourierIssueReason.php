@@ -22,7 +22,10 @@ enum CourierIssueReason: string
     case CODE_MISMATCH = 'code_mismatch';
     /** K2: food left the store (offline, or in a step nobody told us of) with the courier above their cash limit */
     case OVER_LIMIT = 'over_limit';
-    /** K2: the order ended while the courier app was off, with the courier's cash not booked: a person says what became of it */
+    /**
+     * K2: the order ended, or was taken from the courier who had the food, while the courier app was off: a person says what became of
+     * it. `cash_kept` only where the order ended so (StaffIssues::decisions)
+     */
     case CASH_UNSETTLED = 'cash_unsettled';
     /** K2: the food was written off as lost, and the courier's `delivered` came after it */
     case LOST_THEN_DELIVERED = 'lost_then_delivered';

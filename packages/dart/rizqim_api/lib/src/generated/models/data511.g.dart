@@ -7,17 +7,25 @@ part of 'data511.dart';
 // **************************************************************************
 
 Data511 _$Data511FromJson(Map<String, dynamic> json) => Data511(
-  id: (json['id'] as num).toInt(),
-  name: json['name'] as String,
-  role: json['role'] as String,
-  staffCode: json['staff_code'] as String?,
-  photoUrl: json['photo_url'] as String?,
+  device: Device28.fromJson(json['device'] as Map<String, dynamic>),
+  store: json['store'] == null
+      ? null
+      : Store8.fromJson(json['store'] as Map<String, dynamic>),
+  branch: json['branch'] == null
+      ? null
+      : Branch23.fromJson(json['branch'] as Map<String, dynamic>),
+  branches: (json['branches'] as List<dynamic>)
+      .map((e) => Branches7.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  appRelease: json['app_release'] == null
+      ? null
+      : AppRelease.fromJson(json['app_release'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data511ToJson(Data511 instance) => <String, dynamic>{
-  'id': instance.id,
-  'name': instance.name,
-  'role': instance.role,
-  'staff_code': instance.staffCode,
-  'photo_url': instance.photoUrl,
+  'device': instance.device,
+  'store': instance.store,
+  'branch': instance.branch,
+  'branches': instance.branches,
+  'app_release': instance.appRelease,
 };

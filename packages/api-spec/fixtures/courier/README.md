@@ -81,11 +81,17 @@ Hodisa: `{name, channels[], event, data}`. Push: `{name, channel_id, ttl_s, data
 18. **`busy` (409)**: hisob band, hech narsa yozilmagan; **o'sha kalit** bilan qayta yuboriladi. `sync` da bu `retry`.
 19. **`cash_limit` (409)**: `due` = avval to'lanadigan summa. `assign_first: true` = buyurtma kuryerga hali biriktirilmagan (rad butun amalni
     qaytardi): avval biriktiring, pulni oling, keyin olib ketish. Umumiy holat yo'lida ham shu maydonlar (`order.status.409.cash_limit`).
+    **`delivery_uuid` `null` bo'lishi mumkin**: yetkazish shu amalning o'zida yaratilgan va u bilan qaytarilgan. Mijoz buyurtma va
+    `courier_id` bo'yicha davom etadi, `delivery_uuid` ga tayanmaydi.
 20. `couriers_live[].cash_balance` **1-qoidadan yagona istisno**: kalit faqat pul hisobi yuritilganda va so'ragan xodimda
     `courier_cash.manage` bo'lsa bor (`dispatch.couriers_live.cash`).
 21. **Kassa yo'llari kassa konvertida**: kalitsiz yozuv 428 `idempotency_key_required`, menejer PIN tasdig'i `approval_token`. Kassa
     bootstrap'ida `features.courier_app`: `false` bo'lsa ilova bu yo'llarni so'ramaydi.
 22. `/pos/shifts/{uuid}/courier-cash` X/Z hisobotidan **alohida**: hisobot uni kutmaydi, u yiqilsa smena baribir yopiladi.
+23. **`charge`** (qo'lda qarz): `order_uuid` ixtiyoriy; buyurtma bilan bir marta, keyin 409 `already_charged` (`non-cash` bo'lgan buyurtma ham).
+    Xato qarz `shortage` bilan yopiladi. `non-cash` va `charge` uchun buyurtma `entries[].order_uuid` da (`order_code` bilan birga `null`).
+24. **Bitta hikoya**: K7M2QX namunalari `delivery_fee` rejimida, limit 0: naqd 85000, haqi 10000, olishdan oldin 75000. Jurnal, `due` va
+    balanslar shu formuladan (`docs/PHASE7_PLAN.md` 5.4); yangi namuna ham shunga mos bo'lsin.
 
 ## Shaklni solishtirish (testlar)
 

@@ -67,6 +67,7 @@ class DeliveryAdoption
     {
         $former = $delivery->courier_id;
         $away = $order->status !== OrderStatus::COURIER_ASSIGNED;
+        [$holder, $held] = [$delivery->cash_held_by, (string) $delivery->cash_held_amount];
         $this->writer->save($delivery, [
             'branch_id' => $order->branch_id,
             'courier_id' => $courierId,
@@ -85,6 +86,7 @@ class DeliveryAdoption
             'fail_note' => null,
             'sequence' => $this->writer->nextSequence($courierId),
         ] + ($away ? $this->writer->goodsWith($order, $courierId) : ['cash_held_by' => null, 'cash_held_amount' => null]));
+        $this->letGo($delivery, $holder, $held);
         if ($former !== null) {
             $this->writer->journal($delivery, DeliveryEventType::REASSIGNED, DeliveryEventSource::LEGACY, null, null, ['from' => $former, 'to' => $courierId, 'on_the_way' => $away], $former);
         }
@@ -125,9 +127,7 @@ class DeliveryAdoption
             'offer_expires_at' => null,
             'ended_at' => now(),
         ] + ($delivered ? ['completed_at' => now()] : []) + ($delivered || $moved ? ['cash_held_by' => null, 'cash_held_amount' => null] : []));
-        if ($holder !== null && $delivery->cash_held_by === null) {
-            app(CourierCashBook::class)->closedUnseen($delivery, $holder, $held);
-        }
+        $this->letGo($delivery, $holder, $held);
         if ($moved && $former !== null && $courierId !== null) {
             $this->writer->journal($delivery, DeliveryEventType::REASSIGNED, DeliveryEventSource::LEGACY, null, null, ['from' => $former, 'to' => $courierId, 'on_the_way' => $onTheWay], $former);
         }
@@ -138,6 +138,7 @@ class DeliveryAdoption
     private function release(Delivery $delivery): void
     {
         $former = $delivery->courier_id;
+        [$holder, $held] = [$delivery->cash_held_by, (string) $delivery->cash_held_amount];
         $this->writer->save($delivery, [
             'state' => DeliveryState::RELEASED,
             'courier_id' => null,
@@ -156,7 +157,16 @@ class DeliveryAdoption
             'cash_held_by' => null,
             'cash_held_amount' => null,
         ]);
+        $this->letGo($delivery, $holder, $held);
         $this->writer->journal($delivery, DeliveryEventType::RELEASED, DeliveryEventSource::LEGACY, null, null, [], $former);
+    }
+
+    /** K2: $holder had the food on paper, and nobody has now: what became of it, or of its cash, a person must say (I-12). */
+    private function letGo(Delivery $delivery, ?int $holder, string $held): void
+    {
+        if ($holder !== null && $delivery->cash_held_by === null) {
+            app(CourierCashBook::class)->closedUnseen($delivery, $holder, $held);
+        }
     }
 
     /**

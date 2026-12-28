@@ -16,6 +16,7 @@ class Entries {
     required this.amount,
     required this.balanceAfter,
     required this.orderCode,
+    required this.orderUuid,
     required this.note,
     required this.createdAt,
   });
@@ -30,6 +31,8 @@ class Entries {
   final String balanceAfter;
   @JsonKey(name: 'order_code')
   final String? orderCode;
+  @JsonKey(name: 'order_uuid')
+  final String? orderUuid;
   final String? note;
   @JsonKey(name: 'created_at')
   final String createdAt;

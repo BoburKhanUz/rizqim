@@ -4,64 +4,53 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'offer_mode.dart';
-import 'confirmation_mode.dart';
-import 'end_shift_with_cash.dart';
-import 'courier_pay_mode.dart';
+import 'courier_op_type.dart';
+import 'courier_issue_reason.dart';
+import 'courier6.dart';
+import 'courier_issue_decision.dart';
+import 'resolved_by2.dart';
 
 part 'data53.g.dart';
 
 @JsonSerializable()
 class Data53 {
   const Data53({
-    required this.offerMode,
-    required this.offerTimeoutS,
-    required this.declineEnabled,
-    required this.confirmation,
-    required this.pickupRequiresReady,
-    required this.maxActive,
-    required this.failWaitS,
-    required this.failReturnAfterS,
-    required this.arrivalRadiusM,
-    required this.trackingRequired,
-    required this.trackIdle,
-    required this.endShiftWithCash,
-    required this.payMode,
-    required this.payAmount,
-    required this.cashLimit,
+    required this.uuid,
+    required this.type,
+    required this.reason,
+    required this.createdAt,
+    required this.courier,
+    required this.deliveryUuid,
+    required this.orderUuid,
+    required this.orderCode,
+    required this.decisions,
+    required this.resolvedAt,
+    required this.decision,
+    required this.resolvedBy,
+    required this.note,
   });
 
   factory Data53.fromJson(Map<String, Object?> json) => _$Data53FromJson(json);
 
-  @JsonKey(name: 'offer_mode')
-  final OfferMode offerMode;
-  @JsonKey(name: 'offer_timeout_s')
-  final int offerTimeoutS;
-  @JsonKey(name: 'decline_enabled')
-  final bool declineEnabled;
-  final ConfirmationMode confirmation;
-  @JsonKey(name: 'pickup_requires_ready')
-  final bool pickupRequiresReady;
-  @JsonKey(name: 'max_active')
-  final int maxActive;
-  @JsonKey(name: 'fail_wait_s')
-  final int failWaitS;
-  @JsonKey(name: 'fail_return_after_s')
-  final int failReturnAfterS;
-  @JsonKey(name: 'arrival_radius_m')
-  final int arrivalRadiusM;
-  @JsonKey(name: 'tracking_required')
-  final bool trackingRequired;
-  @JsonKey(name: 'track_idle')
-  final bool trackIdle;
-  @JsonKey(name: 'end_shift_with_cash')
-  final EndShiftWithCash endShiftWithCash;
-  @JsonKey(name: 'pay_mode')
-  final CourierPayMode payMode;
-  @JsonKey(name: 'pay_amount')
-  final String payAmount;
-  @JsonKey(name: 'cash_limit')
-  final String cashLimit;
+  final String uuid;
+  final CourierOpType type;
+  final CourierIssueReason reason;
+  @JsonKey(name: 'created_at')
+  final String createdAt;
+  final Courier6 courier;
+  @JsonKey(name: 'delivery_uuid')
+  final String? deliveryUuid;
+  @JsonKey(name: 'order_uuid')
+  final String? orderUuid;
+  @JsonKey(name: 'order_code')
+  final String? orderCode;
+  final List<CourierIssueDecision> decisions;
+  @JsonKey(name: 'resolved_at')
+  final String? resolvedAt;
+  final CourierIssueDecision? decision;
+  @JsonKey(name: 'resolved_by')
+  final ResolvedBy2? resolvedBy;
+  final String? note;
 
   Map<String, Object?> toJson() => _$Data53ToJson(this);
 }

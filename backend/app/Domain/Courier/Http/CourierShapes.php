@@ -85,8 +85,8 @@ final class CourierShapes
      */
     public const CASH = 'array{balance: string, held: string, limit: string}';
 
-    /** K2: one line of the account. `amount`: above zero the courier owes more. `balance_after`: the balance it left. Newest first. */
-    public const CASH_ENTRY = 'array{uuid: string, type: ' . self::E . '\CashEntryType, amount: string, balance_after: string, order_code: string|null, note: string|null, created_at: string}';
+    /** K2: one line of the account. `amount`: above zero the courier owes more. `balance_after`: the balance it left. `order_uuid`: the order of `order_code`, as non-cash and charge take it. Newest first. */
+    public const CASH_ENTRY = 'array{uuid: string, type: ' . self::E . '\CashEntryType, amount: string, balance_after: string, order_code: string|null, order_uuid: string|null, note: string|null, created_at: string}';
 
     /** `max_payout`: what the store may give back now. */
     public const COURIER_CASH = 'array{balance: string, held: string, limit: string, max_payout: string, entries: list<' . self::CASH_ENTRY . '>, next_cursor: string|null}';

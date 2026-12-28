@@ -12,9 +12,9 @@
     "success": true,
     "message": "OK",
     "data": {
-      "received": "85000.00",
+      "received": "75000.00",
       "paid_out": "15000.00",
-      "prepaid_undelivered": "85000.00",
+      "prepaid_undelivered": "75000.00",
       "outstanding": [
         {
           "courier": {

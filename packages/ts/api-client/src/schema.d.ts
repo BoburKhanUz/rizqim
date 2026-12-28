@@ -6147,6 +6147,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dispatch/cash/{courier_id}/charge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Qarz yozish: charge a courier by hand
+         * @description `amount` more is owed, for a reason somebody answers for: food that nobody's line says was lost, a mistake put right. With
+         *     `order_uuid` it is that order's one correction: 409 `already_charged` when the order has a charge, or a `non-cash`,
+         *     already. A wrong charge is taken back with `shortage`; a second one for the same order goes without `order_uuid`. 409
+         *     `busy`. 404 `not_found`: no such courier of the store, or an order this courier never carried in it. Permission:
+         *     courier_cash.manage.
+         */
+        post: operations["dispatchCash.charge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dispatch/cash/{courier_id}/entries": {
         parameters: {
             query?: never;
@@ -17590,7 +17614,7 @@ export interface components {
          *     | `goods_lost` <br/> + food that did not come back |
          *     | `shortage` <br/> − a debt the store gives up (audited) |
          *     | `non_cash` <br/> − an order booked as cash whose customer paid by transfer |
-         *     | `adjustment` <br/> ± a correction by hand |
+         *     | `adjustment` <br/> ± a correction by hand; above zero a charge (POST /dispatch/cash/{courier_id}/charge). One per delivery, `non_cash` counted in |
          * @enum {string}
          */
         CashEntryType: "collected" | "handover" | "payout" | "fee_kept" | "goods_lost" | "shortage" | "non_cash" | "adjustment";
@@ -17775,7 +17799,7 @@ export interface components {
          *     | `unpaid_online` <br/> An online order that was never paid was delivered: nothing is booked |
          *     | `code_mismatch` <br/> A wrong code, or none, sent offline in code mode: delivered and disputed (Z5) |
          *     | `over_limit` <br/> K2: food left the store (offline, or in a step nobody told us of) with the courier above their cash limit |
-         *     | `cash_unsettled` <br/> K2: the order ended while the courier app was off, with the courier's cash not booked: a person says what became of it |
+         *     | `cash_unsettled` <br/> K2: the order ended, or was taken from the courier who had the food, while the courier app was off: a person says what became of it. `cash_kept` only where the order ended so (StaffIssues::decisions) |
          *     | `lost_then_delivered` <br/> K2: the food was written off as lost, and the courier's `delivered` came after it |
          * @enum {string}
          */
@@ -18207,6 +18231,21 @@ export interface components {
          * @enum {string}
          */
         DiningTableKind: "table" | "room" | "tapchan";
+        /**
+         * DispatchCashChargeRequest
+         * @description POST /dispatch/cash/{courier_id}/charge (K2): a sum the courier owes that no line of their account says.
+         */
+        DispatchCashChargeRequest: {
+            /** @description What the courier owes more, a decimal string. */
+            amount: string;
+            /** @description Kept as the note of the line and in the audit log. */
+            reason: string;
+            /**
+             * Format: uuid
+             * @description The order it is about, one the courier carried: charged once. Left out: no order.
+             */
+            order_uuid?: string | null;
+        };
         /**
          * DispatchCashLimitRequest
          * @description PUT /dispatch/cash/{courier_id}/limit (K2).
@@ -36848,6 +36887,7 @@ export interface operations {
                                 amount: string;
                                 balance_after: string;
                                 order_code: string | null;
+                                order_uuid: string | null;
                                 note: string | null;
                                 created_at: string;
                             }[];
@@ -38279,6 +38319,78 @@ export interface operations {
             };
         };
     };
+    "dispatchCash.charge": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required: a new UUID per action, the same one when retrying it (428 or 400 without). */
+                "Idempotency-Key": string;
+            };
+            path: {
+                courier_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DispatchCashChargeRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            balance: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description courier_app_off (data.reason), or the permission is missing (no reason) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description already_charged, busy */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description not_implemented (until K2-S3) */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "dispatchCash.entries": {
         parameters: {
             query?: {
@@ -38308,6 +38420,7 @@ export interface operations {
                                 amount: string;
                                 balance_after: string;
                                 order_code: string | null;
+                                order_uuid: string | null;
                                 note: string | null;
                                 created_at: string;
                             }[];

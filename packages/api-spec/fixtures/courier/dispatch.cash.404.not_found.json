@@ -8,7 +8,7 @@
       "Idempotency-Key": "0198c0de-0000-7000-8000-00000000a001"
     },
     "body": {
-      "counted_amount": "85000.00",
+      "counted_amount": "75000.00",
       "note": null
     }
   },
@@ -20,5 +20,5 @@
       "reason": "not_found"
     }
   },
-  "note": "Every /dispatch/cash/{courier_id}/* route: nobody with an account in the caller's store. non-cash also for an order that is not the store's."
+  "note": "Every /dispatch/cash/{courier_id}/* route: nobody with an account in the caller's store. non-cash also for an order that is not the store's; charge for an order this courier never carried in it."
 }

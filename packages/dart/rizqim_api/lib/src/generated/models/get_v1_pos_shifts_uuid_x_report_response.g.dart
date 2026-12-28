@@ -11,7 +11,7 @@ GetV1PosShiftsUuidXReportResponse _$GetV1PosShiftsUuidXReportResponseFromJson(
 ) => GetV1PosShiftsUuidXReportResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data472.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data473.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1PosShiftsUuidXReportResponseToJson(

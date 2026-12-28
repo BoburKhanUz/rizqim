@@ -7,29 +7,31 @@ part of 'data130.dart';
 // **************************************************************************
 
 Data130 _$Data130FromJson(Map<String, dynamic> json) => Data130(
-  productId: (json['product_id'] as num).toInt(),
-  productName: json['product_name'] as String,
-  inCalculator: json['in_calculator'] as bool,
-  personsPerKg: json['persons_per_kg'] as String,
-  yieldQuantity: json['yield_quantity'] as String?,
+  saved: json['saved'] as bool,
+  target: json['target'] as String,
+  targetId: (json['target_id'] as num).toInt(),
+  name: json['name'] as String,
   yieldUnit: json['yield_unit'] as String,
-  yieldMissing: json['yield_missing'] as bool,
-  portionGrams: (json['portion_grams'] as num?)?.toInt(),
-  currentVersion: (json['current_version'] as num).toInt(),
-  lines: (json['lines'] as List<dynamic>)
-      .map((e) => Lines2.fromJson(e as Map<String, dynamic>))
+  yieldInBatchUnits: json['yield_in_batch_units'] as bool,
+  recipe: json['recipe'] == null
+      ? null
+      : Recipe.fromJson(json['recipe'] as Map<String, dynamic>),
+  inherited: json['inherited'] == null
+      ? null
+      : Inherited.fromJson(json['inherited'] as Map<String, dynamic>),
+  versions: (json['versions'] as List<dynamic>)
+      .map((e) => Versions.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data130ToJson(Data130 instance) => <String, dynamic>{
-  'product_id': instance.productId,
-  'product_name': instance.productName,
-  'in_calculator': instance.inCalculator,
-  'persons_per_kg': instance.personsPerKg,
-  'yield_quantity': instance.yieldQuantity,
+  'saved': instance.saved,
+  'target': instance.target,
+  'target_id': instance.targetId,
+  'name': instance.name,
   'yield_unit': instance.yieldUnit,
-  'yield_missing': instance.yieldMissing,
-  'portion_grams': instance.portionGrams,
-  'current_version': instance.currentVersion,
-  'lines': instance.lines,
+  'yield_in_batch_units': instance.yieldInBatchUnits,
+  'recipe': instance.recipe,
+  'inherited': instance.inherited,
+  'versions': instance.versions,
 };

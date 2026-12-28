@@ -11,7 +11,7 @@ PostV1PosBillsUuidQrResponse _$PostV1PosBillsUuidQrResponseFromJson(
 ) => PostV1PosBillsUuidQrResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data373.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data374.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1PosBillsUuidQrResponseToJson(

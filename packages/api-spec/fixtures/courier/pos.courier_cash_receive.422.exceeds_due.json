@@ -17,10 +17,10 @@
   "status": 422,
   "response": {
     "success": false,
-    "message": "Kuryer buncha pul topshirmaydi: eng ko'pi bilan 85 000 so'm.",
+    "message": "Kuryer buncha pul topshirmaydi: eng ko'pi bilan 75 000 so'm.",
     "data": {
       "reason": "exceeds_due",
-      "max": "85000.00"
+      "max": "75000.00"
     }
   }
 }

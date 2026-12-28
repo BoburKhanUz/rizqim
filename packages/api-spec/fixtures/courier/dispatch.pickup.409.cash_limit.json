@@ -18,7 +18,7 @@
     "message": "Kuryer avval kassaga pul to'lashi kerak.",
     "data": {
       "reason": "cash_limit",
-      "due": "85000.00",
+      "due": "75000.00",
       "assign_first": false,
       "delivery_uuid": "0198c0de-1111-7000-8000-000000000001",
       "courier_id": 41

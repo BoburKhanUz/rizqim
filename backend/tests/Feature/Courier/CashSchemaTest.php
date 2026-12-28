@@ -24,6 +24,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Tests\Concerns\AsSchemaOwner;
 use Tests\TestCase;
 
 /**
@@ -93,6 +94,7 @@ class CashSchemaTest extends TestCase
     {
         $entry = $this->entry(['note' => 'Dilnozaga berdi']);
         $this->assertRefused('23505', fn () => $this->entry(['seq' => $entry->seq]));
+        $this->assertRefused('23514', fn () => $this->entry(['seq' => 0]), 'the first line of an account is number 1');
         foreach ([['amount' => 5], ['type' => 'adjustment'], ['note' => 'boshqa'], ['note' => null, 'amount' => 5], ['created_at' => now()->subDay()]] as $change) {
             $this->assertRefused('23514', fn () => CourierCashEntry::whereKey($entry->id)->update($change), (string) json_encode($change));
         }
@@ -114,6 +116,17 @@ class CashSchemaTest extends TestCase
         $of(CashEntryType::NON_CASH, -50000);
         $this->assertRefused('23505', fn () => $of(CashEntryType::NON_CASH, -50000));
         $this->assertRefused('23505', fn () => $of(CashEntryType::ADJUSTMENT, -50000));
+        // The other order of the two: charged by hand (or lost a second time), and then taken off
+        $charged = $this->delivery();
+        $about = fn (array $over) => $this->entry($over + ['type' => CashEntryType::ADJUSTMENT, 'amount' => 40000, 'delivery_id' => $charged->id, 'order_id' => $charged->order_id]);
+        $about([]);
+        $this->assertRefused('23505', fn () => $about([]), 'already_charged');
+        $this->assertRefused('23505', fn () => $about(['type' => CashEntryType::NON_CASH, 'amount' => -40000]));
+        // The index counts deliveries: a line about an order cannot hide from it by leaving its delivery out
+        $this->assertRefused('23514', fn () => $about(['delivery_id' => null]), 'an order without its delivery');
+        // Without an order at all there may be many
+        $about(['delivery_id' => null, 'order_id' => null]);
+        $about(['delivery_id' => null, 'order_id' => null]);
         // A hand-over is one line
         $handover = $this->handover();
         $this->entry(['type' => CashEntryType::HANDOVER, 'amount' => -1000, 'handover_id' => $handover->id]);
@@ -132,6 +145,42 @@ class CashSchemaTest extends TestCase
         $this->assertRefused('23514', fn () => $this->handover(['courier_id' => $this->manager->id, 'source' => HandoverSource::SELF, 'direction' => HandoverDirection::OUT]));
         // Money of the till without its shift and its movement
         $this->assertRefused('23514', fn () => $this->handover(['source' => HandoverSource::TILL]));
+    }
+
+    public function test_a_hand_over_is_never_changed_after_it_was_written(): void
+    {
+        $handover = $this->handover(['note' => 'Dilnozaga berdi']);
+        foreach ([['counted_amount' => 5], ['received_by' => $this->courier->id], ['source' => 'self'], ['note' => 'boshqa'], ['note' => null, 'counted_amount' => 5]] as $change) {
+            $this->assertRefused('23514', fn () => CourierCashHandover::whereKey($handover->id)->update($change), (string) json_encode($change));
+        }
+        $this->assertRefused('23514', fn () => CourierCashHandover::whereKey($handover->id)->delete());
+        $this->assertSame(1, CourierCashHandover::whereKey($handover->id)->update(['note' => null]));
+        $this->assertSame([null, '1000.00'], [$handover->refresh()->note, $handover->counted_amount]);
+    }
+
+    /** Before its first step: what is refused leaves the tables, the CHECKs and the indexes as they are. */
+    #[AsSchemaOwner]
+    public function test_the_wave_is_not_rolled_back_over_money(): void
+    {
+        $down = function (): string {
+            try {
+                (require database_path('migrations/2027_01_12_100100_create_courier_wave_k2_tables.php'))->down();
+            } catch (\RuntimeException $e) {
+                return $e->getMessage();
+            }
+
+            return $this->fail('down() went on');
+        };
+        $issue = $this->issue($this->delivery());
+        $issue->update(['decision' => CourierIssueDecision::CASH_SETTLED, 'resolved_at' => now(), 'resolved_by' => $this->manager->id]);
+        $this->assertStringContainsString('courier_cash_entries has 0 row(s) and 1 issue(s)', $down());
+        $issue->update(['decision' => CourierIssueDecision::CASH_KEPT]);
+        $this->entry();
+        $this->assertStringContainsString('courier_cash_entries has 1 row(s) and 0 issue(s)', $down());
+
+        $this->assertTrue(Schema::hasColumn('deliveries', 'cash_booking'));
+        $this->assertSame(['courier_sync_issues_decisions_check'], DB::table('pg_constraint')->whereRaw("conrelid = 'courier_sync_issues'::regclass")->where('conname', 'like', '%decision%')->pluck('conname')->all());
+        $this->assertTrue((bool) DB::scalar("SELECT to_regclass('deliveries_cash_due_index') IS NOT NULL AND to_regclass('deliveries_cash_unbooked_index') IS NULL"));
     }
 
     public function test_an_earning_is_one_per_delivery(): void
