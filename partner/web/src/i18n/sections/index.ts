@@ -7,6 +7,7 @@ import { bookings } from './bookings';
 import { combos } from './combos';
 import { costingReports } from './costingReports';
 import { couriers } from './couriers';
+import { couriersCash } from './couriersCash';
 import { corporate } from './corporate';
 import { costing } from './costing';
 import { customerstats } from './customerstats';
@@ -46,7 +47,7 @@ import { vouchers } from './vouchers';
 import { waiter } from './waiter';
 
 // Every section of texts. A new area adds its file here (one import, one entry, one line in the type below).
-export const SECTIONS = { orders, menu, management, reports, fiscal, fiscalterminal, floor, possetup, bookings, shifts, permissions, billing, audit, format, dailymenu, staffpay, hostess, tips, quickstick, kds, takeaway, combos, poslan, corporate, qrpayments, vouchers, banquetpay, darkkitchen, banquetops, banquets, possign, salesinsight, statement, marketing, customerstats, waiter, nasiyareminder, costing, costingReports, stock, stockReceipts, stockCounts, stockControl, syncerrors, couriers } as const;
+export const SECTIONS = { orders, menu, management, reports, fiscal, fiscalterminal, floor, possetup, bookings, shifts, permissions, billing, audit, format, dailymenu, staffpay, hostess, tips, quickstick, kds, takeaway, combos, poslan, corporate, qrpayments, vouchers, banquetpay, darkkitchen, banquetops, banquets, possign, salesinsight, statement, marketing, customerstats, waiter, nasiyareminder, costing, costingReports, stock, stockReceipts, stockCounts, stockControl, syncerrors, couriers, couriersCash } as const;
 
 export type AllSectionMessages = SectionMessages<typeof orders> &
   SectionMessages<typeof stock> &
@@ -92,4 +93,5 @@ export type AllSectionMessages = SectionMessages<typeof orders> &
   SectionMessages<typeof nasiyareminder> &
   SectionMessages<typeof costingReports> &
   SectionMessages<typeof couriers> &
+  SectionMessages<typeof couriersCash> &
   SectionMessages<typeof costing>;

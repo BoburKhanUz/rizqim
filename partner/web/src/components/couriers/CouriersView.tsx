@@ -7,6 +7,7 @@ import { useCourierApp, useMyPermissions } from '@rizqim/staff';
 import type { MessageKey } from '@/i18n';
 import { useT } from '../I18nProvider';
 import { useOnline } from '../waiter/useOnline';
+import { CashPanel } from './cash/CashPanel';
 import { DeliveriesPanel } from './DeliveriesPanel';
 import { IssuesPanel } from './IssuesPanel';
 import { LiveCouriersPanel } from './LiveCouriersPanel';
@@ -15,10 +16,11 @@ import { useDispatchNews } from './useDispatchNews';
 
 // /couriers "Kuryerlar" (Phase 7, K1): what the store's staff do about its couriers. Shown only in a store that uses the
 // courier app. Each part needs its own permission, as the server does: couriers and deliveries orders.assign_courier,
-// issues orders.cancel, settings staff.manage.
+// issues orders.cancel, settings staff.manage; the couriers' money (K2) courier_cash.manage, without which nothing of it is shown
+// or asked for.
 
-type TabId = 'now' | 'issues' | 'settings';
-const TAB_PERMISSION: Record<TabId, string> = { now: 'orders.assign_courier', issues: 'orders.cancel', settings: 'staff.manage' };
+type TabId = 'now' | 'money' | 'issues' | 'settings';
+const TAB_PERMISSION: Record<TabId, string> = { now: 'orders.assign_courier', money: 'courier_cash.manage', issues: 'orders.cancel', settings: 'staff.manage' };
 const TABS = Object.keys(TAB_PERMISSION) as TabId[];
 const NO_PERMISSIONS: readonly string[] = [];
 
@@ -33,6 +35,7 @@ export function CouriersView() {
   const done = useCallback((message: string | null) => setNotice(message), []);
   useDispatchNews();
 
+  const manageCash = permissions.includes(TAB_PERMISSION.money);
   const tabs = TABS.filter((id) => permissions.includes(TAB_PERMISSION[id]));
   const tab = chosen !== null && tabs.includes(chosen) ? chosen : tabs[0];
   const header = <PageHeader title={t('cour_nav')} subtitle={app.on ? t('cour_subtitle') : undefined} />;
@@ -106,8 +109,9 @@ export function CouriersView() {
             <DeliveriesPanel permissions={permissions} onDone={done} />
           </>
         )}
-        {tab === 'issues' && <IssuesPanel onDone={done} />}
-        {tab === 'settings' && <SettingsPanel onDone={done} />}
+        {tab === 'money' && <CashPanel permissions={permissions} onDone={done} />}
+        {tab === 'issues' && <IssuesPanel manageCash={manageCash} onDone={done} />}
+        {tab === 'settings' && <SettingsPanel manageCash={manageCash} onDone={done} />}
       </div>
     </>
   );

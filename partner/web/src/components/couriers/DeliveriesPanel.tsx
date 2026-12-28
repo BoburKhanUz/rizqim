@@ -117,6 +117,7 @@ export function DeliveriesPanel({ permissions, onDone }: { permissions: readonly
           key={`${asking.row.uuid}:${asking.kind}`}
           row={asking.row}
           kind={asking.kind}
+          manageCash={permissions.includes('courier_cash.manage')}
           onClose={() => setAsking(null)}
           onDone={(next) => {
             setAsking(null);

@@ -26,6 +26,7 @@ import { formatOrderCode } from '@rizqim/ui';
 import { orderTypeLabel } from '@/lib/labels';
 import { readStored, writeStored } from '@/lib/storage';
 import { useAccess } from '../AuthProvider';
+import { cashRefusalText } from '../couriers/cash/words';
 import { CancelCourierWarning } from '../couriers/CancelCourierWarning';
 import { useI18n } from '../I18nProvider';
 import { useBranchScope } from '../shell/BranchScope';
@@ -145,7 +146,8 @@ export function OrdersBoard() {
         setDialog(null);
         setNotice({ tone: 'success', text: t('board_done', { code: formatOrderCode(order), status: staffStatusLabel(result.status, language) }) });
       } catch (error) {
-        const message = actionErrorMessage(error, t);
+        // Phase 7 (K2): the courier's money (they pay in first, their account is in use) has its own words
+        const message = cashRefusalText(error, t, language) ?? actionErrorMessage(error, t);
         if (inDialog) setDialogError(message);
         else setNotice({ tone: 'error', text: message });
         // The order changed under us (another screen, the kitchen): show how it is now

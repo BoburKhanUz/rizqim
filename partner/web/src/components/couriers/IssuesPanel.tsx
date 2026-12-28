@@ -3,13 +3,14 @@
 import { useState } from 'react';
 import { CircleCheck } from 'lucide-react';
 import { Button, Card, CardSkeletons, cx, Dialog, EmptyState, Field, fieldClass, formatDateTime, InlineError } from '@rizqim/ui';
-import { dispatchErrorText, issueDecisionText, issueReasonText, useCourierIssues, useResolveCourierIssue, type CourierIssue, type CourierIssueDecision } from '@rizqim/staff';
+import { dispatchErrorText, useCourierIssues, useResolveCourierIssue, type CourierIssue, type CourierIssueDecision } from '@rizqim/staff';
 import { useI18n } from '../I18nProvider';
 import { useLiveOrders } from '../shell/LiveOrders';
+import { courierErrorText, decisionsFor, decisionWords, reasonWords } from './cash/words';
 import { Part, StaleNote } from './parts';
 
 // What a courier's phone reported that did not fit the order: a person decides, once. The oldest open one first.
-export function IssuesPanel({ onDone }: { onDone: (message: string | null) => void }) {
+export function IssuesPanel({ manageCash, onDone }: { manageCash: boolean; onDone: (message: string | null) => void }) {
   const { t, language } = useI18n();
   const { courierPollInterval } = useLiveOrders();
   const [resolved, setResolved] = useState(false);
@@ -49,7 +50,8 @@ export function IssuesPanel({ onDone }: { onDone: (message: string | null) => vo
       ) : (
         <ul aria-label={resolved ? t('cour_iss_resolved') : t('cour_iss_open')} className="flex flex-col gap-3">
           {issues.map((issue) => {
-            const words = issueReasonText(issue.reason, language);
+            const words = reasonWords(issue.reason, t, language);
+            const offered = decisionsFor(issue, manageCash);
             return (
               <li key={issue.uuid}>
                 <Card className="flex flex-col gap-2">
@@ -59,8 +61,10 @@ export function IssuesPanel({ onDone }: { onDone: (message: string | null) => vo
                   {issue.resolved_at === null ? (
                     <>
                       <p className="text-footnote text-fg">{words.text}</p>
-                      <div role="group" aria-label={t('cour_iss_actions', { code: codeOf(issue) })} className="flex flex-wrap gap-2">
-                        {issue.decisions.map((decision, index) => (
+                      {offered.notTheirs && <p className="text-footnote text-fg-muted">{t('cour_iss_cashNotYours')}</p>}
+                      {offered.unknown && <p className="text-footnote text-fg-muted">{t('cour_iss_otherDecisions')}</p>}
+                      <div role="group" aria-label={t('cour_iss_actions', { code: codeOf(issue) })} className="flex flex-wrap gap-2 empty:hidden">
+                        {offered.decisions.map((decision, index) => (
                           <Button
                             key={decision}
                             variant={index === 0 ? 'primary' : 'secondary'}
@@ -69,14 +73,14 @@ export function IssuesPanel({ onDone }: { onDone: (message: string | null) => vo
                               setAsking({ issue, decision });
                             }}
                           >
-                            {issueDecisionText(decision, language).label}
+                            {decisionWords(decision, language)?.label}
                           </Button>
                         ))}
                       </div>
                     </>
                   ) : (
                     <p className="text-footnote text-fg">
-                      {t('cour_iss_by', { decision: issue.decision ? issueDecisionText(issue.decision, language).label : '—', name: issue.resolved_by?.name ?? '—', time: formatDateTime(issue.resolved_at, language) })}
+                      {t('cour_iss_by', { decision: issue.decision ? (decisionWords(issue.decision, language)?.label ?? t('cour_iss_otherDecision')) : '—', name: issue.resolved_by?.name ?? '—', time: formatDateTime(issue.resolved_at, language) })}
                       {issue.note && <span className="block text-fg-muted">{issue.note}</span>}
                     </p>
                   )}
@@ -110,7 +114,8 @@ function IssueDialog({ issue, decision, code, onClose, onDone }: { issue: Courie
   const { t, language } = useI18n();
   const resolve = useResolveCourierIssue();
   const [note, setNote] = useState('');
-  const words = issueDecisionText(decision, language);
+  // Only a decision with words is offered (decisionsFor)
+  const words = decisionWords(decision, language) ?? { label: t('cour_iss_otherDecision'), text: '' };
   return (
     <Dialog
       open
@@ -135,7 +140,7 @@ function IssueDialog({ issue, decision, code, onClose, onDone }: { issue: Courie
       <Field label={t('cour_dec_note')}>{(control) => <textarea {...control} rows={2} maxLength={255} className={`${fieldClass} text-body`} value={note} onChange={(event) => setNote(event.target.value)} />}</Field>
       {resolve.error && (
         <p role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-footnote font-bold text-danger-soft-fg">
-          {dispatchErrorText(resolve.error, language)}
+          {courierErrorText(resolve.error, t, language)}
         </p>
       )}
     </Dialog>

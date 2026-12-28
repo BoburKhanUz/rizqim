@@ -6,6 +6,8 @@ import { Button, Card, CardSkeletons, ConfirmDialog, EmptyState, InlineError } f
 import { dispatchErrorText, isStaffApiError, useEndCourierShift, useLiveCouriers, type LiveCourier } from '@rizqim/staff';
 import { useI18n } from '../I18nProvider';
 import { useLiveOrders } from '../shell/LiveOrders';
+import { signOf } from './cash/money';
+import { balanceText, courierErrorText } from './cash/words';
 import { Part, StaleNote } from './parts';
 
 // The orders a courier still has, named by the refusal to end their shift (409 `active_deliveries`)
@@ -60,6 +62,8 @@ export function LiveCouriersPanel({ onDone }: { onDone: (message: string | null)
                         <p className="text-footnote text-fg-muted">{one.active_deliveries > 0 ? t('cour_shift_orders', { n: one.active_deliveries }) : t('cour_shift_free')}</p>
                       </div>
                     </div>
+                    {/* The server sends it only where the cash is kept, and only to somebody with courier_cash.manage */}
+                    {one.cash_balance !== undefined && signOf(one.cash_balance) !== 0 && <p className="text-footnote font-medium text-fg">{balanceText(one.cash_balance, t, language)}</p>}
                     {one.needs_reassign && (
                       <p className="flex items-start gap-2 rounded-control bg-warning-soft px-3 py-2 text-footnote font-bold text-warning-soft-fg">
                         <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
@@ -95,8 +99,13 @@ export function LiveCouriersPanel({ onDone }: { onDone: (message: string | null)
           cancelLabel={t('cour_dec_back')}
           closeLabel={t('cour_dec_close')}
           busy={end.isPending}
-          error={end.error ? dispatchErrorText(end.error, language) : null}
-          extra={codes.length > 0 ? <p className="text-footnote font-bold text-fg">{t('cour_shift_blocked', { codes: codes.join(', ') })}</p> : undefined}
+          error={end.error ? courierErrorText(end.error, t, language) : null}
+          extra={
+            <>
+              {asking.cash_balance !== undefined && signOf(asking.cash_balance) !== 0 && <p className="text-footnote text-fg">{t('cour_cash_endShift', { balance: balanceText(asking.cash_balance, t, language) })}</p>}
+              {codes.length > 0 && <p className="text-footnote font-bold text-fg">{t('cour_shift_blocked', { codes: codes.join(', ') })}</p>}
+            </>
+          }
           onConfirm={() =>
             end.mutate(asking.courier.id, {
               onSuccess: () => {

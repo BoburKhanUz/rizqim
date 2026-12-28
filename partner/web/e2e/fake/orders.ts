@@ -195,6 +195,8 @@ export class FakeOrders {
       if (query.channel && order.channel !== query.channel) return false
       if (query.q && !order.short_code.toLowerCase().startsWith(query.q.toLowerCase())) return false
       if (statuses && !statuses.includes(order.status)) return false
+      // Without a scope the server lists both (StaffOrderController::index)
+      if (!query.scope) return true
       return query.scope === 'history' ? FINISHED.includes(order.status) : !FINISHED.includes(order.status)
     })
     const perPage = Number(query.per_page) || 20
