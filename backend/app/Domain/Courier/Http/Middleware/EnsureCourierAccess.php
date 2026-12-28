@@ -19,6 +19,8 @@ class EnsureCourierAccess
 {
     public const REASON = 'not_courier';
 
+    public const MESSAGE = 'Bu hisob kuryer sifatida ishlay olmaydi.';
+
     /** Any one of these lets a member of staff act as a courier */
     public const PERMISSIONS = [Permission::DELIVERIES_MANAGE, Permission::ORDERS_ASSIGN_COURIER];
 
@@ -38,7 +40,7 @@ class EnsureCourierAccess
 
         return response()->json([
             'success' => false,
-            'message' => 'Bu hisob kuryer sifatida ishlay olmaydi.',
+            'message' => self::MESSAGE,
             'data' => ['reason' => self::REASON],
         ], 403);
     }

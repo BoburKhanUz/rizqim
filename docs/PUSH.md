@@ -63,7 +63,7 @@ Kalit fayli hech qachon gitga yoki Docker obraziga tushmasligi kerak. Ehtiyot ch
 | `PUSH_ANDROID_CHANNEL_ID` | Android bildirishnoma kanali, standart `orders`. Ilova shu nomli kanal yaratishi shart |
 
 O'zgartirgandan keyin konteynerlarni qayta yarating (`docker compose up -d --force-recreate backend queue queue-reports
-scheduler`) va `queue` ishchisi ishlayotganini tekshiring. Production'da `config:cache` bo'lsa, `.env` o'zgarishi uchun
+queue-sweep scheduler reverb`) va `queue` ishchisi ishlayotganini tekshiring. Production'da `config:cache` bo'lsa, `.env` o'zgarishi uchun
 konteynerni qayta yaratish yetarli (entrypoint keshni qayta quradi).
 
 ## 4. Ilova tokenni qanday ro'yxatdan o'tkazadi (Flutter)

@@ -325,8 +325,8 @@ Qadamlari batafsil (2FA, jamoa, rollar): [guides/boshqaruv-markazi.md](guides/bo
 > (`backend/.env`, ixtiyoriy): `HEALTH_ALERTS_AGE_WARN_MINUTES` (2: birorta do'konda ilova yoqilgan bo'lsa, signal navbatida
 > shundan ko'p kutgan ish `/health` ni `degraded` qiladi; bo'sh yoki 0 = 2) va `PARTNER_ALERTS_QUEUE` (`default`; `alerts`
 > ga faqat ishchi yangi buyruq bilan ishga tushgandan **keyin** o'tkaziladi). Monitoring'da ikki yangi qoida o'zi paydo
-> bo'ladi: «Buyurtma signallariga javob berilmayapti» va «Signal navbati kechikmoqda». Do'konda yoqish tartibi:
-> [PARTNER_APP.md](PARTNER_APP.md).
+> bo'ladi: «Buyurtma signallariga javob berilmayapti» va «Signal navbati kechikmoqda». Do'konda yoqish tartibi va hamma
+> do'konda o'zgaradigan uchta mayda narsa: [PARTNER_APP.md](PARTNER_APP.md), 2- va 7-bo'limlar.
 
 **Migratsiyalarning qulflari.** Har migratsiya qanday qulf olishi, qancha turishi va tinch soat kerak-kerakmasligi:
 [OPERATIONS.md](OPERATIONS.md), 46-bo'lim (2026_12_19 dan keyingilari; undan oldingilari 13-, 20-, 24- va 29-bo'limlarda).

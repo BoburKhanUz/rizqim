@@ -19,7 +19,10 @@ use Illuminate\Support\Collection;
  *
  * And, for the account (users.phone_sms_proof), that such a code opened it at least once, on any device: a number that
  * somebody else wrote there (User::PHONE_VIA_VOUCHED) says nothing about its holder until then. phone_verified_via stays
- * what it was: it decides who may change the number, not who knows of the account.
+ * what it was: it decides who may change the number, not who knows of the account. It ends with the number and with the
+ * job (User::booted, User::retireFromStore): the same number written there again, or the same person hired again, needs a
+ * sign-in of its own. devices.sms_proof needs no such end: a login phone that changes and a job that is over end the
+ * sessions, and one opened before the number was verified there does not count (LinkedPhones).
  */
 class SmsSessionProof
 {
@@ -29,11 +32,7 @@ class SmsSessionProof
      */
     public function record(User $user, ?Device $device, string $number): void
     {
-        $account = self::ofAccount($user, $number);
-        // Asked of the row, not of the model: the sign-in may be on its second try, its first one rolled back
-        User::query()->whereKey($user->id)->where(fn ($query) => $query->whereNull('phone_sms_proof')->orWhere('phone_sms_proof', '<>', $account))
-            ->update(['phone_sms_proof' => $account]);
-        $user->setAttribute('phone_sms_proof', $account)->syncOriginalAttribute('phone_sms_proof');
+        $this->recordOnAccount($user, $number);
         // The session's own is asked by the partner app's alarm only
         if ($device === null || $device->type !== DeviceType::PARTNER_MOBILE) {
             return;
@@ -42,6 +41,25 @@ class SmsSessionProof
         if ($family !== null && (int) $device->user_id === (int) $user->id) {
             $device->forceFill(['sms_proof' => self::of($family, $number), 'sms_proof_at' => now()])->save();
         }
+    }
+
+    /**
+     * The account's half of record(), which a sign-in does first of all (DeviceService::signIn, $first): whoever retires
+     * or erases the person locks their users row and then ends their sessions, so the row comes before the device and its
+     * tokens here too, or the two could wait for each other. FOR KEY SHARE is what the session's own foreign key takes a
+     * moment later at every sign-in and holds up nobody but them; the row is written the first time only.
+     */
+    public function recordOnAccount(User $user, string $number): void
+    {
+        $proof = self::ofAccount($user, $number);
+        // Asked of the row, not of the model: the sign-in may be on its second try, its first one rolled back
+        $row = User::query()->whereKey($user->id)->lock('for key share')->first(['id', 'phone_sms_proof']);
+        if ($row === null || $row->phone_sms_proof === $proof) {
+            return;
+        }
+        // Unless the number or the job was taken from the account since the code was typed
+        User::query()->whereKey($user->id)->where('phone', $number)->whereNotNull('phone_verified_at')->whereNotNull('store_id')
+            ->update(['phone_sms_proof' => $proof]);
     }
 
     /**

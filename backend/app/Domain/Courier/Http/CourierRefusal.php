@@ -3,6 +3,7 @@
 namespace App\Domain\Courier\Http;
 
 use App\Domain\Courier\Enums\ShiftStartRefusal;
+use App\Domain\Courier\Http\Middleware\EnsureCourierAccess;
 use Illuminate\Contracts\Debug\ShouldntReport;
 use Illuminate\Http\JsonResponse;
 use RuntimeException;
@@ -39,6 +40,12 @@ class CourierRefusal extends RuntimeException implements ShouldntReport
     public static function forbidden(): self
     {
         return new self('Ruxsat etilmagan', 403, '');
+    }
+
+    /** The answer of the route's gate (EnsureCourierAccess), for a role that changed after it. */
+    public static function notCourier(): self
+    {
+        return new self(EnsureCourierAccess::MESSAGE, 403, EnsureCourierAccess::REASON);
     }
 
     public static function noShift(): self

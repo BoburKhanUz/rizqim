@@ -14,6 +14,7 @@ use App\Domain\Partner\Models\OrderAlertDelivery;
 use App\Models\Device;
 use App\Models\Order;
 use App\Services\Push\PushContent;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -64,9 +65,28 @@ class SendAlertRing extends AlertJob
      * The row of ring $seq to this phone, written `dropped` when it must not go out. $late: only because its time is
      * over, while the alert still rings.
      *
+     * A phone whose row was deleted a moment ago (an erased account's) rings no more: its foreign key refuses the row, and
+     * there is nothing to send or to write down.
+     *
      * @return array{OrderAlertDelivery, Device, PushContent}|null what to send; null: nothing
      */
     private function claim(int $seq, int $tier, bool &$late = false): ?array
+    {
+        try {
+            return $this->claimed($seq, $tier, $late);
+        } catch (QueryException $e) {
+            if ((string) $e->getCode() !== '23503') { // foreign_key_violation
+                throw $e;
+            }
+
+            return null;
+        }
+    }
+
+    /**
+     * @return array{OrderAlertDelivery, Device, PushContent}|null
+     */
+    private function claimed(int $seq, int $tier, bool &$late): ?array
     {
         return DB::transaction(function () use ($seq, $tier, &$late) {
             $alert = OrderAlert::query()->whereKey($this->alertId)->sharedLock()->first();

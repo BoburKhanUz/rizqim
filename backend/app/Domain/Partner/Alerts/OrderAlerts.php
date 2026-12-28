@@ -49,28 +49,32 @@ class OrderAlerts
     public function orderCreated(Order $order): void
     {
         $this->quietly('open', $order, function () use ($order) {
-            if ($this->isOn((int) $order->store_id) && $this->kindFor($order) === OrderAlertKind::ACCEPT) {
+            if ($this->isOnInRequest((int) $order->store_id) && $this->kindFor($order) === OrderAlertKind::ACCEPT) {
                 $this->open($order, OrderAlertKind::ACCEPT, self::LISTENER_LOCK_MS);
             }
         });
     }
 
-    /** The order moved: close its alert, or open one for an order its payment accepted. */
-    public function orderMoved(Order $order, OrderAlertAckVia $via, ?int $historyId = null): void
+    /**
+     * The order moved: close its alert, or open one for an order its payment accepted.
+     *
+     * @param  OrderAlertAckVia|\Closure(): OrderAlertAckVia  $via  a closure is asked only when there is an alert to close
+     */
+    public function orderMoved(Order $order, OrderAlertAckVia|\Closure $via, ?int $historyId = null): void
     {
         // These follow `preparing`, which closed it: not even the flag is read. (One left open closes with its next ring)
         if (in_array($order->status, [OrderStatus::READY, ...OrderStatus::withCourier(), OrderStatus::DELIVERED], true)) {
             return;
         }
         $this->quietly('close', $order, function () use ($order, $via, $historyId) {
-            if (!$this->isOn((int) $order->store_id)) {
+            if (!$this->isOnInRequest((int) $order->store_id)) {
                 return; // switched off meanwhile: the next ring ends an alert that still rings
             }
             // In a transaction of its own: a read that fails must not spoil one the caller may still have open
             $alertId = DB::transaction(fn () => OrderAlert::query()->where('order_id', $order->id)->value('id'));
             if ($alertId !== null) {
                 try {
-                    $this->settle((int) $alertId, $via, self::LISTENER_LOCK_MS);
+                    $this->settle((int) $alertId, $via instanceof \Closure ? $via() : $via, self::LISTENER_LOCK_MS);
                 } catch (Throwable $e) {
                     // The row is held (a ring in progress) or the database refused: a worker closes it now
                     $this->dispatch(new RingOrderAlert((int) $alertId));
@@ -306,9 +310,16 @@ class OrderAlerts
         $alert->branch_id !== null ? app(ChangeRevision::class)->touchBranch((int) $alert->branch_id) : app(ChangeRevision::class)->touchStore((int) $alert->store_id);
     }
 
+    /** At this very moment: for the steps of an alert that rings (AlertEngine) and the sweep. */
     public function isOn(int $storeId): bool
     {
         return Features::enabledFor(Features::PARTNER_APP, $storeId);
+    }
+
+    /** For the order's listeners: every store pays for this read, so once in a request or a job whoever asks. */
+    private function isOnInRequest(int $storeId): bool
+    {
+        return Features::enabledInRequest(Features::PARTNER_APP, $storeId);
     }
 
     /**

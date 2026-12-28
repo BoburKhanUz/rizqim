@@ -69,10 +69,14 @@ class DeviceService
      *
      * @param  array{type: string, uuid?: ?string, name?: ?string, platform?: ?string, app_version?: ?string, push_token?: ?string}  $data
      * @param  (\Closure(Device): mixed)|null  $with  what else has to be written with the session (Phase 8: SmsSessionProof)
+     * @param  (\Closure(): mixed)|null  $first  what has to be written before the device and its tokens are locked: the users row
      */
-    public function signIn(User $user, array $data, ?\Closure $with = null): IssuedTokens
+    public function signIn(User $user, array $data, ?\Closure $with = null, ?\Closure $first = null): IssuedTokens
     {
-        return DB::transaction(function () use ($user, $data, $with) {
+        return DB::transaction(function () use ($user, $data, $with, $first) {
+            if ($first !== null) {
+                $first();
+            }
             $issued = $this->tokens->issuePair($user, $this->register($user, $data));
             if ($with !== null) {
                 $with($issued->device);

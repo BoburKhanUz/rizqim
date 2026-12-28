@@ -13,12 +13,15 @@ use App\Domain\Partner\Models\OrderAlertDelivery;
 use App\Domain\Partner\Models\OrderAlertSubscription;
 use App\Enums\OrderStatus;
 use App\Enums\UserRole;
+use App\Models\Device;
 use App\Models\Order;
 use App\Models\User;
 use App\Services\Admin\Orders\Attention\UnacceptedOrdersSource;
 use App\Services\Admin\Orders\OrderSlaSettings;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Tests\Support\PartnerContract;
 use Tests\TestCase;
@@ -431,6 +434,28 @@ class AlertEngineTest extends TestCase
         $this->assertCount(6, $this->sms, 'its own day of two');
         $this->assertCount(1, $this->telegramTo('-100999'), 'the operator is told once');
         $this->assertStringContainsString('soatlik SMS chegarasi (4 ta)', $this->telegramTo('-100999')[0]);
+    }
+
+    /** An erased account's phone (AccountEraser deletes its row): gone before the job runs, or while it runs. */
+    public function test_a_phone_that_was_deleted_a_moment_ago_is_skipped(): void
+    {
+        [$gone, $going] = [$this->phone($this->manager, token: 'gone'), $this->phone($this->manager, token: 'going')];
+        $alert = $this->alert(['rings_sent' => 1, 'tier' => 1, 'next_ring_at' => now()->addSeconds(30)]);
+        Device::query()->whereKey($gone->id)->delete();
+        SendAlertRing::dispatchSync($alert->id, $gone->id, $this->manager->id, 1, 1);
+
+        DB::listen(function ($query) use ($going) {
+            if (str_starts_with($query->sql, 'select * from "stores"') && Device::query()->whereKey($going->id)->exists()) {
+                Device::query()->whereKey($going->id)->delete();
+            }
+        });
+        SendAlertRing::dispatchSync($alert->id, $going->id, $this->manager->id, 1, 1);
+        $this->assertSame([], $this->pushes());
+        $this->assertSame(0, $this->deliveries('push'));
+        $this->assertSame(OrderAlertState::RINGING, $alert->refresh()->state);
+        // Any other refusal of the database is still a failure
+        $this->expectException(QueryException::class);
+        SendAlertRing::dispatchSync($alert->id, $this->phone($this->manager, token: 'here')->id, $this->manager->id, 99999, 1);
     }
 
     public function test_an_sms_is_not_sent_once_the_order_was_answered(): void

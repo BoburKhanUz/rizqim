@@ -77,7 +77,7 @@ class SendStaffNewOrderPush
      */
     private function peopleWithTheAlarm(Order $order): array
     {
-        if (!Features::enabledFor(Features::PARTNER_APP, (int) $order->store_id)) {
+        if (!Features::enabledInRequest(Features::PARTNER_APP, (int) $order->store_id)) {
             return [];
         }
         try {

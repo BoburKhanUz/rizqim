@@ -23,15 +23,21 @@ use App\Models\Device;
 use App\Models\IdempotencyKey;
 use App\Models\NotificationLog;
 use App\Models\Order;
+use App\Models\RefreshToken;
 use App\Models\User;
+use App\Services\Auth\SmsSessionProof;
+use App\Services\Auth\StaffPhoneLoginService;
+use App\Services\Auth\TokenService;
 use App\Services\Push\PushContent;
 use App\Services\Push\PushOutcome;
 use App\Services\Push\PushStatus;
 use App\Services\Sms\SmsServiceInterface;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -100,7 +106,9 @@ class AlertConcurrencyTest extends TestCase
             $userIds = User::where('store_id', $this->store->id)->pluck('id')->push($this->customer->id)->all();
             IdempotencyKey::where('actor_type', 'user')->whereIn('actor_id', $userIds)->delete();
             NotificationLog::whereIn('user_id', $userIds)->delete();
-            Device::whereIn('user_id', $userIds)->whereNotIn('id', OrderAlertDelivery::query()->whereNotNull('device_id')->select('device_id'))->delete();
+            // Those that a journal names go after it
+            Device::whereIn('user_id', $userIds)->whereNotIn('id', OrderAlertDelivery::query()->whereNotNull('device_id')->select('device_id'))
+                ->whereNotIn('id', DB::table('audit_logs')->whereNotNull('device_id')->select('device_id'))->delete();
             $categoryId = $this->product->category_id;
             $this->purgeStoreJournals([$this->store->id], $userIds);
             Device::whereIn('user_id', $userIds)->delete();
@@ -258,6 +266,44 @@ class AlertConcurrencyTest extends TestCase
         $results = $this->race(1, fn () => event(new OrderCreated($fresh)), fn () => Order::query()->whereKey($fresh->id)->lockForUpdate()->first(), null);
         $this->assertSame(['ok'], $results);
         $this->assertSame(0, OrderAlert::query()->where('order_id', $fresh->id)->count(), 'the sweep opens it if it still waits');
+    }
+
+    /**
+     * Whoever takes a person out of the store, or erases them, holds their row first and then ends their sessions. A
+     * sign-in with the code wants the same two: it waits for the row before it holds anything the other will ask for.
+     */
+    #[DataProvider('proofs')]
+    public function test_a_sign_in_waits_for_the_persons_row_with_nothing_of_theirs_in_its_hands(bool $proved): void
+    {
+        app(StaffPhoneLoginService::class)->vouch($this->manager, $number = '+998901112233');
+        $phone = $this->phone($this->manager);
+        $issued = app(TokenService::class)->issuePair($this->manager, $phone);
+        if ($proved) {
+            app(SmsSessionProof::class)->record($this->manager, $phone, $number);
+        }
+        $signIn = fn () => $this->postJson('/api/v1/auth/phone/select-account', [
+            'selection_token' => app(StaffPhoneLoginService::class)->issueTicket($number, new Collection([$this->manager])),
+            'user_id' => $this->manager->id, 'device' => ['type' => 'partner_mobile', 'uuid' => $phone->uuid, 'name' => 'Telefon'],
+        ]);
+        $results = $this->race(2, function (int $i) use ($signIn, $phone) {
+            if ($i === 0) {
+                return $signIn()->status();
+            }
+            usleep(600_000); // the sign-in is waiting by now
+
+            return DB::transaction(fn () => Device::query()->whereKey($phone->id)->lock('for update nowait')->pluck('id')->count()
+                + RefreshToken::query()->where('device_id', $phone->id)->whereNull('revoked_at')->lock('for update nowait')->pluck('id')->count());
+        }, fn () => User::query()->whereKey($this->manager->id)->lockForUpdate()->first(), 1_500_000);
+
+        $this->assertSame(['200', '2'], $results);
+        $this->assertNotNull(RefreshToken::query()->where('token_hash', TokenService::hash($issued->refreshToken))->sole()->revoked_at, 'and the sign-in went through afterwards');
+        $this->assertTrue(app(SmsSessionProof::class)->holderKnows($this->manager->refresh()));
+    }
+
+    /** @return array<string, array{bool}> */
+    public static function proofs(): array
+    {
+        return ['the first sign-in with the code' => [false], 'one more' => [true]];
     }
 
     /**

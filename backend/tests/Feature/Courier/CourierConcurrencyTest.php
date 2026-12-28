@@ -79,6 +79,22 @@ class CourierConcurrencyTest extends TestCase
         $this->assertSame(1, CourierShift::query()->count());
     }
 
+    /** The courier goes on with a shift that waits (signed out, signed in again) while the block commits: the block wins. */
+    public function test_a_shift_that_waits_is_not_given_back_to_a_courier_blocked_meanwhile(): void
+    {
+        $this->startShift($this->phone)->assertOk();
+        $shift = $this->shiftOf($this->courier);
+        $shift->update(['needs_reassign' => true]);
+        $results = $this->race(1, fn () => (string) $this->startShift($this->phone)->getStatusCode(), function () use ($shift) {
+            // Uncommitted: the request reads an account that is not blocked, and then waits for the shift
+            User::query()->whereKey($this->courier->id)->update(['blocked_at' => now()]);
+            CourierShift::query()->whereKey($shift->id)->lockForUpdate()->first();
+        });
+
+        $this->assertSame(['401'], $results);
+        $this->assertSame([true, true], [$shift->refresh()->isOpen(), $shift->needs_reassign]);
+    }
+
     public function test_parallel_accepts_are_one_event(): void
     {
         $this->startShift($this->phone)->assertOk();

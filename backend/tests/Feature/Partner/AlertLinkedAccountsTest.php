@@ -149,6 +149,73 @@ class AlertLinkedAccountsTest extends TestCase
         $this->assertSame(['here'], $this->ringsOf());
     }
 
+    /** @return array<string, array{string}> */
+    public static function newBeginnings(): array
+    {
+        return array_combine($ways = ['left and came back', 'moved to another store', 'another number and back', 'no number and back', 'typed in the profile and vouched'], array_map(fn (string $way) => [$way], $ways));
+    }
+
+    /**
+     * That the holder once signed in with a code is known of the account, the number and the job it was then: a job or a
+     * number written anew needs a sign-in of its own, though it is the same number on the same row.
+     */
+    #[DataProvider('newBeginnings')]
+    public function test_what_a_code_once_proved_ends_with_the_job_or_the_number(string $way): void
+    {
+        $account = $this->staffOfOther(UserRole::MANAGER, User::PHONE_VIA_VOUCHED);
+        $this->signedInByPhone($this->manager, 'holder', 50);
+        $old = $this->signedInByPhone($account, 'old-phone', 40);
+        $this->assertContains('holder', $this->ringsOf($this->other, $this->theirBranch));
+        $this->assertContains('old-phone', $this->ringsOf());
+        $vouch = fn (?string $number) => app(StaffPhoneLoginService::class)->vouch($account->refresh(), $number);
+        $hire = fn (Store $store, Branch $branch) => $account->refresh()->forceFill(['role' => UserRole::MANAGER, 'store_id' => $store->id, 'branch_id' => $branch->id])->save();
+
+        if ($way === 'left and came back') {
+            $account->refresh()->retireFromStore();
+            $this->assertNull($account->fresh()->phone_sms_proof);
+            $hire($this->other, $this->theirBranch);
+            $vouch(self::NUMBER);
+        } elseif ($way === 'moved to another store') {
+            $third = $this->makeStore('Uchinchi');
+            $this->partnerApp(true, $third);
+            $hire($third, $branch = $this->makeBranch($third, 'C'));
+            [$this->other, $this->theirBranch] = [$third, $branch];
+        } elseif ($way === 'typed in the profile and vouched') {
+            // PUT /me: a number typed there is not verified (User::booted); the owner's form then vouches for it
+            $account->refresh()->update(['phone' => '+998907776655']);
+            $account->update(['phone' => self::NUMBER]);
+            $vouch(self::NUMBER);
+        } else {
+            $vouch($way === 'no number and back' ? null : '+998907776655');
+            $vouch(self::NUMBER);
+        }
+        $account->refresh();
+        $this->assertSame([self::NUMBER, User::PHONE_VIA_VOUCHED], [StaffPhoneLoginService::loginPhone($account), $account->phone_verified_via], 'a login phone as before');
+        $this->assertNull($account->phone_sms_proof);
+        $this->assertNotContains('holder', $this->ringsOf($this->other, $this->theirBranch), "a phone of the number's holder in another store");
+        // The proof of the phone itself (devices.sms_proof): its session is over, or the number was verified after it. A row
+        // moved as it is (nothing in the app does that) keeps both, and the phone is still in the hands of the number's holder
+        Device::query()->whereKey($old->id)->update(['push_token' => 'old-phone']);
+        $this->assertSame($way === 'moved to another store', in_array('old-phone', $this->ringsOf(), true));
+
+        Carbon::setTestNow(now()->addMinutes(10));
+        $this->signedInByPhone($account, 'fresh', 1);
+        $this->assertContains('holder', $this->ringsOf($this->other, $this->theirBranch), 'the holder signed in to the new job');
+        $this->assertContains('fresh', $this->ringsOf());
+    }
+
+    /** The account left the store while its code was being typed: nothing is written on it. */
+    public function test_a_code_proves_nothing_for_an_account_that_no_longer_has_the_number(): void
+    {
+        $account = $this->staffOfOther(UserRole::MANAGER, User::PHONE_VIA_VOUCHED);
+        $stale = $account->fresh();
+        foreach ([fn () => app(StaffPhoneLoginService::class)->vouch($account, '+998907776655'), fn () => $account->refresh()->retireFromStore()] as $change) {
+            $change();
+            app(\App\Services\Auth\SmsSessionProof::class)->record($stale, null, self::NUMBER);
+            $this->assertNull($account->fresh()->phone_sms_proof);
+        }
+    }
+
     /** The first refresh token of a session is pruned after a month; the session, and what opened it, go on. */
     public function test_the_link_lasts_as_long_as_the_session(): void
     {

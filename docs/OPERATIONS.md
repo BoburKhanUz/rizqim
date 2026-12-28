@@ -3647,5 +3647,9 @@ SMS kod bilan isbotlangan bo'lsa. Isbot bazada raqamning o'zi emas, `APP_KEY` bi
   telefonsiz filial hisoblanadi: eslatma darhol, SMS 30 soniyada ketadi (SMS ko'payadi);
 - bog'lanish odam SMS kod bilan **qayta kirganda** o'zi tiklanadi (ikkala hisobga bir martadan). Boshqa yo'l yo'q va kerak emas.
 
+Kalitdan qat'i nazar, `users.phone_sms_proof` hisobning raqami o'zgarganda, olib tashlanganda, qayta yozilganda va odam
+do'kondan chiqqanda (`User::retireFromStore`) ham o'chadi: do'kon yozib qo'ygan (`vouched`) raqam bilan yangi ish uchun kod
+bilan yana kiriladi. Odam shu hisobda o'zi SMS bilan tasdiqlagan raqamga (`sms`) bu belgi kerak emas.
+
 Kalit almashtirilgan kuni ikki va undan ko'p do'konda ishlaydigan ega va menejerlarga ayting: ilovadan chiqib, SMS kod bilan
 qayta kirsin. Kalit sizib chiqqan bo'lsa bu yaxshi: eski kalit bilan yasalgan belgi ham ishlamaydi.

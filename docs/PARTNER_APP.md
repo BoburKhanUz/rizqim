@@ -30,7 +30,9 @@ ham unga chalinmaydi.
 
 ## 2. Yoqish: tartibi muhim
 
-Joylashning o'zi hech narsani yoqmaydi. Quyidagi tartibni buzmang: har qadam keyingisiga suyanadi.
+Joylashning o'zi hech narsani yoqmaydi (hamma do'konda o'zgaradigan uchta mayda narsa: 7-bo'lim). Quyidagi tartibni
+buzmang: har qadam keyingisiga suyanadi. `artisan` buyruqlari doim `-u www-data` bilan: root yaratgan log fayliga php-fpm
+yoza olmaydi ([DEPLOY.md](DEPLOY.md)).
 
 1. **Ishchi `alerts` navbatini o'qisin.** Serverdagi `docker-compose.yml` da `queue` xizmatining buyrug'i
    `--queue=alerts,default,broadcasts` bo'lsin; keyin qayta yarating va tekshiring:
@@ -40,10 +42,11 @@ Joylashning o'zi hech narsani yoqmaydi. Quyidagi tartibni buzmang: har qadam key
    docker compose exec queue sh -c 'tr "\0" " " < /proc/1/cmdline; echo'
    ```
 
-2. **Keyin** `backend/.env` da `PARTNER_ALERTS_QUEUE=alerts` va konteynerlarni qayta yarating:
+2. **Keyin** `backend/.env` da `PARTNER_ALERTS_QUEUE=alerts` va shu kod ishlaydigan **hamma** konteynerni qayta yarating
+   (birortasi eski qiymatda qolsa, undan chiqqan signal eski navbatga tushadi):
 
    ```bash
-   docker compose up -d --force-recreate backend queue queue-reports scheduler
+   docker compose up -d --force-recreate backend queue queue-reports queue-sweep scheduler reverb
    ```
 
    Teskari tartibda signal hech kim o'qimaydigan navbatga tushadi va **telefonlar jim turadi**. Shu qadamsiz ham signal
@@ -69,7 +72,7 @@ Joylashning o'zi hech narsani yoqmaydi. Quyidagi tartibni buzmang: har qadam key
 
    ```bash
    docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT uuid, user_id, name, last_seen_at FROM devices WHERE store_id = 12 AND type = '"'"'partner_mobile'"'"' AND revoked_at IS NULL"'
-   docker compose exec backend php artisan alerts:field-test <device_uuid> --count=20
+   docker compose exec -u www-data backend php artisan alerts:field-test <device_uuid> --count=20
    ```
 
    Har 2–7 daqiqada tasodifiy vaqtda sinov signali boradi (20 tasi taxminan 1,5 soat). Buyruq darhol tugaydi, signallar
@@ -107,8 +110,11 @@ Avval bitta savol: **bitta** telefondami yoki **hammasida**mi.
    kod bilan raqamini isbotlagan bo'lsa chaladi. `APP_KEY` almashtirilgandan keyin hamma bog'lanish uziladi, keyingi SMS bilan
    kirishgacha ([OPERATIONS.md](OPERATIONS.md) 51-bo'lim): odam o'sha hisoblarga bir martadan qayta kirsin.
 7. **Ishdan chiqib qaytgan odam**: signal sozlamalari ishdan chiqarilganda o'chadi, qaytganda standart holatdan boshlanadi
-   (menejerda chaladi). Hisobini o'chirgan sobiq xodimning telefonlari, sozlamalari va qabul jurnali ham o'chadi; signalga
-   javob berilgani buyurtmada ismsiz qoladi.
+   (menejerda chaladi). Raqamini do'kon qayta yozib qo'ygan bo'lsa, boshqa do'kondagi telefoni bu yerga chalishi uchun
+   shu hisobga SMS kod bilan yana bir marta kiradi. U javob bergan signallar yozuvida **ismi qoladi** (buyurtma
+   sahifasidagi `accepted_by` esa faqat hozirgi jamoa a'zosini ko'rsatadi). Hisobini o'chirsa (mijoz sifatida)
+   telefonlari, sozlamalari va qabul jurnali o'chadi, javobning o'zi ismsiz qoladi; faqat pul yoki xizmat yozuvi (kassa,
+   smena, to'lov, yetkazish, ish vaqti) bor odamning ismi o'sha yozuvlar uchun saqlanadi va signalda ham turadi.
 
 Har qanday holatda do'kon buyurtmasiz qolmaydi: Telegram xabari, veb-panel va Mini App signalga bog'liq emas.
 
@@ -117,7 +123,8 @@ Har qanday holatda do'kon buyurtmasiz qolmaydi: Telegram xabari, veb-panel va Mi
 - **Bitta do'konda:** xuddi shu bayroqni o'chiring. Chalayotgan signallar keyingi takrorda (30 soniyagacha) yopiladi,
   yangisi ochilmaydi, ilova «do'konda yoqilmagan» deydi; Telegram va oddiy push avvalgidek keladi. Joylash yoki qayta
   ishga tushirish kerak emas, ma'lumot o'chmaydi.
-- **Bog'langan hisoblar chalinishini hammada:** `PARTNER_ALERTS_RING_LINKED_ACCOUNTS=false`, konteynerlarni qayta yarating.
+- **Bog'langan hisoblar chalinishini hammada:** `PARTNER_ALERTS_RING_LINKED_ACCOUNTS=false`, konteynerlarni qayta yarating
+  (2-bo'lim, 2-qadamdagi ro'yxat).
 - **Alohida navbatdan qaytish:** avval `PARTNER_ALERTS_QUEUE=default` va qayta yaratish, `alerts` bo'shagach ishchi buyrug'i.
   Teskarisi navbatda qolgan signallarni yo'qotadi.
 
@@ -298,3 +305,18 @@ u sahifada yo'q. Shuning uchun Play'ga **birinchi yuklashdan oldin**:
 
 Dala sinovi hech qaysi modelga V2 kerak emasligini ko'rsatsa, servis manifestdan olib tashlanadi va e'lon kerak bo'lmaydi.
 To'liq ekranli intent (`USE_FULL_SCREEN_INTENT`) so'ralmaydi. APK'ni to'g'ridan-to'g'ri tarqatishga bu bo'lim tegmaydi.
+
+## 7. Bu reliz hamma do'konda nimani o'zgartiradi
+
+Bayroq o'chiq do'konda ham, joylangan zahoti (boshqa hech narsa o'zgarmaydi, javoblar shakli avvalgidek):
+
+- **Xodimning buyurtma qidiruvi** (panel, Mini App, `GET /staff/orders?q=`): raqamni odam ko'rgandek yozish mumkin, boshida
+  `#` va ichida bitta chiziqcha bilan (`#ORD-AB12CD`, `ab12cd`). To'liq yozilgan raqam ro'yxatning boshida, u bilan
+  boshlanadigan uzunroqlari keyin.
+- **Kassani yangilash talabi:** kuchga kirgan minimumdan past kassa keyinga yangi, balandroq minimum e'lon qilinsa ham
+  `update_required` (qizil xabar) holatida qoladi. Avval yangi e'lon eskisini muddati kelguncha bekor qilar edi.
+- **`alerts:sweep`** hamma serverda har daqiqada, `alerts:prune` har kecha (03:27) ishlaydi. Ilova yoqilmagan bo'lsa hech
+  narsa ochmaydi va yubormaydi; `scheduler` logida har daqiqa bitta qator ko'rinadi.
+
+Bayroq o'chiq do'konning buyurtmasi (yaratish, qabul, bekor qilish, tafsilot) har so'rovda ko'pi bilan bitta qo'shimcha
+o'qish (`features`) qiladi; `FlagOffCostTest` shuni sanaydi.

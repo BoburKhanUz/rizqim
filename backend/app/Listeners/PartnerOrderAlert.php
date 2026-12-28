@@ -14,7 +14,7 @@ use Throwable;
  * Phase 8 (docs/PHASE8_PLAN.md 4.3): the alarm hears of an order only here. Not queued: from where the store answered is
  * read off the request while it runs, and the first ring must not wait for a busy queue. All three events come after the
  * order's own transaction committed; OrderAlerts waits briefly at most and swallows its errors, and only a store with
- * the flag `partner_app` gets past its first line.
+ * the flag `partner_app` gets past its first line: where the answer came from is read (a query) after it.
  */
 class PartnerOrderAlert
 {
@@ -27,12 +27,12 @@ class PartnerOrderAlert
 
     public function handleMoved(OrderStatusUpdated $event): void
     {
-        $this->alerts->orderMoved($event->order, $this->source(), $event->historyId);
+        $this->alerts->orderMoved($event->order, $this->source(...), $event->historyId);
     }
 
     public function handleCancelled(OrderCancelled $event): void
     {
-        $this->alerts->orderMoved($event->order, $this->source());
+        $this->alerts->orderMoved($event->order, $this->source(...));
     }
 
     private function source(): OrderAlertAckVia

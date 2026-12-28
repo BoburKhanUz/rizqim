@@ -301,6 +301,59 @@ class CourierShiftTest extends TestCase
         $this->assertSame('signed_out', $shift->refresh()->end_reason?->value);
     }
 
+    /** @return array<string, array{string, bool, bool}> */
+    public static function goneMeanwhile(): array
+    {
+        return [
+            'blocked with food on the way' => ['blocked', true, false],
+            'blocked with food on the way, from another phone' => ['blocked', true, true],
+            'blocked without food' => ['blocked', false, false],
+            'taken out of the store' => ['retired', true, false],
+            'no courier any more' => ['waiter', true, false],
+        ];
+    }
+
+    /**
+     * The request passed the guard a moment before the block (the removal, the new role) committed: start() is the first to
+     * see it, and neither gives the shift back to them nor opens another.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('goneMeanwhile')]
+    public function test_a_start_that_passed_the_guard_before_a_block_gives_nothing_back(string $how, bool $food, bool $takeover): void
+    {
+        $phone = $this->phone($this->courier);
+        $spare = $this->phone($this->courier);
+        $this->startShift($phone)->assertOk();
+        if ($food) {
+            $this->bring($phone, $this->assigned(), 'picked_up');
+        }
+        // The controller's first look for the service: past every middleware, before start()
+        $done = false;
+        $this->app->afterResolving(CourierShifts::class, function () use (&$done, $how) {
+            if ($done) {
+                return;
+            }
+            $done = true;
+            $user = \App\Models\User::query()->findOrFail($this->courier->id);
+            match ($how) {
+                'blocked' => app(UserBlocking::class)->block($user, $this->owner, 'Sinov'),
+                'retired' => $user->retireFromStore(),
+                'waiter' => $user->forceFill(['role' => \App\Enums\UserRole::WAITER])->save(),
+            };
+        });
+        $response = $this->startShift($takeover ? $spare : $phone, ['takeover' => $takeover]);
+
+        $this->assertTrue($done);
+        if ($how === 'waiter') {
+            $response->assertStatus(403)->assertExactJson(['success' => false, 'message' => 'Bu hisob kuryer sifatida ishlay olmaydi.', 'data' => ['reason' => 'not_courier']]);
+        } else {
+            // Word for word what the guard says to the next request
+            $response->assertStatus(401);
+            $this->assertSame($this->api($phone, 'GET', 'me')->assertStatus(401)->json(), $response->json());
+        }
+        $shift = CourierShift::query()->where('courier_id', $this->courier->id)->sole();
+        $this->assertSame([$food, $food && $how !== 'waiter', (int) $phone['device']->id], [$shift->isOpen(), $shift->needs_reassign, (int) $shift->device_id]);
+    }
+
     public function test_the_shift_that_waits_ends_with_the_hand_over_of_what_it_waited_for(): void
     {
         $phone = $this->phone($this->courier);

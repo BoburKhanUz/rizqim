@@ -128,7 +128,7 @@ class StaffOrderPresenter
             // refund): the panel then says "refunded", never "refund it" again; null when there is no such refund
             $data['refund_returned'] = \App\Services\Payment\StoreOwnRefund::returnedOf($order, $payments);
             // Phase 8 (H1): "Ali qabul qildi" for the second person who pressed; no answer of a store without the app changes
-            if (Features::enabledFor(Features::PARTNER_APP, (int) $order->store_id)) {
+            if (Features::enabledInRequest(Features::PARTNER_APP, (int) $order->store_id)) {
                 $data['accepted_by'] = $this->acceptedBy($order);
                 // The buttons of the app: what this viewer may do with the order now
                 $data['next_statuses'] = app(NextStatuses::class)->of($order, $viewer);

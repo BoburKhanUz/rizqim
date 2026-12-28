@@ -211,6 +211,13 @@ class User extends Authenticatable
                 $user->phone_verified_at = null;
             }
 
+            // Phase 8 (SmsSessionProof): that a code once opened the account says nothing of a number written on it anew,
+            // the same one again included, or of another job: the holder signs in once more before phones are tied by it
+            if ((($user->getAttributes()['phone_sms_proof'] ?? null) !== null)
+                && ($user->phone_verified_at === null || $user->isDirty(['phone', 'store_id']) || !in_array($user->role, \App\Enums\UserRole::storeRoles(), true))) {
+                $user->phone_sms_proof = null;
+            }
+
             // How it was verified goes with the verification; one set without saying how came from an SMS code
             if ($user->phone_verified_at === null) {
                 $user->phone_verified_via = null;
@@ -316,7 +323,7 @@ class User extends Authenticatable
     /**
      * Takes the person out of their store and keeps the users row (OwnerEmployeeController::destroy for staff with
      * history or keshbek, mergeInviteInto for an invite row with keshbek): the customer role; no store, branch, staff
-     * code, invite token or PIN; and no session: Sanctum tokens (device-access ones included), refresh tokens and
+     * code, invite token, PIN or proof of a sign-in by code (SmsSessionProof); and no session: Sanctum tokens (device-access ones included), refresh tokens and
      * push tokens end (TokenService::revokeAllForUser). Balance and referred friends are kept. Call it on a row read
      * under its lock (lockForUpdate) when the decision depends on what the row holds.
      */
@@ -326,7 +333,7 @@ class User extends Authenticatable
             $storeId = $this->store_id !== null ? (int) $this->store_id : null;
             $this->forceFill([
                 'role' => \App\Enums\UserRole::CUSTOMER, 'store_id' => null, 'branch_id' => null, 'staff_code' => null,
-                'telegram_invite_token' => null, 'pin_hash' => null, 'pin_set_at' => null,
+                'telegram_invite_token' => null, 'pin_hash' => null, 'pin_set_at' => null, 'phone_sms_proof' => null,
             ])->save();
             $this->forgetAlarmSettings();
             app(\App\Services\Auth\TokenService::class)->revokeAllForUser($this, $storeId);
