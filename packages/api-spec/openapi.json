@@ -151416,19 +151416,6 @@
                     "POS: billing"
                 ],
                 "responses": {
-                    "501": {
-                        "description": "not_implemented (until K2-S3T)",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
                     "200": {
                         "description": "",
                         "content": {
@@ -151529,6 +151516,9 @@
                             }
                         }
                     },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
                     "403": {
                         "description": "courier_app_off (data.reason), or the permission is missing (no reason)",
                         "content": {
@@ -151580,22 +151570,6 @@
                     }
                 },
                 "responses": {
-                    "501": {
-                        "description": "not_implemented (until K2-S3T)",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
-                    "422": {
-                        "$ref": "#/components/responses/ValidationException"
-                    },
                     "200": {
                         "description": "",
                         "content": {
@@ -151637,6 +151611,12 @@
                                 }
                             }
                         }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "403": {
                         "description": "courier_app_off, approval_required (data.reason), or the permission is missing (no reason)",
@@ -151709,22 +151689,6 @@
                     }
                 },
                 "responses": {
-                    "501": {
-                        "description": "not_implemented (until K2-S3T)",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
-                    "422": {
-                        "$ref": "#/components/responses/ValidationException"
-                    },
                     "200": {
                         "description": "",
                         "content": {
@@ -151770,6 +151734,12 @@
                                 }
                             }
                         }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "403": {
                         "description": "courier_app_off, approval_required (data.reason), or the permission is missing (no reason)",
@@ -199196,19 +199166,6 @@
                     }
                 ],
                 "responses": {
-                    "501": {
-                        "description": "not_implemented (until K2-S3T)",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
                     "200": {
                         "description": "",
                         "content": {
@@ -199281,6 +199238,9 @@
                                 }
                             }
                         }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
                     },
                     "403": {
                         "description": "courier_app_off (data.reason), or the permission is missing (no reason)",

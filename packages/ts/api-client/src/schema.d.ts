@@ -66218,15 +66218,6 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description not_implemented (until K2-S3T) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
         };
     };
     "posCourierCash.payout": {
@@ -66292,15 +66283,6 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
-            /** @description not_implemented (until K2-S3T) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
         };
     };
     "posCourierCash.receive": {
@@ -66367,15 +66349,6 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
-            /** @description not_implemented (until K2-S3T) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
         };
     };
     "customerAccount.index": {
@@ -77153,15 +77126,6 @@ export interface operations {
             };
             /** @description not_found */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description not_implemented (until K2-S3T) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
