@@ -55,6 +55,75 @@ void main() {
     expect(lastBody(), containsPair('expect_status', 'on_the_way'));
   });
 
+  group("a courier's money", () {
+    final PartnerFixtures courier = PartnerFixtures.courier();
+
+    late FakeOrder order;
+    FakeResponse? refusal;
+    List<Object?> keys() => <Object?>[
+      for (final dynamic r in server.requestsTo('/status', method: 'POST'))
+        r.headers['Idempotency-Key'],
+    ];
+
+    setUp(() async {
+      final FakeStaff botir = server.addStaff(
+        name: 'Botir',
+        role: 'courier',
+        branchId: 12,
+      );
+      order = server.addOrder(status: OrderStatus.courierAssigned)
+        ..courier = botir;
+      server.override = (dynamic r) =>
+          (r.uri.path as String).endsWith('/status') ? refusal : null;
+      await server.signIn(data);
+      await settle();
+    });
+
+    FakeResponse answer(String fixture) =>
+        FakeResponse(courier.status(fixture), courier.response(fixture));
+
+    test('409 busy: the same change again has the same key', () async {
+      refusal = answer('pos.courier_cash_receive.409.busy');
+      for (int i = 0; i < 2; i++) {
+        await expectLater(
+          data.orders.setStatus(order.uuid, OrderStatus.onTheWay),
+          refused(PartnerRefusal.busy),
+        );
+        await settle();
+      }
+      // Only when it is asked for, never by itself
+      expect(keys(), hasLength(2));
+      refusal = null;
+      await data.orders.setStatus(order.uuid, OrderStatus.onTheWay);
+      expect(order.status, OrderStatus.onTheWay);
+      expect(keys().toSet(), hasLength(1));
+      expect(keys().first, isNotNull);
+      // Another change is another request
+      await data.orders.setStatus(order.uuid, OrderStatus.delivered);
+      expect(keys().last, isNot(keys().first));
+    });
+
+    test('409 cash_limit: read again, not sent again; goes on once the money '
+        'is taken', () async {
+      refusal = answer('order.status.409.cash_limit');
+      final int reads = server.requestsTo(order.uuid, method: 'GET').length;
+      await expectLater(
+        data.orders.setStatus(order.uuid, OrderStatus.onTheWay),
+        refused(PartnerRefusal.cashLimit),
+      );
+      await settle();
+      expect(keys(), hasLength(1));
+      expect(
+        server.requestsTo(order.uuid, method: 'GET').length,
+        greaterThan(reads),
+      );
+      expect(data.orders.find(order.uuid)!.status, OrderStatus.courierAssigned);
+      refusal = null;
+      await data.orders.setStatus(order.uuid, OrderStatus.onTheWay);
+      expect(order.status, OrderStatus.onTheWay);
+    });
+  });
+
   test(
     '409 stale: somebody was faster; the screen then shows the truth',
     () async {

@@ -143,6 +143,15 @@ class PartnerException implements Exception {
   String? get currentStatus => stringOf(data['status']);
   String? get currentStatusLabel => stringOf(data['status_label']);
 
+  /// 409 `cash_limit`: what the courier pays in before the order goes out, the server's decimal string.
+  String? get cashDue => stringOf(data['due']);
+
+  /// 409 `cash_limit`: the order has no courier yet; [courierId] is only the one the server would have chosen.
+  bool get assignFirst => data['assign_first'] == true;
+
+  /// 409 `cash_limit`: who pays in.
+  int? get courierId => intOf(data['courier_id']);
+
   /// 409 `last_listener`: the branches nobody else hears.
   List<String> get branches => <String>[
     for (final Json b in jsonListOf(data['branches'])) ?stringOf(b['name']),

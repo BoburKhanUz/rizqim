@@ -107,6 +107,12 @@ enum PartnerRefusal {
   notFound('not_found'),
   courierRequired('courier_required'),
   posOrder('pos_order'),
+
+  /// 409: the courier pays [PartnerException.cashDue] in first; nothing was done with the order.
+  cashLimit('cash_limit'),
+
+  /// 409: the courier's account is in use at this very moment; nothing was done, the same request may be sent again.
+  busy('busy'),
   validation('validation'),
 
   // The phone sign-in

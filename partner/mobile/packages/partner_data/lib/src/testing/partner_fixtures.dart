@@ -6,22 +6,26 @@ import '../models/json.dart';
 /// The contract fixtures (`packages/api-spec/fixtures/partner/*.json`), read from the repository: the only source of
 /// the shapes the fake server answers with.
 class PartnerFixtures {
-  PartnerFixtures([String? directory]) : directory = directory ?? _find();
+  PartnerFixtures([String? directory])
+    : directory = directory ?? _find('partner');
+
+  /// Those of the courier module (`fixtures/courier`): its refusals reach this app too.
+  PartnerFixtures.courier() : directory = _find('courier');
 
   final String directory;
   final Map<String, Json> _cache = <String, Json>{};
 
-  static String _find() {
+  static String _find(String contract) {
     Directory dir = Directory.current.absolute;
     for (var i = 0; i < 8; i++) {
       final Directory candidate = Directory(
-        '${dir.path}/packages/api-spec/fixtures/partner',
+        '${dir.path}/packages/api-spec/fixtures/$contract',
       );
       if (candidate.existsSync()) return candidate.path;
       dir = dir.parent;
     }
     throw StateError(
-      'packages/api-spec/fixtures/partner not found above ${Directory.current.path}',
+      'packages/api-spec/fixtures/$contract not found above ${Directory.current.path}',
     );
   }
 

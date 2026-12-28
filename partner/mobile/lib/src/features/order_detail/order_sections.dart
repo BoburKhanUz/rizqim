@@ -43,7 +43,7 @@ class OrderSections extends StatelessWidget {
               spacing: 8,
               runSpacing: 8,
               children: <Widget>[
-                OrderStatusChip(order: o),
+                OrderStatusChip(order: o, maxLines: 2),
                 WaitChip(order: o, clock: data.clock),
               ],
             ),
@@ -248,6 +248,14 @@ class _Line extends StatelessWidget {
       for (final OrderModifier m in line.modifiers)
         m.quantity > 1 ? '${m.name} ×${m.quantity}' : m.name,
     ].join(', ');
+    final Widget? price = line.totalPrice == null
+        ? null
+        : Text(
+            moneyWord(tr, line.totalPrice),
+            style: RzType.body.copyWith(color: c.fg, decoration: struck),
+          );
+    // Next to a large price there is no room left for the name
+    final bool below = isTight(context);
     return MergeSemantics(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -281,15 +289,13 @@ class _Line extends StatelessWidget {
                     tr.t('orderDetail.lineReady'),
                     style: RzType.footnote.copyWith(color: c.success),
                   ),
+                if (below) ?price,
               ],
             ),
           ),
-          if (line.totalPrice != null) ...<Widget>[
+          if (!below && price != null) ...<Widget>[
             const SizedBox(width: 12),
-            Text(
-              moneyWord(tr, line.totalPrice),
-              style: RzType.body.copyWith(color: c.fg, decoration: struck),
-            ),
+            price,
           ],
         ],
       ),
@@ -318,7 +324,11 @@ class _Sum extends StatelessWidget {
           spacing: 12,
           children: <Widget>[
             Text(label, style: style),
-            Text(value, style: style),
+            // One wider than the screen is drawn smaller, never broken
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(value, style: style),
+            ),
           ],
         ),
       ),

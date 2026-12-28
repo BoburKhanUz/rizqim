@@ -56,6 +56,14 @@ class _TimeBuilderState<T> extends State<TimeBuilder<T>> {
 
 enum NoticeTone { info, success, warning, danger }
 
+/// The phone's text is large for its screen: things that stand side by side elsewhere go under each other.
+bool isTight(BuildContext context) {
+  // As a line of text is scaled: a phone may scale the large ones less
+  final double body = RzType.body.fontSize!;
+  final double scale = MediaQuery.textScalerOf(context).scale(body) / body;
+  return MediaQuery.sizeOf(context).width < 270 * scale;
+}
+
 /// A line the person has to read: what happened, what to do. A screen reader says it when it appears.
 class OrderNotice extends StatelessWidget {
   const OrderNotice({
@@ -134,9 +142,10 @@ class OrderNotice extends StatelessWidget {
 
 /// The status in the app's language, with its own icon: never told by the colour alone.
 class OrderStatusChip extends StatelessWidget {
-  const OrderStatusChip({super.key, required this.order});
+  const OrderStatusChip({super.key, required this.order, this.maxLines = 1});
 
   final PartnerOrder order;
+  final int maxLines;
 
   static const double paddingV = 4;
 
@@ -150,6 +159,7 @@ class OrderStatusChip extends StatelessWidget {
     return OrderChip(
       icon: StatusBadge.iconOf(status),
       text: orderStatusWord(context.tr, order),
+      maxLines: maxLines,
       background: bg,
       foreground: fg,
     );
@@ -163,8 +173,16 @@ class OrderChip extends StatelessWidget {
     required this.text,
     required this.background,
     required this.foreground,
+    this.maxLines = 1,
   });
 
+  /// Its width without the text.
+  static const double chrome = 2 * _paddingH + _iconSize + _iconGap;
+  static const double _paddingH = 8;
+  static const double _iconSize = 14;
+  static const double _iconGap = 5;
+
+  final int maxLines;
   final IconData icon;
   final String text;
   final Color background;
@@ -178,18 +196,18 @@ class OrderChip extends StatelessWidget {
     ),
     child: Padding(
       padding: const EdgeInsets.symmetric(
-        horizontal: 8,
+        horizontal: _paddingH,
         vertical: OrderStatusChip.paddingV,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Icon(icon, size: 14, color: foreground),
-          const SizedBox(width: 5),
+          Icon(icon, size: _iconSize, color: foreground),
+          const SizedBox(width: _iconGap),
           Flexible(
             child: Text(
               text,
-              maxLines: 1,
+              maxLines: maxLines,
               overflow: TextOverflow.ellipsis,
               style: RzType.footnote.copyWith(color: foreground),
             ),
