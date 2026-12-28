@@ -178,6 +178,7 @@ class CashButtonTest extends TestCase
         app(\App\Domain\Courier\Notify\CashAsks::class)->review($delivery->order_id, \App\Domain\Courier\Enums\TelegramOrderMessageKind::CASH_DUE);
         $this->app->call([$job, 'handle']);
         $this->assertStringContainsString("Kuryer to'lagan", $this->edited()['text']);
+        $this->applied($this->phone, 'picked_up', $delivery);
         $this->assertSame([], $this->remembered());
     }
 }

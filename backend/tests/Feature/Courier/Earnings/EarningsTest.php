@@ -334,6 +334,39 @@ class EarningsTest extends TestCase
         $this->assertSame('15000.00', $this->api($this->phone, 'GET', "deliveries/{$delivery->uuid}")->assertOk()->json('data.earning'));
     }
 
+    /** Who is paid was decided by who they were at the door: a courier promoted since has still earned it. */
+    public function test_a_courier_promoted_before_the_retry_is_paid(): void
+    {
+        $delivery = $this->unpaid();
+        $this->courier->forceFill(['role' => UserRole::MANAGER])->save();
+        app()->forgetScopedInstances();
+        $this->retry();
+        $this->assertSame(['15000.00', '15000.00', (int) $this->courier->id],
+            [$delivery->refresh()->earning_amount, $this->earningOf($delivery)?->amount, $this->earningOf($delivery)?->courier_id]);
+    }
+
+    /** And the other way round: a manager who delivered earned nothing, and is not paid once they are a courier. */
+    public function test_a_manager_whose_earning_could_not_be_reckoned_is_not_paid_later(): void
+    {
+        $own = $this->assigned($this->manager, $this->priced());
+        $this->setStatus($own->order, $this->manager, 'on_the_way')->assertOk();
+        Exceptions::fake();
+        $broken = true;
+        DB::listen(function ($query) use (&$broken) {
+            // The pickup's line of the journal cannot be read
+            if ($broken && str_contains($query->sql, 'payload') && str_contains($query->sql, 'from "delivery_events"')) {
+                throw new \RuntimeException('no journal today');
+            }
+        });
+        $this->setStatus($own->order, $this->manager, 'delivered')->assertOk();
+        $broken = false;
+        Exceptions::assertReported(\RuntimeException::class);
+        $this->manager->forceFill(['role' => UserRole::COURIER])->save();
+        app()->forgetScopedInstances();
+        $this->retry();
+        $this->assertNull($this->earningOf($own));
+    }
+
     public function test_a_store_that_switched_the_app_off_gets_it_when_it_is_on_again(): void
     {
         $delivery = $this->unpaid();

@@ -66,7 +66,7 @@ class RetryCourierEarnings
             }
             $shift = isset($due['shift']) ? CourierShift::query()->whereKey($due['shift'])->open()->lockForUpdate()->first() : null;
             try {
-                $amount = DB::transaction(fn () => $this->earnings->late($order, $delivery, $shift?->id));
+                $amount = DB::transaction(fn () => $this->earnings->late($order, $delivery, $shift?->id, isset($due['paid']) ? (bool) $due['paid'] : null));
             } catch (UniqueConstraintViolationException) {
                 $amount = null;
             }

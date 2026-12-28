@@ -7,6 +7,8 @@ use App\Domain\Courier\Models\TelegramOrderMessage;
 use App\Models\PosShift;
 use App\Models\TelegramAction;
 use App\Models\User;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Tests\Feature\Courier\Cash\CashFixtures;
 use Tests\Feature\Courier\DispatchMessageFixtures;
@@ -86,6 +88,26 @@ trait CashNoticeFixtures
         $calls = array_values(array_filter($this->telegram('editMessageText'), fn (array $call) => (string) $call['chat_id'] !== (string) $this->courier->telegram_id));
 
         return $calls[count($calls) - 1] ?? $this->fail('Nothing was edited');
+    }
+
+    /** The manager's newest message about the order's money, as it reads now. */
+    protected function noticeOf(Delivery $delivery): ?array
+    {
+        $calls = Http::recorded(fn (Request $request) => preg_match('#/(sendMessage|editMessageText)$#', $request->url()) === 1)->map(fn (array $pair) => $pair[0]->data())
+            ->filter(fn (array $call) => (string) $call['chat_id'] === (string) $this->manager->telegram_id && str_contains((string) $call['text'], "Buyurtma: #{$delivery->order->short_code}."));
+
+        return $calls->last();
+    }
+
+    protected function says(Delivery $delivery, ?string $nothing = null): string
+    {
+        return (string) ($this->noticeOf($delivery)['text'] ?? $nothing ?? $this->fail('Nothing was said about the order'));
+    }
+
+    /** The token under it; null: no button. */
+    protected function buttonOf(Delivery $delivery): ?string
+    {
+        return $this->buttons($this->noticeOf($delivery) ?? [])[0]['callback_data'] ?? null;
     }
 
     /** @return list<string> the notices that may still be edited */

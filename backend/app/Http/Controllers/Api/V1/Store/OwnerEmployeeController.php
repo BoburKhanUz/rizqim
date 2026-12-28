@@ -220,9 +220,9 @@ class OwnerEmployeeController extends Controller
         };
         $found = DB::transaction($work);
         $appOn = true;
-        if ($found === null && $cash !== null && !Money::of($cash['held'])->isZero()) {
+        if ($found === null && $cash !== null) {
             $appOn = Features::enabledInRequest(Features::COURIER_APP, (int) $user->store_id);
-            if (!$appOn) {
+            if (!$appOn && !Money::of($cash['held'])->isZero()) {
                 // Nobody follows the orders while the app is off: food that was delivered the old way is still theirs on paper, and the
                 // store has no page to say otherwise. Before the transaction, not in it: orders are locked before a user is
                 app(StoreSwitchedOff::class)->catchUp((int) $user->store_id, (int) $id);

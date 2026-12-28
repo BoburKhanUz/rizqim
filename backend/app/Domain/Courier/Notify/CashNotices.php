@@ -32,7 +32,8 @@ use Illuminate\Support\Facades\Log;
  * Phase 7, K2-S5 (docs/PHASE7_PLAN.md 5.3, 5.4; docs/PHASE7_K2_PLAN.md 2.3): what is told about a courier's cash. To the
  * courier: a push per hand-over. To the staff who manage that cash in the order's branch (`courier_cash.manage`; the owner
  * when none of them can be reached, as StaffNotices): a courier who must pay before a pickup, an issue about cash, money that
- * goes back to a courier. Never to the store's Telegram chat: that is a group, and these name a person and their debt.
+ * goes back to a courier. An issue goes to those of them who can open it: its list is `orders.cancel`'s. Never to the store's
+ * Telegram chat: that is a group, and these name a person and their debt.
  *
  * Everything happens after the commit, and only where the courier app is on. Nothing here names a customer.
  */
@@ -82,16 +83,20 @@ class CashNotices
             return;
         }
         $text = $this->messages->about((string) $delivery->order?->short_code, (int) $issue->courier_id) . ' ' . mb_strtoupper(mb_substr($what, 0, 1)) . mb_substr($what, 1) . ". Muammolar ro'yxatida hal qiling.";
-        $this->tell($delivery, $kind, 'issue', 'Kuryer muammosi', $text, "❗ Kuryer muammosi\n{$text}");
+        $this->tell($delivery, $kind, 'issue', 'Kuryer muammosi', $text, "❗ Kuryer muammosi\n{$text}", permissions: [Permission::COURIER_CASH_MANAGE, Permission::ORDERS_CANCEL]);
     }
 
-    /** An account or a limit of the store changed: its open notices may be over, or ask for another sum. */
+    /**
+     * An account or a limit of the store changed, or a till opened or closed (ReviewCashNotices): its open notices may be over, ask
+     * for another sum, or have to say again that money is due.
+     */
     public function accountChanged(int $storeId): void
     {
         TelegramOrderMessage::query()->where('store_id', $storeId)->whereIn('kind', [TelegramOrderMessageKind::CASH_DUE->value, TelegramOrderMessageKind::CASH_OWED->value])
             ->orderBy('order_id')->get(['order_id', 'kind'])
             ->unique(fn (TelegramOrderMessage $row) => "{$row->order_id}:{$row->kind->value}")
-            ->each(fn (TelegramOrderMessage $row) => $this->asks->review($row->order_id, $row->kind));
+            // One that fails does not keep the others back
+            ->each(fn (TelegramOrderMessage $row) => rescue(fn () => $this->asks->review($row->order_id, $row->kind)));
     }
 
     /**
@@ -159,8 +164,9 @@ class CashNotices
 
     /**
      * @param  array<string, mixed>  $keyboard
+     * @param  list<Permission>  $permissions  what the matter takes, all of it: whoever lacks one could do nothing about it
      */
-    private function tell(Delivery $delivery, TelegramOrderMessageKind $kind, string $event, string $title, string $body, string $chat, array $keyboard = []): void
+    private function tell(Delivery $delivery, TelegramOrderMessageKind $kind, string $event, string $title, string $body, string $chat, array $keyboard = [], array $permissions = [Permission::COURIER_CASH_MANAGE]): void
     {
         $push = new PushContent($title, $body, [
             'type' => 'dispatch',
@@ -172,7 +178,7 @@ class CashNotices
         [$owners, $staff] = $this->router->withoutBlocked(User::query()->where('store_id', $delivery->store_id)
             ->whereIn('role', array_map(fn (UserRole $role) => $role->value, UserRole::storeRoles())))
             ->orderBy('id')->get()
-            ->filter(fn (User $user) => $this->permissions->allows($user, Permission::COURIER_CASH_MANAGE, $delivery))
+            ->filter(fn (User $user) => array_filter($permissions, fn (Permission $one) => !$this->permissions->allows($user, $one, $delivery)) === [])
             ->partition(fn (User $user) => $user->role === UserRole::OWNER);
 
         foreach ([$staff, $owners] as $group) {

@@ -28,7 +28,10 @@ use Throwable;
  */
 final class EarningsBook implements CourierEarningsBook
 {
-    /** The key of the `delivered` line whose earning could not be written: `{shift: id|null}`, the shift it was handed over in */
+    /**
+     * The key of the `delivered` line whose earning could not be written: `{shift: id|null, paid: true}`, the shift it was handed
+     * over in, and that its courier was one the store pays (left out where even that could not be read)
+     */
     public const DUE = 'earning_due';
 
     public function delivered(Order $order, Delivery $delivery): ?string
@@ -53,17 +56,18 @@ final class EarningsBook implements CourierEarningsBook
 
     /**
      * delivered() for an earning that failed then: by the same rule, for the same day. $shiftId: the shift that counts it in its sum;
-     * null: none does. Throws what fails; the unique key says it is there already.
+     * null: none does. $paid: whether the store paid this courier then (they may be a manager by now, who earns nothing); null: not
+     * known, asked now. Throws what fails; the unique key says it is there already.
      */
-    public function late(Order $order, Delivery $delivery, ?int $shiftId): ?string
+    public function late(Order $order, Delivery $delivery, ?int $shiftId, ?bool $paid = null): ?string
     {
-        return $this->write($order, $delivery, fn () => $shiftId);
+        return $this->write($order, $delivery, fn () => $shiftId, $paid);
     }
 
     /**
      * @param  \Closure(): (int|null)  $shift
      */
-    private function write(Order $order, Delivery $delivery, \Closure $shift): ?string
+    private function write(Order $order, Delivery $delivery, \Closure $shift, ?bool $paid = null): ?string
     {
         $mode = $delivery->pay_mode;
         if ($mode === null) {
@@ -71,7 +75,7 @@ final class EarningsBook implements CourierEarningsBook
         }
         $payAmount = $mode === CourierPayMode::PER_DELIVERY ? $this->amountAtPickup($delivery) : null;
         $amount = CourierPay::amount($mode, $payAmount, $order->delivery_price);
-        if (!$amount->isPositive() || !CourierPay::paid($delivery)) {
+        if (!$amount->isPositive() || !($paid ?? CourierPay::paid($delivery))) {
             return null;
         }
 
@@ -91,12 +95,17 @@ final class EarningsBook implements CourierEarningsBook
         return $amount->toString();
     }
 
-    /** In a savepoint of its own: the delivery goes on, whatever fails here too. */
+    /** In savepoints of their own: the delivery goes on, whatever fails here too. */
     private function markDue(Delivery $delivery): void
     {
-        rescue(fn () => DB::transaction(function () use ($delivery) {
+        $paid = rescue(fn () => DB::transaction(fn () => CourierPay::paid($delivery)));
+        if ($paid === false) {
+            // Nothing is owed to them, now or later
+            return;
+        }
+        rescue(fn () => DB::transaction(function () use ($delivery, $paid) {
             $line = DeliveryEvent::query()->where('delivery_id', $delivery->id)->where('type', DeliveryEventType::DELIVERED->value)->orderByDesc('id')->first();
-            $line?->update(['payload' => [self::DUE => ['shift' => $this->openShift($delivery)]] + $line->payload]);
+            $line?->update(['payload' => [self::DUE => ['shift' => $this->openShift($delivery)] + ($paid !== null ? ['paid' => $paid] : [])] + $line->payload]);
         }));
     }
 

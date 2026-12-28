@@ -120,14 +120,16 @@ class OpenCash
 
     /**
      * What the store does about them before the courier can be taken off its staff. Food in hand comes first: what became of it
-     * decides whether there is a debt. With the app off there is no page to say it on, only the order itself.
+     * decides whether there is a debt. With the app off there is no page for either (403 `courier_app_off`): the order itself can still
+     * be ended, the cash only by RIZQIM's support.
      *
      * @param  array{balance: string, held: string, ...}  $cash
      */
     public static function whatToDo(array $cash, bool $appOn): string
     {
         if (Money::of($cash['held'])->isZero()) {
-            return "Avval hisobni yoping, keyin xodimni o'chiring.";
+            return $appOn ? "Avval hisobni yoping, keyin xodimni o'chiring."
+                : "Kuryer ilovasi o'chirilgan, hisobni bu yerda yopib bo'lmaydi: RIZQIM yordamiga yozing.";
         }
 
         return $appOn

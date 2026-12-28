@@ -3,7 +3,9 @@
 namespace Tests\Feature\Courier\Notify;
 
 use App\Domain\Courier\Cash\CashOffice;
+use App\Domain\Courier\Models\CourierSyncIssue;
 use App\Domain\Courier\Models\TelegramOrderMessage;
+use App\Domain\Courier\Staff\StoreSwitchedOff;
 use App\Enums\Permission;
 use App\Enums\UserRole;
 use App\Models\TelegramAction;
@@ -123,9 +125,12 @@ class CashNoticesTest extends TestCase
         $edit = $this->edited();
         $this->assertSame("✅ Kuryer to'lagan\nBuyurtma: #{$delivery->order->short_code}. Kuryer: {$this->courier->name}.\nOlingan pul: 30 000 so'm. Qabul qildi: {$this->owner->name}.", $edit['text']);
         $this->assertSame([], $this->buttons($edit));
-        $this->assertSame([], $this->remembered());
         $this->assertCount(1, $this->telegram('sendMessage'));
+        // Followed while the food is here: the credit may go to another order (CashPaidNoticeTest)
+        $this->assertSame(['cash_due'], $this->remembered());
         $this->applied($this->phone, 'picked_up', $delivery);
+        $this->assertSame([], $this->remembered());
+        $this->assertSame($edit['text'], $this->edited()['text']);
     }
 
     public function test_a_limit_that_was_raised_or_an_order_that_left_closes_the_question(): void
@@ -204,7 +209,7 @@ class CashNoticesTest extends TestCase
 
     public function test_an_edit_that_failed_is_made_up_for_by_the_sweep(): void
     {
-        $this->refusedPickup();
+        $delivery = $this->refusedPickup();
         $this->telegramAnswers['editMessageText'] = [500, ['ok' => false, 'description' => 'Internal Server Error']];
         $this->receive($this->courier, '50000')->assertOk();
         $this->assertSame(['cash_due'], $this->remembered());
@@ -212,6 +217,13 @@ class CashNoticesTest extends TestCase
         $this->forgetMessages();
         $this->artisan('courier:cards-sweep')->assertSuccessful();
         $this->assertStringContainsString("Kuryer to'lagan", $this->edited()['text']);
+
+        // The last one failed too: the row goes with the sweep's
+        $this->telegramAnswers['editMessageText'] = [500, ['ok' => false, 'description' => 'Internal Server Error']];
+        $this->applied($this->phone, 'picked_up', $delivery);
+        $this->assertSame(['cash_due'], $this->remembered());
+        $this->telegramAnswers = [];
+        $this->artisan('courier:cards-sweep')->assertSuccessful();
         $this->assertSame([], $this->remembered());
     }
 
@@ -243,7 +255,7 @@ class CashNoticesTest extends TestCase
         $this->assertNamesNoCustomer($delivery->order, $sent);
         $this->assertSame(['over_limit'], $this->remembered());
 
-        $issue = \App\Domain\Courier\Models\CourierSyncIssue::query()->sole();
+        $issue = CourierSyncIssue::query()->sole();
         $this->dispatch($this->manager, 'POST', "issues/{$issue->uuid}/resolve", ['decision' => 'dismiss'])->assertOk();
         $this->assertSame("✅ Kuryer muammosi hal qilindi\nBuyurtma: #{$delivery->order->short_code}. Kuryer: {$this->courier->name}.\nKo'rib chiqildi. Hal qildi: {$this->manager->name}.", $this->edited()['text']);
         $this->assertSame([], $this->remembered());
@@ -256,6 +268,46 @@ class CashNoticesTest extends TestCase
         $this->forgetMessages();
         $this->sync($this->phone, [$this->op('picked_up', $delivery, [], null, true)])->assertOk();
         $this->assertSame([[], 1], [$this->telegram('sendMessage', $this->manager->telegram_id), count($this->telegram('sendMessage', $this->owner->telegram_id))]);
+    }
+
+    /** The list of issues opens for orders.cancel, and what became of the cash is said by courier_cash.manage: a message to who has one of them leads nowhere */
+    public function test_an_issue_is_told_only_to_who_can_open_it(): void
+    {
+        $permissions = app(PermissionService::class);
+        $permissions->setOverride($this->store, UserRole::CASHIER, Permission::COURIER_CASH_MANAGE, true);
+        $cashier = $this->makeStaff(UserRole::CASHIER, $this->branch);
+        $told = fn () => array_map(fn (array $call) => (string) $call['chat_id'], array_values(array_filter($this->telegram('sendMessage'), fn (array $call) => str_contains((string) $call['text'], 'Kuryer muammosi'))));
+
+        $delivery = $this->accepted();
+        $this->forgetMessages();
+        $this->sync($this->phone, [$this->op('picked_up', $delivery, [], null, true)])->assertOk();
+        $this->assertSame([(string) $this->manager->telegram_id], $told());
+
+        $permissions->setOverride($this->store, UserRole::MANAGER, Permission::ORDERS_CANCEL, false);
+        $delivery = $this->accepted();
+        $this->forgetMessages();
+        $this->sync($this->phone, [$this->op('picked_up', $delivery, [], null, true)])->assertOk();
+        $this->assertSame([(string) $this->owner->telegram_id], $told());
+        $this->assertNotNull($cashier->telegram_id);
+
+        // Taking the money needs no more than courier_cash.manage
+        $third = $this->refusedPickup();
+        $this->assertStringContainsString("Kuryer pul to'lashi kerak", $this->says($third));
+    }
+
+    /** The button in the app and the closed message say the same. */
+    public function test_a_closed_issue_says_what_the_button_said(): void
+    {
+        foreach (['cash_kept' => 'Pul kuryerda: hisobiga yozildi.', 'cash_settled' => 'Kuryer pulni bergan.'] as $decision => $words) {
+            $delivery = $this->away();
+            $this->courierApp(false);
+            $this->setStatus($delivery->order->refresh(), $this->owner, 'delivered')->assertOk();
+            $this->courierApp(true);
+            app(StoreSwitchedOff::class)->switchedOn($this->store->id);
+            $issue = CourierSyncIssue::query()->where('delivery_id', $delivery->id)->sole();
+            $this->dispatch($this->manager, 'POST', "issues/{$issue->uuid}/resolve", ['decision' => $decision])->assertOk();
+            $this->assertStringContainsString("\n{$words} Hal qildi: {$this->manager->name}.", $this->edited()['text']);
+        }
     }
 
     // --- money that goes back to the courier

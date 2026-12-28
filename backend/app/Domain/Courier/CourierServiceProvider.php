@@ -25,10 +25,14 @@ use App\Domain\Courier\Notify\CashRefusals;
 use App\Domain\Courier\Notify\CourierNotices;
 use App\Domain\Courier\Notify\RevokedPhones;
 use App\Domain\Pos\Setup\PosBootstrap;
+use App\Events\Broadcast\ShiftChangedBroadcast;
+use App\Features\Features;
+use App\Jobs\ReviewCashNotices;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Events\TransactionRolledBack;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Router;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
@@ -71,6 +75,12 @@ class CourierServiceProvider extends ServiceProvider
         Event::listen(CourierCashChanged::class, static fn (CourierCashChanged $event) => rescue(fn () => app(CashNotices::class)->accountChanged($event->storeId)));
         Event::listen([DeliveryUpdated::class, DeliveryReleased::class],
             static fn (DeliveryUpdated|DeliveryReleased $event) => rescue(fn () => app(CashNotices::class)->deliveryMoved($event->storeId, $event->deliveryUuid, $event->courierId)));
+        // K2-FN: a till opened or closed. After its commit, and the till waits for nothing: one read of the flag, the rest is queued
+        Event::listen(ShiftChangedBroadcast::class, static function (ShiftChangedBroadcast $event): void {
+            if (in_array($event->change, ['opened', 'closed'], true)) {
+                rescue(fn () => Features::enabledInRequest(Features::COURIER_APP, $event->storeId) ? Bus::dispatch(new ReviewCashNotices($event->storeId)) : null);
+            }
+        });
         Event::listen(TransactionRolledBack::class, static fn () => app(CashRefusals::class)->rolledBack());
 
         // GET /courier/* and POST /courier/sync: per caller (never per IP: couriers of one store share a network)

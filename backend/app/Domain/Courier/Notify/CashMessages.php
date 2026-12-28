@@ -5,7 +5,6 @@ namespace App\Domain\Courier\Notify;
 use App\Domain\Courier\Cash\CashText;
 use App\Domain\Courier\Cash\RequestKey;
 use App\Domain\Courier\Enums\CourierIssueDecision;
-use App\Domain\Courier\Enums\HandoverDirection;
 use App\Domain\Courier\Enums\TelegramOrderMessageKind;
 use App\Domain\Courier\Models\CourierCashHandover;
 use App\Domain\Courier\Models\CourierSyncIssue;
@@ -42,7 +41,10 @@ class CashMessages
             return "↩️ Kuryerga pul qaytarish kerak\n{$about}\nQaytariladigan pul, jami: {$sum}.\nPulni bergach, Mini App, panel yoki kassada belgilang.";
         }
 
-        return "💵 Kuryer pul to'lashi kerak\n{$about}\nBuyurtmani olib ketishdan oldin to'laydi: {$sum}.\n"
+        $what = $ask->state === CashAsk::SOME ? "Kuryerning to'lagan puli hamma buyurtmasiga yetmaydi. Hammasini olib ketish uchun yana to'laydi: {$sum}."
+            : "Buyurtmani olib ketishdan oldin to'laydi: {$sum}.";
+
+        return "💵 Kuryer pul to'lashi kerak\n{$about}\n{$what}\n"
             . ($ask->button ? 'Pulni sanab oling, keyin tugmani bosing.' : 'Kassa ochiq: pulni kassada qabul qiling.');
     }
 
@@ -102,7 +104,7 @@ class CashMessages
         if ($row->kind->issue() !== null) {
             $issue = $this->issue($row);
 
-            return $issue?->resolved_at === null ? null : $this->params($this->resolved($row, $issue), null);
+            return $issue?->resolved_at === null ? null : $this->params($this->resolved($row, $issue), [], true);
         }
         $action = $this->asks->latest($row->order_id, $row->kind);
         $ask = $action !== null ? CashAsk::of((string) $action->action) : null;
@@ -110,7 +112,11 @@ class CashMessages
             return null;
         }
 
-        return $action->used_at === null ? $this->params($this->text($action, $ask), $this->keyboard($action, $ask)) : $this->params($this->settled($action, $ask), null);
+        if ($ask->end === null) {
+            return $this->params($this->text($action, $ask), $this->keyboard($action, $ask));
+        }
+
+        return $this->params($this->settled($action, $ask, $ask->end), [], $ask->end->isFinal());
     }
 
     /** The hand-over a button made; null: it made none. */
@@ -119,13 +125,17 @@ class CashMessages
         return CourierCashHandover::query()->where('store_id', $button->order?->store_id)->where('request_key', self::key($button))->first();
     }
 
-    private function settled(TelegramAction $action, CashAsk $ask): string
+    private function settled(TelegramAction $action, CashAsk $ask, CashAskEnd $end): string
     {
         $about = $this->about((string) $action->order?->short_code, $ask->courierId);
         $in = $ask->kind === TelegramOrderMessageKind::CASH_DUE;
-        $handover = $this->handover($action) ?? $this->since($action, $ask, $in ? HandoverDirection::IN : HandoverDirection::OUT);
+        $handover = !$in || $end === CashAskEnd::PAID || $end === CashAskEnd::SENT ? $this->asks->handedOver((int) $action->order?->store_id, $ask)->last() : null;
         if ($handover === null) {
-            return "✅ Bu so'rov yopildi\n{$about}\n" . ($in ? "Hozir pul to'lash shart emas." : "Qaytariladigan pul yo'q.");
+            return "✅ Bu so'rov yopildi\n{$about}\n" . match (true) {
+                !$in => "Qaytariladigan pul yo'q.",
+                $end === CashAskEnd::TAKEN => 'Buyurtma olib ketilgan.',
+                default => "Hozir pul to'lash shart emas.",
+            };
         }
         $sum = CashText::sum(Money::of($handover->counted_amount));
         $who = (string) User::query()->whereKey($handover->received_by)->value('name');
@@ -133,23 +143,13 @@ class CashMessages
         return $in ? "✅ Kuryer to'lagan\n{$about}\nOlingan pul: {$sum}. Qabul qildi: {$who}." : "✅ Kuryerga pul qaytarildi\n{$about}\nBerilgan pul: {$sum}. Berdi: {$who}.";
     }
 
-    /** The courier's own hand-over since the ask, at a till or on a screen. An order that went away unpaid was settled by none. */
-    private function since(TelegramAction $action, CashAsk $ask, HandoverDirection $direction): ?CourierCashHandover
-    {
-        $delivery = Delivery::query()->where('order_id', $action->order_id)->first();
-        if ($delivery === null || ($direction === HandoverDirection::IN && $delivery->cash_held_by !== $ask->courierId && ($delivery->courier_id !== $ask->courierId || $delivery->state->isFinal()))) {
-            return null;
-        }
-
-        return CourierCashHandover::query()->where('store_id', $delivery->store_id)->where('courier_id', $ask->courierId)->where('direction', $direction->value)
-            ->where('created_at', '>=', $action->created_at)->orderByDesc('id')->first();
-    }
-
     private function resolved(TelegramOrderMessage $row, CourierSyncIssue $issue): string
     {
+        // The words of the decisions' buttons (packages/ts/staff, i18n/dispatch.ts)
         $what = match ($issue->decision) {
-            CourierIssueDecision::CASH_KEPT => 'Pul kuryer hisobiga yozildi.',
-            CourierIssueDecision::CASH_RETURNED, CourierIssueDecision::CASH_SETTLED => 'Kuryer bilan hisob-kitob qilingan.',
+            CourierIssueDecision::CASH_KEPT => 'Pul kuryerda: hisobiga yozildi.',
+            CourierIssueDecision::CASH_RETURNED => 'Pul mijozga qaytarildi.',
+            CourierIssueDecision::CASH_SETTLED => 'Kuryer pulni bergan.',
             default => "Ko'rib chiqildi.",
         };
         $who = $issue->resolved_by !== null ? User::query()->whereKey($issue->resolved_by)->value('name') : null;
@@ -170,11 +170,12 @@ class CashMessages
     }
 
     /**
-     * @param  array<string, mixed>|null  $keyboard  null: the last edit, no button is left
+     * @param  array<string, mixed>  $keyboard  empty: no button
+     * @param  bool  $last  nothing is to be edited after this
      * @return array{params: array<string, mixed>, last: bool}
      */
-    private function params(string $text, ?array $keyboard): array
+    private function params(string $text, array $keyboard, bool $last = false): array
     {
-        return ['params' => ['text' => $text, 'reply_markup' => json_encode($keyboard ?? ['inline_keyboard' => []])], 'last' => $keyboard === null];
+        return ['params' => ['text' => $text, 'reply_markup' => json_encode($keyboard !== [] ? $keyboard : ['inline_keyboard' => []])], 'last' => $last];
     }
 }

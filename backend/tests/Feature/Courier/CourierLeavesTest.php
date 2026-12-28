@@ -56,6 +56,9 @@ class CourierLeavesTest extends TestCase
 
         $refused = $this->remove($this->courier)->assertStatus(409)->assertJsonPath('data', ['reason' => 'courier_has_cash', 'balance' => $balance, 'held' => '0.00']);
         $this->assertStringContainsString($words, $refused->json('message'));
+        // With the app off there is no page to settle on: /dispatch/cash and the till's are 403 courier_app_off
+        $this->assertStringEndsWith($on ? "Avval hisobni yoping, keyin xodimni o'chiring."
+            : "Kuryer ilovasi o'chirilgan, hisobni bu yerda yopib bo'lmaydi: RIZQIM yordamiga yozing.", $refused->json('message'));
         $this->assertSame([UserRole::COURIER, (int) $this->store->id], [$this->courier->refresh()->role, (int) $this->courier->store_id]);
 
         // Settled: they go, and the account with its name stays
