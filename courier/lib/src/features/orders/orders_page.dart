@@ -161,6 +161,7 @@ class DeliveryTile extends StatelessWidget {
         : d.dropoff!.address;
     final bool waiting = store.pendingFor(d.uuid).isNotEmpty;
     final bool showMoney = !d.state.isFinal && !d.isHandingOver;
+    final String? due = store.cashDue(d.uuid);
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -221,6 +222,38 @@ class DeliveryTile extends StatelessWidget {
                                   : 'orders.money.unpaid',
                             ),
                       style: RzType.headline,
+                    ),
+                  if (due != null)
+                    DecoratedBox(
+                      key: Key('orders-due-${d.uuid}'),
+                      decoration: BoxDecoration(
+                        color: c.dangerSoft,
+                        borderRadius: BorderRadius.circular(RzRadius.control),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        child: Row(
+                          children: <Widget>[
+                            Icon(
+                              Icons.point_of_sale,
+                              size: 22,
+                              color: c.dangerSoftFg,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                dueText(tr, due),
+                                style: RzType.headline.copyWith(
+                                  color: c.dangerSoftFg,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                 ],
               ),

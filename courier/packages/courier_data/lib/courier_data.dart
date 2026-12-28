@@ -8,7 +8,7 @@
 /// * `src/testing` (`package:courier_data/testing.dart`, tests only): `FakeCourierServer`, answering from
 ///   `packages/api-spec/fixtures/courier/*.json`;
 /// * `src/errors`: the error reporter (a copy of the POS one);
-/// * `src/cash`, `src/earnings`: K2-A5.
+/// * `src/cash`, `src/earnings`: the courier's account with the store and what they earned.
 ///
 /// The public surface is exported from this file only; a new folder adds its exports below, in its own block.
 library;
@@ -36,3 +36,9 @@ export 'src/sender/courier_sender.dart';
 export 'src/sender/server_clock.dart';
 export 'src/store/courier_store.dart';
 export 'src/store/optimistic.dart';
+
+// --- K2-A5: cash and earnings ---------------------------------------------------------------------------------------
+export 'src/cash/amount.dart';
+export 'src/cash/cash_account.dart';
+export 'src/cash/cash_due.dart';
+export 'src/earnings/earnings.dart';

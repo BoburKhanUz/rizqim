@@ -339,7 +339,7 @@ void main() {
         expect(w.services.tab.value, tab, reason: fixture);
         expect(tester.takeException(), isNull);
       }
-      // no fixture for it in the contract yet; the cash screen is K2-A5
+      // This server keeps no cash: there is no money section to open (test/cash_page_test.dart has the other case)
       w.push.open(
         const IncomingPush(
           data: <String, String>{

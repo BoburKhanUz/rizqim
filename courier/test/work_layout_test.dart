@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rizqim_courier/src/features/cash/routes.dart';
 import 'package:rizqim_courier/src/features/shift/routes.dart';
 import 'package:rizqim_courier/src/l10n/l10n.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -15,13 +16,21 @@ import 'support/work.dart';
 
 // Every work screen on a small phone with large text and on a usual one, light and dark, in the three languages:
 // nothing overflows (a RenderFlex overflow fails the test) and the main button is on the screen without scrolling.
+// The scenes with the cash kept (K2) also on 320 px with text twice as large.
 // COURIER_SHOTS=<folder> also writes a picture of every step in a readable font, for looking at; nothing is compared.
 
 final String? _shots = Platform.environment['COURIER_SHOTS'];
 
 /// A screen: what is on the server, then the way to it.
 class _Scene {
-  const _Scene(this.name, this.main, this.play, {this.shift = true});
+  const _Scene(this.name, this.main, this.play, {this.shift = true})
+    : cash = false,
+      tiny = false;
+
+  /// The server keeps the courier's cash.
+  const _Scene.cash(this.name, this.main, this.play, {this.tiny = true})
+    : shift = true,
+      cash = true;
 
   final String name;
 
@@ -29,6 +38,10 @@ class _Scene {
   final String main;
   final Future<void> Function(WidgetTester tester, PhoneWorld w) play;
   final bool shift;
+  final bool cash;
+
+  /// Also on 320 px with text twice as large.
+  final bool tiny;
 }
 
 Future<FakeDelivery> _opened(
@@ -44,8 +57,30 @@ Future<FakeDelivery> _opened(
     cash: cash,
   );
   await reread(tester, w);
-  await tapKey(tester, 'orders-tile-${d.uuid}');
+  await _tile(tester, d);
   return d;
+}
+
+/// Presses the top of the tile: with large text its middle is below the screen.
+Future<void> _tile(WidgetTester tester, FakeDelivery d) async {
+  final Finder tile = byKey('orders-tile-${d.uuid}');
+  await tester.ensureVisible(tile);
+  await tester.pump();
+  await tester.tapAt(tester.getTopLeft(tile) + const Offset(40, 40));
+  await settle(tester);
+}
+
+/// Scrolls the page "Pul" down to [key]: its lines are built as they come.
+Future<void> _downTo(WidgetTester tester, String key) async {
+  await tester.scrollUntilVisible(
+    byKey(key),
+    200,
+    scrollable: find.descendant(
+      of: byKey('cash-list'),
+      matching: find.byType(Scrollable),
+    ),
+  );
+  await settle(tester);
 }
 
 Future<void> _failedOnTheWay(WidgetTester tester) async {
@@ -317,6 +352,141 @@ final List<_Scene> _scenes = <_Scene>[
     t.state<NavigatorState>(find.byType(Navigator)).pop();
     await settle(t);
   }),
+  _Scene.cash('cash_due_list', 'nav-$cashRoute', (
+    WidgetTester t,
+    PhoneWorld w,
+  ) async {
+    w.server
+      ..addDelivery()
+      ..addDelivery(cash: false);
+    await reread(t, w);
+  }),
+  _Scene.cash('cash_due_order', 'detail-main', (
+    WidgetTester t,
+    PhoneWorld w,
+  ) async {
+    await _opened(t, w);
+  }),
+  _Scene.cash('cash_due_offline', 'detail-main', (
+    WidgetTester t,
+    PhoneWorld w,
+  ) async {
+    await _opened(t, w);
+    w.server.offline = true;
+    await reread(t, w);
+  }),
+  _Scene.cash('cash_refused', 'detail-main', (
+    WidgetTester t,
+    PhoneWorld w,
+  ) async {
+    await _opened(t, w);
+    await tapKey(t, 'detail-main');
+  }),
+  _Scene.cash('cash_offer', 'offer-accept', (
+    WidgetTester t,
+    PhoneWorld w,
+  ) async {
+    w.server.addDelivery(state: 'offered');
+    await reread(t, w);
+    // The countdown of K1 is wider than 320 px in the square test font (not in a real one: see the pictures)
+  }, tiny: _shots != null),
+  _Scene.cash('cash_take_over', 'detail-main', (
+    WidgetTester t,
+    PhoneWorld w,
+  ) async {
+    final FakeDelivery d = w.server.addDelivery(
+      courierId: botir,
+      state: 'picked_up',
+    );
+    w.server.reassign(d.uuid, sardor);
+    await reread(t, w);
+    await _tile(t, d);
+  }),
+  _Scene.cash('cash_page_owe', 'nav-$cashRoute', (
+    WidgetTester t,
+    PhoneWorld w,
+  ) async {
+    w.server
+      ..cashPageSize = 3
+      ..bookCash(sardor, 'collected', '85000.00')
+      ..bookCash(sardor, 'collected', '1250000.00')
+      ..bookCash(sardor, 'bonus', '-5000.00')
+      ..bookCash(
+        sardor,
+        'adjustment',
+        '20000.00',
+        note: "Yo'qolgan termosumka",
+      );
+    await reread(t, w);
+    await tapKey(t, 'nav-$cashRoute');
+    await _downTo(t, 'cash-more');
+  }),
+  _Scene.cash('cash_page_owed', 'nav-$cashRoute', (
+    WidgetTester t,
+    PhoneWorld w,
+  ) async {
+    w.server.bookCash(sardor, 'adjustment', '-30000.00', note: 'Benzin');
+    await reread(t, w);
+    await tapKey(t, 'nav-$cashRoute');
+  }),
+  _Scene.cash('cash_page_offline', 'nav-$cashRoute', (
+    WidgetTester t,
+    PhoneWorld w,
+  ) async {
+    w.server.offline = true;
+    await reread(t, w);
+    await tapKey(t, 'nav-$cashRoute');
+  }),
+  _Scene.cash('earnings', 'earnings-list', (
+    WidgetTester t,
+    PhoneWorld w,
+  ) async {
+    w.server.couriers[sardor]!.settings['pay_mode'] = 'per_delivery';
+    await _opened(t, w, state: 'at_customer');
+    await tapKey(t, 'detail-main');
+    await tapKey(t, 'confirm-yes');
+    await tapKey(t, 'detail-main');
+    await tapKey(t, 'nav-$cashRoute');
+    await _downTo(t, 'cash-earnings');
+    await tapKey(t, 'cash-earnings');
+    expect(byKey('earnings-shift'), findsOneWidget);
+  }),
+  _Scene.cash('earnings_none', 'earnings-list', (
+    WidgetTester t,
+    PhoneWorld w,
+  ) async {
+    await tapKey(t, 'nav-$cashRoute');
+    await _downTo(t, 'cash-earnings');
+    await tapKey(t, 'cash-earnings');
+  }),
+  _Scene.cash('delivered_earned', 'detail-main', (
+    WidgetTester t,
+    PhoneWorld w,
+  ) async {
+    w.server.couriers[sardor]!.settings['pay_mode'] = 'per_delivery';
+    await _opened(t, w, state: 'at_customer');
+    await tapKey(t, 'detail-main');
+    await tapKey(t, 'confirm-yes');
+  }),
+  _Scene.cash('shift_cash_ask', 'shift-end-sure', (
+    WidgetTester t,
+    PhoneWorld w,
+  ) async {
+    w.server.bookCash(sardor, 'collected', '85000.00');
+    await reread(t, w);
+    await tapKey(t, 'nav-$shiftRoute');
+    await tapKey(t, 'shift-end');
+  }),
+  _Scene.cash('shift_cash_stop', 'shift-cash-open', (
+    WidgetTester t,
+    PhoneWorld w,
+  ) async {
+    w.server.couriers[sardor]!.settings['end_shift_with_cash'] = 'block';
+    w.server.bookCash(sardor, 'collected', '85000.00');
+    await reread(t, w);
+    await tapKey(t, 'nav-$shiftRoute');
+    await tapKey(t, 'shift-end');
+  }),
 ];
 
 Future<void> _fonts() async {
@@ -379,6 +549,7 @@ void main() {
   for (final (String kind, Size size, double scale) in <(String, Size, double)>[
     ('small', const Size(360, 640), 1.3),
     ('usual', const Size(412, 860), 1),
+    ('tiny', const Size(320, 640), 2),
   ]) {
     for (final (AppLanguage language, ThemeMode mode)
         in <(AppLanguage, ThemeMode)>[
@@ -387,10 +558,12 @@ void main() {
           (AppLanguage.en, ThemeMode.light),
         ]) {
       for (final _Scene scene in _scenes) {
+        if (kind == 'tiny' && !scene.tiny) continue;
         testWidgets('$kind ${language.code} ${mode.name} ${scene.name}', (
           WidgetTester tester,
         ) async {
           final PhoneWorld w = phone(shift: scene.shift, language: language);
+          if (scene.cash) w.server.keepCash(sardor, limit: '50000.00');
           await work(tester, w, size: size, textScale: scale, themeMode: mode);
           await scene.play(tester, w);
           await tester.pump(const Duration(milliseconds: 700));

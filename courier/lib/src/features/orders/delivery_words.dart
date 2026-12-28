@@ -96,20 +96,25 @@ String actionText(AppL10n tr, QueuedAction a) => switch (a.type) {
   CourierOpType.unknown => tr.t('orders.action.unknown'),
 };
 
-/// Why the server refused an action, and what to do about it.
-String refusalText(AppL10n tr, ActionOutcome outcome) {
+/// "Pay at the till first", with the sum (`CourierStore.cashDue`).
+String dueText(AppL10n tr, String due) =>
+    tr.t('cash.due', <String, Object?>{'sum': moneyText(tr, due)});
+
+/// Why the server refused an action, and what to do about it. [due]: what is due at the till now, when that is known
+/// better than from the refusal.
+String refusalText(AppL10n tr, ActionOutcome outcome, {String? due}) {
   final Map<String, Object?> data = outcome.data ?? const <String, Object?>{};
   final Object? wait = data['wait_s'];
-  final Object? due = data['due'];
+  final Object? owed = due ?? data['due'];
   final Object? left = data['attempts_left'];
   return switch (outcome.reason) {
     SyncRejectReason.waitRequired when wait is num => tr.t(
       'orders.issue.waitLeft',
       <String, Object?>{'time': waitLabel(Duration(seconds: wait.toInt()))},
     ),
-    SyncRejectReason.cashLimit when due != null => tr.t(
+    SyncRejectReason.cashLimit when owed != null => tr.t(
       'orders.issue.cashDue',
-      <String, Object?>{'sum': moneyText(tr, '$due')},
+      <String, Object?>{'sum': moneyText(tr, '$owed')},
     ),
     SyncRejectReason.codeInvalid when left is num => tr.t(
       'orders.issue.codeLeft',

@@ -177,6 +177,11 @@ const L10nTable orderDetailL10n = <String, L10nText>{
     ru: 'Взято наличными: {sum}',
     en: 'Cash taken: {sum}',
   ),
+  'orderDetail.done.earned': L10nText(
+    uz: 'Shu buyurtma uchun haqingiz',
+    ru: 'Ваша оплата за этот заказ',
+    en: 'Your pay for this order',
+  ),
   'orderDetail.done.returned': L10nText(
     uz: "Ovqat do'konga qaytarildi",
     ru: 'Еда возвращена в заведение',

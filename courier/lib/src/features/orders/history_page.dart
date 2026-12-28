@@ -79,7 +79,7 @@ class _HistoryPageState extends State<HistoryPage> {
                   for (final Delivery d in all)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),
-                      child: _row(context, d, store!.now()),
+                      child: _row(context, d, store!),
                     ),
                   if (_loaded && all.isEmpty && !_loading)
                     EmptyState(
@@ -114,7 +114,7 @@ class _HistoryPageState extends State<HistoryPage> {
     );
   }
 
-  Widget _row(BuildContext context, Delivery d, DateTime now) {
+  Widget _row(BuildContext context, Delivery d, CourierStore store) {
     final AppL10n tr = context.tr;
     final RzColors c = context.rz;
     final bool delivered = d.state == DeliveryState.delivered;
@@ -143,7 +143,11 @@ class _HistoryPageState extends State<HistoryPage> {
                   Text(stateText(tr, d), style: RzType.body),
                   if (at != null)
                     Text(
-                      formatDateTime(at, locale: localeOf(tr), now: now),
+                      formatDateTime(
+                        at,
+                        locale: localeOf(tr),
+                        now: store.now(),
+                      ),
                       style: RzType.body.copyWith(color: c.fgMuted),
                     ),
                   if (delivered)
@@ -153,6 +157,13 @@ class _HistoryPageState extends State<HistoryPage> {
                               'sum': moneyText(tr, d.payment.cashToCollect),
                             })
                           : tr.t('orders.money.paid'),
+                      style: RzType.body,
+                    ),
+                  if (delivered && store.cash != null && d.earning != null)
+                    Text(
+                      tr.t('orders.history.earned', <String, Object?>{
+                        'sum': moneyText(tr, d.earning!),
+                      }),
                       style: RzType.body,
                     ),
                 ],

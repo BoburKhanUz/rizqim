@@ -2,12 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
+import '../features/cash/routes.dart';
 import '../features/order_detail/routes.dart';
 import '../features/orders/routes.dart';
 import '../features/shift/routes.dart';
 import '../platform/push_payload.dart';
-import '../registry.dart';
 import '../services.dart';
+import 'tabs.dart';
 
 /// Shows the shell's section [route] (`shellTabs`), closing whatever is above it.
 void openTab(BuildContext context, String route) {
@@ -33,12 +34,9 @@ void openPush(BuildContext context, TaskPush push) {
     case PushOpens.shift:
       openTab(context, shiftRoute);
     case PushOpens.cash:
-      // The cash screen comes with K2-A5; until it is registered the shift is the nearest place
-      const String cash = '/cash';
-      openTab(context, shiftRoute);
-      if (findRoute(cash) != null) {
-        unawaited(Navigator.of(context).pushNamed<Object?>(cash));
-      }
+      // No cash is kept (any more): the shift is the nearest place
+      final bool kept = keepsCash(CourierScope.of(context).session.store);
+      openTab(context, kept ? cashRoute : shiftRoute);
     case PushOpens.signIn:
       // The server decides whether the session is over: the lists are read again, a 401 leads to the sign-in
       break;
