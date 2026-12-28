@@ -9,6 +9,7 @@ use App\Models\Store;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -20,6 +21,7 @@ use Tests\TestCase;
 class CourierInviteSeatTest extends TestCase
 {
     use CourierAppFixtures;
+    use OpenCashFixtures;
     use RefreshDatabase;
 
     private const BOT_TOKEN = '123456:TEST-bot-token';
@@ -41,7 +43,7 @@ class CourierInviteSeatTest extends TestCase
         $this->courier->forceFill(['telegram_id' => (string) self::TELEGRAM_ID])->save();
     }
 
-    private function accept(string $way): void
+    private function accept(string $way): ?TestResponse
     {
         $this->app['auth']->forgetGuards();
         $this->withoutToken();
@@ -50,7 +52,7 @@ class CourierInviteSeatTest extends TestCase
                 'message_id' => 1, 'from' => ['id' => self::TELEGRAM_ID, 'first_name' => 'Tap'], 'chat' => ['id' => self::TELEGRAM_ID, 'type' => 'private'], 'text' => '/start invite_emp_seat',
             ]], ['X-Telegram-Bot-Api-Secret-Token' => 'test-only'])->assertOk();
 
-            return;
+            return null;
         }
         $fields = ['auth_date' => (string) time(), 'query_id' => 'q', 'start_param' => 'invite_emp_seat', 'user' => json_encode(['id' => self::TELEGRAM_ID, 'first_name' => 'Tap'])];
         ksort($fields);
@@ -60,6 +62,8 @@ class CourierInviteSeatTest extends TestCase
         if ($answer->status() === 409) {
             $answer->assertJsonPath('data.reason', 'invite_account_in_another_store');
         }
+
+        return $answer;
     }
 
     private function block(): void
@@ -130,5 +134,45 @@ class CourierInviteSeatTest extends TestCase
         $this->block();
         $this->accept('bot');
         $this->assertReleased();
+    }
+
+    /**
+     * K2, I-13: nor is it a way out of the store with its money, or without one's own, whatever the store's flag says.
+     */
+    #[DataProvider('ways')]
+    public function test_a_blocked_courier_keeps_the_seat_until_the_cash_is_settled(string $way): void
+    {
+        $this->useCashBook();
+        $this->block();
+        foreach (['70000.00' => 'kuryer do\'konga 70 000 so\'m qarz', '-15000.00' => 'do\'kon kuryerga 15 000 so\'m qarz'] as $balance => $words) {
+            $this->balance($this->courier, $balance);
+            foreach ([true, false] as $on) {
+                $this->courierApp($on);
+                $answer = $this->accept($way);
+                $this->assertStays();
+                if ($answer !== null) {
+                    // The reason stays `invite_…`: only then does the Mini App sign the person in without the invite
+                    $answer->assertStatus(409)->assertJsonPath('data', ['reason' => 'invite_account_in_another_store', 'cause' => 'courier_has_cash', 'balance' => $balance, 'held' => '0.00']);
+                    $this->assertStringContainsString($words, $answer->json('message'));
+                } else {
+                    Http::assertSent(fn ($request) => str_contains((string) json_encode($request->data(), JSON_UNESCAPED_UNICODE), 'hisob-kitob yopilmagan (' . $words));
+                }
+            }
+        }
+
+        $this->balance($this->courier, '0.00');
+        $this->accept($way);
+        $this->assertReleased();
+    }
+
+    public function test_a_store_that_is_gone_holds_nobody_with_its_cash_and_the_account_stays(): void
+    {
+        $this->useCashBook();
+        $this->balance($this->courier, '70000.00');
+        $this->block();
+        $this->store->forceFill(['is_active' => false, 'status' => 'suspended'])->save();
+        $this->accept('mini app');
+        $this->assertReleased();
+        $this->assertDatabaseHas('courier_cash_accounts', ['store_id' => $this->store->id, 'courier_id' => $this->courier->id, 'balance' => '70000.00']);
     }
 }

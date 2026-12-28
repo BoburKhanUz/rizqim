@@ -148,8 +148,8 @@ interface CourierCashBook
     /**
      * What is open between a courier and a store ($storeId null: all their stores), whatever the flag says: null when both are zero.
      *
-     * Called from CourierShifts::end() (`end_shift_with_cash: block`). K2-S7 calls it from the owner's delete and InviteSeats
-     * (409 `courier_has_cash`).
+     * Called from CourierShifts::end() (`end_shift_with_cash: block`). Also OwnerEmployeeController (the owner's delete)
+     * and InviteSeats (409 `courier_has_cash`), and OpenCash: an account's deletion and the courier app switched off.
      *
      * @return array{balance: string, held: string}|null
      */

@@ -128,7 +128,7 @@ class TelegramAuthController extends Controller
             return $this->error($e->getMessage(), ['reason' => PlatformAccountSignInException::REASON], 403);
         } catch (InviteRefusedException $e) {
             // Audit S1: the invite is not applied and no account is touched; an ordinary launch signs in as before
-            return $this->error($e->getMessage(), ['reason' => $e->reason], 409);
+            return $this->error($e->getMessage(), $e->data(), 409);
         }
 
         if (!$user) {

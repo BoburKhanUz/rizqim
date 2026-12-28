@@ -51,7 +51,9 @@ use Illuminate\Support\Str;
  * - not erased, request closed: an account support blocked (the block must not be washed out by signing up again);
  * - held with no limit: an own order that still owes the customer money (operations are told after
  *   account_deletion.postpone_days); held at most postpone_days: an unfinished order, a refund request the store has
- *   not decided, an open complaint. A held erasure is carried out on a new day announced two days ahead (erase());
+ *   not decided, an open complaint. K2 (owner decision of 28.12.2026): a store that owes this former courier holds it without
+ *   a limit too; what the courier owes a store holds it for postpone_days from the day that store's owner was told, then the debt and the name stay in the store's
+ *   records. The stores' owners are told (tellStores). A held erasure is carried out on a new day announced two days ahead (erase());
  * - a row with staff history (a former cashier, waiter or courier, hasStaffHistory) is erased like any other except
  *   users.name: the store's shift, cash and pay records name the row, and "who was at the till" must stay readable;
  *   the courier app's shifts and deliveries count like the till's (docs/PHASE7_PLAN.md section 6). What of a former
@@ -96,9 +98,10 @@ final class AccountEraser
     /**
      * Carries out a request that is pending and due. The outcome:
      * - ERASED;
-     * - POSTPONED: held back. By money owed to the customer (AccountDeletion::owedOrder): for as long as it is owed,
-     *   without a limit — operations are told after account_deletion.postpone_days (HeldDeletionsSource). By an
-     *   unfinished order, a waiting refund request or an open complaint: at most postpone_days past the first due day;
+     * - POSTPONED: held back. By money owed to the customer (AccountDeletion::owedOrder) or to the former courier
+     *   (AccountDeletion::courierCash): for as long as it is owed, without a limit — operations are told after account_deletion.postpone_days (HeldDeletionsSource). By an
+     *   unfinished order, a waiting refund request or an open complaint: at most postpone_days past the first due day. By a
+     *   courier's debt: postpone_days past the notice to the store (AccountDeletion::lastDayOfDebt);
      * - SCHEDULED: a held erasure got its real day (execute_after), DeletionNotices::NOTICE_DAYS ahead, and the
      *   person was told that day: when nothing holds it any more, or two days before the limit of a soft hold. An
      *   erasure that was held is never carried out on the day it was first announced for;
@@ -109,8 +112,8 @@ final class AccountEraser
      * transactions, never while the account's row is locked: the first pass decides everything else and stops at the
      * erasure itself; the second erases, checking again under the lock only what can have changed since.
      *
-     * Money that becomes owed while the erasure runs (third review): the owed orders are read once more as the last
-     * statement before the commit, and if one is there now the whole erasure is rolled back (OwedMoneyAppeared) and
+     * Money that becomes owed while the erasure runs (third review): the owed orders, and the courier's cash, are read once
+     * more as the last statement before the commit, and if one is there now the whole erasure is rolled back (OwedMoneyAppeared) and
      * the outcome is POSTPONED. What is left: an order whose cancellation commits after that last read. It waits on
      * the order row the eraser has just stripped, so it commits right after the erasure, onto a nameless account;
      * only the order side could close that (it would have to lock the customer's users row first).
@@ -267,12 +270,13 @@ final class AccountEraser
 
     /**
      * What is open of the account's that holds an erasure with a limit: unfinished orders, refund requests the store
-     * has not decided, complaints nobody closed. Ids by kind, empty kinds left out (the audit of an erasure that
-     * went ahead over them names them).
+     * has not decided, complaints nobody closed, stores this former courier owes ($debt). Ids by kind, empty kinds left
+     * out (the audit of an erasure that went ahead over them names them).
      *
+     * @param  list<array{store_id: int, balance: string, held: string}>  $debt
      * @return array<string, list<int>>
      */
-    private function openMatters(int $userId): array
+    private function openMatters(int $userId, array $debt): array
     {
         $finished = array_map(fn (OrderStatus $status) => $status->value, AccountDeletion::FINISHED);
         $ids = fn ($query) => $query->orderBy('id')->pluck('id')->map(fn ($id) => (int) $id)->all();
@@ -282,6 +286,7 @@ final class AccountEraser
             'refund_requests' => $ids(DB::table('order_refund_requests')->where('status', OrderRefundRequest::PENDING)
                 ->whereIn('order_id', AccountDeletion::ownOrders($userId)->select('id'))),
             'complaints' => AccountDeletion::openComplaintIds($userId),
+            'courier_debt_stores' => array_column($debt, 'store_id'),
         ], fn (array $list) => $list !== []);
     }
 
@@ -314,21 +319,34 @@ final class AccountEraser
             return self::CANCELED;
         }
 
-        // Money owed to the customer: never erased over, no limit (owner decision). Whatever was announced is void
-        if (AccountDeletion::owedOrder($userId) !== null) {
+        // Phase 7, K2: what is open with the stores this person carried for. Their owners hear of it whatever else holds
+        // the erasure, and whenever it comes up (a late booking or charge, another store)
+        $cash = AccountDeletion::courierCash($userId);
+        $this->tellStores($request, $user, $cash);
+
+        // Money owed to the customer, or to the former courier: never erased over, no limit (owner decisions). Whatever
+        // was announced is void
+        if (AccountDeletion::owedOrder($userId) !== null || $cash['credit'] !== []) {
             $request->forceFill(['postponed_from' => $request->postponed_from ?? $request->execute_after, 'final_notice_at' => null])->save();
 
             return self::POSTPONED;
         }
 
-        $open = $this->openMatters($userId);
-        if ($request->final_notice_at === null && ($request->postponed_from !== null || $open !== [])) {
+        $open = $this->openMatters($userId, $cash['debt']);
+        // How long what is open may hold it: a debt for its store's own time, from the day the store was told (just now, at
+        // the latest); everything else from the day the erasure was first due
+        $limit = AccountDeletion::lastDayOfDebt($request, $cash['debt']);
+        if ($limit === null || (count($open) > 1 && AccountDeletion::lastDayOfHold($request)->greaterThan($limit))) {
+            $limit = AccountDeletion::lastDayOfHold($request);
+        }
+        $notice = $now->copy()->addDays(DeletionNotices::NOTICE_DAYS);
+        // A debt that came up after the day was announced: that store has its time too
+        $again = $cash['debt'] !== [] && $request->final_notice_at !== null && $notice->lessThan($limit);
+        if ($again || ($request->final_notice_at === null && ($request->postponed_from !== null || $open !== []))) {
             // Held, now or before, and its real day not announced yet
             $firstDue = $request->postponed_from ?? $request->execute_after->copy();
-            $limit = $firstDue->copy()->addDays(max(0, (int) config('account_deletion.postpone_days', 30)));
-            $notice = $now->copy()->addDays(DeletionNotices::NOTICE_DAYS);
             if ($open !== [] && $notice->lessThan($limit)) {
-                $request->forceFill(['postponed_from' => $firstDue])->save();
+                $request->forceFill(['postponed_from' => $firstDue, 'final_notice_at' => null])->save();
 
                 return self::POSTPONED;
             }
@@ -370,12 +388,42 @@ final class AccountEraser
         $meta = ['request_id' => $requestId, 'via' => $request->via, 'name_kept' => $keepName] + ($open !== [] ? ['open_at_erasure' => $open] : []);
         app(AuditLogger::class)->record('account.erased', $user, [], [], $meta, ['actor' => null, 'device' => null, 'store_id' => null, 'branch_id' => null, 'ip' => null]);
 
-        // The last statement before the commit: an order that became owed since the first check stops everything
-        if (AccountDeletion::owedOrder($userId) !== null) {
+        // The last statements before the commit: an order that became owed since the first check stops everything, and so
+        // does a store that owes the courier now, or one they did not owe then
+        $late = AccountDeletion::courierCash($userId);
+        if (AccountDeletion::owedOrder($userId) !== null || $late['credit'] !== []
+            || array_diff(array_column($late['debt'], 'store_id'), array_column($cash['debt'], 'store_id')) !== []) {
             throw new OwedMoneyAppeared();
         }
 
         return self::ERASED;
+    }
+
+    /**
+     * The owner of each store with something open is told, once per request of a debt and once of a credit: whatever else holds
+     * the erasure already, and whenever it comes up. The entry in the store's journal and the message go together: the
+     * message leaves after the commit, in the daytime.
+     *
+     * @param  array{credit: list<array{store_id: int, balance: string, held: string}>, debt: list<array{store_id: int, balance: string, held: string}>}  $cash
+     */
+    private function tellStores(AccountDeletionRequest $request, User $user, array $cash): void
+    {
+        if ($cash['credit'] === [] && $cash['debt'] === []) {
+            return;
+        }
+        $told = AccountDeletion::toldStores($request);
+        $delay = DeletionNotices::untilDaytime();
+        foreach ($cash as $kind => $stores) {
+            foreach ($stores as $open) {
+                if (isset($told["{$kind}:{$open['store_id']}"])) {
+                    continue;
+                }
+                $said = ['request_id' => (int) $request->getKey(), 'kind' => $kind, 'notice_at' => now()->addSeconds($delay)->toIso8601ZuluString(), 'balance' => $open['balance'], 'held' => $open['held']];
+                app(AuditLogger::class)->record(AccountDeletion::AUDIT_COURIER_CASH, $user, [], [], $said, ['actor' => null, 'device' => null, 'store_id' => $open['store_id'], 'branch_id' => null, 'ip' => null]);
+                $job = (new SendCourierCashNotice((int) $request->getKey(), $open['store_id']))->afterCommit();
+                dispatch($delay > 0 ? $job->delay($delay) : $job);
+            }
+        }
     }
 
     /** A positive balance goes to zero with a forfeit record; returns what was forfeited. The caller holds the row's lock. */

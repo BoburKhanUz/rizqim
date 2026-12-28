@@ -28,7 +28,8 @@ begona havolaga bir marta bosgan ega o'z do'konidan chiqib qolardi. Endi:
 - Telegram hisobi **boshqa do'konda** ega, menejer yoki boshqa xodim bo'lsa, taklif qabul qilinmaydi:
   `POST /auth/telegram` — 409, `data.reason = invite_account_in_another_store`; botda shu matnli xabar
   (`employee_link_refused`). Hech narsa o'zgarmaydi, taklif egasini kutib turadi. Avval o'sha do'kon egasi xodimni
-  ro'yxatdan chiqaradi (`DELETE /owner/employees/{id}`), keyin havola ishlaydi. «Kuryer o'zi boshqa do'konga o'tadi»
+  ro'yxatdan chiqaradi (`DELETE /owner/employees/{id}`), keyin havola ishlaydi. Bloklangan kuryerni faqat
+  yopilmagan hisob ushlab tursa (K2), sabab o'sha, `data.cause = courier_has_cash` va summalar (`balance`, `held`) bilan. «Kuryer o'zi boshqa do'konga o'tadi»
   holati ataylab olib tashlandi: tasdiqlash tugmasi ham aldangan egani himoya qilmaydi.
   Faqat **amaldagi o'rin** rad etadi: do'kon ishlab turibdi (`stores.is_active`, o'chirilmagan — Telegram orqali kirish
   ham shu qoidaga qaraydi) va odam o'sha o'rinda bloklanmagan; qarzdor do'kon (`payment_required`, `finance_hold`)

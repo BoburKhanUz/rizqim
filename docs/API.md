@@ -5678,8 +5678,8 @@ Jurnal yozuvida qiymatning o'zi yo'q: faqat qaysi kalit, avval kiritilganmi va o
 | `DELETE /admin/system/districts/{id}` | `reason`. Filial yoki manzil ishlatayotgan tuman 422 `in_use` |
 | `GET /admin/system/feature-flags` | Kodda e'lon qilingan funksiyalar (`App\Features\Features`): `name`, `label`, `description`, `default`, `stores_on`, `stores_off`, `stores_total` |
 | `GET /admin/system/feature-flags/stores?q=&page=&per_page=` | Ovqatxonalar (nom bo'yicha) va har funksiya uchun `active` hamda `stored` (o'z qiymati bormi; `false` — standartga amal qiladi). O'qish hech narsa saqlamaydi |
-| `PUT /admin/system/feature-flags/{flag}/stores/{storeId}` | `active` (true / false) + `reason`. Pennant orqali (eski sahifadagi kabi) |
-| `DELETE /admin/system/feature-flags/stores/{storeId}` | `reason`. Ovqatxonaning o'z qiymatlari unutiladi (eski «Standartga qaytarish») |
+| `PUT /admin/system/feature-flags/{flag}/stores/{storeId}` | `active` (true / false) + `reason`. Pennant orqali (eski sahifadagi kabi). `courier_app` ni o'chirishda kuryerlar bilan hisob yopilmagan bo'lsa 409 `courier_cash_outstanding` (`couriers[{courier_id, name, balance, held}]`); `force: true` bilan baribir o'chadi: summalar auditga va do'kon egasiga boradi, balanslar o'zgarmaydi |
+| `DELETE /admin/system/feature-flags/stores/{storeId}` | `reason`. Ovqatxonaning o'z qiymatlari unutiladi (eski «Standartga qaytarish»). `courier_app` shu bilan o'chadigan bo'lsa yuqoridagi 409 va `force` |
 
 Qoidalar va izohlar:
 - Sozlama qiymati `setting()` yordamchisi bilan bir xil tartibda aniqlanadi: `settings` jadvalidagi (bo'sh satr ham)
@@ -7367,7 +7367,7 @@ javob namunalari: `packages/api-spec/fixtures/customer/deletion.*.json`, `write.
   o'chirilsa Telegram'siz hisob kira olmaydi, demak bekor ham qila olmaydi (OPERATIONS.md, 47.6).
 - **`held`**: muddat o'tgan, lekin o'chirish to'xtab turibdi. `execute_after` yo'q (o'tib ketgan sana ko'rsatilmaydi),
   `held_reason` umumiy sababni aytadi (K2-S7 dan sobiq kuryer uchun yana ikkitasi: `courier_credit` — do'kon unga qarz, to'languncha;
-  `courier_debt` — u do'konga qarz, ko'pi bilan 30 kun, faqat shunda `execute_after` ham kelishi mumkin): `refund_due` (mijozga qaytarilishi kerak pul bor), `open_order` (tugamagan
+  `courier_debt` — u do'konga qarz: o'sha do'kon egasiga xabar borgan kundan 30 kun, faqat shunda `execute_after` ham kelishi mumkin): `refund_due` (mijozga qaytarilishi kerak pul bor), `open_order` (tugamagan
   buyurtma), `open_complaint` (yopilmagan shikoyat), `new_date_pending` (to'siq qolmadi: yangi kun tungi ishda
   belgilanadi, 2 kun keyinga, Telegram'da xabar bilan; shundan keyin yana `pending`). Buyurtma raqami yoki shikoyat
   matni aytilmaydi. Muddat kuni tungi ishgacha (04:10) holat hali `pending` va sana bir necha soat o'tgan bo'lishi
@@ -7384,7 +7384,7 @@ javob namunalari: `packages/api-spec/fixtures/customer/deletion.*.json`, `write.
 - O'chirilgan hisobning tokeni hech narsani ochmaydi: 401 (token tekshiruvi, `AccessServiceProvider`).
 - Foydalanuvchi JSON'ida `deletion_requested_at` va `erased_at` ustunlari ko'rinmaydi (`User::$hidden`).
 - Diqqat ro'yxati (`GET /admin/attention`): `account_deletion_held` — pul qaytarilmagani uchun 30 kundan ortiq
-  to'xtab turgan o'chirish (yorlig'i serverdan keladi, havola buyurtmaga).
+  to'xtab turgan o'chirish (yorlig'i serverdan keladi, havola buyurtmaga; do'kon sobiq kuryerga qarz bo'lsa do'kon sahifasiga).
 
 ## Mijoz ilovasi (9-bosqich)
 

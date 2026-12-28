@@ -142,7 +142,7 @@ class DispatchHousekeepingTest extends TestCase
             $this->bring($this->phone, $this->assigned(), 'accepted'), $this->bring($this->phone, $this->assigned(), 'picked_up'), $this->assigned(),
         ];
         $flags = app(FeatureFlagAdmin::class);
-        $this->assertSame(['live_deliveries' => 5, 'open_shifts' => 1], $flags->storeRows([$this->store])[0]['courier_app']);
+        $this->assertSame(['live_deliveries' => 5, 'open_shifts' => 1, 'cash_outstanding' => 0], $flags->storeRows([$this->store])[0]['courier_app']);
 
         // The app is on: its deliveries are alive
         $this->artisan("courier:reconcile {$this->store->id} --apply")->assertFailed();
@@ -168,7 +168,7 @@ class DispatchHousekeepingTest extends TestCase
         $this->assertSame($before[1], $orders());
         $this->assertSame('signed_out', $this->shiftOf($this->courier)->end_reason->value);
         // What still goes on the old way is shown until it is over; a store that never had the app shows nothing
-        $this->assertSame(['live_deliveries' => 3, 'open_shifts' => 0], $flags->storeRows([$this->store])[0]['courier_app']);
+        $this->assertSame(['live_deliveries' => 3, 'open_shifts' => 0, 'cash_outstanding' => 0], $flags->storeRows([$this->store])[0]['courier_app']);
         $this->assertNull($flags->storeRows([$this->makeStore('Boshqa')])[0]['courier_app']);
         $this->artisan("courier:reconcile {$this->store->id} --apply")->expectsOutputToContain('0 delivery row(s) changed, 0 open shift(s) ended')->assertSuccessful();
     }
@@ -181,14 +181,14 @@ class DispatchHousekeepingTest extends TestCase
         $this->setStatus($delivery->order, $this->owner, 'canceled')->assertOk();
         $this->assertTrue($delivery->refresh()->return_pending);
         $flags = app(FeatureFlagAdmin::class);
-        $this->assertSame(['live_deliveries' => 1, 'open_shifts' => 1], $flags->storeRows([$this->store])[0]['courier_app']);
+        $this->assertSame(['live_deliveries' => 1, 'open_shifts' => 1, 'cash_outstanding' => 0], $flags->storeRows([$this->store])[0]['courier_app']);
 
         $flags->set($this->store, 'courier_app', false);
-        $this->assertSame(['live_deliveries' => 1, 'open_shifts' => 0], $flags->storeRows([$this->store])[0]['courier_app']);
+        $this->assertSame(['live_deliveries' => 1, 'open_shifts' => 0, 'cash_outstanding' => 0], $flags->storeRows([$this->store])[0]['courier_app']);
         $flags->set($this->store, 'courier_app', true);
 
         $this->dispatch($this->owner, 'POST', "deliveries/{$delivery->uuid}/returned", ['result' => 'received'])->assertOk();
-        $this->assertSame(['live_deliveries' => 0, 'open_shifts' => 0], $flags->storeRows([$this->store])[0]['courier_app']);
+        $this->assertSame(['live_deliveries' => 0, 'open_shifts' => 0, 'cash_outstanding' => 0], $flags->storeRows([$this->store])[0]['courier_app']);
     }
 
     public function test_an_employee_with_a_delivery_is_not_removed_and_removing_one_ends_the_shift(): void

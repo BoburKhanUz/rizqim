@@ -3,10 +3,10 @@
 import { useEffect, useState } from 'react';
 import { Flag, Search, TriangleAlert } from 'lucide-react';
 import { Button, Card, cx, Field, fieldClass, InlineError, Notice, Pill, Switch, CardSkeletons } from '@rizqim/ui';
-import { resetFlags, setFlag, useFlagAction, useFlags, useFlagStores, type FeatureFlag, type FlagStoreRow } from '@/lib/api/system';
+import { resetFlags, setFlag, useFlagAction, useFlags, useFlagStores, type FeatureFlag, type FlagStoreRow, type UnsettledCourier } from '@/lib/api/system';
 import { errorText, fieldError } from '@/lib/errors';
 import { useT } from '../I18nProvider';
-import { COURIER_APP, CourierSwitchNote, CourierWorkLine, turnsCourierAppOff } from './CourierAppSwitch';
+import { cashRefusal, COURIER_APP, CourierCashRefusal, CourierSwitchNote, CourierWorkLine, turnsCourierAppOff } from './CourierAppSwitch';
 import { ListState, Pager, ReasonDialog } from './parts';
 
 // Funksiyalar: the feature flags declared in the backend's code (App\Features\Features), switched per store the way the old
@@ -31,8 +31,13 @@ export function FlagsTab() {
   const stores = useFlagStores(q, page, (flags.data?.length ?? 0) > 0);
   const [pending, setPending] = useState<Pending | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const action = useFlagAction((input: { pending: Pending; reason: string }) =>
-    input.pending.kind === 'set' ? setFlag(input.pending.flag.name, input.pending.store.store.id, input.pending.active, input.reason) : resetFlags(input.pending.store.store.id, input.reason),
+  const [forced, setForced] = useState(false);
+  // The couriers the server refused over: kept while the dialog is open, also when the forced press fails for another reason
+  const [refused, setRefused] = useState<UnsettledCourier[] | null>(null);
+  const action = useFlagAction((input: { pending: Pending; reason: string; force: boolean }) =>
+    input.pending.kind === 'set'
+      ? setFlag(input.pending.flag.name, input.pending.store.store.id, input.pending.active, input.reason, input.force)
+      : resetFlags(input.pending.store.store.id, input.reason, input.force),
   );
 
   if (flags.isError) return <InlineError title={t('system_loadError')} message={errorText(flags.error, t)} retryLabel={t('retry')} retrying={flags.isFetching} onRetry={() => void flags.refetch()} />;
@@ -42,6 +47,8 @@ export function FlagsTab() {
   const rowNow = (row: FlagStoreRow) => stores.data?.data.find((other) => other.store.id === row.store.id) ?? row;
   const ask = (next: Pending) => {
     setPending(next);
+    setForced(false);
+    setRefused(null);
     if (next.kind === 'reset' ? COURIER_APP in next.store.flags : next.flag.name === COURIER_APP) void stores.refetch();
   };
   const courierOff = pending !== null && turnsCourierAppOff(pending.kind === 'set' ? { flag: pending.flag.name, active: pending.active } : 'reset', rowNow(pending.store), list);
@@ -129,10 +136,11 @@ export function FlagsTab() {
         <ReasonDialog
           title={pending.kind === 'set' ? t(pending.active ? 'system_flag_onTitle' : 'system_flag_offTitle', { flag: pending.flag.label, store: pending.store.store.name }) : t('system_flag_resetTitle', { name: pending.store.store.name })}
           text={pending.kind === 'reset' ? t('system_flag_resetText') : undefined}
-          submitLabel={pending.kind === 'set' ? (pending.active ? t('system_flag_on') : t('system_flag_off')) : t('system_flag_reset')}
+          submitLabel={refused ? t('system_courier_forceOff') : pending.kind === 'set' ? (pending.active ? t('system_flag_on') : t('system_flag_off')) : t('system_flag_reset')}
           tone={courierOff ? 'danger' : 'primary'}
           busy={action.isPending}
-          error={action.error ? errorText(action.error, t) : null}
+          error={action.error && !cashRefusal(action.error) ? errorText(action.error, t) : null}
+          canSubmit={!refused || forced}
           reasonError={fieldError(action.error, 'reason')}
           onClose={() => {
             setPending(null);
@@ -140,8 +148,12 @@ export function FlagsTab() {
           }}
           onSubmit={(reason) =>
             action.mutate(
-              { pending, reason },
+              { pending, reason, force: refused !== null && forced },
               {
+                onError: (error) => {
+                  const couriers = cashRefusal(error);
+                  if (couriers) setRefused(couriers);
+                },
                 onSuccess: () => {
                   setNotice(pending.kind === 'set' ? t(pending.active ? 'system_flag_turnedOn' : 'system_flag_turnedOff', { flag: pending.flag.label, store: pending.store.store.name }) : t('system_flag_resetDone', { name: pending.store.store.name }));
                   setPending(null);
@@ -151,6 +163,7 @@ export function FlagsTab() {
           }
         >
           {courierOff && <CourierSwitchNote work={rowNow(pending.store).courier_app} checking={stores.isFetching} failed={stores.isError} />}
+          {refused && <CourierCashRefusal couriers={refused} forced={forced} onForce={setForced} busy={action.isPending} />}
         </ReasonDialog>
       )}
     </div>
