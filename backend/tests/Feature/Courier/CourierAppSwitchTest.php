@@ -177,7 +177,8 @@ class CourierAppSwitchTest extends TestCase
 
         Delivery::query()->whereKey($delivery->id)->update(['state' => 'delivered', 'cash_held_by' => null, 'cash_held_amount' => null, 'completed_at' => now(), 'ended_at' => now(), 'cash_booking' => 'due']);
         $this->assertSame(1, $flags->storeRows([$this->store])[0]['courier_app']['cash_outstanding']);
-        $this->switch(false)->assertStatus(409)->assertJsonPath('data.couriers.0.held', (string) $delivery->cash_to_collect);
+        // It is a debt, not goods in hand (CourierCashBook::outstanding)
+        $this->switch(false)->assertStatus(409)->assertJsonPath('data.couriers.0.balance', (string) $delivery->cash_to_collect)->assertJsonPath('data.couriers.0.held', '0.00');
         $this->assertTrue($this->isOn());
     }
 

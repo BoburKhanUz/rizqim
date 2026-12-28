@@ -206,7 +206,7 @@ class AccountErasureCourierTest extends TestCase
 
     /**
      * K2 (docs/PHASE7_K2_PLAN.md section 5, question 2): a debt outlives the account in the store's books, with the name; only the
-     * words typed about it go. How long a debt or a credit holds the erasure first is K2-S7's.
+     * words typed about it go.
      */
     public function test_a_former_couriers_cash_account_stays_with_its_debt_and_the_name(): void
     {
@@ -220,7 +220,15 @@ class AccountErasureCourierTest extends TestCase
         CourierCashEntry::create($of + ['seq' => 2, 'type' => CashEntryType::HANDOVER, 'amount' => -25000, 'balance_before' => 85000, 'balance_after' => 60000, 'handover_id' => $handover->id, 'performed_by' => $counter->id]);
         $this->assertTrue(app(AccountEraser::class)->hasStaffHistory($counter->id));
 
-        $this->erase($debtor);
+        // The debt holds the erasure for the store's 30 days (AccountDeletionCourierCashTest), then it is carried out over it
+        $this->app['auth']->forgetGuards();
+        $request = $this->askDeletion($debtor->refresh());
+        $this->travelTo($request->execute_after->copy()->addHour());
+        for ($day = 0; $day < 40 && $request->refresh()->state === AccountDeletionRequest::PENDING; $day++) {
+            $this->runDailyJob();
+            $this->travel(1)->days();
+        }
+        $this->assertSame([AccountDeletionRequest::DONE, true], [$request->state, $day > 30]);
 
         $this->assertSame('Qarzdor Botir', $debtor->refresh()->name);
         $this->assertSame('60000.00', (string) DB::table('courier_cash_accounts')->where($of)->value('balance'));

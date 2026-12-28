@@ -349,4 +349,15 @@ describe('StaffView: role, PIN, remove', () => {
     const alert = await dialog.findByRole('alert');
     expect(alert).toHaveTextContent("uni o'chirib bo'lmaydi. Do'konga qarzi 60 000 so'm. Avval «Kuryerlar» sahifasining «Pul» bo'limida hisobini yoping.");
   });
+
+  it('says to sort the food out first when that is what the courier still has', async () => {
+    routes({ 'DELETE /api/v1/owner/employees/1': () => refusal('Kuryer hisobida pul bor.', 409, { data: { reason: 'courier_has_cash', balance: '0.00', held: '50000.00' } }) });
+    const typing = userEvent.setup();
+    renderPage(<StaffView />);
+    await typing.click(await (await ready()).findByRole('button', { name: "Ali Valiyev: o'chirish" }));
+    const dialog = within(await screen.findByRole('alertdialog'));
+    await typing.click(dialog.getByRole('button', { name: "O'chirish" }));
+    const alert = await dialog.findByRole('alert');
+    expect(alert).toHaveTextContent("Qo'lidagi buyurtmalar puli 50 000 so'm. Avval o'sha buyurtma nima bo'lganini «Kuryerlar» sahifasida belgilang");
+  });
 });

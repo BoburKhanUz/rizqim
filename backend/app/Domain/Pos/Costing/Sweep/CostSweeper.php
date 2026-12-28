@@ -41,8 +41,8 @@ use Illuminate\Support\Facades\Log;
  *   status) -> order_bills (shift_id, status) -> order_bill_items (bill_id, order_item_id) -> order_items (id).
  *   Recent = a business day within the lookback, or a shift that is still open (a long banquet tab is found by the
  *   shift it was PAID in, not by when it was opened). The same line set as the accountant's workbook;
- * - the lines of a delivered online order whose money is in no shift (DayReport::onlineScopes, the profit report's
- *   own online part: a non-POS channel, no payment on a shift): orders (store_id, status, created_at) -> order_items
+ * - the lines of a delivered online order, refunded since or not, whose money is in no shift (the profit report's own online
+ *   part, DayReport::onlineScopes, and the refunded ones it leaves out: a non-POS channel, no payment on a shift): orders (store_id, status, created_at) -> order_items
  *   (order_id).
  * Each without a row in order_item_costs yet (anti-join on its primary key). Not a deleted or voided line, and not
  * the kitchen line of a combo's part: the combo line carries the sum of its parts.
@@ -290,10 +290,12 @@ final class CostSweeper
         $online = $this->uncosted(DB::table('orders as o')
             ->join('order_items as oi', 'oi.order_id', '=', 'o.id')
             ->where('o.store_id', $storeId)
-            ->where('o.status', OrderStatus::DELIVERED->value)
+            // K2-J: refunded too: only a delivered order becomes `refunded`, the food was served and nothing comes back. The reports leave
+            // it out (their scope is the delivered ones), so its cost row counts in none of them
+            ->whereIn('o.status', [OrderStatus::DELIVERED->value, OrderStatus::REFUNDED->value])
             ->where('o.created_at', '>=', $placedSince->format('Y-m-d H:i:s'))
             ->whereNull('o.deleted_at')
-            // The very online part of the reports (DayReport::onlineScopes): a non-POS channel without a payment on
+            // As in the online part of the reports (DayReport::onlineScopes): a non-POS channel without a payment on
             // a shift. An order paid at the till is found through its paid bills above; an online order with a bill
             // nobody paid is still an online sale for the profit report, so it is costed here
             ->whereNotIn('o.channel', array_values(array_map(fn (OrderChannel $channel) => $channel->value, array_filter(OrderChannel::cases(), fn (OrderChannel $channel) => $channel->isPos()))))

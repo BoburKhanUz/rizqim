@@ -7,6 +7,7 @@ use App\Enums\UserRole;
 use App\Models\User;
 use App\Services\Admin\Customers\UserBlocking;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -82,6 +83,58 @@ class CourierLeavesTest extends TestCase
 
         Delivery::query()->whereKey($delivery->id)->update(['cash_booking' => 'booked', 'cash_booked_at' => now()]);
         $this->remove($this->courier)->assertOk();
+    }
+
+    /** Nobody follows an order while the app is off: what the row still says of the food is brought in line before the owner is refused. */
+    public function test_with_the_app_off_an_order_that_ended_the_old_way_holds_the_courier_no_more(): void
+    {
+        $phone = $this->phone($this->courier);
+        $this->startShift($phone)->assertOk();
+        $delivery = $this->bring($phone, $this->assigned(), 'picked_up');
+        $this->courierApp(false);
+
+        $refused = $this->remove($this->courier)->assertStatus(409)->assertJsonPath('data', ['reason' => 'courier_has_cash', 'balance' => '0.00', 'held' => '50000.00']);
+        $this->assertStringContainsString("kuryer qo'lida 50 000 so'mlik buyurtma bor. Avval shu buyurtmani yakunlang", $refused->json('message'));
+        $this->assertSame('picked_up', $delivery->refresh()->state->value);
+
+        $this->setStatus($delivery->order->refresh(), $this->owner, 'delivered')->assertOk();
+        $this->assertSame((int) $this->courier->id, $delivery->refresh()->cash_held_by);
+        $this->remove($this->courier)->assertOk();
+        $this->assertNull($this->courier->refresh()->store_id);
+        // What became of its cash is a person's to say once the app is on again (I-12), as after courier:reconcile
+        $this->assertSame(['delivered', 'review', null, ['cash_unsettled:delivered']], [$delivery->refresh()->state->value, $delivery->cash_booking?->value, $delivery->cash_held_by, $this->issues($delivery)]);
+    }
+
+    public function test_with_the_app_off_the_food_of_a_cancelled_order_still_holds_them(): void
+    {
+        $phone = $this->phone($this->courier);
+        $this->startShift($phone)->assertOk();
+        $delivery = $this->bring($phone, $this->assigned(), 'picked_up');
+        $this->courierApp(false);
+        $this->setStatus($delivery->order->refresh(), $this->owner, 'canceled')->assertOk();
+
+        $refused = $this->remove($this->courier)->assertStatus(409)->assertJsonPath('data.held', '50000.00');
+        $this->assertStringContainsString("allaqachon bekor qilingan bo'lsa, RIZQIM yordamiga yozing", $refused->json('message'));
+        $this->assertSame(['canceled', true], [$delivery->refresh()->state->value, $delivery->return_pending]);
+    }
+
+    /** Most employees never carried an order: the store's money is asked for in two small reads, with the app or without. */
+    public function test_an_employee_who_never_was_a_courier_costs_two_reads(): void
+    {
+        $read = [];
+        DB::listen(function ($query) use (&$read) {
+            if (preg_match('/from "(courier_\w+|deliveries)"/', $query->sql, $match) === 1 && $match[1] !== 'courier_shifts') {
+                $read[] = $match[1];
+            }
+        });
+        foreach ([true, false] as $on) {
+            $this->courierApp($on);
+            $cook = $this->makeStaff(UserRole::COOK, $this->branch);
+            $read = [];
+            $this->remove($cook)->assertOk();
+            // With the app the live deliveries are asked for first (K1)
+            $this->assertSame([...($on ? ['deliveries'] : []), 'courier_cash_accounts', 'deliveries'], $read);
+        }
     }
 
     public function test_the_cash_of_another_store_and_a_colleagues_hold_nobody_here(): void

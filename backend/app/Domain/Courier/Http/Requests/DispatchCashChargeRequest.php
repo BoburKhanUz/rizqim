@@ -19,7 +19,7 @@ class DispatchCashChargeRequest extends CourierRequest
              * @var string
              */
             'amount' => 'required|' . self::AMOUNT,
-            /** Kept as the note of the line and in the audit log. */
+            /** Kept as the note of the line. The audit log has the sums and the order, not these words. */
             'reason' => 'required|string|max:255',
             /** The order it is about, one the courier carried: charged once. Left out: no order. */
             'order_uuid' => 'nullable|uuid',

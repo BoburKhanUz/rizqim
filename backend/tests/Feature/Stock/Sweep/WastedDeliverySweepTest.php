@@ -17,6 +17,7 @@ use App\Models\OrderItem;
 use App\Models\OrderItemCost;
 use App\Models\Recipe;
 use App\Models\StockMovement;
+use App\Support\Money;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -144,6 +145,67 @@ class WastedDeliverySweepTest extends TestCase
         $this->sweep();
         app(CostSweeper::class)->sweep((int) $this->store->id, CostSweeper::catchUpSince());
         $this->assertSame([$this->twoBurgers(), [], 2], [$this->moves($line), $this->waste($line), $this->ledgerRows()]);
+    }
+
+    /**
+     * Delivered and refunded between two runs of the sweep (K2-J): the food was served all the same, so its line has the one cost row and
+     * the one deduction it would have had, whoever comes first. The profit report shows a refunded online order neither way: its scope
+     * is the delivered ones (DayReport::onlineScopes), so the cost row counts nowhere.
+     */
+    public function test_an_order_refunded_before_the_sweep_saw_it_is_one_sale(): void
+    {
+        $delivery = $this->bringToDoor();
+        $line = $this->lineOf($delivery);
+        $pending = $this->profit();
+        $this->assertSame([$this->sumOf($line), '0.00'], [$pending['revenue'], $pending['cost']]);
+        $this->statuses()->transition($this->orderOf($delivery), OrderStatus::REFUNDED, null, ['notes' => 'Sovuq ekan']);
+        $nothing = $this->profit();
+        $this->assertSame(['0.00', '0.00', '0.00'], [$nothing['revenue'], $nothing['cost'], $nothing['profit']]);
+
+        $this->minutesLater();
+        $this->sweep();
+        $this->assertSame([$this->twoBurgers(), []], [$this->moves($line), $this->waste($line)]);
+        $this->assertSame(['costed', '17000.0000', '0.00', '34000.00'], $this->costOf($line));
+        $this->assertSame(['-0.300000', '-2.000000'], [$this->onHand($this->meat), $this->onHand($this->bun)]);
+        $this->assertSame($nothing, $this->profit());
+
+        // Once: the next run, the nightly one and a repair find nothing, and the books agree
+        $this->sweep();
+        app(CostSweeper::class)->sweep((int) $this->store->id, CostSweeper::catchUpSince());
+        $this->assertSame([2, 1], [$this->ledgerRows(), OrderItemCost::count()]);
+        $this->artisan('stock:rebuild', ['--check' => true, '--store' => $this->store->id])->assertSuccessful();
+
+        // The same order swept first and refunded after: the same rows, the same report
+        $second = $this->bringToDoor();
+        $this->sweep();
+        $this->assertSame([$this->sumOf($this->lineOf($second)), '34000.00'], [$this->profit()['revenue'], $this->profit()['cost']]);
+        $this->statuses()->transition($this->orderOf($second), OrderStatus::REFUNDED, null, ['notes' => 'Sovuq ekan']);
+        $this->minutesLater();
+        $this->sweep();
+        $this->assertSame([$this->twoBurgers(), 4, $nothing], [$this->moves($this->lineOf($second)), $this->ledgerRows(), $this->profit()]);
+    }
+
+    /** An order handed over by the courier's phone, not seen by the sweep yet. */
+    private function bringToDoor(): Delivery
+    {
+        $delivery = $this->failedDelivery('picked_up');
+        $this->minutesLater(1);
+        $this->assertSame('applied', $this->act($this->phone, 'delivered', $delivery)['status']);
+
+        return $delivery->refresh();
+    }
+
+    /** @return array<string, mixed> the totals of today's profit report */
+    private function profit(): array
+    {
+        $this->app['auth']->forgetGuards();
+
+        return $this->withoutToken()->actingAs($this->owner, 'sanctum')->getJson('/api/v1/owner/reports/profit?from=2026-12-14&to=2026-12-14')->assertOk()->json('data.totals');
+    }
+
+    private function sumOf(OrderItem $line): string
+    {
+        return Money::of($line->total_price)->toString();
     }
 
     /** The courier's phone was offline: it says "delivered" after the store cancelled. The order stays cancelled. */

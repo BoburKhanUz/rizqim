@@ -7443,7 +7443,7 @@ Balans: musbat — kuryer do'konga qarz, manfiy — do'kon kuryerga qarz.
 | `GET /courier/earnings?from&to` | kuryer | daromad, kunlar bo'yicha (90 kungacha) |
 | `GET /dispatch/cash`, `/dispatch/cash/{courier_id}/entries` | `courier_cash.manage` | kuryerlar hisobi, bittasining tarixi |
 | `POST /dispatch/cash/{courier_id}/receive`, `/payout`, `/non-cash`, `/shortage`, `/charge` | `courier_cash.manage` | kassasiz qabul, qaytarish, "mijoz o'tkazma qilgan", kamomadni yopish, qo'lda qarz yozish (`{amount, reason, order_uuid?}`) |
-| `PUT /dispatch/cash/{courier_id}/limit` | `staff.manage` | kuryerning o'z limiti (`null` — do'konniki) |
+| `PUT /dispatch/cash/{courier_id}/limit` | `staff.manage` | kuryerning o'z limiti (`null` — do'konniki); hisob band bo'lsa 409 `busy` |
 | `GET /pos/courier-cash` | `pos.cash_in_out`, `pos.open_shift` yoki `pos.close_shift` | kassadagi ro'yxat |
 | `POST /pos/courier-cash/{courier_id}/receive`, `/payout` | `pos.cash_in_out` yoki menejer tasdig'i (`approval_token`) | kassada: ochiq smenaga `courier` toifali kirim yoki chiqim |
 | `GET /pos/shifts/{uuid}/courier-cash` | `pos.close_shift` yoki `reports.view` | smena hisoboti yonidagi blok; X/Z uni kutmaydi |

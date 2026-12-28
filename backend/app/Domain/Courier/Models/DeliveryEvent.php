@@ -11,7 +11,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * Phase 7, K1 (section 6): a line of a delivery's journal. `occurred_at` is when it happened on the phone (shifted by
  * the batch's clock offset and clamped, 5.2 "Vaqt"), `received_at` when the server learnt of it. `payload` never
- * holds a confirmation code, a coordinate, a phone or an address. Append-only; pruned after 180 days. Under
+ * holds a confirmation code, a coordinate, a phone or an address. Append-only (but for
+ * two keys of `payload`: EarningsBook::DUE, and `note` at an account's erasure); pruned after 180 days. Under
  * row-level security (TenantRls::TABLES).
  *
  * @property int $id

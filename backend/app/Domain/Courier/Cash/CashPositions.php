@@ -52,6 +52,13 @@ class CashPositions
         return array_filter($held, fn (Money $sum) => !$sum->isZero());
     }
 
+    /** Whether held() can have anything of this courier: goods in their hands or cash not booked yet. */
+    public function any(int $courierId, int $storeId): bool
+    {
+        return $this->ours($storeId)->where(fn (Builder $query) => $query->where('cash_held_by', $courierId)
+            ->orWhere(fn (Builder $due) => $due->where('courier_id', $courierId)->where('cash_booking', CashBooking::DUE->value)))->exists();
+    }
+
     /**
      * The goods in the couriers' hands alone.
      *

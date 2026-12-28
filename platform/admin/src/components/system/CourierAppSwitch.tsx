@@ -77,7 +77,7 @@ export function CourierCashRefusal({ couriers, forced, onForce, busy }: { courie
             {[
               Number(courier.balance) > 0 && t('system_courier_owes', { sum: money(courier.balance) }),
               Number(courier.balance) < 0 && t('system_courier_owed', { sum: money(courier.balance) }),
-              Number(courier.held) !== 0 && t('system_courier_unbooked', { sum: money(courier.held) }),
+              Number(courier.held) !== 0 && t('system_courier_inHand', { sum: money(courier.held) }),
             ]
               .filter(Boolean)
               .join(', ')}

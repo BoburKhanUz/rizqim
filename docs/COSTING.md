@@ -78,7 +78,9 @@ and voided unpaid, and of failed deliveries that were cancelled ([STOCK.md](STOC
 **Which lines are final** (not deleted, not voided, not a combo's part line, no cost row yet):
 
 1. lines on a **paid bill** of the store's recent shifts (shift → paid bill → bill item → order item), or
-2. lines of a **delivered online order** whose money is in no shift.
+2. lines of a **delivered online order** whose money is in no shift, also when it was **refunded** since (only a
+   delivered order can be): the food was served, whichever of the refund and the sweep came first. The profit report
+   leaves a refunded online order out, its revenue and its cost alike.
 
 **Sale instant** (the recipe version and prices in force then): the line's `created_at`. For an order taken offline
 it is the till's `offline_created_at`, when that lies within 48 h before the line reached the server, and only for

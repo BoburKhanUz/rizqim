@@ -21,6 +21,7 @@ use Tests\TestCase;
 class CourierInviteSeatTest extends TestCase
 {
     use CourierAppFixtures;
+    use DispatchRequests;
     use OpenCashFixtures;
     use RefreshDatabase;
 
@@ -101,7 +102,40 @@ class CourierInviteSeatTest extends TestCase
         $this->accept($way);
         $this->assertStays();
 
+        // Delivered: the customer's cash is with the courier now, and that holds the seat too (I-13)
         $this->setStatus($delivery->order, $this->owner, 'delivered')->assertOk();
+        $owed = (string) $delivery->refresh()->cash_to_collect;
+        $this->accept($way)?->assertStatus(409)->assertJsonPath('data', ['reason' => 'invite_account_in_another_store', 'cause' => 'courier_has_cash', 'balance' => $owed, 'held' => '0.00']);
+        $this->assertStays();
+
+        $this->app['auth']->forgetGuards();
+        $this->dispatch($this->manager, 'POST', "cash/{$this->courier->id}/receive", ['counted_amount' => $owed])->assertOk();
+        $this->accept($way);
+        $this->assertReleased();
+    }
+
+    /** Cancelled on the way: no delivery is open and no debt is written, and the food is still out. */
+    #[DataProvider('ways')]
+    public function test_food_nobody_has_said_a_word_about_keeps_the_seat_and_the_refusal_says_so(string $way): void
+    {
+        $phone = $this->phone($this->courier);
+        $this->startShift($phone)->assertOk();
+        $delivery = $this->bring($phone, $this->assigned(), 'picked_up');
+        $this->setStatus($delivery->order, $this->owner, 'canceled')->assertOk();
+        $this->block();
+
+        $words = "(kuryer qo'lida 50 000 so'mlik buyurtma bor), shuning uchun bu taklif qabul qilinmadi. Avval o'sha do'kon qo'lingizdagi buyurtma nima bo'lganini belgilasin";
+        $answer = $this->accept($way);
+        $this->assertStays();
+        if ($answer !== null) {
+            $answer->assertStatus(409)->assertJsonPath('data', ['reason' => 'invite_account_in_another_store', 'cause' => 'courier_has_cash', 'balance' => '0.00', 'held' => '50000.00']);
+            $this->assertStringContainsString($words, $answer->json('message'));
+        } else {
+            Http::assertSent(fn ($request) => str_contains((string) json_encode($request->data(), JSON_UNESCAPED_UNICODE), $words));
+        }
+
+        $this->app['auth']->forgetGuards();
+        $this->dispatch($this->manager, 'POST', "deliveries/{$delivery->uuid}/returned", ['result' => 'received'])->assertOk();
         $this->accept($way);
         $this->assertReleased();
     }

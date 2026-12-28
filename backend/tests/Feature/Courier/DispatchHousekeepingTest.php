@@ -212,6 +212,13 @@ class DispatchHousekeepingTest extends TestCase
 
         $this->setStatus($delivery->order->refresh(), $this->owner, 'canceled')->assertOk();
         $this->assertTrue($this->shiftOf($this->courier)->isOpen());
+        // K2 (I-13): cancelled, and the food is still with them
+        $refused = $remove()->assertStatus(409)->assertJsonPath('data', ['reason' => 'courier_has_cash', 'balance' => '0.00', 'held' => (string) $delivery->refresh()->cash_held_amount]);
+        $this->assertStringContainsString("ovqati nima bo'lganini belgilang (do'konga qaytdi yoki yo'qoldi)", $refused->json('message'));
+        $this->assertSame(UserRole::COURIER, $this->courier->refresh()->role);
+
+        $this->app['auth']->forgetGuards();
+        $this->dispatch($this->manager, 'POST', "deliveries/{$delivery->uuid}/returned", ['result' => 'received'])->assertOk();
         $remove()->assertOk();
         $this->assertNull($this->courier->refresh()->store_id);
         $this->assertSame('signed_out', $this->shiftOf($this->courier)->end_reason->value);

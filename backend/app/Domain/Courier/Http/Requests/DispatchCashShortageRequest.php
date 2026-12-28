@@ -19,7 +19,7 @@ class DispatchCashShortageRequest extends CourierRequest
              * @var string
              */
             'amount' => 'required|' . self::AMOUNT,
-            /** Kept as the note of the line and in the audit log. */
+            /** Kept as the note of the line. The audit log has the sums, not these words. */
             'reason' => 'required|string|max:255',
         ];
     }

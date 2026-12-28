@@ -114,6 +114,7 @@ export const couriersCash = defineSection({
     cour_cash_err_inHandNoSum: "Kuryerda do'kon puli bor. Avval pulni oling, keyin smenani tugating.",
     cour_cash_err_hasCash: "Bu kuryerning pul hisobi yopilmagan, shuning uchun uni o'chirib bo'lmaydi.",
     cour_cash_err_hasCashNext: "Avval «Kuryerlar» sahifasining «Pul» bo'limida hisobini yoping.",
+    cour_cash_err_hasFoodNext: "Avval o'sha buyurtma nima bo'lganini «Kuryerlar» sahifasida belgilang: topshirildi, do'konga qaytdi yoki yo'qoldi. Keyin hisobini yoping.",
 
     cour_cash_override: "Pul olmasdan beraman",
     cour_cash_overrideText: "Ovqat kuryerga limitdan oshib beriladi. Topshirilgach, puli kuryerning qarziga yoziladi.",
@@ -266,6 +267,7 @@ export const couriersCash = defineSection({
     cour_cash_err_inHandNoSum: 'У курьера деньги заведения. Сначала примите их, потом завершите смену.',
     cour_cash_err_hasCash: 'Расчет с этим курьером не закрыт, поэтому удалить его нельзя.',
     cour_cash_err_hasCashNext: 'Сначала закройте расчет: страница «Курьеры», раздел «Деньги».',
+    cour_cash_err_hasFoodNext: 'Сначала отметьте на странице «Курьеры», что стало с этим заказом: доставлен, вернулся в магазин или пропал. Затем закройте расчет.',
 
     cour_cash_override: 'Отдать без оплаты',
     cour_cash_overrideText: 'Курьер получит еду сверх лимита. После вручения деньги за нее запишутся в его долг.',
@@ -418,6 +420,7 @@ export const couriersCash = defineSection({
     cour_cash_err_inHandNoSum: "The courier has the store's money. Take it first, then end the shift.",
     cour_cash_err_hasCash: "This courier's money account is not settled, so they cannot be removed.",
     cour_cash_err_hasCashNext: 'Settle it first: the Couriers page, Money.',
+    cour_cash_err_hasFoodNext: 'First say on the Couriers page what became of that order: delivered, back in the store or lost. Then settle the account.',
 
     cour_cash_override: 'Hand it over without payment',
     cour_cash_overrideText: 'The courier takes the food above their limit. Once it is delivered, its money becomes their debt.',

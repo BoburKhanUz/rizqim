@@ -34,9 +34,14 @@ Telefon sinovi — [COURIER_FIELD_TEST.md](COURIER_FIELD_TEST.md).
 - **Xodim izohi `audit_logs` ga yozilmaydi**: u yerdan hech narsa o'chmaydi. Joyi: muammo qatori yoki yetkazish jurnali (`note`).
 - **Hisob o'chirilganda** mijozning joyi, xabari va izohlari yetkazish qatorlaridan ketadi, navbatchilik va pul qatorlari qoladi
   (`App\Domain\Account\Deletion\ErasureInventory`). Yangi ustun shu ro'yxatga yozilmasa test yiqiladi.
-- **Hisob yopilmaguncha** (balans nol emas, qo'lida mahsulot yoki hisobga o'tmagan naqd bor) kuryer xodimlardan chiqarilmaydi: 409
-  `courier_has_cash`, bayroq o'chiq bo'lsa ham. Bloklash mumkin. Hisobini o'chirishni so'rasa: do'kon qarz bo'lsa to'languncha,
+- **Hisob yopilmaguncha** (balans nol emas, topshirilgan, lekin hali yozilmagan naqd ham balansda sanaladi; yoki qo'lida mahsulot bor) kuryer xodimlardan chiqarilmaydi: 409
+  `courier_has_cash`, bayroq o'chiq bo'lsa ham. Qo'lida mahsulot bo'lsa avval u nima bo'lgani belgilanadi (qaytdi yoki yo'qoldi), keyin
+  hisob yopiladi. Ilova o'chiq do'konda eski usulda tugagan buyurtma o'chirish paytida o'zi tenglashadi (`StoreSwitchedOff::catchUp`). Bloklash mumkin. Hisobini o'chirishni so'rasa: do'kon qarz bo'lsa to'languncha,
   kuryer qarz bo'lsa do'kon egasiga xabardan 30 kun kutiladi (`App\Domain\Courier\Staff\OpenCash`, `AccountEraser`).
+
+- **Topshirish paytida yozilmay qolgan pul va daromadni** `courier:cash-retry` (10 daqiqada) keyin yozadi. Daromad olib ketish paytidagi
+  qoida va topshirilgan kun bilan, bir marta. Smena hali ochiq bo'lsa uning yig'indisiga ham qo'shiladi; tugagan smenaning yig'indisi
+  o'zgarmaydi, daromad yetkazishda va «Daromad»ning o'sha kunida ko'rinadi (`RetryCourierEarnings`).
 
 ## Tekshiruvlar
 

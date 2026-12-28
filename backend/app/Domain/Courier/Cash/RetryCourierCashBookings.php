@@ -17,8 +17,8 @@ use Illuminate\Database\Eloquent\Builder;
  * CourierCashBook. Never `review`: a person decides those. Runs every 10 minutes (routes/console.php, courier:cash-retry),
  * and for one courier before their cash is counted (CashDesk, CashOffice).
  *
- * A store that switched the app off gets no new line from here: its balances are frozen, its open rows stay `due`, counted as held
- * (CourierCashBook::outstanding), and are booked once it is on again. A move that was in flight when the app went off is still
+ * A store that switched the app off gets no new line from here: its balances are frozen, its open rows stay `due`, counted with the
+ * balance by CourierCashBook::outstanding, and are booked once it is on again. A move that was in flight when the app went off is still
  * booked by itself (CourierCash::delivered never asks for the flag): the courier has that money.
  */
 class RetryCourierCashBookings

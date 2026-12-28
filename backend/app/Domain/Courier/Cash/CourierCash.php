@@ -280,8 +280,12 @@ class CourierCash implements CourierCashBook
         [$balance, $held, $open] = [Money::zero(), Money::zero(), false];
         foreach ($stores as $store) {
             $account = $this->accounts->find($store, $courierId);
-            // Delivered and not booked yet: theirs to pay in, whether the booking worked or not
-            $here = [Money::of($account !== null ? $account->balance : 0)->plus($this->positions->due([$courierId], $store)[$courierId] ?? 0), Money::of($this->positions->inHand([$courierId], $store)[$courierId] ?? 0)];
+            $here = [Money::of($account !== null ? $account->balance : 0), Money::zero()];
+            // Asked of every employee who is removed, in every store: whoever has nothing there costs one read of the deliveries
+            if ($this->positions->any($courierId, $store)) {
+                // Delivered and not booked yet: theirs to pay in, whether the booking worked or not
+                $here = [$here[0]->plus($this->positions->due([$courierId], $store)[$courierId] ?? 0), Money::of($this->positions->inHand([$courierId], $store)[$courierId] ?? 0)];
+            }
             // What one store owes them does not settle what they owe another
             $open = $open || !$here[0]->isZero() || !$here[1]->isZero();
             [$balance, $held] = [$balance->plus($here[0]), $held->plus($here[1])];

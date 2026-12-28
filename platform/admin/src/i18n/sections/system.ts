@@ -225,7 +225,7 @@ export const system = defineSection({
     system_courier_cashList: 'Hisobi yopilmagan kuryerlar',
     system_courier_owes: "do'konga {{sum}} qarz",
     system_courier_owed: "do'kon unga {{sum}} qarz",
-    system_courier_unbooked: "{{sum}} hali hisobga o'tmagan",
+    system_courier_inHand: "qo'lida {{sum}}lik buyurtma bor",
     system_courier_force: "Shoshilinch: baribir o'chirilsin",
     system_courier_forceText: "Summalar ro'yxati ovqatxona egasiga yuboriladi va ilova qayta yoqilguncha o'zgarmaydi. Sababini aniq yozing.",
     system_courier_forceOff: "Majburan o'chirish",

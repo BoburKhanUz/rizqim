@@ -28,7 +28,7 @@ final class FeatureFlagAdmin
 
     public const STORE_ROW = 'array{store: array{id: int, name: string, status: string|null}, flags: array<string, array{active: bool, stored: bool}>, courier_app: array{live_deliveries: int, open_shifts: int, cash_outstanding: int}|null, warning?: string}';
 
-    /** Who has unsettled cash with the store: `balance` what they owe it (below zero: it owes them), `held` not in the balance yet */
+    /** Who has unsettled cash with the store: `balance` what they owe it (below zero: it owes them), `held` the goods in their hands */
     public const COURIER_CASH = 'array{courier_id: int, name: string, balance: string, held: string}';
 
     /** partner_app is on while the alarm shares the ordinary queue */

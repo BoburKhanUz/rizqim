@@ -98,6 +98,19 @@ class StoreSwitchedOff
     }
 
     /**
+     * The food one courier still holds on paper, in a store with the app off: each such delivery catches up with its order, as
+     * reconcile() would. Not inside a transaction: every order is locked in one of its own. A row that fails is reported and stays.
+     */
+    public function catchUp(int $storeId, int $courierId): void
+    {
+        $orders = Delivery::query()->where('store_id', $storeId)->where('cash_held_by', $courierId)
+            ->whereNotIn('state', [DeliveryState::DELIVERED->value, DeliveryState::CANCELED->value])->orderBy('id')->pluck('order_id');
+        foreach ($orders as $orderId) {
+            rescue(fn () => $this->follow((int) $orderId, true));
+        }
+    }
+
+    /**
      * Every row that is not over, a released one too: its order may have gone on with somebody since.
      *
      * @param  callable(int): mixed  $each  gets the order's id

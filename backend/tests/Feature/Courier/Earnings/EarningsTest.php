@@ -21,6 +21,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Feature\Courier\CourierAppFixtures;
 use Tests\Feature\Courier\DispatchRequests;
 use Tests\Support\CourierContract;
@@ -260,6 +261,114 @@ class EarningsTest extends TestCase
         $this->assertSame([1, '0.00'], [$this->shiftOf($this->courier)->deliveries_count, $this->shiftOf($this->courier)->earnings]);
     }
 
+    // --- what failed is written later (courier:cash-retry)
+
+    /** A delivery whose earning the base refused; the next ones are fine. */
+    private function unpaid(array $attributes = []): Delivery
+    {
+        $broken = true;
+        CourierEarning::creating(function (CourierEarning $earning) use (&$broken) {
+            $earning->amount = $broken ? '-1' : $earning->amount;
+        });
+        Exceptions::fake();
+        $delivery = $this->handedOver($attributes);
+        Exceptions::assertReported(QueryException::class);
+        $broken = false;
+        $this->assertSame([DeliveryState::DELIVERED, null, 0], [$delivery->state, $delivery->earning_amount, CourierEarning::query()->where('delivery_id', $delivery->id)->count()]);
+
+        return $delivery;
+    }
+
+    private function retry(): void
+    {
+        $this->artisan('courier:cash-retry')->assertSuccessful();
+    }
+
+    /** @return array<string, array{array<string, mixed>, string|null}> */
+    public static function ordersOfAFailedEarning(): array
+    {
+        return [
+            'its cash is booked' => [['payment_method' => 'cash'], 'booked'],
+            'paid online, no cash to book' => [['payment_method' => 'click', 'payment_status' => 'paid'], null],
+        ];
+    }
+
+    #[DataProvider('ordersOfAFailedEarning')]
+    public function test_an_earning_that_failed_is_written_later_once_by_the_rule_of_its_pickup(array $attributes, ?string $booking): void
+    {
+        $this->travelTo(Carbon::parse('2027-01-15 23:50', 'Asia/Tashkent')->utc());
+        $this->startShift($this->phone)->assertOk();
+        $delivery = $this->unpaid($attributes);
+        $this->assertSame($booking, $delivery->cash_booking?->value);
+        $this->handedOver();
+        $this->settings(['pay_amount' => '99000']);
+
+        $this->travel(20)->minutes();
+        foreach (['', 'again: once'] as $run) {
+            $this->retry();
+            $earning = CourierEarning::query()->where('delivery_id', $delivery->id)->sole();
+            $shift = $this->shiftOf($this->courier);
+            $this->assertSame(['15000.00', '15000.00', $shift->id, '2027-01-15'],
+                [$delivery->refresh()->earning_amount, $earning->amount, $earning->courier_shift_id, $earning->business_date->toDateString()], $run);
+            $this->assertEquals(['pay_mode' => 'per_delivery', 'pay_amount' => '15000.00'], $earning->rule);
+            $this->assertSame(['30000.00', 2], [$shift->earnings, $shift->deliveries_count], $run);
+        }
+        $this->assertSame([['date' => '2027-01-15', 'deliveries' => 2, 'amount' => '30000.00']], $this->earnings(['from' => '2027-01-15'])['days']);
+        // The journal has no trace of a debt that is paid
+        $this->assertSame([], array_filter($delivery->hasMany(DeliveryEvent::class)->get()->map(fn (DeliveryEvent $line) => $line->payload['earning_due'] ?? null)->all()));
+    }
+
+    /** The sums of a shift that is over were shown to the courier and stay: the earning is in the days and on the delivery. */
+    public function test_an_earning_written_after_its_shift_is_no_shifts(): void
+    {
+        $delivery = $this->unpaid();
+        $ended = $this->shiftOf($this->courier);
+        // Whatever they owe the store is another matter
+        $ended->update(['ended_at' => now(), 'end_reason' => 'manual']);
+        $this->startShift($this->phone)->assertOk();
+
+        $this->retry();
+        $this->assertSame(['15000.00', null], [$delivery->refresh()->earning_amount, $this->earningOf($delivery)?->courier_shift_id]);
+        $this->assertSame(['0.00', '0.00'], [$ended->refresh()->earnings, $this->shiftOf($this->courier)->earnings]);
+        $this->assertSame('15000.00', $this->earnings()['total']);
+        $this->assertSame('15000.00', $this->api($this->phone, 'GET', "deliveries/{$delivery->uuid}")->assertOk()->json('data.earning'));
+    }
+
+    public function test_a_store_that_switched_the_app_off_gets_it_when_it_is_on_again(): void
+    {
+        $delivery = $this->unpaid();
+        $this->courierApp(false);
+        $this->retry();
+        $this->assertNull($this->earningOf($delivery));
+        $this->courierApp(true);
+        $this->retry();
+        $this->assertSame('15000.00', $this->earningOf($delivery)?->amount);
+    }
+
+    public function test_only_what_failed_is_written_and_what_fails_again_waits(): void
+    {
+        // Handed over before earnings were kept: its row has a rule and no earning, and nothing failed
+        $old = $this->handedOver();
+        CourierEarning::query()->delete();
+        $old->update(['earning_amount' => null]);
+        $delivery = $this->unpaid();
+        $second = $this->unpaid();
+        $still = $delivery->id;
+        CourierEarning::creating(function (CourierEarning $earning) use (&$still) {
+            if ($earning->delivery_id === $still) {
+                throw new \RuntimeException('still broken');
+            }
+        });
+
+        $this->retry();
+        Exceptions::assertReported(\RuntimeException::class);
+        $this->assertSame([null, null, '15000.00'], [$this->earningOf($old), $this->earningOf($delivery), $this->earningOf($second)?->amount]);
+
+        $still = null;
+        $this->retry();
+        $this->assertSame([null, '15000.00'], [$this->earningOf($old), $this->earningOf($delivery)?->amount]);
+    }
+
     public function test_the_shifts_sum_is_the_sum_of_its_rows(): void
     {
         $this->settings(['pay_amount' => '7000.50']);
@@ -295,9 +404,14 @@ class EarningsTest extends TestCase
     {
         $fixture = CourierContract::fixture('courier.earnings');
         CourierShift::query()->delete();
-        foreach ([['2027-01-14 10:00', 50000, 'cash'], ['2027-01-15 09:00', 120000, 'cash'], ['2027-01-15 12:00', 80000, 'click']] as [$at, $total, $method]) {
+        [$first, $last] = $fixture['response']['data']['days'];
+        $this->assertSame([1, 2], [$first['deliveries'], $last['deliveries']], 'the days this test plays');
+        // The store pays the first day's sum for each; its owner raised or lowered it before the last pickup
+        $pay = $first['amount'];
+        foreach ([["{$first['date']} 10:00", 50000, 'cash', $pay], ["{$last['date']} 09:00", 120000, 'cash', $pay], ["{$last['date']} 12:00", 80000, 'click', bcsub($last['amount'], $pay, 2)]] as [$at, $total, $method, $amount]) {
             $this->travelTo(Carbon::parse($at, 'Asia/Tashkent')->utc());
             $this->startShift($this->phone)->assertOk();
+            $this->settings(['pay_amount' => $amount]);
             $delivery = $this->handedOver(['total_price' => $total, 'payment_method' => $method, 'payment_status' => $method === 'cash' ? 'pending' : 'paid']);
             // K2-S3's side: the account took it, or will
             $delivery->update($method === 'cash' ? ['cash_booking' => 'due'] : []);

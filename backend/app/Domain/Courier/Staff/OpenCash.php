@@ -49,8 +49,8 @@ class OpenCash
     }
 
     /**
-     * The couriers whose cash the store has not settled: a balance that is not zero (either way), or the cash of a delivered
-     * order that is not in the balance yet (`cash_booking = due`). Food on the way alone does not count: its order goes on
+     * The couriers whose cash the store has not settled: an account that is not zero (either way), or the cash of a delivered
+     * order that is not in it yet (`cash_booking = due`, counted in `balance` by CourierCashBook::outstanding). Food on the way alone does not count: its order goes on
      * without the app. A former or blocked courier counts like any other.
      *
      * @return list<array{courier_id: int, name: string, balance: string, held: string}>
@@ -99,7 +99,7 @@ class OpenCash
     }
 
     /**
-     * The two sums in a sentence's words: "kuryer do'konga 70 000 so'm qarz, yana 50 000 so'm hali hisobga o'tmagan".
+     * The two sums in a sentence's words: "kuryer do'konga 70 000 so'm qarz, kuryer qo'lida 50 000 so'mlik buyurtma bor".
      *
      * @param  array{balance: string, held: string, ...}  $cash
      */
@@ -111,11 +111,28 @@ class OpenCash
             $parts[] = $balance->isPositive() ? "kuryer do'konga " . PosOwnerAlerts::sum($balance) . ' qarz' : "do'kon kuryerga " . PosOwnerAlerts::sum($balance->abs()) . ' qarz';
         }
         if (!Money::of($cash['held'])->isZero()) {
-            // The goods in their hands, and the cash of a delivered order that is not booked yet
-            $parts[] = ($parts !== [] ? 'yana ' : 'kuryerda ') . PosOwnerAlerts::sum($cash['held']) . " hali hisobga o'tmagan";
+            // The goods in their hands alone: cash that is not booked yet is in the balance
+            $parts[] = "kuryer qo'lida " . PosOwnerAlerts::sum($cash['held']) . 'lik buyurtma bor';
         }
 
         return implode(', ', $parts);
+    }
+
+    /**
+     * What the store does about them before the courier can be taken off its staff. Food in hand comes first: what became of it
+     * decides whether there is a debt. With the app off there is no page to say it on, only the order itself.
+     *
+     * @param  array{balance: string, held: string, ...}  $cash
+     */
+    public static function whatToDo(array $cash, bool $appOn): string
+    {
+        if (Money::of($cash['held'])->isZero()) {
+            return "Avval hisobni yoping, keyin xodimni o'chiring.";
+        }
+
+        return $appOn
+            ? "Avval «Kuryerlar» sahifasida shu buyurtma ovqati nima bo'lganini belgilang (do'konga qaytdi yoki yo'qoldi) va hisobni yoping, keyin xodimni o'chiring."
+            : "Avval shu buyurtmani yakunlang, keyin xodimni o'chiring. Buyurtma allaqachon bekor qilingan bo'lsa, RIZQIM yordamiga yozing: kuryer ilovasi o'chirilgan paytda uni bu yerda yopib bo'lmaydi.";
     }
 
     /**

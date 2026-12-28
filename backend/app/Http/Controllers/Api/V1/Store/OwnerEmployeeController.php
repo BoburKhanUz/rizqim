@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api\V1\Store;
 use App\Domain\Courier\Contracts\CourierCashBook;
 use App\Domain\Courier\Models\Delivery;
 use App\Domain\Courier\Staff\OpenCash;
+use App\Domain\Courier\Staff\StoreSwitchedOff;
+use App\Features\Features;
 use App\Http\Controllers\Controller;
 use Dedoc\Scramble\Attributes\Group;
 use Dedoc\Scramble\Attributes\Response as ApiDocResponse;
@@ -14,6 +16,7 @@ use App\Models\User;
 use Illuminate\Support\Str;
 use App\Traits\ApiResponse;
 use App\Enums\UserRole;
+use App\Support\Money;
 use App\Support\Tenancy\TenantRls;
 use Illuminate\Support\Facades\DB;
 
@@ -163,8 +166,9 @@ class OwnerEmployeeController extends Controller
      * 409 `data.reason` = `courier_has_deliveries` in a store with `courier_app`: a delivery of theirs is not over, or
      * they still hold the food of one that went to somebody else.
      * 409 `data.reason` = `courier_has_cash`, whether the store has `courier_app` or not: the courier and the store still owe
-     * each other. `data.balance` (what the courier owes; below zero: the store owes them) and `data.held` (goods in their
-     * hands, or cash not booked yet). Blocking the person stays possible.
+     * each other. `data.balance` (what the courier owes, the cash of a delivered order that is not booked yet included; below
+     * zero: the store owes them) and `data.held` (goods in their hands: the store says first what became of them). Blocking
+     * the person stays possible.
      */
     public function destroy(Request $request, $id)
     {
@@ -187,7 +191,7 @@ class OwnerEmployeeController extends Controller
         // one users row is locked and no store row at all, so the referral grant's store → users order
         // (LedgerService::lockCustomerAndReferrer) is never inverted
         $cash = null;
-        $found = DB::transaction(function () use ($user, $id, &$cash) {
+        $work = function () use ($user, $id, &$cash) {
             $employee = $this->storeEmployee($user, $id, lock: true);
             if (!$employee) {
                 return false;
@@ -213,10 +217,21 @@ class OwnerEmployeeController extends Controller
             }
 
             return true;
-        });
+        };
+        $found = DB::transaction($work);
+        $appOn = true;
+        if ($found === null && $cash !== null && !Money::of($cash['held'])->isZero()) {
+            $appOn = Features::enabledInRequest(Features::COURIER_APP, (int) $user->store_id);
+            if (!$appOn) {
+                // Nobody follows the orders while the app is off: food that was delivered the old way is still theirs on paper, and the
+                // store has no page to say otherwise. Before the transaction, not in it: orders are locked before a user is
+                app(StoreSwitchedOff::class)->catchUp((int) $user->store_id, (int) $id);
+                $found = DB::transaction($work);
+            }
+        }
 
         if ($found === null && $cash !== null) {
-            return $this->error("Kuryer bilan hisob-kitob yopilmagan: " . OpenCash::words($cash) . ". Avval hisobni yoping, keyin xodimni o'chiring.", ['reason' => 'courier_has_cash', 'balance' => $cash['balance'], 'held' => $cash['held']], 409);
+            return $this->error("Kuryer bilan hisob-kitob yopilmagan: " . OpenCash::words($cash) . '. ' . OpenCash::whatToDo($cash, $appOn), ['reason' => 'courier_has_cash', 'balance' => $cash['balance'], 'held' => $cash['held']], 409);
         }
         if ($found === null) {
             return $this->error("Kuryerda yakunlanmagan yetkazish bor. Avval uni boshqa kuryerga bering yoki yakunlang.", ['reason' => 'courier_has_deliveries'], 409);

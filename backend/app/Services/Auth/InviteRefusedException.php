@@ -5,6 +5,7 @@ namespace App\Services\Auth;
 use App\Domain\Courier\Staff\OpenCash;
 use App\Enums\UserRole;
 use App\Models\User;
+use App\Support\Money;
 use Illuminate\Http\JsonResponse;
 
 /**
@@ -40,7 +41,8 @@ class InviteRefusedException extends \RuntimeException
     {
         parent::__construct(match (true) {
             $reason === self::OWNER_ACCOUNT => "Siz bu do'konning egasisiz: taklif havolasi ega rolini o'zgartira olmaydi.",
-            $cash !== null => "Siz kuryer bo'lib ishlagan do'kon bilan hisob-kitob yopilmagan (" . OpenCash::words($cash) . "), shuning uchun bu taklif qabul qilinmadi. Avval o'sha do'kon bilan hisobni yoping, keyin havolani qayta oching.",
+            $cash !== null => "Siz kuryer bo'lib ishlagan do'kon bilan hisob-kitob yopilmagan (" . OpenCash::words($cash) . "), shuning uchun bu taklif qabul qilinmadi. "
+                . (Money::of($cash['held'])->isZero() ? "Avval o'sha do'kon bilan hisobni yoping" : "Avval o'sha do'kon qo'lingizdagi buyurtma nima bo'lganini belgilasin va siz bilan hisobni yopsin") . ', keyin havolani qayta oching.',
             default => "Siz boshqa do'konda xodim yoki ega sifatida ro'yxatdan o'tgansiz, shuning uchun bu taklif qabul qilinmadi. Avval o'sha do'kon egasi sizni xodimlar ro'yxatidan chiqarsin, keyin havolani qayta oching.",
         });
     }

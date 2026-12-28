@@ -82,11 +82,13 @@ class DispatchCashController extends Controller
      * Kuryer limiti: set a courier's own limit
      *
      * Counts from the next pickup on; food that is out already stays out. `limit`: the one that holds now (the courier's
-     * own, or the store's after null). Permission: staff.manage.
+     * own, or the store's after null). 409 `busy`: the account is in use, nothing was written, try again with the same key.
+     * Permission: staff.manage.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . CourierShapes::CASH_LIMIT . '}')]
     #[ApiDocResponse(403, 'courier_app_off (data.reason), or the permission is missing (no reason)', type: CourierShapes::ERROR)]
     #[ApiDocResponse(404, 'not_found', type: CourierShapes::ERROR)]
+    #[ApiDocResponse(409, 'busy', type: CourierShapes::ERROR)]
     public function limit(DispatchCashLimitRequest $request, string $courier_id): JsonResponse
     {
         /** @var User $user */

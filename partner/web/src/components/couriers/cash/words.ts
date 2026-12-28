@@ -106,11 +106,11 @@ export function cashRefusalText(error: unknown, t: Translate, language: Language
   return plain ? t(plain) : null;
 }
 
-// 409 `courier_has_cash`: an employee with money open stays until it is settled
+// 409 `courier_has_cash`: an employee with money open stays until it is settled; food in hand (`held`) is sorted out first
 function hasCashText(data: Refusal, t: Translate, language: Language): string {
   const [balance, held] = [amountIn(data, 'balance') ?? '0', amountIn(data, 'held') ?? '0'];
   const open = [...(signOf(balance) === 0 ? [] : [`${balanceText(balance, t, language)}.`]), ...(signOf(held) === 0 ? [] : [`${t('cour_cash_held', { amount: cashMoney(held, language) })}.`])];
-  return [t('cour_cash_err_hasCash'), ...open, t('cour_cash_err_hasCashNext')].join(' ');
+  return [t('cour_cash_err_hasCash'), ...open, t(signOf(held) === 0 ? 'cour_cash_err_hasCashNext' : 'cour_cash_err_hasFoodNext')].join(' ');
 }
 
 // A failed request of the couriers page: about money, or anything else of /dispatch

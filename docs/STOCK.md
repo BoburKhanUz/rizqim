@@ -193,7 +193,7 @@ food was served.
 
 **Offline and online.** Till and sync code are unchanged. Offline lines are posted by the next sweep after they arrive:
 `occurred_at` is the sale instant (the till's clock within 48 h), `posted_at` is now. A delivered online order is
-deducted by the same rules at its branch. One whose delivery failed and that was cancelled leaves as waste (§10).
+deducted by the same rules at its branch, also when it was refunded before the sweep saw it. One whose delivery failed and that was cancelled leaves as waste (§10).
 
 ## 5. Where a line's cost comes from
 

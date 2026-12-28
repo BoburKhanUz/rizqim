@@ -15,7 +15,8 @@ interface CourierEarningsBook
     /**
      * Writes the earning of a delivery that has just been handed over (one `courier_earnings` row, by the pay rule frozen on the
      * row at the pickup) and returns its amount, a decimal string; null: this delivery earns nothing. NEVER throws: its own
-     * savepoint; what fails is reported and returns null, the delivery goes on.
+     * savepoint; what fails is reported and returns null, the delivery goes on, and courier:cash-retry writes it later
+     * (RetryCourierEarnings).
      *
      * Called from CourierDeliveryTracker::deliver() only, in the transaction of the move, after CourierCashBook::delivered(), with
      * the courier's open shift (if they have one) locked: `courier_shift_id` is a key into it. The caller writes the amount to

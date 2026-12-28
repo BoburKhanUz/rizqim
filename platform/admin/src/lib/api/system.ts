@@ -118,7 +118,7 @@ export interface CourierWork {
 }
 
 // One of them in the 409 `courier_cash_outstanding` (`data.couriers`). `balance`: what the courier owes the store, below zero the
-// store owes them; `held`: collected and not in the balance yet, or goods in their hands
+// store owes them (collected and not booked yet counts here too); `held`: the goods in their hands
 export interface UnsettledCourier {
   courier_id: number;
   name: string;
