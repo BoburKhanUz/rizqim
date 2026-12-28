@@ -42605,11 +42605,15 @@
                                                                     },
                                                                     "open_shifts": {
                                                                         "type": "integer"
+                                                                    },
+                                                                    "cash_outstanding": {
+                                                                        "type": "integer"
                                                                     }
                                                                 },
                                                                 "required": [
                                                                     "live_deliveries",
-                                                                    "open_shifts"
+                                                                    "open_shifts",
+                                                                    "cash_outstanding"
                                                                 ]
                                                             },
                                                             "warning": {
@@ -42671,7 +42675,7 @@
         "/v1/admin/system/feature-flags/stores/{storeId}": {
             "delete": {
                 "operationId": "admin.system.feature_flags_reset",
-                "description": "`reason`. Forgets every own value of the store (the old panel's \"Standartga qaytarish\"). Answers the store's row.",
+                "description": "`reason`. Forgets every own value of the store (the old panel's \"Standartga qaytarish\"). Answers the store's row. When that\nswitches `courier_app` off: 409 `courier_cash_outstanding` and `force`, as with the switch itself.",
                 "summary": "Back to the defaults",
                 "tags": [
                     "Admin"
@@ -42693,6 +42697,16 @@
                             "type": "string",
                             "minLength": 3,
                             "maxLength": 500
+                        }
+                    },
+                    {
+                        "name": "force",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "boolean",
+                                "null"
+                            ]
                         }
                     }
                 ],
@@ -42764,11 +42778,15 @@
                                                         },
                                                         "open_shifts": {
                                                             "type": "integer"
+                                                        },
+                                                        "cash_outstanding": {
+                                                            "type": "integer"
                                                         }
                                                     },
                                                     "required": [
                                                         "live_deliveries",
-                                                        "open_shifts"
+                                                        "open_shifts",
+                                                        "cash_outstanding"
                                                     ]
                                                 },
                                                 "warning": {
@@ -42787,6 +42805,16 @@
                                         "message",
                                         "data"
                                     ]
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The couriers' cash is not settled (courier_cash_outstanding)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
                                 }
                             }
                         }
@@ -42818,7 +42846,7 @@
         "/v1/admin/system/feature-flags/{flag}/stores/{storeId}": {
             "put": {
                 "operationId": "admin.system.feature_flag_set",
-                "description": "`active` (true | false), `reason`. Answers the store's row.",
+                "description": "`active` (true | false), `reason`. Answers the store's row.\n\n`courier_app` is not switched off while a courier's cash is not settled with the store: 409 `courier_cash_outstanding` with\nthe sums. `force` = true switches it off all the same: the store's owners are sent the list, and the balances stay as\nthey are until the app is on again.",
                 "summary": "Switch a flag for a store",
                 "tags": [
                     "Admin"
@@ -42855,6 +42883,12 @@
                                         "type": "string",
                                         "minLength": 3,
                                         "maxLength": 500
+                                    },
+                                    "force": {
+                                        "type": [
+                                            "boolean",
+                                            "null"
+                                        ]
                                     }
                                 },
                                 "required": [
@@ -42933,11 +42967,15 @@
                                                         },
                                                         "open_shifts": {
                                                             "type": "integer"
+                                                        },
+                                                        "cash_outstanding": {
+                                                            "type": "integer"
                                                         }
                                                     },
                                                     "required": [
                                                         "live_deliveries",
-                                                        "open_shifts"
+                                                        "open_shifts",
+                                                        "cash_outstanding"
                                                     ]
                                                 },
                                                 "warning": {
@@ -42956,6 +42994,16 @@
                                         "message",
                                         "data"
                                     ]
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The couriers' cash is not settled (courier_cash_outstanding)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
                                 }
                             }
                         }
@@ -51569,22 +51617,6 @@
                     }
                 ],
                 "responses": {
-                    "501": {
-                        "description": "not_implemented (until K2-S3)",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
-                    "422": {
-                        "$ref": "#/components/responses/ValidationException"
-                    },
                     "200": {
                         "description": "",
                         "content": {
@@ -51689,6 +51721,12 @@
                                 }
                             }
                         }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "403": {
                         "description": "courier_app_off, not_courier",
@@ -52919,22 +52957,6 @@
                     }
                 ],
                 "responses": {
-                    "501": {
-                        "description": "not_implemented (until K2-S4)",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
-                    "422": {
-                        "$ref": "#/components/responses/ValidationException"
-                    },
                     "200": {
                         "description": "",
                         "content": {
@@ -52999,6 +53021,12 @@
                                 }
                             }
                         }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "403": {
                         "description": "courier_app_off, not_courier",
@@ -55800,19 +55828,6 @@
                     "Dispatch"
                 ],
                 "responses": {
-                    "501": {
-                        "description": "not_implemented (until K2-S3)",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
                     "200": {
                         "description": "",
                         "content": {
@@ -55920,6 +55935,9 @@
                             }
                         }
                     },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
                     "403": {
                         "description": "courier_app_off (data.reason), or the permission is missing (no reason)",
                         "content": {
@@ -55971,22 +55989,6 @@
                     }
                 },
                 "responses": {
-                    "501": {
-                        "description": "not_implemented (until K2-S3)",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
-                    "422": {
-                        "$ref": "#/components/responses/ValidationException"
-                    },
                     "200": {
                         "description": "",
                         "content": {
@@ -56020,6 +56022,12 @@
                                 }
                             }
                         }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "403": {
                         "description": "courier_app_off (data.reason), or the permission is missing (no reason)",
@@ -56085,22 +56093,6 @@
                     }
                 ],
                 "responses": {
-                    "501": {
-                        "description": "not_implemented (until K2-S3)",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
-                    "422": {
-                        "$ref": "#/components/responses/ValidationException"
-                    },
                     "200": {
                         "description": "",
                         "content": {
@@ -56190,6 +56182,12 @@
                             }
                         }
                     },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
                     "403": {
                         "description": "courier_app_off (data.reason), or the permission is missing (no reason)",
                         "content": {
@@ -56251,22 +56249,6 @@
                     }
                 },
                 "responses": {
-                    "501": {
-                        "description": "not_implemented (until K2-S3)",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
-                    "422": {
-                        "$ref": "#/components/responses/ValidationException"
-                    },
                     "200": {
                         "description": "",
                         "content": {
@@ -56300,6 +56282,12 @@
                                 }
                             }
                         }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "403": {
                         "description": "courier_app_off (data.reason), or the permission is missing (no reason)",
@@ -56362,22 +56350,6 @@
                     }
                 },
                 "responses": {
-                    "501": {
-                        "description": "not_implemented (until K2-S3)",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
-                    "422": {
-                        "$ref": "#/components/responses/ValidationException"
-                    },
                     "200": {
                         "description": "",
                         "content": {
@@ -56411,6 +56383,12 @@
                                 }
                             }
                         }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "403": {
                         "description": "courier_app_off (data.reason), or the permission is missing (no reason)",
@@ -56483,22 +56461,6 @@
                     }
                 },
                 "responses": {
-                    "501": {
-                        "description": "not_implemented (until K2-S3)",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
-                    "422": {
-                        "$ref": "#/components/responses/ValidationException"
-                    },
                     "200": {
                         "description": "",
                         "content": {
@@ -56536,6 +56498,12 @@
                                 }
                             }
                         }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "403": {
                         "description": "courier_app_off (data.reason), or the permission is missing (no reason)",
@@ -56608,22 +56576,6 @@
                     }
                 },
                 "responses": {
-                    "501": {
-                        "description": "not_implemented (until K2-S3)",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
-                    "422": {
-                        "$ref": "#/components/responses/ValidationException"
-                    },
                     "200": {
                         "description": "",
                         "content": {
@@ -56665,6 +56617,12 @@
                                 }
                             }
                         }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "403": {
                         "description": "courier_app_off (data.reason), or the permission is missing (no reason)",
@@ -56737,22 +56695,6 @@
                     }
                 },
                 "responses": {
-                    "501": {
-                        "description": "not_implemented (until K2-S3)",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
-                    "422": {
-                        "$ref": "#/components/responses/ValidationException"
-                    },
                     "200": {
                         "description": "",
                         "content": {
@@ -56786,6 +56728,12 @@
                                 }
                             }
                         }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "403": {
                         "description": "courier_app_off (data.reason), or the permission is missing (no reason)",
@@ -77793,7 +77741,7 @@
         "/v1/owner/employees/{id}": {
             "delete": {
                 "operationId": "ownerEmployee.destroy",
-                "description": "409 `data.reason` = `courier_has_deliveries` in a store with `courier_app`: a delivery of theirs is not over, or\nthey still hold the food of one that went to somebody else.",
+                "description": "409 `data.reason` = `courier_has_deliveries` in a store with `courier_app`: a delivery of theirs is not over, or\nthey still hold the food of one that went to somebody else.\n409 `data.reason` = `courier_has_cash`, whether the store has `courier_app` or not: the courier and the store still owe\neach other. `data.balance` (what the courier owes; below zero: the store owes them) and `data.held` (goods in their\nhands, or cash not booked yet). Blocking the person stays possible.",
                 "summary": "Delete an employee",
                 "tags": [
                     "Owner: employees"

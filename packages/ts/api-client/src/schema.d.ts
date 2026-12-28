@@ -4617,7 +4617,8 @@ export interface paths {
         post?: never;
         /**
          * Back to the defaults
-         * @description `reason`. Forgets every own value of the store (the old panel's "Standartga qaytarish"). Answers the store's row.
+         * @description `reason`. Forgets every own value of the store (the old panel's "Standartga qaytarish"). Answers the store's row. When that
+         *     switches `courier_app` off: 409 `courier_cash_outstanding` and `force`, as with the switch itself.
          */
         delete: operations["admin.system.feature_flags_reset"];
         options?: never;
@@ -4636,6 +4637,10 @@ export interface paths {
         /**
          * Switch a flag for a store
          * @description `active` (true | false), `reason`. Answers the store's row.
+         *
+         *     `courier_app` is not switched off while a courier's cash is not settled with the store: 409 `courier_cash_outstanding` with
+         *     the sums. `force` = true switches it off all the same: the store's owners are sent the list, and the balances stay as
+         *     they are until the app is on again.
          */
         put: operations["admin.system.feature_flag_set"];
         post?: never;
@@ -8804,6 +8809,9 @@ export interface paths {
          * Delete an employee
          * @description 409 `data.reason` = `courier_has_deliveries` in a store with `courier_app`: a delivery of theirs is not over, or
          *     they still hold the food of one that went to somebody else.
+         *     409 `data.reason` = `courier_has_cash`, whether the store has `courier_app` or not: the courier and the store still owe
+         *     each other. `data.balance` (what the courier owes; below zero: the store owes them) and `data.held` (goods in their
+         *     hands, or cash not booked yet). Blocking the person stays possible.
          */
         delete: operations["ownerEmployee.destroy"];
         options?: never;
@@ -33553,6 +33561,7 @@ export interface operations {
                                 courier_app: {
                                     live_deliveries: number;
                                     open_shifts: number;
+                                    cash_outstanding: number;
                                 } | null;
                                 warning?: string;
                             }[];
@@ -33572,6 +33581,7 @@ export interface operations {
         parameters: {
             query: {
                 reason: string;
+                force?: boolean | null;
             };
             header?: never;
             path: {
@@ -33604,6 +33614,7 @@ export interface operations {
                             courier_app: {
                                 live_deliveries: number;
                                 open_shifts: number;
+                                cash_outstanding: number;
                             } | null;
                             warning?: string;
                         };
@@ -33613,6 +33624,15 @@ export interface operations {
             401: components["responses"]["AuthenticationException"];
             /** @description No such store (not_found) */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The couriers' cash is not settled (courier_cash_outstanding) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -33638,6 +33658,7 @@ export interface operations {
                 "application/json": {
                     active: boolean;
                     reason: string;
+                    force?: boolean | null;
                 };
             };
         };
@@ -33665,6 +33686,7 @@ export interface operations {
                             courier_app: {
                                 live_deliveries: number;
                                 open_shifts: number;
+                                cash_outstanding: number;
                             } | null;
                             warning?: string;
                         };
@@ -33674,6 +33696,15 @@ export interface operations {
             401: components["responses"]["AuthenticationException"];
             /** @description No such flag or store (not_found) */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The couriers' cash is not settled (courier_cash_outstanding) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -36907,15 +36938,6 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
-            /** @description not_implemented (until K2-S3) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
         };
     };
     "courierDelivery.index": {
@@ -37335,15 +37357,6 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
-            /** @description not_implemented (until K2-S4) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
         };
     };
     "courier.me": {
@@ -38308,15 +38321,6 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description not_implemented (until K2-S3) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
         };
     };
     "dispatchCash.charge": {
@@ -38380,15 +38384,6 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
-            /** @description not_implemented (until K2-S3) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
         };
     };
     "dispatchCash.entries": {
@@ -38449,15 +38444,6 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
-            /** @description not_implemented (until K2-S3) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
         };
     };
     "dispatchCash.limit": {
@@ -38512,15 +38498,6 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
-            /** @description not_implemented (until K2-S3) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
         };
     };
     "dispatchCash.nonCash": {
@@ -38584,15 +38561,6 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
-            /** @description not_implemented (until K2-S3) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
         };
     };
     "dispatchCash.payout": {
@@ -38657,15 +38625,6 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
-            /** @description not_implemented (until K2-S3) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
         };
     };
     "dispatchCash.receive": {
@@ -38731,15 +38690,6 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
-            /** @description not_implemented (until K2-S3) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
         };
     };
     "dispatchCash.shortage": {
@@ -38803,15 +38753,6 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
-            /** @description not_implemented (until K2-S3) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
         };
     };
     "dispatchCourier.live": {
