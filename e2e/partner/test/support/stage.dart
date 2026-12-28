@@ -201,6 +201,10 @@ class Stack {
     name,
   );
 
+  /// The shop's couriers have the courier app, and at most [limit] of its cash.
+  Future<void> couriersOn(Shop shop, {required String limit}) =>
+      _do('couriers_on', <String, Object?>{'store': shop.id, 'limit': limit});
+
   /// The order's alarm (and its jobs in the queue) as if [d] had gone by, with everything that was due then done by the
   /// real worker.
   Future<void> pass(String order, Duration d) =>
@@ -287,7 +291,12 @@ class Stack {
   }
 
   /// The customer's checkout in the Mini App; the uuid of the order.
-  Future<String> order(Shop shop, {int? branch, String pay = 'cash'}) async {
+  Future<String> order(
+    Shop shop, {
+    int? branch,
+    String pay = 'cash',
+    bool delivery = false,
+  }) async {
     final Json o = await call(
       'POST',
       'orders',
@@ -296,7 +305,12 @@ class Stack {
       data: <String, Object?>{
         'store_id': shop.id,
         'branch_id': branch ?? shop.branches.first,
-        'type': 'pickup',
+        'type': delivery ? 'delivery' : 'pickup',
+        if (delivery) ...<String, Object?>{
+          'address': 'Amir Temur 1',
+          'latitude': 41.312,
+          'longitude': 69.241,
+        },
         'payment_method': pay,
         'items': <Json>[
           <String, Object?>{'variant_id': shop.variant, 'quantity': 2},

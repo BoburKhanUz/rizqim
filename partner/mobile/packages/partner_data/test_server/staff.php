@@ -8,6 +8,9 @@
 
 use App\Actions\Order\CreateOrderAction;
 use App\Domain\ClientErrors\ClientErrorLimits;
+use App\Domain\Courier\Cash\CashDesk;
+use App\Domain\Courier\Cash\CashHandover;
+use App\Domain\Courier\Models\CourierSettings;
 use App\Domain\Partner\Alerts\Jobs\RingOrderAlert;
 use App\Domain\Partner\Alerts\OrderAlerts;
 use App\Enums\BranchStatus;
@@ -26,6 +29,7 @@ use App\Models\ProductVariant;
 use App\Models\Store;
 use App\Models\User;
 use App\Services\Order\OrderStatusService;
+use App\Support\Money;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
@@ -72,6 +76,22 @@ $commands = [
     'app_on' => function (array $c) {
         $store = Store::findOrFail($c['store']);
         $c['on'] ? Feature::for($store)->activate(Features::PARTNER_APP) : Feature::for($store)->deactivate(Features::PARTNER_APP);
+
+        return [];
+    },
+    // The courier app is on, and the couriers' cash has this limit
+    'couriers_on' => function (array $c) {
+        $store = Store::findOrFail($c['store']);
+        CourierSettings::forStore((int) $store->id)->fill(['cash_limit' => $c['limit']])->save();
+        Feature::for($store)->activate(Features::COURIER_APP);
+
+        return [];
+    },
+    // What "Pulni oldim" does, pressed by a manager
+    'receive_cash' => function (array $c) {
+        $courier = User::findOrFail($c['courier']);
+        $manager = User::query()->where('store_id', $courier->store_id)->where('role', UserRole::MANAGER->value)->firstOrFail();
+        app(CashDesk::class)->receive(new CashHandover((int) $courier->store_id, (int) $courier->id, Money::of($c['amount']), $manager, (string) Str::uuid()));
 
         return [];
     },

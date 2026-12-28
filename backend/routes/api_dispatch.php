@@ -18,7 +18,7 @@
 | `version` it saw (409 `version_conflict`). A refusal's `data` is always an object (`courier.envelope`); a malformed
 | {uuid} or {id} (18 digits at most) is a 404 `not_found` in the envelope (bootstrap/app.php).
 |
-| /dispatch/cash*: wave K2 (docs/PHASE7_K2_PLAN.md 2.2; 501 until K2-S3 builds them); the till's half is /pos/courier-cash*
+| /dispatch/cash*: wave K2 (docs/PHASE7_K2_PLAN.md 2.2), built by K2-S3; the till's half is /pos/courier-cash*
 | (routes/api_pos_billing.php). K3 fills `position` of /dispatch/couriers/live.
 */
 

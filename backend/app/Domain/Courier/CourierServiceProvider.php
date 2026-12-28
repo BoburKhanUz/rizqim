@@ -39,7 +39,7 @@ use Illuminate\Support\ServiceProvider;
  *
  * The contracts of App\Domain\Courier\Contracts are bound here by the rows that implement them, one line each:
  * DeliveryTracker and DeliveryConfirmation by K1-S1 (register()), DeliveryDispatcher and CourierNotifier by K1-S2, the
- * CourierCashBook and CourierEarningsBook of wave K2 by K2-S3 and K2-S4 (until then the Null ones).
+ * CourierCashBook and CourierEarningsBook of wave K2 by K2-S3 and K2-S4.
  * For a store without the `courier_app` flag OrderStatusService::transition does exactly what it did before.
  */
 class CourierServiceProvider extends ServiceProvider

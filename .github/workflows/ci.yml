@@ -255,6 +255,9 @@ jobs:
               - 'packages/dart/rizqim_api/**'
               - 'packages/dart/rizqim_core/**'
               - 'pos/packages/pos_sync/**'
+              # K2-I: the till that takes the couriers' cash is the cashier app's own data layer
+              - 'pos/packages/pos_core/**'
+              - 'pos/packages/pos_data/**'
               - 'pubspec*'
               - 'backend/app/Actions/Auth/**'
               - 'backend/app/Actions/Order/**'
@@ -266,6 +269,9 @@ jobs:
               # what a cancel gives back and the alarm of a new order: both are on the way of an order's status
               - 'backend/app/Domain/Partner/**'
               - 'backend/app/Domain/Pos/Releases/**'
+              # K2-I: the couriers' cash goes into and out of a shift's drawer, X and Z, and switching the app off waits for it
+              - 'backend/app/Domain/Pos/Shifts/**'
+              - 'backend/app/Services/Admin/System/FeatureFlagAdmin.php'
               - 'backend/app/Domain/Realtime/**'
               - 'backend/app/Enums/**'
               - 'backend/app/Events/**'
@@ -1523,7 +1529,8 @@ jobs:
   # K1-I: the courier app's data layer (courier_data, no phone) against the real Postgres-backed Laravel, twice. First
   # courier/tool/server-check.sh: every scenario on Laravel and on the app's own FakeCourierServer, which must answer
   # alike. Then scripts/courier-e2e.sh with Reverb: the customer orders in the Mini App, the store cooks and assigns, the
-  # courier delivers by the customer's code; a day offline, an order given away, a cancel, a revoked phone.
+  # courier delivers by the customer's code; a day offline, an order given away, a cancel, a revoked phone. And the
+  # couriers' cash (K2-I): paid in at the till (pos_data, X and Z) and in the panel, debts, leaving, switching the app off.
   # The app itself: format, analyze and its tests in the flutter job, the APKs and their size in courier-android
   courier-stack-e2e:
     name: Courier stack e2e (Laravel, Reverb, courier_data)

@@ -98,33 +98,25 @@ void main() {
     });
   });
 
-  test(
-    'the money pages: a server without them (501) is taken quietly',
-    () async {
-      final CheckCourier sardor = await server.courier(
-        await server.store(),
-        'Sardor',
-      );
-      final CheckRun run = CheckRun(server);
-      addTearDown(run.close);
-      final CheckPhone phone = await run.phone();
-      final CourierStore app = await phone.signIn(sardor);
-      final bool cash = await app.loadCash();
-      final Earnings? earnings = await app.loadEarnings();
-      // Built or not: no failure, and what is shown follows `me.cash`
-      if (app.me!.cash == null) {
-        expect(app.cash, isNull);
-        expect(cash, isFalse);
-      } else {
-        expect(app.cash!.balance, '0.00');
-        expect(app.cashEntries, isEmpty);
-      }
-      if (earnings != null) expect(earnings.total, '0.00');
-      expect(await app.loadShiftEarnings(), isNull);
-      expect(app.refreshError, isNull);
-      expect(app.unanswered, isNull);
-    },
-  );
+  test('the money pages of a courier who has had none', () async {
+    final CheckCourier sardor = await server.courier(
+      await server.store(),
+      'Sardor',
+    );
+    final CheckRun run = CheckRun(server);
+    addTearDown(run.close);
+    final CheckPhone phone = await run.phone();
+    final CourierStore app = await phone.signIn(sardor);
+    expect(await app.loadCash(), isTrue);
+    expect(app.cash!.balance, '0.00');
+    expect(app.cash!.limit, '1000000.00');
+    expect(app.cashEntries, isEmpty);
+    expect((await app.loadEarnings())!.total, '0.00');
+    // No shift is open
+    expect(await app.loadShiftEarnings(), isNull);
+    expect(app.refreshError, isNull);
+    expect(app.unanswered, isNull);
+  });
 
   group('a courier\'s day', () {
     for (final MapEntry<String, Future<void> Function(CheckRun)> s

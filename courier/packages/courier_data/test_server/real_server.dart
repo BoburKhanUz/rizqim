@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:courier_data/courier_data.dart';
 import 'package:dio/dio.dart';
@@ -46,14 +47,16 @@ class RealCheckServer implements CheckServer {
 
   /// By id: the store's `branch` and dish (`variant`), and its manager's `token`.
   final Map<int, Json> stores = <int, Json>{};
-  int _phones = 0;
+
+  /// Where this run's phones begin: the files of `e2e/courier` meet one server, each with phones of its own.
+  int _phones = 1 + Random().nextInt(60000);
 
   /// One phone, one address, as in life (127.0.0.0/8 is all this machine): the server's limits count by it.
   @override
   HttpClientAdapter adapter() {
     final int n = ++_phones;
     final InternetAddress mine = InternetAddress(
-      '127.1.${n ~/ 250}.${n % 250 + 1}',
+      '127.${1 + n ~/ 62500}.${n ~/ 250 % 250}.${n % 250 + 1}',
     );
     return IOHttpClientAdapter(
       createHttpClient: () => HttpClient()
@@ -65,6 +68,7 @@ class RealCheckServer implements CheckServer {
 
   @override
   DateTime now() => DateTime.now().toUtc();
+  String newKey() => uuidV7(now()).replaceRange(14, 15, '4');
 
   Future<Json> _answer() async {
     if (!await _answers.moveNext()) throw StateError('staff.php has stopped');
@@ -85,12 +89,14 @@ class RealCheckServer implements CheckServer {
   late final Dio _office = Dio(BaseOptions(baseUrl: baseUrl))
     ..httpClientAdapter = adapter();
 
-  /// A request of whoever holds [token], past the courier app: the manager's panel, a Mini App.
+  /// A request of whoever holds [token], past the courier app: the manager's panel, a Mini App. [key]: the
+  /// `Idempotency-Key` of a write, a new one unless given.
   Future<({int status, Json body})> call(
     String? token,
     String method,
     String path, [
     Json? body,
+    String? key,
   ]) async {
     final Response<Object?> r = await _office.request<Object?>(
       path,
@@ -100,8 +106,7 @@ class RealCheckServer implements CheckServer {
         headers: <String, Object?>{
           'Authorization': ?(token == null ? null : 'Bearer $token'),
           'Accept': 'application/json',
-          if (method != 'GET')
-            'Idempotency-Key': uuidV7(now()).replaceRange(14, 15, '4'),
+          if (method != 'GET') 'Idempotency-Key': key ?? newKey(),
         },
         validateStatus: (_) => true,
       ),
@@ -131,7 +136,7 @@ class RealCheckServer implements CheckServer {
   @override
   Future<int> store([Json settings = const <String, Object?>{}]) async {
     final Json s = await staff('store', <String, Object?>{
-      'settings': settings,
+      'settings': checkSettings(settings),
     });
     final int id = s['id']! as int;
     stores[id] = s;
@@ -212,19 +217,42 @@ class RealCheckServer implements CheckServer {
     bool cash = true,
     bool ready = true,
     bool paid = false,
+    String fee = '0.00',
+  }) async {
+    final String uuid = await giveOrder(
+      to,
+      cash: cash,
+      ready: ready,
+      paid: paid,
+      fee: fee,
+    );
+    final Json d = await staff('delivery_of', <String, Object?>{'order': uuid});
+    _orders[d['uuid']! as String] = (order: uuid, store: to.store);
+    return d['uuid']! as String;
+  }
+
+  /// [give] where the store may have no app, and so no delivery: the uuid of the order.
+  Future<String> giveOrder(
+    CheckCourier to, {
+    bool cash = true,
+    bool ready = true,
+    bool paid = false,
+    String fee = '0.00',
   }) async {
     final Json order = await staff('order', <String, Object?>{
       'store': to.store,
       'cash': cash,
       'ready': ready,
       'paid': paid,
+      'fee': fee,
     });
     final String uuid = order['uuid']! as String;
     await _assign(uuid, to);
-    final Json d = await staff('delivery_of', <String, Object?>{'order': uuid});
-    _orders[d['uuid']! as String] = (order: uuid, store: to.store);
-    return d['uuid']! as String;
+    return uuid;
   }
+
+  /// The order of a delivery of [give].
+  String orderOf(String delivery) => _orders[delivery]!.order;
 
   Future<void> _assign(String order, CheckCourier to) => manager(
     to.store,
@@ -249,6 +277,31 @@ class RealCheckServer implements CheckServer {
   }
 
   Json _of(String delivery) => <String, Object?>{'delivery': delivery};
+
+  @override
+  Future<void> receiveCash(CheckCourier from, String amount) => manager(
+    from.store,
+    'POST',
+    '/v1/dispatch/cash/${from.id}/receive',
+    <String, Object?>{'counted_amount': amount},
+  );
+  @override
+  Future<void> payOutCash(CheckCourier to, String amount) => manager(
+    to.store,
+    'POST',
+    '/v1/dispatch/cash/${to.id}/payout',
+    <String, Object?>{'amount': amount},
+  );
+  @override
+  Future<void> foodBack(String delivery, {bool lost = false}) => manager(
+    _orders[delivery]!.store,
+    'POST',
+    '/v1/dispatch/deliveries/$delivery/returned',
+    <String, Object?>{
+      'result': lost ? 'lost' : 'received',
+      'note': lost ? 'Topilmadi' : null,
+    },
+  );
 
   @override
   Future<String> code(String delivery) async =>

@@ -8,6 +8,7 @@
 */
 
 use App\Domain\ClientErrors\ClientErrorLimits;
+use App\Domain\Courier\Models\CourierSettings;
 use App\Domain\Partner\Models\OrderAlert;
 use App\Domain\Partner\Models\OrderAlertDelivery;
 use App\Enums\BranchStatus;
@@ -92,6 +93,14 @@ $commands = [
         $customer = User::create(['name' => 'Malika Karimova', 'phone' => $phone(), 'password' => bcrypt(Str::random(20))]);
 
         return ['id' => $store->id, 'branches' => $branches, 'variant' => $variant->uuid, 'customer' => $customer->createToken('mobile-api')->plainTextToken];
+    },
+    // The couriers have the courier app, and at most this much of the store's cash
+    'couriers_on' => function (array $c) {
+        $store = Store::findOrFail($c['store']);
+        CourierSettings::forStore((int) $store->id)->fill(['cash_limit' => $c['limit']])->save();
+        Feature::for($store)->activate(Features::COURIER_APP);
+
+        return [];
     },
     // Joined through their invite, with a number they proved by an SMS
     'person' => function (array $c) use ($phone) {

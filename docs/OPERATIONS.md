@@ -3447,7 +3447,7 @@ bitta buyurtmani ko'rsatadi. **K1–K2 faqat sinov do'konida yoqiladi**, pilot j
 | 5 | SMS provayderi | haqiqiy | kirish kodi kelmaydi. Kuryer do'kon xodimlari ro'yxatida, telefon raqami yozilgan bo'lsin |
 | 6 | APK (pastda) | kuryer telefoniga o'rnatiladi | — |
 | 7 | Bayroq `courier_app`, do'kon bo'yicha | yoqiq, **eng oxirida** | ilova va «Kuryerlar» sahifasi 403 `courier_app_off` |
-| 8 | Hamkor paneli → Kuryerlar → Sozlamalar | taklif yoki darhol biriktirish, kutish vaqti, kod, bir vaqtdagi buyurtmalar soni | standart: taklif, 3 daqiqa, kodsiz, 3 ta |
+| 8 | Hamkor paneli → Kuryerlar → Sozlamalar | taklif yoki darhol biriktirish, kutish vaqti, kod, bir vaqtdagi buyurtmalar soni; **pul limiti va yetkazish haqi** (pastda) | standart: taklif, 3 daqiqa, kodsiz, 3 ta; limit 0, haq hisoblanmaydi |
 
 2–4 dan keyin (kuryer kodi ishlaydigan hamma konteyner):
 `docker compose up -d --force-recreate backend queue queue-reports queue-sweep scheduler reverb`.
@@ -3468,6 +3468,20 @@ yangi smenani** to'xtatadi (426 `app_outdated`); yo'ldagi buyurtma oxirigacha is
 
 Tekshirish: sinov kuryeri kiradi, smena boshlaydi, bitta buyurtma biriktiriladi, taklif ovoz bilan keladi, topshiriladi.
 
+**Kuryer puli (K2): bayroqdan oldin va darhol keyin.** Alohida bayroq yo'q: `courier_app` yoqilgan zahoti har naqd buyurtma kuryer
+hisobiga yoziladi va limit ishlaydi.
+
+1. **Ilovaning eng kichik versiyasi.** K1 versiyasi ishlaydi, lekin to'lanadigan summani faqat rad javobida ko'rsatadi va pul sahifasi
+   yo'q. K2 APK sini **kattaroq build raqami** bilan chiqaring (`courier/pubspec.yaml` va `lib/src/app_config.dart` birga: hozir ikkalasida ham
+   `0.1.0+1`, K1 niki bilan bir xil, shu holda server ularni ajrata olmaydi), Versiyalar sahifasida «Majburiy» qilib qo'ying, kuryerlarga o'rnating.
+2. **Kassa ilovasi** ham K2 li bo'lsin: eskisida «Kuryerlar puli» sahifasi yo'q (pul panel yoki Mini App orqali olinadi, smenaga tushmaydi).
+3. **Limitni do'kon bilan oldindan kelishib oling.** Bayroq o'chiq paytda sozlamalar ochilmaydi (403), yoqilganda esa standart **0** darhol
+   ishlaydi: kuryer to'lamasdan naqd buyurtma ololmaydi. Shuning uchun bayroqni buyurtma kam paytda, kuryerlar smena boshlashidan oldin yoqing va
+   shu zahoti ega «Sozlamalar»da limit, yetkazish haqi va smena oxiri qoidasini yozsin. Alohida kuryerniki: «Pul» → «Limitni o'zgartirish».
+   Bayroq K1 dan beri yoqiq do'konda limit 0 K2 **joylangan zahoti** ishlaydi: limitni deploy'dan keyin darhol yozing yoki deploy'gacha bayroqni o'chirib turing.
+4. **Kim pul oladi**: `courier_cash.manage` ega va menejerda bor. Kassirda `pos.cash_in_out` bo'lmasa har safar menejer PIN'i so'raladi.
+5. Sinov: limit 0 da kuryer rad oladi → kassada to'laydi → olib ketadi → topshiradi → hisobi nol, X da «Kuryer puli» alohida qatorda.
+
 **Kod kimdan so'raladi.** Faqat uni ko'ra oladigan mijozdan: buyurtmani o'zi (Mini App yoki ilovadan) bergan. Xodim telefon
 orqali yoki kassada yozgan buyurtma kodsiz topshiriladi. Rejim yetkazish yaratilganda qotadi: sozlama faqat yangi buyurtmalarga.
 `COURIER_CODE_KEY` ni yo'lda kodli buyurtma bor paytda **o'zgartirmang va o'chirmang**: almashsa mijoz ekranidagi eski kod o'tmaydi,
@@ -3481,6 +3495,38 @@ bo'sh bo'lsa kuryer kod bilan topshira olmaydi (xodim paneldan tasdiqlaydi).
 | Yetkazib bo'lmadi | xodimga Telegram tugmalari, panel, Mini App | qayta urinish, boshqa kuryer yoki bekor qilish |
 | Muammolar | panel → Kuryerlar → Muammolar | ilova internetsiz yozgan, lekin server qabul qilmagan amal: «yetkazilgan» deb belgilash yoki yopish |
 | Smena egasiz qoldi (`needs_reassign`) | xodimga xabar | kuryer chiqib ketgan yoki bloklangan, tugallanmagan buyurtmasi bor: kuryer bilan bog'lanish, buyurtmani boshqasiga berish yoki «ovqat qaytdi». Kuryer qayta kirib davom etsa ham bo'ladi |
+
+| «Kuryer avval … to'lashi kerak» | ilova, panel, hamkor ilovasi, xodimga Telegram («Pulni oldim» tugmasi) | pulni kassada yoki panelda olish; bo'lmasa limitni oshirish. Hamma kuryerda chiqsa, limit yozilmagan (0) |
+| Limitdan oshgan (`over_limit`), puli hal bo'lmagan (`cash_unsettled`) | panel → Kuryerlar → Muammolar | birinchisi internetsiz olib ketilgan: pulni olib, yopish. Ikkinchisi: pul kimda ekanini so'rab, qaror berish |
+
+**Kuryer puli: nimani kuzatish kerak**
+
+- `courier:cash-retry` (har 10 daqiqa) — buyurtma topshirilganda yozilmay qolgan pul va daromadni yozadi. Buyurtma va kassa buni kutmaydi. Odatda
+  «0 delivery(ies) booked» va «0 earning(s) written». Har safar yozayotgan bo'lsa (hisob band bo'lyapti) yoki pastdagi so'rovda eski qator tursa, logdagi xatoni ko'ring. Ilova o'chiq
+  do'konni o'tkazib yuboradi. Qo'lda: `docker compose exec -u www-data backend php artisan courier:cash-retry`.
+
+```sql
+-- 30 daqiqadan beri yozilmagan naqd (bo'sh bo'lishi kerak; ilova o'chiq do'konniki qayta yoqilguncha turadi)
+SELECT id, store_id, courier_id, completed_at FROM deliveries
+WHERE cash_booking = 'due' AND completed_at < now() - interval '30 minutes' ORDER BY id;
+-- Balans yozuvlar yig'indisiga teng emas (doim bo'sh bo'lishi kerak; chiqsa dasturchiga)
+SELECT a.store_id, a.courier_id, a.balance, coalesce(sum(e.amount), 0) AS yozuvlar
+FROM courier_cash_accounts a LEFT JOIN courier_cash_entries e ON e.store_id = a.store_id AND e.courier_id = a.courier_id
+GROUP BY a.id HAVING a.balance <> coalesce(sum(e.amount), 0);
+```
+
+- Yozuvlarni bazada tuzatib bo'lmaydi: o'zgartirish va o'chirishni trigger rad etadi. Xato qarz «Qarzdan kechish», yetishmagani «Qarz yozish» bilan tuzatiladi.
+- Pul do'kon va kuryer orasida: RIZQIM hamyoni, komissiya va hisob-kitobga kirmaydi.
+
+**Yetib bormagan ovqat ombordan «chiqit» bo'lib chiqadi (K2, retsepti bor do'konlar).** Yetkazilmagani uchun bekor qilingan buyurtmaning masalliqlari endi
+ombor qoldig'idan chiqadi va hisobotda «Pishgan taom bekor qilindi» bo'lib ko'rinadi. Alohida yoqilmaydi, `costing:sweep` ichida:
+
+- **deploy'dan keyingi birinchi yugurish** (5 daqiqa ichida) oxirgi **72 soatdagi** shunday bekor qilishlarni birdan yozadi;
+- **har kecha 04:17** (`--catch-up`) oxirgi **35 kunni** qayta ko'radi, ya'ni birinchi kechada eskilari ham tushadi;
+- topshirilib, keyin puli qaytarilgan onlayn buyurtma ham shu ikki yugurishda (oxirgi 7 va 35 kun) tannarxi va ombor chiqimi bilan yoziladi;
+- chiqitning sanasi bekor qilingan kun bo'ladi: o'tgan kunlarning chiqiti ko'payishi mumkin. Do'kon so'rasa, sababi shu. Ombor nazorati yoqilgunga qadar bekor
+  qilingani yozilmaydi, bitta qator ikki marta yozilmaydi.
+- Kodni qaytarsangiz yangi chiqit yozilmaydi, yozilgani qoladi (ombor daftari faqat qo'shiladi); sanoq (inventarizatsiya) farqni to'g'rilaydi.
 
 Ishlar (`scheduler`): `courier:offers-expire` (har daqiqa), `courier:shifts-sweep` (har 5 daqiqa; 16 soatlik smena va
 telefonida birorta ham jonli sessiya qolmagan smena),
@@ -3513,7 +3559,7 @@ bo'shatib oladi.
 
 ```bash
 courier/tool/server-check.sh   # ilova ma'lumot qatlami haqiqiy Laravel va soxta serverda, javoblar bir xil
-scripts/courier-e2e.sh         # bitta kuryer kuni: mijoz, do'kon, ilova, Reverb, Mini App
+scripts/courier-e2e.sh         # bitta kuryer kuni: mijoz, do'kon, ilova, Reverb, Mini App; kuryer puli kassa va panel bilan
 ```
 
 Ikkalasi o'z bazasini (`rizqim_courier_e2e`) yaratadi va o'chiradi. CI: `courier-stack-e2e`; APK va hajmi: `courier-android`.
@@ -3522,7 +3568,9 @@ Ikkalasi o'z bazasini (`rizqim_courier_e2e`) yaratadi va o'chiradi. CI: `courier
 
 1. **Yangi biriktirishni to'xtating**: do'kon kuryerni ilovadan tashqari tanlaydi, kuryerlar smenani tugatadi.
 2. **Yo'ldagilarni tugating va hisobni yoping.** Bayroq yonida jonli yetkazish, ochiq smena va hisobi yopilmagan kuryerlar soni
-   turadi: uchalasi 0 bo'lsin.
+   turadi: uchalasi 0 bo'lsin. Pul: qarzi borniki olinadi, do'kon qarz bo'lsa «Pul berish», yozilmay qolgani uchun 10 daqiqa kuting
+   (`courier:cash-retry`). Yo'ldagi ovqatning o'zi bayroqni o'chirishga to'sqinlik qilmaydi (buyurtma eski usulda tugaydi), lekin uning naqdi keyin
+   avtomatik yozilmaydi: shuning uchun avval tugating.
 3. **Bayroqni o'chiring.** Hisobi yopilmagan kuryer bo'lsa boshqaruv markazi rad etadi va summalarni ko'rsatadi. Shoshilinch bo'lsa
    shu oynada belgi qo'yib, sabab yozib majburan o'chiring: ro'yxat do'kon egasiga boradi, summalar ilova qayta yoqilguncha
    o'zgarmaydi (ilova o'chiq paytda ularni yopib ham bo'lmaydi). Ilova 403 `courier_app_off` oladi va buni ekranda aytadi; smenalar tugaydi (yo'lda ovqati bori
@@ -3535,7 +3583,8 @@ docker compose exec -u www-data backend php artisan courier:reconcile <do'kon id
 ```
 
 Eski kodga qaytish: avval hamma do'konda 1–4, keyin kod. **Migratsiyalar qaytarilmaydi** (`down()` jadvallarni tarix bilan
-o'chiradi), `COURIER_CODE_KEY` ham o'chirilmaydi. Qayta yoqish: faqat 7-qadam; yetkazishlar buyurtmalarga o'zi tenglashadi, o'chiq paytda topshirilgan naqd buyurtma «hal qilinadigan»lar ro'yxatiga tushadi, balans o'zgarmaydi. Eski kod yangi jadvallarni bilmaydi: kuryer tarixi
+o'chiradi; pul yozuvi bo'lsa K2 niki rad etadi), `COURIER_CODE_KEY` ham o'chirilmaydi. K1 kodida pul hisobi yuritilmaydi: K2 dan K1 ga
+qaytishda ham hisoblarni nolga keltirib, bayroqni o'chirib qayting. «Majburiy» versiyani ham oldingisiga qaytaring. Qayta yoqish: faqat 7-qadam; yetkazishlar buyurtmalarga o'zi tenglashadi, o'chiq paytda topshirilgan naqd buyurtma «hal qilinadigan»lar ro'yxatiga tushadi, balans o'zgarmaydi. Eski kod yangi jadvallarni bilmaydi: kuryer tarixi
 bor filialni o'chirish xato beradi (tashqi kalit `NO ACTION`), hisob o'chirilganda esa yetkazishdagi eshik koordinatalari va izohlar qoladi.
 
 ---

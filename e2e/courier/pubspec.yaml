@@ -1,5 +1,5 @@
 name: e2e_courier
-description: Rizqim courier stack end-to-end test - one courier's day on the real Laravel API and Reverb - the customer's order, the store's side and the courier app's own data layer (courier_data).
+description: Rizqim courier stack end-to-end test - one courier's day on the real Laravel API and Reverb - the customer's order, the store's side, its till (pos_data) and the courier app's own data layer (courier_data).
 version: 0.1.0
 publish_to: none
 resolution: workspace
@@ -10,7 +10,12 @@ environment:
 dev_dependencies:
   courier_data:
     path: ../../courier/packages/courier_data
+  dio: ^5.9.0
   flutter_lints: ^6.0.0
+  pos_core:
+    path: ../../pos/packages/pos_core
+  pos_data:
+    path: ../../pos/packages/pos_data
   rizqim_api:
     path: ../../packages/dart/rizqim_api
   test: ^1.25.0

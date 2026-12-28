@@ -7434,7 +7434,7 @@ namunalar va har rad javobi `packages/api-spec/fixtures/courier/*.json` da (shar
 
 ### Kuryer puli va daromadi (K2)
 
-Reja: [PHASE7_K2_PLAN.md](PHASE7_K2_PLAN.md). Shartnoma muzlatilgan; **qurilmagan yo'l 501 `not_implemented`** qaytaradi (K2-S3, S3T, S4 gacha).
+Reja: [PHASE7_K2_PLAN.md](PHASE7_K2_PLAN.md). Hamma yo'l `courier_app` bayrog'i ortida (403 `courier_app_off`), kassadagilar ham.
 Balans: musbat — kuryer do'konga qarz, manfiy — do'kon kuryerga qarz.
 
 | Yo'l | Ruxsat | Nima uchun |
@@ -7453,4 +7453,17 @@ Balans: musbat — kuryer do'konga qarz, manfiy — do'kon kuryerga qarz.
 - Limitdan oshgan olib ketish: 409 `cash_limit` (`due`, `delivery_uuid`, `courier_id`, `assign_first`), umumiy holat yo'lida ham. Yetkazish shu so'rovning
   o'zida yaratilgan bo'lsa u qaytarilgan va `delivery_uuid` `null`: buyurtma va `courier_id` bo'yicha davom eting. Oshirib berish faqat
   `POST /dispatch/deliveries/{uuid}/pickup {override_limit: true}` da, `courier_cash.manage` bilan.
+- Kassada: smena yopiq bo'lsa 409 `shift_closed`, kassada naqd yetmasa 409 `not_enough_cash` (`expected_cash`); ruxsatsiz kassirga 403
+  `approval_required` (menejer PIN tasdig'i). O'z pulini o'zi qabul qilish 422 `self_receive`, hech narsa qarz bo'lmasa 422 `nothing_to_hand_over`.
+- `Idempotency-Key` kassa va panelda bitta: takror birinchi javobni qaytaradi, o'sha kalit bilan boshqa pul 409.
+- K1 yo'llarining K2 qismi:
+  - `PUT /dispatch/settings`: `cash_limit`, `pay_mode` (`none`, `per_delivery`, `delivery_fee`), `pay_amount`, `end_shift_with_cash` (`warn`, `block`);
+  - `POST /dispatch/deliveries/{uuid}/returned {result: lost, note}`: `courier_cash.manage`, izoh majburiy; naqd buyurtma puli kuryer qarziga yoziladi, onlayn
+    to'langaniniki yozilmaydi;
+  - `POST /dispatch/issues/{uuid}/resolve`: `cash_kept` (pul kuryerda: qarziga yoziladi), `cash_returned`, `cash_settled` (yozuvsiz yopiladi); mumkin bo'lmagan
+    qaror 422 `decision_not_allowed`;
+  - `POST /courier/shift/end`: `block` da qarzi bor kuryerga 409 `cash_in_hand`;
+  - `GET /courier/me` da `cash {balance, held, limit}`, yetkazishda `payment.due_at_pickup` va `earning`.
+- Hisobi yopilmagan kuryerni xodimlardan chiqarish 409 `courier_has_cash`; bunday do'konda bayroqni o'chirish 409 `courier_cash_outstanding`
+  (`data.couriers[]`), `force: true` va `reason` bilan majburan.
 - `courier_cash.manage` standart rollarda ega va menejerda; kuryerga berib bo'lmaydi.

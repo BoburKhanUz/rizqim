@@ -322,7 +322,7 @@ Artisan::command('courier:shifts-sweep', function () {
 })->purpose('End the courier shifts nobody ended (every 5 minutes)');
 Schedule::command('courier:shifts-sweep')->everyFiveMinutes()->withoutOverlapping(10);
 // K2 (docs/PHASE7_K2_PLAN.md 2.4): the cash of a delivered order that could not be booked in the move itself, and the courier's
-// earning that could not be written there
+// earning that could not be written there. Not for a store with the flag off
 Artisan::command('courier:cash-retry', function () {
     $this->info(app(\App\Domain\Courier\Cash\RetryCourierCashBookings::class)->run() . ' delivery(ies) booked');
     $this->info(app(\App\Domain\Courier\Earnings\RetryCourierEarnings::class)->run() . ' earning(s) written');

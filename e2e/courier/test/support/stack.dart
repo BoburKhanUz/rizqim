@@ -2,6 +2,9 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:courier_data/courier_data.dart';
+import 'package:dio/dio.dart';
+import 'package:pos_core/pos_core.dart';
+import 'package:pos_data/pos_data.dart' hide PosReasons;
 import 'package:rizqim_api/rizqim_api.dart';
 import 'package:test/test.dart';
 
@@ -137,6 +140,41 @@ class Office {
   Future<Object?> call(String method, String path, [Json? body]) =>
       _server.manager(store, method, path, body);
 
+  /// The answer whatever it is, of [token]'s holder (the manager unless given).
+  Future<({int status, Json body})> send(
+    String method,
+    String path, {
+    Json? body,
+    String? token,
+    String? key,
+  }) => _server.call(
+    token ?? _server.stores[store]!['token']! as String,
+    method,
+    path,
+    body,
+    key,
+  );
+
+  /// The courier's cash as the panel shows it; `null`: nothing is open with them and they left.
+  Future<Json?> cashOf(CheckCourier courier) async {
+    final List<Json> all =
+        ((await call('GET', '/v1/dispatch/cash'))! as List<Object?>)
+            .cast<Json>();
+    for (final Json a in all) {
+      if ((a['courier']! as Json)['id'] == courier.id) return a;
+    }
+    return null;
+  }
+
+  Future<Books> books() async =>
+      Books(await _server.staff('books', <String, Object?>{'store': store}));
+
+  /// The open issues of the couriers' phones.
+  Future<List<Json>> issues() async {
+    final Json page = (await call('GET', '/v1/dispatch/issues'))! as Json;
+    return (page['issues']! as List<Object?>).cast<Json>();
+  }
+
   /// Accepted, cooked and given to [to].
   Future<void> cookAndAssign(String order, CheckCourier to) async {
     for (final String status in <String>['accepted', 'preparing', 'ready']) {
@@ -165,5 +203,111 @@ class Office {
       '/v1/dispatch/deliveries/${d['uuid']}/$what',
       <String, Object?>{...body, 'version': d['version']},
     );
+  }
+}
+
+/// A store by the server's own books (`books` of `staff.php`).
+class Books {
+  Books(this._j);
+
+  final Json _j;
+
+  List<List<Object?>> _rows(String key) =>
+      (_j[key]! as List<Object?>).cast<List<Object?>>();
+
+  /// What the store owes RIZQIM and what it has there: type and sum.
+  List<List<Object?>> get debt => _rows('debt');
+  List<List<Object?>> get wallet => _rows('wallet');
+
+  /// `type amount` of the courier's lines, the oldest first.
+  List<String> linesOf(CheckCourier c) => <String>[
+    for (final List<Object?> l in _rows('lines'))
+      if (l[0] == c.id) '${l[1]} ${l[2]}',
+  ];
+
+  /// `direction source amount` of every hand-over, the oldest first.
+  List<String> get handovers => <String>[
+    for (final List<Object?> h in _rows('handovers')) h.join(' '),
+  ];
+  int get accounts => _j['accounts']! as int;
+
+  /// The tills' movements of the couriers' cash, and those that no hand-over of the same sum stands beside.
+  int get movements => _j['movements']! as int;
+  int get unpaired => _j['unpaired']! as int;
+  int get shifts => _j['shifts']! as int;
+
+  /// How many times a courier was written down as having lost food.
+  int get lost => _j['lost']! as int;
+}
+
+/// A till of the store as the cashier app has it (`pos_data`), paired by a code, a cashier at it. No live channel.
+class Till {
+  Till._(this._server, this.line, this._client, this.pos);
+
+  static Future<Till> open(RealCheckServer server, int store) async {
+    final Json made = await server.staff('till', <String, Object?>{
+      'store': store,
+    });
+    final CheckLine line = CheckLine(server.adapter());
+    final RizqimClient client = RizqimClient(
+      baseUrl: server.baseUrl,
+      store: MemoryKeyValueStore(),
+      dio: Dio()..httpClientAdapter = line,
+    );
+    await client.auth.pairTerminal(made['code']! as String);
+    await client.auth.signInStaff(
+      userId: made['cashier']! as int,
+      pin: made['pin']! as String,
+    );
+    final Till t = Till._(server, line, client, PosData(client));
+    await t.pos.session.loadBootstrap();
+    return t;
+  }
+
+  final RealCheckServer _server;
+  final CheckLine line;
+  final RizqimClient _client;
+  final PosData pos;
+  late String shift;
+
+  bool get takesCouriersCash => pos.session.bootstrap!.features.courierApp;
+
+  Future<void> openShift(int som) async =>
+      shift = (await pos.shifts.open(openingCash: PosMoney.som(som))).uuid;
+
+  Future<PosCourierAccount> accountOf(CheckCourier c) async =>
+      (await pos.courierCash.accounts()).singleWhere(
+        (PosCourierAccount a) => a.courierId == c.id,
+      );
+
+  Future<PosCourierHandover> receive(CheckCourier c, int som, {String? key}) =>
+      pos.courierCash.receive(
+        c.id,
+        amount: PosMoney.som(som),
+        shiftUuid: shift,
+        idempotencyKey: key ?? _server.newKey(),
+      );
+
+  Future<PosCourierHandover> payOut(CheckCourier c, int som, {String? key}) =>
+      pos.courierCash.payout(
+        c.id,
+        amount: PosMoney.som(som),
+        shiftUuid: shift,
+        idempotencyKey: key ?? _server.newKey(),
+      );
+
+  Future<PosShiftReport> x() async => (await pos.shifts.xReport(shift)).report!;
+
+  /// Closes the shift with [thousands] notes of 1000 so'm counted in the drawer; its Z is the `summary`.
+  Future<PosShift> z(int thousands) => pos.shifts.close(
+    shift,
+    countedBreakdown: <int, int>{1000: thousands},
+    idempotencyKey: _server.newKey(),
+  );
+
+  Future<void> close() async {
+    await pos.dispose();
+    await _client.auth.dispose();
+    line.close(force: true);
   }
 }
