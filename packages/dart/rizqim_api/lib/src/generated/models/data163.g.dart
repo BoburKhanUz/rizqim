@@ -7,21 +7,23 @@ part of 'data163.dart';
 // **************************************************************************
 
 Data163 _$Data163FromJson(Map<String, dynamic> json) => Data163(
-  fiscal: Fiscal2.fromJson(json['fiscal'] as Map<String, dynamic>),
-  cardModes: (json['card_modes'] as List<dynamic>)
-      .map((e) => CardModes.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  checklistItems: (json['checklist_items'] as List<dynamic>)
-      .map((e) => ChecklistItems.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  branches: (json['branches'] as List<dynamic>)
-      .map((e) => Branches3.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  uuid: json['uuid'] as String,
+  name: json['name'] as String?,
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  smartKassa: json['smart_kassa'] as bool,
+  fiscalKassaId: json['fiscal_kassa_id'] as String?,
+  kassaStatus: json['kassa_status'] == null
+      ? null
+      : KassaStatus.fromJson(json['kassa_status'] as Map<String, dynamic>),
+  lastSeenAt: json['last_seen_at'] as String?,
 );
 
 Map<String, dynamic> _$Data163ToJson(Data163 instance) => <String, dynamic>{
-  'fiscal': instance.fiscal,
-  'card_modes': instance.cardModes,
-  'checklist_items': instance.checklistItems,
-  'branches': instance.branches,
+  'uuid': instance.uuid,
+  'name': instance.name,
+  'branch_id': instance.branchId,
+  'smart_kassa': instance.smartKassa,
+  'fiscal_kassa_id': instance.fiscalKassaId,
+  'kassa_status': instance.kassaStatus,
+  'last_seen_at': instance.lastSeenAt,
 };

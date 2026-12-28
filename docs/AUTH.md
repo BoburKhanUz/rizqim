@@ -420,12 +420,13 @@ superadmin uchun.
 | `stock.manage` | Ombor daftari (A2): omborga kirim qilish (bozorlikdan olib kelingan masalliq), kirimni bekor qilish. Standart bo'yicha ega va menejerda; ega istalgan xodim roliga bera oladi. Narxli kirim masalliq narxini ham yangilaydi (narxlar jurnalida manba `receipt`). A3: "kam qoldi" chegarasini qo'yish va hisobdan chiqarish ham shu ruxsat bilan | ✓ | ✓ |  |  |  |  |
 | `stock.count` | Ombor nazorati (A3): "Omborni sanash" — sanoq ochish, miqdor yozish, tasdiqqa yuborish, o'z qoralamasini bekor qilish (`/owner/stock/counts*`). Faqat shu ruxsat bilan sanoq "ko'r": o'zi ochgan sanoqlargina ko'rinadi, daftardagi qoldiq, farq va so'm ko'rsatilmaydi. Standart bo'yicha ega va menejerda; ega istalgan xodim roliga bera oladi | ✓ | ✓ |  |  |  |  |
 | `stock.adjust` | Ombor nazorati (A3): "Sanoqni tasdiqlash va tuzatish" — sanoqni qaytarish, tekshirish, tasdiqlash, farq hisoboti, hisobdan chiqarishni bekor qilish; sanashni ham beradi. Ega faqat **menejerga** bera oladi; tasdiqlash yo'llari ruxsatdan tashqari ega yoki menejer rolini ham talab qiladi. Menejer o'zi yuborgan sanoqni tasdiqlay olmaydi, ega tasdiqlay oladi | ✓ | ✓ |  |  |  |  |
+| `courier_cash.manage` | Kuryerlar puli (Phase 7, K2): kassasiz pul qabul qilish va qaytarish, tuzatish, kamomadni yopish (`/dispatch/cash*`), limitdan oshirib berish (`override_limit`), "Yo'qoldi" (`result: lost`) va muammoning `cash_*` qarorlari; kassada esa `pos.cash_in_out`. Bu ruxsat egasi o'zi yetkazsa limit tekshirilmaydi. Ega istalgan xodim roliga bera oladi, **kuryerdan boshqa** | ✓ | ✓ |  |  |  |  |
 
 **Do'kon bo'yicha o'zgartirish.** Ega `PUT /owner/permissions {role, permission, allowed: true|false|null}` yoki
 panelda "Ruxsatlar" sahifasida menejer, kassir, ofitsiant, oshpaz va kuryer huquqlarini o'zgartira oladi (`null` —
 standartga qaytarish). Ega huquqlari o'zgarmaydi. Quyidagilarni boshqa rolga berib bo'lmaydi: `orders.refund`,
 `finance.manage`, `settings.manage`, `zones.manage`, `staff.manage`, `audit.view`, `permissions.manage`.
-`stock.adjust` faqat menejer roliga beriladi.
+`stock.adjust` faqat menejer roliga beriladi, `courier_cash.manage` kuryer roliga berilmaydi.
 `GET /owner/permissions` — joriy jadval va standartlar (javob shakli: [API.md](API.md), "Kassadagi chegirma va kassir
 huquqlari (P3-37)"). P3-37 (egasining 24.10.2026 qarori): kassirning standart huquqlariga `pos.reprint_bill` va
 `pos.cash_in_out` qo'shildi; qaytarish (`pos.refund`) va bekor qilish (`orders.cancel`) menejer PIN bilan qoladi. Bu endpointlar chaqiruvchining o'z do'koni uchun: do'konsiz

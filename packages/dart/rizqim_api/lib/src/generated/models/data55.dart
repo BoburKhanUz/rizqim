@@ -8,12 +8,11 @@ part 'data55.g.dart';
 
 @JsonSerializable()
 class Data55 {
-  const Data55({required this.awayUntil});
+  const Data55({required this.features});
 
   factory Data55.fromJson(Map<String, Object?> json) => _$Data55FromJson(json);
 
-  @JsonKey(name: 'away_until')
-  final String? awayUntil;
+  final Map<String, bool> features;
 
   Map<String, Object?> toJson() => _$Data55ToJson(this);
 }

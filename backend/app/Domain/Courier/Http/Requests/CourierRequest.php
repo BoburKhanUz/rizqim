@@ -20,6 +20,9 @@ abstract class CourierRequest extends FormRequest
      */
     public const VERSION = 'nullable|integer|min:1';
 
+    /** K2: cash that changes hands, in so'm: above zero, two decimals at most. Public: the API description reads the rule. */
+    public const AMOUNT = 'numeric|decimal:0,2|gt:0|max:9999999999';
+
     public function authorize(): bool
     {
         return true;

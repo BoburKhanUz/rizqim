@@ -641,6 +641,16 @@ trait TenancyWorld
             'delivery_events' => fn (array $w, string $p) => ['type' => 'offered'],
             'courier_sync_issues' => fn (array $w, string $p) => ['reason' => 'too_old'],
             'telegram_order_messages' => fn (array $w, string $p) => ['kind' => 'courier_card', 'chat_id' => (int) $w['owner']->id, 'message_id' => (int) $w['owner']->id],
+            // Phase 7, K2 (the couriers' cash): a hand-over to the store's staff without a till, one line that adds up, an earning
+            // (the CHECKs of 2027_01_12_100100)
+            'courier_cash_handovers' => fn (array $w, string $p) => [
+                'courier_id' => $w['courier']->id, 'received_by' => $w['owner']->id, 'direction' => 'in', 'source' => 'staff', 'counted_amount' => '1000.00',
+                'shift_id' => null, 'cash_movement_id' => null,
+            ],
+            'courier_cash_entries' => fn (array $w, string $p) => [
+                'courier_id' => $w['courier']->id, 'type' => 'collected', 'amount' => '1000.00', 'balance_before' => '0.00', 'balance_after' => '1000.00', 'handover_id' => null,
+            ],
+            'courier_earnings' => fn (array $w, string $p) => ['courier_id' => $w['courier']->id, 'kind' => 'delivery'],
             // Phase 8, H0 (the order alarm): a paid order's alert nobody has seen; one ring of it on the owner's phone; one person's own settings
             // (the CHECKs of 2027_01_11_100100: an answer, a receipt and a recipient are whole or absent)
             'order_alerts' => fn (array $w, string $p) => [

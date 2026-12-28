@@ -7,23 +7,23 @@ part of 'data215.dart';
 // **************************************************************************
 
 Data215 _$Data215FromJson(Map<String, dynamic> json) => Data215(
-  scheduleTemplate: (json['schedule_template'] as List<dynamic>)
-      .map((e) => ScheduleTemplate.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  cancellationRules: (json['cancellation_rules'] as List<dynamic>)
-      .map((e) => CancellationRules.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  reminderDays: (json['reminder_days'] as List<dynamic>)
-      .map((e) => (e as num).toInt())
-      .toList(),
-  overdueReminders: json['overdue_reminders'] as bool,
-  version: (json['version'] as num).toInt(),
+  id: (json['id'] as num).toInt(),
+  uuid: json['uuid'] as String,
+  name: json['name'] as String,
+  price: json['price'] as String,
+  pricing: json['pricing'] as String,
+  pricingLabel: json['pricing_label'] as String,
+  isActive: json['is_active'] as bool,
+  sortOrder: (json['sort_order'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data215ToJson(Data215 instance) => <String, dynamic>{
-  'schedule_template': instance.scheduleTemplate,
-  'cancellation_rules': instance.cancellationRules,
-  'reminder_days': instance.reminderDays,
-  'overdue_reminders': instance.overdueReminders,
-  'version': instance.version,
+  'id': instance.id,
+  'uuid': instance.uuid,
+  'name': instance.name,
+  'price': instance.price,
+  'pricing': instance.pricing,
+  'pricing_label': instance.pricingLabel,
+  'is_active': instance.isActive,
+  'sort_order': instance.sortOrder,
 };

@@ -4,44 +4,19 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'packaging_lines.dart';
+import 'subscriptions.dart';
 
 part 'data65.g.dart';
 
 @JsonSerializable()
 class Data65 {
-  const Data65({
-    required this.subtotal,
-    required this.discount,
-    required this.deliveryPrice,
-    required this.packagingAmount,
-    required this.packagingLines,
-    required this.total,
-    required this.branchId,
-    required this.minOrderAmount,
-    required this.meetsMinOrder,
-    this.keshbekHeldUntil,
-  });
+  const Data65({required this.subscriptions, required this.awayUntil});
 
   factory Data65.fromJson(Map<String, Object?> json) => _$Data65FromJson(json);
 
-  final String subtotal;
-  final String discount;
-  @JsonKey(name: 'delivery_price')
-  final String deliveryPrice;
-  @JsonKey(name: 'packaging_amount')
-  final String packagingAmount;
-  @JsonKey(name: 'packaging_lines')
-  final List<PackagingLines> packagingLines;
-  final String total;
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  @JsonKey(name: 'min_order_amount')
-  final String minOrderAmount;
-  @JsonKey(name: 'meets_min_order')
-  final bool meetsMinOrder;
-  @JsonKey(name: 'keshbek_held_until')
-  final String? keshbekHeldUntil;
+  final List<Subscriptions> subscriptions;
+  @JsonKey(name: 'away_until')
+  final String? awayUntil;
 
   Map<String, Object?> toJson() => _$Data65ToJson(this);
 }

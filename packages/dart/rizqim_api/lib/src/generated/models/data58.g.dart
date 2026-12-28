@@ -7,23 +7,15 @@ part of 'data58.dart';
 // **************************************************************************
 
 Data58 _$Data58FromJson(Map<String, dynamic> json) => Data58(
-  role: json['role'] as String,
-  storeId: (json['store_id'] as num?)?.toInt(),
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  branchScoped: json['branch_scoped'] as bool,
-  permissions: (json['permissions'] as List<dynamic>)
-      .map((e) => e as String)
+  regions: (json['regions'] as List<dynamic>)
+      .map((e) => Regions.fromJson(e as Map<String, dynamic>))
       .toList(),
-  deviceUuid: json['device_uuid'] as String?,
-  timezone: json['timezone'] as String?,
+  districts: (json['districts'] as List<dynamic>)
+      .map((e) => Districts.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data58ToJson(Data58 instance) => <String, dynamic>{
-  'role': instance.role,
-  'store_id': instance.storeId,
-  'branch_id': instance.branchId,
-  'branch_scoped': instance.branchScoped,
-  'permissions': instance.permissions,
-  'device_uuid': instance.deviceUuid,
-  'timezone': instance.timezone,
+  'regions': instance.regions,
+  'districts': instance.districts,
 };

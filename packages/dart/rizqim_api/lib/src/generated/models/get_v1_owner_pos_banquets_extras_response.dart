@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data203.dart';
+import 'data212.dart';
 
 part 'get_v1_owner_pos_banquets_extras_response.g.dart';
 
@@ -22,7 +22,7 @@ class GetV1OwnerPosBanquetsExtrasResponse {
 
   final bool success;
   final String message;
-  final Data203 data;
+  final Data212 data;
 
   Map<String, Object?> toJson() =>
       _$GetV1OwnerPosBanquetsExtrasResponseToJson(this);

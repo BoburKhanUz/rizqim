@@ -17,9 +17,11 @@ use Illuminate\Support\Facades\Schema;
 final class ConcurrentIndex
 {
     /**
+     * $where: an optional partial-index predicate, e.g. "is_read = false" (PostgreSQL only: other drivers index every row).
+     *
      * @param  list<string>  $columns
      */
-    public static function create(string $name, string $table, array $columns): void
+    public static function create(string $name, string $table, array $columns, ?string $where = null): void
     {
         if (DB::getDriverName() !== 'pgsql') {
             Schema::table($table, fn (Blueprint $blueprint) => $blueprint->index($columns, $name));
@@ -31,7 +33,7 @@ final class ConcurrentIndex
             DB::statement("DROP INDEX CONCURRENTLY IF EXISTS {$name}");
         }
 
-        DB::statement(sprintf('CREATE INDEX CONCURRENTLY IF NOT EXISTS %s ON %s (%s)', $name, $table, implode(', ', $columns)));
+        DB::statement(sprintf('CREATE INDEX CONCURRENTLY IF NOT EXISTS %s ON %s (%s)', $name, $table, implode(', ', $columns)) . ($where === null ? '' : " WHERE {$where}"));
     }
 
     /**

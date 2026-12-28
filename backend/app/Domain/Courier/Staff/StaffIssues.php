@@ -2,6 +2,7 @@
 
 namespace App\Domain\Courier\Staff;
 
+use App\Domain\Courier\Contracts\CourierCashBook;
 use App\Domain\Courier\Deliveries\CourierDeliveryTracker;
 use App\Domain\Courier\Deliveries\DeliveryAdoption;
 use App\Domain\Courier\Deliveries\DeliveryOp;
@@ -12,6 +13,7 @@ use App\Domain\Courier\Http\CourierRefusal;
 use App\Domain\Courier\Models\CourierSyncIssue;
 use App\Domain\Courier\Models\Delivery;
 use App\Enums\OrderStatus;
+use App\Enums\Permission;
 use App\Models\Order;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
@@ -37,6 +39,7 @@ class StaffIssues
         private readonly DeliveryAdoption $adoption,
         private readonly PermissionService $permissions,
         private readonly AuditLogger $audit,
+        private readonly CourierCashBook $cash,
     ) {}
 
     /**
@@ -79,6 +82,13 @@ class StaffIssues
             if (!in_array($decision, $allowed, true)) {
                 throw new CourierRefusal("Bu muammo uchun bunday qaror yo'q.", 422, 'decision_not_allowed',
                     ['decisions' => array_map(fn (CourierIssueDecision $one) => $one->value, $allowed)]);
+            }
+            // K2: what became of a courier's cash is said by whoever answers for it, and booked
+            if ($decision->isAboutCash() && $order !== null && $this->cash->active()) {
+                if (!$this->permissions->allows($staff, Permission::COURIER_CASH_MANAGE, $order)) {
+                    throw CourierRefusal::forbidden();
+                }
+                $this->cash->settledIssue($issue, $decision, $staff);
             }
             if ($decision === CourierIssueDecision::MARK_DELIVERED && $order !== null) {
                 $this->deliver($order, $issue, $staff);

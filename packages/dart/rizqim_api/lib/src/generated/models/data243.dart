@@ -4,48 +4,40 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'sold.dart';
-import 'redeemed.dart';
-import 'refunded.dart';
-import 'outstanding.dart';
-import 'blocked2.dart';
-import 'expired.dart';
+import 'totals4.dart';
+import 'by_day.dart';
+import 'by_staff2.dart';
+import 'staff.dart';
 
 part 'data243.g.dart';
 
 @JsonSerializable()
 class Data243 {
   const Data243({
+    required this.branchId,
     required this.from,
     required this.to,
-    required this.branchId,
-    required this.sold,
-    required this.redeemed,
-    required this.refunded,
-    required this.netChange,
-    required this.outstanding,
-    required this.blocked,
-    required this.expired,
-    required this.asOf,
+    required this.totals,
+    required this.byDay,
+    required this.byStaff,
+    required this.undistributed,
+    required this.staff,
   });
 
   factory Data243.fromJson(Map<String, Object?> json) =>
       _$Data243FromJson(json);
 
+  @JsonKey(name: 'branch_id')
+  final int branchId;
   final String from;
   final String to;
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
-  final Sold sold;
-  final Redeemed redeemed;
-  final Refunded refunded;
-  @JsonKey(name: 'net_change')
-  final String netChange;
-  final Outstanding outstanding;
-  final Blocked2 blocked;
-  final Expired expired;
-  @JsonKey(name: 'as_of')
-  final String asOf;
+  final Totals4 totals;
+  @JsonKey(name: 'by_day')
+  final List<ByDay> byDay;
+  @JsonKey(name: 'by_staff')
+  final List<ByStaff2> byStaff;
+  final String undistributed;
+  final List<Staff> staff;
 
   Map<String, Object?> toJson() => _$Data243ToJson(this);
 }

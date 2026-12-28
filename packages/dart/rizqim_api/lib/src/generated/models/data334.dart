@@ -4,33 +4,46 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'events4.dart';
-import 'dishes6.dart';
-import 'osh4.dart';
-
 part 'data334.g.dart';
 
 @JsonSerializable()
 class Data334 {
   const Data334({
+    required this.id,
     required this.branchId,
-    required this.from,
-    required this.to,
-    required this.events,
-    required this.dishes,
-    required this.osh,
+    required this.type,
+    required this.subjectId,
+    required this.subjectUuid,
+    required this.name,
+    required this.reason,
+    required this.until,
+    required this.createdBy,
+    required this.createdByName,
+    required this.createdAt,
   });
 
   factory Data334.fromJson(Map<String, Object?> json) =>
       _$Data334FromJson(json);
 
+  final int id;
   @JsonKey(name: 'branch_id')
   final int branchId;
-  final String from;
-  final String to;
-  final List<Events4> events;
-  final List<Dishes6> dishes;
-  final Osh4 osh;
+  final String type;
+  @JsonKey(name: 'subject_id')
+  final int subjectId;
+  @JsonKey(name: 'subject_uuid')
+  final dynamic subjectUuid;
+  final dynamic name;
+  final String? reason;
+  final String? until;
+  @JsonKey(name: 'created_by')
+  final int? createdBy;
+
+  /// The store's own staff only (a super admin's entry shows no name)
+  @JsonKey(name: 'created_by_name')
+  final String? createdByName;
+  @JsonKey(name: 'created_at')
+  final String? createdAt;
 
   Map<String, Object?> toJson() => _$Data334ToJson(this);
 }

@@ -9,38 +9,26 @@ part 'data73.g.dart';
 @JsonSerializable()
 class Data73 {
   const Data73({
-    required this.id,
-    required this.branchId,
-    required this.hallId,
-    required this.productVariantId,
-    required this.productName,
-    required this.variantName,
-    required this.unit,
-    required this.quantityPerGuest,
-    required this.isActive,
-    required this.sortOrder,
+    required this.orderUuid,
+    required this.orderNumber,
+    required this.status,
+    required this.paymentUrl,
+    required this.paymentExpiresAt,
   });
 
   factory Data73.fromJson(Map<String, Object?> json) => _$Data73FromJson(json);
 
-  final int id;
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  @JsonKey(name: 'hall_id')
-  final int? hallId;
-  @JsonKey(name: 'product_variant_id')
-  final int productVariantId;
-  @JsonKey(name: 'product_name')
-  final String? productName;
-  @JsonKey(name: 'variant_name')
-  final String? variantName;
-  final String? unit;
-  @JsonKey(name: 'quantity_per_guest')
-  final num quantityPerGuest;
-  @JsonKey(name: 'is_active')
-  final bool isActive;
-  @JsonKey(name: 'sort_order')
-  final int sortOrder;
+  @JsonKey(name: 'order_uuid')
+  final String orderUuid;
+  @JsonKey(name: 'order_number')
+  final String? orderNumber;
+  final String status;
+  @JsonKey(name: 'payment_url')
+  final String? paymentUrl;
+
+  /// Audit au4 F2: until when an online order waits for its payment (ISO 8601; null otherwise)
+  @JsonKey(name: 'payment_expires_at')
+  final String? paymentExpiresAt;
 
   Map<String, Object?> toJson() => _$Data73ToJson(this);
 }

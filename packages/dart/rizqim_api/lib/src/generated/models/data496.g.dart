@@ -8,22 +8,28 @@ part of 'data496.dart';
 
 Data496 _$Data496FromJson(Map<String, dynamic> json) => Data496(
   id: (json['id'] as num).toInt(),
-  name: json['name'] as String,
-  polygon: Polygon5.fromJson(json['polygon'] as Map<String, dynamic>),
-  deliveryPrice: json['delivery_price'] as String,
-  minOrderAmount: json['min_order_amount'] as String,
-  freeDeliveryFrom: json['free_delivery_from'] as String?,
-  etaMinutes: (json['eta_minutes'] as num?)?.toInt(),
-  priority: (json['priority'] as num).toInt(),
+  orderUuid: json['order_uuid'] as String,
+  state: OrderAlertState.fromJson(json['state'] as String),
+  ackedAt: json['acked_at'] as String?,
+  ackedBy: json['acked_by'] == null
+      ? null
+      : AckedBy2.fromJson(json['acked_by'] as Map<String, dynamic>),
+  ackVia: json['ack_via'] == null
+      ? null
+      : OrderAlertAckVia.fromJson(json['ack_via'] as String),
+  ackReason: json['ack_reason'] == null
+      ? null
+      : OrderAlertAckReason.fromJson(json['ack_reason'] as String),
+  version: (json['version'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data496ToJson(Data496 instance) => <String, dynamic>{
   'id': instance.id,
-  'name': instance.name,
-  'polygon': instance.polygon,
-  'delivery_price': instance.deliveryPrice,
-  'min_order_amount': instance.minOrderAmount,
-  'free_delivery_from': instance.freeDeliveryFrom,
-  'eta_minutes': instance.etaMinutes,
-  'priority': instance.priority,
+  'order_uuid': instance.orderUuid,
+  'state': instance.state,
+  'acked_at': instance.ackedAt,
+  'acked_by': instance.ackedBy,
+  'ack_via': instance.ackVia,
+  'ack_reason': instance.ackReason,
+  'version': instance.version,
 };

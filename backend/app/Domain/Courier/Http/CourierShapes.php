@@ -29,7 +29,7 @@ final class CourierShapes
 
     public const ITEM = 'array{name: string, quantity: int, note: string|null}';
 
-    /** `method`: the order's payment method (cash, payme, click, ...). `due_at_pickup`: K2 (the cash limit); "0.00" until then. */
+    /** `method`: the order's payment method (cash, payme, click, ...). `due_at_pickup`: K2 (the cash limit): what the courier pays in before the pickup as things stand, "0.00" when nothing. */
     public const PAYMENT = 'array{method: string, paid: bool, cash_to_collect: string, total: string, delivery_fee: string, due_at_pickup: string}';
 
     /**
@@ -79,8 +79,56 @@ final class CourierShapes
     /** K3. `idle`: null unless the store tracks couriers without an order (track_idle). */
     public const GPS = 'array{active: ' . self::GPS_MODE . ', idle: ' . self::GPS_MODE . '|null, paused: array{heartbeat_s: int}, max_batch: int, max_age_s: int}';
 
-    /** K2: the courier's cash account. null until then. */
+    /**
+     * K2: the courier's cash account; null while the server keeps none. `balance`: what the courier owes the store (below
+     * zero: the store owes them). `held`: the cash worth of the food they carry. `limit`: balance + held may not pass it.
+     */
     public const CASH = 'array{balance: string, held: string, limit: string}';
+
+    /** K2: one line of the account. `amount`: above zero the courier owes more. `balance_after`: the balance it left. Newest first. */
+    public const CASH_ENTRY = 'array{uuid: string, type: ' . self::E . '\CashEntryType, amount: string, balance_after: string, order_code: string|null, note: string|null, created_at: string}';
+
+    /** `max_payout`: what the store may give back now. */
+    public const COURIER_CASH = 'array{balance: string, held: string, limit: string, max_payout: string, entries: list<' . self::CASH_ENTRY . '>, next_cursor: string|null}';
+
+    /** `days`: the days with a delivery only, oldest first, in the store's time zone. */
+    public const EARNINGS = 'array{total: string, deliveries: int, cash_collected: string, days: list<array{date: string, deliveries: int, amount: string}>}';
+
+    /** `due`: what the courier still pays in for this order before the pickup. */
+    public const CASH_DUE_ORDER = 'array{order_code: string, delivery_uuid: string, due: string}';
+
+    /** `active`: false: blocked, or no longer of the store, and something is still open with them. */
+    public const CASH_PERSON = 'array{id: int, name: string, active: bool}';
+
+    private const CASH_ACCOUNT_FIELDS = 'courier: ' . self::CASH_PERSON . ', balance: string, held: string, limit: string, limit_own: bool, '
+        . 'max_receivable: string, max_payout: string, due_orders: list<' . self::CASH_DUE_ORDER . '>';
+
+    /** A courier's account as the staff see it. `limit_own`: the courier's own limit, else the store's. */
+    public const CASH_ACCOUNT = 'array{' . self::CASH_ACCOUNT_FIELDS . ', last_received_at: string|null}';
+
+    /** The same at the till. */
+    public const TILL_CASH_ACCOUNT = 'array{' . self::CASH_ACCOUNT_FIELDS . '}';
+
+    public const CASH_ENTRIES = 'array{entries: list<' . self::CASH_ENTRY . '>, next_cursor: string|null}';
+
+    public const CASH_LIMIT = 'array{limit: string}';
+
+    public const CASH_RECEIVED = 'array{handover_uuid: string, balance: string, held: string}';
+
+    public const CASH_PAID_OUT = 'array{handover_uuid: string, balance: string}';
+
+    public const CASH_BALANCE = 'array{balance: string}';
+
+    /** `cash_movement_uuid`: the movement in the drawer of the shift. */
+    public const TILL_CASH_RECEIVED = 'array{handover_uuid: string, cash_movement_uuid: string, balance: string, held: string}';
+
+    public const TILL_CASH_PAID_OUT = 'array{handover_uuid: string, cash_movement_uuid: string, balance: string}';
+
+    /**
+     * The couriers' block of a shift's report. `received`, `paid_out`: through this shift's drawer. `prepaid_undelivered`: paid in
+     * already for food that is not delivered yet. `outstanding`: who still owes the store (above zero) or is owed (below).
+     */
+    public const SHIFT_COURIER_CASH = 'array{received: string, paid_out: string, prepaid_undelivered: string, outstanding: list<array{courier: ' . self::PERSON . ', balance: string}>}';
 
     public const RELEASE = 'array{state: \App\Domain\Pos\Releases\AppReleaseState, latest: string|null, url: string|null}';
 
@@ -111,9 +159,9 @@ final class CourierShapes
 
     public const SYNC = 'array{results: list<' . self::SYNC_RESULT . '>, rev: string, server_time: string}';
 
-    /** 7.3 GET /dispatch/couriers/live. `position`, `last_seen_s`: K3 (null until then). */
+    /** 7.3 GET /dispatch/couriers/live. `position`, `last_seen_s`: K3 (null until then). `cash_balance` (K2): there only for a holder of courier_cash.manage. */
     public const LIVE_COURIER = 'array{courier: ' . self::PERSON . ', on_shift: bool, online: bool, needs_reassign: bool, active_deliveries: int, last_seen_s: int|null, '
-        . 'position: array{lat: float, lng: float, age_s: int}|null}';
+        . 'position: array{lat: float, lng: float, age_s: int}|null, cash_balance?: string}';
 
     public const STAFF_DELIVERIES = 'array{deliveries: list<' . self::STAFF_DELIVERY . '>, next_cursor: string|null}';
 
@@ -137,13 +185,16 @@ final class CourierShapes
     /** `takeover: true` where a takeover helps (shift_on_other_device, device_mismatch). */
     public const ERROR_TAKEOVER = 'array{success: false, message: string, data: array{reason: string, takeover?: bool}}';
 
-    /** 409 of a write on /dispatch/deliveries/{uuid}: `version` and `state` with version_conflict, `due` and `assign_first` with cash_limit. */
-    public const ERROR_DISPATCH = 'array{success: false, message: string, data: array{reason: string, version?: int, state?: ' . self::E . '\DeliveryState, due?: string, assign_first?: bool}}';
+    /** 409 of a write on /dispatch/deliveries/{uuid}: `version` and `state` with version_conflict, `due`, `assign_first` and `courier_id` with cash_limit. */
+    public const ERROR_DISPATCH = 'array{success: false, message: string, data: array{reason: string, version?: int, state?: ' . self::E . '\DeliveryState, due?: string, assign_first?: bool, delivery_uuid?: string, courier_id?: int}}';
 
     public const ERROR_DECISIONS = 'array{success: false, message: string, data: array{reason: string, decisions?: list<' . self::E . '\CourierIssueDecision>}}';
 
     public const ERROR_OUTDATED = 'array{success: false, message: string, data: array{reason: string, current: string|null, minimum: string, url: string|null, courier: array{id: int, store_id: int}}}';
 
-    /** Every K1 route until K1-S1 / K1-S2 build it: `data.reason` is not_implemented. */
+    /** `expected_cash`: what the drawer holds (not_enough_cash). */
+    public const ERROR_TILL_CASH = 'array{success: false, message: string, data: array{reason: string, expected_cash?: string}}';
+
+    /** Every route of a wave until K1-S1 / K1-S2 build it: `data.reason` is not_implemented. */
     public const NOT_IMPLEMENTED = self::ERROR;
 }

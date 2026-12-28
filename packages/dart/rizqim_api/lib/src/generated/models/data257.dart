@@ -4,32 +4,48 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'report_basis.dart';
-import 'cohorts.dart';
-
 part 'data257.g.dart';
 
 @JsonSerializable()
 class Data257 {
   const Data257({
-    required this.timezone,
-    required this.months,
-    required this.collecting,
-    required this.computedAt,
-    required this.basis,
-    required this.cohorts,
+    required this.id,
+    required this.branchId,
+    required this.name,
+    required this.purpose,
+    required this.connection,
+    required this.address,
+    required this.port,
+    required this.paperWidth,
+    required this.stationId,
+    required this.deviceId,
+    required this.isActive,
+    required this.encoding,
+    required this.printAsImage,
   });
 
   factory Data257.fromJson(Map<String, Object?> json) =>
       _$Data257FromJson(json);
 
-  final String timezone;
-  final int months;
-  final bool collecting;
-  @JsonKey(name: 'computed_at')
-  final String? computedAt;
-  final ReportBasis basis;
-  final List<Cohorts> cohorts;
+  final int id;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  final String name;
+  final String purpose;
+  final String connection;
+  final String? address;
+  final int? port;
+  @JsonKey(name: 'paper_width')
+  final int paperWidth;
+  @JsonKey(name: 'station_id')
+  final int? stationId;
+  @JsonKey(name: 'device_id')
+  final String? deviceId;
+  @JsonKey(name: 'is_active')
+  final bool isActive;
+  final String? encoding;
+  @JsonKey(name: 'print_as_image')
+  final bool printAsImage;
 
   Map<String, Object?> toJson() => _$Data257ToJson(this);
 }

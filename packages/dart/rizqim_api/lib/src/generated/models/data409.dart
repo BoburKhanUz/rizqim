@@ -4,50 +4,41 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'lan_role.dart';
-import 'hub5.dart';
-import 'devices4.dart';
-
 part 'data409.g.dart';
 
 @JsonSerializable()
 class Data409 {
   const Data409({
-    required this.v,
-    required this.branchId,
-    required this.keyId,
-    required this.role,
-    required this.device,
-    required this.deviceKey,
-    required this.beaconKey,
-    required this.hub,
-    required this.hubSecret,
-    required this.devices,
-    required this.grant,
-    required this.clockWindowSeconds,
+    required this.uuid,
+    required this.name,
+    required this.phone,
+    required this.code,
+    required this.dailyLimit,
+    required this.mealsPerDay,
+    required this.isActive,
+    required this.note,
+    required this.createdAt,
+    required this.updatedAt,
   });
 
   factory Data409.fromJson(Map<String, Object?> json) =>
       _$Data409FromJson(json);
 
-  final int v;
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  @JsonKey(name: 'key_id')
-  final int keyId;
-  final LanRole role;
-  final String device;
-  @JsonKey(name: 'device_key')
-  final String deviceKey;
-  @JsonKey(name: 'beacon_key')
-  final String beaconKey;
-  final Hub5 hub;
-  @JsonKey(name: 'hub_secret')
-  final String? hubSecret;
-  final List<Devices4>? devices;
-  final String? grant;
-  @JsonKey(name: 'clock_window_seconds')
-  final int clockWindowSeconds;
+  final String uuid;
+  final String name;
+  final String? phone;
+  final String code;
+  @JsonKey(name: 'daily_limit')
+  final String? dailyLimit;
+  @JsonKey(name: 'meals_per_day')
+  final int? mealsPerDay;
+  @JsonKey(name: 'is_active')
+  final bool isActive;
+  final String? note;
+  @JsonKey(name: 'created_at')
+  final String? createdAt;
+  @JsonKey(name: 'updated_at')
+  final String? updatedAt;
 
   Map<String, Object?> toJson() => _$Data409ToJson(this);
 }

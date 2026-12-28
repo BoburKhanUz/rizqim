@@ -1,0 +1,51 @@
+<?php
+
+namespace App\Domain\Courier\Http\Controllers;
+
+use App\Domain\Courier\Http\CourierShapes;
+use App\Domain\Courier\Http\NotImplemented;
+use App\Domain\Courier\Http\Requests\CourierCashRequest;
+use App\Domain\Courier\Http\Requests\CourierEarningsRequest;
+use App\Http\Controllers\Controller;
+use Dedoc\Scramble\Attributes\Group;
+use Dedoc\Scramble\Attributes\Response as ApiDocResponse;
+use Illuminate\Http\JsonResponse;
+
+/**
+ * Phase 7, wave K2 (docs/PHASE7_K2_PLAN.md 2.2): the courier's own cash account and earnings. Contract: K2-S0 (fixtures
+ * `courier.cash`, `courier.earnings`); behaviour: K2-S3 (cash) and K2-S4 (earnings), each behind a class of its own
+ * asked for with app(). A courier reads their own only, of the store they are signed in to.
+ */
+#[Group('Courier app', 'Kuryer ilovasi: smena, yetkazishlar, sinxronlash (Phase 7).')]
+class CourierCashController extends Controller
+{
+    /**
+     * Pulim: the courier's cash account
+     *
+     * What the caller owes the store (`balance`; below zero the store owes them), the cash worth of the food they carry
+     * (`held`), their `limit`, what the store may give back now (`max_payout`), and the account's lines, newest first,
+     * 50 a page (`cursor` from `next_cursor`). Read live: refresh it on `courier.cash_changed`.
+     */
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . CourierShapes::COURIER_CASH . '}')]
+    #[ApiDocResponse(403, 'courier_app_off, not_courier', type: CourierShapes::ERROR)]
+    #[ApiDocResponse(501, 'not_implemented (until K2-S3)', type: CourierShapes::NOT_IMPLEMENTED)]
+    public function cash(CourierCashRequest $request): JsonResponse
+    {
+        return NotImplemented::response();
+    }
+
+    /**
+     * Daromadim: the courier's earnings
+     *
+     * What the caller earned with the deliveries of the days `from`..`to` of the store's time zone (left out: the last 30;
+     * 90 at most: 422), how many they were and the cash they collected, and the same by day (the days with a delivery,
+     * oldest first).
+     */
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . CourierShapes::EARNINGS . '}')]
+    #[ApiDocResponse(403, 'courier_app_off, not_courier', type: CourierShapes::ERROR)]
+    #[ApiDocResponse(501, 'not_implemented (until K2-S4)', type: CourierShapes::NOT_IMPLEMENTED)]
+    public function earnings(CourierEarningsRequest $request): JsonResponse
+    {
+        return NotImplemented::response();
+    }
+}

@@ -7,27 +7,23 @@ part of 'data210.dart';
 // **************************************************************************
 
 Data210 _$Data210FromJson(Map<String, dynamic> json) => Data210(
-  reservePercent: json['reserve_percent'] as String,
-  osh: Osh2.fromJson(json['osh'] as Map<String, dynamic>),
-  portionWeights: (json['portion_weights'] as List<dynamic>)
-      .map((e) => PortionWeights2.fromJson(e as Map<String, dynamic>))
+  roles: (json['roles'] as List<dynamic>)
+      .map((e) => Roles.fromJson(e as String))
       .toList(),
-  mxik: Mxik3.fromJson(json['mxik'] as Map<String, dynamic>),
-  contractTemplate: json['contract_template'] as String,
-  contractTemplateIsDefault: json['contract_template_is_default'] as bool,
-  contractPlaceholders: (json['contract_placeholders'] as List<dynamic>)
-      .map((e) => e as String)
+  permissions: (json['permissions'] as List<dynamic>)
+      .map((e) => Permissions.fromJson(e as Map<String, dynamic>))
       .toList(),
-  version: (json['version'] as num).toInt(),
+  matrix: (json['matrix'] as Map<String, dynamic>).map(
+    (k, e) => MapEntry(k, Map<String, bool>.from(e as Map)),
+  ),
+  defaults: (json['defaults'] as Map<String, dynamic>).map(
+    (k, e) => MapEntry(k, Map<String, bool>.from(e as Map)),
+  ),
 );
 
 Map<String, dynamic> _$Data210ToJson(Data210 instance) => <String, dynamic>{
-  'reserve_percent': instance.reservePercent,
-  'osh': instance.osh,
-  'portion_weights': instance.portionWeights,
-  'mxik': instance.mxik,
-  'contract_template': instance.contractTemplate,
-  'contract_template_is_default': instance.contractTemplateIsDefault,
-  'contract_placeholders': instance.contractPlaceholders,
-  'version': instance.version,
+  'roles': instance.roles,
+  'permissions': instance.permissions,
+  'matrix': instance.matrix,
+  'defaults': instance.defaults,
 };

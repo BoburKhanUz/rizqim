@@ -7,13 +7,23 @@ part of 'data461.dart';
 // **************************************************************************
 
 Data461 _$Data461FromJson(Map<String, dynamic> json) => Data461(
-  errors: (json['errors'] as List<dynamic>)
-      .map((e) => Errors.fromJson(e as Map<String, dynamic>))
+  numbers: json['numbers'] as bool,
+  calling: json['calling'] as bool,
+  businessDate: json['business_date'] as String,
+  blockSize: (json['block_size'] as num).toInt(),
+  lowWater: (json['low_water'] as num).toInt(),
+  blocks: (json['blocks'] as List<dynamic>)
+      .map((e) => Blocks2.fromJson(e as Map<String, dynamic>))
       .toList(),
-  meta: Meta8.fromJson(json['meta'] as Map<String, dynamic>),
+  nextNumber: (json['next_number'] as num?)?.toInt(),
 );
 
 Map<String, dynamic> _$Data461ToJson(Data461 instance) => <String, dynamic>{
-  'errors': instance.errors,
-  'meta': instance.meta,
+  'numbers': instance.numbers,
+  'calling': instance.calling,
+  'business_date': instance.businessDate,
+  'block_size': instance.blockSize,
+  'low_water': instance.lowWater,
+  'blocks': instance.blocks,
+  'next_number': instance.nextNumber,
 };

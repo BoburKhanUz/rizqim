@@ -4,55 +4,32 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'by_status.dart';
-import 'overdue.dart';
-import 'rows3.dart';
+import 'rates5.dart';
 
 part 'data217.g.dart';
 
 @JsonSerializable()
 class Data217 {
   const Data217({
-    required this.from,
-    required this.to,
+    required this.hallId,
+    required this.hallName,
     required this.branchId,
-    required this.events,
-    required this.cancelled,
-    required this.byStatus,
-    required this.guests,
-    required this.total,
-    required this.received,
-    required this.paid,
-    required this.outstanding,
-    required this.overdue,
-    required this.retained,
-    required this.refunded,
-    required this.transferPending,
-    required this.rows,
+    required this.isActive,
+    required this.rates,
   });
 
   factory Data217.fromJson(Map<String, Object?> json) =>
       _$Data217FromJson(json);
 
-  final String from;
-  final String to;
+  @JsonKey(name: 'hall_id')
+  final int hallId;
+  @JsonKey(name: 'hall_name')
+  final String hallName;
   @JsonKey(name: 'branch_id')
-  final int? branchId;
-  final int events;
-  final int cancelled;
-  @JsonKey(name: 'by_status')
-  final List<ByStatus> byStatus;
-  final int guests;
-  final String total;
-  final String received;
-  final String paid;
-  final String outstanding;
-  final Overdue overdue;
-  final String retained;
-  final String refunded;
-  @JsonKey(name: 'transfer_pending')
-  final String transferPending;
-  final List<Rows3> rows;
+  final int branchId;
+  @JsonKey(name: 'is_active')
+  final bool isActive;
+  final Rates5 rates;
 
   Map<String, Object?> toJson() => _$Data217ToJson(this);
 }

@@ -4,49 +4,56 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'service_charge_rules2.dart';
+import 'period11.dart';
+import 'ratings.dart';
+import 'closed_minutes_by.dart';
 
 part 'data277.g.dart';
 
 @JsonSerializable()
 class Data277 {
   const Data277({
+    required this.period,
     required this.branchId,
-    required this.hallId,
-    required this.serviceChargePercent,
-    required this.serviceChargeChannels,
-    required this.placeFeeAmount,
-    required this.placeFeeMode,
-    required this.placeFeeChannels,
-    required this.serviceChargeRules,
-    required this.serviceChargeNotice,
+    required this.channels,
+    required this.orders,
+    required this.accepted,
+    required this.acceptanceRate,
+    required this.canceled,
+    required this.cancelRate,
+    required this.avgAcceptSeconds,
+    required this.avgPrepSeconds,
+    required this.ratings,
+    required this.closedMinutes,
+    required this.closedMinutesFrom,
+    required this.closedMinutesBy,
   });
 
   factory Data277.fromJson(Map<String, Object?> json) =>
       _$Data277FromJson(json);
 
+  final Period11 period;
   @JsonKey(name: 'branch_id')
   final int? branchId;
-
-  /// P3-12: a hall's own row (null: the branch's or the store's)
-  @JsonKey(name: 'hall_id')
-  final int? hallId;
-  @JsonKey(name: 'service_charge_percent')
-  final String serviceChargePercent;
-  @JsonKey(name: 'service_charge_channels')
-  final List<String>? serviceChargeChannels;
-  @JsonKey(name: 'place_fee_amount')
-  final String placeFeeAmount;
-  @JsonKey(name: 'place_fee_mode')
-  final String placeFeeMode;
-  @JsonKey(name: 'place_fee_channels')
-  final List<String>? placeFeeChannels;
-
-  /// P6-22: the row's service charge variants and notice (PUT /owner/pos/service-charge-rules)
-  @JsonKey(name: 'service_charge_rules')
-  final ServiceChargeRules2 serviceChargeRules;
-  @JsonKey(name: 'service_charge_notice')
-  final String? serviceChargeNotice;
+  final List<String> channels;
+  final int orders;
+  final int accepted;
+  @JsonKey(name: 'acceptance_rate')
+  final String? acceptanceRate;
+  final int canceled;
+  @JsonKey(name: 'cancel_rate')
+  final String? cancelRate;
+  @JsonKey(name: 'avg_accept_seconds')
+  final int? avgAcceptSeconds;
+  @JsonKey(name: 'avg_prep_seconds')
+  final int? avgPrepSeconds;
+  final Ratings ratings;
+  @JsonKey(name: 'closed_minutes')
+  final int? closedMinutes;
+  @JsonKey(name: 'closed_minutes_from')
+  final String? closedMinutesFrom;
+  @JsonKey(name: 'closed_minutes_by')
+  final ClosedMinutesBy? closedMinutesBy;
 
   Map<String, Object?> toJson() => _$Data277ToJson(this);
 }

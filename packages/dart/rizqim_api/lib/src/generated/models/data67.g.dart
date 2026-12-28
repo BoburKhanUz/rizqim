@@ -7,41 +7,23 @@ part of 'data67.dart';
 // **************************************************************************
 
 Data67 _$Data67FromJson(Map<String, dynamic> json) => Data67(
-  period: Period.fromJson(json['period'] as String?),
-  summary: Summary.fromJson(json['summary'] as Map<String, dynamic>),
-  byStatus: Map<String, int>.from(json['by_status'] as Map),
-  byPaymentMethod: (json['by_payment_method'] as List<dynamic>)
-      .map((e) => ByPaymentMethod.fromJson(e as Map<String, dynamic>))
+  role: json['role'] as String,
+  storeId: (json['store_id'] as num?)?.toInt(),
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  branchScoped: json['branch_scoped'] as bool,
+  permissions: (json['permissions'] as List<dynamic>)
+      .map((e) => e as String)
       .toList(),
-  byOrderType: (json['by_order_type'] as List<dynamic>)
-      .map((e) => ByOrderType.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  byChannel: (json['by_channel'] as List<dynamic>)
-      .map((e) => ByChannel.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  topProducts: (json['top_products'] as List<dynamic>)
-      .map((e) => TopProducts.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  couriers: (json['couriers'] as List<dynamic>)
-      .map((e) => Couriers.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  times: Times5.fromJson(json['times'] as Map<String, dynamic>),
-  daily: (json['daily'] as List<dynamic>)
-      .map((e) => Daily.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  generatedAt: json['generated_at'] as String,
+  deviceUuid: json['device_uuid'] as String?,
+  timezone: json['timezone'] as String?,
 );
 
 Map<String, dynamic> _$Data67ToJson(Data67 instance) => <String, dynamic>{
-  'period': instance.period,
-  'summary': instance.summary,
-  'by_status': instance.byStatus,
-  'by_payment_method': instance.byPaymentMethod,
-  'by_order_type': instance.byOrderType,
-  'by_channel': instance.byChannel,
-  'top_products': instance.topProducts,
-  'couriers': instance.couriers,
-  'times': instance.times,
-  'daily': instance.daily,
-  'generated_at': instance.generatedAt,
+  'role': instance.role,
+  'store_id': instance.storeId,
+  'branch_id': instance.branchId,
+  'branch_scoped': instance.branchScoped,
+  'permissions': instance.permissions,
+  'device_uuid': instance.deviceUuid,
+  'timezone': instance.timezone,
 };

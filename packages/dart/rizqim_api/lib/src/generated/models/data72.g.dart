@@ -6,9 +6,16 @@ part of 'data72.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data72 _$Data72FromJson(Map<String, dynamic> json) =>
-    Data72(id: (json['id'] as num).toInt());
+Data72 _$Data72FromJson(Map<String, dynamic> json) => Data72(
+  items: (json['items'] as List<dynamic>)
+      .map((e) => Items5.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  unreadCount: (json['unread_count'] as num).toInt(),
+  pagination: Pagination.fromJson(json['pagination'] as Map<String, dynamic>),
+);
 
 Map<String, dynamic> _$Data72ToJson(Data72 instance) => <String, dynamic>{
-  'id': instance.id,
+  'items': instance.items,
+  'unread_count': instance.unreadCount,
+  'pagination': instance.pagination,
 };

@@ -2,10 +2,13 @@
 
 namespace App\Domain\Courier\Deliveries;
 
+use App\Domain\Courier\Contracts\CourierCashBook;
+use App\Domain\Courier\Contracts\CourierEarningsBook;
 use App\Domain\Courier\Contracts\CourierNotifier;
 use App\Domain\Courier\Contracts\DeliveryMove;
 use App\Domain\Courier\Contracts\DeliveryTracker;
 use App\Domain\Courier\Dispatch\ReadyStep;
+use App\Domain\Courier\Enums\CashBooking;
 use App\Domain\Courier\Enums\ConfirmationMode;
 use App\Domain\Courier\Enums\ConfirmResult;
 use App\Domain\Courier\Enums\CourierIssueReason;
@@ -31,6 +34,7 @@ use App\Services\Audit\AuditLogger;
 use App\Services\Auth\PermissionService;
 use App\Services\Order\OrderStatusService;
 use App\Services\Order\OrderTransitionException;
+use App\Support\Money;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -46,7 +50,9 @@ use Illuminate\Support\Facades\DB;
  *  - BY (`delivery_by`, user id): who caused a move the system makes (K1-S2's passOn: the courier who let go), for the
  *    journal; the move itself has no actor then;
  *  - DeliveryOp::OPTION: the action of the courier app behind the move (K1-S1's sync);
- *  - CODE_OK (`delivery_code_ok`, true): the courier's code was checked under this order's lock (HandoverCode).
+ *  - CODE_OK (`delivery_code_ok`, true): the courier's code was checked under this order's lock (HandoverCode);
+ *  - OVERRIDE_LIMIT (`delivery_override_limit`, true): the staff hand the food over above the courier's cash limit
+ *    (StaffDeliveries::pickup, which checked their permission; K2).
  */
 class CourierDeliveryTracker implements DeliveryTracker
 {
@@ -57,6 +63,8 @@ class CourierDeliveryTracker implements DeliveryTracker
     public const CODE_OK = 'delivery_code_ok';
 
     public const BY = 'delivery_by';
+
+    public const OVERRIDE_LIMIT = 'delivery_override_limit';
 
     public function __construct(
         private readonly DeliveryWriter $writer,
@@ -263,6 +271,7 @@ class CourierDeliveryTracker implements DeliveryTracker
         $at = $op !== null ? $op->occurredAt : now();
         $offered = $delivery->state === DeliveryState::OFFERED;
         $courierId = (int) $delivery->courier_id;
+        $this->refuseOverLimit($move, $delivery, $courierId, $op);
 
         $this->writer->save($delivery, [
             'state' => DeliveryState::PICKED_UP,
@@ -275,6 +284,25 @@ class CourierDeliveryTracker implements DeliveryTracker
         event(new DeliveryUpdated($delivery));
         // Meets an end of the shift on the shift's row (CourierShifts::end)
         app(CourierShifts::class)->lockOpen($courierId, (int) $delivery->store_id);
+    }
+
+    /**
+     * K2: the courier's cash limit, under the lock of their account. Refused here, the whole move is rolled back: an order whose
+     * courier the system chose in this very move has none again (`assign_first`), so that somebody can be named and pay in.
+     *
+     * @throws OrderTransitionException
+     */
+    private function refuseOverLimit(DeliveryMove $move, Delivery $delivery, int $courierId, ?DeliveryOp $op): void
+    {
+        try {
+            app(CourierCashBook::class)->beforePickup($move->order, $delivery, $courierId, $op, !empty($move->options[self::OVERRIDE_LIMIT]));
+        } catch (OrderTransitionException $e) {
+            throw $e->reason !== CourierCashBook::CASH_LIMIT ? $e : new OrderTransitionException($e->getMessage(), $e->status, $e->reason, $e->data + [
+                'assign_first' => $move->courierAutoPicked,
+                'delivery_uuid' => $delivery->uuid,
+                'courier_id' => $courierId,
+            ]);
+        }
     }
 
     /** Move 7. The steps nobody told us of are filled in. */
@@ -299,6 +327,11 @@ class CourierDeliveryTracker implements DeliveryTracker
             default => ConfirmResult::OVERRIDE,
         };
         $unpaid = DeliveryWriter::unpaidOnline($order);
+        $cash = app(CourierCashBook::class);
+        if ($delivery->cash_held_by !== $delivery->courier_id) {
+            // They have the food although nobody said so: a pickup, or a confirmed hand-over, that was skipped
+            $cash->beforePickup($order, $delivery, $delivery->courier_id, $op?->filled() ?? DeliveryOp::unseen(), false);
+        }
 
         $this->writer->save($delivery, [
             'state' => DeliveryState::DELIVERED,
@@ -311,10 +344,11 @@ class CourierDeliveryTracker implements DeliveryTracker
             'disputed' => $confirm === ConfirmResult::CODE_MISMATCH,
             'unpaid_online' => $unpaid,
             'cash_to_collect' => DeliveryWriter::cashToCollect($order)->toString(),
-            // The food is the customer's. K2 lets go of these only once the cash is booked
+            // The food is the customer's; its cash is the account's from here on (CourierCashBook::delivered)
             'cash_held_by' => null,
             'cash_held_amount' => null,
         ] + ($op !== null ? DeliveryWriter::donePoint($order, $op) : []));
+        $cash->delivered($order, $delivery, $move->actor);
         $this->writer->journal($delivery, DeliveryEventType::DELIVERED, $this->source($move), $move->actor?->id, $op, ['confirm_result' => $confirm->value]);
 
         if ($confirm === ConfirmResult::OVERRIDE) {
@@ -337,7 +371,16 @@ class CourierDeliveryTracker implements DeliveryTracker
         }
 
         $shifts = app(CourierShifts::class);
-        $shifts->lockOpen((int) $delivery->courier_id, (int) $delivery->store_id)?->increment('deliveries_count');
+        $shift = $shifts->lockOpen($delivery->courier_id, (int) $delivery->store_id);
+        $earning = app(CourierEarningsBook::class)->delivered($order, $delivery);
+        if ($earning !== null) {
+            $delivery->update(['earning_amount' => $earning]);
+        }
+        if ($shift !== null) {
+            $booked = in_array($delivery->cash_booking, [CashBooking::DUE, CashBooking::BOOKED], true);
+            $shift->increment('deliveries_count', 1, ($booked ? ['cash_collected' => Money::of($shift->cash_collected)->plus($delivery->cash_to_collect)->toString()] : [])
+                + ($earning !== null ? ['earnings' => Money::of($shift->earnings)->plus($earning)->toString()] : []));
+        }
         $shifts->settle((int) $delivery->courier_id, (int) $delivery->store_id);
     }
 

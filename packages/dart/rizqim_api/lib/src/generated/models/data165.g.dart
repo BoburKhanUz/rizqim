@@ -7,23 +7,21 @@ part of 'data165.dart';
 // **************************************************************************
 
 Data165 _$Data165FromJson(Map<String, dynamic> json) => Data165(
-  uuid: json['uuid'] as String,
-  name: json['name'] as String?,
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  hasApiKey: json['has_api_key'] as bool,
-  apiKeyLast4: json['api_key_last4'] as String?,
-  apiKeySetAt: json['api_key_set_at'] as String?,
-  ready: json['ready'] as bool,
-  message: json['message'] as String?,
+  enabled: json['enabled'] as bool,
+  tinSet: json['tin_set'] as bool,
+  taxRegime: json['tax_regime'] as String?,
+  productsMissingMxik: (json['products_missing_mxik'] as List<dynamic>)
+      .map((e) => ProductsMissingMxik.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  chargesMissingMxik: (json['charges_missing_mxik'] as List<dynamic>)
+      .map((e) => e as String)
+      .toList(),
 );
 
 Map<String, dynamic> _$Data165ToJson(Data165 instance) => <String, dynamic>{
-  'uuid': instance.uuid,
-  'name': instance.name,
-  'branch_id': instance.branchId,
-  'has_api_key': instance.hasApiKey,
-  'api_key_last4': instance.apiKeyLast4,
-  'api_key_set_at': instance.apiKeySetAt,
-  'ready': instance.ready,
-  'message': instance.message,
+  'enabled': instance.enabled,
+  'tin_set': instance.tinSet,
+  'tax_regime': instance.taxRegime,
+  'products_missing_mxik': instance.productsMissingMxik,
+  'charges_missing_mxik': instance.chargesMissingMxik,
 };

@@ -1,0 +1,36 @@
+{
+  "name": "courier.earnings",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/courier/earnings",
+    "query": {
+      "from": "2027-01-01",
+      "to": "2027-01-15"
+    },
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "total": "45000.00",
+      "deliveries": 3,
+      "cash_collected": "170000.00",
+      "days": [
+        {
+          "date": "2027-01-14",
+          "deliveries": 1,
+          "amount": "15000.00"
+        },
+        {
+          "date": "2027-01-15",
+          "deliveries": 2,
+          "amount": "30000.00"
+        }
+      ]
+    }
+  },
+  "note": "days: only those with a delivery, oldest first. from/to left out: the last 30 days; more than 90 days: 422 validation."
+}

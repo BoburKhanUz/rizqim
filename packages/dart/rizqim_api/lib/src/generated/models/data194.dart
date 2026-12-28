@@ -4,8 +4,8 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'modifiers7.dart';
-import 'product_rules2.dart';
+import 'links4.dart';
+import 'counts2.dart';
 
 part 'data194.g.dart';
 
@@ -13,45 +13,42 @@ part 'data194.g.dart';
 class Data194 {
   const Data194({
     required this.id,
-    required this.uuid,
+    required this.code,
     required this.name,
-    required this.nameI18n,
-    required this.minSelect,
-    required this.maxSelect,
-    required this.isRequired,
-    required this.displayMode,
-    required this.sortOrder,
+    required this.channel,
+    required this.channelLabel,
+    required this.startsAt,
+    required this.endsAt,
     required this.isActive,
-    required this.modifiers,
-    required this.productIds,
-    required this.productRules,
+    required this.status,
+    required this.statusLabel,
+    required this.links,
+    required this.counts,
+    required this.createdAt,
   });
 
   factory Data194.fromJson(Map<String, Object?> json) =>
       _$Data194FromJson(json);
 
   final int id;
-  final String uuid;
+  final String code;
   final String name;
-  @JsonKey(name: 'name_i18n')
-  final Map<String, String>? nameI18n;
-  @JsonKey(name: 'min_select')
-  final int minSelect;
-  @JsonKey(name: 'max_select')
-  final int? maxSelect;
-  @JsonKey(name: 'is_required')
-  final bool isRequired;
-  @JsonKey(name: 'display_mode')
-  final String displayMode;
-  @JsonKey(name: 'sort_order')
-  final int sortOrder;
+  final dynamic channel;
+  @JsonKey(name: 'channel_label')
+  final String channelLabel;
+  @JsonKey(name: 'starts_at')
+  final String? startsAt;
+  @JsonKey(name: 'ends_at')
+  final String? endsAt;
   @JsonKey(name: 'is_active')
   final bool isActive;
-  final List<Modifiers7> modifiers;
-  @JsonKey(name: 'product_ids')
-  final List<int> productIds;
-  @JsonKey(name: 'product_rules')
-  final ProductRules2 productRules;
+  final String status;
+  @JsonKey(name: 'status_label')
+  final String statusLabel;
+  final Links4 links;
+  final Counts2 counts;
+  @JsonKey(name: 'created_at')
+  final String? createdAt;
 
   Map<String, Object?> toJson() => _$Data194ToJson(this);
 }

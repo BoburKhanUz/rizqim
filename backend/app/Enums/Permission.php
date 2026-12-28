@@ -78,6 +78,9 @@ enum Permission: string
     // Thresholds and write-offs are stock.manage. stock.adjust is the owner's and a manager's only
     case STOCK_COUNT = 'stock.count';
     case STOCK_ADJUST = 'stock.adjust';
+    // Phase 7, K2: the couriers' cash without a till: receive, pay out, correct, write off; hand food over above the limit.
+    // At the till it is pos.cash_in_out. Whoever holds it has no cash limit of their own, so never a courier
+    case COURIER_CASH_MANAGE = 'courier_cash.manage';
 
     public function label(): string
     {
@@ -130,6 +133,7 @@ enum Permission: string
             self::STOCK_MANAGE => 'Omborga kirim qilish', // A2
             self::STOCK_COUNT => 'Omborni sanash', // A3
             self::STOCK_ADJUST => 'Sanoqni tasdiqlash va tuzatish', // A3
+            self::COURIER_CASH_MANAGE => 'Kuryerlar puli: qabul qilish, qaytarish, tuzatish', // K2
         };
     }
 
@@ -161,6 +165,11 @@ enum Permission: string
             return false;
         }
 
+        // K2: nobody receives their own cash, and a courier who holds it would carry the store's money without a limit
+        if ($this === self::COURIER_CASH_MANAGE) {
+            return $role !== UserRole::COURIER;
+        }
+
         // A3 (owner decision 1, 23.12.2026): approving a stock count is a second person's check on whoever counted;
         // it goes to a manager only, never to the floor that counts
         return (!in_array($this, self::costReaders(), true) && $this !== self::STOCK_ADJUST) || $role === UserRole::MANAGER;
@@ -171,6 +180,10 @@ enum Permission: string
     {
         if ($this === self::STOCK_ADJUST) {
             return "Sanoqni tasdiqlash ruxsati faqat menejerga beriladi: sanagan xodim o'z sanog'ini o'zi tasdiqlamaydi.";
+        }
+
+        if ($this === self::COURIER_CASH_MANAGE) {
+            return "Kuryerlar puli ruxsati kuryerga berilmaydi: kuryer o'z pulini o'zi qabul qilmaydi.";
         }
 
         return in_array($this, self::costReaders(), true)

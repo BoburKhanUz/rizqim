@@ -2,6 +2,7 @@
 
 namespace App\Domain\Courier\Http\Controllers;
 
+use App\Domain\Courier\Contracts\CourierCashBook;
 use App\Domain\Courier\Contracts\DeliveryConfirmation;
 use App\Domain\Courier\Enums\CourierShiftEndReason;
 use App\Domain\Courier\Enums\DeclineReason;
@@ -51,7 +52,8 @@ class CourierController extends Controller
      * open on another phone (or on this one before a reinstall): this one works after a takeover
      * (POST /courier/shift/start with `takeover: true`). `settings`: what the app
      * needs of the store's courier settings (`decline_reasons` and `fail_reasons` are codes; the app holds the texts).
-     * `ingest` and `gps` (K3) and `cash` (K2) are null until those waves. `release`: `state` ok | update_available |
+     * `cash`: what the courier owes the store (`balance`, below zero: the store owes them), the cash worth of the food they carry
+     * (`held`) and their limit; null while the server keeps no courier's cash. `ingest` and `gps` (K3) are null until that wave. `release`: `state` ok | update_available |
      * update_required with the latest version and its download address. `rev`: the caller's revision (the same one
      * GET /courier/deliveries carries). Conditional: send the last ETag in If-None-Match. `server_time`: when this
      * answer was made; a 304 brings none and the app keeps the last one, so the clock skew is worked out of the answer
@@ -114,7 +116,7 @@ class CourierController extends Controller
                 'pay_mode' => $settings->pay_mode->value,
             ],
             'gps' => null,
-            'cash' => null,
+            'cash' => app(CourierCashBook::class)->summary($storeId, (int) $user->id),
             'release' => [
                 'state' => $release['state'] ?? AppReleaseState::OK->value,
                 'latest' => $release['latest'] ?? null,

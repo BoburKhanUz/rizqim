@@ -2,14 +2,17 @@
 
 namespace App\Domain\Courier\Shifts;
 
+use App\Domain\Courier\Contracts\CourierCashBook;
 use App\Domain\Courier\Contracts\CourierNotifier;
 use App\Domain\Courier\Deliveries\DeliveryAdoption;
 use App\Domain\Courier\Deliveries\DeliveryHandBack;
 use App\Domain\Courier\Enums\CourierShiftEndReason;
 use App\Domain\Courier\Enums\DeliveryState;
+use App\Domain\Courier\Enums\EndShiftWithCash;
 use App\Domain\Courier\Events\CourierShiftChanged;
 use App\Domain\Courier\Http\CourierRefusal;
 use App\Domain\Courier\Http\Middleware\EnsureCourierAccess;
+use App\Domain\Courier\Models\CourierSettings;
 use App\Domain\Courier\Models\CourierShift;
 use App\Domain\Courier\Models\Delivery;
 use App\Enums\OrderStatus;
@@ -20,6 +23,7 @@ use App\Models\Order;
 use App\Models\User;
 use App\Services\Auth\PermissionService;
 use App\Services\Order\OrderStatusService;
+use App\Support\Money;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -177,7 +181,8 @@ class CourierShifts
      * Ends the shift: what was not picked up goes back (to the next courier, or to the store), then the shift. An ended
      * shift is answered as it is. $actor: who asked; null is the system.
      *
-     * @throws CourierRefusal 409 `active_deliveries`: something is on the way (nothing was changed)
+     * @throws CourierRefusal 409 `active_deliveries`: something is on the way; 409 `cash_in_hand` (K2): the courier's own end while
+     *                        they owe the store and its setting is `block` (nothing was changed)
      */
     public function end(CourierShift $shift, CourierShiftEndReason $reason, ?User $actor = null): CourierShift
     {
@@ -190,6 +195,9 @@ class CourierShifts
             }
             // Refused before anything is locked or let go
             $this->refuseOnTheWay($current);
+            if ($reason === CourierShiftEndReason::MANUAL) {
+                $this->refuseWithCash($current);
+            }
 
             $this->handBackWaiting((int) $current->courier_id, (int) $current->store_id);
 
@@ -202,6 +210,20 @@ class CourierShifts
 
             return $locked;
         });
+    }
+
+    /**
+     * K2, `end_shift_with_cash: block`. Asked without the account's lock: a delivery on the way was refused before this, and what is
+     * paid in meanwhile only makes the balance smaller.
+     *
+     * @throws CourierRefusal
+     */
+    private function refuseWithCash(CourierShift $shift): void
+    {
+        $balance = app(CourierCashBook::class)->outstanding((int) $shift->courier_id, (int) $shift->store_id)['balance'] ?? '0.00';
+        if (Money::of($balance)->isPositive() && CourierSettings::forStore((int) $shift->store_id)->end_shift_with_cash === EndShiftWithCash::BLOCK) {
+            throw CourierRefusal::cashInHand($balance);
+        }
     }
 
     /**

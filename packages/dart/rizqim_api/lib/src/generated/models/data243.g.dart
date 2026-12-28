@@ -7,31 +7,29 @@ part of 'data243.dart';
 // **************************************************************************
 
 Data243 _$Data243FromJson(Map<String, dynamic> json) => Data243(
+  branchId: (json['branch_id'] as num).toInt(),
   from: json['from'] as String,
   to: json['to'] as String,
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  sold: Sold.fromJson(json['sold'] as Map<String, dynamic>),
-  redeemed: Redeemed.fromJson(json['redeemed'] as Map<String, dynamic>),
-  refunded: Refunded.fromJson(json['refunded'] as Map<String, dynamic>),
-  netChange: json['net_change'] as String,
-  outstanding: Outstanding.fromJson(
-    json['outstanding'] as Map<String, dynamic>,
-  ),
-  blocked: Blocked2.fromJson(json['blocked'] as Map<String, dynamic>),
-  expired: Expired.fromJson(json['expired'] as Map<String, dynamic>),
-  asOf: json['as_of'] as String,
+  totals: Totals4.fromJson(json['totals'] as Map<String, dynamic>),
+  byDay: (json['by_day'] as List<dynamic>)
+      .map((e) => ByDay.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  byStaff: (json['by_staff'] as List<dynamic>)
+      .map((e) => ByStaff2.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  undistributed: json['undistributed'] as String,
+  staff: (json['staff'] as List<dynamic>)
+      .map((e) => Staff.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data243ToJson(Data243 instance) => <String, dynamic>{
+  'branch_id': instance.branchId,
   'from': instance.from,
   'to': instance.to,
-  'branch_id': instance.branchId,
-  'sold': instance.sold,
-  'redeemed': instance.redeemed,
-  'refunded': instance.refunded,
-  'net_change': instance.netChange,
-  'outstanding': instance.outstanding,
-  'blocked': instance.blocked,
-  'expired': instance.expired,
-  'as_of': instance.asOf,
+  'totals': instance.totals,
+  'by_day': instance.byDay,
+  'by_staff': instance.byStaff,
+  'undistributed': instance.undistributed,
+  'staff': instance.staff,
 };

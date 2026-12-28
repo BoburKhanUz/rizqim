@@ -560,7 +560,8 @@
                     "stock.view",
                     "stock.manage",
                     "stock.count",
-                    "stock.adjust"
+                    "stock.adjust",
+                    "courier_cash.manage"
                 ],
                 "device_uuid": "<uuid>",
                 "timezone": "Asia/Tashkent"

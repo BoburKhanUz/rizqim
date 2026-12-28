@@ -1,0 +1,24 @@
+{
+  "name": "dispatch.cash.404.not_found",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/dispatch/cash/41/receive",
+    "query": null,
+    "headers": {
+      "Idempotency-Key": "0198c0de-0000-7000-8000-00000000a001"
+    },
+    "body": {
+      "counted_amount": "85000.00",
+      "note": null
+    }
+  },
+  "status": 404,
+  "response": {
+    "success": false,
+    "message": "Kuryer topilmadi.",
+    "data": {
+      "reason": "not_found"
+    }
+  },
+  "note": "Every /dispatch/cash/{courier_id}/* route: nobody with an account in the caller's store. non-cash also for an order that is not the store's."
+}

@@ -4,38 +4,49 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'parts.dart';
-import 'combo_fiscal_mode.dart';
-import 'fiscal.dart';
-
 part 'data108.g.dart';
 
 @JsonSerializable()
 class Data108 {
   const Data108({
-    required this.name,
-    required this.quantity,
-    required this.basePrice,
-    required this.delta,
-    required this.price,
-    required this.parts,
-    required this.fiscalMode,
-    required this.fiscal,
+    required this.branchId,
+    required this.configured,
+    required this.size,
+    required this.sizeLabel,
+    required this.widthMm,
+    required this.heightMm,
+    required this.scope,
+    required this.scopeLabel,
+    required this.categoryIds,
+    required this.perUnit,
+    required this.bagLabel,
+    required this.updatedAt,
   });
 
   factory Data108.fromJson(Map<String, Object?> json) =>
       _$Data108FromJson(json);
 
-  final String name;
-  final int quantity;
-  @JsonKey(name: 'base_price')
-  final String basePrice;
-  final String delta;
-  final String price;
-  final List<Parts> parts;
-  @JsonKey(name: 'fiscal_mode')
-  final ComboFiscalMode fiscalMode;
-  final Fiscal fiscal;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  final bool configured;
+  final String size;
+  @JsonKey(name: 'size_label')
+  final String sizeLabel;
+  @JsonKey(name: 'width_mm')
+  final int widthMm;
+  @JsonKey(name: 'height_mm')
+  final int heightMm;
+  final String scope;
+  @JsonKey(name: 'scope_label')
+  final String scopeLabel;
+  @JsonKey(name: 'category_ids')
+  final List<int> categoryIds;
+  @JsonKey(name: 'per_unit')
+  final bool perUnit;
+  @JsonKey(name: 'bag_label')
+  final bool bagLabel;
+  @JsonKey(name: 'updated_at')
+  final String? updatedAt;
 
   Map<String, Object?> toJson() => _$Data108ToJson(this);
 }

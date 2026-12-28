@@ -7,17 +7,21 @@ part of 'data273.dart';
 // **************************************************************************
 
 Data273 _$Data273FromJson(Map<String, dynamic> json) => Data273(
-  branchId: (json['branch_id'] as num).toInt(),
-  weekendDays: (json['weekend_days'] as List<dynamic>)
-      .map((e) => (e as num).toInt())
+  period: Period8.fromJson(json['period'] as Map<String, dynamic>),
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  hours: (json['hours'] as List<dynamic>)
+      .map((e) => Hours.fromJson(e as Map<String, dynamic>))
       .toList(),
-  holidays: (json['holidays'] as List<dynamic>)
-      .map((e) => e as String)
-      .toList(),
+  peak: json['peak'] == null
+      ? null
+      : Peak.fromJson(json['peak'] as Map<String, dynamic>),
+  totals: Totals6.fromJson(json['totals'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data273ToJson(Data273 instance) => <String, dynamic>{
+  'period': instance.period,
   'branch_id': instance.branchId,
-  'weekend_days': instance.weekendDays,
-  'holidays': instance.holidays,
+  'hours': instance.hours,
+  'peak': instance.peak,
+  'totals': instance.totals,
 };

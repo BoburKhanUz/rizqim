@@ -4,69 +4,52 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'type6.dart';
-import 'status5.dart';
-import 'payment_form.dart';
-import 'lines62.dart';
-import 'payments38.dart';
+import 'account4.dart';
+import 'rows22.dart';
+import 'day_totals.dart';
 
 part 'data407.g.dart';
 
 @JsonSerializable()
 class Data407 {
   const Data407({
-    required this.uuid,
-    required this.type,
-    required this.status,
-    required this.paymentForm,
-    required this.nonFiscal,
+    required this.account,
+    required this.month,
+    required this.from,
+    required this.to,
+    required this.days,
+    required this.rows,
+    required this.dayTotals,
     required this.total,
-    required this.vatTotal,
-    required this.fiscalSign,
-    required this.receiptNumber,
-    required this.qrUrl,
-    required this.terminalId,
-    required this.error,
-    required this.issuedAt,
-    required this.createdAt,
+    required this.meals,
+    required this.repaidTotal,
+    required this.monthlyLimit,
+    required this.balance,
     required this.branchId,
-    required this.originalReceiptUuid,
-    required this.lines,
-    required this.payments,
+    required this.masked,
   });
 
   factory Data407.fromJson(Map<String, Object?> json) =>
       _$Data407FromJson(json);
 
-  final String uuid;
-  final Type6 type;
-  final Status5 status;
-  @JsonKey(name: 'payment_form')
-  final PaymentForm paymentForm;
-  @JsonKey(name: 'non_fiscal')
-  final bool nonFiscal;
+  final Account4 account;
+  final String month;
+  final String from;
+  final String to;
+  final List<String> days;
+  final List<Rows22> rows;
+  @JsonKey(name: 'day_totals')
+  final List<DayTotals> dayTotals;
   final String total;
-  @JsonKey(name: 'vat_total')
-  final String vatTotal;
-  @JsonKey(name: 'fiscal_sign')
-  final String? fiscalSign;
-  @JsonKey(name: 'receipt_number')
-  final String? receiptNumber;
-  @JsonKey(name: 'qr_url')
-  final String? qrUrl;
-  @JsonKey(name: 'terminal_id')
-  final String? terminalId;
-  final String? error;
-  @JsonKey(name: 'issued_at')
-  final String? issuedAt;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
+  final int meals;
+  @JsonKey(name: 'repaid_total')
+  final String repaidTotal;
+  @JsonKey(name: 'monthly_limit')
+  final String? monthlyLimit;
+  final String balance;
   @JsonKey(name: 'branch_id')
   final int? branchId;
-  @JsonKey(name: 'original_receipt_uuid')
-  final String? originalReceiptUuid;
-  final List<Lines62> lines;
-  final List<Payments38> payments;
+  final bool masked;
 
   Map<String, Object?> toJson() => _$Data407ToJson(this);
 }

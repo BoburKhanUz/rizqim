@@ -68,7 +68,8 @@ class ListLeakTest extends TestCase
             $token = $actor === 'device' ? $this->world['A'][$device . '_token'] : $this->world['A'][$actor . '_token'];
             $call = $this->withFlagOf($manifest['routes'][$key] ?? [], fn () => $this->isolatedCall('GET', $uri, $token, $query, false));
             $label = "{$key} as {$actor}" . ($query !== [] ? ' ?' . http_build_query($query) : '');
-            if ($call['status'] >= 500) {
+            // 501: a route of a frozen contract that is not built yet, listed as such (`uncovered`)
+            if ($call['status'] >= 500 && !($call['status'] === 501 && isset($manifest['uncovered'][$key]))) {
                 $failures[] = "{$label}: {$call['status']}: " . Str::limit($call['content'], 300);
             }
             if ($call['status'] < 300 && !in_array($actor, CrossTenantRouteTest::EXTRA_STAFF, true)) {

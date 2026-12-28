@@ -7,11 +7,19 @@ part of 'data323.dart';
 // **************************************************************************
 
 Data323 _$Data323FromJson(Map<String, dynamic> json) => Data323(
-  already: json['already'] as bool,
-  writeoff: Writeoff2.fromJson(json['writeoff'] as Map<String, dynamic>),
+  branchId: (json['branch_id'] as num).toInt(),
+  seesMoney: json['sees_money'] as bool,
+  from: json['from'] as String,
+  to: json['to'] as String,
+  purchases: (json['purchases'] as List<dynamic>)
+      .map((e) => Purchases.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data323ToJson(Data323 instance) => <String, dynamic>{
-  'already': instance.already,
-  'writeoff': instance.writeoff,
+  'branch_id': instance.branchId,
+  'sees_money': instance.seesMoney,
+  'from': instance.from,
+  'to': instance.to,
+  'purchases': instance.purchases,
 };

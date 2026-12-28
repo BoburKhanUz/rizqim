@@ -132,6 +132,11 @@ trait TenancySuite
             }
             $selfRefused = array_intersect($expected, [401, 403, 404]) === $expected || in_array($actor, $entry['self_refused'] ?? [], true)
                 || ($extra && $positive['status'] >= 300);
+            // A frozen contract's route before its row builds it: 501 to A too, so B's ids may get the same (never B's data
+            // or a change, checked below as everywhere). It proves nothing: the route stays in `uncovered`, and the day it
+            // is built A's answer is no 501 any more and the entry fails until it is written properly
+            $notBuilt = $expected === [501] && $positive['status'] === 501;
+            $selfRefused = $selfRefused || $notBuilt;
             $covered = true;
 
             foreach ($extra ? array_slice($variants, 0, 1, true) : $variants as $variant => [$p, $q, $soft]) {
@@ -142,7 +147,8 @@ trait TenancySuite
                     // A list filtered by B's id may answer with A's own (or no) rows: nothing of B is the check
                     || ($answered && (($entry['filter'] ?? false) || $soft))
                     // A batch (offline sync) answers 200 and refuses per operation
-                    || ($answered && isset($entry['refused']) && ($entry['refused'])($negative['json']));
+                    || ($answered && isset($entry['refused']) && ($entry['refused'])($negative['json']))
+                    || ($notBuilt && $negative['status'] === 501);
                 if (!$refused) {
                     $failures[] = "{$where}: status {$negative['status']} (not a refusal): " . Str::limit($negative['content'], 300);
                     $covered = false;

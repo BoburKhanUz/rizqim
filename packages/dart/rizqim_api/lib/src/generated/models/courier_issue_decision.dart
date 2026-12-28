@@ -10,7 +10,8 @@ import 'package:json_annotation/json_annotation.dart';
 /// | `mark_delivered` <br/> The order is still open: deliver it (an ordinary transition) |.
 /// | `dismiss` <br/>  |.
 /// | `cash_kept` <br/> A cancelled order was delivered and paid in cash: the store keeps the money |.
-/// | `cash_returned` <br/> The same, and the money went back to the customer (K2: an adjustment) |.
+/// | `cash_returned` <br/> The same, and the money went back to the customer (K2: the courier holds nothing of the order any more, no entry) |.
+/// | `cash_settled` <br/> K2: the courier settled with the store outside the system: they hold nothing of the order any more, no entry |.
 @JsonEnum()
 enum CourierIssueDecision {
   @JsonValue('mark_delivered')
@@ -21,6 +22,8 @@ enum CourierIssueDecision {
   cashKept('cash_kept'),
   @JsonValue('cash_returned')
   cashReturned('cash_returned'),
+  @JsonValue('cash_settled')
+  cashSettled('cash_settled'),
 
   /// Default value for all unparsed values, allows backward compatibility when adding new values on the backend.
   $unknown(null);

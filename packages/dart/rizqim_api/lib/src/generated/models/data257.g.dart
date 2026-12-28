@@ -7,21 +7,33 @@ part of 'data257.dart';
 // **************************************************************************
 
 Data257 _$Data257FromJson(Map<String, dynamic> json) => Data257(
-  timezone: json['timezone'] as String,
-  months: (json['months'] as num).toInt(),
-  collecting: json['collecting'] as bool,
-  computedAt: json['computed_at'] as String?,
-  basis: ReportBasis.fromJson(json['basis'] as String),
-  cohorts: (json['cohorts'] as List<dynamic>)
-      .map((e) => Cohorts.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  id: (json['id'] as num).toInt(),
+  branchId: (json['branch_id'] as num).toInt(),
+  name: json['name'] as String,
+  purpose: json['purpose'] as String,
+  connection: json['connection'] as String,
+  address: json['address'] as String?,
+  port: (json['port'] as num?)?.toInt(),
+  paperWidth: (json['paper_width'] as num).toInt(),
+  stationId: (json['station_id'] as num?)?.toInt(),
+  deviceId: json['device_id'] as String?,
+  isActive: json['is_active'] as bool,
+  encoding: json['encoding'] as String?,
+  printAsImage: json['print_as_image'] as bool,
 );
 
 Map<String, dynamic> _$Data257ToJson(Data257 instance) => <String, dynamic>{
-  'timezone': instance.timezone,
-  'months': instance.months,
-  'collecting': instance.collecting,
-  'computed_at': instance.computedAt,
-  'basis': instance.basis,
-  'cohorts': instance.cohorts,
+  'id': instance.id,
+  'branch_id': instance.branchId,
+  'name': instance.name,
+  'purpose': instance.purpose,
+  'connection': instance.connection,
+  'address': instance.address,
+  'port': instance.port,
+  'paper_width': instance.paperWidth,
+  'station_id': instance.stationId,
+  'device_id': instance.deviceId,
+  'is_active': instance.isActive,
+  'encoding': instance.encoding,
+  'print_as_image': instance.printAsImage,
 };

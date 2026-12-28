@@ -7,17 +7,13 @@ part of 'data164.dart';
 // **************************************************************************
 
 Data164 _$Data164FromJson(Map<String, dynamic> json) => Data164(
-  driver: json['driver'] as String?,
-  tin: json['tin'] as String?,
-  tinSet: json['tin_set'] as bool,
-  tills: (json['tills'] as List<dynamic>)
-      .map((e) => Tills.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  available: json['available'] as bool,
+  card: json['card'] == null
+      ? null
+      : Card.fromJson(json['card'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data164ToJson(Data164 instance) => <String, dynamic>{
-  'driver': instance.driver,
-  'tin': instance.tin,
-  'tin_set': instance.tinSet,
-  'tills': instance.tills,
+  'available': instance.available,
+  'card': instance.card,
 };

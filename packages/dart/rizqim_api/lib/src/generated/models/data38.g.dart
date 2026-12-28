@@ -6,14 +6,9 @@ part of 'data38.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data38 _$Data38FromJson(Map<String, dynamic> json) => Data38(
-  uuid: json['uuid'] as String,
-  state: DeliveryState.fromJson(json['state'] as String),
-  version: (json['version'] as num).toInt(),
-);
+Data38 _$Data38FromJson(Map<String, dynamic> json) =>
+    Data38(balance: json['balance'] as String);
 
 Map<String, dynamic> _$Data38ToJson(Data38 instance) => <String, dynamic>{
-  'uuid': instance.uuid,
-  'state': instance.state,
-  'version': instance.version,
+  'balance': instance.balance,
 };

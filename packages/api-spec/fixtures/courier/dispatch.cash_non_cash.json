@@ -1,0 +1,23 @@
+{
+  "name": "dispatch.cash_non_cash",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/dispatch/cash/41/non-cash",
+    "query": null,
+    "headers": {
+      "Idempotency-Key": "0198c0de-0000-7000-8000-00000000a001"
+    },
+    "body": {
+      "order_uuid": "5f0c7a52-8d1b-4a53-9a55-1c2f6f1a0001",
+      "note": "Mijoz do'kon kartasiga o'tkazgan"
+    }
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "balance": "0.00"
+    }
+  }
+}

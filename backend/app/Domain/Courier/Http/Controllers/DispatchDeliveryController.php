@@ -101,19 +101,21 @@ class DispatchDeliveryController extends Controller
      * Olib ketdi: mark picked up for the courier
      *
      * The order goes on the way as if the courier had pressed it. 409 `invalid_state`: nobody has it, or it left already. 409 `not_ready`: the store asks for a finished
-     * kitchen first. 409 `cash_limit` (`due`, `assign_first`): K2; `override_limit: true` passes it for a holder of
-     * courier_cash.manage (wave K1: there is no limit, `override_limit` is ignored). Permission: orders.assign_courier.
+     * kitchen first. 409 `cash_limit` (K2): the courier pays `due` in first (`courier_id`; `assign_first` is true only on an
+     * order route that would have chosen the courier itself). `override_limit: true` passes it and needs
+     * courier_cash.manage (403 without); while the server keeps no courier's cash there is no limit and it is ignored.
+     * 409 `busy`: the courier's account is in use, try again. Permission: orders.assign_courier.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . CourierShapes::DISPATCH_RESULT . '}')]
     #[ApiDocResponse(403, 'courier_app_off (data.reason), or the permission is missing (no reason)', type: CourierShapes::ERROR)]
     #[ApiDocResponse(404, 'not_found', type: CourierShapes::ERROR)]
-    #[ApiDocResponse(409, 'not_ready, cash_limit, invalid_state, version_conflict', type: CourierShapes::ERROR_DISPATCH)]
+    #[ApiDocResponse(409, 'not_ready, cash_limit, busy, invalid_state, version_conflict', type: CourierShapes::ERROR_DISPATCH)]
     public function pickup(DispatchPickupRequest $request, string $uuid): JsonResponse
     {
         /** @var User $user */
         $user = $request->user();
 
-        return $this->moved(app(StaffDeliveries::class)->pickup($user, $uuid, $request->seenVersion()));
+        return $this->moved(app(StaffDeliveries::class)->pickup($user, $uuid, $request->seenVersion(), $request->boolean('override_limit')));
     }
 
     /**
@@ -180,13 +182,14 @@ class DispatchDeliveryController extends Controller
      *
      * After a failure or a cancellation on the way. `result` received: the store has the food
      * (`times.returned_at`, `flags.return_pending` cleared). lost: it did not come back; needs courier_cash.manage
-     * and a `note` (K2; in wave K1 `lost` is always 422 `decision_not_allowed`). 409 `invalid_state`: nothing to
-     * bring back. Permission: orders.assign_courier.
+     * (403 without) and a `note`; its worth in cash goes to the courier's account (422 `decision_not_allowed` while the
+     * server keeps no courier's cash). 409 `invalid_state`: nothing to bring back. 409 `busy`: the courier's account is in
+     * use, try again. Permission: orders.assign_courier.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . CourierShapes::DISPATCH_RESULT . '}')]
     #[ApiDocResponse(403, 'courier_app_off (data.reason), or a permission is missing (no reason)', type: CourierShapes::ERROR)]
     #[ApiDocResponse(404, 'not_found', type: CourierShapes::ERROR)]
-    #[ApiDocResponse(409, 'invalid_state, version_conflict', type: CourierShapes::ERROR_DISPATCH)]
+    #[ApiDocResponse(409, 'invalid_state, busy, version_conflict', type: CourierShapes::ERROR_DISPATCH)]
     public function returned(DispatchReturnedRequest $request, string $uuid): JsonResponse
     {
         /** @var User $user */

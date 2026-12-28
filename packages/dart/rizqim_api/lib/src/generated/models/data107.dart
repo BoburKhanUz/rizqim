@@ -4,35 +4,49 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'slots3.dart';
-
 part 'data107.g.dart';
 
 @JsonSerializable()
 class Data107 {
   const Data107({
-    required this.id,
-    required this.uuid,
-    required this.productId,
-    required this.productName,
-    required this.prices,
-    required this.isActive,
-    required this.slots,
+    required this.branchId,
+    required this.configured,
+    required this.size,
+    required this.sizeLabel,
+    required this.widthMm,
+    required this.heightMm,
+    required this.scope,
+    required this.scopeLabel,
+    required this.categoryIds,
+    required this.perUnit,
+    required this.bagLabel,
+    required this.updatedAt,
   });
 
   factory Data107.fromJson(Map<String, Object?> json) =>
       _$Data107FromJson(json);
 
-  final int id;
-  final String uuid;
-  @JsonKey(name: 'product_id')
-  final int productId;
-  @JsonKey(name: 'product_name')
-  final String? productName;
-  final List<String> prices;
-  @JsonKey(name: 'is_active')
-  final bool isActive;
-  final List<Slots3> slots;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  final bool configured;
+  final String size;
+  @JsonKey(name: 'size_label')
+  final String sizeLabel;
+  @JsonKey(name: 'width_mm')
+  final int widthMm;
+  @JsonKey(name: 'height_mm')
+  final int heightMm;
+  final String scope;
+  @JsonKey(name: 'scope_label')
+  final String scopeLabel;
+  @JsonKey(name: 'category_ids')
+  final List<int> categoryIds;
+  @JsonKey(name: 'per_unit')
+  final bool perUnit;
+  @JsonKey(name: 'bag_label')
+  final bool bagLabel;
+  @JsonKey(name: 'updated_at')
+  final String? updatedAt;
 
   Map<String, Object?> toJson() => _$Data107ToJson(this);
 }

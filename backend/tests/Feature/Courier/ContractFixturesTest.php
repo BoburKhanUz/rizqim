@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Courier;
 
+use App\Domain\Courier\Enums\CashEntryType;
 use App\Domain\Courier\Enums\ConfirmationMode;
 use App\Domain\Courier\Enums\CourierIssueDecision;
 use App\Domain\Courier\Enums\CourierIssueReason;
@@ -54,6 +55,16 @@ class ContractFixturesTest extends TestCase
         'dispatch.delivery.404.not_found' => 404, 'dispatch.issues.403.forbidden' => 403,
         'dispatch.issue_resolve.422.decision_not_allowed' => 422, 'dispatch.issue_resolve.409.already_resolved' => 409,
         'dispatch.issue_resolve.404.not_found' => 404,
+        // K2-S0 (docs/PHASE7_K2_PLAN.md 2.2)
+        'dispatch.cash.404.not_found' => 404, 'dispatch.cash_non_cash.409.already_reversed' => 409,
+        'dispatch.cash_non_cash.422.not_collected' => 422, 'dispatch.cash_payout.422.exceeds_credit' => 422,
+        'dispatch.cash_receive.409.busy' => 409, 'dispatch.cash_receive.422.exceeds_due' => 422,
+        'dispatch.cash_receive.422.nothing_to_hand_over' => 422, 'dispatch.cash_receive.422.self_receive' => 422,
+        'dispatch.cash_shortage.422.exceeds_balance' => 422, 'order.status.409.cash_limit' => 409,
+        'pos.courier_cash_payout.409.not_enough_cash' => 409, 'pos.courier_cash_payout.422.exceeds_credit' => 422,
+        'pos.courier_cash_receive.403.approval_required' => 403, 'pos.courier_cash_receive.409.busy' => 409,
+        'pos.courier_cash_receive.409.shift_closed' => 409, 'pos.courier_cash_receive.422.exceeds_due' => 422,
+        'pos.courier_cash_receive.422.nothing_to_hand_over' => 422, 'pos.courier_cash_receive.422.self_receive' => 422,
     ];
 
     /** Refusals whose body carries no `data.reason`: the API's own bodies of today */
@@ -75,7 +86,7 @@ class ContractFixturesTest extends TestCase
             } else {
                 $this->assertSame(['name', 'request', 'status', 'response'], array_slice(array_keys($fixture), 0, 4), $name);
                 $this->assertSame(['method', 'path', 'query', 'headers', 'body'], array_keys($fixture['request']), $name);
-                $this->assertMatchesRegularExpression('#^/api/v1/(courier|dispatch)/#', $fixture['request']['path'], $name);
+                $this->assertMatchesRegularExpression(str_starts_with($name, 'pos.') ? '#^/api/v1/pos/#' : (str_starts_with($name, 'order.') ? '#^/api/v1/orders/#' : '#^/api/v1/(courier|dispatch)/#'), $fixture['request']['path'], $name);
                 // A status in the name is the file's status; without one it is a 200
                 $this->assertSame(preg_match('/\.([45]\d\d)\./', $name, $m) === 1 ? (int) $m[1] : 200, $fixture['status'], $name);
             }
@@ -124,7 +135,20 @@ class ContractFixturesTest extends TestCase
         $this->assertTrue(CourierContract::response('courier.shift_start.409.shift_on_other_device')['data']['takeover']);
         $this->assertSame(['uuid', 'order_code', 'state'], array_keys(CourierContract::response('courier.shift_end.409.active_deliveries')['data']['deliveries'][0]));
         $this->assertSame(['reason', 'balance'], array_keys(CourierContract::response('courier.shift_end.409.cash_in_hand')['data']));
-        $this->assertSame(['reason', 'due', 'assign_first'], array_keys(CourierContract::response('dispatch.pickup.409.cash_limit')['data']));
+        // K2: whose cash, and for which delivery: the page receives it and tries again
+        foreach (['dispatch.pickup.409.cash_limit' => false, 'order.status.409.cash_limit' => true] as $name => $assignFirst) {
+            $data = CourierContract::response($name)['data'];
+            $this->assertSame(['reason', 'due', 'assign_first', 'delivery_uuid', 'courier_id'], array_keys($data), $name);
+            $this->assertSame($assignFirst, $data['assign_first'], $name);
+        }
+        // K2: what is too much names the most there is
+        foreach (self::REFUSALS as $name => $status) {
+            if (preg_match('/\.(exceeds_\w+)$/', $name) === 1) {
+                $this->assertSame(['reason', 'max'], array_keys(CourierContract::response($name)['data']), $name);
+            }
+        }
+        $this->assertSame(['reason', 'expected_cash'], array_keys(CourierContract::response('pos.courier_cash_payout.409.not_enough_cash')['data']));
+        $this->assertSame(['reason', 'permission'], array_keys(CourierContract::response('pos.courier_cash_receive.403.approval_required')['data']));
         $this->assertSame(['reason', 'decisions'], array_keys(CourierContract::response('dispatch.issue_resolve.422.decision_not_allowed')['data']));
         $this->assertSame(['reason', 'current', 'minimum', 'url', 'courier'], array_keys(CourierContract::response('error.426.app_outdated')['data']));
         // Review M6: the delivery moved since the staff's page read it: the current version and state come back
@@ -397,8 +421,12 @@ class ContractFixturesTest extends TestCase
             'end_reason' => CourierShiftEndReason::values(), 'offer_mode' => OfferMode::values(), 'end_shift_with_cash' => EndShiftWithCash::values(),
             'pay_mode' => CourierPayMode::values(), 'cancel_reason' => array_map(fn (CancelReason $reason) => $reason->value, CancelReason::deliveryFailures()),
         ];
-        $money = ['cash_to_collect', 'total', 'delivery_fee', 'due_at_pickup', 'earning', 'balance', 'held', 'limit', 'due', 'pay_amount', 'cash_limit'];
-        $times = ['offer_expires_at', 'assigned_at', 'accepted_at', 'picked_up_at', 'arrived_at', 'completed_at', 'returned_at', 'failed_at', 'can_return_at', 'started_at', 'ended_at', 'server_time', 'created_at', 'resolved_at', 'expires_at', 'occurred_at', 'sent_at'];
+        $money = ['cash_to_collect', 'total', 'delivery_fee', 'due_at_pickup', 'earning', 'balance', 'held', 'limit', 'due', 'pay_amount', 'cash_limit',
+            // K2
+            'max_payout', 'max_receivable', 'amount', 'balance_after', 'cash_collected', 'cash_balance', 'received', 'paid_out', 'prepaid_undelivered', 'max', 'expected_cash'];
+        // Below zero: the store owes the courier
+        $signed = ['balance', 'amount', 'balance_after', 'cash_balance'];
+        $times = ['offer_expires_at', 'assigned_at', 'accepted_at', 'picked_up_at', 'arrived_at', 'completed_at', 'returned_at', 'failed_at', 'can_return_at', 'started_at', 'ended_at', 'server_time', 'created_at', 'resolved_at', 'expires_at', 'occurred_at', 'sent_at', 'last_received_at'];
 
         foreach (CourierContract::names() as $name) {
             $fixture = CourierContract::fixture($name);
@@ -409,7 +437,7 @@ class ContractFixturesTest extends TestCase
             }
             foreach ($money as $key) {
                 foreach (CourierContract::pluck($fixture['response'] ?? $fixture['data'], $key) as $value) {
-                    $this->assertTrue($value === null || (is_string($value) && preg_match('/^\d+\.\d{2}$/', $value) === 1), "{$name}: {$key} = " . json_encode($value) . ' is not a decimal string');
+                    $this->assertTrue($value === null || (is_string($value) && preg_match(in_array($key, $signed, true) ? '/^-?\d+\.\d{2}$/' : '/^\d+\.\d{2}$/', $value) === 1), "{$name}: {$key} = " . json_encode($value) . ' is not a decimal string');
                 }
             }
             foreach ($times as $key) {
@@ -477,7 +505,10 @@ class ContractFixturesTest extends TestCase
         CourierContract::assertMatches('dispatch.settings', CourierContract::response('dispatch.settings_update'));
         $this->assertSame([], array_values(array_diff(array_keys(CourierContract::fixture('dispatch.settings_update')['request']['body']), CourierSettings::FIELDS)));
 
-        foreach (CourierContract::response('dispatch.issues')['data']['issues'] as $issue) {
+        // K2: the reasons about cash, in a list of their own
+        $cash = CourierContract::response('dispatch.issues.cash')['data']['issues'];
+        $this->assertSame([CourierIssueReason::OVER_LIMIT->value, CourierIssueReason::CASH_UNSETTLED->value, CourierIssueReason::LOST_THEN_DELIVERED->value], array_column($cash, 'reason'));
+        foreach (array_merge(CourierContract::response('dispatch.issues')['data']['issues'], $cash) as $issue) {
             $this->assertSame(['uuid', 'type', 'reason', 'created_at', 'courier', 'delivery_uuid', 'order_uuid', 'order_code', 'decisions', 'resolved_at', 'decision', 'resolved_by', 'note'], array_keys($issue));
             CourierOpType::from($issue['type']);
             $reason = CourierIssueReason::from($issue['reason']);
@@ -497,7 +528,58 @@ class ContractFixturesTest extends TestCase
             $this->assertSame(['courier', 'on_shift', 'online', 'needs_reassign', 'active_deliveries', 'last_seen_s', 'position'], array_keys($row));
             $this->assertSame(['id', 'name'], array_keys($row['courier']));
         }
+        // K2: the same rows with the balance, for a holder of courier_cash.manage
+        foreach (CourierContract::response('dispatch.couriers_live.cash')['data'] as $index => $row) {
+            $this->assertIsString($row['cash_balance']);
+            unset($row['cash_balance']);
+            $this->assertSame(CourierContract::response('dispatch.couriers_live')['data'][$index], $row);
+        }
         $this->assertSame([], CourierContract::response('courier.decline')['data']);
+    }
+
+    /**
+     * K2-S0 (docs/PHASE7_K2_PLAN.md 2.2): the accounts and their lines are one shape on every screen, and the samples add up.
+     */
+    public function test_the_cash_fixtures_have_one_shape_and_add_up(): void
+    {
+        $lines = 0;
+        foreach (['courier.cash', 'dispatch.cash_entries'] as $name) {
+            $entries = CourierContract::response($name)['data']['entries'];
+            foreach ($entries as $index => $entry) {
+                $this->assertSame(['uuid', 'type', 'amount', 'balance_after', 'order_code', 'note', 'created_at'], array_keys($entry), $name);
+                CashEntryType::from($entry['type']);
+                // Newest first: each balance is the one below it and its own amount
+                $below = $entries[$index + 1]['balance_after'] ?? '0.00';
+                $this->assertSame($entry['balance_after'], bcadd($below, $entry['amount'], 2), "{$name}: {$index}");
+                $lines++;
+            }
+        }
+        $this->assertSame(8, $lines);
+        $cash = CourierContract::response('courier.cash')['data'];
+        $this->assertSame(['balance', 'held', 'limit', 'max_payout', 'entries', 'next_cursor'], array_keys($cash));
+        $this->assertSame($cash['entries'][0]['balance_after'], $cash['balance']);
+
+        $earnings = CourierContract::response('courier.earnings')['data'];
+        $this->assertSame(['total', 'deliveries', 'cash_collected', 'days'], array_keys($earnings));
+        $this->assertSame($earnings['total'], array_reduce($earnings['days'], fn (string $sum, array $day) => bcadd($sum, $day['amount'], 2), '0.00'));
+        $this->assertSame($earnings['deliveries'], array_sum(array_column($earnings['days'], 'deliveries')));
+
+        // The till reads what the panel reads, without the time of the last hand-over
+        $accounts = CourierContract::response('dispatch.cash')['data'];
+        $this->assertSame(['courier', 'balance', 'held', 'limit', 'limit_own', 'max_receivable', 'max_payout', 'due_orders', 'last_received_at'], array_keys($accounts[0]));
+        $this->assertSame(array_map(fn (array $row) => array_diff_key($row, ['last_received_at' => true]), $accounts), CourierContract::response('pos.courier_cash')['data']);
+        foreach ($accounts as $account) {
+            $this->assertSame(['id', 'name', 'active'], array_keys($account['courier']));
+            foreach ($account['due_orders'] as $order) {
+                $this->assertSame(['order_code', 'delivery_uuid', 'due'], array_keys($order));
+            }
+        }
+
+        // A sample taken above the limit is a person's decision (K2), and lost food needs a note
+        $this->assertTrue(CourierContract::fixture('dispatch.pickup.override_limit')['request']['body']['override_limit']);
+        $this->assertSame('lost', CourierContract::fixture('dispatch.returned.lost')['request']['body']['result']);
+        $this->assertNotNull(CourierContract::fixture('dispatch.returned.lost')['request']['body']['note']);
+        $this->assertNotSame('0.00', CourierContract::response('courier.delivery.cash_due')['data']['payment']['due_at_pickup']);
     }
 
     /**

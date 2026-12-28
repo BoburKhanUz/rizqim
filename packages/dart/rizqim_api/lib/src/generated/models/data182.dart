@@ -4,40 +4,68 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'plan2.dart';
+import 'lines12.dart';
+
 part 'data182.g.dart';
 
 @JsonSerializable()
 class Data182 {
   const Data182({
-    required this.id,
-    required this.branchId,
-    required this.name,
+    required this.uuid,
+    required this.number,
+    required this.period,
+    required this.periodStart,
+    required this.periodEnd,
+    required this.plan,
+    required this.terminalsCount,
+    required this.includedTerminals,
+    required this.baseFee,
+    required this.feePerTerminal,
+    required this.lines,
+    required this.amount,
     required this.kind,
-    required this.kindLabel,
-    required this.sortOrder,
-    required this.isActive,
-    required this.showOnKds,
-    required this.targetSeconds,
+    required this.paidAmount,
+    required this.status,
+    required this.dueDate,
+    required this.issuedAt,
+    required this.paidAt,
+    required this.voidedAt,
   });
 
   factory Data182.fromJson(Map<String, Object?> json) =>
       _$Data182FromJson(json);
 
-  final int id;
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  final String name;
+  final String uuid;
+  final String number;
+  final String period;
+  @JsonKey(name: 'period_start')
+  final String periodStart;
+  @JsonKey(name: 'period_end')
+  final String periodEnd;
+  final Plan2? plan;
+  @JsonKey(name: 'terminals_count')
+  final int terminalsCount;
+  @JsonKey(name: 'included_terminals')
+  final int includedTerminals;
+  @JsonKey(name: 'base_fee')
+  final num baseFee;
+  @JsonKey(name: 'fee_per_terminal')
+  final num feePerTerminal;
+  final List<Lines12> lines;
+  final num amount;
   final String kind;
-  @JsonKey(name: 'kind_label')
-  final String kindLabel;
-  @JsonKey(name: 'sort_order')
-  final int sortOrder;
-  @JsonKey(name: 'is_active')
-  final bool isActive;
-  @JsonKey(name: 'show_on_kds')
-  final bool showOnKds;
-  @JsonKey(name: 'target_seconds')
-  final int? targetSeconds;
+  @JsonKey(name: 'paid_amount')
+  final String paidAmount;
+  final String status;
+  @JsonKey(name: 'due_date')
+  final String dueDate;
+  @JsonKey(name: 'issued_at')
+  final String issuedAt;
+  @JsonKey(name: 'paid_at')
+  final String? paidAt;
+  @JsonKey(name: 'voided_at')
+  final String? voidedAt;
 
   Map<String, Object?> toJson() => _$Data182ToJson(this);
 }

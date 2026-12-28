@@ -4,20 +4,18 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'movement.dart';
-import 'shift8.dart';
+import 'qr4.dart';
 
 part 'data457.g.dart';
 
 @JsonSerializable()
 class Data457 {
-  const Data457({required this.movement, required this.shift});
+  const Data457({required this.qr});
 
   factory Data457.fromJson(Map<String, Object?> json) =>
       _$Data457FromJson(json);
 
-  final Movement movement;
-  final Shift8 shift;
+  final Qr4 qr;
 
   Map<String, Object?> toJson() => _$Data457ToJson(this);
 }

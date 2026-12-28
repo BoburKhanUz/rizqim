@@ -2,6 +2,7 @@
 
 namespace App\Domain\Courier\Deliveries;
 
+use App\Domain\Courier\Contracts\CourierCashBook;
 use App\Domain\Courier\Contracts\CourierNotifier;
 use App\Domain\Courier\Enums\DeclineReason;
 use App\Domain\Courier\Enums\DeliveryEventSource;
@@ -20,6 +21,7 @@ use App\Domain\Courier\Shifts\CourierShifts;
 use App\Models\Order;
 use App\Models\User;
 use App\Services\Order\OrderStatusService;
+use App\Services\Order\OrderTransitionException;
 
 /**
  * Phase 7, K1-S1 (docs/PHASE7_PLAN.md 5.2): the moves of a delivery that change neither the order's status nor its
@@ -149,11 +151,15 @@ class DeliveryMoves
     }
 
     /**
-     * Move 13, confirmed: the new courier has the food in hand. $op may be the filled step of a later action.
+     * Move 13, confirmed: the new courier has the food in hand. $op may be the filled step of a later action. K2: an online
+     * one may be refused (409 `cash_limit`), as a pickup.
+     *
+     * @throws OrderTransitionException
      */
     public function takeOver(Order $order, Delivery $delivery, User $courier, DeliveryOp $op): void
     {
         $former = $delivery->handoverFromId();
+        app(CourierCashBook::class)->beforePickup($order, $delivery, (int) $courier->id, $op, false);
         $this->writer->save($delivery, ['handover_pending' => false, 'picked_up_at' => $op->occurredAt] + $this->writer->goodsWith($order, (int) $courier->id));
         $this->writer->journal($delivery, DeliveryEventType::PICKED_UP, DeliveryEventSource::APP, (int) $courier->id, $op, ['handover' => true]);
         event(new DeliveryUpdated($delivery));
@@ -167,6 +173,8 @@ class DeliveryMoves
      */
     public function tookCancelledFood(Order $order, Delivery $delivery, User $courier, DeliveryOp $op): void
     {
+        // The food is out whatever the limit says
+        app(CourierCashBook::class)->beforePickup($order, $delivery, (int) $courier->id, $op->filled(), false);
         $this->writer->save($delivery, ['return_pending' => true, 'picked_up_at' => $op->occurredAt] + $this->writer->goodsWith($order, (int) $courier->id));
         $this->writer->journal($delivery, DeliveryEventType::PICKED_UP, DeliveryEventSource::APP, (int) $courier->id, $op, ['late' => true], (int) $courier->id);
         event(new DeliveryUpdated($delivery));
@@ -197,9 +205,10 @@ class DeliveryMoves
 
     /**
      * Move 12 and 5.4 (K1-S2): the staff have the food of a failed or cancelled delivery. Only this lets go of the courier
-     * who held it (`cash_held_*`), whether or not the courier said they brought it back. $note: the staff's words.
+     * who held it (`cash_held_*`), whether or not the courier said they brought it back. $note: the staff's words. K2: `lost`
+     * closes the delivery the same way, once CourierCashBook::lost() has booked it.
      */
-    public function confirmReturn(Delivery $delivery, User $staff, ?string $note = null): void
+    public function confirmReturn(Delivery $delivery, User $staff, ?string $note = null, ReturnResult $result = ReturnResult::RECEIVED): void
     {
         $holder = $delivery->cash_held_by ?? $delivery->courier_id;
         $this->writer->save($delivery, [
@@ -210,7 +219,7 @@ class DeliveryMoves
             'cash_held_amount' => null,
         ]);
         $this->writer->journal($delivery, DeliveryEventType::RETURN_CONFIRMED, DeliveryEventSource::DISPATCH, (int) $staff->id, null,
-            ['result' => ReturnResult::RECEIVED->value] + (filled($note) ? ['note' => $note] : []), $holder);
+            ['result' => $result->value] + (filled($note) ? ['note' => $note] : []), $holder);
         event(new DeliveryUpdated($delivery));
         if ($holder !== null && $holder !== $delivery->courier_id) {
             event(new DeliveryReleased($delivery, $holder));

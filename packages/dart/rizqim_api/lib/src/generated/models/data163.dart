@@ -4,31 +4,37 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'fiscal2.dart';
-import 'card_modes.dart';
-import 'checklist_items.dart';
-import 'branches3.dart';
+import 'kassa_status.dart';
 
 part 'data163.g.dart';
 
 @JsonSerializable()
 class Data163 {
   const Data163({
-    required this.fiscal,
-    required this.cardModes,
-    required this.checklistItems,
-    required this.branches,
+    required this.uuid,
+    required this.name,
+    required this.branchId,
+    required this.smartKassa,
+    required this.fiscalKassaId,
+    required this.kassaStatus,
+    required this.lastSeenAt,
   });
 
   factory Data163.fromJson(Map<String, Object?> json) =>
       _$Data163FromJson(json);
 
-  final Fiscal2 fiscal;
-  @JsonKey(name: 'card_modes')
-  final List<CardModes> cardModes;
-  @JsonKey(name: 'checklist_items')
-  final List<ChecklistItems> checklistItems;
-  final List<Branches3> branches;
+  final String uuid;
+  final String? name;
+  @JsonKey(name: 'branch_id')
+  final int? branchId;
+  @JsonKey(name: 'smart_kassa')
+  final bool smartKassa;
+  @JsonKey(name: 'fiscal_kassa_id')
+  final String? fiscalKassaId;
+  @JsonKey(name: 'kassa_status')
+  final KassaStatus? kassaStatus;
+  @JsonKey(name: 'last_seen_at')
+  final String? lastSeenAt;
 
   Map<String, Object?> toJson() => _$Data163ToJson(this);
 }

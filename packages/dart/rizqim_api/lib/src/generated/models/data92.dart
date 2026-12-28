@@ -4,43 +4,34 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'opening_hours2.dart';
+import 'variants.dart';
 
 part 'data92.g.dart';
 
 @JsonSerializable()
 class Data92 {
   const Data92({
-    required this.branchId,
-    required this.configured,
-    required this.pickupMinLeadMinutes,
-    required this.pickupSlotMinutes,
-    required this.pickupMaxDaysAhead,
-    required this.pickupPrepMinutes,
-    required this.roundTheClock,
-    required this.openingHours,
-    required this.updatedAt,
+    required this.productId,
+    required this.name,
+    required this.description,
+    required this.imageUrl,
+    required this.batchTracked,
+    required this.variants,
   });
 
   factory Data92.fromJson(Map<String, Object?> json) => _$Data92FromJson(json);
 
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  final bool configured;
-  @JsonKey(name: 'pickup_min_lead_minutes')
-  final int pickupMinLeadMinutes;
-  @JsonKey(name: 'pickup_slot_minutes')
-  final int pickupSlotMinutes;
-  @JsonKey(name: 'pickup_max_days_ahead')
-  final int pickupMaxDaysAhead;
-  @JsonKey(name: 'pickup_prep_minutes')
-  final int pickupPrepMinutes;
-  @JsonKey(name: 'round_the_clock')
-  final bool roundTheClock;
-  @JsonKey(name: 'opening_hours')
-  final OpeningHours2 openingHours;
-  @JsonKey(name: 'updated_at')
-  final String? updatedAt;
+  @JsonKey(name: 'product_id')
+  final int productId;
+  final String name;
+  final String? description;
+  @JsonKey(name: 'image_url')
+  final String? imageUrl;
+
+  /// P2-30: sold from a batch (kazan): without an open batch on the branch it is sold out (docs/MENU.md §4)
+  @JsonKey(name: 'batch_tracked')
+  final bool batchTracked;
+  final List<Variants> variants;
 
   Map<String, Object?> toJson() => _$Data92ToJson(this);
 }

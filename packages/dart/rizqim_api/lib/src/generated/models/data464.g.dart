@@ -7,13 +7,49 @@ part of 'data464.dart';
 // **************************************************************************
 
 Data464 _$Data464FromJson(Map<String, dynamic> json) => Data464(
-  payment: Payment11.fromJson(json['payment'] as Map<String, dynamic>),
-  refund: Refund.fromJson(json['refund'] as String?),
-  order: Order16.fromJson(json['order'] as Map<String, dynamic>),
+  uuid: json['uuid'] as String,
+  status: json['status'] as String,
+  branchId: (json['branch_id'] as num).toInt(),
+  device: json['device'] == null
+      ? null
+      : Device15.fromJson(json['device'] as Map<String, dynamic>),
+  businessDate: json['business_date'] as String,
+  openedAt: json['opened_at'] as String,
+  openedBy: json['opened_by'] == null
+      ? null
+      : OpenedBy.fromJson(json['opened_by'] as Map<String, dynamic>),
+  openingCash: json['opening_cash'] as String,
+  closedAt: json['closed_at'] as String?,
+  closedBy: json['closed_by'] == null
+      ? null
+      : ClosedBy4.fromJson(json['closed_by'] as Map<String, dynamic>),
+  expectedCash: json['expected_cash'] as String?,
+  countedCash: json['counted_cash'] as String?,
+  countedBreakdown: (json['counted_breakdown'] as Map<String, dynamic>?)?.map(
+    (k, e) => MapEntry(k, (e as num).toInt()),
+  ),
+  difference: json['difference'] as String?,
+  zNumber: (json['z_number'] as num?)?.toInt(),
+  forceClosed: json['force_closed'] as bool,
+  closeNote: json['close_note'] as String?,
 );
 
 Map<String, dynamic> _$Data464ToJson(Data464 instance) => <String, dynamic>{
-  'payment': instance.payment,
-  'refund': instance.refund,
-  'order': instance.order,
+  'uuid': instance.uuid,
+  'status': instance.status,
+  'branch_id': instance.branchId,
+  'device': instance.device,
+  'business_date': instance.businessDate,
+  'opened_at': instance.openedAt,
+  'opened_by': instance.openedBy,
+  'opening_cash': instance.openingCash,
+  'closed_at': instance.closedAt,
+  'closed_by': instance.closedBy,
+  'expected_cash': instance.expectedCash,
+  'counted_cash': instance.countedCash,
+  'counted_breakdown': instance.countedBreakdown,
+  'difference': instance.difference,
+  'z_number': instance.zNumber,
+  'force_closed': instance.forceClosed,
+  'close_note': instance.closeNote,
 };

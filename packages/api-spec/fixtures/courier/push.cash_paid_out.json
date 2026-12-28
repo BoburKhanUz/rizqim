@@ -1,0 +1,11 @@
+{
+  "name": "push.cash_paid_out",
+  "channel_id": "orders",
+  "ttl_s": 3600,
+  "data": {
+    "type": "courier_tasks",
+    "event": "cash_paid_out",
+    "amount": "15000.00",
+    "balance": "0.00"
+  }
+}

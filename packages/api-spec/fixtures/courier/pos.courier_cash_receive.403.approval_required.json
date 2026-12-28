@@ -1,0 +1,27 @@
+{
+  "name": "pos.courier_cash_receive.403.approval_required",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/pos/courier-cash/41/receive",
+    "query": null,
+    "headers": {
+      "Idempotency-Key": "0198c0de-0000-7000-8000-00000000a001"
+    },
+    "body": {
+      "counted_amount": "85000.00",
+      "note": null,
+      "shift_uuid": "0198c0de-8888-7000-8000-000000000001",
+      "approval_token": null
+    }
+  },
+  "status": 403,
+  "response": {
+    "success": false,
+    "message": "Bu amal uchun menejer tasdig'i kerak.",
+    "data": {
+      "reason": "approval_required",
+      "permission": "pos.cash_in_out"
+    }
+  },
+  "note": "payout too: the caller does not hold pos.cash_in_out and sent no approval_token (POST /pos/approvals)."
+}

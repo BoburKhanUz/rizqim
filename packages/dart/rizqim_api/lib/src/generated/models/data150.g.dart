@@ -6,28 +6,9 @@ part of 'data150.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data150 _$Data150FromJson(Map<String, dynamic> json) => Data150(
-  id: (json['id'] as num).toInt(),
-  type: json['type'] as String,
-  amount: json['amount'] as String,
-  balanceBefore: json['balance_before'] as String,
-  balanceAfter: json['balance_after'] as String,
-  order: json['order'] == null
-      ? null
-      : Order2.fromJson(json['order'] as Map<String, dynamic>),
-  referenceId: json['reference_id'] as String?,
-  notes: json['notes'] as String?,
-  createdAt: json['created_at'] as String,
-);
+Data150 _$Data150FromJson(Map<String, dynamic> json) =>
+    Data150(id: (json['id'] as num).toInt());
 
 Map<String, dynamic> _$Data150ToJson(Data150 instance) => <String, dynamic>{
   'id': instance.id,
-  'type': instance.type,
-  'amount': instance.amount,
-  'balance_before': instance.balanceBefore,
-  'balance_after': instance.balanceAfter,
-  'order': instance.order,
-  'reference_id': instance.referenceId,
-  'notes': instance.notes,
-  'created_at': instance.createdAt,
 };

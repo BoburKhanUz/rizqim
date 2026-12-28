@@ -7,41 +7,43 @@ part of 'data268.dart';
 // **************************************************************************
 
 Data268 _$Data268FromJson(Map<String, dynamic> json) => Data268(
-  period: Period11.fromJson(json['period'] as Map<String, dynamic>),
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  channels: (json['channels'] as List<dynamic>)
+  enabled: json['enabled'] as bool,
+  sendTime: json['send_time'] as String,
+  recipients: json['recipients'] as String,
+  branchIds: (json['branch_ids'] as List<dynamic>?)
+      ?.map((e) => (e as num).toInt())
+      .toList(),
+  perBranch: json['per_branch'] as bool,
+  includeProfit: json['include_profit'] as bool,
+  includeLowStock: json['include_low_stock'] as bool,
+  timezone: json['timezone'] as String,
+  nextDueAt: json['next_due_at'] as String?,
+  sendTimes: (json['send_times'] as List<dynamic>)
       .map((e) => e as String)
       .toList(),
-  orders: (json['orders'] as num).toInt(),
-  accepted: (json['accepted'] as num).toInt(),
-  acceptanceRate: json['acceptance_rate'] as String?,
-  canceled: (json['canceled'] as num).toInt(),
-  cancelRate: json['cancel_rate'] as String?,
-  avgAcceptSeconds: (json['avg_accept_seconds'] as num?)?.toInt(),
-  avgPrepSeconds: (json['avg_prep_seconds'] as num?)?.toInt(),
-  ratings: Ratings.fromJson(json['ratings'] as Map<String, dynamic>),
-  closedMinutes: (json['closed_minutes'] as num?)?.toInt(),
-  closedMinutesFrom: json['closed_minutes_from'] as String?,
-  closedMinutesBy: json['closed_minutes_by'] == null
+  storeChatLinked: json['store_chat_linked'] as bool,
+  ownersWithTelegram: (json['owners_with_telegram'] as num).toInt(),
+  paused: json['paused'] as String?,
+  lastError: json['last_error'] as String?,
+  lastRun: json['last_run'] == null
       ? null
-      : ClosedMinutesBy.fromJson(
-          json['closed_minutes_by'] as Map<String, dynamic>,
-        ),
+      : LastRun.fromJson(json['last_run'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data268ToJson(Data268 instance) => <String, dynamic>{
-  'period': instance.period,
-  'branch_id': instance.branchId,
-  'channels': instance.channels,
-  'orders': instance.orders,
-  'accepted': instance.accepted,
-  'acceptance_rate': instance.acceptanceRate,
-  'canceled': instance.canceled,
-  'cancel_rate': instance.cancelRate,
-  'avg_accept_seconds': instance.avgAcceptSeconds,
-  'avg_prep_seconds': instance.avgPrepSeconds,
-  'ratings': instance.ratings,
-  'closed_minutes': instance.closedMinutes,
-  'closed_minutes_from': instance.closedMinutesFrom,
-  'closed_minutes_by': instance.closedMinutesBy,
+  'enabled': instance.enabled,
+  'send_time': instance.sendTime,
+  'recipients': instance.recipients,
+  'branch_ids': instance.branchIds,
+  'per_branch': instance.perBranch,
+  'include_profit': instance.includeProfit,
+  'include_low_stock': instance.includeLowStock,
+  'timezone': instance.timezone,
+  'next_due_at': instance.nextDueAt,
+  'send_times': instance.sendTimes,
+  'store_chat_linked': instance.storeChatLinked,
+  'owners_with_telegram': instance.ownersWithTelegram,
+  'paused': instance.paused,
+  'last_error': instance.lastError,
+  'last_run': instance.lastRun,
 };

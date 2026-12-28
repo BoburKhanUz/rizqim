@@ -1,8 +1,8 @@
-# Kuryer ilovasi: shartnoma fiksturalari (Phase 7, K1)
+# Kuryer ilovasi: shartnoma fiksturalari (Phase 7, K1 va K2)
 
-`docs/PHASE7_PLAN.md` 7.1–7.4 ning K1 to'lqini uchun **muzlatilgan shartnoma**. Har javob va har rad sababi uchun
+`docs/PHASE7_PLAN.md` 7.1–7.4 (K1) va `docs/PHASE7_K2_PLAN.md` 2 (K2: naqd pul va daromad) uchun **muzlatilgan shartnoma**. Har javob va har rad sababi uchun
 bitta JSON fayl. Backend (K1-S1, K1-S2), kuryer ilovasi (Dart modellari va soxta server), panel va Mini App shu
-fayllarga qarshi quriladi. Fayllar qo'lda tahrirlanmaydi: shartnomani faqat S0 qatori o'zgartiradi (K2-S0, K3-S0
+fayllarga qarshi quriladi. Fayllar qo'lda tahrirlanmaydi: shartnomani faqat S0 qatori o'zgartiradi (K3-S0
 o'z fayllarini qo'shadi).
 
 ## Fayl nomi
@@ -10,6 +10,7 @@ o'z fayllarini qo'shadi).
 `<soha>.<amal>[.<holat>][.<status>.<sabab>].json`
 
 - `courier.*`: `/api/v1/courier/*` (kuryerning o'zi). `dispatch.*`: `/api/v1/dispatch/*` (xodim).
+- `pos.*`: `/api/v1/pos/courier-cash*` va `/pos/shifts/{uuid}/courier-cash` (kassa). `order.*`: buyurtmaning umumiy holat yo'li.
 - `error.*`: har yo'lga tegishli umumiy radlar (401, bayroq o'chiq, `not_courier`, ruxsat yo'q, noto'g'ri yo'l 404,
   kalit yo'q, 422, 426, 429, 501). `dispatch.delivery.409.version_conflict`: yetkazish ustidagi har xodim yozuviga.
 - `event.*`: Reverb hodisalari. `push.*`: FCM `data`.
@@ -69,6 +70,23 @@ Hodisa: `{name, channels[], event, data}`. Push: `{name, channel_id, ttl_s, data
 14. **Oflayn kodsiz topshirish** qo'llanadi va belgilanadi (`courier.sync.offline_no_code`, `flags.disputed`); onlayn
     `confirmation_required`.
 
+### Naqd pul (K2)
+
+15. **Balans ishorasi**: musbat = kuryer do'konga qarz, manfiy = do'kon kuryerga qarz (oldindan to'lagan yoki haqi). `held` =
+    qo'lidagi, puli hali yozilmagan mahsulot. `limit` = hozir amal qiladigan limit, `limit_own: true` = kuryerning o'ziniki.
+16. **`entries[].amount` ishorali**, `balance_after = oldingi balance_after + amount`. Yozuv o'chmaydi va o'zgarmaydi. `type` ro'yxati
+    o'sishi mumkin: ilova noma'lum turni yiqilmay ko'rsatadi (summa va vaqt bilan); muammo `reason` va `decision` ham shunday.
+17. **Summa so'rovda ham o'nlik satr**, musbat, tiyingacha. Ko'p summa radida `max` = hozir mumkin bo'lgan eng katta summa
+    (`exceeds_due`, `exceeds_credit`, `exceeds_balance`); `not_enough_cash` da `expected_cash` = kassadagi naqd.
+18. **`busy` (409)**: hisob band, hech narsa yozilmagan; **o'sha kalit** bilan qayta yuboriladi. `sync` da bu `retry`.
+19. **`cash_limit` (409)**: `due` = avval to'lanadigan summa. `assign_first: true` = buyurtma kuryerga hali biriktirilmagan (rad butun amalni
+    qaytardi): avval biriktiring, pulni oling, keyin olib ketish. Umumiy holat yo'lida ham shu maydonlar (`order.status.409.cash_limit`).
+20. `couriers_live[].cash_balance` **1-qoidadan yagona istisno**: kalit faqat pul hisobi yuritilganda va so'ragan xodimda
+    `courier_cash.manage` bo'lsa bor (`dispatch.couriers_live.cash`).
+21. **Kassa yo'llari kassa konvertida**: kalitsiz yozuv 428 `idempotency_key_required`, menejer PIN tasdig'i `approval_token`. Kassa
+    bootstrap'ida `features.courier_app`: `false` bo'lsa ilova bu yo'llarni so'ramaydi.
+22. `/pos/shifts/{uuid}/courier-cash` X/Z hisobotidan **alohida**: hisobot uni kutmaydi, u yiqilsa smena baribir yopiladi.
+
 ## Shaklni solishtirish (testlar)
 
 Ikki JSON qiymat bir xil shaklda, agar rekursiv: obyektlarning kalitlari aynan bir xil; ro'yxat elementlari
@@ -80,15 +98,16 @@ kasr son bitta tur). `null` har narsaga mos (kalit baribir solishtiriladi).
   solishtiradi; `ContractFixturesTest` fayllarning o'zini (har rad sababi, har enum qiymati, `Delivery` shakli).
 - Dart: `courier/packages/courier_data` modellarining `fromJson` testlari shu fayllarni o'qiydi.
 
-## K1 da nima bor, nima yo'q
+## Nima bor, nima yo'q
 
-Bor: `me`, smena, ro'yxat, tafsilot, `accept`, `decline`, `sync`; `/dispatch/*` ning jonli ro'yxati, smenani yopish,
+K1: `me`, smena, ro'yxat, tafsilot, `accept`, `decline`, `sync`; `/dispatch/*` ning jonli ro'yxati, smenani yopish,
 yetkazishlar, qayta biriktirish, olib ketish, bo'shatish, muvaffaqiyatsiz yetkazish, kodsiz topshirish, qaytish,
-muammolar, sozlamalar. `courier.me.tracking` K2 (`cash`) va K3 (`ingest`, `gps`) maydonlarining to'ldirilgan shakli:
-K1 modellari uni hozirdanoq o'qiy olishi uchun.
+muammolar, sozlamalar. `courier.me.tracking` K2 (`cash`) va K3 (`ingest`, `gps`) maydonlarining to'ldirilgan shakli.
 
-Yo'q (keyingi to'lqinlar): `/courier/cash`, `/courier/earnings`, `/dispatch/cash/*`, `/pos/courier-cash/*` (K2);
-`/courier/locations`, `/orders/{uuid}/tracking` (K3). K2 ga tegishli, lekin K1 yo'llarida nomi bor radlar
-(`cash_in_hand`, `cash_limit`) shu yerda muzlatilgan. K1 da `returned` ning `result: lost` qiymati doim 422
-`decision_not_allowed` (`dispatch.returned.422.decision_not_allowed`), `override_limit` e'tiborga olinmaydi, pul
-maydonlari `null` yoki 0.
+K2: `/courier/cash`, `/courier/earnings`, `/dispatch/cash/*`, `/pos/courier-cash/*`, `/pos/shifts/{uuid}/courier-cash`, `courier.cash_changed`,
+`cash_received` va `cash_paid_out` pushlari, uch muammo sababi (`over_limit`, `cash_unsettled`, `lost_then_delivered`) va `cash_settled` qarori.
+**Qurilmagan yo'l 501 `not_implemented` qaytaradi** (`error.501.not_implemented`; ro'yxati `ContractRoutesTest::NOT_BUILT` va
+`CashTillContractTest::NOT_BUILT`). K2-S3 gacha K1 yo'llarida hech narsa o'zgarmaydi: `me.cash` `null`, `due_at_pickup` 0, `returned` ning
+`result: lost` qiymati 422 `decision_not_allowed`, `override_limit` e'tiborga olinmaydi, `cash_limit` va `cash_in_hand` qaytmaydi.
+
+Yo'q (K3): `/courier/locations`, `/orders/{uuid}/tracking`.

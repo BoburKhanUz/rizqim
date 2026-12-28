@@ -4,35 +4,16 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'format.dart';
-
 part 'data222.g.dart';
 
 @JsonSerializable()
 class Data222 {
-  const Data222({
-    required this.stationsCreated,
-    required this.stationsSkipped,
-    required this.categoriesCreated,
-    required this.dishesCreated,
-    required this.dishesSkipped,
-    required this.format,
-  });
+  const Data222({required this.deleted});
 
   factory Data222.fromJson(Map<String, Object?> json) =>
       _$Data222FromJson(json);
 
-  @JsonKey(name: 'stations_created')
-  final List<String> stationsCreated;
-  @JsonKey(name: 'stations_skipped')
-  final List<String> stationsSkipped;
-  @JsonKey(name: 'categories_created')
-  final List<String> categoriesCreated;
-  @JsonKey(name: 'dishes_created')
-  final List<String> dishesCreated;
-  @JsonKey(name: 'dishes_skipped')
-  final List<String> dishesSkipped;
-  final Format format;
+  final bool deleted;
 
   Map<String, Object?> toJson() => _$Data222ToJson(this);
 }

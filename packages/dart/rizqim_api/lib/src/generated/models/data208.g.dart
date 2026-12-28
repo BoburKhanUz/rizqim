@@ -7,17 +7,23 @@ part of 'data208.dart';
 // **************************************************************************
 
 Data208 _$Data208FromJson(Map<String, dynamic> json) => Data208(
-  hallId: (json['hall_id'] as num).toInt(),
-  hallName: json['hall_name'] as String,
-  branchId: (json['branch_id'] as num).toInt(),
-  isActive: json['is_active'] as bool,
-  rates: Rates5.fromJson(json['rates'] as Map<String, dynamic>),
+  data: (json['data'] as List<dynamic>)
+      .map((e) => Data207.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  currentPage: (json['current_page'] as num).toInt(),
+  lastPage: (json['last_page'] as num).toInt(),
+  perPage: (json['per_page'] as num).toInt(),
+  total: (json['total'] as num).toInt(),
+  from: (json['from'] as num?)?.toInt(),
+  to: (json['to'] as num?)?.toInt(),
 );
 
 Map<String, dynamic> _$Data208ToJson(Data208 instance) => <String, dynamic>{
-  'hall_id': instance.hallId,
-  'hall_name': instance.hallName,
-  'branch_id': instance.branchId,
-  'is_active': instance.isActive,
-  'rates': instance.rates,
+  'data': instance.data,
+  'current_page': instance.currentPage,
+  'last_page': instance.lastPage,
+  'per_page': instance.perPage,
+  'total': instance.total,
+  'from': instance.from,
+  'to': instance.to,
 };

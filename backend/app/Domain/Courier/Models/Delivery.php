@@ -2,6 +2,7 @@
 
 namespace App\Domain\Courier\Models;
 
+use App\Domain\Courier\Enums\CashBooking;
 use App\Domain\Courier\Enums\ConfirmationMode;
 use App\Domain\Courier\Enums\ConfirmResult;
 use App\Domain\Courier\Enums\CourierKind;
@@ -27,7 +28,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  *
  * `cash_held_by` / `cash_held_amount` (5.4): whose hands the goods are in and what they are worth in cash, written at
  * pickup from K1 on (K2 reads them as H). `cash_to_collect` is only the last value shown; the amount booked comes from
- * the locked order. The `arrived_*` and `done_*` coordinates are cleared after 30 days (`dropoff_distance_m` stays).
+ * the locked order. `cash_booking` (K2): where that booking stands; written by the CourierCashBook only. The `arrived_*` and `done_*` coordinates are cleared after 30 days (`dropoff_distance_m` stays).
  * Under row-level security (TenantRls::TABLES).
  *
  * @property int $id
@@ -54,6 +55,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property bool $return_pending
  * @property string $cash_to_collect
  * @property \Illuminate\Support\Carbon|null $cash_booked_at
+ * @property CashBooking|null $cash_booking null: nothing is to be booked (no cash order, or from before K2)
  * @property int|null $cash_held_by who holds the food (written at the pickup also when the amount is 0)
  * @property string|null $cash_held_amount
  * @property CourierPayMode|null $pay_mode
@@ -85,7 +87,7 @@ class Delivery extends Model
     protected $fillable = [
         'uuid', 'store_id', 'branch_id', 'order_id', 'courier_id', 'courier_kind', 'state', 'offer_expires_at', 'offers_count',
         'assigned_by', 'sequence', 'assigned_at', 'accepted_at', 'picked_up_at', 'arrived_at', 'failed_at', 'completed_at', 'returned_at', 'ended_at',
-        'handover_pending', 'return_pending', 'cash_to_collect', 'cash_booked_at', 'cash_held_by', 'cash_held_amount', 'pay_mode',
+        'handover_pending', 'return_pending', 'cash_to_collect', 'cash_booked_at', 'cash_booking', 'cash_held_by', 'cash_held_amount', 'pay_mode',
         'confirm_mode', 'confirm_result', 'code_attempts', 'disputed', 'unpaid_online', 'arrived_lat', 'arrived_lng', 'arrived_distance_m', 'arrived_far', 'done_lat',
         'done_lng', 'done_accuracy_m', 'dropoff_distance_m', 'fail_reason', 'fail_note', 'earning_amount', 'version', 'created_at',
         'updated_at',
@@ -116,6 +118,7 @@ class Delivery extends Model
             'return_pending' => 'boolean',
             'cash_to_collect' => 'decimal:2',
             'cash_booked_at' => 'datetime',
+            'cash_booking' => CashBooking::class,
             'cash_held_by' => 'integer',
             'cash_held_amount' => 'decimal:2',
             'pay_mode' => CourierPayMode::class,

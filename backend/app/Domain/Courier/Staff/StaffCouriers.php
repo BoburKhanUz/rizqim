@@ -2,11 +2,13 @@
 
 namespace App\Domain\Courier\Staff;
 
+use App\Domain\Courier\Contracts\CourierCashBook;
 use App\Domain\Courier\Enums\CourierShiftEndReason;
 use App\Domain\Courier\Http\CourierRefusal;
 use App\Domain\Courier\Models\CourierShift;
 use App\Domain\Courier\Models\Delivery;
 use App\Domain\Courier\Shifts\CourierShifts;
+use App\Enums\Permission;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Auth\PermissionService;
@@ -40,7 +42,12 @@ class StaffCouriers
         $active = Delivery::query()->where('store_id', $storeId)->whereIn('courier_id', $people->pluck('id')->all())->active()
             ->groupBy('courier_id')->selectRaw('courier_id, count(*) as total')->pluck('total', 'courier_id');
 
-        return array_values($people->map(function (User $courier) use ($open, $active) {
+        // K2: whose cash it is to know
+        $cash = app(CourierCashBook::class);
+        $balances = $cash->active() && $this->permissions->allows($staff, Permission::COURIER_CASH_MANAGE)
+            ? $cash->balances($storeId, array_values($people->map(fn (User $courier) => (int) $courier->id)->all())) : null;
+
+        return array_values($people->map(function (User $courier) use ($open, $active, $balances) {
             $shift = $open->get($courier->id);
             $needsReassign = (bool) $shift?->needs_reassign;
 
@@ -53,7 +60,7 @@ class StaffCouriers
                 'active_deliveries' => (int) ($active[$courier->id] ?? 0),
                 'last_seen_s' => null,
                 'position' => null,
-            ];
+            ] + ($balances !== null ? ['cash_balance' => $balances[$courier->id] ?? '0.00'] : []);
         })->sortBy([['on_shift', 'desc'], ['courier.name', 'asc'], ['courier.id', 'asc']])->all());
     }
 

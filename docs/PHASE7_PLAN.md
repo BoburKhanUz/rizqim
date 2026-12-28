@@ -438,7 +438,9 @@ tasniflanmaguncha yiqiladi (shunday mo'ljallangan):
 | `idempotency_keys` | bu to'lqin javoblarida mijoz ma'lumoti yo'q (quyida); xodim qarori javobidagi izoh 24 soatda o'chadi, qo'shimcha ish kerak emas |
 
 `hasStaffHistory` endi `courier_shifts.courier_id` ni ham so'raydi (topshirgan buyurtmasi yo'q, lekin smenasi bor kuryer
-do'kon yozuvlarida nomini yo'qotmasin); K2 da nol bo'lmagan balans o'chirishni to'sadi.
+do'kon yozuvlarida nomini yo'qotmasin); K2 da (egasi qarori, 28.12.2026): do'kon sobiq kuryerga qarz
+bo'lsa hisob to'languncha o'chmaydi; kuryer do'konga qarz bo'lsa 30 kun kutiladi, do'kon egasiga xabar boradi, keyin hisob o'chadi, qarz va
+ism do'kon yozuvida qoladi ([PHASE7_K2_PLAN.md](PHASE7_K2_PLAN.md), 5-bo'lim; qator K2-S7; 30 kunni yurist tasdiqlaydi).
 
 Saqlanmaydi: marshrut (iz). Jonli nuqta faqat `redis-geo` da 180 s. Kuryer koordinatasi bazada faqat ikki nuqta:
 yetib kelgan va topshirgan (yoki yetkaza olmagan) joy, 30 kun.
@@ -802,6 +804,9 @@ standart holatda faqat ko'rsatadi, `--apply` yozadi; bayroq yoqiq bo'lsa rad eta
   `node_modules/@rizqim` haqiqiy katalog bo'lsin (aks holda asosiy daraxtning mijozi o'qiladi).
 
 ### K2 — Naqd pul va daromad
+
+**[PHASE7_K2_PLAN.md](PHASE7_K2_PLAN.md) shu bo'lim va 5.3–5.5, 7 ning K2 matnini farq qilgan joyda almashtiradi** (kod bilan solishtirilgan
+shartnoma, invariantlar, qatorlar, egasining 28.12.2026 qarorlari).
 
 Bog'liqlik: K1; boshqa agentlarning `ShiftService`/`ShiftReport` ishi merge bo'lgan (bu to'lqin `ShiftReport` ga tegmaydi,
 `ShiftService` da faqat zaxiradagi toifa tekshiruvi kengayadi).

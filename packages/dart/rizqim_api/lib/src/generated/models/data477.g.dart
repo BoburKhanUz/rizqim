@@ -7,19 +7,13 @@ part of 'data477.dart';
 // **************************************************************************
 
 Data477 _$Data477FromJson(Map<String, dynamic> json) => Data477(
-  id: (json['id'] as num).toInt(),
-  code: json['code'] as String,
-  type: Type10.fromJson(json['type'] as String),
-  amount: json['amount'] as num,
-  discountAmount: json['discount_amount'] as num?,
-  description: json['description'] as String,
+  payment: Payment11.fromJson(json['payment'] as Map<String, dynamic>),
+  refund: Refund.fromJson(json['refund'] as String?),
+  order: Order16.fromJson(json['order'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data477ToJson(Data477 instance) => <String, dynamic>{
-  'id': instance.id,
-  'code': instance.code,
-  'type': instance.type,
-  'amount': instance.amount,
-  'discount_amount': instance.discountAmount,
-  'description': instance.description,
+  'payment': instance.payment,
+  'refund': instance.refund,
+  'order': instance.order,
 };

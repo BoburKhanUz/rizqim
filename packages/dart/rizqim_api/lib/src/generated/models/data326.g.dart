@@ -7,19 +7,33 @@ part of 'data326.dart';
 // **************************************************************************
 
 Data326 _$Data326FromJson(Map<String, dynamic> json) => Data326(
-  subscription: json['subscription'] == null
-      ? null
-      : Subscription.fromJson(json['subscription'] as Map<String, dynamic>),
-  commissionRate: json['commission_rate'] as num,
-  terminals: Terminals.fromJson(json['terminals'] as Map<String, dynamic>),
-  nextInvoice: json['next_invoice'] == null
-      ? null
-      : NextInvoice.fromJson(json['next_invoice'] as Map<String, dynamic>),
+  uuid: json['uuid'] as String,
+  branchId: (json['branch_id'] as num).toInt(),
+  receivedAt: json['received_at'] as String,
+  note: json['note'] as String?,
+  createdByName: json['created_by_name'] as String?,
+  cashMovementUuid: json['cash_movement_uuid'] as String?,
+  cashMovementCategory: json['cash_movement_category'] as String?,
+  voidedAt: json['voided_at'] as String?,
+  voidedByName: json['voided_by_name'] as String?,
+  voidReason: json['void_reason'] as String?,
+  lines: (json['lines'] as List<dynamic>)
+      .map((e) => Lines32.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  totalAmount: json['total_amount'] as String?,
 );
 
 Map<String, dynamic> _$Data326ToJson(Data326 instance) => <String, dynamic>{
-  'subscription': instance.subscription,
-  'commission_rate': instance.commissionRate,
-  'terminals': instance.terminals,
-  'next_invoice': instance.nextInvoice,
+  'uuid': instance.uuid,
+  'branch_id': instance.branchId,
+  'received_at': instance.receivedAt,
+  'note': instance.note,
+  'created_by_name': instance.createdByName,
+  'cash_movement_uuid': instance.cashMovementUuid,
+  'cash_movement_category': instance.cashMovementCategory,
+  'voided_at': instance.voidedAt,
+  'voided_by_name': instance.voidedByName,
+  'void_reason': instance.voidReason,
+  'lines': instance.lines,
+  'total_amount': instance.totalAmount,
 };

@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-/// Phase 7 (5.2, 5.3): why a row of courier_sync_issues was opened (`reason`; its `type` is the op that raised it, a CourierOpType). Each reason allows its own decisions (POST /dispatch/issues/{uuid}/resolve; any other is 422 `decision_not_allowed`). K2 adds `over_limit` and `lost_delivered`.
+/// Phase 7 (5.2, 5.3): why a row of courier_sync_issues was opened (`reason`; its `type` is the op that raised it, a CourierOpType). Each reason allows its own decisions (POST /dispatch/issues/{uuid}/resolve; any other is 422 `decision_not_allowed`). The last three are K2's (the courier's cash): the book opens them itself, with no op behind them (`type` is then the step they are about: picked_up for `over_limit`, delivered for `cash_unsettled`).
 /// | |.
 /// |---|.
 /// | `too_old` <br/> A queued op older than 72 hours: the order is still open |.
@@ -12,6 +12,9 @@ import 'package:json_annotation/json_annotation.dart';
 /// | `order_canceled` <br/> An op that arrived after the order was cancelled (it never leaves `canceled`); K2: the cash may be in hand |.
 /// | `unpaid_online` <br/> An online order that was never paid was delivered: nothing is booked |.
 /// | `code_mismatch` <br/> A wrong code, or none, sent offline in code mode: delivered and disputed (Z5) |.
+/// | `over_limit` <br/> K2: food left the store (offline, or in a step nobody told us of) with the courier above their cash limit |.
+/// | `cash_unsettled` <br/> K2: the order ended while the courier app was off, with the courier's cash not booked: a person says what became of it |.
+/// | `lost_then_delivered` <br/> K2: the food was written off as lost, and the courier's `delivered` came after it |.
 @JsonEnum()
 enum CourierIssueReason {
   @JsonValue('too_old')
@@ -24,6 +27,12 @@ enum CourierIssueReason {
   unpaidOnline('unpaid_online'),
   @JsonValue('code_mismatch')
   codeMismatch('code_mismatch'),
+  @JsonValue('over_limit')
+  overLimit('over_limit'),
+  @JsonValue('cash_unsettled')
+  cashUnsettled('cash_unsettled'),
+  @JsonValue('lost_then_delivered')
+  lostThenDelivered('lost_then_delivered'),
 
   /// Default value for all unparsed values, allows backward compatibility when adding new values on the backend.
   $unknown(null);

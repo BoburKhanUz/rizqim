@@ -76,6 +76,10 @@ final class TenantRls
         // order moves (tenant requests, their own store) and by the offer-expiry and prune jobs (the login role)
         'courier_settings', 'courier_shifts', 'deliveries', 'delivery_events', 'delivery_declines', 'courier_ops',
         'courier_sync_issues', 'telegram_order_messages',
+        // Phase 7, wave K2 (migration 2027_01_12_100100_create_courier_wave_k2_tables): what each courier owes the store, the
+        // journal of it, the cash that changed hands, and what they earned. Written by the order moves, the courier-cash
+        // pages and the till (tenant requests, their own store) and by the booking job (the login role)
+        'courier_cash_accounts', 'courier_cash_entries', 'courier_cash_handovers', 'courier_earnings',
         // Phase 8, wave H0 (migration 2027_01_11_100100_create_order_alert_tables): the alarm of a new order, its rings,
         // reminders and SMS with the phones' receipts, and who gets it
         'order_alerts', 'order_alert_deliveries', 'order_alert_subscriptions',

@@ -2,6 +2,7 @@
 
 namespace App\Domain\Courier\Deliveries;
 
+use App\Domain\Courier\Contracts\CourierCashBook;
 use App\Domain\Courier\Enums\ConfirmationMode;
 use App\Domain\Courier\Enums\DeliveryState;
 use App\Domain\Courier\Enums\HandoverRole;
@@ -98,8 +99,9 @@ class DeliveryPresenter
                 'cash_to_collect' => $delivery->state === DeliveryState::DELIVERED ? (string) $delivery->cash_to_collect : DeliveryWriter::cashToCollect($order)->toString(),
                 'total' => (string) $order->total_price,
                 'delivery_fee' => (string) ($order->delivery_price ?? '0.00'),
-                // K2 (the cash limit)
-                'due_at_pickup' => '0.00',
+                // K2 (the cash limit): what the courier pays in before they get the food
+                'due_at_pickup' => $delivery->courier_id !== null && ($delivery->state->isBeforePickup() || $delivery->handover_pending)
+                    ? app(CourierCashBook::class)->dueAtPickup($order, $delivery, $delivery->courier_id) : '0.00',
             ],
             'confirmation' => $delivery->confirm_mode->value,
             'code_attempts_left' => $delivery->confirm_mode === ConfirmationMode::CODE

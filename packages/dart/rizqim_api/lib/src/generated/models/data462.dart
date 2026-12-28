@@ -4,84 +4,43 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'staff28.dart';
-import 'device25.dart';
-import 'origin_device2.dart';
-import 'order14.dart';
-import 'unallocated_payments2.dart';
-import 'resolved_by4.dart';
+import 'fiscal39.dart';
 
 part 'data462.g.dart';
 
 @JsonSerializable()
 class Data462 {
   const Data462({
-    required this.opId,
-    required this.seq,
-    required this.type,
-    required this.typeLabel,
-    required this.status,
+    required this.uuid,
+    required this.orderUuid,
+    required this.billUuid,
+    required this.paymentUuid,
+    required this.amount,
+    required this.method,
     required this.reason,
-    required this.message,
-    required this.sigStatus,
-    required this.staffContinued,
-    required this.staff,
-    required this.device,
-    required this.originDevice,
-    required this.occurredAt,
-    required this.receivedAt,
-    required this.appliedAt,
-    required this.clockSkewSeconds,
-    required this.order,
-    required this.payload,
-    required this.refs,
-    required this.unallocatedPayments,
-    required this.resolvedAt,
-    required this.resolvedBy,
-    required this.resolution,
-    required this.resolutionNote,
+    required this.approvedBy,
+    required this.fiscal,
+    required this.createdAt,
   });
 
   factory Data462.fromJson(Map<String, Object?> json) =>
       _$Data462FromJson(json);
 
-  @JsonKey(name: 'op_id')
-  final String opId;
-  final int seq;
-  final String type;
-  @JsonKey(name: 'type_label')
-  final String typeLabel;
-  final String status;
-  final String? reason;
-  final String? message;
-  @JsonKey(name: 'sig_status')
-  final String? sigStatus;
-  @JsonKey(name: 'staff_continued')
-  final bool staffContinued;
-  final Staff28? staff;
-  final Device25? device;
-  @JsonKey(name: 'origin_device')
-  final OriginDevice2? originDevice;
-  @JsonKey(name: 'occurred_at')
-  final String? occurredAt;
-  @JsonKey(name: 'received_at')
-  final String? receivedAt;
-  @JsonKey(name: 'applied_at')
-  final String? appliedAt;
-  @JsonKey(name: 'clock_skew_seconds')
-  final int? clockSkewSeconds;
-  final Order14? order;
-  final Map<String, dynamic> payload;
-  final Map<String, dynamic> refs;
-  @JsonKey(name: 'unallocated_payments')
-  final List<UnallocatedPayments2> unallocatedPayments;
-  @JsonKey(name: 'resolved_at')
-  final String? resolvedAt;
-  @JsonKey(name: 'resolved_by')
-  final ResolvedBy4? resolvedBy;
-  final String? resolution;
-  @JsonKey(name: 'resolution_note')
-  final String? resolutionNote;
+  final String uuid;
+  @JsonKey(name: 'order_uuid')
+  final String? orderUuid;
+  @JsonKey(name: 'bill_uuid')
+  final String? billUuid;
+  @JsonKey(name: 'payment_uuid')
+  final String? paymentUuid;
+  final String amount;
+  final String method;
+  final String reason;
+  @JsonKey(name: 'approved_by')
+  final int? approvedBy;
+  final Fiscal39 fiscal;
+  @JsonKey(name: 'created_at')
+  final String? createdAt;
 
   Map<String, Object?> toJson() => _$Data462ToJson(this);
 }

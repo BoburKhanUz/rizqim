@@ -38,6 +38,8 @@ class TenantRlsMigrationTest extends TestCase
         // Phase 7, K1 (2027_01_10_100100): the courier app
         'courier_settings', 'courier_shifts', 'deliveries', 'delivery_events', 'delivery_declines', 'courier_ops', 'courier_sync_issues',
         'telegram_order_messages',
+        // Phase 7, K2 (2027_01_12_100100): the couriers' cash and earnings
+        'courier_cash_accounts', 'courier_cash_entries', 'courier_cash_handovers', 'courier_earnings',
         // Phase 8, H0 (2027_01_11_100100): the order alarm
         'order_alerts', 'order_alert_deliveries', 'order_alert_subscriptions',
     ];

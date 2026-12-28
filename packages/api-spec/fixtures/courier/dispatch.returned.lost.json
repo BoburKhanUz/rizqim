@@ -1,0 +1,27 @@
+{
+  "name": "dispatch.returned.lost",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/dispatch/deliveries/0198c0de-1111-7000-8000-000000000001/returned",
+    "query": null,
+    "headers": {
+      "Idempotency-Key": "0198c0de-0000-7000-8000-00000000a001"
+    },
+    "body": {
+      "result": "lost",
+      "note": "Kuryer yo'lda tushirib qo'ygan",
+      "version": 6
+    }
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "uuid": "0198c0de-1111-7000-8000-000000000001",
+      "state": "canceled",
+      "version": 7
+    }
+  },
+  "note": "K2: needs courier_cash.manage (403 without) and a note. The food's worth in cash goes to the account of whoever held it (goods_lost)."
+}

@@ -4,6 +4,7 @@ namespace App\Domain\Courier\Deliveries;
 
 use App\Domain\Courier\Enums\ConfirmResult;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 
 /**
  * Phase 7, K1-S1: the action of the courier app (an op of POST /courier/sync) behind a move. The sync handler hands it
@@ -32,6 +33,12 @@ final class DeliveryOp
     public function confirmed(ConfirmResult $result): self
     {
         return new self($this->opId, $this->occurredAt, $this->receivedAt, $this->offline, $this->payload, $result, $this->filled);
+    }
+
+    /** A step nobody told us of, in a move that has no op of its own: it happened, and is never refused. */
+    public static function unseen(): self
+    {
+        return new self((string) Str::uuid7(), now(), now(), false, [], null, true);
     }
 
     /** The same moment for a step this op skipped. */

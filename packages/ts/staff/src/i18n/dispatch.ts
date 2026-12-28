@@ -68,6 +68,31 @@ const ISSUE_REASONS: Record<CourierIssue['reason'], { title: Text; text: Text }>
       en: 'The courier entered the code offline and it turned out wrong. Check whether the customer got the food.',
     },
   },
+  // Wave K2: the courier's cash
+  over_limit: {
+    title: { uz: "Kuryer pulini to'lamasdan olib ketgan", ru: 'Курьер забрал заказ, не внеся деньги', en: 'The courier left without paying in first' },
+    text: {
+      uz: "Kuryer internetsiz ishlagan va naqd limitidan oshib ketgan. Buyurtma to'xtatilmaydi: pulni qaytganda oling.",
+      ru: 'Курьер работал без интернета и превысил лимит наличных. Заказ не останавливается: примите деньги, когда он вернется.',
+      en: 'The courier was offline and went above their cash limit. The order goes on: take the money when they are back.',
+    },
+  },
+  cash_unsettled: {
+    title: { uz: "Buyurtma puli nima bo'lgani noma'lum", ru: 'Неизвестно, что стало с деньгами за заказ', en: 'Nobody knows what became of the cash' },
+    text: {
+      uz: "Buyurtma kuryer ilovasi o'chiq paytda yakunlangan. Kuryerdan so'rang: pul undami yoki do'konga berganmi?",
+      ru: 'Заказ завершился, пока приложение курьера было выключено. Спросите курьера: деньги у него или он их уже отдал?',
+      en: 'The order ended while the courier app was off. Ask the courier: do they still have the cash, or did they hand it over?',
+    },
+  },
+  lost_then_delivered: {
+    title: { uz: "Yo'qolgan deb belgilangan buyurtma topshirilgan", ru: 'Заказ, отмеченный как потерянный, доставлен', en: 'An order marked as lost was delivered' },
+    text: {
+      uz: "Ovqat puli kuryer hisobiga yozilgan edi, keyin buyurtma mijozga topshirilgan. Kuryer hisobini tekshiring.",
+      ru: 'Стоимость еды уже записана на счет курьера, а потом заказ доставили клиенту. Проверьте счет курьера.',
+      en: "The food was already charged to the courier's account, and then the order was delivered. Check the account.",
+    },
+  },
 };
 
 const ISSUE_DECISIONS: Record<CourierIssueDecision, { label: Text; text: Text }> = {
@@ -86,6 +111,10 @@ const ISSUE_DECISIONS: Record<CourierIssueDecision, { label: Text; text: Text }>
   cash_returned: {
     label: { uz: 'Pul mijozga qaytarildi', ru: 'Деньги вернули клиенту', en: 'The money went back to the customer' },
     text: { uz: 'Avval pulni mijozga bering, keyin belgilang.', ru: 'Сначала верните деньги клиенту, потом отметьте.', en: 'Give the money back first, then mark it.' },
+  },
+  cash_settled: {
+    label: { uz: 'Pul masalasi hal qilingan', ru: 'С деньгами уже разобрались', en: 'The cash is already settled' },
+    text: { uz: "Kuryer pulni tizimdan tashqarida bergan yoki qaytargan: hisobiga hech narsa yozilmaydi.", ru: 'Курьер отдал или вернул деньги вне системы: на его счет ничего не запишется.', en: 'The courier handed the money over or gave it back outside the system: nothing is written to their account.' },
   },
 };
 

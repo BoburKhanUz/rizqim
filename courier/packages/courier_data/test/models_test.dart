@@ -224,7 +224,10 @@ void main() {
     for (final String name in fixtures.names) {
       final int status = fixtures.status(name);
       if (status < 400 ||
+          // The staff's, the till's and the order's own routes: not the courier app's
           name.startsWith('dispatch.') ||
+          name.startsWith('pos.') ||
+          name.startsWith('order.') ||
           name.startsWith('error.401')) {
         continue;
       }

@@ -1,0 +1,26 @@
+{
+  "name": "dispatch.cash_receive",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/dispatch/cash/41/receive",
+    "query": null,
+    "headers": {
+      "Idempotency-Key": "0198c0de-0000-7000-8000-00000000a001"
+    },
+    "body": {
+      "counted_amount": "85000.00",
+      "note": null
+    }
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "handover_uuid": "0198c0de-6666-7000-8000-000000000001",
+      "balance": "-85000.00",
+      "held": "0.00"
+    }
+  },
+  "note": "Paid in before the pickup: the balance is below zero until the order is delivered."
+}

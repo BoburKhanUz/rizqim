@@ -20,9 +20,11 @@
 | A refusal's `data` is always an object (`courier.envelope`: `{}` when there is nothing to say), and a malformed
 | {uuid} is a 404 `not_found` in the envelope (bootstrap/app.php).
 |
-| K2 adds /courier/cash and /courier/earnings, K3 /courier/locations (its own token and php-fpm pool `geo`).
+| /courier/cash and /courier/earnings: wave K2 (docs/PHASE7_K2_PLAN.md 2.2; 501 until K2-S3 and K2-S4 build them). K3
+| adds /courier/locations (its own token and php-fpm pool `geo`).
 */
 
+use App\Domain\Courier\Http\Controllers\CourierCashController;
 use App\Domain\Courier\Http\Controllers\CourierController;
 use App\Domain\Courier\Http\Controllers\CourierDeliveryController;
 use App\Domain\Courier\Http\Controllers\CourierSyncController;
@@ -41,4 +43,7 @@ Route::middleware(['courier.envelope', 'auth:sanctum', 'not-staff-session', 'sta
     Route::post('/deliveries/{uuid}/decline', [CourierDeliveryController::class, 'decline'])->whereUuid('uuid')->middleware('idempotency.required:courier.decline');
 
     Route::post('/sync', [CourierSyncController::class, 'sync']);
+
+    Route::get('/cash', [CourierCashController::class, 'cash']);
+    Route::get('/earnings', [CourierCashController::class, 'earnings']);
 });

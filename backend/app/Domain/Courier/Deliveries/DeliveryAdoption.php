@@ -2,6 +2,7 @@
 
 namespace App\Domain\Courier\Deliveries;
 
+use App\Domain\Courier\Contracts\CourierCashBook;
 use App\Domain\Courier\Contracts\DeliveryConfirmation;
 use App\Domain\Courier\Enums\ConfirmationMode;
 use App\Domain\Courier\Enums\DeliveryEventSource;
@@ -114,6 +115,7 @@ class DeliveryAdoption
         $former = $delivery->courier_id;
         $moved = $former !== $courierId;
         $onTheWay = $delivery->isOnTheWay();
+        [$holder, $held] = [$delivery->cash_held_by, (string) $delivery->cash_held_amount];
         $this->writer->save($delivery, [
             'courier_id' => $courierId,
             'state' => $delivered ? DeliveryState::DELIVERED : DeliveryState::CANCELED,
@@ -123,6 +125,9 @@ class DeliveryAdoption
             'offer_expires_at' => null,
             'ended_at' => now(),
         ] + ($delivered ? ['completed_at' => now()] : []) + ($delivered || $moved ? ['cash_held_by' => null, 'cash_held_amount' => null] : []));
+        if ($holder !== null && $delivery->cash_held_by === null) {
+            app(CourierCashBook::class)->closedUnseen($delivery, $holder, $held);
+        }
         if ($moved && $former !== null && $courierId !== null) {
             $this->writer->journal($delivery, DeliveryEventType::REASSIGNED, DeliveryEventSource::LEGACY, null, null, ['from' => $former, 'to' => $courierId, 'on_the_way' => $onTheWay], $former);
         }

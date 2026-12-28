@@ -18,9 +18,11 @@
 | `version` it saw (409 `version_conflict`). A refusal's `data` is always an object (`courier.envelope`); a malformed
 | {uuid} or {id} (18 digits at most) is a 404 `not_found` in the envelope (bootstrap/app.php).
 |
-| K2 adds /dispatch/cash/* and /pos/courier-cash/*; K3 fills `position` of /dispatch/couriers/live.
+| /dispatch/cash*: wave K2 (docs/PHASE7_K2_PLAN.md 2.2; 501 until K2-S3 builds them); the till's half is /pos/courier-cash*
+| (routes/api_pos_billing.php). K3 fills `position` of /dispatch/couriers/live.
 */
 
+use App\Domain\Courier\Http\Controllers\DispatchCashController;
 use App\Domain\Courier\Http\Controllers\DispatchCourierController;
 use App\Domain\Courier\Http\Controllers\DispatchDeliveryController;
 use App\Domain\Courier\Http\Controllers\DispatchIssueController;
@@ -49,7 +51,18 @@ Route::middleware(['courier.envelope', 'auth:sanctum', 'not-staff-session', 'sta
         Route::post('/issues/{uuid}/resolve', [DispatchIssueController::class, 'resolve'])->whereUuid('uuid')->middleware('idempotency.required:dispatch.issue_resolve');
     });
 
+    // K2: the couriers' cash without a till
+    Route::middleware('permission:courier_cash.manage')->prefix('cash')->group(function () {
+        Route::get('/', [DispatchCashController::class, 'index']);
+        Route::get('/{courier_id}/entries', [DispatchCashController::class, 'entries'])->where('courier_id', '[0-9]{1,18}');
+        Route::post('/{courier_id}/receive', [DispatchCashController::class, 'receive'])->where('courier_id', '[0-9]{1,18}')->middleware('idempotency.required:dispatch.cash_receive');
+        Route::post('/{courier_id}/payout', [DispatchCashController::class, 'payout'])->where('courier_id', '[0-9]{1,18}')->middleware('idempotency.required:dispatch.cash_payout');
+        Route::post('/{courier_id}/non-cash', [DispatchCashController::class, 'nonCash'])->where('courier_id', '[0-9]{1,18}')->middleware('idempotency.required:dispatch.cash_non_cash');
+        Route::post('/{courier_id}/shortage', [DispatchCashController::class, 'shortage'])->where('courier_id', '[0-9]{1,18}')->middleware('idempotency.required:dispatch.cash_shortage');
+    });
+
     Route::middleware('permission:staff.manage')->group(function () {
+        Route::put('/cash/{courier_id}/limit', [DispatchCashController::class, 'limit'])->where('courier_id', '[0-9]{1,18}')->middleware('idempotency.required:dispatch.cash_limit');
         Route::get('/settings', [DispatchSettingsController::class, 'show']);
         Route::put('/settings', [DispatchSettingsController::class, 'update'])->middleware('idempotency.required:dispatch.settings');
     });

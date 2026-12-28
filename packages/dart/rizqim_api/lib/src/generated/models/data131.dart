@@ -4,58 +4,39 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'branch5.dart';
-import 'polygon2.dart';
-import 'bbox2.dart';
+import 'recipe2.dart';
+import 'inherited2.dart';
+import 'versions2.dart';
 
 part 'data131.g.dart';
 
 @JsonSerializable()
 class Data131 {
   const Data131({
-    required this.id,
+    required this.target,
+    required this.targetId,
     required this.name,
-    required this.branchId,
-    required this.branch,
-    required this.polygon,
-    required this.bbox,
-    required this.areaKm2,
-    required this.deliveryPrice,
-    required this.minOrderAmount,
-    required this.freeDeliveryFrom,
-    required this.etaMinutes,
-    required this.priority,
-    required this.active,
-    required this.createdAt,
-    required this.updatedAt,
+    required this.yieldUnit,
+    required this.yieldInBatchUnits,
+    required this.recipe,
+    required this.inherited,
+    required this.versions,
   });
 
   factory Data131.fromJson(Map<String, Object?> json) =>
       _$Data131FromJson(json);
 
-  final int id;
+  final String target;
+  @JsonKey(name: 'target_id')
+  final int targetId;
   final String name;
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
-  final Branch5? branch;
-  final Polygon2 polygon;
-  final Bbox2 bbox;
-  @JsonKey(name: 'area_km2')
-  final String areaKm2;
-  @JsonKey(name: 'delivery_price')
-  final String deliveryPrice;
-  @JsonKey(name: 'min_order_amount')
-  final String minOrderAmount;
-  @JsonKey(name: 'free_delivery_from')
-  final String? freeDeliveryFrom;
-  @JsonKey(name: 'eta_minutes')
-  final int? etaMinutes;
-  final int priority;
-  final bool active;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
-  @JsonKey(name: 'updated_at')
-  final String? updatedAt;
+  @JsonKey(name: 'yield_unit')
+  final String yieldUnit;
+  @JsonKey(name: 'yield_in_batch_units')
+  final bool yieldInBatchUnits;
+  final Recipe2? recipe;
+  final Inherited2? inherited;
+  final List<Versions2> versions;
 
   Map<String, Object?> toJson() => _$Data131ToJson(this);
 }

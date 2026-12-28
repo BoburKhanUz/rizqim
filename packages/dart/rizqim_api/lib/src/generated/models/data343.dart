@@ -4,32 +4,33 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'event4.dart';
-import 'summary12.dart';
-import 'rows13.dart';
-import 'entries5.dart';
-import 'cancellation2.dart';
+import 'events4.dart';
+import 'dishes6.dart';
+import 'osh4.dart';
 
 part 'data343.g.dart';
 
 @JsonSerializable()
 class Data343 {
   const Data343({
-    required this.event,
-    required this.summary,
-    required this.rows,
-    required this.entries,
-    required this.cancellation,
+    required this.branchId,
+    required this.from,
+    required this.to,
+    required this.events,
+    required this.dishes,
+    required this.osh,
   });
 
   factory Data343.fromJson(Map<String, Object?> json) =>
       _$Data343FromJson(json);
 
-  final Event4 event;
-  final Summary12 summary;
-  final List<Rows13> rows;
-  final List<Entries5> entries;
-  final Cancellation2? cancellation;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  final String from;
+  final String to;
+  final List<Events4> events;
+  final List<Dishes6> dishes;
+  final Osh4 osh;
 
   Map<String, Object?> toJson() => _$Data343ToJson(this);
 }

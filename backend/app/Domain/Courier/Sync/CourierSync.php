@@ -3,6 +3,7 @@
 namespace App\Domain\Courier\Sync;
 
 use App\Domain\Courier\Confirmation\HandoverCode;
+use App\Domain\Courier\Contracts\CourierCashBook;
 use App\Domain\Courier\Contracts\DeliveryConfirmation;
 use App\Domain\Courier\Deliveries\DeliveryAdoption;
 use App\Domain\Courier\Deliveries\DeliveryMoves;
@@ -94,7 +95,7 @@ class CourierSync
             } catch (Throwable $e) {
                 // Nothing of the op was stored: the phone sends it again. An error of our own is reported and waits in
                 // the phone's queue as well: a 500 would hold up the other deliveries of the batch, a rejection lose the op
-                if (!TransientDatabaseError::is($e)) {
+                if (!TransientDatabaseError::is($e) && !$this->isBusy($e)) {
                     $this->report($e);
                     if ($this->failures($courier, $op) >= (int) config('courier.sync.max_failures')
                         && ($last = $this->giveUp($courier, $device, $op, $at, $now)) !== null) {
@@ -395,6 +396,9 @@ class CourierSync
                 CourierOpType::RETURNED => $this->returned($delivery, $courier, $op, $at),
             };
         } catch (OrderTransitionException $e) {
+            if ($this->isBusy($e)) {
+                throw $e;
+            }
             // The order refused (not_ready; K2: cash_limit): nothing was written, the refusal is the op's answer
             $reason = CourierSyncRejectReason::tryFrom($e->reason);
 
@@ -402,6 +406,12 @@ class CourierSync
                 ? SyncOutcome::rejected($reason, isset($e->data['due']) ? ['due' => (string) $e->data['due']] : null)
                 : SyncOutcome::rejected(CourierSyncRejectReason::INVALID_STATE);
         }
+    }
+
+    /** K2: a money action of the store holds the courier's account: nothing is decided, the phone sends the op again (`retry`). */
+    private function isBusy(Throwable $e): bool
+    {
+        return $e instanceof OrderTransitionException && $e->reason === CourierCashBook::BUSY;
     }
 
     /** Done already, by this phone or by another client: the op reads as done. */

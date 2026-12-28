@@ -4,17 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'calendar.dart';
+import 'tariffs.dart';
+
 part 'data280.g.dart';
 
 @JsonSerializable()
 class Data280 {
-  const Data280({required this.path, required this.url});
+  const Data280({required this.calendar, required this.tariffs});
 
   factory Data280.fromJson(Map<String, Object?> json) =>
       _$Data280FromJson(json);
 
-  final String path;
-  final String url;
+  final Calendar calendar;
+  final List<Tariffs> tariffs;
 
   Map<String, Object?> toJson() => _$Data280ToJson(this);
 }

@@ -6,9 +6,14 @@ part of 'data308.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data308 _$Data308FromJson(Map<String, dynamic> json) =>
-    Data308(count: Count6.fromJson(json['count'] as Map<String, dynamic>));
+Data308 _$Data308FromJson(Map<String, dynamic> json) => Data308(
+  userId: (json['user_id'] as num).toInt(),
+  staffCode: json['staff_code'] as String?,
+  pinSetAt: json['pin_set_at'] as String?,
+);
 
 Map<String, dynamic> _$Data308ToJson(Data308 instance) => <String, dynamic>{
-  'count': instance.count,
+  'user_id': instance.userId,
+  'staff_code': instance.staffCode,
+  'pin_set_at': instance.pinSetAt,
 };

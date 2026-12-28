@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'user14.dart';
+import 'cash_entry_type.dart';
 
 part 'entries.g.dart';
 
@@ -13,16 +13,9 @@ class Entries {
   const Entries({
     required this.uuid,
     required this.type,
-    required this.typeLabel,
     required this.amount,
     required this.balanceAfter,
-    required this.businessDate,
-    required this.billUuid,
-    required this.refundUuid,
-    required this.tender,
-    required this.branchId,
-    required this.shiftId,
-    required this.user,
+    required this.orderCode,
     required this.note,
     required this.createdAt,
   });
@@ -31,27 +24,15 @@ class Entries {
       _$EntriesFromJson(json);
 
   final String uuid;
-  final String type;
-  @JsonKey(name: 'type_label')
-  final String typeLabel;
+  final CashEntryType type;
   final String amount;
   @JsonKey(name: 'balance_after')
   final String balanceAfter;
-  @JsonKey(name: 'business_date')
-  final String? businessDate;
-  @JsonKey(name: 'bill_uuid')
-  final String? billUuid;
-  @JsonKey(name: 'refund_uuid')
-  final String? refundUuid;
-  final String? tender;
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
-  @JsonKey(name: 'shift_id')
-  final int? shiftId;
-  final User14? user;
+  @JsonKey(name: 'order_code')
+  final String? orderCode;
   final String? note;
   @JsonKey(name: 'created_at')
-  final String? createdAt;
+  final String createdAt;
 
   Map<String, Object?> toJson() => _$EntriesToJson(this);
 }

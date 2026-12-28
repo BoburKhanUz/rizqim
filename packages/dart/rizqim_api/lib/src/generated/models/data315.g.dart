@@ -7,17 +7,13 @@ part of 'data315.dart';
 // **************************************************************************
 
 Data315 _$Data315FromJson(Map<String, dynamic> json) => Data315(
-  branchId: (json['branch_id'] as num).toInt(),
-  seesMoney: json['sees_money'] as bool,
-  receipts: (json['receipts'] as List<dynamic>)
-      .map((e) => Receipts2.fromJson(e as Map<String, dynamic>))
+  count: Count4.fromJson(json['count'] as Map<String, dynamic>),
+  lines: (json['lines'] as List<dynamic>)
+      .map((e) => Lines24.fromJson(e as Map<String, dynamic>))
       .toList(),
-  nextCursor: json['next_cursor'] as String?,
 );
 
 Map<String, dynamic> _$Data315ToJson(Data315 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'sees_money': instance.seesMoney,
-  'receipts': instance.receipts,
-  'next_cursor': instance.nextCursor,
+  'count': instance.count,
+  'lines': instance.lines,
 };

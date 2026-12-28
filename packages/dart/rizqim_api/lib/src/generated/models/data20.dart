@@ -4,42 +4,18 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'courier.dart';
-import 'shift.dart';
-import 'ingest.dart';
-import 'settings.dart';
-import 'gps.dart';
-import 'cash.dart';
-import 'release2.dart';
+import 'delivery_state.dart';
 
 part 'data20.g.dart';
 
 @JsonSerializable()
 class Data20 {
-  const Data20({
-    required this.courier,
-    required this.shift,
-    required this.ingest,
-    required this.settings,
-    required this.gps,
-    required this.cash,
-    required this.release,
-    required this.serverTime,
-    required this.rev,
-  });
+  const Data20({required this.state, required this.version});
 
   factory Data20.fromJson(Map<String, Object?> json) => _$Data20FromJson(json);
 
-  final Courier courier;
-  final Shift? shift;
-  final Ingest? ingest;
-  final Settings settings;
-  final Gps? gps;
-  final Cash? cash;
-  final Release2 release;
-  @JsonKey(name: 'server_time')
-  final String serverTime;
-  final String rev;
+  final DeliveryState state;
+  final int version;
 
   Map<String, Object?> toJson() => _$Data20ToJson(this);
 }

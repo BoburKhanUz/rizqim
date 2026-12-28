@@ -6,9 +6,20 @@ part of 'data480.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data480 _$Data480FromJson(Map<String, dynamic> json) =>
-    Data480(serverTime: json['server_time'] as String);
+Data480 _$Data480FromJson(Map<String, dynamic> json) => Data480(
+  shiftUuid: json['shift_uuid'] as String?,
+  businessDate: json['business_date'] as String,
+  ownOnly: json['own_only'] as bool,
+  summary: Summary19.fromJson(json['summary'] as Map<String, dynamic>),
+  tips: (json['tips'] as List<dynamic>)
+      .map((e) => Tips16.fromJson(e as Map<String, dynamic>))
+      .toList(),
+);
 
 Map<String, dynamic> _$Data480ToJson(Data480 instance) => <String, dynamic>{
-  'server_time': instance.serverTime,
+  'shift_uuid': instance.shiftUuid,
+  'business_date': instance.businessDate,
+  'own_only': instance.ownOnly,
+  'summary': instance.summary,
+  'tips': instance.tips,
 };

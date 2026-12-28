@@ -1,0 +1,23 @@
+{
+  "name": "dispatch.cash_shortage",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/dispatch/cash/43/shortage",
+    "query": null,
+    "headers": {
+      "Idempotency-Key": "0198c0de-0000-7000-8000-00000000a001"
+    },
+    "body": {
+      "amount": "10000.00",
+      "reason": "Kamomad egasi qarori bilan yopildi"
+    }
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "balance": "50000.00"
+    }
+  }
+}

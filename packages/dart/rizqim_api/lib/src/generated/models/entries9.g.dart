@@ -19,11 +19,11 @@ Entries9 _$Entries9FromJson(Map<String, dynamic> json) => Entries9(
   shiftId: (json['shift_id'] as num?)?.toInt(),
   user: json['user'] == null
       ? null
-      : User21.fromJson(json['user'] as Map<String, dynamic>),
+      : User18.fromJson(json['user'] as Map<String, dynamic>),
   approvedBy: (json['approved_by'] as num?)?.toInt(),
   reason: json['reason'] as String?,
   transferPending: json['transfer_pending'] as bool,
-  fiscal: Fiscal20.fromJson(json['fiscal'] as Map<String, dynamic>),
+  fiscal: Fiscal15.fromJson(json['fiscal'] as Map<String, dynamic>),
   originalReceiptUuid: json['original_receipt_uuid'] as String?,
   createdAt: json['created_at'] as String?,
 );

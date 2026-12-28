@@ -4,6 +4,12 @@ namespace Tests\Feature\Account\Deletion;
 
 use App\Domain\Account\Deletion\AccountDeletionRequest;
 use App\Domain\Account\Deletion\AccountEraser;
+use App\Domain\Courier\Enums\CashEntryType;
+use App\Domain\Courier\Enums\HandoverDirection;
+use App\Domain\Courier\Enums\HandoverSource;
+use App\Domain\Courier\Models\CourierCashAccount;
+use App\Domain\Courier\Models\CourierCashEntry;
+use App\Domain\Courier\Models\CourierCashHandover;
 use App\Domain\Courier\Models\CourierShift;
 use App\Domain\Courier\Models\CourierSyncIssue;
 use App\Domain\Courier\Models\Delivery;
@@ -196,6 +202,31 @@ class AccountErasureCourierTest extends TestCase
         $this->erase($shift);
         $this->erase($plain);
         $this->assertSame(['Smena', StoreRating::DELETED_AUTHOR], [$shift->refresh()->name, $plain->refresh()->name]);
+    }
+
+    /**
+     * K2 (docs/PHASE7_K2_PLAN.md section 5, question 2): a debt outlives the account in the store's books, with the name; only the
+     * words typed about it go. How long a debt or a credit holds the erasure first is K2-S7's.
+     */
+    public function test_a_former_couriers_cash_account_stays_with_its_debt_and_the_name(): void
+    {
+        [$debtor, $counter] = array_map(fn (string $name) => $this->smsCustomer(0, ['name' => $name]), ['Qarzdor Botir', 'Sanagan']);
+        $of = ['store_id' => $this->store->id, 'courier_id' => $debtor->id];
+        CourierCashAccount::create($of + ['balance' => 60000, 'entries_count' => 2]);
+        $this->assertTrue(app(AccountEraser::class)->hasStaffHistory($debtor->id));
+        $handover = CourierCashHandover::create($of + ['direction' => HandoverDirection::IN, 'balance_before' => 85000, 'counted_amount' => 25000, 'source' => HandoverSource::STAFF,
+            'received_by' => $counter->id, 'request_key' => 'kalit-1', 'note' => 'Ertaga beraman dedi']);
+        CourierCashEntry::create($of + ['seq' => 1, 'type' => CashEntryType::COLLECTED, 'amount' => 85000, 'balance_before' => 0, 'balance_after' => 85000, 'note' => 'Eshik oldida']);
+        CourierCashEntry::create($of + ['seq' => 2, 'type' => CashEntryType::HANDOVER, 'amount' => -25000, 'balance_before' => 85000, 'balance_after' => 60000, 'handover_id' => $handover->id, 'performed_by' => $counter->id]);
+        $this->assertTrue(app(AccountEraser::class)->hasStaffHistory($counter->id));
+
+        $this->erase($debtor);
+
+        $this->assertSame('Qarzdor Botir', $debtor->refresh()->name);
+        $this->assertSame('60000.00', (string) DB::table('courier_cash_accounts')->where($of)->value('balance'));
+        $this->assertSame([['85000.00', null], ['60000.00', null]], DB::table('courier_cash_entries')->where($of)->orderBy('seq')->get(['balance_after', 'note'])
+            ->map(fn (object $row) => [(string) $row->balance_after, $row->note])->all());
+        $this->assertSame(['25000.00', null], [(string) $handover->refresh()->counted_amount, $handover->note]);
     }
 
     /**

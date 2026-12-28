@@ -2,47 +2,36 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, unused_import, invalid_annotation_target, unnecessary_import
 
-import 'dart:io';
-
 import 'package:json_annotation/json_annotation.dart';
 
-import 'file.dart';
-import 'device12.dart';
-import 'totals3.dart';
-import 'results2.dart';
-import 'skipped2.dart';
-import 'warnings.dart';
+import 'hub2.dart';
+import 'candidates2.dart';
 
 part 'data233.g.dart';
 
 @JsonSerializable()
 class Data233 {
   const Data233({
-    required this.serverTime,
-    required this.complete,
-    required this.stoppedReason,
-    required this.file,
-    required this.device,
-    required this.totals,
-    required this.results,
-    required this.skipped,
-    required this.warnings,
+    required this.branchId,
+    required this.keyId,
+    required this.rotatedAt,
+    required this.port,
+    required this.hub,
+    required this.candidates,
   });
 
   factory Data233.fromJson(Map<String, Object?> json) =>
       _$Data233FromJson(json);
 
-  @JsonKey(name: 'server_time')
-  final String serverTime;
-  final bool complete;
-  @JsonKey(name: 'stopped_reason')
-  final String? stoppedReason;
-  final File file;
-  final Device12 device;
-  final Totals3 totals;
-  final List<Results2> results;
-  final List<Skipped2> skipped;
-  final List<Warnings> warnings;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  @JsonKey(name: 'key_id')
+  final int keyId;
+  @JsonKey(name: 'rotated_at')
+  final String? rotatedAt;
+  final int port;
+  final Hub2? hub;
+  final List<Candidates2> candidates;
 
   Map<String, Object?> toJson() => _$Data233ToJson(this);
 }

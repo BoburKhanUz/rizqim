@@ -1,0 +1,58 @@
+{
+  "name": "dispatch.cash_entries",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/dispatch/cash/41/entries",
+    "query": {
+      "cursor": null
+    },
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "entries": [
+        {
+          "uuid": "0198c0de-5555-7000-8000-000000000004",
+          "type": "payout",
+          "amount": "15000.00",
+          "balance_after": "0.00",
+          "order_code": null,
+          "note": "Yetkazish haqi",
+          "created_at": "2027-01-15T18:20:00.000000Z"
+        },
+        {
+          "uuid": "0198c0de-5555-7000-8000-000000000003",
+          "type": "fee_kept",
+          "amount": "-15000.00",
+          "balance_after": "-15000.00",
+          "order_code": "K7M2QX",
+          "note": null,
+          "created_at": "2027-01-15T09:40:00.000000Z"
+        },
+        {
+          "uuid": "0198c0de-5555-7000-8000-000000000002",
+          "type": "collected",
+          "amount": "85000.00",
+          "balance_after": "0.00",
+          "order_code": "K7M2QX",
+          "note": null,
+          "created_at": "2027-01-15T09:40:00.000000Z"
+        },
+        {
+          "uuid": "0198c0de-5555-7000-8000-000000000001",
+          "type": "handover",
+          "amount": "-85000.00",
+          "balance_after": "-85000.00",
+          "order_code": null,
+          "note": null,
+          "created_at": "2027-01-15T09:05:00.000000Z"
+        }
+      ],
+      "next_cursor": null
+    }
+  }
+}

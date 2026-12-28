@@ -8,30 +8,22 @@ part of 'data200.dart';
 
 Data200 _$Data200FromJson(Map<String, dynamic> json) => Data200(
   id: (json['id'] as num).toInt(),
-  amount: json['amount'] as String,
-  card: json['card'] as String,
-  status: Status4.fromJson(json['status'] as String),
-  notes: json['notes'] as String?,
-  resolutionNotes: json['resolution_notes'] as String?,
-  processedAt: json['processed_at'] as String?,
-  createdAt: json['created_at'] as String,
-  storeId: (json['store_id'] as num).toInt(),
-  cardNumber: json['card_number'] as String,
-  processedBy: (json['processed_by'] as num?)?.toInt(),
-  updatedAt: json['updated_at'] as String?,
+  uuid: json['uuid'] as String,
+  productId: (json['product_id'] as num).toInt(),
+  productName: json['product_name'] as String,
+  prices: (json['prices'] as List<dynamic>).map((e) => e as String).toList(),
+  isActive: json['is_active'] as bool,
+  parts: (json['parts'] as List<dynamic>)
+      .map((e) => Parts3.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data200ToJson(Data200 instance) => <String, dynamic>{
   'id': instance.id,
-  'amount': instance.amount,
-  'card': instance.card,
-  'status': instance.status,
-  'notes': instance.notes,
-  'resolution_notes': instance.resolutionNotes,
-  'processed_at': instance.processedAt,
-  'created_at': instance.createdAt,
-  'store_id': instance.storeId,
-  'card_number': instance.cardNumber,
-  'processed_by': instance.processedBy,
-  'updated_at': instance.updatedAt,
+  'uuid': instance.uuid,
+  'product_id': instance.productId,
+  'product_name': instance.productName,
+  'prices': instance.prices,
+  'is_active': instance.isActive,
+  'parts': instance.parts,
 };

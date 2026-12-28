@@ -25,7 +25,9 @@ class AccountDeletionController extends Controller
      * the daily job after this time). `held`: the day has passed and the erasure is held back; there is no
      * `execute_after`, and `held_reason` says why in general: `refund_due` (money is still to be returned to the
      * customer), `open_order`, `open_complaint`, or `new_date_pending` (nothing holds it any more: the new day,
-     * two days ahead, is fixed the coming night and announced in Telegram). Pending and held both carry
+     * two days ahead, is fixed the coming night and announced in Telegram). A former courier (from wave K2 on):
+     * `courier_credit` (a store owes them: held until it is paid), `courier_debt` (they owe a store: held for 30 days
+     * at most; the one held reason that may carry `execute_after`, the day the hold ends). Pending and held both carry
      * `keshbek_at_stake` (the keshbek that will be lost with the account, a decimal string), and both can be taken
      * back with POST /me/deletion/cancel.
      *

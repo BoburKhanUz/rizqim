@@ -4,20 +4,15 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'write_off.dart';
-import 'batch.dart';
-
 part 'data81.g.dart';
 
 @JsonSerializable()
 class Data81 {
-  const Data81({required this.writeOff, required this.batch});
+  const Data81({required this.id});
 
   factory Data81.fromJson(Map<String, Object?> json) => _$Data81FromJson(json);
 
-  @JsonKey(name: 'write_off')
-  final WriteOff writeOff;
-  final Batch batch;
+  final int id;
 
   Map<String, Object?> toJson() => _$Data81ToJson(this);
 }

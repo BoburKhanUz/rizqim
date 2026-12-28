@@ -7,21 +7,13 @@ part of 'data408.dart';
 // **************************************************************************
 
 Data408 _$Data408FromJson(Map<String, dynamic> json) => Data408(
-  branchId: (json['branch_id'] as num).toInt(),
-  generatedAt: json['generated_at'] as String,
-  overdueAfterHours: (json['overdue_after_hours'] as num).toInt(),
-  halls: (json['halls'] as List<dynamic>)
-      .map((e) => Halls12.fromJson(e as Map<String, dynamic>))
+  members: (json['members'] as List<dynamic>)
+      .map((e) => Members.fromJson(e as Map<String, dynamic>))
       .toList(),
-  untabledOrders: (json['untabled_orders'] as List<dynamic>)
-      .map((e) => UntabledOrders.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  activeCount: (json['active_count'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data408ToJson(Data408 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'generated_at': instance.generatedAt,
-  'overdue_after_hours': instance.overdueAfterHours,
-  'halls': instance.halls,
-  'untabled_orders': instance.untabledOrders,
+  'members': instance.members,
+  'active_count': instance.activeCount,
 };

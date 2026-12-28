@@ -11,7 +11,7 @@ _$PutV1OwnerStockCountsUuidLinesResponseFromJson(Map<String, dynamic> json) =>
     PutV1OwnerStockCountsUuidLinesResponse(
       success: json['success'] as bool,
       message: json['message'] as String,
-      data: Data306.fromJson(json['data'] as Map<String, dynamic>),
+      data: Data315.fromJson(json['data'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$PutV1OwnerStockCountsUuidLinesResponseToJson(

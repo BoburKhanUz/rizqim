@@ -11,7 +11,7 @@ PostV1MeDeletionCancelResponse _$PostV1MeDeletionCancelResponseFromJson(
 ) => PostV1MeDeletionCancelResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data52.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data61.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1MeDeletionCancelResponseToJson(

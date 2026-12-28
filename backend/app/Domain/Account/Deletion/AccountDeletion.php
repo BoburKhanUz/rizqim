@@ -72,6 +72,20 @@ final class AccountDeletion
     /** `held_reason`: a complaint of the account is not closed */
     public const HELD_OPEN_COMPLAINT = 'open_complaint';
 
+    /**
+     * `held_reason` (contract of Phase 7 K2-S0, answered from K2-S7 on; owner decision of 28.12.2026): a store owes this former
+     * courier money (their account there is below zero). Like `refund_due`: held until it is paid, without a limit, no date.
+     */
+    public const HELD_COURIER_CREDIT = 'courier_credit';
+
+    /**
+     * `held_reason` (as above): this former courier owes a store money. A hold with a limit, like an open order's: at most
+     * account_deletion.postpone_days (30) from `postponed_from`, the store's owner told when it starts; then the account is
+     * erased, and the debt and the name stay in the store's records (ErasureInventory). The only held reason that may come
+     * with a date: `execute_after`, the last day of the hold.
+     */
+    public const HELD_COURIER_DEBT = 'courier_debt';
+
     /** `held_reason`: nothing holds it any more; the night's job fixes the new day (two days ahead) and tells the person */
     public const HELD_NEW_DATE_PENDING = 'new_date_pending';
 

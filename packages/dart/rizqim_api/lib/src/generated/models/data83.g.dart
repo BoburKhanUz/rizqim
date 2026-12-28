@@ -7,21 +7,15 @@ part of 'data83.dart';
 // **************************************************************************
 
 Data83 _$Data83FromJson(Map<String, dynamic> json) => Data83(
-  productId: (json['product_id'] as num).toInt(),
-  name: json['name'] as String,
-  description: json['description'] as String?,
-  imageUrl: json['image_url'] as String?,
-  batchTracked: json['batch_tracked'] as bool,
-  variants: (json['variants'] as List<dynamic>)
-      .map((e) => Variants.fromJson(e as Map<String, dynamic>))
+  branchId: (json['branch_id'] as num).toInt(),
+  modules: Modules.fromJson(json['modules'] as Map<String, dynamic>),
+  plans: (json['plans'] as List<dynamic>)
+      .map((e) => e as List<dynamic>)
       .toList(),
 );
 
 Map<String, dynamic> _$Data83ToJson(Data83 instance) => <String, dynamic>{
-  'product_id': instance.productId,
-  'name': instance.name,
-  'description': instance.description,
-  'image_url': instance.imageUrl,
-  'batch_tracked': instance.batchTracked,
-  'variants': instance.variants,
+  'branch_id': instance.branchId,
+  'modules': instance.modules,
+  'plans': instance.plans,
 };

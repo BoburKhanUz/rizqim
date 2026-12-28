@@ -4,46 +4,35 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'cash_entry_type.dart';
+
 part 'entries2.g.dart';
 
 @JsonSerializable()
 class Entries2 {
   const Entries2({
-    required this.id,
-    required this.branchId,
+    required this.uuid,
     required this.type,
-    required this.subjectId,
-    required this.subjectUuid,
-    required this.name,
-    required this.reason,
-    required this.until,
-    required this.createdBy,
-    required this.createdByName,
+    required this.amount,
+    required this.balanceAfter,
+    required this.orderCode,
+    required this.note,
     required this.createdAt,
   });
 
   factory Entries2.fromJson(Map<String, Object?> json) =>
       _$Entries2FromJson(json);
 
-  final int id;
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  final String type;
-  @JsonKey(name: 'subject_id')
-  final int subjectId;
-  @JsonKey(name: 'subject_uuid')
-  final dynamic subjectUuid;
-  final dynamic name;
-  final String? reason;
-  final String? until;
-  @JsonKey(name: 'created_by')
-  final int? createdBy;
-
-  /// The store's own staff only (a super admin's entry shows no name)
-  @JsonKey(name: 'created_by_name')
-  final String? createdByName;
+  final String uuid;
+  final CashEntryType type;
+  final String amount;
+  @JsonKey(name: 'balance_after')
+  final String balanceAfter;
+  @JsonKey(name: 'order_code')
+  final String? orderCode;
+  final String? note;
   @JsonKey(name: 'created_at')
-  final String? createdAt;
+  final String createdAt;
 
   Map<String, Object?> toJson() => _$Entries2ToJson(this);
 }

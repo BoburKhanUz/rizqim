@@ -4,33 +4,19 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'regions.dart';
+import 'districts.dart';
+
 part 'data58.g.dart';
 
 @JsonSerializable()
 class Data58 {
-  const Data58({
-    required this.role,
-    required this.storeId,
-    required this.branchId,
-    required this.branchScoped,
-    required this.permissions,
-    required this.deviceUuid,
-    required this.timezone,
-  });
+  const Data58({required this.regions, required this.districts});
 
   factory Data58.fromJson(Map<String, Object?> json) => _$Data58FromJson(json);
 
-  final String role;
-  @JsonKey(name: 'store_id')
-  final int? storeId;
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
-  @JsonKey(name: 'branch_scoped')
-  final bool branchScoped;
-  final List<String> permissions;
-  @JsonKey(name: 'device_uuid')
-  final String? deviceUuid;
-  final String? timezone;
+  final List<Regions> regions;
+  final List<Districts> districts;
 
   Map<String, Object?> toJson() => _$Data58ToJson(this);
 }

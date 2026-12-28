@@ -4,41 +4,33 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'products.dart';
+import 'rows.dart';
+import 'modifiers4.dart';
+import 'summary2.dart';
+import 'missing_ingredients.dart';
 
 part 'data126.g.dart';
 
 @JsonSerializable()
 class Data126 {
   const Data126({
-    required this.branchId,
-    required this.date,
-    required this.businessDate,
-    required this.enforced,
-    required this.setValue,
-    required this.productIds,
-    required this.previousDate,
-    required this.products,
+    required this.rows,
+    required this.modifiers,
+    required this.summary,
+    required this.missingIngredients,
+    required this.generatedAt,
   });
 
   factory Data126.fromJson(Map<String, Object?> json) =>
       _$Data126FromJson(json);
 
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  final String date;
-  @JsonKey(name: 'business_date')
-  final String businessDate;
-  final bool enforced;
-
-  /// The name has been replaced because it contains a keyword. Original name: `set`.
-  @JsonKey(name: 'set')
-  final bool setValue;
-  @JsonKey(name: 'product_ids')
-  final Map<String, int> productIds;
-  @JsonKey(name: 'previous_date')
-  final String? previousDate;
-  final List<Products> products;
+  final List<Rows> rows;
+  final List<Modifiers4> modifiers;
+  final Summary2 summary;
+  @JsonKey(name: 'missing_ingredients')
+  final List<MissingIngredients> missingIngredients;
+  @JsonKey(name: 'generated_at')
+  final String generatedAt;
 
   Map<String, Object?> toJson() => _$Data126ToJson(this);
 }

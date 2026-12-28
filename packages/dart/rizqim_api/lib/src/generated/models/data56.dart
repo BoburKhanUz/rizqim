@@ -4,19 +4,25 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'subscriptions.dart';
-
 part 'data56.g.dart';
 
 @JsonSerializable()
 class Data56 {
-  const Data56({required this.subscriptions, required this.awayUntil});
+  const Data56({
+    required this.address,
+    required this.lat,
+    required this.lng,
+    required this.district,
+    required this.region,
+  });
 
   factory Data56.fromJson(Map<String, Object?> json) => _$Data56FromJson(json);
 
-  final List<Subscriptions> subscriptions;
-  @JsonKey(name: 'away_until')
-  final String? awayUntil;
+  final String address;
+  final num lat;
+  final num lng;
+  final String? district;
+  final String? region;
 
   Map<String, Object?> toJson() => _$Data56ToJson(this);
 }

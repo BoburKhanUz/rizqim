@@ -4,48 +4,32 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'user5.dart';
-
 part 'data27.g.dart';
 
 @JsonSerializable()
 class Data27 {
   const Data27({
-    required this.uuid,
-    required this.type,
+    required this.id,
     required this.name,
-    required this.platform,
-    required this.appVersion,
-    required this.storeId,
+    required this.phone,
+    required this.telegramUsername,
     required this.branchId,
-    required this.user,
-    required this.hasPushToken,
-    required this.lastSeenAt,
-    required this.revokedAt,
-    required this.createdAt,
+    required this.courierType,
   });
 
   factory Data27.fromJson(Map<String, Object?> json) => _$Data27FromJson(json);
 
-  final String uuid;
-  final String type;
+  final int id;
   final String name;
-  final String? platform;
-  @JsonKey(name: 'app_version')
-  final String? appVersion;
-  @JsonKey(name: 'store_id')
-  final int? storeId;
+  final String? phone;
+  @JsonKey(name: 'telegram_username')
+  final String? telegramUsername;
   @JsonKey(name: 'branch_id')
   final int? branchId;
-  final User5? user;
-  @JsonKey(name: 'has_push_token')
-  final bool hasPushToken;
-  @JsonKey(name: 'last_seen_at')
-  final String? lastSeenAt;
-  @JsonKey(name: 'revoked_at')
-  final String? revokedAt;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
+
+  /// P1-24: the restaurant's own courier or the Rizqim fleet
+  @JsonKey(name: 'courier_type')
+  final String courierType;
 
   Map<String, Object?> toJson() => _$Data27ToJson(this);
 }

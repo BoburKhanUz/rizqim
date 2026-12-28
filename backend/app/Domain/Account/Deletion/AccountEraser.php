@@ -235,7 +235,11 @@ final class AccountEraser
             || DB::table('deliveries')->where('courier_id', $userId)->exists()
             || DB::table('deliveries')->where('cash_held_by', $userId)->exists()
             || DB::table('deliveries')->where('assigned_by', $userId)->exists()
-            || DB::table('courier_sync_issues')->where('resolved_by', $userId)->exists());
+            || DB::table('courier_sync_issues')->where('resolved_by', $userId)->exists()
+            // K2: what a courier and a store owe each other stays readable by name, and who counted the cash (every
+            // hand-over has its entry, and the entry its `performed_by`)
+            || DB::table('courier_cash_accounts')->where('courier_id', $userId)->exists()
+            || DB::table('courier_cash_entries')->where('performed_by', $userId)->exists());
     }
 
     /**
@@ -480,7 +484,10 @@ final class AccountEraser
             // The one key of the payloads that holds words (the rest: states, reasons, counts, ids)
             $whose(DB::table('delivery_events'))->whereRaw("payload->>'note' IS NOT NULL")->update(['payload' => DB::raw("payload - 'note'")]);
             $whose(DB::table('courier_sync_issues'))->whereRaw("payload->>'note' IS NOT NULL")->update(['payload' => DB::raw("payload - 'note'")]);
+            // K2: the journal is append only and its trigger lets exactly this through; every figure of it stays, a debt too
+            $whose(DB::table('courier_cash_entries'))->whereNotNull('note')->update(['note' => null]);
         }
+        DB::table('courier_cash_handovers')->where('courier_id', $userId)->whereNotNull('note')->update(['note' => null]);
     }
 
     /** Rows of other tables that pointed at the person */

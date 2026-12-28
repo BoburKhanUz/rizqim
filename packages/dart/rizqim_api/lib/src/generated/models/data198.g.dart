@@ -7,23 +7,15 @@ part of 'data198.dart';
 // **************************************************************************
 
 Data198 _$Data198FromJson(Map<String, dynamic> json) => Data198(
-  id: (json['id'] as num).toInt(),
-  amount: json['amount'] as String,
-  card: json['card'] as String,
-  status: Status4.fromJson(json['status'] as String),
-  notes: json['notes'] as String?,
-  resolutionNotes: json['resolution_notes'] as String?,
-  processedAt: json['processed_at'] as String?,
-  createdAt: json['created_at'] as String,
+  links: Links7.fromJson(json['links'] as Map<String, dynamic>),
+  counts: Counts5.fromJson(json['counts'] as Map<String, dynamic>),
+  totals: Totals2.fromJson(json['totals'] as Map<String, dynamic>),
+  collecting: json['collecting'] as bool,
 );
 
 Map<String, dynamic> _$Data198ToJson(Data198 instance) => <String, dynamic>{
-  'id': instance.id,
-  'amount': instance.amount,
-  'card': instance.card,
-  'status': instance.status,
-  'notes': instance.notes,
-  'resolution_notes': instance.resolutionNotes,
-  'processed_at': instance.processedAt,
-  'created_at': instance.createdAt,
+  'links': instance.links,
+  'counts': instance.counts,
+  'totals': instance.totals,
+  'collecting': instance.collecting,
 };

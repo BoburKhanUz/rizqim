@@ -4,27 +4,19 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'tills.dart';
+import 'card.dart';
 
 part 'data164.g.dart';
 
 @JsonSerializable()
 class Data164 {
-  const Data164({
-    required this.driver,
-    required this.tin,
-    required this.tinSet,
-    required this.tills,
-  });
+  const Data164({required this.available, required this.card});
 
   factory Data164.fromJson(Map<String, Object?> json) =>
       _$Data164FromJson(json);
 
-  final String? driver;
-  final String? tin;
-  @JsonKey(name: 'tin_set')
-  final bool tinSet;
-  final List<Tills> tills;
+  final bool available;
+  final Card? card;
 
   Map<String, Object?> toJson() => _$Data164ToJson(this);
 }

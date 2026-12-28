@@ -7,15 +7,19 @@ part of 'data180.dart';
 // **************************************************************************
 
 Data180 _$Data180FromJson(Map<String, dynamic> json) => Data180(
-  kinds: (json['kinds'] as List<dynamic>)
-      .map((e) => Kinds.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  stations: (json['stations'] as List<dynamic>)
-      .map((e) => Stations4.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  entryId: (json['entry_id'] as num).toInt(),
+  branchId: (json['branch_id'] as num).toInt(),
+  ingredientId: (json['ingredient_id'] as num).toInt(),
+  reason: json['reason'] as String,
+  until: json['until'] as String?,
+  closedProductIds: Map<String, int>.from(json['closed_product_ids'] as Map),
 );
 
 Map<String, dynamic> _$Data180ToJson(Data180 instance) => <String, dynamic>{
-  'kinds': instance.kinds,
-  'stations': instance.stations,
+  'entry_id': instance.entryId,
+  'branch_id': instance.branchId,
+  'ingredient_id': instance.ingredientId,
+  'reason': instance.reason,
+  'until': instance.until,
+  'closed_product_ids': instance.closedProductIds,
 };

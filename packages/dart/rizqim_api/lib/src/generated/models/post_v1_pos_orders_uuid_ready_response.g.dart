@@ -11,7 +11,7 @@ PostV1PosOrdersUuidReadyResponse _$PostV1PosOrdersUuidReadyResponseFromJson(
 ) => PostV1PosOrdersUuidReadyResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data437.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data449.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1PosOrdersUuidReadyResponseToJson(

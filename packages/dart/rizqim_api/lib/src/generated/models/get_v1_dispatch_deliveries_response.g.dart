@@ -11,7 +11,7 @@ GetV1DispatchDeliveriesResponse _$GetV1DispatchDeliveriesResponseFromJson(
 ) => GetV1DispatchDeliveriesResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data35.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data44.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1DispatchDeliveriesResponseToJson(

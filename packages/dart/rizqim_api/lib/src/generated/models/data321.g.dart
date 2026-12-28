@@ -9,8 +9,8 @@ part of 'data321.dart';
 Data321 _$Data321FromJson(Map<String, dynamic> json) => Data321(
   branchId: (json['branch_id'] as num).toInt(),
   seesMoney: json['sees_money'] as bool,
-  writeoffs: (json['writeoffs'] as List<dynamic>)
-      .map((e) => Writeoffs2.fromJson(e as Map<String, dynamic>))
+  movements: (json['movements'] as List<dynamic>)
+      .map((e) => Movements.fromJson(e as Map<String, dynamic>))
       .toList(),
   nextCursor: json['next_cursor'] as String?,
 );
@@ -18,6 +18,6 @@ Data321 _$Data321FromJson(Map<String, dynamic> json) => Data321(
 Map<String, dynamic> _$Data321ToJson(Data321 instance) => <String, dynamic>{
   'branch_id': instance.branchId,
   'sees_money': instance.seesMoney,
-  'writeoffs': instance.writeoffs,
+  'movements': instance.movements,
   'next_cursor': instance.nextCursor,
 };

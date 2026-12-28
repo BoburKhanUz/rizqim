@@ -7,21 +7,21 @@ part of 'data266.dart';
 // **************************************************************************
 
 Data266 _$Data266FromJson(Map<String, dynamic> json) => Data266(
-  period: Period9.fromJson(json['period'] as Map<String, dynamic>),
+  timezone: json['timezone'] as String,
+  months: (json['months'] as num).toInt(),
   collecting: json['collecting'] as bool,
-  dataSince: json['data_since'] as String?,
-  minGroup: (json['min_group'] as num).toInt(),
-  suppressedWeeks: (json['suppressed_weeks'] as num).toInt(),
-  products: (json['products'] as List<dynamic>)
-      .map((e) => Products9.fromJson(e as Map<String, dynamic>))
+  computedAt: json['computed_at'] as String?,
+  basis: ReportBasis.fromJson(json['basis'] as String),
+  cohorts: (json['cohorts'] as List<dynamic>)
+      .map((e) => Cohorts.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data266ToJson(Data266 instance) => <String, dynamic>{
-  'period': instance.period,
+  'timezone': instance.timezone,
+  'months': instance.months,
   'collecting': instance.collecting,
-  'data_since': instance.dataSince,
-  'min_group': instance.minGroup,
-  'suppressed_weeks': instance.suppressedWeeks,
-  'products': instance.products,
+  'computed_at': instance.computedAt,
+  'basis': instance.basis,
+  'cohorts': instance.cohorts,
 };

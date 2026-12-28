@@ -4,61 +4,30 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'data77.dart';
+
 part 'data78.g.dart';
 
 @JsonSerializable()
 class Data78 {
   const Data78({
-    required this.id,
-    required this.uuid,
-    required this.branchId,
-    required this.productId,
-    required this.productName,
-    required this.productVariantId,
-    required this.variantName,
-    required this.unit,
-    required this.label,
-    required this.quantityProduced,
-    required this.quantityLeft,
-    required this.writtenOffQuantity,
-    required this.isOpen,
-    required this.startedAt,
-    required this.soldOutAt,
-    required this.closedAt,
+    required this.data,
+    required this.currentPage,
+    required this.lastPage,
+    required this.perPage,
+    required this.total,
   });
 
   factory Data78.fromJson(Map<String, Object?> json) => _$Data78FromJson(json);
 
-  final int id;
-  final String uuid;
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  @JsonKey(name: 'product_id')
-  final int productId;
-  @JsonKey(name: 'product_name')
-  final String productName;
-  @JsonKey(name: 'product_variant_id')
-  final int? productVariantId;
-  @JsonKey(name: 'variant_name')
-  final String? variantName;
-  final String? unit;
-  final String? label;
-  @JsonKey(name: 'quantity_produced')
-  final num? quantityProduced;
-  @JsonKey(name: 'quantity_left')
-  final num? quantityLeft;
-
-  /// P6-15: portions taken off with a reason (menu_batch_writeoffs)
-  @JsonKey(name: 'written_off_quantity')
-  final num? writtenOffQuantity;
-  @JsonKey(name: 'is_open')
-  final bool isOpen;
-  @JsonKey(name: 'started_at')
-  final String? startedAt;
-  @JsonKey(name: 'sold_out_at')
-  final String? soldOutAt;
-  @JsonKey(name: 'closed_at')
-  final String? closedAt;
+  final List<Data77> data;
+  @JsonKey(name: 'current_page')
+  final int currentPage;
+  @JsonKey(name: 'last_page')
+  final int lastPage;
+  @JsonKey(name: 'per_page')
+  final int perPage;
+  final int total;
 
   Map<String, Object?> toJson() => _$Data78ToJson(this);
 }

@@ -7,25 +7,11 @@ part of 'data181.dart';
 // **************************************************************************
 
 Data181 _$Data181FromJson(Map<String, dynamic> json) => Data181(
-  id: (json['id'] as num).toInt(),
   branchId: (json['branch_id'] as num).toInt(),
-  name: json['name'] as String,
-  kind: json['kind'] as String,
-  kindLabel: json['kind_label'] as String,
-  sortOrder: (json['sort_order'] as num).toInt(),
-  isActive: json['is_active'] as bool,
-  showOnKds: json['show_on_kds'] as bool,
-  targetSeconds: (json['target_seconds'] as num?)?.toInt(),
+  ingredientId: (json['ingredient_id'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data181ToJson(Data181 instance) => <String, dynamic>{
-  'id': instance.id,
   'branch_id': instance.branchId,
-  'name': instance.name,
-  'kind': instance.kind,
-  'kind_label': instance.kindLabel,
-  'sort_order': instance.sortOrder,
-  'is_active': instance.isActive,
-  'show_on_kds': instance.showOnKds,
-  'target_seconds': instance.targetSeconds,
+  'ingredient_id': instance.ingredientId,
 };

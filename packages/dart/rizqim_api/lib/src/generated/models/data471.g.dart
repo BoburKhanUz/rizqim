@@ -7,17 +7,17 @@ part of 'data471.dart';
 // **************************************************************************
 
 Data471 _$Data471FromJson(Map<String, dynamic> json) => Data471(
-  branchId: (json['branch_id'] as num).toInt(),
-  date: json['date'] as String,
-  entries: (json['entries'] as List<dynamic>)
-      .map((e) => Entries13.fromJson(e as Map<String, dynamic>))
+  received: json['received'] as String,
+  paidOut: json['paid_out'] as String,
+  prepaidUndelivered: json['prepaid_undelivered'] as String,
+  outstanding: (json['outstanding'] as List<dynamic>)
+      .map((e) => Outstanding2.fromJson(e as Map<String, dynamic>))
       .toList(),
-  summary: Summary20.fromJson(json['summary'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data471ToJson(Data471 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'date': instance.date,
-  'entries': instance.entries,
-  'summary': instance.summary,
+  'received': instance.received,
+  'paid_out': instance.paidOut,
+  'prepaid_undelivered': instance.prepaidUndelivered,
+  'outstanding': instance.outstanding,
 };

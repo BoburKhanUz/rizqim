@@ -2,6 +2,7 @@
 
 namespace App\Domain\Courier\Staff;
 
+use App\Domain\Courier\Contracts\CourierCashBook;
 use App\Domain\Courier\Contracts\DeliveryDispatcher;
 use App\Domain\Courier\Deliveries\CourierDeliveryTracker;
 use App\Domain\Courier\Deliveries\DeliveryAdoption;
@@ -46,6 +47,7 @@ class StaffDeliveries
         private readonly DeliveryHandBack $handBack,
         private readonly PermissionService $permissions,
         private readonly AuditLogger $audit,
+        private readonly CourierCashBook $cash,
     ) {}
 
     /**
@@ -101,17 +103,25 @@ class StaffDeliveries
     }
 
     /**
-     * Move 5, for the courier who has it.
+     * Move 5, for the courier who has it. $overrideLimit (K2): above their cash limit too; needs courier_cash.manage.
      *
      * @throws CourierRefusal
      */
-    public function pickup(User $staff, string $uuid, ?int $version): Delivery
+    public function pickup(User $staff, string $uuid, ?int $version, bool $overrideLimit = false): Delivery
     {
-        return $this->move($staff, $uuid, $version, function (Order $order, Delivery $delivery) use ($staff) {
+        $overrideLimit = $overrideLimit && $this->cash->active();
+
+        return $this->move($staff, $uuid, $version, function (Order $order, Delivery $delivery) use ($staff, $overrideLimit) {
+            if ($overrideLimit) {
+                $this->refuseWithoutCashRight($staff, $order);
+            }
             if (!$delivery->state->isBeforePickup()) {
                 throw $this->invalidState();
             }
-            $this->orders->transition($order, OrderStatus::ON_THE_WAY, $staff, [CourierDeliveryTracker::SOURCE => DeliveryEventSource::DISPATCH]);
+            $this->orders->transition($order, OrderStatus::ON_THE_WAY, $staff, [
+                CourierDeliveryTracker::SOURCE => DeliveryEventSource::DISPATCH,
+                CourierDeliveryTracker::OVERRIDE_LIMIT => $overrideLimit,
+            ]);
             $this->record('delivery.picked_up', $order, $delivery, $staff);
         });
     }
@@ -182,7 +192,8 @@ class StaffDeliveries
     }
 
     /**
-     * Move 12: the food of a failed or cancelled delivery is in the store. `lost` books money: K2.
+     * Move 12: the food of a failed or cancelled delivery is in the store, or (`lost`, K2) never will be: the courier owes its
+     * worth. Needs courier_cash.manage; refused while no courier's cash is kept.
      *
      * @throws CourierRefusal
      */
@@ -190,14 +201,20 @@ class StaffDeliveries
     {
         return $this->move($staff, $uuid, $version, function (Order $order, Delivery $delivery) use ($staff, $result, $note) {
             if ($result === ReturnResult::LOST) {
-                throw new CourierRefusal("Bu qaror hozircha mavjud emas.", 422, 'decision_not_allowed');
+                if (!$this->cash->active()) {
+                    throw new CourierRefusal("Bu qaror hozircha mavjud emas.", 422, 'decision_not_allowed');
+                }
+                $this->refuseWithoutCashRight($staff, $order);
             }
             $out = $delivery->return_pending || $delivery->cash_held_by !== null || $delivery->isOnTheWay();
             if (!$out || !in_array($delivery->state, [DeliveryState::FAILED, DeliveryState::CANCELED], true)) {
                 throw new CourierRefusal("Qaytariladigan ovqat yo'q.", 409, 'invalid_state');
             }
+            if ($result === ReturnResult::LOST) {
+                $this->cash->lost($delivery, $staff, $note);
+            }
             // The note may name the customer: into the delivery's journal, which an account erasure reaches, not the audit
-            $this->moves->confirmReturn($delivery, $staff, $note);
+            $this->moves->confirmReturn($delivery, $staff, $note, $result);
             $this->record('delivery.returned', $order, $delivery, $staff, ['result' => $result->value]);
         });
     }
@@ -264,6 +281,13 @@ class StaffDeliveries
 
         return Delivery::query()->where('store_id', (int) $staff->store_id)
             ->when($branch !== null, fn (Builder $query) => $query->where('branch_id', $branch));
+    }
+
+    private function refuseWithoutCashRight(User $staff, Order $order): void
+    {
+        if (!$this->permissions->allows($staff, Permission::COURIER_CASH_MANAGE, $order)) {
+            throw CourierRefusal::forbidden();
+        }
     }
 
     private function refuseFinal(Delivery $delivery): void

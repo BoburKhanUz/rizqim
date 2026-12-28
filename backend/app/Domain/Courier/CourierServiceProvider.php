@@ -2,17 +2,23 @@
 
 namespace App\Domain\Courier;
 
+use App\Domain\Courier\Cash\NullCashBook;
+use App\Domain\Courier\Cash\PosFeaturesSection;
 use App\Domain\Courier\Confirmation\HmacDeliveryConfirmation;
+use App\Domain\Courier\Contracts\CourierCashBook;
+use App\Domain\Courier\Contracts\CourierEarningsBook;
 use App\Domain\Courier\Contracts\CourierNotifier;
 use App\Domain\Courier\Contracts\DeliveryConfirmation;
 use App\Domain\Courier\Contracts\DeliveryDispatcher;
 use App\Domain\Courier\Contracts\DeliveryTracker;
 use App\Domain\Courier\Deliveries\CourierDeliveryTracker;
 use App\Domain\Courier\Dispatch\OrderDispatcher;
+use App\Domain\Courier\Earnings\NullEarningsBook;
 use App\Domain\Courier\Http\Middleware\CourierEnvelope;
 use App\Domain\Courier\Http\Middleware\EnsureCourierAccess;
 use App\Domain\Courier\Notify\CourierNotices;
 use App\Domain\Courier\Notify\RevokedPhones;
+use App\Domain\Pos\Setup\PosBootstrap;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Router;
@@ -24,7 +30,8 @@ use Illuminate\Support\ServiceProvider;
  * `courier.access` and `courier.envelope` middleware and the `courier` rate limit of routes/api_courier.php.
  *
  * The contracts of App\Domain\Courier\Contracts are bound here by the rows that implement them, one line each:
- * DeliveryTracker and DeliveryConfirmation by K1-S1 (register()), DeliveryDispatcher and CourierNotifier by K1-S2.
+ * DeliveryTracker and DeliveryConfirmation by K1-S1 (register()), DeliveryDispatcher and CourierNotifier by K1-S2, the
+ * CourierCashBook and CourierEarningsBook of wave K2 by K2-S3 and K2-S4 (until then the Null ones).
  * For a store without the `courier_app` flag OrderStatusService::transition does exactly what it did before.
  */
 class CourierServiceProvider extends ServiceProvider
@@ -38,6 +45,10 @@ class CourierServiceProvider extends ServiceProvider
         $this->app->bind(DeliveryDispatcher::class, OrderDispatcher::class);
         $this->app->bind(CourierNotifier::class, CourierNotices::class);
         $this->app->scoped(RevokedPhones::class);
+        // K2-S0: nothing is kept yet. K2-S3 binds its CourierCashBook here, K2-S4 its CourierEarningsBook, in place of these
+        $this->app->bind(CourierCashBook::class, NullCashBook::class);
+        $this->app->bind(CourierEarningsBook::class, NullEarningsBook::class);
+        $this->app->tag([PosFeaturesSection::class], PosBootstrap::CONTRIBUTORS);
     }
 
     public function boot(Router $router): void

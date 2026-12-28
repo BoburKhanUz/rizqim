@@ -1,0 +1,28 @@
+{
+  "name": "pos.courier_cash_receive",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/pos/courier-cash/41/receive",
+    "query": null,
+    "headers": {
+      "Idempotency-Key": "0198c0de-0000-7000-8000-00000000a001"
+    },
+    "body": {
+      "counted_amount": "85000.00",
+      "note": null,
+      "shift_uuid": "0198c0de-8888-7000-8000-000000000001",
+      "approval_token": null
+    }
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "handover_uuid": "0198c0de-6666-7000-8000-000000000001",
+      "cash_movement_uuid": "0198c0de-7777-7000-8000-000000000001",
+      "balance": "-85000.00",
+      "held": "0.00"
+    }
+  }
+}

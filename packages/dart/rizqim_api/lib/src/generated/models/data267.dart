@@ -4,9 +4,12 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'period10.dart';
-import 'totals7.dart';
-import 'rows6.dart';
+import 'period6.dart';
+import 'summary6.dart';
+import 'anonymous.dart';
+import 'months.dart';
+import 'histogram.dart';
+import 'top.dart';
 
 part 'data267.g.dart';
 
@@ -15,36 +18,29 @@ class Data267 {
   const Data267({
     required this.period,
     required this.branchId,
-    required this.groupBy,
-    required this.basis,
-    required this.basisLabel,
-    required this.estimate,
-    required this.hasRecipes,
-    required this.totals,
-    required this.rows,
-    required this.limits,
-    required this.generatedAt,
+    required this.collecting,
+    required this.computedAt,
+    required this.summary,
+    required this.anonymous,
+    required this.months,
+    required this.histogram,
+    required this.top,
   });
 
   factory Data267.fromJson(Map<String, Object?> json) =>
       _$Data267FromJson(json);
 
-  final Period10 period;
+  final Period6 period;
   @JsonKey(name: 'branch_id')
   final int? branchId;
-  @JsonKey(name: 'group_by')
-  final String groupBy;
-  final String basis;
-  @JsonKey(name: 'basis_label')
-  final String basisLabel;
-  final bool estimate;
-  @JsonKey(name: 'has_recipes')
-  final bool hasRecipes;
-  final Totals7 totals;
-  final List<Rows6> rows;
-  final List<String> limits;
-  @JsonKey(name: 'generated_at')
-  final String generatedAt;
+  final bool collecting;
+  @JsonKey(name: 'computed_at')
+  final String? computedAt;
+  final Summary6 summary;
+  final Anonymous anonymous;
+  final List<Months> months;
+  final List<Histogram> histogram;
+  final List<Top>? top;
 
   Map<String, Object?> toJson() => _$Data267ToJson(this);
 }

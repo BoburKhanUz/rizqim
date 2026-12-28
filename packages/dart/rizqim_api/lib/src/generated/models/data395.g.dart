@@ -7,39 +7,15 @@ part of 'data395.dart';
 // **************************************************************************
 
 Data395 _$Data395FromJson(Map<String, dynamic> json) => Data395(
-  account: Account4.fromJson(json['account'] as Map<String, dynamic>),
-  month: json['month'] as String,
-  from: json['from'] as String,
-  to: json['to'] as String,
-  days: (json['days'] as List<dynamic>).map((e) => e as String).toList(),
-  rows: (json['rows'] as List<dynamic>)
-      .map((e) => Rows22.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  dayTotals: (json['day_totals'] as List<dynamic>)
-      .map((e) => DayTotals.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  total: json['total'] as String,
-  meals: (json['meals'] as num).toInt(),
-  repaidTotal: json['repaid_total'] as String,
-  monthlyLimit: json['monthly_limit'] as String?,
-  balance: json['balance'] as String,
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  masked: json['masked'] as bool,
+  session: json['session'] == null
+      ? null
+      : Session3.fromJson(json['session'] as Map<String, dynamic>),
+  todayMinutes: (json['today_minutes'] as num).toInt(),
+  businessDate: json['business_date'] as String,
 );
 
 Map<String, dynamic> _$Data395ToJson(Data395 instance) => <String, dynamic>{
-  'account': instance.account,
-  'month': instance.month,
-  'from': instance.from,
-  'to': instance.to,
-  'days': instance.days,
-  'rows': instance.rows,
-  'day_totals': instance.dayTotals,
-  'total': instance.total,
-  'meals': instance.meals,
-  'repaid_total': instance.repaidTotal,
-  'monthly_limit': instance.monthlyLimit,
-  'balance': instance.balance,
-  'branch_id': instance.branchId,
-  'masked': instance.masked,
+  'session': instance.session,
+  'today_minutes': instance.todayMinutes,
+  'business_date': instance.businessDate,
 };

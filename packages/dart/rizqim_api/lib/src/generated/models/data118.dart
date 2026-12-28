@@ -4,29 +4,18 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'prices3.dart';
-import 'rows2.dart';
-import 'modifiers5.dart';
-import 'summary3.dart';
+import 'ingredients.dart';
 
 part 'data118.g.dart';
 
 @JsonSerializable()
 class Data118 {
-  const Data118({
-    required this.prices,
-    required this.rows,
-    required this.modifiers,
-    required this.summary,
-  });
+  const Data118({required this.ingredients});
 
   factory Data118.fromJson(Map<String, Object?> json) =>
       _$Data118FromJson(json);
 
-  final List<Prices3> prices;
-  final List<Rows2> rows;
-  final List<Modifiers5> modifiers;
-  final Summary3 summary;
+  final List<Ingredients> ingredients;
 
   Map<String, Object?> toJson() => _$Data118ToJson(this);
 }

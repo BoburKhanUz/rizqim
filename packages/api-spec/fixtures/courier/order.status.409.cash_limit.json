@@ -1,0 +1,27 @@
+{
+  "name": "order.status.409.cash_limit",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/orders/5f0c7a52-8d1b-4a53-9a55-1c2f6f1a0001/status",
+    "query": null,
+    "headers": {
+      "Idempotency-Key": "0198c0de-0000-7000-8000-00000000a001"
+    },
+    "body": {
+      "status": "on_the_way"
+    }
+  },
+  "status": 409,
+  "response": {
+    "success": false,
+    "message": "Kuryer avval kassaga pul to'lashi kerak.",
+    "data": {
+      "reason": "cash_limit",
+      "due": "85000.00",
+      "assign_first": true,
+      "delivery_uuid": "0198c0de-1111-7000-8000-000000000001",
+      "courier_id": 41
+    }
+  },
+  "note": "K2, a store with the courier app. The general order route sets out an order nobody was assigned to: assign_first is true and nothing was done; assign the courier (courier_id: the one the system would have chosen), receive `due`, then set it out. With a courier assigned already assign_first is false. This route takes no override_limit."
+}

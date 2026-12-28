@@ -11,7 +11,7 @@ GetV1StaffAppBootstrapResponse _$GetV1StaffAppBootstrapResponseFromJson(
 ) => GetV1StaffAppBootstrapResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data484.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data497.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1StaffAppBootstrapResponseToJson(

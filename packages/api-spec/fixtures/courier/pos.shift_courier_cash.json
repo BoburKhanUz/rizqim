@@ -1,0 +1,30 @@
+{
+  "name": "pos.shift_courier_cash",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/pos/shifts/0198c0de-8888-7000-8000-000000000001/courier-cash",
+    "query": null,
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "received": "85000.00",
+      "paid_out": "15000.00",
+      "prepaid_undelivered": "85000.00",
+      "outstanding": [
+        {
+          "courier": {
+            "id": 43,
+            "name": "Bekzod Rahimov"
+          },
+          "balance": "60000.00"
+        }
+      ]
+    }
+  },
+  "note": "Read beside the X or Z report, which never waits for it."
+}

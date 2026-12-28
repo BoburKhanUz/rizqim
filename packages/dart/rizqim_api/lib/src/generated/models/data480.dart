@@ -4,17 +4,32 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'summary19.dart';
+import 'tips16.dart';
+
 part 'data480.g.dart';
 
 @JsonSerializable()
 class Data480 {
-  const Data480({required this.serverTime});
+  const Data480({
+    required this.shiftUuid,
+    required this.businessDate,
+    required this.ownOnly,
+    required this.summary,
+    required this.tips,
+  });
 
   factory Data480.fromJson(Map<String, Object?> json) =>
       _$Data480FromJson(json);
 
-  @JsonKey(name: 'server_time')
-  final String serverTime;
+  @JsonKey(name: 'shift_uuid')
+  final String? shiftUuid;
+  @JsonKey(name: 'business_date')
+  final String businessDate;
+  @JsonKey(name: 'own_only')
+  final bool ownOnly;
+  final Summary19 summary;
+  final List<Tips16> tips;
 
   Map<String, Object?> toJson() => _$Data480ToJson(this);
 }

@@ -2,6 +2,7 @@
 
 namespace App\Domain\Courier\Deliveries;
 
+use App\Domain\Courier\Contracts\CourierCashBook;
 use App\Domain\Courier\Enums\CourierPayMode;
 use App\Domain\Courier\Enums\DeliveryEventSource;
 use App\Domain\Courier\Enums\DeliveryEventType;
@@ -34,15 +35,20 @@ class DeliveryWriter
     }
 
     /**
-     * Every write raises `version` by one: the app keeps the higher one.
+     * Every write raises `version` by one: the app keeps the higher one. The only writer of `cash_held_*`: the courier's cash
+     * account hears of every change (K2; asked for here and not in the constructor: the book writes through this class too).
      *
      * @param  array<string, mixed>  $attributes
      */
     public function save(Delivery $delivery, array $attributes): void
     {
+        [$from, $held] = [$delivery->cash_held_by, $delivery->cash_held_amount];
         $delivery->fill($attributes);
         $delivery->version = $delivery->exists ? $delivery->version + 1 : 1;
         $delivery->save();
+        if ($from !== $delivery->cash_held_by || $held !== $delivery->cash_held_amount) {
+            app(CourierCashBook::class)->moved($delivery, $from, $delivery->cash_held_by);
+        }
     }
 
     /**

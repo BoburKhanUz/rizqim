@@ -1,0 +1,23 @@
+{
+  "name": "dispatch.cash_receive.422.nothing_to_hand_over",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/dispatch/cash/41/receive",
+    "query": null,
+    "headers": {
+      "Idempotency-Key": "0198c0de-0000-7000-8000-00000000a001"
+    },
+    "body": {
+      "counted_amount": "100000.00",
+      "note": null
+    }
+  },
+  "status": 422,
+  "response": {
+    "success": false,
+    "message": "Kuryerda topshiradigan pul yo'q.",
+    "data": {
+      "reason": "nothing_to_hand_over"
+    }
+  }
+}

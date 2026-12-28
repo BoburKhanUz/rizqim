@@ -7,17 +7,23 @@ part of 'data184.dart';
 // **************************************************************************
 
 Data184 _$Data184FromJson(Map<String, dynamic> json) => Data184(
-  data: (json['data'] as List<dynamic>)
-      .map((e) => Data183.fromJson(e as Map<String, dynamic>))
+  branchId: (json['branch_id'] as num).toInt(),
+  enabled: json['enabled'] as bool,
+  expoScope: json['expo_scope'] as String,
+  limits: Limits.fromJson(json['limits'] as Map<String, dynamic>),
+  stations: (json['stations'] as List<dynamic>)
+      .map((e) => Stations.fromJson(e as Map<String, dynamic>))
       .toList(),
-  limit: (json['limit'] as num).toInt(),
-  totalLimit: (json['total_limit'] as num).toInt(),
-  collecting: json['collecting'] as bool,
+  products: (json['products'] as List<dynamic>)
+      .map((e) => Products5.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data184ToJson(Data184 instance) => <String, dynamic>{
-  'data': instance.data,
-  'limit': instance.limit,
-  'total_limit': instance.totalLimit,
-  'collecting': instance.collecting,
+  'branch_id': instance.branchId,
+  'enabled': instance.enabled,
+  'expo_scope': instance.expoScope,
+  'limits': instance.limits,
+  'stations': instance.stations,
+  'products': instance.products,
 };

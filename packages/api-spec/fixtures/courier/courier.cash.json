@@ -1,0 +1,63 @@
+{
+  "name": "courier.cash",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/courier/cash",
+    "query": {
+      "cursor": null
+    },
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "balance": "0.00",
+      "held": "0.00",
+      "limit": "0.00",
+      "max_payout": "0.00",
+      "entries": [
+        {
+          "uuid": "0198c0de-5555-7000-8000-000000000004",
+          "type": "payout",
+          "amount": "15000.00",
+          "balance_after": "0.00",
+          "order_code": null,
+          "note": "Yetkazish haqi",
+          "created_at": "2027-01-15T18:20:00.000000Z"
+        },
+        {
+          "uuid": "0198c0de-5555-7000-8000-000000000003",
+          "type": "fee_kept",
+          "amount": "-15000.00",
+          "balance_after": "-15000.00",
+          "order_code": "K7M2QX",
+          "note": null,
+          "created_at": "2027-01-15T09:40:00.000000Z"
+        },
+        {
+          "uuid": "0198c0de-5555-7000-8000-000000000002",
+          "type": "collected",
+          "amount": "85000.00",
+          "balance_after": "0.00",
+          "order_code": "K7M2QX",
+          "note": null,
+          "created_at": "2027-01-15T09:40:00.000000Z"
+        },
+        {
+          "uuid": "0198c0de-5555-7000-8000-000000000001",
+          "type": "handover",
+          "amount": "-85000.00",
+          "balance_after": "-85000.00",
+          "order_code": null,
+          "note": null,
+          "created_at": "2027-01-15T09:05:00.000000Z"
+        }
+      ],
+      "next_cursor": "eyJpZCI6MX0"
+    }
+  },
+  "note": "A courier with limit 0 paid in before the pickup (handover), delivered (collected), kept their fee (fee_kept) and was given it (payout). type: collected, handover, payout, fee_kept, goods_lost, shortage, non_cash, adjustment. A type the app does not know is shown by its amount."
+}

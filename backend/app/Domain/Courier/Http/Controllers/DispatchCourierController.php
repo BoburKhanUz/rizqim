@@ -30,7 +30,8 @@ class DispatchCourierController extends Controller
      *
      * Everyone who may deliver in the caller's store (branch). `online`: on shift in K1; with tracking (K3) also a
      * signal in the last minutes, and then `last_seen_s` and `position` (`lat`, `lng`, `age_s`) are filled.
-     * `needs_reassign`: blocked or signed out with a delivery on the way. Permission: orders.assign_courier.
+     * `needs_reassign`: blocked or signed out with a delivery on the way. `cash_balance` (K2: what the courier owes the store;
+     * below zero the store owes them) is there for a holder of courier_cash.manage only. Permission: orders.assign_courier.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: list<' . CourierShapes::LIVE_COURIER . '>}')]
     #[ApiDocResponse(403, 'courier_app_off (data.reason), or the permission is missing (no reason)', type: CourierShapes::ERROR)]

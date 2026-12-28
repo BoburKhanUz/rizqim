@@ -1,0 +1,66 @@
+{
+  "name": "pos.courier_cash",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/pos/courier-cash",
+    "query": null,
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "",
+    "data": [
+      {
+        "courier": {
+          "id": 41,
+          "name": "Sardor Aliyev",
+          "active": true
+        },
+        "balance": "0.00",
+        "held": "0.00",
+        "limit": "0.00",
+        "limit_own": false,
+        "max_receivable": "85000.00",
+        "max_payout": "0.00",
+        "due_orders": [
+          {
+            "order_code": "K7M2QX",
+            "delivery_uuid": "0198c0de-1111-7000-8000-000000000001",
+            "due": "85000.00"
+          }
+        ]
+      },
+      {
+        "courier": {
+          "id": 42,
+          "name": "Jasur Tursunov",
+          "active": true
+        },
+        "balance": "-15000.00",
+        "held": "0.00",
+        "limit": "200000.00",
+        "limit_own": true,
+        "max_receivable": "0.00",
+        "max_payout": "15000.00",
+        "due_orders": []
+      },
+      {
+        "courier": {
+          "id": 43,
+          "name": "Bekzod Rahimov",
+          "active": false
+        },
+        "balance": "60000.00",
+        "held": "0.00",
+        "limit": "0.00",
+        "limit_own": false,
+        "max_receivable": "60000.00",
+        "max_payout": "0.00",
+        "due_orders": []
+      }
+    ]
+  },
+  "note": "As dispatch.cash without last_received_at."
+}

@@ -7,27 +7,41 @@ part of 'data76.dart';
 // **************************************************************************
 
 Data76 _$Data76FromJson(Map<String, dynamic> json) => Data76(
-  branchId: (json['branch_id'] as num).toInt(),
-  from: json['from'] as String,
-  to: json['to'] as String,
-  batches: (json['batches'] as List<dynamic>)
-      .map((e) => Batches2.fromJson(e as Map<String, dynamic>))
+  period: Period.fromJson(json['period'] as String?),
+  summary: Summary.fromJson(json['summary'] as Map<String, dynamic>),
+  byStatus: Map<String, int>.from(json['by_status'] as Map),
+  byPaymentMethod: (json['by_payment_method'] as List<dynamic>)
+      .map((e) => ByPaymentMethod.fromJson(e as Map<String, dynamic>))
       .toList(),
-  days: (json['days'] as List<dynamic>)
-      .map((e) => Days.fromJson(e as Map<String, dynamic>))
+  byOrderType: (json['by_order_type'] as List<dynamic>)
+      .map((e) => ByOrderType.fromJson(e as Map<String, dynamic>))
       .toList(),
-  writeOffs: (json['write_offs'] as List<dynamic>)
-      .map((e) => WriteOffs2.fromJson(e as Map<String, dynamic>))
+  byChannel: (json['by_channel'] as List<dynamic>)
+      .map((e) => ByChannel.fromJson(e as Map<String, dynamic>))
       .toList(),
-  inSets: json['in_sets'] as List<dynamic>,
+  topProducts: (json['top_products'] as List<dynamic>)
+      .map((e) => TopProducts.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  couriers: (json['couriers'] as List<dynamic>)
+      .map((e) => Couriers.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  times: Times5.fromJson(json['times'] as Map<String, dynamic>),
+  daily: (json['daily'] as List<dynamic>)
+      .map((e) => Daily.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  generatedAt: json['generated_at'] as String,
 );
 
 Map<String, dynamic> _$Data76ToJson(Data76 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'from': instance.from,
-  'to': instance.to,
-  'batches': instance.batches,
-  'days': instance.days,
-  'write_offs': instance.writeOffs,
-  'in_sets': instance.inSets,
+  'period': instance.period,
+  'summary': instance.summary,
+  'by_status': instance.byStatus,
+  'by_payment_method': instance.byPaymentMethod,
+  'by_order_type': instance.byOrderType,
+  'by_channel': instance.byChannel,
+  'top_products': instance.topProducts,
+  'couriers': instance.couriers,
+  'times': instance.times,
+  'daily': instance.daily,
+  'generated_at': instance.generatedAt,
 };

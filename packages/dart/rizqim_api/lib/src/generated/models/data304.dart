@@ -4,26 +4,46 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'count2.dart';
-import 'lines23.dart';
-import 'ingredients5.dart';
-
 part 'data304.g.dart';
 
 @JsonSerializable()
 class Data304 {
   const Data304({
-    required this.count,
-    required this.lines,
-    required this.ingredients,
+    required this.uuid,
+    required this.branchId,
+    required this.userId,
+    required this.userName,
+    required this.businessDate,
+    required this.clockInAt,
+    required this.clockOutAt,
+    required this.abandoned,
+    required this.open,
+    required this.minutes,
+    required this.source,
+    required this.note,
   });
 
   factory Data304.fromJson(Map<String, Object?> json) =>
       _$Data304FromJson(json);
 
-  final Count2 count;
-  final List<Lines23> lines;
-  final List<Ingredients5> ingredients;
+  final String uuid;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  @JsonKey(name: 'user_id')
+  final int userId;
+  @JsonKey(name: 'user_name')
+  final String? userName;
+  @JsonKey(name: 'business_date')
+  final String businessDate;
+  @JsonKey(name: 'clock_in_at')
+  final String clockInAt;
+  @JsonKey(name: 'clock_out_at')
+  final String? clockOutAt;
+  final bool abandoned;
+  final bool open;
+  final int minutes;
+  final String source;
+  final String? note;
 
   Map<String, Object?> toJson() => _$Data304ToJson(this);
 }

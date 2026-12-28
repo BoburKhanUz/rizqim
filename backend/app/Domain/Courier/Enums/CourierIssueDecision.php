@@ -12,8 +12,16 @@ enum CourierIssueDecision: string
     case DISMISS = 'dismiss';
     /** A cancelled order was delivered and paid in cash: the store keeps the money */
     case CASH_KEPT = 'cash_kept';
-    /** The same, and the money went back to the customer (K2: an adjustment) */
+    /** The same, and the money went back to the customer (K2: the courier holds nothing of the order any more, no entry) */
     case CASH_RETURNED = 'cash_returned';
+    /** K2: the courier settled with the store outside the system: they hold nothing of the order any more, no entry */
+    case CASH_SETTLED = 'cash_settled';
+
+    /** Says what became of a courier's cash: once the cash is kept (CourierCashBook::active) it needs courier_cash.manage. */
+    public function isAboutCash(): bool
+    {
+        return in_array($this, [self::CASH_KEPT, self::CASH_RETURNED, self::CASH_SETTLED], true);
+    }
 
     /**
      * @return list<string>

@@ -84,6 +84,9 @@ class StaffNotices
             CourierIssueReason::ORDER_CANCELED => "bekor qilingan buyurtma bo'yicha kuryerdan amal keldi",
             CourierIssueReason::UNPAID_ONLINE => "onlayn to'lanmagan buyurtma topshirildi",
             CourierIssueReason::CODE_MISMATCH => "buyurtma to'g'ri kodsiz topshirildi",
+            CourierIssueReason::OVER_LIMIT => "kuryer naqd pul limitidan oshib buyurtmani olib ketdi",
+            CourierIssueReason::CASH_UNSETTLED => "buyurtma puli kuryer hisobiga yozilmagan",
+            CourierIssueReason::LOST_THEN_DELIVERED => "yo'qolgan deb belgilangan buyurtma topshirildi",
         };
         $this->tell($delivery, 'issue', 'Kuryer muammosi', "{$this->code($delivery)}: {$what}. Muammolar ro'yxatida hal qiling.", '❗', subject: $issue);
     }

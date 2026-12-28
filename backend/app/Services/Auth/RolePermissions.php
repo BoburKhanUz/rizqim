@@ -45,6 +45,7 @@ final class RolePermissions
                 // they sent in themselves: StockCounts::post, `own_count`), and voids a write-off. stock.count may be
                 // granted to any role (a cook counts blind); stock.adjust to a manager only (Permission::isGrantableTo)
                 P::STOCK_COUNT, P::STOCK_ADJUST,
+                P::COURIER_CASH_MANAGE, // K2: the couriers' cash without a till, and a pickup above their limit
             ],
             // Closes bills and takes payment; cancelling, refunds and voids need a manager. A discount up to the
             // branch's pos_settings.cashier_discount_max_percent comes with pos.take_payment (P3-37, PosOrderService)

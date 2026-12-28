@@ -7,21 +7,11 @@ part of 'data331.dart';
 // **************************************************************************
 
 Data331 _$Data331FromJson(Map<String, dynamic> json) => Data331(
-  branchId: (json['branch_id'] as num).toInt(),
-  from: json['from'] as String,
-  to: json['to'] as String,
-  timezone: json['timezone'] as String,
-  slots: Slots7.fromJson(json['slots'] as Map<String, dynamic>),
-  halls: (json['halls'] as List<dynamic>)
-      .map((e) => Halls5.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  replayed: json['replayed'] as bool,
+  writeoff: Writeoff.fromJson(json['writeoff'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data331ToJson(Data331 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'from': instance.from,
-  'to': instance.to,
-  'timezone': instance.timezone,
-  'slots': instance.slots,
-  'halls': instance.halls,
+  'replayed': instance.replayed,
+  'writeoff': instance.writeoff,
 };
