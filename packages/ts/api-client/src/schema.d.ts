@@ -14989,7 +14989,9 @@ export interface paths {
          *        branch's business day now), newest first, at most 300: the till's list to refund from.
          *
          *     `bill_requested`: a waiter asked for the bill. `online`: an online order's board card (customer, address, lines,
-         *     payment; contact details for orders.manage), null for a POS order. `branch_id`: the caller's branch by default (a terminal PIN
+         *     payment; contact details for orders.manage), null for a POS order. `awaits_seen` (`open` only): true while the partner
+         *     app's alarm of an order paid online waits for somebody's "Ko'rdim" (POST /pos/order-alerts/{order_uuid}/ack); no key
+         *     otherwise. `branch_id`: the caller's branch by default (a terminal PIN
          *     session: its terminal's). Needs orders.view in the branch.
          */
         get: operations["posOrder.index"];
@@ -43288,15 +43290,6 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
-            /** @description not_implemented (until H2-S3) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
         };
     };
     "branchPause.resume": {
@@ -43342,15 +43335,6 @@ export interface operations {
             };
             /** @description not_found */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description not_implemented (until H2-S3) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -59330,15 +59314,6 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
-            /** @description not_implemented (until H2-S3) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
         };
     };
     "alertSettings.update": {
@@ -59395,15 +59370,6 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
-            /** @description not_implemented (until H2-S3) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
         };
     };
     "alertSettings.sendCode": {
@@ -59466,15 +59432,6 @@ export interface operations {
             422: components["responses"]["ValidationException"];
             /** @description A code too soon, or too many (Retry-After) */
             429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description not_implemented (until H2-S3) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -59565,15 +59522,6 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description not_implemented (until H2-S3) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
         };
     };
     "alertSettings.remove": {
@@ -59631,15 +59579,6 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
-            /** @description not_implemented (until H2-S3) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
         };
     };
     "partnerToday.show": {
@@ -59708,15 +59647,6 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
-            /** @description not_implemented (until H2-S3) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
         };
     };
     "clickWebhook.handle": {
@@ -69000,6 +68930,7 @@ export interface operations {
                                 closed_at: string | null;
                                 waiting_seconds: number;
                             } | null;
+                            awaits_seen?: boolean;
                         }[];
                     };
                 };
@@ -69659,6 +69590,7 @@ export interface operations {
                                 closed_at: string | null;
                                 waiting_seconds: number;
                             } | null;
+                            awaits_seen?: boolean;
                         };
                     };
                 };
@@ -74671,6 +74603,7 @@ export interface operations {
                                 closed_at: string | null;
                                 waiting_seconds: number;
                             } | null;
+                            awaits_seen?: boolean;
                         };
                     };
                 };
@@ -81209,7 +81142,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         success: boolean;
-                        data: components["schemas"]["Store"][];
+                        data: Record<string, never>[];
                     };
                 };
             };

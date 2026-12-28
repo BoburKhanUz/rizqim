@@ -68354,8 +68354,8 @@
                     }
                 },
                 "responses": {
-                    "501": {
-                        "description": "not_implemented (until H2-S3)",
+                    "404": {
+                        "description": "not_found",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -68364,8 +68364,15 @@
                             }
                         }
                     },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                    "409": {
+                        "description": "branch_not_open",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
@@ -68431,28 +68438,11 @@
                             }
                         }
                     },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
                     "403": {
                         "description": "partner_app_off, staff_session_not_allowed, or no branches.manage",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "404": {
-                        "description": "not_found",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "409": {
-                        "description": "branch_not_open",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -68481,19 +68471,6 @@
                     }
                 ],
                 "responses": {
-                    "501": {
-                        "description": "not_implemented (until H2-S3)",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
                     "200": {
                         "description": "",
                         "content": {
@@ -68555,8 +68532,8 @@
                             }
                         }
                     },
-                    "403": {
-                        "description": "partner_app_off, staff_session_not_allowed, or no branches.manage",
+                    "404": {
+                        "description": "not_found",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -68565,8 +68542,11 @@
                             }
                         }
                     },
-                    "404": {
-                        "description": "not_found",
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "description": "partner_app_off, staff_session_not_allowed, or no branches.manage",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -121388,22 +121368,6 @@
                     }
                 ],
                 "responses": {
-                    "501": {
-                        "description": "not_implemented (until H2-S3)",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
-                    "422": {
-                        "$ref": "#/components/responses/ValidationException"
-                    },
                     "200": {
                         "description": "",
                         "content": {
@@ -121469,8 +121433,8 @@
                             }
                         }
                     },
-                    "403": {
-                        "description": "partner_app_off, staff_session_not_allowed, or no orders.manage",
+                    "404": {
+                        "description": "not_found",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -121479,8 +121443,14 @@
                             }
                         }
                     },
-                    "404": {
-                        "description": "not_found",
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "description": "partner_app_off, staff_session_not_allowed, or no orders.manage",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -121509,22 +121479,6 @@
                     }
                 },
                 "responses": {
-                    "501": {
-                        "description": "not_implemented (until H2-S3)",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
-                    "422": {
-                        "$ref": "#/components/responses/ValidationException"
-                    },
                     "200": {
                         "description": "",
                         "content": {
@@ -121590,8 +121544,8 @@
                             }
                         }
                     },
-                    "403": {
-                        "description": "partner_app_off, staff_session_not_allowed, or no settings.manage",
+                    "404": {
+                        "description": "not_found",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -121600,8 +121554,14 @@
                             }
                         }
                     },
-                    "404": {
-                        "description": "not_found",
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "description": "partner_app_off, staff_session_not_allowed, or no settings.manage",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -121632,22 +121592,6 @@
                     }
                 },
                 "responses": {
-                    "501": {
-                        "description": "not_implemented (until H2-S3)",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
-                    "422": {
-                        "$ref": "#/components/responses/ValidationException"
-                    },
                     "200": {
                         "description": "",
                         "content": {
@@ -121690,18 +121634,8 @@
                             }
                         }
                     },
-                    "403": {
-                        "description": "partner_app_off, staff_session_not_allowed, or no settings.manage",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "404": {
-                        "description": "not_found",
+                    "503": {
+                        "description": "sms_failed",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -121720,8 +121654,11 @@
                             }
                         }
                     },
-                    "429": {
-                        "description": "A code too soon, or too many (Retry-After)",
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "404": {
+                        "description": "not_found",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -121730,8 +121667,21 @@
                             }
                         }
                     },
-                    "503": {
-                        "description": "sms_failed",
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "description": "partner_app_off, staff_session_not_allowed, or no settings.manage",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "A code too soon, or too many (Retry-After)",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -121762,8 +121712,8 @@
                     }
                 },
                 "responses": {
-                    "501": {
-                        "description": "not_implemented (until H2-S3)",
+                    "409": {
+                        "description": "phone_limit",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -121771,9 +121721,6 @@
                                 }
                             }
                         }
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
@@ -121843,16 +121790,6 @@
                             }
                         }
                     },
-                    "403": {
-                        "description": "partner_app_off, staff_session_not_allowed, or no settings.manage",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
                     "404": {
                         "description": "not_found",
                         "content": {
@@ -121863,8 +121800,11 @@
                             }
                         }
                     },
-                    "409": {
-                        "description": "phone_limit",
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "description": "partner_app_off, staff_session_not_allowed, or no settings.manage",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -121915,22 +121855,6 @@
                     }
                 ],
                 "responses": {
-                    "501": {
-                        "description": "not_implemented (until H2-S3)",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
-                    "422": {
-                        "$ref": "#/components/responses/ValidationException"
-                    },
                     "200": {
                         "description": "",
                         "content": {
@@ -121996,8 +121920,8 @@
                             }
                         }
                     },
-                    "403": {
-                        "description": "partner_app_off, staff_session_not_allowed, or no settings.manage",
+                    "404": {
+                        "description": "not_found",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -122006,8 +121930,14 @@
                             }
                         }
                     },
-                    "404": {
-                        "description": "not_found",
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "description": "partner_app_off, staff_session_not_allowed, or no settings.manage",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -122042,22 +121972,6 @@
                     }
                 ],
                 "responses": {
-                    "501": {
-                        "description": "not_implemented (until H2-S3)",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
-                    "422": {
-                        "$ref": "#/components/responses/ValidationException"
-                    },
                     "200": {
                         "description": "",
                         "content": {
@@ -122181,8 +122095,8 @@
                             }
                         }
                     },
-                    "403": {
-                        "description": "partner_app_off, staff_session_not_allowed, or no reports.view",
+                    "404": {
+                        "description": "not_found",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -122191,8 +122105,14 @@
                             }
                         }
                     },
-                    "404": {
-                        "description": "not_found",
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "description": "partner_app_off, staff_session_not_allowed, or no reports.view",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -159175,7 +159095,7 @@
         "/v1/pos/orders": {
             "get": {
                 "operationId": "posOrder.index",
-                "description": "`scope`:\n\n - `open` (the default): one queue for the till (POS_SPEC 2.5): every POS order still open (accepted, preparing,\n   ready, not closed — paid ones still waiting for their receipt included, `fiscal_pending`) and every accepted\n   online order (Telegram, mobile, aggregator: accepted, preparing, ready), oldest first, at most 300;\n - `incoming` (P3-26): the online orders waiting to be accepted (`new`), oldest first: accept or reject them with\n   POST /pos/orders/{uuid}/accept|reject;\n - `closed` (P3-26): the POS orders closed (paid) on one business day (`business_date`, YYYY-MM-DD; default: the\n   branch's business day now), newest first, at most 300: the till's list to refund from.\n\n`bill_requested`: a waiter asked for the bill. `online`: an online order's board card (customer, address, lines,\npayment; contact details for orders.manage), null for a POS order. `branch_id`: the caller's branch by default (a terminal PIN\nsession: its terminal's). Needs orders.view in the branch.",
+                "description": "`scope`:\n\n - `open` (the default): one queue for the till (POS_SPEC 2.5): every POS order still open (accepted, preparing,\n   ready, not closed — paid ones still waiting for their receipt included, `fiscal_pending`) and every accepted\n   online order (Telegram, mobile, aggregator: accepted, preparing, ready), oldest first, at most 300;\n - `incoming` (P3-26): the online orders waiting to be accepted (`new`), oldest first: accept or reject them with\n   POST /pos/orders/{uuid}/accept|reject;\n - `closed` (P3-26): the POS orders closed (paid) on one business day (`business_date`, YYYY-MM-DD; default: the\n   branch's business day now), newest first, at most 300: the till's list to refund from.\n\n`bill_requested`: a waiter asked for the bill. `online`: an online order's board card (customer, address, lines,\npayment; contact details for orders.manage), null for a POS order. `awaits_seen` (`open` only): true while the partner\napp's alarm of an order paid online waits for somebody's \"Ko'rdim\" (POST /pos/order-alerts/{order_uuid}/ack); no key\notherwise. `branch_id`: the caller's branch by default (a terminal PIN\nsession: its terminal's). Needs orders.view in the branch.",
                 "summary": "Orders of the branch for the till",
                 "tags": [
                     "POS: orders"
@@ -159942,6 +159862,9 @@
                                                             "closed_at",
                                                             "waiting_seconds"
                                                         ]
+                                                    },
+                                                    "awaits_seen": {
+                                                        "type": "boolean"
                                                     }
                                                 },
                                                 "required": [
@@ -163028,6 +162951,9 @@
                                                         "closed_at",
                                                         "waiting_seconds"
                                                     ]
+                                                },
+                                                "awaits_seen": {
+                                                    "type": "boolean"
                                                 }
                                             },
                                             "required": [
@@ -186609,6 +186535,9 @@
                                                         "closed_at",
                                                         "waiting_seconds"
                                                     ]
+                                                },
+                                                "awaits_seen": {
+                                                    "type": "boolean"
                                                 }
                                             },
                                             "required": [
@@ -212467,7 +212396,7 @@
                                         "data": {
                                             "type": "array",
                                             "items": {
-                                                "$ref": "#/components/schemas/Store"
+                                                "type": "object"
                                             }
                                         }
                                     },

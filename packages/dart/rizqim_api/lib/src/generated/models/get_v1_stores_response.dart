@@ -4,8 +4,6 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'store.dart';
-
 part 'get_v1_stores_response.g.dart';
 
 @JsonSerializable()
@@ -16,7 +14,7 @@ class GetV1StoresResponse {
       _$GetV1StoresResponseFromJson(json);
 
   final bool success;
-  final List<Store> data;
+  final List<dynamic> data;
 
   Map<String, Object?> toJson() => _$GetV1StoresResponseToJson(this);
 }
