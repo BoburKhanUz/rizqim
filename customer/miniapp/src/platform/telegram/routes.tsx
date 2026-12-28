@@ -8,6 +8,7 @@ const Profile = lazyWithRetry(() => import('../../pages/Profile'));
 const CourierDashboard = lazyWithRetry(() => import('../../pages/CourierDashboard'));
 const ManagerDashboard = lazyWithRetry(() => import('../../pages/ManagerDashboard'));
 const StaffOrderDetail = lazyWithRetry(() => import('../../pages/StaffOrderDetail'));
+const CourierCash = lazyWithRetry(() => import('../../pages/CourierCash'));
 const AdminAnalytics = lazyWithRetry(() => import('../../pages/AdminAnalytics'));
 const AdminReports = lazyWithRetry(() => import('../../pages/AdminReports'));
 const StopListBatches = lazyWithRetry(() => import('../../pages/StopListBatches'));
@@ -26,6 +27,7 @@ export const routes = () => (
     <Route path="/courier" element={<CourierDashboard />} />
     <Route path="/manager" element={<ManagerDashboard />} />
     <Route path="/manager/orders/:uuid" element={<StaffOrderDetail />} />
+    <Route path="/manager/cash" element={<CourierCash />} />
     <Route path="/admin/analytics" element={<AdminAnalytics />} />
     <Route path="/admin/reports" element={<AdminReports />} />
     <Route path="/admin/stoplist" element={<StopListBatches />} />

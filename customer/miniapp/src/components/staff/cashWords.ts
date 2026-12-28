@@ -1,0 +1,58 @@
+import type { Localized } from '@rizqim/staff';
+
+// Phase 7 (K2): the words of the couriers' cash that only the Mini App's screens say. What the panel says too (standings,
+// marks, movements, refusals, entry types) is the package's (@rizqim/staff i18n/courierCash.ts, i18n/dispatch.ts).
+export const CASH_TEXT = {
+  title: { uz: 'Kuryerlar puli', ru: 'Деньги курьеров', en: "Couriers' cash" },
+  subtitle: { uz: "Kim qancha berishi yoki olishi kerak", ru: 'Кто сколько должен сдать или получить', en: 'Who owes and who is owed' },
+  loading: { uz: 'Yuklanmoqda…', ru: 'Загрузка…', en: 'Loading…' },
+  loadError: { uz: 'Hisob yuklanmadi', ru: 'Счет не загрузился', en: 'The account did not load' },
+  stale: { uz: "Aloqa yo'q: raqamlar eski bo'lishi mumkin.", ru: 'Нет связи: цифры могли устареть.', en: 'No connection: the numbers may be out of date.' },
+  offTitle: { uz: 'Kuryerlar puli bu yerda yuritilmaydi', ru: 'Деньги курьеров здесь не ведутся', en: "The couriers' cash is not kept here" },
+  offText: { uz: "Do'koningizda bu imkoniyat yoqilmagan.", ru: 'В вашем заведении эта возможность не включена.', en: 'Your store does not have this turned on.' },
+  noRightTitle: { uz: "Kuryerlar pulini ko'rishga ruxsatingiz yo'q", ru: 'У вас нет доступа к деньгам курьеров', en: "You may not see the couriers' cash" },
+  noRightText: { uz: "Ruxsatni do'kon egasi beradi.", ru: 'Доступ дает владелец заведения.', en: 'The owner of the store gives access.' },
+  emptyTitle: { uz: "Ochiq hisob yo'q", ru: 'Открытых счетов нет', en: 'No open accounts' },
+  emptyText: { uz: "Kuryer naqd buyurtma olganda hisobi shu yerda chiqadi.", ru: 'Счет появится здесь, когда курьер возьмет заказ за наличные.', en: 'An account appears here once a courier takes a cash order.' },
+  former: { uz: 'Hozir ishlamaydi', ru: 'Сейчас не работает', en: 'Not working now' },
+  ordersOf: { uz: '{{name}}: olib ketadigan buyurtmalar', ru: '{{name}}: заказы к выдаче', en: '{{name}}: orders to pick up' },
+  history: { uz: 'Tarix', ru: 'История', en: 'History' },
+  historyOf: { uz: '{{name}}: pul tarixi', ru: '{{name}}: история денег', en: '{{name}}: money history' },
+  historyEmpty: { uz: "Hali yozuv yo'q.", ru: 'Записей пока нет.', en: 'Nothing here yet.' },
+  more: { uz: "Yana ko'rsatish", ru: 'Показать еще', en: 'Show more' },
+  retry: { uz: 'Yana urinish', ru: 'Повторить', en: 'Try again' },
+  actionOf: { uz: '{{name}}: {{action}}', ru: '{{name}}: {{action}}', en: '{{name}}: {{action}}' },
+
+  counted: { uz: "Sanab olingan pul, so'm", ru: 'Пересчитанная сумма, сум', en: 'Counted amount, UZS' },
+  amount: { uz: "Summa, so'm", ru: 'Сумма, сум', en: 'Amount, UZS' },
+  atMost: { uz: "Eng ko'pi {{amount}}", ru: 'Самое большее {{amount}}', en: '{{amount}} at most' },
+  whole: { uz: 'Hammasi: {{amount}}', ru: 'Вся сумма: {{amount}}', en: 'All of it: {{amount}}' },
+  badAmount: { uz: "Summani raqam bilan yozing, masalan 85000.", ru: 'Введите сумму цифрами, например 85000.', en: 'Enter the amount in digits, for example 85000.' },
+  reason: { uz: 'Sababi', ru: 'Причина', en: 'Reason' },
+  reasonShort: { uz: 'Sababini yozing (kamida 3 ta harf).', ru: 'Напишите причину (не меньше 3 букв).', en: 'Write the reason (at least 3 letters).' },
+  how: { uz: "Mijoz qanday to'lagan", ru: 'Как заплатил клиент', en: 'How the customer paid' },
+  howHint: { uz: "Masalan: do'kon kartasiga o'tkazgan", ru: 'Например: перевел на карту заведения', en: "For example: a transfer to the store's card" },
+  noteOptional: { uz: 'Izoh (ixtiyoriy)', ru: 'Комментарий (необязательно)', en: 'Note (optional)' },
+  next: { uz: 'Davom etish', ru: 'Продолжить', en: 'Continue' },
+  back: { uz: 'Orqaga', ru: 'Назад', en: 'Back' },
+  close: { uz: 'Yopish', ru: 'Закрыть', en: 'Close' },
+  yes: { uz: 'Ha', ru: 'Да', en: 'Yes' },
+  again: { uz: 'Yana yuborish', ru: 'Отправить еще раз', en: 'Send again' },
+  done: { uz: 'Yozildi. {{standing}}', ru: 'Записано. {{standing}}', en: 'Written. {{standing}}' },
+  doneNow: { uz: "Pul yozildi. Endi ovqatni bersangiz bo'ladi.", ru: 'Деньги записаны. Теперь можно отдать еду.', en: 'The money is written down. You can hand the food over now.' },
+
+  limitTitle: { uz: "Avval pul, keyin ovqat", ru: 'Сначала деньги, потом еда', en: 'Money first, then the food' },
+  limitNoRight: {
+    uz: "Pulni qabul qilishga yoki pul olmasdan berishga ruxsatingiz yo'q: do'kon egasini yoki kuryerlar puliga javob beradigan xodimni chaqiring.",
+    ru: 'У вас нет права принять деньги или отдать без оплаты: позовите владельца или сотрудника, который отвечает за деньги курьеров.',
+    en: 'You may not take the money or hand the food over without payment: call the owner or whoever is in charge of the couriers’ cash.',
+  },
+  takeDue: { uz: 'Pul olish: {{amount}}', ru: 'Принять {{amount}}', en: 'Take {{amount}}' },
+  overrideTitle: { uz: 'Pul olmasdan berilsinmi?', ru: 'Отдать без оплаты?', en: 'Hand it over without payment?' },
+  overrideGone: { uz: "Bu buyurtmani endi shu yerdan berib bo'lmaydi: u o'zgargan. Sahifani yangilang.", ru: 'Отсюда этот заказ уже не отдать: он изменился. Обновите страницу.', en: 'This order cannot be handed over from here any more: it has changed. Reload the page.' },
+
+  issues: { uz: 'Tekshirish kerak', ru: 'Нужно проверить', en: 'To check' },
+  issueDone: { uz: 'Qaror yozildi.', ru: 'Решение записано.', en: 'The decision is written down.' },
+
+  myAccount: { uz: "Do'kon bilan hisob", ru: 'Расчеты с заведением', en: 'My account with the store' },
+} satisfies Record<string, Localized>;

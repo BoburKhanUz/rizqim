@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useLanguageStore } from '../../store/languageStore';
 import { answerDispatch, makeFakeDispatch } from '../../test/fakeDispatch';
@@ -126,6 +126,27 @@ describe('DeliveryDecisions', () => {
     press('Boshqa kuryerga berish', dialog);
     expect(await screen.findByText('Kuryer: Jasur Tursunov')).toBeInTheDocument();
     expect(writes()[0]!.body).toEqual({ courier_id: 42, version: 3 });
+  });
+
+  // Phase 7 (K2)
+  it('calls food lost only with a reason, only by somebody in charge of the cash, only where it is kept', async () => {
+    const delivery = dispatch.addDelivery({ state: 'failed', version: 7 });
+    show(delivery.order_uuid);
+    await screen.findByRole('button', { name: 'Ovqat qaytdi' });
+    expect(screen.queryByRole('button', { name: "Ovqat yo'qoldi" })).not.toBeInTheDocument();
+    cleanup();
+    client.clear();
+    dispatch.cash = true;
+    permissions = [...ALL, 'courier_cash.manage'];
+    show(delivery.order_uuid);
+    fireEvent.click(await screen.findByRole('button', { name: "Ovqat yo'qoldi" }));
+    const dialog = screen.getByRole('alertdialog');
+    press("Ovqat yo'qoldi", dialog);
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Sababini yozing');
+    expect(writes()).toEqual([]);
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Tushib ketgan' } });
+    press("Ovqat yo'qoldi", dialog);
+    await waitFor(() => expect(writes().map((call) => call.body)).toEqual([{ result: 'lost', note: 'Tushib ketgan', version: 7 }]));
   });
 
   it('hides the decisions a person has no permission for', async () => {

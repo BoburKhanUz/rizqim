@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  cashLimitRefusal,
   deliveryChangeTexts,
   DeliveryChangedError,
   deliveryDecisionWords,
@@ -9,6 +10,7 @@ import {
   moneyOnCancel,
   useDeliveryDecision,
   useLiveCouriers,
+  type CashLimitRefusal,
   type DeliveryDecision,
   type DeliveryDecisionKind,
   type DeliveryRow,
@@ -29,7 +31,20 @@ const NOTE_MAX = 255;
 
 // One decision about a delivery, as in the panel (partner/web DecisionDialog): what will happen and what happens to the
 // customer's money before the press; when the delivery has changed since, nothing is done and it says what is different.
-export function DeliveryDecisionDialog({ row, kind, onClose, onDone }: { row: DeliveryRow; kind: DeliveryDecisionKind; onClose: () => void; onDone: (state: DeliveryState) => void }) {
+// `onCashLimit` (K2): the courier has to pay in before the food goes.
+export function DeliveryDecisionDialog({
+  row,
+  kind,
+  onClose,
+  onDone,
+  onCashLimit,
+}: {
+  row: DeliveryRow;
+  kind: DeliveryDecisionKind;
+  onClose: () => void;
+  onDone: (state: DeliveryState) => void;
+  onCashLimit: (limit: CashLimitRefusal) => void;
+}) {
   const language = useLanguageStore((state) => state.language);
   const tx = useStaffText(DELIVERY_TEXT);
   const decide = useDeliveryDecision();
@@ -42,6 +57,7 @@ export function DeliveryDecisionDialog({ row, kind, onClose, onDone }: { row: De
   const decision = (): DeliveryDecision | null => {
     if (kind === 'reassign') return courierId === null ? null : { kind, courierId };
     if (kind === 'confirm') return text.trim().length < REASON_MIN ? null : { kind, reason: text.trim() };
+    if (kind === 'lost') return text.trim().length < REASON_MIN ? null : { kind, note: text.trim() };
     if (kind === 'returned') return { kind, ...(text.trim() ? { note: text.trim() } : {}) };
     return { kind };
   };
@@ -60,6 +76,8 @@ export function DeliveryDecisionDialog({ row, kind, onClose, onDone }: { row: De
         onError: (error) => {
           logApiError('Failed to decide about a delivery:', error);
           notificationOccurred('error');
+          const limit = cashLimitRefusal(error);
+          if (limit) onCashLimit(limit);
         },
       },
     );
@@ -91,7 +109,7 @@ export function DeliveryDecisionDialog({ row, kind, onClose, onDone }: { row: De
           <Button variant="secondary" disabled={decide.isPending} onClick={onClose}>
             {tx('back')}
           </Button>
-          <Button variant={kind === 'cancel' ? 'danger' : 'primary'} loading={decide.isPending} onClick={submit}>
+          <Button variant={kind === 'cancel' || kind === 'lost' ? 'danger' : 'primary'} loading={decide.isPending} onClick={submit}>
             {words.label}
           </Button>
         </>
@@ -104,13 +122,13 @@ export function DeliveryDecisionDialog({ row, kind, onClose, onDone }: { row: De
       </div>
       {words.money && (
         <div className="rounded-control bg-info-soft px-3 py-2.5 text-footnote text-info-soft-fg">
-          <p className="font-bold">{dispatchText('moneyTitle', language)}</p>
+          {kind !== 'lost' && <p className="font-bold">{dispatchText('moneyTitle', language)}</p>}
           <p>{words.money}</p>
         </div>
       )}
       {kind === 'reassign' && <CourierChoice except={row.courier?.id ?? null} value={courierId} missing={missing} onChange={setCourierId} />}
-      {(kind === 'confirm' || kind === 'returned') && (
-        <Field label={tx(kind === 'confirm' ? 'reason' : 'note')} hint={kind === 'confirm' ? tx('reasonHint') : undefined} error={missing ? tx('reasonShort') : undefined}>
+      {(kind === 'confirm' || kind === 'returned' || kind === 'lost') && (
+        <Field label={tx(kind === 'returned' ? 'note' : 'reason')} hint={kind !== 'returned' ? tx('reasonHint') : undefined} error={missing ? tx('reasonShort') : undefined}>
           {(control) => <textarea {...control} rows={2} maxLength={NOTE_MAX} className={`${fieldClass} text-body`} value={text} onChange={(event) => setText(event.target.value)} />}
         </Field>
       )}

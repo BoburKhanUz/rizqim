@@ -5,8 +5,10 @@ import {
   actionLabel,
   courierCancelActions,
   deliveryCodeProblem,
+  dispatchErrorText,
   getOrderActions,
   getStageDurations,
+  isCashBusy,
   isPosOrderRefusal,
   localize,
   orderTypeLabel,
@@ -26,6 +28,7 @@ import { hapticFeedback } from '../lib/telegram';
 import { notificationOccurred } from '../lib/twa';
 import { showAlert } from '../lib/dialogs';
 import { useDeliveryOfOrder } from '../hooks/useDeliveryOfOrder';
+import { useKeptCash } from '../hooks/useKeptCash';
 import { useMainButton } from '../hooks/useMainButton';
 import { useNow } from '../hooks/useNow';
 import { useSeenOrders } from '../hooks/useSeenOrders';
@@ -34,8 +37,10 @@ import { Button, Card, CardSkeletons, EmptyState, InlineError, PageHeader, Secti
 import { Pill } from '../components/staff/Pill';
 import { OrderLines } from '../components/staff/OrderLines';
 import { CancelCourierWarning } from '../components/staff/CancelCourierWarning';
+import { CashLimitDialog, type CashLimitCase } from '../components/staff/CashLimitDialog';
 import { DeliveryCodeDialog } from '../components/staff/DeliveryCodeDialog';
 import { DeliveryDecisions } from '../components/staff/DeliveryDecisions';
+import { OrderCourierCash } from '../components/staff/OrderCourierCash';
 import { SeenAlertStrip } from '../components/staff/SeenAlertStrip';
 import { CHANNEL_LABELS, ORDER_TEXT } from '../components/staff/orderText';
 import { StaffCancelDialog } from '../components/CancelDialogs';
@@ -73,6 +78,9 @@ function OrderDetailBody({ order, updatedAt }: { order: StaffOrderDetailData; up
   const seen = seenOrders.of(order);
   // Phase 7 (K1): the person is the order's courier themselves, and the customer has a code
   const [codeProblem, setCodeProblem] = useState<DeliveryCodeProblem | null>(null);
+  // Phase 7 (K2): the pickup was refused until the courier pays in
+  const { limitOf, reread } = useKeptCash();
+  const [cashLimit, setCashLimit] = useState<CashLimitCase | null>(null);
   // The cancel of an order that is with a courier; null: not asked
   const [cancelling, setCancelling] = useState<{ error: string | null } | null>(null);
 
@@ -80,6 +88,7 @@ function OrderDetailBody({ order, updatedAt }: { order: StaffOrderDetailData; up
     onMutate: () => hapticFeedback('medium'),
     onSuccess: (_data, { action: sent }) => {
       notificationOccurred('success');
+      reread();
       if (sent.to !== 'canceled') return;
       setCancelling(null);
       if (sees) void delivery.refetch();
@@ -89,7 +98,9 @@ function OrderDetailBody({ order, updatedAt }: { order: StaffOrderDetailData; up
       notificationOccurred('error');
       const problem = deliveryCodeProblem(err);
       if (problem) return setCodeProblem(delivery.data?.code_attempts_left === 0 ? { kind: 'locked' } : problem);
-      const message = isPosOrderRefusal(err) ? staffText('posOrderRefused', language) : (getApiFieldError(err, 'reason') ?? getApiErrorMessage(err));
+      const limit = limitOf(err);
+      if (limit) return setCashLimit({ order, limit });
+      const message = isCashBusy(err) ? dispatchErrorText(err, language) : isPosOrderRefusal(err) ? staffText('posOrderRefused', language) : (getApiFieldError(err, 'reason') ?? getApiErrorMessage(err));
       if (sent.to === 'canceled') return setCancelling({ error: message || staffText('cancelFailed', language) });
       void showAlert(message || staffText('statusUpdateFailed', language));
     },
@@ -244,6 +255,8 @@ function OrderDetailBody({ order, updatedAt }: { order: StaffOrderDetailData; up
         </Card>
       </Section>
 
+      <OrderCourierCash order={order} />
+
       <Section title={tx('history')}>
         <Card className="flex flex-col gap-3">
           <ol className="flex flex-col gap-1.5">
@@ -305,6 +318,7 @@ function OrderDetailBody({ order, updatedAt }: { order: StaffOrderDetailData; up
         />
       )}
 
+      {cashLimit && <CashLimitDialog {...cashLimit} onClose={() => setCashLimit(null)} onDone={() => setCashLimit(null)} />}
       {codeProblem && <DeliveryCodeDialog order={order} problem={codeProblem} onClose={() => setCodeProblem(null)} />}
     </div>
   );

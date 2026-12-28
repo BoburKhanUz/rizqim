@@ -72,6 +72,14 @@ test('held back: the reason is said', async ({ page, api }) => {
   await expect(page.getByRole('button', { name: "O'chirishni bekor qilish" })).toBeVisible()
 })
 
+// K2: a former courier's account with a store
+test('held back by a courier’s debt: the day the account goes anyway is said', async ({ page, api }) => {
+  installDeletion(api, '0.00').state = { state: 'held', held_reason: 'courier_debt', execute_after: '2027-01-29T10:00:00Z' }
+  await page.goto('/')
+  await expect(page.getByText("kuryer bo'lib ishlagan do'koningizga pul berishingiz kerak", { exact: false })).toContainText('29')
+  await look(page, 'tg-deletion-courier-debt')
+})
+
 test('switched off on the server: the profile does not mention it', async ({ page, api }) => {
   installDeletion(api, '0.00').open = false
   const asked = page.waitForResponse('**/api/v1/user')

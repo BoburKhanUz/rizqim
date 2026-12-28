@@ -1,6 +1,7 @@
 import type { operations } from '@rizqim/api-client';
 import type { StaffApi } from './client';
 import { isStaffApiError, unwrap } from './errors';
+import { fetchCourierCash } from './courierCash';
 import { withIdempotency } from './idempotency';
 import type { JsonRequest, OkData } from './types';
 
@@ -63,10 +64,13 @@ export async function endCourierShift(api: StaffApi, courierId: number, key: str
 // What the staff decide about one delivery
 export type DeliveryDecision =
   | { kind: 'reassign'; courierId: number }
-  | { kind: 'pickup' }
+  // K2: `overrideLimit` hands the food over although the courier is above the cash limit; needs courier_cash.manage
+  | { kind: 'pickup'; overrideLimit?: boolean }
   | { kind: 'release' }
   | { kind: 'confirm'; reason: string }
   | { kind: 'returned'; note?: string }
+  // K2: the food is not coming back; needs courier_cash.manage, and the server refuses it without a note (422)
+  | { kind: 'lost'; note?: string }
   | { kind: 'retry' }
   | { kind: 'cancel' };
 
@@ -85,13 +89,14 @@ export async function decideDelivery(api: StaffApi, delivery: Pick<Delivery, 'uu
     case 'reassign':
       return unwrap(await api.client.POST('/v1/dispatch/deliveries/{uuid}/reassign', { params, body: { courier_id: decision.courierId, version } })).data;
     case 'pickup':
-      return unwrap(await api.client.POST('/v1/dispatch/deliveries/{uuid}/pickup', { params, body: { version } })).data;
+      return unwrap(await api.client.POST('/v1/dispatch/deliveries/{uuid}/pickup', { params, body: { ...(decision.overrideLimit ? { override_limit: true } : {}), version } })).data;
     case 'release':
       return unwrap(await api.client.POST('/v1/dispatch/deliveries/{uuid}/release', { params, body: { version } })).data;
     case 'confirm':
       return unwrap(await api.client.POST('/v1/dispatch/deliveries/{uuid}/override-confirm', { params, body: { reason: decision.reason, version } })).data;
     case 'returned':
-      return unwrap(await api.client.POST('/v1/dispatch/deliveries/{uuid}/returned', { params, body: { result: 'received', ...(decision.note ? { note: decision.note } : {}), version } })).data;
+    case 'lost':
+      return unwrap(await api.client.POST('/v1/dispatch/deliveries/{uuid}/returned', { params, body: { result: decision.kind === 'lost' ? 'lost' : 'received', ...(decision.note ? { note: decision.note } : {}), version } })).data;
     // The cancel reason is left to the server: it takes the one the courier gave at the door
     case 'retry':
     case 'cancel':
@@ -113,26 +118,43 @@ export async function saveDispatchSettings(api: StaffApi, change: DispatchSettin
 
 export const isCourierAppOff = (error: unknown): boolean => isStaffApiError(error) && error.status === 403 && error.reason === 'courier_app_off';
 
-export type CourierAppDoor = 'couriers' | 'issues' | 'settings';
+export type CourierAppDoor = 'couriers' | 'issues' | 'settings' | 'cash';
 
 // The /dispatch read a person may use to learn it, the lightest first; null: nothing of the courier app is theirs, so
 // nothing is asked
 export function courierAppDoor(permissions: readonly string[]): CourierAppDoor | null {
   if (permissions.includes('staff.manage')) return 'settings';
   if (permissions.includes('orders.cancel')) return 'issues';
-  return permissions.includes('orders.assign_courier') ? 'couriers' : null;
+  if (permissions.includes('orders.assign_courier')) return 'couriers';
+  // Only the couriers' cash is theirs
+  return permissions.includes('courier_cash.manage') ? 'cash' : null;
 }
+
+// Whether the server keeps the couriers' cash, as the couriers' list says it to a holder of courier_cash.manage; undefined: an
+// empty list says nothing
+export const saysCashKept = (live: readonly LiveCourier[]): boolean | undefined => (live[0] ? live[0].cash_balance !== undefined : undefined);
 
 // No list of the store's features names `courier_app` to its clients: the courier routes say it themselves. A server
 // from before the courier app answers 404. Any other failure is thrown: it says nothing about the app.
-export async function fetchCourierAppOn(api: StaffApi, door: CourierAppDoor): Promise<boolean> {
+export async function fetchCourierAppOn(api: StaffApi, door: CourierAppDoor, onCashKept?: (kept: boolean) => void): Promise<boolean> {
   try {
-    if (door === 'couriers') await fetchLiveCouriers(api);
+    if (door === 'couriers') {
+      const kept = saysCashKept(await fetchLiveCouriers(api));
+      if (kept !== undefined) onCashKept?.(kept);
+    } else if (door === 'cash') {
+      await fetchCourierCash(api);
+      onCashKept?.(true);
+    }
     else if (door === 'issues') await fetchCourierIssues(api);
     else await fetchDispatchSettings(api);
     return true;
   } catch (error) {
     if (isCourierAppOff(error) || (isStaffApiError(error) && error.status === 404)) return false;
+    // The app is on, and there is nothing in it for somebody who has only the cash
+    if (door === 'cash' && isStaffApiError(error) && error.status === 501) {
+      onCashKept?.(false);
+      return false;
+    }
     throw error;
   }
 }

@@ -3,10 +3,15 @@ import type { Delivery } from '../api/dispatch';
 import { StaffApiError } from '../api/errors';
 import { moneyOnCancel } from '../orders/dispatch';
 import { courierFixture } from '../test/courierFixtures';
-import { deliveryChangeTexts, deliveryDecisionLabel, deliveryDecisionWords, DISPATCH_TEXTS, dispatchErrorText } from './dispatch';
+import type { CashEntryType } from '../api/courierCash';
+import type { CourierIssue, CourierIssueDecision } from '../api/dispatch';
+import { formatMoney } from '../format';
+import { cashMoveWords, cashStandingText, COURIER_CASH_TEXTS } from './courierCash';
+import { cashEntryLabel, cashLimitText, deliveryChangeTexts, deliveryDecisionLabel, deliveryDecisionWords, DISPATCH_TEXTS, dispatchErrorText, issueDecisionText, issueReasonText } from './dispatch';
 
 const [SAMPLE] = courierFixture('dispatch.deliveries').response.data.deliveries as Delivery[];
-const failed: Delivery = { ...SAMPLE!, state: 'failed' };
+// Amounts of its own: the fixtures' may change
+const failed: Delivery = { ...SAMPLE!, state: 'failed', payment: { ...SAMPLE!.payment, total: '85000.00', cash_to_collect: '85000.00' } };
 const paid: Delivery = { ...failed, payment: { ...failed.payment, method: 'payme', paid: true, cash_to_collect: '0.00' } };
 const words = (kind: Parameters<typeof deliveryDecisionWords>[0], delivery: Delivery, foodOut = true) =>
   deliveryDecisionWords(kind, delivery, 'uz', { format: (amount) => `${Number(amount)} so'm`, foodOut, money: moneyOnCancel(delivery) });
@@ -14,7 +19,7 @@ const words = (kind: Parameters<typeof deliveryDecisionWords>[0], delivery: Deli
 describe('the dispatch texts', () => {
   it('are written in all three languages with the same placeholders', () => {
     const names = (text: string) => [...text.matchAll(/\{\{(\w+)\}\}/g)].map((match) => match[1]).sort();
-    for (const [key, text] of Object.entries(DISPATCH_TEXTS)) {
+    for (const [key, text] of Object.entries({ ...DISPATCH_TEXTS, ...COURIER_CASH_TEXTS })) {
       expect(text.uz, `${key} uz is Latin`).toMatch(/^[^А-Яа-яЁё]+$/);
       expect(text.ru, `${key} ru is Cyrillic`).toMatch(/[А-Яа-яЁё]/);
       expect(text.en, `${key} en is Latin`).toMatch(/^[^А-Яа-яЁё]+$/);
@@ -71,5 +76,46 @@ describe('the dispatch texts', () => {
     expect(dispatchErrorText(new TypeError('Failed to fetch'), 'uz')).toContain('ikki marta bajarilmaydi');
     const forbidden = courierFixture('dispatch.resolve_failure.403.forbidden');
     expect(dispatchErrorText(new StaffApiError(forbidden.status, forbidden.response), 'uz')).toBe("Bunga ruxsatingiz yo'q.");
+  });
+
+  // Wave K2
+  const refused = (name: string, language = 'uz') => {
+    const { status, response } = courierFixture(name);
+    return dispatchErrorText(new StaffApiError(status, response), language).replace(/\u00a0/g, ' ');
+  };
+
+  it('show a reason, a decision and an entry type that only a newer server knows', () => {
+    for (const unknown of ['brand_new', 'constructor', 'toString']) {
+      expect(issueReasonText(unknown as CourierIssue['reason'], 'uz').title).toBe('Kuryer ishida kelishmovchilik');
+      expect(issueDecisionText(unknown as CourierIssueDecision, 'ru').label).toBe('Другое решение');
+      expect(cashEntryLabel(unknown as CashEntryType, 'uz')).toBe('Boshqa yozuv');
+    }
+    expect(cashEntryLabel('handover', 'uz')).toBe("Kuryer pul to'ladi");
+  });
+
+  it('say what a refusal about cash means, with the amount', () => {
+    const amount = (name: string, field: 'due' | 'max', language: 'uz' | 'ru' | 'en' = 'uz') => formatMoney(String(courierFixture(name).response.data[field]), language).replace(/\u00a0/g, ' ');
+    expect(refused('dispatch.pickup.409.cash_limit')).toBe(`Kuryer avval ${amount('dispatch.pickup.409.cash_limit', 'due')} to'lashi kerak. Pulni oling, keyin ovqatni bering.`);
+    expect(refused('order.status.409.cash_limit')).toContain('hali unga biriktirilmagan');
+    expect(refused('dispatch.cash_receive.422.exceeds_due')).toBe(`Kuryerdan buncha pul olinmaydi: eng ko'pi ${amount('dispatch.cash_receive.422.exceeds_due', 'max')}.`);
+    for (const name of ['dispatch.cash_payout.422.exceeds_credit', 'dispatch.cash_shortage.422.exceeds_balance']) for (const language of ['ru', 'en'] as const) expect(refused(name, language), name).toContain(amount(name, 'max', language));
+    expect(refused('dispatch.cash_receive.409.busy')).toContain('Hech narsa yozilmadi');
+    for (const name of ['dispatch.cash_receive.422.nothing_to_hand_over', 'dispatch.cash_receive.422.self_receive', 'dispatch.cash_non_cash.422.not_collected', 'dispatch.cash_non_cash.409.already_reversed']) expect(refused(name, 'ru'), name).not.toBe(dispatchErrorText(new StaffApiError(422, {}), 'ru'));
+    const plain = (status: number, reason: string) => dispatchErrorText(new StaffApiError(status, { message: '', data: { reason } }), 'uz');
+    expect(plain(409, 'already_charged')).toContain('allaqachon yozilgan');
+    expect(plain(501, 'not_implemented')).toContain('yuritilmaydi');
+  });
+
+  it('speak to the courier as to the one who pays', () => {
+    const limit = { due: '85000.00', deliveryUuid: null, courierId: 41 };
+    expect(cashLimitText({ ...limit, assignFirst: false }, 'uz', true).replace(/\u00a0/g, ' ')).toBe("Avval do'konga 85 000 so'm to'lang, keyin buyurtmani olib ketasiz.");
+    expect(cashLimitText({ ...limit, assignFirst: true }, 'uz', true)).toContain('hali sizga biriktirilmagan');
+    expect(cashStandingText({ kind: 'owed', amount: '15000.00' }, 'uz', 'own').replace(/\u00a0/g, ' ')).toBe("Do'kon sizga 15 000 so'm berishi kerak");
+    expect(cashMoveWords('receive', 'uz').ask('85000.00', 'Sardor Aliyev').replace(/\u00a0/g, ' ')).toBe("Sardor Aliyevdan 85 000 so'm oldingizmi?");
+  });
+
+  it('say whose loss lost food is', () => {
+    expect(words('lost', failed).money).toContain("kuryer hisobiga qarz bo'lib yoziladi");
+    expect(words('lost', paid).money).toContain('undan hech narsa undirilmaydi');
   });
 });

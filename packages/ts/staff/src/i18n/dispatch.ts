@@ -1,7 +1,9 @@
 import type { CourierIssue, CourierIssueDecision, Delivery, DeliveryDecisionKind, DeliveryState } from '../api/dispatch';
+import { cashLimitRefusal, cashMaximum, type CashEntryType, type CashLimitRefusal } from '../api/courierCash';
 import { isStaffApiError } from '../api/errors';
+import { formatMoney } from '../format';
 import { courierOnCancel, moneyOnCancel, paidWith, paymentOfOrder, type DeliveryChange, type MoneyOnCancel, type PaidWith } from '../orders/dispatch';
-import { fillParams, localize, type Language, type Localized } from './localize';
+import { fillParams, isLanguage, localize, type Language, type Localized } from './localize';
 
 // Phase 7 (K1): the words about couriers and deliveries the panel and the Mini App say alike, so a decision reads the same
 // wherever a manager takes it. Plain words: they are read by whoever runs the restaurant that day. A state, a reason and a
@@ -80,9 +82,9 @@ const ISSUE_REASONS: Record<CourierIssue['reason'], { title: Text; text: Text }>
   cash_unsettled: {
     title: { uz: "Buyurtma puli nima bo'lgani noma'lum", ru: 'Неизвестно, что стало с деньгами за заказ', en: 'Nobody knows what became of the cash' },
     text: {
-      uz: "Buyurtma kuryer ilovasi o'chiq paytda yakunlangan. Kuryerdan so'rang: pul undami yoki do'konga berganmi?",
-      ru: 'Заказ завершился, пока приложение курьера было выключено. Спросите курьера: деньги у него или он их уже отдал?',
-      en: 'The order ended while the courier app was off. Ask the courier: do they still have the cash, or did they hand it over?',
+      uz: "Kuryer ilovasi o'chiq paytda buyurtma yakunlangan yoki undan olingan. Kuryerdan so'rang: pul undami yoki do'konga berganmi?",
+      ru: 'Пока приложение курьера было выключено, заказ завершился или его забрали у курьера. Спросите курьера: деньги у него или он их уже отдал?',
+      en: 'While the courier app was off the order ended or was taken from the courier. Ask the courier: do they still have the cash, or did they hand it over?',
     },
   },
   lost_then_delivered: {
@@ -118,6 +120,38 @@ const ISSUE_DECISIONS: Record<CourierIssueDecision, { label: Text; text: Text }>
   },
 };
 
+// The lists of reasons, decisions and entry types grow on the server first (the contract's README, rule 16): one that this
+// build does not know is shown in these words instead of breaking the screen
+const UNKNOWN_ISSUE: { title: Text; text: Text } = {
+  title: { uz: 'Kuryer ishida kelishmovchilik', ru: 'Расхождение в работе курьера', en: "Something in a courier's work does not match" },
+  text: {
+    uz: 'Buyurtmani tekshiring va kuryer bilan gaplashing.',
+    ru: 'Проверьте заказ и поговорите с курьером.',
+    en: 'Check the order and talk to the courier.',
+  },
+};
+const UNKNOWN_DECISION: { label: Text; text: Text } = {
+  label: { uz: 'Boshqa qaror', ru: 'Другое решение', en: 'Another decision' },
+  text: {
+    uz: 'Bu qarorni ilovaning yangi talqini tushuntiradi: sahifani yangilang.',
+    ru: 'Это решение объяснит новая версия приложения: обновите страницу.',
+    en: 'A newer version of the app explains this decision: reload the page.',
+  },
+};
+
+// A line of a courier's cash account, said so that the store and the courier read the same
+const CASH_ENTRY_TYPES: Record<CashEntryType, Text> = {
+  collected: { uz: 'Mijozdan naqd olindi', ru: 'Получил наличные от клиента', en: 'Cash taken from the customer' },
+  handover: { uz: "Kuryer pul to'ladi", ru: 'Курьер внес деньги', en: 'The courier paid money in' },
+  payout: { uz: 'Kuryerga pul berildi', ru: 'Курьеру выдали деньги', en: 'Money paid to the courier' },
+  fee_kept: { uz: 'Kuryerning yetkazish haqi', ru: 'Плата курьеру за доставку', en: "The courier's delivery pay" },
+  goods_lost: { uz: "Ovqat yo'qoldi", ru: 'Еда пропала', en: 'The food was lost' },
+  shortage: { uz: 'Qarzdan kechildi', ru: 'Долг прощен', en: 'Debt written off' },
+  non_cash: { uz: "Naqd emas, o'tkazma ekan", ru: 'Оказалось, оплата переводом', en: 'It was paid by transfer' },
+  adjustment: { uz: 'Hisob tuzatildi', ru: 'Исправление счета', en: 'The account was corrected' },
+};
+const UNKNOWN_ENTRY: Text = { uz: 'Boshqa yozuv', ru: 'Другая запись', en: 'Another entry' };
+
 const DECISIONS: Record<DeliveryDecisionKind, { label: Text; title: Text }> = {
   reassign: {
     label: { uz: 'Boshqa kuryerga berish', ru: 'Отдать другому курьеру', en: 'Give to another courier' },
@@ -138,6 +172,10 @@ const DECISIONS: Record<DeliveryDecisionKind, { label: Text; title: Text }> = {
   returned: {
     label: { uz: 'Ovqat qaytdi', ru: 'Еда вернулась', en: 'The food came back' },
     title: { uz: "{{code}}: ovqat do'konga qaytdimi?", ru: '{{code}}: еда вернулась в заведение?', en: '{{code}}: is the food back at the store?' },
+  },
+  lost: {
+    label: { uz: "Ovqat yo'qoldi", ru: 'Еда пропала', en: 'The food was lost' },
+    title: { uz: "{{code}}: ovqat yo'qoldimi?", ru: '{{code}}: еда пропала?', en: '{{code}}: is the food lost?' },
   },
   retry: {
     label: { uz: 'Qayta olib borish', ru: 'Везти снова', en: 'Try the delivery again' },
@@ -188,6 +226,21 @@ const WORDS = {
     uz: 'Buyurtma ochiq qoladi: keyin uni bekor qiling.',
     ru: 'Заказ останется открытым: потом отмените его.',
     en: 'The order stays open: cancel it afterwards.',
+  },
+  lostText: {
+    uz: "Ovqat do'konga qaytmaydi, deb belgilanadi. Buni keyin o'zgartirib bo'lmaydi.",
+    ru: 'Будет отмечено, что еда в заведение не вернется. Изменить это потом нельзя.',
+    en: 'The food is marked as not coming back. This cannot be changed later.',
+  },
+  lostCash: {
+    uz: "Buyurtma naqd edi: ovqat puli kuryer hisobiga qarz bo'lib yoziladi. Oldindan to'lagan bo'lsa, bu pul qaytarilmaydi.",
+    ru: 'Заказ был за наличные: стоимость еды запишется в долг курьеру. Если он заплатил заранее, эти деньги не возвращаются.',
+    en: "It was a cash order: the food goes on the courier's account as a debt. If they paid in beforehand, that money is not given back.",
+  },
+  lostPaid: {
+    uz: 'Kuryer mijozdan pul olmasdi: undan hech narsa undirilmaydi.',
+    ru: 'Курьер не должен был брать деньги у клиента: с него ничего не удержится.',
+    en: 'The courier had no cash to collect: nothing is charged to them.',
   },
   retryText: {
     uz: 'Shu kuryer shu ovqat bilan mijozga yana boradi.',
@@ -331,6 +384,58 @@ const WORDS = {
     ru: 'Этот заказ везете вы сами. Попросите у клиента код из 4 цифр и введите его в заказе в Mini App.',
     en: 'You are the courier of this order. Ask the customer for the 4-digit code and enter it on the order in the Mini App.',
   },
+  // Wave K2: the couriers' cash
+  errCashLimit: {
+    uz: "Kuryer avval {{amount}} to'lashi kerak. Pulni oling, keyin ovqatni bering.",
+    ru: 'Курьер сначала должен внести {{amount}}. Примите деньги, потом отдайте еду.',
+    en: 'The courier has to pay in {{amount}} first. Take the money, then hand the food over.',
+  },
+  errCashLimitAssign: {
+    uz: "Kuryer avval {{amount}} to'lashi kerak, buyurtma esa hali unga biriktirilmagan. Tartibi: kuryerni tanlang, pulni oling, keyin yo'lga chiqaring.",
+    ru: 'Курьер сначала должен внести {{amount}}, а заказ ему еще не назначен. По порядку: выберите курьера, примите деньги, потом отправьте заказ.',
+    en: 'The courier has to pay in {{amount}} first, and the order is not theirs yet. In this order: choose the courier, take the money, then send it out.',
+  },
+  errOwnCashLimit: {
+    uz: "Avval do'konga {{amount}} to'lang, keyin buyurtmani olib ketasiz.",
+    ru: 'Сначала внесите в заведение {{amount}}, потом забирайте заказ.',
+    en: 'Pay {{amount}} in at the store first, then take the order.',
+  },
+  errOwnCashLimitAssign: {
+    uz: "Bu buyurtma hali sizga biriktirilmagan. Do'kondan uni sizga berishni so'rang, keyin {{amount}} to'lab olib ketasiz.",
+    ru: 'Этот заказ вам еще не назначен. Попросите заведение отдать его вам, потом внесите {{amount}} и забирайте.',
+    en: 'This order is not yours yet. Ask the store to give it to you, then pay in {{amount}} and take it.',
+  },
+  errCashBusy: {
+    uz: "Kuryer hisobida hozir boshqa ish bajarilyapti. Hech narsa yozilmadi: biroz kutib, yana bosing.",
+    ru: 'Со счетом курьера сейчас работают. Ничего не записано: подождите немного и нажмите еще раз.',
+    en: "Somebody is working with the courier's account right now. Nothing was written: wait a moment and press again.",
+  },
+  errExceedsDue: {
+    uz: "Kuryerdan buncha pul olinmaydi: eng ko'pi {{amount}}.",
+    ru: 'Столько с курьера не причитается: самое большее {{amount}}.',
+    en: 'The courier does not owe that much: {{amount}} at most.',
+  },
+  errExceedsCredit: {
+    uz: "Kuryerga buncha pul berib bo'lmaydi: eng ko'pi {{amount}}.",
+    ru: 'Столько курьеру выдать нельзя: самое большее {{amount}}.',
+    en: 'You cannot give the courier that much: {{amount}} at most.',
+  },
+  errExceedsBalance: {
+    uz: "Bu kuryerning qarzidan ko'p: eng ko'pi {{amount}}.",
+    ru: 'Это больше долга курьера: самое большее {{amount}}.',
+    en: 'That is more than the courier owes: {{amount}} at most.',
+  },
+  errNothingToHandOver: { uz: "Kuryerdan olinadigan pul yo'q.", ru: 'Курьеру нечего сдавать.', en: 'The courier has nothing to pay in.' },
+  errSelfReceive: { uz: "O'z pulingizni o'zingiz qabul qila olmaysiz: buni boshqa xodim qilsin.", ru: 'Свои деньги принять у себя нельзя: пусть это сделает другой сотрудник.', en: 'You cannot take your own money: somebody else has to.' },
+  errNotCollected: { uz: 'Bu buyurtma puli kuryer hisobiga yozilmagan.', ru: 'Деньги за этот заказ на счет курьера не записаны.', en: "The cash of this order is not on the courier's account." },
+  errAlreadyReversed: { uz: 'Bu buyurtma puli kuryer hisobidan allaqachon chiqarilgan.', ru: 'Деньги за этот заказ уже сняты со счета курьера.', en: "The cash of this order is off the courier's account already." },
+  errAlreadyCharged: { uz: 'Bu buyurtma uchun kuryerga qarz allaqachon yozilgan.', ru: 'За этот заказ долг курьеру уже записан.', en: 'The courier has been charged for this order already.' },
+  errCashOff: { uz: "Do'koningizda kuryerlar puli bu yerda yuritilmaydi.", ru: 'Деньги курьеров в вашем заведении здесь не ведутся.', en: "Your store does not keep the couriers' cash here." },
+  errCashUnanswered: {
+    uz: "Oldingi amalga javob kelmagan: avval shuni oxiriga yetkazing.",
+    ru: 'На прошлое действие нет ответа: сначала завершите его.',
+    en: 'The last action has not been answered: finish that one first.',
+  },
   errOther: { uz: "Bajarib bo'lmadi. Yana urinib ko'ring.", ru: 'Не получилось. Попробуйте еще раз.', en: 'That did not work. Try again.' },
 } satisfies Record<string, Text>;
 
@@ -341,15 +446,28 @@ export const DISPATCH_TEXTS: Record<string, Text> = {
   ...WORDS,
   ...Object.fromEntries(Object.entries(DELIVERY_STATE_LABELS).map(([key, text]) => [`state.${key}`, text])),
   ...Object.fromEntries(Object.entries(FAIL_REASONS).map(([key, text]) => [`fail.${key}`, text])),
-  ...Object.fromEntries([ISSUE_REASONS, ISSUE_DECISIONS, DECISIONS].flatMap((table, i) => Object.entries(table).flatMap(([key, texts]) => Object.entries(texts).map(([part, text]) => [`${i}.${key}.${part}`, text as Text])))),
+  ...Object.fromEntries(Object.entries({ ...CASH_ENTRY_TYPES, unknown: UNKNOWN_ENTRY }).map(([key, text]) => [`entry.${key}`, text])),
+  ...Object.fromEntries([{ ...ISSUE_REASONS, unknown: UNKNOWN_ISSUE }, { ...ISSUE_DECISIONS, unknown: UNKNOWN_DECISION }, DECISIONS].flatMap((table, i) => Object.entries(table).flatMap(([key, texts]) => Object.entries(texts).map(([part, text]) => [`${i}.${key}.${part}`, text as Text])))),
 };
 
 export const dispatchText = (word: DispatchWord, language: Language | string, params?: Record<string, string | number>): string => fillParams(localize(WORDS[word], language), params);
 
 export const deliveryStateLabel = (state: DeliveryState, language: Language | string): string => localize(DELIVERY_STATE_LABELS[state], language);
 export const failReasonLabel = (reason: NonNullable<Delivery['fail']>['reason'], language: Language | string): string => localize(FAIL_REASONS[reason], language);
-export const issueReasonText = (reason: CourierIssue['reason'], language: Language | string) => ({ title: localize(ISSUE_REASONS[reason].title, language), text: localize(ISSUE_REASONS[reason].text, language) });
-export const issueDecisionText = (decision: CourierIssueDecision, language: Language | string) => ({ label: localize(ISSUE_DECISIONS[decision].label, language), text: localize(ISSUE_DECISIONS[decision].text, language) });
+
+// A value the server knows and this build may not
+const lookUp = <T>(table: Record<string, T>, key: string, unknown: T): T => (Object.hasOwn(table, key) ? table[key]! : unknown);
+
+export const isKnownIssueDecision = (decision: string): decision is CourierIssueDecision => Object.hasOwn(ISSUE_DECISIONS, decision);
+export function issueReasonText(reason: CourierIssue['reason'], language: Language | string) {
+  const { title, text } = lookUp(ISSUE_REASONS, reason, UNKNOWN_ISSUE);
+  return { title: localize(title, language), text: localize(text, language) };
+}
+export function issueDecisionText(decision: CourierIssueDecision, language: Language | string) {
+  const { label, text } = lookUp(ISSUE_DECISIONS, decision, UNKNOWN_DECISION);
+  return { label: localize(label, language), text: localize(text, language) };
+}
+export const cashEntryLabel = (type: CashEntryType, language: Language | string): string => localize(lookUp(CASH_ENTRY_TYPES, type, UNKNOWN_ENTRY), language);
 
 // --- A decision about a delivery ------------------------------------------------------------------------------------
 
@@ -363,7 +481,7 @@ export interface DecisionWords {
   title: string;
   // What happens, a sentence or two
   text: string[];
-  // What happens to the customer's money (retry, cancel, confirm); null: the decision does not touch it
+  // What happens to the money: the customer's (retry, cancel, confirm) or the courier's (lost); null: the decision does not touch it
   money: string | null;
   // The button that does it
   label: string;
@@ -413,6 +531,7 @@ export function deliveryDecisionWords(
     release: { text: [say('releaseText')], money: null },
     confirm: { text: [say('confirmText')], money: atTheDoor('moneyCollected') },
     returned: { text: [say('returnedText'), ...(state === 'failed' ? [say('returnedStillOpen')] : [])], money: null },
+    lost: { text: [say('lostText'), ...(state === 'failed' ? [say('returnedStillOpen')] : [])], money: say(!payment.paid && how === 'cash' ? 'lostCash' : 'lostPaid') },
     retry: { text: [say('retryText')], money: atTheDoor('moneyCollect') },
     cancel: { text: [say('cancelText'), ...(options.foodOut ? [say('foodOut')] : [])], money: moneyOnCancelText(options.money, language, options.format) },
   };
@@ -446,13 +565,37 @@ const REFUSALS: Record<string, DispatchWord> = {
   active_deliveries: 'errActiveDeliveries',
   already_resolved: 'errAlreadyResolved',
   decision_not_allowed: 'errDecisionNotAllowed',
+  // K2
+  busy: 'errCashBusy',
+  exceeds_due: 'errExceedsDue',
+  exceeds_credit: 'errExceedsCredit',
+  exceeds_balance: 'errExceedsBalance',
+  nothing_to_hand_over: 'errNothingToHandOver',
+  self_receive: 'errSelfReceive',
+  not_collected: 'errNotCollected',
+  already_reversed: 'errAlreadyReversed',
+  already_charged: 'errAlreadyCharged',
+  not_implemented: 'errCashOff',
 };
+
+const moneyIn = (language: Language | string) => (amount: string) => formatMoney(amount, isLanguage(language) ? language : 'uz');
+
+// 409 `cash_limit` in plain words: to the staff, or (`own`) to the courier who pressed
+export function cashLimitText({ due, assignFirst }: CashLimitRefusal, language: Language | string, own = false): string {
+  const word = own ? (assignFirst ? 'errOwnCashLimitAssign' : 'errOwnCashLimit') : assignFirst ? 'errCashLimitAssign' : 'errCashLimit';
+  return dispatchText(word, language, { amount: moneyIn(language)(due) });
+}
 
 // A /dispatch refusal or failure in the person's language (the server's own words are Uzbek only)
 export function dispatchErrorText(error: unknown, language: Language | string): string {
+  if (error instanceof Error && error.name === 'CashMoveUnansweredError') return dispatchText('errCashUnanswered', language);
   if (!isStaffApiError(error)) return dispatchText('errUnanswered', language);
+  const limit = cashLimitRefusal(error);
+  if (limit) return cashLimitText(limit, language);
   const known = error.reason === undefined ? undefined : REFUSALS[error.reason];
-  if (known) return dispatchText(known, language);
+  // The words with a maximum need one; without it (an older or newer server) its own message says the rest
+  const maximum = cashMaximum(error);
+  if (known && (maximum !== null || !known.startsWith('errExceeds'))) return dispatchText(known, language, { amount: moneyIn(language)(maximum ?? '0') });
   if (error.status === 403) return dispatchText('errForbidden', language);
   if (error.status >= 500 || error.status === 429 || (error.status === 409 && error.reason === undefined)) return dispatchText('errUnanswered', language);
   return language === 'uz' && error.hasServerMessage ? error.message : dispatchText('errOther', language);

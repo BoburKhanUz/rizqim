@@ -80,7 +80,8 @@ describe('getDeliveryDecisions', () => {
 });
 
 describe('moneyOnCancel', () => {
-  const payment = SAMPLE!.payment;
+  // Amounts of its own: the fixtures' may change
+  const payment = { ...SAMPLE!.payment, total: '85000.00', cash_to_collect: '85000.00' };
   it('says what becomes of the money', () => {
     expect(moneyOnCancel({ payment })).toEqual({ kind: 'cash_not_taken', amount: '85000.00' });
     expect(moneyOnCancel({ payment: { ...payment, method: 'payme', paid: true } })).toEqual({ kind: 'back', amount: '85000.00' });

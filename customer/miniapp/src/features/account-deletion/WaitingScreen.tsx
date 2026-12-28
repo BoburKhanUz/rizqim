@@ -18,6 +18,9 @@ const HELD: Record<string, SigninText> = {
   open_order: 'deletionHeldOrder',
   open_complaint: 'deletionHeldComplaint',
   new_date_pending: 'deletionHeldDate',
+  // K2: a former courier's account with a store; only a debt may come with the day the deletion goes ahead anyway
+  courier_credit: 'deletionHeldCourierCredit',
+  courier_debt: 'deletionHeldCourierDebt',
 };
 
 export default function WaitingForDeletion() {
@@ -38,6 +41,7 @@ export function WaitingScreen({ deletion }: { deletion: WaitingDeletion }) {
   const [reopen, setReopen] = useState(mustReopen);
   const running = useRef(false);
   const held = deletion.heldReason ? HELD[deletion.heldReason] : undefined;
+  const debtUntil = deletion.heldReason === 'courier_debt' ? deletion.executeAfter : null;
 
   const cancel = async () => {
     if (running.current) return;
@@ -61,7 +65,7 @@ export function WaitingScreen({ deletion }: { deletion: WaitingDeletion }) {
       title={t('deletionTitle')}
       text={
         <>
-          <p>{held ? t(held) : deletion.executeAfter ? t('deletionOn', { date: formatDate(deletion.executeAfter, language) }) : t('deletionNoDate')}</p>
+          <p>{debtUntil ? t('deletionHeldCourierDebtOn', { date: formatDate(debtUntil, language) }) : held ? t(held) : deletion.executeAfter ? t('deletionOn', { date: formatDate(deletion.executeAfter, language) }) : t('deletionNoDate')}</p>
           <p className="mt-2">{t('deletionLocked')}</p>
           {reopen && <p className="mt-2">{own('reopenToCancel')}</p>}
         </>

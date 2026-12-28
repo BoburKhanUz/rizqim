@@ -56,28 +56,34 @@ const DECISION_PERMISSION: Record<DeliveryDecisionKind, string> = {
   release: 'orders.assign_courier',
   confirm: 'orders.assign_courier',
   returned: 'orders.assign_courier',
+  // Besides orders.assign_courier, which the route asks of everybody
+  lost: 'courier_cash.manage',
   retry: 'orders.assign_courier',
   cancel: 'orders.cancel',
 };
 
-function decisionsIn(row: DeliveryRow): DeliveryDecisionKind[] {
+// `lost`: whether food that is out can also be called lost (the server refuses it while it keeps no courier's cash, and when
+// no courier holds the food)
+function decisionsIn(row: DeliveryRow, lost: boolean): DeliveryDecisionKind[] {
+  const missing = lost && row.held ? (['lost'] as const) : [];
   if (BEFORE_PICKUP.includes(row.state)) return ['reassign', 'pickup', 'release'];
   if (ON_THE_WAY.includes(row.state)) return ['reassign', 'confirm'];
   if (row.state === 'released') return ['reassign'];
   if (row.state === 'failed') {
-    const back = foodToReturn(row) ? (['returned'] as const) : [];
+    const back = foodToReturn(row) ? (['returned', ...missing] as const) : [];
     // Once the food is back nobody can be sent with it (409 already_returned): the order is cancelled
     return foodIsBack(row) ? [...back, 'cancel'] : ['retry', 'reassign', ...back, 'confirm', 'cancel'];
   }
-  return foodToReturn(row) ? ['returned'] : [];
+  return foodToReturn(row) ? ['returned', ...missing] : [];
 }
 
 // The decisions a person with `permissions` may take on the delivery, the likeliest first, the way out last. `viewerId`: the
 // signed-in person; when the delivery is their own and the customer has a code, only the code closes it (409
-// `confirmation_required`), however much they may do otherwise.
-export function getDeliveryDecisions(row: DeliveryRow, permissions: readonly string[], viewerId: number | null = null): DeliveryDecisionKind[] {
+// `confirmation_required`), however much they may do otherwise. `cashKept` (K2, hooks useCashKept): offer `lost` too.
+export function getDeliveryDecisions(row: DeliveryRow, permissions: readonly string[], viewerId: number | null = null, { cashKept = false }: { cashKept?: boolean } = {}): DeliveryDecisionKind[] {
   const needsCode = row.confirmation === 'code' && viewerId !== null && row.courier?.id === viewerId;
-  return decisionsIn(row).filter((kind) => permissions.includes(DECISION_PERMISSION[kind]) && !(kind === 'confirm' && needsCode));
+  const lost = cashKept && permissions.includes('orders.assign_courier');
+  return decisionsIn(row, lost).filter((kind) => permissions.includes(DECISION_PERMISSION[kind]) && !(kind === 'confirm' && needsCode));
 }
 
 // The decision a screen draws as the main one: only where the delivery waits for the staff. While a courier is at work
@@ -142,7 +148,8 @@ export const isStaleDecision = (error: unknown): boolean => isStaffApiError(erro
 // this key still running (a 409 without a reason). Pressing again must send the same key.
 export const isUnansweredDecision = (error: unknown): boolean => {
   const status = getApiErrorStatus(error);
-  return status === undefined || status >= 500 || status === 429 || (status === 409 && isStaffApiError(error) && error.reason === undefined);
+  // 501: a route this server does not have yet, which is an answer
+  return status === undefined || (status >= 500 && status !== 501) || status === 429 || (status === 409 && isStaffApiError(error) && error.reason === undefined);
 };
 
 export type DeliveryChange =

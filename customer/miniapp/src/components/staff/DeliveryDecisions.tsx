@@ -10,16 +10,22 @@ import {
   getDeliveryDecisions,
   isCourierAppOff,
   mainDecision,
+  useCourierCashAccounts,
+  CASH_PERMISSION,
+  type CashLimitRefusal,
   type DeliveryDecisionKind,
   type DeliveryRow,
   type StaffOrder,
 } from '@rizqim/staff';
 import { useDeliveryOfOrder } from '../../hooks/useDeliveryOfOrder';
+import { useKeptCash } from '../../hooks/useKeptCash';
 import { useStaffText } from '../../hooks/useStaffText';
 import { hapticFeedback } from '../../lib/telegram';
 import { useAuthStore } from '../../store/authStore';
 import { useLanguageStore } from '../../store/languageStore';
 import { Button, Card, cx, InlineError, Section, Skeleton } from '../ui';
+import { CashLimitDialog } from './CashLimitDialog';
+import { CashMarkPill } from './CashMarkPill';
 import { DeliveryDecisionDialog } from './DeliveryDecisionDialog';
 import { DELIVERY_TEXT } from './deliveryText';
 import { Pill } from './Pill';
@@ -38,6 +44,10 @@ function Delivery({ delivery, permissions }: Pick<ReturnType<typeof useDeliveryO
   // The delivery as it was when the button was pressed: its version goes with the decision
   const [chosen, setChosen] = useState<{ kind: DeliveryDecisionKind; row: DeliveryRow } | null>(null);
   const [done, setDone] = useState('');
+  // Phase 7 (K2): has the courier paid for the food; and a pickup refused until they do
+  const { kept } = useKeptCash();
+  const accounts = useCourierCashAccounts({ enabled: kept && permissions.includes(CASH_PERMISSION) }).data;
+  const [cashLimit, setCashLimit] = useState<CashLimitRefusal | null>(null);
 
   if (delivery.data === undefined) {
     if (delivery.isError && isCourierAppOff(delivery.error)) return null;
@@ -69,6 +79,10 @@ function Delivery({ delivery, permissions }: Pick<ReturnType<typeof useDeliveryO
         setChosen(null);
         setDone(tx('done', { state: deliveryStateLabel(state, language) }));
       }}
+      onCashLimit={(limit) => {
+        setChosen(null);
+        setCashLimit(limit);
+      }}
     />
   );
   if (row === null) {
@@ -80,7 +94,7 @@ function Delivery({ delivery, permissions }: Pick<ReturnType<typeof useDeliveryO
     );
   }
 
-  const decisions = getDeliveryDecisions(row, permissions, viewerId);
+  const decisions = getDeliveryDecisions(row, permissions, viewerId, { cashKept: kept });
   const main = mainDecision(row, decisions);
   return (
     <Section title={tx('section')}>
@@ -97,6 +111,7 @@ function Delivery({ delivery, permissions }: Pick<ReturnType<typeof useDeliveryO
             {row.fail.note ? `. ${row.fail.note}` : ''}
           </p>
         )}
+        <CashMarkPill account={accounts?.find((one) => one.courier.id === row.courier?.id)} delivery={row} />
         {deliveryWarnings(row).map((word) => (
           <p key={word} className="flex items-start gap-2 text-footnote font-bold text-warning-soft-fg">
             <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
@@ -126,6 +141,7 @@ function Delivery({ delivery, permissions }: Pick<ReturnType<typeof useDeliveryO
         )}
       </Card>
       {dialog}
+      {cashLimit && <CashLimitDialog order={{ uuid: row.order_uuid, courier: row.courier as StaffOrder['courier'] }} limit={cashLimit} onClose={() => setCashLimit(null)} onDone={() => setCashLimit(null)} />}
     </Section>
   );
 }

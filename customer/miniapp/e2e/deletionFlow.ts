@@ -5,7 +5,7 @@ import type { FakeApi } from './fakeApi'
 export interface Deletion {
   /** The server lets people ask for it (ACCOUNT_DELETION_ENABLED). */
   open: boolean
-  state: { state: 'pending'; execute_after: string } | { state: 'held'; held_reason: string } | null
+  state: { state: 'pending'; execute_after: string } | { state: 'held'; held_reason: string; execute_after?: string } | null
 }
 
 export const EXECUTE_AFTER = '2027-01-10T09:00:00Z'
