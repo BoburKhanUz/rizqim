@@ -2,20 +2,34 @@
 
 namespace App\Domain\Courier\Http\Controllers;
 
+use App\Domain\Courier\Cash\CashDesk;
+use App\Domain\Courier\Cash\CashHandover;
+use App\Domain\Courier\Cash\CashHandoverResult;
+use App\Domain\Courier\Cash\CashPages;
+use App\Domain\Courier\Cash\Till\ShiftCourierCash;
+use App\Domain\Courier\Cash\Till\ShiftDrawer;
+use App\Domain\Courier\Enums\HandoverDirection;
+use App\Domain\Courier\Http\CourierRefusal;
 use App\Domain\Courier\Http\CourierShapes;
-use App\Domain\Courier\Http\NotImplemented;
 use App\Domain\Courier\Http\Requests\PosCourierCashPayoutRequest;
 use App\Domain\Courier\Http\Requests\PosCourierCashReceiveRequest;
+use App\Domain\Pos\Shifts\ShiftService;
 use App\Http\Controllers\Api\V1\PosBilling\PosBillingController;
+use App\Models\CashMovement;
+use App\Models\PosShift;
+use App\Models\User;
+use App\Services\Idempotency\IdempotencyService;
+use App\Support\Money;
 use Dedoc\Scramble\Attributes\Group;
 use Dedoc\Scramble\Attributes\HeaderParameter;
 use Dedoc\Scramble\Attributes\Response as ApiDocResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 
 /**
  * Phase 7, wave K2 (docs/PHASE7_K2_PLAN.md 2.2): the couriers' cash at the till: the same accounts as /dispatch/cash, and the
- * money goes through the drawer of an open shift. Contract: K2-S0 (fixtures `pos.*`); behaviour: K2-S3T. The till's
+ * money goes through the drawer of an open shift. Contract: K2-S0 (fixtures `pos.*`); behaviour: K2-S3's CashDesk and K2-S3T's drawer. The till's
  * envelope and rules (PosBillingController): 428 without an Idempotency-Key, refusals as PosActionException.
  *
  * Online only: the till's offline queue takes no courier money. Nothing of the till's own work asks for these: a payment,
@@ -34,12 +48,12 @@ class PosCourierCashController extends PosBillingController
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: list<' . CourierShapes::TILL_CASH_ACCOUNT . '>}')]
     #[ApiDocResponse(403, 'courier_app_off (data.reason), or the permission is missing (no reason)', type: CourierShapes::ERROR)]
-    #[ApiDocResponse(501, 'not_implemented (until K2-S3T)', type: CourierShapes::NOT_IMPLEMENTED)]
     public function index(Request $request): JsonResponse
     {
-        $this->staff($request);
+        $user = $this->staff($request);
 
-        return NotImplemented::response();
+        // The till does not say when a courier last paid in (the panel's column)
+        return $this->success(array_map(fn (array $row) => Arr::except($row, 'last_received_at'), app(CashPages::class)->accounts((int) $user->store_id)));
     }
 
     /**
@@ -54,13 +68,16 @@ class PosCourierCashController extends PosBillingController
     #[ApiDocResponse(403, 'courier_app_off, approval_required (data.reason), or the permission is missing (no reason)', type: CourierShapes::ERROR)]
     #[ApiDocResponse(404, 'not_found', type: CourierShapes::ERROR)]
     #[ApiDocResponse(409, 'shift_closed, busy', type: CourierShapes::ERROR)]
-    #[ApiDocResponse(501, 'not_implemented (until K2-S3T)', type: CourierShapes::NOT_IMPLEMENTED)]
     public function receive(PosCourierCashReceiveRequest $request, string $courier_id): JsonResponse
     {
-        $this->staff($request);
-        $this->requireIdempotencyKey($request);
+        [$done, $movement] = $this->hand(HandoverDirection::IN, $request, (int) $courier_id, 'counted_amount');
 
-        return NotImplemented::response();
+        return $this->success([
+            'handover_uuid' => (string) $done->handover->uuid,
+            'cash_movement_uuid' => $movement,
+            'balance' => $done->balance->toString(),
+            'held' => $done->held->toString(),
+        ], 'OK');
     }
 
     /**
@@ -74,13 +91,15 @@ class PosCourierCashController extends PosBillingController
     #[ApiDocResponse(403, 'courier_app_off, approval_required (data.reason), or the permission is missing (no reason)', type: CourierShapes::ERROR)]
     #[ApiDocResponse(404, 'not_found', type: CourierShapes::ERROR)]
     #[ApiDocResponse(409, 'not_enough_cash, shift_closed, busy', type: CourierShapes::ERROR_TILL_CASH)]
-    #[ApiDocResponse(501, 'not_implemented (until K2-S3T)', type: CourierShapes::NOT_IMPLEMENTED)]
     public function payout(PosCourierCashPayoutRequest $request, string $courier_id): JsonResponse
     {
-        $this->staff($request);
-        $this->requireIdempotencyKey($request);
+        [$done, $movement] = $this->hand(HandoverDirection::OUT, $request, (int) $courier_id, 'amount');
 
-        return NotImplemented::response();
+        return $this->success([
+            'handover_uuid' => (string) $done->handover->uuid,
+            'cash_movement_uuid' => $movement,
+            'balance' => $done->balance->toString(),
+        ], 'OK');
     }
 
     /**
@@ -92,11 +111,46 @@ class PosCourierCashController extends PosBillingController
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . CourierShapes::SHIFT_COURIER_CASH . '}')]
     #[ApiDocResponse(403, 'courier_app_off (data.reason), or the permission is missing (no reason)', type: CourierShapes::ERROR)]
     #[ApiDocResponse(404, 'not_found', type: CourierShapes::ERROR)]
-    #[ApiDocResponse(501, 'not_implemented (until K2-S3T)', type: CourierShapes::NOT_IMPLEMENTED)]
     public function shiftSummary(Request $request, string $uuid): JsonResponse
     {
-        $this->staff($request);
+        $user = $this->staff($request);
 
-        return NotImplemented::response();
+        return $this->success(app(ShiftCourierCash::class)->of($this->tillShift($user, $uuid)), 'OK');
+    }
+
+    /**
+     * The idempotency key is not marked here (applied()): the hand-over keeps it itself (`request_key`), so a till whose answer
+     * was lost, or whose request died after the commit, gets the first answer with the same key.
+     *
+     * @return array{0: CashHandoverResult, 1: string} and the drawer movement's uuid
+     */
+    private function hand(HandoverDirection $direction, PosCourierCashReceiveRequest|PosCourierCashPayoutRequest $request, int $courierId, string $field): array
+    {
+        $user = $this->staff($request);
+        $this->requireIdempotencyKey($request);
+        $shift = $this->tillShift($user, (string) $request->validated('shift_uuid'));
+        $drawer = new ShiftDrawer(app(ShiftService::class), $shift, $courierId, $user, $this->terminal($user), $request->validated('approval_token'));
+        $handover = new CashHandover((int) $user->store_id, $courierId, Money::of($request->validated($field)), $user, (string) $request->header(IdempotencyService::HEADER), $request->validated('note'), $drawer);
+
+        try {
+            $done = $direction === HandoverDirection::IN ? app(CashDesk::class)->receive($handover) : app(CashDesk::class)->payout($handover);
+        } catch (CourierRefusal $e) {
+            // The till sends a 409 without a reason again and again: this one is final
+            throw $e->status === 409 && $e->reason === '' ? new CourierRefusal($e->getMessage(), 409, 'key_used') : $e;
+        }
+
+        return [$done, (string) CashMovement::query()->whereKey($done->handover->cash_movement_id)->value('uuid')];
+    }
+
+    /** As shift(), with the reason of these routes' other 404. */
+    private function tillShift(User $user, string $uuid): PosShift
+    {
+        $shift = PosShift::query()->where('uuid', $uuid)->where('store_id', $user->store_id)->first();
+        $branchIds = $this->scope->branchIds($user);
+        if ($shift === null || ($branchIds !== null && !in_array((int) $shift->branch_id, $branchIds, true))) {
+            throw new CourierRefusal('Smena topilmadi yoki sizning filialingizga tegishli emas.', 404, 'not_found');
+        }
+
+        return $shift;
     }
 }

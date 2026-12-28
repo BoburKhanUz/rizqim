@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Courier;
 
-use App\Domain\Courier\Http\NotImplemented;
 use App\Features\Features;
 use App\Http\Middleware\EnsureIdempotency;
 use App\Models\Payment;
@@ -20,7 +19,7 @@ use Tests\TestCase;
 
 /**
  * Phase 7, K2-S0 (docs/PHASE7_K2_PLAN.md 2.2): the couriers' cash at the till, as frozen: exactly these four routes, behind the
- * till's own guards and a flag of their own, in the till's envelope (428 without a key), 501 until K2-S3T. And the till of
+ * till's own guards and a flag of their own, in the till's envelope (428 without a key); what they do: Till/. And the till of
  * a store without the courier app is what it was.
  */
 class CashTillContractTest extends TestCase
@@ -48,10 +47,8 @@ class CashTillContractTest extends TestCase
         'GET pos/shifts/{uuid}/courier-cash' => [['permission:pos.close_shift,reports.view'], [], [], 'pos.shift_courier_cash'],
     ];
 
-    /** The routes that still answer 501: K2-S3T empties the list, and the document stops naming their 501 with it */
-    private const NOT_BUILT = [
-        'GET pos/courier-cash', 'POST pos/courier-cash/{courier_id}/receive', 'POST pos/courier-cash/{courier_id}/payout', 'GET pos/shifts/{uuid}/courier-cash',
-    ];
+    /** The routes that still answer 501: none, K2-S3T built them (Till/). The document names a 501 for these alone */
+    private const NOT_BUILT = [];
 
     protected function setUp(): void
     {
@@ -148,9 +145,8 @@ class CashTillContractTest extends TestCase
             $request = CourierContract::fixture($name)['request'];
             $this->app['auth']->forgetGuards();
             $answer = $this->actingAs($this->cashier, 'sanctum')->json($request['method'], $request['path'], $request['body'] ?? [], ['Idempotency-Key' => (string) Str::uuid()]);
-            if (self::NOT_BUILT !== []) {
-                $this->assertSame(NotImplemented::REASON, $answer->json('data.reason'), $name);
-            }
+            // Another store's courier and shift here: past the validation, which gives no reason
+            $this->assertSame($request['method'] === 'GET' && $request['path'] === '/api/v1/pos/courier-cash' ? [200, null] : [404, 'not_found'], [$answer->status(), $answer->json('data.reason')], $name);
         }
     }
 

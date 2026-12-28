@@ -57,7 +57,7 @@ Route::middleware(['auth:sanctum', 'staff.store', 'tenant', 'throttle:api'])->pr
 });
 
 // Phase 7, K2 (docs/PHASE7_K2_PLAN.md 2.2): the couriers' cash at the till, in a store with the courier app (403
-// `courier_app_off`). A group of its own: nothing above asks for the flag. 501 until K2-S3T builds it
+// `courier_app_off`). A group of its own: nothing above asks for the flag
 Route::middleware(['auth:sanctum', 'staff.store', 'tenant', 'feature:courier_app', 'throttle:api'])->prefix('pos')->group(function () {
     $idempotent = fn (string $scope) => EnsureIdempotency::class . ':' . $scope;
 
