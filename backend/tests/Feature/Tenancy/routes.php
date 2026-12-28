@@ -1107,24 +1107,25 @@ $dispatch = [
 $dispatch = array_map(fn (array $entry) => $entry + ['ok' => $o(200, 200, 403)], $dispatch);
 
 /*
- * Phase 7, K2-S0 (docs/PHASE7_K2_PLAN.md 2.2): the couriers' cash and earnings. The routes answer 501 behind their real guards until
- * K2-S3 (cash), K2-S4 (earnings) and K2-S3T (the till) build them: each row then turns its 501 into the answer, builds the
+ * Phase 7, K2-S0 (docs/PHASE7_K2_PLAN.md 2.2): the couriers' cash (K2-S3) and earnings. The other routes answer 501 behind their real
+ * guards until K2-S4 (earnings) and K2-S3T (the till) build them: each row then turns its 501 into the answer, builds the
  * state it needs in TenancyWorld and takes its keys out of `uncovered`. The cashier holds pos.cash_in_out, not
  * courier_cash.manage; a courier's limit is the owner's.
  */
 $cashOf = fn (array $s) => ['courier_id' => $s['courier']->id];
 $counted = fn (array $s) => ['counted_amount' => '1000', 'note' => 'Kassaga topshirdi'];
 $paidOut = fn (array $s) => ['amount' => '1000', 'note' => 'Yetkazish haqi'];
+$owed = fn (array $s) => ['courier_id' => $s['owed_courier']->id];
 $courierCash = [
-    'GET api/v1/courier/cash' => ['phone' => true, 'ok' => $o(501, 501, 403)],
-    'GET api/v1/dispatch/cash' => ['ok' => $o(501, 501, 403)],
-    'GET api/v1/dispatch/cash/{courier_id}/entries' => ['params' => $cashOf, 'ok' => $o(501, 501, 403)],
-    'PUT api/v1/dispatch/cash/{courier_id}/limit' => ['params' => $cashOf, 'body' => fn (array $s) => ['cash_limit' => '200000'], 'ok' => $o(501, 403, 403)],
-    'POST api/v1/dispatch/cash/{courier_id}/receive' => ['params' => $cashOf, 'body' => $counted, 'ok' => $o(501, 501, 403)],
-    'POST api/v1/dispatch/cash/{courier_id}/payout' => ['params' => $cashOf, 'body' => $paidOut, 'ok' => $o(501, 501, 403)],
-    'POST api/v1/dispatch/cash/{courier_id}/non-cash' => ['params' => $cashOf, 'body' => fn (array $s) => ['order_uuid' => $s['courier_order']->uuid, 'note' => "Kartaga o'tkazgan"], 'ok' => $o(501, 501, 403)],
-    'POST api/v1/dispatch/cash/{courier_id}/shortage' => ['params' => $cashOf, 'body' => fn (array $s) => ['amount' => '1000', 'reason' => 'Kamomad'], 'ok' => $o(501, 501, 403)],
-    'POST api/v1/dispatch/cash/{courier_id}/charge' => ['params' => $cashOf, 'body' => fn (array $s) => ['amount' => '1000', 'reason' => "Taom yo'qoldi", 'order_uuid' => $s['courier_order']->uuid], 'ok' => $o(501, 501, 403)],
+    'GET api/v1/courier/cash' => ['phone' => true, 'ok' => $o(200, 200, 403)],
+    'GET api/v1/dispatch/cash' => ['ok' => $o(200, 200, 403)],
+    'GET api/v1/dispatch/cash/{courier_id}/entries' => ['params' => $cashOf, 'ok' => $o(200, 200, 403)],
+    'PUT api/v1/dispatch/cash/{courier_id}/limit' => ['params' => $cashOf, 'body' => fn (array $s) => ['cash_limit' => '200000'], 'ok' => $o(200, 403, 403)],
+    'POST api/v1/dispatch/cash/{courier_id}/receive' => ['params' => $cashOf, 'body' => $counted, 'ok' => $o(200, 200, 403)],
+    'POST api/v1/dispatch/cash/{courier_id}/payout' => ['params' => $owed, 'body' => $paidOut, 'ok' => $o(200, 200, 403)],
+    'POST api/v1/dispatch/cash/{courier_id}/non-cash' => ['params' => $cashOf, 'body' => fn (array $s) => ['order_uuid' => $s['cash_order']->uuid, 'note' => "Kartaga o'tkazgan"], 'ok' => $o(200, 200, 403)],
+    'POST api/v1/dispatch/cash/{courier_id}/shortage' => ['params' => $cashOf, 'body' => fn (array $s) => ['amount' => '1000', 'reason' => 'Kamomad'], 'ok' => $o(200, 200, 403)],
+    'POST api/v1/dispatch/cash/{courier_id}/charge' => ['params' => $cashOf, 'body' => fn (array $s) => ['amount' => '1000', 'reason' => "Taom yo'qoldi", 'order_uuid' => $s['courier_order']->uuid], 'ok' => $o(200, 200, 403)],
     'GET api/v1/pos/courier-cash' => ['ok' => $o(501)],
     'POST api/v1/pos/courier-cash/{courier_id}/receive' => ['params' => $cashOf, 'body' => fn (array $s) => $counted($s) + ['shift_uuid' => $s['shift']->uuid], 'ok' => $o(501)],
     'POST api/v1/pos/courier-cash/{courier_id}/payout' => ['params' => $cashOf, 'body' => fn (array $s) => $paidOut($s) + ['shift_uuid' => $s['shift']->uuid], 'ok' => $o(501)],
@@ -1165,7 +1166,7 @@ return [
     'not_tenant' => $notTenant,
     'known' => [],
     // K2-S0: answers nothing of any store until it is built
-    'uncovered' => array_fill_keys(array_keys($courierCash), 'not built yet: 501 not_implemented to everybody past the guards (K2-S3, K2-S4, K2-S3T)') + [
+    'uncovered' => array_fill_keys(array_filter(array_keys($courierCash), fn (string $key) => preg_match('#/pos/|/earnings$#', $key) === 1), 'not built yet: 501 not_implemented to everybody past the guards (K2-S4, K2-S3T)') + [
         'POST api/v1/owner/categories' => 'the platform category tree: super_admin only (EnsureUserHasRole:super_admin), no store actor gets past it',
         'POST api/v1/owner/settings/upload' => 'a multipart file upload; the harness sends JSON only',
         'POST api/v1/owner/pos/sync/import' => 'a multipart file upload (a till\'s rescue file); the harness sends JSON only. The file names its till: another store\'s is 404 device_not_found (PosSyncImportTest::test_another_stores_till_is_not_found)',

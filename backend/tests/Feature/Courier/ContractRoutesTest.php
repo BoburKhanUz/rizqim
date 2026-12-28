@@ -82,15 +82,12 @@ class ContractRoutesTest extends TestCase
     ];
 
     /**
-     * The routes that still answer 501. K1-S1 built courier/*, K1-S2 dispatch/*. K2-S3 takes the cash out of the list, K2-S4
-     * the earnings; the document stops naming their 501 with them (ContractSpecTest).
+     * The routes that still answer 501: none. K1-S1 built courier/*, K1-S2 dispatch/*, K2-S3 the cash, K2-S4 the earnings. The
+     * document names a 501 for these alone (ContractSpecTest).
+     *
+     * @var list<string>
      */
-    public const NOT_BUILT = [
-        'GET courier/cash',
-        'GET dispatch/cash', 'GET dispatch/cash/{courier_id}/entries', 'PUT dispatch/cash/{courier_id}/limit', 'POST dispatch/cash/{courier_id}/receive',
-        'POST dispatch/cash/{courier_id}/payout', 'POST dispatch/cash/{courier_id}/non-cash', 'POST dispatch/cash/{courier_id}/shortage',
-        'POST dispatch/cash/{courier_id}/charge',
-    ];
+    public const NOT_BUILT = [];
 
     protected function setUp(): void
     {
@@ -271,9 +268,9 @@ class ContractRoutesTest extends TestCase
             'GET dispatch/couriers/live' => [200, null], 'POST dispatch/couriers/*' => [404, 'not_found'], 'GET dispatch/deliveries' => [200, null],
             'POST dispatch/deliveries/*' => [404, 'not_found'], 'GET dispatch/issues' => [200, null], 'POST dispatch/issues/*' => [404, 'not_found'],
             'GET dispatch/settings' => [200, null], 'PUT dispatch/settings' => [200, null],
-            // K2, until K2-S3 and K2-S4 build them
-            'GET cash' => [501, NotImplemented::REASON], 'GET earnings' => [200, null], 'GET dispatch/cash' => [501, NotImplemented::REASON],
-            'GET dispatch/cash/*' => [501, NotImplemented::REASON], 'PUT dispatch/cash/*' => [501, NotImplemented::REASON], 'POST dispatch/cash/*' => [501, NotImplemented::REASON],
+            // K2: the courier of the fixtures is nobody of this store
+            'GET cash' => [200, null], 'GET earnings' => [200, null], 'GET dispatch/cash' => [200, null],
+            'GET dispatch/cash/*' => [404, 'not_found'], 'PUT dispatch/cash/*' => [404, 'not_found'], 'POST dispatch/cash/*' => [404, 'not_found'],
         ];
         foreach (CourierContract::names() as $name) {
             $fixture = CourierContract::fixture($name);

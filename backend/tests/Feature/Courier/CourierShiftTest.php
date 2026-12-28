@@ -133,7 +133,7 @@ class CourierShiftTest extends TestCase
         $this->assertSame(array_keys(CourierContract::response('courier.me')['data']['settings']), array_keys($me->json('data.settings')));
         $this->assertNull($me->json('data.ingest'));
         $this->assertNull($me->json('data.gps'));
-        $this->assertNull($me->json('data.cash'));
+        $this->assertSame(['balance' => '0.00', 'held' => '0.00', 'limit' => '100000000.00'], $me->json('data.cash'));
 
         CourierContract::assertMatches('courier.me.other_device', $this->api($this->phone($this->courier), 'GET', 'me')->json());
         // An owner standing in as a courier has no branch of their own

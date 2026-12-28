@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Partner;
 
+use App\Domain\Courier\Deliveries\DeliveryWriter;
 use App\Domain\Courier\Enums\ConfirmationMode;
 use App\Domain\Courier\Models\CourierSettings;
 use App\Enums\DeviceType;
@@ -154,12 +155,30 @@ class NextStatusesTest extends TestCase
         $this->assertSame(['delivered', 'canceled'], $this->told($order, $this->owner));
     }
 
-    /** The whole matrix in a store with both apps and the settings a store starts with. */
+    /** The whole matrix in a store with both apps and the settings a store starts with, but room for cash (the next test). */
     #[DataProvider('roles')]
     public function test_with_the_courier_app_too_the_buttons_are_what_the_routes_take(UserRole $role): void
     {
+        config(['courier.settings.cash_limit' => '100000000.00']);
         Feature::for($this->store)->activate(Features::COURIER_APP);
         $this->test_every_status_offered_is_accepted_and_none_that_is_accepted_is_missing($role);
+    }
+
+    /**
+     * The one step that is a button and may be refused (docs/PHASE7_K2_PLAN.md, row 3): the courier's cash limit, 0 in a store that
+     * set none. The staff see how much the courier has to hand in first, instead of a button that is gone without a word.
+     */
+    public function test_the_cash_limit_takes_no_button_away_and_the_route_says_what_is_due(): void
+    {
+        Feature::for($this->store)->activate(Features::COURIER_APP);
+        $order = $this->makeOrder(OrderStatus::COURIER_ASSIGNED, ['order_type' => 'delivery', 'courier_id' => $this->courier->id]);
+        $this->assertSame(['on_the_way', 'canceled'], $this->told($order, $this->manager));
+        $this->postJson("/api/v1/staff/orders/{$order->uuid}/status", ['status' => 'on_the_way'])
+            ->assertStatus(409)
+            ->assertJsonPath('data.reason', 'cash_limit')
+            ->assertJsonPath('data.due', DeliveryWriter::cashToCollect($order->refresh())->toString())
+            ->assertJsonPath('data.courier_id', $this->courier->id);
+        $this->assertSame(OrderStatus::COURIER_ASSIGNED, $order->refresh()->status);
     }
 
     /**

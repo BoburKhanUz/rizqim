@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Courier;
 
+use App\Domain\Courier\Cash\CourierCash;
 use App\Domain\Courier\Cash\NullCashBook;
 use App\Domain\Courier\Cash\RetryCourierCashBookings;
 use App\Domain\Courier\Contracts\CourierCashBook;
@@ -35,7 +36,8 @@ use Tests\TestCase;
 /**
  * Phase 7, K2-S0 (docs/PHASE7_K2_PLAN.md 2.4): the calls of CourierCashBook and CourierEarningsBook in the code of wave K1, seen by
  * a book that writes down what it is asked and refuses what it is told to: each named call site calls, in the
- * move's transaction, before the courier's shift is locked. With the Null books nothing is read and nothing refused.
+ * move's transaction, before the courier's shift is locked. With the Null books nothing is read and nothing refused. The real
+ * book: Cash/.
  */
 class CashCallSitesTest extends TestCase
 {
@@ -439,7 +441,8 @@ class CashCallSitesTest extends TestCase
     {
         $delivery = $this->bring($this->phone, $this->assigned(null, $this->cash()), 'accepted');
         $live = fn (User $staff) => $this->dispatch($staff, 'GET', 'couriers/live')->assertOk();
-        // Wave K1
+        // Nothing is kept (wave K1)
+        $this->app->bind(CourierCashBook::class, NullCashBook::class);
         $this->assertNull($this->api($this->phone, 'GET', 'me')->assertOk()->json('data.cash'));
         $this->assertSame('0.00', $this->api($this->phone, 'GET', "deliveries/{$delivery->uuid}")->json('data.payment.due_at_pickup'));
         CourierContract::assertMatches('dispatch.couriers_live', $live($this->owner)->json());
@@ -486,13 +489,12 @@ class CashCallSitesTest extends TestCase
         {
             public function delivered(Order $order, Delivery $delivery): ?string { return '7000.50'; }
         });
-        foreach ([1 => '7000.50', 2 => '14001.00'] as $count => $sum) {
+        foreach ([1 => ['7000.50', '50000.00'], 2 => ['14001.00', '100000.00']] as $count => [$sum, $cash]) {
             $delivery = $this->bring($this->phone, $this->assigned(null, $this->cash()), 'picked_up');
             $this->act($this->phone, 'delivered', $delivery);
             $this->assertSame('7000.50', $delivery->refresh()->earning_amount);
             $shift = $this->shiftOf($this->courier);
-            // No cash is kept: what was collected is not counted
-            $this->assertSame([$count, $sum, '0.00'], [$shift->deliveries_count, $shift->earnings, $shift->cash_collected]);
+            $this->assertSame([$count, $sum, $cash], [$shift->deliveries_count, $shift->earnings, $shift->cash_collected]);
         }
     }
 
@@ -518,7 +520,7 @@ class CashCallSitesTest extends TestCase
             }
         }
         sort($writers);
-        $this->assertSame(['CourierDeliveryTracker.php', 'Delivery.php', 'DeliveryAdoption.php', 'DeliveryMoves.php', 'DeliveryWriter.php'], $writers);
+        $this->assertSame(['CourierCash.php', 'CourierDeliveryTracker.php', 'Delivery.php', 'DeliveryAdoption.php', 'DeliveryMoves.php', 'DeliveryWriter.php'], $writers);
     }
 
     /** Every place that asks a book is named in its doc comment, and nobody else asks. */
@@ -543,7 +545,9 @@ class CashCallSitesTest extends TestCase
 
     public function test_the_null_books_read_nothing_and_refuse_nothing(): void
     {
-        $this->assertInstanceOf(NullCashBook::class, $this->app->make(CourierCashBook::class));
+        // K2-S3 bound the real one: Cash/ tests it
+        $this->assertInstanceOf(CourierCash::class, $this->app->make(CourierCashBook::class));
+        $this->app->bind(CourierCashBook::class, NullCashBook::class);
         $this->assertInstanceOf(EarningsBook::class, $this->app->make(CourierEarningsBook::class));
         $delivery = $this->bring($this->phone, $this->assigned(null, $this->cash()), 'accepted');
         $order = $delivery->order;

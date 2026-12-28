@@ -2,16 +2,26 @@
 
 namespace App\Domain\Courier\Http\Controllers;
 
+use App\Domain\Courier\Cash\CashDesk;
+use App\Domain\Courier\Cash\CashHandover;
+use App\Domain\Courier\Cash\CashOffice;
+use App\Domain\Courier\Cash\CashPages;
+use App\Domain\Courier\Cash\CashPeople;
 use App\Domain\Courier\Http\CourierShapes;
-use App\Domain\Courier\Http\NotImplemented;
 use App\Domain\Courier\Http\Requests\CourierCashRequest;
+use App\Domain\Courier\Http\Requests\CourierRequest;
 use App\Domain\Courier\Http\Requests\DispatchCashChargeRequest;
 use App\Domain\Courier\Http\Requests\DispatchCashLimitRequest;
 use App\Domain\Courier\Http\Requests\DispatchCashNonCashRequest;
 use App\Domain\Courier\Http\Requests\DispatchCashPayoutRequest;
 use App\Domain\Courier\Http\Requests\DispatchCashReceiveRequest;
 use App\Domain\Courier\Http\Requests\DispatchCashShortageRequest;
+use App\Domain\Courier\Staff\PageCursor;
 use App\Http\Controllers\Controller;
+use App\Models\User;
+use App\Services\Idempotency\IdempotencyService;
+use App\Support\Money;
+use App\Traits\ApiResponse;
 use Dedoc\Scramble\Attributes\Group;
 use Dedoc\Scramble\Attributes\Response as ApiDocResponse;
 use Illuminate\Http\JsonResponse;
@@ -28,6 +38,8 @@ use Illuminate\Http\Request;
 #[Group('Dispatch', "Kuryerlarni boshqarish: jonli ro'yxat, yetkazishlar, muammolar, sozlamalar (Phase 7).")]
 class DispatchCashController extends Controller
 {
+    use ApiResponse;
+
     /**
      * Kuryerlar puli: the accounts
      *
@@ -38,10 +50,12 @@ class DispatchCashController extends Controller
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: list<' . CourierShapes::CASH_ACCOUNT . '>}')]
     #[ApiDocResponse(403, 'courier_app_off (data.reason), or the permission is missing (no reason)', type: CourierShapes::ERROR)]
-    #[ApiDocResponse(501, 'not_implemented (until K2-S3)', type: CourierShapes::NOT_IMPLEMENTED)]
     public function index(Request $request): JsonResponse
     {
-        return NotImplemented::response();
+        /** @var User $user */
+        $user = $request->user();
+
+        return $this->success(app(CashPages::class)->accounts((int) $user->store_id), 'OK');
     }
 
     /**
@@ -52,10 +66,16 @@ class DispatchCashController extends Controller
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . CourierShapes::CASH_ENTRIES . '}')]
     #[ApiDocResponse(403, 'courier_app_off (data.reason), or the permission is missing (no reason)', type: CourierShapes::ERROR)]
     #[ApiDocResponse(404, 'not_found', type: CourierShapes::ERROR)]
-    #[ApiDocResponse(501, 'not_implemented (until K2-S3)', type: CourierShapes::NOT_IMPLEMENTED)]
     public function entries(CourierCashRequest $request, string $courier_id): JsonResponse
     {
-        return NotImplemented::response();
+        /** @var User $user */
+        $user = $request->user();
+        $pages = app(CashPages::class);
+        if (!$pages->has((int) $user->store_id, (int) $courier_id)) {
+            throw CashPeople::notFound();
+        }
+
+        return $this->success($pages->entries((int) $user->store_id, (int) $courier_id, PageCursor::read($request->input('cursor'))), 'OK');
     }
 
     /**
@@ -67,10 +87,14 @@ class DispatchCashController extends Controller
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . CourierShapes::CASH_LIMIT . '}')]
     #[ApiDocResponse(403, 'courier_app_off (data.reason), or the permission is missing (no reason)', type: CourierShapes::ERROR)]
     #[ApiDocResponse(404, 'not_found', type: CourierShapes::ERROR)]
-    #[ApiDocResponse(501, 'not_implemented (until K2-S3)', type: CourierShapes::NOT_IMPLEMENTED)]
     public function limit(DispatchCashLimitRequest $request, string $courier_id): JsonResponse
     {
-        return NotImplemented::response();
+        /** @var User $user */
+        $user = $request->user();
+        $limit = $request->validated('cash_limit');
+        $holds = app(CashOffice::class)->setLimit((int) $user->store_id, (int) $courier_id, $limit !== null ? Money::of($limit) : null, $user);
+
+        return $this->success(['limit' => $holds->toString()], 'OK');
     }
 
     /**
@@ -84,10 +108,11 @@ class DispatchCashController extends Controller
     #[ApiDocResponse(403, 'courier_app_off (data.reason), or the permission is missing (no reason)', type: CourierShapes::ERROR)]
     #[ApiDocResponse(404, 'not_found', type: CourierShapes::ERROR)]
     #[ApiDocResponse(409, 'busy', type: CourierShapes::ERROR)]
-    #[ApiDocResponse(501, 'not_implemented (until K2-S3)', type: CourierShapes::NOT_IMPLEMENTED)]
     public function receive(DispatchCashReceiveRequest $request, string $courier_id): JsonResponse
     {
-        return NotImplemented::response();
+        $done = app(CashDesk::class)->receive($this->handover($request, $courier_id, 'counted_amount'));
+
+        return $this->success(['handover_uuid' => (string) $done->handover->uuid, 'balance' => $done->balance->toString(), 'held' => $done->held->toString()], 'OK');
     }
 
     /**
@@ -100,10 +125,11 @@ class DispatchCashController extends Controller
     #[ApiDocResponse(403, 'courier_app_off (data.reason), or the permission is missing (no reason)', type: CourierShapes::ERROR)]
     #[ApiDocResponse(404, 'not_found', type: CourierShapes::ERROR)]
     #[ApiDocResponse(409, 'busy', type: CourierShapes::ERROR)]
-    #[ApiDocResponse(501, 'not_implemented (until K2-S3)', type: CourierShapes::NOT_IMPLEMENTED)]
     public function payout(DispatchCashPayoutRequest $request, string $courier_id): JsonResponse
     {
-        return NotImplemented::response();
+        $done = app(CashDesk::class)->payout($this->handover($request, $courier_id, 'amount'));
+
+        return $this->success(['handover_uuid' => (string) $done->handover->uuid, 'balance' => $done->balance->toString()], 'OK');
     }
 
     /**
@@ -117,10 +143,13 @@ class DispatchCashController extends Controller
     #[ApiDocResponse(403, 'courier_app_off (data.reason), or the permission is missing (no reason)', type: CourierShapes::ERROR)]
     #[ApiDocResponse(404, 'not_found', type: CourierShapes::ERROR)]
     #[ApiDocResponse(409, 'already_reversed, busy', type: CourierShapes::ERROR)]
-    #[ApiDocResponse(501, 'not_implemented (until K2-S3)', type: CourierShapes::NOT_IMPLEMENTED)]
     public function nonCash(DispatchCashNonCashRequest $request, string $courier_id): JsonResponse
     {
-        return NotImplemented::response();
+        /** @var User $user */
+        $user = $request->user();
+        $balance = app(CashOffice::class)->nonCash((int) $user->store_id, (int) $courier_id, $request->validated('order_uuid'), $request->validated('note'), $user);
+
+        return $this->success(['balance' => $balance->toString()], 'OK');
     }
 
     /**
@@ -133,10 +162,16 @@ class DispatchCashController extends Controller
     #[ApiDocResponse(403, 'courier_app_off (data.reason), or the permission is missing (no reason)', type: CourierShapes::ERROR)]
     #[ApiDocResponse(404, 'not_found', type: CourierShapes::ERROR)]
     #[ApiDocResponse(409, 'busy', type: CourierShapes::ERROR)]
-    #[ApiDocResponse(501, 'not_implemented (until K2-S3)', type: CourierShapes::NOT_IMPLEMENTED)]
     public function shortage(DispatchCashShortageRequest $request, string $courier_id): JsonResponse
     {
-        return NotImplemented::response();
+        /** @var User $user */
+        $user = $request->user();
+        // The key is spent together with the line: a repeat after a lost answer never writes a second one off. On the request
+        // of the middleware: a form request has attributes of its own
+        $balance = app(CashOffice::class)->shortage((int) $user->store_id, (int) $courier_id, Money::of($request->validated('amount')), $request->validated('reason'), $user,
+            fn () => app(IdempotencyService::class)->markApplied(request()));
+
+        return $this->success(['balance' => $balance->toString()], 'OK');
     }
 
     /**
@@ -152,9 +187,23 @@ class DispatchCashController extends Controller
     #[ApiDocResponse(403, 'courier_app_off (data.reason), or the permission is missing (no reason)', type: CourierShapes::ERROR)]
     #[ApiDocResponse(404, 'not_found', type: CourierShapes::ERROR)]
     #[ApiDocResponse(409, 'already_charged, busy', type: CourierShapes::ERROR)]
-    #[ApiDocResponse(501, 'not_implemented (until K2-S3)', type: CourierShapes::NOT_IMPLEMENTED)]
     public function charge(DispatchCashChargeRequest $request, string $courier_id): JsonResponse
     {
-        return NotImplemented::response();
+        /** @var User $user */
+        $user = $request->user();
+        $balance = app(CashOffice::class)->charge((int) $user->store_id, (int) $courier_id, Money::of($request->validated('amount')), $request->validated('reason'),
+            $request->validated('order_uuid'), $user, fn () => app(IdempotencyService::class)->markApplied(request()));
+
+        return $this->success(['balance' => $balance->toString()], 'OK');
+    }
+
+    /** Without a till: the caller, at their own store. The key of the request is the key of the money. */
+    private function handover(CourierRequest $request, string $courierId, string $field): CashHandover
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        return new CashHandover((int) $user->store_id, (int) $courierId, Money::of($request->validated($field)), $user,
+            (string) $request->header(IdempotencyService::HEADER), $request->validated('note'));
     }
 }

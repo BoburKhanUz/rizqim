@@ -2,12 +2,14 @@
 
 namespace App\Domain\Courier\Http\Controllers;
 
+use App\Domain\Courier\Cash\CashPages;
 use App\Domain\Courier\Earnings\CourierEarnings;
 use App\Domain\Courier\Http\CourierShapes;
 use App\Domain\Courier\Http\NotImplemented;
 use App\Domain\Courier\Http\Requests\CourierCashRequest;
 use App\Domain\Courier\Http\Requests\CourierDeliveriesRequest;
 use App\Domain\Courier\Http\Requests\CourierEarningsRequest;
+use App\Domain\Courier\Staff\PageCursor;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Traits\ApiResponse;
@@ -34,10 +36,13 @@ class CourierCashController extends Controller
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . CourierShapes::COURIER_CASH . '}')]
     #[ApiDocResponse(403, 'courier_app_off, not_courier', type: CourierShapes::ERROR)]
-    #[ApiDocResponse(501, 'not_implemented (until K2-S3)', type: CourierShapes::NOT_IMPLEMENTED)]
     public function cash(CourierCashRequest $request): JsonResponse
     {
-        return NotImplemented::response();
+        /** @var User $user */
+        $user = $request->user();
+        $pages = app(CashPages::class);
+
+        return $this->success($pages->account((int) $user->store_id, (int) $user->id) + $pages->entries((int) $user->store_id, (int) $user->id, PageCursor::read($request->input('cursor'))), 'OK');
     }
 
     /**

@@ -160,6 +160,7 @@ trait TenancyWorld
         $w['waiter'] = $staff(UserRole::WAITER, $branch);
         $w['cook'] = $staff(UserRole::COOK, $branch);
         $w['courier'] = $staff(UserRole::COURIER, $branch);
+        $w['owed_courier'] = $staff(UserRole::COURIER, $branch);
         $w['hostess'] = $staff(UserRole::HOSTESS, $branch);
         $w['store'] = $store;
         $w['branch'] = $branch;
@@ -543,6 +544,8 @@ trait TenancyWorld
         $w['station2'] = $latest(\App\Models\KitchenStation::class);
         $this->own($c, 'POST', '/pos/clock/in');
 
+        // K2: these couriers may carry cash orders without paying in first (the limit is 0 in a store that never set one)
+        \App\Domain\Courier\Models\CourierSettings::forStore((int) $w['store']->id)->fill(['cash_limit' => '900000'])->save();
         // A delivery on its way with the store's courier (the courier completes it)
         $w['courier_order'] = Order::create([
             'store_id' => $w['store']->id, 'branch_id' => $w['branch']->id, 'user_id' => $this->customer->id, 'status' => OrderStatus::READY,
@@ -576,6 +579,18 @@ trait TenancyWorld
         $this->own($w['courier_token'], 'POST', "/orders/{$w['failed_order']->uuid}/status", ['status' => 'on_the_way']);
         $w['failed_delivery'] = \App\Domain\Courier\Models\Delivery::query()->where('order_id', $w['failed_order']->id)->firstOrFail();
         $w['failed_delivery']->update(['state' => 'failed', 'failed_at' => now(), 'fail_reason' => 'absent']);
+        // K2-S3: a delivered cash order on the courier's account, and a second courier whom the store owes
+        $w['cash_order'] = Order::create([
+            'store_id' => $w['store']->id, 'branch_id' => $w['branch']->id, 'user_id' => $this->customer->id, 'status' => OrderStatus::READY,
+            'order_type' => 'delivery', 'payment_method' => 'cash', 'total_price' => $this->n('17000'), 'commission_amount' => 0,
+            'shipping_address' => ['address' => $p . 'Manzil 4', 'latitude' => 41.31, 'longitude' => 69.24],
+        ]);
+        $this->own($o, 'POST', "/orders/{$w['cash_order']->uuid}/assign-courier", ['courier_id' => $w['courier']->id]);
+        $this->own($w['courier_token'], 'POST', "/orders/{$w['cash_order']->uuid}/status", ['status' => 'on_the_way']);
+        $this->own($w['courier_token'], 'POST', "/orders/{$w['cash_order']->uuid}/status", ['status' => 'delivered']);
+        $accounts = app(\App\Domain\Courier\Cash\CashAccounts::class);
+        $accounts->quickly(fn () => $accounts->write($accounts->lock((int) $w['store']->id, [(int) $w['owed_courier']->id])[$w['owed_courier']->id],
+            \App\Domain\Courier\Enums\CashEntryType::ADJUSTMENT, \App\Support\Money::of('-5000'), (int) $w['owner']->id));
 
         // Phase 8: both stores have the partner app too, from here on (the orders above came before it: no alarm of their
         // own, so the one alert of the world is seedOverrides'); the owner's phone with the app

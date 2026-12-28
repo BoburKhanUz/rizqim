@@ -2,6 +2,10 @@
 
 namespace Tests\Feature\Courier;
 
+use App\Domain\Courier\Cash\CourierCash;
+use App\Domain\Courier\Cash\NullCashBook;
+use App\Domain\Courier\Contracts\CourierCashBook;
+use App\Domain\Courier\Models\CourierCashEntry;
 use App\Domain\Courier\Enums\DeliveryEventSource;
 use App\Domain\Courier\Models\Delivery;
 use App\Domain\Courier\Models\DeliveryEvent;
@@ -465,15 +469,21 @@ class DispatchDeliveriesTest extends TestCase
         $this->dispatch($this->manager, 'POST', "couriers/{$this->courier->id}/shift/end")->assertOk();
     }
 
-    public function test_only_food_that_is_out_comes_back_and_lost_is_not_for_now(): void
+    public function test_only_food_that_is_out_comes_back_and_lost_food_is_a_debt_where_cash_is_kept(): void
     {
         $delivery = $this->assigned();
         $this->move('returned', $delivery, ['result' => 'received'])->assertStatus(409)->assertJsonPath('data.reason', 'invalid_state');
         $this->move('pickup', $delivery)->assertOk();
         $this->move('returned', $delivery, ['result' => 'received'])->assertStatus(409)->assertJsonPath('data.reason', 'invalid_state');
 
-        $lost = $this->move('returned', $this->failed(), ['result' => 'lost', 'note' => "Yo'lda tushib qolgan"])->assertStatus(422);
+        // Where nobody keeps the couriers' cash it cannot be said; K2-S3 keeps it (Cash/CashLimitTest)
+        $failed = $this->failed();
+        $this->app->bind(CourierCashBook::class, NullCashBook::class);
+        $lost = $this->move('returned', $failed, ['result' => 'lost', 'note' => "Yo'lda tushib qolgan"])->assertStatus(422);
         $this->assertSame(CourierContract::response('dispatch.returned.422.decision_not_allowed'), $lost->json());
+        $this->app->bind(CourierCashBook::class, CourierCash::class);
+        $this->move('returned', $failed, ['result' => 'lost', 'note' => "Yo'lda tushib qolgan"])->assertOk();
+        $this->assertSame('goods_lost', CourierCashEntry::query()->sole()->type->value);
     }
 
     // --- every write
