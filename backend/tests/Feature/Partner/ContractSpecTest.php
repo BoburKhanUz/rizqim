@@ -38,10 +38,16 @@ class ContractSpecTest extends TestCase
             [$path, $operation] = $this->operation($fixture['request']['method'], $fixture['request']['path'], $name);
             $schema = $operation['responses']['200']['content']['application/json']['schema'] ?? null;
             $this->assertNotNull($schema, "{$name}: {$path} documents no 200 body");
+            if ($name === 'branches.list') {
+                // `pause` is there in a store with the partner app only: the one key an answer may lack
+                $row = $schema['properties']['data']['items'];
+                $this->assertSame(['pause'], array_values(array_diff(array_keys($row['properties']), $row['required'])));
+                $schema['properties']['data']['items']['required'][] = 'pause';
+            }
             $this->assertSame([], $this->problems($schema, $fixture['response'], '$'), "{$name} does not fit the 200 schema of {$fixture['request']['method']} {$path}");
             $checked[$fixture['request']['method'] . ' ' . $path] = true;
         }
-        $this->assertCount(12, $checked, 'Every H0 and H1 operation has a 200 fixture that was held to the document');
+        $this->assertCount(21, $checked, 'Every H0, H1 and H2 operation (and GET /owner/branches) has a 200 fixture that was held to the document');
     }
 
     public function test_every_request_fixture_fits_the_request_schema(): void
@@ -73,7 +79,7 @@ class ContractSpecTest extends TestCase
     {
         $found = [];
         foreach ($this->spec['paths'] as $path => $operations) {
-            if (preg_match('#^/v1/(staff/alerts|staff/app|staff/orders/\{uuid\}/cancel-preview|pos/order-alerts|me/order-alert)#', $path) !== 1) {
+            if (preg_match('#^/v1/(staff/alerts|staff/app|staff/orders/\{uuid\}/cancel-preview|pos/order-alerts|me/order-alert|partner/|owner/branches/\{id\}/pause)#', $path) !== 1) {
                 continue;
             }
             foreach ($operations as $method => $operation) {
@@ -85,11 +91,14 @@ class ContractSpecTest extends TestCase
                 foreach (['200', '401', '403'] as $status) {
                     $this->assertArrayHasKey($status, $operation['responses'], "{$key}: no {$status}");
                 }
+                $built = !in_array(str_replace(' /v1/', ' ', $key), ContractRoutesTest::NOT_BUILT, true);
+                $this->assertSame(!$built, isset($operation['responses']['501']), "{$key}: 501 is documented while it is answered, no longer");
+                $this->assertSame(str_contains($key, 'alerts/test') && !str_contains($key, 'confirm') || str_starts_with($key, 'POST /v1/partner/alert-settings/sms-phones'), isset($operation['responses']['429']), "{$key}: 429 where a limit of its own holds");
                 $this->assertSame(['Partner app'], $operation['tags'], $key);
                 $this->assertNotSame('', trim($operation['summary'] ?? ''), $key);
             }
         }
-        $this->assertCount(12, $found);
+        $this->assertCount(20, $found);
         // Every refusal fixture is of a status its operation documents
         foreach (PartnerContract::names() as $name) {
             $fixture = PartnerContract::fixture($name);

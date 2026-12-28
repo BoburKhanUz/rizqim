@@ -130,6 +130,26 @@ void main() {
         'alerts.receipts' ||
         'alerts.receipts.empty' ||
         'alerts.test_confirm' => (_) {},
+        // Wave H2: frozen by H2-S0; H2-A5 and H2-A6 put their models here in place of the bare keys
+        _ when name.startsWith('pause.') => (d) {
+          expect(d, contains('pause'));
+        },
+        'today' || 'today.all_branches' || 'today.empty' => (d) {
+          expect(d, contains('alarm'));
+        },
+        'sms_phones.send' => (d) {
+          expect(d['resend_in'], isA<int>());
+        },
+        _
+            when name.startsWith('alert_settings.') ||
+                name.startsWith('sms_phones.') =>
+          (d) {
+            expect(d['sms_phones'], isA<List<Object?>>());
+          },
+        // An older route; its `data` is a list
+        'branches.list' => (_) {
+          expect(fixtures.response(name)['data'], isA<List<Object?>>());
+        },
         _ => null,
       };
       if (check == null) {

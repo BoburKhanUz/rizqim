@@ -7,15 +7,23 @@ part of 'data129.dart';
 // **************************************************************************
 
 Data129 _$Data129FromJson(Map<String, dynamic> json) => Data129(
-  copied: (json['copied'] as List<dynamic>)
-      .map((e) => Copied.fromJson(e as Map<String, dynamic>))
+  rows: (json['rows'] as List<dynamic>)
+      .map((e) => Rows.fromJson(e as Map<String, dynamic>))
       .toList(),
-  skipped: (json['skipped'] as List<dynamic>)
-      .map((e) => Skipped.fromJson(e as Map<String, dynamic>))
+  modifiers: (json['modifiers'] as List<dynamic>)
+      .map((e) => Modifiers4.fromJson(e as Map<String, dynamic>))
       .toList(),
+  summary: Summary2.fromJson(json['summary'] as Map<String, dynamic>),
+  missingIngredients: (json['missing_ingredients'] as List<dynamic>)
+      .map((e) => MissingIngredients.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  generatedAt: json['generated_at'] as String,
 );
 
 Map<String, dynamic> _$Data129ToJson(Data129 instance) => <String, dynamic>{
-  'copied': instance.copied,
-  'skipped': instance.skipped,
+  'rows': instance.rows,
+  'modifiers': instance.modifiers,
+  'summary': instance.summary,
+  'missing_ingredients': instance.missingIngredients,
+  'generated_at': instance.generatedAt,
 };

@@ -1,0 +1,68 @@
+{
+  "name": "branches.list",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/owner/branches",
+    "query": null,
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "",
+    "data": [
+      {
+        "id": 12,
+        "name": "Chilonzor",
+        "phone": null,
+        "address": null,
+        "region_id": null,
+        "district_id": null,
+        "latitude": 41.311081,
+        "longitude": 69.240562,
+        "radius_km": 5,
+        "status": "temporarily_closed",
+        "is_active": true,
+        "working_hours": {
+          "open": "09:00",
+          "close": "23:00",
+          "all_day": false,
+          "overnight": false,
+          "timezone": "Asia/Tashkent"
+        },
+        "is_open_now": false,
+        "created_at": "2027-01-02T06:00:00.000Z",
+        "updated_at": "2027-01-15T08:00:00.000Z",
+        "pause": {
+          "until": "2027-01-15T08:30:00.000Z"
+        }
+      },
+      {
+        "id": 13,
+        "name": "Yunusobod",
+        "phone": null,
+        "address": null,
+        "region_id": null,
+        "district_id": null,
+        "latitude": 41.311081,
+        "longitude": 69.240562,
+        "radius_km": 5,
+        "status": "active",
+        "is_active": true,
+        "working_hours": {
+          "open": "09:00",
+          "close": "23:00",
+          "all_day": false,
+          "overnight": false,
+          "timezone": "Asia/Tashkent"
+        },
+        "is_open_now": true,
+        "created_at": "2027-01-02T06:00:00.000Z",
+        "updated_at": "2027-01-15T08:00:00.000Z",
+        "pause": null
+      }
+    ]
+  },
+  "note": "An older route: `pause` is new, and only there in a store with `partner_app` (no key: no pause button). A paused branch: `status` `temporarily_closed` and `pause.until`; `temporarily_closed` with `pause` null: closed by hand. The same key in GET, POST and PATCH of one branch."
+}

@@ -318,6 +318,8 @@ class HooksTest extends TestCase
         $this->assertSame([20, 200, 3], [$alerts['sms']['store_daily_limit'], $alerts['sms']['platform_hourly_limit'], $alerts['sms']['max_recipients']]);
         $this->assertSame([15, 6, 50, 7], [$alerts['test']['delay_s'], $alerts['test']['per_hour'], $alerts['receipts']['max_items'], $alerts['away']['max_days']]);
         $this->assertSame([30, 180, true], [$alerts['retention']['deliveries_days'], $alerts['retention']['alerts_days'], $alerts['ring_linked_accounts']]);
+        // H2
+        $this->assertSame([180, 2, 10, 60], [config('partner.pause.retention_days'), config('partner.sms_phones.max'), config('partner.sms_phones.codes_per_store_daily'), config('partner.today.cache_s')]);
     }
 
     public function test_the_sweep_runs_every_minute_and_the_prune_every_night(): void
@@ -327,5 +329,9 @@ class HooksTest extends TestCase
         $this->assertSame('27 3 * * *', $events['alerts:prune']->expression);
         $this->assertTrue($events['alerts:sweep']->withoutOverlapping);
         $this->artisan('alerts:sweep')->assertSuccessful();
+        // H2
+        $this->assertSame('* * * * *', $events['branches:end-pauses']->expression);
+        $this->assertTrue($events['branches:end-pauses']->withoutOverlapping);
+        $this->artisan('branches:end-pauses')->assertSuccessful();
     }
 }

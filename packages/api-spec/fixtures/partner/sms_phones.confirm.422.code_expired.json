@@ -1,0 +1,23 @@
+{
+  "name": "sms_phones.confirm.422.code_expired",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/partner/alert-settings/sms-phones/confirm",
+    "query": null,
+    "headers": {},
+    "body": {
+      "branch_id": 12,
+      "phone": "+998930000009",
+      "code": "123456"
+    }
+  },
+  "status": 422,
+  "response": {
+    "success": false,
+    "message": "Kod eskirgan. Yangi kod so'rang.",
+    "data": {
+      "reason": "code_expired"
+    }
+  },
+  "note": "Older than five minutes, its tries are used up, or no code was sent to this number for this: offer to send another."
+}

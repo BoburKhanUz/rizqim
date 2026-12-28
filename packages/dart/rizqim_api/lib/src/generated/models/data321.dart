@@ -4,9 +4,9 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'count9.dart';
-import 'rows9.dart';
-import 'totals8.dart';
+import 'count7.dart';
+import 'lines26.dart';
+import 'after_count.dart';
 
 part 'data321.g.dart';
 
@@ -14,19 +14,17 @@ part 'data321.g.dart';
 class Data321 {
   const Data321({
     required this.count,
-    required this.seesMoney,
-    required this.rows,
-    this.totals,
+    required this.lines,
+    required this.afterCount,
   });
 
   factory Data321.fromJson(Map<String, Object?> json) =>
       _$Data321FromJson(json);
 
-  final Count9 count;
-  @JsonKey(name: 'sees_money')
-  final bool seesMoney;
-  final List<Rows9> rows;
-  final Totals8? totals;
+  final Count7 count;
+  final List<Lines26> lines;
+  @JsonKey(name: 'after_count')
+  final AfterCount afterCount;
 
   Map<String, Object?> toJson() => _$Data321ToJson(this);
 }

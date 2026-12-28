@@ -348,3 +348,7 @@ Schedule::command('courier:prune')->dailyAt('03:47')->timezone('Asia/Tashkent')-
 Schedule::command('alerts:sweep')->everyMinute()->withoutOverlapping(5);
 Schedule::command('alerts:prune')->dailyAt('03:27')->timezone('Asia/Tashkent')->withoutOverlapping(30);
 // --- end Phase 8 H0 ---
+
+// --- Phase 8, wave H2 (docs/PHASE8_PLAN.md 6.8): the end of a branch's pause, whatever the store's flag says by then ---
+Schedule::command('branches:end-pauses')->everyMinute()->withoutOverlapping(5);
+// --- end Phase 8 H2 ---

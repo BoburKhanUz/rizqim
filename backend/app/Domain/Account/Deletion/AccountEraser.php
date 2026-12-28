@@ -469,6 +469,11 @@ final class AccountEraser
             // Codes of the number, except one somebody is typing right now (it dies in five minutes with whoever asked)
             DB::table('phone_verifications')->where('phone', $user->phone)
                 ->where(fn ($query) => $query->whereNotNull('verified_at')->orWhere('expires_at', '<=', now()))->delete();
+            // Phase 8, H2: the number as somebody a store's alarm sends SMS to (kept whole there, account or not)
+            foreach (DB::table('partner_alert_settings')->whereJsonContains('sms_extra_phones', [['phone' => $user->phone]])->orderBy('id')->lockForUpdate()->get(['id', 'sms_extra_phones']) as $row) {
+                $left = array_values(array_filter((array) json_decode((string) $row->sms_extra_phones, true), fn (array $extra) => $extra['phone'] !== $user->phone));
+                DB::table('partner_alert_settings')->where('id', $row->id)->update(['sms_extra_phones' => json_encode($left), 'updated_at' => now()]);
+            }
         }
     }
 

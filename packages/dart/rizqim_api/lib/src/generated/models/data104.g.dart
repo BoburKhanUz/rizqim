@@ -24,6 +24,9 @@ Data104 _$Data104FromJson(Map<String, dynamic> json) => Data104(
   isOpenNow: json['is_open_now'] as bool,
   createdAt: json['created_at'] as String?,
   updatedAt: json['updated_at'] as String?,
+  pause: json['pause'] == null
+      ? null
+      : Pause3.fromJson(json['pause'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data104ToJson(Data104 instance) => <String, dynamic>{
@@ -42,4 +45,5 @@ Map<String, dynamic> _$Data104ToJson(Data104 instance) => <String, dynamic>{
   'is_open_now': instance.isOpenNow,
   'created_at': instance.createdAt,
   'updated_at': instance.updatedAt,
+  'pause': instance.pause,
 };

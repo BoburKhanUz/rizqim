@@ -7,15 +7,11 @@ part of 'data121.dart';
 // **************************************************************************
 
 Data121 _$Data121FromJson(Map<String, dynamic> json) => Data121(
-  changed: (json['changed'] as List<dynamic>)
-      .map((e) => (e as num).toInt())
-      .toList(),
-  unchanged: (json['unchanged'] as List<dynamic>)
-      .map((e) => (e as num).toInt())
+  ingredients: (json['ingredients'] as List<dynamic>)
+      .map((e) => Ingredients.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data121ToJson(Data121 instance) => <String, dynamic>{
-  'changed': instance.changed,
-  'unchanged': instance.unchanged,
+  'ingredients': instance.ingredients,
 };

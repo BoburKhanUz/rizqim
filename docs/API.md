@@ -307,6 +307,7 @@ Umumiy: kirgan foydalanuvchiga daqiqasiga 300 ta (`api`). Oshsa 429 va `Retry-Af
 | Ilova xatolari (`POST /client-errors`, `POST /pos/client-errors`, umumiy `api` limitidan tashqari) | kirgan foydalanuvchi 30/daq va 300/kun; tokensiz IP bo'yicha (IPv6 — /64 bo'yicha) 10/daq va 300/kun; kassa qurilmasi 60/daq; ularning oldida nginx'ning `analytics` puli limitlari; saqlash chegaralari alohida ("Ilova xatolari" bo'limi) |
 | Qurilmalar, xodim PIN/rol, jurnal | 60/daq, 30/daq, 60/daq |
 | Sinov signali (`POST /staff/alerts/test`, 8-bosqich) | foydalanuvchi bo'yicha 6/soat |
+| Signal SMS'i uchun qo'shimcha raqamga kod (`POST /partner/alert-settings/sms-phones`, 8-bosqich) | SMS kodlari kabi: odam va raqam bo'yicha 1/daq va 5/soat; tasdiqlash 10/daq |
 
 `/health` va webhooklar cheklovsiz.
 
@@ -479,7 +480,7 @@ Barchasi `/api/v1` ostida. To'liq ro'yxat, parametrlar va javob shakllari — Op
 | Yetkazish hududlari | `GET /stores/{store}/zones`, `GET /delivery/quote` | ochiq: hududlar va yetkazish narxi |
 | Buyurtmalar | `GET/POST /orders`, `POST /orders/{uuid}/status`, `/cancel`, `/complete`, `/assign-courier`, `GET /couriers` | yaratish (Idempotency-Key), ro'yxat, holat o'zgartirish, kuryer |
 | Xodim buyurtmalari (P2-11) | `GET /staff/orders`, `GET /staff/orders/{uuid}`, `POST /staff/orders/{uuid}/status` | filial doskasi (filtrlar, kursor), tafsilot, rolga qarab holat o'zgartirish |
-| Hamkor ilovasi (8-bosqich) | `GET /staff/app/bootstrap`, `GET /staff/alerts` (+ `/{id}/ack`, `/{id}/mute`, `/test`, `/test/confirm`, `/receipts`), `GET/PUT /me/order-alert-subscriptions`, `PUT /me/order-alert-away`, `GET /staff/orders/{uuid}/cancel-preview`, `POST /pos/order-alerts/{order_uuid}/ack` | yangi buyurtma signali, ilova boshlanishi, bekor qilishdan oldin pulni ko'rish (9.3-bo'lim) |
+| Hamkor ilovasi (8-bosqich) | `GET /staff/app/bootstrap`, `GET /staff/alerts` (+ `/{id}/ack`, `/{id}/mute`, `/test`, `/test/confirm`, `/receipts`), `GET/PUT /me/order-alert-subscriptions`, `PUT /me/order-alert-away`, `GET /staff/orders/{uuid}/cancel-preview`, `POST /pos/order-alerts/{order_uuid}/ack`; H2: `POST/DELETE /owner/branches/{id}/pause`, `GET /partner/today`, `GET/PUT /partner/alert-settings` (+ `/sms-phones`, `/sms-phones/confirm`, `/sms-phones/{n}`) | yangi buyurtma signali, ilova boshlanishi, bekor qilishdan oldin pulni ko'rish, pauza, «Bugun», signal SMS'i (9.3-bo'lim) |
 | Oshxona ekrani (P2-11) | `GET /staff/kitchen/tickets`, `POST /staff/orders/{uuid}/items/{id}/ready`, `.../recall` | oshxona chiptalari, taom qatorini "tayyor" deb belgilash va qaytarish |
 | Buyurtma raqami (P6-13) | `GET /pos/queue`, `POST /pos/queue/blocks`, `POST /pos/orders/{uuid}/ready`, `.../call`, `.../handed` | navbat raqami bloklari, "Tayyorlanmoqda / Tayyor" taxtasi, chaqirish ("Buyurtma raqami va chaqiruv (P6-13)" bo'limi) |
 | Mijoz ekrani (P6-14) | `GET /pos/display/state`, `GET /pos/display/queue`, `POST /pos/display/cart` | mijoz ekrani qurilmasi (`display`, terminal tokeni): joriy chek, "Tayyorlanmoqda / Tayyor" taxtasi; kassa chekni ikkinchi ekranga yuboradi ("Mijoz ekrani (P6-14)" bo'limi) |
@@ -681,7 +682,7 @@ tayanchi. `courier_app` bayrog'i o'chiq do'konda (standart) hech bir javob va bu
 - **Kuryerning `GET /orders` javobi** X to'lqinida qisqartirilgan (`CourierOrderPresenter`): komissiya, mijoz balansi,
   Telegram id yo'q. Ekran o'qiydigan maydonlar ro'yxati `tests/Feature/Courier/HooksCourierOrderShapeTest.php` da.
 
-### 9.3. Hamkor ilovasi: yangi buyurtma signali (8-bosqich, H0 va H1)
+### 9.3. Hamkor ilovasi: yangi buyurtma signali (8-bosqich, H0–H2)
 
 Reja: [PHASE8_PLAN.md](PHASE8_PLAN.md); yoqish, nosozlik va pilot: [PARTNER_APP.md](PARTNER_APP.md). Har javob, rad, hodisa va
 pushning **to'liq namunasi**: `packages/api-spec/fixtures/partner/` (qoidalari `README.md` da). Quyida faqat ma'nosi.
@@ -757,6 +758,20 @@ ko'rsatadi; `hold_required` da tugma bosib turiladi. `refund`: `none`, `balance`
 (notanish qiymat `manual`). Keyin `POST /staff/orders/{uuid}/status` ga `status` → `expect_status`, `refund` va `paid_amount`
 o'zgartirilmasdan yuboriladi (9.1): orada o'zgargan bo'lsa 409 `stale`, pul o'zgarganida yangi `data.preview` bilan.
 Buyurtma allaqachon so'ralgan holatda bo'lsa 200: kim qabul qilgani tafsilotdagi `accepted_by` da.
+
+**Boshqaruv (H2).** Shartnoma muzlatilgan, yo'llar hali qurilmagan: 501 `not_implemented` (ruxsat va tana tekshiruvidan keyin).
+Boshqa filial yoki do'konniki 404 `not_found`. Qoidalar: [PHASE8_PLAN.md](PHASE8_PLAN.md) 6.8.
+
+- **`POST /owner/branches/{id}/pause`** `{minutes: 15|30|60|120}` yoki `{until_close: true}` (`branches.manage`) — filial marketpleys uchun
+  vaqtincha yopiladi va o'zi ochiladi: `{branch_id, status, is_open_now, pause: {until} | null, server_time}`. Takror so'rov muddatni
+  almashtiradi. 409 `branch_not_open` (qo'lda yopilgan), 422 `no_closing_time`, `outside_hours`. **`DELETE`** — hozir ochish; pauza bo'lmasa ham 200.
+- **`GET /partner/today`** `?branch_id=` (`reports.view`) — bugungi buyurtmalar, tushum (`GET /owner/reports/sales` bilan bir xil
+  raqamlar) va signal: `alarm {answered_count, missed_count, median_seconds}`. Ko'pi bilan bir daqiqa eski (`computed_at`).
+- **`GET /partner/alert-settings`** `?branch_id=` (`orders.manage`), **`PUT`** `{branch_id, sms_enabled}` (`settings.manage`) —
+  `{branch_id, sms_enabled, sms_phones: [{n, phone, verified_at}], max_sms_phones}`; `phone` doim yashirilgan (`+99890*****67`).
+- **`POST …/sms-phones`** `{branch_id, phone}` kod yuboradi: `{phone, expires_in, resend_in}`; **`POST …/sms-phones/confirm`**
+  `{branch_id, phone, code}` raqamni saqlaydi; **`DELETE …/sms-phones/{n}?branch_id=`** o'chiradi (hammasi `settings.manage`). 409 `phone_limit`,
+  `phone_exists`; 422 `code_invalid`, `code_expired`; 429; 503 `sms_failed`. Bu kod bilan hisobga kirib bo'lmaydi.
 
 **`POST /pos/order-alerts/{order_uuid}/ack`** (`orders.manage` yoki `kitchen.manage`; PIN sessiyasi ham, `Idempotency-Key`
 ixtiyoriy) — kassa yoki oshxona ekranidan «Ko'rdim», buyurtma `uuid` si bo'yicha; `ack_via: pos`.
@@ -890,6 +905,7 @@ o'zgarish jurnalga (`delivery_zone.created/updated/deleted`; shakl o'zgarsa `pol
 `status` (`active`, `inactive`, `temporarily_closed`), `is_active`. Ish vaqti — kunda bitta oraliq (panel va
 `ZoneResolver` kabi): vaqt yo'q yoki teng — sutka bo'yi; yopilish ochilishdan oldin — tungi. Javobda `working_hours
 {open, close, all_day, overnight, timezone}` va `is_open_now` (yetkazib berish hozir shu filialni ochiq deb biladimi).
+`partner_app` yoqiq do'konda yana `pause`: `{until}` (pauzada, `status` shunda `temporarily_closed`) yoki `null` (9.3-bo'lim).
 O'chirish rad etiladi (422, `branch_in_use`): filialda buyurtma bo'lsa yoki do'konning yagona filiali bo'lsa. P2-33:
 filialga xodim, bekor qilinmagan qurilma (terminal) yoki yetkazib berish hududi bog'langan bo'lsa ham (aks holda ular
 `branch_id = null` bo'lib, butun do'konga tegishli bo'lib qolardi): xabarda va `data` da soni — `{"reason":

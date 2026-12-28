@@ -56,6 +56,8 @@ class AccountErasureInventoryTest extends TestCase
         'courier_cash_accounts', 'courier_cash_entries', 'courier_cash_handovers', 'courier_earnings',
         // Phase 8, H0: the alarm of a customer's order, and the phones of the staff it rang on
         'order_alerts', 'order_alert_deliveries', 'order_alert_subscriptions',
+        // H2: the numbers of people a store's alarm sends SMS to
+        'partner_alert_settings',
     ];
 
     private const FREE_TEXT_COLUMN = '(note|comment|reason|description|body|message|name|title|label|error|payload)';

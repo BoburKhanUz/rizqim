@@ -1,8 +1,8 @@
 <?php
 
 /*
-| Phase 8, the partner's mobile app (docs/PHASE8_PLAN.md). Wave H0: the alarm of a new order (section 4). Everything
-| here is the platform's: what a store may change is a row of a table (H2: partner_alert_settings).
+| Phase 8, the partner's mobile app (docs/PHASE8_PLAN.md). Wave H0: the alarm of a new order (section 4). Wave H2:
+| managing. Everything here is the platform's: what a store may change is a row of a table (partner_alert_settings).
 */
 
 $queue = trim((string) env('PARTNER_ALERTS_QUEUE', 'default'));
@@ -63,5 +63,25 @@ return [
             'deliveries_days' => 30,
             'alerts_days' => 180,
         ],
+    ],
+
+    // Wave H2 (6.8). How long a pause may be is the contract's (BranchPauseRequest)
+    'pause' => [
+        // alerts:prune, nightly: days after the pause ended
+        'retention_days' => 180,
+    ],
+
+    // A branch's own numbers for the SMS step, besides the owner and the managers
+    'sms_phones' => [
+        // 2 at most: a check of the database too (partner_alert_settings)
+        'max' => 2,
+        // Codes sent to numbers a store wants to add, per store and day, on top of the limits of every SMS code. Counted where
+        // a code is handed to the gateway, not by a `throttle:` (that one runs before the permission check: anybody of the store could spend it)
+        'codes_per_store_daily' => 10,
+    ],
+
+    // GET /partner/today
+    'today' => [
+        'cache_s' => 60,
     ],
 ];

@@ -20,14 +20,15 @@ use Illuminate\Http\Request;
 #[Group('Owner: branches', "Filiallar: manzil, joylashuv, ish vaqti, ochiq/yopiq holati (P2-12).")]
 class BranchController extends ManagementController
 {
-    private const BRANCH = 'array{id: int, name: string, phone: string|null, address: string|null, region_id: int|null, district_id: int|null, latitude: float|null, longitude: float|null, radius_km: float, status: string, is_active: bool, working_hours: array{open: string|null, close: string|null, all_day: bool, overnight: bool, timezone: string}, is_open_now: bool, created_at: string|null, updated_at: string|null}';
+    private const BRANCH = 'array{id: int, name: string, phone: string|null, address: string|null, region_id: int|null, district_id: int|null, latitude: float|null, longitude: float|null, radius_km: float, status: string, is_active: bool, working_hours: array{open: string|null, close: string|null, all_day: bool, overnight: bool, timezone: string}, is_open_now: bool, created_at: string|null, updated_at: string|null, pause?: array{until: string}|null}';
 
     /**
      * The store's branches
      *
      * Oldest first. A branch-bound caller gets their own branch only. `working_hours` is one daily window in the
      * store's timezone (`all_day`: no hours set; `overnight`: closes after midnight); `is_open_now` is what delivery
-     * checkout sees now (status, active flag and hours).
+     * checkout sees now (status, active flag and hours). Phase 8: `pause`, only in a store with the partner app: paused
+     * (POST /owner/branches/{id}/pause; `status` is `temporarily_closed` meanwhile) until that moment, or null.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: list<' . self::BRANCH . '>}')]
     public function index(Request $request, BranchService $branches): JsonResponse
@@ -42,7 +43,7 @@ class BranchController extends ManagementController
             ->orderBy('id')
             ->get();
 
-        return $this->success($list->map(fn (Branch $branch) => $branches->present($branch, $store))->values());
+        return $this->success($branches->answers($list, $store));
     }
 
     /**
@@ -54,7 +55,7 @@ class BranchController extends ManagementController
         $branch = $this->branchOf($request, $id);
         $this->scopedTo($request, $branch);
 
-        return $this->success($branches->present($branch, $this->currentStore($request)));
+        return $this->success($branches->answer($branch, $this->currentStore($request)));
     }
 
     /**
@@ -87,7 +88,7 @@ class BranchController extends ManagementController
 
         $branch = $branches->create($store, $data);
 
-        return $this->success($branches->present($branch, $store), 'Filial yaratildi.', 201);
+        return $this->success($branches->answer($branch, $store), 'Filial yaratildi.', 201);
     }
 
     /**
@@ -134,7 +135,7 @@ class BranchController extends ManagementController
 
         $branches->update($branch, $data);
 
-        return $this->success($branches->present($branch, $this->currentStore($request)), 'Filial saqlandi.');
+        return $this->success($branches->answer($branch, $this->currentStore($request)), 'Filial saqlandi.');
     }
 
     /**

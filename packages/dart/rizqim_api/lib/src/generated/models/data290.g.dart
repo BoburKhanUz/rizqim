@@ -7,9 +7,8 @@ part of 'data290.dart';
 // **************************************************************************
 
 Data290 _$Data290FromJson(Map<String, dynamic> json) =>
-    Data290(path: json['path'] as String, url: json['url'] as String);
+    Data290(hallId: (json['hall_id'] as num).toInt());
 
 Map<String, dynamic> _$Data290ToJson(Data290 instance) => <String, dynamic>{
-  'path': instance.path,
-  'url': instance.url,
+  'hall_id': instance.hallId,
 };

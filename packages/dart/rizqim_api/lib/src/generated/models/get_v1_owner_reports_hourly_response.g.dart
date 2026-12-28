@@ -11,7 +11,7 @@ GetV1OwnerReportsHourlyResponse _$GetV1OwnerReportsHourlyResponseFromJson(
 ) => GetV1OwnerReportsHourlyResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data274.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data276.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1OwnerReportsHourlyResponseToJson(

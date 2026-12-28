@@ -1,0 +1,30 @@
+{
+  "name": "sms_phones.remove",
+  "request": {
+    "method": "DELETE",
+    "path": "/api/v1/partner/alert-settings/sms-phones/1",
+    "query": {
+      "branch_id": 12
+    },
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "branch_id": 12,
+      "sms_enabled": true,
+      "sms_phones": [
+        {
+          "n": 2,
+          "phone": "+99893*****09",
+          "verified_at": "2027-01-15T08:00:00.000Z"
+        }
+      ],
+      "max_sms_phones": 2
+    }
+  },
+  "note": "`n` is the place, not the position: the other number keeps its own. Already gone: the same 200."
+}

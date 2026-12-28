@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data128.dart';
+import 'data130.dart';
 
 part 'post_v1_owner_costing_menu_what_if_response.g.dart';
 
@@ -22,7 +22,7 @@ class PostV1OwnerCostingMenuWhatIfResponse {
 
   final bool success;
   final String message;
-  final Data128 data;
+  final Data130 data;
 
   Map<String, Object?> toJson() =>
       _$PostV1OwnerCostingMenuWhatIfResponseToJson(this);

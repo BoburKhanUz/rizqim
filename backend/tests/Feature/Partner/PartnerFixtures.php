@@ -2,16 +2,21 @@
 
 namespace Tests\Feature\Partner;
 
+use App\Domain\Partner\Enums\BranchPauseReason;
 use App\Domain\Partner\Enums\OrderAlertAckReason;
 use App\Domain\Partner\Enums\OrderAlertAckVia;
 use App\Domain\Partner\Enums\OrderAlertChannel;
 use App\Domain\Partner\Enums\OrderAlertKind;
 use App\Domain\Partner\Enums\OrderAlertState;
+use App\Domain\Partner\Models\BranchPause;
 use App\Domain\Partner\Models\OrderAlert;
 use App\Domain\Partner\Models\OrderAlertDelivery;
+use App\Domain\Partner\Models\PartnerAlertSettings;
+use App\Enums\BranchStatus;
 use App\Enums\DeviceType;
 use App\Enums\OrderStatus;
 use App\Features\Features;
+use App\Models\Branch;
 use App\Models\Device;
 use App\Models\Order;
 use App\Models\Store;
@@ -67,6 +72,27 @@ trait PartnerFixtures
             'store_id' => $alert->store_id, 'alert_id' => $alert->id, 'user_id' => $phone->user_id, 'device_id' => $phone->id,
             'channel' => OrderAlertChannel::PUSH, 'tier' => 1, 'seq' => 1, 'sent_at' => now(),
         ])->refresh();
+    }
+
+    /** H2: an open pause of a branch, which says `temporarily_closed` meanwhile. $over ended_at and end_reason: one that is over. */
+    protected function pauseOf(Branch $branch, array $over = []): BranchPause
+    {
+        if (!isset($over['ended_at'])) {
+            $branch->forceFill(['status' => BranchStatus::TEMPORARILY_CLOSED])->save();
+        }
+
+        return BranchPause::create($over + [
+            'store_id' => $branch->store_id, 'branch_id' => $branch->id, 'started_at' => now(), 'until' => now()->addMinutes(30), 'reason' => BranchPauseReason::MINUTES,
+            'created_by' => $this->owner->id, 'previous_status' => BranchStatus::ACTIVE,
+        ])->refresh();
+    }
+
+    /** H2: a branch's SMS settings with these confirmed numbers, in places 1 and 2. */
+    protected function smsPhones(Branch $branch, string ...$phones): PartnerAlertSettings
+    {
+        $rows = array_map(fn (int $i, string $phone) => ['n' => $i + 1, 'phone' => $phone, 'verified_at' => now()->toIso8601String()], array_keys($phones), $phones);
+
+        return PartnerAlertSettings::create(['store_id' => $branch->store_id, 'branch_id' => $branch->id, 'sms_extra_phones' => $rows])->refresh();
     }
 
     /**

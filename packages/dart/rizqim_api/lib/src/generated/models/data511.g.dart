@@ -7,25 +7,27 @@ part of 'data511.dart';
 // **************************************************************************
 
 Data511 _$Data511FromJson(Map<String, dynamic> json) => Data511(
-  device: Device28.fromJson(json['device'] as Map<String, dynamic>),
-  store: json['store'] == null
-      ? null
-      : Store8.fromJson(json['store'] as Map<String, dynamic>),
-  branch: json['branch'] == null
-      ? null
-      : Branch23.fromJson(json['branch'] as Map<String, dynamic>),
-  branches: (json['branches'] as List<dynamic>)
-      .map((e) => Branches7.fromJson(e as Map<String, dynamic>))
+  status: OrderStatus.fromJson(json['status'] as String),
+  allowed: json['allowed'] as bool,
+  reasons: (json['reasons'] as List<dynamic>)
+      .map((e) => Reasons.fromJson(e as Map<String, dynamic>))
       .toList(),
-  appRelease: json['app_release'] == null
-      ? null
-      : AppRelease.fromJson(json['app_release'] as Map<String, dynamic>),
+  paidAmount: json['paid_amount'] as String,
+  refund: RefundRoute.fromJson(json['refund'] as String),
+  refunds: (json['refunds'] as List<dynamic>)
+      .map((e) => Refunds12.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  text: json['text'] as String,
+  holdRequired: json['hold_required'] as bool,
 );
 
 Map<String, dynamic> _$Data511ToJson(Data511 instance) => <String, dynamic>{
-  'device': instance.device,
-  'store': instance.store,
-  'branch': instance.branch,
-  'branches': instance.branches,
-  'app_release': instance.appRelease,
+  'status': instance.status,
+  'allowed': instance.allowed,
+  'reasons': instance.reasons,
+  'paid_amount': instance.paidAmount,
+  'refund': instance.refund,
+  'refunds': instance.refunds,
+  'text': instance.text,
+  'hold_required': instance.holdRequired,
 };

@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data445.dart';
+import 'data453.dart';
 
 part 'post_v1_pos_orders_uuid_packaging_rule_remove_response.g.dart';
 
@@ -22,7 +22,7 @@ class PostV1PosOrdersUuidPackagingRuleRemoveResponse {
 
   final bool success;
   final String message;
-  final Data445 data;
+  final Data453 data;
 
   Map<String, Object?> toJson() =>
       _$PostV1PosOrdersUuidPackagingRuleRemoveResponseToJson(this);

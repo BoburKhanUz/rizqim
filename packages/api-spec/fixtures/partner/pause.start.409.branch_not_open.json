@@ -1,0 +1,21 @@
+{
+  "name": "pause.start.409.branch_not_open",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/owner/branches/12/pause",
+    "query": null,
+    "headers": {},
+    "body": {
+      "minutes": 30
+    }
+  },
+  "status": 409,
+  "response": {
+    "success": false,
+    "message": "Filial allaqachon yopiq, pauza qo'yib bo'lmaydi.",
+    "data": {
+      "reason": "branch_not_open"
+    }
+  },
+  "note": "Closed by hand (`status` is not `active`, or `is_active` is false) and not paused: a pause would open it at its end. Read the branches again."
+}

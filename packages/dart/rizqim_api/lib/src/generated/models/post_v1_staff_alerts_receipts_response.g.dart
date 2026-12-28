@@ -11,7 +11,7 @@ PostV1StaffAlertsReceiptsResponse _$PostV1StaffAlertsReceiptsResponseFromJson(
 ) => PostV1StaffAlertsReceiptsResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data494.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data502.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1StaffAlertsReceiptsResponseToJson(

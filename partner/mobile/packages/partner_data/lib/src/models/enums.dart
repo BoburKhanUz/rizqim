@@ -115,6 +115,22 @@ enum PartnerRefusal {
   busy('busy'),
   validation('validation'),
 
+  // Managing (wave H2). 409: the branch is closed by hand already, it cannot be paused.
+  branchNotOpen('branch_not_open'),
+
+  /// 422, `until_close` only: the branch works round the clock.
+  noClosingTime('no_closing_time'),
+
+  /// 422, `until_close` only: the branch is outside its working hours.
+  outsideHours('outside_hours'),
+
+  /// 409: the branch has as many extra numbers as it may.
+  phoneLimit('phone_limit'),
+  phoneExists('phone_exists'),
+  codeInvalid('code_invalid'),
+  codeExpired('code_expired'),
+  smsFailed('sms_failed'),
+
   // The phone sign-in
   staffAccountNotFound('staff_account_not_found'),
   platformAccount('platform_account'),

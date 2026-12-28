@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Partner;
 
+use App\Domain\Partner\Enums\BranchPauseEndReason;
+use App\Domain\Partner\Enums\BranchPauseReason;
 use App\Domain\Partner\Enums\OrderAlertAckReason;
 use App\Domain\Partner\Enums\OrderAlertAckVia;
 use App\Domain\Partner\Enums\OrderAlertChannel;
@@ -11,9 +13,11 @@ use App\Domain\Partner\Enums\OrderAlertKind;
 use App\Domain\Partner\Enums\OrderAlertMode;
 use App\Domain\Partner\Enums\OrderAlertPriority;
 use App\Domain\Partner\Enums\OrderAlertState;
+use App\Domain\Partner\Models\BranchPause;
 use App\Domain\Partner\Models\OrderAlert;
 use App\Domain\Partner\Models\OrderAlertDelivery;
 use App\Domain\Partner\Models\OrderAlertSubscription;
+use App\Domain\Partner\Models\PartnerAlertSettings;
 use App\Enums\OrderStatus;
 use App\Enums\UserRole;
 use App\Models\Device;
@@ -28,7 +32,8 @@ use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 /**
- * Phase 8, H0-S0 (docs/PHASE8_PLAN.md 4.3, 6.1): the tables of the order alarm: their columns, what the database itself
+ * Phase 8, H0-S0 and H2-S0 (docs/PHASE8_PLAN.md 4.3, 6.1): the tables of the order alarm, and of H2 (more of those:
+ * ManagementContractTest): their columns, what the database itself
  * refuses (no half-answered, half-closed or half-received row; nothing of another store), who reads them, and how long
  * they are kept.
  */
@@ -47,12 +52,20 @@ class ContractSchemaTest extends TestCase
             'received_clock', 'shown', 'priority_delivered', 'dnd', 'muted_at', 'created_at',
         ],
         'order_alert_subscriptions' => ['id', 'store_id', 'user_id', 'branch_id', 'mode', 'away_until', 'created_at', 'updated_at'],
+        // H2
+        'branch_pauses' => ['id', 'store_id', 'branch_id', 'started_at', 'until', 'reason', 'created_by', 'ended_at', 'ended_by', 'end_reason', 'previous_status', 'created_at', 'updated_at'],
+        'partner_alert_settings' => ['id', 'store_id', 'branch_id', 'sms_enabled', 'sms_extra_phones', 'created_at', 'updated_at'],
     ];
+
+    /** What the nightly prune looks for (null: not pruned, a setting) */
+    private const PRUNED_BY = ['order_alert_subscriptions' => null, 'partner_alert_settings' => null, 'branch_pauses' => 'ended_at'];
 
     private const MODELS = [
         'order_alerts' => OrderAlert::class,
         'order_alert_deliveries' => OrderAlertDelivery::class,
         'order_alert_subscriptions' => OrderAlertSubscription::class,
+        'branch_pauses' => BranchPause::class,
+        'partner_alert_settings' => PartnerAlertSettings::class,
     ];
 
     protected function setUp(): void
@@ -69,8 +82,8 @@ class ContractSchemaTest extends TestCase
             $this->assertTrue(Schema::hasTable($table), "{$table} is missing");
             $this->assertSame($columns, Schema::getColumnListing($table), $table);
             $this->assertSame(array_values(array_diff($columns, ['id'])), (new (self::MODELS[$table]))->getFillable(), $table);
-            // Never a phone number, a name or an address
-            $this->assertSame([], preg_grep('/phone$|phones$|name|address|text|payload/', $columns), $table);
+            // Never a phone number, a name or an address; but for the one column that is there for numbers
+            $this->assertSame($table === 'partner_alert_settings' ? [4 => 'sms_extra_phones'] : [], preg_grep('/phone$|phones$|name|address|text|payload/', $columns), $table);
         }
         foreach (['alert_ready_at', 'alert_blocked_at'] as $column) {
             $found = collect(Schema::getColumns('devices'))->firstWhere('name', $column);
@@ -96,6 +109,7 @@ class ContractSchemaTest extends TestCase
             ['order_alert_deliveries', 'channel', OrderAlertChannel::cases()], ['order_alert_deliveries', 'provider_status', OrderAlertDeliveryStatus::cases()],
             ['order_alert_deliveries', 'received_clock', OrderAlertClock::cases()], ['order_alert_deliveries', 'priority_delivered', OrderAlertPriority::cases()],
             ['order_alert_subscriptions', 'mode', OrderAlertMode::cases()],
+            ['branch_pauses', 'reason', BranchPauseReason::cases()], ['branch_pauses', 'end_reason', BranchPauseEndReason::cases()],
         ];
         foreach ($lists as [$table, $column, $cases]) {
             $length = collect(Schema::getColumns($table))->firstWhere('name', $column)['type'];
@@ -133,7 +147,8 @@ class ContractSchemaTest extends TestCase
                 $leads = collect(Schema::getIndexes($table))->contains(fn (array $index) => $index['columns'][0] === $key['columns'][0]);
                 $this->assertTrue($leads, "{$table}.{$key['columns'][0]}: no index leads with it");
             }
-            $this->assertTrue($this->hasIndex($table, 'created_at') || $table === 'order_alert_subscriptions', "{$table}: the prune needs created_at indexed");
+            $pruned = array_key_exists($table, self::PRUNED_BY) ? self::PRUNED_BY[$table] : 'created_at';
+            $this->assertTrue($pruned === null || $this->hasIndex($table, $pruned), "{$table}: the prune needs {$pruned} indexed");
         }
         $this->assertTrue($this->hasIndex('order_alerts', 'next_ring_at'), 'alerts:sweep, every minute');
         // The id is the alert_id of the pushes: a sequence, never given out twice

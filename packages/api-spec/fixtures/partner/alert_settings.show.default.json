@@ -1,0 +1,24 @@
+{
+  "name": "alert_settings.show.default",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/partner/alert-settings",
+    "query": {
+      "branch_id": 12
+    },
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "branch_id": 12,
+      "sms_enabled": true,
+      "sms_phones": [],
+      "max_sms_phones": 2
+    }
+  },
+  "note": "Nobody changed anything yet: SMS are on, to the owner and the managers only."
+}

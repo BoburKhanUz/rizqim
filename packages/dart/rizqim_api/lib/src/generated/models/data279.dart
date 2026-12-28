@@ -4,17 +4,9 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'period12.dart';
-import 'summary8.dart';
-import 'series3.dart';
-import 'by_channel2.dart';
-import 'by_branch.dart';
-import 'by_payment_method2.dart';
-import 'by_order_type2.dart';
-import 'weekdays.dart';
-import 'heatmap.dart';
-import 'hours3.dart';
-import 'delta3.dart';
+import 'period10.dart';
+import 'totals7.dart';
+import 'rows6.dart';
 
 part 'data279.g.dart';
 
@@ -23,45 +15,36 @@ class Data279 {
   const Data279({
     required this.period,
     required this.branchId,
-    required this.summary,
-    required this.byStatus,
-    required this.series,
-    required this.byChannel,
-    required this.byBranch,
-    required this.byPaymentMethod,
-    required this.byOrderType,
-    this.weekdays,
-    this.heatmap,
-    this.hours,
-    this.compare,
-    this.previous,
-    this.delta,
+    required this.groupBy,
+    required this.basis,
+    required this.basisLabel,
+    required this.estimate,
+    required this.hasRecipes,
+    required this.totals,
+    required this.rows,
+    required this.limits,
+    required this.generatedAt,
   });
 
   factory Data279.fromJson(Map<String, Object?> json) =>
       _$Data279FromJson(json);
 
-  final Period12 period;
+  final Period10 period;
   @JsonKey(name: 'branch_id')
   final int? branchId;
-  final Summary8 summary;
-  @JsonKey(name: 'by_status')
-  final Map<String, int> byStatus;
-  final List<Series3> series;
-  @JsonKey(name: 'by_channel')
-  final List<ByChannel2> byChannel;
-  @JsonKey(name: 'by_branch')
-  final List<ByBranch> byBranch;
-  @JsonKey(name: 'by_payment_method')
-  final List<ByPaymentMethod2> byPaymentMethod;
-  @JsonKey(name: 'by_order_type')
-  final List<ByOrderType2> byOrderType;
-  final List<Weekdays>? weekdays;
-  final Heatmap? heatmap;
-  final Hours3? hours;
-  final String? compare;
-  final Map<String, dynamic>? previous;
-  final Delta3? delta;
+  @JsonKey(name: 'group_by')
+  final String groupBy;
+  final String basis;
+  @JsonKey(name: 'basis_label')
+  final String basisLabel;
+  final bool estimate;
+  @JsonKey(name: 'has_recipes')
+  final bool hasRecipes;
+  final Totals7 totals;
+  final List<Rows6> rows;
+  final List<String> limits;
+  @JsonKey(name: 'generated_at')
+  final String generatedAt;
 
   Map<String, Object?> toJson() => _$Data279ToJson(this);
 }

@@ -7,11 +7,23 @@ part of 'data470.dart';
 // **************************************************************************
 
 Data470 _$Data470FromJson(Map<String, dynamic> json) => Data470(
-  movement: Movement.fromJson(json['movement'] as Map<String, dynamic>),
-  shift: Shift8.fromJson(json['shift'] as Map<String, dynamic>),
+  numbers: json['numbers'] as bool,
+  calling: json['calling'] as bool,
+  businessDate: json['business_date'] as String,
+  blockSize: (json['block_size'] as num).toInt(),
+  lowWater: (json['low_water'] as num).toInt(),
+  blocks: (json['blocks'] as List<dynamic>)
+      .map((e) => Blocks2.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  nextNumber: (json['next_number'] as num?)?.toInt(),
 );
 
 Map<String, dynamic> _$Data470ToJson(Data470 instance) => <String, dynamic>{
-  'movement': instance.movement,
-  'shift': instance.shift,
+  'numbers': instance.numbers,
+  'calling': instance.calling,
+  'business_date': instance.businessDate,
+  'block_size': instance.blockSize,
+  'low_water': instance.lowWater,
+  'blocks': instance.blocks,
+  'next_number': instance.nextNumber,
 };

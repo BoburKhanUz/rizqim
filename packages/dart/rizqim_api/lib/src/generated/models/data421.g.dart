@@ -7,21 +7,27 @@ part of 'data421.dart';
 // **************************************************************************
 
 Data421 _$Data421FromJson(Map<String, dynamic> json) => Data421(
-  branchId: (json['branch_id'] as num).toInt(),
-  generatedAt: json['generated_at'] as String,
-  overdueAfterHours: (json['overdue_after_hours'] as num).toInt(),
-  halls: (json['halls'] as List<dynamic>)
-      .map((e) => Halls12.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  untabledOrders: (json['untabled_orders'] as List<dynamic>)
-      .map((e) => UntabledOrders.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  text: json['text'] as String?,
+  channels: Channels5.fromJson(json['channels'] as Map<String, dynamic>),
+  enabled: json['enabled'] as bool,
+  cooldownDays: (json['cooldown_days'] as num).toInt(),
+  canSend: json['can_send'] as bool,
+  reason: json['reason'] == null
+      ? null
+      : DebtReminderRefusal.fromJson(json['reason'] as String),
+  reasonText: json['reason_text'] as String?,
+  lastRemindedAt: json['last_reminded_at'] as String?,
+  nextAllowedAt: json['next_allowed_at'] as String?,
 );
 
 Map<String, dynamic> _$Data421ToJson(Data421 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'generated_at': instance.generatedAt,
-  'overdue_after_hours': instance.overdueAfterHours,
-  'halls': instance.halls,
-  'untabled_orders': instance.untabledOrders,
+  'text': instance.text,
+  'channels': instance.channels,
+  'enabled': instance.enabled,
+  'cooldown_days': instance.cooldownDays,
+  'can_send': instance.canSend,
+  'reason': instance.reason,
+  'reason_text': instance.reasonText,
+  'last_reminded_at': instance.lastRemindedAt,
+  'next_allowed_at': instance.nextAllowedAt,
 };

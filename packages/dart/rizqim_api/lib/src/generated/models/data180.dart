@@ -8,14 +8,12 @@ part 'data180.g.dart';
 
 @JsonSerializable()
 class Data180 {
-  const Data180({required this.branchId, required this.ingredients});
+  const Data180({required this.id});
 
   factory Data180.fromJson(Map<String, Object?> json) =>
       _$Data180FromJson(json);
 
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
-  final List<String> ingredients;
+  final int id;
 
   Map<String, Object?> toJson() => _$Data180ToJson(this);
 }

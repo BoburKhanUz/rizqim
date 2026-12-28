@@ -7621,7 +7621,8 @@ export interface paths {
          * The store's branches
          * @description Oldest first. A branch-bound caller gets their own branch only. `working_hours` is one daily window in the
          *     store's timezone (`all_day`: no hours set; `overnight`: closes after midnight); `is_open_now` is what delivery
-         *     checkout sees now (status, active flag and hours).
+         *     checkout sees now (status, active flag and hours). Phase 8: `pause`, only in a store with the partner app: paused
+         *     (POST /owner/branches/{id}/pause; `status` is `temporarily_closed` meanwhile) until that moment, or null.
          */
         get: operations["branch.index"];
         put?: never;
@@ -7848,6 +7849,36 @@ export interface paths {
         put: operations["branchLabelSettings.update"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/branches/{id}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pauza: close a branch to new marketplace orders until a moment
+         * @description `minutes`, or `until_close` (the end of the working hours the branch is in now, after midnight too); exactly one
+         *     of the two. `status` becomes `temporarily_closed`; at `until` the branch opens by itself (within a minute). The
+         *     hall, the till and orders already placed go on. Already paused: the new `until` replaces the old one, longer or
+         *     shorter. A status set by hand meanwhile (PATCH /owner/branches/{id}) ends the pause and stands. 409
+         *     `branch_not_open`: closed by hand already. 422 `no_closing_time` (round the clock), `outside_hours`: only with
+         *     `until_close`. 404 `not_found`: also another branch's for a branch-bound caller.
+         */
+        post: operations["branchPause.pause"];
+        /**
+         * Pauzani tugatish: open the branch now
+         * @description Puts back the status the branch had. Not paused (any more): 200, nothing changes, `pause` is null and `status` says
+         *     how the branch is; a branch closed by hand stays closed.
+         */
+        delete: operations["branchPause.resume"];
         options?: never;
         head?: never;
         patch?: never;
@@ -12860,6 +12891,120 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/partner/alert-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SMS sozlamasi: does the alarm of a branch send SMS, and to whom besides the owner and the managers
+         * @description Nothing changed yet: `sms_enabled` true, no numbers. 404 `not_found`: another store's branch, or another branch's
+         *     for a branch-bound caller.
+         */
+        get: operations["alertSettings.show"];
+        /**
+         * SMS ni yoqish yoki o'chirish: the owner's
+         * @description The numbers stay. How many SMS a store and the platform may send is RIZQIM's and not settable.
+         */
+        put: operations["alertSettings.update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/partner/alert-settings/sms-phones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Qo'shimcha raqam, 1-qadam: send a code to it
+         * @description Nothing is saved before the code comes back (POST .../confirm). The same request again after `resend_in`: another
+         *     code; the one before still works until it expires. The code signs nobody in. 409 `phone_limit`: two numbers
+         *     already; `phone_exists`: this one is there. 429 (with Retry-After): one code a minute and five an hour per person
+         *     and per number, ten a day per store. 503 `sms_failed`: the SMS did not leave.
+         */
+        post: operations["alertSettings.sendCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/partner/alert-settings/sms-phones/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Qo'shimcha raqam, 2-qadam: the code its owner received
+         * @description From here on the branch's SMS go to it too. The number is there already: 200, whatever the code (a repeat whose
+         *     first answer was lost). 422 `code_invalid`: try again; `code_expired`: over after five minutes or five tries, ask
+         *     for a new one. 409 `phone_limit`: two numbers were added meanwhile.
+         */
+        post: operations["alertSettings.confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/partner/alert-settings/sms-phones/{n}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Qo'shimcha raqamni o'chirish
+         * @description `n` of the number. Gone already: 200, nothing changes. The other number keeps its own `n`.
+         */
+        delete: operations["alertSettings.remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/partner/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bugun: today's orders, revenue and alarm
+         * @description The store's calendar day. The figures of GET /owner/reports/sales of that day (`summary`) under the same names, to
+         *     the tiyin: orders by the day they were placed, `revenue` the total of the delivered ones, `canceled_count` with the
+         *     rejected ones. The till's own business day (GET /owner/reports/day) is another figure. `alarm.missed_count`: nobody
+         *     answered, or later than five minutes. At most a minute old (`computed_at`). 404 `not_found`: another store's
+         *     branch, or another branch's for a branch-bound caller.
+         */
+        get: operations["partnerToday.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/payments/click/webhook": {
         parameters: {
             query?: never;
@@ -17536,6 +17681,17 @@ export interface components {
             brand?: components["schemas"]["Brand"];
             branch?: components["schemas"]["Branch"];
         };
+        /**
+         * BranchPauseRequest
+         * @description POST /owner/branches/{id}/pause: for so many minutes (the server's clock counts) or until the branch closes. One of
+         *     the two, never both.
+         */
+        BranchPauseRequest: {
+            /** @description From now, by the server's clock: 15, 30, 60 or 120. Not together with `until_close`. */
+            minutes?: number;
+            /** @description `true`: until the end of the working hours the branch is in now. One of `minutes` and `until_close` is required. */
+            until_close?: boolean;
+        };
         /** BranchProductVariant */
         BranchProductVariant: {
             id: number;
@@ -17763,6 +17919,17 @@ export interface components {
             updated_at: string | null;
             complaint?: components["schemas"]["Complaint"];
             author?: components["schemas"]["User"] | null;
+        };
+        /**
+         * ConfirmSmsPhoneRequest
+         * @description POST /partner/alert-settings/sms-phones/confirm: the code the number's owner received.
+         */
+        ConfirmSmsPhoneRequest: {
+            branch_id: number;
+            /** @description The number the code was sent to, whole: nothing of it was kept but the code. */
+            phone: string;
+            /** @description Six digits. */
+            code: string;
         };
         /**
          * ConfirmationMode
@@ -19706,6 +19873,15 @@ export interface components {
             answer: "me" | "not_me";
         };
         /**
+         * SmsPhoneRequest
+         * @description POST /partner/alert-settings/sms-phones: send a code to a number to add. The same body again: another code.
+         */
+        SmsPhoneRequest: {
+            branch_id: number;
+            /** @description `+998` and nine digits. */
+            phone: string;
+        };
+        /**
          * StartKind
          * @description Wave P, step 2 (docs/ANALYTICS_PLAN.md A.3, A.4): what an app_open's start_param was, kept as props.start_kind. The raw start_param never is (an invite token, a referrer's id, a store's uuid).
          * @enum {string}
@@ -20035,6 +20211,15 @@ export interface components {
          * @enum {string}
          */
         TipPoolRule: "equal" | "hours" | "sales" | "role_weights";
+        /**
+         * UpdateAlertSettingsRequest
+         * @description PUT /partner/alert-settings.
+         */
+        UpdateAlertSettingsRequest: {
+            branch_id: number;
+            /** @description `false`: no SMS of this branch's alarm to anybody, the owner and the managers included. */
+            sms_enabled: boolean;
+        };
         /** User */
         User: {
             id: number;
@@ -42245,6 +42430,9 @@ export interface operations {
                             is_open_now: boolean;
                             created_at: string | null;
                             updated_at: string | null;
+                            pause?: {
+                                until: string;
+                            } | null;
                         }[];
                     };
                 };
@@ -42309,6 +42497,9 @@ export interface operations {
                             is_open_now: boolean;
                             created_at: string | null;
                             updated_at: string | null;
+                            pause?: {
+                                until: string;
+                            } | null;
                         };
                     };
                 };
@@ -42727,6 +42918,9 @@ export interface operations {
                             is_open_now: boolean;
                             created_at: string | null;
                             updated_at: string | null;
+                            pause?: {
+                                until: string;
+                            } | null;
                         };
                     };
                 };
@@ -42828,6 +43022,9 @@ export interface operations {
                             is_open_now: boolean;
                             created_at: string | null;
                             updated_at: string | null;
+                            pause?: {
+                                until: string;
+                            } | null;
                         };
                     };
                 };
@@ -43025,6 +43222,142 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+        };
+    };
+    "branchPause.pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["BranchPauseRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            branch_id: number;
+                            status: components["schemas"]["BranchStatus"];
+                            is_open_now: boolean;
+                            pause: {
+                                until: string;
+                            } | null;
+                            server_time: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description partner_app_off, staff_session_not_allowed, or no branches.manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description branch_not_open */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description not_implemented (until H2-S3) */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "branchPause.resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            branch_id: number;
+                            status: components["schemas"]["BranchStatus"];
+                            is_open_now: boolean;
+                            pause: {
+                                until: string;
+                            } | null;
+                            server_time: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description partner_app_off, staff_session_not_allowed, or no branches.manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_implemented (until H2-S3) */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     "branchPosSettings.show": {
@@ -58942,6 +59275,448 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+        };
+    };
+    "alertSettings.show": {
+        parameters: {
+            query: {
+                /** @description The settings are a branch's: always named, also where the store has one. */
+                branch_id: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            branch_id: number;
+                            sms_enabled: boolean;
+                            sms_phones: {
+                                n: number;
+                                phone: string;
+                                verified_at: string;
+                            }[];
+                            max_sms_phones: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description partner_app_off, staff_session_not_allowed, or no orders.manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description not_implemented (until H2-S3) */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "alertSettings.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAlertSettingsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            branch_id: number;
+                            sms_enabled: boolean;
+                            sms_phones: {
+                                n: number;
+                                phone: string;
+                                verified_at: string;
+                            }[];
+                            max_sms_phones: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description partner_app_off, staff_session_not_allowed, or no settings.manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description not_implemented (until H2-S3) */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "alertSettings.sendCode": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SmsPhoneRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            phone: string;
+                            expires_in: number;
+                            resend_in: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description partner_app_off, staff_session_not_allowed, or no settings.manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description phone_limit, phone_exists */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description A code too soon, or too many (Retry-After) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_implemented (until H2-S3) */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description sms_failed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "alertSettings.confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmSmsPhoneRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            branch_id: number;
+                            sms_enabled: boolean;
+                            sms_phones: {
+                                n: number;
+                                phone: string;
+                                verified_at: string;
+                            }[];
+                            max_sms_phones: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description partner_app_off, staff_session_not_allowed, or no settings.manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description phone_limit */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description More than ten tries in a minute (Retry-After) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_implemented (until H2-S3) */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "alertSettings.remove": {
+        parameters: {
+            query: {
+                /** @description The settings are a branch's: always named, also where the store has one. */
+                branch_id: number;
+            };
+            header?: never;
+            path: {
+                n: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            branch_id: number;
+                            sms_enabled: boolean;
+                            sms_phones: {
+                                n: number;
+                                phone: string;
+                                verified_at: string;
+                            }[];
+                            max_sms_phones: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description partner_app_off, staff_session_not_allowed, or no settings.manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description not_implemented (until H2-S3) */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "partnerToday.show": {
+        parameters: {
+            query?: {
+                /** @description One branch of the caller's; left out: the whole store (a branch-bound caller: their branch). */
+                branch_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            date: string;
+                            branch_id: number | null;
+                            orders_count: number;
+                            delivered_count: number;
+                            canceled_count: number;
+                            refunded_count: number;
+                            active_count: number;
+                            revenue: string;
+                            average_check: string;
+                            by_status: {
+                                status: components["schemas"]["OrderStatus"];
+                                label: string;
+                                count: number;
+                            }[];
+                            alarm: {
+                                answered_count: number;
+                                missed_count: number;
+                                median_seconds: number | null;
+                            };
+                            computed_at: string;
+                            server_time: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description partner_app_off, staff_session_not_allowed, or no reports.view */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description not_implemented (until H2-S3) */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     "clickWebhook.handle": {

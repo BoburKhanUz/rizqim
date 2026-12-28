@@ -23,7 +23,8 @@ abstract class OwnerBranchesApi {
   ///
   /// Oldest first. A branch-bound caller gets their own branch only. `working_hours` is one daily window in the.
   /// store's timezone (`all_day`: no hours set; `overnight`: closes after midnight); `is_open_now` is what delivery.
-  /// checkout sees now (status, active flag and hours).
+  /// checkout sees now (status, active flag and hours). Phase 8: `pause`, only in a store with the partner app: paused.
+  /// (POST /owner/branches/{id}/pause; `status` is `temporarily_closed` meanwhile) until that moment, or null.
   @GET('/v1/owner/branches')
   Future<GetV1OwnerBranchesResponse> branchIndex();
 

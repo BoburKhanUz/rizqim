@@ -4,39 +4,18 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'order_status.dart';
-import 'reasons.dart';
-import 'refund_route.dart';
-import 'refunds12.dart';
-
 part 'data503.g.dart';
 
 @JsonSerializable()
 class Data503 {
-  const Data503({
-    required this.status,
-    required this.allowed,
-    required this.reasons,
-    required this.paidAmount,
-    required this.refund,
-    required this.refunds,
-    required this.text,
-    required this.holdRequired,
-  });
+  const Data503({required this.sendAt, required this.devices});
 
   factory Data503.fromJson(Map<String, Object?> json) =>
       _$Data503FromJson(json);
 
-  final OrderStatus status;
-  final bool allowed;
-  final List<Reasons> reasons;
-  @JsonKey(name: 'paid_amount')
-  final String paidAmount;
-  final RefundRoute refund;
-  final List<Refunds12> refunds;
-  final String text;
-  @JsonKey(name: 'hold_required')
-  final bool holdRequired;
+  @JsonKey(name: 'send_at')
+  final String sendAt;
+  final int devices;
 
   Map<String, Object?> toJson() => _$Data503ToJson(this);
 }

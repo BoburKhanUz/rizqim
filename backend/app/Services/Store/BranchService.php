@@ -3,8 +3,10 @@
 namespace App\Services\Store;
 
 use App\Domain\Delivery\ZoneResolver;
+use App\Domain\Partner\Pause\BranchPauses;
 use App\Domain\Pos\Setup\PosSettings;
 use App\Enums\BranchStatus;
+use App\Features\Features;
 use App\Models\Branch;
 use App\Models\DeliveryZone;
 use App\Models\Device;
@@ -221,8 +223,11 @@ class BranchService
 
         try {
             DB::transaction(function () use ($branch, $snapshot) {
-                // Phase 8: who gets the alarm of this branch's orders is a setting, not history: it goes with the branch
-                DB::table('order_alert_subscriptions')->where('branch_id', $branch->id)->delete();
+                // Phase 8: who gets the alarm of this branch's orders is a setting, not history: it goes with the branch;
+                // so do its SMS settings, and its pauses (the availability journal keeps when it was closed)
+                foreach (['order_alert_subscriptions', 'partner_alert_settings', 'branch_pauses'] as $table) {
+                    DB::table($table)->where('branch_id', $branch->id)->delete();
+                }
                 $branch->delete();
 
                 // The row is gone: the log keeps the store and the branch's last state (branch_id would point nowhere)
@@ -272,6 +277,33 @@ class BranchService
             'created_at' => $branch->created_at?->toIso8601String(),
             'updated_at' => $branch->updated_at?->toIso8601String(),
         ];
+    }
+
+    /**
+     * The branches of one store as the branch API answers them. Phase 8 (H2): with `pause` ({until}, or null: not
+     * paused), only in a store with the partner app: no answer of another store changes.
+     *
+     * @param  iterable<Branch>  $branches
+     * @return list<array<string, mixed>>
+     */
+    public function answers(iterable $branches, Store $store): array
+    {
+        $branches = collect($branches)->values();
+        $answers = $branches->map(fn (Branch $branch) => $this->present($branch, $store));
+        if (Features::enabledInRequest(Features::PARTNER_APP, (int) $store->id)) {
+            $pauses = app(BranchPauses::class)->open($branches->map(fn (Branch $branch) => (int) $branch->id)->all());
+            $answers = $answers->map(fn (array $answer) => $answer + ['pause' => BranchPauses::shown($pauses[$answer['id']] ?? null)]);
+        }
+
+        return array_values($answers->all());
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function answer(Branch $branch, Store $store): array
+    {
+        return $this->answers([$branch], $store)[0];
     }
 
     /**

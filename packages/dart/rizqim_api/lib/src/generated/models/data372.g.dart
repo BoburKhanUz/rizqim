@@ -6,14 +6,9 @@ part of 'data372.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data372 _$Data372FromJson(Map<String, dynamic> json) => Data372(
-  requestId: json['request_id'] as String,
-  printerId: (json['printer_id'] as num?)?.toInt(),
-  targetDevice: json['target_device'] as String?,
-);
+Data372 _$Data372FromJson(Map<String, dynamic> json) =>
+    Data372(event: Event13.fromJson(json['event'] as Map<String, dynamic>));
 
 Map<String, dynamic> _$Data372ToJson(Data372 instance) => <String, dynamic>{
-  'request_id': instance.requestId,
-  'printer_id': instance.printerId,
-  'target_device': instance.targetDevice,
+  'event': instance.event,
 };

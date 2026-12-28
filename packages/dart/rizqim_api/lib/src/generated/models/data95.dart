@@ -5,6 +5,7 @@
 import 'package:json_annotation/json_annotation.dart';
 
 import 'working_hours2.dart';
+import 'pause2.dart';
 
 part 'data95.g.dart';
 
@@ -26,6 +27,7 @@ class Data95 {
     required this.isOpenNow,
     required this.createdAt,
     required this.updatedAt,
+    this.pause,
   });
 
   factory Data95.fromJson(Map<String, Object?> json) => _$Data95FromJson(json);
@@ -53,6 +55,7 @@ class Data95 {
   final String? createdAt;
   @JsonKey(name: 'updated_at')
   final String? updatedAt;
+  final Pause2? pause;
 
   Map<String, Object?> toJson() => _$Data95ToJson(this);
 }

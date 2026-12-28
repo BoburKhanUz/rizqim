@@ -1,0 +1,21 @@
+{
+  "name": "pause.start.404.not_found",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/owner/branches/999/pause",
+    "query": null,
+    "headers": {},
+    "body": {
+      "minutes": 30
+    }
+  },
+  "status": 404,
+  "response": {
+    "success": false,
+    "message": "Filial topilmadi.",
+    "data": {
+      "reason": "not_found"
+    }
+  },
+  "note": "Another store's branch, or not the one a branch-bound caller works in. The same answer on every route of the wave that names a branch."
+}

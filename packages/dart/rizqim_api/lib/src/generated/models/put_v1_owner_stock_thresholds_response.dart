@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data329.dart';
+import 'data331.dart';
 
 part 'put_v1_owner_stock_thresholds_response.g.dart';
 
@@ -22,7 +22,7 @@ class PutV1OwnerStockThresholdsResponse {
 
   final bool success;
   final String message;
-  final Data329 data;
+  final Data331 data;
 
   Map<String, Object?> toJson() =>
       _$PutV1OwnerStockThresholdsResponseToJson(this);

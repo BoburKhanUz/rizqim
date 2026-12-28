@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'products3.dart';
+import 'products.dart';
 
 part 'data138.g.dart';
 
@@ -26,7 +26,7 @@ class Data138 {
 
   @JsonKey(name: 'branch_id')
   final int branchId;
-  final String? date;
+  final String date;
   @JsonKey(name: 'business_date')
   final String businessDate;
   final bool enforced;
@@ -38,7 +38,7 @@ class Data138 {
   final Map<String, int> productIds;
   @JsonKey(name: 'previous_date')
   final String? previousDate;
-  final List<Products3> products;
+  final List<Products> products;
 
   Map<String, Object?> toJson() => _$Data138ToJson(this);
 }

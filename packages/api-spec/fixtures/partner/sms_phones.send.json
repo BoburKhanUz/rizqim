@@ -1,0 +1,24 @@
+{
+  "name": "sms_phones.send",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/partner/alert-settings/sms-phones",
+    "query": null,
+    "headers": {},
+    "body": {
+      "branch_id": 12,
+      "phone": "+998930000009"
+    }
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "phone": "+99893*****09",
+      "expires_in": 300,
+      "resend_in": 60
+    }
+  },
+  "note": "The code went out; nothing is saved yet. Keep the number the person typed: the next step sends it again. Sent again after `resend_in`: another code, the one before works until it expires. The person who holds the phone has to read the code out: the SMS says what it is for."
+}

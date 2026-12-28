@@ -65679,7 +65679,7 @@
         "/v1/owner/branches": {
             "get": {
                 "operationId": "branch.index",
-                "description": "Oldest first. A branch-bound caller gets their own branch only. `working_hours` is one daily window in the\nstore's timezone (`all_day`: no hours set; `overnight`: closes after midnight); `is_open_now` is what delivery\ncheckout sees now (status, active flag and hours).",
+                "description": "Oldest first. A branch-bound caller gets their own branch only. `working_hours` is one daily window in the\nstore's timezone (`all_day`: no hours set; `overnight`: closes after midnight); `is_open_now` is what delivery\ncheckout sees now (status, active flag and hours). Phase 8: `pause`, only in a store with the partner app: paused\n(POST /owner/branches/{id}/pause; `status` is `temporarily_closed` meanwhile) until that moment, or null.",
                 "summary": "The store's branches",
                 "tags": [
                     "Owner: branches"
@@ -65800,6 +65800,20 @@
                                                         "type": [
                                                             "string",
                                                             "null"
+                                                        ]
+                                                    },
+                                                    "pause": {
+                                                        "type": [
+                                                            "object",
+                                                            "null"
+                                                        ],
+                                                        "properties": {
+                                                            "until": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "until"
                                                         ]
                                                     }
                                                 },
@@ -66041,6 +66055,20 @@
                                                     "type": [
                                                         "string",
                                                         "null"
+                                                    ]
+                                                },
+                                                "pause": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "until": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "until"
                                                     ]
                                                 }
                                             },
@@ -67351,6 +67379,20 @@
                                                         "string",
                                                         "null"
                                                     ]
+                                                },
+                                                "pause": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "until": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "until"
+                                                    ]
                                                 }
                                             },
                                             "required": [
@@ -67650,6 +67692,20 @@
                                                     "type": [
                                                         "string",
                                                         "null"
+                                                    ]
+                                                },
+                                                "pause": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "until": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "until"
                                                     ]
                                                 }
                                             },
@@ -68266,6 +68322,258 @@
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/owner/branches/{id}/pause": {
+            "post": {
+                "operationId": "branchPause.pause",
+                "description": "`minutes`, or `until_close` (the end of the working hours the branch is in now, after midnight too); exactly one\nof the two. `status` becomes `temporarily_closed`; at `until` the branch opens by itself (within a minute). The\nhall, the till and orders already placed go on. Already paused: the new `until` replaces the old one, longer or\nshorter. A status set by hand meanwhile (PATCH /owner/branches/{id}) ends the pause and stands. 409\n`branch_not_open`: closed by hand already. 422 `no_closing_time` (round the clock), `outside_hours`: only with\n`until_close`. 404 `not_found`: also another branch's for a branch-bound caller.",
+                "summary": "Pauza: close a branch to new marketplace orders until a moment",
+                "tags": [
+                    "Partner app"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/BranchPauseRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "501": {
+                        "description": "not_implemented (until H2-S3)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "branch_id": {
+                                                    "type": "integer"
+                                                },
+                                                "status": {
+                                                    "$ref": "#/components/schemas/BranchStatus"
+                                                },
+                                                "is_open_now": {
+                                                    "type": "boolean"
+                                                },
+                                                "pause": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "until": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "until"
+                                                    ]
+                                                },
+                                                "server_time": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "branch_id",
+                                                "status",
+                                                "is_open_now",
+                                                "pause",
+                                                "server_time"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "partner_app_off, staff_session_not_allowed, or no branches.manage",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "not_found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "branch_not_open",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "branchPause.resume",
+                "description": "Puts back the status the branch had. Not paused (any more): 200, nothing changes, `pause` is null and `status` says\nhow the branch is; a branch closed by hand stays closed.",
+                "summary": "Pauzani tugatish: open the branch now",
+                "tags": [
+                    "Partner app"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "501": {
+                        "description": "not_implemented (until H2-S3)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "branch_id": {
+                                                    "type": "integer"
+                                                },
+                                                "status": {
+                                                    "$ref": "#/components/schemas/BranchStatus"
+                                                },
+                                                "is_open_now": {
+                                                    "type": "boolean"
+                                                },
+                                                "pause": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "until": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "until"
+                                                    ]
+                                                },
+                                                "server_time": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "branch_id",
+                                                "status",
+                                                "is_open_now",
+                                                "pause",
+                                                "server_time"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "partner_app_off, staff_session_not_allowed, or no branches.manage",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "not_found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -121055,6 +121363,843 @@
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/partner/alert-settings": {
+            "get": {
+                "operationId": "alertSettings.show",
+                "description": "Nothing changed yet: `sms_enabled` true, no numbers. 404 `not_found`: another store's branch, or another branch's\nfor a branch-bound caller.",
+                "summary": "SMS sozlamasi: does the alarm of a branch send SMS, and to whom besides the owner and the managers",
+                "tags": [
+                    "Partner app"
+                ],
+                "parameters": [
+                    {
+                        "name": "branch_id",
+                        "in": "query",
+                        "required": true,
+                        "description": "The settings are a branch's: always named, also where the store has one.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    }
+                ],
+                "responses": {
+                    "501": {
+                        "description": "not_implemented (until H2-S3)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "branch_id": {
+                                                    "type": "integer"
+                                                },
+                                                "sms_enabled": {
+                                                    "type": "boolean"
+                                                },
+                                                "sms_phones": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "n": {
+                                                                "type": "integer"
+                                                            },
+                                                            "phone": {
+                                                                "type": "string"
+                                                            },
+                                                            "verified_at": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "n",
+                                                            "phone",
+                                                            "verified_at"
+                                                        ]
+                                                    }
+                                                },
+                                                "max_sms_phones": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "branch_id",
+                                                "sms_enabled",
+                                                "sms_phones",
+                                                "max_sms_phones"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "partner_app_off, staff_session_not_allowed, or no orders.manage",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "not_found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "put": {
+                "operationId": "alertSettings.update",
+                "description": "The numbers stay. How many SMS a store and the platform may send is RIZQIM's and not settable.",
+                "summary": "SMS ni yoqish yoki o'chirish: the owner's",
+                "tags": [
+                    "Partner app"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateAlertSettingsRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "501": {
+                        "description": "not_implemented (until H2-S3)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "branch_id": {
+                                                    "type": "integer"
+                                                },
+                                                "sms_enabled": {
+                                                    "type": "boolean"
+                                                },
+                                                "sms_phones": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "n": {
+                                                                "type": "integer"
+                                                            },
+                                                            "phone": {
+                                                                "type": "string"
+                                                            },
+                                                            "verified_at": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "n",
+                                                            "phone",
+                                                            "verified_at"
+                                                        ]
+                                                    }
+                                                },
+                                                "max_sms_phones": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "branch_id",
+                                                "sms_enabled",
+                                                "sms_phones",
+                                                "max_sms_phones"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "partner_app_off, staff_session_not_allowed, or no settings.manage",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "not_found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/partner/alert-settings/sms-phones": {
+            "post": {
+                "operationId": "alertSettings.sendCode",
+                "description": "Nothing is saved before the code comes back (POST .../confirm). The same request again after `resend_in`: another\ncode; the one before still works until it expires. The code signs nobody in. 409 `phone_limit`: two numbers\nalready; `phone_exists`: this one is there. 429 (with Retry-After): one code a minute and five an hour per person\nand per number, ten a day per store. 503 `sms_failed`: the SMS did not leave.",
+                "summary": "Qo'shimcha raqam, 1-qadam: send a code to it",
+                "tags": [
+                    "Partner app"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SmsPhoneRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "501": {
+                        "description": "not_implemented (until H2-S3)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "phone": {
+                                                    "type": "string"
+                                                },
+                                                "expires_in": {
+                                                    "type": "integer"
+                                                },
+                                                "resend_in": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "phone",
+                                                "expires_in",
+                                                "resend_in"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "partner_app_off, staff_session_not_allowed, or no settings.manage",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "not_found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "phone_limit, phone_exists",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "A code too soon, or too many (Retry-After)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "sms_failed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/partner/alert-settings/sms-phones/confirm": {
+            "post": {
+                "operationId": "alertSettings.confirm",
+                "description": "From here on the branch's SMS go to it too. The number is there already: 200, whatever the code (a repeat whose\nfirst answer was lost). 422 `code_invalid`: try again; `code_expired`: over after five minutes or five tries, ask\nfor a new one. 409 `phone_limit`: two numbers were added meanwhile.",
+                "summary": "Qo'shimcha raqam, 2-qadam: the code its owner received",
+                "tags": [
+                    "Partner app"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ConfirmSmsPhoneRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "501": {
+                        "description": "not_implemented (until H2-S3)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "branch_id": {
+                                                    "type": "integer"
+                                                },
+                                                "sms_enabled": {
+                                                    "type": "boolean"
+                                                },
+                                                "sms_phones": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "n": {
+                                                                "type": "integer"
+                                                            },
+                                                            "phone": {
+                                                                "type": "string"
+                                                            },
+                                                            "verified_at": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "n",
+                                                            "phone",
+                                                            "verified_at"
+                                                        ]
+                                                    }
+                                                },
+                                                "max_sms_phones": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "branch_id",
+                                                "sms_enabled",
+                                                "sms_phones",
+                                                "max_sms_phones"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "partner_app_off, staff_session_not_allowed, or no settings.manage",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "not_found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "phone_limit",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "More than ten tries in a minute (Retry-After)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/partner/alert-settings/sms-phones/{n}": {
+            "delete": {
+                "operationId": "alertSettings.remove",
+                "description": "`n` of the number. Gone already: 200, nothing changes. The other number keeps its own `n`.",
+                "summary": "Qo'shimcha raqamni o'chirish",
+                "tags": [
+                    "Partner app"
+                ],
+                "parameters": [
+                    {
+                        "name": "n",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "branch_id",
+                        "in": "query",
+                        "required": true,
+                        "description": "The settings are a branch's: always named, also where the store has one.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    }
+                ],
+                "responses": {
+                    "501": {
+                        "description": "not_implemented (until H2-S3)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "branch_id": {
+                                                    "type": "integer"
+                                                },
+                                                "sms_enabled": {
+                                                    "type": "boolean"
+                                                },
+                                                "sms_phones": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "n": {
+                                                                "type": "integer"
+                                                            },
+                                                            "phone": {
+                                                                "type": "string"
+                                                            },
+                                                            "verified_at": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "n",
+                                                            "phone",
+                                                            "verified_at"
+                                                        ]
+                                                    }
+                                                },
+                                                "max_sms_phones": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "branch_id",
+                                                "sms_enabled",
+                                                "sms_phones",
+                                                "max_sms_phones"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "partner_app_off, staff_session_not_allowed, or no settings.manage",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "not_found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/partner/today": {
+            "get": {
+                "operationId": "partnerToday.show",
+                "description": "The store's calendar day. The figures of GET /owner/reports/sales of that day (`summary`) under the same names, to\nthe tiyin: orders by the day they were placed, `revenue` the total of the delivered ones, `canceled_count` with the\nrejected ones. The till's own business day (GET /owner/reports/day) is another figure. `alarm.missed_count`: nobody\nanswered, or later than five minutes. At most a minute old (`computed_at`). 404 `not_found`: another store's\nbranch, or another branch's for a branch-bound caller.",
+                "summary": "Bugun: today's orders, revenue and alarm",
+                "tags": [
+                    "Partner app"
+                ],
+                "parameters": [
+                    {
+                        "name": "branch_id",
+                        "in": "query",
+                        "description": "One branch of the caller's; left out: the whole store (a branch-bound caller: their branch).",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1
+                        }
+                    }
+                ],
+                "responses": {
+                    "501": {
+                        "description": "not_implemented (until H2-S3)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "date": {
+                                                    "type": "string"
+                                                },
+                                                "branch_id": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "orders_count": {
+                                                    "type": "integer"
+                                                },
+                                                "delivered_count": {
+                                                    "type": "integer"
+                                                },
+                                                "canceled_count": {
+                                                    "type": "integer"
+                                                },
+                                                "refunded_count": {
+                                                    "type": "integer"
+                                                },
+                                                "active_count": {
+                                                    "type": "integer"
+                                                },
+                                                "revenue": {
+                                                    "type": "string"
+                                                },
+                                                "average_check": {
+                                                    "type": "string"
+                                                },
+                                                "by_status": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "status": {
+                                                                "$ref": "#/components/schemas/OrderStatus"
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "count": {
+                                                                "type": "integer"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "status",
+                                                            "label",
+                                                            "count"
+                                                        ]
+                                                    }
+                                                },
+                                                "alarm": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "answered_count": {
+                                                            "type": "integer"
+                                                        },
+                                                        "missed_count": {
+                                                            "type": "integer"
+                                                        },
+                                                        "median_seconds": {
+                                                            "type": [
+                                                                "integer",
+                                                                "null"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "answered_count",
+                                                        "missed_count",
+                                                        "median_seconds"
+                                                    ]
+                                                },
+                                                "computed_at": {
+                                                    "type": "string"
+                                                },
+                                                "server_time": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "date",
+                                                "branch_id",
+                                                "orders_count",
+                                                "delivered_count",
+                                                "canceled_count",
+                                                "refunded_count",
+                                                "active_count",
+                                                "revenue",
+                                                "average_check",
+                                                "by_status",
+                                                "alarm",
+                                                "computed_at",
+                                                "server_time"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "partner_app_off, staff_session_not_allowed, or no reports.view",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "not_found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -213546,6 +214691,23 @@
                 ],
                 "title": "BranchBrand"
             },
+            "BranchPauseRequest": {
+                "type": "object",
+                "description": "POST /owner/branches/{id}/pause: for so many minutes (the server's clock counts) or until the branch closes. One of\nthe two, never both.",
+                "properties": {
+                    "minutes": {
+                        "type": "integer",
+                        "description": "From now, by the server's clock: 15, 30, 60 or 120. Not together with `until_close`.",
+                        "minimum": 15,
+                        "maximum": 120
+                    },
+                    "until_close": {
+                        "type": "boolean",
+                        "description": "`true`: until the end of the working hours the branch is in now. One of `minutes` and `until_close` is required."
+                    }
+                },
+                "title": "BranchPauseRequest"
+            },
             "BranchProductVariant": {
                 "type": "object",
                 "properties": {
@@ -214365,6 +215527,32 @@
                     "updated_at"
                 ],
                 "title": "ComplaintReply"
+            },
+            "ConfirmSmsPhoneRequest": {
+                "type": "object",
+                "description": "POST /partner/alert-settings/sms-phones/confirm: the code the number's owner received.",
+                "properties": {
+                    "branch_id": {
+                        "type": "integer",
+                        "minimum": 1
+                    },
+                    "phone": {
+                        "type": "string",
+                        "description": "The number the code was sent to, whole: nothing of it was kept but the code.",
+                        "pattern": "^\\+998\\d{9}$"
+                    },
+                    "code": {
+                        "type": "string",
+                        "description": "Six digits.",
+                        "pattern": "^\\d{6}$"
+                    }
+                },
+                "required": [
+                    "branch_id",
+                    "phone",
+                    "code"
+                ],
+                "title": "ConfirmSmsPhoneRequest"
             },
             "ConfirmationMode": {
                 "type": "string",
@@ -220789,6 +221977,26 @@
                 ],
                 "title": "SignInNoticeAnswerRequest"
             },
+            "SmsPhoneRequest": {
+                "type": "object",
+                "description": "POST /partner/alert-settings/sms-phones: send a code to a number to add. The same body again: another code.",
+                "properties": {
+                    "branch_id": {
+                        "type": "integer",
+                        "minimum": 1
+                    },
+                    "phone": {
+                        "type": "string",
+                        "description": "`+998` and nine digits.",
+                        "pattern": "^\\+998\\d{9}$"
+                    }
+                },
+                "required": [
+                    "branch_id",
+                    "phone"
+                ],
+                "title": "SmsPhoneRequest"
+            },
             "StartKind": {
                 "type": "string",
                 "description": "Wave P, step 2 (docs/ANALYTICS_PLAN.md A.3, A.4): what an app_open's start_param was, kept as props.start_kind. The raw start_param never is (an invite token, a referrer's id, a store's uuid).\n",
@@ -222139,6 +223347,25 @@
                     "role_weights"
                 ],
                 "title": "TipPoolRule"
+            },
+            "UpdateAlertSettingsRequest": {
+                "type": "object",
+                "description": "PUT /partner/alert-settings.",
+                "properties": {
+                    "branch_id": {
+                        "type": "integer",
+                        "minimum": 1
+                    },
+                    "sms_enabled": {
+                        "type": "boolean",
+                        "description": "`false`: no SMS of this branch's alarm to anybody, the owner and the managers included."
+                    }
+                },
+                "required": [
+                    "branch_id",
+                    "sms_enabled"
+                ],
+                "title": "UpdateAlertSettingsRequest"
             },
             "User": {
                 "type": "object",

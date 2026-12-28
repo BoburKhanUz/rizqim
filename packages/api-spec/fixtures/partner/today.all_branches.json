@@ -1,0 +1,41 @@
+{
+  "name": "today.all_branches",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/partner/today",
+    "query": null,
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "date": "2027-01-15",
+      "branch_id": null,
+      "orders_count": 2,
+      "delivered_count": 2,
+      "canceled_count": 0,
+      "refunded_count": 0,
+      "active_count": 0,
+      "revenue": "100000.01",
+      "average_check": "50000.01",
+      "by_status": [
+        {
+          "status": "delivered",
+          "label": "Yetkazildi",
+          "count": 2
+        }
+      ],
+      "alarm": {
+        "answered_count": 2,
+        "missed_count": 0,
+        "median_seconds": 12
+      },
+      "computed_at": "2027-01-15T07:59:20.000Z",
+      "server_time": "2027-01-15T08:00:00.000Z"
+    }
+  },
+  "note": "Without `branch_id`: every branch of the store, `branch_id` null. A branch-bound caller gets their own branch, named. `average_check` is rounded half up to the tiyin."
+}

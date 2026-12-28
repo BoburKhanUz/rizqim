@@ -7,11 +7,17 @@ part of 'data313.dart';
 // **************************************************************************
 
 Data313 _$Data313FromJson(Map<String, dynamic> json) => Data313(
-  replayed: json['replayed'] as bool,
-  count: Count.fromJson(json['count'] as Map<String, dynamic>),
+  branchId: (json['branch_id'] as num).toInt(),
+  seesMoney: json['sees_money'] as bool,
+  balances: (json['balances'] as List<dynamic>)
+      .map((e) => Balances.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  summary: Summary9.fromJson(json['summary'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data313ToJson(Data313 instance) => <String, dynamic>{
-  'replayed': instance.replayed,
-  'count': instance.count,
+  'branch_id': instance.branchId,
+  'sees_money': instance.seesMoney,
+  'balances': instance.balances,
+  'summary': instance.summary,
 };

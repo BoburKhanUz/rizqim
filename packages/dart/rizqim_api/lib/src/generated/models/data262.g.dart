@@ -7,13 +7,11 @@ part of 'data262.dart';
 // **************************************************************************
 
 Data262 _$Data262FromJson(Map<String, dynamic> json) => Data262(
-  productId: (json['product_id'] as num).toInt(),
-  prices: (json['prices'] as List<dynamic>)
-      .map((e) => Prices6.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  changed: json['changed'] as String,
+  brandId: (json['brand_id'] as num?)?.toInt(),
 );
 
 Map<String, dynamic> _$Data262ToJson(Data262 instance) => <String, dynamic>{
-  'product_id': instance.productId,
-  'prices': instance.prices,
+  'changed': instance.changed,
+  'brand_id': instance.brandId,
 };

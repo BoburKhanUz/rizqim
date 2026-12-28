@@ -9,20 +9,26 @@ use App\Domain\Partner\Enums\OrderAlertKind;
 use App\Domain\Partner\Enums\OrderAlertMode;
 use App\Domain\Partner\Enums\OrderAlertPriority;
 use App\Domain\Partner\Enums\OrderAlertState;
+use App\Domain\Partner\Http\PartnerAnswer;
+use App\Enums\BranchStatus;
 use App\Enums\CancelReason;
+use App\Enums\OrderStatus;
 use App\Enums\OrderType;
 use App\Enums\RefundRoute;
+use App\Services\Audit\AuditRedactor;
+use App\Services\Order\OwnerAnalyticsService;
+use App\Support\Money;
 use Tests\Support\CourierContract;
 use Tests\Support\PartnerContract;
 use Tests\TestCase;
 
 /**
- * Phase 8, H0-S0 and H1-S0: the fixtures themselves (packages/api-spec/fixtures/partner/README.md): exactly the answers and the
+ * Phase 8, H0-S0, H1-S0 and H2-S0: the fixtures themselves (packages/api-spec/fixtures/partner/README.md): exactly the answers and the
  * refusals of docs/PHASE8_PLAN.md 6.2, coded values of the closed lists, whole and consistent rows.
  */
 class ContractFixturesTest extends TestCase
 {
-    /** Every refusal of the waves H0 and H1: [status, reason] (reason null: `data` is an empty object) */
+    /** Every refusal of the waves H0 to H2: [status, reason] (reason null: `data` is an empty object) */
     private const REFUSALS = [
         'app.bootstrap.403.role_not_supported' => [403, 'role_not_supported'],
         'orders.cancel_preview.404.not_found' => [404, 'not_found'],
@@ -39,6 +45,17 @@ class ContractFixturesTest extends TestCase
         'error.403.staff_session_not_allowed' => [403, 'staff_session_not_allowed'],
         'error.422.validation' => [422, 'validation'],
         'error.429.too_many_requests' => [429, null],
+        // H2
+        'pause.start.404.not_found' => [404, 'not_found'],
+        'pause.start.409.branch_not_open' => [409, 'branch_not_open'],
+        'pause.start.422.no_closing_time' => [422, 'no_closing_time'],
+        'pause.start.422.outside_hours' => [422, 'outside_hours'],
+        'sms_phones.send.409.phone_limit' => [409, 'phone_limit'],
+        'sms_phones.send.409.phone_exists' => [409, 'phone_exists'],
+        'sms_phones.send.503.sms_failed' => [503, 'sms_failed'],
+        'sms_phones.confirm.409.phone_limit' => [409, 'phone_limit'],
+        'sms_phones.confirm.422.code_invalid' => [422, 'code_invalid'],
+        'sms_phones.confirm.422.code_expired' => [422, 'code_expired'],
         'pos_alerts.ack.404.not_found' => [404, 'not_found'],
         'pos_alerts.ack.422.decision_required' => [422, 'decision_required'],
         'subscriptions.update.409.last_listener' => [409, 'last_listener'],
@@ -51,7 +68,13 @@ class ContractFixturesTest extends TestCase
         // H1
         'app.bootstrap', 'app.bootstrap.not_ready', 'orders.cancel_preview', 'orders.cancel_preview.balance', 'orders.cancel_preview.manual', 'orders.cancel_preview.mixed',
         'orders.cancel_preview.none', 'orders.cancel_preview.not_allowed', 'orders.cancel_preview.store_own',
+        // H2
+        'branches.list', 'pause.start', 'pause.start.until_close', 'pause.start.replaced', 'pause.end', 'pause.end.not_paused', 'today', 'today.all_branches', 'today.empty',
+        'alert_settings.show', 'alert_settings.show.default', 'alert_settings.update', 'sms_phones.send', 'sms_phones.confirm', 'sms_phones.remove',
     ];
+
+    /** An older route's answer, whose `data` is a list */
+    private const LISTS = ['branches.list'];
 
     public function test_there_is_a_fixture_for_every_answer_refusal_event_and_push_and_nothing_else(): void
     {
@@ -67,7 +90,10 @@ class ContractFixturesTest extends TestCase
     {
         foreach (self::ANSWERS as $name) {
             $fixture = PartnerContract::fixture($name);
-            $this->assertSame([200, true, 'OK'], [$fixture['status'], $fixture['response']['success'], $fixture['response']['message']], $name);
+            $this->assertSame([200, true, in_array($name, self::LISTS, true) ? '' : 'OK'], [$fixture['status'], $fixture['response']['success'], $fixture['response']['message']], $name);
+            if (in_array($name, self::LISTS, true)) {
+                continue;
+            }
             $this->assertStringNotContainsString('"data": [', (string) file_get_contents(PartnerContract::dir() . "/{$name}.json"), "{$name}: `data` is an object");
         }
         foreach (self::REFUSALS as $name => [$status, $reason]) {
@@ -94,6 +120,12 @@ class ContractFixturesTest extends TestCase
         PartnerContract::assertMatches('subscriptions.show', PartnerContract::response('subscriptions.update'));
         PartnerContract::assertMatches('subscriptions.show', PartnerContract::response('subscriptions.show.default'));
         PartnerContract::assertMatches('app.bootstrap', PartnerContract::response('app.bootstrap.not_ready'));
+        foreach (['pause.start' => ['pause.start.until_close', 'pause.start.replaced'], 'pause.end' => ['pause.end.not_paused'],
+            'today' => ['today.all_branches'], 'alert_settings.show' => ['alert_settings.update', 'sms_phones.confirm', 'sms_phones.remove']] as $shape => $names) {
+            foreach ($names as $name) {
+                PartnerContract::assertMatches($shape, PartnerContract::response($name));
+            }
+        }
         foreach (PartnerContract::names('orders.cancel_preview') as $name) {
             if (PartnerContract::fixture($name)['status'] === 200) {
                 PartnerContract::assertMatches('orders.cancel_preview', PartnerContract::response($name));
@@ -183,6 +215,75 @@ class ContractFixturesTest extends TestCase
         }
     }
 
+    /** H2: word for word what the server says (PartnerAnswer), so a text cannot be changed on one side only. */
+    public function test_the_refusals_of_h2_are_the_servers_own(): void
+    {
+        $built = [
+            'pause.start.404.not_found' => PartnerAnswer::noSuchBranch(), 'pause.start.409.branch_not_open' => PartnerAnswer::branchNotOpen(),
+            'pause.start.422.no_closing_time' => PartnerAnswer::noClosingTime(), 'pause.start.422.outside_hours' => PartnerAnswer::outsideHours(),
+            'sms_phones.send.409.phone_limit' => PartnerAnswer::phoneLimit(), 'sms_phones.confirm.409.phone_limit' => PartnerAnswer::phoneLimit(),
+            'sms_phones.send.409.phone_exists' => PartnerAnswer::phoneExists(), 'sms_phones.send.503.sms_failed' => PartnerAnswer::smsFailed(),
+            'sms_phones.confirm.422.code_invalid' => PartnerAnswer::codeInvalid(), 'sms_phones.confirm.422.code_expired' => PartnerAnswer::codeExpired(),
+        ];
+        foreach ($built as $name => $answer) {
+            $this->assertSame([PartnerContract::fixture($name)['status'], PartnerContract::response($name)], [$answer->getStatusCode(), $answer->getData(true)], $name);
+        }
+        $h2 = array_filter(array_keys(self::REFUSALS), fn (string $name) => preg_match('/^(pause|today|alert_settings|sms_phones)\./', $name) === 1);
+        $this->assertEqualsCanonicalizing(array_values($h2), array_keys($built), 'every refusal of the wave');
+    }
+
+    public function test_a_pause_is_until_a_later_moment_and_only_of_a_closed_branch(): void
+    {
+        foreach (PartnerContract::names('pause.') as $name) {
+            if (PartnerContract::fixture($name)['status'] !== 200) {
+                continue;
+            }
+            $data = PartnerContract::response($name)['data'];
+            BranchStatus::from($data['status']);
+            if ($data['pause'] !== null) {
+                $this->assertSame([BranchStatus::TEMPORARILY_CLOSED->value, false], [$data['status'], $data['is_open_now']], $name);
+                $this->assertGreaterThan($data['server_time'], $data['pause']['until'], $name);
+            }
+        }
+        foreach (PartnerContract::response('branches.list')['data'] as $branch) {
+            $this->assertTrue($branch['pause'] === null || $branch['status'] === BranchStatus::TEMPORARILY_CLOSED->value);
+        }
+    }
+
+    public function test_todays_figures_add_up_in_the_order_of_an_orders_life(): void
+    {
+        foreach (['today', 'today.all_branches', 'today.empty'] as $name) {
+            $data = PartnerContract::response($name)['data'];
+            $counts = array_column($data['by_status'], 'count', 'status');
+            $this->assertSame($data['orders_count'], array_sum($counts), $name);
+            $this->assertSame($data['delivered_count'], $counts['delivered'] ?? 0, $name);
+            $this->assertSame($data['canceled_count'], ($counts['canceled'] ?? 0) + ($counts['rejected'] ?? 0), $name);
+            $this->assertSame($data['refunded_count'], $counts['refunded'] ?? 0, $name);
+            $this->assertSame($data['active_count'], $data['orders_count'] - $data['delivered_count'] - $data['canceled_count'] - $data['refunded_count'], $name);
+            $average = app(OwnerAnalyticsService::class)->average(Money::of($data['revenue']), $data['delivered_count']);
+            $this->assertSame($data['average_check'], $average->toString(), $name);
+            $this->assertSame(array_values(array_intersect(array_column(OrderStatus::cases(), 'value'), array_keys($counts))), array_keys($counts), $name);
+            foreach ($data['by_status'] as $row) {
+                $this->assertSame(OrderStatus::from($row['status'])->label(), $row['label'], $name);
+            }
+            $this->assertSame($data['alarm']['answered_count'] === 0, $data['alarm']['median_seconds'] === null, $name);
+        }
+    }
+
+    public function test_a_number_is_whole_in_a_request_only(): void
+    {
+        foreach ([...PartnerContract::names('alert_settings.'), ...PartnerContract::names('sms_phones.')] as $name) {
+            $this->assertDoesNotMatchRegularExpression('/998\d{9}/', (string) json_encode(PartnerContract::response($name)), $name);
+            foreach (CourierContract::pluck(PartnerContract::response($name), 'phone') as $phone) {
+                $this->assertMatchesRegularExpression('/^\+998\d\d\*{5}\d\d$/', $phone, $name);
+            }
+            $sent = PartnerContract::fixture($name)['request']['body']['phone'] ?? null;
+            if ($sent !== null && ($shown = PartnerContract::response($name)['data']['phone'] ?? null) !== null) {
+                $this->assertSame(AuditRedactor::maskPhone($sent), $shown, $name);
+            }
+        }
+    }
+
     public function test_every_time_has_a_zone_and_the_servers_have_milliseconds_and_nothing_is_of_the_customer(): void
     {
         foreach (PartnerContract::names() as $name) {
@@ -197,6 +298,10 @@ class ContractFixturesTest extends TestCase
                 foreach ($values as $value) {
                     $this->assertMatchesRegularExpression('/^2027-01-\d\dT\d\d:\d\d:\d\d\.\d{3}(Z|[+-]\d\d:\d\d)$/', $value, "{$name}: {$key}");
                 }
+            }
+            // H2: the numbers a store adds are the point of these (test_a_number_is_whole_in_a_request_only); a branch has an address
+            if (preg_match('/^(alert_settings|sms_phones|branches)\./', $name) === 1) {
+                continue;
             }
             $this->assertDoesNotMatchRegularExpression('/998\d{9}|"phone"\s*:|customer(?!_request")|address/', (string) file_get_contents(PartnerContract::dir() . "/{$name}.json"), $name);
         }

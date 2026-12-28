@@ -6,9 +6,14 @@ part of 'data417.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data417 _$Data417FromJson(Map<String, dynamic> json) =>
-    Data417(stored: json['stored'] as bool);
+Data417 _$Data417FromJson(Map<String, dynamic> json) => Data417(
+  members: (json['members'] as List<dynamic>)
+      .map((e) => Members.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  activeCount: (json['active_count'] as num).toInt(),
+);
 
 Map<String, dynamic> _$Data417ToJson(Data417 instance) => <String, dynamic>{
-  'stored': instance.stored,
+  'members': instance.members,
+  'active_count': instance.activeCount,
 };

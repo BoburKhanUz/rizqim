@@ -11,7 +11,7 @@ PatchV1OwnerDiningTablesIdResponse _$PatchV1OwnerDiningTablesIdResponseFromJson(
 ) => PatchV1OwnerDiningTablesIdResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data152.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data154.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PatchV1OwnerDiningTablesIdResponseToJson(

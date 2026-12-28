@@ -7,12 +7,21 @@ import 'package:retrofit/retrofit.dart';
 
 import '../models/alert_device_request.dart';
 import '../models/alert_receipts_request.dart';
+import '../models/branch_pause_request.dart';
+import '../models/confirm_sms_phone_request.dart';
+import '../models/delete_v1_owner_branches_id_pause_response.dart';
+import '../models/delete_v1_partner_alert_settings_sms_phones_n_response.dart';
 import '../models/get_v1_me_order_alert_subscriptions_response.dart';
+import '../models/get_v1_partner_alert_settings_response.dart';
+import '../models/get_v1_partner_today_response.dart';
 import '../models/get_v1_staff_alerts_response.dart';
 import '../models/get_v1_staff_app_bootstrap_response.dart';
 import '../models/get_v1_staff_orders_uuid_cancel_preview_response.dart';
 import '../models/order_alert_away_request.dart';
 import '../models/order_alert_subscriptions_request.dart';
+import '../models/post_v1_owner_branches_id_pause_response.dart';
+import '../models/post_v1_partner_alert_settings_sms_phones_confirm_response.dart';
+import '../models/post_v1_partner_alert_settings_sms_phones_response.dart';
 import '../models/post_v1_pos_order_alerts_order_uuid_ack_response.dart';
 import '../models/post_v1_staff_alerts_id_ack_response.dart';
 import '../models/post_v1_staff_alerts_id_mute_response.dart';
@@ -21,7 +30,10 @@ import '../models/post_v1_staff_alerts_test_confirm_response.dart';
 import '../models/post_v1_staff_alerts_test_response.dart';
 import '../models/put_v1_me_order_alert_away_response.dart';
 import '../models/put_v1_me_order_alert_subscriptions_response.dart';
+import '../models/put_v1_partner_alert_settings_response.dart';
+import '../models/sms_phone_request.dart';
 import '../models/status6.dart';
+import '../models/update_alert_settings_request.dart';
 
 part 'partner_app_api.g.dart';
 
@@ -59,6 +71,93 @@ abstract class PartnerAppApi {
   Future<PutV1MeOrderAlertSubscriptionsResponse>
   myOrderAlertUpdateSubscriptions({
     @Body() required OrderAlertSubscriptionsRequest body,
+  });
+
+  /// Pauza: close a branch to new marketplace orders until a moment.
+  ///
+  /// `minutes`, or `until_close` (the end of the working hours the branch is in now, after midnight too); exactly one.
+  /// of the two. `status` becomes `temporarily_closed`; at `until` the branch opens by itself (within a minute). The.
+  /// hall, the till and orders already placed go on. Already paused: the new `until` replaces the old one, longer or.
+  /// shorter. A status set by hand meanwhile (PATCH /owner/branches/{id}) ends the pause and stands. 409.
+  /// `branch_not_open`: closed by hand already. 422 `no_closing_time` (round the clock), `outside_hours`: only with.
+  /// `until_close`. 404 `not_found`: also another branch's for a branch-bound caller.
+  @POST('/v1/owner/branches/{id}/pause')
+  Future<PostV1OwnerBranchesIdPauseResponse> branchPausePause({
+    @Path('id') required String id,
+    @Body() BranchPauseRequest? body,
+  });
+
+  /// Pauzani tugatish: open the branch now.
+  ///
+  /// Puts back the status the branch had. Not paused (any more): 200, nothing changes, `pause` is null and `status` says.
+  /// how the branch is; a branch closed by hand stays closed.
+  @DELETE('/v1/owner/branches/{id}/pause')
+  Future<DeleteV1OwnerBranchesIdPauseResponse> branchPauseResume({
+    @Path('id') required String id,
+  });
+
+  /// SMS sozlamasi: does the alarm of a branch send SMS, and to whom besides the owner and the managers.
+  ///
+  /// Nothing changed yet: `sms_enabled` true, no numbers. 404 `not_found`: another store's branch, or another branch's.
+  /// for a branch-bound caller.
+  ///
+  /// [branchId] - The settings are a branch's: always named, also where the store has one.
+  @GET('/v1/partner/alert-settings')
+  Future<GetV1PartnerAlertSettingsResponse> alertSettingsShow({
+    @Query('branch_id') required int branchId,
+  });
+
+  /// SMS ni yoqish yoki o'chirish: the owner's.
+  ///
+  /// The numbers stay. How many SMS a store and the platform may send is RIZQIM's and not settable.
+  @PUT('/v1/partner/alert-settings')
+  Future<PutV1PartnerAlertSettingsResponse> alertSettingsUpdate({
+    @Body() required UpdateAlertSettingsRequest body,
+  });
+
+  /// Qo'shimcha raqam, 1-qadam: send a code to it.
+  ///
+  /// Nothing is saved before the code comes back (POST .../confirm). The same request again after `resend_in`: another.
+  /// code; the one before still works until it expires. The code signs nobody in. 409 `phone_limit`: two numbers.
+  /// already; `phone_exists`: this one is there. 429 (with Retry-After): one code a minute and five an hour per person.
+  /// and per number, ten a day per store. 503 `sms_failed`: the SMS did not leave.
+  @POST('/v1/partner/alert-settings/sms-phones')
+  Future<PostV1PartnerAlertSettingsSmsPhonesResponse> alertSettingsSendCode({
+    @Body() required SmsPhoneRequest body,
+  });
+
+  /// Qo'shimcha raqam, 2-qadam: the code its owner received.
+  ///
+  /// From here on the branch's SMS go to it too. The number is there already: 200, whatever the code (a repeat whose.
+  /// first answer was lost). 422 `code_invalid`: try again; `code_expired`: over after five minutes or five tries, ask.
+  /// for a new one. 409 `phone_limit`: two numbers were added meanwhile.
+  @POST('/v1/partner/alert-settings/sms-phones/confirm')
+  Future<PostV1PartnerAlertSettingsSmsPhonesConfirmResponse>
+  alertSettingsConfirm({@Body() required ConfirmSmsPhoneRequest body});
+
+  /// Qo'shimcha raqamni o'chirish.
+  ///
+  /// `n` of the number. Gone already: 200, nothing changes. The other number keeps its own `n`.
+  ///
+  /// [branchId] - The settings are a branch's: always named, also where the store has one.
+  @DELETE('/v1/partner/alert-settings/sms-phones/{n}')
+  Future<DeleteV1PartnerAlertSettingsSmsPhonesNResponse> alertSettingsRemove({
+    @Path('n') required String n,
+    @Query('branch_id') required int branchId,
+  });
+
+  /// Bugun: today's orders, revenue and alarm.
+  ///
+  /// The store's calendar day. The figures of GET /owner/reports/sales of that day (`summary`) under the same names, to.
+  /// the tiyin: orders by the day they were placed, `revenue` the total of the delivered ones, `canceled_count` with the.
+  /// rejected ones. The till's own business day (GET /owner/reports/day) is another figure. `alarm.missed_count`: nobody.
+  /// answered, or later than five minutes. At most a minute old (`computed_at`). 404 `not_found`: another store's.
+  /// branch, or another branch's for a branch-bound caller.
+  ///
+  /// [branchId] - One branch of the caller's; left out: the whole store (a branch-bound caller: their branch).
+  @GET('/v1/partner/today')
+  Future<GetV1PartnerTodayResponse> partnerTodayShow({
+    @Query('branch_id') int? branchId,
   });
 
   /// Ko'rdim (kassa, oshxona ekrani): answer the alert of a paid order from a terminal.

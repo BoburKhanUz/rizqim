@@ -1,0 +1,23 @@
+{
+  "name": "pause.end.not_paused",
+  "request": {
+    "method": "DELETE",
+    "path": "/api/v1/owner/branches/12/pause",
+    "query": null,
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "branch_id": 12,
+      "status": "temporarily_closed",
+      "is_open_now": false,
+      "pause": null,
+      "server_time": "2027-01-15T08:00:00.000Z"
+    }
+  },
+  "note": "There was no pause (it ended by itself, a colleague ended it, or the branch was closed by hand): nothing changes. Show `status`: this branch is closed by hand and opens in the branch settings only."
+}

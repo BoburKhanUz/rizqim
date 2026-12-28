@@ -19,7 +19,7 @@ use Tests\Support\PartnerContract;
 use Tests\TestCase;
 
 /**
- * Phase 8, H0-S0 and H1-S0 (docs/PHASE8_PLAN.md 6.2): the routes of waves H0 and H1 as the plan froze them: exactly
+ * Phase 8, H0-S0, H1-S0 and H2-S0 (docs/PHASE8_PLAN.md 6.2): the routes of waves H0 to H2 as the plan froze them: exactly
  * these, each behind its real guards, a malformed body refused before anything else. What they do: AlertAnswerTest,
  * AlertSettingsTest; H1: AppBootstrapTest, CancelPreviewTest (`expect_status` of an older route: ExpectStatusTest).
  */
@@ -55,6 +55,33 @@ class ContractRoutesTest extends TestCase
         // H1
         'GET staff/app/bootstrap' => [[], [], [], 'app.bootstrap'],
         'GET staff/orders/{uuid}/cancel-preview' => [['permission:orders.cancel'], ['status' => 'canceled'], [[], ['status' => 'accepted']], 'orders.cancel_preview'],
+        // H2
+        'POST owner/branches/{id}/pause' => [
+            ['permission:branches.manage'], ['minutes' => 30],
+            [[], ['minutes' => 45], ['minutes' => null], ['until_close' => false], ['minutes' => 30, 'until_close' => true]], 'pause.start',
+        ],
+        'DELETE owner/branches/{id}/pause' => [['permission:branches.manage'], [], [], 'pause.end'],
+        'GET partner/today' => [['permission:reports.view'], [], [['branch_id' => 'all'], ['branch_id' => 0]], 'today'],
+        'GET partner/alert-settings' => [['permission:orders.manage'], ['branch_id' => 12], [[], ['branch_id' => 0]], 'alert_settings.show'],
+        'PUT partner/alert-settings' => [['permission:settings.manage'], ['branch_id' => 12, 'sms_enabled' => true], [[], ['branch_id' => 12], ['sms_enabled' => true], ['branch_id' => 12, 'sms_enabled' => 'maybe']], 'alert_settings.update'],
+        'POST partner/alert-settings/sms-phones' => [
+            ['permission:settings.manage', 'throttle:otp-send'], 'sms_phones.send',
+            [[], ['branch_id' => 12], ['branch_id' => 12, 'phone' => '930000009'], ['branch_id' => 12, 'phone' => '+79300000009'], ['phone' => '+998930000009']], 'sms_phones.send',
+        ],
+        'POST partner/alert-settings/sms-phones/confirm' => [
+            ['permission:settings.manage', 'throttle:otp-verify'], 'sms_phones.confirm',
+            [[], ['branch_id' => 12, 'phone' => '+998930000009'], ['branch_id' => 12, 'phone' => '+998930000009', 'code' => '12345'], ['branch_id' => 12, 'phone' => '+998930000009', 'code' => 123456]], 'sms_phones.confirm',
+        ],
+        'DELETE partner/alert-settings/sms-phones/{n}' => [['permission:settings.manage'], ['branch_id' => 12], [[]], 'sms_phones.remove'],
+    ];
+
+    /**
+     * Routes frozen but not built: 501 `not_implemented` after the guards and the validation. H2-S3 takes its routes out
+     * of here (and out of `uncovered` in Tenancy/routes.php) with the code; H2-I: empty.
+     */
+    public const NOT_BUILT = [
+        'POST owner/branches/{id}/pause', 'DELETE owner/branches/{id}/pause', 'GET partner/today', 'GET partner/alert-settings', 'PUT partner/alert-settings',
+        'POST partner/alert-settings/sms-phones', 'POST partner/alert-settings/sms-phones/confirm', 'DELETE partner/alert-settings/sms-phones/{n}',
     ];
 
     /** What the action itself answers to those bodies (an unknown alert, a phone that is not the caller's); the rest 200 */
@@ -135,14 +162,20 @@ class ContractRoutesTest extends TestCase
     {
         $this->partnerApp(true);
         config(['partner.alerts.test.per_hour' => 100]);
-        $may = fn (string $key, User $user) => $this->reached($key, $this->send($key, $user));
+        $may = function (string $key, User $user) {
+            $this->freshLimits($key);
+
+            return $this->reached($key, $this->send($key, $user));
+        };
         $cook = $this->makeStaff(UserRole::COOK, $this->branch);
         $customer = $this->makeCustomer();
 
         foreach (self::ROUTES as $key => [$own]) {
             $this->assertTrue($may($key, $this->owner), "{$key}: owner");
-            $this->assertTrue($may($key, $this->manager), "{$key}: manager");
+            // The store's settings (whose phones get SMS) are the owner's
+            $this->assertSame(!in_array('permission:settings.manage', $own, true), $may($key, $this->manager), "{$key}: manager");
             // A customer is no member of any store's staff
+            $this->freshLimits($key);
             $this->send($key, $customer)->assertStatus(403);
             if (in_array($key, self::BY_ROLE, true)) {
                 foreach ([$this->courier, $cook] as $other) {
@@ -156,6 +189,7 @@ class ContractRoutesTest extends TestCase
             $this->assertSame(!$guarded, $may($key, $this->courier), "{$key}: courier");
             $this->assertSame(!$guarded || str_contains($key, ' pos/'), $may($key, $cook), "{$key}: cook");
             if ($guarded) {
+                $this->freshLimits($key);
                 $refusal = $this->send($key, $this->courier)->assertStatus(403);
                 $this->assertSame(PartnerContract::response('error.403.forbidden'), $refusal->json(), $key);
                 $this->assertStringContainsString('"data":{}', (string) $refusal->getContent(), "{$key}: an empty object, never a list");
@@ -189,6 +223,7 @@ class ContractRoutesTest extends TestCase
 
         foreach (self::ROUTES as $key => [, , $malformed]) {
             foreach ($malformed as $body) {
+                $this->freshLimits($key);
                 $response = $this->send($key, $this->owner, $body)->assertStatus(422);
                 $this->assertSame(['success', 'message', 'errors', 'data'], array_keys($response->json()), $key);
                 $this->assertSame('validation', $response->json('data.reason'), $key);
@@ -272,10 +307,40 @@ class ContractRoutesTest extends TestCase
                 continue;
             }
             $request = $fixture['request'];
+            $this->freshLimits($request['path']);
             $response = $this->actingAs($this->owner, 'sanctum')->json($request['method'], $request['path'], $request['query'] ?? $request['body'] ?? []);
-            // The fixtures' orders are nobody's here: 404 where the answer is about one
-            $this->assertContains($response->status(), [200, 403, 404], "{$name}: " . $response->getContent());
+            // The fixtures' orders are nobody's here: 404 where the answer is about one. A route of H2 not built yet: 501
+            $this->assertContains($response->status(), self::NOT_BUILT !== [] ? [200, 403, 404, 501] : [200, 403, 404], "{$name}: " . $response->getContent());
         }
+    }
+
+    public function test_a_route_that_is_not_built_says_so_and_no_other_does(): void
+    {
+        $this->partnerApp(true);
+        $this->assertSame([], array_diff(self::NOT_BUILT, array_keys(self::ROUTES)));
+        foreach (array_keys(self::ROUTES) as $key) {
+            $this->freshLimits($key);
+            $response = $this->send($key, $this->owner);
+            if (in_array($key, self::NOT_BUILT, true)) {
+                $this->assertSame(['success' => false, 'message' => "Bu yo'l hali qurilmagan.", 'data' => ['reason' => 'not_implemented']], $response->assertStatus(501)->json(), $key);
+            } else {
+                $this->assertNotSame(501, $response->status(), $key);
+            }
+        }
+    }
+
+    public function test_one_code_a_minute_per_person_whatever_the_number(): void
+    {
+        $this->partnerApp(true);
+        $key = 'POST partner/alert-settings/sms-phones';
+        $codeTo = fn (int $n) => $this->send($key, $this->owner, ['branch_id' => 12, 'phone' => '+99893000000' . $n]);
+
+        $this->assertNotSame(429, $codeTo(1)->status());
+        $refused = $codeTo(2)->assertStatus(429);
+        $this->assertStringContainsString('"data":{}', (string) $refused->getContent());
+        $this->assertGreaterThan(0, (int) $refused->headers->get('Retry-After'));
+        $this->travel(61)->seconds();
+        $this->assertNotSame(429, $codeTo(3)->status());
     }
 
     public function test_the_shapes_have_no_optional_key(): void
@@ -292,7 +357,7 @@ class ContractRoutesTest extends TestCase
     {
         $routes = [];
         foreach (Route::getRoutes() as $route) {
-            if (preg_match('#^api/v1/((staff/alerts|staff/app|pos/order-alerts|me/order-alert).*)$#', $route->uri(), $m) === 1
+            if (preg_match('#^api/v1/((staff/alerts|staff/app|pos/order-alerts|me/order-alert|partner/|owner/branches/\{id\}/pause).*)$#', $route->uri(), $m) === 1
                 || str_starts_with((string) $route->getActionName(), 'App\\Domain\\Partner\\')) {
                 $routes[$route->methods()[0] . ' ' . substr($route->uri(), strlen('api/v1/'))] = $route;
             }
@@ -318,7 +383,7 @@ class ContractRoutesTest extends TestCase
     {
         [$method, $uri] = explode(' ', $key);
 
-        return [$method, '/api/v1/' . str_replace(['{order_uuid}', '{uuid}', '{id}'], [self::ORDER, self::ORDER, '41'], $uri)];
+        return [$method, '/api/v1/' . str_replace(['{order_uuid}', '{uuid}', '{id}', '{n}'], [self::ORDER, self::ORDER, '41', '1'], $uri)];
     }
 
     /**
@@ -334,9 +399,17 @@ class ContractRoutesTest extends TestCase
     /** Past the guards and the body's validation, into the action. */
     private function reached(string $key, TestResponse $response): bool
     {
-        [$status, $reason] = self::ANSWERS[$key] ?? [200, null];
+        [$status, $reason] = in_array($key, self::NOT_BUILT, true) ? [501, 'not_implemented'] : self::ANSWERS[$key] ?? [200, null];
 
         return [$response->status(), $response->json('data.reason')] === [$status, $reason];
+    }
+
+    /** One code a minute per person is no matter of the other tests. */
+    private function freshLimits(string $key): void
+    {
+        if (str_contains($key, 'sms-phones')) {
+            \Illuminate\Support\Facades\Cache::flush();
+        }
     }
 
     private function send(string $key, ?User $user, ?array $body = null): TestResponse

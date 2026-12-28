@@ -1,0 +1,30 @@
+{
+  "name": "alert_settings.show",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/partner/alert-settings",
+    "query": {
+      "branch_id": 12
+    },
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "branch_id": 12,
+      "sms_enabled": true,
+      "sms_phones": [
+        {
+          "n": 1,
+          "phone": "+99890*****67",
+          "verified_at": "2027-01-10T09:12:00.000Z"
+        }
+      ],
+      "max_sms_phones": 2
+    }
+  },
+  "note": "One number besides the owner and the managers. Masked for everybody, the owner too."
+}

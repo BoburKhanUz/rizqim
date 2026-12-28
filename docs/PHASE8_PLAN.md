@@ -474,8 +474,9 @@ qoidasidan istisno, koordinator topshirig'i): kuryer to'lqini bilan birlashtiris
 | `order_alert_deliveries` | `id`, `store_id`, `alert_id`, `user_id`, `device_id` null, `channel` (`push`,`telegram`,`sms`), `tier`, `seq` (faqat pushda), `extra_phone_no`, `sent_at`, `provider_status`, `received_at` (ikkalasi millisekund bilan), `received_clock` (`corrected`,`phone`), `shown` bool, `priority_delivered`, `dnd` bool, `muted_at`, `created_at`. `provider_status`: `PushStatus` qiymatlari va `dropped` (yuborishdan oldin tashlangan: javob berilgan, kechikkan yoki SMS chegarasi; `sent_at` bo'sh). SMS sanog'i uchun qisman indeks (`created_at`, `store_id`) `channel = 'sms'` da. Unique (`alert_id`, `device_id`, `seq`); Telegram va SMS uchun (signal, kanal, pog'ona, qabul qiluvchi). "Ovozni o'chirish" belgisi: `seq = 0` qatori (birinchi takrordan oldin ham bo'ladi). SMS qatorida raqam saqlanmaydi (faqat `user_id` yoki "qo'shimcha raqam №") | H0 |
 | `order_alert_subscriptions` | `id`, `store_id`, `user_id`, `branch_id` null (= hamma), `mode` null (`ring`,`escalation`,`off`; null = standart), `away_until` null (faqat `branch_id` bo'sh qatorda; baza ham shuni talab qiladi); unique (`user_id`, `branch_id`) va bo'sh `branch_id` uchun alohida (`store_id`, `user_id`). Standart: menejer `ring`; ega: doirasida hamkor ilovali menejer bo'lsa `escalation`, bo'lmasa `ring` | H0 |
 | `devices` + 2 ustun | `alert_ready_at`, `alert_blocked_at` (nullable) | H0 |
-| `partner_alert_settings` | `store_id`, `branch_id` (unique), `sms_enabled` bool (standart true), `sms_extra_phones` json (≤ 2, har biri `verified_at` bilan) | H2 |
-| `branch_pauses` | `store_id`, `branch_id`, `started_at`, `until`, `reason`, `created_by`, `ended_at`, `ended_by`, `previous_status` | H2 |
+| `partner_alert_settings` | `store_id`, `branch_id` (unique), `sms_enabled` bool (standart true), `sms_extra_phones` json (≤ 2: `{n, phone, verified_at}`, bazaning o'zi tekshiradi) | H2 |
+| `branch_pauses` | `store_id`, `branch_id`, `started_at`, `until`, `reason` (`minutes`,`until_close`), `created_by`, `ended_at`, `ended_by`, `end_reason` (`expired`,`resumed`,`status_changed`), `previous_status` (doim `active`); ochiq pauza filialda bitta (qisman unikal indeks) | H2 |
+| `phone_verifications` + 1 ustun | `purpose` (nullable): kod nima uchun; null = kirish va raqamni tasdiqlash (6.8) | H2 |
 
 Enum va ro'yxatlar: `Features::PARTNER_APP`; `NotificationType::ORDER_ALERT` (kanal: push; qurilma: faqat
 `partner_mobile`; foydalanuvchi o'chira olmaydi, obuna `order_alert_subscriptions` da); `DeviceApp::PARTNER`,
@@ -630,6 +631,74 @@ jadvallar shunga moslandi. Aniq shakllar: `packages/api-spec/fixtures/partner/` 
 - `scripts/partner-e2e.sh` va `e2e/partner`: haqiqiy server, navbat ishchilari va Reverb; ilova tomoni `partner_data`.
   FCM va SMS shlyuzi o'rnida yozib oluvchi o'rinbosar, tashqariga bitta ham chaqiruv yo'q (bo'lsa, test qizil).
 
+### 6.8. H2-S0 da aniqlangan
+
+H2 yo'llarining shakli va hamma rad: `packages/api-spec/fixtures/partner/` (`pause.*`, `today*`, `alert_settings.*`,
+`sms_phones.*`, `branches.list`). Matnlar `PartnerAnswer` da (`branchNotOpen()`, `phoneLimit()`...), test ikkalasini solishtiradi.
+Qurilmagan yo'l 501 `not_implemented`: `ContractRoutesTest::NOT_BUILT` va `Tenancy/routes.php` dagi `uncovered` H2-S3 bilan bo'shaydi.
+
+**Pauza**
+
+- **Qo'lda yopilgan filial** (`status` `active` emas yoki `is_active` false, ochiq pauza yo'q): 409 `branch_not_open`, hech narsa
+  yozilmaydi. Shuning uchun `previous_status` doim `active` (bazada ham shart): pauza tugashi yopiq filialni ocholmaydi.
+- **Pauza paytida qo'lda o'zgartirish** (`PATCH /owner/branches/{id}`): `status` boshqa qiymatga o'zgarsa, shu tranzaksiyada pauza
+  tugaydi (`status_changed`, `ended_by` shu odam) va qo'lda qo'yilgan holat qoladi. O'sha `temporarily_closed` ning o'zi yuborilsa
+  o'zgarish emas, pauza davom etadi (panel shakli hamma maydonni yuboradi). Pauzadagi filialni muddatsiz yopish: `inactive`,
+  yoki avval pauzani tugatib, keyin `temporarily_closed`. `is_active` pauzaga tegmaydi: ochilish uchun ikkalasi ham kerak.
+- `branches:end-pauses` qatorni filial qulfi ostida qayta o'qiydi: qator ochiq, muddati o'tgan **va** filial hali
+  `temporarily_closed` bo'lsagina `active` qaytaradi; holat boshqa bo'lsa faqat qator yopiladi (`status_changed`). Bayroqqa bog'liq emas.
+- **Ikki pauza bir vaqtda = bitta**: filial qatori qulflanadi; ikkinchi `POST` ochiq qatorning `until` va `reason` ini almashtiradi
+  (uzaytirish ham, qisqartirish ham), `started_at`, `created_by`, `previous_status` qoladi. Qisman unikal indeks oxirgi to'siq.
+  `minutes` server soati bilan so'rov paytidan sanaladi: takror so'rov muddatni bir necha soniya suradi, zararsiz.
+- **`until_close`**: filial hozir ichida turgan ish vaqtining oxiri, do'kon vaqt mintaqasida (`working_hours`, `ZoneResolver` qoidasi).
+  Tungi filialda (18:00–03:00) soat 20:00 da ertangi 03:00, 01:00 da shu kunning 03:00 i. Kecha-yu kunduz ishlasa 422
+  `no_closing_time`, ish vaqtidan tashqarida 422 `outside_hours`. `minutes` istalgan paytda, ish vaqti oxiridan o'tsa ham.
+  Ish vaqti pauza paytida o'zgarsa `until` qayta hisoblanmaydi.
+- **`DELETE`**: ochiq pauza bo'lmasa 200, `pause: null`, hech narsa o'zgarmaydi. Muddati o'tgan, lekin buyruq hali yopmagan pauzani ham
+  tugatadi. `until` dan keyin bir daqiqagacha `pause` ko'rinib turishi mumkin: ilova "hozir ochiladi" deydi.
+- **Filial o'chirilsa** pauza va SMS sozlamasi u bilan o'chadi, o'chirishga to'sqinlik qilmaydi.
+- **Kassa**: `GET /catalog/availability?branch_id=` javobi pauza bilan o'zgarmaydi (6.2 izohi, H2-S3 ning bitta sharti); `branch_id`
+  siz bugungidek. Zal, kassa, ochiq smena va qabul qilingan buyurtmalar davom etadi; pauzagacha tushgan buyurtma signali chaladi.
+- **Mijoz**: bugungi `temporarily_closed` dagidek: olib ketish ro'yxatida, hududda va checkout'da filial yo'q. Do'kon kartasi va menyusi
+  hozir filial holatiga emas, do'kon ish vaqtiga qaraydi (`StoreSchedule`): hamma filial yopiq bo'lsa ham "ochiq" ko'rinadi va
+  mijoz radni faqat checkout'da ko'radi. H2-S3: ochiq pauzasi bor va birorta ishlayotgan filiali qolmagan do'kon kartada, menyuda va
+  lentada yopiq ko'rinadi (bitta so'rov, ro'yxat uchun; pauzasi yo'q do'konlarning javobi o'zgarmaydi). Mijozga sabab va vaqt aytilmaydi.
+- **Kimga aytiladi**: push, SMS, Telegram yo'q. Kim qachon qo'ygani: jurnal (`branch.paused`, `branch.pause_ended`),
+  `AvailabilityJournal` (Eloquent orqali yozilsin: u `Branch` ning `updated` hodisasida) va filial javobidagi `pause`.
+- `pause` kaliti filial javoblarida (ro'yxat, bitta, yaratish, o'zgartirish) **faqat `partner_app` yoqiq do'konda** (tayyor);
+  `bootstrap` ga qo'shilmadi. `branch_pauses` do'kon reviziyasini suradi (`RevisionMap`).
+- **Oxirgi eshituvchi** (`AlertPreferences::guarded`) faqat `active` filialni sanaydi: pauzadagi filialning oxirgi eshituvchisi "ishda
+  emasman" deya oladi va filial eshituvchisiz ochiladi. H2-S3: ochiq pauzasi bor filial u yerda `active` deb olinadi (test bilan).
+
+**"Bugun"**
+
+- Kalendar kuni, do'kon vaqt mintaqasida. Raqamlar **`GET /owner/reports/sales?from=bugun&to=bugun` ning `summary` si**
+  (`OwnerAnalyticsService::ordersBetween` + `groupTotals` + `average`), nomlari ham o'sha: panel bosh sahifasi bilan tiyingacha mos.
+  Rejaning avvalgi matnidagi `OrderReportService` emas: u kunni `updated_at` bo'yicha oladi. `GET /owner/reports/day` (kassa kuni) ham boshqa raqam.
+  Buyurtma qo'yilgan kuni bo'yicha; `revenue` = yetkazilganlar jami, qaytarilgani kirmaydi; `canceled_count` rad etilganlar bilan.
+- Signal: PARTNER_APP.md pilot so'rovi (5.1) qoidasi, shu kuni boshlangan signallar (`started_at`). `answered_count` = `acked`; `missed_count` =
+  `expired` yoki 300 soniyadan kech javob (kech javob ikkalasida ham sanaladi); `void` hisobga kirmaydi; `median_seconds` = `acked_at` − `started_at` medianasi, butun soniya.
+- `branch_id` siz butun do'kon; filialga bog'langan xodim `branch_id` siz so'rasa o'z filiali (javobda nomi bor). Kesh 60 s, kalitida do'kon, filial
+  va kun; `computed_at` keshlangan payt, `server_time` hozir.
+
+**SMS va qo'shimcha raqam**
+
+- Sozlama har filialniki, `branch_id` doim yoziladi. Qator yo'q = SMS yoqiq, raqam yo'q. `sms_enabled: false`: shu filial signalida hech kimga SMS yo'q (egaga ham).
+- **Kimga**: ega(lar), keyin qo'shimcha 1 va 2, keyin menejerlar; bir raqam bir marta, jami ko'pi bilan 3 ta (`max_recipients`).
+- **Tasdiqlash**: `POST …/sms-phones` kod yuboradi va **hech narsa saqlamaydi**; `confirm` raqam va kodni birga oladi, raqam shundan keyin birinchi
+  bo'sh `n` ga yoziladi. Allaqachon bor raqamning `confirm` i kodsiz ham 200 (yo'qolgan javob); `phone_limit` bo'lsa kod sarflanmaydi.
+- **Kod boshqa hech narsani ochmaydi**: `phone_verifications.purpose = partner_sms_phone`. Aks holda do'kon begona odamdan "SMS sozlamasi kodi" ni
+  so'rab olib, uning hisobiga kirar edi. H2-S3: `PhoneOtpService` ga `purpose` parametri; kirish yo'llari faqat `purpose IS NULL` ni, bu yo'l faqat
+  o'zinikini ko'radi, qidirishda ham, sarflashda ham, eski kodlarni tozalashda ham (avval yiqiladigan test: bu kod bilan kirib bo'lmaydi, kirish kodi bilan raqam qo'shib
+  bo'lmaydi). SMS matni: "RIZQIM: raqamingizga buyurtma haqida SMS kelishi uchun kod: 123456. O'zingiz so'ramagan bo'lsangiz, hech kimga aytmang."
+  (do'kon nomi yozilmaydi: do'kon uni o'zi o'zgartiradi, birovga xohlagan matnni yuborish yo'li bo'lib qolardi).
+- **Chegaralar**: `otp-send` (odam va raqam bo'yicha 1/daqiqa, 5/soat), `otp-verify` (10/daqiqa), kod 5 daqiqa va 5 urinish, platforma SMS byudjeti: bor. Ustiga do'konga kuniga 10 ta
+  (`partner.sms_phones.codes_per_store_daily`): H2-S3 uni kod **shlyuzga berilayotganda** sanaydi va 429 (`Retry-After` bilan) beradi. `throttle:` bo'lmadi: Laravel uni ruxsatdan oldin ishlatadi, ruxsatsiz xodim do'kon
+  chegarasini tugatib qo'yardi.
+- **O'chirish**: `n` bo'yicha, ikkinchi raqamning `n` i o'zgarmaydi; yo'q raqamni o'chirish 200.
+- **Yashirish**: javobda, jurnalda, logda faqat `+99890*****67` (`AuditRedactor::maskPhone`), egaga ham. To'liq raqam faqat so'rov tanasida va
+  `partner_alert_settings` da; `order_alert_deliveries` da faqat `extra_phone_no`. Raqam egasi hisobini o'chirsa, raqami hamma do'kon sozlamasidan ketadi (tayyor).
+
 ## 7. Umumiy qismlar: `packages/dart/rizqim_mobile`
 
 Rejalararo kelishuv (`REVIEW9.md`, 7-band): nomi **`rizqim_mobile`**, **bir marta** ajratiladi (U qadami: kuryer
@@ -747,7 +816,7 @@ ning yagona agenti.
 | Kod | Ish | Fayl maydoni | Avval yiqiladigan test |
 |---|---|---|---|
 | H2-S0 | Shartnoma: `branch_pauses`, `partner_alert_settings`, yo'llar (501), fiksturalar, klientlar, RLS | H0-S0 dagidek | yopiq dunyo; 501 va shakl |
-| H2-S3 | Pauza: `pause`, `DELETE`, `branches:end-pauses`, filial javobida `pause`; `MenuAvailability` tuzatishi (6.2 izohi); "Bugun"; SMS ni o'chirish va qo'shimcha raqam (kod bilan) | `backend/app/Domain/Partner/{Pause,Today,Settings}/**`, `backend/app/Services/Catalog/MenuAvailability.php` (bitta shart), `backend/routes/console.php` (bitta satr, S0 orqali) | **pauza kassaning `GET /catalog/availability?branch_id=` javobini o'zgartirmaydi; `branch_id` siz javob bugungidek**; pauza marketpleysda filialni yopadi va muddatida oldingi holatga qaytaradi; qo'lda yopilgan filialni pauza tugashi ochib yubormaydi; ikki parallel pauza = bitta; `AvailabilityJournal` yozuvi bor; "Bugun" tushumi `OrderReportService` bilan tiyingacha mos; tasdiqlanmagan raqamga SMS ketmaydi; do'kon chegarani o'zgartira olmaydi |
+| H2-S3 | Pauza: `pause`, `DELETE`, `branches:end-pauses`, filial javobida `pause`; `MenuAvailability` tuzatishi (6.2 izohi); "Bugun"; SMS ni o'chirish va qo'shimcha raqam (kod bilan) | `backend/app/Domain/Partner/{Pause,Today,Settings}/**`, `backend/app/Services/Catalog/MenuAvailability.php` (bitta shart), `backend/routes/console.php` (bitta satr, S0 orqali) | **pauza kassaning `GET /catalog/availability?branch_id=` javobini o'zgartirmaydi; `branch_id` siz javob bugungidek**; pauza marketpleysda filialni yopadi va muddatida oldingi holatga qaytaradi; qo'lda yopilgan filialni pauza tugashi ochib yubormaydi; ikki parallel pauza = bitta; `AvailabilityJournal` yozuvi bor; "Bugun" tushumi `GET /owner/reports/sales` bilan tiyingacha mos (6.8); tasdiqlanmagan raqamga SMS ketmaydi; do'kon chegarani o'zgartira olmaydi |
 | H2-A5 | Stop-list (qidiruv, yoqish/o'chirish, muddat), ish vaqti, "Band" tugmasi va qolgan vaqt | `partner/mobile/lib/src/features/{stoplist,hours}`, `partner_data` | muddatli stop serverda tugagach ro'yxatdan o'zi ketadi; pauza qoldig'i server vaqtidan |
 | H2-A6 | "Bugun"; SMS sozlamasi (o'chirish, qo'shimcha raqam) | `partner/mobile/lib/src/features/{today,alert_settings}` | `reports.view` siz "Bugun" yo'q; kodsiz raqam qo'shilmaydi |
 | H2-P | Kassa: to'langan onlayn buyurtmaga "Ko'rdim" (`POST /pos/order-alerts/{uuid}/ack`) | `pos/apps/cashier/lib/src/features/queue/**`, `pos/packages/pos_data/lib/src/queue/**` | bayroqsiz kassa bugungidek; oflaynda tugma yo'q; kassa e2e yashil |

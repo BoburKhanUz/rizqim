@@ -1,0 +1,21 @@
+{
+  "name": "pause.start.422.outside_hours",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/owner/branches/12/pause",
+    "query": null,
+    "headers": {},
+    "body": {
+      "until_close": true
+    }
+  },
+  "status": 422,
+  "response": {
+    "success": false,
+    "message": "Filial hozir ish vaqtida emas. Pauza uchun daqiqani tanlang.",
+    "data": {
+      "reason": "outside_hours"
+    }
+  },
+  "note": "`until_close` outside the working hours. `minutes` is taken at any time."
+}
