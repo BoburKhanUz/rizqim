@@ -7,6 +7,7 @@ use App\Domain\Courier\Cash\RetryCourierCashBookings;
 use App\Domain\Courier\Contracts\CourierCashBook;
 use App\Domain\Courier\Contracts\CourierEarningsBook;
 use App\Domain\Courier\Deliveries\DeliveryOp;
+use App\Domain\Courier\Earnings\EarningsBook;
 use App\Domain\Courier\Earnings\NullEarningsBook;
 use App\Domain\Courier\Enums\CashBooking;
 use App\Domain\Courier\Enums\CourierIssueDecision;
@@ -463,7 +464,7 @@ class CashCallSitesTest extends TestCase
     public function test_the_null_books_read_nothing_and_refuse_nothing(): void
     {
         $this->assertInstanceOf(NullCashBook::class, $this->app->make(CourierCashBook::class));
-        $this->assertInstanceOf(NullEarningsBook::class, $this->app->make(CourierEarningsBook::class));
+        $this->assertInstanceOf(EarningsBook::class, $this->app->make(CourierEarningsBook::class));
         $delivery = $this->bring($this->phone, $this->assigned(null, $this->cash()), 'accepted');
         $order = $delivery->order;
         $issue = new CourierSyncIssue();

@@ -23,6 +23,12 @@ use Illuminate\Support\Facades\DB;
  */
 class DeliveryWriter
 {
+    /** K2: the key of a pickup's line that carries the sum of a `per_delivery` rule (EarningsBook pays by it) */
+    public const PAY_AMOUNT = 'pay_amount';
+
+    /** @var array<int, string> order id => the sum goodsWith() froze, until the line of that pickup takes it */
+    private array $payAmounts = [];
+
     /**
      * The delivery of a locked order, its row locked too. Not FOR UPDATE: an op of POST /courier/sync that waits for this
      * order's lock already holds the row's key (courier_ops.delivery_id, a foreign key), and the two would wait for each
@@ -61,6 +67,11 @@ class DeliveryWriter
      */
     public function journal(Delivery $delivery, DeliveryEventType $type, DeliveryEventSource $source, ?int $actorId, ?DeliveryOp $op = null, array $payload = [], ?int $courierId = null): DeliveryEvent
     {
+        if ($type === DeliveryEventType::PICKED_UP && isset($this->payAmounts[$delivery->order_id])) {
+            $payload[self::PAY_AMOUNT] = $this->payAmounts[$delivery->order_id];
+            unset($this->payAmounts[$delivery->order_id]);
+        }
+
         return DeliveryEvent::create([
             'store_id' => $delivery->store_id,
             'delivery_id' => $delivery->id,
@@ -78,13 +89,19 @@ class DeliveryWriter
 
     /**
      * What a pickup writes: who holds the food and what it is worth in cash (S of 5.4: the cash to collect, without the
-     * delivery fee where the fee is the courier's), and the pay rule of the moment. K2 reads them.
+     * delivery fee where the fee is the courier's), and the pay rule of the moment. K2 reads them. The sum of a `per_delivery`
+     * rule has no column: the pickup's line of the journal, written next, carries it.
      *
      * @return array<string, mixed>
      */
     public function goodsWith(Order $order, int $courierId): array
     {
-        $payMode = CourierSettings::forStore((int) $order->store_id)->pay_mode;
+        $settings = CourierSettings::forStore((int) $order->store_id);
+        $payMode = $settings->pay_mode;
+        unset($this->payAmounts[$order->id]);
+        if ($payMode === CourierPayMode::PER_DELIVERY) {
+            $this->payAmounts[$order->id] = Money::of($settings->pay_amount)->toString();
+        }
         $held = self::cashToCollect($order);
         if ($payMode === CourierPayMode::DELIVERY_FEE && $held->isPositive()) {
             $held = Money::max($held->minus($order->delivery_price), 0);

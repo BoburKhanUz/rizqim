@@ -1083,6 +1083,8 @@ $courier = [
         'refused' => fn (array $json) => ($json['data']['results'][0]['status'] ?? null) === 'rejected' && $json['data']['results'][0]['reason'] === 'not_assigned',
         'not_ref' => ['op_id' => 'the id the phone gave its own action, unique per store (courier_ops)'],
     ],
+    // K2-S4
+    'GET api/v1/courier/earnings' => ['ok' => $o(200, 200, 403)],
 ];
 $courier = array_map(fn (array $entry) => $entry + ['phone' => true], $courier);
 $away = fn (array $s) => ['uuid' => $s['away_delivery']->uuid];
@@ -1115,7 +1117,6 @@ $counted = fn (array $s) => ['counted_amount' => '1000', 'note' => 'Kassaga tops
 $paidOut = fn (array $s) => ['amount' => '1000', 'note' => 'Yetkazish haqi'];
 $courierCash = [
     'GET api/v1/courier/cash' => ['phone' => true, 'ok' => $o(501, 501, 403)],
-    'GET api/v1/courier/earnings' => ['phone' => true, 'ok' => $o(501, 501, 403)],
     'GET api/v1/dispatch/cash' => ['ok' => $o(501, 501, 403)],
     'GET api/v1/dispatch/cash/{courier_id}/entries' => ['params' => $cashOf, 'ok' => $o(501, 501, 403)],
     'PUT api/v1/dispatch/cash/{courier_id}/limit' => ['params' => $cashOf, 'body' => fn (array $s) => ['cash_limit' => '200000'], 'ok' => $o(501, 403, 403)],

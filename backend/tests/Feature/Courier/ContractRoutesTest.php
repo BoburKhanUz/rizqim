@@ -85,7 +85,7 @@ class ContractRoutesTest extends TestCase
      * the earnings; the document stops naming their 501 with them (ContractSpecTest).
      */
     public const NOT_BUILT = [
-        'GET courier/cash', 'GET courier/earnings',
+        'GET courier/cash',
         'GET dispatch/cash', 'GET dispatch/cash/{courier_id}/entries', 'PUT dispatch/cash/{courier_id}/limit', 'POST dispatch/cash/{courier_id}/receive',
         'POST dispatch/cash/{courier_id}/payout', 'POST dispatch/cash/{courier_id}/non-cash', 'POST dispatch/cash/{courier_id}/shortage',
     ];
@@ -270,7 +270,7 @@ class ContractRoutesTest extends TestCase
             'POST dispatch/deliveries/*' => [404, 'not_found'], 'GET dispatch/issues' => [200, null], 'POST dispatch/issues/*' => [404, 'not_found'],
             'GET dispatch/settings' => [200, null], 'PUT dispatch/settings' => [200, null],
             // K2, until K2-S3 and K2-S4 build them
-            'GET cash' => [501, NotImplemented::REASON], 'GET earnings' => [501, NotImplemented::REASON], 'GET dispatch/cash' => [501, NotImplemented::REASON],
+            'GET cash' => [501, NotImplemented::REASON], 'GET earnings' => [200, null], 'GET dispatch/cash' => [501, NotImplemented::REASON],
             'GET dispatch/cash/*' => [501, NotImplemented::REASON], 'PUT dispatch/cash/*' => [501, NotImplemented::REASON], 'POST dispatch/cash/*' => [501, NotImplemented::REASON],
         ];
         foreach (CourierContract::names() as $name) {

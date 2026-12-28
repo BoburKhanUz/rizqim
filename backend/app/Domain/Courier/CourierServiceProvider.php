@@ -13,7 +13,7 @@ use App\Domain\Courier\Contracts\DeliveryDispatcher;
 use App\Domain\Courier\Contracts\DeliveryTracker;
 use App\Domain\Courier\Deliveries\CourierDeliveryTracker;
 use App\Domain\Courier\Dispatch\OrderDispatcher;
-use App\Domain\Courier\Earnings\NullEarningsBook;
+use App\Domain\Courier\Earnings\EarningsBook;
 use App\Domain\Courier\Http\Middleware\CourierEnvelope;
 use App\Domain\Courier\Http\Middleware\EnsureCourierAccess;
 use App\Domain\Courier\Notify\CourierNotices;
@@ -47,7 +47,7 @@ class CourierServiceProvider extends ServiceProvider
         $this->app->scoped(RevokedPhones::class);
         // K2-S0: nothing is kept yet. K2-S3 binds its CourierCashBook here, K2-S4 its CourierEarningsBook, in place of these
         $this->app->bind(CourierCashBook::class, NullCashBook::class);
-        $this->app->bind(CourierEarningsBook::class, NullEarningsBook::class);
+        $this->app->bind(CourierEarningsBook::class, EarningsBook::class);
         $this->app->tag([PosFeaturesSection::class], PosBootstrap::CONTRIBUTORS);
     }
 

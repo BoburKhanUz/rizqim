@@ -2,11 +2,15 @@
 
 namespace App\Domain\Courier\Http\Controllers;
 
+use App\Domain\Courier\Earnings\CourierEarnings;
 use App\Domain\Courier\Http\CourierShapes;
 use App\Domain\Courier\Http\NotImplemented;
 use App\Domain\Courier\Http\Requests\CourierCashRequest;
+use App\Domain\Courier\Http\Requests\CourierDeliveriesRequest;
 use App\Domain\Courier\Http\Requests\CourierEarningsRequest;
 use App\Http\Controllers\Controller;
+use App\Models\User;
+use App\Traits\ApiResponse;
 use Dedoc\Scramble\Attributes\Group;
 use Dedoc\Scramble\Attributes\Response as ApiDocResponse;
 use Illuminate\Http\JsonResponse;
@@ -19,6 +23,8 @@ use Illuminate\Http\JsonResponse;
 #[Group('Courier app', 'Kuryer ilovasi: smena, yetkazishlar, sinxronlash (Phase 7).')]
 class CourierCashController extends Controller
 {
+    use ApiResponse;
+
     /**
      * Pulim: the courier's cash account
      *
@@ -43,9 +49,12 @@ class CourierCashController extends Controller
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . CourierShapes::EARNINGS . '}')]
     #[ApiDocResponse(403, 'courier_app_off, not_courier', type: CourierShapes::ERROR)]
-    #[ApiDocResponse(501, 'not_implemented (until K2-S4)', type: CourierShapes::NOT_IMPLEMENTED)]
     public function earnings(CourierEarningsRequest $request): JsonResponse
     {
-        return NotImplemented::response();
+        /** @var User $user */
+        $user = $request->user();
+        [$from, $to] = CourierDeliveriesRequest::days($request->input('from'), $request->input('to'), CourierEarnings::TIMEZONE);
+
+        return $this->success(app(CourierEarnings::class)->between($user, $from, $to), 'OK');
     }
 }
