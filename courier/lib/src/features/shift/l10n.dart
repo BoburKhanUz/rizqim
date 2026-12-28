@@ -91,6 +91,21 @@ const L10nTable shiftL10n = <String, L10nText>{
     ru: 'У вас на руках деньги заведения: {sum}. Сначала сдайте их в кассу, потом смену можно закончить.',
     en: "You are holding the store's money: {sum}. Hand it in first, then the shift can end.",
   ),
+  'shift.cash.stop': L10nText(
+    uz: 'Avval pulni topshiring',
+    ru: 'Сначала сдайте деньги',
+    en: 'Hand in the money first',
+  ),
+  'shift.cash.open': L10nText(
+    uz: "Hisobni ko'rish",
+    ru: 'Посмотреть расчёт',
+    en: 'See the account',
+  ),
+  'shift.cash.owed': L10nText(
+    uz: "Do'kon sizga qaytaradi: {sum}. Ketishdan oldin kassadan so'rang.",
+    ru: 'Заведение вернёт вам: {sum}. Спросите в кассе, прежде чем уйти.',
+    en: 'The store pays you back: {sum}. Ask at the till before you leave.',
+  ),
   'shift.needsReassign': L10nText(
     uz: "Do'kon qo'lingizdagi buyurtmalarni boshqa kuryerga beradi. Yangi buyurtma kelmaydi.",
     ru: 'Заведение передаст ваши заказы другому курьеру. Новых заказов не будет.',

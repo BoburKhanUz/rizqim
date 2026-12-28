@@ -1,6 +1,8 @@
 import 'package:dio/dio.dart';
 import 'package:rizqim_api/rizqim_api.dart' show RizqimClient;
 
+import '../cash/cash_account.dart';
+import '../earnings/earnings.dart';
 import '../models/delivery.dart';
 import '../models/enums.dart';
 import '../models/json.dart';
@@ -202,6 +204,26 @@ class CourierApi {
   Future<Delivery> delivery(String uuid) => _send(
     () => dio.get<Object?>('/v1/courier/deliveries/$uuid', options: _options()),
     Delivery.fromJson,
+  );
+
+  /// The courier's cash account; [cursor]: `next_cursor` of the page before.
+  Future<CashAccountPage> cash({String? cursor}) => _send(
+    () => dio.get<Object?>(
+      '/v1/courier/cash',
+      queryParameters: <String, Object?>{'cursor': ?cursor},
+      options: _options(),
+    ),
+    CashAccountPage.fromJson,
+  );
+
+  /// Days in the store's zone (`YYYY-MM-DD`), both included; left out: the last 30.
+  Future<Earnings> earnings({String? from, String? to}) => _send(
+    () => dio.get<Object?>(
+      '/v1/courier/earnings',
+      queryParameters: <String, Object?>{'from': ?from, 'to': ?to},
+      options: _options(),
+    ),
+    Earnings.fromJson,
   );
 
   Future<ShiftStartResult> startShift({

@@ -7,5 +7,6 @@ export 'package:pos_sync/pos_sync.dart'
 
 export 'src/queue/journal_codec.dart' show decodeLine, encodeLine;
 export 'src/testing/courier_fixtures.dart';
+export 'src/testing/fake_cash.dart';
 export 'src/testing/fake_courier_live.dart';
 export 'src/testing/fake_courier_server.dart';

@@ -208,9 +208,9 @@ const L10nTable ordersL10n = <String, L10nText>{
     en: 'Too early: wait {time} more, then press again.',
   ),
   'orders.issue.cashDue': L10nText(
-    uz: "Avval kassaga {sum} to'lang, keyin qayta bosing.",
-    ru: 'Сначала внесите в кассу {sum}, затем нажмите снова.',
-    en: 'Pay {sum} at the till first, then press again.',
+    uz: "Buyurtma hali sizniki emas. Kassaga {sum} to'lang, kassir pulni qabul qilgach, tugmani qayta bosing. Buyurtma sizda turadi.",
+    ru: 'Заказ пока нельзя забрать. Внесите в кассу {sum}, а когда кассир примет деньги, нажмите кнопку снова. Заказ остаётся за вами.',
+    en: 'You cannot take the order yet. Pay {sum} at the till, and when the cashier has taken it, press the button again. The order stays with you.',
   ),
   'orders.issue.codeLeft': L10nText(
     uz: "Mijoz kodi noto'g'ri. Yana {count} marta urinish mumkin.",
@@ -233,6 +233,11 @@ const L10nTable ordersL10n = <String, L10nText>{
     uz: "Yana ko'rsatish",
     ru: 'Показать ещё',
     en: 'Show more',
+  ),
+  'orders.history.earned': L10nText(
+    uz: 'Haqingiz: {sum}',
+    ru: 'Ваша оплата: {sum}',
+    en: 'Your pay: {sum}',
   ),
   'orders.history.cash': L10nText(
     uz: 'Naqd: {sum}',

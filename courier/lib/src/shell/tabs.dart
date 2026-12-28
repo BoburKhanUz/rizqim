@@ -1,5 +1,7 @@
+import 'package:courier_data/courier_data.dart';
 import 'package:flutter/material.dart';
 
+import '../features/cash/routes.dart';
 import '../features/orders/routes.dart';
 import '../features/shift/routes.dart';
 
@@ -11,14 +13,18 @@ class ShellTab {
     required this.route,
     required this.icon,
     required this.titleKey,
+    this.shown,
   });
 
   final String route;
   final IconData icon;
   final String titleKey;
+
+  /// Whether the section is there for this courier now; `null`: always.
+  final bool Function(CourierStore? store)? shown;
 }
 
-/// The sections, in order; the first one is the home. K2-A5 adds the cash here.
+/// The sections, in order; the first one is the home.
 const List<ShellTab> shellTabs = <ShellTab>[
   ShellTab(
     route: ordersRoute,
@@ -26,4 +32,19 @@ const List<ShellTab> shellTabs = <ShellTab>[
     titleKey: 'orders.title',
   ),
   ShellTab(route: shiftRoute, icon: Icons.schedule, titleKey: 'shift.title'),
+  ShellTab(
+    route: cashRoute,
+    icon: Icons.account_balance_wallet_outlined,
+    titleKey: 'cash.title',
+    shown: keepsCash,
+  ),
+];
+
+/// The server keeps the courier's cash (`me.cash`); while it does not, the app shows nothing of money kept.
+bool keepsCash(CourierStore? store) => store?.cash != null;
+
+/// The sections that are there now.
+List<ShellTab> shownTabs(CourierStore? store) => <ShellTab>[
+  for (final ShellTab t in shellTabs)
+    if (t.shown?.call(store) ?? true) t,
 ];
