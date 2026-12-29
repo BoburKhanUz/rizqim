@@ -118,6 +118,16 @@ class PosSyncController extends Controller
             'queue' => 'nullable|array',
             'queue.size' => 'nullable|integer|min:0|max:100000',
             'queue.oldest_at' => 'nullable|date',
+            // The hub's word about operations of the batch (LR review C2): it printed their kitchen tickets itself after it had queued them, so no till is asked for them. An entry that says nothing readable is passed over.
+            'printed_tickets' => 'nullable|array',
+            // The operation.
+            'printed_tickets.*.op_id' => 'nullable',
+            /**
+             * The stations whose tickets came out of its printers (null: the dishes without a station).
+             *
+             * @var list<int|null>
+             */
+            'printed_tickets.*.stations' => 'nullable',
             'operations' => 'present|array|max:' . PosSyncService::MAX_BATCH,
             // The operation's own fields: required in the unsigned shape; in the signed shape they are read from `signed`
             'operations.*.op_id' => 'required_without:operations.*.signed|uuid|distinct',
@@ -162,6 +172,7 @@ class PosSyncController extends Controller
                 isset($data['sent_at']) ? Carbon::parse((string) $data['sent_at']) : null,
                 $data['queue'] ?? null,
                 clockOffset: isset($data['clock_offset_seconds']) ? (int) $data['clock_offset_seconds'] : null,
+                printedTickets: self::printedTickets($data['printed_tickets'] ?? null),
             );
         } catch (PosSyncException $e) {
             return $this->error($e->getMessage(), ['reason' => $e->reason] + $e->context, 409);
@@ -180,6 +191,25 @@ class PosSyncController extends Controller
             'unreadable' => collect([...$unreadable, ...$outcome['unreadable']])->sortBy('index')->values()->all(),
             'device' => PosSyncPresenter::device($device->refresh()),
         ], 'Sinxronlandi.');
+    }
+
+    /**
+     * `printed_tickets` of a batch, by op_id. Whatever cannot be read is left out: a word about paper never stops the queue.
+     *
+     * @return array<string, list<int|null>>
+     */
+    private static function printedTickets(mixed $entries): array
+    {
+        $printed = [];
+        foreach (is_array($entries) ? $entries : [] as $entry) {
+            $opId = is_array($entry) ? ($entry['op_id'] ?? null) : null;
+            $stations = is_array($entry) ? ($entry['stations'] ?? null) : null;
+            if (is_string($opId) && is_array($stations)) {
+                $printed[strtolower($opId)] = array_values(array_filter($stations, fn (mixed $station) => $station === null || is_int($station)));
+            }
+        }
+
+        return $printed;
     }
 
     /**

@@ -6,12 +6,9 @@ part of 'data532.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data532 _$Data532FromJson(Map<String, dynamic> json) => Data532(
-  rating: json['rating'] as String,
-  reviewCount: (json['review_count'] as num).toInt(),
-);
+Data532 _$Data532FromJson(Map<String, dynamic> json) =>
+    Data532(received: json['received'] as bool);
 
 Map<String, dynamic> _$Data532ToJson(Data532 instance) => <String, dynamic>{
-  'rating': instance.rating,
-  'review_count': instance.reviewCount,
+  'received': instance.received,
 };

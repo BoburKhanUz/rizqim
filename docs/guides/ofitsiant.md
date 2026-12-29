@@ -152,7 +152,8 @@ Buyurtma yopilgan yoki bekor qilingan bo'lsa: "Buyurtma yopilgan: o'zgartirib bo
 
 Yuborilgach taomlar sexlar bo'yicha bo'linib, har sexning printeriga yoki oshxona ekraniga tushadi. Birinchi yuborishdan keyin
 buyurtma "oshxonada" bo'ladi. Markani telefon emas, kassa chiqaradi: kassa o'chiq yoki printerda qog'oz tugagan bo'lsa, marka
-chiqmaydi va buni **kassir** o'z ekranida ko'radi. Shoshilinch taomni oshxonadan so'rab qo'ying.
+chiqmaydi va buni **kassir** o'z ekranida ko'radi. 2 daqiqadan keyin sizda ham "Marka chiqmayapti: kassani tekshiring" qatori
+chiqadi: kassirga ayting, shoshilinch taomni oshxonadan so'rab qo'ying. Marka chiqsa, qator o'zi yo'qoladi.
 
 **Keyinroq yuborish.** Buyurtma ekranida **Yuborilmagan** yoki **Ushlab turilgan** qatorlar bor:
 

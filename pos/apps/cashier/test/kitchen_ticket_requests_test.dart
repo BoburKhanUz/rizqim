@@ -1,6 +1,11 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pos_core/pos_core.dart';
 import 'package:pos_data/pos_data.dart';
+import 'package:pos_data/testing.dart';
 import 'package:pos_hardware/pos_hardware.dart';
+import 'package:rizqim_cashier/src/features/order/frequent_items.dart';
+import 'package:rizqim_cashier/src/features/order/order_controller.dart';
 import 'package:rizqim_cashier/src/features/queue/kitchen_output_texts.dart';
 import 'package:rizqim_cashier/src/printing/kitchen_ticket_service.dart';
 
@@ -121,6 +126,91 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    "LR review C5: a waiter's ticket on paper is told to the hub by the request it came from, a void is not",
+    (WidgetTester tester) async {
+      final P22 p = P22();
+      final String order = p.state.seedOrder(tableId: 1);
+      await pumpHome(tester, p.h);
+      final List<(String, int?)> told = <(String, int?)>[];
+      final KitchenTicketService service = KitchenTicketService(
+        data: p.h.data,
+        tickets: p.h.services.kitchenTickets.tickets,
+        onPaper: (String key, int? station) => told.add((key, station)),
+      );
+      addTearDown(service.dispose);
+      p.backend.announceTicket(
+        order,
+        itemIds: itemsOf(p, order),
+        stationId: 1,
+        sourceKey: 'key-1',
+        broadcast: false,
+      );
+      await settle(tester, service.catchUp());
+      await wait(tester);
+      expect(kitchen(p), hasLength(1));
+      expect(told, <(String, int?)>[('key-1', 1)]);
+
+      p.backend.announceTicket(
+        order,
+        itemIds: itemsOf(p, order),
+        stationId: 1,
+        kind: 'void',
+        sourceKey: 'key-2',
+        broadcast: false,
+      );
+      await settle(tester, service.catchUp());
+      await wait(tester);
+      expect(kitchen(p), hasLength(2));
+      expect(told, hasLength(1));
+    },
+  );
+
+  testWidgets('LR review C7: a round whose answer was lost, read again and repeated by the cashier still gets its ticket, once '
+      '(a till without its offline store)', (WidgetTester tester) async {
+    final CashierHarness h = CashierHarness();
+    final String uuid = h.state.seedOrder(tableId: 1);
+    await pumpHome(tester, h);
+    final OrderController ctl = OrderController(
+      data: h.data,
+      tickets: h.services.kitchenTickets.tickets,
+      frequent: FrequentItems.of(h.data),
+      orderUuid: uuid,
+    );
+    addTearDown(ctl.dispose);
+    await settle(tester, ctl.load());
+    final int before = h.printerFor('server-2').documents.length;
+    var lose = true;
+    h.adapter.respond = (RequestOptions o) {
+      if (!lose || o.method != 'POST' || !o.uri.path.endsWith('/rounds')) {
+        return null;
+      }
+      // The server takes it; the answer never arrives
+      lose = false;
+      h.state.handle(
+        o.method,
+        o.uri.path,
+        o.uri.queryParameters,
+        o.data,
+        (o.headers['Authorization'] as String?)?.replaceFirst('Bearer ', ''),
+        idempotencyKey: o.headers['Idempotency-Key'] as String?,
+      );
+      throw DioException.connectionError(requestOptions: o, reason: 'lost');
+    };
+    final PosVariant v = ctl.catalog!.variantByUuid(
+      FakePosState.variantUuid(3),
+    )!;
+    ctl.addLine(ctl.catalog!.product(v.productId)!, v, PosQuantity.parse('1'));
+    Future<T> direct<T>(Future<T> Function(String? token) call) => call(null);
+    Future<bool> send() =>
+        settle(tester, ctl.submit(send: true, approve: direct));
+    expect(await send(), isFalse);
+    await settle(tester, ctl.refresh());
+    expect(await send(), isTrue);
+    await wait(tester);
+    expect(h.printerFor('server-2').documents, hasLength(before + 1));
+  });
 
   testWidgets(
     "merging two tables prints nothing again: the other table's food is at the kitchen already",
@@ -283,6 +373,66 @@ void main() {
       expect(kitchen(p), hasLength(1));
       expect(p.backend.kitchenTicketRows.last['dismissed'], isTrue);
       expect(find.textContaining('Oshxona markasi chiqmadi'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'another till took it and said nothing: the banner says who, and only "Chiqarish" prints it here',
+    (WidgetTester tester) async {
+      final P22 p = P22();
+      final String order = p.state.seedOrder(tableId: 1);
+      p.backend.announceTicket(
+        order,
+        itemIds: itemsOf(p, order),
+        stationId: 1,
+        list: 'missed',
+        targetDevice: 'another-till',
+        targetName: 'Kassa 2',
+        broadcast: false,
+      );
+      p.backend.kitchenTicketRows.single
+        ..['taken'] = 'another-till'
+        ..['taken_name'] = 'Kassa 2';
+      await pumpHome(tester, p.h);
+      await wait(tester);
+      expect(kitchen(p), isEmpty);
+      expect(
+        find.textContaining("«Kassa 2» olgan, chiqqani noma'lum"),
+        findsOneWidget,
+      );
+      await tapKey(tester, 'missed-print-ticket-1');
+      await wait(tester);
+      expect(kitchen(p), hasLength(1));
+      expect(find.textContaining('Oshxona markasi chiqmadi'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'waiting for paper here, another till took it over: it does not come out of this one any more',
+    (WidgetTester tester) async {
+      final P22 p = P22();
+      final String order = p.state.seedOrder(tableId: 1);
+      await pumpHome(tester, p.h);
+      p.h
+          .printerFor('server-2')
+          .failNext(
+            1,
+            const PrinterException(PrinterErrorKind.paperOut, "Qog'oz tugadi"),
+          );
+      p.backend.announceTicket(order, itemIds: itemsOf(p, order), stationId: 1);
+      await wait(tester);
+      expect(find.textContaining('Marka chop etilmadi'), findsOneWidget);
+
+      // The other till is slow too: the ticket is on this one's list again, as the other one's
+      p.backend.kitchenTicketRows.single
+        ..['taken'] = 'another-till'
+        ..['taken_name'] = 'Kassa 2'
+        ..['list'] = 'missed';
+      p.h.hub.dropAll();
+      await wait(tester);
+      expect(find.textContaining('Marka chop etilmadi'), findsNothing);
+      expect(find.textContaining('«Kassa 2» olgan'), findsOneWidget);
+      expect(kitchen(p), isEmpty);
     },
   );
 

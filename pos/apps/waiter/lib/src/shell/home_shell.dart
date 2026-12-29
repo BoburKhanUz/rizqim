@@ -17,6 +17,7 @@ import '../lan/lan_dialog.dart';
 import '../lan/waiter_lan.dart';
 import '../services.dart';
 import 'connection_indicator.dart';
+import 'kitchen_silence.dart';
 import 'plan_notice.dart';
 import 'unpair_dialog.dart';
 import 'update_notice.dart';
@@ -285,6 +286,11 @@ class _HomeShellState extends State<HomeShell> {
               ),
               // M5 S5: a new version; red and permanent when required, once a day when available
               UpdateBannerSlot(services: widget.services),
+              // LR review: the food they send is on nobody's paper
+              if (_rooms)
+                KitchenSilenceStrip(
+                  kitchen: widget.services.data.kitchenTickets,
+                ),
               // P6-23: a waiter who has not clocked in yet sees it at once
               if (_session.clockOn)
                 ListenableBuilder(

@@ -4,42 +4,50 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'order_alert_state.dart';
-import 'acked_by.dart';
-import 'order_alert_ack_via.dart';
-import 'order_alert_ack_reason.dart';
+import 'lan_role.dart';
+import 'hub5.dart';
+import 'devices4.dart';
 
 part 'data440.g.dart';
 
 @JsonSerializable()
 class Data440 {
   const Data440({
-    required this.id,
-    required this.orderUuid,
-    required this.state,
-    required this.ackedAt,
-    required this.ackedBy,
-    required this.ackVia,
-    required this.ackReason,
-    required this.version,
+    required this.v,
+    required this.branchId,
+    required this.keyId,
+    required this.role,
+    required this.device,
+    required this.deviceKey,
+    required this.beaconKey,
+    required this.hub,
+    required this.hubSecret,
+    required this.devices,
+    required this.grant,
+    required this.clockWindowSeconds,
   });
 
   factory Data440.fromJson(Map<String, Object?> json) =>
       _$Data440FromJson(json);
 
-  final int id;
-  @JsonKey(name: 'order_uuid')
-  final String orderUuid;
-  final OrderAlertState state;
-  @JsonKey(name: 'acked_at')
-  final String? ackedAt;
-  @JsonKey(name: 'acked_by')
-  final AckedBy? ackedBy;
-  @JsonKey(name: 'ack_via')
-  final OrderAlertAckVia? ackVia;
-  @JsonKey(name: 'ack_reason')
-  final OrderAlertAckReason? ackReason;
-  final int version;
+  final int v;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  @JsonKey(name: 'key_id')
+  final int keyId;
+  final LanRole role;
+  final String device;
+  @JsonKey(name: 'device_key')
+  final String deviceKey;
+  @JsonKey(name: 'beacon_key')
+  final String beaconKey;
+  final Hub5 hub;
+  @JsonKey(name: 'hub_secret')
+  final String? hubSecret;
+  final List<Devices4>? devices;
+  final String? grant;
+  @JsonKey(name: 'clock_window_seconds')
+  final int clockWindowSeconds;
 
   Map<String, Object?> toJson() => _$Data440ToJson(this);
 }

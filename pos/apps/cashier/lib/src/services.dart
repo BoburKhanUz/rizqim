@@ -228,6 +228,8 @@ class CashierServices {
     tickets: _tickets,
     printedOnLan: (String opId, int? stationId) =>
         lanTickets?.printed(opId, stationId) ?? false,
+    onPaper: (String key, int? stationId) =>
+        lanTickets?.remember(key, stationId),
   );
 
   late final KitchenTickets _tickets = KitchenTickets(

@@ -48,16 +48,48 @@ class _PosHallOrdersApi implements PosHallOrdersApi {
   }
 
   @override
+  Future<GetV1PosKitchenTicketsSilentResponse> posKitchenSilenceShow({
+    int? branchId,
+  }) async {
+    final _extra = <String, dynamic>{};
+    final queryParameters = <String, dynamic>{r'branch_id': branchId};
+    queryParameters.removeWhere((k, v) => v == null);
+    final _headers = <String, dynamic>{};
+    const Map<String, dynamic>? _data = null;
+    final _options = _setStreamType<GetV1PosKitchenTicketsSilentResponse>(
+      Options(method: 'GET', headers: _headers, extra: _extra)
+          .compose(
+            _dio.options,
+            '/v1/pos/kitchen-tickets/silent',
+            queryParameters: queryParameters,
+            data: _data,
+          )
+          .copyWith(baseUrl: _combineBaseUrls(_dio.options.baseUrl, baseUrl)),
+    );
+    final _result = await _dio.fetch<Map<String, Object?>>(_options);
+    late GetV1PosKitchenTicketsSilentResponse _value;
+    try {
+      _value = GetV1PosKitchenTicketsSilentResponse.fromJson(_result.data!);
+    } on Object catch (e, s) {
+      errorLogger?.logError(e, s, _options, response: _result);
+      rethrow;
+    }
+    return _value;
+  }
+
+  @override
   Future<PostV1PosKitchenTicketsRequestIdClaimResponse> posKitchenTicketClaim({
     required String requestId,
     String? idempotencyKey,
+    V1PosKitchenTicketsRequestIdClaimRequestBody? body,
   }) async {
     final _extra = <String, dynamic>{};
     final queryParameters = <String, dynamic>{};
     queryParameters.removeWhere((k, v) => v == null);
     final _headers = <String, dynamic>{r'Idempotency-Key': idempotencyKey};
     _headers.removeWhere((k, v) => v == null);
-    const Map<String, dynamic>? _data = null;
+    final _data = <String, dynamic>{};
+    _data.addAll(body?.toJson() ?? <String, dynamic>{});
     final _options =
         _setStreamType<PostV1PosKitchenTicketsRequestIdClaimResponse>(
           Options(method: 'POST', headers: _headers, extra: _extra)

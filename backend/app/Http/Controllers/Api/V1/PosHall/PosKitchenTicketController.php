@@ -27,12 +27,13 @@ class PosKitchenTicketController extends Controller
      *
      * Tickets of orders no till printed itself: a waiter's phone, an online order accepted anywhere, an order for later at
      * its kitchen time, a void or a moved table made elsewhere. `requests`: this till prints them now (it is the one the
-     * station's printer belongs to, else the branch's printing till; at most 20 minutes old; also those it claimed and
-     * did not confirm), oldest first, at most 20. `missed`: did not come out by themselves (older than 20 minutes, for 3
-     * hours; or named to another till that has not taken them for 2 minutes): shown to the cashier, who prints them (the
-     * same claim) or closes them. Each entry: `kind` (`sent`; `void`: "O'CHIRILDI"; `moved`: `note` is the table the
+     * station's printer belongs to, else the branch's printing till; at most 20 minutes old, or its food due less than 20
+     * minutes ago or later; also those it claimed and did not confirm), oldest first, at most 20. `missed`: did not come out by themselves (older than 20 minutes, for 3
+     * hours; named to another till that has not taken them for 2 minutes; or taken by another till that has not confirmed
+     * them for a minute or is not paired any more, `taken_name`: whether they came out there is not known): shown to the
+     * cashier, who prints them (the claim with `take_over`) or closes them. Each entry: `kind` (`sent`; `void`: "O'CHIRILDI"; `moved`: `note` is the table the
      * food was meant for), `station_id` (null: the general kitchen printer), `printer_id` and the till it is meant for,
-     * `source_key` (the op_id of the relayed LAN operation it came from), `order_label` and `order_note` (an online
+     * `source_key` (what names the request it came from: the op_id of a synced operation, the Idempotency-Key of an online one), `order_label` and `order_note` (an online
      * order), the order (as GET /pos/orders/{uuid}) and `item_ids`, its lines that are on the ticket. A till reads it on
      * start, after reconnecting, on `kitchen.ticket_requested` and every minute.
      */
@@ -48,13 +49,17 @@ class PosKitchenTicketController extends Controller
      * Before printing it. `claimed: true`: this till prints `ticket`, the entry as it is at this moment (a dish voided or
      * served meanwhile is not on it, the table is the present one). `false`: nothing to print (another till took it, the
      * order was cancelled, every dish is off it, or this till cannot reach the printer). The same till may take it again
-     * until it confirms it. Unknown in this branch: 404 `request_not_found`.
+     * until it confirms it. `take_over` (the cashier pressed "print" on a `missed` entry): also when another till took it
+     * and has said nothing for a minute; that till then does not get it again. Unknown in this branch: 404
+     * `request_not_found`.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{request_id: string, claimed: bool, ticket: ' . KitchenTicketInbox::ENTRY . '|null}}')]
     #[HeaderParameter('Idempotency-Key', description: 'Optional and not needed: the same till gets the ticket again.', type: 'string')]
     public function claim(Request $request, string $requestId): JsonResponse
     {
-        $result = app(KitchenTicketInbox::class)->claim($this->till($request), $requestId);
+        $till = $this->till($request);
+        $data = $request->validate(['take_over' => ['sometimes', 'boolean']]);
+        $result = app(KitchenTicketInbox::class)->claim($till, $requestId, (bool) ($data['take_over'] ?? false));
 
         return $result === null ? $this->unknown() : $this->success(['request_id' => strtolower($requestId)] + $result);
     }

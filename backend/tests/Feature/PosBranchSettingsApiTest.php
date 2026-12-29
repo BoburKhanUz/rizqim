@@ -193,9 +193,10 @@ class PosBranchSettingsApiTest extends TestCase
         $revoked->forceFill(['revoked_at' => now()])->save();
         $put($revoked->uuid)->assertStatus(422);
 
-        // A terminal paired to the whole store (no branch) may be any branch's printing till
+        // LR review C6: a terminal paired without a branch is asked for no ticket, so it cannot be the printing till
         $storeWide = $this->pairTerminal($this->owner, null)['device'];
-        $put($storeWide->uuid)->assertOk();
+        $this->assertStringContainsString('filialni tanlab qayta ulang', $put($storeWide->uuid)->assertStatus(422)->json('errors')['pos_settings.printing_device_id'][0]);
+        $this->assertNull($this->branch->fresh()->pos_settings);
     }
 
     public function test_settings_endpoints_respect_permissions_and_stores(): void

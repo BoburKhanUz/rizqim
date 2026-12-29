@@ -6,22 +6,10 @@ part of 'data538.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data538 _$Data538FromJson(Map<String, dynamic> json) => Data538(
-  user: User.fromJson(json['user'] as Map<String, dynamic>),
-  store: json['store'] == null
-      ? null
-      : Store.fromJson(json['store'] as Map<String, dynamic>),
-  smsVerificationRequired: json['sms_verification_required'] as bool,
-  deletion: json['deletion'] == null
-      ? null
-      : Deletion6.fromJson(json['deletion'] as Map<String, dynamic>),
-  accountDeletion: json['account_deletion'] as bool?,
-);
+Data538 _$Data538FromJson(Map<String, dynamic> json) =>
+    Data538(key: json['key'] as String, kid: (json['kid'] as num).toInt());
 
 Map<String, dynamic> _$Data538ToJson(Data538 instance) => <String, dynamic>{
-  'user': instance.user,
-  'store': instance.store,
-  'sms_verification_required': instance.smsVerificationRequired,
-  'deletion': instance.deletion,
-  'account_deletion': instance.accountDeletion,
+  'key': instance.key,
+  'kid': instance.kid,
 };

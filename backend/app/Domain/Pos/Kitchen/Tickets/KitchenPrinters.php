@@ -10,15 +10,18 @@ use App\Enums\DeviceType;
 use App\Enums\PrinterPurpose;
 use App\Models\Branch;
 use App\Models\Device;
+use App\Models\KitchenStation;
 use App\Models\Printer;
 use Illuminate\Support\Collection;
 
 /**
  * Which printer a station's ticket comes out of, and which till prints it (L review 2 #1). As the cashier app picks one
  * (CashierPrinting.kitchenPrinterFor): the station's own active kitchen printer, else the general one (without a
- * station), else none. A printer on a till's cable (or built into it) is that till's alone; one that was disconnected
- * from RIZQIM prints nothing. The till: the one the printer belongs to, else the branch's printing till ("chop etuvchi
- * kassa"), else its LAN hub, so two tills never both print one ticket.
+ * station), else none. A dish without a station, in a kitchen where every station has its own printer and there is no
+ * general one, comes out of the first of them (LR review C1: somebody in the kitchen must read of it). A printer on a
+ * till's cable (or built into it) is that till's alone; one that was disconnected from RIZQIM prints nothing. The till:
+ * the one the printer belongs to, else the branch's printing till ("chop etuvchi kassa"), else its LAN hub, so two tills
+ * never both print one ticket.
  *
  * One instance reads a branch's printers and tills once (one change, one listing).
  */
@@ -30,6 +33,9 @@ class KitchenPrinters
     /** @var array<int, Device|null> branch id => the till that prints what no till's own cable carries */
     private array $printingTill = [];
 
+    /** @var array<int, Printer|null> branch id => the printer of the dishes without a station when there is no general one */
+    private array $standIn = [];
+
     /**
      * The printer of a station's tickets: of the whole branch, or ($device) of those that terminal can use.
      */
@@ -37,16 +43,48 @@ class KitchenPrinters
     {
         $usable = $this->of($branch)->filter(fn (Printer $printer) => $device === null || self::reaches($printer, $device));
 
-        return ($stationId !== null ? $usable->firstWhere('station_id', $stationId) : null)
+        $printer = ($stationId !== null ? $usable->firstWhere('station_id', $stationId) : null)
             ?? $usable->first(fn (Printer $printer) => $printer->station_id === null);
+        if ($printer !== null || $stationId !== null) {
+            return $printer;
+        }
+        $standIn = $this->standIn($branch);
+
+        // One printer for the whole branch, so two tills never disagree about it: the kitchen_output's null row names it
+        return $standIn !== null && ($device === null || self::reaches($standIn, $device)) ? $standIn : null;
     }
 
     /**
-     * The till that prints on $printer; null: the branch has none.
+     * The first kitchen printer, when every active station has its own and none is general; else null.
+     */
+    private function standIn(Branch $branch): ?Printer
+    {
+        $id = (int) $branch->id;
+        if (!array_key_exists($id, $this->standIn)) {
+            $printers = $this->of($branch);
+            $stations = $printers->contains(fn (Printer $printer) => $printer->station_id === null)
+                ? []
+                : KitchenStation::query()->where('branch_id', $id)->where('is_active', true)->pluck('id')->map(fn ($station) => (int) $station)->all();
+            $printing = $printers->pluck('station_id')->map(fn ($station) => (int) $station)->all();
+            $this->standIn[$id] = $stations !== [] && array_diff($stations, $printing) === []
+                ? $printers->first(fn (Printer $printer) => in_array((int) $printer->station_id, $stations, true))
+                : null;
+        }
+
+        return $this->standIn[$id];
+    }
+
+    /**
+     * The till that prints on $printer; null: the branch has none. A till paired without a branch is asked for no ticket
+     * (KitchenTicketInbox lists a branch's), so a printer on its cable prints only what that till sells itself.
      */
     public function tillOf(Branch $branch, Printer $printer): ?Device
     {
-        return $printer->device ?? $this->printingTill($branch);
+        if ($printer->device !== null) {
+            return $printer->device->branch_id !== null ? $printer->device : null;
+        }
+
+        return $this->printingTill($branch);
     }
 
     /**

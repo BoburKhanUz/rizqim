@@ -15,6 +15,7 @@ use App\Domain\Pos\Kitchen\KitchenAssembly;
 use App\Domain\Pos\Lan\BranchLan;
 use App\Domain\Pos\Contracts\PosTender;
 use App\Domain\Pos\Kitchen\Tickets\KitchenTicketOrigin;
+use App\Domain\Pos\Kitchen\Tickets\KitchenTicketRequests;
 use App\Domain\Pos\Orders\PosChargesCalculator;
 use App\Domain\Pos\Orders\PosLineBuilder;
 use App\Domain\Pos\Orders\PosOrderAlerts;
@@ -119,7 +120,7 @@ final class PosSyncApplier
     ) {}
 
     /**
-     * @param  array{op_id: string, seq: int, type: string, occurred_at?: ?string, staff_id?: ?int, payload?: array<string, mixed>, origin_device?: ?string, sig_status?: ?string, mac?: ?string, signature_verdict?: ?SignatureVerdict, invalid?: ?string, suspect?: array{reason: string, message: string}|null}  $op  `suspect` (wave M5 S4, PosSyncImport): applied and a conflict for that reason, a concession refused, a payment recorded (suspected()). `signature_verdict` (wave M5 S3-d): what the store's signature mode does with it (SignaturePolicy; absent: applied as before). `invalid`: a signed line whose text does not hold a usable operation (PosSyncController): recorded rejected `invalid_payload` with this message, never applied
+     * @param  array{op_id: string, seq: int, type: string, occurred_at?: ?string, staff_id?: ?int, payload?: array<string, mixed>, origin_device?: ?string, sig_status?: ?string, mac?: ?string, signature_verdict?: ?SignatureVerdict, invalid?: ?string, suspect?: array{reason: string, message: string}|null, printed_stations?: list<int|null>}  $op  `printed_stations`: where the hub says it printed the operation's kitchen tickets after it was queued. `suspect` (wave M5 S4, PosSyncImport): applied and a conflict for that reason, a concession refused, a payment recorded (suspected()). `signature_verdict` (wave M5 S3-d): what the store's signature mode does with it (SignaturePolicy; absent: applied as before). `invalid`: a signed line whose text does not hold a usable operation (PosSyncController): recorded rejected `invalid_payload` with this message, never applied
      */
     public function apply(Device $device, array $op, ?int $clockSkew): PosSyncOperation
     {
@@ -239,7 +240,9 @@ final class PosSyncApplier
 
         $bills = [];
         try {
-            return DB::transaction(function () use ($device, $acting, $type, $staff, $keyed, $happenedAt, $clamped, $base, $suspect, &$bills) {
+            $printedStations = $op['printed_stations'] ?? [];
+
+            return DB::transaction(function () use ($device, $acting, $type, $staff, $keyed, $happenedAt, $clamped, $base, $suspect, $printedStations, &$bills) {
                 // L review 2 #1: who put its kitchen tickets on paper when it happened: the till whose own operation it is;
                 // for a waiter's, relayed by the hub, the hub when it says so. Else a till is asked for them now
                 $relayed = (int) $acting->id !== (int) $device->id;
@@ -247,7 +250,10 @@ final class PosSyncApplier
                     ? (($keyed['printed_on_lan'] ?? false) === true ? $device : null)
                     : (KitchenTicketOrigin::isCashier($device) ? $device : null);
                 $outcome = app(KitchenTicketOrigin::class)->during($printer, $happenedAt, $base['op_id'],
-                    fn () => $this->run($acting, $type, $staff, $keyed, $happenedAt, $base));
+                    fn () => $this->run($acting, $type, $staff, $keyed, $happenedAt, $base), $printedStations);
+                // ...and what the server had asked a till for already, the first time the same request came (LR review C5)
+                $asked = [$base['op_id'], (string) ($keyed['idempotency_key'] ?? '')];
+                app(KitchenTicketRequests::class)->printedByHub($device, $asked, $relayed && $printer !== null ? null : $printedStations);
                 $bills = $outcome['bills'] ?? [];
                 // Wave M5 S6-a: queued by a staff member who went on without a PIN: "PIN'siz davom etilgan" on the
                 // order (informational; the staff check above did not change)

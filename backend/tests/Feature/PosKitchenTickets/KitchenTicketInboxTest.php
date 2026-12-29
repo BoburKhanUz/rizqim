@@ -193,13 +193,18 @@ class KitchenTicketInboxTest extends TestCase
         $output = fn (): array => $this->tillAs('GET', '/pos/bootstrap')->assertOk()->json('data.kitchen_output.stations');
         $till = ['uuid' => (string) $this->till['device']->uuid, 'name' => $this->till['device']->name];
         $this->assertSame([
-            ['station_id' => (int) $this->grill->id, 'name' => 'Mangal', 'screen' => false, 'printer' => 'Mangal printeri', 'till' => $till],
-            ['station_id' => null, 'name' => null, 'screen' => false, 'printer' => 'Oshxona printeri', 'till' => $till],
+            ['station_id' => (int) $this->grill->id, 'name' => 'Mangal', 'screen' => false, 'printer' => 'Mangal printeri', 'printer_id' => (int) $this->grillPrinter->id, 'till' => $till],
+            ['station_id' => null, 'name' => null, 'screen' => false, 'printer' => 'Oshxona printeri', 'printer_id' => (int) $this->kitchenPrinter->id, 'till' => $till],
         ], $output());
 
         // Neither: said so to both
         Printer::query()->update(['is_active' => false]);
-        $neither = [['station_id' => (int) $this->grill->id, 'name' => 'Mangal', 'screen' => false, 'printer' => null, 'till' => null]];
+        $nothing = ['screen' => false, 'printer' => null, 'printer_id' => null, 'till' => null];
+        $neither = [
+            ['station_id' => (int) $this->grill->id, 'name' => 'Mangal'] + $nothing,
+            // The tea has no station (LR review C1)
+            ['station_id' => null, 'name' => null] + $nothing,
+        ];
         $this->assertSame($neither, $output());
         $this->withBearer(null)->actingAs($this->owner, 'sanctum')->getJson("/api/v1/owner/branches/{$this->branch->id}/pos-settings")
             ->assertOk()->assertJsonPath('data.kitchen_output.stations', $neither);

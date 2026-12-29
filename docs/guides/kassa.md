@@ -371,12 +371,16 @@ kassasidan, ekran qulflangan bo'lsa ham. Boshqa joyda o'chirilgan taomga **O'CHI
 **STOL O'ZGARDI** markasi chiqadi (qaytadan pishirilmaydi).
 
 Tepada **"Oshxona markasi chiqmadi (N)"** lentasi — marka o'z vaqtida chiqmagan: kassa o'chiq yoki internetsiz turgan, marka
-20 daqiqadan eskirgan, yoki uni chiqaradigan boshqa kassa javob bermayapti. Har qatorda vaqt, buyurtma, joy va sex yozilgan:
+20 daqiqadan eskirgan (vaqtiga buyurtmada — olib ketish vaqtidan 20 daqiqa o'tgan), yoki uni chiqaradigan boshqa kassa javob bermayapti. Har qatorda vaqt, buyurtma, joy va sex yozilgan.
+**"«Kassa 1» olgan, chiqqani noma'lum"** — boshqa kassa markani olgan-u, chiqdi demagan: avval oshxonadan so'rang, bo'lmasa taom ikki marta
+pishadi.
+
 
 - **Chiqarish** — marka hozirgi tarkibi bilan shu kassadan chiqadi (bu tugma shu kassada sexning printeri bo'lsagina bor).
 - **Yopish** — oshxona biladi, marka kerak emas.
 
 **"… ekran ham, printer ham yo'q"** lentasi — o'sha sexga buyurtma hech qayerdan bormaydi: o'zingiz ayting va egaga xabar bering.
+**"Sexi ko'rsatilmagan taomlar…"** ham shu: egasi hali sexga biriktirmagan taomlar.
 
 **Qator holatlari** (har taom yonida belgi):
 

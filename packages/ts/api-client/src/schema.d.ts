@@ -2673,6 +2673,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/orders/refunds-owed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Refunds not given back yet
+         * @description The orders whose money has to be returned by hand (by RIZQIM: `refund_by` null; by the store: `store_own_account`,
+         *     `store_cash`), the oldest first, with the sum still owed and since when. `count` is all of them; cursor pages
+         *     (`per_page` 1–100, default 100). Nothing of the customer is shown.
+         */
+        get: operations["admin.orders.refunds_owed"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/orders/refunds-owed/settled-earlier": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark several refunds as given back earlier
+         * @description For money that went back before it could be written down here: each order's refund is marked done as
+         *     POST /admin/orders/{uuid}/store-own-refund/returned does it, but NO customer is told (they got their money long ago).
+         *     A refund made today is marked on its order's card, which tells the customer. Up to 100 orders, each with the `amount`
+         *     the member saw as owed: an order that owes another sum now is left as it is. `reason` is required; every marked order
+         *     has its own line in the audit log. `skipped` names the orders left as they are: `already`, `amount_changed`,
+         *     `no_approved_refund`, `not_store_own_refund` or `not_found`. Send an Idempotency-Key; marking again changes nothing.
+         */
+        post: operations["admin.orders.refunds_owed.settled_earlier"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/orders/sla": {
         parameters: {
             query?: never;
@@ -6878,8 +6925,8 @@ export interface paths {
         put?: never;
         /**
          * Send the confirmation code
-         * @description An SMS code to the phone the account proved. 409 `active_orders` (an unfinished order), `staff_account`;
-         *     422 `phone_not_verified` (a Telegram account without a proved phone needs no code: it confirms
+         * @description An SMS code to the phone the account proved. 409 `active_orders` (an unfinished order, or money still to be
+         *     given back to the customer: the message says which), `staff_account`; 422 `phone_not_verified` (a Telegram account without a proved phone needs no code: it confirms
          *     POST /me/deletion with a sign-in of the last 5 minutes); 429.
          */
         post: operations["accountDeletion.code"];
@@ -15132,16 +15179,42 @@ export interface paths {
          * Kitchen tickets waiting for this till
          * @description Tickets of orders no till printed itself: a waiter's phone, an online order accepted anywhere, an order for later at
          *     its kitchen time, a void or a moved table made elsewhere. `requests`: this till prints them now (it is the one the
-         *     station's printer belongs to, else the branch's printing till; at most 20 minutes old; also those it claimed and
-         *     did not confirm), oldest first, at most 20. `missed`: did not come out by themselves (older than 20 minutes, for 3
-         *     hours; or named to another till that has not taken them for 2 minutes): shown to the cashier, who prints them (the
-         *     same claim) or closes them. Each entry: `kind` (`sent`; `void`: "O'CHIRILDI"; `moved`: `note` is the table the
+         *     station's printer belongs to, else the branch's printing till; at most 20 minutes old, or its food due less than 20
+         *     minutes ago or later; also those it claimed and did not confirm), oldest first, at most 20. `missed`: did not come out by themselves (older than 20 minutes, for 3
+         *     hours; named to another till that has not taken them for 2 minutes; or taken by another till that has not confirmed
+         *     them for a minute or is not paired any more, `taken_name`: whether they came out there is not known): shown to the
+         *     cashier, who prints them (the claim with `take_over`) or closes them. Each entry: `kind` (`sent`; `void`: "O'CHIRILDI"; `moved`: `note` is the table the
          *     food was meant for), `station_id` (null: the general kitchen printer), `printer_id` and the till it is meant for,
-         *     `source_key` (the op_id of the relayed LAN operation it came from), `order_label` and `order_note` (an online
+         *     `source_key` (what names the request it came from: the op_id of a synced operation, the Idempotency-Key of an online one), `order_label` and `order_note` (an online
          *     order), the order (as GET /pos/orders/{uuid}) and `item_ids`, its lines that are on the ticket. A till reads it on
          *     start, after reconnecting, on `kitchen.ticket_requested` and every minute.
          */
         get: operations["posKitchenTicket.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pos/kitchen-tickets/silent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kitchen tickets nobody prints
+         * @description For the people who send food without a printer of their own (the waiter's phone and browser, the panel): `silent`:
+         *     a kitchen ticket has waited for 2 minutes and no till took it, or the till that took it says nothing: "Marka
+         *          * chiqmayapti: kassani tekshiring". `branches`: which ones and since when; empty while all is well, and again once
+         *     the tickets are printed or closed at a till (a ticket older than 3 hours is forgotten). Read once a minute. Needs
+         *     orders.view; `branch_id` defaults to the caller's (a terminal's) branch, or every branch of the store for someone
+         *     who works in all of them.
+         */
+        get: operations["posKitchenSilence.show"];
         put?: never;
         post?: never;
         delete?: never;
@@ -15164,7 +15237,9 @@ export interface paths {
          * @description Before printing it. `claimed: true`: this till prints `ticket`, the entry as it is at this moment (a dish voided or
          *     served meanwhile is not on it, the table is the present one). `false`: nothing to print (another till took it, the
          *     order was cancelled, every dish is off it, or this till cannot reach the printer). The same till may take it again
-         *     until it confirms it. Unknown in this branch: 404 `request_not_found`.
+         *     until it confirms it. `take_over` (the cashier pressed "print" on a `missed` entry): also when another till took it
+         *     and has said nothing for a minute; that till then does not get it again. Unknown in this branch: 404
+         *     `request_not_found`.
          */
         post: operations["posKitchenTicket.claim"];
         delete?: never;
@@ -18805,6 +18880,16 @@ export interface components {
              *     whole delivered order is its status, `refunded`)
              */
             refund_amount: string | null;
+            /**
+             * @description What is still on its way back to the customer of a cancelled, rejected, refunded or partly refunded order;
+             *     null when no refund was decided
+             */
+            refund_due: string | null;
+            /**
+             * @description What the customer has again: seen back at the provider, on the keshbek balance, or written down as given back
+             *     by the restaurant or RIZQIM; null when no refund was decided
+             */
+            refund_returned: string | null;
             /**
              * @description Phase 7 (K1): the 4 digits the customer tells the courier at the door; null unless the order is on its way
              *     and the store hands over by code
@@ -28823,6 +28908,98 @@ export interface operations {
                                 deliver: number;
                             };
                             server_time: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.orders.refunds_owed": {
+        parameters: {
+            query?: {
+                per_page?: number | null;
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            data: {
+                                uuid: string;
+                                short_code: string | null;
+                                status: string;
+                                status_label: string;
+                                payment_method: string | null;
+                                store: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                amount: string;
+                                refund_by: string | null;
+                                since: string | null;
+                                created_at: string | null;
+                            }[];
+                            count: number;
+                            next_cursor: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.orders.refunds_owed.settled_earlier": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional: a new UUID per action, the same one when retrying it; a repeat returns the first answer. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    orders: {
+                        /** Format: uuid */
+                        uuid: string;
+                        amount: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            marked: string[];
+                            skipped: {
+                                uuid: string;
+                                reason: string;
+                            }[];
+                            amount: string;
                         };
                     };
                 };
@@ -44322,6 +44499,7 @@ export interface operations {
                                     name: string | null;
                                     screen: boolean;
                                     printer: string | null;
+                                    printer_id: number | null;
                                     till: {
                                         uuid: string;
                                         name: string | null;
@@ -44429,6 +44607,7 @@ export interface operations {
                                     name: string | null;
                                     screen: boolean;
                                     printer: string | null;
+                                    printer_id: number | null;
                                     till: {
                                         uuid: string;
                                         name: string | null;
@@ -67714,6 +67893,7 @@ export interface operations {
                                     name: string | null;
                                     screen: boolean;
                                     printer: string | null;
+                                    printer_id: number | null;
                                     till: {
                                         uuid: string;
                                         name: string | null;
@@ -69793,6 +69973,8 @@ export interface operations {
                                 printer_id: number | null;
                                 target_device: string | null;
                                 target_name: string | null;
+                                taken_device: string | null;
+                                taken_name: string | null;
                                 source_key: string | null;
                                 requested_at: string;
                                 note: string | null;
@@ -69984,6 +70166,8 @@ export interface operations {
                                 printer_id: number | null;
                                 target_device: string | null;
                                 target_name: string | null;
+                                taken_device: string | null;
+                                taken_name: string | null;
                                 source_key: string | null;
                                 requested_at: string;
                                 note: string | null;
@@ -70175,6 +70359,41 @@ export interface operations {
             401: components["responses"]["AuthenticationException"];
         };
     };
+    "posKitchenSilence.show": {
+        parameters: {
+            query?: {
+                /** @description The branch; defaults to the caller's branches. */
+                branch_id?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            silent: boolean;
+                            branches: {
+                                id: number;
+                                name: string;
+                                since: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
     "posKitchenTicket.claim": {
         parameters: {
             query?: never;
@@ -70187,7 +70406,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    take_over?: boolean;
+                };
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -70207,6 +70432,8 @@ export interface operations {
                                 printer_id: number | null;
                                 target_device: string | null;
                                 target_name: string | null;
+                                taken_device: string | null;
+                                taken_name: string | null;
                                 source_key: string | null;
                                 requested_at: string;
                                 note: string | null;
@@ -70404,6 +70631,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            422: components["responses"]["ValidationException"];
         };
     };
     "posKitchenTicket.dismiss": {
@@ -81088,6 +81316,13 @@ export interface operations {
                         /** Format: date-time */
                         oldest_at?: string | null;
                     };
+                    /** @description The hub's word about operations of the batch (LR review C2): it printed their kitchen tickets itself after it had queued them, so no till is asked for them. An entry that says nothing readable is passed over. */
+                    printed_tickets?: {
+                        /** @description The operation. */
+                        op_id?: string | null;
+                        /** @description The stations whose tickets came out of its printers (null: the dishes without a station). */
+                        stations?: (number | null)[];
+                    }[] | null;
                     operations: {
                         /**
                          * Format: uuid

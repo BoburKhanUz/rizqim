@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\V1\PosHall\PosCourseController;
 use App\Http\Controllers\Api\V1\PosHall\DiningTableController;
 use App\Http\Controllers\Api\V1\PosHall\HallController;
 use App\Http\Controllers\Api\V1\PosHall\PosFloorController;
+use App\Http\Controllers\Api\V1\PosHall\PosKitchenSilenceController;
 use App\Http\Controllers\Api\V1\PosHall\PosKitchenTicketController;
 use App\Http\Controllers\Api\V1\PosHall\PosOrderController;
 use App\Http\Controllers\Api\V1\PosHall\RoomTariffController;
@@ -67,6 +68,9 @@ Route::middleware(['auth:sanctum', 'staff.store', 'tenant', 'throttle:api'])->gr
     Route::prefix('pos')->group(function () {
         Route::get('/floor', [PosFloorController::class, 'show'])->middleware(['permission:orders.view', \App\Http\Middleware\ConditionalGet::using('branch', 120)]);
         // P3 integration fix: the open orders of every channel (one queue for the till)
+        // LR review: "Marka chiqmayapti" on the waiter's phone and in the panel. Not a conditional GET: it turns true with time
+        Route::get('/kitchen-tickets/silent', [PosKitchenSilenceController::class, 'show'])->middleware('permission:orders.view');
+
         Route::get('/orders', [PosOrderController::class, 'index'])->middleware(['permission:orders.view', \App\Http\Middleware\ConditionalGet::using('branch', 120)]);
         Route::get('/orders/{uuid}', [PosOrderController::class, 'show'])->whereUuid('uuid')->middleware(['permission:orders.view', \App\Http\Middleware\ConditionalGet::using('order', 120)]);
 

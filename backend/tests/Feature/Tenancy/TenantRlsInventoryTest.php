@@ -228,7 +228,7 @@ class TenantRlsInventoryTest extends TestCase
             'asApp' => [
                 // Phase 9 (account deletion): a customer has rows at every store, and the daily job and the customer's
                 // own request must see them all whoever calls
-                'app/Domain/Account/Deletion/AccountDeletion.php' => 4, // "has this customer an unfinished order", "an order that owes them money", "an undecided refund request", "which stores were told of a former courier's cash", at any store
+                'app/Domain/Account/Deletion/AccountDeletion.php' => 5, // "has this customer an unfinished order", "an order that owes them money", "an undecided refund request", "which stores were told of a former courier's cash", at any store
                 'app/Domain/Account/Deletion/AccountEraser.php' => 4, // the erasure (two passes) clears the customer's rows at every store; "did this row ever work at a store" (indexed, unindexed)
                 'app/Domain/Account/Deletion/ErasedAccountMarkers.php' => 3, // the customer's no-show pickups and promo uses at every store; clear-marker reads the account's keshbek movements at every store
                 // Phase 7, K2: what is open between a former courier and every store, asked when their account is to be deleted

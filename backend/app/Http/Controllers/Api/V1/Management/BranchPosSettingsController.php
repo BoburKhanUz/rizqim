@@ -226,15 +226,19 @@ class BranchPosSettingsController extends ManagementController
      */
     private function assertPrintingDevice(Branch $branch, string $uuid): void
     {
-        $exists = Device::query()
+        $device = Device::query()
             ->where('uuid', $uuid)
             ->where('store_id', $branch->store_id)
             ->where('type', DeviceType::POS->value)
             ->whereNull('revoked_at')
             ->where(fn ($query) => $query->where('branch_id', $branch->id)->orWhereNull('branch_id'))
-            ->exists();
+            ->first();
 
-        if (!$exists) {
+        // What the tills are asked to print is read by branch: a till without one would never print it
+        if ($device !== null && $device->branch_id === null) {
+            throw ValidationException::withMessages(['pos_settings.printing_device_id' => "Bu kassa filialsiz ulangan, shuning uchun marka chiqara olmaydi. Uni uzib, filialni tanlab qayta ulang."]);
+        }
+        if ($device === null) {
             throw ValidationException::withMessages(['pos_settings.printing_device_id' => "Kassa terminali topilmadi (u shu filialniki bo'lishi kerak)."]);
         }
     }

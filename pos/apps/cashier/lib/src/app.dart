@@ -195,7 +195,7 @@ class _TerminalHomeState extends State<TerminalHome> {
   void _listenForTill() {
     if (_s.printing.configs.isEmpty) {
       final PosBootstrap? stored = _s.data.offline?.storedBootstrap();
-      if (stored != null) _s.printing.configure(stored.printers);
+      if (stored != null) _configurePrinters(stored);
     }
     final PosRealtime? rt = _realtime;
     if (rt != null) {
@@ -296,6 +296,11 @@ class _TerminalHomeState extends State<TerminalHome> {
     if (mounted) setState(() {});
   }
 
+  void _configurePrinters(PosBootstrap boot) => _s.printing.configure(
+    boot.printers,
+    stationlessPrinterId: boot.stationlessPrinterId,
+  );
+
   /// `GET /pos/bootstrap`, so'ng printerlar va menyu (kesh) tayyorlanadi.
   Future<void> _loadBootstrap() async {
     if (_loading) return;
@@ -305,7 +310,7 @@ class _TerminalHomeState extends State<TerminalHome> {
     });
     try {
       final PosBootstrap boot = await _session.loadBootstrap();
-      _s.printing.configure(boot.printers);
+      _configurePrinters(boot);
       // C2: what came while the screen was locked (or before this sign-in)
       unawaited(_s.billPrints.catchUp());
       unawaited(_s.kitchenTickets.catchUp());

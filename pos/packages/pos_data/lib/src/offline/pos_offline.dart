@@ -25,17 +25,31 @@ import 'sync_models.dart';
 
 /// `POST /pos/sync` terminal tokeni bilan ([AuthScope.terminal]).
 class PosSyncTransport implements SyncTransport {
-  PosSyncTransport(this._http);
+  PosSyncTransport(this._http, {this.printedTickets});
 
   final PosHttp _http;
 
+  /// LR review C2: which of these operations' kitchen tickets this hub printed itself after it had queued them
+  /// (`printed_tickets`, `[{op_id, stations}]`): said with the batch, a queued operation is signed as it is. An older
+  /// server passes it over.
+  final Future<List<Map<String, Object?>>> Function(List<String> opIds)?
+  printedTickets;
+
   @override
   Future<SyncBatchResponse> send(SyncBatchRequest request) async {
+    final List<Map<String, Object?>> printed =
+        await printedTickets?.call(<String>[
+          for (final SyncOperation o in request.operations) o.opId,
+        ]) ??
+        const <Map<String, Object?>>[];
     try {
       final PosResponse r = await _http.raw(
         'POST',
         '/v1/pos/sync',
-        body: request.toJson(),
+        body: <String, Object?>{
+          ...request.toJson(),
+          if (printed.isNotEmpty) 'printed_tickets': printed,
+        },
         scope: AuthScope.terminal,
         idempotent: false,
       );
@@ -80,7 +94,14 @@ class PosOffline {
     book = OfflineOrderBook(store: store, settings: () => settings);
     sender = SyncSender(
       store: store,
-      transport: transport ?? PosSyncTransport(http),
+      transport:
+          transport ??
+          PosSyncTransport(
+            http,
+            printedTickets: (List<String> ids) async =>
+                await printedTickets?.call(ids) ??
+                const <Map<String, Object?>>[],
+          ),
       clock: _clock,
       random: random,
       onDrained: _afterDrain,
@@ -185,6 +206,11 @@ class PosOffline {
   }
 
   final SyncStore store;
+
+  /// The hub's kitchen tickets (`LanKitchenTickets` sets it): [PosSyncTransport.printedTickets].
+  Future<List<Map<String, Object?>>> Function(List<String> opIds)?
+  printedTickets;
+
   final PosHttp _http;
   final DateTime Function() _clock;
   final Duration heartbeat;
@@ -2157,6 +2183,10 @@ class PosOffline {
               'unit':
                   cat.variantByUuid(part.variantUuid ?? '')?.unit.wire ??
                   'piece',
+              // LR review C1: each part's ticket goes to its own station
+              'station_id': _stationOf(
+                part.productId == null ? null : cat.product(part.productId!),
+              ),
             },
         ],
       },
@@ -2169,12 +2199,7 @@ class PosOffline {
       // P6-34: the dish and its category, for the packaging rules (OfflinePackaging); the server ignores them
       'product_id': p.id,
       'category_id': p.categoryId,
-      'station_id':
-          p.stationId ??
-          bootstrap()?.stationRoutes.stationFor(
-            productId: p.id,
-            categoryId: p.categoryId,
-          ),
+      'station_id': _stationOf(p),
       // P6-25: the till's own view of a dish weighed later (the server decides by the same rule: only with the
       // branch's `weight_later` module — a catalog cached before it was switched off still names the rule)
       if ((input.awaitingWeight ?? p.weighedLater) &&
@@ -2184,6 +2209,14 @@ class PosOffline {
         'weight_basis': (p.weightMode ?? PosWeightBasis.raw).wire,
     };
   }
+
+  int? _stationOf(PosProduct? p) => p == null
+      ? null
+      : p.stationId ??
+            bootstrap()?.stationRoutes.stationFor(
+              productId: p.id,
+              categoryId: p.categoryId,
+            );
 
   /// P6-31: the combo of a line's dish, its picks checked against the cached menu (an option the catalog marked
   /// unavailable is refused, as the server would); `null` for a plain dish.

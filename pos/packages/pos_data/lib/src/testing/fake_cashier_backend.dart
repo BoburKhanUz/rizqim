@@ -1033,7 +1033,8 @@ class FakeCashierBackend {
 
   /// L sharh 2 #1: hech bir kassa o'zi chiqarmagan oshxona markalari: `request_id`, `kind`, `station_id`,
   /// `target_device`, `target_name`, `source_key`, `requested_at`, `note`, `order_label`, `order_note`, `order` (uuid),
-  /// `item_ids`; `list` — qaysi ro'yxatda (`requests` yoki `missed`), `taken`, `printed`, `dismissed`.
+  /// `item_ids`; `list` — qaysi ro'yxatda (`requests` yoki `missed`), `taken` (qurilma uuid) va `taken_name`, `printed`,
+  /// `dismissed`.
   final List<Map<String, Object?>> kitchenTicketRows = <Map<String, Object?>>[];
 
   /// Marka so'rovi saqlanadi va [broadcast] bo'lsa `kitchen.ticket_requested` yuboriladi.
@@ -1089,7 +1090,11 @@ class FakeCashierBackend {
     return id;
   }
 
-  FakeResponse? _kitchenInbox(String method, String path) {
+  FakeResponse? _kitchenInbox(
+    String method,
+    String path,
+    Map<String, Object?> body,
+  ) {
     if (method == 'GET' && path == '/v1/pos/kitchen-tickets') {
       List<Object?> of(String list) => <Object?>[
         for (final Map<String, Object?> row in kitchenTicketRows)
@@ -1097,7 +1102,8 @@ class FakeCashierBackend {
               row['printed'] == false &&
               row['dismissed'] == false &&
               (row['taken'] == null ||
-                  row['taken'] == FakePosState.deviceUuid) &&
+                  row['taken'] == FakePosState.deviceUuid ||
+                  row['list'] == 'missed') &&
               state.orders[row['order']] != null)
             _ticketEntry(row),
       ];
@@ -1118,7 +1124,9 @@ class FakeCashierBackend {
           final bool free =
               row['printed'] == false &&
               row['dismissed'] == false &&
-              (row['taken'] == null || row['taken'] == FakePosState.deviceUuid);
+              (row['taken'] == null ||
+                  row['taken'] == FakePosState.deviceUuid ||
+                  body['take_over'] == true);
           if (free) row['taken'] = FakePosState.deviceUuid;
           return _ok(<String, Object?>{
             'request_id': x.group(1),
@@ -1136,7 +1144,14 @@ class FakeCashierBackend {
   }
 
   Map<String, Object?> _ticketEntry(Map<String, Object?> row) =>
-      <String, Object?>{...row, 'order': state.orders[row['order']]}
+      <String, Object?>{
+          ...row,
+          'order': state.orders[row['order']],
+          'taken_device': row['taken'],
+          'taken_name': row['taken'] == FakePosState.deviceUuid
+              ? 'Kassa'
+              : row['taken_name'],
+        }
         ..remove('list')
         ..remove('taken')
         ..remove('printed')

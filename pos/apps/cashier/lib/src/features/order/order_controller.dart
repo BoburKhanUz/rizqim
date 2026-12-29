@@ -81,6 +81,10 @@ class OrderController extends ChangeNotifier {
   // A round whose answer was lost (network): the version it carried, so the retry is the very same request
   String? _lostRoundFor;
   int? _lostRoundVersion;
+
+  /// The order as it was before that round (LR review C7): read again meanwhile, it shows the lines as sent already,
+  /// and their ticket never came out.
+  PosOrder? _lostRoundBefore;
   // P3-37: a discount whose answer was lost (network): the retry is the very same request (key, version, body, token)
   String? _lostDiscountFor;
   int? _lostDiscountVersion;
@@ -405,6 +409,7 @@ class OrderController extends ChangeNotifier {
             return next;
           } on PosNetworkException {
             if (t == null) {
+              if (_lostRoundFor != what) _lostRoundBefore = _order;
               _lostRoundFor = what;
               _lostRoundVersion = version;
             }
@@ -418,6 +423,7 @@ class OrderController extends ChangeNotifier {
         },
         approve: approve,
         reapply: true,
+        printsAfter: _lostRoundFor == what ? _lostRoundBefore : null,
         success: send && !_holdRound ? 'Oshxonaga yuborildi' : 'Saqlandi',
       );
     }
@@ -879,15 +885,18 @@ class OrderController extends ChangeNotifier {
       );
 
   /// Bitta amal: `version` bilan, tasdiq so'ralsa [approve], versiya to'qnashuvida qayta yuklash (va [reapply] bo'lsa
-  /// yangi versiya bilan takrorlash). Oshxonaga yangi ketgan qatorlar markasi chiqadi ([prints]).
+  /// yangi versiya bilan takrorlash). Oshxonaga yangi ketgan qatorlar markasi chiqadi ([prints]); [printsAfter] — amal
+  /// birinchi marta (javobsiz) yuborilgandagi buyurtma, yangi qatorlar shunga nisbatan.
   Future<bool> _mutate(
     Future<PosOrder> Function(int version, String? approvalToken) call, {
     required ApprovalRunner approve,
     bool reapply = false,
     bool prints = true,
+    PosOrder? printsAfter,
     String? success,
   }) async {
     PosOrder? before = _order;
+    PosOrder? paperFrom = printsAfter;
     final String? id = _uuid;
     if (_busy || before == null || id == null) return false;
     _busy = true;
@@ -910,6 +919,7 @@ class OrderController extends ChangeNotifier {
         _order = fresh;
         // Lines another device sent meanwhile are its tickets, not this one's
         before = fresh;
+        paperFrom = null;
         _notify();
         if (!reapply || !fresh.isOpen) {
           _emit(
@@ -922,8 +932,8 @@ class OrderController extends ChangeNotifier {
       }
       _order = next;
       if (prints) {
-        unawaited(tickets.printSent(before, next));
-        labels?.printSent(before, next);
+        unawaited(tickets.printSent(paperFrom ?? before, next));
+        labels?.printSent(paperFrom ?? before, next);
       }
       if (success != null) _emit(success);
       return true;

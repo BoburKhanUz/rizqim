@@ -35,6 +35,12 @@ trait KitchenTicketFixtures
     protected function setUpPaperKitchen(): void
     {
         $this->setUpPosSync();
+        $this->paperKitchen();
+    }
+
+    /** The kitchen of a branch that is set up already. */
+    protected function paperKitchen(): void
+    {
         $this->till['device']->forceFill(['app' => DeviceApp::CASHIER->value, 'last_seen_at' => now()])->save();
         $this->phone = $this->pairTerminal($this->owner, $this->branch);
         $this->phone['device']->forceFill(['app' => DeviceApp::WAITER->value])->save();
@@ -157,6 +163,13 @@ trait KitchenTicketFixtures
         $items = array_filter($ticket['order']['items'], fn (array $item) => in_array($item['id'], $ticket['item_ids'], true));
 
         return [$ticket['kind'], $ticket['station_id'], array_values(array_map(fn (array $item) => $item['product_name'], $items))];
+    }
+
+    protected function givePermissionToVoid(): void
+    {
+        foreach (['waiter', 'cashier'] as $role) {
+            \App\Models\RolePermissionOverride::updateOrCreate(['store_id' => $this->store->id, 'role' => $role, 'permission' => 'orders.void_item'], ['allowed' => true]);
+        }
     }
 
     protected function uuid(): string

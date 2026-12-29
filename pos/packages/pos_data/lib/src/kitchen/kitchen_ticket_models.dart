@@ -38,6 +38,8 @@ class KitchenTicketRequest {
     this.stationId,
     this.targetDevice,
     this.targetName,
+    this.takenDevice,
+    this.takenName,
     this.sourceKey,
     this.note,
     this.orderLabel,
@@ -63,6 +65,8 @@ class KitchenTicketRequest {
       stationId: j.intOrNull('station_id'),
       targetDevice: j.strOrNull('target_device'),
       targetName: j.strOrNull('target_name'),
+      takenDevice: j.strOrNull('taken_device'),
+      takenName: j.strOrNull('taken_name'),
       sourceKey: j.strOrNull('source_key'),
       note: j.strOrNull('note'),
       orderLabel: j.strOrNull('order_label'),
@@ -84,6 +88,10 @@ class KitchenTicketRequest {
   /// Kimdan kutilmoqda (printeri bor yoki "chop etuvchi" kassa).
   final String? targetDevice;
   final String? targetName;
+
+  /// Kim olgan (server: oxirgi `claim`); qog'ozga chiqqani noma'lum. Hech kim olmagan yoki eski server — `null`.
+  final String? takenDevice;
+  final String? takenName;
 
   /// LAN orqali kelgan amalning `op_id` si: markaz kassa uni o'zi chiqarganini shundan biladi.
   final String? sourceKey;
@@ -145,6 +153,7 @@ class PosStationOutput {
     this.name,
     this.screen = false,
     this.printer,
+    this.printerId,
     this.tillUuid,
     this.tillName,
   });
@@ -156,6 +165,7 @@ class PosStationOutput {
       name: j.strOrNull('name'),
       screen: j.map['screen'] == true,
       printer: j.strOrNull('printer'),
+      printerId: j.intOrNull('printer_id'),
       tillUuid: till is Map ? till['uuid'] as String? : null,
       tillName: till is Map ? till['name'] as String? : null,
     );
@@ -170,6 +180,9 @@ class PosStationOutput {
 
   /// Printer nomi va unga chiqaradigan kassa.
   final String? printer;
+
+  /// Shu printerning bootstrapdagi id'si (eski server aytmaydi).
+  final int? printerId;
   final String? tillUuid;
   final String? tillName;
 

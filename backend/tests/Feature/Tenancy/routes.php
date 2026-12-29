@@ -290,6 +290,7 @@ $pos = [
     'GET api/v1/pos/fiscal-receipts/{uuid}' => ['params' => fn (array $s) => ['uuid' => $s['fiscal_receipt']->uuid], 'ok' => $o(200)],
     'GET api/v1/pos/floor' => ['body' => $branch, 'ok' => $o(200)],
     'GET api/v1/pos/kitchen-tickets' => ['ok' => ['device' => 200]],
+    'GET api/v1/pos/kitchen-tickets/silent' => ['body' => $branch, 'ok' => $o(200)],
     'POST api/v1/pos/kitchen-tickets/{requestId}/claim' => ['params' => fn (array $s) => ['requestId' => $s['kitchen_ticket']], 'ok' => ['device' => 200]],
     'POST api/v1/pos/kitchen-tickets/{requestId}/dismiss' => ['params' => fn (array $s) => ['requestId' => $s['kitchen_ticket_closed']], 'ok' => ['device' => 200]],
     'POST api/v1/pos/kitchen-tickets/{requestId}/printed' => ['params' => fn (array $s) => ['requestId' => $s['kitchen_ticket_printed']], 'ok' => ['device' => 200]],
@@ -358,7 +359,7 @@ $pos = [
     ],
     'POST api/v1/pos/orders/{uuid}/items/{item}/move' => [
         'params' => fn (array $s) => ['uuid' => $s['order']->uuid, 'item' => $s['held_item']->id],
-        'body' => fn (array $s) => ['version' => $v($s['order']), 'to_table_id' => $s['free_table']->id],
+        'body' => fn (array $s) => ['version' => $v($s['order']), 'to_order_uuid' => $s['order2']->uuid],
         'ok' => $o(200),
     ],
     'POST api/v1/pos/orders/{uuid}/items/{item}/void' => [

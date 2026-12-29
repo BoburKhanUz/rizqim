@@ -356,12 +356,15 @@ class CounterController extends ChangeNotifier {
     _busy = true;
     _notify();
     try {
-      _order = await takeaway.setPickupTime(
+      final PosOrder changed = await takeaway.setPickupTime(
         o.uuid,
         at,
         version: o.version,
         idempotencyKey: _key('pickup:${o.version}:${at?.toIso8601String()}'),
       );
+      _order = changed;
+      // LR review C4: "Hozir" (or a time whose kitchen time has come) sends the held dishes now: this till's own ticket
+      unawaited(tickets.printSent(o, changed));
       return true;
     } on PosVersionConflict {
       await _reloadOrder();

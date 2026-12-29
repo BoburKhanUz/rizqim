@@ -348,7 +348,11 @@ class FakePosState {
 
   /// L sharh 2 #1: `GET /pos/kitchen-tickets` va uning `claim`, `printed`, `dismiss` amallari ([FakeCashierBackend]
   /// ulaydi); `null` — eski server (404).
-  FakeResponse? Function(String method, String path)? kitchenInbox;
+  FakeResponse? Function(String method, String path, Map<String, Object?> body)?
+  kitchenInbox;
+
+  /// `GET /pos/kitchen-tickets/silent`: marka chiqmayaptimi; `null` — eski server (404).
+  bool? kitchenSilent;
 
   /// Server javob bermaydigan yo'llar (sinash uchun): yo'l qismi → status.
   final Map<String, int> failPaths = <String, int>{};
@@ -960,7 +964,7 @@ class FakePosState {
     if (p.startsWith('/v1/pos/kitchen-tickets') && token == terminalToken) {
       if (!paired) return _unauthorized();
       // No hook: a server older than this list
-      return kitchenInbox?.call(method, p) ?? _notFound();
+      return kitchenInbox?.call(method, p, data) ?? _notFound();
     }
     if (method == 'GET' && p == '/v1/pos/lan' && token == terminalToken) {
       if (!paired) return _unauthorized();
@@ -1033,6 +1037,14 @@ class FakePosState {
       });
     }
     if (method == 'GET' && p == '/v1/pos/floor') return _ok(_floor());
+    if (method == 'GET' && p == '/v1/pos/kitchen-tickets/silent') {
+      return kitchenSilent == null
+          ? _notFound()
+          : _ok(<String, Object?>{
+              'silent': kitchenSilent,
+              'branches': <Object?>[],
+            });
+    }
     if (method == 'POST' && p == '/v1/pos/approvals') return _approve(data);
     if (method == 'GET' && p == '/v1/pos/shifts/current') {
       return _ok(<String, Object?>{

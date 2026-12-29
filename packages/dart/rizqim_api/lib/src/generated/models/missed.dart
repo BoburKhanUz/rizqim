@@ -18,6 +18,8 @@ class Missed {
     required this.printerId,
     required this.targetDevice,
     required this.targetName,
+    required this.takenDevice,
+    required this.takenName,
     required this.sourceKey,
     required this.requestedAt,
     required this.note,
@@ -40,6 +42,10 @@ class Missed {
   final String? targetDevice;
   @JsonKey(name: 'target_name')
   final String? targetName;
+  @JsonKey(name: 'taken_device')
+  final String? takenDevice;
+  @JsonKey(name: 'taken_name')
+  final String? takenName;
   @JsonKey(name: 'source_key')
   final String? sourceKey;
   @JsonKey(name: 'requested_at')

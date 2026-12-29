@@ -4,36 +4,42 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'order_alert_state.dart';
+import 'acked_by.dart';
+import 'order_alert_ack_via.dart';
+import 'order_alert_ack_reason.dart';
+
 part 'data441.g.dart';
 
 @JsonSerializable()
 class Data441 {
   const Data441({
+    required this.id,
     required this.orderUuid,
-    required this.shortCode,
-    required this.amount,
-    required this.orderTotal,
-    required this.orderType,
-    required this.customerName,
-    required this.decidedAt,
+    required this.state,
+    required this.ackedAt,
+    required this.ackedBy,
+    required this.ackVia,
+    required this.ackReason,
+    required this.version,
   });
 
   factory Data441.fromJson(Map<String, Object?> json) =>
       _$Data441FromJson(json);
 
+  final int id;
   @JsonKey(name: 'order_uuid')
   final String orderUuid;
-  @JsonKey(name: 'short_code')
-  final String? shortCode;
-  final String amount;
-  @JsonKey(name: 'order_total')
-  final String orderTotal;
-  @JsonKey(name: 'order_type')
-  final String orderType;
-  @JsonKey(name: 'customer_name')
-  final String? customerName;
-  @JsonKey(name: 'decided_at')
-  final String? decidedAt;
+  final OrderAlertState state;
+  @JsonKey(name: 'acked_at')
+  final String? ackedAt;
+  @JsonKey(name: 'acked_by')
+  final AckedBy? ackedBy;
+  @JsonKey(name: 'ack_via')
+  final OrderAlertAckVia? ackVia;
+  @JsonKey(name: 'ack_reason')
+  final OrderAlertAckReason? ackReason;
+  final int version;
 
   Map<String, Object?> toJson() => _$Data441ToJson(this);
 }

@@ -15,6 +15,7 @@ class Stations {
     required this.name,
     required this.screen,
     required this.printer,
+    required this.printerId,
     required this.till,
   });
 
@@ -26,6 +27,8 @@ class Stations {
   final String? name;
   final bool screen;
   final String? printer;
+  @JsonKey(name: 'printer_id')
+  final int? printerId;
   final Till? till;
 
   Map<String, Object?> toJson() => _$StationsToJson(this);

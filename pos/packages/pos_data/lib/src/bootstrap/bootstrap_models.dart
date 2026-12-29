@@ -100,6 +100,15 @@ class PosBootstrap {
     ];
   }
 
+  /// LR sharhi C1: sexsiz taomlarning markasi chiqadigan printer (umumiy printer yo'q, lekin har sexning o'ziniki bor
+  /// filialda — birinchi sexniki); `null` — hech qaysisi yoki eski server.
+  int? get stationlessPrinterId {
+    for (final PosStationOutput o in kitchenOutput) {
+      if (o.stationId == null) return o.printerId;
+    }
+    return null;
+  }
+
   /// K2-P: what is switched on for the store (`features`); an older server sends none: everything off.
   PosFeatures get features => PosFeatures.of(raw['features']);
 

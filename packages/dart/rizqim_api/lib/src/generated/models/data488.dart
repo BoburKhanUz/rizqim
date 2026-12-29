@@ -4,10 +4,10 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'device16.dart';
-import 'opened_by2.dart';
-import 'closed_by5.dart';
-import 'opening_check3.dart';
+import 'device15.dart';
+import 'opened_by.dart';
+import 'closed_by4.dart';
+import 'opening_check2.dart';
 
 part 'data488.g.dart';
 
@@ -41,19 +41,19 @@ class Data488 {
   final String status;
   @JsonKey(name: 'branch_id')
   final int branchId;
-  final Device16? device;
+  final Device15? device;
   @JsonKey(name: 'business_date')
   final String businessDate;
   @JsonKey(name: 'opened_at')
   final String openedAt;
   @JsonKey(name: 'opened_by')
-  final OpenedBy2? openedBy;
+  final OpenedBy? openedBy;
   @JsonKey(name: 'opening_cash')
   final String openingCash;
   @JsonKey(name: 'closed_at')
   final String? closedAt;
   @JsonKey(name: 'closed_by')
-  final ClosedBy5? closedBy;
+  final ClosedBy4? closedBy;
   @JsonKey(name: 'expected_cash')
   final String? expectedCash;
   @JsonKey(name: 'counted_cash')
@@ -68,7 +68,7 @@ class Data488 {
   @JsonKey(name: 'close_note')
   final String? closeNote;
   @JsonKey(name: 'opening_check')
-  final OpeningCheck3? openingCheck;
+  final OpeningCheck2? openingCheck;
 
   Map<String, Object?> toJson() => _$Data488ToJson(this);
 }

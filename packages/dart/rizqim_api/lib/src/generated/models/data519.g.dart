@@ -6,9 +6,12 @@ part of 'data519.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data519 _$Data519FromJson(Map<String, dynamic> json) =>
-    Data519(alertReadyAt: json['alert_ready_at'] as String);
+Data519 _$Data519FromJson(Map<String, dynamic> json) => Data519(
+  sendAt: json['send_at'] as String,
+  devices: (json['devices'] as num).toInt(),
+);
 
 Map<String, dynamic> _$Data519ToJson(Data519 instance) => <String, dynamic>{
-  'alert_ready_at': instance.alertReadyAt,
+  'send_at': instance.sendAt,
+  'devices': instance.devices,
 };

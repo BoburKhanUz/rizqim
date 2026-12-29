@@ -20,7 +20,7 @@ part 'customer_order_resource.g.dart';
 @JsonSerializable()
 class CustomerOrderResource {
   const CustomerOrderResource({
-    required this.type,
+    required this.currency,
     required this.uuid,
     required this.shortCode,
     required this.storeId,
@@ -32,8 +32,8 @@ class CustomerOrderResource {
     required this.paymentStatus,
     required this.paymentMethod,
     required this.orderType,
+    required this.type,
     required this.id,
-    required this.currency,
     required this.subtotal,
     required this.discount,
     required this.deliveryPrice,
@@ -44,8 +44,8 @@ class CustomerOrderResource {
     required this.cancelReason,
     required this.cancelNote,
     required this.address,
+    required this.shippingAddress,
     required this.deliveryCode,
-    required this.queueNumber,
     required this.pickupStatus,
     required this.pickupAt,
     required this.paymentExpiresAt,
@@ -57,7 +57,9 @@ class CustomerOrderResource {
     required this.receipts,
     required this.refund,
     required this.refundAmount,
-    required this.shippingAddress,
+    required this.refundDue,
+    required this.refundReturned,
+    required this.queueNumber,
   });
 
   factory CustomerOrderResource.fromJson(Map<String, Object?> json) =>
@@ -147,6 +149,16 @@ class CustomerOrderResource {
   /// whole delivered order is its status, `refunded`).
   @JsonKey(name: 'refund_amount')
   final String? refundAmount;
+
+  /// What is still on its way back to the customer of a cancelled, rejected, refunded or partly refunded order;.
+  /// null when no refund was decided.
+  @JsonKey(name: 'refund_due')
+  final String? refundDue;
+
+  /// What the customer has again: seen back at the provider, on the keshbek balance, or written down as given back.
+  /// by the restaurant or RIZQIM; null when no refund was decided.
+  @JsonKey(name: 'refund_returned')
+  final String? refundReturned;
 
   /// Phase 7 (K1): the 4 digits the customer tells the courier at the door; null unless the order is on its way.
   /// and the store hands over by code.

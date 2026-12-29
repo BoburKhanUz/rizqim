@@ -41,10 +41,18 @@ String acceptedOutputText(
   return parts.join(' ');
 }
 
-/// "«Mangal»: ekran ham, printer ham yo'q…".
-String silentStationsText(List<PosStationOutput> silent) =>
-    '«${silent.map((PosStationOutput o) => o.label).join('», «')}»: ekran ham, printer ham '
-    "yo'q, u yerga buyurtmani o'zingiz ayting.";
+/// "«Mangal»: ekran ham, printer ham yo'q…"; sexi ko'rsatilmagan taomlar hech qayerda chiqmasa — ular ham (LR sharhi C1).
+String silentStationsText(List<PosStationOutput> silent) {
+  final Iterable<PosStationOutput> stations = silent.where(
+    (PosStationOutput o) => o.stationId != null,
+  );
+  return <String>[
+    if (stations.isNotEmpty)
+      '«${stations.map((PosStationOutput o) => o.label).join('», «')}»: ekran ham, printer ham '
+          "yo'q, u yerga buyurtmani o'zingiz ayting.",
+    if (stations.length < silent.length) "Sexi ko'rsatilmagan taomlar oshxonada hech qayerda chiqmaydi: ularni o'zingiz ayting.",
+  ].join(' ');
+}
 
 /// Filialda oshxona ekrani yoki printeri bor, lekin shu sexlarda hech biri yo'q. Hech narsa ulanmagan filialda bo'sh:
 /// u yerda oshxona boshqacha ishlaydi.

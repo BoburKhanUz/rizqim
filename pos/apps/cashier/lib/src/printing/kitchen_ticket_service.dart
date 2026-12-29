@@ -15,8 +15,8 @@ import 'printing_service.dart';
 /// * qog'ozga chiqqach tasdiqlanadi (`printed`). Chiqqani diskda ham yoziladi: tasdiq yetib bormagan yoki kassa qayta
 ///   ishga tushgan bo'lsa, marka ikkinchi marta chiqmaydi;
 /// * printer chiqarmasa — oddiy marka kabi "Marka chop etilmadi" banneri ([KitchenPrintIssues]) va "Qayta urinish";
-/// * o'zi chiqmagani [missed] da: 20 daqiqadan eski (kassa o'chiq turgan), chiqaradigan kassa javob bermayapti yoki
-///   shu kassadagi printerni ishlatib bo'lmaydi. Kassir "Chiqarish" yoki "Yopish"ni bosadi.
+/// * o'zi chiqmagani [missed] da: 20 daqiqadan eski (kassa o'chiq turgan), chiqaradigan kassa javob bermayapti (olmadi
+///   yoki olib, chiqdi demadi) yoki shu kassadagi printerni ishlatib bo'lmaydi. Kassir "Chiqarish" yoki "Yopish"ni bosadi.
 ///
 /// Hech qachon sotuv, to'lov yoki yopishni to'xtatmaydi. Xodim kirmagan (qulflangan) kassa ham chiqaradi.
 class KitchenTicketService extends ChangeNotifier {
@@ -24,6 +24,7 @@ class KitchenTicketService extends ChangeNotifier {
     required this.data,
     required this.tickets,
     this.printedOnLan,
+    this.onPaper,
   });
 
   final PosData data;
@@ -31,6 +32,10 @@ class KitchenTicketService extends ChangeNotifier {
 
   /// Markaz kassa LAN orqali kelgan amal markasini internetsiz o'zi chiqarganmi (`source_key`, sex).
   final bool Function(String opId, int? stationId)? printedOnLan;
+
+  /// LR sharhi C5: shu marka qog'ozda (`source_key`, sex): ofitsiant javobsiz qolgan so'rovini LAN orqali qayta
+  /// yuborsa, markaz kassa uni yana chiqarmaydi.
+  final void Function(String key, int? stationId)? onPaper;
 
   CashierPrinting get _printing => tickets.printing;
   PrintQueue get _queue => _printing.printers.queue;
@@ -42,6 +47,9 @@ class KitchenTicketService extends ChangeNotifier {
   /// Printerga ketgan, hali qog'ozga chiqmagan: so'rov id'si → hujjatlari.
   final Map<String, List<PrintJob>> _inFlight = <String, List<PrintJob>>{};
   final Set<String> _memory = <String>{};
+
+  /// Which request of the waiter's a ticket in flight came from: `source_key` and the station.
+  final Map<String, (String, int?)> _keys = <String, (String, int?)>{};
 
   /// Could not be drawn (the image mode failed): the cashier tries again by hand, not the poll every minute.
   final Set<String> _undrawn = <String>{};
@@ -110,7 +118,7 @@ class KitchenTicketService extends ChangeNotifier {
     if (_inFlight.containsKey(r.requestId)) return null;
     try {
       _undrawn.remove(r.requestId);
-      final bool taken = await _take(r);
+      final bool taken = await _take(r, byHand: true);
       if (!_undrawn.contains(r.requestId)) _show(_without(r));
       return taken
           ? null
@@ -131,9 +139,10 @@ class KitchenTicketService extends ChangeNotifier {
     return null;
   }
 
-  Future<bool> _take(KitchenTicketRequest r) async {
+  Future<bool> _take(KitchenTicketRequest r, {bool byHand = false}) async {
     final KitchenTicketRequest? ticket = await data.kitchenTickets.claim(
       r.requestId,
+      takeOver: byHand,
     );
     if (ticket == null || ticket.items.isEmpty) return false;
     _jobs ??= _queue.jobUpdates.listen(_onJob);
@@ -145,6 +154,10 @@ class KitchenTicketService extends ChangeNotifier {
       return true;
     }
     _inFlight[r.requestId] = jobs;
+    final String? key = ticket.sourceKey;
+    if (key != null && ticket.kind == KitchenTicketKind.sent) {
+      _keys[r.requestId] = (key, ticket.stationId);
+    }
     jobs.forEach(_onJob);
     return true;
   }
@@ -168,6 +181,9 @@ class KitchenTicketService extends ChangeNotifier {
 
   Future<void> _done(String requestId) async {
     _memory.add(requestId);
+    if (_keys.remove(requestId) case (final String key, final int? station)) {
+      onPaper?.call(key, station);
+    }
     final PosOffline? offline = data.offline;
     if (offline != null) {
       final List<String> ids = _printedIds()..add(requestId);
@@ -195,12 +211,16 @@ class KitchenTicketService extends ChangeNotifier {
   }
 
   /// A ticket still waiting for the printer (no paper) whose request is no longer on the server's list: another till
-  /// printed it, the order was cancelled or its food served, or it is hours old: it does not come out any more.
+  /// printed it, the order was cancelled or its food served, or it is hours old: it does not come out any more. Nor does
+  /// one that another till has taken over from this one.
   void _forgetGone(KitchenTicketInbox inbox) {
     if (inbox.full) return;
+    final String? own = tickets.bootstrap()?.device?.uuid;
     final Set<String> known = <String>{
       for (final KitchenTicketRequest r in inbox.requests) r.requestId,
-      for (final KitchenTicketRequest r in inbox.missed) r.requestId,
+      for (final KitchenTicketRequest r in inbox.missed)
+        if (own == null || r.takenDevice == null || r.takenDevice == own)
+          r.requestId,
     };
     for (final String id in _inFlight.keys.toList()) {
       if (known.contains(id)) continue;

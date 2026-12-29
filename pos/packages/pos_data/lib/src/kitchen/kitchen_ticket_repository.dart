@@ -30,11 +30,34 @@ class KitchenTicketRepository {
     }
   }
 
-  /// `POST .../claim`: chiqarishdan oldin olinadi; hozirgi tarkibi bilan qaytadi. `null` — chiqarilmaydi (boshqa kassa
-  /// oldi, buyurtma bekor bo'ldi, taomlar qolmadi). Aloqa xatosi — [PosException].
-  Future<KitchenTicketRequest?> claim(String requestId) async {
+  /// `GET /pos/kitchen-tickets/silent` (xodim sessiyasi bilan): filial markalarini 2 daqiqadan beri hech bir kassa
+  /// chiqarmayapti ("Marka chiqmayapti: kassani tekshiring"). Javob bo'lmasa, internetsiz va eski serverda — `false`.
+  Future<bool> silent() async {
+    if (offline?.active ?? false) return false;
     try {
-      final PosResponse r = await _post(requestId, 'claim');
+      return await _http.get(
+        '$_path/silent',
+        (Object? data) => dataObject(data).map['silent'] == true,
+        reportFailure: false,
+      );
+    } on PosException {
+      return false;
+    }
+  }
+
+  /// `POST .../claim`: chiqarishdan oldin olinadi; hozirgi tarkibi bilan qaytadi. `null` — chiqarilmaydi (boshqa kassa
+  /// oldi, buyurtma bekor bo'ldi, taomlar qolmadi). [takeOver] — kassir "Chiqarish"ni bosdi: olib, bir daqiqadan beri
+  /// chiqdi demagan boshqa kassadan ham olinadi. Aloqa xatosi — [PosException].
+  Future<KitchenTicketRequest?> claim(
+    String requestId, {
+    bool takeOver = false,
+  }) async {
+    try {
+      final PosResponse r = await _post(
+        requestId,
+        'claim',
+        takeOver ? const <String, Object?>{'take_over': true} : null,
+      );
       final PosJson j = dataObject(r.data);
       return j.map['claimed'] == true && j.has('ticket')
           ? KitchenTicketRequest.tryParse(j.obj('ticket'))
@@ -58,9 +81,14 @@ class KitchenTicketRepository {
     }
   }
 
-  Future<PosResponse> _post(String requestId, String action) => _http.raw(
+  Future<PosResponse> _post(
+    String requestId,
+    String action, [
+    Map<String, Object?>? body,
+  ]) => _http.raw(
     'POST',
     '$_path/$requestId/$action',
+    body: body,
     scope: AuthScope.terminal,
     idempotent: false,
   );

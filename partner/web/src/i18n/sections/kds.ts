@@ -6,6 +6,7 @@ import { defineSection } from './define';
 export const kds = defineSection({
   uz: {
     kds_nav: 'Tayyorlash vaqti',
+    kds_paperSilent: 'Marka chiqmayapti: kassani tekshiring',
     kds_duration: '{{m}}:{{s}}',
 
     // Stations: the target column and field
@@ -73,6 +74,7 @@ export const kds = defineSection({
   },
   ru: {
     kds_nav: 'Время приготовления',
+    kds_paperSilent: 'Марки не печатаются: проверьте кассу',
     kds_duration: '{{m}}:{{s}}',
 
     kds_station_target: 'Цель по времени',
@@ -136,6 +138,7 @@ export const kds = defineSection({
   },
   en: {
     kds_nav: 'Prep times',
+    kds_paperSilent: 'Kitchen tickets are not printing: check the till',
     kds_duration: '{{m}}:{{s}}',
 
     kds_station_target: 'Time target',

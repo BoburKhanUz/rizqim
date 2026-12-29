@@ -235,6 +235,8 @@ class PosComboPart {
     this.priceDelta = PosMoney.zero,
     this.listPrice = PosMoney.zero,
     this.itemId,
+    this.stationId,
+    this.stationKnown = false,
   });
 
   factory PosComboPart.fromJson(PosJson j) => PosComboPart(
@@ -251,6 +253,8 @@ class PosComboPart {
     listPrice: j.money('list_price'),
     label: j.strOrNull('label') ?? '',
     itemId: j.intOrNull('item_id'),
+    stationId: j.intOrNull('station_id'),
+    stationKnown: j.map.containsKey('station_id'),
   );
 
   /// `combo_parts` ro'yxati; `null` yoki bo'sh — kombo emas.
@@ -285,6 +289,12 @@ class PosComboPart {
 
   /// Oshxona qatori (server bergan; internetsiz qatorda `null`).
   final int? itemId;
+
+  /// LR sharhi C1: shu tarkibni pishiradigan sex (`null` — sexsiz); kombo qatorining o'zi hech qaysi sexda emas.
+  final int? stationId;
+
+  /// [stationId] aytilganmi (eski server aytmaydi).
+  final bool stationKnown;
 
   Map<String, Object?> toJson() => <String, Object?>{
     'slot_name': slotName,

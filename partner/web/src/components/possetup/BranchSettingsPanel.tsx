@@ -215,7 +215,7 @@ function SettingsForm({ branchId, data }: { branchId: number; data: BranchPosSet
             hint={t('pos_set_printingHint')}
             value={draft.printingDevice}
             onChange={(printingDevice) => patch({ printingDevice })}
-            options={[{ value: '', label: t('pos_set_noPrinting') }, ...terminals.map((device) => ({ value: device.uuid, label: device.name }))]}
+            options={[{ value: '', label: t('pos_set_noPrinting') }, ...terminals.map((device) => ({ value: device.uuid, label: device.branch_id === null ? t('pos_set_printingNoBranch', { name: device.name }) : device.name }))]}
             error={serverError('pos_settings.printing_device_id')}
           />
           <NumberField label={t('pos_set_lock')} hint={t('pos_set_lockHint')} value={draft.lock} onChange={(lock) => patch({ lock })} inputMode="numeric" suffix="daq" error={local.lock ?? serverError('pos_settings.screen_lock_minutes')} />

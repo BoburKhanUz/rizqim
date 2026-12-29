@@ -203,11 +203,4 @@ class KitchenTicketRoadsTest extends TestCase
         ], array_map(self::says(...), $tickets));
         $this->assertSame([(string) $target->uuid], array_values(array_unique(array_map(fn (array $t) => $t['order']['uuid'], $tickets))));
     }
-
-    private function givePermissionToVoid(): void
-    {
-        foreach (['waiter', 'cashier'] as $role) {
-            \App\Models\RolePermissionOverride::updateOrCreate(['store_id' => $this->store->id, 'role' => $role, 'permission' => 'orders.void_item'], ['allowed' => true]);
-        }
-    }
 }

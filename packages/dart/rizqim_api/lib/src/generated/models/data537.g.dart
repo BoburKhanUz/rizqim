@@ -6,10 +6,18 @@ part of 'data537.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data537 _$Data537FromJson(Map<String, dynamic> json) =>
-    Data537(key: json['key'] as String, kid: (json['kid'] as num).toInt());
+Data537 _$Data537FromJson(Map<String, dynamic> json) => Data537(
+  id: (json['id'] as num).toInt(),
+  name: json['name'] as String,
+  role: json['role'] as String,
+  staffCode: json['staff_code'] as String?,
+  photoUrl: json['photo_url'] as String?,
+);
 
 Map<String, dynamic> _$Data537ToJson(Data537 instance) => <String, dynamic>{
-  'key': instance.key,
-  'kid': instance.kid,
+  'id': instance.id,
+  'name': instance.name,
+  'role': instance.role,
+  'staff_code': instance.staffCode,
+  'photo_url': instance.photoUrl,
 };

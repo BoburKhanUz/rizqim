@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
@@ -495,7 +496,7 @@ void main() {
       offline: pos.offline!,
       canPrint: () => printer,
       takeOverAfter: const Duration(milliseconds: 150),
-      print: (PosOrder order, List<PosOrderItem> items) async {
+      print: (PosOrder order, List<PosOrderItem> items, Set<int?> _) async {
         paper.add(items.map((PosOrderItem i) => '${i.id}').join(', '));
         return <int?>{1};
       },
@@ -580,6 +581,167 @@ void main() {
     await tickets.idle();
     expect(paper, hasLength(3));
     expect(tickets.printed(left.opId, 1), isTrue);
+  });
+
+  test(
+    'LR review C2, C5: the hub takes a ticket over only when no send is on its way, says with the batch what it '
+    'printed, and never prints again what the server had asked it for',
+    () async {
+      final List<(String, Set<int?>)> paper = <(String, Set<int?>)>[];
+      LanKitchenTickets start() {
+        final LanKitchenTickets t = LanKitchenTickets(
+          offline: pos.offline!,
+          canPrint: () => true,
+          takeOverAfter: const Duration(milliseconds: 100),
+          print:
+              (
+                PosOrder order,
+                List<PosOrderItem> items,
+                Set<int?> printed,
+              ) async {
+                paper.add((order.uuid, printed));
+                return <int?>{1, null}.difference(printed);
+              },
+        );
+        addTearDown(t.dispose);
+        return t;
+      }
+
+      final LanKitchenTickets tickets = start();
+      var n = 40;
+      // A waiter's order in the queue, as the applier hands it over
+      Future<LanRemoteOp> send(
+        LanKitchenTickets to, {
+        bool taken = false,
+        void Function(String)? before,
+      }) async {
+        final String order = '9a000000-0000-4000-8000-0000000000${n++}';
+        await pos.offline!.open(
+          channel: PosChannel.takeaway,
+          externalId: order,
+          items: LanLines.parse(<Object?>[line(1, '1')]),
+          send: true,
+        );
+        final SyncOperation queued = pos.offline!.store.pending.last;
+        before?.call(queued.opId);
+        final LanRemoteOp op = LanRemoteOp(
+          opId: queued.opId,
+          type: LanOpType.orderOpen,
+          device: TestBranch.phone1,
+          staffId: 4,
+          payload: <String, Object?>{'order': order, 'send': true},
+          occurredAt: queued.occurredAt,
+        );
+        await to.applied(op, taken: taken);
+        return op;
+      }
+
+      Future<void> wait() =>
+          Future<void>.delayed(const Duration(milliseconds: 250));
+      Object? said() =>
+          (adapter.to('POST', '/pos/sync').last.data
+              as Map?)?['printed_tickets'];
+
+      // On its way when the wait is over, and the server takes it: it asks a till, the hub prints nothing
+      adapter
+        ..offline = false
+        ..hold = Completer<void>();
+      final LanRemoteOp first = await send(tickets);
+      unawaited(pos.offline!.syncNow());
+      await wait();
+      expect(paper, isEmpty);
+      adapter.hold!.complete();
+      adapter.hold = null;
+      await wait();
+      expect(pos.offline!.store.pendingCount, 0);
+      expect(paper, isEmpty);
+      expect(tickets.printed(first.opId, 1), isFalse);
+      expect(said(), isNull);
+
+      // On its way and lost: printed then, and the server is told so when the operation reaches it
+      adapter
+        ..offline = true
+        ..holdOffline = Completer<void>();
+      final LanRemoteOp second = await send(tickets);
+      final Future<SyncDrainResult> lost = pos.offline!.syncNow();
+      await wait();
+      expect(paper, isEmpty);
+      adapter.holdOffline!.complete();
+      adapter.holdOffline = null;
+      await lost;
+      await wait();
+      expect(paper, hasLength(1));
+      adapter.offline = false;
+      await pos.offline!.syncNow();
+      expect(pos.offline!.store.pendingCount, 0);
+      expect(said(), <Object?>[
+        <String, Object?>{
+          'op_id': second.opId,
+          'stations': <int?>[1, null],
+        },
+      ]);
+      // Kept on the disk: a restarted till still says it
+      final LanKitchenTickets restarted = start();
+      expect(
+        await restarted.printedTickets(<String>[first.opId, second.opId]),
+        hasLength(1),
+      );
+
+      // The phone repeats a request the server had: this till printed one station's part for the server a moment ago
+      adapter.offline = true;
+      final LanRemoteOp again = await send(
+        restarted,
+        taken: true,
+        before: (String key) => restarted.remember(key, null),
+      );
+      expect(paper, hasLength(2));
+      expect(paper.last.$2, <int?>{null});
+      expect(restarted.printed(again.opId, 1), isTrue);
+      expect(restarted.printed(again.opId, null), isFalse);
+    },
+  );
+
+  test('LR review C10: a dish the kitchen has cannot be taken off over the LAN, so no "O\'CHIRILDI" is ever owed by the '
+      'hub: refused at the hub, nothing in the queue; a dish still held may go, without paper', () async {
+    final LanClient botir = await connect(
+      TestBranch.phone1,
+      grant: branch.grant(TestBranch.phone1, 4, permissions: waiterPerms),
+    );
+    Future<LanOpResult> voidOf(String order, {required bool sent}) async {
+      expect(
+        (await botir.send(LanOpType.orderOpen, <String, Object?>{
+          'order': order,
+          'channel': 'pos_takeaway',
+          'items': <Object?>[line(1, '1')],
+          if (sent) 'send': true,
+        })).accepted,
+        isTrue,
+      );
+      final Map<String, Object?> seen = pos.offline!.book.order(order)!;
+      return botir.send(LanOpType.itemsVoid, <String, Object?>{
+        'order': order,
+        'line': ((seen['items']! as List<Object?>).first! as Map)['id'],
+        'reason': 'Mijoz fikridan qaytdi',
+      });
+    }
+
+    final LanOpResult refused = await voidOf(
+      '9a000000-0000-4000-8000-000000000061',
+      sent: true,
+    );
+    expect(refused.accepted, isFalse);
+    expect(refused.message, contains("internetsiz o'chirib bo'lmaydi"));
+    expect(
+      pos.offline!.store.pending.where(
+        (SyncOperation o) => o.type == SyncOpType.orderVoid,
+      ),
+      isEmpty,
+    );
+    final LanOpResult held = await voidOf(
+      '9a000000-0000-4000-8000-000000000062',
+      sent: false,
+    );
+    expect(held.accepted, isTrue, reason: '${held.reason} ${held.message}');
   });
 
   test('review P6 C1: every operation a device sends carries its op_id as the Idempotency-Key, so a request the '

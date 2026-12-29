@@ -9,7 +9,7 @@ part of 'customer_order_resource.dart';
 CustomerOrderResource _$CustomerOrderResourceFromJson(
   Map<String, dynamic> json,
 ) => CustomerOrderResource(
-  type: json['type'] as String,
+  currency: json['currency'] as String,
   uuid: json['uuid'] as String,
   shortCode: json['short_code'] as String?,
   storeId: (json['store_id'] as num).toInt(),
@@ -21,8 +21,8 @@ CustomerOrderResource _$CustomerOrderResourceFromJson(
   paymentStatus: PaymentStatus.fromJson(json['payment_status'] as String),
   paymentMethod: json['payment_method'] as String,
   orderType: OrderType.fromJson(json['order_type'] as String),
+  type: json['type'] as String,
   id: (json['id'] as num).toInt(),
-  currency: json['currency'] as String,
   subtotal: json['subtotal'] as String,
   discount: json['discount'] as String,
   deliveryPrice: json['delivery_price'] as String,
@@ -37,8 +37,12 @@ CustomerOrderResource _$CustomerOrderResourceFromJson(
       : CancelReason.fromJson(json['cancel_reason'] as String?),
   cancelNote: json['cancel_note'] as String?,
   address: json['address'] as String?,
+  shippingAddress: json['shipping_address'] == null
+      ? null
+      : ShippingAddress.fromJson(
+          json['shipping_address'] as Map<String, dynamic>,
+        ),
   deliveryCode: json['delivery_code'] as String?,
-  queueNumber: (json['queue_number'] as num?)?.toInt(),
   pickupStatus: json['pickup_status'] as String?,
   pickupAt: json['pickup_at'] as String?,
   paymentExpiresAt: json['payment_expires_at'] as String?,
@@ -58,11 +62,9 @@ CustomerOrderResource _$CustomerOrderResourceFromJson(
       ? null
       : Refund2.fromJson(json['refund'] as Map<String, dynamic>),
   refundAmount: json['refund_amount'] as String?,
-  shippingAddress: json['shipping_address'] == null
-      ? null
-      : ShippingAddress.fromJson(
-          json['shipping_address'] as Map<String, dynamic>,
-        ),
+  refundDue: json['refund_due'] as String?,
+  refundReturned: json['refund_returned'] as String?,
+  queueNumber: (json['queue_number'] as num?)?.toInt(),
 );
 
 Map<String, dynamic> _$CustomerOrderResourceToJson(
@@ -105,5 +107,7 @@ Map<String, dynamic> _$CustomerOrderResourceToJson(
   'receipts': instance.receipts,
   'refund': instance.refund,
   'refund_amount': instance.refundAmount,
+  'refund_due': instance.refundDue,
+  'refund_returned': instance.refundReturned,
   'delivery_code': instance.deliveryCode,
 };

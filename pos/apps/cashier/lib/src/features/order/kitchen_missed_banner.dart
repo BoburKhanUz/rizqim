@@ -56,7 +56,9 @@ class _KitchenMissedBannerState extends State<KitchenMissedBanner> {
         KitchenTicketKind.voided => "O'CHIRILDI",
         KitchenTicketKind.moved => "STOL O'ZGARDI",
       },
-      if (r.targetName != null && r.targetDevice != boot?.device?.uuid)
+      if (r.takenName != null && r.takenDevice != boot?.device?.uuid)
+        "«${r.takenName}» olgan, chiqqani noma'lum"
+      else if (r.targetName != null && r.targetDevice != boot?.device?.uuid)
         '«${r.targetName}» chiqarmadi',
     ].join(' · ');
   }

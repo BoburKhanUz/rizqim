@@ -319,6 +319,16 @@ describe('Kassa sozlamalari (filial)', () => {
     });
   });
 
+  it('says that a till paired without a branch prints nothing, and shows the refusal beside the field', async () => {
+    const { typing } = await open('Kassa sozlamalari', {
+      'GET /api/v1/owner/devices': () => ok([device(), device({ uuid: 'dev-9', name: 'Zaxira', branch_id: null })]),
+      'PUT /api/v1/owner/branches/1/pos-settings': () => json({ success: false, message: 'Xato', errors: { 'pos_settings.printing_device_id': ['Bu kassa filialsiz ulangan.'] } }, 422),
+    });
+    await typing.selectOptions(await screen.findByLabelText('Chop etuvchi kassa'), 'Zaxira (filialsiz ulangan: marka chiqarmaydi)');
+    await typing.click(screen.getByRole('button', { name: 'Saqlash' }));
+    expect(await screen.findByText('Bu kassa filialsiz ulangan.')).toBeInTheDocument();
+  });
+
   it('shows the step of an equal split (100 when the server does not say) and sends the chosen one', async () => {
     const { calls, typing } = await open('Kassa sozlamalari', { 'PUT /api/v1/owner/branches/1/pos-settings': () => ok(posSettings()) });
     const step = await screen.findByLabelText("Schyotni teng bo'lish qadami");

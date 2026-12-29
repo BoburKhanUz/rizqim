@@ -299,7 +299,7 @@ tayyorlanmoqda (stage B, M1). -->
 
 Olib ketish buyurtmasini ochishda yoki keyinroq **vaqtni tanlash** mumkin (vaqtlar ro'yxati serverdan keladi, shuning uchun faqat
 internet bor paytda). Vaqtli buyurtma kassada vaqti bilan ro'yxatda turadi, talonda **Olib ketish: 13:30** yoziladi. Vaqtni oshxonaga
-chiqquncha o'zgartirish yoki olib tashlash mumkin (olib tashlansa — buyurtma darhol oshxonaga ketadi); oshxonaga chiqqach — yo'q.
+chiqquncha o'zgartirish yoki olib tashlash mumkin (olib tashlansa — buyurtma darhol oshxonaga ketadi, markasi shu kassadan chiqadi); oshxonaga chiqqach — yo'q.
 Internetsiz vaqt tanlanmaydi: buyurtma "hozir" bo'ladi.
 
 Avval to'langan (yopilgan) vaqtli buyurtma ham o'z vaqtida oshxonaga chiqadi.

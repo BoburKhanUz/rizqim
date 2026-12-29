@@ -7,13 +7,17 @@ part of 'data501.dart';
 // **************************************************************************
 
 Data501 _$Data501FromJson(Map<String, dynamic> json) => Data501(
-  payment: Payment11.fromJson(json['payment'] as Map<String, dynamic>),
-  refund: Refund.fromJson(json['refund'] as String?),
-  order: Order19.fromJson(json['order'] as Map<String, dynamic>),
+  payment: Payment10.fromJson(json['payment'] as Map<String, dynamic>),
+  bill: Bill7.fromJson(json['bill'] as Map<String, dynamic>),
+  order: Order18.fromJson(json['order'] as Map<String, dynamic>),
+  remainder: json['remainder'] == null
+      ? null
+      : Remainder.fromJson(json['remainder'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data501ToJson(Data501 instance) => <String, dynamic>{
   'payment': instance.payment,
-  'refund': instance.refund,
+  'bill': instance.bill,
   'order': instance.order,
+  'remainder': instance.remainder,
 };

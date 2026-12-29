@@ -11,6 +11,7 @@ Stations2 _$Stations2FromJson(Map<String, dynamic> json) => Stations2(
   name: json['name'] as String?,
   screen: json['screen'] as bool,
   printer: json['printer'] as String?,
+  printerId: (json['printer_id'] as num?)?.toInt(),
   till: json['till'] == null
       ? null
       : Till2.fromJson(json['till'] as Map<String, dynamic>),
@@ -21,5 +22,6 @@ Map<String, dynamic> _$Stations2ToJson(Stations2 instance) => <String, dynamic>{
   'name': instance.name,
   'screen': instance.screen,
   'printer': instance.printer,
+  'printer_id': instance.printerId,
   'till': instance.till,
 };

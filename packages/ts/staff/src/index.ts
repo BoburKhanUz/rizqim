@@ -201,6 +201,8 @@ export * from './hooks/syncErrors';
 export * from './api/fiscalTerminal';
 export * from './hooks/fiscalTerminal';
 // Wave U-2: a waiter in the browser (the floor, the POS menu, hall orders with a normal staff sign-in; no payments)
+export * from './api/kitchenSilence';
+export * from './hooks/kitchenSilence';
 export * from './api/posOrders';
 export * from './hooks/posOrders';
 

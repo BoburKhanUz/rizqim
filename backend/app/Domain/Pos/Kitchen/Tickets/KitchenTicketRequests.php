@@ -3,10 +3,12 @@
 namespace App\Domain\Pos\Kitchen\Tickets;
 
 use App\Domain\Pos\Kitchen\KitchenTargets;
+use App\Domain\Pos\Menu\ComboKitchen;
 use App\Domain\Pos\Sync\TransientDatabaseError;
 use App\Enums\KitchenItemStatus;
 use App\Events\Broadcast\KitchenTicketRequestedBroadcast;
 use App\Models\Branch;
+use App\Models\Device;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\User;
@@ -61,7 +63,7 @@ class KitchenTicketRequests
             }
             $items = $this->items($order, array_values(array_diff($itemIds, $asked)));
 
-            $this->ask($order, $branch, KitchenTicketKind::SENT, $items, $tillPrints ? $actor : null, $tillPrints);
+            $this->ask($order, $branch, KitchenTicketKind::SENT, self::lines($items, $branch), $tillPrints ? $actor : null, $tillPrints);
         });
     }
 
@@ -77,17 +79,21 @@ class KitchenTicketRequests
             $onPaper = [];
             foreach ($this->rows($order)->where('kind', KitchenTicketKind::SENT->value)->get() as $row) {
                 if ($row->taken_at === null && $row->dismissed_at === null) {
-                    $waiting = [...$waiting, ...self::ids($row)];
+                    $waiting[] = $row;
                 } else {
-                    $onPaper = [...$onPaper, ...self::ids($row)];
+                    $onPaper[] = $row;
                 }
             }
             $items = $this->items($order, array_keys(array_filter($was, fn (KitchenItemStatus $status) => $status !== KitchenItemStatus::SERVED)))
-                ->reject(fn (OrderItem $item) => in_array((int) $item->id, $waiting, true))
-                // An online line nobody asked a ticket for was never on paper; a POS line may have been printed by its till
-                ->filter(fn (OrderItem $item) => $online ? in_array((int) $item->id, $onPaper, true) : self::recent($item));
+                ->filter(fn (OrderItem $item) => $online || self::recent($item));
+            $lines = array_filter(
+                self::lines($items, $branch),
+                fn (array $line) => !self::on($waiting, $line)
+                    // An online line nobody asked a ticket for was never on paper; a POS line may have been printed by its till
+                    && (!$online || self::on($onPaper, $line)),
+            );
 
-            $this->ask($order, $branch, KitchenTicketKind::VOID, $items, $tillPrints ? $actor : null, $tillPrints, $note);
+            $this->ask($order, $branch, KitchenTicketKind::VOID, $lines, $tillPrints ? $actor : null, $tillPrints, $note);
         });
     }
 
@@ -98,25 +104,19 @@ class KitchenTicketRequests
     public function moved(Order $order, ?string $from, ?array $itemIds = null): void
     {
         $this->quietly($order, function (Branch $branch) use ($order, $from, $itemIds) {
-            $rows = $this->rows($order)->whereNull('taken_at')->whereNull('dismissed_at')->get();
             // On a waiting ticket (or a waiting note of an earlier move): it says the new table when it is printed
-            $waiting = [];
-            foreach ($rows as $row) {
-                if ($row->kind !== KitchenTicketKind::VOID->value) {
-                    $waiting = [...$waiting, ...self::ids($row)];
-                }
-            }
+            $waiting = $this->rows($order)->whereNull('taken_at')->whereNull('dismissed_at')->where('kind', '!=', KitchenTicketKind::VOID->value)->get()->all();
             $items = OrderItem::where('order_id', $order->id)
                 ->when($itemIds !== null, fn ($query) => $query->whereIn('id', $itemIds))
                 ->where('kitchen_status', KitchenItemStatus::SENT->value)
                 ->whereNotNull('sent_at')
-                ->whereNotIn('id', $waiting)
                 ->orderBy('id')
                 ->get()
                 ->filter(self::recent(...));
+            $lines = array_filter(self::lines($items, $branch), fn (array $line) => !self::on($waiting, $line));
 
             // The till's own screens print nothing for a move
-            $this->ask($order, $branch, KitchenTicketKind::MOVED, $items, null, false, $from ?? 'Stolsiz');
+            $this->ask($order, $branch, KitchenTicketKind::MOVED, $lines, null, false, $from ?? 'Stolsiz');
         });
     }
 
@@ -138,25 +138,106 @@ class KitchenTicketRequests
     }
 
     /**
-     * @param  Collection<int, OrderItem>  $items
+     * The hub printed the dishes of a request itself while the internet was gone, and the server had asked a till for them
+     * already (its answer was lost, the request came again): on paper, nobody is asked any more.
+     *
+     * @param  list<string>  $keys  what names the request (KitchenTicketOrigin::key())
+     * @param  list<int|null>|null  $stations  the stations it printed; null: every one whose printer it reaches
      */
-    private function ask(Order $order, Branch $branch, KitchenTicketKind $kind, Collection $items, ?User $actor, bool $tillPrints, ?string $note = null): void
+    public function printedByHub(Device $hub, array $keys, ?array $stations): void
+    {
+        $branch = $hub->branch_id !== null ? Branch::find($hub->branch_id) : null;
+        $keys = array_values(array_unique(array_map('strtolower', array_filter($keys, Str::isUuid(...)))));
+        if ($branch === null || $keys === [] || $stations === []) {
+            return;
+        }
+
+        $this->guarded(function () use ($hub, $branch, $keys, $stations) {
+            $open = fn () => DB::table('pos_kitchen_ticket_requests')
+                ->where('store_id', $hub->store_id)
+                ->where('branch_id', $branch->id)
+                ->whereIn('source_key', $keys)
+                ->where('kind', KitchenTicketKind::SENT->value)
+                ->whereNull('printed_at');
+            $printers = new KitchenPrinters();
+            $printed = [];
+            foreach ($open()->get(['id', 'station_id']) as $row) {
+                $station = $row->station_id !== null ? (int) $row->station_id : null;
+                if ($stations !== null ? in_array($station, $stations, true) : $printers->printerFor($branch, $station, $hub) !== null) {
+                    $printed[] = (int) $row->id;
+                }
+            }
+            if ($printed !== []) {
+                $open()->whereIn('id', $printed)->update(['taken_at' => now(), 'taken_device_id' => $hub->id, 'printed_at' => now()]);
+            }
+        });
+    }
+
+    /**
+     * Where the lines cook: one entry per line and station. A combo line has no station of its own: it is named on the
+     * ticket of every station that cooks a part of it (LR review C1; the till prints that station's parts only:
+     * `combo_parts[].station_id`).
+     *
+     * @param  Collection<int, OrderItem>  $items
+     * @return list<array{item: int, station: int|null, combo: bool}>
+     */
+    private static function lines(Collection $items, Branch $branch): array
+    {
+        $stations = new KitchenTargets();
+        $parts = ComboKitchen::partStations($items);
+        $lines = [];
+        foreach ($items as $item) {
+            $id = (int) $item->id;
+            $cooks = $parts[$id] ?? [];
+            foreach ($cooks !== [] ? array_unique($cooks, SORT_REGULAR) : [$stations->stationOf($item, (int) $branch->id)] as $station) {
+                $lines[] = ['item' => $id, 'station' => $station, 'combo' => $cooks !== []];
+            }
+        }
+
+        return $lines;
+    }
+
+    /**
+     * Whether one of these requests names the line (a combo's: the request of that very station).
+     *
+     * @param  array<int, object>  $rows
+     * @param  array{item: int, station: int|null, combo: bool}  $line
+     */
+    private static function on(array $rows, array $line): bool
+    {
+        foreach ($rows as $row) {
+            $station = data_get($row, 'station_id');
+            if (in_array($line['item'], self::ids($row), true) && (!$line['combo'] || ($station !== null ? (int) $station : null) === $line['station'])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  array<int, array{item: int, station: int|null, combo: bool}>  $lines
+     */
+    private function ask(Order $order, Branch $branch, KitchenTicketKind $kind, array $lines, ?User $actor, bool $tillPrints, ?string $note = null): void
     {
         $at = $this->origin->at() ?? now();
         // Synced after a long outage: the food was served hours ago
-        if ($items->isEmpty() || $at->lt(now()->subHours(KitchenTicketInbox::MISSED_HOURS))) {
+        if ($lines === [] || $at->lt(now()->subHours(KitchenTicketInbox::MISSED_HOURS))) {
             return;
         }
 
         $printers = new KitchenPrinters();
-        $stations = new KitchenTargets();
         $till = $tillPrints ? $this->origin->printsItself($actor) : null;
         $requests = [];
         $targets = [];
-        foreach ($items->groupBy(fn (OrderItem $item) => $stations->stationOf($item, (int) $branch->id) ?? 0) as $station => $lines) {
-            $stationId = (int) $station !== 0 ? (int) $station : null;
+        $stations = [];
+        foreach ($lines as $line) {
+            $stations[$line['station'] ?? 0][] = $line['item'];
+        }
+        foreach ($stations as $station => $ids) {
+            $stationId = $station !== 0 ? $station : null;
             $printer = $printers->printerFor($branch, $stationId);
-            if ($printer === null || ($till !== null && $printers->printerFor($branch, $stationId, $till) !== null)) {
+            if ($printer === null || ($kind === KitchenTicketKind::SENT && $this->origin->printedAt($stationId)) || ($till !== null && $printers->printerFor($branch, $stationId, $till) !== null)) {
                 continue;
             }
 
@@ -167,7 +248,7 @@ class KitchenTicketRequests
                 'order_id' => $order->id,
                 'kind' => $kind->value,
                 'station_id' => $stationId,
-                'item_ids' => json_encode($lines->pluck('id')->map(fn ($id) => (int) $id)->values()->all()),
+                'item_ids' => json_encode($ids),
                 'note' => $note !== null ? mb_substr($note, 0, 120) : null,
                 'source_key' => $this->origin->key(),
                 'created_at' => $at,
@@ -198,9 +279,17 @@ class KitchenTicketRequests
             return;
         }
 
+        $this->guarded(fn () => $work($branch));
+    }
+
+    /**
+     * @param  Closure(): void  $work
+     */
+    private function guarded(Closure $work): void
+    {
         try {
             // A savepoint of its own: a statement that fails leaves the order's transaction usable
-            DB::transaction(fn () => $work($branch));
+            DB::transaction($work);
         } catch (Throwable $e) {
             if (TransientDatabaseError::is($e)) {
                 throw $e;

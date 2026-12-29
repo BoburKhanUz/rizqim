@@ -11,7 +11,7 @@ _$PostV1PosOrdersUuidItemsItemMoveResponseFromJson(Map<String, dynamic> json) =>
     PostV1PosOrdersUuidItemsItemMoveResponse(
       success: json['success'] as bool,
       message: json['message'] as String,
-      data: Data458.fromJson(json['data'] as Map<String, dynamic>),
+      data: Data459.fromJson(json['data'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$PostV1PosOrdersUuidItemsItemMoveResponseToJson(

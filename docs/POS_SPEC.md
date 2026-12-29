@@ -325,10 +325,26 @@ birida kanal belgisi, turi (zal, olib ketish, yetkazish), holati va vaqti.
   chiqadi: hali chiqmagan taom o'chirilsa, u markadan tushadi; stol o'zgarsa, yangi stol yoziladi; buyurtma bekor
   bo'lsa, marka chiqmaydi.
 - **Vaqt chegarasi.** So'rov **20 daqiqadan** eski bo'lsa o'zi chiqmaydi (kassa o'chiq turgan bo'lsa, berib bo'lingan
-  taomlar markasi yog'ilib ketmaydi). Kassa **2 daqiqa** ichida olmasa, filialning boshqa kassalari biladi. Chiqmagan
+  taomlar markasi yog'ilib ketmaydi). Vaqtiga buyurtmada bu vaqt taom kerak bo'lgan paytdan sanaladi: 9:00 ga olib ketish
+  oshxona vaqti (8:20) da so'raladi, kassa 8:45 da yoqilsa ham marka o'zi chiqadi. Kassa **2 daqiqa** ichida olmasa, filialning boshqa kassalari biladi. Olib, bir daqiqa
+  ichida "chiqdi" demasa (o'chdi, sekin) yoki uzib qo'yilgan bo'lsa, boshqalar ko'pi bilan 2 daqiqada biladi: «Kassa 1» olgan,
+  chiqqani noma'lum. Bunday marka boshqa kassadan faqat kassir **Chiqarish** ni bosganda chiqadi. Chiqmagan
   marka kassada "Oshxona markasi chiqmadi" lentasida turadi (3 soatgacha): kassir **Chiqarish** yoki **Yopish** ni bosadi.
+- Marka 2 daqiqadan beri hech bir kassadan chiqmasa (yoki uni olgan kassa jim tursa), ofitsiant ilovasi, brauzerdagi
+  ofitsiant sahifasi va panel ham bir qator bilan aytadi: "Marka chiqmayapti: kassani tekshiring" (bir necha filialni
+  ko'radigan odamga — filial nomi bilan). Marka chiqsa yoki kassir uni yopsa, qator bir daqiqa ichida o'zi yo'qoladi.
 - Internet uzilganda ofitsiant LAN orqali yuborgan taom markasini markaz kassa darhol chiqaradi va navbatga shunday deb
-  yozadi (`printed_on_lan`): server uni qayta so'ramaydi. Uzilish boshida markaz 8 soniya serverni kutadi.
+  yozadi (`printed_on_lan`): server uni qayta so'ramaydi. Uzilish boshida markaz 8 soniya serverni kutadi (yo'ldagi
+  yuborish tugashini ham); keyin o'zi chiqarsa, navbat bilan birga aytadi (`printed_tickets`) va chop etuvchi kassa boshqa
+  kassa bo'lsa ham marka bir marta chiqadi. Ofitsiant javobi kelmagan so'rovni qayta yuborsa (internet yoki LAN orqali),
+  oldin chiqqan marka qayta chiqmaydi. Bitta holat qoladi: server so'rovni oldi, javobi yo'qoldi, chop etuvchi **boshqa**
+  kassa markani chiqarib bo'ldi va internet shu soniyalarda uzildi — markaz buni bila olmaydi va markani ikkinchi marta
+  chiqaradi (taom umuman pishmay qolganidan ko'ra).
+  Oshxonaga yuborilgan taom internetsiz o'chirilmaydi (kassada ham, LAN orqali ham rad etiladi: menejer tasdig'i kerak),
+  shuning uchun uzilish paytida "O'CHIRILDI" markasi bo'lmaydi; internet tiklangach o'chirilsa, odatdagidek chiqadi.
+- **Kombo** qatorining o'z sexi yo'q: marka uning tarkibi pishadigan har sexdan chiqadi, har birida faqat o'sha sexning
+  tarkibi. **Sexsiz taom** umumiy oshxona printeridan chiqadi; u yo'q, lekin har faol sexning o'z printeri bor filialda —
+  birinchi sex printeridan. Hech biri bo'lmasa, panel va kassa "sexsiz taomlar hech qayerda chiqmaydi" deb aytadi.
 - Sexda faol printer bo'lmasa, so'rov ochilmaydi. Printersiz filialda hech narsa o'zgarmaydi.
 - KDS: har bir qator `yuborildi → tayyor → berildi`; oshpaz "tayyor"ni qator yoki butun buyurtma bo'yicha bosadi
   (`kitchen.manage`); xato bosilgan "tayyor"ni qaytarish (recall). Kutish vaqti rang bilan (sariq/qizil chegaralar
