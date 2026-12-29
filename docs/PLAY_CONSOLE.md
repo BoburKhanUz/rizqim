@@ -61,7 +61,8 @@ Konsolda **All or some functionality is restricted** tanlanadi. Raqam va kod ser
 5. `php artisan app:check-production`: yoqilgani haqida **ogohlantirish** chiqadi, bu normal. **Xato** chiqsa, sababi yozilgan bo'ladi va kirish ishlamaydi.
 6. Telefonda sinang, keyin raqam va kodni konsolga yozing.
 
-**Tekshiruvdan keyin** `_ENABLED=false`: kirish yopiladi, tekshiruvchining ochiq sessiyalari ham tugaydi. Har tekshiruvda yangi kod. Google ilovani har
+**Tekshiruvdan keyin** `_ENABLED=false`, so'ng `docker compose up -d`: kirish yopiladi, tekshiruvchining ochiq sessiyalari ham tugaydi, telefoniga
+buyurtma xabari bormaydi. Har tekshiruvda yangi kod. Google ilovani har
 yangilanishda qayta tekshirishi mumkin: yangilanish yuborishdan **oldin** yana yoqing. Serverga kirib bo'lmasa, darhol yopish: sinov do'koni egasi
 Xodimlar ro'yxatida shu odamning raqamini o'chiradi.
 

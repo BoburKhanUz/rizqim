@@ -88,6 +88,8 @@ describe('ReleasesTab', () => {
     mockFetch({ ...ME(MANAGE), 'GET /pos/releases': () => ok({ data: [] }) });
     renderPage(<ReleasesTab />);
     expect(await screen.findByText("Versiya yo'q")).toBeInTheDocument();
+    // The list holds the staff apps too, and not only tills show the notice
+    expect(screen.getByText("Birinchi versiyani qo'shing: shundan keyin chiqqan har yangi versiya haqida ilovalarning o'zida xabar chiqadi.")).toBeInTheDocument();
   });
 
   it('adds a version: the button stays off until the fields are valid, then sends them with the reason', async () => {

@@ -194,6 +194,11 @@ Kod cheklovlari (5 urinish, sutkasiga 30 ta, kod bir martalik) xuddi yuqoridagid
   javobi noto'g'ri SMS kodniki bilan bir xil. Bu raqamga SMS yuborilmaydi.
 - Birinchi kirishda `users.is_app_review = true`: ruxsatlar qisqa ro'yxatga torayadi (rolda ko'proq bo'lsa ham), raqamini ichkaridan
   almashtirib bo'lmaydi. Sozlama o'chirilsa access tokenlari 401 oladi, refresh oilasi yopiladi.
+- Yopilgan hisobga (`isClosed`: sozlama o'chirilgan yoki raqam xodimdan olingan) yangi buyurtma signali ham, push ham, Telegram ham bormaydi, telefoni
+  «javob bera oladigan» deb sanalmaydi. **Ochiq soket:** yangi obuna rad etiladi (kanal keshi ham bu hisobni eslamaydi), `courier.{id}` ga unga oid
+  hodisa yuborilmaydi. `store.{id}` / `branch.{id}` umumiy kanal: Reverb soket ortida kim turganini bilmaydi, bitta odamnikini uzib bo'lmaydi, shuning
+  uchun raqam olingan menejerning ochiq soketi uzilguncha hodisalarni (faqat id va holat) eshitadi. Sozlama o'chirilib `docker compose up -d` qilinsa
+  `reverb` ham qayta yaratiladi va hamma soket uziladi.
 - Raqam va kod jurnalga, logga va `app:check-production` chiqishiga yozilmaydi. Tekshiruv buyrug'i yoqilganini har safar ogohlantiradi, oson kodni,
   ikki ilovada bir xil raqam yoki kodni va do'konsiz sozlamani rad etadi.
 - Faqat kod almashtirilsa, eski kod bilan ochilgan sessiyalar qoladi: ularni yopish uchun sozlamani o'chiring yoki raqamni xodimdan oling.

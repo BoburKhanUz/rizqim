@@ -1048,7 +1048,7 @@ analitikasi bilan bir xil raqam). Filialga biriktirilgan menejer doim o'z filial
   (`store_availability_events`, 5-qadam): egasining «ochiq/yopiq» tugmasi (`is_open`), do'kon holati faol emasligi
   (to'xtatish, qarz bloki, moderatsiya), `branch_id` berilsa — shu filialning pauzasi ham (filialsiz so'rovda filiallar
   pauzasi hisoblanmaydi). Ish vaqti — do'konning `open_time` / `close_time` i; filial bilan va filialning o'z ikkala vaqti
-  berilgan bo'lsa — do'kon va filial jadvallarining **kesishmasi** (ikkalasi ham ochiq bo'lgan vaqt), do'kon vaqt zonasida: berilmagan yoki teng = kecha-kunduz, yopilish ochilishdan oldin = tundan o'tadi;
+  berilgan bo'lsa — **faqat filialniki** (checkout'dagi qoida: do'kon vaqtidan kech ishlasa ham), do'kon vaqt zonasida: berilmagan yoki teng = kecha-kunduz, yopilish ochilishdan oldin = tundan o'tadi;
   butun davr uchun **bugungi** ish vaqti olinadi (tarixi saqlanmaydi). Hozirgi paytgacha kesiladi; ustma-ust sabablar bir
   marta sanaladi. `closed_minutes_by: {owner, platform}` — shu daqiqalarning bo'linishi: `platform` — do'kon holati faol
   bo'lmagan vaqt (admin, qarz bloki, tizim) va RIZQIM xodimi o'chirgan tugma, `owner` — qolgani (egasining tugmasi,

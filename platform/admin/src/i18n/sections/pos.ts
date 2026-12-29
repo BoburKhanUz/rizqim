@@ -431,7 +431,7 @@ export const pos = defineSection({
     pos_rel_platform_windows: 'Windows',
     pos_rel_list: "Versiyalar ro'yxati",
     pos_rel_empty: "Versiya yo'q",
-    pos_rel_emptyText: "Birinchi versiyani qo'shing: shundan keyingina kassalarda yangilanish xabari chiqadi.",
+    pos_rel_emptyText: "Birinchi versiyani qo'shing: shundan keyin chiqqan har yangi versiya haqida ilovalarning o'zida xabar chiqadi.",
     pos_rel_latest: 'Eng yangi',
     pos_rel_minimum: 'Minimum',
     pos_rel_minimumFrom: '{{date}} dan',

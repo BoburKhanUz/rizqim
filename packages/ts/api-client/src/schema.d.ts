@@ -15910,12 +15910,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * POS app releases (public)
-         * @description Every non-withdrawn release of the four POS apps: `app` (cashier, waiter, kds, customer_display), `platform`
-         *     (android, windows), `version`, `build`, `file_url`, `sha256`, `size_bytes`, `notes` (Uzbek), `released_at`,
-         *     `is_minimum`, `minimum_from` (the day the notice turns red), `is_latest` (the highest version of its app and
-         *     platform). Sorted by app, platform, then newest first. Empty while nothing was published. No auth, cached 5
-         *     minutes, at most 30 requests a minute per address (429 after).
+         * App releases (public)
+         * @description Every non-withdrawn release of the apps: `app` (the POS apps cashier, waiter, kds, customer_display; the staff
+         *     apps courier, partner), `platform` (android, windows), `version`, `build`, `file_url`, `sha256`, `size_bytes`,
+         *     `notes` (Uzbek), `released_at`, `is_minimum`, `minimum_from` (the day the notice turns red), `is_latest` (the
+         *     highest version of its app and platform). Sorted by app, platform, then newest first. Empty while nothing was
+         *     published. No auth, cached 5 minutes, at most 30 requests a minute per address (429 after).
          */
         get: operations["posReleaseManifest.index"];
         put?: never;

@@ -14,7 +14,7 @@ use Carbon\CarbonInterface;
  * Its own hours, when both are set, whatever its store's are; without them the store's. The same time twice = round the
  * clock, closing before opening = over midnight, on the clock of the store's time zone. Checkout, its preview and the
  * delivery quote ask it through ZoneResolver::isBranchOpen, the storefront through StoreSchedule, a pickup for later
- * through ScheduledPickup, the owner's screens through BranchService. Whether the branch works at all (its status) and
+ * through ScheduledPickup, the owner's screens through BranchService, the quality report through AvailabilityReport. Whether the branch works at all (its status) and
  * whether the whole store is switched off is asked there, not here; the till and the hall do not ask at all.
  */
 final class BranchHours
@@ -40,13 +40,13 @@ final class BranchHours
     }
 
     /**
-     * The hours the branch works by; null: round the clock.
+     * The hours the branch (null: the store as a whole) works by; null: round the clock.
      *
      * @return array{0: string, 1: string}|null
      */
-    public static function of(Branch $branch, ?Store $store): ?array
+    public static function of(?Branch $branch, ?Store $store): ?array
     {
-        $hours = self::own($branch) ?? self::ofStore($store);
+        $hours = ($branch !== null ? self::own($branch) : null) ?? self::ofStore($store);
 
         return $hours === null || $hours[0] === $hours[1] ? null : $hours;
     }

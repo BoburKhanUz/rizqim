@@ -110,6 +110,21 @@ class StaffReview
         return true;
     }
 
+    /**
+     * Whether the account's own channel (`courier.{id}`) may hear of an order of $storeId: not once it is closed. A socket
+     * that is open already is never asked again (Reverb knows no person behind it, so none can be closed for one), and the
+     * number can be taken from the account while it is open. A query for the review store's events only.
+     */
+    public function hearsOwnChannel(int $userId, int $storeId): bool
+    {
+        if ($storeId !== $this->storeId()) {
+            return true;
+        }
+        $user = User::query()->find($userId);
+
+        return $user === null || !$this->isClosed($user);
+    }
+
     /** A staff account the reviewers have signed in to, whatever the setting says now. */
     public static function isMarked(User $user): bool
     {

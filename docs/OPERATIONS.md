@@ -180,7 +180,7 @@ Sozlash va kanallar: `docs/DEPLOY.md`, 9-bo'lim. Reverb ixtiyoriy qatlam: ishlam
 
 **Heartbeat va sog'liq.** Scheduler har `REALTIME_HEARTBEAT_SECONDS` (30) da `broadcasts` navbatiga `SendRealtimeHeartbeat` qo'yadi; u Reverb'dan band kanallar ro'yxatini oladi va har `pos-branch.*`, `branch.*`, `store.*` kanaliga `realtime.heartbeat` (`{"at","interval","rev"}`) yuboradi. Bu har event yuradigan yo'lning o'zi (scheduler → navbat → ishchi → Reverb), shuning uchun "soketlar ochiq, eventlar kelmaydi" holati ko'rinadi: klient 3 interval (90 s) jim qolsa tez so'rovga o'tadi. Server tomoni: oxirgi muvaffaqiyatli heartbeat `REALTIME_HEARTBEAT_STALE_SECONDS` (120) dan eski yoki `broadcasts` navbati `REALTIME_QUEUE_BACKLOG_THRESHOLD` (500) dan uzun bo'lsa real-time **degraded**: `GET /api/v1/realtime` `live: false` beradi, `reverb` konteyneri `unhealthy` (`php artisan realtime:health`; `REVERB_SCALING_ENABLED` bilan Redis'ni ham tekshiradi). Qo'lda: `docker compose exec -u www-data reverb php artisan realtime:health`. `/health` ga kiritilmagan: real-time ishlamasa hech narsa to'xtamaydi.
 
-**Kanal obunasi keshi.** `POST /api/broadcasting/auth`: shu token shu kanalga ruxsat olgan bo'lsa, `REALTIME_AUTH_CACHE_SECONDS` (60) davomida qayta obuna Redis'dan imzolanadi (baza va token tekshiruvisiz, 2 ta Redis o'qishi; faqat `pos-branch`, `branch`, `store`, `user`, `courier` kanallari, `platform.ops` emas, rad javobi keshlanmaydi; daqiqasiga 60 ta cheklovi keshdan ham xuddi shu hisobda). Har ruxsat o'z "epoxa"larini eslaydi: token, foydalanuvchi yoki terminal, PIN sessiya bog'langan terminal, do'kon (ruxsat sozlamalari) va umumiy epoxa. Yozuv faqat o'zgargan qatorlarnikini commit bilan almashtiradi: token yangilansa yoki o'chirilsa — faqat shu token, rol/do'kon/filial o'zgarsa — shu foydalanuvchi, terminal uzilsa — shu terminal va uning PIN sessiyalari, ruxsat sozlamasi (qo'shish ham) — shu do'kon; filial boshqa do'konga o'tsa yoki qatorlar aniqlanmasa — hammasi (review M2 R2-4: oldin har 15 daqiqalik token yangilanishi butun platformadagi ruxsatlarni bekor qilardi). Muddati o'tgan token (`expires_at`, `SANCTUM_TOKEN_EXPIRATION`) keshdan imzolanmaydi (R2-5). Kanal qarori faqat shu jadvallarga bog'liq (tarif moduli, do'kon statusi emas), boshqa hollarni TTL (60 s) chegaralaydi (ochiq soket esa, avvalgidek, yopilguncha kanalda qoladi). `0` keshni o'chiradi.
+**Kanal obunasi keshi.** `POST /api/broadcasting/auth`: shu token shu kanalga ruxsat olgan bo'lsa, `REALTIME_AUTH_CACHE_SECONDS` (60) davomida qayta obuna Redis'dan imzolanadi (baza va token tekshiruvisiz, 2 ta Redis o'qishi; faqat `pos-branch`, `branch`, `store`, `user`, `courier` kanallari, `platform.ops` emas, rad javobi keshlanmaydi; daqiqasiga 60 ta cheklovi keshdan ham xuddi shu hisobda). Har ruxsat o'z "epoxa"larini eslaydi: token, foydalanuvchi yoki terminal, PIN sessiya bog'langan terminal, do'kon (ruxsat sozlamalari) va umumiy epoxa. Yozuv faqat o'zgargan qatorlarnikini commit bilan almashtiradi: token yangilansa yoki o'chirilsa — faqat shu token, rol/do'kon/filial o'zgarsa — shu foydalanuvchi, terminal uzilsa — shu terminal va uning PIN sessiyalari, ruxsat sozlamasi (qo'shish ham) — shu do'kon; filial boshqa do'konga o'tsa yoki qatorlar aniqlanmasa — hammasi (review M2 R2-4: oldin har 15 daqiqalik token yangilanishi butun platformadagi ruxsatlarni bekor qilardi). Muddati o'tgan token (`expires_at`, `SANCTUM_TOKEN_EXPIRATION`) keshdan imzolanmaydi (R2-5). Kanal qarori faqat shu jadvallarga bog'liq (tarif moduli, do'kon statusi emas), boshqa hollarni TTL (60 s) chegaralaydi; do'kon tekshiruvchisi hisobi (`is_app_review`) sozlama bilan yopilgani uchun hech qachon keshlanmaydi (ochiq soket esa, avvalgidek, yopilguncha kanalda qoladi). `0` keshni o'chiradi.
 
 **O'lcham (1 000 do'kon).** Do'konga ~7 ulanish (2 kassa, KDS, 3 ofitsiant, mijoz ekrani) + ochiq panel/Mini App: ~7 000–10 000 soket. Bitta Reverb jarayoni (ext-uv) ~10 000 gacha; har soket bitta fayl deskriptori (`nofile` 65536). Heartbeat: band kanal soni / 10 ta HTTP so'rov har 30 s da (1 500 kanal ≈ 5 so'rov/s, `broadcasts` navbatida bitta job). **Reverb qayta ishga tushishi = qayta ulanish to'lqini:** hamma klient bir vaqtda qayta ulanadi va obunani qayta imzolatadi (kesh shu to'lqin uchun). Klientlar: POS ilovalari (`packages/dart/rizqim_api` `Backoff`) 1 s dan 30 s gacha eksponensial, ±20% jitter — birinchi urinish ~1 s da hammada bir vaqtda; Mini App va panel `pusher-js` ning o'z qayta ulanishi (jitter yo'q). Stage B: birinchi qayta ulanishni 0–10 s oralig'iga tarqatish. Reverb'ni ish vaqtida qayta ishga tushirmang.
 
@@ -3812,7 +3812,11 @@ Shu relizdan mijoz buyurtmasi (Mini App, mijoz ilovasi) filialning **o'z ish vaq
 yetkazishda faqat do'kon vaqti tekshirilardi, filialga yozilgan vaqt esa hech narsani to'xtatmasdi: noto'g'ri yozilgan vaqt sezilmay
 yotgan bo'lishi mumkin. Vaqti yozilmagan filial avvalgidek do'kon vaqtida ishlaydi. Kassa va zal soatga qaramaydi.
 
-Deploydan oldin ishlating (faqat o'qiydi). Ro'yxatda vaqti do'konnikidan boshqa yoki shubhali filiallar, eng shubhalisi tepada:
+**O'chirilgan filial** ham shunday: paneldagi **Filial yoqilgan** belgisi olib tashlangan (`is_active` = `f`), **Holati** esa **Faol** bo'lsa, olib
+ketish va radius bo'yicha yetkazishda filial shu paytgacha buyurtma olib kelgan. Shu relizdan bitta ham olmaydi, mijozga «yopiq» ko'rinadi.
+
+Deploydan oldin ishlating (faqat o'qiydi). Ro'yxat tepasida o'chirilgan, lekin **Faol** filiallar (`0.`), keyin vaqti do'konnikidan boshqa yoki
+shubhali filiallar, eng shubhalisi oldin:
 
 ```bash
 docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
@@ -3822,9 +3826,10 @@ WITH hours AS (
          s.open_time AS s_open, s.close_time AS s_close, b.open_time AS b_open, b.close_time AS b_close,
          (EXTRACT(EPOCH FROM (b.close_time - b.open_time))::int / 60 + 1440) % 1440 AS minutes
   FROM branches b JOIN stores s ON s.id = b.store_id
-  WHERE b.open_time IS NOT NULL OR b.close_time IS NOT NULL
+  WHERE b.open_time IS NOT NULL OR b.close_time IS NOT NULL OR (b.status = 'active' AND NOT b.is_active)
 ), judged AS (
   SELECT *, CASE
+    WHEN status = 'active' AND NOT is_active THEN '0. o''chirilgan filial: shu relizdan buyurtma olmaydi'
     WHEN b_open IS NULL OR b_close IS NULL THEN '1. faqat bitta vaqt yozilgan: hisobga olinmaydi, do''kon vaqti ishlaydi'
     WHEN minutes BETWEEN 1 AND 239 THEN '2. juda qisqa kun (4 soatdan kam)'
     WHEN b_close < b_open AND NOT (s_close < s_open) THEN '3. yopilish ochilishdan oldin: tungi filialmi yoki xato?'
@@ -3832,7 +3837,7 @@ WITH hours AS (
     ELSE '5. do''kon vaqtidan boshqa'
   END AS note
   FROM hours
-  WHERE (b_open, b_close) IS DISTINCT FROM (s_open, s_close) OR minutes BETWEEN 1 AND 239
+  WHERE (b_open, b_close) IS DISTINCT FROM (s_open, s_close) OR minutes BETWEEN 1 AND 239 OR (status = 'active' AND NOT is_active)
 )
 SELECT note, store_id, store, branch_id, branch, status, is_active,
        to_char(s_open, 'HH24:MI') || '-' || to_char(s_close, 'HH24:MI') AS store_hours,
@@ -3842,10 +3847,15 @@ ROLLBACK;
 SQL
 ```
 
-Har qatordagi do'konga qo'ng'iroq qiling, o'zingiz `UPDATE` qilmang:
+Har qatordagi do'konga qo'ng'iroq qiling, o'zingiz `UPDATE` qilmang. `0.` bilan boshlangan qatorda (deploydan **oldin**, birinchi navbatda):
+
+> «{Filial} filialingiz panelda o'chirib qo'yilgan, lekin mijozlar undan hozirgacha buyurtma bera olardi. Yangilanishdan keyin bera olmaydi. Filial
+> ishlamayotgan bo'lsa, hech narsa qilmang. Ishlayotgan bo'lsa, hoziroq: panel → **Filiallar** → qalam → **Filial yoqilgan** ni belgilang va saqlang.»
+
+Shu qatorda `branch_hours` ham yozilgan bo'lsa, vaqtni ham so'rang: filial yoqilgach, o'sha vaqt ishlaydi. Qolgan qatorlarda:
 
 > «{Filial} filialingizga {branch_hours} ish vaqti yozilgan, do'koningiz vaqti {store_hours}. Yangilanishdan keyin mijozlar bu filialga
 > faqat {branch_hours} oralig'ida buyurtma bera oladi. To'g'ri bo'lsa, hech narsa qilmang. Noto'g'ri bo'lsa: panel → **Filiallar** →
 > qalam → **Ish vaqti** ni to'g'rilang; sutka bo'yi ochiq bo'lsa **24 soat** ni belgilang; do'kon vaqti bo'yicha ishlasa ikkala vaqtni bo'sh qoldiring.»
 
-Deploydan keyin «buyurtma tushmay qoldi» desa: panelda filial **Hozir yopiq** deb turibdimi va ish vaqti to'g'rimi, avval shuni qarang.
+Deploydan keyin «buyurtma tushmay qoldi» desa: panelda **Filial yoqilgan** belgilanganmi, filial **Hozir yopiq** deb turibdimi va ish vaqti to'g'rimi, avval shuni qarang.

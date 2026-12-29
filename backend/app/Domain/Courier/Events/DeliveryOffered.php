@@ -38,7 +38,7 @@ class DeliveryOffered extends CourierBroadcast
      */
     public function broadcastOn(): array
     {
-        return $this->courierId !== null ? [new PrivateChannel("courier.{$this->courierId}")] : [];
+        return $this->courierChannels();
     }
 
     /**

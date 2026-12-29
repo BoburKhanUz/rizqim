@@ -19,13 +19,15 @@ use App\Services\Order\StaffOrderScope;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 
 /**
  * Phase 8 (docs/PHASE8_PLAN.md 4.4, 4.5, 5.3): who hears the alarm of a branch, on which phones.
  *
- * The people: those who may act on its orders (orders.manage, StaffOrderScope), never a blocked one. Their mode: the
- * row of the branch, else the row of every branch, else the role's default; rows of an earlier store are not looked at.
+ * The people: those who may act on its orders (orders.manage, StaffOrderScope), never a blocked one nor the store
+ * reviewers' account while their sign-in is off (StaffReview). Their mode: the row of the branch, else the row of every
+ * branch, else the role's default; rows of an earlier store are not looked at.
  * Only an owner and a manager have one: the app is theirs (plan 1).
  * Whether a phone is ready is never a filter, only a reason to escalate sooner (isReady, readyBranches).
  */
@@ -43,18 +45,25 @@ class AlertAudience
      */
     public function staff(int $storeId, ?int $branchId): Collection
     {
-        return $this->members($storeId)->get()->filter(fn (User $user) => $this->mayAct($user, $storeId, $branchId))->keyBy('id');
+        return $this->members($storeId)->filter(fn (User $user) => $this->mayAct($user, $storeId, $branchId))->keyBy('id');
     }
 
     /**
-     * @return Builder<User>
+     * The staff whose sessions are open at all; with $among only those of its ids.
+     *
+     * @param  Builder<Device>|null  $among
+     * @return EloquentCollection<int, User>
      */
-    private function members(int $storeId): Builder
+    private function members(int $storeId, ?Builder $among = null): EloquentCollection
     {
+        $review = app(StaffReview::class);
+
         return User::query()->where('store_id', $storeId)
             ->whereIn('role', array_map(fn (UserRole $role) => $role->value, UserRole::storeRoles()))
             ->whereNull('blocked_at')
-            ->orderBy('id');
+            ->when($among !== null, fn (Builder $query) => $query->whereIn('id', $among))
+            ->orderBy('id')->get()
+            ->reject(fn (User $user) => $review->isClosed($user));
     }
 
     /** The rule of the order screens, asked with an order that need not exist. */
@@ -166,7 +175,7 @@ class AlertAudience
             return [];
         }
         $holders = self::readyPhones()->select('user_id')->whereIn('user_id', User::query()->select('id')->where('store_id', $storeId));
-        $people = $this->members($storeId)->whereIn('id', $holders)->get();
+        $people = $this->members($storeId, $holders);
         $rows = $this->subscriptions($people->modelKeys(), $storeId);
         $ready = [];
         foreach ($people as $person) {
