@@ -8,12 +8,15 @@ use App\Enums\PaymentStatus;
 use App\Models\Order;
 use App\Services\Order\OrderStatusService;
 use App\Services\Order\OrderTransitionException;
+use App\Services\Order\PaymentWindow;
+use App\Support\StoreTimezone;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Cancels online orders nobody paid for within config('orders.unpaid_online_ttl_minutes'), so they stop holding
- * stock and promo code use. Not queued: it runs inside the scheduler, needing no queue worker.
+ * Cancels online orders nobody paid for within config('orders.unpaid_online_ttl_minutes'), or a little after their
+ * branch closed when that is sooner (PaymentWindow), so they stop holding stock and promo code use. Not queued: it runs
+ * inside the scheduler, needing no queue worker.
  */
 class CancelUnpaidOnlineOrdersJob
 {
@@ -30,7 +33,8 @@ class CancelUnpaidOnlineOrdersJob
             ->where('status', OrderStatus::NEW->value)
             ->where('payment_status', '!=', PaymentStatus::PAID->value)
             ->whereIn('payment_method', (array) config('orders.online_payment_methods', []))
-            ->where('created_at', '<=', now()->subMinutes($ttl))
+            ->where(fn ($query) => $query->where('created_at', '<=', now()->subMinutes($ttl))
+                ->orWhere('payment_due_at', '<=', now()->subMinutes(PaymentWindow::GRACE_MINUTES)))
             ->chunkById(100, function ($orders) use ($orderStatus, $ttl) {
                 foreach ($orders as $order) {
                     $this->expire($order, $orderStatus, $ttl);
@@ -61,7 +65,9 @@ class CancelUnpaidOnlineOrdersJob
                 $orderStatus->transition($locked, OrderStatus::CANCELED, null, [
                     'from' => [OrderStatus::NEW],
                     'cancel_reason' => CancelReason::PAYMENT_TIMEOUT,
-                    'notes' => "To'lov {$ttl} daqiqa ichida amalga oshirilmadi, buyurtma avtomatik bekor qilindi.",
+                    'notes' => $locked->payment_due_at === null
+                        ? "To'lov {$ttl} daqiqa ichida amalga oshirilmadi, buyurtma avtomatik bekor qilindi."
+                        : "To'lov soat " . $locked->payment_due_at->copy()->setTimezone(StoreTimezone::of($locked->store))->format('H:i') . " gacha qilinmadi, buyurtma avtomatik bekor qilindi.",
                 ]);
             });
         } catch (OrderTransitionException) {

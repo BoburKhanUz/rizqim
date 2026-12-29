@@ -123,6 +123,17 @@ Buyurtmalar ustunlarga bo'lingan. Har bir ustunda nechta buyurtma borligi yozilg
 
 Ustun ichida eng eski buyurtma tepada turadi. Yakunlangan ustunda — eng yangisi.
 
+**To'lov kutilmoqda.** Mijoz Click yoki Payme'ni tanlab, hali to'lamagan bo'lsa, buyurtma **Yangi** ustunining oxirida kulrang turadi:
+ovoz chalinmaydi, songa kirmaydi, uni qabul qilib bo'lmaydi. Hech narsa pishirmang. Mijoz to'lasa, signal chaladi va buyurtma
+**to'langan** holda o'zi **Tayyorlanmoqda** ga o'tadi. To'lamasa, 30 daqiqada yoki filial yopilganda o'zi bekor bo'ladi.
+
+**Keyinroq olib ketish.** Mijoz vaqtni tanlagan bo'lsa, kartochkada "Bugun 17:00 ga" va "Tayyorlashni 16:30 da boshlang" yoziladi. Hozir
+qabul qiling, pishirishni o'sha vaqtda boshlang: kutish vaqti ham shundan sanaladi.
+
+**Yopilgandan keyin to'langan buyurtma.** Mijoz to'lov sahifasini ochiq qoldirib, siz yopilgach to'lashi mumkin. Bunday buyurtma
+o'zi qabul bo'lmaydi: **Yangi** ustunida "To'langan" bo'lib turadi. Pishira olsangiz, **Qabul qilish**ni bosing. Bo'lmasa, **Rad etish**ni
+bosing. Mijozga do'kon yopiqligi aytilgan.
+
 ### Buyurtma kartochkasi
 
 Kartochkada: raqam (`#E101`), turi (**Yetkazish**, **Olib ketish**, **Zalda**), kanal (**Telegram**, **Mobil ilova**, **Zal (POS)**,

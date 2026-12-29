@@ -157,6 +157,12 @@ class OrderStatusService
                 throw OrderTransitionException::illegal($from, $to);
             }
 
+            // Not paid yet: not the store's work, whoever asks and from whatever app. The payment itself passes: it marked
+            // the order paid before it asks (MarkOrderAsPaid)
+            if ($to === OrderStatus::ACCEPTED && \App\Services\Admin\Orders\OrderSla::awaitsPayment($order)) {
+                throw OrderTransitionException::awaitingPayment();
+            }
+
             // Owner decision 4: RIZQIM's commission on a delivered order paid into the store's own provider account goes
             // back only after a two-person check (a refund request asked by one member and approved by another, or a
             // held cabinet refund proposed and confirmed: StoreRefundReviewDecision). Cash orders are not concerned

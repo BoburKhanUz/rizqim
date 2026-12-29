@@ -49,7 +49,7 @@ qurilmalar), harakatlar jurnali (IP bilan, o'zgarmaydi). Restoran xodimlari va k
 telefoni va manzilini oladi. Xarita plitkalari OpenStreetMap'dan, geokodlash Nominatim'dan, Sentry ixtiyoriy va
 tozalangan. Saqlash muddatlari `docs/OPERATIONS.md` dan: zaxira 14 kun (PITR S3 da ~28 kun), `audit_logs` bazada 7 oy
 keyin arxiv, `notification_logs` 6 oy, `fiscal_receipts` bazada 13 oy keyin arxiv, Mini App tokeni 30 kun. Mijoz
-o'zi faqat "Yangi" va to'lanmagan buyurtmani bekor qila oladi; to'lanmagan onlayn buyurtma 30 daqiqada bekor bo'ladi;
+o'zi faqat "Yangi" va to'lanmagan buyurtmani bekor qila oladi; to'lanmagan onlayn buyurtma ko'pi bilan 30 daqiqada (filial yopilsa, ertaroq) bekor bo'ladi;
 olib ketilmagan buyurtmadan keyin naqd to'lov o'chadi (`config/orders.php`). Alkogol va tamaki sotish imkoniyati yo'q.
 Kuryer ilovasi va mijoz mobil ilovasi hali yo'q, shuning uchun kuryer GPS kuzatuvi va push xabarlar sahifalarda yo'q:
 ular ishga tushsa matnga qo'shing.

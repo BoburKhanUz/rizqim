@@ -273,6 +273,9 @@ Ikkalasida ham ishlayverasiz.
 - "Tayyorlash: 4 daqiqa qoldi, kechikish xavfi" — chegaraning 80% o'tdi (sariq);
 - "Qabul qilish: 12 daqiqa kechikdi" — chegaradan o'tdi (qizil).
 
+Do'kon yopiq payt to'langan buyurtmada qabul qilish vaqti do'kon ochilgandan sanaladi.
+Keyinroq olib ketiladigan buyurtmada tayyorlash vaqti qabul qilingandan emas, oshxona boshlashi kerak bo'lgan vaqtdan sanaladi.
+
 Uch chegara bor: **qabul qilish** (buyurtma kelgandan ovqatxona qabul qilguncha, standart 5 daqiqa; onlayn to'lovda —
 to'langandan keyin), **tayyorlash** (qabul qilingandan tayyor bo'lguncha, 30 daqiqa), **yetkazish** (kuryer yo'lga
 chiqqandan topshirguncha, 45 daqiqa). Chegaralar sahifa tepasida yozilgan. Ularni faqat "Tizim sozlamalari" ruxsati bor

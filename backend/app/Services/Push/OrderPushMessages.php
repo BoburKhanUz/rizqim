@@ -2,6 +2,7 @@
 
 namespace App\Services\Push;
 
+use App\Domain\Pos\Takeaway\ScheduledPickup;
 use App\Models\Order;
 use App\Models\OrderRefundRequest;
 use App\Services\Notifications\CustomerRefundWords;
@@ -21,10 +22,11 @@ class OrderPushMessages
         $status = $this->status($order);
         $code = "#{$order->short_code}";
         $delivery = $order->type === 'delivery';
+        $later = ScheduledPickup::say($order);
 
         [$title, $body] = match ($status) {
             'new' => ['Buyurtma qabul qilindi', "Buyurtmangiz {$code} yuborildi, do'kon tasdiqlashini kuting."],
-            'accepted' => ['Buyurtma tasdiqlandi', "{$code} buyurtmangiz qabul qilindi, tez orada tayyorlanadi."],
+            'accepted' => ['Buyurtma tasdiqlandi', "{$code} buyurtmangiz qabul qilindi, " . ($later ?? 'tez orada') . ' tayyorlanadi.'],
             'preparing' => ['Buyurtma tayyorlanmoqda', "{$code} buyurtmangiz hozir tayyorlanmoqda."],
             'ready' => ['Buyurtma tayyor', $delivery ? "{$code} buyurtmangiz tayyor, kuryer olib chiqadi." : "{$code} buyurtmangiz tayyor, olib ketishingiz mumkin."],
             'courier_assigned' => ['Kuryer tayinlandi', "{$code} buyurtmangizni kuryer olib chiqadi."],
@@ -46,6 +48,14 @@ class OrderPushMessages
         return new PushContent($title, $body, $this->data($order, 'order_updates'), $this->collapseKey($order));
     }
 
+    /**
+     * Paid while the store was closed (StoreOrderNews::customerWaits).
+     */
+    public function forCustomerWaiting(Order $order, string $wait): PushContent
+    {
+        return new PushContent("To'lovingiz keldi", "#{$order->short_code}: {$wait}", $this->data($order, 'order_updates'), $this->collapseKey($order));
+    }
+
     /** A part of a paid order was approved to go back. */
     public function forRefundApproved(Order $order, OrderRefundRequest $refund): PushContent
     {
@@ -65,12 +75,29 @@ class OrderPushMessages
      */
     public function forNewOrder(Order $order): PushContent
     {
-        $kind = $order->type === 'delivery' ? 'yetkazib berish' : 'olib ketish';
+        $kind = $order->type === 'delivery' ? 'yetkazib berish' : 'olib ketish' . (($later = ScheduledPickup::say($order)) !== null ? " ({$later})" : '');
         $total = number_format((float) $order->total_price, 0, '.', ' ');
 
+        // Paid online: accepted by its payment, or (still new) for the store to decide
+        $paid = \App\Services\Admin\Orders\OrderSla::paidOnline($order);
+        $decide = $this->status($order) === 'new';
+
         return new PushContent(
-            'Yangi buyurtma',
-            "#{$order->short_code} - {$kind}, {$total} UZS. Ilovaga kirib qabul qiling.",
+            $paid ? "Yangi buyurtma, to'langan" : 'Yangi buyurtma',
+            "#{$order->short_code} - {$kind}, {$total} UZS." . ($decide ? ' Ilovaga kirib qabul qiling.' : ''),
+            $this->data($order, 'staff_new_order'),
+            $this->collapseKey($order),
+        );
+    }
+
+    /**
+     * The money for an order the store took on before it was paid.
+     */
+    public function forPaidLater(Order $order, string $sum, string $method): PushContent
+    {
+        return new PushContent(
+            "Buyurtma to'landi",
+            "#{$order->short_code}: {$sum} UZS {$method} orqali keldi. Mijozdan pul olmang.",
             $this->data($order, 'staff_new_order'),
             $this->collapseKey($order),
         );

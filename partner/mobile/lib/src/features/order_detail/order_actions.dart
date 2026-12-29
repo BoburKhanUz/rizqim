@@ -33,12 +33,16 @@ class OrderActions {
         step: offered.where(_steps.contains).firstOrNull,
         courier: another || offered.contains(OrderStatus.courierAssigned),
         // A new order is rejected
-        cancel: !o.isNew && offered.contains(OrderStatus.canceled),
+        cancel:
+            o.status != OrderStatus.newOrder &&
+            offered.contains(OrderStatus.canceled),
       );
     }
     // A till's order ends at the till
     final bool end = manage && can(PartnerPermission.ordersCancel) && !o.isPos;
-    if (o.isNew) return OrderActions(accept: manage, reject: end);
+    if (o.status == OrderStatus.newOrder) {
+      return OrderActions(accept: manage && o.isNew, reject: end);
+    }
     // One next step, the nearest: jumping over one (from the kitchen straight to "handed over") is not offered
     final OrderStatus? next = o.nextSteps.firstOrNull;
     return OrderActions(

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { createChime, type Chime, type StaffOrder } from '@rizqim/staff';
+import { createChime, isStoreNews, type Chime, type StaffOrder } from '@rizqim/staff';
 
 // The mute switch, remembered on this phone (the partner web keeps its own under the same key)
 export const ORDER_SOUND_KEY = 'rz_order_sound';
@@ -29,9 +29,9 @@ export interface NewOrderChime {
 
 // The new-order chime of the staff orders screen (the partner web's, from @rizqim/staff: two tones of the Web Audio API,
 // no file). Telegram's in-app browser, like any browser, plays sound only after a tap on the page: the first tap or key
-// press unlocks it. A chime sounds when an order in status `new` appears that the list did not have before; what is there
-// when the screen opens, or when the list switches to another branch (`scope`), is not announced.
-export function useNewOrderChime(orders: readonly Pick<StaffOrder, 'uuid' | 'status'>[] | undefined, scope: string, givenChime?: Chime): NewOrderChime {
+// press unlocks it. A chime sounds when an order the store has to hear of (isStoreNews: a new one, or one just paid online)
+// appears that was not one before; what is there when the screen opens, or when the list switches to another branch (`scope`), is not announced.
+export function useNewOrderChime(orders: readonly (Pick<StaffOrder, 'uuid' | 'status'> & Partial<Pick<StaffOrder, 'channel' | 'payment_method' | 'payment_status' | 'awaits_payment'>>)[] | undefined, scope: string, givenChime?: Chime): NewOrderChime {
   const [chime] = useState(() => givenChime ?? createChime());
   const [muted, setMuted] = useState(readMuted);
   const [ready, setReady] = useState(() => chime.ready);
@@ -56,9 +56,9 @@ export function useNewOrderChime(orders: readonly Pick<StaffOrder, 'uuid' | 'sta
   const seen = useRef<{ scope: string; uuids: Set<string> } | null>(null);
   useEffect(() => {
     if (!orders) return;
-    const fresh = orders.filter((order) => order.status === 'new').map((order) => order.uuid);
+    const fresh = orders.filter(isStoreNews).map((order) => order.uuid);
     const previous = seen.current;
-    seen.current = { scope, uuids: new Set(orders.map((order) => order.uuid)) };
+    seen.current = { scope, uuids: new Set(fresh) };
     if (!previous || previous.scope !== scope) return;
     if (!muted && fresh.some((uuid) => !previous.uuids.has(uuid))) chime.play();
   }, [orders, scope, muted, chime]);

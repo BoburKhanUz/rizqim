@@ -495,7 +495,7 @@ class PosOrderController extends PosHallController
      *  - `open` (the default): one queue for the till (POS_SPEC 2.5): every POS order still open (accepted, preparing,
      *    ready, not closed — paid ones still waiting for their receipt included, `fiscal_pending`) and every accepted
      *    online order (Telegram, mobile, aggregator: accepted, preparing, ready), oldest first, at most 300;
-     *  - `incoming` (P3-26): the online orders waiting to be accepted (`new`), oldest first: accept or reject them with
+     *  - `incoming` (P3-26): the online orders waiting to be accepted (`new`; one paid online only once it is paid), oldest first: accept or reject them with
      *    POST /pos/orders/{uuid}/accept|reject;
      *  - `closed` (P3-26): the POS orders closed (paid) on one business day (`business_date`, YYYY-MM-DD; default: the
      *    branch's business day now), newest first, at most 300: the till's list to refund from.
@@ -537,7 +537,8 @@ class PosOrderController extends PosHallController
 
         match ($scope) {
             'incoming' => $query->whereNotIn('channel', $pos)
-                ->where('status', OrderStatus::NEW->value)
+                // An online order nobody has paid yet is not the till's to accept: it comes with its payment
+                ->tap(fn ($query) => app(\App\Services\Admin\Orders\AdminOrderQuery::class)->whereAwaitsStore($query))
                 ->orderBy('created_at')->orderBy('id'),
             'closed' => $query->whereIn('channel', $pos)
                 ->whereNotNull('closed_at')

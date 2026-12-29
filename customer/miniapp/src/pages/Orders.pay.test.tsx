@@ -73,6 +73,16 @@ describe('Orders: paying an unpaid online order', () => {
     for (const id of [2, 3, 4]) expect(within(cardOf(id)).queryByRole('button', { name: /^To'lash/ })).not.toBeInTheDocument();
   });
 
+  it('says until when to pay, and that the store has yet to confirm an order paid while it was closed', async () => {
+    const until = new Date();
+    until.setHours(23, 0, 0, 0);
+    await renderOrders([orderAt(1, { payment_expires_at: until.toISOString() }), orderAt(2, { payment_status: 'paid' }), orderAt(3, { payment_status: 'paid', status: 'accepted' })]);
+
+    expect(within(cardOf(1)).getByTestId('order-awaiting-payment')).toHaveTextContent("To'lov kutilmoqda. To'lovni soat 23:00 gacha amalga oshiring");
+    expect(within(cardOf(2)).getByTestId('order-paid-undecided')).toHaveTextContent("Do'kon buyurtmani hali tasdiqlamadi");
+    expect(within(cardOf(3)).queryByTestId('order-paid-undecided')).not.toBeInTheDocument();
+  });
+
   it('asks the server for the link and opens the payment page', async () => {
     post.mockResolvedValue({ data: { success: true, data: { payment_url: 'https://pay.example/57', payment_method: 'click', expires_at: null } } });
     await renderOrders([orderAt(1)]);

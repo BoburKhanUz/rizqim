@@ -128,6 +128,13 @@ describe('StaffOrderDetail', () => {
     expect(screen.queryByText('Xizmat haqi')).not.toBeInTheDocument(); // zero: not a line
   });
 
+  it('names the packaging among the sums', async () => {
+    order = detail({ packaging_amount: '3000.00' });
+    renderDetail();
+    await settle();
+    expect(screen.getByText('Qadoq').parentElement).toHaveTextContent("3 000 so'm");
+  });
+
   it('lists the status history and how long each stage took', async () => {
     renderDetail();
     await settle();

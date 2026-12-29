@@ -197,7 +197,7 @@ birida kanal belgisi, turi (zal, olib ketish, yetkazish), holati va vaqti.
   `accepted` bo'ladi.
 - Qabul qilingan onlayn buyurtmaning oshxona markasi filialning "chop etuvchi" kassasidan (2.11) avtomatik chiqadi va
   KDS'da paydo bo'ladi.
-- Yangi onlayn buyurtma kelganda ovoz va belgi. Qabul qilinmagan buyurtma N daqiqadan oshsa, ogohlantirish.
+- Yangi onlayn buyurtma kelganda ovoz va belgi. To'lovi kutilayotgan onlayn buyurtma kassaga chiqmaydi va qabul qilinmaydi. Qabul qilinmagan buyurtma N daqiqadan oshsa, ogohlantirish.
 - Agregator buyurtmasini qo'lda kiritish: kanal `aggregator`, tashqi raqam (`external_id`) majburiy.
 
 ### 2.6. Buyurtma tuzish
@@ -2363,7 +2363,9 @@ bitta idish o'z nomi, narxi, MXIK va qadoq kodi bilan (MXIK bo'sh bo'lsa — do'
 - Mini App vaqtlari (`GET /stores/{store}/branches/{branch}/pickup-slots`) bir necha so'rov bilan hisoblanadi, filial
   bo'yicha shu daqiqaga keshlanadi (sozlama keyingi daqiqadan ko'rinadi), manzil bo'yicha daqiqasiga 30 ta; savdo qilmaydigan
   (faol bo'lmagan: moliyaviy blok, to'lov kerak, to'xtatilgan) do'kon — 404. Tayyorlash vaqti hisobotida (`PrepTimeReport`)
-  bir necha kun oldin berilgan onlayn buyurtma oshxona vaqti tushgan kunda hisoblanadi.
+  bir necha kun oldin berilgan onlayn buyurtma oshxona vaqti tushgan kunda hisoblanadi;
+- onlayn buyurtmaning olinadigan va oshxona vaqti qabul qilishdan oldin ham panel, Mini App, hamkor ilovasi va Telegram
+  kartasida ko'rinadi (`pickup`); qabul qilingach kutish va RIZQIM'dagi kechikish oshxona vaqtidan sanaladi.
 
 ## Kombo (P6-31)
 

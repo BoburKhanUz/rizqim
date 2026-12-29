@@ -246,7 +246,8 @@ export default function ManagerDashboard() {
   }
 
   const activeOrders = orders.filter((order) => (OPEN_STATUSES as readonly string[]).includes(order.status));
-  const countOf = (key: OrderFilter) => activeOrders.filter((order) => FILTER_STATUSES[key].includes(order.status)).length;
+  // An online order nobody has paid yet is shown greyed and counted nowhere: it is not the store's work
+  const countOf = (key: OrderFilter) => activeOrders.filter((order) => !order.awaits_payment && FILTER_STATUSES[key].includes(order.status)).length;
   const shownOrders = filter ? activeOrders.filter((order) => FILTER_STATUSES[filter].includes(order.status)) : activeOrders;
   const busyUuid = board.isPending ? board.variables?.uuid : undefined;
 

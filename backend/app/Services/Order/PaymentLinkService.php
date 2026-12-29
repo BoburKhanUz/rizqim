@@ -75,7 +75,8 @@ class PaymentLinkService
 
     /**
      * Until when an online order waits for its payment (audit au4 F2): CancelUnpaidOnlineOrdersJob cancels a new,
-     * unpaid one config('orders.unpaid_online_ttl_minutes') after it was placed. Null for another payment method, a
+     * unpaid one config('orders.unpaid_online_ttl_minutes') after it was placed, or when its branch closes before that
+     * (`payment_due_at`, PaymentWindow; the order is kept a little longer for a payment being made). Null for another payment method, a
      * paid order, one the store already took on (the job leaves it alone) or with the expiry switched off.
      */
     public static function expiresAt(Order $order): ?\Carbon\CarbonInterface
@@ -88,7 +89,9 @@ class PaymentLinkService
             return null;
         }
 
-        return $order->created_at->copy()->addMinutes($ttl);
+        $usual = $order->created_at->copy()->addMinutes($ttl);
+
+        return $order->payment_due_at !== null && $order->payment_due_at->lessThan($usual) ? $order->payment_due_at : $usual;
     }
 
     /**

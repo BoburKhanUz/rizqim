@@ -26,6 +26,35 @@ void main() {
       expect(textIn(tester, 'detail-accepted-by'), 'Qabul qilgan: Ali');
     });
 
+    testWidgets('not paid yet: grey, "To\'lov kutilmoqda", nothing to accept', (
+      WidgetTester tester,
+    ) async {
+      final OrdersWorld w = OrdersWorld();
+      final FakeOrder o = w.server.addOrder(
+        paymentMethod: 'click',
+        paid: false,
+      );
+      await open(tester, w);
+      // Not the store's work: no new order waits and nothing rings
+      expect(w.data.orders.newOrders, isEmpty);
+      expect(w.server.alertOf(o.uuid), isNull);
+      await tapKey(tester, 'orders-tab-active');
+      expect(
+        textIn(tester, 'orders-tile-${o.uuid}'),
+        contains("To'lov kutilmoqda"),
+      );
+      // Also from the list's row alone, before the server says what may follow
+      expect(
+        OrderActions.of(w.data.orders.find(o.uuid)!, w.data.session.can).accept,
+        isFalse,
+      );
+      await tapKey(tester, 'orders-tile-${o.uuid}');
+      expect(byKey('detail-accept'), findsNothing);
+      expect(byKey('detail-cancel'), findsNothing);
+      // It may be turned down all the same
+      expect(byKey('detail-reject'), findsOneWidget);
+    });
+
     testWidgets('a double tap is one request', (WidgetTester tester) async {
       final OrdersWorld w = OrdersWorld();
       final FakeOrder o = w.server.addOrder();
@@ -92,6 +121,31 @@ void main() {
       await settle(tester);
       expect(byKey('detail-notice'), findsNothing);
       expect(textIn(tester, 'detail-accepted-by'), 'Qabul qilgan: Nodira');
+    });
+
+    testWidgets('the packaging is one of the sums', (
+      WidgetTester tester,
+    ) async {
+      final OrdersWorld w = OrdersWorld();
+      final FakeOrder o = w.server.addOrder()..packaging = '3000.00';
+      await open(tester, w);
+      await openDetail(tester, o.uuid);
+      expect(find.text('Qadoq'), findsOneWidget);
+    });
+
+    testWidgets('a pickup for later says for when, on its tile too', (
+      WidgetTester tester,
+    ) async {
+      final OrdersWorld w = OrdersWorld();
+      final FakeOrder o = w.server.addOrder(type: OrderType.pickup);
+      o.pickupAt = o.createdAt.add(const Duration(hours: 5));
+      await open(tester, w);
+      expect(find.textContaining('Keyinroq olib ketadi: '), findsOneWidget);
+      await openDetail(tester, o.uuid);
+      expect(
+        textIn(tester, 'detail-pickup-later'),
+        allOf(contains('Keyinroq olib ketadi: '), contains('boshlash vaqti: ')),
+      );
     });
 
     testWidgets('a colleague was first: named', (WidgetTester tester) async {

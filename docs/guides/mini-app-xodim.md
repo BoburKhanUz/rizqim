@@ -76,6 +76,10 @@ Rangli belgilar:
 
 - **Kutmoqda: 12 daq** — serverdagi kutish vaqti (oshxona ekrani bilan bir xil hisob). Ranglar panel doskasidagi bilan bir xil:
   yangi buyurtma 5 daqiqadan sariq, 10 daqiqadan qizil; qabul qilingan yoki oshxonadagi buyurtma 20 daqiqadan sariq, 40 daqiqadan qizil.
+- **To'lov kutilmoqda** — mijoz Click yoki Payme'da hali to'lamagan. Kartochka kulrang, **Qabul qilish** yo'q. To'lansa, signal chalinadi
+  va buyurtma o'zi qabul bo'ladi; to'lanmasa, o'zi bekor bo'ladi.
+  Siz yopilgach to'langan bo'lsa, o'zi qabul bo'lmaydi: qabul qilish yoki rad etishni o'zingiz tanlaysiz.
+- **Bugun 17:00 ga · Tayyorlashni 16:30 da boshlang** — mijoz keyinroq olib ketadi. Hozir qabul qiling, vaqtida pishiring.
 - **Oshxona: 2/5 tayyor** — oshxonada taomlar qancha tayyor. Hammasi tayyor bo'lsa yashil.
 - Holat belgisi: sariq — **Yangi**; ko'k — jarayonda; yashil — **Yetkazildi**; qizil — **Bekor qilindi** yoki **Rad etildi**.
 

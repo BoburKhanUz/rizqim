@@ -21,10 +21,10 @@ class CustomerOrderExposureTest extends TestCase
     use OrderLifecycleFixtures;
 
     private const ORDER_KEYS = [
-        'id', 'uuid', 'short_code', 'store_id', 'branch_id', 'status', 'payment_status', 'payment_method', 'order_type',
+        'id', 'uuid', 'short_code', 'store_id', 'branch_id', 'store_name', 'branch_name', 'store_phone', 'status', 'payment_status', 'payment_method', 'order_type',
         'type', 'currency', 'subtotal', 'discount', 'delivery_price', 'packaging_amount', 'packaging_lines',
         'total_price', 'notes', 'cancel_reason', 'cancel_note', 'address', 'shipping_address', 'queue_number',
-        'pickup_status', 'pickup_at', 'created_at', 'updated_at', 'items', 'seller', 'receipts', 'refund', 'refund_amount', 'delivery_code',
+        'pickup_status', 'pickup_at', 'payment_expires_at', 'created_at', 'updated_at', 'items', 'seller', 'receipts', 'refund', 'refund_amount', 'delivery_code',
     ];
 
     private const ITEM_KEYS = [
@@ -93,6 +93,8 @@ class CustomerOrderExposureTest extends TestCase
 
         // Everything the order screen shows is still there, under the names it reads
         $this->assertSame($this->store->id, $json['store_id']);
+        $this->assertSame('Lifecycle Burger', $json['store_name']);
+        $this->assertSame($this->branch->name, $json['branch_name']);
         $this->assertSame('delivery', $json['type']);
         $this->assertSame('delivery', $json['order_type']);
         $this->assertSame('cash', $json['payment_method']);
@@ -143,6 +145,34 @@ class CustomerOrderExposureTest extends TestCase
             }
             $this->assertNothingInternal((string) $response->getContent());
         }
+    }
+
+    public function test_the_order_names_the_restaurant_and_whom_to_call(): void
+    {
+        $this->placed(OrderStatus::NEW);
+        $read = fn () => $this->actingAs($this->customer, 'sanctum')->getJson('/api/v1/orders')->assertOk()->json('data.0');
+
+        $this->store->update(['phone' => '+998712000001']);
+        $this->branch->update(['phone' => '+998712000002']);
+        $this->assertSame(['Lifecycle Burger', $this->branch->name, '+998712000002'], [$read()['store_name'], $read()['branch_name'], $read()['store_phone']]);
+        $this->branch->update(['phone' => ' ']);
+        $this->assertSame('+998712000001', $read()['store_phone']);
+        $this->store->update(['phone' => null]);
+        $this->assertNull($read()['store_phone']);
+
+        // More orders cost no query more
+        $count = function () use ($read): int {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $read();
+            DB::disableQueryLog();
+
+            return count(DB::getQueryLog());
+        };
+        $one = $count();
+        $this->placed(OrderStatus::ACCEPTED);
+        $this->placed(OrderStatus::ACCEPTED);
+        $this->assertSame($one, $count());
     }
 
     public function test_the_receipt_extras_stay_on_the_list(): void

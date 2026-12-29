@@ -76,7 +76,8 @@ class OrderTile extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: OrderTileLayout.margin),
       child: MergeSemantics(
         child: Material(
-          color: c.surface,
+          // Greyed: not the store's work until it is paid
+          color: order.awaitsPayment ? c.surface2 : c.surface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(RzRadius.card),
             side: BorderSide(color: order.isNew ? c.warning : c.line),
@@ -135,6 +136,18 @@ class OrderTile extends StatelessWidget {
                   ),
                   if (whereBelow)
                     SizedBox(height: at.whereHeight(order), child: where),
+                  if (laterPickupTileWord(tr, order) case final String later)
+                    SizedBox(
+                      height: at.laterHeight(order),
+                      child: Text(
+                        later,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: OrderTileLayout.laterStyle.copyWith(
+                          color: c.infoSoftFg,
+                        ),
+                      ),
+                    ),
                   SizedBox(
                     height: at.itemsLine,
                     child: Text(

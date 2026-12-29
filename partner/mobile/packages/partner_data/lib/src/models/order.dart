@@ -37,6 +37,37 @@ class OrderDelivery {
   final String? zoneName;
 }
 
+/// A pickup for later: when the customer comes, and when the kitchen starts.
+class OrderPickup {
+  const OrderPickup({
+    required this.at,
+    this.kitchenAt,
+    this.started = false,
+    this.localTime = '',
+  });
+
+  static OrderPickup? tryParse(Object? v) {
+    final Json? j = jsonOf(v);
+    final DateTime? at = timeOf(j?['pickup_at']);
+    if (j == null || at == null) return null;
+    return OrderPickup(
+      at: at,
+      kitchenAt: timeOf(j['kitchen_fire_at']),
+      started: j['kitchen_fired_at'] != null,
+      localTime: stringOf(j['local_time']) ?? '',
+    );
+  }
+
+  final DateTime at;
+  final DateTime? kitchenAt;
+
+  /// The kitchen has it already.
+  final bool started;
+
+  /// [at] on the store's clock, as the server wrote it (`29.12 17:00`).
+  final String localTime;
+}
+
 class OrderCourier {
   const OrderCourier({required this.id, required this.name, this.phone});
   final int id;
@@ -154,11 +185,14 @@ class PartnerOrder {
     required this.branchName,
     required this.paymentMethod,
     required this.paymentStatus,
+    this.unpaidOnline = false,
+    this.pickup,
     required this.subtotal,
     required this.discount,
     required this.deliveryPrice,
     required this.serviceCharge,
     required this.placeFee,
+    this.packaging,
     required this.total,
     required this.notes,
     required this.cancelReason,
@@ -198,11 +232,14 @@ class PartnerOrder {
       branchName: stringOf(j['branch_name']),
       paymentMethod: stringOf(j['payment_method']) ?? '',
       paymentStatus: stringOf(j['payment_status']) ?? '',
+      unpaidOnline: j['awaits_payment'] == true,
+      pickup: OrderPickup.tryParse(j['pickup']),
       subtotal: moneyOf(j['subtotal']),
       discount: moneyOf(j['discount']),
       deliveryPrice: moneyOf(j['delivery_price']),
       serviceCharge: moneyOf(j['service_charge_amount']),
       placeFee: moneyOf(j['place_fee_amount']),
+      packaging: moneyOf(j['packaging_amount']),
       total: moneyOf(j['total_price']),
       notes: stringOf(j['notes']),
       cancelReason: stringOf(j['cancel_reason']),
@@ -281,11 +318,21 @@ class PartnerOrder {
   final String? branchName;
   final String paymentMethod;
   final String paymentStatus;
+
+  /// `awaits_payment`: nobody has paid this online order yet. An older server does not say it, and still lets it be
+  /// accepted.
+  final bool unpaidOnline;
+
+  /// `null`: an order for now, or an older server, which does not say.
+  final OrderPickup? pickup;
   final String? subtotal;
   final String? discount;
   final String? deliveryPrice;
   final String? serviceCharge;
   final String? placeFee;
+
+  /// Bags and boxes, part of the total; `null`: an older server, which does not say.
+  final String? packaging;
   final String? total;
   final String? notes;
   final String? cancelReason;
@@ -312,7 +359,11 @@ class PartnerOrder {
   bool get isPos => channel.startsWith('pos_');
 
   /// Waits for the store's decision.
-  bool get isNew => status == OrderStatus.newOrder;
+  bool get isNew => status == OrderStatus.newOrder && !unpaidOnline;
+
+  /// New, and its online payment has not come: the customer's to finish, not the store's work yet. Nobody can accept
+  /// it; paid, it comes with its alarm.
+  bool get awaitsPayment => status == OrderStatus.newOrder && unpaidOnline;
 
   /// `delivered`, `canceled`, `rejected`, `refunded`: not on the board any more.
   bool get isFinished => finished.contains(statusCode);
@@ -383,11 +434,14 @@ class PartnerOrder {
           branchName: branchName,
           paymentMethod: paymentMethod,
           paymentStatus: paymentStatus,
+          unpaidOnline: unpaidOnline,
+          pickup: pickup,
           subtotal: subtotal,
           discount: discount,
           deliveryPrice: deliveryPrice,
           serviceCharge: serviceCharge,
           placeFee: placeFee,
+          packaging: packaging,
           total: total,
           notes: notes,
           cancelReason: cancelReason,

@@ -220,6 +220,16 @@ const L10nTable ordersL10n = <String, L10nText>{
   'orders.pay.paynet': L10nText(uz: 'Paynet', ru: 'Paynet', en: 'Paynet'),
   'orders.pay.paylov': L10nText(uz: 'Paylov', ru: 'Paylov', en: 'Paylov'),
   'orders.pay.keshbek': L10nText(uz: 'Keshbek', ru: 'Кешбэк', en: 'Cashback'),
+  'orders.pickupLater': L10nText(
+    uz: 'Keyinroq olib ketadi: {time}',
+    ru: 'Заберут позже: {time}',
+    en: 'Picked up later: {time}',
+  ),
+  'orders.pickupLater.cook': L10nText(
+    uz: 'Tayyorlashni boshlash vaqti: {time}',
+    ru: 'Начать готовить: {time}',
+    en: 'Start cooking: {time}',
+  ),
   'orders.paid.pending': L10nText(
     uz: "To'lanmagan",
     ru: 'Не оплачен',

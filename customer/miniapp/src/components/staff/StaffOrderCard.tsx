@@ -5,6 +5,7 @@ import {
   getOrderActions,
   orderTypeLabel,
   paymentMethodLabel,
+  pickupForLaterWords,
   staffText,
   type AssignableCourier,
   type OrderAction,
@@ -22,6 +23,7 @@ import { useStaffText } from '../../hooks/useStaffText';
 import { Button, StatusBadge, cx, fieldClass } from '../ui';
 import { Pill } from './Pill';
 import { OrderLines } from './OrderLines';
+import { PickupForLater } from './PickupForLater';
 import { ORDER_TEXT } from './orderText';
 import { ACTION_LOOK } from './orderActions';
 import { OrderDetailsLink } from './OrderDetailsLink';
@@ -64,6 +66,7 @@ export function StaffOrderCard({ order, now, showBranch, couriers, courierId, on
   const preview = items.map((item) => `${item.product_name} ${lineQuantity(item, language)}`).join(', ');
   const progress = kitchenProgress(order);
   const minutes = waitingMinutes(order, now);
+  const later = pickupForLaterWords(order, language, now);
   const tone = minutes === null ? 'neutral' : waitingTone(minutes, order.status);
   const table = [order.hall_ref ? tx('hall', { hall: order.hall_ref }) : '', order.table_ref ? tx('table', { table: order.table_ref }) : ''].filter(Boolean).join(' · ');
 
@@ -87,10 +90,10 @@ export function StaffOrderCard({ order, now, showBranch, couriers, courierId, on
   };
 
   return (
-    <article aria-label={`${staffText('orderWord', language)} ${code}`} className="flex flex-col gap-2.5 rounded-card border border-line bg-surface p-3">
+    <article aria-label={`${staffText('orderWord', language)} ${code}`} className={cx('flex flex-col gap-2.5 rounded-card border border-line p-3', order.awaits_payment ? 'bg-surface-2' : 'bg-surface')}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="text-headline font-bold text-fg">{code}</span>
-        <StatusBadge status={order.status} audience="staff" />
+        {order.awaits_payment ? <Pill icon={Clock}>{tx('awaitsPayment')}</Pill> : <StatusBadge status={order.status} audience="staff" />}
         <time dateTime={order.created_at ?? undefined} className="ml-auto text-footnote text-fg-muted">
           {formatTime(order.created_at)}
         </time>
@@ -119,6 +122,8 @@ export function StaffOrderCard({ order, now, showBranch, couriers, courierId, on
           </span>
         )}
       </div>
+
+      {later && <PickupForLater words={later} />}
 
       {(minutes !== null || progress) && (
         <div className="flex flex-wrap items-center gap-2">

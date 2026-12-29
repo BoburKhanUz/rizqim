@@ -261,7 +261,8 @@ class _CancelPageState extends State<CancelPage> {
   Widget build(BuildContext context) {
     final AppL10n tr = context.tr;
     final PartnerOrder? order = _watch.order;
-    final bool rejecting = _preview?.rejecting ?? order?.isNew ?? false;
+    final bool rejecting =
+        _preview?.rejecting ?? order?.status == OrderStatus.newOrder;
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: OrderTitle.barHeight(context),

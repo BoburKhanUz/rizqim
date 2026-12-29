@@ -278,10 +278,19 @@ Vaqtlar filialning **ish vaqti** ichida taklif qilinadi; 24/7 filialda — kecha
 2. **Olib ketish vaqti** ro'yxatidan vaqtni tanlang: **Hozir (tayyor bo'lishi bilan)** yoki "Bugun, 18:30", "Ertaga, 09:00".
    Ro'yxat filial oldindan buyurtma qabul qilsa ko'rinadi; ostida "Eng erta: 20 daqiqadan keyin" yozuvi turadi.
 3. Tanlangan vaqt pastdagi jami summada **Olib ketish vaqti: Bugun, 18:30** bo'lib turadi: buyurtma berishdan oldin tekshiring.
-4. **Buyurtmalarim** da buyurtma kartasida **Olib ketish vaqti: Bugun, 18:30** yirik yoziladi.
+4. **Buyurtmalarim** da buyurtma kartasida **Olib ketish vaqti: Bugun, 18:30** yirik yoziladi. Kartada do'kon va
+   filial nomi, ichida olib ketish manzili va do'kon telefoni bor.
+
+Do'kon qabul qilsa, mijozga "Buyurtmangizni bugun 18:30 ga tayyorlaymiz" deb yoziladi.
 
 Vaqtni server yana tekshiradi: juda yaqin, juda uzoq yoki ish vaqtidan tashqari vaqt rad etiladi va sababi yoziladi. Vaqt kelguncha
 buyurtma oshxona ekranida va raqamlar taxtasida ko'rinmaydi.
+
+### Do'konda: qabul qilishdan oldin
+
+Panel doskasida, Mini App'ning xodim qismida, hamkor ilovasida (signal oynasida ham) va Telegram kartasida buyurtma qaysi vaqtga ekani va
+tayyorlashni qachon boshlash kerakligi yoziladi: "Bugun 18:30 ga · Tayyorlashni 18:15 da boshlang". Qabul qilingach, kutish vaqti
+ham, RIZQIM ko'radigan kechikish ham tayyorlash vaqtidan sanaladi: oldindan qabul qilish kechikish hisoblanmaydi.
 
 ### Kassir: kassada
 

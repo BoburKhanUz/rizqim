@@ -12,6 +12,7 @@ import {
   fetchStaffOrder,
   getApiErrorStatus,
   isAlertEvent,
+  isStoreNews,
   removeBoardOrder,
   rereadAlerts,
   fetchRealtimeStatus,
@@ -115,8 +116,9 @@ export function effectiveRealtimeConfig(own: RealtimeConfig | null, status: Serv
   return connection ? { ...connection, authEndpoint: `${apiBaseUrl.replace(/\/+$/, '')}/broadcasting/auth` } : null;
 }
 
+// The accepted ones too: an online order comes to the store accepted, by its payment (isStoreNews), and has to be heard
 export function newOrdersQuery(branchId: number | null): StaffOrdersQuery {
-  return { scope: 'active', status: 'new', ...(branchId === null ? {} : { branch_id: branchId }) };
+  return { scope: 'active', status: 'new,accepted', ...(branchId === null ? {} : { branch_id: branchId }) };
 }
 
 export function LiveOrdersProvider({
@@ -383,7 +385,7 @@ export function LiveOrdersProvider({
       badgeDerived.current = complete;
       setOpenOnScreen(complete);
       if (!complete) return;
-      const derived = data.orders.filter((order) => order.status === 'new');
+      const derived = data.orders.filter((order) => order.status === 'new' || order.status === 'accepted');
       const held = queryClient.getQueryData<StaffOrdersList>(badgeKey);
       const same = held !== undefined && !held.truncated && held.orders.length === derived.length && held.orders.every((order, i) => order === derived[i]);
       if (!same) queryClient.setQueryData<StaffOrdersList>(badgeKey, { orders: derived, truncated: false });
@@ -403,7 +405,7 @@ export function LiveOrdersProvider({
     refetchIntervalInBackground: true,
     staleTime: 5_000,
   });
-  const newCount = enabled ? (newOrders.data?.orders.length ?? 0) : 0;
+  const newCount = enabled ? (newOrders.data?.orders.filter((order) => order.status === 'new' && !order.awaits_payment).length ?? 0) : 0;
 
   const [muted, setMuted] = useState(() => readStored(SOUND_STORAGE_KEY) === 'off');
   const toggleMuted = useCallback(() => {
@@ -436,17 +438,18 @@ export function LiveOrdersProvider({
     };
   }, [chime, enabled]);
 
-  // The uuids already announced, per branch scope (switching branches announces nothing)
+  // The orders to hear of that were there already, per branch scope (switching branches announces nothing)
   const seen = useRef<{ scope: string; uuids: Set<string> } | null>(null);
   const scopeKey = String(branchId);
   const orders = newOrders.data?.orders;
   useEffect(() => {
     if (!orders) return;
-    const uuids = new Set(orders.map((order) => order.uuid));
+    const news = orders.filter(isStoreNews);
+    const uuids = new Set(news.map((order) => order.uuid));
     const previous = seen.current;
     seen.current = { scope: scopeKey, uuids };
     if (!previous || previous.scope !== scopeKey) return;
-    const arrived = orders.some((order) => !previous.uuids.has(order.uuid));
+    const arrived = news.some((order) => !previous.uuids.has(order.uuid));
     if (arrived && !muted) chime.play();
   }, [orders, scopeKey, muted, chime]);
 

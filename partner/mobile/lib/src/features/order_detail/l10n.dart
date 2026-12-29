@@ -171,6 +171,11 @@ const L10nTable orderDetailL10n = <String, L10nText>{
     ru: 'Обслуживание',
     en: 'Service charge',
   ),
+  'orderDetail.packaging': L10nText(
+    uz: 'Qadoq',
+    ru: 'Упаковка',
+    en: 'Packaging',
+  ),
   'orderDetail.placeFee': L10nText(
     uz: 'Joy haqi',
     ru: 'Плата за место',

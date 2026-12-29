@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Phone, X } from 'lucide-react';
 import { Button, cx, FOCUSABLE, formatDateTime, formatMoney, formatOrderCode, formatTime, IconButton, InlineError, keepTabInside, parseAmount, Skeleton, StatusBadge } from '@rizqim/ui';
-import { actionLabel, cancelReasonLabel, paymentMethodLabel, type OrderAction, type StaffOrder, type StaffOrderDetail } from '@rizqim/staff';
+import { actionLabel, cancelReasonLabel, paymentMethodLabel, pickupForLaterWords, type OrderAction, type StaffOrder, type StaffOrderDetail } from '@rizqim/staff';
 import type { MessageKey } from '@/i18n';
 import { orderTypeLabel, statusLabel } from '@/lib/labels';
 import { useI18n } from '../I18nProvider';
@@ -57,6 +57,7 @@ export function OrderDrawer({ order, detail, detailLoading, detailError, onRetry
   const shown: StaffOrder = detail ?? order;
   const code = formatOrderCode(shown);
   const waiting = waitingOf(shown, now);
+  const later = pickupForLaterWords(shown, language, now);
   const money = (value: string) => formatMoney(value, language);
   const nonZero = (value: string) => (parseAmount(value) ?? 0) !== 0;
 
@@ -101,6 +102,13 @@ export function OrderDrawer({ order, detail, detailLoading, detailError, onRetry
                 </Button>
               ))}
             </section>
+          )}
+
+          {later && (
+            <p className="rounded-control bg-info-soft px-3 py-2 text-body text-info-soft-fg" data-testid="pickup-for-later">
+              <span className="font-bold">{later.forTime}</span>
+              {later.cook ? ` · ${later.cook}` : ''}
+            </p>
           )}
 
           {(shown.status === 'canceled' || shown.status === 'rejected') && shown.cancel_reason && (
@@ -183,7 +191,7 @@ export function OrderDrawer({ order, detail, detailLoading, detailError, onRetry
 
           <DrawerSection title={t('board_payment')}>
             <p className="text-footnote text-fg-muted">
-              {paymentMethodLabel(shown.payment_method, language) || shown.payment_method} · {paymentStatusLabel(t, shown.payment_status)}
+              {paymentMethodLabel(shown.payment_method, language) || shown.payment_method} · {shown.awaits_payment ? t('board_awaitsPayment') : paymentStatusLabel(t, shown.payment_status)}
             </p>
             {/* Owner decision 4: a refund of money paid into the store's own account is the store's to make */}
             {/* Review 5: once the money is seen back (the provider's cancel, or RIZQIM recorded it) it is done: never "refund it" again */}
@@ -204,6 +212,7 @@ export function OrderDrawer({ order, detail, detailLoading, detailError, onRetry
               {nonZero(shown.delivery_price) && <MoneyRow label={t('board_deliveryPrice')} value={money(shown.delivery_price)} />}
               {nonZero(shown.service_charge_amount) && <MoneyRow label={t('board_serviceCharge')} value={money(shown.service_charge_amount)} />}
               {nonZero(shown.place_fee_amount) && <MoneyRow label={t('board_placeFee')} value={money(shown.place_fee_amount)} />}
+              {nonZero(shown.packaging_amount ?? '0') && <MoneyRow label={t('board_packaging')} value={money(shown.packaging_amount ?? '0')} />}
               <MoneyRow label={t('board_total')} value={money(shown.total_price)} strong />
             </dl>
           </DrawerSection>

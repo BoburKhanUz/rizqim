@@ -709,7 +709,9 @@ class OrderController extends Controller
             return $this->error($e->getMessage(), [], $e->status);
         }
 
-        if ($result->changed) {
+        // An order still waiting for its payment was never told to the store: nor is its end
+        $unpaidOnline = $result->from === OrderStatus::NEW && in_array((string) $result->order->payment_method, \App\Services\Admin\Orders\OrderSla::onlineMethods(), true);
+        if ($result->changed && !$unpaidOnline) {
             // The customer hears from the OrderCancelled listener; the staff who got the order's card hear from here
             $telegram->sendCustomerCancelled($result->order);
         }

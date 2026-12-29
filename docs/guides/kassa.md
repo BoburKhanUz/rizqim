@@ -833,7 +833,7 @@ Qarzdorga Telegram orqali eslatma faqat **qo'lda** yuboriladi. Tugma filialda na
 
 Telegram yoki ilovadan kelgan buyurtmalar **Navbat** bo'limida **Yangi onlayn buyurtmalar (N)** ro'yxatida chiqadi. Yangi
 buyurtma kelganda ovoz chalinadi (**Sozlamalar** da o'chirish mumkin). Click yoki Payme bilan to'langan buyurtma o'zi
-qabul qilinadi.
+qabul qilinadi. Hali to'lanmagan onlayn buyurtma bu ro'yxatda chiqmaydi: to'langach keladi.
 
 Har kartochkada: raqam (`#E101`), kanal, turi (**Yetkazish**, **Olib ketish**, **Zalda**), to'lov, taomlar, mijoz izohi
 (**Izoh:**). Qancha vaqt o'tgani ham yoziladi: **Hozir keldi**, "5 daq oldin". Qabul qilinmay N daqiqadan oshsa (standart

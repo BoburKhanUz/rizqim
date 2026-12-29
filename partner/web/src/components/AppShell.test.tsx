@@ -309,7 +309,7 @@ describe('new orders in the shell', () => {
       'GET /api/v1/me/permissions': () => access(OWNER, 'owner', { id: null, scoped: false }),
       'GET /api/v1/owner/branches': () => ok([branch(2, 'Chilonzor')]),
       'GET /api/v1/staff/orders': (request) => {
-        expect(new URL(request.url).searchParams.get('status')).toBe('new');
+        expect(new URL(request.url).searchParams.get('status')).toBe('new,accepted');
         return ok([{ uuid: 'a', status: 'new' }, { uuid: 'b', status: 'new' }], { meta: { next_cursor: null, per_page: 100 } });
       },
     });

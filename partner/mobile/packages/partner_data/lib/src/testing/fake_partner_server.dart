@@ -191,6 +191,12 @@ class FakeOrder {
   final DateTime createdAt;
   DateTime updatedAt;
   FakeStaff? courier;
+
+  /// Part of [total]; the lines cost the rest.
+  String packaging = '0.00';
+
+  /// A pickup for later; the kitchen starts half an hour before.
+  DateTime? pickupAt;
   String? cancelReason;
   String? cancelNote;
   String customerName = 'Malika Karimova';
@@ -199,6 +205,11 @@ class FakeOrder {
   history = <({OrderStatus? from, OrderStatus to, DateTime at, int? by})>[];
 
   bool get paid => paymentStatus == 'paid';
+  bool get awaitsPayment =>
+      status == OrderStatus.newOrder &&
+      !paid &&
+      paymentMethod != 'cash' &&
+      paymentMethod != 'keshbek';
   bool get finished => switch (status) {
     OrderStatus.delivered ||
     OrderStatus.canceled ||
@@ -593,6 +604,8 @@ class FakePartnerServer {
     }
     orders[o.uuid] = o;
     _changed(o);
+    // Told to nobody until it is paid
+    if (o.awaitsPayment) return o;
     _emitOrder('order.created', o);
     if (o.channel.startsWith('pos_')) return o;
     if (first == OrderStatus.newOrder) {
@@ -1811,6 +1824,7 @@ class FakePartnerServer {
       ])
         if (o.status.canTransitionTo(to, o.type) &&
             !_tillOnly(o, to) &&
+            !(to == OrderStatus.accepted && o.awaitsPayment) &&
             (to != OrderStatus.onTheWay || o.courier != null && couriers) &&
             (to != OrderStatus.courierAssigned || couriers) &&
             _may(me, o, to))
@@ -2064,11 +2078,26 @@ class FakePartnerServer {
       'branch_name': branches[o.branchId]?.name,
       'payment_method': o.paymentMethod,
       'payment_status': o.paymentStatus,
+      'awaits_payment': o.awaitsPayment,
+      'pickup': switch (o.pickupAt) {
+        null => null,
+        final DateTime at => <String, Object?>{
+          'pickup_at': at.toUtc().toIso8601String(),
+          'kitchen_fire_at': at
+              .toUtc()
+              .subtract(const Duration(minutes: 30))
+              .toIso8601String(),
+          'kitchen_fired_at': null,
+          'waiting': true,
+          'local_time': _localTime(at),
+        },
+      },
       'subtotal': o.total,
       'discount': '0.00',
       'delivery_price': '0.00',
       'service_charge_amount': '0.00',
       'place_fee_amount': '0.00',
+      'packaging_amount': o.packaging,
       'total_price': o.total,
       'notes': null,
       'guests_count': null,
@@ -2188,4 +2217,11 @@ class FakePartnerAdapter implements HttpClientAdapter {
 
   @override
   void close({bool force = false}) {}
+}
+
+/// `29.12 17:00` in Tashkent, as the server writes `local_time`.
+String _localTime(DateTime at) {
+  final DateTime t = at.toUtc().add(const Duration(hours: 5));
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${two(t.day)}.${two(t.month)} ${two(t.hour)}:${two(t.minute)}';
 }

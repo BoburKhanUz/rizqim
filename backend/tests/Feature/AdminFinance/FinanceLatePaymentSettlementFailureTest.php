@@ -42,6 +42,7 @@ class FinanceLatePaymentSettlementFailureTest extends TestCase
 {
     // Installs and drops triggers (DDL): runs as the schema owner when the roles are split
     use \Tests\Concerns\UsesOwnerConnection;
+    use \Tests\Feature\AcceptsUnpaidOrders;
     use RefreshDatabase;
 
     private Store $store;
@@ -114,7 +115,8 @@ class FinanceLatePaymentSettlementFailureTest extends TestCase
             'payment_owner' => 'PLATFORM',
             'payment_status' => PaymentStatus::PENDING->value,
         ]);
-        foreach ([OrderStatus::ACCEPTED, OrderStatus::PREPARING, OrderStatus::DELIVERED] as $status) {
+        $this->acceptUnpaid($order->fresh());
+        foreach ([OrderStatus::PREPARING, OrderStatus::DELIVERED] as $status) {
             app(OrderStatusService::class)->transition($order->fresh(), $status, null);
         }
 

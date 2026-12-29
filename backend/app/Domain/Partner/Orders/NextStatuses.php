@@ -7,6 +7,7 @@ use App\Enums\OrderStatus;
 use App\Enums\Permission;
 use App\Models\Order;
 use App\Models\User;
+use App\Services\Admin\Orders\OrderSla;
 use App\Services\Order\OrderStatusService;
 use App\Services\Order\StaffOrderScope;
 use Illuminate\Support\Facades\Gate;
@@ -49,6 +50,9 @@ final class NextStatuses
     private function may(Order $order, User $user, OrderStatus $to): bool
     {
         if ($order->channel->isPos() && !in_array($to, [OrderStatus::ACCEPTED, OrderStatus::PREPARING, OrderStatus::READY], true)) {
+            return false;
+        }
+        if ($to === OrderStatus::ACCEPTED && OrderSla::awaitsPayment($order)) {
             return false;
         }
         if ($to === OrderStatus::ON_THE_WAY && ($order->courier_id === null || !$this->scope->allows($user, Permission::ORDERS_ASSIGN_COURIER, $order))) {

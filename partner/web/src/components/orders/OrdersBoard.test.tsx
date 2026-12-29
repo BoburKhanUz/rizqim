@@ -113,7 +113,58 @@ function serveOrders(active: StaffOrder[], finished: StaffOrder[] = []) {
 
 const column = (name: string) => screen.getByRole('region', { name });
 
+// A pickup for later: wanted in four hours, cooked from an hour before
+function laterPickup() {
+  const at = new Date(Date.now() + 4 * 3_600_000);
+  const text = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tashkent', ...options }).format(at);
+  const time = text({ hour: '2-digit', minute: '2-digit' });
+  return {
+    time,
+    pickup: {
+      pickup_at: at.toISOString(),
+      kitchen_fire_at: new Date(at.getTime() - 3_600_000).toISOString(),
+      kitchen_fired_at: null,
+      waiting: true,
+      local_time: `${text({ day: '2-digit', month: '2-digit' }).replace('/', '.')} ${time}`,
+    },
+  };
+}
+
 describe('the orders board', () => {
+  it('says for when a later pickup is, before it is accepted and in the detail, and never late for the wait', async () => {
+    const { pickup, time } = laterPickup();
+    const hours = (n: number) => new Date(Date.now() - n * 3_600_000).toISOString();
+    const fresh = makeOrder({ type: 'pickup', pickup });
+    const taken = makeOrder({ type: 'pickup', pickup, status: 'accepted', created_at: hours(2), accepted_at: hours(2), waiting_seconds: 0 });
+    mockFetch({ ...signIn(OWNER), 'GET /api/v1/staff/orders': serveOrders([fresh, taken]) });
+    renderBoard();
+
+    await screen.findByText(`#${fresh.short_code}`);
+    for (const order of [fresh, taken]) {
+      const card = screen.getByRole('article', { name: `#${order.short_code}` });
+      expect(within(card).getByTestId('pickup-for-later')).toHaveTextContent(new RegExp(`${time} ga.*Tayyorlashni .* da boshlang`));
+    }
+    expect(within(screen.getByRole('article', { name: `#${taken.short_code}` })).queryByText('120 daq')).not.toBeInTheDocument();
+    await userEvent.click(within(screen.getByRole('article', { name: `#${fresh.short_code}` })).getByRole('button', { name: new RegExp(`${fresh.short_code}`) }));
+    expect(within(await screen.findByRole('dialog')).getByTestId('pickup-for-later')).toHaveTextContent(`${time} ga`);
+  });
+
+  it('shows an online order nobody has paid yet greyed, last, uncounted and without "Qabul qilish"', async () => {
+    const unpaid = makeOrder({ payment_method: 'click', awaits_payment: true, created_at: new Date(Date.now() - 20 * 60_000).toISOString() });
+    const cash = makeOrder();
+    mockFetch({ ...signIn(OWNER), 'GET /api/v1/staff/orders': serveOrders([unpaid, cash]) });
+    renderBoard();
+
+    await screen.findByText(`#${unpaid.short_code}`);
+    const cards = within(column('Yangi')).getAllByRole('article') as [HTMLElement, HTMLElement];
+    expect(cards.map((card) => card.getAttribute('aria-label'))).toEqual([`#${cash.short_code}`, `#${unpaid.short_code}`]);
+    expect(within(column('Yangi')).getByLabelText('1 ta')).toHaveTextContent('1');
+    expect(within(cards[1]).getByText("To'lov kutilmoqda")).toBeInTheDocument();
+    expect(within(cards[1]).queryByText('20 daq')).not.toBeInTheDocument();
+    expect(within(cards[1]).queryByRole('button', { name: 'Qabul qilish' })).not.toBeInTheDocument();
+    expect(within(cards[0]).getByRole('button', { name: 'Qabul qilish' })).toBeInTheDocument();
+  });
+
   it('lays the orders out in columns, oldest first, with today’s finished ones last', async () => {
     const late = makeOrder({ created_at: new Date(Date.now() - 12 * 60_000).toISOString() });
     const fresh = makeOrder();
@@ -261,7 +312,7 @@ describe('the orders board', () => {
 
   it('shows the detail: items with modifiers and weights, note, customer, money and timeline', async () => {
     const user = userEvent.setup();
-    const order = makeOrder({ notes: "Eshik oldida qo'ng'iroq qiling", discount: '5000.00' });
+    const order = makeOrder({ notes: "Eshik oldida qo'ng'iroq qiling", discount: '5000.00', packaging_amount: '3000.00' });
     mockFetch({
       ...signIn(OWNER),
       'GET /api/v1/staff/orders': serveOrders([order]),
@@ -277,6 +328,7 @@ describe('the orders board', () => {
     expect(within(drawer).getByRole('link', { name: "Qo'ng'iroq qilish: +998901234567" })).toHaveAttribute('href', 'tel:+998901234567');
     expect(within(drawer).getByText('Zona: Markaz')).toBeInTheDocument();
     expect(within(drawer).getByText("−5 000 so'm")).toBeInTheDocument();
+    expect(within(drawer).getByText('Qadoq').parentElement).toHaveTextContent("3 000 so'm");
     // The status timeline comes with the detail
     expect(await within(drawer).findByText('Qabul qilindi')).toBeInTheDocument();
 

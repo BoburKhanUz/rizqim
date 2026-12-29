@@ -37,10 +37,13 @@ export const getStaffCancelReasonLabel = (reason: string, language: string): str
 
 export const getCustomerCancelReasonLabel = (reason: string, language: string): string => lookup(CUSTOMER_LABELS, reason, language);
 
+const ONLINE_METHODS: readonly string[] = ['click', 'payme', 'uzum', 'paynet', 'paylov'];
+
 // Whether the customer may cancel the order themselves (Order::isCancellableByCustomer): while it is new and nothing
-// was paid for it.
-export function isCancellableByCustomer(order: Pick<Order, 'status' | 'payment_status'>): boolean {
-  return order.status === 'new' && order.payment_status !== 'paid' && order.payment_status !== 'refunded';
+// was paid for it, and an online one the store accepted unpaid until it is cooked.
+export function isCancellableByCustomer(order: Pick<Order, 'status' | 'payment_status'> & { payment_method?: string }): boolean {
+  const acceptedUnpaid = order.status === 'accepted' && ONLINE_METHODS.includes(order.payment_method ?? '');
+  return (order.status === 'new' || acceptedUnpaid) && order.payment_status !== 'paid' && order.payment_status !== 'refunded';
 }
 
 const TOO_MANY_REQUESTS: Record<Lang, string> = {

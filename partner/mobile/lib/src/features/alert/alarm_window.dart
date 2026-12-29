@@ -217,6 +217,19 @@ class _AlarmWindowState extends State<AlarmWindow> {
         ].where((String s) => s.isNotEmpty).join(' · '),
         style: RzType.body.copyWith(color: colors.fgMuted),
       ),
+      if (order != null)
+        for (final String line in laterPickupWords(
+          tr,
+          order,
+          c.data.clock.now(),
+        ))
+          Text(
+            line,
+            style: RzType.body.copyWith(
+              color: colors.fg,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
       if (since != null)
         Text(
           tr.t('alert.waits', <String, Object?>{

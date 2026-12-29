@@ -36,6 +36,7 @@ use Tests\TestCase;
  */
 class PaymentGoLiveFollowUpTest extends TestCase
 {
+    use AcceptsUnpaidOrders;
     use RefreshDatabase;
     use OrderLifecycleFixtures;
 
@@ -109,7 +110,8 @@ class PaymentGoLiveFollowUpTest extends TestCase
 
     private function deliverUnpaid(Order $order): void
     {
-        foreach ([OrderStatus::ACCEPTED, OrderStatus::PREPARING, OrderStatus::DELIVERED] as $status) {
+        $this->acceptUnpaid($order->fresh());
+        foreach ([OrderStatus::PREPARING, OrderStatus::DELIVERED] as $status) {
             app(OrderStatusService::class)->transition($order->fresh(), $status, null);
         }
     }

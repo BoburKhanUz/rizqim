@@ -90,6 +90,51 @@ void main() {
     expect(paymentStatusWord(uz, order('cash', 'pending')), "To'lanmagan");
   });
 
+  test('a later pickup says for when, and waits from its kitchen time', () {
+    PartnerOrder order(String status, {String? fired}) =>
+        PartnerOrder.tryParse(<String, Object?>{
+          'uuid': 'u',
+          'status': status,
+          'type': 'pickup',
+          'payment_method': 'cash',
+          'payment_status': 'pending',
+          'created_at': '2026-12-29T07:00:00Z',
+          'accepted_at': status == 'new' ? null : '2026-12-29T07:05:00Z',
+          'pickup': <String, Object?>{
+            'pickup_at': '2026-12-29T12:00:00Z',
+            'kitchen_fire_at': '2026-12-29T11:30:00Z',
+            'kitchen_fired_at': fired,
+            'waiting': fired == null,
+            'local_time': '29.12 17:00',
+          },
+        })!;
+    final DateTime now = DateTime.utc(2026, 12, 29, 8);
+    expect(laterPickupWords(uz, order('new'), now), <String>[
+      'Keyinroq olib ketadi: 17:00',
+      'Tayyorlashni boshlash vaqti: 16:30',
+    ]);
+    expect(
+      laterPickupWords(ru, order('new'), DateTime.utc(2026, 12, 28, 8)).first,
+      'Заберут позже: 29.12 17:00',
+    );
+    expect(laterPickupWords(uz, order('ready'), now), hasLength(1));
+    expect(
+      laterPickupWords(
+        uz,
+        order('accepted', fired: '2026-12-29T07:30:00Z'),
+        now,
+      ),
+      hasLength(1),
+    );
+    expect(
+      laterPickupTileWord(uz, order('new')),
+      'Keyinroq olib ketadi: 29.12 17:00',
+    );
+    // Nobody accepted it yet: that is late as for any order
+    expect(waitsSince(order('new')), DateTime.utc(2026, 12, 29, 7));
+    expect(waitsSince(order('accepted')), DateTime.utc(2026, 12, 29, 11, 30));
+  });
+
   test('a button says what to do, never a status', () {
     const List<String> steps = <String>[
       'preparing',

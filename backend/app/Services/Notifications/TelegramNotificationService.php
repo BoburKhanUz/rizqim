@@ -2,7 +2,9 @@
 
 namespace App\Services\Notifications;
 
+use App\Domain\Pos\Takeaway\ScheduledPickup;
 use App\Enums\CancelReason;
+use App\Services\Admin\Orders\OrderSla;
 use App\Enums\NotificationChannel;
 use App\Enums\NotificationType;
 use App\Models\Order;
@@ -319,6 +321,7 @@ class TelegramNotificationService
             'total' => $this->sum($order->total_price),
             'type' => $order->type === 'delivery' ? '🚚 Yetkazib berish' : '🏪 Olib ketish',
         ]);
+        $message->say("{facts}", ['facts' => OrderCardLines::of($order)]);
 
         // L1-10: the store's one chat gets the cards of all its branches
         if ($order->branch !== null && $order->store->branches()->count() > 1) {
@@ -380,10 +383,9 @@ class TelegramNotificationService
 
         switch($statusValue) {
             case 'new':
-                $buttons[] = [
-                    ['text' => '✅ Qabul qilish', 'callback_data' => $createToken('accept')],
-                    ['text' => '❌ Rad etish', 'callback_data' => $createToken('cancel')]
-                ];
+                // An unpaid online order is not the store's to accept (an old card redrawn)
+                $accept = OrderSla::awaitsPayment($order) ? [] : [['text' => '✅ Qabul qilish', 'callback_data' => $createToken('accept')]];
+                $buttons[] = [...$accept, ['text' => '❌ Rad etish', 'callback_data' => $createToken('cancel')]];
                 break;
             case 'accepted':
                 $buttons[] = [
@@ -533,6 +535,7 @@ class TelegramNotificationService
         $delivery = $order->type === 'delivery';
         $message = match (true) {
             $status === 'new' => TelegramText::markdown("🆕 *Buyurtmangiz muvaffaqiyatli qabul qilindi!*\n🆔 ID: #{code}", $code),
+            $status === 'accepted' && ($later = ScheduledPickup::say($order)) !== null => TelegramText::markdown("✅ *Buyurtmangiz qabul qilindi!*\n🆔 ID: #{code}\n👨‍🍳 Buyurtmangizni {later} tayyorlaymiz.", $code + ['later' => $later]),
             $status === 'accepted' => TelegramText::markdown("✅ *Buyurtmangiz qabul qilindi!*\n🆔 ID: #{code}\n👨‍🍳 Oshxonamiz tez orada uni tayyorlashni boshlaydi.", $code),
             $status === 'preparing' => TelegramText::markdown("🍳 *Buyurtmangiz tayyorlanmoqda!*\n🆔 ID: #{code}\n🔥 Oshpazlarimiz siz uchun eng shirin taomlarni tayyorlashmoqda.", $code),
             $delivery && in_array($status, ['delivery', 'on_the_way'], true) => TelegramText::markdown("🚚 *Buyurtmangiz yo'lga chiqdi!*\n🆔 ID: #{code}\n🚴 Kuryerimiz uni sizga yetkazish uchun tezlikda yo'lga chiqdi.", $code),

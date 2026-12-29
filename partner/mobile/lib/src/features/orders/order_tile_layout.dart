@@ -163,6 +163,21 @@ class OrderTileLayout {
   double paymentHeight(PartnerOrder o) =>
       _size(payment(o), RzType.footnote, maxWidth: inner, maxLines: 2).height;
 
+  /// For when a later pickup is, under the type.
+  double laterHeight(PartnerOrder o) => switch (laterPickupTileWord(_tr, o)) {
+    null => 0,
+    final String word => _size(
+      word,
+      laterStyle,
+      maxWidth: inner,
+      maxLines: 2,
+    ).height,
+  };
+
+  static final TextStyle laterStyle = RzType.footnote.copyWith(
+    fontWeight: FontWeight.w700,
+  );
+
   /// The whole tile with the space under it.
   double extentOf(PartnerOrder o) {
     final List<double> lines = <double>[
@@ -170,6 +185,7 @@ class OrderTileLayout {
       if (stacked) chipLine,
       statusHeight(o),
       if (whereBelow(o)) whereHeight(o),
+      if (o.pickup != null) laterHeight(o),
       itemsLine,
       _line,
       if (paymentBelow(o)) paymentHeight(o),

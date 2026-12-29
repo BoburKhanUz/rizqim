@@ -22,6 +22,7 @@ class OrderLifecycleUnpaidExpiryTest extends TestCase
 {
     use RefreshDatabase;
     use OrderLifecycleFixtures;
+    use AcceptsUnpaidOrders;
 
     protected function setUp(): void
     {
@@ -82,7 +83,7 @@ class OrderLifecycleUnpaidExpiryTest extends TestCase
         $cash = $this->aged($this->checkout($this->makeCustomer(), 1, 'cash'), 120);
         $keshbek = $this->aged($this->checkout($this->makeCustomer(100000), 1, 'keshbek'), 120);
         $accepted = $this->aged($this->checkout($this->makeCustomer(), 1, 'click'), 120);
-        $this->setStatus($accepted, $this->manager, 'accepted')->assertOk();
+        $this->acceptUnpaid($accepted, $this->manager);
 
         $this->expire();
 

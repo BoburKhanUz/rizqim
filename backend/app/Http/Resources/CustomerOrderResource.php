@@ -11,6 +11,7 @@ use App\Enums\OrderType;
 use App\Features\Features;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Services\Order\PaymentLinkService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -35,7 +36,7 @@ use Illuminate\Support\Collection;
 class CustomerOrderResource extends JsonResource
 {
     /** The relations the shape reads: a fixed number of queries per list, and no menu rows. */
-    public const RELATIONS = ['items'];
+    public const RELATIONS = ['items', 'store:id,name,phone', 'branch:id,name,phone'];
 
     /** An attribute of withCodes(): the order's delivery asks for the customer's code. Never in an answer. */
     private const HAS_CODE = 'delivery_has_code';
@@ -65,6 +66,9 @@ class CustomerOrderResource extends JsonResource
      *     short_code: string|null,
      *     store_id: int,
      *     branch_id: int|null,
+     *     store_name: string|null,
+     *     branch_name: string|null,
+     *     store_phone: string|null,
      *     status: \App\Enums\OrderStatus,
      *     payment_status: \App\Enums\PaymentStatus,
      *     payment_method: string,
@@ -85,6 +89,7 @@ class CustomerOrderResource extends JsonResource
      *     queue_number: int|null,
      *     pickup_status: string|null,
      *     pickup_at: string|null,
+     *     payment_expires_at: string|null,
      *     created_at: string|null,
      *     updated_at: string|null,
      *     items: list<array{id: int, product_name: string, variant_name: string|null, quantity: float, unit: \App\Enums\MenuUnit, unit_price: string, modifiers: list<array{id: int, uuid: string, group_id: int|null, group_name: string|null, name: string, price_delta: string, quantity: int, total: string}>, modifiers_total: string, total_price: string, combo_parts: list<array{slot_name: string, name: string, variant_name: string|null, quantity: int, label: string}>|null}>,
@@ -108,6 +113,10 @@ class CustomerOrderResource extends JsonResource
             // The rating form and the complaint form name the store and the order by these
             'store_id' => $order->store_id,
             'branch_id' => $order->branch_id,
+            // Whose order it is and whom to call: the branch's phone, else the store's
+            'store_name' => $order->store?->name,
+            'branch_name' => $order->branch?->name,
+            'store_phone' => self::phone($order->branch?->phone) ?? self::phone($order->store?->phone),
             'status' => $order->status,
             'payment_status' => $order->payment_status,
             'payment_method' => $order->payment_method,
@@ -133,6 +142,8 @@ class CustomerOrderResource extends JsonResource
             'queue_number' => $order->queue_number,
             'pickup_status' => $order->pickup_status,
             'pickup_at' => $order->pickup_at?->toJSON(),
+            // Until when an online order waits for its payment; null when it does not
+            'payment_expires_at' => PaymentLinkService::expiresAt($order)?->toIso8601String(),
             'created_at' => $order->created_at?->toJSON(),
             'updated_at' => $order->updated_at?->toJSON(),
             'items' => $order->items
@@ -206,6 +217,13 @@ class CustomerOrderResource extends JsonResource
         return self::mayHaveCode($order) && Features::enabledInRequest(Features::COURIER_APP, (int) $order->store_id)
             ? app(DeliveryConfirmation::class)->codeFor($order)
             : null;
+    }
+
+    private static function phone(?string $phone): ?string
+    {
+        $phone = trim((string) $phone);
+
+        return $phone !== '' ? $phone : null;
     }
 
     /**

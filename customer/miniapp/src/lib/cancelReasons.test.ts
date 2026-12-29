@@ -102,10 +102,13 @@ describe('isCancellableByCustomer', () => {
     ['new', 'paid', false],
     ['new', 'refunded', false],
     ['accepted', 'pending', false],
+    ['accepted', 'pending', true, 'click'], // accepted unpaid by an older app: nothing else would end it
+    ['accepted', 'paid', false, 'click'],
+    ['preparing', 'pending', false, 'click'],
     ['canceled', 'pending', false],
     ['delivered', 'paid', false],
-  ])('%s + %s payment: %s', (status, payment_status, expected) => {
-    expect(isCancellableByCustomer({ status, payment_status } as Parameters<typeof isCancellableByCustomer>[0])).toBe(expected);
+  ])('%s + %s payment: %s', (status, payment_status, expected, payment_method = 'cash') => {
+    expect(isCancellableByCustomer({ status, payment_status, payment_method } as Parameters<typeof isCancellableByCustomer>[0])).toBe(expected);
   });
 });
 

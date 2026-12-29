@@ -11,6 +11,7 @@ use App\Enums\OrderType;
 use App\Enums\UserRole;
 use App\Models\Order;
 use App\Models\User;
+use App\Services\Admin\Orders\OrderSla;
 use App\Services\Push\OrderPushMessages;
 use App\Services\Push\PushContent;
 use App\Services\Telegram\TelegramMessenger;
@@ -37,6 +38,9 @@ class OrderAlertService
     public function newOrder(Order $order): void
     {
         try {
+            if (OrderSla::awaitsPayment($order)) {
+                return; // the store hears of it when it is paid (StoreOrderNews)
+            }
             if (!$this->telegram->isConfigured()) {
                 return;
             }

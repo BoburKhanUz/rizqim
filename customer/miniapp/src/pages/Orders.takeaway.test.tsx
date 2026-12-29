@@ -76,3 +76,29 @@ describe('Orders: a pickup for later and its packaging (P6-34)', () => {
     expect(lines[0]).toHaveTextContent("6 000 so'm");
   });
 });
+
+describe('Orders: whose order it is', () => {
+  it('names the store and the branch, with its phone; a pickup has no delivery address', async () => {
+    const place = { store_name: 'Rayhon', branch_name: 'Chilonzor', store_phone: '+998712000001', address: 'Bunyodkor 5' };
+    get.mockImplementation(
+      serveOrdersApi([
+        orderAt(1, { status: 'accepted', order_type: 'pickup', type: 'pickup', ...place }),
+        orderAt(2, { status: 'accepted', order_type: 'delivery', type: 'delivery', ...place, branch_name: 'Rayhon', store_phone: null }),
+        // An older server
+        orderAt(3, { status: 'accepted', order_type: 'pickup', type: 'pickup' }),
+      ]),
+    );
+    renderOrders();
+    await screen.findByText(`#${codeOf(1)}`);
+    expect(screen.getAllByTestId('order-store').map((name) => name.textContent)).toEqual(['Rayhon · Chilonzor', 'Rayhon']);
+
+    fireEvent.click(screen.getByText(`#${codeOf(1)}`));
+    expect(await screen.findByRole('link', { name: /Do'konga qo'ng'iroq/ })).toHaveAttribute('href', 'tel:+998712000001');
+    expect(screen.getByText('Olib ketish manzili')).toBeInTheDocument();
+    expect(screen.queryByText('Yetkazish manzili')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByText(`#${codeOf(2)}`));
+    expect(await screen.findByText('Yetkazish manzili')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Do'konga qo'ng'iroq/ })).not.toBeInTheDocument();
+  });
+});

@@ -253,11 +253,12 @@ shunday keladi; topshirilgandan keyingi savol do'kon orqali hal qilinadi). Ism, 
 **Mijoz nimani ko'radi (X to'lqini 2-bosqich, R4).** Mijoz tokeni bilan `GET /orders` (barcha scope'lar) va
 `POST /orders/{uuid}/cancel` javobidagi buyurtma to'liq `Order` emas, ruxsat etilgan maydonlar ro'yxati
 (`CustomerOrderResource`, OpenAPI'da shu nomli sxema; nomlar o'zgarmagan): `id`, `uuid`, `short_code`, `store_id`,
-`branch_id`, `status`, `payment_status`, `payment_method`, `order_type`, `type`, `currency`, `subtotal`, `discount`,
+`branch_id`, `store_name`, `branch_name`, `store_phone` (filialniki, bo'lmasa do'konniki; ikkalasi ham bo'sh bo'lsa `null`),
+`status`, `payment_status`, `payment_method`, `order_type`, `type`, `currency`, `subtotal`, `discount`,
 `delivery_price`, `packaging_amount`, `packaging_lines` (`rule_id`, `name`, `quantity`, `unit`, `unit_price`, `amount`,
 `removed`), `total_price`, `notes`, `cancel_reason`, `cancel_note`, `address`, `shipping_address` (`address`,
-`latitude`, `longitude`, `apartment`, `floor`), `queue_number`, `pickup_status`, `pickup_at`, `created_at`,
-`updated_at`, `items` (`id`, `product_name`, `variant_name`, `quantity`, `unit`, `unit_price`, `modifiers`,
+`latitude`, `longitude`, `apartment`, `floor`), `queue_number`, `pickup_status`, `pickup_at`,
+`payment_expires_at`, `created_at`, `updated_at`, `items` (`id`, `product_name`, `variant_name`, `quantity`, `unit`, `unit_price`, `modifiers`,
 `modifiers_total`, `total_price`, `combo_parts` — narxsiz: `slot_name`, `name`, `variant_name`, `quantity`, `label`;
 kassada bekor qilingan qatorlar yo'q), `seller`, `receipts`, `refund` (pastda, "Buyurtma cheklari"). Komissiya
 (`commission_*`), hisob-kitob (`settlement_*`), `payment_owner`, `manager_id`, `courier_id`, `sync_flags`, kassa va
@@ -560,6 +561,22 @@ qaytardi» deydi, qaytarish ko'rsatmasini emas), qaytarish bo'lmasa `null`. P2-3
 chiptasidagi qoida bilan (qabul qilingandan, qabul qilinmagan bo'lsa yaratilgandan; yangi va oshxonadagi buyurtmada
 hozirgacha, keyin tayyor bo'lgunicha, tayyor bo'lmay yopilgan bo'lsa yopilgunicha). Doska ishlayotgan soatni
 `accepted_at` (yoki `created_at`) dan o'zi sanaydi, to'xtaganini serverdan oladi.
+
+Summalar qo'shilib jamini beradi: `subtotal` − `discount` + `delivery_price` + `service_charge_amount` + `place_fee_amount` +
+`packaging_amount` = `total_price` (stolga xona to'lovi, eng kam summa yoki banket yozilgan bo'lsa, ular faqat kassadagi hisobda).
+
+**Keyinroq olib ketish.** `pickup` — oshxona chiptasidagi shakl (`pickup_at`, `kitchen_fire_at`, `kitchen_fired_at`, `waiting`,
+`local_time` "29.12 17:00") yoki `null` (hozirga buyurtma): qabul qilishdan oldin ham bor. Qabul qilingan bunday buyurtmaning
+kutishi va SLA `prepare` `kitchen_fire_at` dan sanaladi. Telegram kartasida "Keyinroq olib ketadi: bugun 17:00 ga" va tayyorlashni
+qachon boshlash; mijozga "tez orada" emas, "bugun 17:00 ga tayyorlaymiz" deyiladi (`ScheduledPickup::say`).
+
+**To'lovi kutilayotgan onlayn buyurtma** (`new`, usuli `config/orders.php` → `online_payment_methods`, to'lanmagan) hali
+ovqatxonaning ishi emas: `awaits_payment: true`. Uni `accepted` qilish — 422 `awaiting_payment` (panel, Mini App, hamkor
+ilovasi, Telegram tugmasi, kassa — hammasida; rad etish va bekor qilish ishlaydi), `next_statuses` da `accepted` yo'q. Do'konga
+xabar (Telegram kartasi, push, signal, bildirishnoma, `order.created`) checkout'da emas, **to'langanda bir marta** boradi
+(`StoreOrderNews`), kartada "To'langan (Click)". Muddati o'tsa yoki mijoz to'lamay bekor qilsa, faqat mijozga aytiladi.
+Avvalroq to'lovsiz qabul qilingan buyurtmani mijoz pishirish boshlanguncha bekor qila oladi; to'lovi keyin kelsa, do'konga
+"#... to'landi" deb aytiladi.
 
 **Kim nimani ko'radi (maydonlar).** Mijozning ismi va telefoni (`customer`), yetkazish manzili (`delivery`) va kuryer
 (`courier`) faqat `orders.manage` huquqi borlarga (standart: ega, menejer, kassir, ofitsiant). Oshpazga (`orders.view` +
@@ -2389,7 +2406,7 @@ yoki filial buyurtmasi — 404, boshqa filialda ochish — 403. Har o'zgartiruvc
 |---|---|---|
 | `GET /pos/floor?branch_id` | `orders.view` | zal xaritasi: zallar → joylar, har birida `status` va ochiq buyurtmalar; `untabled_orders` — stolsiz va olib ketish |
 | `GET /pos/orders?scope=open&branch_id` | `orders.view` | ochiq buyurtmalar navbati — barcha kanallar (pastda) |
-| `GET /pos/orders?scope=incoming&branch_id` | `orders.view` | P3-26: qabul qilinishini kutayotgan onlayn buyurtmalar (`new`; Telegram, ilova, agregator), eskisi birinchi |
+| `GET /pos/orders?scope=incoming&branch_id` | `orders.view` | P3-26: qabul qilinishini kutayotgan onlayn buyurtmalar (`new`; Telegram, ilova, agregator), eskisi birinchi. To'lovi hali kelmagan onlayn buyurtma bu yerda yo'q |
 | `GET /pos/orders?scope=closed&business_date&branch_id` | `orders.view` | P3-26: bir biznes kunda yopilgan (to'langan) POS buyurtmalari, yangisi birinchi, ko'pi bilan 300 — qaytarish uchun ro'yxat (standart — filialning hozirgi biznes kuni) |
 | `POST /pos/orders/{uuid}/accept {version?}` | `orders.manage` | P3-26: onlayn buyurtmani qabul qilish (`new` → `accepted`; mijozga xabar, oshxonaga tushadi). Qabul qilingan — 200 o'zgarishsiz; POS buyurtmasi — 422 `not_online_order` |
 | `POST /pos/orders/{uuid}/reject {reason, cancel_reason?, approval_token?, version?}` | `orders.cancel` yoki `orders.manage` + menejer tasdig'i | P3-26: onlayn buyurtmani rad etish (`new` → `rejected`). `reason` — mijoz va ega o'qiydigan matn; `cancel_reason`: `customer_request`, `out_of_stock`, `store_closed`, `courier_unavailable`, `other` (standart). Tasdiqsiz — 403 `approval_required` |
@@ -3876,8 +3893,8 @@ Uch bosqich, daqiqada (`settings` jadvali: `orders.sla.accept_minutes`, `orders.
 
 | Bosqich | Qachondan | Qachongacha | Standart |
 |---|---|---|---|
-| `accept` (qabul qilish) | buyurtma kelgan vaqt. Faqat ovqatxona qabul qilishi kerak bo'lgan yangi buyurtma: naqd yoki keshbek, onlayn to'lov bo'lsa — to'langan. To'lanmagan onlayn buyurtma mijozni kutadi, unga SLA yo'q | qabul qilindi / rad etildi / bekor qilindi | 5 |
-| `prepare` (tayyorlash) | tarixdagi birinchi `accepted` | `ready` (yoki undan keyingi holat) | 30 |
+| `accept` (qabul qilish) | buyurtma kelgan vaqt. Faqat ovqatxona qabul qilishi kerak bo'lgan yangi buyurtma: naqd yoki keshbek, onlayn to'lov bo'lsa — to'langan. To'lanmagan onlayn buyurtma mijozni kutadi, unga SLA yo'q. Do'kon yopiq payt to'langani — do'kon ochilgandan | qabul qilindi / rad etildi / bekor qilindi | 5 |
+| `prepare` (tayyorlash) | tarixdagi birinchi `accepted`; keyinroq olib ketiladigan buyurtmada — oshxona vaqti (`kitchen_fire_at`), agar u keyinroq bo'lsa | `ready` (yoki undan keyingi holat) | 30 |
 | `deliver` (yetkazish) | tarixdagi birinchi `on_the_way` / `delivery` (faqat yetkazib berish) | `delivered` | 45 |
 
 `ready` va `courier_assigned` holatida bosqich yurmaydi (kuryersiz tayyor buyurtma — alohida "Diqqat talab qiladi" qatori).
@@ -7304,7 +7321,13 @@ Mini App savati jami summani **o'zi hisoblamaydi**: uni server beradi, buyurtman
   `code: "total_changed"`, `data: {reason: "total_changed", total: "<yangi jami>"}`; buyurtma yaratilmaydi, ilova
   jami summani qayta so'raydi. To'lov summasi har doim serverniki.
 - Javobga `payment_expires_at` qo'shildi (ISO 8601 yoki `null`): onlayn to'lov shu vaqtgacha kutiladi, keyin buyurtma
-  o'zi bekor bo'ladi (`orders.unpaid_online_ttl_minutes`, `CancelUnpaidOnlineOrdersJob`).
+  o'zi bekor bo'ladi (`orders.unpaid_online_ttl_minutes`, `CancelUnpaidOnlineOrdersJob`). Bu 30 daqiqa, filial undan oldin
+  yopilsa — yopilish vaqti (keyinroqqa olib ketishda — olib ketish vaqti; `orders.payment_due_at`, `PaymentWindow`). Mijozning
+  `GET /orders` ro'yxatida ham shu maydon bor.
+- Yopilishdan keyin havola berilmaydi (`payment_expired`), lekin to'lov sahifasi ochiq qolgan bo'lishi mumkin: buyurtma yana
+  10 daqiqa saqlanadi (30 daqiqadan oshmaydi). Shu orada yoki do'kon yopiq payt kelgan to'lov qabul qilinadi, buyurtma esa
+  o'zi `accepted` bo'lmaydi: `new` + `paid` holida do'konga boradi va do'kon hal qiladi. Mijozga "To'lovingiz keldi. Do'kon hozir
+  yopiq..." deyiladi. SLA `accept` shunda do'kon ochilgan vaqtdan sanaladi (`orders.store_decides_from`).
 
 ### `POST /orders/{uuid}/payment-link` — to'lanmagan onlayn buyurtma uchun yangi havola
 

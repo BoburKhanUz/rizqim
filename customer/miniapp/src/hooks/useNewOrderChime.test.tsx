@@ -35,6 +35,17 @@ describe('useNewOrderChime', () => {
     expect(chime.play).toHaveBeenCalledTimes(1);
   });
 
+  it('chimes for an online order when it is paid (it comes accepted), not while its payment is awaited', () => {
+    const chime = fakeChime();
+    const online = (status: string, paid: boolean) => ({ uuid: 'p', status, payment_method: 'click', payment_status: paid ? 'paid' : 'pending', awaits_payment: status === 'new' && !paid });
+    const { rerender } = renderHook(({ orders }) => useNewOrderChime(orders, 'all', chime), { initialProps: { orders: [] as ReturnType<typeof online>[] } });
+    rerender({ orders: [online('new', false)] });
+    expect(chime.play).not.toHaveBeenCalled();
+    rerender({ orders: [online('accepted', true)] });
+    rerender({ orders: [online('preparing', true)] });
+    expect(chime.play).toHaveBeenCalledTimes(1);
+  });
+
   it('announces nothing when the list becomes another branch\'s', () => {
     const chime = fakeChime();
     const { rerender } = renderHook(({ orders, scope }) => useNewOrderChime(orders, scope, chime), { initialProps: { orders: [order('a')], scope: '1' } });

@@ -1,8 +1,8 @@
 'use client';
 
-import { Bike, Clock, ShoppingBag, Utensils } from 'lucide-react';
+import { Bike, CalendarClock, Clock, ShoppingBag, Utensils } from 'lucide-react';
 import { Button, cx, formatMoney, formatOrderCode, StatusBadge, type ButtonVariant } from '@rizqim/ui';
-import { actionLabel, type OrderAction, type SeenAlert, type StaffOrder } from '@rizqim/staff';
+import { actionLabel, pickupForLaterWords, type OrderAction, type SeenAlert, type StaffOrder } from '@rizqim/staff';
 import { orderTypeLabel, statusLabel } from '@/lib/labels';
 import { useI18n } from '../I18nProvider';
 import { channelLabel, waitingOf, type WaitTone } from './boardModel';
@@ -42,6 +42,7 @@ export function OrderCard({ order, now, primary, busy, showBranch, seen, onSee, 
   const { t, language } = useI18n();
   const code = formatOrderCode(order);
   const waiting = waitingOf(order, now);
+  const later = pickupForLaterWords(order, language, now);
   const TypeIcon = TYPE_ICON[order.type as keyof typeof TYPE_ICON] ?? ShoppingBag;
   const extra = order.items.length - ITEMS_SHOWN;
   const inKitchen = order.status === 'accepted' || order.status === 'preparing';
@@ -51,8 +52,10 @@ export function OrderCard({ order, now, primary, busy, showBranch, seen, onSee, 
       aria-label={code}
       data-status={order.status}
       className={cx(
-        'flex cursor-pointer flex-col gap-2 rounded-card border border-line bg-surface p-3 transition-shadow hover:shadow-md',
-        order.status === 'new' && 'border-l-4 border-l-warning',
+        'flex cursor-pointer flex-col gap-2 rounded-card border border-line p-3 transition-shadow hover:shadow-md',
+        // Greyed: not the store's work until it is paid
+        order.awaits_payment ? 'bg-surface-2' : 'bg-surface',
+        order.status === 'new' && !order.awaits_payment && 'border-l-4 border-l-warning',
       )}
       onClick={onOpen}
     >
@@ -68,6 +71,12 @@ export function OrderCard({ order, now, primary, busy, showBranch, seen, onSee, 
         >
           {code}
         </button>
+        {order.awaits_payment && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-surface px-2 py-1 text-caption font-bold text-fg-muted" data-testid="awaits-payment">
+            <Clock aria-hidden="true" className="size-3.5" />
+            {t('board_awaitsPayment')}
+          </span>
+        )}
         {waiting && (
           <span
             className={cx('inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 text-caption font-bold', WAIT_CLASS[waiting.tone])}
@@ -94,6 +103,14 @@ export function OrderCard({ order, now, primary, busy, showBranch, seen, onSee, 
           </>
         )}
       </p>
+
+      {later && (
+        <p className="flex flex-wrap items-center gap-x-1.5 rounded-control bg-info-soft px-2 py-1 text-footnote font-bold text-info-soft-fg" data-testid="pickup-for-later">
+          <CalendarClock aria-hidden="true" className="size-4" />
+          {later.forTime}
+          {later.cook && <span className="font-normal">{later.cook}</span>}
+        </p>
+      )}
 
       {(order.customer?.name || showBranch) && (
         <p className="truncate text-footnote text-fg">

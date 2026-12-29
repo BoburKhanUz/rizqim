@@ -46,6 +46,7 @@ class StoreQualityService
 
         $sql = "with o as (
                 select orders.id, orders.store_id, orders.status, orders.created_at, orders.payment_method, orders.cancel_reason,
+                    case when orders.pickup_at is not null then orders.kitchen_fire_at end as fire_at,
                     (select min(h.created_at) from order_status_histories h where h.order_id = orders.id and h.status = 'accepted') as accepted_at,
                     (select min(h.created_at) from order_status_histories h where h.order_id = orders.id and h.status = 'accepted' and h.user_id is not null) as staff_accepted_at,
                     (select min(h.created_at) from order_status_histories h where h.order_id = orders.id and h.status = 'ready') as ready_at
@@ -61,7 +62,7 @@ class StoreQualityService
                 count(r.accepted_at) as accepted,
                 count(*) filter (where r.status in ('canceled', 'rejected')) as canceled,
                 avg(extract(epoch from (r.staff_accepted_at - r.created_at))) filter (where r.staff_accepted_at is not null and r.payment_method not in ({$in($online)})) as accept_seconds,
-                avg(extract(epoch from (r.ready_at - r.accepted_at))) filter (where r.ready_at is not null and r.accepted_at is not null and r.ready_at >= r.accepted_at) as prep_seconds
+                avg(extract(epoch from (r.ready_at - least(r.ready_at, greatest(r.accepted_at, r.fire_at))))) filter (where r.ready_at is not null and r.accepted_at is not null and r.ready_at >= r.accepted_at) as prep_seconds
             from r
             group by r.store_id";
 

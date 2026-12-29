@@ -54,6 +54,16 @@ class OrderSections extends StatelessWidget {
               ].join(' · '),
               style: RzType.headline.copyWith(color: c.fg),
             ),
+            if (laterPickupWords(tr, o, data.clock.now())
+                case final List<String> later when later.isNotEmpty)
+              Text(
+                later.join('\n'),
+                key: const Key('detail-pickup-later'),
+                style: RzType.body.copyWith(
+                  color: c.infoSoftFg,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             Text(
               tr.t('orders.at', <String, Object?>{
                 'time': momentWord(o.createdAt, data.clock.now()),
@@ -167,6 +177,8 @@ class OrderSections extends StatelessWidget {
               ),
             if (isSomeMoney(o.placeFee))
               _Sum(tr.t('orderDetail.placeFee'), moneyWord(tr, o.placeFee)),
+            if (isSomeMoney(o.packaging))
+              _Sum(tr.t('orderDetail.packaging'), moneyWord(tr, o.packaging)),
             Divider(height: 1, color: c.line),
             _Sum(
               tr.t('orderDetail.total'),

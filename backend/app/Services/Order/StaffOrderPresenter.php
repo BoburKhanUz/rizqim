@@ -7,6 +7,7 @@ use App\Domain\Pos\Kitchen\KitchenAssembly;
 use App\Domain\Pos\Kitchen\KitchenTargets;
 use App\Domain\Pos\Orders\PickupQueue;
 use App\Domain\Pos\Orders\PickupStatus;
+use App\Domain\Pos\Takeaway\ScheduledPickup;
 use App\Enums\OrderStatus;
 use App\Enums\Permission;
 use App\Features\Features;
@@ -14,6 +15,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderStatusHistory;
 use App\Models\User;
+use App\Services\Admin\Orders\OrderSla;
 use App\Services\Audit\AuditRedactor;
 use App\Services\Auth\PermissionService;
 use Carbon\CarbonInterface;
@@ -30,7 +32,7 @@ use Illuminate\Support\Carbon;
 class StaffOrderPresenter
 {
     /** Relations every staff shape reads; the customer and courier only for staff who run orders. */
-    public const RELATIONS = ['items', 'branch:id,name', 'statusHistories'];
+    public const RELATIONS = ['items', 'store', 'branch:id,name', 'statusHistories'];
 
     public const CONTACT_RELATIONS = ['user:id,name,phone', 'courier:id,name,phone'];
 
@@ -79,11 +81,16 @@ class StaffOrderPresenter
             'branch_name' => $order->branch?->name,
             'payment_method' => $order->payment_method,
             'payment_status' => $order->payment_status->value,
+            // A new online order nobody has paid yet: shown greyed ("To'lov kutilmoqda"), never to accept
+            'awaits_payment' => OrderSla::awaitsPayment($order),
+            // A pickup for later: for when, and when the kitchen starts
+            'pickup' => ScheduledPickup::present($order),
             'subtotal' => $order->subtotal,
             'discount' => $order->discount,
             'delivery_price' => $order->delivery_price,
             'service_charge_amount' => $order->service_charge_amount,
             'place_fee_amount' => $order->place_fee_amount,
+            'packaging_amount' => $order->packaging_amount ?? '0.00',
             'total_price' => $order->total_price,
             'notes' => $contact ? $order->notes : $this->maskedNotes($order->notes),
             'guests_count' => $order->guests_count,

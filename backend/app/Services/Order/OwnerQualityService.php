@@ -65,6 +65,7 @@ final class OwnerQualityService
         $reached = DB::query()->fromSub(
             $scope->selectRaw(
                 "orders.id, orders.status, orders.created_at, orders.payment_method, orders.cancel_reason,
+                CASE WHEN orders.pickup_at IS NOT NULL THEN orders.kitchen_fire_at END AS fire_at,
                 (SELECT MIN(h.created_at) FROM order_status_histories h WHERE h.order_id = orders.id AND h.status = 'accepted') AS accepted_at,
                 (SELECT MIN(h.created_at) FROM order_status_histories h WHERE h.order_id = orders.id AND h.status = 'accepted' AND h.user_id IS NOT NULL) AS staff_accepted_at,
                 (SELECT MIN(h.created_at) FROM order_status_histories h WHERE h.order_id = orders.id AND h.status = 'ready') AS ready_at"
@@ -76,7 +77,7 @@ final class OwnerQualityService
             "COUNT(*) AS orders, COUNT(r.accepted_at) AS accepted,
             COUNT(*) FILTER (WHERE r.status IN ('canceled', 'rejected')) AS canceled,
             AVG(EXTRACT(EPOCH FROM (r.staff_accepted_at - r.created_at))) FILTER (WHERE r.staff_accepted_at IS NOT NULL AND r.payment_method NOT IN ({$in($online)})) AS accept_seconds,
-            AVG(EXTRACT(EPOCH FROM (r.ready_at - r.accepted_at))) FILTER (WHERE r.ready_at IS NOT NULL AND r.accepted_at IS NOT NULL AND r.ready_at >= r.accepted_at) AS prep_seconds",
+            AVG(EXTRACT(EPOCH FROM (r.ready_at - LEAST(r.ready_at, GREATEST(r.accepted_at, r.fire_at))))) FILTER (WHERE r.ready_at IS NOT NULL AND r.accepted_at IS NOT NULL AND r.ready_at >= r.accepted_at) AS prep_seconds",
             $online !== [] ? $online : [''],
         )->first();
 

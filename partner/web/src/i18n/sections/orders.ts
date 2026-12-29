@@ -37,6 +37,7 @@ export const orders = defineSection({
 
     // Kartochka
     board_open: '{{code}} buyurtmani ochish',
+    board_awaitsPayment: "To'lov kutilmoqda",
     board_waiting: 'Kutmoqda: {{time}}',
     board_waitingShort: '{{n}} daq',
     board_justNow: 'hozir',
@@ -69,6 +70,7 @@ export const orders = defineSection({
     board_deliveryPrice: 'Yetkazish',
     board_serviceCharge: 'Xizmat haqi',
     board_placeFee: 'Joy narxi',
+    board_packaging: 'Qadoq',
     board_total: 'Jami',
     board_timeline: 'Holatlar tarixi',
     board_cancelReason: 'Sabab: {{reason}}',
@@ -138,6 +140,7 @@ export const orders = defineSection({
     board_channel_aggregator: 'Агрегатор',
 
     board_open: 'Открыть заказ {{code}}',
+    board_awaitsPayment: 'Ждём оплату',
     board_waiting: 'Ожидает: {{time}}',
     board_waitingShort: '{{n}} мин',
     board_justNow: 'сейчас',
@@ -169,6 +172,7 @@ export const orders = defineSection({
     board_deliveryPrice: 'Доставка',
     board_serviceCharge: 'Обслуживание',
     board_placeFee: 'Плата за место',
+    board_packaging: 'Упаковка',
     board_total: 'Итого',
     board_timeline: 'История статусов',
     board_cancelReason: 'Причина: {{reason}}',
@@ -235,6 +239,7 @@ export const orders = defineSection({
     board_channel_aggregator: 'Aggregator',
 
     board_open: 'Open order {{code}}',
+    board_awaitsPayment: 'Awaiting payment',
     board_waiting: 'Waiting: {{time}}',
     board_waitingShort: '{{n}} min',
     board_justNow: 'now',
@@ -266,6 +271,7 @@ export const orders = defineSection({
     board_deliveryPrice: 'Delivery',
     board_serviceCharge: 'Service charge',
     board_placeFee: 'Place fee',
+    board_packaging: 'Packaging',
     board_total: 'Total',
     board_timeline: 'Status history',
     board_cancelReason: 'Reason: {{reason}}',

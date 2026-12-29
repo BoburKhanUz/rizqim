@@ -22,6 +22,7 @@ export {
   statusGroup,
   statusTone,
   WITH_COURIER_STATUSES,
+  isStoreNews,
   type OrderAction,
   type OrderActionId,
   type OrderActionRole,
@@ -40,6 +41,7 @@ export {
   waitingToneOf,
   type WaitTone,
 } from './orders/waiting';
+export { pickupForLaterWords, type PickupForLater, type PickupWords } from './orders/pickup';
 export {
   applyFinishedOrderChange,
   mergeOrders,

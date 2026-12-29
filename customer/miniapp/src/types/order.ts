@@ -106,6 +106,10 @@ export interface Order {
   uuid: string;
   short_code: string | null;
   store_id: number;
+  // The customer's own orders only: whose order it is and whom to call (the branch's phone, else the store's)
+  store_name?: string | null;
+  branch_name?: string | null;
+  store_phone?: string | null;
   user_id: number;
   courier_id: number | null;
   manager_id: number | null;
@@ -134,6 +138,8 @@ export interface Order {
   pickup_status?: 'preparing' | 'ready' | 'handed' | null;
   // P6-34: a pickup for later (the time the customer comes) and the packaging lines added by the branch's rules
   pickup_at?: string | null;
+  // Until when an online order waits for its payment (30 minutes, or the branch's closing when that is sooner); null when it does not
+  payment_expires_at?: string | null;
   packaging_amount?: Decimal;
   packaging_lines?: OrderPackagingLine[] | null;
   // Phase 7 (K1): the 4 digits the customer tells the courier; null unless the order is on its way and the store hands over by code

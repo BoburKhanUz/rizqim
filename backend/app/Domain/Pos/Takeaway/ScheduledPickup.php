@@ -458,6 +458,45 @@ final class ScheduledPickup
         ];
     }
 
+    /**
+     * The wanted time in a sentence of a message ("bugun 17:00 ga", "ertaga 10:00 ga", "31.12, 10:00 ga"), on the
+     * store's clock; null: an order for now.
+     */
+    public static function say(Order $order): ?string
+    {
+        $at = $order->getAttribute('pickup_at');
+
+        return $at !== null ? self::moment($order, $at) . ' ga' : null;
+    }
+
+    /**
+     * When to start cooking it, in the same words ("bugun 16:30 da"); null: an order for now, or its time has come, or
+     * nobody has to cook it any more.
+     */
+    public static function sayKitchen(Order $order): ?string
+    {
+        $at = $order->getAttribute('pickup_at') !== null ? $order->getAttribute('kitchen_fire_at') : null;
+        if ($at === null || $order->getAttribute('kitchen_fired_at') !== null || !in_array($order->status, [OrderStatus::NEW, OrderStatus::ACCEPTED], true)
+            || CarbonImmutable::parse($at)->lessThanOrEqualTo(now())) {
+            return null;
+        }
+
+        return self::moment($order, $at) . ' da';
+    }
+
+    private static function moment(Order $order, mixed $at): string
+    {
+        $zone = new DateTimeZone(StoreTimezone::of($order->store));
+        $at = CarbonImmutable::parse($at)->setTimezone($zone);
+        $today = CarbonImmutable::now($zone);
+
+        return match ($at->toDateString()) {
+            $today->toDateString() => 'bugun ',
+            $today->addDay()->toDateString() => 'ertaga ',
+            default => $at->format('d.m') . ', ',
+        } . $at->format('H:i');
+    }
+
     // --- scheduling and firing -----------------------------------------------------------------------------------
 
     /**

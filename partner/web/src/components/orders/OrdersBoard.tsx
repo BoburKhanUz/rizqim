@@ -247,6 +247,8 @@ export function OrdersBoard() {
           <div className="flex gap-3 overflow-x-auto pb-3" data-testid="board">
             {BOARD_COLUMNS.map((column) => {
               const orders = groups[column.id];
+              // One nobody has paid yet stands there greyed and is not counted
+              const waiting = orders.filter((order) => !order.awaits_payment).length;
               const collapsible = column.id === 'done';
               const collapsed = collapsible && doneCollapsed;
               return (
@@ -254,11 +256,11 @@ export function OrdersBoard() {
                   key={column.id}
                   id={column.id}
                   title={t(column.label)}
-                  count={orders.length}
+                  count={waiting}
                   collapsed={collapsed}
                   onToggle={collapsible ? toggleDone : undefined}
                   emptyText={t('board_col_empty')}
-                  countLabel={t('board_col_count', { n: orders.length })}
+                  countLabel={t('board_col_count', { n: waiting })}
                   toggleLabel={collapsed ? t('board_col_expand', { name: t(column.label) }) : t('board_col_collapse', { name: t(column.label) })}
                   footer={
                     collapsible && finished.hasNextPage ? (

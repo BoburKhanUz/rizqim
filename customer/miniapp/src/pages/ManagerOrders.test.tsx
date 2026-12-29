@@ -100,6 +100,29 @@ describe('ManagerDashboard: an order card', () => {
     expect(within(card).getAllByText('Tayyor')).toHaveLength(1); // only the finished line carries the mark (the status badge is "Tayyorlanmoqda")
   });
 
+  it('greys an online order nobody has paid yet: no wait, no "Qabul qilish"', async () => {
+    orders = [makeStaffOrder({ uuid: 'p1', short_code: 'P1', status: 'new', payment_method: 'click', payment_status: 'pending', awaits_payment: true, created_at: minutesAgo(12), accepted_at: null })];
+    renderManager();
+    await settle();
+
+    const card = screen.getByRole('article', { name: 'Buyurtma #P1' });
+    expect(within(card).getByText("To'lov kutilmoqda")).toBeInTheDocument();
+    expect(within(card).queryByText(/^Kutmoqda/)).not.toBeInTheDocument();
+    expect(within(card).queryByRole('button', { name: 'Qabul qilish' })).not.toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: 'Rad etish' })).toBeInTheDocument();
+  });
+
+  it('says for when a later pickup is and when to start cooking, and does not count the hours before that', async () => {
+    const pickup = { pickup_at: minutesAgo(-120), kitchen_fire_at: minutesAgo(-60), kitchen_fired_at: null, waiting: true, local_time: '02.01 17:00' };
+    orders = [makeStaffOrder({ uuid: 'l1', short_code: 'L1', type: 'pickup', status: 'accepted', accepted_at: minutesAgo(90), pickup })];
+    renderManager();
+    await settle();
+
+    const card = screen.getByRole('article', { name: 'Buyurtma #L1' });
+    expect(within(card).getByTestId('pickup-for-later')).toHaveTextContent(/17:00 ga · Tayyorlashni .*da boshlang/);
+    expect(within(card).getByText('Kutmoqda: 0 daq')).toBeInTheDocument();
+  });
+
   it('says how long the order has been waiting, from its acceptance, and turns the colour as it gets late', async () => {
     orders = [
       makeStaffOrder({ uuid: 'fresh', short_code: 'W1', status: 'accepted', accepted_at: minutesAgo(5) }),

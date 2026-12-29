@@ -16,13 +16,16 @@ export const WAITING_THRESHOLDS = {
 // The statuses whose clock is still running (it stops once the order is ready)
 export const WAITING_RUNNING_STATUSES: readonly string[] = ['new', 'accepted', 'preparing'];
 
-type WaitingFields = Pick<StaffOrder, 'status' | 'created_at' | 'accepted_at' | 'waiting_seconds'>;
+type WaitingFields = Pick<StaffOrder, 'status' | 'created_at' | 'accepted_at' | 'waiting_seconds'> & { pickup?: { kitchen_fire_at: string | null } | null };
 
 // Seconds waited, by the server's rule (`waiting_seconds`, the same as the kitchen display's): from the acceptance (the
 // creation while the order is new), counting while it is new or in the kitchen and stopped once it was ready. A running
-// clock ticks on from the server's start time between two refreshes; a stopped one is the server's number.
+// clock ticks on from the server's start time between two refreshes; a stopped one is the server's number. An accepted
+// order for a later pickup waits from its kitchen time, not from its acceptance hours before.
 export function waitingSecondsOf(order: WaitingFields, now: number): number {
-  const since = Date.parse(order.accepted_at ?? order.created_at ?? '');
+  const taken = Date.parse(order.accepted_at ?? order.created_at ?? '');
+  const kitchen = order.status === 'new' ? NaN : Date.parse(order.pickup?.kitchen_fire_at ?? '');
+  const since = kitchen > taken ? kitchen : taken;
   const ticking = WAITING_RUNNING_STATUSES.includes(order.status) && !Number.isNaN(since) ? (now - since) / 1000 : 0;
   return Math.max(0, order.waiting_seconds ?? 0, ticking);
 }
