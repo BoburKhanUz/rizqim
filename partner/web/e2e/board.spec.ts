@@ -78,7 +78,7 @@ test('a pickup order goes from new to handed over', async ({ page, api, signIn, 
 
   await card.getByRole('button', { name: 'Mijozga topshirish' }).click()
   await expect(card).toHaveAttribute('data-status', 'delivered')
-  await expect(card.getByText('Yetkazildi')).toBeVisible()
+  await expect(card.getByText('Topshirildi')).toBeVisible()
 
   expect(statusRequests(api, order.uuid)).toEqual([
     { status: 'accepted' },
