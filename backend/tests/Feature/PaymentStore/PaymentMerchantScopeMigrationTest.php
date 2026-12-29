@@ -24,6 +24,8 @@ class PaymentMerchantScopeMigrationTest extends TestCase
 {
     use \Tests\Support\PurgesStores;
     private const SCOPE = 'migrations/2026_12_09_100100_scope_payment_transaction_ids_by_merchant_account.php';
+    // Its index is on merchant_scope: it goes with the column when SCOPE rolls back
+    private const STATEMENT = 'migrations/2026_12_09_100300_add_payme_statement_index_to_payments.php';
     private const DIGEST = 'migrations/2026_12_09_100000_add_payme_key_digest_to_stores_table.php';
 
     private Store $store;
@@ -48,6 +50,7 @@ class PaymentMerchantScopeMigrationTest extends TestCase
         (require database_path(self::DIGEST))->up();
         DB::table('payments')->where('store_id', $this->store->id)->delete();
         (require database_path(self::SCOPE))->up();
+        (require database_path(self::STATEMENT))->up();
         StoreTopupRequest::where('store_id', $this->store->id)->delete();
         // Wave T5: orders and the store's other journals do not go with the store, they are removed first
         $this->purgeStores([$this->store->id, $this->own?->id], [$this->customer->id]);
