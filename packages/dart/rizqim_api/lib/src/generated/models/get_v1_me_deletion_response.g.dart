@@ -11,7 +11,7 @@ GetV1MeDeletionResponse _$GetV1MeDeletionResponseFromJson(
 ) => GetV1MeDeletionResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data50.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data60.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1MeDeletionResponseToJson(

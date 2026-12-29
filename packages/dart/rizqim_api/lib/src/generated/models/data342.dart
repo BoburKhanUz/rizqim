@@ -4,20 +4,33 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'event2.dart';
-import 'settlement2.dart';
+import 'packages2.dart';
+import 'extras3.dart';
+import 'halls6.dart';
+import 'settings7.dart';
+import 'event_types2.dart';
 
 part 'data342.g.dart';
 
 @JsonSerializable()
 class Data342 {
-  const Data342({required this.event, required this.settlement});
+  const Data342({
+    required this.packages,
+    required this.extras,
+    required this.halls,
+    required this.settings,
+    required this.eventTypes,
+  });
 
   factory Data342.fromJson(Map<String, Object?> json) =>
       _$Data342FromJson(json);
 
-  final Event2 event;
-  final Settlement2 settlement;
+  final List<Packages2> packages;
+  final List<Extras3> extras;
+  final List<Halls6> halls;
+  final Settings7 settings;
+  @JsonKey(name: 'event_types')
+  final List<EventTypes2> eventTypes;
 
   Map<String, Object?> toJson() => _$Data342ToJson(this);
 }

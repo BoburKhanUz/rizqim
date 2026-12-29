@@ -1,0 +1,14 @@
+{
+  "name": "event.courier_cash_changed",
+  "channels": [
+    "private-courier.41",
+    "private-store.7",
+    "private-pos-branch.12",
+    "private-pos-branch.13"
+  ],
+  "event": "courier.cash_changed",
+  "data": {
+    "courier_id": 41
+  },
+  "note": "K2: a balance, a limit or a hand-over changed. To the courier, to the store's screens and to the tills of every branch of the store; it names no figure: read the account again."
+}

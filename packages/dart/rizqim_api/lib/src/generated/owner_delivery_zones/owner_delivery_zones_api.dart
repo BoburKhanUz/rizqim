@@ -36,7 +36,8 @@ abstract class OwnerDeliveryZonesApi {
   /// `polygon`: a GeoJSON Polygon or MultiPolygon (also a Feature or a FeatureCollection of one feature, as an object.
   /// or a JSON string), positions [lng, lat]; at most 20 polygons and 500 points; closed rings, no zero area. It is.
   /// stored cleaned (6 decimals, repeated points dropped). `branch_id`: an active branch of the store that alone.
-  /// takes this zone's orders; empty = the nearest open branch. Money in UZS, up to two decimals.
+  /// takes this zone's orders; empty = the nearest open branch. Money in UZS, up to two decimals; `delivery_price` in.
+  /// whole so'm.
   @POST('/v1/owner/delivery-zones')
   Future<PostV1OwnerDeliveryZonesResponse> deliveryZoneManageStore({
     @Body() required V1OwnerDeliveryZonesRequestBody body,
@@ -59,7 +60,8 @@ abstract class OwnerDeliveryZonesApi {
 
   /// Update a delivery zone.
   ///
-  /// Any subset of the create fields. Orders already placed keep the price and zone name they were placed with.
+  /// Any subset of the create fields (a `delivery_price` stored with tiyin may be sent back unchanged). Orders already.
+  /// placed keep the price and zone name they were placed with.
   @PATCH('/v1/owner/delivery-zones/{id}')
   Future<PatchV1OwnerDeliveryZonesIdResponse> deliveryZoneManageUpdate({
     @Path('id') required int id,

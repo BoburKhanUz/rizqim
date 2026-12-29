@@ -24,6 +24,9 @@ trait HooksFixtures
 
     protected function courierApp(bool $on, ?Store $store = null): void
     {
+        // K2: a store that never set a limit asks for the cash before the food leaves (0). The cash has tests of its own
+        // (Cash/); elsewhere the couriers may carry as much as they are given
+        config(['courier.settings.cash_limit' => '100000000.00']);
         $on ? Feature::for($store ?? $this->store)->activate(Features::COURIER_APP)
             : Feature::for($store ?? $this->store)->deactivate(Features::COURIER_APP);
     }

@@ -150,6 +150,7 @@ export const marketing = defineSection({
     marketing_code_capHint: 'Ixtiyoriy. Foizli chegirma shu summadan oshmaydi.',
     marketing_code_minOrder: "Minimal buyurtma summasi (so'm)",
     marketing_code_amountBad: "Summani raqam bilan yozing (ko'pi bilan 2 ta kasr xona).",
+    marketing_code_wholeSom: "Summani tiyinsiz, butun so'mda yozing (masalan 15000).",
     marketing_code_usageLimit: 'Umumiy limit',
     marketing_code_usageHint: "Hammasi bo'lib necha marta ishlatilishi mumkin. Bekor qilingan buyurtmalar hisoblanmaydi.",
     marketing_code_perUser: 'Bir mijoz uchun limit',

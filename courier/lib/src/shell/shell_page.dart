@@ -3,6 +3,7 @@ import 'package:rizqim_ui/rizqim_ui.dart';
 
 import '../features/settings/routes.dart';
 import '../l10n/l10n.dart';
+import '../platform/private_screen.dart';
 import '../registry.dart';
 import '../services.dart';
 import 'shell_notices.dart';
@@ -17,15 +18,20 @@ class ShellPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final AppL10n tr = context.tr;
     final CourierServices services = CourierScope.of(context);
-    return ValueListenableBuilder<String>(
-      valueListenable: services.tab,
-      builder: (BuildContext context, String route, Widget? _) {
-        final int at = shellTabs
-            .indexWhere((ShellTab t) => t.route == route)
-            .clamp(0, shellTabs.length - 1);
+    return ListenableBuilder(
+      // The session too: a section may come or go (`ShellTab.shown`)
+      listenable: Listenable.merge(<Listenable>[
+        services.tab,
+        services.session,
+      ]),
+      builder: (BuildContext context, Widget? _) {
+        final List<ShellTab> tabs = shownTabs(services.session.store);
+        final int at = tabs
+            .indexWhere((ShellTab t) => t.route == services.tab.value)
+            .clamp(0, tabs.length - 1);
         return Scaffold(
           appBar: AppBar(
-            title: Text(tr.t(shellTabs[at].titleKey)),
+            title: Text(tr.t(tabs[at].titleKey)),
             actions: <Widget>[
               IconButton(
                 key: const Key('shell-settings'),
@@ -38,6 +44,9 @@ class ShellPage extends StatelessWidget {
           ),
           body: Column(
             children: <Widget>[
+              // Only while the section is the one on the screen
+              if (findRoute(tabs[at].route)!.private)
+                const PrivateScreen(child: SizedBox.shrink()),
               // Few and short, but at a large text size they must never push the page off the screen
               Flexible(
                 flex: 0,
@@ -53,7 +62,7 @@ class ShellPage extends StatelessWidget {
                   index: at,
                   sizing: StackFit.expand,
                   children: <Widget>[
-                    for (final ShellTab tab in shellTabs)
+                    for (final ShellTab tab in tabs)
                       Builder(
                         key: Key('tab-${tab.route}'),
                         builder: (BuildContext context) =>
@@ -69,9 +78,9 @@ class ShellPage extends StatelessWidget {
             indicatorColor: context.rz.brandSoft,
             selectedIndex: at,
             onDestinationSelected: (int i) =>
-                services.tab.value = shellTabs[i].route,
+                services.tab.value = tabs[i].route,
             destinations: <Widget>[
-              for (final ShellTab tab in shellTabs)
+              for (final ShellTab tab in tabs)
                 NavigationDestination(
                   key: Key('nav-${tab.route}'),
                   icon: Icon(tab.icon),

@@ -1898,7 +1898,7 @@ export interface paths {
          * New promo code
          * @description `code` (3-50 letters, digits, `-` or `_`; stored upper case, one per code), `type` (`percentage` or `fixed`),
          *     `value` (percentage: above 0, up to 100, two decimals; fixed: whole so'm above 0), `min_order_amount` (so'm,
-         *     default 0), `max_discount_amount` (a cap in so'm, only for `percentage`; ignored for `fixed`), `usage_limit`
+         *     default 0), `max_discount_amount` (a cap in whole so'm, only for `percentage`; ignored for `fixed`), `usage_limit`
          *     (total uses, empty = unlimited), `per_user_limit` (uses per customer, empty = unlimited), `store_id` (empty = every
          *     store), `is_active` (default true), `expires_at` (ISO 8601, in the future, empty = never), `reason`. Answers the
          *     row (201). 422 `invalid_value` when the value does not fit the type.
@@ -4617,7 +4617,8 @@ export interface paths {
         post?: never;
         /**
          * Back to the defaults
-         * @description `reason`. Forgets every own value of the store (the old panel's "Standartga qaytarish"). Answers the store's row.
+         * @description `reason`. Forgets every own value of the store (the old panel's "Standartga qaytarish"). Answers the store's row. When that
+         *     switches `courier_app` off: 409 `courier_cash_outstanding` and `force`, as with the switch itself.
          */
         delete: operations["admin.system.feature_flags_reset"];
         options?: never;
@@ -4636,6 +4637,10 @@ export interface paths {
         /**
          * Switch a flag for a store
          * @description `active` (true | false), `reason`. Answers the store's row.
+         *
+         *     `courier_app` is not switched off while a courier's cash is not settled with the store: 409 `courier_cash_outstanding` with
+         *     the sums. `force` = true switches it off all the same: the store's owners are sent the list, and the balances stay as
+         *     they are until the app is on again.
          */
         put: operations["admin.system.feature_flag_set"];
         post?: never;
@@ -5697,6 +5702,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/courier/cash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pulim: the courier's cash account
+         * @description What the caller owes the store (`balance`; below zero the store owes them), the cash worth of the food they carry
+         *     (`held`), their `limit`, what the store may give back now (`max_payout`), and the account's lines, newest first,
+         *     50 a page (`cursor` from `next_cursor`). Read live: refresh it on `courier.cash_changed`.
+         */
+        get: operations["courierCash.cash"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/courier/deliveries": {
         parameters: {
             query?: never;
@@ -5798,6 +5825,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/courier/earnings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Daromadim: the courier's earnings
+         * @description What the caller earned with the deliveries of the days `from`..`to` of the store's time zone (left out: the last 30;
+         *     90 at most: 422), how many they were and the cash they collected, and the same by day (the days with a delivery,
+         *     oldest first).
+         */
+        get: operations["courierCash.earnings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/courier/me": {
         parameters: {
             query?: never;
@@ -5811,7 +5860,8 @@ export interface paths {
          *     open on another phone (or on this one before a reinstall): this one works after a takeover
          *     (POST /courier/shift/start with `takeover: true`). `settings`: what the app
          *     needs of the store's courier settings (`decline_reasons` and `fail_reasons` are codes; the app holds the texts).
-         *     `ingest` and `gps` (K3) and `cash` (K2) are null until those waves. `release`: `state` ok | update_available |
+         *     `cash`: what the courier owes the store (`balance`, below zero: the store owes them), the cash worth of the food they carry
+         *     (`held`) and their limit; null while the server keeps no courier's cash. `ingest` and `gps` (K3) are null until that wave. `release`: `state` ok | update_available |
          *     update_required with the latest version and its download address. `rev`: the caller's revision (the same one
          *     GET /courier/deliveries carries). Conditional: send the last ETag in If-None-Match. `server_time`: when this
          *     answer was made; a 304 brings none and the app keeps the last one, so the clock skew is worked out of the answer
@@ -6079,6 +6129,181 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dispatch/cash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kuryerlar puli: the accounts
+         * @description Everybody who may deliver in the store, and a former or blocked courier (`active: false`) with something still
+         *     open. `max_receivable`: the most that can be received now (the debt, the food carried and `due_orders`);
+         *     `max_payout`: the most that can be given back; `due_orders`: the orders the courier has to pay in for before the
+         *     pickup, with what is still missing for each. Permission: courier_cash.manage.
+         */
+        get: operations["dispatchCash.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dispatch/cash/{courier_id}/charge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Qarz yozish: charge a courier by hand
+         * @description `amount` more is owed, for a reason somebody answers for: food that nobody's line says was lost, a mistake put right. With
+         *     `order_uuid` it is that order's one correction: 409 `already_charged` when the order has a charge, or a `non-cash`,
+         *     already. A wrong charge is taken back with `shortage`; a second one for the same order goes without `order_uuid`. 409
+         *     `busy`. 404 `not_found`: no such courier of the store, or an order this courier never carried in it. Permission:
+         *     courier_cash.manage.
+         */
+        post: operations["dispatchCash.charge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dispatch/cash/{courier_id}/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kuryer puli tarixi: the lines of an account
+         * @description Newest first, 50 a page (`cursor` from `next_cursor`). Permission: courier_cash.manage.
+         */
+        get: operations["dispatchCash.entries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dispatch/cash/{courier_id}/limit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Kuryer limiti: set a courier's own limit
+         * @description Counts from the next pickup on; food that is out already stays out. `limit`: the one that holds now (the courier's
+         *     own, or the store's after null). 409 `busy`: the account is in use, nothing was written, try again with the same key.
+         *     Permission: staff.manage.
+         */
+        put: operations["dispatchCash.limit"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dispatch/cash/{courier_id}/non-cash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mijoz o'tkazma bilan to'lagan: the order's cash was not cash
+         * @description Takes the whole cash of a delivered order off the courier's account, once. 422 `not_collected`: that order's cash is
+         *     not on this account. 409 `already_reversed`, `busy`. 404: no such order of the store. Permission:
+         *     courier_cash.manage.
+         */
+        post: operations["dispatchCash.nonCash"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dispatch/cash/{courier_id}/payout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pulni qaytardim: pay the courier back
+         * @description What the courier paid in for food that came back, or earned from it. 422 `exceeds_credit` (`max`): more than the
+         *     store owes them, or the food they carry is worth. 409 `busy`. Permission: courier_cash.manage.
+         */
+        post: operations["dispatchCash.payout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dispatch/cash/{courier_id}/receive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pulni oldim: receive the courier's cash
+         * @description 422 `exceeds_due` (`max`): more than the courier can owe; `nothing_to_hand_over`: they owe nothing; `self_receive`:
+         *     nobody receives their own cash. 409 `busy`: the account is in use, try again with the same key. Permission:
+         *     courier_cash.manage.
+         */
+        post: operations["dispatchCash.receive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dispatch/cash/{courier_id}/shortage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Kamomadni yopish: write a debt off
+         * @description The store gives up `amount` of what the courier owes. 422 `exceeds_balance` (`max`). 409 `busy`. Permission:
+         *     courier_cash.manage.
+         */
+        post: operations["dispatchCash.shortage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dispatch/couriers/live": {
         parameters: {
             query?: never;
@@ -6090,7 +6315,8 @@ export interface paths {
          * Kuryerlar: who is on shift
          * @description Everyone who may deliver in the caller's store (branch). `online`: on shift in K1; with tracking (K3) also a
          *     signal in the last minutes, and then `last_seen_s` and `position` (`lat`, `lng`, `age_s`) are filled.
-         *     `needs_reassign`: blocked or signed out with a delivery on the way. Permission: orders.assign_courier.
+         *     `needs_reassign`: blocked or signed out with a delivery on the way. `cash_balance` (K2: what the courier owes the store;
+         *     below zero the store owes them) is there for a holder of courier_cash.manage only. Permission: orders.assign_courier.
          */
         get: operations["dispatchCourier.live"];
         put?: never;
@@ -6134,9 +6360,10 @@ export interface paths {
         /**
          * Yetkazishlar: the store's deliveries
          * @description Left without `state`: every delivery that is not final (released ones included: they wait for a courier).
-         *     `held=1`: those whose goods a courier still holds. `order_uuid`: the delivery of that order, final or not (at most
+         *     `held=1`: those whose goods a courier still holds (final ones too: cancelled, or `delivered` with another food of the
+         *     order still out). `order_uuid`: the delivery of that order, final or not (at most
          *     one; an empty list when it has none, or the order is another store's or branch's). `handover` while a hand-over on the way is not confirmed: the
-         *     former courier, who holds the food (`role` from). Newest first, 50 a page. Permission: orders.assign_courier.
+         *     former courier, who holds the food (`role` from); of a final delivery, whoever still holds food if it is not its courier. Newest first, 50 a page. Permission: orders.assign_courier.
          */
         get: operations["dispatchDelivery.index"];
         put?: never;
@@ -6180,8 +6407,10 @@ export interface paths {
         /**
          * Olib ketdi: mark picked up for the courier
          * @description The order goes on the way as if the courier had pressed it. 409 `invalid_state`: nobody has it, or it left already. 409 `not_ready`: the store asks for a finished
-         *     kitchen first. 409 `cash_limit` (`due`, `assign_first`): K2; `override_limit: true` passes it for a holder of
-         *     courier_cash.manage (wave K1: there is no limit, `override_limit` is ignored). Permission: orders.assign_courier.
+         *     kitchen first. 409 `cash_limit` (K2): the courier pays `due` in first (`courier_id`; `assign_first` is true only on an
+         *     order route that would have chosen the courier itself). `override_limit: true` passes it and needs
+         *     courier_cash.manage (403 without); while the server keeps no courier's cash there is no limit and it is ignored.
+         *     409 `busy`: the courier's account is in use, try again. Permission: orders.assign_courier.
          */
         post: operations["dispatchDelivery.pickup"];
         delete?: never;
@@ -6203,6 +6432,8 @@ export interface paths {
          * Boshqa kuryerga berish: reassign
          * @description Hands the delivery to `courier_id`. Before the pickup it is a new offer (or assignment) to them; on the way
          *     (picked up, at the customer, failed) it is a hand-over: `flags.handover_pending` until the new courier confirms.
+         *     Once the staff have said what became of the food (`returned`: received or lost), the next food is taken from the store,
+         *     by the same courier too: `picked_up` with `flags.handover_pending` and no `handover`, and the limit is asked at that pickup.
          *     422 `courier_unavailable`: not assignable staff of the store or branch, blocked, at the store's max_active, or
          *     a courier who declined this order. 409 `final_state`, `version_conflict`. Permission: orders.assign_courier.
          */
@@ -6272,8 +6503,9 @@ export interface paths {
          * Ovqat qaytdi: the food came back
          * @description After a failure or a cancellation on the way. `result` received: the store has the food
          *     (`times.returned_at`, `flags.return_pending` cleared). lost: it did not come back; needs courier_cash.manage
-         *     and a `note` (K2; in wave K1 `lost` is always 422 `decision_not_allowed`). 409 `invalid_state`: nothing to
-         *     bring back. Permission: orders.assign_courier.
+         *     (403 without) and a `note`; its worth in cash goes to the courier's account (422 `decision_not_allowed` while the
+         *     server keeps no courier's cash). 409 `invalid_state`: nothing to bring back. 409 `busy`: the courier's account is in
+         *     use, try again. Permission: orders.assign_courier.
          */
         post: operations["dispatchDelivery.returned"];
         delete?: never;
@@ -6292,7 +6524,8 @@ export interface paths {
         /**
          * Muammolar: sync issues
          * @description The open ones, oldest first (`resolved=1`: the resolved, newest first), 50 a page. `type`: the action that raised
-         *     it; `reason`: too_old, not_assigned, order_canceled, unpaid_online, code_mismatch; `decisions`: what may be
+         *     it; `reason`: too_old, not_assigned, order_canceled, unpaid_online, code_mismatch, and of the couriers' cash (K2)
+         *     over_limit, cash_unsettled, lost_then_delivered (more may come); `decisions`: what may be
          *     decided about this one. Permission: orders.cancel.
          */
         get: operations["dispatchIssue.index"];
@@ -6316,9 +6549,12 @@ export interface paths {
         /**
          * Muammoni hal qilish: resolve an issue
          * @description `decision` must be one of the issue's `decisions` (422 `decision_not_allowed` with them). mark_delivered
-         *     delivers the order (an ordinary move, with everything that follows); dismiss only closes the issue; cash_kept
-         *     and cash_returned say what became of the cash of a cancelled order. 409 `already_resolved`; 404 `not_found`.
-         *     Permission: orders.cancel.
+         *     delivers the order (an ordinary move, with everything that follows); dismiss only closes the issue; cash_kept (the
+         *     courier has it for the store), cash_returned (to the customer) and cash_settled (with the store, outside the system)
+         *     say what became of the cash, and need courier_cash.manage once the server keeps the couriers' cash (403 without).
+         *     `lost_then_delivered`: booked as the lost food, found. dismiss: so it was; cash_kept and cash_returned: it was another
+         *     food, and the loss is owed again.
+         *     409 `already_resolved`, `busy`; 404 `not_found`. Permission: orders.cancel.
          */
         post: operations["dispatchIssue.resolve"];
         delete?: never;
@@ -6493,7 +6729,9 @@ export interface paths {
          *     the daily job after this time). `held`: the day has passed and the erasure is held back; there is no
          *     `execute_after`, and `held_reason` says why in general: `refund_due` (money is still to be returned to the
          *     customer), `open_order`, `open_complaint`, or `new_date_pending` (nothing holds it any more: the new day,
-         *     two days ahead, is fixed the coming night and announced in Telegram). Pending and held both carry
+         *     two days ahead, is fixed the coming night and announced in Telegram). A former courier (from wave K2 on):
+         *     `courier_credit` (a store owes them: held until it is paid), `courier_debt` (they owe a store: held for 30 days
+         *     at most; the one held reason that may carry `execute_after`, the day the hold ends). Pending and held both carry
          *     `keshbek_at_stake` (the keshbek that will be lost with the account, a decimal string), and both can be taken
          *     back with POST /me/deletion/cancel.
          */
@@ -8323,7 +8561,8 @@ export interface paths {
          * @description `polygon`: a GeoJSON Polygon or MultiPolygon (also a Feature or a FeatureCollection of one feature, as an object
          *     or a JSON string), positions [lng, lat]; at most 20 polygons and 500 points; closed rings, no zero area. It is
          *     stored cleaned (6 decimals, repeated points dropped). `branch_id`: an active branch of the store that alone
-         *     takes this zone's orders; empty = the nearest open branch. Money in UZS, up to two decimals.
+         *     takes this zone's orders; empty = the nearest open branch. Money in UZS, up to two decimals; `delivery_price` in
+         *     whole so'm.
          */
         post: operations["deliveryZoneManage.store"];
         delete?: never;
@@ -8353,7 +8592,8 @@ export interface paths {
         head?: never;
         /**
          * Update a delivery zone
-         * @description Any subset of the create fields. Orders already placed keep the price and zone name they were placed with.
+         * @description Any subset of the create fields (a `delivery_price` stored with tiyin may be sent back unchanged). Orders already
+         *     placed keep the price and zone name they were placed with.
          */
         patch: operations["deliveryZoneManage.update"];
         trace?: never;
@@ -8577,6 +8817,10 @@ export interface paths {
          * Delete an employee
          * @description 409 `data.reason` = `courier_has_deliveries` in a store with `courier_app`: a delivery of theirs is not over, or
          *     they still hold the food of one that went to somebody else.
+         *     409 `data.reason` = `courier_has_cash`, whether the store has `courier_app` or not: the courier and the store still owe
+         *     each other. `data.balance` (what the courier owes, the cash of a delivered order that is not booked yet included; below
+         *     zero: the store owes them) and `data.held` (goods in their hands: the store says first what became of them). Blocking
+         *     the person stays possible.
          */
         delete: operations["ownerEmployee.destroy"];
         options?: never;
@@ -14031,6 +14275,73 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/pos/courier-cash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Couriers' cash
+         * @description The accounts of the store's couriers: what each owes, may pay in (`max_receivable`, `due_orders`) or be paid
+         *     (`max_payout`). Needs pos.cash_in_out, pos.open_shift or pos.close_shift, and a store with the courier app (403
+         *     `courier_app_off`; `features.courier_app` of the bootstrap says it beforehand).
+         */
+        get: operations["posCourierCash.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pos/courier-cash/{courier_id}/payout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pay a courier back
+         * @description From the drawer of the open shift `shift_uuid`, as one `cash_out` movement of the category `courier`. 422
+         *     `exceeds_credit` (`max`); 409 `not_enough_cash` (`expected_cash`), `shift_closed`, `busy`; 404 as for receiving. Needs
+         *     pos.cash_in_out, or a manager's `approval_token` for it (403 `approval_required`).
+         */
+        post: operations["posCourierCash.payout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pos/courier-cash/{courier_id}/receive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive a courier's cash
+         * @description Into the drawer of the open shift `shift_uuid`, as one `cash_in` movement of the category `courier`. 422 `exceeds_due`
+         *     (`max`), `nothing_to_hand_over`, `self_receive`; 409 `shift_closed`, `busy` (try again with the same key); 404 for
+         *     another store's courier or another branch's shift. Needs pos.cash_in_out, or a manager's `approval_token` for it
+         *     (403 `approval_required`).
+         */
+        post: operations["posCourierCash.receive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/pos/customer-accounts": {
         parameters: {
             query?: never;
@@ -15616,6 +15927,27 @@ export interface paths {
          *     ignored while the branch's format has no terminal_card_flow. Needs pos.close_shift.
          */
         post: operations["posShift.close"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pos/shifts/{uuid}/courier-cash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The couriers' block of a shift
+         * @description Beside the X or Z report, which does not wait for it: what the shift received from couriers and paid back, what was paid in
+         *     for food not delivered yet, and who still owes. 404: another branch's shift. Needs pos.close_shift or reports.view.
+         */
+        get: operations["posCourierCash.shiftSummary"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -17287,6 +17619,22 @@ export interface components {
          * @enum {string}
          */
         CancelReason: "customer_request" | "no_show" | "out_of_stock" | "store_closed" | "courier_unavailable" | "payment_timeout" | "other" | "delivery_failed_absent" | "delivery_failed_refused" | "delivery_failed_address";
+        /**
+         * CashEntryType
+         * @description Phase 7, K2 (docs/PHASE7_PLAN.md 5.3, docs/PHASE7_K2_PLAN.md 2.1): what an entry of a courier's account is (`courier_cash_entries.type`). The sign is the account's: above zero the courier owes the store more.
+         *     | |
+         *     |---|
+         *     | `collected` <br/> + the cash of a delivered order |
+         *     | `handover` <br/> − cash the store received from the courier (a courier_cash_handovers row) |
+         *     | `payout` <br/> + cash the store gave the courier back (a courier_cash_handovers row) |
+         *     | `fee_kept` <br/> − the delivery fee, where the fee is the courier's pay |
+         *     | `goods_lost` <br/> + food that did not come back |
+         *     | `shortage` <br/> − a debt the store gives up (audited) |
+         *     | `non_cash` <br/> − an order booked as cash whose customer paid by transfer |
+         *     | `adjustment` <br/> ± a correction by hand; above zero a charge (POST /dispatch/cash/{courier_id}/charge). Or a line taken back: `reverses_id` names it, once each |
+         * @enum {string}
+         */
+        CashEntryType: "collected" | "handover" | "payout" | "fee_kept" | "goods_lost" | "shortage" | "non_cash" | "adjustment";
         /** CashMovement */
         CashMovement: {
             id: number;
@@ -17452,13 +17800,14 @@ export interface components {
          *     | `mark_delivered` <br/> The order is still open: deliver it (an ordinary transition) |
          *     | `dismiss` <br/>  |
          *     | `cash_kept` <br/> A cancelled order was delivered and paid in cash: the store keeps the money |
-         *     | `cash_returned` <br/> The same, and the money went back to the customer (K2: an adjustment) |
+         *     | `cash_returned` <br/> The same, and the money went back to the customer (K2: the courier holds nothing of the order any more, no entry) |
+         *     | `cash_settled` <br/> K2: the courier settled with the store outside the system: they hold nothing of the order any more, no entry |
          * @enum {string}
          */
-        CourierIssueDecision: "mark_delivered" | "dismiss" | "cash_kept" | "cash_returned";
+        CourierIssueDecision: "mark_delivered" | "dismiss" | "cash_kept" | "cash_returned" | "cash_settled";
         /**
          * CourierIssueReason
-         * @description Phase 7 (5.2, 5.3): why a row of courier_sync_issues was opened (`reason`; its `type` is the op that raised it, a CourierOpType). Each reason allows its own decisions (POST /dispatch/issues/{uuid}/resolve; any other is 422 `decision_not_allowed`). K2 adds `over_limit` and `lost_delivered`.
+         * @description Phase 7 (5.2, 5.3): why a row of courier_sync_issues was opened (`reason`; its `type` is the op that raised it, a CourierOpType). Each reason allows its own decisions (POST /dispatch/issues/{uuid}/resolve; any other is 422 `decision_not_allowed`). The last three are K2's (the courier's cash): the book opens them itself, with no op behind them (`type` is then the step they are about: picked_up for `over_limit`, delivered for `cash_unsettled`).
          *     | |
          *     |---|
          *     | `too_old` <br/> A queued op older than 72 hours: the order is still open |
@@ -17466,9 +17815,12 @@ export interface components {
          *     | `order_canceled` <br/> An op that arrived after the order was cancelled (it never leaves `canceled`); K2: the cash may be in hand |
          *     | `unpaid_online` <br/> An online order that was never paid was delivered: nothing is booked |
          *     | `code_mismatch` <br/> A wrong code, or none, sent offline in code mode: delivered and disputed (Z5) |
+         *     | `over_limit` <br/> K2: food left the store (offline, or in a step nobody told us of) with the courier above their cash limit |
+         *     | `cash_unsettled` <br/> K2: the order ended, or was taken from the courier who had the food, while the courier app was off: a person says what became of it. `cash_kept` only where the order ended so (StaffIssues::decisions) |
+         *     | `lost_then_delivered` <br/> K2: the food was written off as lost, and the courier's `delivered` came after it |
          * @enum {string}
          */
-        CourierIssueReason: "too_old" | "not_assigned" | "order_canceled" | "unpaid_online" | "code_mismatch";
+        CourierIssueReason: "too_old" | "not_assigned" | "order_canceled" | "unpaid_online" | "code_mismatch" | "over_limit" | "cash_unsettled" | "lost_then_delivered";
         /**
          * CourierOpType
          * @description Phase 7 (7.2, Z7, Z8): the delivery actions of POST /courier/sync, the only ones a phone queues offline.
@@ -17897,6 +18249,73 @@ export interface components {
          */
         DiningTableKind: "table" | "room" | "tapchan";
         /**
+         * DispatchCashChargeRequest
+         * @description POST /dispatch/cash/{courier_id}/charge (K2): a sum the courier owes that no line of their account says.
+         */
+        DispatchCashChargeRequest: {
+            /**
+             * @description What the courier owes more, a decimal string in whole so'm; with tiyin only what exactly closes an account the
+             *     store owes on.
+             */
+            amount: string;
+            /** @description Kept as the note of the line. The audit log has the sums and the order, not these words. */
+            reason: string;
+            /**
+             * Format: uuid
+             * @description The order it is about, one the courier carried: charged once. Left out: no order.
+             */
+            order_uuid?: string | null;
+        };
+        /**
+         * DispatchCashLimitRequest
+         * @description PUT /dispatch/cash/{courier_id}/limit (K2).
+         */
+        DispatchCashLimitRequest: {
+            /** @description The courier's own limit, a decimal string in whole so'm; null: the store's (`cash_limit` of the settings) again. */
+            cash_limit: string | null;
+        };
+        /**
+         * DispatchCashNonCashRequest
+         * @description POST /dispatch/cash/{courier_id}/non-cash (K2): the customer paid this cash order by a transfer after all.
+         */
+        DispatchCashNonCashRequest: {
+            /**
+             * Format: uuid
+             * @description A delivered cash order of this courier. Its whole cash is taken off their account.
+             */
+            order_uuid: string;
+            /** @description How it was paid. */
+            note: string;
+        };
+        /**
+         * DispatchCashPayoutRequest
+         * @description POST /dispatch/cash/{courier_id}/payout (K2): cash given back to the courier, without a till.
+         */
+        DispatchCashPayoutRequest: {
+            /** @description What the courier is given, a decimal string in whole so'm. */
+            amount: string;
+            note?: string | null;
+        };
+        /**
+         * DispatchCashReceiveRequest
+         * @description POST /dispatch/cash/{courier_id}/receive (K2): cash the courier handed over, without a till.
+         */
+        DispatchCashReceiveRequest: {
+            /** @description The cash that was counted, a decimal string in whole so'm; with tiyin only a sum that is due to the tiyin (an old price). */
+            counted_amount: string;
+            note?: string | null;
+        };
+        /**
+         * DispatchCashShortageRequest
+         * @description POST /dispatch/cash/{courier_id}/shortage (K2): the store writes a part of the courier's debt off.
+         */
+        DispatchCashShortageRequest: {
+            /** @description The part of the debt, a decimal string in whole so'm; with tiyin only the exact debt (the rest of an old price). */
+            amount: string;
+            /** @description Kept as the note of the line. The audit log has the sums, not these words. */
+            reason: string;
+        };
+        /**
          * DispatchIssueResolveRequest
          * @description POST /dispatch/issues/{uuid}/resolve (7.3).
          */
@@ -17909,7 +18328,8 @@ export interface components {
              *     | `mark_delivered` <br/> The order is still open: deliver it (an ordinary transition) |
              *     | `dismiss` <br/>  |
              *     | `cash_kept` <br/> A cancelled order was delivered and paid in cash: the store keeps the money |
-             *     | `cash_returned` <br/> The same, and the money went back to the customer (K2: an adjustment) |
+             *     | `cash_returned` <br/> The same, and the money went back to the customer (K2: the courier holds nothing of the order any more, no entry) |
+             *     | `cash_settled` <br/> K2: the courier settled with the store outside the system: they hold nothing of the order any more, no entry |
              */
             decision: components["schemas"]["CourierIssueDecision"];
             note?: string | null;
@@ -17929,7 +18349,7 @@ export interface components {
          * @description POST /dispatch/deliveries/{uuid}/pickup (7.3): staff mark the order picked up for the courier.
          */
         DispatchPickupRequest: {
-            /** @description K2: hand the order over although the courier is above the cash limit (courier_cash.manage). */
+            /** @description K2: hand the order over although the courier is above the cash limit (needs courier_cash.manage). Ignored while the server keeps no courier's cash. */
             override_limit?: boolean | null;
             /** @description The version of the delivery the page showed. Left out: not checked; another one now: 409 `version_conflict`. */
             version?: number | null;
@@ -17980,7 +18400,7 @@ export interface components {
          */
         DispatchReturnedRequest: {
             /**
-             * @description received: the food is back; lost: it is not (needs courier_cash.manage; K2. Wave K1: 422 decision_not_allowed).
+             * @description received: the food is back; lost: it is not (K2: needs courier_cash.manage; 422 decision_not_allowed while the server keeps no courier's cash).
              *
              *     | |
              *     |---|
@@ -18034,9 +18454,9 @@ export interface components {
             track_idle?: boolean;
             end_shift_with_cash?: components["schemas"]["EndShiftWithCash"];
             pay_mode?: components["schemas"]["CourierPayMode"];
-            /** @description So'm per delivery (pay_mode per_delivery). */
+            /** @description Whole so'm per delivery (pay_mode per_delivery). */
             pay_amount?: number;
-            /** @description K2: the store's money a courier may hold before paying in; 0 (the default): a cash order is paid for before the pickup. */
+            /** @description K2: the store's money a courier may hold before paying in, whole so'm; 0 (the default): a cash order is paid for before the pickup. */
             cash_limit?: number;
         };
         /** District */
@@ -18908,7 +19328,7 @@ export interface components {
          * @description What a store staff member may do. Each role gets a default set (App\Services\Auth\RolePermissions) that an owner can adjust per store (role_permission_overrides); App\Services\Auth\PermissionService resolves the effective set, and the Gate answers `$user->can('orders.cancel', $order)` with it (branch scoping included).
          * @enum {string}
          */
-        Permission: "orders.view" | "orders.manage" | "orders.cancel" | "orders.discount" | "orders.void_item" | "orders.assign_courier" | "orders.refund" | "kitchen.manage" | "deliveries.manage" | "tables.manage" | "menu.view" | "menu.manage" | "stoplist.manage" | "batches.manage" | "staff.view" | "staff.manage" | "staff.pin" | "devices.view" | "devices.manage" | "reports.view" | "finance.view" | "finance.manage" | "settings.manage" | "zones.manage" | "audit.view" | "permissions.manage" | "pos.open_shift" | "pos.close_shift" | "pos.cash_in_out" | "pos.take_payment" | "pos.reprint_bill" | "branches.manage" | "bookings.manage" | "customer_accounts.manage" | "pos.refund" | "orders.transfer" | "hostess.manage" | "staff_pay.view" | "staff_pay.manage" | "tips.manage" | "vouchers.manage" | "banquets.manage" | "costs.view" | "costs.manage" | "stock.view" | "stock.manage" | "stock.count" | "stock.adjust";
+        Permission: "orders.view" | "orders.manage" | "orders.cancel" | "orders.discount" | "orders.void_item" | "orders.assign_courier" | "orders.refund" | "kitchen.manage" | "deliveries.manage" | "tables.manage" | "menu.view" | "menu.manage" | "stoplist.manage" | "batches.manage" | "staff.view" | "staff.manage" | "staff.pin" | "devices.view" | "devices.manage" | "reports.view" | "finance.view" | "finance.manage" | "settings.manage" | "zones.manage" | "audit.view" | "permissions.manage" | "pos.open_shift" | "pos.close_shift" | "pos.cash_in_out" | "pos.take_payment" | "pos.reprint_bill" | "branches.manage" | "bookings.manage" | "customer_accounts.manage" | "pos.refund" | "orders.transfer" | "hostess.manage" | "staff_pay.view" | "staff_pay.manage" | "tips.manage" | "vouchers.manage" | "banquets.manage" | "costs.view" | "costs.manage" | "stock.view" | "stock.manage" | "stock.count" | "stock.adjust" | "courier_cash.manage";
         /**
          * PhoneChangeFinishRequest
          * @description The body of POST /me/phone-change/finish (PHASE9 plan 6.1, route 9).
@@ -18947,6 +19367,38 @@ export interface components {
          * @enum {string}
          */
         PlatformRole: "superadmin" | "operator" | "support" | "finance" | "sales" | "viewer";
+        /**
+         * PosCourierCashPayoutRequest
+         * @description POST /pos/courier-cash/{courier_id}/payout (K2): cash given back to the courier from the till.
+         */
+        PosCourierCashPayoutRequest: {
+            /** @description What the courier is given, a decimal string in whole so'm. */
+            amount: string;
+            /**
+             * Format: uuid
+             * @description The open shift whose drawer the cash comes from.
+             */
+            shift_uuid: string;
+            note?: string | null;
+            /** @description A manager's approval for pos.cash_in_out (POST /pos/approvals), when the caller does not hold it. */
+            approval_token?: string | null;
+        };
+        /**
+         * PosCourierCashReceiveRequest
+         * @description POST /pos/courier-cash/{courier_id}/receive (K2): cash the courier handed over at the till.
+         */
+        PosCourierCashReceiveRequest: {
+            /** @description The cash that was counted, a decimal string in whole so'm; with tiyin only a sum that is due to the tiyin (an old price). */
+            counted_amount: string;
+            /**
+             * Format: uuid
+             * @description The open shift whose drawer the cash goes into.
+             */
+            shift_uuid: string;
+            note?: string | null;
+            /** @description A manager's approval for pos.cash_in_out (POST /pos/approvals), when the caller does not hold it. */
+            approval_token?: string | null;
+        };
         /** PosShift */
         PosShift: {
             id: number;
@@ -33121,6 +33573,7 @@ export interface operations {
                                 courier_app: {
                                     live_deliveries: number;
                                     open_shifts: number;
+                                    cash_outstanding: number;
                                 } | null;
                                 warning?: string;
                             }[];
@@ -33140,6 +33593,7 @@ export interface operations {
         parameters: {
             query: {
                 reason: string;
+                force?: boolean | null;
             };
             header?: never;
             path: {
@@ -33172,6 +33626,7 @@ export interface operations {
                             courier_app: {
                                 live_deliveries: number;
                                 open_shifts: number;
+                                cash_outstanding: number;
                             } | null;
                             warning?: string;
                         };
@@ -33181,6 +33636,15 @@ export interface operations {
             401: components["responses"]["AuthenticationException"];
             /** @description No such store (not_found) */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The couriers' cash is not settled (courier_cash_outstanding) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -33206,6 +33670,7 @@ export interface operations {
                 "application/json": {
                     active: boolean;
                     reason: string;
+                    force?: boolean | null;
                 };
             };
         };
@@ -33233,6 +33698,7 @@ export interface operations {
                             courier_app: {
                                 live_deliveries: number;
                                 open_shifts: number;
+                                cash_outstanding: number;
                             } | null;
                             warning?: string;
                         };
@@ -33242,6 +33708,15 @@ export interface operations {
             401: components["responses"]["AuthenticationException"];
             /** @description No such flag or store (not_found) */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The couriers' cash is not settled (courier_cash_outstanding) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -36424,6 +36899,59 @@ export interface operations {
             422: components["responses"]["ValidationException"];
         };
     };
+    "courierCash.cash": {
+        parameters: {
+            query?: {
+                /** @description next_cursor of the previous page. */
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            balance: string;
+                            held: string;
+                            limit: string;
+                            max_payout: string;
+                            entries: {
+                                uuid: string;
+                                type: components["schemas"]["CashEntryType"];
+                                amount: string;
+                                balance_after: string;
+                                order_code: string | null;
+                                order_uuid: string | null;
+                                note: string | null;
+                                created_at: string;
+                            }[];
+                            next_cursor: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description courier_app_off, not_courier */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
     "courierDelivery.index": {
         parameters: {
             query?: {
@@ -36785,6 +37313,54 @@ export interface operations {
             };
             /** @description already_picked_up, not_assigned */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "courierCash.earnings": {
+        parameters: {
+            query?: {
+                /** @description The first day (YYYY-MM-DD, the store's time zone). Left out: 30 days up to `to`. */
+                from?: string | null;
+                /** @description The last day, included; at most 90 days after `from`. Left out: today. */
+                to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            total: string;
+                            deliveries: number;
+                            cash_collected: string;
+                            days: {
+                                date: string;
+                                deliveries: number;
+                                amount: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description courier_app_off, not_courier */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -37708,6 +38284,498 @@ export interface operations {
             };
         };
     };
+    "dispatchCash.index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            courier: {
+                                id: number;
+                                name: string;
+                                active: boolean;
+                            };
+                            balance: string;
+                            held: string;
+                            limit: string;
+                            limit_own: boolean;
+                            max_receivable: string;
+                            max_payout: string;
+                            due_orders: {
+                                order_code: string;
+                                delivery_uuid: string;
+                                due: string;
+                            }[];
+                            last_received_at: string | null;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description courier_app_off (data.reason), or the permission is missing (no reason) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "dispatchCash.charge": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required: a new UUID per action, the same one when retrying it (428 or 400 without). */
+                "Idempotency-Key": string;
+            };
+            path: {
+                courier_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DispatchCashChargeRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            balance: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description courier_app_off (data.reason), or the permission is missing (no reason) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description already_charged, busy */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "dispatchCash.entries": {
+        parameters: {
+            query?: {
+                /** @description next_cursor of the previous page. */
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                courier_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            entries: {
+                                uuid: string;
+                                type: components["schemas"]["CashEntryType"];
+                                amount: string;
+                                balance_after: string;
+                                order_code: string | null;
+                                order_uuid: string | null;
+                                note: string | null;
+                                created_at: string;
+                            }[];
+                            next_cursor: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description courier_app_off (data.reason), or the permission is missing (no reason) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "dispatchCash.limit": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required: a new UUID per action, the same one when retrying it (428 or 400 without). */
+                "Idempotency-Key": string;
+            };
+            path: {
+                courier_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DispatchCashLimitRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            limit: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description courier_app_off (data.reason), or the permission is missing (no reason) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description busy */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "dispatchCash.nonCash": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required: a new UUID per action, the same one when retrying it (428 or 400 without). */
+                "Idempotency-Key": string;
+            };
+            path: {
+                courier_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DispatchCashNonCashRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            balance: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description courier_app_off (data.reason), or the permission is missing (no reason) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description already_reversed, busy */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "dispatchCash.payout": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required: a new UUID per action, the same one when retrying it (428 or 400 without). */
+                "Idempotency-Key": string;
+            };
+            path: {
+                courier_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DispatchCashPayoutRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            handover_uuid: string;
+                            balance: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description courier_app_off (data.reason), or the permission is missing (no reason) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description busy */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "dispatchCash.receive": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required: a new UUID per action, the same one when retrying it (428 or 400 without). */
+                "Idempotency-Key": string;
+            };
+            path: {
+                courier_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DispatchCashReceiveRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            handover_uuid: string;
+                            balance: string;
+                            held: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description courier_app_off (data.reason), or the permission is missing (no reason) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description busy */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "dispatchCash.shortage": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required: a new UUID per action, the same one when retrying it (428 or 400 without). */
+                "Idempotency-Key": string;
+            };
+            path: {
+                courier_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DispatchCashShortageRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            balance: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description courier_app_off (data.reason), or the permission is missing (no reason) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description busy */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
     "dispatchCourier.live": {
         parameters: {
             query?: never;
@@ -37740,6 +38808,7 @@ export interface operations {
                                 lng: number;
                                 age_s: number;
                             } | null;
+                            cash_balance?: string;
                         }[];
                     };
                 };
@@ -38064,7 +39133,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description not_ready, cash_limit, invalid_state, version_conflict */
+            /** @description not_ready, cash_limit, busy, invalid_state, version_conflict */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -38324,7 +39393,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description invalid_state, version_conflict */
+            /** @description invalid_state, busy, version_conflict */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -38467,7 +39536,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description already_resolved */
+            /** @description already_resolved, busy */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -65122,6 +66191,187 @@ export interface operations {
             401: components["responses"]["AuthenticationException"];
         };
     };
+    "posCourierCash.index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            courier: {
+                                id: number;
+                                name: string;
+                                active: boolean;
+                            };
+                            balance: string;
+                            held: string;
+                            limit: string;
+                            limit_own: boolean;
+                            max_receivable: string;
+                            max_payout: string;
+                            due_orders: {
+                                order_code: string;
+                                delivery_uuid: string;
+                                due: string;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description courier_app_off (data.reason), or the permission is missing (no reason) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "posCourierCash.payout": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required: a new UUID per action, the same one when retrying it (428 or 400 without). */
+                "Idempotency-Key": string;
+            };
+            path: {
+                courier_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PosCourierCashPayoutRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            handover_uuid: string;
+                            cash_movement_uuid: string;
+                            balance: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description courier_app_off, approval_required (data.reason), or the permission is missing (no reason) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_enough_cash, shift_closed, busy */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "posCourierCash.receive": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required: a new UUID per action, the same one when retrying it (428 or 400 without). */
+                "Idempotency-Key": string;
+            };
+            path: {
+                courier_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PosCourierCashReceiveRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            handover_uuid: string;
+                            cash_movement_uuid: string;
+                            balance: string;
+                            held: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description courier_app_off, approval_required (data.reason), or the permission is missing (no reason) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description shift_closed, busy */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
     "customerAccount.index": {
         parameters: {
             query?: {
@@ -75849,6 +77099,61 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+        };
+    };
+    "posCourierCash.shiftSummary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            received: string;
+                            paid_out: string;
+                            prepaid_undelivered: string;
+                            outstanding: {
+                                courier: {
+                                    id: number;
+                                    name: string;
+                                };
+                                balance: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description courier_app_off (data.reason), or the permission is missing (no reason) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     "posShift.xReport": {

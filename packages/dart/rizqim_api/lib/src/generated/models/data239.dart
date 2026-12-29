@@ -4,20 +4,31 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'settings4.dart';
-import 'options6.dart';
+import 'order_types.dart';
+import 'rows4.dart';
 
 part 'data239.g.dart';
 
 @JsonSerializable()
 class Data239 {
-  const Data239({required this.settings, required this.options});
+  const Data239({
+    required this.branchId,
+    required this.enabled,
+    required this.locked,
+    required this.orderTypes,
+    required this.rows,
+  });
 
   factory Data239.fromJson(Map<String, Object?> json) =>
       _$Data239FromJson(json);
 
-  final Settings4 settings;
-  final Options6 options;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  final bool enabled;
+  final bool locked;
+  @JsonKey(name: 'order_types')
+  final List<OrderTypes> orderTypes;
+  final List<Rows4> rows;
 
   Map<String, Object?> toJson() => _$Data239ToJson(this);
 }

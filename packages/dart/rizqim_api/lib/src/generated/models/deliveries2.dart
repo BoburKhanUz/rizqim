@@ -15,7 +15,7 @@ import 'flags4.dart';
 import 'fail4.dart';
 import 'handover4.dart';
 import 'times4.dart';
-import 'courier3.dart';
+import 'courier4.dart';
 
 part 'deliveries2.g.dart';
 
@@ -71,7 +71,7 @@ class Deliveries2 {
   final Fail4? fail;
   final Handover4? handover;
   final Times4 times;
-  final Courier3? courier;
+  final Courier4? courier;
   @JsonKey(name: 'last_contact_s')
   final int? lastContactS;
 

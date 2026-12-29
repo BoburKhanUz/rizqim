@@ -4,71 +4,93 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'warnings4.dart';
-import 'lines17.dart';
-import 'open_shifts2.dart';
+import 'payment_settings.dart';
+import 'payment_account_type.dart';
+import 'store_status.dart';
+import 'tax_regime.dart';
+import 'telegram.dart';
+import 'fiscal_settings4.dart';
 
 part 'data289.g.dart';
 
 @JsonSerializable()
 class Data289 {
   const Data289({
-    required this.uuid,
-    required this.branchId,
-    required this.period,
-    required this.periodLabel,
-    required this.periodFrom,
-    required this.periodTo,
+    required this.id,
+    required this.name,
+    required this.timezone,
+    required this.logo,
+    required this.logoUrl,
+    required this.banner,
+    required this.bannerUrl,
+    required this.description,
+    required this.phone,
+    required this.address,
+    required this.locationUrl,
+    required this.isOpen,
+    required this.minOrderAmount,
+    required this.paymentSettings,
+    required this.paymentAccountType,
     required this.status,
-    required this.statusLabel,
-    required this.grossTotal,
-    required this.payableTotal,
-    required this.paidTotal,
-    required this.linesCount,
-    required this.warnings,
-    required this.computedAt,
-    required this.closedAt,
-    required this.version,
-    required this.createdAt,
-    required this.lines,
-    required this.openShifts,
+    required this.isOrderLocked,
+    required this.allowedMethods,
+    required this.tin,
+    required this.taxRegime,
+    required this.legalName,
+    required this.legalAddress,
+    required this.complaintContact,
+    required this.returnPolicy,
+    required this.defaultReturnPolicy,
+    required this.telegram,
+    required this.fiscalSettings,
   });
 
   factory Data289.fromJson(Map<String, Object?> json) =>
       _$Data289FromJson(json);
 
-  final String uuid;
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  final String period;
-  @JsonKey(name: 'period_label')
-  final String periodLabel;
-  @JsonKey(name: 'period_from')
-  final String periodFrom;
-  @JsonKey(name: 'period_to')
-  final String periodTo;
-  final String status;
-  @JsonKey(name: 'status_label')
-  final String statusLabel;
-  @JsonKey(name: 'gross_total')
-  final String grossTotal;
-  @JsonKey(name: 'payable_total')
-  final String payableTotal;
-  @JsonKey(name: 'paid_total')
-  final String paidTotal;
-  @JsonKey(name: 'lines_count')
-  final int linesCount;
-  final List<Warnings4> warnings;
-  @JsonKey(name: 'computed_at')
-  final String? computedAt;
-  @JsonKey(name: 'closed_at')
-  final String? closedAt;
-  final int version;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
-  final List<Lines17> lines;
-  @JsonKey(name: 'open_shifts')
-  final List<OpenShifts2> openShifts;
+  final int id;
+  final String name;
+  final String timezone;
+  final String? logo;
+  @JsonKey(name: 'logo_url')
+  final String? logoUrl;
+  final String? banner;
+  @JsonKey(name: 'banner_url')
+  final String? bannerUrl;
+  final String? description;
+  final String? phone;
+  final String? address;
+  @JsonKey(name: 'location_url')
+  final String? locationUrl;
+  @JsonKey(name: 'is_open')
+  final bool isOpen;
+  @JsonKey(name: 'min_order_amount')
+  final num minOrderAmount;
+  @JsonKey(name: 'payment_settings')
+  final PaymentSettings paymentSettings;
+  @JsonKey(name: 'payment_account_type')
+  final PaymentAccountType paymentAccountType;
+  final StoreStatus status;
+  @JsonKey(name: 'is_order_locked')
+  final bool isOrderLocked;
+  @JsonKey(name: 'allowed_methods')
+  final List<String> allowedMethods;
+  final String? tin;
+  @JsonKey(name: 'tax_regime')
+  final TaxRegime? taxRegime;
+  @JsonKey(name: 'legal_name')
+  final String? legalName;
+  @JsonKey(name: 'legal_address')
+  final String? legalAddress;
+  @JsonKey(name: 'complaint_contact')
+  final String? complaintContact;
+  @JsonKey(name: 'return_policy')
+  final String? returnPolicy;
+  @JsonKey(name: 'default_return_policy')
+  final String defaultReturnPolicy;
+  final Telegram telegram;
+  @JsonKey(name: 'fiscal_settings')
+  final FiscalSettings4 fiscalSettings;
 
   Map<String, Object?> toJson() => _$Data289ToJson(this);
 }

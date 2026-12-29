@@ -1,0 +1,25 @@
+{
+  "name": "dispatch.cash_charge.409.already_charged",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/dispatch/cash/41/charge",
+    "query": null,
+    "headers": {
+      "Idempotency-Key": "0198c0de-0000-7000-8000-00000000a001"
+    },
+    "body": {
+      "amount": "75000.00",
+      "reason": "Onlayn to'langan taom yo'lda yo'qoldi",
+      "order_uuid": "5f0c7a52-8d1b-4a53-9a55-1c2f6f1a0002"
+    }
+  },
+  "status": 409,
+  "response": {
+    "success": false,
+    "message": "Bu buyurtma uchun kuryer hisobiga allaqachon yozilgan.",
+    "data": {
+      "reason": "already_charged"
+    }
+  },
+  "note": "The order has a charge or a non-cash already (one of the two per delivery). What is owed besides goes without order_uuid."
+}

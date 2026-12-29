@@ -29,7 +29,8 @@ class DispatchIssueController extends Controller
      * Muammolar: sync issues
      *
      * The open ones, oldest first (`resolved=1`: the resolved, newest first), 50 a page. `type`: the action that raised
-     * it; `reason`: too_old, not_assigned, order_canceled, unpaid_online, code_mismatch; `decisions`: what may be
+     * it; `reason`: too_old, not_assigned, order_canceled, unpaid_online, code_mismatch, and of the couriers' cash (K2)
+     * over_limit, cash_unsettled, lost_then_delivered (more may come); `decisions`: what may be
      * decided about this one. Permission: orders.cancel.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . CourierShapes::ISSUES . '}')]
@@ -51,14 +52,17 @@ class DispatchIssueController extends Controller
      * Muammoni hal qilish: resolve an issue
      *
      * `decision` must be one of the issue's `decisions` (422 `decision_not_allowed` with them). mark_delivered
-     * delivers the order (an ordinary move, with everything that follows); dismiss only closes the issue; cash_kept
-     * and cash_returned say what became of the cash of a cancelled order. 409 `already_resolved`; 404 `not_found`.
-     * Permission: orders.cancel.
+     * delivers the order (an ordinary move, with everything that follows); dismiss only closes the issue; cash_kept (the
+     * courier has it for the store), cash_returned (to the customer) and cash_settled (with the store, outside the system)
+     * say what became of the cash, and need courier_cash.manage once the server keeps the couriers' cash (403 without).
+     * `lost_then_delivered`: booked as the lost food, found. dismiss: so it was; cash_kept and cash_returned: it was another
+     * food, and the loss is owed again.
+     * 409 `already_resolved`, `busy`; 404 `not_found`. Permission: orders.cancel.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . CourierShapes::ISSUE . '}')]
     #[ApiDocResponse(403, 'courier_app_off (data.reason), or the permission is missing (no reason)', type: CourierShapes::ERROR)]
     #[ApiDocResponse(404, 'not_found', type: CourierShapes::ERROR)]
-    #[ApiDocResponse(409, 'already_resolved', type: CourierShapes::ERROR)]
+    #[ApiDocResponse(409, 'already_resolved, busy', type: CourierShapes::ERROR)]
     public function resolve(DispatchIssueResolveRequest $request, string $uuid): JsonResponse
     {
         /** @var User $user */

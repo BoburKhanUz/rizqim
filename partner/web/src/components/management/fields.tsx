@@ -123,3 +123,8 @@ export function parseDecimal(value: string): number | null | undefined {
   const parsed = Number(cleaned);
   return Number.isFinite(parsed) ? parsed : undefined;
 }
+
+// A price with tiyin: tills and couriers take whole so'm only, so the server refuses it (WholeSom) and the form says so before
+// sending. $stored: the price as it is saved now; an old one with tiyin may be sent back unchanged.
+export const hasTiyin = (value: number | null | undefined, stored?: string | number | null): boolean =>
+  typeof value === 'number' && !Number.isInteger(value) && (stored === undefined || stored === null || value !== Number(stored));

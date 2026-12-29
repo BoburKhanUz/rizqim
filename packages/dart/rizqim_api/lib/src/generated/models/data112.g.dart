@@ -7,11 +7,11 @@ part of 'data112.dart';
 // **************************************************************************
 
 Data112 _$Data112FromJson(Map<String, dynamic> json) => Data112(
-  deleted: json['deleted'] as bool,
-  archived: json['archived'] as bool,
+  brands: (json['brands'] as List<dynamic>).map((e) => e as String).toList(),
+  channelsAvailable: json['channels_available'] as List<dynamic>,
 );
 
 Map<String, dynamic> _$Data112ToJson(Data112 instance) => <String, dynamic>{
-  'deleted': instance.deleted,
-  'archived': instance.archived,
+  'brands': instance.brands,
+  'channels_available': instance.channelsAvailable,
 };

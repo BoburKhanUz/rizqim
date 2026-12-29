@@ -374,7 +374,7 @@ terminal faqat `private-pos-branch.{branchId}` kanaliga qo'shila oladi (boshqa k
 | `private-store.{storeId}` | ega, filialsiz menejer | `order.created`, `order.status_changed`, `order.assigned`, `menu.availability_changed`, `alert.opened`, `alert.closed` (8-bosqich) |
 | `private-branch.{branchId}` | shu filial menejeri, ega | xuddi shu |
 | `private-pos-branch.{branchId}` (P2-11) | filialda ishlaydigan hamma: shu filialda `orders.view` huquqi bor xodim (ega va filialsiz xodim — do'konning istalgan filiali; filialga biriktirilgan menejer, kassir, ofitsiant, oshpaz — o'z filiali; terminaldagi PIN sessiyasi — faqat terminal filiali) va shu filialning ulangan POS/KDS terminali (terminal tokeni bilan; filialsiz ulangan terminal — do'konning har bir filiali) | `order.created`, `order.status_changed`, `order.assigned`, `kitchen.item_status_changed`, `menu.availability_changed`; POS hodisalari (P3-12, P3-17, P3-18), P3-26 `order.bill_requested`, P6 `bill.print_requested`, P6-21 `order.course_ready` va P6-13 `queue.preparing`, `queue.ready`, `queue.handed`, `queue.canceled`, P6-41 `qr.paid`, `qr.cancelled`, `qr.expired` |
-| `private-courier.{userId}` | kuryerning o'zi (o'rnini bosgan ega/menejer ham) | `order.status_changed`, `order.assigned` |
+| `private-courier.{userId}` | kuryerning o'zi (o'rnini bosgan ega/menejer ham) | `order.status_changed`, `order.assigned`; kuryer ilovasi hodisalari, K2 dan `courier.cash_changed` (`{courier_id}`; `private-store.{id}` ga va do'konning har filiali `private-pos-branch.{id}` siga ham) |
 | `private-user.{userId}` | mijozning o'zi | `order.status_changed` |
 | `menu.{storeId}` | ochiq, obunasiz | `menu.availability_changed` |
 | `private-platform.ops` (P4-11) | RIZQIM jamoasi: `admin.today.view` ruxsati bor a'zo, faqat **admin tokeni** bilan | `ops.ping` (sinov); 2-bosqichda yangi buyurtmalar, muammolar, ogohlantirishlar |
@@ -668,12 +668,13 @@ tayanchi. `courier_app` bayrog'i o'chiq do'konda (standart) hech bir javob va bu
   (`CancelReason`). Faqat **yo'ldagi yetkazish buyurtmasi** uchun va faqat bayroq yoqiq do'konda (aks holda 422
   `reason`). Xodim tanlaydigan ro'yxatlarda (`staffValues`, Telegram tugmalari, panel) **yo'q**, shuning uchun mavjud
   holat yo'llari ularni qabul qilmaydi (422); K1 ning `resolve-failure` yo'li beradi. Bunday bekor qilish **omborni
-  tiklamaydi** (`CancelReason::restocks()`): ovqat oshxonadan chiqib ketgan. Isrof yozuvi: holat tarixida "Ovqat omborga
+  tiklamaydi** (`CancelReason::restocks()`): ovqat oshxonadan chiqib ketgan. K2-FM2: ovqat kuryer bilan do'kondan chiqqan bo'lsa, **boshqa sabablarda ham** tiklanmaydi. Isrof yozuvi: holat tarixida "Ovqat omborga
   qaytarilmadi (isrof): …" va `order.cancelled` jurnal yozuvida `no_restock: true`, `wasted_items: [{product_variant_id,
   product_name, quantity}]`. Komissiya yozilmaydi (u faqat `delivered` da); keshbek va to'lov qaytarimi har qanday bekor
-  qilishdagidek. Bekor qilingan (`void`) qator isrofga kirmaydi; qozon porsiyasi ham tiklanmaydi. **Masalliq daftariga
-  isrof harakati hali yozilmaydi** (retseptli do'konda masalliq qoldig'i shu buyurtma uchun kamaymaydi): K2 vazifasi
-  (K2-S6). Hisobotlar: bu uch sabab do'konning bekor qilish ulushiga kirmasligi kerak (K4-6; bugun kiradi).
+  qilishdagidek. Bekor qilingan (`void`) qator isrofga kirmaydi; qozon porsiyasi ham tiklanmaydi. **Masalliq daftari**
+  (K2-S6): retseptli do'konda bu ovqatning masalliqlarini 5 daqiqalik supurish `waste` harakati bilan bir marta yozadi
+  (bekor qilish vaqti bilan, isrof hisobotida `voided_cooked`; [STOCK.md](STOCK.md) 10-bo'lim); bekor qilishning o'zi
+  daftarga tegmaydi. Hisobotlar: bu uch sabab do'konning bekor qilish ulushiga kirmasligi kerak (K4-6; bugun kiradi).
 - **Ilova turlari**: `DeviceApp::COURIER` (`courier`, `X-Rizqim-App: courier`; shaxsiy qurilma, juftlash kodi bilan
   terminalga yozilmaydi) va `ClientErrorApp::COURIER` (`courier`): kuryer ilovasi xatolarini foydalanuvchi tokeni bilan
   `POST /client-errors` ga yuboradi (`/pos/client-errors` terminallar uchun).
@@ -1349,6 +1350,7 @@ Javob (`data`):
 | `halls`, `tables` | filialning ochiq zallari (`id`, `name`, `sort_order`) va ulardagi faol joylar: stol, xona, tapchan (`id`, `hall_id`, `name`, `kind`, `seats`, `layout` {x,y,w,h}, `sort_order`, `min_spend`, `min_spend_mode`). O'chirilgan mavsumiy zal va uning joylari yo'q. Xona bandligi bu yerda emas — buyurtma endpointlarida |
 | `shift` | **shu terminalda** ochiq smena: `uuid`, `status`, `business_date`, `opened_at`, `opened_by`, `opening_cash`, `device_id`; terminalsiz kirishda yoki smena ochiq bo'lmasa `null` (to'liq smena — smena endpointlarida) |
 | `format` | P6-11: filial formati — `profile`, `profile_label`, `mode`, `first_screen`, `modules[]` (samarali modullar: profil + ega o'zgarishi − qonun qulfi − tarifda yo'qlari), `locks.service_charge_zero`. Ilovalar ekran va tugmalarni faqat shunga qarab ko'rsatadi (yuqorida "Filial formati") |
+| `features` | K2: `{courier_app: bool}` — do'konda kuryer ilovasi yoqiqmi; `false` bo'lsa kassa `/pos/courier-cash*` ni so'ramaydi (403 `courier_app_off`) |
 | `quick_items` | P3-26: kassa va ofitsiantning bir bosishli tugmalari ("choy, non"), ko'pi bilan 24: avval menyuda `quick_add` belgilangan faol taomlar (birinchi faol varianti, `source: "quick_add"`), keyin filialning faol "choy-non" (mehmon boshiga) taomlari (`source: "auto_guest"`, `hall_id`, `quantity_per_guest`). Har birida `product_id`, `variant_id`, `variant_uuid`, `name`, `variant_name`, `sort_order`. Narx va mavjudlik — POS menyusidan |
 
 Spetsifikatsiyada `halls`, `tables`, `shift` va `quick_items` turlangan (P3-26). `tables[].layout` — zal xaritasi
@@ -5677,8 +5679,8 @@ Jurnal yozuvida qiymatning o'zi yo'q: faqat qaysi kalit, avval kiritilganmi va o
 | `DELETE /admin/system/districts/{id}` | `reason`. Filial yoki manzil ishlatayotgan tuman 422 `in_use` |
 | `GET /admin/system/feature-flags` | Kodda e'lon qilingan funksiyalar (`App\Features\Features`): `name`, `label`, `description`, `default`, `stores_on`, `stores_off`, `stores_total` |
 | `GET /admin/system/feature-flags/stores?q=&page=&per_page=` | Ovqatxonalar (nom bo'yicha) va har funksiya uchun `active` hamda `stored` (o'z qiymati bormi; `false` — standartga amal qiladi). O'qish hech narsa saqlamaydi |
-| `PUT /admin/system/feature-flags/{flag}/stores/{storeId}` | `active` (true / false) + `reason`. Pennant orqali (eski sahifadagi kabi) |
-| `DELETE /admin/system/feature-flags/stores/{storeId}` | `reason`. Ovqatxonaning o'z qiymatlari unutiladi (eski «Standartga qaytarish») |
+| `PUT /admin/system/feature-flags/{flag}/stores/{storeId}` | `active` (true / false) + `reason`. Pennant orqali (eski sahifadagi kabi). `courier_app` ni o'chirishda kuryerlar bilan hisob yopilmagan bo'lsa 409 `courier_cash_outstanding` (`couriers[{courier_id, name, balance, held}]`); `force: true` bilan baribir o'chadi: summalar auditga va do'kon egasiga boradi, balanslar o'zgarmaydi |
+| `DELETE /admin/system/feature-flags/stores/{storeId}` | `reason`. Ovqatxonaning o'z qiymatlari unutiladi (eski «Standartga qaytarish»). `courier_app` shu bilan o'chadigan bo'lsa yuqoridagi 409 va `force` |
 
 Qoidalar va izohlar:
 - Sozlama qiymati `setting()` yordamchisi bilan bir xil tartibda aniqlanadi: `settings` jadvalidagi (bo'sh satr ham)
@@ -7365,7 +7367,8 @@ javob namunalari: `packages/api-spec/fixtures/customer/deletion.*.json`, `write.
   kalit o'chirilsa ham kutayotgan hisob o'z holatini ko'radi va bekor qila oladi. Lekin `customer_app.enabled`
   o'chirilsa Telegram'siz hisob kira olmaydi, demak bekor ham qila olmaydi (OPERATIONS.md, 47.6).
 - **`held`**: muddat o'tgan, lekin o'chirish to'xtab turibdi. `execute_after` yo'q (o'tib ketgan sana ko'rsatilmaydi),
-  `held_reason` umumiy sababni aytadi: `refund_due` (mijozga qaytarilishi kerak pul bor), `open_order` (tugamagan
+  `held_reason` umumiy sababni aytadi (K2-S7 dan sobiq kuryer uchun yana ikkitasi: `courier_credit` — do'kon unga qarz, to'languncha;
+  `courier_debt` — u do'konga qarz: o'sha do'kon egasiga xabar borgan kundan 30 kun, faqat shunda `execute_after` ham kelishi mumkin): `refund_due` (mijozga qaytarilishi kerak pul bor), `open_order` (tugamagan
   buyurtma), `open_complaint` (yopilmagan shikoyat), `new_date_pending` (to'siq qolmadi: yangi kun tungi ishda
   belgilanadi, 2 kun keyinga, Telegram'da xabar bilan; shundan keyin yana `pending`). Buyurtma raqami yoki shikoyat
   matni aytilmaydi. Muddat kuni tungi ishgacha (04:10) holat hali `pending` va sana bir necha soat o'tgan bo'lishi
@@ -7382,7 +7385,7 @@ javob namunalari: `packages/api-spec/fixtures/customer/deletion.*.json`, `write.
 - O'chirilgan hisobning tokeni hech narsani ochmaydi: 401 (token tekshiruvi, `AccessServiceProvider`).
 - Foydalanuvchi JSON'ida `deletion_requested_at` va `erased_at` ustunlari ko'rinmaydi (`User::$hidden`).
 - Diqqat ro'yxati (`GET /admin/attention`): `account_deletion_held` — pul qaytarilmagani uchun 30 kundan ortiq
-  to'xtab turgan o'chirish (yorlig'i serverdan keladi, havola buyurtmaga).
+  to'xtab turgan o'chirish (yorlig'i serverdan keladi, havola buyurtmaga; do'kon sobiq kuryerga qarz bo'lsa do'kon sahifasiga).
 
 ## Mijoz ilovasi (9-bosqich)
 
@@ -7425,6 +7428,50 @@ namunalar va har rad javobi `packages/api-spec/fixtures/courier/*.json` da (shar
 - `Idempotency-Key` `/courier/sync` dan boshqa har yozuvda majburiy. Rad javobida `data` doim obyekt, sabab `data.reason` da.
 - Mijoz: `GET /orders` da `delivery_code` (4 raqam) faqat buyurtma yo'lda va topshirish kod bilan bo'lsa, aks holda `null`.
   Mini App kuryeri `POST /orders/{uuid}/complete` ga shu kodni `code` da yuboradi.
-- Kanal `private-courier.{userId}`: `delivery.offered`, `delivery.updated`, `delivery.released`, `courier.shift_changed`; faqat id va
+- Kanal `private-courier.{userId}`: `delivery.offered`, `delivery.updated`, `delivery.released`, `courier.shift_changed`, `courier.cash_changed` (K2); faqat id va
   versiya, shaxsiy ma'lumotsiz.
 - Yoqish va o'chirish — OPERATIONS.md, 49; umumiy qoidalar — [COURIER.md](COURIER.md).
+
+### Kuryer puli va daromadi (K2)
+
+Reja: [PHASE7_K2_PLAN.md](PHASE7_K2_PLAN.md). Hamma yo'l `courier_app` bayrog'i ortida (403 `courier_app_off`), kassadagilar ham.
+Balans: musbat — kuryer do'konga qarz, manfiy — do'kon kuryerga qarz.
+
+| Yo'l | Ruxsat | Nima uchun |
+|---|---|---|
+| `GET /courier/cash?cursor` | kuryer | balans, qo'lidagi mahsulot, limit, tarix (50 tadan) |
+| `GET /courier/earnings?from&to` | kuryer | daromad, kunlar bo'yicha (90 kungacha) |
+| `GET /dispatch/cash`, `/dispatch/cash/{courier_id}/entries` | `courier_cash.manage` | kuryerlar hisobi, bittasining tarixi |
+| `POST /dispatch/cash/{courier_id}/receive`, `/payout`, `/non-cash`, `/shortage`, `/charge` | `courier_cash.manage` | kassasiz qabul, qaytarish, "mijoz o'tkazma qilgan", kamomadni yopish, qo'lda qarz yozish (`{amount, reason, order_uuid?}`) |
+| `PUT /dispatch/cash/{courier_id}/limit` | `staff.manage` | kuryerning o'z limiti (`null` — do'konniki); hisob band bo'lsa 409 `busy` |
+| `GET /pos/courier-cash` | `pos.cash_in_out`, `pos.open_shift` yoki `pos.close_shift` | kassadagi ro'yxat |
+| `POST /pos/courier-cash/{courier_id}/receive`, `/payout` | `pos.cash_in_out` yoki menejer tasdig'i (`approval_token`) | kassada: ochiq smenaga `courier` toifali kirim yoki chiqim |
+| `GET /pos/shifts/{uuid}/courier-cash` | `pos.close_shift` yoki `reports.view` | smena hisoboti yonidagi blok; X/Z uni kutmaydi |
+
+- Summa o'nlik satr. Ko'p bo'lsa 422 `exceeds_due`, `exceeds_credit`, `exceeds_balance` (`data.max`); hisob band bo'lsa 409 `busy` (o'sha kalit bilan qayta).
+- `charge` buyurtma bilan bir marta. 409 `already_charged`: bu pul uning hisobida bor (qarz, naqd yoki yo'qolgan ovqat) yoki `non-cash` qilingan.
+  Xato qarz `shortage` bilan yopiladi.
+- Yetkazishning naqdi (`collected`) bir marta yoziladi, uni mijozdan olgan kuryerga; yo'qolgan ovqat (`goods_lost`) har yo'qotishga alohida, yo'qotgan kuryerga.
+- Limitdan oshgan olib ketish: 409 `cash_limit` (`due`, `delivery_uuid`, `courier_id`, `assign_first`), umumiy holat yo'lida ham. Yetkazish shu so'rovning
+  o'zida yaratilgan bo'lsa u qaytarilgan va `delivery_uuid` `null`: buyurtma va `courier_id` bo'yicha davom eting. Oshirib berish faqat
+  `POST /dispatch/deliveries/{uuid}/pickup {override_limit: true}` da, `courier_cash.manage` bilan.
+- Kassada: smena yopiq bo'lsa 409 `shift_closed`, kassada naqd yetmasa 409 `not_enough_cash` (`expected_cash`); ruxsatsiz kassirga 403
+  `approval_required` (menejer PIN tasdig'i). O'z pulini o'zi qabul qilish 422 `self_receive`, hech narsa qarz bo'lmasa 422 `nothing_to_hand_over`.
+- `Idempotency-Key` kassa va panelda bitta: takror birinchi javobni qaytaradi, o'sha kalit bilan boshqa pul 409.
+- K1 yo'llarining K2 qismi:
+  - `PUT /dispatch/settings`: `cash_limit`, `pay_mode` (`none`, `per_delivery`, `delivery_fee`), `pay_amount`, `end_shift_with_cash` (`warn`, `block`);
+  - `POST /dispatch/deliveries/{uuid}/returned {result: lost, note}`: `courier_cash.manage`, izoh majburiy; naqd buyurtma puli kuryer qarziga yoziladi, onlayn
+    to'langaniniki yozilmaydi;
+  - `POST /dispatch/issues/{uuid}/resolve`: `cash_kept` (pul kuryerda: qarziga yoziladi), `cash_returned` (mijozga qaytarilgan: hech kimning hisobida qolmaydi),
+    `cash_settled` (yozuvsiz yopiladi). Oxirgi qaror amal qiladi: boshqa hisobdagi yozuv `adjustment` bilan qaytariladi. Mumkin bo'lmagan qaror 422
+    `decision_not_allowed` (`decisions`). Qarorlarni doim muammoning `decisions` ro'yxatidan oling;
+  - `lost_then_delivered` da `dismiss` = yo'qolgan ovqat topilgan, `cash_kept` yoki `cash_returned` = boshqa ovqat, yo'qolgani yana qarzga yoziladi;
+  - `POST /dispatch/deliveries/{uuid}/reassign`: ovqati yo'qolgan yoki qaytgan buyurtma **o'sha kuryerga** ham beriladi, limit yana so'raladi. Yo'qolganida bu yangi ovqat,
+    qaytganida o'sha ovqatning o'zi (ombor o'zgarmaydi);
+  - `GET /dispatch/deliveries?held=1` da `delivered` ham bo'lishi mumkin: boshqa kuryerda shu buyurtmaning ikkinchi ovqati qolgan, `handover` uning ismi;
+    `returned` bilan yopiladi;
+  - `POST /courier/shift/end`: `block` da qarzi bor kuryerga 409 `cash_in_hand`;
+  - `GET /courier/me` da `cash {balance, held, limit}`, yetkazishda `payment.due_at_pickup` va `earning`.
+- Hisobi yopilmagan kuryerni xodimlardan chiqarish 409 `courier_has_cash`; bunday do'konda bayroqni o'chirish 409 `courier_cash_outstanding`
+  (`data.couriers[]`), `force: true` va `reason` bilan majburan.
+- `courier_cash.manage` standart rollarda ega va menejerda; kuryerga berib bo'lmaydi.

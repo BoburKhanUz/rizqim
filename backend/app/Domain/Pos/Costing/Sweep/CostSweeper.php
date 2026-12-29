@@ -41,8 +41,8 @@ use Illuminate\Support\Facades\Log;
  *   status) -> order_bills (shift_id, status) -> order_bill_items (bill_id, order_item_id) -> order_items (id).
  *   Recent = a business day within the lookback, or a shift that is still open (a long banquet tab is found by the
  *   shift it was PAID in, not by when it was opened). The same line set as the accountant's workbook;
- * - the lines of a delivered online order whose money is in no shift (DayReport::onlineScopes, the profit report's
- *   own online part: a non-POS channel, no payment on a shift): orders (store_id, status, created_at) -> order_items
+ * - the lines of a delivered online order, refunded since or not, whose money is in no shift (the profit report's own online
+ *   part, DayReport::onlineScopes, and the refunded ones it leaves out: a non-POS channel, no payment on a shift): orders (store_id, status, created_at) -> order_items
  *   (order_id).
  * Each without a row in order_item_costs yet (anti-join on its primary key). Not a deleted or voided line, and not
  * the kitchen line of a combo's part: the combo line carries the sum of its parts.
@@ -90,7 +90,9 @@ use Illuminate\Support\Facades\Log;
  *   voided after deduction and never sent to the kitchen get their ingredients back (StockSweep). A failure of
  *   either pass is logged and never stops the costing;
  * - A3: last, the till lines that reached the kitchen and were voided unpaid are posted as `waste` (CookedVoids: a
- *   cursor of its own, no cost row). A failure is logged and never stops the costing either.
+ *   cursor of its own, no cost row). A failure is logged and never stops the costing either;
+ * - K2-S6: after them, the online orders cancelled without restocking (a failed delivery) are posted as `waste`
+ *   (WastedDeliveries; no cost row either: an online order is costed when it is delivered, and only then).
  * It writes to its own table and through StockLedger only; the sale path stays untouched (SalePathUntouchedTest).
  */
 final class CostSweeper
@@ -175,6 +177,8 @@ final class CostSweeper
         $this->stockPass('returns', $storeId, fn () => $this->stock['returns'] = $this->stockSweep->returns($storeId, $this->shifts[self::shiftKey($storeId, $paidSince)] ?? self::reading(fn () => $this->shiftIds($storeId, $paidSince))));
         // A3: the lines that were cooked and voided unpaid leave the store room as waste (a run with a window: the repair)
         $this->stockPass('cooked voids', $storeId, fn () => $this->stockSweep->cookedVoids($storeId, $from !== null ? $paidSince : null));
+        // K2-S6: so does the food of a delivery that failed and was cancelled (after the lines: a sale is a sale)
+        $this->stockPass('wasted deliveries', $storeId, fn () => $this->stockSweep->wastedDeliveries($storeId, $paidSince));
 
         return $done;
     }
@@ -286,10 +290,12 @@ final class CostSweeper
         $online = $this->uncosted(DB::table('orders as o')
             ->join('order_items as oi', 'oi.order_id', '=', 'o.id')
             ->where('o.store_id', $storeId)
-            ->where('o.status', OrderStatus::DELIVERED->value)
+            // K2-J: refunded too: only a delivered order becomes `refunded`, the food was served and nothing comes back. The reports leave
+            // it out (their scope is the delivered ones), so its cost row counts in none of them
+            ->whereIn('o.status', [OrderStatus::DELIVERED->value, OrderStatus::REFUNDED->value])
             ->where('o.created_at', '>=', $placedSince->format('Y-m-d H:i:s'))
             ->whereNull('o.deleted_at')
-            // The very online part of the reports (DayReport::onlineScopes): a non-POS channel without a payment on
+            // As in the online part of the reports (DayReport::onlineScopes): a non-POS channel without a payment on
             // a shift. An order paid at the till is found through its paid bills above; an online order with a bill
             // nobody paid is still an online sale for the profit report, so it is costed here
             ->whereNotIn('o.channel', array_values(array_map(fn (OrderChannel $channel) => $channel->value, array_filter(OrderChannel::cases(), fn (OrderChannel $channel) => $channel->isPos()))))

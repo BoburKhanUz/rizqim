@@ -30,8 +30,8 @@ export function mockFetch(routes: Record<string, Handler>) {
   return { fetchMock, calls };
 }
 
-// An API whose requests go through the (stubbed) global fetch, unsigned
-export const testApi = (): StaffApi => createStaffApi({ baseUrl: API_ROOT, fetch: (request) => globalThis.fetch(request) });
+// An API whose requests go through the (stubbed) global fetch, unsigned; `person`: whoever is signed in
+export const testApi = (person: () => string | null = () => null): StaffApi => createStaffApi({ baseUrl: API_ROOT, fetch: (request) => globalThis.fetch(request), person });
 
 export function makeQueryClient() {
   return new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } });

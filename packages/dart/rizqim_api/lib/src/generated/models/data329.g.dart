@@ -7,11 +7,13 @@ part of 'data329.dart';
 // **************************************************************************
 
 Data329 _$Data329FromJson(Map<String, dynamic> json) => Data329(
-  events: (json['events'] as List<dynamic>)
-      .map((e) => Events2.fromJson(e as Map<String, dynamic>))
+  branchId: (json['branch_id'] as num).toInt(),
+  changed: (json['changed'] as List<dynamic>)
+      .map((e) => Changed.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data329ToJson(Data329 instance) => <String, dynamic>{
-  'events': instance.events,
+  'branch_id': instance.branchId,
+  'changed': instance.changed,
 };

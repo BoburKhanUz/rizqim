@@ -3,76 +3,77 @@ import 'package:partner_data/partner_data.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
 
 import '../../l10n/l10n.dart';
+import 'order_tile_layout.dart';
 import 'order_widgets.dart';
 import 'order_words.dart';
 
-/// An order in a list. Every tile is exactly as high as [extentOf] says: a list of hundreds scrolls without measuring
-/// them, and it can keep its place when orders come and go above.
+/// An order in a list. Every tile is exactly as high as its [OrderTileLayout.extentOf] says: a list of hundreds scrolls
+/// without building them, and it can keep its place when orders come and go above.
 class OrderTile extends StatelessWidget {
   const OrderTile({
     super.key,
     required this.order,
     required this.clock,
+    required this.layout,
     required this.onTap,
-    this.showBranch = false,
     this.accepting = false,
   });
 
   final PartnerOrder order;
   final ServerClock clock;
+  final OrderTileLayout layout;
   final VoidCallback onTap;
-
-  /// The person sees more than one branch.
-  final bool showBranch;
 
   /// "Qabul" was pressed on this phone and has no answer yet.
   final bool accepting;
-
-  static const double _margin = 8;
-  static const double _padding = 12;
-  static const double _gap = 5;
-
-  static double _line(TextScaler scaler, TextStyle s) =>
-      (scaler.scale(s.fontSize!) * s.height!).ceilToDouble();
-
-  static double _chipLine(TextScaler scaler) =>
-      _line(scaler, RzType.footnote) + 2 * OrderStatusChip.paddingV;
-
-  static double _codeLine(TextScaler scaler) {
-    final double code = _line(scaler, RzType.headline);
-    final double chip = _chipLine(scaler);
-    return code > chip ? code : chip;
-  }
-
-  static double extentOf(BuildContext context) {
-    final TextScaler scaler = MediaQuery.textScalerOf(context);
-    return _margin +
-        2 * _padding +
-        3 * _gap +
-        2 + // the border
-        _codeLine(scaler) +
-        _chipLine(scaler) +
-        2 * _line(scaler, RzType.body);
-  }
 
   @override
   Widget build(BuildContext context) {
     final RzColors c = context.rz;
     final AppL10n tr = context.tr;
-    final TextScaler scaler = MediaQuery.textScalerOf(context);
-    final double body = _line(scaler, RzType.body);
-    final String where = <String>[
-      typeWord(tr, order),
-      if (showBranch && order.branchName != null) order.branchName!,
-    ].join(' · ');
+    final OrderTileLayout at = layout;
     final Widget code = Text(
       order.shortCode,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: RzType.headline.copyWith(color: c.fg),
     );
+    final Widget chip = accepting
+        ? OrderChip(
+            icon: Icons.sync,
+            text: tr.t('orders.accepting'),
+            background: c.infoSoft,
+            foreground: c.infoSoftFg,
+          )
+        : WaitChip(order: order, clock: clock);
+    final Widget wait = ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: at.chipWidth),
+      child: FittedBox(fit: BoxFit.scaleDown, child: chip),
+    );
+    final bool whereBelow = at.whereBelow(order);
+    final Widget where = Text(
+      at.where(order),
+      maxLines: whereBelow ? 2 : 1,
+      overflow: TextOverflow.ellipsis,
+      style: RzType.footnote.copyWith(color: c.fgMuted),
+    );
+    final bool paymentBelow = at.paymentBelow(order);
+    final Widget payment = Text(
+      at.payment(order),
+      maxLines: paymentBelow ? 2 : 1,
+      textAlign: paymentBelow ? TextAlign.start : TextAlign.end,
+      overflow: TextOverflow.ellipsis,
+      style: RzType.footnote.copyWith(
+        color: order.isPaid ? c.success : c.fgMuted,
+      ),
+    );
+    final Widget sum = Text(
+      at.sum(order),
+      maxLines: 1,
+      style: OrderTileLayout.sumStyle.copyWith(color: c.fg),
+    );
     return Padding(
-      padding: const EdgeInsets.only(bottom: _margin),
+      padding: const EdgeInsets.only(bottom: OrderTileLayout.margin),
       child: MergeSemantics(
         child: Material(
           color: c.surface,
@@ -84,63 +85,58 @@ class OrderTile extends StatelessWidget {
           child: InkWell(
             onTap: onTap,
             child: Padding(
-              padding: const EdgeInsets.all(_padding + 1),
+              padding: const EdgeInsets.all(
+                OrderTileLayout.padding + OrderTileLayout.border,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: _gap,
+                spacing: OrderTileLayout.gap,
                 children: <Widget>[
                   SizedBox(
-                    height: _codeLine(scaler),
+                    height: at.codeLine,
+                    child: at.stacked
+                        ? code
+                        : Row(
+                            children: <Widget>[
+                              Expanded(child: code),
+                              const SizedBox(width: OrderTileLayout.space),
+                              wait,
+                            ],
+                          ),
+                  ),
+                  if (at.stacked)
+                    SizedBox(
+                      height: at.chipLine,
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: wait,
+                      ),
+                    ),
+                  SizedBox(
+                    height: at.statusHeight(order),
                     child: Row(
                       children: <Widget>[
-                        if (accepting) code else Expanded(child: code),
-                        const SizedBox(width: 8),
-                        if (accepting) const Spacer(),
-                        if (accepting)
-                          // The number is not the one that is cut short
-                          Flexible(
-                            child: OrderChip(
-                              icon: Icons.sync,
-                              text: tr.t('orders.accepting'),
-                              background: c.infoSoft,
-                              foreground: c.infoSoftFg,
-                            ),
-                          )
-                        else
-                          WaitChip(order: order, clock: clock),
+                        // The status is never the one that is cut short
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: at.stacked ? at.inner : at.inner * 0.75,
+                          ),
+                          child: OrderStatusChip(
+                            order: order,
+                            maxLines: at.statusLines,
+                          ),
+                        ),
+                        if (!whereBelow) ...<Widget>[
+                          const SizedBox(width: OrderTileLayout.space),
+                          Expanded(child: where),
+                        ],
                       ],
                     ),
                   ),
+                  if (whereBelow)
+                    SizedBox(height: at.whereHeight(order), child: where),
                   SizedBox(
-                    height: _chipLine(scaler),
-                    child: LayoutBuilder(
-                      builder: (BuildContext context, BoxConstraints box) =>
-                          Row(
-                            children: <Widget>[
-                              // The status is never the one that is cut short
-                              ConstrainedBox(
-                                constraints: BoxConstraints(
-                                  maxWidth: box.maxWidth * 0.75,
-                                ),
-                                child: OrderStatusChip(order: order),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  where,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: RzType.footnote.copyWith(
-                                    color: c.fgMuted,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                    ),
-                  ),
-                  SizedBox(
-                    height: body,
+                    height: at.itemsLine,
                     child: Text(
                       itemsWord(order),
                       maxLines: 1,
@@ -149,35 +145,24 @@ class OrderTile extends StatelessWidget {
                     ),
                   ),
                   SizedBox(
-                    height: body,
-                    child: Row(
-                      children: <Widget>[
-                        Text(
-                          moneyWord(tr, order.total),
-                          maxLines: 1,
-                          style: RzType.body.copyWith(
-                            color: c.fg,
-                            fontWeight: FontWeight.w700,
+                    height: at.itemsLine,
+                    child: paymentBelow
+                        // One wider than the screen is drawn smaller
+                        ? FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: AlignmentDirectional.centerStart,
+                            child: sum,
+                          )
+                        : Row(
+                            children: <Widget>[
+                              sum,
+                              const SizedBox(width: OrderTileLayout.space),
+                              Expanded(child: payment),
+                            ],
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            // Paid or not comes first: on a small phone the
-                            // end is cut
-                            '${paymentStatusWord(tr, order)} · '
-                            '${paymentMethodWord(tr, order)}',
-                            maxLines: 1,
-                            textAlign: TextAlign.end,
-                            overflow: TextOverflow.ellipsis,
-                            style: RzType.footnote.copyWith(
-                              color: order.isPaid ? c.success : c.fgMuted,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
                   ),
+                  if (paymentBelow)
+                    SizedBox(height: at.paymentHeight(order), child: payment),
                 ],
               ),
             ),

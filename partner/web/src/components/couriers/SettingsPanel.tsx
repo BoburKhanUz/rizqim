@@ -6,11 +6,12 @@ import { dispatchErrorText, getApiErrorStatus, useDispatchSettings, useSaveDispa
 import type { MessageKey } from '@/i18n';
 import { useI18n } from '../I18nProvider';
 import { firstFieldError } from '../management/errors';
-import { Check, NumberField } from '../management/fields';
+import { Check, NumberField, hasTiyin } from '../management/fields';
+import { moneyToType, signOf, typedMoney } from './cash/money';
 import { Part } from './parts';
 
-// The courier settings of the store (staff.manage). Only what the courier app already follows is offered: the money settings
-// (cash limit, courier pay, ending a shift with cash) and the live map come with their own stages.
+// The courier settings of the store (staff.manage). The money settings (cash limit, courier pay, ending a shift with cash) are
+// shown to somebody who also manages the couriers' cash (courier_cash.manage); the live map comes with its own stage.
 
 // Bounds of config/courier.php (the server checks them again), times shown in minutes
 const NUMBERS = {
@@ -21,6 +22,7 @@ const NUMBERS = {
   fail_return_after_s: { min: 5, max: 60, per: 60, unit: 'cour_set_minutes' },
 } as const satisfies Record<string, { min: number; max: number; per: number; unit: MessageKey }>;
 type NumberKey = keyof typeof NUMBERS;
+type InvalidKey = NumberKey | 'pay_amount' | 'cash_limit';
 const NUMBER_KEYS = Object.keys(NUMBERS) as NumberKey[];
 
 interface Form {
@@ -29,6 +31,11 @@ interface Form {
   confirmation: DispatchSettings['confirmation'];
   pickup_requires_ready: boolean;
   numbers: Record<NumberKey, string>;
+  end_shift_with_cash: DispatchSettings['end_shift_with_cash'];
+  pay_mode: DispatchSettings['pay_mode'];
+  // As typed: "200 000"
+  pay_amount: string;
+  cash_limit: string;
 }
 
 // What the person changed. The rest follows the saved settings as they are read, so another person's change is not undone.
@@ -41,6 +48,10 @@ const formOf = (settings: DispatchSettings): Form => ({
   pickup_requires_ready: settings.pickup_requires_ready,
   // A value set elsewhere may not be whole minutes: it is shown with its fraction and stays as it is until it is edited
   numbers: Object.fromEntries(NUMBER_KEYS.map((key) => [key, String(Math.round((settings[key] / NUMBERS[key].per) * 100) / 100)])) as Record<NumberKey, string>,
+  end_shift_with_cash: settings.end_shift_with_cash,
+  pay_mode: settings.pay_mode,
+  pay_amount: moneyToType(settings.pay_amount),
+  cash_limit: moneyToType(settings.cash_limit),
 });
 
 // The typed number in the server's unit, undefined when it is not a whole number within the bounds
@@ -51,41 +62,58 @@ function parsed(key: NumberKey, value: string): number | undefined {
 }
 
 // Only what differs from the saved settings is sent, so two people changing different things do not undo each other
-function changesOf(form: Form, saved: DispatchSettings): { change: DispatchSettingsChange; invalid: NumberKey[] } {
+function changesOf(form: Form, saved: DispatchSettings): { change: DispatchSettingsChange; invalid: InvalidKey[]; tiyin: InvalidKey[] } {
   const before = formOf(saved);
   const change: DispatchSettingsChange = {};
   if (form.offer_mode !== before.offer_mode) change.offer_mode = form.offer_mode;
   if (form.decline_enabled !== before.decline_enabled) change.decline_enabled = form.decline_enabled;
   if (form.confirmation !== before.confirmation) change.confirmation = form.confirmation;
   if (form.pickup_requires_ready !== before.pickup_requires_ready) change.pickup_requires_ready = form.pickup_requires_ready;
-  const invalid: NumberKey[] = [];
+  const invalid: InvalidKey[] = [];
+  // Those of $invalid that are amounts, only not in whole so'm
+  const tiyin: InvalidKey[] = [];
   for (const key of NUMBER_KEYS) {
     if (form.numbers[key].trim() === before.numbers[key]) continue;
     const value = parsed(key, form.numbers[key]);
     if (value === undefined) invalid.push(key);
     else change[key] = value;
   }
-  return { change, invalid };
+  if (form.end_shift_with_cash !== before.end_shift_with_cash) change.end_shift_with_cash = form.end_shift_with_cash;
+  if (form.pay_mode !== before.pay_mode) change.pay_mode = form.pay_mode;
+  // The answer has amounts as strings, the request takes them as numbers
+  const limit = typedMoney(form.cash_limit);
+  if (limit === null) invalid.push('cash_limit');
+  else if (hasTiyin(Number(limit), saved.cash_limit)) tiyin.push('cash_limit');
+  else if (Number(limit) !== Number(saved.cash_limit)) change.cash_limit = Number(limit);
+  // The sum counts only where every delivery earns the same; there it has to be one
+  if (form.pay_mode === 'per_delivery') {
+    const amount = typedMoney(form.pay_amount);
+    const touched = form.pay_mode !== before.pay_mode || form.pay_amount !== before.pay_amount;
+    if (touched && (amount === null || signOf(amount) === 0)) invalid.push('pay_amount');
+    else if (amount !== null && hasTiyin(Number(amount), saved.pay_amount)) tiyin.push('pay_amount');
+    else if (amount !== null && Number(amount) !== Number(saved.pay_amount)) change.pay_amount = Number(amount);
+  }
+  return { change, invalid: [...invalid, ...tiyin], tiyin };
 }
 
-export function SettingsPanel({ onDone }: { onDone: (message: string | null) => void }) {
+export function SettingsPanel({ manageCash, onDone }: { manageCash: boolean; onDone: (message: string | null) => void }) {
   const { t, language } = useI18n();
   const settings = useDispatchSettings();
   if (settings.isError && !settings.data) {
     return <InlineError title={t('loadErrorTitle')} message={dispatchErrorText(settings.error, language)} retryLabel={t('retry')} retrying={settings.isFetching} onRetry={() => void settings.refetch()} />;
   }
   if (!settings.data) return <CardSkeletons count={2} lines={4} label={t('loading')} />;
-  return <SettingsForm saved={settings.data} onDone={onDone} />;
+  return <SettingsForm saved={settings.data} manageCash={manageCash} onDone={onDone} />;
 }
 
-function SettingsForm({ saved, onDone }: { saved: DispatchSettings; onDone: (message: string | null) => void }) {
+function SettingsForm({ saved, manageCash, onDone }: { saved: DispatchSettings; manageCash: boolean; onDone: (message: string | null) => void }) {
   const { t, language } = useI18n();
   const save = useSaveDispatchSettings();
   const [edited, setEdited] = useState<Edits>({});
   const [checked, setChecked] = useState(false);
   const before = formOf(saved);
   const form: Form = { ...before, ...edited, numbers: { ...before.numbers, ...edited.numbers } };
-  const { change, invalid } = changesOf(form, saved);
+  const { change, invalid, tiyin } = changesOf(form, saved);
   const dirty = invalid.length > 0 || Object.keys(change).length > 0;
 
   const set = (part: Edits) => {
@@ -120,7 +148,10 @@ function SettingsForm({ saved, onDone }: { saved: DispatchSettings; onDone: (mes
     });
   };
   // The answer got lost, and the settings read since are what was asked for: it was saved
-  const landed = save.isError && Object.entries(save.variables).every(([key, value]) => saved[key as keyof DispatchSettings] === value);
+  const landed = save.isError && Object.entries(save.variables).every(([key, value]) => {
+    const now = saved[key as keyof DispatchSettings];
+    return now === value || (typeof now === 'string' && typeof value === 'number' && Number(now) === value);
+  });
   const error = save.error && dirty && !landed ? (getApiErrorStatus(save.error) === 422 ? firstFieldError(save.error) : undefined) ?? dispatchErrorText(save.error, language) : null;
 
   return (
@@ -128,18 +159,7 @@ function SettingsForm({ saved, onDone }: { saved: DispatchSettings; onDone: (mes
       <p className="text-footnote text-fg-muted">{t('cour_set_intro')}</p>
       <Part title={t('cour_set_offers')}>
         <Card className="flex flex-col gap-4">
-          <fieldset className="flex flex-col gap-1">
-            <legend className="mb-1 text-footnote font-bold text-fg-muted">{t('cour_set_offerMode')}</legend>
-            {(['assign', 'offer'] as const).map((mode) => (
-              <label key={mode} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-control py-2">
-                <input type="radio" name="offer_mode" checked={form.offer_mode === mode} onChange={() => set({ offer_mode: mode })} className="mt-0.5 size-5 shrink-0 accent-[var(--rz-brand)]" />
-                <span className="flex min-w-0 flex-col">
-                  <span className="text-body text-fg">{t(`cour_set_offer_${mode}`)}</span>
-                  <span className="text-footnote text-fg-muted">{t(`cour_set_offer_${mode}Text`)}</span>
-                </span>
-              </label>
-            ))}
-          </fieldset>
+          <Choice name="offer_mode" legend={t('cour_set_offerMode')} options={(['assign', 'offer'] as const).map((id) => ({ id, label: t(`cour_set_offer_${id}`), text: t(`cour_set_offer_${id}Text`) }))} value={form.offer_mode} onChange={(value) => set({ offer_mode: value })} />
           {form.offer_mode === 'offer' && number('offer_timeout_s', 'cour_set_offerTimeout')}
           <Check checked={form.decline_enabled} onChange={(value) => set({ decline_enabled: value })} label={t('cour_set_decline')} />
           {number('max_active', 'cour_set_maxActive')}
@@ -158,6 +178,34 @@ function SettingsForm({ saved, onDone }: { saved: DispatchSettings; onDone: (mes
           {number('fail_return_after_s', 'cour_set_failReturn', 'cour_set_failReturnHint')}
         </Card>
       </Part>
+      {manageCash && (
+        <Part title={t('cour_set_cash')}>
+          <Card className="flex flex-col gap-6">
+            <NumberField
+              label={t('cour_set_cashLimit')}
+              value={form.cash_limit}
+              suffix={t('cour_set_moneyUnit')}
+              hint={t('cour_set_cashLimitHint')}
+              error={checked && invalid.includes('cash_limit') ? t(tiyin.includes('cash_limit') ? 'mgmt_wholeSom' : 'cour_cash_amountWrong') : undefined}
+              onChange={(value) => set({ cash_limit: value })}
+            />
+            <Choice name="end_shift_with_cash" legend={t('cour_set_endShift')} options={(['warn', 'block'] as const).map((id) => ({ id, label: t(`cour_set_endShift_${id}`), text: t(`cour_set_endShift_${id}Text`) }))} value={form.end_shift_with_cash} onChange={(value) => set({ end_shift_with_cash: value })} />
+            <div className="flex flex-col gap-3">
+              <Choice name="pay_mode" legend={t('cour_set_pay')} options={(['none', 'per_delivery', 'delivery_fee'] as const).map((id) => ({ id, label: t(`cour_set_pay_${id}`), text: t(`cour_set_pay_${id}Text`) }))} value={form.pay_mode} onChange={(value) => set({ pay_mode: value })} />
+              {form.pay_mode === 'per_delivery' && (
+                <NumberField
+                  label={t('cour_set_payAmount')}
+                  value={form.pay_amount}
+                  suffix={t('cour_set_moneyUnit')}
+                  error={checked && invalid.includes('pay_amount') ? t(tiyin.includes('pay_amount') ? 'mgmt_wholeSom' : 'cour_set_payAmountWrong') : undefined}
+                  onChange={(value) => set({ pay_amount: value })}
+                />
+              )}
+              <p className="text-footnote text-fg-muted">{t('cour_set_payHint')}</p>
+            </div>
+          </Card>
+        </Part>
+      )}
       <FormError message={error} />
       {landed && !dirty && (
         <p role="status" className="text-footnote font-bold text-success-soft-fg">
@@ -178,5 +226,23 @@ function SettingsForm({ saved, onDone }: { saved: DispatchSettings; onDone: (mes
         )}
       </div>
     </form>
+  );
+}
+
+// One of a few, each with a line about what it means
+function Choice<Id extends string>({ name, legend, options, value, onChange }: { name: string; legend: string; options: ReadonlyArray<{ id: Id; label: string; text: string }>; value: string; onChange: (id: Id) => void }) {
+  return (
+    <fieldset className="flex flex-col gap-1">
+      <legend className="mb-1 text-footnote font-bold text-fg-muted">{legend}</legend>
+      {options.map((option) => (
+        <label key={option.id} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-control py-2">
+          <input type="radio" name={name} checked={value === option.id} onChange={() => onChange(option.id)} className="mt-0.5 size-5 shrink-0 accent-[var(--rz-brand)]" />
+          <span className="flex min-w-0 flex-col">
+            <span className="text-body text-fg">{option.label}</span>
+            <span className="text-footnote text-fg-muted">{option.text}</span>
+          </span>
+        </label>
+      ))}
+    </fieldset>
   );
 }

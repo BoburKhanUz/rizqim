@@ -321,6 +321,15 @@ Artisan::command('courier:shifts-sweep', function () {
     return 0;
 })->purpose('End the courier shifts nobody ended (every 5 minutes)');
 Schedule::command('courier:shifts-sweep')->everyFiveMinutes()->withoutOverlapping(10);
+// K2 (docs/PHASE7_K2_PLAN.md 2.4): the cash of a delivered order that could not be booked in the move itself, and the courier's
+// earning that could not be written there. Not for a store with the flag off
+Artisan::command('courier:cash-retry', function () {
+    $this->info(app(\App\Domain\Courier\Cash\RetryCourierCashBookings::class)->run() . ' delivery(ies) booked');
+    $this->info(app(\App\Domain\Courier\Earnings\RetryCourierEarnings::class)->run() . ' earning(s) written');
+
+    return 0;
+})->purpose("Book the couriers' cash and write their earnings that failed in the move itself (every 10 minutes)");
+Schedule::command('courier:cash-retry')->everyTenMinutes()->withoutOverlapping(10);
 // The courier who has not left 15 minutes after the assignment (CheckUnacceptedAssignmentsJob) is on the schedule of
 // bootstrap/app.php, once for every store
 // Journals and door coordinates after their time (config courier.retention)

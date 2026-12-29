@@ -4,35 +4,42 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'format.dart';
+import 'items10.dart';
 
 part 'data222.g.dart';
 
 @JsonSerializable()
 class Data222 {
   const Data222({
-    required this.stationsCreated,
-    required this.stationsSkipped,
-    required this.categoriesCreated,
-    required this.dishesCreated,
-    required this.dishesSkipped,
-    required this.format,
+    required this.id,
+    required this.uuid,
+    required this.name,
+    required this.perPersonPrice,
+    required this.minimumGuests,
+    required this.included,
+    required this.description,
+    required this.isActive,
+    required this.sortOrder,
+    required this.items,
   });
 
   factory Data222.fromJson(Map<String, Object?> json) =>
       _$Data222FromJson(json);
 
-  @JsonKey(name: 'stations_created')
-  final List<String> stationsCreated;
-  @JsonKey(name: 'stations_skipped')
-  final List<String> stationsSkipped;
-  @JsonKey(name: 'categories_created')
-  final List<String> categoriesCreated;
-  @JsonKey(name: 'dishes_created')
-  final List<String> dishesCreated;
-  @JsonKey(name: 'dishes_skipped')
-  final List<String> dishesSkipped;
-  final Format format;
+  final int id;
+  final String uuid;
+  final String name;
+  @JsonKey(name: 'per_person_price')
+  final String perPersonPrice;
+  @JsonKey(name: 'minimum_guests')
+  final int minimumGuests;
+  final List<String> included;
+  final String? description;
+  @JsonKey(name: 'is_active')
+  final bool isActive;
+  @JsonKey(name: 'sort_order')
+  final int sortOrder;
+  final List<Items10> items;
 
   Map<String, Object?> toJson() => _$Data222ToJson(this);
 }

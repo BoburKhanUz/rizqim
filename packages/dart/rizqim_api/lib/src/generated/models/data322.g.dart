@@ -7,11 +7,17 @@ part of 'data322.dart';
 // **************************************************************************
 
 Data322 _$Data322FromJson(Map<String, dynamic> json) => Data322(
-  replayed: json['replayed'] as bool,
-  writeoff: Writeoff.fromJson(json['writeoff'] as Map<String, dynamic>),
+  branchId: (json['branch_id'] as num).toInt(),
+  seesMoney: json['sees_money'] as bool,
+  movements: (json['movements'] as List<dynamic>)
+      .map((e) => Movements.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  nextCursor: json['next_cursor'] as String?,
 );
 
 Map<String, dynamic> _$Data322ToJson(Data322 instance) => <String, dynamic>{
-  'replayed': instance.replayed,
-  'writeoff': instance.writeoff,
+  'branch_id': instance.branchId,
+  'sees_money': instance.seesMoney,
+  'movements': instance.movements,
+  'next_cursor': instance.nextCursor,
 };

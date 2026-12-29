@@ -7,29 +7,33 @@ part of 'data196.dart';
 // **************************************************************************
 
 Data196 _$Data196FromJson(Map<String, dynamic> json) => Data196(
-  uuid: json['uuid'] as String,
-  provider: json['provider'] as String,
-  providerTransactionId: json['provider_transaction_id'] as String?,
+  id: (json['id'] as num).toInt(),
+  code: json['code'] as String,
+  name: json['name'] as String,
+  channel: json['channel'],
+  channelLabel: json['channel_label'] as String,
+  startsAt: json['starts_at'] as String?,
+  endsAt: json['ends_at'] as String?,
+  isActive: json['is_active'] as bool,
   status: json['status'] as String,
-  amount: json['amount'] as String,
-  paidAt: json['paid_at'] as String?,
-  cancelledAt: json['cancelled_at'] as String?,
-  createdAt: json['created_at'] as String,
-  order: Order3.fromJson(json['order'] as Map<String, dynamic>),
-  fiscal: json['fiscal'] == null
-      ? null
-      : Fiscal3.fromJson(json['fiscal'] as Map<String, dynamic>),
+  statusLabel: json['status_label'] as String,
+  links: Links5.fromJson(json['links'] as Map<String, dynamic>),
+  counts: Counts3.fromJson(json['counts'] as Map<String, dynamic>),
+  createdAt: json['created_at'] as String?,
 );
 
 Map<String, dynamic> _$Data196ToJson(Data196 instance) => <String, dynamic>{
-  'uuid': instance.uuid,
-  'provider': instance.provider,
-  'provider_transaction_id': instance.providerTransactionId,
+  'id': instance.id,
+  'code': instance.code,
+  'name': instance.name,
+  'channel': instance.channel,
+  'channel_label': instance.channelLabel,
+  'starts_at': instance.startsAt,
+  'ends_at': instance.endsAt,
+  'is_active': instance.isActive,
   'status': instance.status,
-  'amount': instance.amount,
-  'paid_at': instance.paidAt,
-  'cancelled_at': instance.cancelledAt,
+  'status_label': instance.statusLabel,
+  'links': instance.links,
+  'counts': instance.counts,
   'created_at': instance.createdAt,
-  'order': instance.order,
-  'fiscal': instance.fiscal,
 };

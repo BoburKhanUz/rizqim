@@ -438,7 +438,9 @@ tasniflanmaguncha yiqiladi (shunday mo'ljallangan):
 | `idempotency_keys` | bu to'lqin javoblarida mijoz ma'lumoti yo'q (quyida); xodim qarori javobidagi izoh 24 soatda o'chadi, qo'shimcha ish kerak emas |
 
 `hasStaffHistory` endi `courier_shifts.courier_id` ni ham so'raydi (topshirgan buyurtmasi yo'q, lekin smenasi bor kuryer
-do'kon yozuvlarida nomini yo'qotmasin); K2 da nol bo'lmagan balans o'chirishni to'sadi.
+do'kon yozuvlarida nomini yo'qotmasin); K2 da (egasi qarori, 28.12.2026): do'kon sobiq kuryerga qarz
+bo'lsa hisob to'languncha o'chmaydi; kuryer do'konga qarz bo'lsa 30 kun kutiladi, do'kon egasiga xabar boradi, keyin hisob o'chadi, qarz va
+ism do'kon yozuvida qoladi ([PHASE7_K2_PLAN.md](PHASE7_K2_PLAN.md), 5-bo'lim; qator K2-S7; 30 kunni yurist tasdiqlaydi).
 
 Saqlanmaydi: marshrut (iz). Jonli nuqta faqat `redis-geo` da 180 s. Kuryer koordinatasi bazada faqat ikki nuqta:
 yetib kelgan va topshirgan (yoki yetkaza olmagan) joy, 30 kun.
@@ -504,7 +506,7 @@ Delivery {uuid, order_uuid, order_code, state, version, sequence, offer_expires_
   times {assigned_at, accepted_at?, picked_up_at?, arrived_at?, completed_at?, returned_at?, ended_at?}}
 Shift {uuid, state "open"|"ended", started_at, ended_at?, end_reason?, needs_reassign, this_device}
 Ingest {token, expires_at, url}
-CashEntry {uuid, type, amount, balance_after, order_code?, note?, created_at}
+CashEntry {uuid, type, amount, balance_after, order_code?, order_uuid?, note?, created_at}
 ```
 
 - **Taklif** filial, manzil va pulni ko'rsatadi, mijozning ismi va telefonini emas. Masofa maydoni yo'q: ilova uni
@@ -602,6 +604,7 @@ topshirishga aylanib qolmaydi. Smena yopish, muammo qarori va sozlamalarda `vers
 | `POST /dispatch/cash/{courier_id}/receive` | o'sha | `{counted_amount, note?}` → `{handover_uuid, balance}` | 422 `exceeds_due` (`data.max`), `nothing_to_hand_over` (`B + H + A ≤ 0`) |
 | `POST /dispatch/cash/{courier_id}/non-cash` | o'sha | `{order_uuid, note}` → `{balance}` | 422 `not_collected`; 409 `already_reversed` |
 | `POST /dispatch/cash/{courier_id}/shortage` | o'sha | `{amount, reason}` → `{balance}` (audit) | 422 `exceeds_balance` (summa > `max(B, 0)`) |
+| `POST /dispatch/cash/{courier_id}/charge` | o'sha | `{amount, reason, order_uuid?}` → `{balance}` (audit) | 404 `not_found`; 409 `already_charged` |
 | `GET/PUT /dispatch/settings` | `staff.manage` | `courier_settings` (audit) | 422 |
 | `GET /pos/courier-cash` | `pos.cash_in_out` | → `[{courier, balance, held, limit, max_receivable, max_payout, due_orders [{order_code, due}]}]`: balansi yoki to'lanadigan buyurtmasi bor kuryerlar | — |
 | `POST /pos/courier-cash/{courier_id}/payout` | o'sha | `{amount, shift_uuid, note?, approval_token?}` → `{handover_uuid, cash_movement_uuid, balance}` | 422 `exceeds_credit`, `shift_closed`; 409 `busy`, `not_enough_cash` (`data.expected_cash`) |
@@ -631,7 +634,7 @@ Kod: `HMAC(COURIER_CODE_KEY, order uuid) mod 10^4`, saqlanmaydi, kuryer ilovasig
 | `private-courier.{userId}` | `delivery.offered` | `{delivery_uuid, order_uuid, expires_at}` |
 | `private-courier.{userId}`, filial kanallari | `delivery.updated`, `delivery.released` | `{delivery_uuid, state, version}` |
 | o'sha | `courier.shift_changed` | `{courier_id, state}` |
-| `private-courier.{userId}`, `pos-branch.{id}` | `courier.cash_changed` (qabul, qaytarish, limit, `received`, `lost`) | `{courier_id}` |
+| `private-courier.{userId}`, `store.{id}`, `pos-branch.{id}` | `courier.cash_changed` (qabul, qaytarish, limit, `received`, `lost`) | `{courier_id}` |
 
 Ilova har hodisada ro'yxatni qayta o'qiydi. `courier.*` kanalida yurak urishi yo'q: ilova jimlikni xato demaydi,
 so'rovga tayanadi (jonli 60 s, jonli emas 15 s, har ~110 s shartsiz).
@@ -802,6 +805,9 @@ standart holatda faqat ko'rsatadi, `--apply` yozadi; bayroq yoqiq bo'lsa rad eta
   `node_modules/@rizqim` haqiqiy katalog bo'lsin (aks holda asosiy daraxtning mijozi o'qiladi).
 
 ### K2 — Naqd pul va daromad
+
+**[PHASE7_K2_PLAN.md](PHASE7_K2_PLAN.md) shu bo'lim va 5.3–5.5, 7 ning K2 matnini farq qilgan joyda almashtiradi** (kod bilan solishtirilgan
+shartnoma, invariantlar, qatorlar, egasining 28.12.2026 qarorlari).
 
 Bog'liqlik: K1; boshqa agentlarning `ShiftService`/`ShiftReport` ishi merge bo'lgan (bu to'lqin `ShiftReport` ga tegmaydi,
 `ShiftService` da faqat zaxiradagi toifa tekshiruvi kengayadi).

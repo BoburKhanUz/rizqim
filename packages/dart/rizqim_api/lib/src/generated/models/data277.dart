@@ -4,49 +4,47 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'service_charge_rules2.dart';
+import 'period10.dart';
+import 'totals7.dart';
+import 'rows6.dart';
 
 part 'data277.g.dart';
 
 @JsonSerializable()
 class Data277 {
   const Data277({
+    required this.period,
     required this.branchId,
-    required this.hallId,
-    required this.serviceChargePercent,
-    required this.serviceChargeChannels,
-    required this.placeFeeAmount,
-    required this.placeFeeMode,
-    required this.placeFeeChannels,
-    required this.serviceChargeRules,
-    required this.serviceChargeNotice,
+    required this.groupBy,
+    required this.basis,
+    required this.basisLabel,
+    required this.estimate,
+    required this.hasRecipes,
+    required this.totals,
+    required this.rows,
+    required this.limits,
+    required this.generatedAt,
   });
 
   factory Data277.fromJson(Map<String, Object?> json) =>
       _$Data277FromJson(json);
 
+  final Period10 period;
   @JsonKey(name: 'branch_id')
   final int? branchId;
-
-  /// P3-12: a hall's own row (null: the branch's or the store's)
-  @JsonKey(name: 'hall_id')
-  final int? hallId;
-  @JsonKey(name: 'service_charge_percent')
-  final String serviceChargePercent;
-  @JsonKey(name: 'service_charge_channels')
-  final List<String>? serviceChargeChannels;
-  @JsonKey(name: 'place_fee_amount')
-  final String placeFeeAmount;
-  @JsonKey(name: 'place_fee_mode')
-  final String placeFeeMode;
-  @JsonKey(name: 'place_fee_channels')
-  final List<String>? placeFeeChannels;
-
-  /// P6-22: the row's service charge variants and notice (PUT /owner/pos/service-charge-rules)
-  @JsonKey(name: 'service_charge_rules')
-  final ServiceChargeRules2 serviceChargeRules;
-  @JsonKey(name: 'service_charge_notice')
-  final String? serviceChargeNotice;
+  @JsonKey(name: 'group_by')
+  final String groupBy;
+  final String basis;
+  @JsonKey(name: 'basis_label')
+  final String basisLabel;
+  final bool estimate;
+  @JsonKey(name: 'has_recipes')
+  final bool hasRecipes;
+  final Totals7 totals;
+  final List<Rows6> rows;
+  final List<String> limits;
+  @JsonKey(name: 'generated_at')
+  final String generatedAt;
 
   Map<String, Object?> toJson() => _$Data277ToJson(this);
 }

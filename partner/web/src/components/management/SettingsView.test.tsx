@@ -55,6 +55,27 @@ const base = (over: Parameters<typeof mockFetch>[0] = {}, keys?: string[]) =>
   });
 
 describe('SettingsView: the store tab', () => {
+  it('takes a delivery fee in whole so\'m only, and sends an old one with tiyin back as it is', async () => {
+    const { calls } = base({
+      'GET /api/v1/owner/settings': () => ok({ ...SETTINGS, payment_settings: { ...SETTINGS.payment_settings, delivery_fee: 12000.5 } }),
+      'POST /api/v1/owner/settings': () => ok(null),
+    });
+    const typing = userEvent.setup();
+    renderPage(<SettingsView />);
+    const fee = await screen.findByLabelText('Yetkazish narxi');
+    await typing.clear(fee);
+    await typing.type(fee, '15000.50');
+    await typing.click(screen.getByRole('button', { name: 'Saqlash' }));
+    expect(screen.getByText("Summani tiyinsiz, butun so'mda yozing (masalan 15000).")).toBeInTheDocument();
+    expect(calls.some((call) => call.method === 'POST')).toBe(false);
+
+    await typing.clear(fee);
+    await typing.type(fee, '12000.5');
+    await typing.click(screen.getByRole('button', { name: 'Saqlash' }));
+    await waitFor(() => expect(calls.some((call) => call.method === 'POST')).toBe(true));
+    expect((await calls.find((call) => call.method === 'POST')!.json()).payment_settings.delivery_fee).toBe(12000.5);
+  });
+
   it('shows the stored values and saves the name and timezone together with the stored logo and the other values', async () => {
     const { calls } = base({ 'POST /api/v1/owner/settings': () => ok(null) });
     const typing = userEvent.setup();

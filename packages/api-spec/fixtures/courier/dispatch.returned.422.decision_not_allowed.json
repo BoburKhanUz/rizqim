@@ -20,5 +20,5 @@
       "reason": "decision_not_allowed"
     }
   },
-  "note": "Wave K1: result lost is in the shape and is always refused so (it books money: K2, courier_cash.manage). Only received works."
+  "note": "Result lost while the server keeps no courier's cash (wave K1). With K2: dispatch.returned.lost."
 }

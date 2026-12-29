@@ -4,8 +4,8 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'user19.dart';
-import 'fiscal17.dart';
+import 'user17.dart';
+import 'fiscal13.dart';
 
 part 'entries8.g.dart';
 
@@ -49,13 +49,13 @@ class Entries8 {
   final String? businessDate;
   @JsonKey(name: 'shift_id')
   final int? shiftId;
-  final User19? user;
+  final User17? user;
   @JsonKey(name: 'approved_by')
   final int? approvedBy;
   final String? reason;
   @JsonKey(name: 'transfer_pending')
   final bool transferPending;
-  final Fiscal17 fiscal;
+  final Fiscal13 fiscal;
   @JsonKey(name: 'original_receipt_uuid')
   final String? originalReceiptUuid;
   @JsonKey(name: 'created_at')

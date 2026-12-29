@@ -1087,6 +1087,276 @@ serverScenarios = <String, Future<void> Function(CheckRun)>{
       ],
     );
   },
+  'the cash, limit 0: refused with the sum, paid in, delivered, the pay kept':
+      (CheckRun run) async {
+        final CheckCourier sardor = await run.courierWith(
+          const <String, Object?>{
+            'cash_limit': '0.00',
+            'pay_mode': 'delivery_fee',
+            'end_shift_with_cash': 'block',
+          },
+        );
+        final CheckPhone phone = await run.onShift(sardor);
+        final CourierStore app = phone.store;
+        expect(app.cash!.limit, '0.00');
+        final String d = await run.server.give(sardor, fee: '10000.00');
+        await phone.refresh();
+        await app.accept(d);
+        await phone.refresh();
+        expect(app.cashDue(d), '40000.00');
+        final ActionOutcome no = await run.rejected(
+          phone,
+          app.pickedUp(d),
+          SyncRejectReason.cashLimit,
+        );
+        expect(no.data!['due'], '40000.00');
+        expect(app.delivery(d)!.state, DeliveryState.accepted);
+
+        // The staff are refused too: more than there is to take, and anything back while nothing is owed
+        await expectLater(
+          run.server.receiveCash(sardor, '40001.00'),
+          _staffRefusal('exceeds_due'),
+        );
+        await expectLater(
+          run.server.payOutCash(sardor, '1.00'),
+          _staffRefusal('exceeds_credit'),
+        );
+        await run.server.receiveCash(sardor, '15000.00');
+        await phone.refresh();
+        expect(app.cash!.balance, '-15000.00');
+        expect(app.cashDue(d), '25000.00');
+        await run.rejected(phone, app.pickedUp(d), SyncRejectReason.cashLimit);
+        await run.server.receiveCash(sardor, '25000.00');
+        await phone.refresh();
+        expect(app.cashDue(d), isNull);
+        await run.applied(phone, app.pickedUp(d));
+        await phone.refresh();
+        expect(app.cash!.held, '40000.00');
+        // Paid in for food that is in the hands: nothing to give back
+        await expectLater(
+          run.server.payOutCash(sardor, '1.00'),
+          _staffRefusal('exceeds_credit'),
+        );
+        await run.applied(phone, app.arrived(d));
+        await run.applied(phone, app.delivered(d, cashCollected: true));
+        await phone.refresh();
+        expect(app.cash!.balance, '0.00');
+        expect(app.cash!.held, '0.00');
+        expect(await app.loadCash(), isTrue);
+        expect(
+          app.cashEntries.map(
+            (CashEntry e) => (e.type, e.amount, e.balanceAfter),
+          ),
+          <(CashEntryType, String, String)>[
+            (CashEntryType.feeKept, '-10000.00', '0.00'),
+            (CashEntryType.collected, '50000.00', '10000.00'),
+            (CashEntryType.handover, '-25000.00', '-40000.00'),
+            (CashEntryType.handover, '-15000.00', '-15000.00'),
+          ],
+        );
+        final Earnings earned = (await app.loadEarnings())!;
+        expect(earned.total, '10000.00');
+        expect(earned.deliveries, 1);
+        expect(earned.cashCollected, orderTotal);
+        expect((await app.endShift()).isOpen, isFalse);
+      },
+  'the cash within the limit: the shift does not end before it is handed over':
+      (CheckRun run) async {
+        final CheckCourier sardor = await run.courierWith(
+          const <String, Object?>{
+            'cash_limit': orderTotal,
+            'end_shift_with_cash': 'block',
+          },
+        );
+        final CheckPhone phone = await run.onShift(sardor);
+        final CourierStore app = phone.store;
+        final String d = await run.atCustomer(phone, sardor);
+        // The limit is used up by the food of the first
+        final String next = await run.offered(phone, sardor);
+        await app.accept(next);
+        await run.rejected(
+          phone,
+          app.pickedUp(next),
+          SyncRejectReason.cashLimit,
+        );
+        await run.applied(phone, app.delivered(d, cashCollected: true));
+        await phone.refresh();
+        expect(app.cash!.balance, orderTotal);
+        // Debt or food, it is the same limit
+        await run.rejected(
+          phone,
+          app.pickedUp(next),
+          SyncRejectReason.cashLimit,
+        );
+        await run.server.cancel(next);
+        await phone.refresh();
+        await expectLater(
+          app.endShift(),
+          throwsA(
+            isA<CourierApiException>()
+                .having(
+                  (CourierApiException e) => e.reason,
+                  'reason',
+                  RefusalReason.cashInHand,
+                )
+                .having(
+                  (CourierApiException e) => e.balance,
+                  'balance',
+                  orderTotal,
+                ),
+          ),
+        );
+        await run.server.receiveCash(sardor, orderTotal);
+        await phone.refresh();
+        expect(app.cash!.balance, '0.00');
+        expect((await app.endShift()).isOpen, isFalse);
+      },
+  'over the limit without a connection: it goes through, and counts':
+      (CheckRun run) async {
+        final CheckCourier sardor = await run.courierWith(
+          const <String, Object?>{'cash_limit': '0.00'},
+        );
+        final CheckPhone phone = await run.onShift(sardor);
+        final CourierStore app = phone.store;
+        final String d = await run.offered(phone, sardor);
+        await app.accept(d);
+        final String next = await run.offered(phone, sardor);
+        await app.accept(next);
+        await phone.idle();
+        phone.line.cut = true;
+        await app.pickedUp(d);
+        await app.arrived(d);
+        await app.delivered(d, cashCollected: true);
+        await phone.idle();
+        phone.line.cut = false;
+        // The answer is lost: the same ops go again and are booked once
+        phone.line.loses = '/courier/sync';
+        await phone.refresh();
+        await app.syncNow();
+        await phone.refresh();
+        expect(app.pendingActions, isEmpty);
+        expect(app.issues, isEmpty);
+        expect(app.cash!.balance, orderTotal);
+        final ActionOutcome no = await run.rejected(
+          phone,
+          app.pickedUp(next),
+          SyncRejectReason.cashLimit,
+        );
+        expect(no.data!['due'], '100000.00');
+        await run.server.receiveCash(sardor, orderTotal);
+        await run.server.receiveCash(sardor, orderTotal);
+        await run.applied(phone, app.pickedUp(next));
+      },
+  'food that did not reach the customer: paid back when it is back, owed when lost':
+      (CheckRun run) async {
+        final CheckCourier sardor = await run.courierWith(
+          const <String, Object?>{'cash_limit': '0.00'},
+        );
+        final CheckPhone phone = await run.onShift(sardor);
+        final CourierStore app = phone.store;
+        Future<String> cancelledOnTheWay() async {
+          final String d = await run.offered(phone, sardor);
+          await app.accept(d);
+          await run.server.receiveCash(sardor, orderTotal);
+          await run.applied(phone, app.pickedUp(d));
+          await run.server.cancel(d);
+          await phone.refresh();
+          await run.applied(phone, app.returned(d));
+          return d;
+        }
+
+        final String back = await cancelledOnTheWay();
+        // The courier says it is back; the store has not yet
+        await phone.refresh();
+        expect(app.cash!.held, orderTotal);
+        await expectLater(
+          run.server.payOutCash(sardor, orderTotal),
+          _staffRefusal('exceeds_credit'),
+        );
+        await run.server.foodBack(back);
+        await run.server.payOutCash(sardor, orderTotal);
+        await phone.refresh();
+        expect((app.cash!.balance, app.cash!.held), ('0.00', '0.00'));
+
+        final String lost = await cancelledOnTheWay();
+        await run.server.foodBack(lost, lost: true);
+        await phone.refresh();
+        expect((app.cash!.balance, app.cash!.held), ('0.00', '0.00'));
+        await app.loadCash();
+        expect(app.cashEntries.first.type, CashEntryType.goodsLost);
+        expect(app.cashEntries.first.amount, orderTotal);
+      },
+  'the food was lost: the same courier takes the next one, and pays in for it again':
+      (CheckRun run) async {
+        final CheckCourier sardor = await run.courierWith(
+          const <String, Object?>{'cash_limit': '0.00'},
+        );
+        final CheckPhone phone = await run.onShift(sardor);
+        final CourierStore app = phone.store;
+        final String d = await run.offered(phone, sardor);
+        await app.accept(d);
+        await run.server.receiveCash(sardor, orderTotal);
+        await run.applied(phone, app.pickedUp(d));
+        await run.applied(phone, app.arrived(d));
+        await run.server.pass(d, _wait);
+        await run.applied(
+          phone,
+          app.failed(d, reason: 'absent', callAttempts: 1),
+        );
+        await run.server.foodBack(d, lost: true);
+        await run.server.reassign(d, sardor);
+        await phone.refresh();
+        // On its way as before, but the food is taken from the store, and nobody has it to give away
+        expect(app.delivery(d)!.startsAgain, isTrue);
+        expect(app.cashDue(d), orderTotal);
+        await run.rejected(phone, app.pickedUp(d), SyncRejectReason.cashLimit);
+        await run.server.receiveCash(sardor, orderTotal);
+        await run.applied(phone, app.pickedUp(d));
+        expect(app.delivery(d)!.startsAgain, isFalse);
+        await run.applied(phone, app.arrived(d));
+        await run.applied(phone, app.delivered(d, cashCollected: true));
+        await phone.refresh();
+        // Two foods, and both are paid for
+        expect((app.cash!.balance, app.cash!.held), ('0.00', '0.00'));
+      },
+  'given on the way, limit 0: the next one pays in first, the former has theirs back':
+      (CheckRun run) async {
+        final CheckCourier sardor = await run.courierWith(
+          const <String, Object?>{'cash_limit': '0.00'},
+        );
+        final CheckCourier botir = await run.server.courier(
+          sardor.store,
+          'Botir',
+        );
+        final CheckPhone phone = await run.onShift(sardor);
+        final CheckPhone other = await run.onShift(botir);
+        final String d = await run.offered(phone, sardor);
+        await phone.store.accept(d);
+        await run.server.receiveCash(sardor, orderTotal);
+        await run.applied(phone, phone.store.pickedUp(d));
+        await run.server.reassign(d, botir);
+        await other.refresh();
+        expect(other.store.cashDue(d), orderTotal);
+        await run.rejected(
+          other,
+          other.store.pickedUp(d),
+          SyncRejectReason.cashLimit,
+        );
+        // Until then it is with the first one, and so is the money
+        await expectLater(
+          run.server.payOutCash(sardor, orderTotal),
+          _staffRefusal('exceeds_credit'),
+        );
+        await run.server.receiveCash(botir, orderTotal);
+        await run.applied(other, other.store.pickedUp(d));
+        await run.server.payOutCash(sardor, orderTotal);
+        await phone.refresh();
+        expect(phone.store.cash!.balance, '0.00');
+        await run.applied(other, other.store.arrived(d));
+        await run.applied(other, other.store.delivered(d, cashCollected: true));
+        await other.refresh();
+        expect(other.store.cash!.balance, '0.00');
+      },
   'nobody is signed in': (CheckRun run) async {
     final CheckCourier sardor = await run.courierWith();
     final CheckPhone phone = await run.phone();
@@ -1095,6 +1365,14 @@ serverScenarios = <String, Future<void> Function(CheckRun)>{
     expect(phone.store.session, CourierSession.active);
   },
 };
+
+Matcher _staffRefusal(String reason) => throwsA(
+  isA<StateError>().having(
+    (StateError e) => e.message,
+    'reason',
+    contains(reason),
+  ),
+);
 
 /// One scenario on one server: its phones, and the steps every scenario takes.
 class CheckRun {

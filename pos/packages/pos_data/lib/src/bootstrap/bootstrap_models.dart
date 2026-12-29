@@ -87,6 +87,9 @@ class PosBootstrap {
   final PosEntitlements? entitlements;
   final Map<String, Object?> raw;
 
+  /// K2-P: what is switched on for the store (`features`); an older server sends none: everything off.
+  PosFeatures get features => PosFeatures.of(raw['features']);
+
   /// Server soati qurilmanikidan qancha oldinda (manfiy — orqada). Vaqt hisoblarida (necha daqiqa ochiq) qo'shiladi.
   Duration get clockSkew => serverTime.difference(receivedAt);
 
@@ -140,6 +143,18 @@ class PosBootstrap {
 
   List<PosTable> tablesOf(int hallId) =>
       tables.where((PosTable t) => t.hallId == hallId).toList();
+}
+
+/// `features` of the bootstrap. Unreadable is off: nothing new appears at the till.
+class PosFeatures {
+  const PosFeatures({this.courierApp = false});
+
+  factory PosFeatures.of(Object? value) => value is Map
+      ? PosFeatures(courierApp: value['courier_app'] == true)
+      : const PosFeatures();
+
+  /// The couriers' app: the till takes the couriers' cash (`/pos/courier-cash`).
+  final bool courierApp;
 }
 
 class PosStoreInfo {

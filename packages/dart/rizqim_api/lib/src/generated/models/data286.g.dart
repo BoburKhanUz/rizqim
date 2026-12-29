@@ -7,15 +7,13 @@ part of 'data286.dart';
 // **************************************************************************
 
 Data286 _$Data286FromJson(Map<String, dynamic> json) => Data286(
-  period: json['period'] as String,
-  periodLabel: json['period_label'] as String,
-  salesAttribution: json['sales_attribution'] as String,
-  salesAttributionLabel: json['sales_attribution_label'] as String,
+  channels: json['channels'] as List<dynamic>,
+  settings: (json['settings'] as List<dynamic>)
+      .map((e) => Settings6.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data286ToJson(Data286 instance) => <String, dynamic>{
-  'period': instance.period,
-  'period_label': instance.periodLabel,
-  'sales_attribution': instance.salesAttribution,
-  'sales_attribution_label': instance.salesAttributionLabel,
+  'channels': instance.channels,
+  'settings': instance.settings,
 };

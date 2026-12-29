@@ -1,0 +1,24 @@
+{
+  "name": "dispatch.cash_shortage.422.exceeds_balance",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/dispatch/cash/43/shortage",
+    "query": null,
+    "headers": {
+      "Idempotency-Key": "0198c0de-0000-7000-8000-00000000a001"
+    },
+    "body": {
+      "amount": "70000.00",
+      "reason": "Kamomad egasi qarori bilan yopildi"
+    }
+  },
+  "status": 422,
+  "response": {
+    "success": false,
+    "message": "Kuryer qarzidan ko'p summani yopib bo'lmaydi: eng ko'pi bilan 60 000 so'm.",
+    "data": {
+      "reason": "exceeds_balance",
+      "max": "60000.00"
+    }
+  }
+}

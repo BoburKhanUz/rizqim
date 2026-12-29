@@ -7,17 +7,13 @@ part of 'data405.dart';
 // **************************************************************************
 
 Data405 _$Data405FromJson(Map<String, dynamic> json) => Data405(
-  businessDate: json['business_date'] as String,
-  preparing: (json['preparing'] as List<dynamic>)
-      .map((e) => Preparing.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  ready: (json['ready'] as List<dynamic>)
-      .map((e) => Ready.fromJson(e as Map<String, dynamic>))
+  account: Account2.fromJson(json['account'] as Map<String, dynamic>),
+  entries: (json['entries'] as List<dynamic>)
+      .map((e) => Entries12.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data405ToJson(Data405 instance) => <String, dynamic>{
-  'business_date': instance.businessDate,
-  'preparing': instance.preparing,
-  'ready': instance.ready,
+  'account': instance.account,
+  'entries': instance.entries,
 };

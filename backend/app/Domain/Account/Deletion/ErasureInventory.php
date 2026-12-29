@@ -91,8 +91,10 @@ final class ErasureInventory
         'deliveries.done_lng' => 'set NULL with deliveries.arrived_lat: the point of the hand-over, or of the failure',
         'deliveries.fail_note' => "set NULL with deliveries.arrived_lat: the courier's own words about a customer who was not there",
         'delivery_declines.note' => "set NULL on the deliveries of the account's own orders and on the person's own declines as a courier: free text",
-        'delivery_events.payload' => "the key `note` (the staff's words about food that came back) is removed on the deliveries of the account's own orders and on the person's own rows as a courier; the rest is states, reasons, counts and ids (never a code, a coordinate, a phone or an address)",
+        'delivery_events.payload' => "the key `note` (the staff's words about food that came back) is removed on the deliveries of the account's own orders and on the person's own rows as a courier; the rest is states, reasons, counts, times and ids (never a code, a coordinate, a phone or an address)",
         'courier_sync_issues.payload' => "the key `note` (the staff's words about their decision) is removed on the deliveries of the account's own orders and on the person's own rows as a courier; the rest is codes",
+        'courier_cash_entries.note' => "set NULL on the entries of the account's own orders and on the person's own account as a courier: the staff's words about a correction; the append-only trigger lets this one change through (the figures stay: the store's books)",
+        'courier_cash_handovers.note' => "set NULL on the person's own hand-overs as a courier: the staff's words; the figures stay",
         'telegram_order_messages.user_id' => "the bot's cards to the person as a courier are deleted; the cards about a customer's order name the courier only (the card itself was rewritten without the customer when the order ended: CourierCards)",
         'telegram_order_messages.chat_id' => "deleted with the row (telegram_order_messages.user_id): the courier's Telegram id",
         'telegram_order_messages.message_id' => 'deleted with the row (telegram_order_messages.user_id)',
@@ -104,7 +106,7 @@ final class ErasureInventory
         'user_attributions.user_id' => 'deleted by AnalyticsErasure::forget: the first-touch row',
         'pending_attributions.telegram_id' => "deleted by AnalyticsErasure::forget: the links parked for the account's Telegram id",
         'client_error_reports.user_id' => 'set NULL by ClientErrorErasure::forget: the error samples are untied from the account',
-        'users.name' => "overwritten with StoreRating::DELETED_AUTHOR — EXCEPT on a row with staff history (a former cashier, waiter or courier: AccountEraser::hasStaffHistory), where the name alone stays: the store's shifts, cash movements, payments, refunds and pay records name that row, and the store must still read who was at the till (accounting and labour records). Everything else of the row is erased. LAWYER: confirm the legal basis and the period",
+        'users.name' => "overwritten with StoreRating::DELETED_AUTHOR — EXCEPT on a row with staff history (a former cashier, waiter or courier: AccountEraser::hasStaffHistory), where the name alone stays: the store's shifts, cash movements, payments, refunds, pay records and couriers' cash accounts name that row, and the store must still read who was at the till and which former courier owes it money (accounting and labour records). Everything else of the row is erased. LAWYER: confirm the legal basis and the period",
         'users.email' => 'set NULL on the users row by the erasure',
         'users.email_verified_at' => 'set NULL on the users row by the erasure',
         'users.password' => 'overwritten with the hash of a random string nobody holds',
@@ -177,6 +179,7 @@ final class ErasureInventory
         'order_status_histories.user_id' => "who moved the order, an id: a customer's own step points at the nameless row",
         'order_status_logs.user_id' => "who moved the order, an id: a customer's own step points at the nameless row",
         'delivery_events.actor_id' => "who moved the delivery, an id: a customer's own cancellation points at the nameless row",
+        'courier_earnings.rule' => 'the pay rule the earning was counted by (a mode, an amount): no words, nothing of the customer',
         'courier_ops.result_data' => "what the server answered an action of the courier app (seconds to wait, attempts left, an amount): numbers only, pruned after 30 days",
         'delivery_zones.min_lat' => "the box around a store's delivery zone: the store's, not a customer's",
         'delivery_zones.max_lat' => "the box around a store's delivery zone: the store's, not a customer's",
@@ -262,7 +265,7 @@ final class ErasureInventory
     ];
 
     /** Why the STAFF_ACTORS columns stay */
-    public const STAFF_ACTOR_REASON = "who of the staff did it (a cashier, a waiter, a courier, a manager, a team member): the store's and the platform's own records. A staff account is never erased; a former employee who later deletes their customer account stays there as the id of the nameless users row.";
+    public const STAFF_ACTOR_REASON = "who of the staff did it (a cashier, a waiter, a courier, a manager, a team member): the store's and the platform's own records. A staff account is never erased; a former employee who later deletes their customer account stays there as the id of the nameless users row. Phase 7, K2 (owner decision of 28.12.2026): a former courier's cash account stays with its balance, lines and hand-overs, and so does the name (users.name, staff history): a store that owes them holds the erasure until it has paid, a debt of theirs for 30 days at most and is then still the store's to read. LAWYER: confirm the 30 days";
 
     /**
      * Columns that name the member of staff who did something, never the customer a row is about.
@@ -279,6 +282,8 @@ final class ErasureInventory
         'branch_terminal_setups.updated_by', 'campaigns.created_by', 'cash_movements.approved_by',
         'cash_movements.employee_id', 'cash_movements.user_id', 'client_error_groups.resolved_by', 'combos.created_by',
         'complaint_replies.author_id', 'complaints.assigned_to', 'complaints.resolved_by',
+        'courier_cash_accounts.courier_id', 'courier_cash_entries.courier_id', 'courier_cash_entries.performed_by', 'courier_cash_handovers.courier_id',
+        'courier_cash_handovers.received_by', 'courier_earnings.courier_id',
         'courier_ops.courier_id', 'courier_shifts.courier_id', 'courier_sync_issues.courier_id', 'courier_sync_issues.resolved_by',
         'customer_account_entries.approved_by', 'customer_account_entries.user_id', 'customer_accounts.created_by',
         'daily_menus.created_by', 'daily_menus.updated_by', 'daily_sets.created_by',
@@ -331,8 +336,9 @@ final class ErasureInventory
     public const SYSTEM_CODES = [
         'account_deletion_requests.via', 'account_deletion_requests.state', 'erased_account_markers.applied_by', 'analytics_events.app_version', 'area_demand_requests.status',
         'client_error_reports.release', 'client_error_reports.platform', 'complaint_replies.channel', 'complaints.type', 'complaints.status', 'complaints.support_status',
+        'courier_cash_entries.type', 'courier_cash_handovers.direction', 'courier_cash_handovers.source', 'courier_cash_handovers.request_key', 'courier_earnings.kind',
         'courier_ops.type', 'courier_ops.status', 'courier_ops.reason', 'courier_sync_issues.type', 'courier_sync_issues.reason', 'courier_sync_issues.decision',
-        'deliveries.courier_kind', 'deliveries.state', 'deliveries.pay_mode', 'deliveries.confirm_mode', 'deliveries.confirm_result', 'deliveries.fail_reason',
+        'deliveries.courier_kind', 'deliveries.state', 'deliveries.pay_mode', 'deliveries.confirm_mode', 'deliveries.confirm_result', 'deliveries.fail_reason', 'deliveries.cash_booking',
         'delivery_declines.reason', 'delivery_events.type', 'delivery_events.source', 'telegram_order_messages.kind',
         'devices.type', 'devices.platform', 'devices.app_version', 'devices.sync_prefix', 'devices.fiscal_kassa_id', 'devices.app', 'devices.sync_chain',
         'fiscal_receipts.type', 'fiscal_receipts.payment_form', 'fiscal_receipts.status', 'fiscal_receipts.driver', 'fiscal_receipts.provider', 'fiscal_receipts.idempotency_key',

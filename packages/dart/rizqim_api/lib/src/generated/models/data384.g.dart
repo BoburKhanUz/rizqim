@@ -7,11 +7,11 @@ part of 'data384.dart';
 // **************************************************************************
 
 Data384 _$Data384FromJson(Map<String, dynamic> json) => Data384(
-  accepted: (json['accepted'] as num).toInt(),
-  dropped: (json['dropped'] as num).toInt(),
+  channel: Channel4.fromJson(json['channel'] as String),
+  queued: json['queued'] as bool,
 );
 
 Map<String, dynamic> _$Data384ToJson(Data384 instance) => <String, dynamic>{
-  'accepted': instance.accepted,
-  'dropped': instance.dropped,
+  'channel': instance.channel,
+  'queued': instance.queued,
 };

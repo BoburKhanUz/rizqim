@@ -1,0 +1,77 @@
+{
+  "name": "courier.cash",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/courier/cash",
+    "query": {
+      "cursor": null
+    },
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "balance": "0.00",
+      "held": "0.00",
+      "limit": "0.00",
+      "max_payout": "0.00",
+      "entries": [
+        {
+          "uuid": "0198c0de-5555-7000-8000-000000000005",
+          "type": "payout",
+          "amount": "15000.00",
+          "balance_after": "0.00",
+          "order_code": null,
+          "order_uuid": null,
+          "note": "Yetkazish haqi",
+          "created_at": "2027-01-15T18:20:00.000000Z"
+        },
+        {
+          "uuid": "0198c0de-5555-7000-8000-000000000004",
+          "type": "fee_kept",
+          "amount": "-15000.00",
+          "balance_after": "-15000.00",
+          "order_code": "H5N8JD",
+          "order_uuid": "5f0c7a52-8d1b-4a53-9a55-1c2f6f1a0004",
+          "note": null,
+          "created_at": "2027-01-15T17:41:00.000000Z"
+        },
+        {
+          "uuid": "0198c0de-5555-7000-8000-000000000003",
+          "type": "fee_kept",
+          "amount": "-10000.00",
+          "balance_after": "0.00",
+          "order_code": "K7M2QX",
+          "order_uuid": "5f0c7a52-8d1b-4a53-9a55-1c2f6f1a0001",
+          "note": null,
+          "created_at": "2027-01-15T09:33:00.000000Z"
+        },
+        {
+          "uuid": "0198c0de-5555-7000-8000-000000000002",
+          "type": "collected",
+          "amount": "85000.00",
+          "balance_after": "10000.00",
+          "order_code": "K7M2QX",
+          "order_uuid": "5f0c7a52-8d1b-4a53-9a55-1c2f6f1a0001",
+          "note": null,
+          "created_at": "2027-01-15T09:33:00.000000Z"
+        },
+        {
+          "uuid": "0198c0de-5555-7000-8000-000000000001",
+          "type": "handover",
+          "amount": "-75000.00",
+          "balance_after": "-75000.00",
+          "order_code": null,
+          "order_uuid": null,
+          "note": null,
+          "created_at": "2027-01-15T09:05:00.000000Z"
+        }
+      ],
+      "next_cursor": "eyJpZCI6MX0"
+    }
+  },
+  "note": "A courier with limit 0 whose pay is the delivery fee (pay_mode delivery_fee; order K7M2QX: 85000 in cash, 10000 of it the delivery). They paid 75000 in before the pickup, the fee left out (handover), delivered (collected) and kept the fee (fee_kept): the account is at zero, the courier has 10000 more than they came with. H5N8JD was paid online: its fee alone is booked (fee_kept), the store owed it to them and gave it back (payout). type: collected, handover, payout, fee_kept, goods_lost, shortage, non_cash, adjustment. A type the app does not know is shown by its amount."
+}

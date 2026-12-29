@@ -379,6 +379,26 @@ const L10nTable ordersL10n = <String, L10nText>{
     ru: 'Сначала назначьте курьера.',
     en: 'Assign a courier first.',
   ),
+  'orders.error.cashLimit.named': L10nText(
+    uz: "Buyurtma yo'lga chiqmadi. Kuryer {name} avval {due} topshirishi kerak. Pulni kassada, panelda, Mini App yoki Telegramda qabul qiling, keyin qayta bosing.",
+    ru: 'Заказ не отправлен. Сначала курьер {name} должен сдать {due}. Примите деньги на кассе, в панели, Mini App или Telegram и нажмите снова.',
+    en: 'The order has not gone out. The courier {name} has to pay in {due} first. Take the money at the till, in the panel, the Mini App or Telegram, then press again.',
+  ),
+  'orders.error.cashLimit': L10nText(
+    uz: "Buyurtma yo'lga chiqmadi. Kuryer avval {due} topshirishi kerak. Pulni kassada, panelda, Mini App yoki Telegramda qabul qiling, keyin qayta bosing.",
+    ru: 'Заказ не отправлен. Сначала курьер должен сдать {due}. Примите деньги на кассе, в панели, Mini App или Telegram и нажмите снова.',
+    en: 'The order has not gone out. The courier has to pay in {due} first. Take the money at the till, in the panel, the Mini App or Telegram, then press again.',
+  ),
+  'orders.error.cashLimit.assign': L10nText(
+    uz: "Buyurtma yo'lga chiqmadi: unga hali kuryer biriktirilmagan. Avval kuryer biriktiring.",
+    ru: 'Заказ не отправлен: курьер ещё не назначен. Сначала назначьте курьера.',
+    en: 'The order has not gone out: it has no courier yet. Assign a courier first.',
+  ),
+  'orders.error.busy': L10nText(
+    uz: "Kuryerning hisobi hozir band. Hech narsa o'zgarmadi. Birozdan keyin qayta bosing.",
+    ru: 'Счёт курьера сейчас занят. Ничего не изменилось. Нажмите снова чуть позже.',
+    en: 'The courier’s account is in use right now. Nothing has changed. Press again in a moment.',
+  ),
   'orders.error.refused': L10nText(
     uz: 'Server bu amalni qabul qilmadi.',
     ru: 'Сервер не принял это действие.',

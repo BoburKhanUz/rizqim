@@ -12,6 +12,7 @@ use App\Domain\Courier\Enums\DeliveryState;
 use App\Domain\Courier\Enums\CourierShiftEndReason;
 use App\Domain\Courier\Enums\CourierSyncRejectReason;
 use App\Domain\Courier\Events\CourierBroadcast;
+use App\Domain\Courier\Events\CourierCashChanged;
 use App\Domain\Courier\Events\CourierShiftChanged;
 use App\Domain\Courier\Events\DeliveryOffered;
 use App\Domain\Courier\Events\DeliveryReleased;
@@ -53,6 +54,8 @@ class ContractEventsTest extends TestCase
             // To the courier it was taken from, although the row no longer names them
             'event.delivery_released' => new DeliveryReleased($released, 41),
             'event.courier_shift_changed' => new CourierShiftChanged($shift),
+            // K2: to the courier and the tills of every branch
+            'event.courier_cash_changed' => new CourierCashChanged(7, 41, [12, 13]),
         ];
 
         $names = array_values(array_filter(CourierContract::names(), fn (string $name) => str_starts_with($name, 'event.')));
@@ -73,7 +76,8 @@ class ContractEventsTest extends TestCase
             $this->assertSame(OrderBroadcast::QUEUE, $event->broadcastQueue());
             $this->assertSame(1, $event->tries);
             // Tills hear of a courier only through courier.cash_changed (K2)
-            $this->assertSame([], array_filter($fixture['channels'], fn (string $channel) => str_contains($channel, 'pos-branch')));
+            $tills = array_filter($fixture['channels'], fn (string $channel) => str_contains($channel, 'pos-branch'));
+            $this->assertSame($name === 'event.courier_cash_changed', $tills !== [], $name);
         }
 
         // A released delivery without a branch: the store's channel alone beside the courier's
@@ -83,7 +87,9 @@ class ContractEventsTest extends TestCase
 
     public function test_nothing_of_the_customer_is_in_an_event_or_a_push(): void
     {
-        $allowed = ['delivery_uuid', 'order_uuid', 'expires_at', 'state', 'version', 'courier_id', 'type', 'event'];
+        $allowed = ['delivery_uuid', 'order_uuid', 'expires_at', 'state', 'version', 'courier_id', 'type', 'event',
+            // K2: the courier's own money, in the push to their own phone
+            'amount', 'balance'];
         foreach (CourierContract::names() as $name) {
             if (!str_starts_with($name, 'event.') && !str_starts_with($name, 'push.')) {
                 continue;

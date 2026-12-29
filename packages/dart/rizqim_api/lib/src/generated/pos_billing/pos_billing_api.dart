@@ -6,18 +6,24 @@ import 'package:dio/dio.dart';
 import 'package:retrofit/retrofit.dart';
 
 import '../models/get_v1_pos_bill_print_requests_response.dart';
+import '../models/get_v1_pos_courier_cash_response.dart';
 import '../models/get_v1_pos_fiscal_receipts_uuid_response.dart';
 import '../models/get_v1_pos_orders_uuid_bills_response.dart';
 import '../models/get_v1_pos_shifts_current_response.dart';
 import '../models/get_v1_pos_shifts_response.dart';
+import '../models/get_v1_pos_shifts_uuid_courier_cash_response.dart';
 import '../models/get_v1_pos_shifts_uuid_response.dart';
 import '../models/get_v1_pos_shifts_uuid_x_report_response.dart';
+import '../models/pos_courier_cash_payout_request.dart';
+import '../models/pos_courier_cash_receive_request.dart';
 import '../models/post_v1_pos_approvals_response.dart';
 import '../models/post_v1_pos_bill_print_requests_request_id_printed_response.dart';
 import '../models/post_v1_pos_bills_uuid_fiscal_retry_response.dart';
 import '../models/post_v1_pos_bills_uuid_payments_response.dart';
 import '../models/post_v1_pos_bills_uuid_print_request_response.dart';
 import '../models/post_v1_pos_bills_uuid_print_response.dart';
+import '../models/post_v1_pos_courier_cash_courier_id_payout_response.dart';
+import '../models/post_v1_pos_courier_cash_courier_id_receive_response.dart';
 import '../models/post_v1_pos_orders_uuid_bills_response.dart';
 import '../models/post_v1_pos_orders_uuid_close_response.dart';
 import '../models/post_v1_pos_refunds_response.dart';
@@ -175,6 +181,43 @@ abstract class PosBillingApi {
     @Path('uuid') required String uuid,
     @Header('Idempotency-Key') required String idempotencyKey,
     @Body() V1PosBillsUuidPrintRequestRequestBody? body,
+  });
+
+  /// Couriers' cash.
+  ///
+  /// The accounts of the store's couriers: what each owes, may pay in (`max_receivable`, `due_orders`) or be paid.
+  /// (`max_payout`). Needs pos.cash_in_out, pos.open_shift or pos.close_shift, and a store with the courier app (403.
+  /// `courier_app_off`; `features.courier_app` of the bootstrap says it beforehand).
+  @GET('/v1/pos/courier-cash')
+  Future<GetV1PosCourierCashResponse> posCourierCashIndex();
+
+  /// Pay a courier back.
+  ///
+  /// From the drawer of the open shift `shift_uuid`, as one `cash_out` movement of the category `courier`. 422.
+  /// `exceeds_credit` (`max`); 409 `not_enough_cash` (`expected_cash`), `shift_closed`, `busy`; 404 as for receiving. Needs.
+  /// pos.cash_in_out, or a manager's `approval_token` for it (403 `approval_required`).
+  ///
+  /// [idempotencyKey] - Required: a new UUID per action, the same one when retrying it (428 or 400 without).
+  @POST('/v1/pos/courier-cash/{courier_id}/payout')
+  Future<PostV1PosCourierCashCourierIdPayoutResponse> posCourierCashPayout({
+    @Path('courier_id') required String courierId,
+    @Header('Idempotency-Key') required String idempotencyKey,
+    @Body() required PosCourierCashPayoutRequest body,
+  });
+
+  /// Receive a courier's cash.
+  ///
+  /// Into the drawer of the open shift `shift_uuid`, as one `cash_in` movement of the category `courier`. 422 `exceeds_due`.
+  /// (`max`), `nothing_to_hand_over`, `self_receive`; 409 `shift_closed`, `busy` (try again with the same key); 404 for.
+  /// another store's courier or another branch's shift. Needs pos.cash_in_out, or a manager's `approval_token` for it.
+  /// (403 `approval_required`).
+  ///
+  /// [idempotencyKey] - Required: a new UUID per action, the same one when retrying it (428 or 400 without).
+  @POST('/v1/pos/courier-cash/{courier_id}/receive')
+  Future<PostV1PosCourierCashCourierIdReceiveResponse> posCourierCashReceive({
+    @Path('courier_id') required String courierId,
+    @Header('Idempotency-Key') required String idempotencyKey,
+    @Body() required PosCourierCashReceiveRequest body,
   });
 
   /// A receipt for the till.
@@ -390,6 +433,15 @@ abstract class PosBillingApi {
     @Path('uuid') required String uuid,
     @Header('Idempotency-Key') required String idempotencyKey,
     @Body() required V1PosShiftsUuidCloseRequestBody body,
+  });
+
+  /// The couriers' block of a shift.
+  ///
+  /// Beside the X or Z report, which does not wait for it: what the shift received from couriers and paid back, what was paid in.
+  /// for food not delivered yet, and who still owes. 404: another branch's shift. Needs pos.close_shift or reports.view.
+  @GET('/v1/pos/shifts/{uuid}/courier-cash')
+  Future<GetV1PosShiftsUuidCourierCashResponse> posCourierCashShiftSummary({
+    @Path('uuid') required String uuid,
   });
 
   /// X report.

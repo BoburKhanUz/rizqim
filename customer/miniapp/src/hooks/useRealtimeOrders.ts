@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { createRefreshThrottle, createSilenceWatch, isAlertEvent, onPageReturn, rereadAlerts, type RefreshPacing, type SilenceWatch } from '@rizqim/staff';
+import { createRefreshThrottle, createSilenceWatch, isAlertEvent, isCourierCashEvent, onPageReturn, rereadAlerts, rereadCourierCash, type RefreshPacing, type SilenceWatch } from '@rizqim/staff';
 import { getOrderChannelNames, isStaffChannel, openOrderChannels, resolveRealtimeConfig } from '../lib/realtime';
 import { loadRealtimeStatus } from '../lib/realtimeStatus';
 import { revisions } from '../lib/revisions';
@@ -190,6 +190,8 @@ export function useRealtimeOrders(): void {
         onOtherEvent: (channel, name, rev) => {
           touch(channel);
           if (isAlertEvent(name)) void rereadAlerts(queryClient);
+          // Phase 7 (K2): a courier's cash changed (their channel, the branch's, the store's)
+          if (isCourierCashEvent(name)) void rereadCourierCash(queryClient);
           if (revisions.onEvent(channel, rev) === 'missed') rereadPaced();
         },
         onHeartbeat: (channel, rev) => {

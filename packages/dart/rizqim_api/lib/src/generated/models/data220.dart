@@ -4,45 +4,41 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'locks.dart';
-import 'module_rows.dart';
-import 'profiles.dart';
-import 'template.dart';
+import 'osh2.dart';
+import 'portion_weights2.dart';
+import 'mxik3.dart';
 
 part 'data220.g.dart';
 
 @JsonSerializable()
 class Data220 {
   const Data220({
-    required this.branchId,
-    required this.profile,
-    required this.profileLabel,
-    required this.mode,
-    required this.firstScreen,
-    required this.modules,
-    required this.locks,
-    required this.moduleRows,
-    required this.profiles,
-    required this.template,
+    required this.reservePercent,
+    required this.osh,
+    required this.portionWeights,
+    required this.mxik,
+    required this.contractTemplate,
+    required this.contractTemplateIsDefault,
+    required this.contractPlaceholders,
+    required this.version,
   });
 
   factory Data220.fromJson(Map<String, Object?> json) =>
       _$Data220FromJson(json);
 
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  final String profile;
-  @JsonKey(name: 'profile_label')
-  final String profileLabel;
-  final String mode;
-  @JsonKey(name: 'first_screen')
-  final String firstScreen;
-  final List<String> modules;
-  final Locks locks;
-  @JsonKey(name: 'module_rows')
-  final List<ModuleRows> moduleRows;
-  final List<Profiles> profiles;
-  final Template template;
+  @JsonKey(name: 'reserve_percent')
+  final String reservePercent;
+  final Osh2 osh;
+  @JsonKey(name: 'portion_weights')
+  final List<PortionWeights2> portionWeights;
+  final Mxik3 mxik;
+  @JsonKey(name: 'contract_template')
+  final String contractTemplate;
+  @JsonKey(name: 'contract_template_is_default')
+  final bool contractTemplateIsDefault;
+  @JsonKey(name: 'contract_placeholders')
+  final List<String> contractPlaceholders;
+  final int version;
 
   Map<String, Object?> toJson() => _$Data220ToJson(this);
 }

@@ -7,33 +7,13 @@ part of 'data248.dart';
 // **************************************************************************
 
 Data248 _$Data248FromJson(Map<String, dynamic> json) => Data248(
-  id: (json['id'] as num).toInt(),
-  branchId: (json['branch_id'] as num).toInt(),
-  name: json['name'] as String,
-  purpose: json['purpose'] as String,
-  connection: json['connection'] as String,
-  address: json['address'] as String?,
-  port: (json['port'] as num?)?.toInt(),
-  paperWidth: (json['paper_width'] as num).toInt(),
-  stationId: (json['station_id'] as num?)?.toInt(),
-  deviceId: json['device_id'] as String?,
-  isActive: json['is_active'] as bool,
-  encoding: json['encoding'] as String?,
-  printAsImage: json['print_as_image'] as bool,
+  tips: (json['tips'] as List<dynamic>)
+      .map((e) => Tips.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  truncated: json['truncated'] as bool,
 );
 
 Map<String, dynamic> _$Data248ToJson(Data248 instance) => <String, dynamic>{
-  'id': instance.id,
-  'branch_id': instance.branchId,
-  'name': instance.name,
-  'purpose': instance.purpose,
-  'connection': instance.connection,
-  'address': instance.address,
-  'port': instance.port,
-  'paper_width': instance.paperWidth,
-  'station_id': instance.stationId,
-  'device_id': instance.deviceId,
-  'is_active': instance.isActive,
-  'encoding': instance.encoding,
-  'print_as_image': instance.printAsImage,
+  'tips': instance.tips,
+  'truncated': instance.truncated,
 };

@@ -3,7 +3,8 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { CourierFixture } from '../../../../packages/ts/staff/src/test/courierFixtures'
-import { FakeDispatch, type FakeDelivery } from '../../../../packages/ts/staff/src/test/fakeDispatch'
+import { FakeDispatch, type DispatchPerson, type DispatchReply, type DispatchRequest, type FakeDelivery } from '../../../../packages/ts/staff/src/test/fakeDispatch'
+import { FakeCourierCash } from './courierCash'
 import type { FakeBackend } from './backend'
 import type { FakeOrder } from './orders'
 import type { FakeRequest, Reply } from './types'
@@ -12,6 +13,9 @@ const FIXTURES = join(__dirname, '../../../../packages/api-spec/fixtures/courier
 export const courierFixture = (name: string) => JSON.parse(readFileSync(join(FIXTURES, `${name}.json`), 'utf8')) as CourierFixture
 
 export class FakeCouriers extends FakeDispatch {
+  /** The couriers' accounts (K2), answered only where the store has the courier app on (`cash`: the shared fake has its own; off here) */
+  readonly money = new FakeCourierCash(this)
+
   constructor(private readonly backend: FakeBackend) {
     super(courierFixture)
     this.onOrder = (uuid, status) => {
@@ -35,6 +39,10 @@ export class FakeCouriers extends FakeDispatch {
       ...order,
     })
     return { delivery, order: row }
+  }
+
+  override handle(req: DispatchRequest, person: DispatchPerson): DispatchReply | null {
+    return (this.on ? this.money.handle(req, person) : null) ?? super.handle(req, person)
   }
 
   handleRequest(req: FakeRequest, body: Record<string, unknown> | null): Reply | null {

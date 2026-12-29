@@ -2,6 +2,7 @@
 
 namespace App\Domain\Courier\Deliveries;
 
+use App\Domain\Courier\Contracts\CourierCashBook;
 use App\Domain\Courier\Enums\ConfirmationMode;
 use App\Domain\Courier\Enums\DeliveryState;
 use App\Domain\Courier\Enums\HandoverRole;
@@ -27,7 +28,8 @@ class DeliveryPresenter
      * As its courier reads it. The customer: not while it is an offer, not once it is cancelled, and for two hours after
      * the hand-over. The address: with the offer already, then as the customer. Neither in the history, nor for the
      * former courier of a hand-over, nor for a courier whose order went to somebody else while the app was off (the row
-     * says so with its next move: DeliveryAdoption).
+     * says so with its next move: DeliveryAdoption). Whoever is still out with another food of an order that was delivered (K2,
+     * Delivery::isLeftWith) reads it as a cancelled one whose food is brought back: that is all there is for them to do.
      *
      * @return array<string, mixed>
      */
@@ -36,10 +38,20 @@ class DeliveryPresenter
         $delivery->loadMissing(self::RELATIONS);
         $theirs = $delivery->courier_id === (int) $viewer->id;
         $hours = (int) config('courier.privacy.customer_visible_hours');
-        $open = $theirs && (int) $delivery->order->courier_id === (int) $viewer->id && !$history && $delivery->state !== DeliveryState::CANCELED
+        $left = !$history && $delivery->isLeftWith((int) $viewer->id);
+        $open = $theirs && !$left && (int) $delivery->order->courier_id === (int) $viewer->id && !$history && $delivery->state !== DeliveryState::CANCELED
             && ($delivery->ended_at === null || $delivery->ended_at->copy()->addHours($hours)->isFuture());
 
-        return $this->shape($delivery, $open && $delivery->state !== DeliveryState::OFFERED, $open, $this->handover($delivery, $theirs));
+        $shape = $this->shape($delivery, $open && $delivery->state !== DeliveryState::OFFERED, $open, $this->handover($delivery, $theirs));
+
+        return match (true) {
+            // Also of an order they delivered themselves, with food they had taken before
+            $left => array_replace($shape, ['state' => DeliveryState::CANCELED->value, 'flags' => array_replace($shape['flags'], ['return_pending' => true])]),
+            $theirs => $shape,
+            // Theirs to give away as long as they have it, whatever the new courier has come to
+            $delivery->handoverFromId() === (int) $viewer->id => array_replace($shape, ['flags' => array_replace($shape['flags'], ['handover_pending' => true])]),
+            default => $shape,
+        };
     }
 
     /**
@@ -98,8 +110,9 @@ class DeliveryPresenter
                 'cash_to_collect' => $delivery->state === DeliveryState::DELIVERED ? (string) $delivery->cash_to_collect : DeliveryWriter::cashToCollect($order)->toString(),
                 'total' => (string) $order->total_price,
                 'delivery_fee' => (string) ($order->delivery_price ?? '0.00'),
-                // K2 (the cash limit)
-                'due_at_pickup' => '0.00',
+                // K2 (the cash limit): what the courier pays in before they get the food
+                'due_at_pickup' => $delivery->courier_id !== null && ($delivery->state->isBeforePickup() || $delivery->handover_pending)
+                    ? app(CourierCashBook::class)->dueAtPickup($order, $delivery, $delivery->courier_id) : '0.00',
             ],
             'confirmation' => $delivery->confirm_mode->value,
             'code_attempts_left' => $delivery->confirm_mode === ConfirmationMode::CODE
@@ -133,8 +146,21 @@ class DeliveryPresenter
     }
 
     /**
-     * The other courier of a hand-over nobody confirmed yet: the one to take the food from ($fromNew, and the staff), or
-     * the one to give it to.
+     * For the staff, who write down what became of the food: whoever has it on paper, if it is not the delivery's courier; also of an order
+     * that is over.
+     *
+     * @return array{role: string, name: string, phone: string|null}|null
+     */
+    public function heldBy(Delivery $delivery): ?array
+    {
+        $holder = $delivery->state->isFinal() && $delivery->cash_held_by !== $delivery->courier_id ? $delivery->cash_held_by : null;
+        $other = $holder !== null ? User::query()->find($holder, ['id', 'name', 'phone']) : null;
+
+        return $other === null ? $this->handover($delivery) : ['role' => HandoverRole::FROM->value, 'name' => (string) $other->name, 'phone' => $other->phone];
+    }
+
+    /**
+     * The other courier of a hand-over nobody confirmed yet: the one to take the food from ($fromNew), or the one to give it to.
      *
      * @return array{role: string, name: string, phone: string|null}|null
      */

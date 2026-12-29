@@ -181,6 +181,15 @@ class RealCheckServer implements CheckServer {
   Future<void> appOn(CheckStore store, {required bool on}) =>
       _do('app_on', <String, Object?>{'store': store.id, 'on': on});
 
+  @override
+  Future<void> couriersOn(CheckStore store, {required String limit}) =>
+      _do('couriers_on', <String, Object?>{'store': store.id, 'limit': limit});
+  @override
+  Future<void> receiveCash(CheckPerson courier, String amount) => _do(
+    'receive_cash',
+    <String, Object?>{'courier': courier.id, 'amount': amount},
+  );
+
   Future<void> stop() async {
     await _staff.stdin.close();
     await _staff.exitCode;

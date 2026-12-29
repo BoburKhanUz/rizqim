@@ -6,10 +6,22 @@ part of 'data280.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data280 _$Data280FromJson(Map<String, dynamic> json) =>
-    Data280(path: json['path'] as String, url: json['url'] as String);
+Data280 _$Data280FromJson(Map<String, dynamic> json) => Data280(
+  period: Period13.fromJson(json['period'] as Map<String, dynamic>),
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  sort: json['sort'] as String,
+  products: (json['products'] as List<dynamic>)
+      .map((e) => Products10.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  comboParts: (json['combo_parts'] as List<dynamic>)
+      .map((e) => ComboParts.fromJson(e as Map<String, dynamic>))
+      .toList(),
+);
 
 Map<String, dynamic> _$Data280ToJson(Data280 instance) => <String, dynamic>{
-  'path': instance.path,
-  'url': instance.url,
+  'period': instance.period,
+  'branch_id': instance.branchId,
+  'sort': instance.sort,
+  'products': instance.products,
+  'combo_parts': instance.comboParts,
 };

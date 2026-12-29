@@ -9,6 +9,7 @@ use App\Domain\Courier\Http\Requests\CourierDeliveriesRequest;
 use App\Enums\UserRole;
 use App\Http\Middleware\ConditionalGet;
 use App\Models\IdempotencyKey;
+use App\Rules\WholeSom;
 use App\Services\Auth\TokenService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -23,6 +24,9 @@ use Tests\TestCase;
  * Phase 7, K1-S0 (docs/PHASE7_PLAN.md 7.2, 7.3): the routes of wave K1 as the plan froze them: exactly these routes,
  * each behind its real guards in the real order (sign-in, store, flag, gate or permission, rate limit, Idempotency-Key),
  * a malformed body refused before anything else, and none of them unbuilt any more (K1-S1: /courier/*, K1-S2: /dispatch/*).
+ *
+ * K2-S0 (docs/PHASE7_K2_PLAN.md 2.2): the couriers' cash and earnings join under the same rules; the ones not built yet
+ * answer 501 (NOT_BUILT). The till's routes: CashTillContractTest.
  */
 class ContractRoutesTest extends TestCase
 {
@@ -64,10 +68,27 @@ class ContractRoutesTest extends TestCase
         'POST dispatch/issues/{uuid}/resolve' => [['permission:orders.cancel', 'idempotency.required:dispatch.issue_resolve'], ['decision' => 'dismiss'], ['decision' => 'forgive'], 'dispatch.issue_resolve'],
         'GET dispatch/settings' => [['permission:staff.manage'], [], null, 'dispatch.settings'],
         'PUT dispatch/settings' => [['permission:staff.manage', 'idempotency.required:dispatch.settings'], ['fail_wait_s' => 300], ['fail_wait_s' => 30], 'dispatch.settings_update'],
+
+        'GET courier/cash' => [[], [], ['cursor' => ['x']], 'courier.cash'],
+        'GET courier/earnings' => [[], [], ['from' => 'yesterday'], 'courier.earnings'],
+
+        'GET dispatch/cash' => [['permission:courier_cash.manage'], [], null, 'dispatch.cash'],
+        'GET dispatch/cash/{courier_id}/entries' => [['permission:courier_cash.manage'], [], ['cursor' => ['x']], 'dispatch.cash_entries'],
+        'PUT dispatch/cash/{courier_id}/limit' => [['permission:staff.manage', 'idempotency.required:dispatch.cash_limit'], ['cash_limit' => null], [], 'dispatch.cash_limit'],
+        'POST dispatch/cash/{courier_id}/receive' => [['permission:courier_cash.manage', 'idempotency.required:dispatch.cash_receive'], ['counted_amount' => '85000.00'], ['counted_amount' => '0'], 'dispatch.cash_receive'],
+        'POST dispatch/cash/{courier_id}/payout' => [['permission:courier_cash.manage', 'idempotency.required:dispatch.cash_payout'], ['amount' => '15000.00'], ['amount' => '-1'], 'dispatch.cash_payout'],
+        'POST dispatch/cash/{courier_id}/non-cash' => [['permission:courier_cash.manage', 'idempotency.required:dispatch.cash_non_cash'], ['order_uuid' => self::UUID, 'note' => "Kartaga o'tkazgan"], ['order_uuid' => self::UUID], 'dispatch.cash_non_cash'],
+        'POST dispatch/cash/{courier_id}/shortage' => [['permission:courier_cash.manage', 'idempotency.required:dispatch.cash_shortage'], ['amount' => '10000.00', 'reason' => 'Kamomad'], ['amount' => '10000.00'], 'dispatch.cash_shortage'],
+        'POST dispatch/cash/{courier_id}/charge' => [['permission:courier_cash.manage', 'idempotency.required:dispatch.cash_charge'], ['amount' => '40000.00', 'reason' => "Taom yo'qoldi", 'order_uuid' => self::UUID], ['amount' => '40000.00'], 'dispatch.cash_charge'],
     ];
 
-    /** The routes that still answer 501: none. K1-S1 built courier/*, K1-S2 dispatch/* */
-    private const NOT_BUILT = [];
+    /**
+     * The routes that still answer 501: none. K1-S1 built courier/*, K1-S2 dispatch/*, K2-S3 the cash, K2-S4 the earnings. The
+     * document names a 501 for these alone (ContractSpecTest).
+     *
+     * @var list<string>
+     */
+    public const NOT_BUILT = [];
 
     protected function setUp(): void
     {
@@ -75,7 +96,7 @@ class ContractRoutesTest extends TestCase
         $this->setUpLifecycleStore();
     }
 
-    public function test_wave_k1_has_exactly_these_routes_behind_these_guards(): void
+    public function test_the_courier_app_has_exactly_these_routes_behind_these_guards(): void
     {
         $found = [];
         foreach ($this->courierRoutes() as $key => $route) {
@@ -89,7 +110,7 @@ class ContractRoutesTest extends TestCase
         }
         ksort($expected);
 
-        $this->assertSame(array_keys($expected), array_keys($found), 'The K1 routes of 7.2 and 7.3, no more and no fewer (K2: cash, earnings; K3: locations)');
+        $this->assertSame(array_keys($expected), array_keys($found), 'The routes of 7.2 and 7.3, no more and no fewer (K3: locations)');
         $this->assertSame($expected, $found);
     }
 
@@ -165,9 +186,11 @@ class ContractRoutesTest extends TestCase
             // m21: an object, never a list, in the text itself (PHP decodes both to an empty array)
             $this->assertStringContainsString('"data":{}', (string) $refused->getContent(), $key);
             $this->assertNotSame(403, $this->call_($key, $this->owner, [], true)->status(), $key);
-            // The settings are the owner's (staff.manage); the rest a branch manager's too: past the gate, a handler answers
+            // The settings and a courier's limit are the owner's (staff.manage); the rest a branch manager's too: past the gate, a handler answers
             $answer = $this->call_($key, $this->manager, [], true, wellFormed: true)->status();
-            str_contains($key, 'settings') ? $this->assertSame(403, $answer, "{$key}: manager") : $this->assertContains($answer, [200, 404], "{$key}: manager");
+            in_array('permission:staff.manage', self::ROUTES[$key][0], true)
+                ? $this->assertSame(403, $answer, "{$key}: manager")
+                : $this->assertContains($answer, in_array($key, self::NOT_BUILT, true) ? [501] : [200, 404], "{$key}: manager");
         }
     }
 
@@ -208,13 +231,18 @@ class ContractRoutesTest extends TestCase
         }
     }
 
-    public function test_every_route_is_built(): void
+    public function test_every_route_is_built_but_the_ones_listed(): void
     {
         $this->courierApp(true);
-        $this->assertSame([], self::NOT_BUILT);
+        $this->assertSame([], array_values(array_diff(self::NOT_BUILT, array_keys(self::ROUTES))));
 
         foreach (array_keys(self::ROUTES) as $key) {
             $response = $this->call_($key, $this->owner, [], true, wellFormed: true);
+            if (in_array($key, self::NOT_BUILT, true)) {
+                $this->assertSame(CourierContract::response('error.501.not_implemented'), $response->assertStatus(501)->json(), $key);
+
+                continue;
+            }
             $this->assertLessThan(500, $response->status(), "{$key}: " . $response->getContent());
             $this->assertNotSame(NotImplemented::REASON, $response->json('data.reason'), $key);
         }
@@ -229,7 +257,7 @@ class ContractRoutesTest extends TestCase
             $this->assertSame(200, $fixture['status'], $name);
             [$method, $uri] = explode(' ', $key);
             $this->assertSame($method, $fixture['request']['method'], $name);
-            $pattern = '#^/api/v1/' . preg_replace('#\\\{[a-z]+\\\}#', '[0-9a-f-]+', preg_quote($uri, '#')) . '$#';
+            $pattern = '#^/api/v1/' . preg_replace('#\\\{[a-z_]+\\\}#', '[0-9a-f-]+', preg_quote($uri, '#')) . '$#';
             $this->assertMatchesRegularExpression($pattern, $fixture['request']['path'], $name);
         }
 
@@ -241,6 +269,9 @@ class ContractRoutesTest extends TestCase
             'GET dispatch/couriers/live' => [200, null], 'POST dispatch/couriers/*' => [404, 'not_found'], 'GET dispatch/deliveries' => [200, null],
             'POST dispatch/deliveries/*' => [404, 'not_found'], 'GET dispatch/issues' => [200, null], 'POST dispatch/issues/*' => [404, 'not_found'],
             'GET dispatch/settings' => [200, null], 'PUT dispatch/settings' => [200, null],
+            // K2: the courier of the fixtures is nobody of this store
+            'GET cash' => [200, null], 'GET earnings' => [200, null], 'GET dispatch/cash' => [200, null],
+            'GET dispatch/cash/*' => [404, 'not_found'], 'PUT dispatch/cash/*' => [404, 'not_found'], 'POST dispatch/cash/*' => [404, 'not_found'],
         ];
         foreach (CourierContract::names() as $name) {
             $fixture = CourierContract::fixture($name);
@@ -249,6 +280,10 @@ class ContractRoutesTest extends TestCase
                 continue;
             }
             $request = $fixture['request'];
+            // pos.*: CashTillContractTest; order.*: CashCallSitesTest
+            if (preg_match('#^/api/v1/(courier|dispatch)/#', $request['path']) !== 1) {
+                continue;
+            }
             $payload = $request['method'] === 'GET' ? array_filter($request['query'] ?? [], fn ($value) => $value !== null) : ($request['body'] ?? []);
             $response = $this->actingAs($this->owner, 'sanctum')->json($request['method'], $request['path'], $payload, ['Idempotency-Key' => (string) Str::uuid()]);
             $route = preg_match('#^/api/v1/(dispatch/couriers/live|courier/(?:shift/(?:start|end)|[a-z]+)|dispatch/[a-z]+)(/.+)?$#', $request['path'], $m) === 1
@@ -318,7 +353,8 @@ class ContractRoutesTest extends TestCase
                 continue;
             }
             [$method, $uri] = explode(' ', $key);
-            foreach (['{uuid}' => ['12', 'not-a-uuid'], '{id}' => ['sardor', '-1', '12345678901234567890123', '9999999999999999999']] as $parameter => $bad) {
+            $noId = ['sardor', '-1', '12345678901234567890123', '9999999999999999999'];
+            foreach (['{uuid}' => ['12', 'not-a-uuid'], '{id}' => $noId, '{courier_id}' => $noId] as $parameter => $bad) {
                 foreach (str_contains($uri, $parameter) ? $bad : [] as $value) {
                     $this->app['auth']->forgetGuards();
                     $response = $this->actingAs($this->owner, 'sanctum')
@@ -364,7 +400,7 @@ class ContractRoutesTest extends TestCase
     }
 
     /**
-     * Review m14: money with two decimals at most, a reason in words for `other`, no reason of the system's own.
+     * Review m14: money in whole so'm, a reason in words for `other`, no reason of the system's own.
      */
     public function test_the_small_rules_of_the_bodies(): void
     {
@@ -374,7 +410,12 @@ class ContractRoutesTest extends TestCase
                 $this->assertArrayHasKey($field, $this->call_('PUT dispatch/settings', $this->owner, [$field => $bad], true)->assertStatus(422)->json('errors'), "{$field} {$bad}");
             }
         }
-        foreach (['7000', '7000.50', 7000, 0] as $fine) {
+        foreach (['7000.50', 7000.5] as $tiyin) {
+            foreach (['pay_amount', 'cash_limit'] as $field) {
+                $this->assertSame([WholeSom::MESSAGE], $this->call_('PUT dispatch/settings', $this->owner, [$field => $tiyin], true)->assertStatus(422)->json("errors.{$field}"));
+            }
+        }
+        foreach (['7000', '7000.00', 7000, 0] as $fine) {
             $this->assertSame(200, $this->call_('PUT dispatch/settings', $this->owner, ['pay_amount' => $fine, 'cash_limit' => $fine], true)->status(), (string) $fine);
         }
 
@@ -390,6 +431,55 @@ class ContractRoutesTest extends TestCase
             // Well formed: the handler is asked, and this store has no such delivery
             $this->assertSame('not_found', $this->call_($route, $this->owner, $body + ['version' => 3], true)->assertStatus(404)->json('data.reason'), $action);
             $this->assertArrayHasKey('version', $this->call_($route, $this->owner, $body + ['version' => 0], true)->assertStatus(422)->json('errors'), $action);
+        }
+    }
+
+    /**
+     * K2-S0: the bodies about cash. An amount is above zero in whole so'm; a limit may be 0 or null, but is
+     * always said; the days of the earnings are the history's.
+     */
+    public function test_the_small_rules_of_the_cash_bodies(): void
+    {
+        $this->courierApp(true);
+        $this->travelTo('2027-01-15 09:00:00');
+        $bodies = [
+            'POST dispatch/cash/{courier_id}/receive' => ['counted_amount', []],
+            'POST dispatch/cash/{courier_id}/payout' => ['amount', []],
+            'POST dispatch/cash/{courier_id}/shortage' => ['amount', ['reason' => 'Kamomad']],
+            'POST dispatch/cash/{courier_id}/charge' => ['amount', ['reason' => 'Kamomad']],
+        ];
+        foreach ($bodies as $key => [$field, $rest]) {
+            foreach (['0', '-5', '0.005', '1e9', 'abc', '10000000000', null] as $bad) {
+                $this->assertArrayHasKey($field, $this->call_($key, $this->owner, [$field => $bad] + $rest, true)->assertStatus(422)->json('errors'), "{$key} " . json_encode($bad));
+            }
+            foreach (['85000.50', 85000.5, '0.01'] as $tiyin) {
+                $this->assertSame([WholeSom::MESSAGE], $this->call_($key, $this->owner, [$field => $tiyin] + $rest, true)->assertStatus(422)->json("errors.{$field}"), "{$key} " . json_encode($tiyin));
+            }
+            foreach (['85000', '85000.00', 85000] as $fine) {
+                $this->assertNotSame(422, $this->call_($key, $this->owner, [$field => $fine] + $rest, true)->status(), "{$key} " . json_encode($fine));
+            }
+        }
+        // A charge is for a reason; its order may be left out
+        $charge = fn (array $body) => $this->call_('POST dispatch/cash/{courier_id}/charge', $this->owner, $body + ['amount' => '40000.00', 'reason' => 'Kamomad'], true);
+        foreach (['reason' => [null, '', str_repeat('a', 256)], 'order_uuid' => ['K7M2QX', 5]] as $field => $wrong) {
+            foreach ($wrong as $bad) {
+                $this->assertArrayHasKey($field, $charge([$field => $bad])->assertStatus(422)->json('errors'), (string) json_encode($bad));
+            }
+        }
+        $this->assertNotSame(422, $charge(['order_uuid' => null])->status());
+        $limit = 'PUT dispatch/cash/{courier_id}/limit';
+        foreach ([[], ['cash_limit' => '-1'], ['cash_limit' => '0.005'], ['cash_limit' => '200000.50']] as $bad) {
+            $this->assertArrayHasKey('cash_limit', $this->call_($limit, $this->owner, $bad, true)->assertStatus(422)->json('errors'), (string) json_encode($bad));
+        }
+        foreach ([null, 0, '200000.00'] as $fine) {
+            $this->assertNotSame(422, $this->call_($limit, $this->owner, ['cash_limit' => $fine], true)->status(), (string) json_encode($fine));
+        }
+        $earnings = fn (array $query) => $this->call_('GET courier/earnings', $this->courier, $query, false);
+        foreach ([[], ['from' => '2026-10-17', 'to' => '2027-01-15'], ['to' => '2020-01-01']] as $fine) {
+            $this->assertNotSame(422, $earnings($fine)->status(), (string) json_encode($fine));
+        }
+        foreach ([['from' => '2026-10-16', 'to' => '2027-01-15'], ['from' => '2026-01-01'], ['from' => '2027-02-01'], ['from' => '2027-01-02', 'to' => '2027-01-01']] as $bad) {
+            $this->assertSame('validation', $earnings($bad)->assertStatus(422)->json('data.reason'), (string) json_encode($bad));
         }
     }
 
@@ -458,7 +548,7 @@ class ContractRoutesTest extends TestCase
     private function call_(string $key, ?\App\Models\User $user, array $body, bool $withKey, bool $wellFormed = false): TestResponse
     {
         [$method, $uri] = explode(' ', $key);
-        $uri = '/api/v1/' . str_replace(['{uuid}', '{id}'], [self::UUID, '41'], $uri);
+        $uri = '/api/v1/' . str_replace(['{uuid}', '{id}', '{courier_id}'], [self::UUID, '41', '41'], $uri);
         if ($wellFormed) {
             $sample = self::ROUTES[$key][1];
             $body = is_string($sample) ? CourierContract::fixture($sample)['request']['body'] : $sample;

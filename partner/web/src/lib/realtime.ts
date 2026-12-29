@@ -74,7 +74,7 @@ export function courierChannelName(access: ChannelAccess, selectedBranchId: numb
   return storeWide && access.storeId !== null ? { name: `store.${access.storeId}`, onBoard: false } : none;
 }
 
-const COURIER_EVENTS = new Set(['delivery.updated', 'delivery.released', 'courier.shift_changed']);
+const COURIER_EVENTS = new Set(['delivery.updated', 'delivery.released', 'courier.shift_changed', 'courier.cash_changed']);
 export const isCourierEvent = (name: string): boolean => COURIER_EVENTS.has(name);
 
 // --- The events --------------------------------------------------------------------------------------------------
@@ -108,6 +108,7 @@ export const KITCHEN_ITEM_EVENT = 'kitchen.item_status_changed';
 //   order.transferred              nothing                  the waiter is not on the board (also user.{id})
 //   fiscal.receipt_updated         nothing                  receipts are not on the board (store, pos-branch)
 //   delivery.*, courier.shift_changed  nothing               the couriers page listens for them (isCourierEvent)
+//   courier.cash_changed           nothing                  the same (K2)
 //   alert.opened, alert.closed     the alerts, if shown     OrderAlertBroadcast ("Ko'rdim", @rizqim/staff rereadAlerts; store and
 //                                                           branch channels only: on pos-branch the next board read)
 //   shift.changed, booking.changed, table.state_changed, waitlist.changed, queue.*, qr.*, display.cart,

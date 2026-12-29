@@ -2,6 +2,7 @@
 
 namespace App\Domain\Pos\Stock\Sweep;
 
+use App\Domain\Pos\Costing\CostBook;
 use App\Domain\Pos\Costing\CostBooks;
 use App\Domain\Pos\Costing\CostCalculator;
 use App\Domain\Pos\Costing\Sweep\CostSweeper;
@@ -27,7 +28,8 @@ use Illuminate\Support\Facades\Log;
  * store's ledger lock, and its own cursor row.
  *
  * Which lines: order_items of the store's orders with voided_at, sent_at and a fire_mode (a till line; an online
- * order's line has none: a cancelled online order is not known to be cooked), not a combo's part (the combo line
+ * order's line has none: a cancelled online order is not known to be cooked, except the one whose delivery failed,
+ * which is WastedDeliveries' own), not a combo's part (the combo line
  * carries its parts), of an order with a branch, not voided with restock (below), voided not before the floor (below),
  * and without a `sale` or a `waste` row in the ledger. A line that was paid and deducted and voided afterwards keeps
  * its `sale` row (the A2 rule) and is not waste.
@@ -219,6 +221,12 @@ final class CookedVoids
         return $written;
     }
 
+    /** The store's floor: no food cooked and given up before this moment is posted (null: no walk has visited the store). */
+    public function liveSince(int $storeId): ?CarbonImmutable
+    {
+        return self::floor($this->cursor($storeId));
+    }
+
     /** The store's cursor row; null: no walk has visited the store. */
     private function cursor(int $storeId): ?object
     {
@@ -262,9 +270,9 @@ final class CookedVoids
             ->where(fn (Builder $after) => $after->where('oi.voided_at', '>', $at)
                 ->orWhere(fn (Builder $same) => $same->where('oi.voided_at', '=', $at)->where('oi.id', '>', $afterId)))
             ->where('oi.voided_at', '<=', $until->format('Y-m-d H:i:s'))
-            // Sold and deducted (it keeps its sale row), or posted as waste already
+            // Sold and deducted (it keeps its sale row), or posted as waste already (seq 0: not food lost before it, WastedDeliveries)
             ->whereNotExists(fn (Builder $rows) => $rows->selectRaw('1')->from('stock_movements as m')
-                ->where('m.source_type', StockMovement::SOURCE_ORDER_ITEM)->whereColumn('m.source_id', 'oi.id')
+                ->where('m.source_type', StockMovement::SOURCE_ORDER_ITEM)->whereColumn('m.source_id', 'oi.id')->where('m.seq', 0)
                 ->whereIn('m.kind', [StockMovementKind::SALE->value, StockMovementKind::WASTE->value]))
             ->orderBy('oi.voided_at')->orderBy('oi.id')
             ->limit(self::BATCH)
@@ -304,30 +312,41 @@ final class CookedVoids
             $branchId = (int) $line->branch_id;
             // The recipes and prices of the moment it was cooked, in the line's own branch
             $book = $history->at($sent[$id], $branchId);
-            $calculator = new CostCalculator($book);
-            $consumption = new Consumption($book);
-            $taken = $parts->has($line->id)
-                ? array_map(fn (object $part) => self::taken($calculator, $consumption, $part), $parts->get($line->id)->all())
-                : [self::taken($calculator, $consumption, $line)];
-            $quantities = Consumption::quantities(...$taken);
-            ksort($quantities);
-
-            $voidedAt = CarbonImmutable::parse((string) $line->voided_at, 'UTC');
-            $postings = [];
-            foreach ($quantities as $ingredientId => $quantity) {
-                if (!LineStock::fits($quantity)) {
-                    Log::warning('A cooked void\'s consumption does not fit stock_movements: not written off', ['store_id' => $storeId, 'order_item_id' => $id, 'ingredient_id' => $ingredientId, 'quantity' => $quantity]);
-
-                    continue;
-                }
-                $postings[] = StockPosting::cookedVoid($branchId, (int) $ingredientId, $quantity, $id, $voidedAt, LineStock::unitCost($book, (int) $ingredientId));
-            }
+            $postings = self::postings($storeId, $book, $branchId, $id, $parts->get($line->id)?->all() ?? [$line], CarbonImmutable::parse((string) $line->voided_at, 'UTC'));
             if ($postings !== []) {
                 $plan[$id] = $postings;
             }
         }
 
         return $plan;
+    }
+
+    /**
+     * The `waste` postings of one line of cooked food nobody paid for, by the book it was cooked with. $lines: the line
+     * itself, or the kitchen lines of a combo's parts. K2-S6: the lines of a delivery that failed too (WastedDeliveries, which alone
+     * gives a $seq: StockPosting::cookedVoid).
+     *
+     * @param  array<int, object>  $lines  order_items columns: product_variant_id, quantity, unit, modifiers, set_parts, batch_id
+     * @return list<StockPosting>
+     */
+    public static function postings(int $storeId, CostBook $book, int $branchId, int $orderItemId, array $lines, CarbonImmutable $at, int $seq = 0): array
+    {
+        $calculator = new CostCalculator($book);
+        $consumption = new Consumption($book);
+        $quantities = Consumption::quantities(...array_map(fn (object $line) => self::taken($calculator, $consumption, $line), array_values($lines)));
+        ksort($quantities);
+
+        $postings = [];
+        foreach ($quantities as $ingredientId => $quantity) {
+            if (!LineStock::fits($quantity)) {
+                Log::warning('A cooked void\'s consumption does not fit stock_movements: not written off', ['store_id' => $storeId, 'order_item_id' => $orderItemId, 'ingredient_id' => $ingredientId, 'quantity' => $quantity]);
+
+                continue;
+            }
+            $postings[] = StockPosting::cookedVoid($branchId, (int) $ingredientId, $quantity, $orderItemId, $at, LineStock::unitCost($book, (int) $ingredientId), $seq);
+        }
+
+        return $postings;
     }
 
     /**
@@ -398,6 +417,7 @@ final class CookedVoids
             ->where('store_id', $storeId)
             ->where('source_type', StockMovement::SOURCE_ORDER_ITEM)
             ->whereIn('source_id', array_keys($plan))
+            ->where('seq', 0)
             ->whereIn('kind', [StockMovementKind::SALE->value, StockMovementKind::WASTE->value])
             ->distinct()->pluck('source_id')->map(fn ($id) => (int) $id)->all());
         $postings = [];

@@ -1,18 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Bell, BellOff, ClipboardList, Flag } from 'lucide-react';
+import { Bell, BellOff, ChevronRight, ClipboardList, Flag, Wallet } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import {
   boardKeys,
+  CASH_PERMISSION,
   deliveryCodeProblem,
+  dispatchErrorText,
   GROUP_STATUSES,
   isCancellation,
+  isCashBusy,
   OPEN_STATUSES,
   someOrderLeft,
   staffText,
   useBoardAction,
   isPosOrderRefusal,
   useBranchList,
+  useCourierCashAccounts,
   useCouriers,
+  useOpenDeliveries,
   useStaffOrderPages,
   useStaffOrders,
   type DeliveryCodeProblem,
@@ -30,6 +36,9 @@ import { showAlert } from '../lib/dialogs';
 import { Button, CardSkeletons, EmptyState, IconButton, InlineError, PageHeader, StatusBadge, cx, fieldClass } from '../components/ui';
 import { SegmentedControl } from '../components/staff/SegmentedControl';
 import { StaffOrderCard } from '../components/staff/StaffOrderCard';
+import { CashLimitDialog, type CashLimitCase } from '../components/staff/CashLimitDialog';
+import { CashMarkPill } from '../components/staff/CashMarkPill';
+import { CASH_TEXT } from '../components/staff/cashWords';
 import { DeliveryCodeDialog } from '../components/staff/DeliveryCodeDialog';
 import { OrderDetailsLink } from '../components/staff/OrderDetailsLink';
 import { ORDER_TEXT } from '../components/staff/orderText';
@@ -38,6 +47,7 @@ import { toAmount } from '../lib/money';
 import { formatMoney, formatOrderCode, formatTime } from '../lib/format';
 import { getPollInterval, POLL_INTERVAL_MS, pollingQueryOptions } from '../lib/polling';
 import { toOrderRef } from '../lib/staffOrders';
+import { useStaffCash } from '../hooks/useKeptCash';
 import { useNow } from '../hooks/useNow';
 import { useSeenOrders } from '../hooks/useSeenOrders';
 import { useStaffText } from '../hooks/useStaffText';
@@ -110,6 +120,8 @@ export default function ManagerDashboard() {
   const { language } = useLanguageStore();
   const tx = useStaffText(ORDER_TEXT);
   const soundText = useStaffText(SOUND_TEXT);
+  const cashWords = useStaffText(CASH_TEXT);
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const realtimeConnected = useRealtimeStore((state) => state.connected);
   const now = useNow();
@@ -120,6 +132,14 @@ export default function ManagerDashboard() {
   const [cancelError, setCancelError] = useState<string | null>(null);
   // Phase 7 (K1): the person carries this order themselves, and the customer has a code
   const [codeFor, setCodeFor] = useState<{ order: StaffOrder; problem: DeliveryCodeProblem } | null>(null);
+
+  // Phase 7 (K2): the couriers' cash, only where the server keeps it: who has paid for which order, and a refused pickup
+  const cash = useStaffCash();
+  const [cashLimit, setCashLimit] = useState<CashLimitCase | null>(null);
+  const mayCash = cash.kept && cash.permissions.includes(CASH_PERMISSION);
+  const cashReads = { enabled: mayCash && cash.permissions.includes('orders.assign_courier'), refetchInterval: getPollInterval(POLL_INTERVAL_MS.managerOrders, realtimeConnected) };
+  const cashAccounts = useCourierCashAccounts(cashReads).data;
+  const openDeliveries = useOpenDeliveries(cashReads).data;
 
   // The owner can work with several branches: a picker narrows the board to one of them. A manager is bound to a branch
   // by the backend, which answers with that branch's orders whatever is asked.
@@ -174,6 +194,7 @@ export default function ManagerDashboard() {
     onMutate: () => hapticFeedback('medium'),
     onSuccess: (_data, variables) => {
       notificationOccurred('success');
+      cash.reread();
       if (variables.action.to === 'canceled' || variables.action.to === 'rejected') {
         setCancelRequest(null);
         setCancelError(null);
@@ -185,7 +206,10 @@ export default function ManagerDashboard() {
       const problem = deliveryCodeProblem(err);
       const carried = problem && orders.find((order) => order.uuid === variables.uuid);
       if (carried) return setCodeFor({ order: carried, problem });
-      const message = isPosOrderRefusal(err) ? staffText('posOrderRefused', language) : (getApiFieldError(err, 'reason') ?? getApiErrorMessage(err));
+      const limit = cash.limitOf(err);
+      const refused = limit && orders.find((order) => order.uuid === variables.uuid);
+      if (refused) return setCashLimit({ order: refused, limit });
+      const message = isCashBusy(err) || limit ? dispatchErrorText(err, language) : isPosOrderRefusal(err) ? staffText('posOrderRefused', language) : (getApiFieldError(err, 'reason') ?? getApiErrorMessage(err));
       if (variables.action.to === 'canceled' || variables.action.to === 'rejected') {
         // Shown in the reason picker, which stays open
         setCancelError(message ?? staffText('cancelFailed', language));
@@ -226,6 +250,11 @@ export default function ManagerDashboard() {
   const shownOrders = filter ? activeOrders.filter((order) => FILTER_STATUSES[filter].includes(order.status)) : activeOrders;
   const busyUuid = board.isPending ? board.variables?.uuid : undefined;
 
+  const cashMarkOf = (order: StaffOrder) => {
+    const delivery = order.status === 'courier_assigned' && mayCash ? openDeliveries?.find((one) => one.order_uuid === order.uuid) : undefined;
+    return delivery && <CashMarkPill account={cashAccounts?.find((one) => one.courier.id === delivery.courier?.id)} delivery={delivery} />;
+  };
+
   const filterLabel = (key: OrderFilter) => staffText(FILTER_LABEL_KEY[key], language);
 
   const tabs = [
@@ -256,6 +285,21 @@ export default function ManagerDashboard() {
         }
       />
       {sound.needsGesture && <p className="text-footnote text-fg-muted">{soundText('soundHint')}</p>}
+
+      {mayCash && (
+        <button
+          type="button"
+          onClick={() => {
+            selectionChanged();
+            navigate('/manager/cash');
+          }}
+          className="flex min-h-12 cursor-pointer items-center gap-2 rounded-card border border-line bg-surface px-3 text-left text-body font-bold text-fg focus-visible:outline-2 focus-visible:outline-brand"
+        >
+          <Wallet aria-hidden="true" className="size-5 shrink-0 text-brand" />
+          <span className="flex-1">{cashWords('title')}</span>
+          <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-fg-muted" />
+        </button>
+      )}
 
       {showBranches && (
         <select
@@ -332,6 +376,7 @@ export default function ManagerDashboard() {
               <StaffOrderCard
                 key={order.uuid}
                 order={order}
+                cashMark={cashMarkOf(order)}
                 now={now}
                 showBranch={showBranches}
                 couriers={couriers}
@@ -363,6 +408,7 @@ export default function ManagerDashboard() {
       </div>
 
       {codeFor && <DeliveryCodeDialog {...codeFor} onClose={() => setCodeFor(null)} />}
+      {cashLimit && <CashLimitDialog {...cashLimit} onClose={() => setCashLimit(null)} onDone={() => setCashLimit(null)} />}
 
       {cancelRequest && (
         <StaffCancelDialog

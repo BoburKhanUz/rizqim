@@ -48,9 +48,10 @@ class DispatchDeliveryController extends Controller
      * Yetkazishlar: the store's deliveries
      *
      * Left without `state`: every delivery that is not final (released ones included: they wait for a courier).
-     * `held=1`: those whose goods a courier still holds. `order_uuid`: the delivery of that order, final or not (at most
+     * `held=1`: those whose goods a courier still holds (final ones too: cancelled, or `delivered` with another food of the
+     * order still out). `order_uuid`: the delivery of that order, final or not (at most
      * one; an empty list when it has none, or the order is another store's or branch's). `handover` while a hand-over on the way is not confirmed: the
-     * former courier, who holds the food (`role` from). Newest first, 50 a page. Permission: orders.assign_courier.
+     * former courier, who holds the food (`role` from); of a final delivery, whoever still holds food if it is not its courier. Newest first, 50 a page. Permission: orders.assign_courier.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . CourierShapes::STAFF_DELIVERIES . '}')]
     #[ApiDocResponse(403, 'courier_app_off (data.reason), or the permission is missing (no reason)', type: CourierShapes::ERROR)]
@@ -69,7 +70,7 @@ class DispatchDeliveryController extends Controller
         $presenter = app(DeliveryPresenter::class);
 
         return $this->success([
-            'deliveries' => $page['deliveries']->map(fn (Delivery $delivery) => $presenter->shape($delivery, true, true, $presenter->handover($delivery)) + [
+            'deliveries' => $page['deliveries']->map(fn (Delivery $delivery) => $presenter->shape($delivery, true, true, $presenter->heldBy($delivery)) + [
                 'courier' => $delivery->courier !== null ? ['id' => (int) $delivery->courier->id, 'name' => (string) $delivery->courier->name] : null,
                 'last_contact_s' => null,
             ])->values(),
@@ -82,6 +83,8 @@ class DispatchDeliveryController extends Controller
      *
      * Hands the delivery to `courier_id`. Before the pickup it is a new offer (or assignment) to them; on the way
      * (picked up, at the customer, failed) it is a hand-over: `flags.handover_pending` until the new courier confirms.
+     * Once the staff have said what became of the food (`returned`: received or lost), the next food is taken from the store,
+     * by the same courier too: `picked_up` with `flags.handover_pending` and no `handover`, and the limit is asked at that pickup.
      * 422 `courier_unavailable`: not assignable staff of the store or branch, blocked, at the store's max_active, or
      * a courier who declined this order. 409 `final_state`, `version_conflict`. Permission: orders.assign_courier.
      */
@@ -101,19 +104,21 @@ class DispatchDeliveryController extends Controller
      * Olib ketdi: mark picked up for the courier
      *
      * The order goes on the way as if the courier had pressed it. 409 `invalid_state`: nobody has it, or it left already. 409 `not_ready`: the store asks for a finished
-     * kitchen first. 409 `cash_limit` (`due`, `assign_first`): K2; `override_limit: true` passes it for a holder of
-     * courier_cash.manage (wave K1: there is no limit, `override_limit` is ignored). Permission: orders.assign_courier.
+     * kitchen first. 409 `cash_limit` (K2): the courier pays `due` in first (`courier_id`; `assign_first` is true only on an
+     * order route that would have chosen the courier itself). `override_limit: true` passes it and needs
+     * courier_cash.manage (403 without); while the server keeps no courier's cash there is no limit and it is ignored.
+     * 409 `busy`: the courier's account is in use, try again. Permission: orders.assign_courier.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . CourierShapes::DISPATCH_RESULT . '}')]
     #[ApiDocResponse(403, 'courier_app_off (data.reason), or the permission is missing (no reason)', type: CourierShapes::ERROR)]
     #[ApiDocResponse(404, 'not_found', type: CourierShapes::ERROR)]
-    #[ApiDocResponse(409, 'not_ready, cash_limit, invalid_state, version_conflict', type: CourierShapes::ERROR_DISPATCH)]
+    #[ApiDocResponse(409, 'not_ready, cash_limit, busy, invalid_state, version_conflict', type: CourierShapes::ERROR_DISPATCH)]
     public function pickup(DispatchPickupRequest $request, string $uuid): JsonResponse
     {
         /** @var User $user */
         $user = $request->user();
 
-        return $this->moved(app(StaffDeliveries::class)->pickup($user, $uuid, $request->seenVersion()));
+        return $this->moved(app(StaffDeliveries::class)->pickup($user, $uuid, $request->seenVersion(), $request->boolean('override_limit')));
     }
 
     /**
@@ -180,13 +185,14 @@ class DispatchDeliveryController extends Controller
      *
      * After a failure or a cancellation on the way. `result` received: the store has the food
      * (`times.returned_at`, `flags.return_pending` cleared). lost: it did not come back; needs courier_cash.manage
-     * and a `note` (K2; in wave K1 `lost` is always 422 `decision_not_allowed`). 409 `invalid_state`: nothing to
-     * bring back. Permission: orders.assign_courier.
+     * (403 without) and a `note`; its worth in cash goes to the courier's account (422 `decision_not_allowed` while the
+     * server keeps no courier's cash). 409 `invalid_state`: nothing to bring back. 409 `busy`: the courier's account is in
+     * use, try again. Permission: orders.assign_courier.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . CourierShapes::DISPATCH_RESULT . '}')]
     #[ApiDocResponse(403, 'courier_app_off (data.reason), or a permission is missing (no reason)', type: CourierShapes::ERROR)]
     #[ApiDocResponse(404, 'not_found', type: CourierShapes::ERROR)]
-    #[ApiDocResponse(409, 'invalid_state, version_conflict', type: CourierShapes::ERROR_DISPATCH)]
+    #[ApiDocResponse(409, 'invalid_state, busy, version_conflict', type: CourierShapes::ERROR_DISPATCH)]
     public function returned(DispatchReturnedRequest $request, string $uuid): JsonResponse
     {
         /** @var User $user */

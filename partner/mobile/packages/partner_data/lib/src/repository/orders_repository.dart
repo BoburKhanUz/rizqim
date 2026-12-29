@@ -452,6 +452,11 @@ class OrdersRepository {
     return order(uuid);
   }
 
+  /// By order: the change that was refused with 409 `busy`, and its key. Nothing was done with it, and the contract wants
+  /// the same change again with the same key.
+  final Map<String, (String change, String key)> _busy =
+      <String, (String, String)>{};
+
   Future<PartnerOrder> _change(
     String uuid, {
     required String status,
@@ -463,6 +468,16 @@ class OrdersRepository {
   }) async {
     final int generation = _generation;
     final String? text = note?.trim();
+    final String change = <String?>[
+      status,
+      expect,
+      reason,
+      text,
+      refund,
+      paidAmount,
+    ].join('\n');
+    final (String change, String key)? busy = _busy.remove(uuid);
+    final String key = busy != null && busy.$1 == change ? busy.$2 : _key();
     try {
       final PartnerOrder o = await _api.setStatus(
         uuid,
@@ -472,16 +487,17 @@ class OrdersRepository {
         note: text == null || text.isEmpty ? null : text,
         refund: refund,
         paidAmount: paidAmount,
-        key: _key(),
+        key: key,
       );
       if (generation != _generation) throw PartnerException.ended;
       _applyChange(o);
       if (expect == OrderStatus.newOrder.wire) _alarms.orderAnswered(uuid);
       requestRead();
       return _orders[uuid] ?? o;
-    } on PartnerException {
+    } on PartnerException catch (e) {
       // Refused: the screen is behind. No answer: the server may have done it. Either way the truth is read
       if (generation == _generation) {
+        if (e.reason == PartnerRefusal.busy) _busy[uuid] = (change, key);
         unawaited(_tryOrder(uuid));
         requestRead();
       }
@@ -512,6 +528,7 @@ class OrdersRepository {
       r.cancel(AcceptOutcome.signedOut);
     }
     _watches.clear();
+    _busy.clear();
     _drop();
     _problem = null;
     _notify();

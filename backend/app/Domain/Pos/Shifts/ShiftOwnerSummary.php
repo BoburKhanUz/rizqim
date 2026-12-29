@@ -129,11 +129,17 @@ final class ShiftOwnerSummary
             $lines[] = '  100% chegirma (bepul): ' . (int) $report['discounts']['complimentary']['count'] . ' ta, ' . $uzs($report['discounts']['complimentary']['amount'] ?? 0);
         }
         $lines[] = "O'chirilgan taomlar: " . (int) ($report['voids']['count'] ?? 0) . ' ta, ' . $uzs($report['voids']['amount'] ?? 0);
+        // K2: cash given back to a courier is no expense: the store owed it (they had paid in for food that came back)
+        $toCouriers = Money::sum(...array_column(array_filter($report['movements'] ?? [], fn (array $row) => ($row['type'] ?? null) === CashMovementType::CASH_OUT->value
+            && ($row['category'] ?? null) === CashMovementType::COURIER_CATEGORY), 'amount'));
         $lines[] = 'Kassadan chiqim: ' . $uzs(Money::sum(
             $report['cash']['cash_out'] ?? 0,
             $report['cash']['wages'] ?? 0,
             $report['cash']['purchases'] ?? 0,
-        )->toString());
+        )->minus($toCouriers)->toString());
+        if ($toCouriers->isPositive()) {
+            $lines[] = 'Kuryerlarga qaytarildi (xarajat emas): ' . $uzs($toCouriers->toString());
+        }
         // P6-22: tips on their own line (not revenue, not on the receipts)
         if (Money::of(is_numeric($report['tips']['amount'] ?? null) ? (string) $report['tips']['amount'] : 0)->isPositive()) {
             $lines[] = 'Choy puli: ' . $uzs($report['tips']['amount']) . ' (naqd ' . $uzs($report['cash']['tips'] ?? 0) . ', berildi ' . $uzs($report['cash']['tip_payouts'] ?? 0) . ')';

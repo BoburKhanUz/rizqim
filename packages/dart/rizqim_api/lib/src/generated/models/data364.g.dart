@@ -7,8 +7,8 @@ part of 'data364.dart';
 // **************************************************************************
 
 Data364 _$Data364FromJson(Map<String, dynamic> json) =>
-    Data364(qr: Qr.fromJson(json['qr'] as Map<String, dynamic>));
+    Data364(event: Event13.fromJson(json['event'] as Map<String, dynamic>));
 
 Map<String, dynamic> _$Data364ToJson(Data364 instance) => <String, dynamic>{
-  'qr': instance.qr,
+  'event': instance.event,
 };

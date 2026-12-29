@@ -7,11 +7,14 @@
 */
 
 use App\Domain\Courier\Contracts\DeliveryConfirmation;
+use App\Domain\Courier\Models\CourierCashEntry;
 use App\Domain\Courier\Models\CourierSettings;
 use App\Domain\Courier\Models\Delivery;
+use App\Domain\Courier\Staff\StaffDeliveries;
 use App\Enums\BranchStatus;
 use App\Enums\DeviceType;
 use App\Enums\OrderStatus;
+use App\Enums\PlatformRole;
 use App\Enums\UserRole;
 use App\Features\Features;
 use App\Models\Branch;
@@ -25,10 +28,13 @@ use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\Store;
 use App\Models\User;
+use App\Services\Admin\AdminSessionService;
 use App\Services\Admin\Customers\UserBlocking;
+use App\Services\Auth\DevicePairingService;
 use App\Services\Auth\DeviceService;
-use App\Services\Order\OrderStatusService;
+use App\Services\Auth\StaffPinService;
 use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -36,6 +42,10 @@ use Laravel\Pennant\Feature;
 
 $backend = $argv[1] ?? '';
 require $backend . '/vendor/autoload.php';
+if (getenv('COURIER_CHECK_TELEGRAM')) {
+    // What this process sends goes where the server's messages go
+    require dirname(__DIR__, 3) . '/tool/fake_telegram.php';
+}
 $app = require $backend . '/bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
 
@@ -93,7 +103,7 @@ $commands = [
             Feature::for($store)->activate(Features::COURIER_APP);
         }
 
-        return ['id' => $store->id, 'branch' => $branch->id, 'variant' => $variant->refresh()->uuid, 'token' => $manager->createToken('server-check')->plainTextToken];
+        return ['id' => $store->id, 'branch' => $branch->id, 'variant' => $variant->refresh()->uuid, 'telegram_id' => (int) $manager->telegram_id, 'token' => $manager->createToken('server-check')->plainTextToken];
     },
     'app_on' => function (array $c) {
         $store = Store::findOrFail($c['store']);
@@ -118,7 +128,7 @@ $commands = [
         $cash = $c['cash'] ?? true;
         $order = Order::create(['store_id' => $c['store'], 'branch_id' => $branch->id, 'user_id' => $customer->id,
             'status' => ($c['ready'] ?? true) ? OrderStatus::READY : OrderStatus::PREPARING, 'order_type' => 'delivery',
-            'payment_method' => $cash ? 'cash' : 'click', 'total_price' => 50000, 'commission_amount' => 5000,
+            'payment_method' => $cash ? 'cash' : 'click', 'total_price' => 50000, 'delivery_price' => $c['fee'] ?? 0, 'commission_amount' => 5000,
             'shipping_address' => ['address' => 'Amir Temur 1', 'entrance' => '2', 'floor' => '3', 'apartment' => '14', 'latitude' => 41.311081, 'longitude' => 69.240562]]);
         if (!$cash || ($c['paid'] ?? false)) {
             $order->forceFill(['payment_status' => 'paid'])->save();
@@ -130,13 +140,9 @@ $commands = [
         return ['uuid' => $order->refresh()->uuid];
     },
     'delivery_of' => fn (array $c) => ['uuid' => Delivery::query()->where('order_id', Order::where('uuid', $c['order'])->firstOrFail()->id)->firstOrFail()->uuid],
-    // What POST /dispatch/deliveries/{uuid}/reassign does, also with the food on its way
-    'reassign' => function (array $c) use ($delivery) {
-        $d = $delivery($c);
-        $away = $d->state->hasLeftStore();
-        app(OrderStatusService::class)->transition($d->order, $away ? $d->order->status : OrderStatus::COURIER_ASSIGNED,
-            User::query()->where('store_id', $d->store_id)->where('role', UserRole::MANAGER->value)->firstOrFail(),
-            ['courier_id' => $c['courier'], 'reassign_on_the_way' => $away]);
+    // POST /dispatch/deliveries/{uuid}/reassign, also with the food on its way
+    'reassign' => function (array $c) use ($delivery, $manager) {
+        app(StaffDeliveries::class)->reassign($manager(User::query()->findOrFail($c['courier'])), $delivery($c)->uuid, (int) $c['courier'], null);
 
         return [];
     },
@@ -190,6 +196,55 @@ $commands = [
         RateLimiter::clear('otp-global:minute');
 
         return [];
+    },
+    // The cash (e2e/courier). Another member of the staff, signed in to the panel
+    'person' => function (array $c) use ($staff) {
+        $store = Store::findOrFail($c['store']);
+        $user = $staff($store, UserRole::from($c['role']), Branch::where('store_id', $store->id)->firstOrFail(), $c['name']);
+
+        return ['id' => $user->id, 'token' => $user->createToken('server-check')->plainTextToken];
+    },
+    // The code a new till is paired with, and a cashier with a PIN
+    'till' => function (array $c) use ($staff) {
+        $store = Store::findOrFail($c['store']);
+        $branch = Branch::where('store_id', $store->id)->firstOrFail();
+        $cashier = $staff($store, UserRole::CASHIER, $branch, 'Kassir');
+        app(StaffPinService::class)->setPin($cashier, '4831', null);
+        $manager = User::query()->where('store_id', $store->id)->where('role', UserRole::MANAGER->value)->firstOrFail();
+
+        return ['code' => app(DevicePairingService::class)->createCode($store, $branch, DeviceType::POS, 'Kassa', $manager)['code'], 'cashier' => $cashier->id, 'pin' => '4831'];
+    },
+    // Somebody of the RIZQIM team, signed in to the control centre a moment ago (no code is asked for again)
+    'operator' => function () {
+        $member = new User();
+        $member->forceFill(['name' => 'Navbatchi', 'email' => Str::lower(Str::random(12)) . '@rizqim.test', 'password' => bcrypt(Str::random(20)), 'platform_role' => PlatformRole::SUPERADMIN,
+            'app_authentication_secret' => Str::random(32), 'two_factor_confirmed_at' => now()])->save();
+
+        $sessions = app(AdminSessionService::class);
+        $session = $sessions->open($member, Request::create('/'));
+        $sessions->markReauthenticated($session->accessToken);
+
+        return ['token' => $session->plainTextToken];
+    },
+    // The store by the server's own books: what it owes RIZQIM and has there, the couriers' lines, the hand-overs with
+    // the tills' movements of them (`unpaired`: one without the other, or of another sum), and who lost food
+    'books' => function (array $c) {
+        $store = (int) $c['store'];
+        $rows = fn (string $table) => DB::table($table)->where('store_id', $store)->orderBy('id')->get(['type', 'amount'])->map(fn ($row) => [$row->type, (string) $row->amount])->all();
+        $handovers = DB::table('courier_cash_handovers as h')->where('h.store_id', $store);
+
+        return [
+            'debt' => $rows('store_transactions'),
+            'wallet' => $rows('store_wallet_transactions'),
+            'lines' => CourierCashEntry::query()->where('store_id', $store)->orderBy('id')->get()->map(fn (CourierCashEntry $e) => [$e->courier_id, $e->type->value, (string) $e->amount])->all(),
+            'accounts' => DB::table('courier_cash_accounts')->where('store_id', $store)->count(),
+            'handovers' => (clone $handovers)->orderBy('h.id')->get(['h.direction', 'h.source', 'h.counted_amount'])->map(fn ($h) => [$h->direction, $h->source, (string) $h->counted_amount])->all(),
+            'movements' => DB::table('cash_movements')->where('store_id', $store)->where('category', 'courier')->count(),
+            'unpaired' => (clone $handovers)->leftJoin('cash_movements as m', 'm.id', '=', 'h.cash_movement_id')->where('h.source', 'till')
+                ->whereRaw("(m.id IS NULL OR m.category IS DISTINCT FROM 'courier' OR m.shift_id <> h.shift_id OR m.amount <> h.counted_amount OR m.type <> CASE h.direction WHEN 'in' THEN 'cash_in' ELSE 'cash_out' END)")->count(),
+            'shifts' => DB::table('pos_shifts')->where('store_id', $store)->count(),
+            'lost' => DB::table('audit_logs')->where('store_id', $store)->where('action', 'courier_cash.goods_lost')->count(),
+        ];
     },
     'minimum' => function (array $c) {
         PosAppRelease::query()->where('app', 'courier')->delete();

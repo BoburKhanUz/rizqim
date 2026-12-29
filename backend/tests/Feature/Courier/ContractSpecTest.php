@@ -21,6 +21,9 @@ class ContractSpecTest extends TestCase
     /** Objects whose keys are optional by design: each key is present only with its own reject reason (7.2) */
     private const OPTIONAL_KEYS = ['$.data.results[].data'];
 
+    /** Single keys that are there for some callers only: `cash_balance` of the live list (K2: courier_cash.manage) */
+    private const OPTIONAL_FIELDS = ['$.data[].cash_balance'];
+
     /** @var array<string, mixed> */
     private array $spec;
 
@@ -45,7 +48,7 @@ class ContractSpecTest extends TestCase
             $this->assertSame([], $problems, "{$name} does not fit the 200 schema of {$fixture['request']['method']} {$path}");
             $checked[$fixture['request']['method'] . ' ' . $path] = true;
         }
-        $this->assertCount(21, $checked, 'Every K1 operation has a 200 fixture that was held to the document');
+        $this->assertCount(35, $checked, 'Every operation of the courier app (21 of K1, 14 of K2 with the till\'s four) has a 200 fixture that was held to the document');
     }
 
     public function test_every_request_fixture_fits_the_request_schema(): void
@@ -95,6 +98,9 @@ class ContractSpecTest extends TestCase
                 foreach (['200', '401', '403'] as $status) {
                     $this->assertArrayHasKey($status, $operation['responses'], "{$key}: no {$status}");
                 }
+                // K2: documented exactly as long as it is what the route answers
+                $listed = strtoupper($method) . ' ' . preg_replace('/\{courier_?id\}/i', '{courier_id}', substr($path, strlen('/v1/')));
+                $this->assertSame(in_array($listed, ContractRoutesTest::NOT_BUILT, true), isset($operation['responses']['501']), "{$key}: 501");
                 $this->assertContains($operation['tags'][0], ['Courier app', 'Dispatch'], $key);
                 $this->assertNotSame('', trim($operation['summary'] ?? ''), $key);
             }
@@ -168,10 +174,11 @@ class ContractSpecTest extends TestCase
                     $problems[] = "{$path}: keys the schema does not have: " . implode(', ', $extra);
                 }
                 if (!$optional) {
-                    if (($missing = array_diff(array_keys($properties), array_keys($value))) !== []) {
+                    $sometimes = array_filter(array_keys($properties), fn (string $key) => in_array("{$normalized}.{$key}", self::OPTIONAL_FIELDS, true));
+                    if (($missing = array_diff(array_keys($properties), array_keys($value), $sometimes)) !== []) {
                         $problems[] = "{$path}: keys the fixture does not have: " . implode(', ', $missing);
                     }
-                    if (($notRequired = array_diff(array_keys($properties), $schema['required'] ?? [])) !== []) {
+                    if (($notRequired = array_diff(array_keys($properties), $schema['required'] ?? [], $sometimes)) !== []) {
                         $problems[] = "{$path}: the schema leaves optional: " . implode(', ', $notRequired);
                     }
                 } elseif (($missing = array_diff($schema['required'] ?? [], array_keys($value))) !== []) {

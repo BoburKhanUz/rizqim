@@ -9,8 +9,10 @@ import '../models/courier_decline_request.dart';
 import '../models/courier_shift_start_request.dart';
 import '../models/courier_sync_request.dart';
 import '../models/delivery_scope.dart';
+import '../models/get_v1_courier_cash_response.dart';
 import '../models/get_v1_courier_deliveries_response.dart';
 import '../models/get_v1_courier_deliveries_uuid_response.dart';
+import '../models/get_v1_courier_earnings_response.dart';
 import '../models/get_v1_courier_me_response.dart';
 import '../models/post_v1_courier_deliveries_uuid_accept_response.dart';
 import '../models/post_v1_courier_deliveries_uuid_decline_response.dart';
@@ -23,6 +25,18 @@ part 'courier_app_api.g.dart';
 @RestApi()
 abstract class CourierAppApi {
   factory CourierAppApi(Dio dio, {String? baseUrl}) = _CourierAppApi;
+
+  /// Pulim: the courier's cash account.
+  ///
+  /// What the caller owes the store (`balance`; below zero the store owes them), the cash worth of the food they carry.
+  /// (`held`), their `limit`, what the store may give back now (`max_payout`), and the account's lines, newest first,.
+  /// 50 a page (`cursor` from `next_cursor`). Read live: refresh it on `courier.cash_changed`.
+  ///
+  /// [cursor] - next_cursor of the previous page.
+  @GET('/v1/courier/cash')
+  Future<GetV1CourierCashResponse> courierCashCash({
+    @Query('cursor') String? cursor,
+  });
 
   /// Yetkazishlar: the courier's deliveries.
   ///
@@ -102,13 +116,29 @@ abstract class CourierAppApi {
     @Body() required CourierDeclineRequest body,
   });
 
+  /// Daromadim: the courier's earnings.
+  ///
+  /// What the caller earned with the deliveries of the days `from`..`to` of the store's time zone (left out: the last 30;.
+  /// 90 at most: 422), how many they were and the cash they collected, and the same by day (the days with a delivery,.
+  /// oldest first).
+  ///
+  /// [from] - The first day (YYYY-MM-DD, the store's time zone). Left out: 30 days up to `to`.
+  ///
+  /// [to] - The last day, included; at most 90 days after `from`. Left out: today.
+  @GET('/v1/courier/earnings')
+  Future<GetV1CourierEarningsResponse> courierCashEarnings({
+    @Query('from') DateTime? from,
+    @Query('to') DateTime? to,
+  });
+
   /// Men: the courier, their shift and the store's settings.
   ///
   /// What the app reads first and after every reconnect. `shift`: the open shift or null; `this_device: false`: it is.
   /// open on another phone (or on this one before a reinstall): this one works after a takeover.
   /// (POST /courier/shift/start with `takeover: true`). `settings`: what the app.
   /// needs of the store's courier settings (`decline_reasons` and `fail_reasons` are codes; the app holds the texts).
-  /// `ingest` and `gps` (K3) and `cash` (K2) are null until those waves. `release`: `state` ok | update_available |.
+  /// `cash`: what the courier owes the store (`balance`, below zero: the store owes them), the cash worth of the food they carry.
+  /// (`held`) and their limit; null while the server keeps no courier's cash. `ingest` and `gps` (K3) are null until that wave. `release`: `state` ok | update_available |.
   /// update_required with the latest version and its download address. `rev`: the caller's revision (the same one.
   /// GET /courier/deliveries carries). Conditional: send the last ETag in If-None-Match. `server_time`: when this.
   /// answer was made; a 304 brings none and the app keeps the last one, so the clock skew is worked out of the answer.

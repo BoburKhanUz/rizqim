@@ -7,21 +7,25 @@ part of 'data118.dart';
 // **************************************************************************
 
 Data118 _$Data118FromJson(Map<String, dynamic> json) => Data118(
-  prices: (json['prices'] as List<dynamic>)
-      .map((e) => Prices3.fromJson(e as Map<String, dynamic>))
+  name: json['name'] as String,
+  quantity: (json['quantity'] as num).toInt(),
+  basePrice: json['base_price'] as String,
+  delta: json['delta'] as String,
+  price: json['price'] as String,
+  parts: (json['parts'] as List<dynamic>)
+      .map((e) => Parts.fromJson(e as Map<String, dynamic>))
       .toList(),
-  rows: (json['rows'] as List<dynamic>)
-      .map((e) => Rows2.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  modifiers: (json['modifiers'] as List<dynamic>)
-      .map((e) => Modifiers5.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  summary: Summary3.fromJson(json['summary'] as Map<String, dynamic>),
+  fiscalMode: ComboFiscalMode.fromJson(json['fiscal_mode'] as String),
+  fiscal: Fiscal.fromJson(json['fiscal'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data118ToJson(Data118 instance) => <String, dynamic>{
-  'prices': instance.prices,
-  'rows': instance.rows,
-  'modifiers': instance.modifiers,
-  'summary': instance.summary,
+  'name': instance.name,
+  'quantity': instance.quantity,
+  'base_price': instance.basePrice,
+  'delta': instance.delta,
+  'price': instance.price,
+  'parts': instance.parts,
+  'fiscal_mode': instance.fiscalMode,
+  'fiscal': instance.fiscal,
 };

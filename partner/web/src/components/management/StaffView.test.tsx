@@ -337,4 +337,27 @@ describe('StaffView: role, PIN, remove', () => {
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
     expect(screen.getByRole('status')).toHaveTextContent("Ali Valiyev o'chirildi.");
   });
+
+  // Phase 7 (K2): 409 `courier_has_cash`, in the panel's language and with what is open
+  it('says why a courier whose money is not settled cannot be removed', async () => {
+    routes({ 'DELETE /api/v1/owner/employees/1': () => refusal('Kuryer hisobida pul bor.', 409, { data: { reason: 'courier_has_cash', balance: '60000.00', held: '0.00' } }) });
+    const typing = userEvent.setup();
+    renderPage(<StaffView />);
+    await typing.click(await (await ready()).findByRole('button', { name: "Ali Valiyev: o'chirish" }));
+    const dialog = within(await screen.findByRole('alertdialog'));
+    await typing.click(dialog.getByRole('button', { name: "O'chirish" }));
+    const alert = await dialog.findByRole('alert');
+    expect(alert).toHaveTextContent("uni o'chirib bo'lmaydi. Do'konga qarzi 60 000 so'm. Avval «Kuryerlar» sahifasining «Pul» bo'limida hisobini yoping.");
+  });
+
+  it('says to sort the food out first when that is what the courier still has', async () => {
+    routes({ 'DELETE /api/v1/owner/employees/1': () => refusal('Kuryer hisobida pul bor.', 409, { data: { reason: 'courier_has_cash', balance: '0.00', held: '50000.00' } }) });
+    const typing = userEvent.setup();
+    renderPage(<StaffView />);
+    await typing.click(await (await ready()).findByRole('button', { name: "Ali Valiyev: o'chirish" }));
+    const dialog = within(await screen.findByRole('alertdialog'));
+    await typing.click(dialog.getByRole('button', { name: "O'chirish" }));
+    const alert = await dialog.findByRole('alert');
+    expect(alert).toHaveTextContent("Qo'lidagi buyurtmalar puli 50 000 so'm. Avval o'sha buyurtma nima bo'lganini «Kuryerlar» sahifasida belgilang");
+  });
 });

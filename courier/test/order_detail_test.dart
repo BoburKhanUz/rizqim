@@ -187,6 +187,26 @@ void main() {
   });
 
   group('handed over on the way', () {
+    testWidgets('the food was lost: the next one is taken at the store', (
+      WidgetTester tester,
+    ) async {
+      final PhoneWorld w = phone();
+      final FakeDelivery d = w.server.addDelivery(state: 'at_customer');
+      d.json['state'] = 'failed';
+      w.server.foodBack(d.uuid, lost: true);
+      w.server.reassign(d.uuid, sardor);
+      await openFromList(tester, w, d);
+      expect(find.text(say(w, 'orderDetail.toBranch')), findsOneWidget);
+      expect(find.text(say(w, 'orderDetail.pickedUp')), findsOneWidget);
+      expect(find.text(say(w, 'orderDetail.decline')), findsNothing);
+      await tapKey(tester, 'detail-main');
+      expect(d.flags['handover_pending'], isFalse);
+      expect(d.state, 'picked_up');
+      await tapKey(tester, 'detail-main');
+      expect(d.state, 'at_customer');
+      await closeApp(tester, w);
+    });
+
     testWidgets('the new courier takes the food from the other one', (
       WidgetTester tester,
     ) async {

@@ -49,9 +49,9 @@ class BranchService
 
     /**
      * Phase 7 (K1): the courier app's tables with a NO ACTION branch key (a courier's shifts, the deliveries, the
-     * sync issues awaiting the staff). Asked like HISTORY_TABLES, with a sentence of their own.
+     * sync issues awaiting the staff; K2: the couriers' cash and earnings). Asked like HISTORY_TABLES, with a sentence of their own.
      */
-    public const COURIER_TABLES = ['courier_shifts', 'deliveries', 'courier_sync_issues'];
+    public const COURIER_TABLES = ['courier_shifts', 'deliveries', 'courier_sync_issues', 'courier_cash_entries', 'courier_cash_handovers', 'courier_earnings'];
 
     public const COURIER_REFUSAL = "Filialda kuryer smenalari yoki yetkazishlar tarixi bor, uni o'chirib bo'lmaydi. O'rniga uni faol emas qiling.";
 

@@ -9,6 +9,7 @@ import {
   dispatchErrorText,
   foodToReturn,
   getDeliveryDecisions,
+  useCashKept,
   useDeliveryBoard,
   type DeliveryDecisionKind,
   type DeliveryRow,
@@ -35,8 +36,13 @@ export function DeliveriesPanel({ permissions, onDone }: { permissions: readonly
   const [asking, setAsking] = useState<{ row: DeliveryRow; kind: DeliveryDecisionKind } | null>(null);
   const board = useDeliveryBoard({ state, branchId }, { refetchInterval: courierPollInterval });
 
+  // Without courier_cash.manage the couriers' list does not say that the cash is kept; the store has the courier app, so it is.
+  // ("Lost" itself is a choice of the dialog here)
+  const kept = useCashKept();
+  const sendAgain = kept === true || !permissions.includes('courier_cash.manage');
+
   const rows = board.rows ?? [];
-  const waiting = rows.filter((row) => (row.state === 'canceled' || row.state === 'failed') && foodToReturn(row));
+  const waiting = rows.filter(foodToReturn);
   const rest = rows.filter((row) => !waiting.includes(row));
 
   const list = (label: string, some: DeliveryRow[]) => (
@@ -46,7 +52,7 @@ export function DeliveriesPanel({ permissions, onDone }: { permissions: readonly
           <DeliveryCard
             row={row}
             now={now}
-            decisions={getDeliveryDecisions(row, permissions, viewerId)}
+            decisions={getDeliveryDecisions(row, permissions, viewerId, { sendAgain })}
             showBranch={branchId === null && branches.length !== 1}
             onDecide={(kind) => {
               onDone(null);
@@ -117,6 +123,7 @@ export function DeliveriesPanel({ permissions, onDone }: { permissions: readonly
           key={`${asking.row.uuid}:${asking.kind}`}
           row={asking.row}
           kind={asking.kind}
+          manageCash={permissions.includes('courier_cash.manage')}
           onClose={() => setAsking(null)}
           onDone={(next) => {
             setAsking(null);

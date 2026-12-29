@@ -117,3 +117,89 @@ describe('the dispatch server of the browser tests', () => {
     expect((found!.body as { data: { deliveries: Delivery[] } }).data.deliveries.map((one) => [one.uuid, one.state])).toEqual([[mine.uuid, 'delivered']]);
   });
 });
+
+describe("the couriers' cash of the fake server (K2)", () => {
+  const CASHIER = { ...ALL, permissions: [...ALL.permissions, 'courier_cash.manage'] };
+  const kept = () => {
+    const fake = start();
+    fake.cash = true;
+    return fake;
+  };
+  const uuid = AWAY!.uuid;
+  // The contract's own rule of comparing (its README): null fits anything, the keys are the same
+  const fits = (one: unknown, other: unknown): boolean => {
+    if (one === null || other === null) return true;
+    if (Array.isArray(one) && Array.isArray(other)) return one.length === 0 || other.length === 0 || fits(one[0], other[0]);
+    if (typeof one !== 'object' || typeof other !== 'object') return typeof one === typeof other;
+    const [mine, theirs] = [one, other] as Record<string, unknown>[];
+    return Object.keys(mine!).sort().join() === Object.keys(theirs!).sort().join() && Object.keys(mine!).every((key) => fits(mine![key], theirs![key]));
+  };
+  const alike = (reply: DispatchReply | null, name: string) => {
+    const { status, response } = courierFixture(name);
+    expect(reply?.status, name).toBe(status);
+    expect(fits(reply?.body, response), `${name}: ${JSON.stringify(reply?.body)}`).toBe(true);
+    expect((reply?.body as typeof response).data?.reason, name).toBe(response.data?.reason);
+  };
+
+  it('keeps none by default: the routes say so and nothing else changes', () => {
+    const fake = start();
+    expect(fake.handle(request('dispatch.cash'), CASHIER)).toMatchObject({ status: 501, body: { data: { reason: 'not_implemented' } } });
+    expect(JSON.stringify(fake.handle(request('dispatch.couriers_live'), CASHIER)?.body)).not.toContain('cash_balance');
+    fake.addDelivery({ state: 'accepted' });
+    expect(fake.handle(request('dispatch.pickup', { path: `/v1/dispatch/deliveries/${fake.deliveries[0]!.uuid}/pickup`, body: {} }), ALL)?.status).toBe(200);
+  });
+
+  it('answers the frozen exchanges', () => {
+    const fake = kept();
+    fake.addCourier(43, 'Bekzod Rahimov');
+    fake.fee = 10_000_00;
+    const order = fake.addDelivery({ ...AWAY!, uuid, state: 'accepted', version: 2 });
+    alike(fake.handle(request('dispatch.pickup.409.cash_limit'), CASHIER), 'dispatch.pickup.409.cash_limit');
+    alike(fake.handle(request('dispatch.cash'), CASHIER), 'dispatch.cash');
+    alike(fake.handle(request('dispatch.couriers_live.cash'), CASHIER), 'dispatch.couriers_live.cash');
+    alike(fake.handle(request('dispatch.cash_receive.422.exceeds_due'), CASHIER), 'dispatch.cash_receive.422.exceeds_due');
+    alike(fake.handle(request('dispatch.cash_receive'), CASHIER), 'dispatch.cash_receive');
+    // Paid in: the food may go
+    expect(fake.movedByOrder(order.order_uuid, 'on_the_way')).toBeNull();
+    alike(fake.handle(request('dispatch.cash_receive.422.nothing_to_hand_over', { idempotencyKey: 'n' }), CASHIER), 'dispatch.cash_receive.422.nothing_to_hand_over');
+    alike(fake.handle(request('dispatch.cash_non_cash.422.not_collected'), CASHIER), 'dispatch.cash_non_cash.422.not_collected');
+    fake.movedByOrder(order.order_uuid, 'delivered');
+    expect(fake.account(41).balance).toBe(0);
+    alike(fake.handle(request('dispatch.cash_entries'), CASHIER), 'dispatch.cash_entries');
+    alike(fake.handle(request('dispatch.cash_non_cash'), CASHIER), 'dispatch.cash_non_cash');
+    alike(fake.handle(request('dispatch.cash_non_cash.409.already_reversed', { idempotencyKey: 'r' }), CASHIER), 'dispatch.cash_non_cash.409.already_reversed');
+    // Enough for what the fixtures give and write off
+    fake.book(42, 'fee_kept', `-${courierFixture('dispatch.cash_payout').request.body!.amount as string}`);
+    alike(fake.handle(request('dispatch.cash_payout.422.exceeds_credit'), CASHIER), 'dispatch.cash_payout.422.exceeds_credit');
+    alike(fake.handle(request('dispatch.cash_payout'), CASHIER), 'dispatch.cash_payout');
+    fake.book(43, 'collected', courierFixture('dispatch.cash_shortage').request.body!.amount as string);
+    alike(fake.handle(request('dispatch.cash_shortage.422.exceeds_balance'), CASHIER), 'dispatch.cash_shortage.422.exceeds_balance');
+    alike(fake.handle(request('dispatch.cash_shortage'), CASHIER), 'dispatch.cash_shortage');
+    alike(fake.handle(request('dispatch.cash_limit'), CASHIER), 'dispatch.cash_limit');
+    alike(fake.handle(request('dispatch.cash.404.not_found', { method: 'GET', path: '/v1/dispatch/cash/999/entries' }), CASHIER), 'dispatch.cash.404.not_found');
+    expect(fake.handle(request('dispatch.cash_receive.422.self_receive', { path: `/v1/dispatch/cash/41/receive` }), { ...CASHIER, id: 41 })?.status).toBe(422);
+  });
+
+  it('asks for the second permission, and books lost food once', () => {
+    const fake = kept();
+    fake.addDelivery({ ...AWAY!, uuid, state: 'accepted', version: 2 });
+    expect(fake.handle(request('dispatch.pickup.override_limit'), ALL)?.status).toBe(403);
+    alike(fake.handle(request('dispatch.pickup.override_limit'), CASHIER), 'dispatch.pickup.override_limit');
+    expect(fake.handle(request('dispatch.cash'), ALL)?.status).toBe(403);
+    Object.assign(fake.deliveries[0]!, { state: 'canceled', version: 6 });
+    expect(fake.handle(request('dispatch.returned.lost'), ALL)?.status).toBe(403);
+    alike(fake.handle(request('dispatch.returned.lost'), CASHIER), 'dispatch.returned.lost');
+    fake.handle(request('dispatch.returned.lost'), CASHIER);
+    expect(fake.account(41).balance).toBe(Math.round(Number(AWAY!.payment.cash_to_collect) * 100));
+    // An order paid online: by hand, and once
+    const charge = (idempotencyKey: string) => fake.handle(request('dispatch.cash_charge', { path: '/v1/dispatch/cash/42/charge', idempotencyKey }), CASHIER);
+    alike(charge('c1'), 'dispatch.cash_charge');
+    alike(charge('c2'), 'dispatch.cash_charge.409.already_charged');
+    const own = (name: string) => fake.handleCourier(request(name), 41);
+    alike(own('courier.cash'), 'courier.cash');
+    fake.earnings = { total: '45000.00', deliveries: 3, cash_collected: '170000.00' };
+    expect(own('courier.earnings')).toMatchObject({ status: 200, body: { data: fake.earnings } });
+    fake.on = false;
+    expect(own('courier.cash')?.status).toBe(403);
+  });
+});

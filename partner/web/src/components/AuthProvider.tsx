@@ -2,7 +2,7 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { getApi, getSession, logout as endSession, refreshSession, subscribeSession, type Session } from '@/lib/session/client';
+import { getApi, getSession, logout as endSession, refreshSession, setPerson, subscribeSession, type Session } from '@/lib/session/client';
 
 export interface Permissions {
   role: string;
@@ -63,6 +63,7 @@ export function AuthProvider({ apiBaseUrl, children }: { apiBaseUrl: string; chi
         return;
       }
       signedInUser.current = named?.id ?? null;
+      setPerson(named?.id ?? null, data.data.store_id ?? null);
       setState({
         status: 'ready',
         userName: named?.name ?? '',
@@ -98,6 +99,7 @@ export function AuthProvider({ apiBaseUrl, children }: { apiBaseUrl: string; chi
         if (!session) {
           generation.current++;
           signedInUser.current = undefined;
+          setPerson(null, null);
           // The next person to sign in on this screen must not see the previous one's orders
           queryClient.clear();
           setState({ status: 'anonymous' });

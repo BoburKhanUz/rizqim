@@ -6,7 +6,7 @@ import { isMessageKey, type MessageKey, type Translate } from '@/i18n';
 export const PERMISSION_GROUPS = [
   { id: 'orders', keys: ['orders.view', 'orders.manage', 'orders.cancel', 'orders.discount', 'orders.void_item', 'orders.assign_courier'] },
   { id: 'pos', keys: ['pos.open_shift', 'pos.close_shift', 'pos.take_payment', 'pos.cash_in_out', 'pos.reprint_bill', 'pos.refund'] },
-  { id: 'floor', keys: ['tables.manage', 'kitchen.manage', 'stoplist.manage', 'batches.manage', 'deliveries.manage'] },
+  { id: 'floor', keys: ['tables.manage', 'kitchen.manage', 'stoplist.manage', 'batches.manage', 'deliveries.manage', 'courier_cash.manage'] },
   { id: 'menu', keys: ['menu.view', 'menu.manage'] },
   { id: 'team', keys: ['staff.view', 'staff.pin', 'devices.view', 'devices.manage'] },
   { id: 'reports', keys: ['reports.view', 'finance.view'] },
@@ -27,6 +27,7 @@ export const RISKY_PERMISSIONS: ReadonlySet<string> = new Set([
   'orders.refund',
   'pos.refund',
   'pos.cash_in_out',
+  'courier_cash.manage',
   'finance.manage',
 ]);
 

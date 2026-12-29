@@ -4,20 +4,17 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'account3.dart';
-import 'entry3.dart';
-
 part 'data394.g.dart';
 
 @JsonSerializable()
 class Data394 {
-  const Data394({required this.account, required this.entry});
+  const Data394({required this.accepted, required this.dropped});
 
   factory Data394.fromJson(Map<String, Object?> json) =>
       _$Data394FromJson(json);
 
-  final Account3 account;
-  final Entry3 entry;
+  final int accepted;
+  final int dropped;
 
   Map<String, Object?> toJson() => _$Data394ToJson(this);
 }

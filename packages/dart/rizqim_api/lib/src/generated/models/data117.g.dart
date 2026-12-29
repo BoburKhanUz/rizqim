@@ -7,23 +7,23 @@ part of 'data117.dart';
 // **************************************************************************
 
 Data117 _$Data117FromJson(Map<String, dynamic> json) => Data117(
-  rows: (json['rows'] as List<dynamic>)
-      .map((e) => Rows.fromJson(e as Map<String, dynamic>))
+  id: (json['id'] as num).toInt(),
+  uuid: json['uuid'] as String,
+  productId: (json['product_id'] as num).toInt(),
+  productName: json['product_name'] as String?,
+  prices: (json['prices'] as List<dynamic>).map((e) => e as String).toList(),
+  isActive: json['is_active'] as bool,
+  slots: (json['slots'] as List<dynamic>)
+      .map((e) => Slots3.fromJson(e as Map<String, dynamic>))
       .toList(),
-  modifiers: (json['modifiers'] as List<dynamic>)
-      .map((e) => Modifiers4.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  summary: Summary2.fromJson(json['summary'] as Map<String, dynamic>),
-  missingIngredients: (json['missing_ingredients'] as List<dynamic>)
-      .map((e) => MissingIngredients.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  generatedAt: json['generated_at'] as String,
 );
 
 Map<String, dynamic> _$Data117ToJson(Data117 instance) => <String, dynamic>{
-  'rows': instance.rows,
-  'modifiers': instance.modifiers,
-  'summary': instance.summary,
-  'missing_ingredients': instance.missingIngredients,
-  'generated_at': instance.generatedAt,
+  'id': instance.id,
+  'uuid': instance.uuid,
+  'product_id': instance.productId,
+  'product_name': instance.productName,
+  'prices': instance.prices,
+  'is_active': instance.isActive,
+  'slots': instance.slots,
 };

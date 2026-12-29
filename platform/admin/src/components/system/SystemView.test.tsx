@@ -484,7 +484,7 @@ describe('SystemView', () => {
   // Phase 7 (K1)
   describe('the courier app switch', () => {
     const COURIER = { name: 'courier_app', label: 'Kuryer ilovasi', description: 'Kuryerlar uchun ilova.', default: false, stores_on: 1, stores_off: 1, stores_total: 2 };
-    const store = (id: number, name: string, active: boolean, work: { live_deliveries: number; open_shifts: number } | null) => ({ store: { id, name, status: 'active' }, flags: { courier_app: { active, stored: active } }, courier_app: work });
+    const store = (id: number, name: string, active: boolean, work: { live_deliveries: number; open_shifts: number; cash_outstanding?: number } | null) => ({ store: { id, name, status: 'active' }, flags: { courier_app: { active, stored: active } }, courier_app: work });
     const page = (rows: unknown[]) => ok({ data: rows, current_page: 1, last_page: 1, per_page: 30, total: rows.length });
 
     it('says what the couriers have in hand, reads it again on the press and warns before switching off', async () => {
@@ -504,10 +504,81 @@ describe('SystemView', () => {
       const dialog = await screen.findByRole('dialog', { name: "Pilot Store: «Kuryer ilovasi» o'chirilsinmi?" });
       expect(await within(dialog).findByText('Hozir 2 ta yetkazish davom etyapti, 2 ta smena ochiq.')).toBeInTheDocument();
       expect(within(dialog).getByText(/smenasi shu zahoti tugaydi/)).toBeInTheDocument();
-      // Warned, never blocked
+      // Warned: the deliveries and the shifts block nothing
       await user.type(within(dialog).getByLabelText('Sabab'), 'Pilot tugadi');
       await user.click(within(dialog).getByRole('button', { name: "O'chirish" }));
       await waitFor(() => expect(callsTo('PUT', '/system/feature-flags/courier_app/stores/12')).toHaveLength(1));
+    });
+
+    // K2: the couriers' cash is not settled with the store
+    it('shows the refusal with the sums and switches off by force only with a tick and a reason', async () => {
+      const user = userEvent.setup();
+      const couriers = [
+        { courier_id: 5, name: 'Karimov Sardor', balance: '70000.00', held: '50000.00' },
+        { courier_id: 6, name: 'Aliyev Bekzod', balance: '-15000.00', held: '0.00' },
+      ];
+      const work = { live_deliveries: 0, open_shifts: 0, cash_outstanding: 2 };
+      const server = { forced: false };
+      const { callsTo } = mockFetch({
+        'GET /auth/me': me(),
+        'GET /system/feature-flags': () => ok({ flags: [COURIER] }),
+        'GET /system/feature-flags/stores': () => page([store(12, 'Pilot Store', true, work), store(13, 'Left Store', false, { ...work, cash_outstanding: 1 })]),
+        'PUT /system/feature-flags/courier_app/stores/12': () =>
+          server.forced ? ok(store(12, 'Pilot Store', false, work)) : refusal(409, '2 ta kuryer bilan hisob-kitob yopilmagan.', { reason: 'courier_cash_outstanding', couriers }, { code: 'courier_cash_outstanding' }),
+      });
+      renderPage(<SystemView initialTab="flags" />);
+      expect(await screen.findByText('2 ta kuryer bilan hisob-kitob yopilmagan')).toBeInTheDocument();
+      // Off, with nothing left but the money
+      expect(screen.getByText('1 ta kuryer bilan hisob-kitob yopilmagan')).toBeInTheDocument();
+      expect(screen.queryByText(/hali tugamagan: 0 ta yetkazish/)).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole('switch', { name: 'Kuryer ilovasi: Pilot Store' }));
+      const dialog = await screen.findByRole('dialog', { name: "Pilot Store: «Kuryer ilovasi» o'chirilsinmi?" });
+      expect(within(dialog).queryByRole('checkbox')).not.toBeInTheDocument();
+      await user.type(within(dialog).getByLabelText('Sabab'), 'Ilovada xato');
+      await user.click(within(dialog).getByRole('button', { name: "O'chirish" }));
+
+      const refused = await within(dialog).findByRole('alert');
+      expect(refused).toHaveTextContent("O'chirib bo'lmadi: hisob-kitob yopilmagan");
+      const rows = within(refused).getAllByRole('listitem').map((row) => row.textContent?.replace(/\s/g, ' '));
+      expect(rows).toEqual(["Karimov Sardor: do'konga 70 000 so'm qarz, qo'lida 50 000 so'mlik buyurtma bor", "Aliyev Bekzod: do'kon unga 15 000 so'm qarz"]);
+
+      // The reason alone is not enough: the forced way is chosen
+      const off = within(dialog).getByRole('button', { name: "Majburan o'chirish" });
+      expect(off).toBeDisabled();
+      await user.click(within(dialog).getByRole('checkbox', { name: "Shoshilinch: baribir o'chirilsin" }));
+      server.forced = true;
+      await user.click(off);
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(callsTo('PUT', '/system/feature-flags/courier_app/stores/12').map((call) => call.body)).toEqual([
+        { active: false, reason: 'Ilovada xato' },
+        { active: false, reason: 'Ilovada xato', force: true },
+      ]);
+    });
+
+    it('starts over when the dialog is opened again, and a reset is refused the same way', async () => {
+      const user = userEvent.setup();
+      const { callsTo } = mockFetch({
+        'GET /auth/me': me(),
+        'GET /system/feature-flags': () => ok({ flags: [COURIER] }),
+        'GET /system/feature-flags/stores': () => page([store(12, 'Pilot Store', true, { live_deliveries: 0, open_shifts: 0 })]),
+        'DELETE /system/feature-flags/stores/12': () => refusal(409, 'Hisob-kitob yopilmagan.', { reason: 'courier_cash_outstanding', couriers: [{ courier_id: 5, name: 'Karimov Sardor', balance: '70000.00', held: '0.00' }] }, { code: 'courier_cash_outstanding' }),
+      });
+      renderPage(<SystemView initialTab="flags" />);
+      const press = async () => {
+        await user.click(await screen.findByRole('button', { name: 'Pilot Store: standartga qaytarish' }));
+        const dialog = await screen.findByRole('dialog', { name: 'Pilot Store: standartga qaytarilsinmi?' });
+        await user.type(within(dialog).getByLabelText('Sabab'), 'Pilot tugadi');
+        await user.click(within(dialog).getByRole('button', { name: 'Standartga qaytarish' }));
+        expect(await within(dialog).findByText(/70\s000/)).toBeInTheDocument();
+        return dialog;
+      };
+      const first = await press();
+      await user.click(within(first).getByRole('checkbox'));
+      await user.click(within(first).getByRole('button', { name: 'Bekor qilish' }));
+      const second = await press();
+      expect(within(second).getByRole('checkbox')).not.toBeChecked();
+      expect(callsTo('DELETE', '/system/feature-flags/stores/12').map((call) => call.body)).toEqual([{ reason: 'Pilot tugadi' }, { reason: 'Pilot tugadi' }]);
     });
 
     it('warns when a reset would switch it off, and not when it goes on', async () => {

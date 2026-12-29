@@ -7,11 +7,19 @@ part of 'data481.dart';
 // **************************************************************************
 
 Data481 _$Data481FromJson(Map<String, dynamic> json) => Data481(
-  sendAt: json['send_at'] as String,
-  devices: (json['devices'] as num).toInt(),
+  shiftUuid: json['shift_uuid'] as String?,
+  businessDate: json['business_date'] as String,
+  ownOnly: json['own_only'] as bool,
+  summary: Summary19.fromJson(json['summary'] as Map<String, dynamic>),
+  tips: (json['tips'] as List<dynamic>)
+      .map((e) => Tips16.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data481ToJson(Data481 instance) => <String, dynamic>{
-  'send_at': instance.sendAt,
-  'devices': instance.devices,
+  'shift_uuid': instance.shiftUuid,
+  'business_date': instance.businessDate,
+  'own_only': instance.ownOnly,
+  'summary': instance.summary,
+  'tips': instance.tips,
 };

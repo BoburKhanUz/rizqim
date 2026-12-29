@@ -1,0 +1,23 @@
+{
+  "name": "dispatch.cash_limit",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/dispatch/cash/41/limit",
+    "query": null,
+    "headers": {
+      "Idempotency-Key": "0198c0de-0000-7000-8000-00000000a001"
+    },
+    "body": {
+      "cash_limit": "200000.00"
+    }
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "limit": "200000.00"
+    }
+  },
+  "note": "cash_limit null: back to the store's limit; `limit` of the answer is the one that holds now."
+}

@@ -6,12 +6,9 @@ part of 'data62.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data62 _$Data62FromJson(Map<String, dynamic> json) => Data62(
-  notice: json['notice'] == null
-      ? null
-      : Notice.fromJson(json['notice'] as Map<String, dynamic>),
-);
+Data62 _$Data62FromJson(Map<String, dynamic> json) =>
+    Data62(state: json['state'] as String);
 
 Map<String, dynamic> _$Data62ToJson(Data62 instance) => <String, dynamic>{
-  'notice': instance.notice,
+  'state': instance.state,
 };

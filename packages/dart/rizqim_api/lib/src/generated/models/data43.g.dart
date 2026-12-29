@@ -7,39 +7,25 @@ part of 'data43.dart';
 // **************************************************************************
 
 Data43 _$Data43FromJson(Map<String, dynamic> json) => Data43(
-  uuid: json['uuid'] as String,
-  type: CourierOpType.fromJson(json['type'] as String),
-  reason: CourierIssueReason.fromJson(json['reason'] as String),
-  createdAt: json['created_at'] as String,
-  courier: Courier5.fromJson(json['courier'] as Map<String, dynamic>),
-  deliveryUuid: json['delivery_uuid'] as String?,
-  orderUuid: json['order_uuid'] as String?,
-  orderCode: json['order_code'] as String?,
-  decisions: (json['decisions'] as List<dynamic>)
-      .map((e) => CourierIssueDecision.fromJson(e as String))
-      .toList(),
-  resolvedAt: json['resolved_at'] as String?,
-  decision: json['decision'] == null
+  courier: Courier3.fromJson(json['courier'] as Map<String, dynamic>),
+  onShift: json['on_shift'] as bool,
+  online: json['online'] as bool,
+  needsReassign: json['needs_reassign'] as bool,
+  activeDeliveries: (json['active_deliveries'] as num).toInt(),
+  lastSeenS: (json['last_seen_s'] as num?)?.toInt(),
+  position: json['position'] == null
       ? null
-      : CourierIssueDecision.fromJson(json['decision'] as String),
-  resolvedBy: json['resolved_by'] == null
-      ? null
-      : ResolvedBy2.fromJson(json['resolved_by'] as Map<String, dynamic>),
-  note: json['note'] as String?,
+      : Position.fromJson(json['position'] as Map<String, dynamic>),
+  cashBalance: json['cash_balance'] as String?,
 );
 
 Map<String, dynamic> _$Data43ToJson(Data43 instance) => <String, dynamic>{
-  'uuid': instance.uuid,
-  'type': instance.type,
-  'reason': instance.reason,
-  'created_at': instance.createdAt,
   'courier': instance.courier,
-  'delivery_uuid': instance.deliveryUuid,
-  'order_uuid': instance.orderUuid,
-  'order_code': instance.orderCode,
-  'decisions': instance.decisions,
-  'resolved_at': instance.resolvedAt,
-  'decision': instance.decision,
-  'resolved_by': instance.resolvedBy,
-  'note': instance.note,
+  'on_shift': instance.onShift,
+  'online': instance.online,
+  'needs_reassign': instance.needsReassign,
+  'active_deliveries': instance.activeDeliveries,
+  'last_seen_s': instance.lastSeenS,
+  'position': instance.position,
+  'cash_balance': instance.cashBalance,
 };

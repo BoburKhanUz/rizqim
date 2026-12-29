@@ -1,3 +1,4 @@
+import { formatDate } from '@rizqim/ui';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { AxiosAdapter } from 'axios';
 import { AxiosError } from 'axios';
@@ -336,13 +337,29 @@ describe('waiting for the deletion', () => {
 
   it.each(['uz', 'ru', 'en'] as const)('each hold has its own text (%s)', (language) => {
     useLanguageStore.setState({ language });
-    const said = ['refund_due', 'open_order', 'open_complaint', 'new_date_pending', 'something_new'].map((heldReason) => {
+    const said = ['refund_due', 'open_order', 'open_complaint', 'new_date_pending', 'courier_credit', 'courier_debt', 'something_new'].map((heldReason) => {
       const { unmount } = render(<WaitingScreen deletion={{ executeAfter: null, heldReason }} />);
       const shown = text();
       unmount();
       return shown;
     });
-    expect(new Set(said).size).toBe(5);
+    expect(new Set(said).size).toBe(7);
+  });
+
+  // K2: a former courier's debt to a store does not hold the account for ever, and the screen says until when
+  it.each(['uz', 'ru', 'en'] as const)("a courier's debt is said with the day (%s)", (language) => {
+    useLanguageStore.setState({ language });
+    const executeAfter = '2027-02-14T09:00:00Z';
+    const shown = (heldReason: string, day: string | null) => {
+      const { unmount } = render(<WaitingScreen deletion={{ executeAfter: day, heldReason }} />);
+      const said = text();
+      unmount();
+      return said;
+    };
+    expect(shown('courier_debt', executeAfter)).toContain(formatDate(executeAfter, language));
+    expect(shown('courier_debt', null)).not.toContain('{{');
+    // A credit is held until it is paid: no day is promised
+    expect(shown('courier_credit', executeAfter)).not.toContain(formatDate(executeAfter, language));
   });
 });
 

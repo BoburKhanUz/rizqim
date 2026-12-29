@@ -7,6 +7,7 @@
 | takes an Idempotency-Key (required) and, on an order, its version.
 */
 
+use App\Domain\Courier\Http\Controllers\PosCourierCashController;
 use App\Http\Controllers\Api\V1\PosBilling\PosApprovalController;
 use App\Http\Controllers\Api\V1\PosBilling\PosBillController;
 use App\Http\Controllers\Api\V1\PosBilling\PosFiscalReceiptController;
@@ -53,6 +54,20 @@ Route::middleware(['auth:sanctum', 'staff.store', 'tenant', 'throttle:api'])->pr
     // P6-16: the bank terminal's day total of the shift, compared with its card money (never needed to close it)
     Route::put('/shifts/{uuid}/bank-report', [\App\Http\Controllers\Api\V1\PosBilling\PosBankTerminalController::class, 'update'])->whereUuid('uuid')
         ->middleware(['permission:pos.close_shift', 'pos.module:terminal_card_flow', $idempotent('pos.shifts.bank_report')]);
+});
+
+// Phase 7, K2 (docs/PHASE7_K2_PLAN.md 2.2): the couriers' cash at the till, in a store with the courier app (403
+// `courier_app_off`). A group of its own: nothing above asks for the flag
+Route::middleware(['auth:sanctum', 'staff.store', 'tenant', 'feature:courier_app', 'throttle:api'])->prefix('pos')->group(function () {
+    $idempotent = fn (string $scope) => EnsureIdempotency::class . ':' . $scope;
+
+    // As a cash movement by hand: pos.cash_in_out, or a manager's approval token for it (checked in the service)
+    Route::middleware('permission:pos.cash_in_out,pos.open_shift,pos.close_shift')->group(function () use ($idempotent) {
+        Route::get('/courier-cash', [PosCourierCashController::class, 'index']);
+        Route::post('/courier-cash/{courier_id}/receive', [PosCourierCashController::class, 'receive'])->where('courier_id', '[0-9]{1,18}')->middleware($idempotent('pos.courier_cash.receive'));
+        Route::post('/courier-cash/{courier_id}/payout', [PosCourierCashController::class, 'payout'])->where('courier_id', '[0-9]{1,18}')->middleware($idempotent('pos.courier_cash.payout'));
+    });
+    Route::get('/shifts/{uuid}/courier-cash', [PosCourierCashController::class, 'shiftSummary'])->whereUuid('uuid')->middleware('permission:pos.close_shift,reports.view');
 });
 
 // Review P6 hardware/LAN (C2): the till's catch-up of the waiters' bill print requests with its own token (it prints

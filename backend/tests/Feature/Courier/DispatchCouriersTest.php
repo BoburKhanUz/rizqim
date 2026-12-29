@@ -43,9 +43,9 @@ class DispatchCouriersTest extends TestCase
         $other = $this->makeStaff(UserRole::COURIER, null, $this->makeStore('Boshqa'));
 
         $answer = $this->dispatch($this->manager, 'GET', 'couriers/live')->assertOk();
-        CourierContract::assertMatches('dispatch.couriers_live', $answer->json());
+        CourierContract::assertMatches('dispatch.couriers_live.cash', $answer->json());
         $this->assertSame(['courier' => ['id' => $this->courier->id, 'name' => $this->courier->name], 'on_shift' => true, 'online' => true,
-            'needs_reassign' => false, 'active_deliveries' => 2, 'last_seen_s' => null, 'position' => null], $answer->json('data.0'));
+            'needs_reassign' => false, 'active_deliveries' => 2, 'last_seen_s' => null, 'position' => null, 'cash_balance' => '0.00'], $answer->json('data.0'));
 
         $live = $this->live($this->manager);
         $this->assertFalse($live[$this->manager->id]['on_shift']);
@@ -117,6 +117,8 @@ class DispatchCouriersTest extends TestCase
 
     public function test_the_settings_are_the_defaults_until_they_are_changed(): void
     {
+        // As it is without the fixtures' own (HooksFixtures::courierApp)
+        config(['courier.settings.cash_limit' => '0.00']);
         $answer = $this->dispatch($this->owner, 'GET', 'settings')->assertOk();
         $this->assertSame(CourierContract::response('dispatch.settings'), $answer->json());
         $this->assertSame(0, CourierSettings::query()->count());

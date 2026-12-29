@@ -35,7 +35,7 @@ class TelegramMessenger
      * Phase 7 (K1): sendMessage of a courier's card, whose message id is kept once Telegram has it
      * (App\Domain\Courier\Notify\CourierCards).
      *
-     * @param array{store_id: int, order_id: int, user_id: int} $card
+     * @param array{store_id: int, order_id: int, user_id: int, kind?: string} $card
      * @param array|null $notification NotificationLog fields (user_id, order_id, type) recorded with the outcome
      */
     public function sendCard(array $card, int|string $chatId, string $text, array $options = [], ?array $notification = null): void

@@ -7,15 +7,23 @@ part of 'data226.dart';
 // **************************************************************************
 
 Data226 _$Data226FromJson(Map<String, dynamic> json) => Data226(
-  settings: Settings2.fromJson(json['settings'] as Map<String, dynamic>),
-  merchants: (json['merchants'] as List<dynamic>)
-      .map((e) => Merchants.fromJson(e as Map<String, dynamic>))
+  scheduleTemplate: (json['schedule_template'] as List<dynamic>)
+      .map((e) => ScheduleTemplate2.fromJson(e as Map<String, dynamic>))
       .toList(),
-  options: Options4.fromJson(json['options'] as Map<String, dynamic>),
+  cancellationRules: (json['cancellation_rules'] as List<dynamic>)
+      .map((e) => CancellationRules2.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  reminderDays: (json['reminder_days'] as List<dynamic>)
+      .map((e) => (e as num).toInt())
+      .toList(),
+  overdueReminders: json['overdue_reminders'] as bool,
+  version: (json['version'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data226ToJson(Data226 instance) => <String, dynamic>{
-  'settings': instance.settings,
-  'merchants': instance.merchants,
-  'options': instance.options,
+  'schedule_template': instance.scheduleTemplate,
+  'cancellation_rules': instance.cancellationRules,
+  'reminder_days': instance.reminderDays,
+  'overdue_reminders': instance.overdueReminders,
+  'version': instance.version,
 };

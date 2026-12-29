@@ -7,15 +7,17 @@ part of 'data74.dart';
 // **************************************************************************
 
 Data74 _$Data74FromJson(Map<String, dynamic> json) => Data74(
-  branchId: (json['branch_id'] as num).toInt(),
-  modules: Modules.fromJson(json['modules'] as Map<String, dynamic>),
-  plans: (json['plans'] as List<dynamic>)
-      .map((e) => e as List<dynamic>)
-      .toList(),
+  orderUuid: json['order_uuid'] as String,
+  orderNumber: json['order_number'] as String?,
+  status: json['status'] as String,
+  paymentUrl: json['payment_url'] as String?,
+  paymentExpiresAt: json['payment_expires_at'] as String?,
 );
 
 Map<String, dynamic> _$Data74ToJson(Data74 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'modules': instance.modules,
-  'plans': instance.plans,
+  'order_uuid': instance.orderUuid,
+  'order_number': instance.orderNumber,
+  'status': instance.status,
+  'payment_url': instance.paymentUrl,
+  'payment_expires_at': instance.paymentExpiresAt,
 };

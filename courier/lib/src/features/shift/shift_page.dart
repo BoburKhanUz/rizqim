@@ -13,6 +13,7 @@ import '../../shell/error_text.dart';
 import '../../shell/navigation.dart';
 import '../../shell/notice.dart';
 import '../../shell/takeover.dart';
+import '../cash/routes.dart';
 import '../onboarding/offer_signal_card.dart';
 import '../onboarding/routes.dart';
 import '../orders/delivery_words.dart';
@@ -111,6 +112,17 @@ class _ShiftPageState extends State<ShiftPage> {
     if (inHand.isNotEmpty) {
       return _blocked(<String>[for (final Delivery d in inHand) d.orderCode]);
     }
+    if (_cashStops(store)) {
+      // It may have been taken at the till a moment ago
+      setState(() {
+        _busy = true;
+        _error = null;
+      });
+      await store.refresh();
+      if (!mounted) return;
+      setState(() => _busy = false);
+      if (_cashStops(store)) return _cashStop(store.cash!.balance);
+    }
     final bool sure = await askSure(
       context,
       title: tr.t('shift.end.ask'),
@@ -154,17 +166,56 @@ class _ShiftPageState extends State<ShiftPage> {
     if (still != null) await _blocked(still);
   }
 
-  /// The store's money that is still with the courier (`me.cash`, K2). The place for K2-A5's own screen: until then
-  /// the sum and what the store wants are said in the question.
+  /// The money between the courier and the store (`me.cash`, K2), said in the question; `null`: there is none.
   String? _cashWarning(AppL10n tr, CourierStore store) {
-    final CashSummary? cash = store.me?.cash;
-    if (cash == null || Money.parse(cash.balance) <= Money.zero) return null;
+    final int balance = tiyinOf(store.cash?.balance);
+    if (balance == 0) return null;
     return tr.t(
-      store.settings?.endShiftWithCash == EndShiftWithCash.block
-          ? 'shift.cash.block'
-          : 'shift.cash.warn',
-      <String, Object?>{'sum': moneyText(tr, cash.balance)},
+      balance > 0 ? 'shift.cash.warn' : 'shift.cash.owed',
+      <String, Object?>{'sum': moneyText(tr, amountOf(balance.abs()))},
     );
+  }
+
+  /// The store does not let a shift end with its money in the courier's hands.
+  static bool _cashStops(CourierStore store) =>
+      store.settings?.endShiftWithCash == EndShiftWithCash.block &&
+      tiyinOf(store.cash?.balance) > 0;
+
+  Future<void> _cashStop(String balance) async {
+    final AppL10n tr = context.tr;
+    final bool open =
+        await showDialog<bool>(
+          context: context,
+          builder: (BuildContext context) => AlertDialog(
+            scrollable: true,
+            title: Text(tr.t('shift.cash.stop')),
+            content: Text(
+              tr.t('shift.cash.block', <String, Object?>{
+                'sum': moneyText(tr, balance),
+              }),
+            ),
+            actionsOverflowButtonSpacing: 8,
+            actions: <Widget>[
+              TextButton(
+                key: const Key('shift-cash-close'),
+                onPressed: () => Navigator.of(context).pop(false),
+                style: TextButton.styleFrom(minimumSize: const Size(64, 52)),
+                child: Text(tr.t('common.close')),
+              ),
+              FilledButton(
+                key: const Key('shift-cash-open'),
+                onPressed: () => Navigator.of(context).pop(true),
+                style: FilledButton.styleFrom(minimumSize: const Size(96, 56)),
+                child: Text(
+                  tr.t('shift.cash.open'),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+    if (open && mounted) openTab(context, cashRoute);
   }
 
   Future<void> _blocked(List<String> orders) async {

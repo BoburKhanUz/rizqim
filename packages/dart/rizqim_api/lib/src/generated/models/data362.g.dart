@@ -7,13 +7,11 @@ part of 'data362.dart';
 // **************************************************************************
 
 Data362 _$Data362FromJson(Map<String, dynamic> json) => Data362(
-  requestId: json['request_id'] as String,
-  printerId: (json['printer_id'] as num?)?.toInt(),
-  targetDevice: json['target_device'] as String?,
+  staff: (json['staff'] as List<dynamic>)
+      .map((e) => Staff10.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data362ToJson(Data362 instance) => <String, dynamic>{
-  'request_id': instance.requestId,
-  'printer_id': instance.printerId,
-  'target_device': instance.targetDevice,
+  'staff': instance.staff,
 };

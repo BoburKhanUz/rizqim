@@ -4,18 +4,46 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'count3.dart';
-
 part 'data305.g.dart';
 
 @JsonSerializable()
 class Data305 {
-  const Data305({required this.count});
+  const Data305({
+    required this.uuid,
+    required this.branchId,
+    required this.userId,
+    required this.userName,
+    required this.businessDate,
+    required this.clockInAt,
+    required this.clockOutAt,
+    required this.abandoned,
+    required this.open,
+    required this.minutes,
+    required this.source,
+    required this.note,
+  });
 
   factory Data305.fromJson(Map<String, Object?> json) =>
       _$Data305FromJson(json);
 
-  final Count3 count;
+  final String uuid;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  @JsonKey(name: 'user_id')
+  final int userId;
+  @JsonKey(name: 'user_name')
+  final String? userName;
+  @JsonKey(name: 'business_date')
+  final String businessDate;
+  @JsonKey(name: 'clock_in_at')
+  final String clockInAt;
+  @JsonKey(name: 'clock_out_at')
+  final String? clockOutAt;
+  final bool abandoned;
+  final bool open;
+  final int minutes;
+  final String source;
+  final String? note;
 
   Map<String, Object?> toJson() => _$Data305ToJson(this);
 }

@@ -145,17 +145,18 @@ WaitTone waitTone(PartnerOrder o, Duration waited) {
 bool isOffline(PartnerException? e) => e?.failure == ApiFailure.network;
 
 /// Why something could not be read.
-String readErrorText(AppL10n tr, PartnerException e) => switch (e.failure) {
-  ApiFailure.network => tr.t('orders.error.network'),
-  ApiFailure.server || ApiFailure.unexpected => tr.t('orders.error.server'),
-  ApiFailure.rateLimited => tr.t('orders.error.often'),
-  ApiFailure.unauthorized ||
-  ApiFailure.sessionEnded => tr.t('orders.error.signedOut'),
-  ApiFailure.refused => refusalText(tr, e),
-};
+String readErrorText(AppL10n tr, PartnerException e, {PartnerOrder? order}) =>
+    switch (e.failure) {
+      ApiFailure.network => tr.t('orders.error.network'),
+      ApiFailure.server || ApiFailure.unexpected => tr.t('orders.error.server'),
+      ApiFailure.rateLimited => tr.t('orders.error.often'),
+      ApiFailure.unauthorized ||
+      ApiFailure.sessionEnded => tr.t('orders.error.signedOut'),
+      ApiFailure.refused => refusalText(tr, e, order: order),
+    };
 
-/// Why a change was not made, or that nobody knows whether it was.
-String changeErrorText(AppL10n tr, PartnerException e) {
+/// Why a change was not made, or that nobody knows whether it was. [order]: the one it was about, for its courier's name.
+String changeErrorText(AppL10n tr, PartnerException e, {PartnerOrder? order}) {
   if (e.reason == PartnerRefusal.stale && e.data['preview'] != null) {
     return tr.t('orders.error.money');
   }
@@ -171,16 +172,21 @@ String changeErrorText(AppL10n tr, PartnerException e) {
   // The request may have arrived: only a refusal is a "no"
   if (e.failure == ApiFailure.rateLimited) return tr.t('orders.error.often');
   if (e.isTransient) return tr.t('orders.error.unknown');
-  return readErrorText(tr, e);
+  return readErrorText(tr, e, order: order);
 }
 
 /// The server's "no" in the app's language when it knows the reason, else in the server's words.
-String refusalText(AppL10n tr, PartnerException e) {
+String refusalText(AppL10n tr, PartnerException e, {PartnerOrder? order}) {
+  if (e.reason == PartnerRefusal.cashLimit) {
+    final String? text = _cashLimitText(tr, e, order?.courier);
+    if (text != null) return text;
+  }
   final String? key = switch (e.reason) {
     PartnerRefusal.forbidden => 'orders.error.forbidden',
     PartnerRefusal.notFound => 'orders.error.gone',
     PartnerRefusal.posOrder => 'orders.error.pos',
     PartnerRefusal.courierRequired => 'orders.error.courier',
+    PartnerRefusal.busy => 'orders.error.busy',
     _ when e.statusCode == 404 => 'orders.error.gone',
     // The server says no more than "not allowed", in Uzbek
     _ when e.statusCode == 403 && e.reasonCode == null =>
@@ -191,6 +197,25 @@ String refusalText(AppL10n tr, PartnerException e) {
   return tr.reason(
     e.reasonCode,
     fallback: e.message.isEmpty ? tr.t('orders.error.refused') : e.message,
+  );
+}
+
+/// Who pays in how much before the order goes out, and where: this app takes no money. `null`: the server did not say
+/// how much.
+String? _cashLimitText(AppL10n tr, PartnerException e, OrderCourier? courier) {
+  // Whom the server would have chosen, and what that person owes, says nothing of the one who will be named
+  if (e.assignFirst) return tr.t('orders.error.cashLimit.assign');
+  final String? due = e.cashDue;
+  if (!isSomeMoney(due) || Money.tryParse(due!) == null) return null;
+  final String name = courier != null && courier.id == e.courierId
+      ? courier.name.trim()
+      : '';
+  return tr.t(
+    name.isEmpty ? 'orders.error.cashLimit' : 'orders.error.cashLimit.named',
+    <String, Object?>{
+      'due': moneyWord(tr, due),
+      if (name.isNotEmpty) 'name': name,
+    },
   );
 }
 

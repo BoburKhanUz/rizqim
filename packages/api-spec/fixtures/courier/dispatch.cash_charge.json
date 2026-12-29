@@ -1,0 +1,25 @@
+{
+  "name": "dispatch.cash_charge",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/dispatch/cash/41/charge",
+    "query": null,
+    "headers": {
+      "Idempotency-Key": "0198c0de-0000-7000-8000-00000000a001"
+    },
+    "body": {
+      "amount": "75000.00",
+      "reason": "Onlayn to'langan taom yo'lda yo'qoldi",
+      "order_uuid": "5f0c7a52-8d1b-4a53-9a55-1c2f6f1a0002"
+    }
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "balance": "75000.00"
+    }
+  },
+  "note": "Charged by hand: a positive `adjustment` line. order_uuid may be left out or null; with it the order is charged once. Taken back with shortage."
+}

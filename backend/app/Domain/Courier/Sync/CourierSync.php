@@ -3,8 +3,10 @@
 namespace App\Domain\Courier\Sync;
 
 use App\Domain\Courier\Confirmation\HandoverCode;
+use App\Domain\Courier\Contracts\CourierCashBook;
 use App\Domain\Courier\Contracts\DeliveryConfirmation;
 use App\Domain\Courier\Deliveries\DeliveryAdoption;
+use App\Domain\Courier\Deliveries\DeliveryFoods;
 use App\Domain\Courier\Deliveries\DeliveryMoves;
 use App\Domain\Courier\Deliveries\DeliveryOp;
 use App\Domain\Courier\Deliveries\DeliveryPresenter;
@@ -16,6 +18,7 @@ use App\Domain\Courier\Enums\CourierOpType;
 use App\Domain\Courier\Enums\CourierSyncRejectReason;
 use App\Domain\Courier\Enums\CourierSyncStatus;
 use App\Domain\Courier\Enums\DeliveryEventSource;
+use App\Domain\Courier\Enums\DeliveryEventType;
 use App\Domain\Courier\Enums\DeliveryState;
 use App\Domain\Courier\Enums\FailReason;
 use App\Domain\Courier\Models\CourierOp;
@@ -60,6 +63,7 @@ class CourierSync
         private readonly DeliveryAdoption $adoption,
         private readonly SyncIssues $issues,
         private readonly DeliveryPresenter $presenter,
+        private readonly DeliveryFoods $foods,
     ) {}
 
     /**
@@ -94,7 +98,7 @@ class CourierSync
             } catch (Throwable $e) {
                 // Nothing of the op was stored: the phone sends it again. An error of our own is reported and waits in
                 // the phone's queue as well: a 500 would hold up the other deliveries of the batch, a rejection lose the op
-                if (!TransientDatabaseError::is($e)) {
+                if (!TransientDatabaseError::is($e) && !$this->isBusy($e)) {
                     $this->report($e);
                     if ($this->failures($courier, $op) >= (int) config('courier.sync.max_failures')
                         && ($last = $this->giveUp($courier, $device, $op, $at, $now)) !== null) {
@@ -340,16 +344,24 @@ class CourierSync
         $type = CourierOpType::from((string) $raw['type']);
         $opId = strtolower((string) $raw['op_id']);
         $payload = is_array($raw['payload'] ?? null) ? $raw['payload'] : [];
-        $op = new DeliveryOp($opId, DeliveryWriter::clamp($at, $delivery->assigned_at, $now), $now, (bool) $raw['offline'], $payload);
+        $op = new DeliveryOp($opId, DeliveryWriter::clamp($at, $delivery->assigned_at, $now), $now, (bool) $raw['offline'], $payload, pressedAt: $at->gt($now) ? $now : $at);
 
         $canceled = $delivery->state === DeliveryState::CANCELED;
-        if ($type === CourierOpType::RETURNED && $canceled) {
+        // Theirs is another food than the one that was delivered (K2): it is brought back as that of a cancelled order
+        if ($type === CourierOpType::RETURNED && ($canceled || $delivery->isLeftWith((int) $courier->id))) {
             return $this->returnedCanceled($delivery, $courier, $op, $at, $now);
         }
 
         if ($delivery->courier_id !== (int) $courier->id) {
             // Taken from them while they were offline: the staff hear of it as long as there is something to decide
-            if ($delivery->state !== DeliveryState::DELIVERED && DeliveryWriter::wasTheirs($delivery, $courier)) {
+            // K2: also once it is delivered, where they took food or handed it over (or were at the door with some that they never said
+            // they took): that is food, or cash, on nobody's account
+            $open = $delivery->state !== DeliveryState::DELIVERED || (app(CourierCashBook::class)->active() && match ($type) {
+                CourierOpType::PICKED_UP, CourierOpType::DELIVERED => true,
+                CourierOpType::ARRIVED, CourierOpType::FAILED => !$this->foods->saidTheyTook($delivery, (int) $courier->id, $op->saidAt()),
+                CourierOpType::RETURNED => false,
+            });
+            if ($open && DeliveryWriter::wasTheirs($delivery, $courier)) {
                 $this->issues->open($delivery, (int) $courier->id, $canceled ? CourierIssueReason::ORDER_CANCELED : CourierIssueReason::NOT_ASSIGNED, $type, $opId);
             }
 
@@ -357,7 +369,7 @@ class CourierSync
         }
 
         if ($canceled) {
-            if ($type === CourierOpType::PICKED_UP && $delivery->cash_held_by === null) {
+            if ($type === CourierOpType::PICKED_UP) {
                 $this->moves->tookCancelledFood($order, $delivery, $courier, $op);
             }
             $this->issues->open($delivery, (int) $courier->id, CourierIssueReason::ORDER_CANCELED, $type, $opId);
@@ -395,6 +407,9 @@ class CourierSync
                 CourierOpType::RETURNED => $this->returned($delivery, $courier, $op, $at),
             };
         } catch (OrderTransitionException $e) {
+            if ($this->isBusy($e)) {
+                throw $e;
+            }
             // The order refused (not_ready; K2: cash_limit): nothing was written, the refusal is the op's answer
             $reason = CourierSyncRejectReason::tryFrom($e->reason);
 
@@ -402,6 +417,12 @@ class CourierSync
                 ? SyncOutcome::rejected($reason, isset($e->data['due']) ? ['due' => (string) $e->data['due']] : null)
                 : SyncOutcome::rejected(CourierSyncRejectReason::INVALID_STATE);
         }
+    }
+
+    /** K2: a money action of the store holds the courier's account: nothing is decided, the phone sends the op again (`retry`). */
+    private function isBusy(Throwable $e): bool
+    {
+        return $e instanceof OrderTransitionException && $e->reason === CourierCashBook::BUSY;
     }
 
     /** Done already, by this phone or by another client: the op reads as done. */
@@ -504,7 +525,7 @@ class CourierSync
         if (($delivery->cash_held_by ?? $delivery->courier_id) !== (int) $courier->id) {
             return SyncOutcome::rejected($delivery->courier_id === (int) $courier->id ? CourierSyncRejectReason::INVALID_STATE : CourierSyncRejectReason::NOT_ASSIGNED);
         }
-        if (!$delivery->return_pending) {
+        if (!$delivery->return_pending && !$delivery->isLeftWith((int) $courier->id)) {
             return $delivery->returned_at !== null ? SyncOutcome::duplicate() : SyncOutcome::rejected(CourierSyncRejectReason::INVALID_STATE);
         }
         if ($at->lt($now->copy()->subHours((int) config('courier.sync.max_age_hours')))) {
@@ -556,8 +577,7 @@ class CourierSync
             return null;
         }
         $delivery = Delivery::query()->find($delivery->id);
-        $holds = $delivery !== null && ($delivery->courier_id === (int) $courier->id
-            || ($delivery->cash_held_by === (int) $courier->id && ($delivery->handover_pending || $delivery->state === DeliveryState::CANCELED)));
+        $holds = $delivery !== null && in_array((int) $courier->id, [$delivery->courier_id, $delivery->cash_held_by], true);
 
         return $holds ? $this->presenter->forCourier($delivery, $courier) : null;
     }

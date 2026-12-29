@@ -7,11 +7,11 @@ part of 'data457.dart';
 // **************************************************************************
 
 Data457 _$Data457FromJson(Map<String, dynamic> json) => Data457(
-  movement: Movement.fromJson(json['movement'] as Map<String, dynamic>),
-  shift: Shift8.fromJson(json['shift'] as Map<String, dynamic>),
+  slots: (json['slots'] as List<dynamic>)
+      .map((e) => Slots10.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data457ToJson(Data457 instance) => <String, dynamic>{
-  'movement': instance.movement,
-  'shift': instance.shift,
+  'slots': instance.slots,
 };

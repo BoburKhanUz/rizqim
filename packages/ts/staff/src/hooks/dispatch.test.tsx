@@ -6,6 +6,7 @@ import { completeOrder } from '../api/orders';
 import { courierFixture } from '../test/courierFixtures';
 import { json, makeQueryClient, mockFetch, ok, testApi, wrapperFor } from '../test/helpers';
 import { FakeDispatch } from '../test/fakeDispatch';
+import { useCashKept } from './cashKept';
 import { DeliveryChangedError, useCourierApp, useCourierIssues, useDeliveryBoard, useDeliveryDecision, useDispatchSettings, useEndCourierShift, useLiveCouriers, useOrderDelivery, useResolveCourierIssue, useSaveDispatchSettings, withActionKey } from './dispatch';
 
 const answer = (name: string) => () => {
@@ -32,6 +33,27 @@ describe('useCourierApp', () => {
     const settings = setup(() => useCourierApp(['staff.manage']));
     await waitFor(() => expect(settings.result.current.on).toBe(false));
     expect(calls.map((call) => new URL(call.url).pathname)).toEqual([`${D}/couriers/live`, `${D}/issues`, `${D}/settings`]);
+  });
+
+  it("lets in somebody who has only the couriers' cash, by the one route they may read", async () => {
+    let cash: () => Response = answer('dispatch.cash');
+    const { calls } = mockFetch({ [`GET ${D}/couriers/live`]: FORBIDDEN, [`GET ${D}/cash`]: () => cash(), 'GET /api/v1/me/permissions': () => ok({ role: 'manager', permissions: ['courier_cash.manage'] }) });
+    const paths = () => calls.splice(0).map((call) => new URL(call.url).pathname);
+    const open = (permissions: string[] | null) => setup(() => ({ app: useCourierApp(permissions), kept: useCashKept() }));
+    const only = open(['orders.view', 'courier_cash.manage']);
+    await waitFor(() => expect(only.result.current).toMatchObject({ app: { on: true }, kept: true }));
+    expect(paths()).toEqual([`${D}/cash`]);
+    const unknown = open(null);
+    await waitFor(() => expect(unknown.result.current).toMatchObject({ app: { on: true }, kept: true }));
+    expect(paths()).toEqual([`${D}/couriers/live`, '/api/v1/me/permissions', `${D}/cash`]);
+    // A server that keeps no cash has nothing for them, and a store without the app neither
+    cash = () => json({ success: false, message: 'x', data: { reason: 'not_implemented' } }, 501);
+    const notKept = open(['courier_cash.manage']);
+    await waitFor(() => expect(notKept.result.current).toMatchObject({ app: { on: false, failed: false }, kept: false }));
+    cash = OFF;
+    const off = open(['courier_cash.manage']);
+    await waitFor(() => expect(off.result.current.app).toMatchObject({ on: false, failed: false }));
+    expect(paths()).toEqual([`${D}/cash`, `${D}/cash`]);
   });
 
   it('asks nothing for somebody it does not concern, and takes no other failure for an answer', async () => {

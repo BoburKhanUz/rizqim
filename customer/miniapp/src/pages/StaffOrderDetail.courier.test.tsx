@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MainButtonHost } from '../components/ui/MainButtonHost';
@@ -14,6 +14,11 @@ import StaffOrderDetail from './StaffOrderDetail';
 
 // Phase 7 (K1): the staff order screen of an order that is with a courier: the manager who carries it themselves, and the
 // cancel after the hand-over
+
+// The first screen of the file is slow on a busy machine: a wait ends as soon as what it waits for is there, so more time only
+// keeps it from giving up too early
+configure({ asyncUtilTimeout: 10_000 });
+vi.setConfig({ testTimeout: 30_000 });
 
 vi.mock('../lib/telegram', () => ({ hapticFeedback: vi.fn(), tg: { initDataUnsafe: {} } }));
 

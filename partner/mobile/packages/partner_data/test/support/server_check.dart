@@ -85,6 +85,12 @@ abstract class CheckServer {
   /// The time in which a spent refresh token still counts as a lost answer is over.
   Future<void> passRefreshRepeat(CheckPerson person);
   Future<void> appOn(CheckStore store, {required bool on});
+
+  /// The store's couriers work with the courier app, and owe at most [limit] in cash.
+  Future<void> couriersOn(CheckStore store, {required String limit});
+
+  /// Somebody else of the store takes [amount] from the courier (the till, the panel).
+  Future<void> receiveCash(CheckPerson courier, String amount);
 }
 
 /// The line between a phone and the server: it can be cut, or lose answers. Writes down what was answered.
@@ -434,6 +440,7 @@ class FakeCheckServer implements CheckServer {
           CheckMoney.online => 'click',
         },
         refund: money == CheckMoney.online ? RefundRoute.storeOwn : null,
+        total: '100000.00',
       )
       .uuid;
 
@@ -464,4 +471,17 @@ class FakeCheckServer implements CheckServer {
   @override
   Future<void> appOn(CheckStore store, {required bool on}) async =>
       fake.stores[store.id]!.appOn = on;
+  @override
+  Future<void> couriersOn(CheckStore store, {required String limit}) async =>
+      fake.stores[store.id]!
+        ..courierApp = true
+        ..courierCashLimit = _tiyin(limit);
+  @override
+  Future<void> receiveCash(CheckPerson courier, String amount) async =>
+      fake.courierCash.update(
+        courier.id,
+        (int owes) => owes - _tiyin(amount),
+        ifAbsent: () => -_tiyin(amount),
+      );
+  static int _tiyin(String sum) => int.parse(sum.replaceFirst('.', ''));
 }

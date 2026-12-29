@@ -1,4 +1,4 @@
-import { useCourierApp, useMyPermissions, useOrderDelivery, type StaffOrder } from '@rizqim/staff';
+import { CASH_PERMISSION, useCourierApp, useMyPermissions, useOrderDelivery, type StaffOrder } from '@rizqim/staff';
 
 const POLL_MS = 15_000;
 // An order has a delivery from the moment it can be given to a courier; a cancelled one may still have its food out
@@ -11,7 +11,10 @@ const NOTHING: readonly string[] = [];
 export function useDeliveryOfOrder(order: Pick<StaffOrder, 'uuid' | 'type' | 'status'>) {
   const relevant = order.type === 'delivery' && WITH_DELIVERY.includes(order.status);
   const known = useMyPermissions({ enabled: false }).data?.permissions;
-  const app = useCourierApp(known ?? null, { enabled: relevant });
+  // K2: the couriers' list, asked where nothing is known about the person, also says whether their cash is kept. Whoever may see
+  // that is asked for the same way, by the one question as before.
+  const tells = known?.includes(CASH_PERMISSION) && known.includes('orders.assign_courier');
+  const app = useCourierApp(tells ? null : (known ?? null), { enabled: relevant });
   const on = relevant && app.on === true;
   const permissions: readonly string[] | undefined = useMyPermissions({ enabled: on }).data?.permissions;
   // The deliveries are read with orders.assign_courier; somebody may cancel orders without it

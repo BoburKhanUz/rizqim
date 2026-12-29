@@ -4,44 +4,34 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'card_mode.dart';
-import 'checklist.dart';
+import 'variants.dart';
 
 part 'data93.g.dart';
 
 @JsonSerializable()
 class Data93 {
   const Data93({
-    required this.branchId,
-    required this.cardMode,
-    required this.cardModeLabel,
-    required this.checklist,
-    required this.checklistComplete,
-    required this.differenceThreshold,
-    required this.askBankTotal,
-    required this.sharedTerminal,
-    required this.updatedAt,
+    required this.productId,
+    required this.name,
+    required this.description,
+    required this.imageUrl,
+    required this.batchTracked,
+    required this.variants,
   });
 
   factory Data93.fromJson(Map<String, Object?> json) => _$Data93FromJson(json);
 
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  @JsonKey(name: 'card_mode')
-  final CardMode? cardMode;
-  @JsonKey(name: 'card_mode_label')
-  final String? cardModeLabel;
-  final List<Checklist> checklist;
-  @JsonKey(name: 'checklist_complete')
-  final bool checklistComplete;
-  @JsonKey(name: 'difference_threshold')
-  final String differenceThreshold;
-  @JsonKey(name: 'ask_bank_total')
-  final bool askBankTotal;
-  @JsonKey(name: 'shared_terminal')
-  final bool sharedTerminal;
-  @JsonKey(name: 'updated_at')
-  final String? updatedAt;
+  @JsonKey(name: 'product_id')
+  final int productId;
+  final String name;
+  final String? description;
+  @JsonKey(name: 'image_url')
+  final String? imageUrl;
+
+  /// P2-30: sold from a batch (kazan): without an open batch on the branch it is sold out (docs/MENU.md §4)
+  @JsonKey(name: 'batch_tracked')
+  final bool batchTracked;
+  final List<Variants> variants;
 
   Map<String, Object?> toJson() => _$Data93ToJson(this);
 }

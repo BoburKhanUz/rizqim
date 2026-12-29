@@ -5,7 +5,7 @@ import { Button, Card, Field, Section, fieldClass, FormError, Notice, Pill } fro
 import { getApiFieldError, useSaveStoreSettings, type StoreSettings } from '@rizqim/staff';
 import { useI18n } from '../I18nProvider';
 import { errorText } from './errors';
-import { Check, NumberField, PhoneField, parseDecimal, phoneToInput } from './fields';
+import { Check, NumberField, PhoneField, hasTiyin, parseDecimal, phoneToInput } from './fields';
 import {
   draftFromSettings,
   inputFromDraft,
@@ -67,6 +67,7 @@ export function StoreSettingsForm({ settings }: { settings: StoreSettings }) {
     if (draft.timezone.trim() === '') problems.timezone = t('settings_timezoneRequired');
     if (minOrder === undefined) problems.min_order_amount = t('mgmt_numberInvalid');
     if (deliveryFee === undefined) problems.delivery_fee = t('mgmt_numberInvalid');
+    else if (hasTiyin(deliveryFee, settings.payment_settings?.delivery_fee)) problems.delivery_fee = t('mgmt_wholeSom');
     if (digits !== '' && digits.length !== 9) problems.phone = t('mgmt_phoneInvalid');
     if (paylovKeys && paylovCallbackPasswordTooShort(draft.paylov)) problems.paylov_callback_password = t('settings_paylovCallbackPasswordShort');
     setErrors(problems);

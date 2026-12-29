@@ -19,6 +19,16 @@ class CheckCourier {
   final int telegram;
 }
 
+/// The settings of a scenario's store. Its couriers may carry more cash than any scenario has, unless it is about the
+/// cash and says otherwise: the server's own limit is 0, and nobody leaves before paying in.
+Json checkSettings(Json settings) => <String, Object?>{
+  'cash_limit': '1000000.00',
+  ...settings,
+};
+
+/// What the food and the delivery of every order cost together.
+const String orderTotal = '50000.00';
+
 /// What a scenario of `server_scenarios.dart` needs of a server besides `/courier/*`: the store's side of the day.
 /// Two of them: [FakeCheckServer] over [FakeCourierServer], and the real one (`test_server/`).
 abstract class CheckServer {
@@ -28,7 +38,7 @@ abstract class CheckServer {
   /// The server's time as a phone with a right clock shows it.
   DateTime now();
 
-  /// A store with the app on and these settings.
+  /// A store with the app on and these settings ([checkSettings]).
   Future<int> store([Json settings]);
   Future<CheckCourier> courier(int store, String name);
 
@@ -36,17 +46,25 @@ abstract class CheckServer {
   Future<UserSession> signIn(CheckPhone phone, CheckCourier courier);
 
   /// Staff give a new order to the courier; the delivery's uuid. Offered or, without offers or a shift, assigned.
-  /// [paid]: a cash order that was paid at the store already.
+  /// [paid]: a cash order that was paid at the store already. Every order is [orderTotal], [fee] of it for the delivery.
   Future<String> give(
     CheckCourier to, {
     bool cash = true,
     bool ready = true,
     bool paid = false,
+    String fee = '0.00',
   });
 
   /// Staff give the delivery to another courier.
   Future<void> reassign(String delivery, CheckCourier to);
   Future<void> cancel(String delivery);
+
+  /// Staff take [amount] from the courier, or pay it back; a refusal is a [StateError] with its `reason`.
+  Future<void> receiveCash(CheckCourier from, String amount);
+  Future<void> payOutCash(CheckCourier to, String amount);
+
+  /// The staff say that the food which did not reach the customer is back, or [lost].
+  Future<void> foodBack(String delivery, {bool lost = false});
 
   /// The code the customer sees.
   Future<String> code(String delivery);
@@ -202,7 +220,7 @@ const Set<String> _meaning = <String>{
   'code_attempts_left', 'attempts_left', 'offer_mode',
 };
 final RegExp _time = RegExp(r'^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z$');
-final RegExp _money = RegExp(r'^\d+\.\d\d$');
+final RegExp _money = RegExp(r'^-?\d+\.\d\d$');
 
 /// One phone with the app's data layer on it: its installation id, its disk, its clock and its line to the server.
 class CheckPhone {
@@ -369,7 +387,7 @@ class FakeCheckServer implements CheckServer {
   @override
   Future<int> store([Json settings = const <String, Object?>{}]) async {
     final int id = ++_ids;
-    _settings[id] = settings;
+    _settings[id] = checkSettings(settings);
     if (settings['pickup_requires_ready'] == true) {
       fake.pickupRequiresReady = true;
     }
@@ -381,8 +399,10 @@ class FakeCheckServer implements CheckServer {
     final FakeCourierAccount a = fake.addCourier(id: ++_ids, storeId: store);
     a.settings.addAll(<String, Object?>{
       for (final MapEntry<String, Object?> e in _settings[store]!.entries)
-        if (e.key != 'pickup_requires_ready') e.key: e.value,
+        if (e.key != 'pickup_requires_ready' && e.key != 'cash_limit')
+          e.key: e.value,
     });
+    fake.keepCash(a.id, limit: '${_settings[store]!['cash_limit']}');
     return CheckCourier(a.id, store);
   }
 
@@ -411,6 +431,7 @@ class FakeCheckServer implements CheckServer {
     bool cash = true,
     bool ready = true,
     bool paid = false,
+    String fee = '0.00',
   }) async {
     final Json settings = _settings[to.store]!;
     return fake
@@ -425,6 +446,8 @@ class FakeCheckServer implements CheckServer {
           cash: cash,
           paid: paid,
           ready: ready,
+          cashToCollect: orderTotal,
+          deliveryFee: fee,
         )
         .uuid;
   }
@@ -434,6 +457,15 @@ class FakeCheckServer implements CheckServer {
       fake.reassign(delivery, to.id);
   @override
   Future<void> cancel(String delivery) async => fake.cancel(delivery);
+  @override
+  Future<void> receiveCash(CheckCourier from, String amount) async =>
+      fake.receiveCash(from.id, amount);
+  @override
+  Future<void> payOutCash(CheckCourier to, String amount) async =>
+      fake.payOutCash(to.id, amount);
+  @override
+  Future<void> foodBack(String delivery, {bool lost = false}) async =>
+      fake.foodBack(delivery, lost: lost);
   @override
   Future<String> code(String delivery) async => fake.deliveries[delivery]!.code;
   @override

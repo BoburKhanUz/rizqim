@@ -7,27 +7,49 @@ part of 'data256.dart';
 // **************************************************************************
 
 Data256 _$Data256FromJson(Map<String, dynamic> json) => Data256(
-  period: Period5.fromJson(json['period'] as Map<String, dynamic>),
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  summary: Summary5.fromJson(json['summary'] as Map<String, dynamic>),
-  byReason: (json['by_reason'] as List<dynamic>)
-      .map((e) => ByReason.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  byActor: (json['by_actor'] as List<dynamic>)
-      .map((e) => ByActor.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  unpaidExpired: UnpaidExpired.fromJson(
-    json['unpaid_expired'] as Map<String, dynamic>,
-  ),
-  refunds: Refunds.fromJson(json['refunds'] as Map<String, dynamic>),
+  uuid: json['uuid'] as String,
+  code: json['code'] as String,
+  kind: json['kind'] as String,
+  faceValue: json['face_value'] as String,
+  balance: json['balance'] as String,
+  currency: json['currency'] as String,
+  validFrom: json['valid_from'] as String,
+  validUntil: json['valid_until'] as String?,
+  status: json['status'] as String,
+  statusLabel: json['status_label'] as String,
+  branch: json['branch'] == null
+      ? null
+      : Branch13.fromJson(json['branch'] as Map<String, dynamic>),
+  sale: Sale4.fromJson(json['sale'] as Map<String, dynamic>),
+  buyer: Buyer4.fromJson(json['buyer'] as Map<String, dynamic>),
+  note: json['note'] as String?,
+  fiscal: Fiscal7.fromJson(json['fiscal'] as Map<String, dynamic>),
+  blocked: json['blocked'] == null
+      ? null
+      : Blocked5.fromJson(json['blocked'] as Map<String, dynamic>),
+  print: json['print'] == null
+      ? null
+      : Print4.fromJson(json['print'] as Map<String, dynamic>),
+  createdAt: json['created_at'] as String?,
 );
 
 Map<String, dynamic> _$Data256ToJson(Data256 instance) => <String, dynamic>{
-  'period': instance.period,
-  'branch_id': instance.branchId,
-  'summary': instance.summary,
-  'by_reason': instance.byReason,
-  'by_actor': instance.byActor,
-  'unpaid_expired': instance.unpaidExpired,
-  'refunds': instance.refunds,
+  'uuid': instance.uuid,
+  'code': instance.code,
+  'kind': instance.kind,
+  'face_value': instance.faceValue,
+  'balance': instance.balance,
+  'currency': instance.currency,
+  'valid_from': instance.validFrom,
+  'valid_until': instance.validUntil,
+  'status': instance.status,
+  'status_label': instance.statusLabel,
+  'branch': instance.branch,
+  'sale': instance.sale,
+  'buyer': instance.buyer,
+  'note': instance.note,
+  'fiscal': instance.fiscal,
+  'blocked': instance.blocked,
+  'print': instance.print,
+  'created_at': instance.createdAt,
 };

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Branch;
+use App\Rules\WholeSom;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -48,6 +49,25 @@ class OwnerSettingsUpdateTest extends TestCase
                 'paynet' => ['enabled' => false],
             ],
         ]);
+    }
+
+    public function test_the_delivery_fee_is_in_whole_som_and_an_old_one_with_tiyin_may_stay(): void
+    {
+        foreach (['15000.50', 15000.5, '15000.001'] as $fee) {
+            $this->save(['delivery_fee' => $fee])->assertStatus(422)->assertJsonPath('errors', ['payment_settings.delivery_fee' => [WholeSom::MESSAGE]]);
+        }
+        foreach (['15000', '15000.00', 15000] as $fee) {
+            $this->save(['delivery_fee' => $fee])->assertOk();
+            $this->assertEquals(15000, $this->store->fresh()->payment_settings['delivery_fee']);
+        }
+
+        // The forms send the fee with everything else, as a number
+        $this->store->fresh()->update(['payment_settings' => ['delivery_fee' => '12000.50'] + $this->store->fresh()->payment_settings]);
+        $this->owner->unsetRelation('store'); // a new request reads the store again
+        $this->save(['delivery_fee' => 12000.5], ['min_order_amount' => 20000])->assertOk();
+        $this->assertEquals(12000.5, $this->store->fresh()->payment_settings['delivery_fee']);
+        $this->assertEquals(20000, $this->store->fresh()->min_order_amount);
+        $this->save(['delivery_fee' => 12000.75])->assertStatus(422);
     }
 
     public function test_the_delivery_and_pickup_switches_are_saved_and_checkout_follows_them(): void

@@ -7,11 +7,15 @@ part of 'data190.dart';
 // **************************************************************************
 
 Data190 _$Data190FromJson(Map<String, dynamic> json) => Data190(
-  sets: (json['sets'] as List<dynamic>)
-      .map((e) => Sets.fromJson(e as Map<String, dynamic>))
+  kinds: (json['kinds'] as List<dynamic>)
+      .map((e) => Kinds.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  stations: (json['stations'] as List<dynamic>)
+      .map((e) => Stations4.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data190ToJson(Data190 instance) => <String, dynamic>{
-  'sets': instance.sets,
+  'kinds': instance.kinds,
+  'stations': instance.stations,
 };

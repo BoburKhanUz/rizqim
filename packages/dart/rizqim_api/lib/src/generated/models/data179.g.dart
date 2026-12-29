@@ -9,19 +9,23 @@ part of 'data179.dart';
 Data179 _$Data179FromJson(Map<String, dynamic> json) => Data179(
   id: (json['id'] as num).toInt(),
   branchId: (json['branch_id'] as num).toInt(),
-  stationId: (json['station_id'] as num).toInt(),
-  categoryId: (json['category_id'] as num?)?.toInt(),
-  categoryName: json['category_name'] as String?,
-  productId: (json['product_id'] as num?)?.toInt(),
-  productName: json['product_name'] as String?,
+  name: json['name'] as String,
+  sortOrder: (json['sort_order'] as num).toInt(),
+  isActive: json['is_active'] as bool,
+  serviceFee: json['service_fee'] == null
+      ? null
+      : ServiceFee3.fromJson(json['service_fee'] as Map<String, dynamic>),
+  tables: (json['tables'] as List<dynamic>)
+      .map((e) => Tables4.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data179ToJson(Data179 instance) => <String, dynamic>{
   'id': instance.id,
   'branch_id': instance.branchId,
-  'station_id': instance.stationId,
-  'category_id': instance.categoryId,
-  'category_name': instance.categoryName,
-  'product_id': instance.productId,
-  'product_name': instance.productName,
+  'name': instance.name,
+  'sort_order': instance.sortOrder,
+  'is_active': instance.isActive,
+  'service_fee': instance.serviceFee,
+  'tables': instance.tables,
 };

@@ -10,6 +10,7 @@ import 'package:rizqim_api/rizqim_api.dart';
 import 'app_config.dart';
 import 'features/billing/payment_activity.dart';
 import 'features/billing/qr_offline_guard.dart';
+import 'features/courier_cash/unanswered_courier_cash.dart';
 import 'features/settings/cashier_prefs.dart';
 import 'hardware/cashier_hardware.dart';
 import 'lan/cashier_lan_hub.dart';
@@ -48,7 +49,9 @@ class CashierServices {
     this.releases,
     this.linkOpener = _openLink,
     this.journalFailed = false,
-  }) : data =
+    UnansweredCourierCash? courierCash,
+  }) : courierCash = courierCash ?? UnansweredCourierCash(),
+       data =
            data ??
            PosData(
              client,
@@ -89,6 +92,9 @@ class CashierServices {
   /// M5 S5 (review M1): to'lov jarayonda (to'lov sahifasi, tez kassaning to'lovi): "Yangilash" kutadi.
   /// Audit F7: payments whose answer was lost, kept per bill for the run of the app (`LostRequest`).
   final LostRequestMemory lostRequests = LostRequestMemory();
+
+  /// K2: the couriers' movements whose answer was lost, kept on the disk until the server settles them.
+  final UnansweredCourierCash courierCash;
 
   /// Wave X: what was split off an unallocated payment when it went onto a bill and is still to be given back
   /// (`SyncErrorsCard`); the server's error list does not name it, so the till remembers the attach answer.

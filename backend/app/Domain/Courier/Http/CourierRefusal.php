@@ -91,6 +91,12 @@ class CourierRefusal extends RuntimeException implements ShouldntReport
         return new self("Yo'lda buyurtma bor: avval uni topshiring yoki do'konga qaytaring.", 409, 'active_deliveries', ['deliveries' => $deliveries]);
     }
 
+    /** K2, only in a store that ends no shift with its cash out (`end_shift_with_cash: block`). */
+    public static function cashInHand(string $balance): self
+    {
+        return new self("Qo'lingizda do'kon puli bor: avval topshiring.", 409, 'cash_in_hand', ['balance' => $balance]);
+    }
+
     public static function shiftOnOtherDevice(): self
     {
         return self::start(ShiftStartRefusal::SHIFT_ON_OTHER_DEVICE, "Smena boshqa qurilmada ochiq. Shu qurilmaga ko'chirilsinmi?", ['takeover' => true]);

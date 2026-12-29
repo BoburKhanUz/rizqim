@@ -10,6 +10,7 @@ import { useAccess, useOptionalAuth } from '../AuthProvider';
 import { useI18n } from '../I18nProvider';
 import { useCan } from './access';
 import { ConfirmDialog } from './ConfirmDialog';
+import { cashRefusalText } from '../couriers/cash/words';
 import { errorText } from './errors';
 import { InviteDialog } from './InviteDialog';
 import { StaffFormDialog, ASSIGNABLE_ROLES } from './StaffFormDialog';
@@ -29,7 +30,7 @@ type Dialog =
 // person may do with a member comes from the server (`can_edit`) and from /me/permissions (role and PIN need staff.manage /
 // staff.pin); the backend still checks every request.
 export function StaffView() {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const staff = useManagedStaff();
   const branches = useMenuBranches();
   const access = useCan();
@@ -156,7 +157,7 @@ export function StaffView() {
           onClose={close}
           onConfirm={() => {
             setRemoveError(null);
-            remove.mutate(dialog.member.id, { onSuccess: () => done(t('staff_removed', { name: dialog.member.name })), onError: (err) => setRemoveError(errorText(err, t)) });
+            remove.mutate(dialog.member.id, { onSuccess: () => done(t('staff_removed', { name: dialog.member.name })), onError: (err) => setRemoveError(cashRefusalText(err, t, language) ?? errorText(err, t)) });
           }}
         />
       )}

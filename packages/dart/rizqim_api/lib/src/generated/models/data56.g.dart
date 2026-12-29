@@ -6,14 +6,9 @@ part of 'data56.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data56 _$Data56FromJson(Map<String, dynamic> json) => Data56(
-  subscriptions: (json['subscriptions'] as List<dynamic>)
-      .map((e) => Subscriptions.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  awayUntil: json['away_until'] as String?,
-);
+Data56 _$Data56FromJson(Map<String, dynamic> json) =>
+    Data56(features: Map<String, bool>.from(json['features'] as Map));
 
 Map<String, dynamic> _$Data56ToJson(Data56 instance) => <String, dynamic>{
-  'subscriptions': instance.subscriptions,
-  'away_until': instance.awayUntil,
+  'features': instance.features,
 };

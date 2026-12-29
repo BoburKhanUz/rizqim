@@ -7,31 +7,17 @@ part of 'data218.dart';
 // **************************************************************************
 
 Data218 _$Data218FromJson(Map<String, dynamic> json) => Data218(
-  slots: Slots4.fromJson(json['slots'] as Map<String, dynamic>),
-  holdHours: (json['hold_hours'] as num).toInt(),
-  guestWarningThresholds: (json['guest_warning_thresholds'] as List<dynamic>)
-      .map((e) => (e as num).toInt())
-      .toList(),
-  windowStart: json['window_start'] as String,
-  windowEnd: json['window_end'] as String,
-  advanceMxik: json['advance_mxik'] as String?,
-  advancePackageCode: json['advance_package_code'] as String?,
-  cancellationMxik: json['cancellation_mxik'] as String?,
-  cancellationPackageCode: json['cancellation_package_code'] as String?,
-  quoteCurrency: json['quote_currency'] as String?,
-  version: (json['version'] as num).toInt(),
+  hallId: (json['hall_id'] as num).toInt(),
+  hallName: json['hall_name'] as String,
+  branchId: (json['branch_id'] as num).toInt(),
+  isActive: json['is_active'] as bool,
+  rates: Rates5.fromJson(json['rates'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data218ToJson(Data218 instance) => <String, dynamic>{
-  'slots': instance.slots,
-  'hold_hours': instance.holdHours,
-  'guest_warning_thresholds': instance.guestWarningThresholds,
-  'window_start': instance.windowStart,
-  'window_end': instance.windowEnd,
-  'advance_mxik': instance.advanceMxik,
-  'advance_package_code': instance.advancePackageCode,
-  'cancellation_mxik': instance.cancellationMxik,
-  'cancellation_package_code': instance.cancellationPackageCode,
-  'quote_currency': instance.quoteCurrency,
-  'version': instance.version,
+  'hall_id': instance.hallId,
+  'hall_name': instance.hallName,
+  'branch_id': instance.branchId,
+  'is_active': instance.isActive,
+  'rates': instance.rates,
 };

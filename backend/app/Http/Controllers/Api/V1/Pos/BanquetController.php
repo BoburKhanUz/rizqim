@@ -13,11 +13,13 @@ use App\Domain\Pos\Booking\UzPhone;
 use App\Enums\Permission;
 use App\Http\Controllers\Api\V1\Menu\MenuStaffController;
 use App\Models\BanquetEvent;
+use App\Models\BanquetEventLine;
 use App\Models\BanquetExtra;
 use App\Models\BanquetPackage;
 use App\Models\Branch;
 use App\Models\Hall;
 use App\Models\Store;
+use App\Rules\WholeSom;
 use App\Support\StoreTimezone;
 use App\Support\UzValidation;
 use Dedoc\Scramble\Attributes\Group;
@@ -211,7 +213,7 @@ class BanquetController extends MenuStaffController
             'extras' => 'nullable|array|max:50',
             'extras.*.extra_id' => UzValidation::rowId(),
             'extras.*.name' => 'nullable|required_without:extras.*.extra_id|string|max:255',
-            'extras.*.unit_price' => 'nullable|required_without:extras.*.extra_id|numeric|min:0|max:9999999999|decimal:0,2',
+            'extras.*.unit_price' => ['nullable', 'required_without:extras.*.extra_id', 'numeric', 'min:0', 'max:9999999999', 'decimal:0,2', new WholeSom()],
             'extras.*.per_person' => 'nullable|boolean',
             'extras.*.quantity' => 'nullable|numeric|min:0.001|max:100000|decimal:0,3',
             'extras.*.note' => 'nullable|string|max:500',
@@ -267,7 +269,7 @@ class BanquetController extends MenuStaffController
             'extras.*.line_uuid' => 'nullable|uuid',
             'extras.*.extra_id' => UzValidation::rowId(),
             'extras.*.name' => 'nullable|string|max:255',
-            'extras.*.unit_price' => 'nullable|numeric|min:0|max:9999999999|decimal:0,2',
+            'extras.*.unit_price' => ['nullable', 'numeric', 'min:0', 'max:9999999999', 'decimal:0,2', new WholeSom(...BanquetEventLine::where('banquet_event_id', $event->id)->pluck('unit_price')->all())],
             'extras.*.per_person' => 'nullable|boolean',
             'extras.*.quantity' => 'nullable|numeric|min:0.001|max:100000|decimal:0,3',
             'extras.*.note' => 'nullable|string|max:500',

@@ -189,6 +189,34 @@ final List<_Scene> _scenes = <_Scene>[
   ) async {
     await _detail(t, w, status: OrderStatus.onTheWay, courier: true);
   }),
+  _Scene('detail_cash_limit', 'detail-step-on_the_way', (
+    WidgetTester t,
+    OrdersWorld w,
+  ) async {
+    w.server.stores[7]!.courierApp = true;
+    final FakeOrder o = await _detail(
+      t,
+      w,
+      status: OrderStatus.courierAssigned,
+      courier: true,
+    );
+    final PartnerFixtures fixtures = PartnerFixtures.courier();
+    const String limit = 'order.status.409.cash_limit';
+    final Map<String, Object?> body = fixtures.response(limit);
+    w.server.override = (dynamic r) =>
+        (r.uri.path as String).endsWith('/status')
+        ? FakeResponse(fixtures.status(limit), <String, Object?>{
+            ...body,
+            'data': <String, Object?>{
+              ...fixtures.data(limit),
+              'assign_first': false,
+              'courier_id': o.courier!.id,
+            },
+          })
+        : null;
+    await tapKey(t, 'detail-step-on_the_way');
+    expect(byKey('detail-notice'), findsOneWidget);
+  }),
   _Scene('detail_delivered_ask', 'sure-yes', (
     WidgetTester t,
     OrdersWorld w,
@@ -300,6 +328,10 @@ void main() {
   for (final (String kind, Size size, double scale) in <(String, Size, double)>[
     ('360', const Size(360, 640), 1.3),
     ('412', const Size(412, 860), 1),
+    // The smallest phones, and twice as large text on them
+    ('320', const Size(320, 640), 1),
+    ('320x2', const Size(320, 640), 2),
+    ('360x2', const Size(360, 640), 2),
   ]) {
     for (final (AppLanguage language, ThemeMode mode)
         in <(AppLanguage, ThemeMode)>[
@@ -307,7 +339,11 @@ void main() {
           (AppLanguage.ru, ThemeMode.dark),
           (AppLanguage.en, ThemeMode.light),
         ]) {
+      final bool small = !<String>['360', '412'].contains(kind);
+      if (small && language == AppLanguage.en) continue;
       for (final _Scene scene in _scenes) {
+        // The pages that change an order have few words
+        if (small && !scene.name.startsWith(RegExp('list|detail'))) continue;
         testWidgets('$kind ${language.code} ${mode.name} ${scene.name}', (
           WidgetTester tester,
         ) async {
@@ -351,8 +387,9 @@ void main() {
               tester,
               meetsGuideline(labeledTapTargetGuideline),
             );
-            // Not with large text: the squares of the test font leave nothing to measure
-            if (scale == 1) {
+            // Not with large text or on the smallest phone: the squares of the test font, squeezed into a tab, leave
+            // nothing to measure
+            if (scale == 1 && !small) {
               await expectLater(tester, meetsGuideline(textContrastGuideline));
             }
           }

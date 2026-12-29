@@ -7,13 +7,13 @@ part of 'data41.dart';
 // **************************************************************************
 
 Data41 _$Data41FromJson(Map<String, dynamic> json) => Data41(
-  uuid: json['uuid'] as String,
-  state: DeliveryState.fromJson(json['state'] as String),
-  version: (json['version'] as num).toInt(),
+  handoverUuid: json['handover_uuid'] as String,
+  balance: json['balance'] as String,
+  held: json['held'] as String,
 );
 
 Map<String, dynamic> _$Data41ToJson(Data41 instance) => <String, dynamic>{
-  'uuid': instance.uuid,
-  'state': instance.state,
-  'version': instance.version,
+  'handover_uuid': instance.handoverUuid,
+  'balance': instance.balance,
+  'held': instance.held,
 };

@@ -13,7 +13,7 @@ Schedule _$ScheduleFromJson(Map<String, dynamic> json) => Schedule(
       .map((e) => Rows17.fromJson(e as Map<String, dynamic>))
       .toList(),
   entries: (json['entries'] as List<dynamic>)
-      .map((e) => Entries8.fromJson(e as Map<String, dynamic>))
+      .map((e) => Entries10.fromJson(e as Map<String, dynamic>))
       .toList(),
   cancellation: json['cancellation'] == null
       ? null

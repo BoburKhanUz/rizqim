@@ -2,6 +2,7 @@
 
 namespace App\Domain\Account\Deletion;
 
+use App\Domain\Courier\Staff\OpenCash;
 use App\Enums\OrderChannel;
 use App\Enums\ComplaintSupportStatus;
 use App\Enums\OrderStatus;
@@ -15,6 +16,7 @@ use App\Support\Money;
 use App\Support\Tenancy\TenantRls;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Carbon;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\PersonalAccessToken;
@@ -72,6 +74,20 @@ final class AccountDeletion
     /** `held_reason`: a complaint of the account is not closed */
     public const HELD_OPEN_COMPLAINT = 'open_complaint';
 
+    /**
+     * `held_reason` (Phase 7 K2; owner decision of 28.12.2026): a store owes this former
+     * courier money (their account there is below zero). Like `refund_due`: held until it is paid, without a limit, no date.
+     */
+    public const HELD_COURIER_CREDIT = 'courier_credit';
+
+    /**
+     * `held_reason` (as above): this former courier owes a store money. A hold with a limit: account_deletion.postpone_days
+     * (30) from the day that store's owner was told of the debt (lastDayOfDebt), whatever held the erasure before; then the
+     * account is erased, and the debt and the name stay in the store's records (ErasureInventory). The only held reason that may come
+     * with a date: `execute_after`, the last day of the hold.
+     */
+    public const HELD_COURIER_DEBT = 'courier_debt';
+
     /** `held_reason`: nothing holds it any more; the night's job fixes the new day (two days ahead) and tells the person */
     public const HELD_NEW_DATE_PENDING = 'new_date_pending';
 
@@ -122,7 +138,88 @@ final class AccountDeletion
             return ['state' => AccountDeletionRequest::PENDING, 'execute_after' => $request->executeAfterIso()];
         }
 
-        return ['state' => self::HELD, 'held_reason' => self::heldReason((int) $request->user_id)];
+        $reason = self::heldReason((int) $request->user_id);
+        // K2: a courier's debt alone holds it, to a day that is known once the store was told (by the night's job). Not said
+        // in the last days before it: that job is about to announce the real one, never sooner than NOTICE_DAYS ahead
+        $limit = $reason === self::HELD_COURIER_DEBT ? self::lastDayOfDebt($request, self::courierCash((int) $request->user_id)['debt']) : null;
+        $dated = $limit !== null && $limit->greaterThan(now()->addDays(DeletionNotices::NOTICE_DAYS));
+
+        return ['state' => self::HELD, 'held_reason' => $reason] + ($dated ? ['execute_after' => $limit->toIso8601ZuluString()] : []);
+    }
+
+    /**
+     * An entry of a store's own journal: its owner is told that a former courier it has something open with asked to be deleted.
+     * `payload_json`: request_id, kind (credit | debt), notice_at (when the message leaves, in the daytime), the sums; no name.
+     */
+    public const AUDIT_COURIER_CASH = 'account.deletion_courier_cash';
+
+    /**
+     * What stores were told for this request: "debt:<store id>" or "credit:<store id>" => when. The journal is the memory of
+     * it (found by the account, an indexed read): a store is told once of each, and a debt's time runs from here.
+     *
+     * @return array<string, Carbon>
+     */
+    public static function toldStores(AccountDeletionRequest $request): array
+    {
+        // Entries of several stores, whoever asks
+        $entries = TenantRls::asApp(fn () => DB::table('audit_logs')->where('model_type', (new User())->getMorphClass())->where('model_id', $request->user_id)
+            ->where('action', self::AUDIT_COURIER_CASH)->orderByDesc('id')->get(['store_id', 'payload_json']));
+        $told = [];
+        foreach ($entries as $entry) {
+            $said = (array) json_decode((string) $entry->payload_json, true);
+            if ((int) ($said['request_id'] ?? 0) === (int) $request->getKey()) {
+                $told["{$said['kind']}:{$entry->store_id}"] = Carbon::parse((string) $said['notice_at']);
+            }
+        }
+
+        return $told;
+    }
+
+    /**
+     * The day these debts hold the erasure to at the latest: account_deletion.postpone_days after the LAST of these stores was
+     * told, so each had its whole time, also when the debt came up late in another hold or after a credit. Null: one of them
+     * has not been told yet (its time has not begun), or there is no debt.
+     *
+     * @param  list<array{store_id: int, balance: string, held: string}>  $debts
+     */
+    public static function lastDayOfDebt(AccountDeletionRequest $request, array $debts): ?Carbon
+    {
+        $told = $debts === [] ? [] : self::toldStores($request);
+        $last = null;
+        foreach ($debts as $debt) {
+            $at = $told["debt:{$debt['store_id']}"] ?? null;
+            if ($at === null) {
+                return null;
+            }
+            $last = $last === null || $at->greaterThan($last) ? $at : $last;
+        }
+
+        return $last?->copy()->addDays(max(0, (int) config('account_deletion.postpone_days', 30)));
+    }
+
+    /** The day an open order, refund request or complaint holds the erasure to at the latest: account_deletion.postpone_days after the day the erasure was first due */
+    public static function lastDayOfHold(AccountDeletionRequest $request): Carbon
+    {
+        return ($request->postponed_from ?? $request->execute_after)->copy()->addDays(max(0, (int) config('account_deletion.postpone_days', 30)));
+    }
+
+    /**
+     * K2-S7 (owner decision of 28.12.2026): what is open between this former courier and stores, store by store. One a store
+     * owes them at (OpenCash::isCredit) holds the erasure without a limit, like owedOrder(); any other holds it as an open
+     * order does. Read again and again within one erasure, and the answer can differ.
+     *
+     * @phpstan-impure
+     *
+     * @return array{credit: list<array{store_id: int, balance: string, held: string}>, debt: list<array{store_id: int, balance: string, held: string}>}
+     */
+    public static function courierCash(int $userId): array
+    {
+        $cash = ['credit' => [], 'debt' => []];
+        foreach (app(OpenCash::class)->ofCourier($userId) as $open) {
+            $cash[OpenCash::isCredit($open) ? 'credit' : 'debt'][] = $open;
+        }
+
+        return $cash;
     }
 
     /**
@@ -131,13 +228,17 @@ final class AccountDeletion
      */
     private static function heldReason(int $userId): string
     {
+        $cash = self::courierCash($userId);
+
         return match (true) {
             self::owedOrder($userId) !== null => self::HELD_REFUND_DUE,
+            $cash['credit'] !== [] => self::HELD_COURIER_CREDIT,
             self::hasUnfinishedOrders($userId) => self::HELD_OPEN_ORDER,
             // Through the customer's orders at every store (the eraser reads it the same way)
             TenantRls::asApp(fn () => DB::table('order_refund_requests')->where('status', \App\Models\OrderRefundRequest::PENDING)
                 ->whereIn('order_id', self::ownOrders($userId)->select('id'))->exists()) => self::HELD_REFUND_DUE,
             self::hasOpenComplaint($userId) => self::HELD_OPEN_COMPLAINT,
+            $cash['debt'] !== [] => self::HELD_COURIER_DEBT,
             default => self::HELD_NEW_DATE_PENDING,
         };
     }

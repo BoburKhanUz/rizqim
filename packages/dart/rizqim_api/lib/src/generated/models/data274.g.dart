@@ -6,9 +6,22 @@ part of 'data274.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data274 _$Data274FromJson(Map<String, dynamic> json) =>
-    Data274(id: (json['id'] as num).toInt());
+Data274 _$Data274FromJson(Map<String, dynamic> json) => Data274(
+  period: Period8.fromJson(json['period'] as Map<String, dynamic>),
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  hours: (json['hours'] as List<dynamic>)
+      .map((e) => Hours.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  peak: json['peak'] == null
+      ? null
+      : Peak.fromJson(json['peak'] as Map<String, dynamic>),
+  totals: Totals6.fromJson(json['totals'] as Map<String, dynamic>),
+);
 
 Map<String, dynamic> _$Data274ToJson(Data274 instance) => <String, dynamic>{
-  'id': instance.id,
+  'period': instance.period,
+  'branch_id': instance.branchId,
+  'hours': instance.hours,
+  'peak': instance.peak,
+  'totals': instance.totals,
 };

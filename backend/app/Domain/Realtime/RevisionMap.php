@@ -238,6 +238,11 @@ final class RevisionMap
         'courier_ops' => [[self::NONE, 'op_id registry of POST /courier/sync: read by the sync handler only']],
         'courier_sync_issues' => [[self::NONE, 'sync issues: the staff dispatch page only, read live']],
         'telegram_order_messages' => [[self::NONE, 'ids of Telegram messages to edit later: no screen reads it']],
+        // Wave K2: `cash` of GET /courier/me and `due_at_pickup` of the deliveries come from the account (its balance and limit)
+        'courier_cash_accounts' => [[self::USER, 'courier_id']],
+        'courier_cash_entries' => [[self::NONE, "the account's journal: every row is written with its account's balance, whose write moves the courier; the pages that list it read live"]],
+        'courier_cash_handovers' => [[self::NONE, 'cash that changed hands: written with an entry and the account; the pages that list it read live']],
+        'courier_earnings' => [[self::NONE, 'what a delivery earned: written with the delivery and the shift, which move the courier; GET /courier/earnings reads live']],
         // Phase 8, wave H0 (the partner's mobile app): GET /staff/alerts is a conditional GET on the branch
         'order_alerts' => [[self::BRANCH]],
         'order_alert_deliveries' => [[self::NONE, 'the rings, reminders and SMS of an alert with their receipts: measuring only, no polled or live body holds them']],

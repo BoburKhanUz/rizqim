@@ -7,13 +7,15 @@ part of 'data396.dart';
 // **************************************************************************
 
 Data396 _$Data396FromJson(Map<String, dynamic> json) => Data396(
-  members: (json['members'] as List<dynamic>)
-      .map((e) => Members.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  activeCount: (json['active_count'] as num).toInt(),
+  session: json['session'] == null
+      ? null
+      : Session3.fromJson(json['session'] as Map<String, dynamic>),
+  todayMinutes: (json['today_minutes'] as num).toInt(),
+  businessDate: json['business_date'] as String,
 );
 
 Map<String, dynamic> _$Data396ToJson(Data396 instance) => <String, dynamic>{
-  'members': instance.members,
-  'active_count': instance.activeCount,
+  'session': instance.session,
+  'today_minutes': instance.todayMinutes,
+  'business_date': instance.businessDate,
 };

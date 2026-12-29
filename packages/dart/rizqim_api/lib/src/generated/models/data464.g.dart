@@ -7,13 +7,11 @@ part of 'data464.dart';
 // **************************************************************************
 
 Data464 _$Data464FromJson(Map<String, dynamic> json) => Data464(
-  payment: Payment11.fromJson(json['payment'] as Map<String, dynamic>),
-  refund: Refund.fromJson(json['refund'] as String?),
-  order: Order16.fromJson(json['order'] as Map<String, dynamic>),
+  releases: (json['releases'] as List<dynamic>)
+      .map((e) => Releases.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data464ToJson(Data464 instance) => <String, dynamic>{
-  'payment': instance.payment,
-  'refund': instance.refund,
-  'order': instance.order,
+  'releases': instance.releases,
 };

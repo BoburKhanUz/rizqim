@@ -11,7 +11,7 @@ _$PostV1DispatchCouriersIdShiftEndResponseFromJson(Map<String, dynamic> json) =>
     PostV1DispatchCouriersIdShiftEndResponse(
       success: json['success'] as bool,
       message: json['message'] as String,
-      data: Data34.fromJson(json['data'] as Map<String, dynamic>),
+      data: Data44.fromJson(json['data'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$PostV1DispatchCouriersIdShiftEndResponseToJson(

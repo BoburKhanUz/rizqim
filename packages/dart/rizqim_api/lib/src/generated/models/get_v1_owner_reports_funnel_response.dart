@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data263.dart';
+import 'data273.dart';
 
 part 'get_v1_owner_reports_funnel_response.g.dart';
 
@@ -21,7 +21,7 @@ class GetV1OwnerReportsFunnelResponse {
 
   final bool success;
   final String message;
-  final Data263 data;
+  final Data273 data;
 
   Map<String, Object?> toJson() =>
       _$GetV1OwnerReportsFunnelResponseToJson(this);

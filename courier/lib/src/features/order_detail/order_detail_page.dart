@@ -243,6 +243,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     }
     if (d.isHandingOver) return _givingAway(tr, store, d);
     if (d.mustReturnFood) return _bringBack(tr, store, d);
+    if (d.startsAgain) return _atBranch(tr, store, d);
     return switch (d.state) {
       DeliveryState.accepted => _atBranch(tr, store, d),
       DeliveryState.pickedUp ||
@@ -320,11 +321,14 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
       if (d.dropoff != null) _customer(tr, store, d),
     ],
     bar: ActionBar(
+      due: store.cashDue(d.uuid),
       label: tr.t('orderDetail.pickedUp'),
       icon: Icons.shopping_bag_outlined,
       busy: _busy,
       onMain: _pickedUp,
-      lessLabel: store.settings?.declineEnabled ?? false
+      lessLabel:
+          d.state == DeliveryState.accepted &&
+              (store.settings?.declineEnabled ?? false)
           ? tr.t('orderDetail.decline')
           : null,
       onLess: _decline,
@@ -350,6 +354,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
           _customer(tr, store, d),
         ],
         bar: ActionBar(
+          due: store.cashDue(d.uuid),
           label: tr.t('orderDetail.takeOver.yes'),
           icon: Icons.shopping_bag_outlined,
           busy: _busy,
@@ -496,6 +501,10 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
 
   Widget _done(AppL10n tr, CourierStore store, Delivery d) {
     final bool delivered = d.state == DeliveryState.delivered;
+    // Known once the server has taken the delivery
+    final String? earned = delivered && store.cash != null
+        ? store.earnedWith(d.uuid) ?? d.earning
+        : null;
     return _page(
       store: store,
       children: <Widget>[
@@ -512,6 +521,14 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
               : null,
           good: delivered || d.times.returnedAt != null,
         ),
+        if (earned != null)
+          WorkCard(
+            key: const Key('detail-earned'),
+            title: tr.t('orderDetail.done.earned'),
+            children: <Widget>[
+              Text(moneyText(tr, earned), style: RzType.title),
+            ],
+          ),
       ],
       bar: _back(tr),
     );

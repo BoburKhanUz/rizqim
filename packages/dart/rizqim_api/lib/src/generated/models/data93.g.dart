@@ -7,29 +7,21 @@ part of 'data93.dart';
 // **************************************************************************
 
 Data93 _$Data93FromJson(Map<String, dynamic> json) => Data93(
-  branchId: (json['branch_id'] as num).toInt(),
-  cardMode: json['card_mode'] == null
-      ? null
-      : CardMode.fromJson(json['card_mode'] as String?),
-  cardModeLabel: json['card_mode_label'] as String?,
-  checklist: (json['checklist'] as List<dynamic>)
-      .map((e) => Checklist.fromJson(e as Map<String, dynamic>))
+  productId: (json['product_id'] as num).toInt(),
+  name: json['name'] as String,
+  description: json['description'] as String?,
+  imageUrl: json['image_url'] as String?,
+  batchTracked: json['batch_tracked'] as bool,
+  variants: (json['variants'] as List<dynamic>)
+      .map((e) => Variants.fromJson(e as Map<String, dynamic>))
       .toList(),
-  checklistComplete: json['checklist_complete'] as bool,
-  differenceThreshold: json['difference_threshold'] as String,
-  askBankTotal: json['ask_bank_total'] as bool,
-  sharedTerminal: json['shared_terminal'] as bool,
-  updatedAt: json['updated_at'] as String?,
 );
 
 Map<String, dynamic> _$Data93ToJson(Data93 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'card_mode': instance.cardMode,
-  'card_mode_label': instance.cardModeLabel,
-  'checklist': instance.checklist,
-  'checklist_complete': instance.checklistComplete,
-  'difference_threshold': instance.differenceThreshold,
-  'ask_bank_total': instance.askBankTotal,
-  'shared_terminal': instance.sharedTerminal,
-  'updated_at': instance.updatedAt,
+  'product_id': instance.productId,
+  'name': instance.name,
+  'description': instance.description,
+  'image_url': instance.imageUrl,
+  'batch_tracked': instance.batchTracked,
+  'variants': instance.variants,
 };

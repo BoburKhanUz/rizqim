@@ -7,25 +7,29 @@ part of 'data497.dart';
 // **************************************************************************
 
 Data497 _$Data497FromJson(Map<String, dynamic> json) => Data497(
-  device: Device28.fromJson(json['device'] as Map<String, dynamic>),
-  store: json['store'] == null
+  id: (json['id'] as num).toInt(),
+  orderUuid: json['order_uuid'] as String,
+  state: OrderAlertState.fromJson(json['state'] as String),
+  ackedAt: json['acked_at'] as String?,
+  ackedBy: json['acked_by'] == null
       ? null
-      : Store8.fromJson(json['store'] as Map<String, dynamic>),
-  branch: json['branch'] == null
+      : AckedBy2.fromJson(json['acked_by'] as Map<String, dynamic>),
+  ackVia: json['ack_via'] == null
       ? null
-      : Branch23.fromJson(json['branch'] as Map<String, dynamic>),
-  branches: (json['branches'] as List<dynamic>)
-      .map((e) => Branches7.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  appRelease: json['app_release'] == null
+      : OrderAlertAckVia.fromJson(json['ack_via'] as String),
+  ackReason: json['ack_reason'] == null
       ? null
-      : AppRelease.fromJson(json['app_release'] as Map<String, dynamic>),
+      : OrderAlertAckReason.fromJson(json['ack_reason'] as String),
+  version: (json['version'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data497ToJson(Data497 instance) => <String, dynamic>{
-  'device': instance.device,
-  'store': instance.store,
-  'branch': instance.branch,
-  'branches': instance.branches,
-  'app_release': instance.appRelease,
+  'id': instance.id,
+  'order_uuid': instance.orderUuid,
+  'state': instance.state,
+  'acked_at': instance.ackedAt,
+  'acked_by': instance.ackedBy,
+  'ack_via': instance.ackVia,
+  'ack_reason': instance.ackReason,
+  'version': instance.version,
 };

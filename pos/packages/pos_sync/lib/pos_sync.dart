@@ -13,6 +13,7 @@
 library;
 
 export 'src/clock.dart';
+export 'src/crc32.dart' show crc32Hex;
 export 'src/export.dart';
 export 'src/limits.dart';
 export 'src/mirror_storage.dart';

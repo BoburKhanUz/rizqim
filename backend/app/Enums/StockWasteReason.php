@@ -4,7 +4,8 @@ namespace App\Enums;
 
 /**
  * A3 (nazorat): why raw ingredients were written off (stock_writeoffs.reason). A person chooses one of manual();
- * VOIDED_COOKED is written only by the sweep, for a line that reached the kitchen and was voided before payment.
+ * VOIDED_COOKED is written only by the sweep, for a line that reached the kitchen and was voided before payment, or whose
+ * delivery failed and the order was cancelled (K2-S6).
  */
 enum StockWasteReason: string
 {

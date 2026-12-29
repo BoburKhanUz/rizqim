@@ -13,6 +13,7 @@ use App\Traits\ApiResponse;
 use App\Models\Store;
 use App\Enums\UserRole;
 use App\Enums\StoreStatus;
+use App\Rules\WholeSom;
 use Illuminate\Validation\ValidationException;
 
 #[Group('Owner: settings', "Do'kon sozlamalari va fayl yuklash (ega).")]
@@ -244,7 +245,8 @@ class OwnerSettingsController extends Controller
             // Wave Q1: the store's own return and refund conditions (SellerDetails::forStorePage)
             'return_policy' => 'nullable|string|max:' . \App\Domain\Receipts\SellerDetails::RETURN_POLICY_MAX,
             'payment_settings' => 'required|array',
-            'payment_settings.delivery_fee' => 'nullable|numeric|min:0',
+            // Whole so'm; the panel and the Mini App send the whole form, so the stored fee sent back passes
+            'payment_settings.delivery_fee' => ['nullable', 'numeric', 'min:0', new WholeSom($storedSettings['delivery_fee'] ?? null)],
             'payment_settings.delivery_enabled' => 'nullable|boolean',
             'payment_settings.pickup_enabled' => 'nullable|boolean',
             'payment_settings.working_hours' => 'nullable|array',

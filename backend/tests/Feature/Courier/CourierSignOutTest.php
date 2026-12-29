@@ -77,18 +77,27 @@ class CourierSignOutTest extends TestCase
         $phone['device']->forceFill(['push_token' => 'token-of-the-phone'])->save();
         $told = $this->notifier();
         $orders = [$out->order, $accepted->order, $offered->order];
+        $state = 'picked_up';
+        if ($way === 'removed') {
+            // K2 (I-13): not with the store's food, whatever the flag says; once its order is over the old way, as ever
+            $before = $this->rows(...$orders);
+            $this->withoutToken()->actingAs($this->owner, 'sanctum')->deleteJson("/api/v1/owner/employees/{$this->courier->id}")->assertStatus(409)->assertJsonPath('data.reason', 'courier_has_cash');
+            $this->assertSame([$before, true, $this->store->id], [$this->rows(...$orders), $this->shiftOf($this->courier)->isOpen(), $this->courier->refresh()->store_id]);
+            DB::table('orders')->where('id', $out->order_id)->update(['status' => OrderStatus::DELIVERED->value]);
+            $state = 'delivered';
+        }
         $before = $this->rows(...$orders);
         $this->travel(1)->minutes();
 
         $this->leave($way, $phone);
 
         $this->assertSame($before, $this->rows(...$orders));
-        $this->assertSame(['picked_up', 'accepted', 'offered'], [$out->refresh()->state->value, $accepted->refresh()->state->value, $offered->refresh()->state->value]);
+        $this->assertSame([$state, 'accepted', 'offered'], [$out->refresh()->state->value, $accepted->refresh()->state->value, $offered->refresh()->state->value]);
         $shift = $this->shiftOf($this->courier);
         $this->assertSame(['signed_out', false], [$shift->end_reason?->value, $shift->needs_reassign]);
         $this->assertNull(app(ShiftKey::class)->get($shift->id));
-        // Nobody is told anything the old way did not tell
-        $this->assertSame([], $told->getArrayCopy());
+        // Nobody is told anything the old way did not tell, but that the cash of the food they held is on nobody's account
+        $this->assertSame($way === 'removed' ? ["syncIssue:{$out->id}:cash_unsettled"] : [], $told->getArrayCopy());
         $this->assertCount(0, $this->fcmRequests());
         $this->assertSame([], $this->telegram('sendMessage'));
     }
@@ -231,7 +240,8 @@ class CourierSignOutTest extends TestCase
         $read = array_count_values($this->extra(fn () => $this->leave($way, $phone)));
         $this->assertLessThanOrEqual(1, $read['features'] ?? 0);
         $this->assertLessThanOrEqual(1, $read['courier_shifts'] ?? 0);
-        $this->assertArrayNotHasKey('deliveries', $read);
+        // K2 (I-13): whoever is taken off the staff is asked for the store's money first, whatever its flag says: one read
+        $this->assertSame($way === 'removed' ? 1 : 0, $read['deliveries'] ?? 0);
 
         // And with a shift the app left behind, still once
         $cook = $this->makeStaff(UserRole::COURIER, $this->branch);

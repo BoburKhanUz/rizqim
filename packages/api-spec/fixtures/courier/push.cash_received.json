@@ -1,0 +1,11 @@
+{
+  "name": "push.cash_received",
+  "channel_id": "orders",
+  "ttl_s": 3600,
+  "data": {
+    "type": "courier_tasks",
+    "event": "cash_received",
+    "amount": "75000.00",
+    "balance": "-75000.00"
+  }
+}

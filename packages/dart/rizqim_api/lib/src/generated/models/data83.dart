@@ -4,34 +4,43 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'variants.dart';
-
 part 'data83.g.dart';
 
 @JsonSerializable()
 class Data83 {
   const Data83({
-    required this.productId,
-    required this.name,
-    required this.description,
-    required this.imageUrl,
-    required this.batchTracked,
-    required this.variants,
+    required this.id,
+    required this.branchId,
+    required this.hallId,
+    required this.productVariantId,
+    required this.productName,
+    required this.variantName,
+    required this.unit,
+    required this.quantityPerGuest,
+    required this.isActive,
+    required this.sortOrder,
   });
 
   factory Data83.fromJson(Map<String, Object?> json) => _$Data83FromJson(json);
 
-  @JsonKey(name: 'product_id')
-  final int productId;
-  final String name;
-  final String? description;
-  @JsonKey(name: 'image_url')
-  final String? imageUrl;
-
-  /// P2-30: sold from a batch (kazan): without an open batch on the branch it is sold out (docs/MENU.md §4)
-  @JsonKey(name: 'batch_tracked')
-  final bool batchTracked;
-  final List<Variants> variants;
+  final int id;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  @JsonKey(name: 'hall_id')
+  final int? hallId;
+  @JsonKey(name: 'product_variant_id')
+  final int productVariantId;
+  @JsonKey(name: 'product_name')
+  final String? productName;
+  @JsonKey(name: 'variant_name')
+  final String? variantName;
+  final String? unit;
+  @JsonKey(name: 'quantity_per_guest')
+  final num quantityPerGuest;
+  @JsonKey(name: 'is_active')
+  final bool isActive;
+  @JsonKey(name: 'sort_order')
+  final int sortOrder;
 
   Map<String, Object?> toJson() => _$Data83ToJson(this);
 }

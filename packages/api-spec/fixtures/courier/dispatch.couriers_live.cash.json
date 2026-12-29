@@ -1,0 +1,44 @@
+{
+  "name": "dispatch.couriers_live.cash",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/dispatch/couriers/live",
+    "query": null,
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": [
+      {
+        "courier": {
+          "id": 41,
+          "name": "Sardor Aliyev"
+        },
+        "on_shift": true,
+        "online": true,
+        "needs_reassign": false,
+        "active_deliveries": 2,
+        "last_seen_s": null,
+        "position": null,
+        "cash_balance": "0.00"
+      },
+      {
+        "courier": {
+          "id": 42,
+          "name": "Jasur Tursunov"
+        },
+        "on_shift": false,
+        "online": false,
+        "needs_reassign": false,
+        "active_deliveries": 0,
+        "last_seen_s": null,
+        "position": null,
+        "cash_balance": "-15000.00"
+      }
+    ]
+  },
+  "note": "K2, a caller with courier_cash.manage: cash_balance, below zero when the store owes the courier. Without the permission the key is not there (dispatch.couriers_live)."
+}

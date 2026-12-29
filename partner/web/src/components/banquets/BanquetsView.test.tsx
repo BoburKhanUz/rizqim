@@ -195,6 +195,20 @@ describe('the events calendar', () => {
     expect(await screen.findByText('Aliyevlar uchun zal band qilindi.')).toBeInTheDocument();
   });
 
+  it('takes the price of a free extra in whole so\'m only', async () => {
+    const { calls, typing } = await openCalendar();
+    await typing.click(screen.getByRole('button', { name: 'Oq zal, 2030-03-20, Kunduzi: zalni band qilish' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Zalni band qilish' });
+    await typing.type(await within(dialog).findByLabelText('Mijoz'), 'Aliyevlar');
+    await typing.type(within(dialog).getByLabelText('Kafolatlangan mehmonlar'), '150');
+    await typing.click(within(dialog).getByRole('button', { name: "Boshqa qo'shimcha" }));
+    await typing.type(within(dialog).getByLabelText("Qo'shimcha nomi"), 'Gullar');
+    await typing.type(within(dialog).getByLabelText('Narxi'), '25000.50');
+    await typing.click(within(dialog).getByRole('button', { name: 'Band qilish' }));
+    expect(within(dialog).getByText("Summani tiyinsiz, butun so'mda yozing (masalan 15000).")).toBeInTheDocument();
+    expect(calls.some((call) => call.method === 'POST')).toBe(false);
+  });
+
   it('a reader without banquets.manage is told so', async () => {
     base({}, ['reports.view']);
     renderPage(<BanquetsView />);

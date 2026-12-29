@@ -40,10 +40,12 @@ export function CodeDialog({ code, onDone, onClose }: { code: PromoCode | null; 
   const valueBad = value !== '' && (!DECIMAL.test(amount) || Number(amount) <= 0 || (type === 'percentage' ? Number(amount) > 100 : !Number.isInteger(Number(amount))));
   const minBad = minOrder !== '' && !DECIMAL.test(clean(minOrder));
   const capBad = type === 'percentage' && maxDiscount !== '' && (!DECIMAL.test(clean(maxDiscount)) || Number(clean(maxDiscount)) <= 0);
+  // Tills and couriers take whole so'm only; an old cap with tiyin may stay as it is
+  const capTiyin = type === 'percentage' && maxDiscount !== '' && !capBad && !Number.isInteger(Number(clean(maxDiscount))) && Number(clean(maxDiscount)) !== Number(code?.max_discount_amount ?? NaN);
   const usageBad = usageLimit !== '' && !COUNT.test(usageLimit.trim());
   const perUserBad = perUser !== '' && !COUNT.test(perUser.trim());
   const expiresIso = fromLocalInput(expires);
-  const valid = CODE.test(text.trim()) && amount !== '' && !valueBad && !minBad && !capBad && !usageBad && !perUserBad;
+  const valid = CODE.test(text.trim()) && amount !== '' && !valueBad && !minBad && !capBad && !capTiyin && !usageBad && !perUserBad;
 
   const changes = (): Omit<CodeInput, 'reason'> => {
     const next: Omit<CodeInput, 'reason'> = {
@@ -123,7 +125,7 @@ export function CodeDialog({ code, onDone, onClose }: { code: PromoCode | null; 
         </Field>
       </div>
       {type === 'percentage' && (
-        <Field label={t('marketing_code_cap')} hint={t('marketing_code_capHint')} error={capBad ? t('marketing_code_amountBad') : err('max_discount_amount')}>
+        <Field label={t('marketing_code_cap')} hint={t('marketing_code_capHint')} error={capBad ? t('marketing_code_amountBad') : capTiyin ? t('marketing_code_wholeSom') : err('max_discount_amount')}>
           {(control) => <input {...control} type="text" inputMode="decimal" className={fieldClass} value={maxDiscount} disabled={locked} onChange={(event) => setMaxDiscount(event.target.value)} />}
         </Field>
       )}

@@ -109,6 +109,11 @@ class AnalyticsErasureInventoryTest extends TestCase
         'courier_ops' => "the courier app's own action ids, kept so a repeated sync answers the same: idempotency, pruned by retention",
         'courier_sync_issues' => "a courier's offline action the store must decide on: delivery operations",
         'telegram_order_messages' => "the Telegram message carrying an order's card to a staff member (chat and message id), so it can be edited: operations, pruned by retention",
+        // Phase 7, K2: the couriers' cash and earnings: the store's books with its own staff
+        'courier_cash_accounts' => "what a courier owes the store and their limit: the store's books with its staff",
+        'courier_cash_entries' => "the journal of a courier's account (append-only money): the store's books with its staff",
+        'courier_cash_handovers' => "cash a courier handed over or was paid back, and who took it: the store's books with its staff",
+        'courier_earnings' => 'what a courier earned with a delivery: staff pay records (as staff_pay_statements)',
         // Phase 8, H0 (the partner's mobile app): staff members' phones, never a customer's
         'order_alert_deliveries' => 'which staff member was rung about an order and whether their phone showed it: operations, pruned after 30 days',
         'order_alert_subscriptions' => "a staff member's own alarm settings",

@@ -11,20 +11,24 @@ part 'data184.g.dart';
 @JsonSerializable()
 class Data184 {
   const Data184({
+    required this.currentPage,
     required this.data,
-    required this.limit,
-    required this.totalLimit,
-    required this.collecting,
+    required this.perPage,
+    required this.total,
+    required this.lastPage,
   });
 
   factory Data184.fromJson(Map<String, Object?> json) =>
       _$Data184FromJson(json);
 
+  @JsonKey(name: 'current_page')
+  final int currentPage;
   final List<Data183> data;
-  final int limit;
-  @JsonKey(name: 'total_limit')
-  final int totalLimit;
-  final bool collecting;
+  @JsonKey(name: 'per_page')
+  final int perPage;
+  final int total;
+  @JsonKey(name: 'last_page')
+  final int lastPage;
 
   Map<String, Object?> toJson() => _$Data184ToJson(this);
 }

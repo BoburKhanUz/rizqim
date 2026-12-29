@@ -27,6 +27,7 @@ yurgizmang: manzillarni skript beradi. Yiqilsa skript loglar turgan papkani saql
 | `other_places_test.dart` | kassa, Mini App, Telegram va mijozning bekor qilishi: telefonlar baribir jim, qayerdan ekani ma'lum |
 | `stores_apart_test.dart` | bir do'kon yoki filial signali boshqasiga ko'rinmaydi va chalmaydi |
 | `who_sounds_test.dart` | `GET /staff/alerts` dagi `ring` push borgan telefonlar bilan bir xil; yagona eshituvchi hech qachon jim emas |
+| `courier_pays_first_test.dart` | kuryer limiti tugagan: ilovada buyurtma yo'lga chiqmaydi va qancha to'lash kerakligi aytiladi (`cash_limit`); kassa pulni olgach chiqadi, yetkazilgach hisob nol |
 | `real_time_test.dart` | vaqt surilmaydi: takror 30 soniyada, sinov signali 15 soniyada |
 
 Fayllar **parallel** yuradi: har senariy o'z do'koni, odamlari va telefonlarini yaratadi (`server/stage.php`). Vaqt kutilmaydi:

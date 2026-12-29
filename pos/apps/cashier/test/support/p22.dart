@@ -7,6 +7,8 @@ import 'package:pos_core/pos_core.dart';
 import 'package:pos_data/pos_data.dart';
 import 'package:pos_data/testing.dart';
 import 'package:pos_hardware/testing.dart';
+import 'package:rizqim_api/rizqim_api.dart';
+import 'package:rizqim_cashier/src/features/courier_cash/unanswered_courier_cash.dart';
 import 'package:rizqim_cashier/src/features/settings/cashier_prefs.dart';
 import 'package:rizqim_cashier/src/hardware/cashier_hardware.dart';
 import 'package:rizqim_cashier/src/shell/routes.dart';
@@ -22,11 +24,15 @@ class P22 {
     SyncStore? offlineStore,
     CashierHardware? hardware,
     Directory? Function()? exportDirectory,
+    SecureKeyValueStore? store,
+    UnansweredCourierCash? courierCash,
   }) : h = CashierHarness(
          realtime: realtime,
          offlineStore: offlineStore,
          hardware: hardware,
          exportDirectory: exportDirectory,
+         store: store,
+         courierCash: courierCash,
        ) {
     backend = FakeCashierBackend(h.state);
     SharedPreferences.setMockInitialValues(<String, Object>{});

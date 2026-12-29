@@ -7,11 +7,21 @@ part of 'data239.dart';
 // **************************************************************************
 
 Data239 _$Data239FromJson(Map<String, dynamic> json) => Data239(
-  settings: Settings4.fromJson(json['settings'] as Map<String, dynamic>),
-  options: Options6.fromJson(json['options'] as Map<String, dynamic>),
+  branchId: (json['branch_id'] as num).toInt(),
+  enabled: json['enabled'] as bool,
+  locked: json['locked'] as bool,
+  orderTypes: (json['order_types'] as List<dynamic>)
+      .map((e) => OrderTypes.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  rows: (json['rows'] as List<dynamic>)
+      .map((e) => Rows4.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data239ToJson(Data239 instance) => <String, dynamic>{
-  'settings': instance.settings,
-  'options': instance.options,
+  'branch_id': instance.branchId,
+  'enabled': instance.enabled,
+  'locked': instance.locked,
+  'order_types': instance.orderTypes,
+  'rows': instance.rows,
 };

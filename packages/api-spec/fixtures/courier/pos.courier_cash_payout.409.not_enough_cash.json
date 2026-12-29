@@ -1,0 +1,26 @@
+{
+  "name": "pos.courier_cash_payout.409.not_enough_cash",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/pos/courier-cash/42/payout",
+    "query": null,
+    "headers": {
+      "Idempotency-Key": "0198c0de-0000-7000-8000-00000000a001"
+    },
+    "body": {
+      "amount": "15000.00",
+      "note": "Yetkazish haqi",
+      "shift_uuid": "0198c0de-8888-7000-8000-000000000001",
+      "approval_token": null
+    }
+  },
+  "status": 409,
+  "response": {
+    "success": false,
+    "message": "Kassada buncha naqd pul yo'q.",
+    "data": {
+      "reason": "not_enough_cash",
+      "expected_cash": "10000.00"
+    }
+  }
+}

@@ -14,7 +14,7 @@ class DispatchPickupRequest {
   factory DispatchPickupRequest.fromJson(Map<String, Object?> json) =>
       _$DispatchPickupRequestFromJson(json);
 
-  /// K2: hand the order over although the courier is above the cash limit (courier_cash.manage).
+  /// K2: hand the order over although the courier is above the cash limit (needs courier_cash.manage). Ignored while the server keeps no courier's cash.
   @JsonKey(name: 'override_limit')
   final bool? overrideLimit;
 

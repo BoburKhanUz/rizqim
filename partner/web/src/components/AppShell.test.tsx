@@ -124,6 +124,30 @@ describe('AppShell', () => {
     expect(link).toHaveAttribute('href', '/couriers');
   });
 
+  it("takes somebody who has only the couriers' money straight to it, and asks nothing else", async () => {
+    let cash = () => ok([]);
+    const start = () => mockFetch({
+      'POST /api/session/refresh': () => refreshed(),
+      'GET /api/v1/me/permissions': () => access(['courier_cash.manage']),
+      'GET /api/v1/dispatch/cash': () => cash(),
+    });
+    const { calls } = start();
+    const on = renderShell();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/couriers'));
+    expect(await navLabels()).toEqual(['Kuryerlar']);
+    expect(replace.mock.calls).toEqual([['/couriers']]);
+    expect([...new Set(calls.map((call) => new URL(call.url).pathname))].filter((path) => path.startsWith('/api/v1/')).sort()).toEqual(['/api/v1/dispatch/cash', '/api/v1/me/permissions', '/api/v1/owner/billing/entitlements']);
+    on.unmount();
+    replace.mockReset();
+
+    // A store without the courier app has nothing for them
+    cash = () => json({ success: false, message: "O'chirilgan", data: { reason: 'courier_app_off' }, errors: {} }, 403);
+    start();
+    renderShell();
+    expect(await screen.findByText("Bu hisob uchun panelga kirish yo'q")).toBeInTheDocument();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
   it('shows every section, zones included, to an owner, in the planned order', async () => {
     mockFetch({
       'POST /api/session/refresh': () => refreshed(1, 'owner'),

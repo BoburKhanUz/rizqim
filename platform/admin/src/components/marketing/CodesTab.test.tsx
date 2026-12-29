@@ -164,6 +164,35 @@ describe('CodesTab', () => {
     expect(within(dialog).getByRole('button', { name: 'Saqlash' })).toBeDisabled();
   });
 
+  it('takes the cap in whole so\'m only, and leaves an old one with tiyin alone', async () => {
+    const { callsTo } = mockMarketingFetch({
+      ...ME(MANAGE),
+      'GET /marketing/promo-codes': () => ok(codePage([code({ locked: false, max_discount_amount: '8000.50' })])),
+      'GET /marketing/lookup': () => ok({ stores: [], products: [] }),
+      'PATCH /marketing/promo-codes/1': () => ok(codeCard({ usage_limit: 500 })),
+    });
+    const user = userEvent.setup();
+    renderPage(<CodesTab />);
+
+    await user.click(await screen.findByRole('button', { name: 'YANGI10 promo-kodini tahrirlash' }));
+    const dialog = await screen.findByRole('dialog', { name: 'YANGI10 ni tahrirlash' });
+    const wrong = "Summani tiyinsiz, butun so'mda yozing (masalan 15000).";
+    const cap = within(dialog).getByLabelText("Eng ko'p chegirma (so'm)");
+    expect(within(dialog).queryByText(wrong)).not.toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText('Sabab'), 'Limitni oshirdik');
+    await user.clear(within(dialog).getByLabelText('Umumiy limit'));
+    await user.type(within(dialog).getByLabelText('Umumiy limit'), '500');
+    await user.clear(cap);
+    await user.type(cap, '9000.50');
+    expect(within(dialog).getByText(wrong)).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Saqlash' })).toBeDisabled();
+    await user.clear(cap);
+    await user.type(cap, '8000.50');
+    await user.click(within(dialog).getByRole('button', { name: 'Saqlash' }));
+    await waitFor(() => expect(callsTo('PATCH', '/marketing/promo-codes/1')).toHaveLength(1));
+    expect(callsTo('PATCH', '/marketing/promo-codes/1')[0]?.body).toEqual({ usage_limit: 500, reason: 'Limitni oshirdik' });
+  });
+
   it('keeps the discount of a used code locked but lets the limit change, sending only that', async () => {
     const { callsTo } = mockMarketingFetch({
       ...ME(MANAGE),

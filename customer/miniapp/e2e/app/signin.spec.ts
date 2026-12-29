@@ -389,6 +389,14 @@ test.describe('before the app', () => {
     await expect(page.getByText('Deletion is on hold: you are owed a refund.', { exact: false })).toBeVisible()
   })
 
+  // K2: a former courier who owes a store is told until when it can hold the account
+  test("a courier's debt is said with the day the account goes anyway", async ({ page, session }) => {
+    session.hold()
+    session.deletion = { state: 'held', held_reason: 'courier_debt', execute_after: '2027-01-29T10:00:00Z' }
+    await page.goto('/')
+    await expect(page.getByText('you owe money to the store you worked for as a courier', { exact: false })).toContainText('Jan 29')
+  })
+
   test('outdated: update, or follow the orders; ordering stays closed', async ({ page, session, native }) => {
     session.hold()
     session.reply('/app/config', answer('app-config.outdated', 200))

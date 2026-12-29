@@ -2,19 +2,29 @@ import { useState } from 'react';
 import { Bike, CheckCircle2, Clock, MapPin, Navigation, PackageCheck, Phone, StickyNote, Wallet } from 'lucide-react';
 import {
   actionLabel,
+  cashAmountText,
+  cashLimitText,
+  cashText,
+  cashWaiting,
   deliveryCodeProblem,
+  dispatchErrorText,
   formatLineQuantity,
   getShippingAddress,
   GROUP_STATUSES,
+  isCashBusy,
+  isCourierCashOff,
   paymentMethodLabel,
   staffText,
   useCompleteOrder,
+  useOwnDeliveries,
+  useOwnEarnings,
   useUpdateOrderStatus,
   type DeliveryCodeProblem,
   type Order,
 } from '@rizqim/staff';
 import { useLanguageStore } from '../store/languageStore';
 import { useAuthStore } from '../store/authStore';
+import { useRealtimeStore } from '../store/realtimeStore';
 import { hapticFeedback } from '../lib/telegram';
 import { notificationOccurred } from '../lib/twa';
 import { showAlert } from '../lib/dialogs';
@@ -22,12 +32,14 @@ import { Button, CardSkeletons, EmptyState, InlineError, PageHeader, StatusBadge
 import { SegmentedControl } from '../components/staff/SegmentedControl';
 import { Pill } from '../components/staff/Pill';
 import { DeliveryCodeDialog } from '../components/staff/DeliveryCodeDialog';
+import { OwnCashCard } from '../components/staff/OwnCashCard';
+import { useCourierCash } from '../hooks/useKeptCash';
 import { useMainButton } from '../hooks/useMainButton';
 import { getApiErrorMessage, logApiError } from '../lib/apiError';
 import { sumAmounts, toAmount } from '../lib/money';
 import { formatMoney, formatOrderCode, formatTime } from '../lib/format';
 import { cleanAddress, linkInAddress, mapRouteUrl, openExternalLink } from '../lib/openMap';
-import { POLL_INTERVAL_MS } from '../lib/polling';
+import { getPollInterval, POLL_INTERVAL_MS } from '../lib/polling';
 import { NO_ORDERS, useStaffOrderHistory, useStaffOrders } from '../hooks/useStaffOrders';
 import { TruncatedOrdersNotice } from '../components/OrderListParts';
 
@@ -38,8 +50,13 @@ const ACTIVE_STATUSES: readonly string[] = GROUP_STATUSES.courier;
 const activeRank = (order: Order) => (order.status === 'courier_assigned' ? 1 : 0);
 const byDeliveryPriority = (a: Order, b: Order) => activeRank(a) - activeRank(b) || new Date(a.created_at ?? 0).getTime() - new Date(b.created_at ?? 0).getTime();
 
+// The store's calendar day of a moment, as GET /courier/earnings takes it (YYYY-MM-DD)
+const storeDay = (at: number) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tashkent', year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
+
 interface DeliveryCardProps {
   order: Order;
+  // Phase 7 (K2): what the courier pays in before the store gives them the food; null: nothing
+  due: string | null;
   // The order the screen's main button (Telegram's MainButton) acts on: its action is not drawn in the card
   isCurrent: boolean;
   showCurrentMark: boolean;
@@ -48,7 +65,7 @@ interface DeliveryCardProps {
   busy: boolean;
 }
 
-function DeliveryCard({ order, isCurrent, showCurrentMark, onPickUp, onDeliver, busy }: DeliveryCardProps) {
+function DeliveryCard({ order, due, isCurrent, showCurrentMark, onPickUp, onDeliver, busy }: DeliveryCardProps) {
   const { language } = useLanguageStore();
   const code = formatOrderCode(order);
   const address = cleanAddress(order.address, staffText('gpsLocation', language));
@@ -64,7 +81,7 @@ function DeliveryCard({ order, isCurrent, showCurrentMark, onPickUp, onDeliver, 
       aria-label={`${staffText('orderWord', language)} ${code}`}
       className={cx('flex flex-col gap-3 rounded-card border bg-surface p-3', isCurrent && showCurrentMark ? 'border-brand' : 'border-line')}
     >
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="text-headline font-bold text-fg">{code}</span>
         <StatusBadge status={order.status} audience="staff" />
         {isCurrent && showCurrentMark && <Pill tone="brand">{staffText('currentMark', language)}</Pill>}
@@ -121,7 +138,7 @@ function DeliveryCard({ order, isCurrent, showCurrentMark, onPickUp, onDeliver, 
         </ul>
       )}
 
-      <div className="flex items-center justify-between gap-3 border-t border-line pt-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-line pt-2.5">
         <span className="inline-flex items-center gap-1.5 text-footnote text-fg-muted">
           <Wallet aria-hidden="true" className="size-3.5" />
           {paymentMethodLabel(order.payment_method, language)}
@@ -133,6 +150,13 @@ function DeliveryCard({ order, isCurrent, showCurrentMark, onPickUp, onDeliver, 
         </span>
         <span className="shrink-0 text-headline font-bold text-brand">{formatMoney(toAmount(order.total_price), language)}</span>
       </div>
+
+      {waiting && due !== null && (
+        <div className="flex flex-col gap-0.5 rounded-control bg-warning-soft px-3 py-2 text-warning-soft-fg">
+          <p className="text-body font-bold">{cashAmountText('ownDue', due, language)}</p>
+          <p className="text-footnote">{cashText('ownDueText', language)}</p>
+        </div>
+      )}
 
       {/* Every delivery but the current one has its own action; the current one is on the main button */}
       {!isCurrent &&
@@ -164,13 +188,27 @@ export default function CourierDashboard() {
   const startOfToday = new Date(Math.max(dataUpdatedAt, openedAt)).setHours(0, 0, 0, 0);
   const history = useStaffOrderHistory('courier', { since: startOfToday, pageSize: 50 });
 
+  // Phase 7 (K2): the courier's own cash, only where the server keeps it; without it the screen is as before
+  const { kept, limitOf, reread } = useCourierCash();
+  const cashPollMs = getPollInterval(POLL_INTERVAL_MS.courierOrders, useRealtimeStore((state) => state.connected));
+  const ownDeliveries = useOwnDeliveries({ enabled: kept, refetchInterval: cashPollMs });
+  const today = storeDay(Math.max(dataUpdatedAt, openedAt));
+  const earnings = useOwnEarnings(today, today, { enabled: kept, refetchInterval: cashPollMs });
+  const dueOf = (order: Order): string | null => {
+    const due = kept ? ownDeliveries.data?.find((delivery) => delivery.order_uuid === order.uuid)?.payment.due_at_pickup : undefined;
+    return due !== undefined && toAmount(due) > 0 ? due : null;
+  };
+
   // Phase 7 (K1): the store asked for the customer's code; the dialog hands the order over with it
   const [codeFor, setCodeFor] = useState<{ order: Order; problem: DeliveryCodeProblem } | null>(null);
 
   // Complete order mutation (the package refetches the order lists after it)
   const completeMutation = useCompleteOrder({
     onMutate: () => hapticFeedback('medium'),
-    onSuccess: () => notificationOccurred('success'),
+    onSuccess: () => {
+      notificationOccurred('success');
+      reread();
+    },
     onError: (err, uuid) => {
       const problem = deliveryCodeProblem(err);
       const order = allOrders.find((one) => one.uuid === uuid);
@@ -184,10 +222,19 @@ export default function CourierDashboard() {
   // Update status mutation (e.g. for marking as on_the_way)
   const updateStatusMutation = useUpdateOrderStatus({
     onMutate: () => hapticFeedback('medium'),
-    onSuccess: () => notificationOccurred('success'),
+    onSuccess: () => {
+      notificationOccurred('success');
+      reread();
+    },
     onError: (err) => {
       logApiError('Failed to update status:', err);
       notificationOccurred('error');
+      const limit = limitOf(err);
+      if (limit) {
+        reread();
+        return void showAlert(cashLimitText(limit, language, true));
+      }
+      if (isCashBusy(err)) return void showAlert(dispatchErrorText(err, language));
       void showAlert(getApiErrorMessage(err) || staffText('genericFailed', language));
     }
   });
@@ -219,7 +266,10 @@ export default function CourierDashboard() {
   });
 
   // Compute statistics
-  const todayTotalEarnings = sumAmounts(completedOrders.map((order) => order.delivery_price));
+  const countedHere = formatMoney(sumAmounts(completedOrders.map((order) => order.delivery_price)), language);
+  // Where the server counts the courier's pay, its number is the one that is paid
+  const serverEarnings = earnings.data ? formatMoney(toAmount(earnings.data.total), language) : isCourierCashOff(earnings.error) ? countedHere : earnings.isError ? '—' : '…';
+  const todayTotalEarnings = kept ? serverEarnings : countedHere;
 
   // A failed background refresh keeps showing the last deliveries; the error screen is only for "nothing to show"
   if (hasNothingToShow) {
@@ -248,7 +298,7 @@ export default function CourierDashboard() {
             <Wallet aria-hidden="true" className="size-3.5 text-brand" />
             {staffText('todayEarnings', language)}
           </span>
-          <span className="text-headline font-bold text-fg">{formatMoney(todayTotalEarnings, language)}</span>
+          <span className="text-headline font-bold text-fg">{todayTotalEarnings}</span>
         </div>
         <div className="flex flex-col gap-0.5 rounded-card border border-line bg-surface px-3 py-2.5">
           <span className="flex items-center gap-1.5 text-caption font-medium text-fg-muted">
@@ -260,6 +310,8 @@ export default function CourierDashboard() {
           </span>
         </div>
       </div>
+
+      {kept && <OwnCashCard refetchInterval={cashPollMs} waiting={cashWaiting(ownDeliveries.data ?? [])} />}
 
       {activeData?.truncated && <TruncatedOrdersNotice />}
 
@@ -280,6 +332,7 @@ export default function CourierDashboard() {
               <DeliveryCard
                 key={order.id}
                 order={order}
+                due={dueOf(order)}
                 isCurrent={index === 0}
                 showCurrentMark={activeOrders.length > 1}
                 onPickUp={pickUp}

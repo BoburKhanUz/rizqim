@@ -52,7 +52,7 @@ final class ShiftService
     private const CATEGORY_LABELS = [
         'collection' => 'inkassatsiya', 'owner' => 'egaga', 'supplies' => "xo'jalik mollari", 'utilities' => "kommunal to'lov",
         'other' => 'boshqa', 'daily_wage' => 'kunlik ish haqi', 'advance' => 'avans', 'bonus' => 'mukofot', 'payroll' => 'ish haqi hisob-kitobi', 'tips' => 'choy puli',
-        'bazaar' => 'bozorlik', 'meat' => "go'sht", 'bread' => 'non',
+        'bazaar' => 'bozorlik', 'meat' => "go'sht", 'bread' => 'non', 'courier' => 'kuryerga qaytarildi',
     ];
 
     public function __construct(
@@ -327,6 +327,58 @@ final class ShiftService
             'note' => $refund->reason,
             'approved_by' => $approvedBy,
         ]);
+    }
+
+    /**
+     * Phase 7, K2-S3T: a courier's cash through the drawer: `cash_in` when they pay in, `cash_out` when the store gives it
+     * back; the only writer of the category `courier`. For App\Domain\Courier\Cash\Till\ShiftDrawer, inside the hand-over's
+     * transaction, whose lock_timeout ends the wait for the shift: the courier waits for the till, never the other way round.
+     *
+     * Like a movement by hand: pos.cash_in_out or a manager's token for it, an open shift, no more out than the drawer
+     * holds, the audit, the owner's alert. The staff's note stays on the hand-over alone, where the erasure of a courier's
+     * account reaches it.
+     *
+     * @param  CashMovementType  $type  CASH_IN or CASH_OUT
+     *
+     * @throws PosActionException 409 shift_closed, not_enough_cash (`expected_cash`); 403 approval_required and the approval's own
+     */
+    public function recordCourier(PosShift $shift, CashMovementType $type, Money $amount, User $courier, User $user, ?Device $device, ?string $approvalToken): CashMovement
+    {
+        if (DB::transactionLevel() === 0 || !in_array($type, [CashMovementType::CASH_IN, CashMovementType::CASH_OUT], true) || !$amount->isPositive()) {
+            throw new \LogicException('A courier\'s movement is part of its hand-over: cash in or cash out, above zero');
+        }
+        $shift = PosShift::lockForMoney((int) $shift->id);
+        if (!$shift->isOpen()) {
+            throw PosActionException::conflict('shift_closed', 'Smena yopilgan.');
+        }
+        $approvedBy = $this->approvals->authorize($user, Permission::POS_CASH_IN_OUT, $shift, $approvalToken, $device);
+        if ($type === CashMovementType::CASH_OUT) {
+            $expected = $this->report->expectedCash($shift);
+            if ($amount->isGreaterThan($expected)) {
+                throw PosActionException::conflict('not_enough_cash', "Kassada buncha naqd pul yo'q.", ['expected_cash' => $expected->toString()]);
+            }
+        }
+
+        $movement = $this->movement($shift, $type, $amount, $user, $device, [
+            'category' => CashMovementType::COURIER_CATEGORY,
+            'employee_id' => (int) $courier->id,
+            'approved_by' => $approvedBy,
+        ]);
+        $this->audit->record('pos.cash_movement', $shift, [], [], array_filter([
+            'type' => $type->value,
+            'category' => CashMovementType::COURIER_CATEGORY,
+            'amount' => $amount->toString(),
+            'employee_id' => (int) $courier->id,
+            'employee_name' => $courier->name,
+            'approved_by' => $approvedBy,
+        ], fn ($value) => $value !== null), ['actor' => $user, 'device' => $device]);
+        if ($type === CashMovementType::CASH_OUT) {
+            $this->cashOutAlert($shift, $type, CashMovementType::COURIER_CATEGORY, $amount, null, $courier, $user, $approvedBy);
+        }
+        // After the hand-over commits (ShouldDispatchAfterCommit)
+        event(new ShiftChangedBroadcast($shift, 'cash_movement'));
+
+        return $movement;
     }
 
     /**

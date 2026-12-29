@@ -38,7 +38,7 @@ Deliveries2 _$Deliveries2FromJson(Map<String, dynamic> json) => Deliveries2(
   times: Times4.fromJson(json['times'] as Map<String, dynamic>),
   courier: json['courier'] == null
       ? null
-      : Courier3.fromJson(json['courier'] as Map<String, dynamic>),
+      : Courier4.fromJson(json['courier'] as Map<String, dynamic>),
   lastContactS: (json['last_contact_s'] as num?)?.toInt(),
 );
 

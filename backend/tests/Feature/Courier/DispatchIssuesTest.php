@@ -158,8 +158,9 @@ class DispatchIssuesTest extends TestCase
 
         // Cancelled since: it cannot be delivered any more
         $this->setStatus($delivery->order, $this->manager, 'canceled')->assertOk();
-        $this->assertSame(['dismiss'], $this->dispatch($this->manager, 'GET', 'issues')->assertOk()->json('data.issues.0.decisions'), 'the list offers what resolve() takes');
-        $this->resolve($issue, 'mark_delivered')->assertStatus(422)->assertJsonPath('data.decisions', ['dismiss']);
+        $offered = ['cash_kept', 'cash_returned', 'dismiss'];
+        $this->assertSame($offered, $this->dispatch($this->manager, 'GET', 'issues')->assertOk()->json('data.issues.0.decisions'), 'the list offers what resolve() takes');
+        $this->resolve($issue, 'mark_delivered')->assertStatus(422)->assertJsonPath('data.decisions', $offered);
         $this->assertSame('canceled', $delivery->order->refresh()->status->value);
         $this->resolve($issue, 'dismiss')->assertOk();
     }
@@ -192,9 +193,9 @@ class DispatchIssuesTest extends TestCase
 
     /**
      * Review, minor 8: who the order is delivered by, wherever it had got to. $state: how far the second courier (B) is with
-     * it when A's op comes; the food is A's as long as B has not taken it, and A says they had it.
+     * it when A's op comes. A says they had it and handed it over: it is A's, and food that B has taken since stays with B (K2-FM2).
      *
-     * @return array<string, array{string, string, string}>
+     * @return array<string, array{0: string, 1: string, 2: string, 3?: bool}>
      */
     public static function whose(): array
     {
@@ -203,18 +204,18 @@ class DispatchIssuesTest extends TestCase
             'accepted by B' => ['accepted', 'delivered', 'A'],
             'accepted by B, A is only at the door' => ['accepted', 'arrived', 'A'],
             'accepted by B, A could not deliver it' => ['accepted', 'failed', 'B'],
-            'B has the food' => ['picked_up', 'delivered', 'B'],
-            'B is at the door' => ['at_customer', 'delivered', 'B'],
-            'B could not deliver it' => ['failed', 'delivered', 'B'],
+            'B has another food' => ['picked_up', 'delivered', 'A', true],
+            'B is at the door with another food' => ['at_customer', 'delivered', 'A', true],
+            'B could not deliver theirs' => ['failed', 'delivered', 'A', true],
             'nobody has it' => ['released', 'delivered', 'A'],
             'handed over on the way, not taken yet' => ['handover', 'delivered', 'A'],
             'handed over on the way, A brought the food back' => ['handover', 'returned', 'B'],
-            'handed over and taken' => ['handed', 'delivered', 'B'],
+            'handed over, and B has taken food too' => ['handed', 'delivered', 'A', true],
         ];
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('whose')]
-    public function test_marked_delivered_the_order_is_whose_the_food_was(string $state, string $op, string $whose): void
+    public function test_marked_delivered_the_order_is_whose_the_food_was(string $state, string $op, string $whose, bool $left = false): void
     {
         $this->customer->update(['telegram_id' => '5009']);
         $second = $this->phone($this->second);
@@ -241,7 +242,7 @@ class DispatchIssuesTest extends TestCase
 
         $order = $delivery->refresh()->order->refresh();
         $this->assertSame(['delivered', $courier->id, 'delivered', $courier->id], [$order->status->value, (int) $order->courier_id, $delivery->state->value, $delivery->courier_id]);
-        $this->assertSame([null, false, false], [$delivery->cash_held_by, $delivery->handover_pending, $delivery->return_pending]);
+        $this->assertSame([$left ? $this->second->id : null, false, false], [$delivery->cash_held_by, $delivery->handover_pending, $delivery->return_pending]);
         $this->assertSame(1, array_count_values($this->events($delivery))['delivered']);
         $this->assertSame([], $this->issues($delivery));
         // B, from whom it was taken, hears of it; the customer that the order was delivered, and of no change of couriers
@@ -250,8 +251,8 @@ class DispatchIssuesTest extends TestCase
         $this->assertStringContainsString('yetkazildi', $sent[0]['text']);
     }
 
-    /** One open issue for both of them: the order goes to the one who says "delivered", not to whoever was late first. */
-    public function test_an_issue_two_couriers_joined_is_the_one_who_delivered(): void
+    /** Two couriers are two questions: the order goes to the one whose "delivered" is decided about, not to whoever was late first. */
+    public function test_each_courier_has_an_issue_of_their_own(): void
     {
         $third = $this->makeStaff(UserRole::COURIER, $this->branch);
         $second = $this->phone($this->second);
@@ -266,13 +267,12 @@ class DispatchIssuesTest extends TestCase
 
         $this->act($this->phone, 'arrived', $delivery, [], $at->copy()->addSeconds(30), offline: true);
         $this->act($second, 'delivered', $delivery, [], $at->copy()->addSeconds(90), offline: true);
-        $issue = $this->issueOf($delivery);
-        $this->assertSame([$this->second->id, 'delivered'], [(int) $issue->courier_id, $issue->type->value]);
-        // A later word of the other one that is no "delivered" does not take it back
+        $this->assertSame(['not_assigned:arrived', 'not_assigned:delivered'], $this->issues($delivery));
+        // A later word joins the issue of its courier
         $this->act($this->phone, 'arrived', $delivery, [], $at->copy()->addSeconds(40), offline: true);
-        $this->assertSame([$this->second->id, 'delivered'], [(int) $issue->refresh()->courier_id, $issue->type->value]);
+        $this->assertCount(2, $this->issues($delivery));
 
-        $this->resolve($issue, 'mark_delivered')->assertOk();
+        $this->resolve(CourierSyncIssue::query()->where('delivery_id', $delivery->id)->where('courier_id', $this->second->id)->sole(), 'mark_delivered')->assertOk();
         $this->assertSame(['delivered', $this->second->id], [$delivery->refresh()->state->value, $delivery->courier_id]);
     }
 
@@ -319,7 +319,9 @@ class DispatchIssuesTest extends TestCase
         $issue = $this->issueOf($delivery);
         $this->setStatus($delivery->order, $this->owner, 'on_the_way')->assertOk();
         $this->setStatus($delivery->order, $this->owner, 'delivered')->assertOk();
-        $this->resolve($issue, 'mark_delivered')->assertOk();
+        // It cannot be delivered twice; whose the customer's cash is may still be said
+        $this->resolve($issue, 'mark_delivered')->assertStatus(422)->assertJsonPath('data.decisions', ['dismiss', 'cash_kept']);
+        $this->resolve($issue, 'cash_kept')->assertOk();
         $this->assertSame(['delivered', $this->second->id], [$delivery->refresh()->state->value, $delivery->courier_id]);
         $this->assertSame(1, array_count_values($this->events($delivery))['delivered']);
     }

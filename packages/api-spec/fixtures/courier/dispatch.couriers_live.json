@@ -38,5 +38,5 @@
       }
     ]
   },
-  "note": "Wave K1: no tracking, so online = on shift, last_seen_s and position are null (K3: position {lat, lng, age_s}). K2 adds cash_balance for callers with courier_cash.manage."
+  "note": "Wave K1: no tracking, so online = on shift, last_seen_s and position are null (K3: position {lat, lng, age_s}). K2 adds cash_balance for callers with courier_cash.manage (dispatch.couriers_live.cash)."
 }

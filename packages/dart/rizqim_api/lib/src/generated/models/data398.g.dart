@@ -7,13 +7,25 @@ part of 'data398.dart';
 // **************************************************************************
 
 Data398 _$Data398FromJson(Map<String, dynamic> json) => Data398(
-  created: (json['created'] as num).toInt(),
-  members: (json['members'] as List<dynamic>)
-      .map((e) => Members2.fromJson(e as Map<String, dynamic>))
+  courier: Courier7.fromJson(json['courier'] as Map<String, dynamic>),
+  balance: json['balance'] as String,
+  held: json['held'] as String,
+  limit: json['limit'] as String,
+  limitOwn: json['limit_own'] as bool,
+  maxReceivable: json['max_receivable'] as String,
+  maxPayout: json['max_payout'] as String,
+  dueOrders: (json['due_orders'] as List<dynamic>)
+      .map((e) => DueOrders2.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data398ToJson(Data398 instance) => <String, dynamic>{
-  'created': instance.created,
-  'members': instance.members,
+  'courier': instance.courier,
+  'balance': instance.balance,
+  'held': instance.held,
+  'limit': instance.limit,
+  'limit_own': instance.limitOwn,
+  'max_receivable': instance.maxReceivable,
+  'max_payout': instance.maxPayout,
+  'due_orders': instance.dueOrders,
 };

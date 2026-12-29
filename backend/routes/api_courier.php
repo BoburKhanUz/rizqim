@@ -2,8 +2,8 @@
 
 /*
 | Phase 7, wave K1 (docs/PHASE7_PLAN.md 7.2): the courier app's own routes. Required from routes/api.php inside its
-| /v1 prefix group. The frozen contract of K1-S0: every route answers 501 `not_implemented` until K1-S1 builds it
-| (fixtures: packages/api-spec/fixtures/courier/courier.*).
+| /v1 prefix group. The frozen contract of K1-S0 (fixtures: packages/api-spec/fixtures/courier/courier.*), built by
+| K1-S1.
 |
 | Who: a staff login (a personal Sanctum token of the courier app, the Mini App or the panel) of a store that has the
 | `courier_app` flag (403 `courier_app_off`) and who may deliver: a holder of deliveries.manage or
@@ -20,9 +20,11 @@
 | A refusal's `data` is always an object (`courier.envelope`: `{}` when there is nothing to say), and a malformed
 | {uuid} is a 404 `not_found` in the envelope (bootstrap/app.php).
 |
-| K2 adds /courier/cash and /courier/earnings, K3 /courier/locations (its own token and php-fpm pool `geo`).
+| /courier/cash and /courier/earnings: wave K2 (docs/PHASE7_K2_PLAN.md 2.2), built by K2-S3 and K2-S4. K3
+| adds /courier/locations (its own token and php-fpm pool `geo`).
 */
 
+use App\Domain\Courier\Http\Controllers\CourierCashController;
 use App\Domain\Courier\Http\Controllers\CourierController;
 use App\Domain\Courier\Http\Controllers\CourierDeliveryController;
 use App\Domain\Courier\Http\Controllers\CourierSyncController;
@@ -41,4 +43,7 @@ Route::middleware(['courier.envelope', 'auth:sanctum', 'not-staff-session', 'sta
     Route::post('/deliveries/{uuid}/decline', [CourierDeliveryController::class, 'decline'])->whereUuid('uuid')->middleware('idempotency.required:courier.decline');
 
     Route::post('/sync', [CourierSyncController::class, 'sync']);
+
+    Route::get('/cash', [CourierCashController::class, 'cash']);
+    Route::get('/earnings', [CourierCashController::class, 'earnings']);
 });

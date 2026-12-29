@@ -286,6 +286,11 @@ export function getApi(baseUrl: string): ApiClient {
 
 const staffApis = new Map<string, StaffApi>();
 
+// Who is signed in and at which store, once AuthProvider knows it: whose unanswered movement of a courier's cash the browser
+// keeps (@rizqim/staff hooks/cashAttempts.ts)
+let person: string | null = null;
+export const setPerson = (userId: number | null, storeId: number | null): void => void (person = userId === null ? null : `${userId}:${storeId ?? ''}`);
+
 // The same, as the API layer of @rizqim/staff (the hooks and functions the staff screens share with the Mini App)
 export function getStaffApi(baseUrl: string): StaffApi {
   let api = staffApis.get(baseUrl);
@@ -293,7 +298,7 @@ export function getStaffApi(baseUrl: string): StaffApi {
     // Wave M2: the X-Revision of the board's single-branch reads (lib/realtime.ts revisions). The polls are conditional
     // through the browser's HTTP cache (ETag + `Cache-Control: private, no-cache`; e2e/conditional.spec.ts shows the 304s
     // on the wire), so there is no ETag store here.
-    api = createStaffApi({ baseUrl, fetch: withRevisionCapture(authFetch, revisions) });
+    api = createStaffApi({ baseUrl, fetch: withRevisionCapture(authFetch, revisions), person: () => person });
     staffApis.set(baseUrl, api);
   }
   return api;

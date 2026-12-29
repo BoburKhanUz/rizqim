@@ -7,13 +7,13 @@ part of 'data115.dart';
 // **************************************************************************
 
 Data115 _$Data115FromJson(Map<String, dynamic> json) => Data115(
-  ingredient: Ingredient2.fromJson(json['ingredient'] as Map<String, dynamic>),
-  prices: (json['prices'] as List<dynamic>)
-      .map((e) => Prices2.fromJson(e as Map<String, dynamic>))
+  combos: (json['combos'] as List<dynamic>)
+      .map((e) => Combos.fromJson(e as Map<String, dynamic>))
       .toList(),
+  fiscalMode: ComboFiscalMode.fromJson(json['fiscal_mode'] as String),
 );
 
 Map<String, dynamic> _$Data115ToJson(Data115 instance) => <String, dynamic>{
-  'ingredient': instance.ingredient,
-  'prices': instance.prices,
+  'combos': instance.combos,
+  'fiscal_mode': instance.fiscalMode,
 };

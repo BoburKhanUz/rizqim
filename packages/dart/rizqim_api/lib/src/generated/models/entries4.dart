@@ -4,60 +4,44 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'user15.dart';
-import 'fiscal9.dart';
-
 part 'entries4.g.dart';
 
 @JsonSerializable()
 class Entries4 {
   const Entries4({
-    required this.uuid,
+    required this.id,
+    required this.branchId,
     required this.type,
-    required this.typeLabel,
-    required this.paymentUuid,
-    required this.amount,
-    required this.tender,
-    required this.cardType,
-    required this.reference,
-    required this.businessDate,
-    required this.shiftId,
-    required this.user,
-    required this.approvedBy,
+    required this.subjectId,
+    required this.subjectUuid,
+    required this.name,
     required this.reason,
-    required this.transferPending,
-    required this.fiscal,
-    required this.originalReceiptUuid,
+    required this.until,
+    required this.createdBy,
+    required this.createdByName,
     required this.createdAt,
   });
 
   factory Entries4.fromJson(Map<String, Object?> json) =>
       _$Entries4FromJson(json);
 
-  final String uuid;
+  final int id;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
   final String type;
-  @JsonKey(name: 'type_label')
-  final String typeLabel;
-  @JsonKey(name: 'payment_uuid')
-  final String? paymentUuid;
-  final String amount;
-  final String tender;
-  @JsonKey(name: 'card_type')
-  final String? cardType;
-  final String? reference;
-  @JsonKey(name: 'business_date')
-  final String? businessDate;
-  @JsonKey(name: 'shift_id')
-  final int? shiftId;
-  final User15? user;
-  @JsonKey(name: 'approved_by')
-  final int? approvedBy;
+  @JsonKey(name: 'subject_id')
+  final int subjectId;
+  @JsonKey(name: 'subject_uuid')
+  final dynamic subjectUuid;
+  final dynamic name;
   final String? reason;
-  @JsonKey(name: 'transfer_pending')
-  final bool transferPending;
-  final Fiscal9 fiscal;
-  @JsonKey(name: 'original_receipt_uuid')
-  final String? originalReceiptUuid;
+  final String? until;
+  @JsonKey(name: 'created_by')
+  final int? createdBy;
+
+  /// The store's own staff only (a super admin's entry shows no name)
+  @JsonKey(name: 'created_by_name')
+  final String? createdByName;
   @JsonKey(name: 'created_at')
   final String? createdAt;
 

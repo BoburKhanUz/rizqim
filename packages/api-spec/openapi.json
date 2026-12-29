@@ -18513,7 +18513,7 @@
             },
             "post": {
                 "operationId": "admin.marketing.promo_codes.created",
-                "description": "`code` (3-50 letters, digits, `-` or `_`; stored upper case, one per code), `type` (`percentage` or `fixed`),\n`value` (percentage: above 0, up to 100, two decimals; fixed: whole so'm above 0), `min_order_amount` (so'm,\ndefault 0), `max_discount_amount` (a cap in so'm, only for `percentage`; ignored for `fixed`), `usage_limit`\n(total uses, empty = unlimited), `per_user_limit` (uses per customer, empty = unlimited), `store_id` (empty = every\nstore), `is_active` (default true), `expires_at` (ISO 8601, in the future, empty = never), `reason`. Answers the\nrow (201). 422 `invalid_value` when the value does not fit the type.",
+                "description": "`code` (3-50 letters, digits, `-` or `_`; stored upper case, one per code), `type` (`percentage` or `fixed`),\n`value` (percentage: above 0, up to 100, two decimals; fixed: whole so'm above 0), `min_order_amount` (so'm,\ndefault 0), `max_discount_amount` (a cap in whole so'm, only for `percentage`; ignored for `fixed`), `usage_limit`\n(total uses, empty = unlimited), `per_user_limit` (uses per customer, empty = unlimited), `store_id` (empty = every\nstore), `is_active` (default true), `expires_at` (ISO 8601, in the future, empty = never), `reason`. Answers the\nrow (201). 422 `invalid_value` when the value does not fit the type.",
                 "summary": "New promo code",
                 "tags": [
                     "Admin"
@@ -42605,11 +42605,15 @@
                                                                     },
                                                                     "open_shifts": {
                                                                         "type": "integer"
+                                                                    },
+                                                                    "cash_outstanding": {
+                                                                        "type": "integer"
                                                                     }
                                                                 },
                                                                 "required": [
                                                                     "live_deliveries",
-                                                                    "open_shifts"
+                                                                    "open_shifts",
+                                                                    "cash_outstanding"
                                                                 ]
                                                             },
                                                             "warning": {
@@ -42671,7 +42675,7 @@
         "/v1/admin/system/feature-flags/stores/{storeId}": {
             "delete": {
                 "operationId": "admin.system.feature_flags_reset",
-                "description": "`reason`. Forgets every own value of the store (the old panel's \"Standartga qaytarish\"). Answers the store's row.",
+                "description": "`reason`. Forgets every own value of the store (the old panel's \"Standartga qaytarish\"). Answers the store's row. When that\nswitches `courier_app` off: 409 `courier_cash_outstanding` and `force`, as with the switch itself.",
                 "summary": "Back to the defaults",
                 "tags": [
                     "Admin"
@@ -42693,6 +42697,16 @@
                             "type": "string",
                             "minLength": 3,
                             "maxLength": 500
+                        }
+                    },
+                    {
+                        "name": "force",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "boolean",
+                                "null"
+                            ]
                         }
                     }
                 ],
@@ -42764,11 +42778,15 @@
                                                         },
                                                         "open_shifts": {
                                                             "type": "integer"
+                                                        },
+                                                        "cash_outstanding": {
+                                                            "type": "integer"
                                                         }
                                                     },
                                                     "required": [
                                                         "live_deliveries",
-                                                        "open_shifts"
+                                                        "open_shifts",
+                                                        "cash_outstanding"
                                                     ]
                                                 },
                                                 "warning": {
@@ -42787,6 +42805,16 @@
                                         "message",
                                         "data"
                                     ]
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The couriers' cash is not settled (courier_cash_outstanding)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
                                 }
                             }
                         }
@@ -42818,7 +42846,7 @@
         "/v1/admin/system/feature-flags/{flag}/stores/{storeId}": {
             "put": {
                 "operationId": "admin.system.feature_flag_set",
-                "description": "`active` (true | false), `reason`. Answers the store's row.",
+                "description": "`active` (true | false), `reason`. Answers the store's row.\n\n`courier_app` is not switched off while a courier's cash is not settled with the store: 409 `courier_cash_outstanding` with\nthe sums. `force` = true switches it off all the same: the store's owners are sent the list, and the balances stay as\nthey are until the app is on again.",
                 "summary": "Switch a flag for a store",
                 "tags": [
                     "Admin"
@@ -42855,6 +42883,12 @@
                                         "type": "string",
                                         "minLength": 3,
                                         "maxLength": 500
+                                    },
+                                    "force": {
+                                        "type": [
+                                            "boolean",
+                                            "null"
+                                        ]
                                     }
                                 },
                                 "required": [
@@ -42933,11 +42967,15 @@
                                                         },
                                                         "open_shifts": {
                                                             "type": "integer"
+                                                        },
+                                                        "cash_outstanding": {
+                                                            "type": "integer"
                                                         }
                                                     },
                                                     "required": [
                                                         "live_deliveries",
-                                                        "open_shifts"
+                                                        "open_shifts",
+                                                        "cash_outstanding"
                                                     ]
                                                 },
                                                 "warning": {
@@ -42956,6 +42994,16 @@
                                         "message",
                                         "data"
                                     ]
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The couriers' cash is not settled (courier_cash_outstanding)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
                                 }
                             }
                         }
@@ -51546,6 +51594,153 @@
                 }
             }
         },
+        "/v1/courier/cash": {
+            "get": {
+                "operationId": "courierCash.cash",
+                "description": "What the caller owes the store (`balance`; below zero the store owes them), the cash worth of the food they carry\n(`held`), their `limit`, what the store may give back now (`max_payout`), and the account's lines, newest first,\n50 a page (`cursor` from `next_cursor`). Read live: refresh it on `courier.cash_changed`.",
+                "summary": "Pulim: the courier's cash account",
+                "tags": [
+                    "Courier app"
+                ],
+                "parameters": [
+                    {
+                        "name": "cursor",
+                        "in": "query",
+                        "description": "next_cursor of the previous page.",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "maxLength": 255
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "balance": {
+                                                    "type": "string"
+                                                },
+                                                "held": {
+                                                    "type": "string"
+                                                },
+                                                "limit": {
+                                                    "type": "string"
+                                                },
+                                                "max_payout": {
+                                                    "type": "string"
+                                                },
+                                                "entries": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "uuid": {
+                                                                "type": "string"
+                                                            },
+                                                            "type": {
+                                                                "$ref": "#/components/schemas/CashEntryType"
+                                                            },
+                                                            "amount": {
+                                                                "type": "string"
+                                                            },
+                                                            "balance_after": {
+                                                                "type": "string"
+                                                            },
+                                                            "order_code": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "order_uuid": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "note": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "created_at": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "uuid",
+                                                            "type",
+                                                            "amount",
+                                                            "balance_after",
+                                                            "order_code",
+                                                            "order_uuid",
+                                                            "note",
+                                                            "created_at"
+                                                        ]
+                                                    }
+                                                },
+                                                "next_cursor": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "balance",
+                                                "held",
+                                                "limit",
+                                                "max_payout",
+                                                "entries",
+                                                "next_cursor"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "description": "courier_app_off, not_courier",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/v1/courier/deliveries": {
             "get": {
                 "operationId": "courierDelivery.index",
@@ -52727,10 +52922,129 @@
                 }
             }
         },
+        "/v1/courier/earnings": {
+            "get": {
+                "operationId": "courierCash.earnings",
+                "description": "What the caller earned with the deliveries of the days `from`..`to` of the store's time zone (left out: the last 30;\n90 at most: 422), how many they were and the cash they collected, and the same by day (the days with a delivery,\noldest first).",
+                "summary": "Daromadim: the courier's earnings",
+                "tags": [
+                    "Courier app"
+                ],
+                "parameters": [
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "The first day (YYYY-MM-DD, the store's time zone). Left out: 30 days up to `to`.",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "The last day, included; at most 90 days after `from`. Left out: today.",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "total": {
+                                                    "type": "string"
+                                                },
+                                                "deliveries": {
+                                                    "type": "integer"
+                                                },
+                                                "cash_collected": {
+                                                    "type": "string"
+                                                },
+                                                "days": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "date": {
+                                                                "type": "string"
+                                                            },
+                                                            "deliveries": {
+                                                                "type": "integer"
+                                                            },
+                                                            "amount": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "date",
+                                                            "deliveries",
+                                                            "amount"
+                                                        ]
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "total",
+                                                "deliveries",
+                                                "cash_collected",
+                                                "days"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "description": "courier_app_off, not_courier",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/v1/courier/me": {
             "get": {
                 "operationId": "courier.me",
-                "description": "What the app reads first and after every reconnect. `shift`: the open shift or null; `this_device: false`: it is\nopen on another phone (or on this one before a reinstall): this one works after a takeover\n(POST /courier/shift/start with `takeover: true`). `settings`: what the app\nneeds of the store's courier settings (`decline_reasons` and `fail_reasons` are codes; the app holds the texts).\n`ingest` and `gps` (K3) and `cash` (K2) are null until those waves. `release`: `state` ok | update_available |\nupdate_required with the latest version and its download address. `rev`: the caller's revision (the same one\nGET /courier/deliveries carries). Conditional: send the last ETag in If-None-Match. `server_time`: when this\nanswer was made; a 304 brings none and the app keeps the last one, so the clock skew is worked out of the answer\nof POST /courier/sync, which is never conditional.\n\n426 `app_outdated` (`current`, `minimum`, `url`, `courier`: whose token it is) when the app is below the minimum version: only here, on\nsign-in and on POST /courier/shift/start, never on sync or the lists.",
+                "description": "What the app reads first and after every reconnect. `shift`: the open shift or null; `this_device: false`: it is\nopen on another phone (or on this one before a reinstall): this one works after a takeover\n(POST /courier/shift/start with `takeover: true`). `settings`: what the app\nneeds of the store's courier settings (`decline_reasons` and `fail_reasons` are codes; the app holds the texts).\n`cash`: what the courier owes the store (`balance`, below zero: the store owes them), the cash worth of the food they carry\n(`held`) and their limit; null while the server keeps no courier's cash. `ingest` and `gps` (K3) are null until that wave. `release`: `state` ok | update_available |\nupdate_required with the latest version and its download address. `rev`: the caller's revision (the same one\nGET /courier/deliveries carries). Conditional: send the last ETag in If-None-Match. `server_time`: when this\nanswer was made; a 304 brings none and the app keeps the last one, so the clock skew is worked out of the answer\nof POST /courier/sync, which is never conditional.\n\n426 `app_outdated` (`current`, `minimum`, `url`, `courier`: whose token it is) when the app is below the minimum version: only here, on\nsign-in and on POST /courier/shift/start, never on sync or the lists.",
                 "summary": "Men: the courier, their shift and the store's settings",
                 "tags": [
                     "Courier app"
@@ -55505,10 +55819,969 @@
                 }
             }
         },
+        "/v1/dispatch/cash": {
+            "get": {
+                "operationId": "dispatchCash.index",
+                "description": "Everybody who may deliver in the store, and a former or blocked courier (`active: false`) with something still\nopen. `max_receivable`: the most that can be received now (the debt, the food carried and `due_orders`);\n`max_payout`: the most that can be given back; `due_orders`: the orders the courier has to pay in for before the\npickup, with what is still missing for each. Permission: courier_cash.manage.",
+                "summary": "Kuryerlar puli: the accounts",
+                "tags": [
+                    "Dispatch"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "courier": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "active": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "id",
+                                                            "name",
+                                                            "active"
+                                                        ]
+                                                    },
+                                                    "balance": {
+                                                        "type": "string"
+                                                    },
+                                                    "held": {
+                                                        "type": "string"
+                                                    },
+                                                    "limit": {
+                                                        "type": "string"
+                                                    },
+                                                    "limit_own": {
+                                                        "type": "boolean"
+                                                    },
+                                                    "max_receivable": {
+                                                        "type": "string"
+                                                    },
+                                                    "max_payout": {
+                                                        "type": "string"
+                                                    },
+                                                    "due_orders": {
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "order_code": {
+                                                                    "type": "string"
+                                                                },
+                                                                "delivery_uuid": {
+                                                                    "type": "string"
+                                                                },
+                                                                "due": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "order_code",
+                                                                "delivery_uuid",
+                                                                "due"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "last_received_at": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    }
+                                                },
+                                                "required": [
+                                                    "courier",
+                                                    "balance",
+                                                    "held",
+                                                    "limit",
+                                                    "limit_own",
+                                                    "max_receivable",
+                                                    "max_payout",
+                                                    "due_orders",
+                                                    "last_received_at"
+                                                ]
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "description": "courier_app_off (data.reason), or the permission is missing (no reason)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/dispatch/cash/{courier_id}/charge": {
+            "post": {
+                "operationId": "dispatchCash.charge",
+                "description": "`amount` more is owed, for a reason somebody answers for: food that nobody's line says was lost, a mistake put right. With\n`order_uuid` it is that order's one correction: 409 `already_charged` when the order has a charge, or a `non-cash`,\nalready. A wrong charge is taken back with `shortage`; a second one for the same order goes without `order_uuid`. 409\n`busy`. 404 `not_found`: no such courier of the store, or an order this courier never carried in it. Permission:\ncourier_cash.manage.",
+                "summary": "Qarz yozish: charge a courier by hand",
+                "tags": [
+                    "Dispatch"
+                ],
+                "parameters": [
+                    {
+                        "name": "courier_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "required": true,
+                        "description": "Required: a new UUID per action, the same one when retrying it (428 or 400 without).",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/DispatchCashChargeRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "balance": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "balance"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "description": "courier_app_off (data.reason), or the permission is missing (no reason)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "not_found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "already_charged, busy",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/dispatch/cash/{courier_id}/entries": {
+            "get": {
+                "operationId": "dispatchCash.entries",
+                "description": "Newest first, 50 a page (`cursor` from `next_cursor`). Permission: courier_cash.manage.",
+                "summary": "Kuryer puli tarixi: the lines of an account",
+                "tags": [
+                    "Dispatch"
+                ],
+                "parameters": [
+                    {
+                        "name": "courier_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "cursor",
+                        "in": "query",
+                        "description": "next_cursor of the previous page.",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "maxLength": 255
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "entries": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "uuid": {
+                                                                "type": "string"
+                                                            },
+                                                            "type": {
+                                                                "$ref": "#/components/schemas/CashEntryType"
+                                                            },
+                                                            "amount": {
+                                                                "type": "string"
+                                                            },
+                                                            "balance_after": {
+                                                                "type": "string"
+                                                            },
+                                                            "order_code": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "order_uuid": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "note": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "created_at": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "uuid",
+                                                            "type",
+                                                            "amount",
+                                                            "balance_after",
+                                                            "order_code",
+                                                            "order_uuid",
+                                                            "note",
+                                                            "created_at"
+                                                        ]
+                                                    }
+                                                },
+                                                "next_cursor": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "entries",
+                                                "next_cursor"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "description": "courier_app_off (data.reason), or the permission is missing (no reason)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "not_found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/dispatch/cash/{courier_id}/limit": {
+            "put": {
+                "operationId": "dispatchCash.limit",
+                "description": "Counts from the next pickup on; food that is out already stays out. `limit`: the one that holds now (the courier's\nown, or the store's after null). 409 `busy`: the account is in use, nothing was written, try again with the same key.\nPermission: staff.manage.",
+                "summary": "Kuryer limiti: set a courier's own limit",
+                "tags": [
+                    "Dispatch"
+                ],
+                "parameters": [
+                    {
+                        "name": "courier_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "required": true,
+                        "description": "Required: a new UUID per action, the same one when retrying it (428 or 400 without).",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/DispatchCashLimitRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "limit": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "limit"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "description": "courier_app_off (data.reason), or the permission is missing (no reason)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "not_found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "busy",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/dispatch/cash/{courier_id}/non-cash": {
+            "post": {
+                "operationId": "dispatchCash.nonCash",
+                "description": "Takes the whole cash of a delivered order off the courier's account, once. 422 `not_collected`: that order's cash is\nnot on this account. 409 `already_reversed`, `busy`. 404: no such order of the store. Permission:\ncourier_cash.manage.",
+                "summary": "Mijoz o'tkazma bilan to'lagan: the order's cash was not cash",
+                "tags": [
+                    "Dispatch"
+                ],
+                "parameters": [
+                    {
+                        "name": "courier_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "required": true,
+                        "description": "Required: a new UUID per action, the same one when retrying it (428 or 400 without).",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/DispatchCashNonCashRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "balance": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "balance"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "description": "courier_app_off (data.reason), or the permission is missing (no reason)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "not_found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "already_reversed, busy",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/dispatch/cash/{courier_id}/payout": {
+            "post": {
+                "operationId": "dispatchCash.payout",
+                "description": "What the courier paid in for food that came back, or earned from it. 422 `exceeds_credit` (`max`): more than the\nstore owes them, or the food they carry is worth. 409 `busy`. Permission: courier_cash.manage.",
+                "summary": "Pulni qaytardim: pay the courier back",
+                "tags": [
+                    "Dispatch"
+                ],
+                "parameters": [
+                    {
+                        "name": "courier_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "required": true,
+                        "description": "Required: a new UUID per action, the same one when retrying it (428 or 400 without).",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/DispatchCashPayoutRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "handover_uuid": {
+                                                    "type": "string"
+                                                },
+                                                "balance": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "handover_uuid",
+                                                "balance"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "description": "courier_app_off (data.reason), or the permission is missing (no reason)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "not_found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "busy",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/dispatch/cash/{courier_id}/receive": {
+            "post": {
+                "operationId": "dispatchCash.receive",
+                "description": "422 `exceeds_due` (`max`): more than the courier can owe; `nothing_to_hand_over`: they owe nothing; `self_receive`:\nnobody receives their own cash. 409 `busy`: the account is in use, try again with the same key. Permission:\ncourier_cash.manage.",
+                "summary": "Pulni oldim: receive the courier's cash",
+                "tags": [
+                    "Dispatch"
+                ],
+                "parameters": [
+                    {
+                        "name": "courier_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "required": true,
+                        "description": "Required: a new UUID per action, the same one when retrying it (428 or 400 without).",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/DispatchCashReceiveRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "handover_uuid": {
+                                                    "type": "string"
+                                                },
+                                                "balance": {
+                                                    "type": "string"
+                                                },
+                                                "held": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "handover_uuid",
+                                                "balance",
+                                                "held"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "description": "courier_app_off (data.reason), or the permission is missing (no reason)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "not_found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "busy",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/dispatch/cash/{courier_id}/shortage": {
+            "post": {
+                "operationId": "dispatchCash.shortage",
+                "description": "The store gives up `amount` of what the courier owes. 422 `exceeds_balance` (`max`). 409 `busy`. Permission:\ncourier_cash.manage.",
+                "summary": "Kamomadni yopish: write a debt off",
+                "tags": [
+                    "Dispatch"
+                ],
+                "parameters": [
+                    {
+                        "name": "courier_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "required": true,
+                        "description": "Required: a new UUID per action, the same one when retrying it (428 or 400 without).",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/DispatchCashShortageRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "balance": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "balance"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "description": "courier_app_off (data.reason), or the permission is missing (no reason)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "not_found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "busy",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/v1/dispatch/couriers/live": {
             "get": {
                 "operationId": "dispatchCourier.live",
-                "description": "Everyone who may deliver in the caller's store (branch). `online`: on shift in K1; with tracking (K3) also a\nsignal in the last minutes, and then `last_seen_s` and `position` (`lat`, `lng`, `age_s`) are filled.\n`needs_reassign`: blocked or signed out with a delivery on the way. Permission: orders.assign_courier.",
+                "description": "Everyone who may deliver in the caller's store (branch). `online`: on shift in K1; with tracking (K3) also a\nsignal in the last minutes, and then `last_seen_s` and `position` (`lat`, `lng`, `age_s`) are filled.\n`needs_reassign`: blocked or signed out with a delivery on the way. `cash_balance` (K2: what the courier owes the store;\nbelow zero the store owes them) is there for a holder of courier_cash.manage only. Permission: orders.assign_courier.",
                 "summary": "Kuryerlar: who is on shift",
                 "tags": [
                     "Dispatch"
@@ -55586,6 +56859,9 @@
                                                             "lng",
                                                             "age_s"
                                                         ]
+                                                    },
+                                                    "cash_balance": {
+                                                        "type": "string"
                                                     }
                                                 },
                                                 "required": [
@@ -55768,7 +57044,7 @@
         "/v1/dispatch/deliveries": {
             "get": {
                 "operationId": "dispatchDelivery.index",
-                "description": "Left without `state`: every delivery that is not final (released ones included: they wait for a courier).\n`held=1`: those whose goods a courier still holds. `order_uuid`: the delivery of that order, final or not (at most\none; an empty list when it has none, or the order is another store's or branch's). `handover` while a hand-over on the way is not confirmed: the\nformer courier, who holds the food (`role` from). Newest first, 50 a page. Permission: orders.assign_courier.",
+                "description": "Left without `state`: every delivery that is not final (released ones included: they wait for a courier).\n`held=1`: those whose goods a courier still holds (final ones too: cancelled, or `delivered` with another food of the\norder still out). `order_uuid`: the delivery of that order, final or not (at most\none; an empty list when it has none, or the order is another store's or branch's). `handover` while a hand-over on the way is not confirmed: the\nformer courier, who holds the food (`role` from); of a final delivery, whoever still holds food if it is not its courier. Newest first, 50 a page. Permission: orders.assign_courier.",
                 "summary": "Yetkazishlar: the store's deliveries",
                 "tags": [
                     "Dispatch"
@@ -56426,7 +57702,7 @@
         "/v1/dispatch/deliveries/{uuid}/pickup": {
             "post": {
                 "operationId": "dispatchDelivery.pickup",
-                "description": "The order goes on the way as if the courier had pressed it. 409 `invalid_state`: nobody has it, or it left already. 409 `not_ready`: the store asks for a finished\nkitchen first. 409 `cash_limit` (`due`, `assign_first`): K2; `override_limit: true` passes it for a holder of\ncourier_cash.manage (wave K1: there is no limit, `override_limit` is ignored). Permission: orders.assign_courier.",
+                "description": "The order goes on the way as if the courier had pressed it. 409 `invalid_state`: nobody has it, or it left already. 409 `not_ready`: the store asks for a finished\nkitchen first. 409 `cash_limit` (K2): the courier pays `due` in first (`courier_id`; `assign_first` is true only on an\norder route that would have chosen the courier itself). `override_limit: true` passes it and needs\ncourier_cash.manage (403 without); while the server keeps no courier's cash there is no limit and it is ignored.\n409 `busy`: the courier's account is in use, try again. Permission: orders.assign_courier.",
                 "summary": "Olib ketdi: mark picked up for the courier",
                 "tags": [
                     "Dispatch"
@@ -56529,7 +57805,7 @@
                         }
                     },
                     "409": {
-                        "description": "not_ready, cash_limit, invalid_state, version_conflict",
+                        "description": "not_ready, cash_limit, busy, invalid_state, version_conflict",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -56544,7 +57820,7 @@
         "/v1/dispatch/deliveries/{uuid}/reassign": {
             "post": {
                 "operationId": "dispatchDelivery.reassign",
-                "description": "Hands the delivery to `courier_id`. Before the pickup it is a new offer (or assignment) to them; on the way\n(picked up, at the customer, failed) it is a hand-over: `flags.handover_pending` until the new courier confirms.\n422 `courier_unavailable`: not assignable staff of the store or branch, blocked, at the store's max_active, or\na courier who declined this order. 409 `final_state`, `version_conflict`. Permission: orders.assign_courier.",
+                "description": "Hands the delivery to `courier_id`. Before the pickup it is a new offer (or assignment) to them; on the way\n(picked up, at the customer, failed) it is a hand-over: `flags.handover_pending` until the new courier confirms.\nOnce the staff have said what became of the food (`returned`: received or lost), the next food is taken from the store,\nby the same courier too: `picked_up` with `flags.handover_pending` and no `handover`, and the limit is asked at that pickup.\n422 `courier_unavailable`: not assignable staff of the store or branch, blocked, at the store's max_active, or\na courier who declined this order. 409 `final_state`, `version_conflict`. Permission: orders.assign_courier.",
                 "summary": "Boshqa kuryerga berish: reassign",
                 "tags": [
                     "Dispatch"
@@ -56900,7 +58176,7 @@
         "/v1/dispatch/deliveries/{uuid}/returned": {
             "post": {
                 "operationId": "dispatchDelivery.returned",
-                "description": "After a failure or a cancellation on the way. `result` received: the store has the food\n(`times.returned_at`, `flags.return_pending` cleared). lost: it did not come back; needs courier_cash.manage\nand a `note` (K2; in wave K1 `lost` is always 422 `decision_not_allowed`). 409 `invalid_state`: nothing to\nbring back. Permission: orders.assign_courier.",
+                "description": "After a failure or a cancellation on the way. `result` received: the store has the food\n(`times.returned_at`, `flags.return_pending` cleared). lost: it did not come back; needs courier_cash.manage\n(403 without) and a `note`; its worth in cash goes to the courier's account (422 `decision_not_allowed` while the\nserver keeps no courier's cash). 409 `invalid_state`: nothing to bring back. 409 `busy`: the courier's account is in\nuse, try again. Permission: orders.assign_courier.",
                 "summary": "Ovqat qaytdi: the food came back",
                 "tags": [
                     "Dispatch"
@@ -57004,7 +58280,7 @@
                         }
                     },
                     "409": {
-                        "description": "invalid_state, version_conflict",
+                        "description": "invalid_state, busy, version_conflict",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -57019,7 +58295,7 @@
         "/v1/dispatch/issues": {
             "get": {
                 "operationId": "dispatchIssue.index",
-                "description": "The open ones, oldest first (`resolved=1`: the resolved, newest first), 50 a page. `type`: the action that raised\nit; `reason`: too_old, not_assigned, order_canceled, unpaid_online, code_mismatch; `decisions`: what may be\ndecided about this one. Permission: orders.cancel.",
+                "description": "The open ones, oldest first (`resolved=1`: the resolved, newest first), 50 a page. `type`: the action that raised\nit; `reason`: too_old, not_assigned, order_canceled, unpaid_online, code_mismatch, and of the couriers' cash (K2)\nover_limit, cash_unsettled, lost_then_delivered (more may come); `decisions`: what may be\ndecided about this one. Permission: orders.cancel.",
                 "summary": "Muammolar: sync issues",
                 "tags": [
                     "Dispatch"
@@ -57224,7 +58500,7 @@
         "/v1/dispatch/issues/{uuid}/resolve": {
             "post": {
                 "operationId": "dispatchIssue.resolve",
-                "description": "`decision` must be one of the issue's `decisions` (422 `decision_not_allowed` with them). mark_delivered\ndelivers the order (an ordinary move, with everything that follows); dismiss only closes the issue; cash_kept\nand cash_returned say what became of the cash of a cancelled order. 409 `already_resolved`; 404 `not_found`.\nPermission: orders.cancel.",
+                "description": "`decision` must be one of the issue's `decisions` (422 `decision_not_allowed` with them). mark_delivered\ndelivers the order (an ordinary move, with everything that follows); dismiss only closes the issue; cash_kept (the\ncourier has it for the store), cash_returned (to the customer) and cash_settled (with the store, outside the system)\nsay what became of the cash, and need courier_cash.manage once the server keeps the couriers' cash (403 without).\n`lost_then_delivered`: booked as the lost food, found. dismiss: so it was; cash_kept and cash_returned: it was another\nfood, and the loss is owed again.\n409 `already_resolved`, `busy`; 404 `not_found`. Permission: orders.cancel.",
                 "summary": "Muammoni hal qilish: resolve an issue",
                 "tags": [
                     "Dispatch"
@@ -57420,7 +58696,7 @@
                         }
                     },
                     "409": {
-                        "description": "already_resolved",
+                        "description": "already_resolved, busy",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -58199,7 +59475,7 @@
         "/v1/me/deletion": {
             "get": {
                 "operationId": "accountDeletion.show",
-                "description": "`state`: `none`, `pending` or `held`. While pending: `execute_after` (ISO 8601, UTC: the account is erased by\nthe daily job after this time). `held`: the day has passed and the erasure is held back; there is no\n`execute_after`, and `held_reason` says why in general: `refund_due` (money is still to be returned to the\ncustomer), `open_order`, `open_complaint`, or `new_date_pending` (nothing holds it any more: the new day,\ntwo days ahead, is fixed the coming night and announced in Telegram). Pending and held both carry\n`keshbek_at_stake` (the keshbek that will be lost with the account, a decimal string), and both can be taken\nback with POST /me/deletion/cancel.",
+                "description": "`state`: `none`, `pending` or `held`. While pending: `execute_after` (ISO 8601, UTC: the account is erased by\nthe daily job after this time). `held`: the day has passed and the erasure is held back; there is no\n`execute_after`, and `held_reason` says why in general: `refund_due` (money is still to be returned to the\ncustomer), `open_order`, `open_complaint`, or `new_date_pending` (nothing holds it any more: the new day,\ntwo days ahead, is fixed the coming night and announced in Telegram). A former courier (from wave K2 on):\n`courier_credit` (a store owes them: held until it is paid), `courier_debt` (they owe a store: held for 30 days\nat most; the one held reason that may carry `execute_after`, the day the hold ends). Pending and held both carry\n`keshbek_at_stake` (the keshbek that will be lost with the account, a decimal string), and both can be taken\nback with POST /me/deletion/cancel.",
                 "summary": "Deletion state",
                 "tags": [
                     "Account"
@@ -73763,7 +75039,7 @@
             },
             "post": {
                 "operationId": "deliveryZoneManage.store",
-                "description": "`polygon`: a GeoJSON Polygon or MultiPolygon (also a Feature or a FeatureCollection of one feature, as an object\nor a JSON string), positions [lng, lat]; at most 20 polygons and 500 points; closed rings, no zero area. It is\nstored cleaned (6 decimals, repeated points dropped). `branch_id`: an active branch of the store that alone\ntakes this zone's orders; empty = the nearest open branch. Money in UZS, up to two decimals.",
+                "description": "`polygon`: a GeoJSON Polygon or MultiPolygon (also a Feature or a FeatureCollection of one feature, as an object\nor a JSON string), positions [lng, lat]; at most 20 polygons and 500 points; closed rings, no zero area. It is\nstored cleaned (6 decimals, repeated points dropped). `branch_id`: an active branch of the store that alone\ntakes this zone's orders; empty = the nearest open branch. Money in UZS, up to two decimals; `delivery_price` in\nwhole so'm.",
                 "summary": "Create a delivery zone",
                 "tags": [
                     "Owner: delivery zones"
@@ -74248,7 +75524,7 @@
             },
             "patch": {
                 "operationId": "deliveryZoneManage.update",
-                "description": "Any subset of the create fields. Orders already placed keep the price and zone name they were placed with.",
+                "description": "Any subset of the create fields (a `delivery_price` stored with tiyin may be sent back unchanged). Orders already\nplaced keep the price and zone name they were placed with.",
                 "summary": "Update a delivery zone",
                 "tags": [
                     "Owner: delivery zones"
@@ -76475,7 +77751,7 @@
         "/v1/owner/employees/{id}": {
             "delete": {
                 "operationId": "ownerEmployee.destroy",
-                "description": "409 `data.reason` = `courier_has_deliveries` in a store with `courier_app`: a delivery of theirs is not over, or\nthey still hold the food of one that went to somebody else.",
+                "description": "409 `data.reason` = `courier_has_deliveries` in a store with `courier_app`: a delivery of theirs is not over, or\nthey still hold the food of one that went to somebody else.\n409 `data.reason` = `courier_has_cash`, whether the store has `courier_app` or not: the courier and the store still owe\neach other. `data.balance` (what the courier owes, the cash of a delivered order that is not booked yet included; below\nzero: the store owes them) and `data.held` (goods in their hands: the store says first what became of them). Blocking\nthe person stays possible.",
                 "summary": "Delete an employee",
                 "tags": [
                     "Owner: employees"
@@ -150141,6 +151417,373 @@
                 }
             }
         },
+        "/v1/pos/courier-cash": {
+            "get": {
+                "operationId": "posCourierCash.index",
+                "description": "The accounts of the store's couriers: what each owes, may pay in (`max_receivable`, `due_orders`) or be paid\n(`max_payout`). Needs pos.cash_in_out, pos.open_shift or pos.close_shift, and a store with the courier app (403\n`courier_app_off`; `features.courier_app` of the bootstrap says it beforehand).",
+                "summary": "Couriers' cash",
+                "tags": [
+                    "POS: billing"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "courier": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "active": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "id",
+                                                            "name",
+                                                            "active"
+                                                        ]
+                                                    },
+                                                    "balance": {
+                                                        "type": "string"
+                                                    },
+                                                    "held": {
+                                                        "type": "string"
+                                                    },
+                                                    "limit": {
+                                                        "type": "string"
+                                                    },
+                                                    "limit_own": {
+                                                        "type": "boolean"
+                                                    },
+                                                    "max_receivable": {
+                                                        "type": "string"
+                                                    },
+                                                    "max_payout": {
+                                                        "type": "string"
+                                                    },
+                                                    "due_orders": {
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "order_code": {
+                                                                    "type": "string"
+                                                                },
+                                                                "delivery_uuid": {
+                                                                    "type": "string"
+                                                                },
+                                                                "due": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "order_code",
+                                                                "delivery_uuid",
+                                                                "due"
+                                                            ]
+                                                        }
+                                                    }
+                                                },
+                                                "required": [
+                                                    "courier",
+                                                    "balance",
+                                                    "held",
+                                                    "limit",
+                                                    "limit_own",
+                                                    "max_receivable",
+                                                    "max_payout",
+                                                    "due_orders"
+                                                ]
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "description": "courier_app_off (data.reason), or the permission is missing (no reason)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/pos/courier-cash/{courier_id}/payout": {
+            "post": {
+                "operationId": "posCourierCash.payout",
+                "description": "From the drawer of the open shift `shift_uuid`, as one `cash_out` movement of the category `courier`. 422\n`exceeds_credit` (`max`); 409 `not_enough_cash` (`expected_cash`), `shift_closed`, `busy`; 404 as for receiving. Needs\npos.cash_in_out, or a manager's `approval_token` for it (403 `approval_required`).",
+                "summary": "Pay a courier back",
+                "tags": [
+                    "POS: billing"
+                ],
+                "parameters": [
+                    {
+                        "name": "courier_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "required": true,
+                        "description": "Required: a new UUID per action, the same one when retrying it (428 or 400 without).",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PosCourierCashPayoutRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "handover_uuid": {
+                                                    "type": "string"
+                                                },
+                                                "cash_movement_uuid": {
+                                                    "type": "string"
+                                                },
+                                                "balance": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "handover_uuid",
+                                                "cash_movement_uuid",
+                                                "balance"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "description": "courier_app_off, approval_required (data.reason), or the permission is missing (no reason)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "not_found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "not_enough_cash, shift_closed, busy",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/pos/courier-cash/{courier_id}/receive": {
+            "post": {
+                "operationId": "posCourierCash.receive",
+                "description": "Into the drawer of the open shift `shift_uuid`, as one `cash_in` movement of the category `courier`. 422 `exceeds_due`\n(`max`), `nothing_to_hand_over`, `self_receive`; 409 `shift_closed`, `busy` (try again with the same key); 404 for\nanother store's courier or another branch's shift. Needs pos.cash_in_out, or a manager's `approval_token` for it\n(403 `approval_required`).",
+                "summary": "Receive a courier's cash",
+                "tags": [
+                    "POS: billing"
+                ],
+                "parameters": [
+                    {
+                        "name": "courier_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "required": true,
+                        "description": "Required: a new UUID per action, the same one when retrying it (428 or 400 without).",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PosCourierCashReceiveRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "handover_uuid": {
+                                                    "type": "string"
+                                                },
+                                                "cash_movement_uuid": {
+                                                    "type": "string"
+                                                },
+                                                "balance": {
+                                                    "type": "string"
+                                                },
+                                                "held": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "handover_uuid",
+                                                "cash_movement_uuid",
+                                                "balance",
+                                                "held"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "description": "courier_app_off, approval_required (data.reason), or the permission is missing (no reason)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "not_found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "shift_closed, busy",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/v1/pos/customer-accounts": {
             "get": {
                 "operationId": "customerAccount.index",
@@ -197514,6 +199157,124 @@
                 }
             }
         },
+        "/v1/pos/shifts/{uuid}/courier-cash": {
+            "get": {
+                "operationId": "posCourierCash.shiftSummary",
+                "description": "Beside the X or Z report, which does not wait for it: what the shift received from couriers and paid back, what was paid in\nfor food not delivered yet, and who still owes. 404: another branch's shift. Needs pos.close_shift or reports.view.",
+                "summary": "The couriers' block of a shift",
+                "tags": [
+                    "POS: billing"
+                ],
+                "parameters": [
+                    {
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "received": {
+                                                    "type": "string"
+                                                },
+                                                "paid_out": {
+                                                    "type": "string"
+                                                },
+                                                "prepaid_undelivered": {
+                                                    "type": "string"
+                                                },
+                                                "outstanding": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "courier": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "id": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "name": {
+                                                                        "type": "string"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "id",
+                                                                    "name"
+                                                                ]
+                                                            },
+                                                            "balance": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "courier",
+                                                            "balance"
+                                                        ]
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "received",
+                                                "paid_out",
+                                                "prepaid_undelivered",
+                                                "outstanding"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "description": "courier_app_off (data.reason), or the permission is missing (no reason)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "not_found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/v1/pos/shifts/{uuid}/x-report": {
             "get": {
                 "operationId": "posShift.xReport",
@@ -212040,6 +213801,21 @@
                 ],
                 "title": "CancelReason"
             },
+            "CashEntryType": {
+                "type": "string",
+                "description": "Phase 7, K2 (docs/PHASE7_PLAN.md 5.3, docs/PHASE7_K2_PLAN.md 2.1): what an entry of a courier's account is (`courier_cash_entries.type`). The sign is the account's: above zero the courier owes the store more.\n| |\n|---|\n| `collected` <br/> + the cash of a delivered order |\n| `handover` <br/> − cash the store received from the courier (a courier_cash_handovers row) |\n| `payout` <br/> + cash the store gave the courier back (a courier_cash_handovers row) |\n| `fee_kept` <br/> − the delivery fee, where the fee is the courier's pay |\n| `goods_lost` <br/> + food that did not come back |\n| `shortage` <br/> − a debt the store gives up (audited) |\n| `non_cash` <br/> − an order booked as cash whose customer paid by transfer |\n| `adjustment` <br/> ± a correction by hand; above zero a charge (POST /dispatch/cash/{courier_id}/charge). Or a line taken back: `reverses_id` names it, once each |",
+                "enum": [
+                    "collected",
+                    "handover",
+                    "payout",
+                    "fee_kept",
+                    "goods_lost",
+                    "shortage",
+                    "non_cash",
+                    "adjustment"
+                ],
+                "title": "CashEntryType"
+            },
             "CashMovement": {
                 "type": "object",
                 "properties": {
@@ -212630,24 +214406,28 @@
             },
             "CourierIssueDecision": {
                 "type": "string",
-                "description": "Phase 7 (5.2, 7.3): what staff decide about a sync issue (POST /dispatch/issues/{uuid}/resolve).\n| |\n|---|\n| `mark_delivered` <br/> The order is still open: deliver it (an ordinary transition) |\n| `dismiss` <br/>  |\n| `cash_kept` <br/> A cancelled order was delivered and paid in cash: the store keeps the money |\n| `cash_returned` <br/> The same, and the money went back to the customer (K2: an adjustment) |",
+                "description": "Phase 7 (5.2, 7.3): what staff decide about a sync issue (POST /dispatch/issues/{uuid}/resolve).\n| |\n|---|\n| `mark_delivered` <br/> The order is still open: deliver it (an ordinary transition) |\n| `dismiss` <br/>  |\n| `cash_kept` <br/> A cancelled order was delivered and paid in cash: the store keeps the money |\n| `cash_returned` <br/> The same, and the money went back to the customer (K2: the courier holds nothing of the order any more, no entry) |\n| `cash_settled` <br/> K2: the courier settled with the store outside the system: they hold nothing of the order any more, no entry |",
                 "enum": [
                     "mark_delivered",
                     "dismiss",
                     "cash_kept",
-                    "cash_returned"
+                    "cash_returned",
+                    "cash_settled"
                 ],
                 "title": "CourierIssueDecision"
             },
             "CourierIssueReason": {
                 "type": "string",
-                "description": "Phase 7 (5.2, 5.3): why a row of courier_sync_issues was opened (`reason`; its `type` is the op that raised it, a CourierOpType). Each reason allows its own decisions (POST /dispatch/issues/{uuid}/resolve; any other is 422 `decision_not_allowed`). K2 adds `over_limit` and `lost_delivered`.\n| |\n|---|\n| `too_old` <br/> A queued op older than 72 hours: the order is still open |\n| `not_assigned` <br/> An op of the courier the delivery was taken from (reassigned while offline): the order is still open |\n| `order_canceled` <br/> An op that arrived after the order was cancelled (it never leaves `canceled`); K2: the cash may be in hand |\n| `unpaid_online` <br/> An online order that was never paid was delivered: nothing is booked |\n| `code_mismatch` <br/> A wrong code, or none, sent offline in code mode: delivered and disputed (Z5) |",
+                "description": "Phase 7 (5.2, 5.3): why a row of courier_sync_issues was opened (`reason`; its `type` is the op that raised it, a CourierOpType). Each reason allows its own decisions (POST /dispatch/issues/{uuid}/resolve; any other is 422 `decision_not_allowed`). The last three are K2's (the courier's cash): the book opens them itself, with no op behind them (`type` is then the step they are about: picked_up for `over_limit`, delivered for `cash_unsettled`).\n| |\n|---|\n| `too_old` <br/> A queued op older than 72 hours: the order is still open |\n| `not_assigned` <br/> An op of the courier the delivery was taken from (reassigned while offline): the order is still open |\n| `order_canceled` <br/> An op that arrived after the order was cancelled (it never leaves `canceled`); K2: the cash may be in hand |\n| `unpaid_online` <br/> An online order that was never paid was delivered: nothing is booked |\n| `code_mismatch` <br/> A wrong code, or none, sent offline in code mode: delivered and disputed (Z5) |\n| `over_limit` <br/> K2: food left the store (offline, or in a step nobody told us of) with the courier above their cash limit |\n| `cash_unsettled` <br/> K2: the order ended, or was taken from the courier who had the food, while the courier app was off: a person says what became of it. `cash_kept` only where the order ended so (StaffIssues::decisions) |\n| `lost_then_delivered` <br/> K2: the food was written off as lost, and the courier's `delivered` came after it |",
                 "enum": [
                     "too_old",
                     "not_assigned",
                     "order_canceled",
                     "unpaid_online",
-                    "code_mismatch"
+                    "code_mismatch",
+                    "over_limit",
+                    "cash_unsettled",
+                    "lost_then_delivered"
                 ],
                 "title": "CourierIssueReason"
             },
@@ -214016,12 +215796,140 @@
                 ],
                 "title": "DiningTableKind"
             },
+            "DispatchCashChargeRequest": {
+                "type": "object",
+                "description": "POST /dispatch/cash/{courier_id}/charge (K2): a sum the courier owes that no line of their account says.",
+                "properties": {
+                    "amount": {
+                        "type": "string",
+                        "description": "What the courier owes more, a decimal string in whole so'm; with tiyin only what exactly closes an account the\nstore owes on."
+                    },
+                    "reason": {
+                        "type": "string",
+                        "description": "Kept as the note of the line. The audit log has the sums and the order, not these words.",
+                        "maxLength": 255
+                    },
+                    "order_uuid": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "uuid",
+                        "description": "The order it is about, one the courier carried: charged once. Left out: no order."
+                    }
+                },
+                "required": [
+                    "amount",
+                    "reason"
+                ],
+                "title": "DispatchCashChargeRequest"
+            },
+            "DispatchCashLimitRequest": {
+                "type": "object",
+                "description": "PUT /dispatch/cash/{courier_id}/limit (K2).",
+                "properties": {
+                    "cash_limit": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "The courier's own limit, a decimal string in whole so'm; null: the store's (`cash_limit` of the settings) again."
+                    }
+                },
+                "required": [
+                    "cash_limit"
+                ],
+                "title": "DispatchCashLimitRequest"
+            },
+            "DispatchCashNonCashRequest": {
+                "type": "object",
+                "description": "POST /dispatch/cash/{courier_id}/non-cash (K2): the customer paid this cash order by a transfer after all.",
+                "properties": {
+                    "order_uuid": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "A delivered cash order of this courier. Its whole cash is taken off their account."
+                    },
+                    "note": {
+                        "type": "string",
+                        "description": "How it was paid.",
+                        "maxLength": 255
+                    }
+                },
+                "required": [
+                    "order_uuid",
+                    "note"
+                ],
+                "title": "DispatchCashNonCashRequest"
+            },
+            "DispatchCashPayoutRequest": {
+                "type": "object",
+                "description": "POST /dispatch/cash/{courier_id}/payout (K2): cash given back to the courier, without a till.",
+                "properties": {
+                    "amount": {
+                        "type": "string",
+                        "description": "What the courier is given, a decimal string in whole so'm."
+                    },
+                    "note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    }
+                },
+                "required": [
+                    "amount"
+                ],
+                "title": "DispatchCashPayoutRequest"
+            },
+            "DispatchCashReceiveRequest": {
+                "type": "object",
+                "description": "POST /dispatch/cash/{courier_id}/receive (K2): cash the courier handed over, without a till.",
+                "properties": {
+                    "counted_amount": {
+                        "type": "string",
+                        "description": "The cash that was counted, a decimal string in whole so'm; with tiyin only a sum that is due to the tiyin (an old price)."
+                    },
+                    "note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    }
+                },
+                "required": [
+                    "counted_amount"
+                ],
+                "title": "DispatchCashReceiveRequest"
+            },
+            "DispatchCashShortageRequest": {
+                "type": "object",
+                "description": "POST /dispatch/cash/{courier_id}/shortage (K2): the store writes a part of the courier's debt off.",
+                "properties": {
+                    "amount": {
+                        "type": "string",
+                        "description": "The part of the debt, a decimal string in whole so'm; with tiyin only the exact debt (the rest of an old price)."
+                    },
+                    "reason": {
+                        "type": "string",
+                        "description": "Kept as the note of the line. The audit log has the sums, not these words.",
+                        "maxLength": 255
+                    }
+                },
+                "required": [
+                    "amount",
+                    "reason"
+                ],
+                "title": "DispatchCashShortageRequest"
+            },
             "DispatchIssueResolveRequest": {
                 "type": "object",
                 "description": "POST /dispatch/issues/{uuid}/resolve (7.3).",
                 "properties": {
                     "decision": {
-                        "description": "One of the issue's own `decisions`.\n\n| |\n|---|\n| `mark_delivered` <br/> The order is still open: deliver it (an ordinary transition) |\n| `dismiss` <br/>  |\n| `cash_kept` <br/> A cancelled order was delivered and paid in cash: the store keeps the money |\n| `cash_returned` <br/> The same, and the money went back to the customer (K2: an adjustment) |",
+                        "description": "One of the issue's own `decisions`.\n\n| |\n|---|\n| `mark_delivered` <br/> The order is still open: deliver it (an ordinary transition) |\n| `dismiss` <br/>  |\n| `cash_kept` <br/> A cancelled order was delivered and paid in cash: the store keeps the money |\n| `cash_returned` <br/> The same, and the money went back to the customer (K2: the courier holds nothing of the order any more, no entry) |\n| `cash_settled` <br/> K2: the courier settled with the store outside the system: they hold nothing of the order any more, no entry |",
                         "$ref": "#/components/schemas/CourierIssueDecision"
                     },
                     "note": {
@@ -214070,7 +215978,7 @@
                             "boolean",
                             "null"
                         ],
-                        "description": "K2: hand the order over although the courier is above the cash limit (courier_cash.manage)."
+                        "description": "K2: hand the order over although the courier is above the cash limit (needs courier_cash.manage). Ignored while the server keeps no courier's cash."
                     },
                     "version": {
                         "type": [
@@ -214161,7 +216069,7 @@
                 "description": "POST /dispatch/deliveries/{uuid}/returned (7.3).",
                 "properties": {
                     "result": {
-                        "description": "received: the food is back; lost: it is not (needs courier_cash.manage; K2. Wave K1: 422 decision_not_allowed).\n\n| |\n|---|\n| `received` <br/> The store took it back |\n| `lost` <br/> It did not come back: the courier owes its price (courier_cash.manage; K2) |",
+                        "description": "received: the food is back; lost: it is not (K2: needs courier_cash.manage; 422 decision_not_allowed while the server keeps no courier's cash).\n\n| |\n|---|\n| `received` <br/> The store took it back |\n| `lost` <br/> It did not come back: the courier owes its price (courier_cash.manage; K2) |",
                         "$ref": "#/components/schemas/ReturnResult"
                     },
                     "note": {
@@ -214249,13 +216157,13 @@
                     },
                     "pay_amount": {
                         "type": "number",
-                        "description": "So'm per delivery (pay_mode per_delivery).",
+                        "description": "Whole so'm per delivery (pay_mode per_delivery).",
                         "minimum": 0,
                         "maximum": 9999999999
                     },
                     "cash_limit": {
                         "type": "number",
-                        "description": "K2: the store's money a courier may hold before paying in; 0 (the default): a cash order is paid for before the pickup.",
+                        "description": "K2: the store's money a courier may hold before paying in, whole so'm; 0 (the default): a cash order is paid for before the pickup.",
                         "minimum": 0,
                         "maximum": 9999999999
                     }
@@ -217535,7 +219443,8 @@
                     "stock.view",
                     "stock.manage",
                     "stock.count",
-                    "stock.adjust"
+                    "stock.adjust",
+                    "courier_cash.manage"
                 ],
                 "title": "Permission"
             },
@@ -217616,6 +219525,76 @@
                     "viewer"
                 ],
                 "title": "PlatformRole"
+            },
+            "PosCourierCashPayoutRequest": {
+                "type": "object",
+                "description": "POST /pos/courier-cash/{courier_id}/payout (K2): cash given back to the courier from the till.",
+                "properties": {
+                    "amount": {
+                        "type": "string",
+                        "description": "What the courier is given, a decimal string in whole so'm."
+                    },
+                    "shift_uuid": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The open shift whose drawer the cash comes from."
+                    },
+                    "note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    },
+                    "approval_token": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "A manager's approval for pos.cash_in_out (POST /pos/approvals), when the caller does not hold it.",
+                        "maxLength": 100
+                    }
+                },
+                "required": [
+                    "amount",
+                    "shift_uuid"
+                ],
+                "title": "PosCourierCashPayoutRequest"
+            },
+            "PosCourierCashReceiveRequest": {
+                "type": "object",
+                "description": "POST /pos/courier-cash/{courier_id}/receive (K2): cash the courier handed over at the till.",
+                "properties": {
+                    "counted_amount": {
+                        "type": "string",
+                        "description": "The cash that was counted, a decimal string in whole so'm; with tiyin only a sum that is due to the tiyin (an old price)."
+                    },
+                    "shift_uuid": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The open shift whose drawer the cash goes into."
+                    },
+                    "note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    },
+                    "approval_token": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "A manager's approval for pos.cash_in_out (POST /pos/approvals), when the caller does not hold it.",
+                        "maxLength": 100
+                    }
+                },
+                "required": [
+                    "counted_amount",
+                    "shift_uuid"
+                ],
+                "title": "PosCourierCashReceiveRequest"
             },
             "PosShift": {
                 "type": "object",

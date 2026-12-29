@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show HttpDate;
+import 'dart:math' show max;
 
 import 'package:dio/dio.dart';
 import 'package:rizqim_api/rizqim_api.dart'
@@ -81,6 +82,9 @@ class FakeStore {
   /// The `partner_app` flag.
   bool appOn = true;
   bool courierApp = false;
+
+  /// With [courierApp]: how much cash (tiyin) a courier may owe before they pay in.
+  int courierCashLimit = 0;
 }
 
 class FakeBranch {
@@ -1794,6 +1798,33 @@ class FakePartnerServer {
     return FakeResponse(409, stale);
   }
 
+  /// What each courier owes their store, tiyin; below zero: paid in before the food left.
+  final Map<int, int> courierCash = <int, int>{};
+
+  static int _tiyin(String sum) => int.parse(sum.replaceFirst('.', ''));
+
+  /// What the order's courier pays in before it goes out (`CourierCashBook::beforePickup`), tiyin; 0: nothing.
+  int _dueAtPickup(FakeOrder order) {
+    final FakeStore store = stores[order.storeId]!;
+    if (!store.courierApp || order.paid) return 0;
+    final int id = order.courier!.id;
+    final int carried = orders.values
+        .where(
+          (FakeOrder o) =>
+              o.courier?.id == id &&
+              o.status == OrderStatus.onTheWay &&
+              !o.paid,
+        )
+        .fold(0, (int sum, FakeOrder o) => sum + _tiyin(o.total));
+    return max(
+      0,
+      (courierCash[id] ?? 0) +
+          carried +
+          _tiyin(order.total) -
+          store.courierCashLimit,
+    );
+  }
+
   FakeResponse _status(FakeOrder order, FakeStaff me, Json body) {
     final OrderStatus? to = OrderStatus.fromWire(stringOf(body['status']));
     if (to == null) return _invalid('status', "status noto'g'ri.");
@@ -1820,6 +1851,23 @@ class FakePartnerServer {
     if (!order.status.canTransitionTo(to, order.type)) {
       return _refuse(422, _illegal(order.status, to));
     }
+    if (to == OrderStatus.onTheWay) {
+      final int due = _dueAtPickup(order);
+      if (due > 0) {
+        return _refuse(
+          409,
+          "Kuryer avval kassaga pul to'lashi kerak.",
+          reason: 'cash_limit',
+          data: <String, Object?>{
+            'due': '${due ~/ 100}.${'${due % 100}'.padLeft(2, '0')}',
+            'assign_first': false,
+            'delivery_uuid':
+                '0198c0de-1111-7000-8000-${'${order.id}'.padLeft(12, '0')}',
+            'courier_id': order.courier!.id,
+          },
+        );
+      }
+    }
     if (to.isCancellation) {
       final Json now = _preview(order, to);
       if (<String>[
@@ -1838,6 +1886,16 @@ class FakePartnerServer {
           },
         );
       }
+    }
+    if (to == OrderStatus.delivered &&
+        order.courier != null &&
+        stores[order.storeId]!.courierApp &&
+        !order.paid) {
+      courierCash.update(
+        order.courier!.id,
+        (int owes) => owes + _tiyin(order.total),
+        ifAbsent: () => _tiyin(order.total),
+      );
     }
     _move(
       order,

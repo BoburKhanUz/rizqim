@@ -4,18 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'sets.dart';
+import 'kinds.dart';
+import 'stations4.dart';
 
 part 'data190.g.dart';
 
 @JsonSerializable()
 class Data190 {
-  const Data190({required this.sets});
+  const Data190({required this.kinds, required this.stations});
 
   factory Data190.fromJson(Map<String, Object?> json) =>
       _$Data190FromJson(json);
 
-  final List<Sets> sets;
+  final List<Kinds> kinds;
+  final List<Stations4> stations;
 
   Map<String, Object?> toJson() => _$Data190ToJson(this);
 }

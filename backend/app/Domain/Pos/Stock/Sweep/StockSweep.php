@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Wave A2 (ombor daftari, design 2): the two stock passes of the cost sweeper that are not a sold line's own
+ * Wave A2 (ombor daftari, design 2): the stock passes of the cost sweeper that are not a sold line's own
  * deduction (that one is written with the line's cost row: CostSweeper::write). Called only by CostSweeper, from the
  * `reports` queue or the console: nothing on the sale, payment, close, receipt or sync path calls this. On the order
  * and batch tables it only reads; it writes through StockLedger alone, under the store's ledger lock.
@@ -43,6 +43,9 @@ use Illuminate\Support\Facades\Log;
  *
  * cookedVoids() (A3): a till line that reached the kitchen and was voided before it was paid is posted as `waste`
  * (CookedVoids: which lines, the cursor, the nightly repair). Never before A3 went live for the store (its first walk).
+ *
+ * wastedDeliveries() (K2-S6): an online order cancelled without restocking (its delivery failed) is posted as `waste`
+ * (WastedDeliveries: which orders and lines, why once).
  *
  * The candidate reads of all run under the sweeper's statement_timeout (CostSweeper::reading), like the lines'.
  *
@@ -270,6 +273,36 @@ final class StockSweep
         $voids = app(CookedVoids::class);
 
         return $repairSince !== null ? $voids->repair($storeId, $repairSince, $now) : $voids->walk($storeId, $now);
+    }
+
+    /**
+     * K2-S6: the food of the orders cancelled since $since that nothing was given back for (a failed delivery), as `waste`
+     * rows. Returns the number of ledger rows written. Under the store's lock the ledger is asked again: a line another
+     * worker posted meanwhile, or the cost sweeper took as a `sale`, is left alone. Then the foods of an order that another one
+     * left the store after, since $since: they were cooked beside the one the order ended with (its sale is no reason to leave them out).
+     */
+    public function wastedDeliveries(int $storeId, CarbonImmutable $since): int
+    {
+        $post = fn (int $seq) => fn (array $plan): int => (int) $this->ledger->locked($storeId, function () use ($storeId, $plan, $seq) {
+            $ids = array_keys($plan);
+            $owed = array_diff_key($plan, array_flip($this->ledger->wastedIds($storeId, $ids, $seq)), $seq === 0 ? $this->ledger->saleRows($storeId, $ids)->all() : []);
+
+            return $owed === [] ? 0 : count($this->ledger->post($storeId, array_merge(...array_values($owed))));
+        });
+
+        $written = 0;
+        // Resolved when the pass runs, as the cooked voids'
+        $wasted = app(WastedDeliveries::class);
+        // One read of the audit for both: a run with neither, nearly every one, asks nothing more
+        $orders = $wasted->orders($storeId, $since);
+        foreach ($orders['cancelled'] !== [] ? $wasted->plans($storeId, $since) : [] as $plan) {
+            $written += $this->each($storeId, $plan, $post(0), 'wasted delivery');
+        }
+        foreach ($wasted->replaced($storeId, $orders['replaced']) as $seq => $plan) {
+            $written += $this->each($storeId, $plan, $post($seq), 'replaced food');
+        }
+
+        return $written;
     }
 
     /**

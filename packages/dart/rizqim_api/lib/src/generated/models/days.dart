@@ -9,40 +9,16 @@ part 'days.g.dart';
 @JsonSerializable()
 class Days {
   const Days({
-    required this.businessDate,
-    required this.productId,
-    required this.productName,
-    required this.unit,
-    required this.batches,
-    required this.produced,
-    required this.sold,
-    required this.writtenOff,
-    required this.left,
-    required this.variance,
-    required this.soldPercent,
-    required this.writtenOffPercent,
+    required this.date,
+    required this.deliveries,
+    required this.amount,
   });
 
   factory Days.fromJson(Map<String, Object?> json) => _$DaysFromJson(json);
 
-  @JsonKey(name: 'business_date')
-  final String businessDate;
-  @JsonKey(name: 'product_id')
-  final String productId;
-  @JsonKey(name: 'product_name')
-  final String productName;
-  final String unit;
-  final String batches;
-  final String produced;
-  final String sold;
-  @JsonKey(name: 'written_off')
-  final String writtenOff;
-  final String left;
-  final String variance;
-  @JsonKey(name: 'sold_percent')
-  final String? soldPercent;
-  @JsonKey(name: 'written_off_percent')
-  final String? writtenOffPercent;
+  final String date;
+  final int deliveries;
+  final String amount;
 
   Map<String, Object?> toJson() => _$DaysToJson(this);
 }

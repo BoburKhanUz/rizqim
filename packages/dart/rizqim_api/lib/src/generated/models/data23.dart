@@ -4,19 +4,17 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'shift2.dart';
+
 part 'data23.g.dart';
 
 @JsonSerializable()
 class Data23 {
-  const Data23({this.due, this.attemptsLeft, this.waitS});
+  const Data23({required this.shift});
 
   factory Data23.fromJson(Map<String, Object?> json) => _$Data23FromJson(json);
 
-  final String? due;
-  @JsonKey(name: 'attempts_left')
-  final int? attemptsLeft;
-  @JsonKey(name: 'wait_s')
-  final int? waitS;
+  final Shift2 shift;
 
   Map<String, Object?> toJson() => _$Data23ToJson(this);
 }

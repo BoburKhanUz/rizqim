@@ -7,27 +7,31 @@ part of 'data210.dart';
 // **************************************************************************
 
 Data210 _$Data210FromJson(Map<String, dynamic> json) => Data210(
-  reservePercent: json['reserve_percent'] as String,
-  osh: Osh2.fromJson(json['osh'] as Map<String, dynamic>),
-  portionWeights: (json['portion_weights'] as List<dynamic>)
-      .map((e) => PortionWeights2.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  mxik: Mxik3.fromJson(json['mxik'] as Map<String, dynamic>),
-  contractTemplate: json['contract_template'] as String,
-  contractTemplateIsDefault: json['contract_template_is_default'] as bool,
-  contractPlaceholders: (json['contract_placeholders'] as List<dynamic>)
-      .map((e) => e as String)
-      .toList(),
-  version: (json['version'] as num).toInt(),
+  id: (json['id'] as num).toInt(),
+  amount: json['amount'] as String,
+  card: json['card'] as String,
+  status: Status4.fromJson(json['status'] as String),
+  notes: json['notes'] as String?,
+  resolutionNotes: json['resolution_notes'] as String?,
+  processedAt: json['processed_at'] as String?,
+  createdAt: json['created_at'] as String,
+  storeId: (json['store_id'] as num).toInt(),
+  cardNumber: json['card_number'] as String,
+  processedBy: (json['processed_by'] as num?)?.toInt(),
+  updatedAt: json['updated_at'] as String?,
 );
 
 Map<String, dynamic> _$Data210ToJson(Data210 instance) => <String, dynamic>{
-  'reserve_percent': instance.reservePercent,
-  'osh': instance.osh,
-  'portion_weights': instance.portionWeights,
-  'mxik': instance.mxik,
-  'contract_template': instance.contractTemplate,
-  'contract_template_is_default': instance.contractTemplateIsDefault,
-  'contract_placeholders': instance.contractPlaceholders,
-  'version': instance.version,
+  'id': instance.id,
+  'amount': instance.amount,
+  'card': instance.card,
+  'status': instance.status,
+  'notes': instance.notes,
+  'resolution_notes': instance.resolutionNotes,
+  'processed_at': instance.processedAt,
+  'created_at': instance.createdAt,
+  'store_id': instance.storeId,
+  'card_number': instance.cardNumber,
+  'processed_by': instance.processedBy,
+  'updated_at': instance.updatedAt,
 };

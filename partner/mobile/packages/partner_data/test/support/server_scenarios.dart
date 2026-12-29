@@ -641,6 +641,72 @@ serverScenarios = <String, Future<void> Function(CheckRun)>{
         );
       },
 
+  'a courier with the courier app pays in before the order goes out':
+      (CheckRun run) async {
+        final CheckStore store = await run.server.store();
+        // One order's worth: the first leaves, the second waits for its money
+        await run.server.couriersOn(store, limit: '100000.00');
+        final CheckPerson botir = await run.server.person(
+          store,
+          'Botir',
+          role: 'courier',
+          branch: store.branch,
+        );
+        final CheckPhone ali = await run.manager(store);
+        final OrdersRepository orders = ali.data.orders;
+        Future<String> assigned({CheckMoney money = CheckMoney.cash}) async {
+          final String order = await run.server.order(store, money: money);
+          await ali.data.refresh();
+          if (money == CheckMoney.cash) await orders.accept(order).result;
+          await orders.setStatus(order, OrderStatus.preparing);
+          await orders.setStatus(order, OrderStatus.ready);
+          await orders.assignCourier(order, courierId: botir.id);
+          return order;
+        }
+
+        Matcher cashLimit(String due) => throwsA(
+          isA<PartnerException>()
+              .having((PartnerException e) => e.statusCode, 'status', 409)
+              .having(
+                (PartnerException e) => e.reason,
+                'reason',
+                PartnerRefusal.cashLimit,
+              )
+              .having((PartnerException e) => e.cashDue, 'due', due)
+              .having((PartnerException e) => e.courierId, 'who', botir.id)
+              .having((PartnerException e) => e.assignFirst, 'first', isFalse),
+        );
+
+        final String first = await assigned();
+        await orders.setStatus(first, OrderStatus.onTheWay);
+        final String second = await assigned();
+        await expectLater(
+          orders.setStatus(second, OrderStatus.onTheWay),
+          cashLimit('100000.00'),
+        );
+        expect(
+          (await orders.order(second)).status,
+          OrderStatus.courierAssigned,
+        );
+        // Paid online: nothing to pay in for
+        final String online = await assigned(money: CheckMoney.online);
+        await orders.setStatus(online, OrderStatus.onTheWay);
+
+        // Delivered, the first is owed instead of carried
+        await orders.setStatus(first, OrderStatus.delivered);
+        await run.server.receiveCash(botir, '30000.00');
+        await expectLater(
+          orders.setStatus(second, OrderStatus.onTheWay),
+          cashLimit('70000.00'),
+        );
+        await run.server.receiveCash(botir, '70000.00');
+        final PartnerOrder gone = await orders.setStatus(
+          second,
+          OrderStatus.onTheWay,
+        );
+        expect(gone.status, OrderStatus.onTheWay);
+      },
+
   for (final CheckMoney money in CheckMoney.values)
     for (final bool accepted in <bool>[
       if (money != CheckMoney.online) false,
@@ -844,7 +910,8 @@ serverScenarios = <String, Future<void> Function(CheckRun)>{
     await run.server.cancelled(order);
     await read();
     expect(phone.data.alarms.open, isEmpty);
-    expect(phone.data.orders.active, isEmpty);
+    // A push's read completes with the alarms, the orders follow
+    await _until(() => phone.data.orders.active.isEmpty);
   },
 
   'the own alarm: the test, "eshitdim", not at work': (CheckRun run) async {

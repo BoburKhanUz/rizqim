@@ -38,6 +38,9 @@ export 'src/catalog/catalog_repository.dart';
 export 'src/catalog/combo_models.dart';
 export 'src/catalog/label_models.dart';
 export 'src/catalog/quick_items.dart';
+// K2-P: the couriers' cash at the till
+export 'src/courier_cash/courier_cash_models.dart';
+export 'src/courier_cash/courier_cash_repository.dart';
 export 'src/display/display_feed.dart';
 export 'src/display/display_models.dart';
 export 'src/display/display_repository.dart';

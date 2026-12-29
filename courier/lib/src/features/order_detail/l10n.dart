@@ -123,9 +123,9 @@ const L10nTable orderDetailL10n = <String, L10nText>{
     en: 'The food is back at the store',
   ),
   'orderDetail.returned.text': L10nText(
-    uz: "Sizdan boshqa narsa talab qilinmaydi. Do'kon buyurtmani o'zi yopadi.",
-    ru: 'От вас больше ничего не нужно. Заведение само закроет заказ.',
-    en: 'Nothing more is needed from you. The store will close the order.',
+    uz: "Sizdan boshqa narsa talab qilinmaydi. Buyurtma bilan nima qilishni do'kon hal qiladi.",
+    ru: 'От вас больше ничего не нужно. Что делать с заказом, решит заведение.',
+    en: 'Nothing more is needed from you. The store decides what to do with the order.',
   ),
   'orderDetail.return': L10nText(
     uz: "Ovqatni do'konga qaytardim",
@@ -176,6 +176,11 @@ const L10nTable orderDetailL10n = <String, L10nText>{
     uz: 'Mijozdan olingan naqd pul: {sum}',
     ru: 'Взято наличными: {sum}',
     en: 'Cash taken: {sum}',
+  ),
+  'orderDetail.done.earned': L10nText(
+    uz: 'Shu buyurtma uchun haqingiz',
+    ru: 'Ваша оплата за этот заказ',
+    en: 'Your pay for this order',
   ),
   'orderDetail.done.returned': L10nText(
     uz: "Ovqat do'konga qaytarildi",

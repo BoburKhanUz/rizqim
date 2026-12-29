@@ -4,19 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'copied.dart';
+import 'skipped.dart';
+
 part 'data129.g.dart';
 
 @JsonSerializable()
 class Data129 {
-  const Data129({required this.branchId, required this.productIds});
+  const Data129({required this.copied, required this.skipped});
 
   factory Data129.fromJson(Map<String, Object?> json) =>
       _$Data129FromJson(json);
 
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  @JsonKey(name: 'product_ids')
-  final List<dynamic> productIds;
+  final List<Copied> copied;
+  final List<Skipped> skipped;
 
   Map<String, Object?> toJson() => _$Data129ToJson(this);
 }

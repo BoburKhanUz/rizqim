@@ -113,6 +113,17 @@ export interface FlagStoreRow {
 export interface CourierWork {
   live_deliveries: number;
   open_shifts: number;
+  // K2: the couriers whose cash is not settled with the store; missing: a server from before
+  cash_outstanding?: number;
+}
+
+// One of them in the 409 `courier_cash_outstanding` (`data.couriers`). `balance`: what the courier owes the store, below zero the
+// store owes them (collected and not booked yet counts here too); `held`: the goods in their hands
+export interface UnsettledCourier {
+  courier_id: number;
+  name: string;
+  balance: string;
+  held: string;
 }
 
 export interface FlagStoresPage {
@@ -212,10 +223,11 @@ export async function getFlagStores(q: string, page: number, signal?: AbortSigna
   };
 }
 
-export const setFlag = async (flag: string, storeId: number, active: boolean, reason: string): Promise<FlagStoreRow> =>
-  (await call('PUT', `/system/feature-flags/${flag}/stores/${storeId}`, { body: { active, reason } })).data as FlagStoreRow;
+export const setFlag = async (flag: string, storeId: number, active: boolean, reason: string, force = false): Promise<FlagStoreRow> =>
+  (await call('PUT', `/system/feature-flags/${flag}/stores/${storeId}`, { body: { active, reason, ...(force ? { force } : {}) } })).data as FlagStoreRow;
 
-export const resetFlags = async (storeId: number, reason: string): Promise<FlagStoreRow> => (await call('DELETE', `/system/feature-flags/stores/${storeId}`, { body: { reason } })).data as FlagStoreRow;
+export const resetFlags = async (storeId: number, reason: string, force = false): Promise<FlagStoreRow> =>
+  (await call('DELETE', `/system/feature-flags/stores/${storeId}`, { body: { reason, ...(force ? { force } : {}) } })).data as FlagStoreRow;
 
 // --- Hooks -----------------------------------------------------------------------------------------------------------------
 

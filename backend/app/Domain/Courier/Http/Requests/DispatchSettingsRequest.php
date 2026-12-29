@@ -6,6 +6,8 @@ use App\Domain\Courier\Enums\ConfirmationMode;
 use App\Domain\Courier\Enums\EndShiftWithCash;
 use App\Domain\Courier\Enums\OfferMode;
 use App\Domain\Courier\Enums\CourierPayMode;
+use App\Domain\Courier\Models\CourierSettings;
+use App\Rules\WholeSom;
 use Illuminate\Validation\Rule;
 
 /**
@@ -19,6 +21,10 @@ class DispatchSettingsRequest extends CourierRequest
      */
     public function rules(): array
     {
+        // An amount saved with tiyin before WholeSom may come back unchanged
+        $storeId = $this->user()?->store_id;
+        $saved = $storeId !== null ? CourierSettings::forStore((int) $storeId) : null;
+
         return [
             /** assign: the order is the courier's at once; offer: the courier accepts or declines. */
             'offer_mode' => ['sometimes', Rule::enum(OfferMode::class)],
@@ -41,10 +47,10 @@ class DispatchSettingsRequest extends CourierRequest
             'track_idle' => 'sometimes|boolean',
             'end_shift_with_cash' => ['sometimes', Rule::enum(EndShiftWithCash::class)],
             'pay_mode' => ['sometimes', Rule::enum(CourierPayMode::class)],
-            /** So'm per delivery (pay_mode per_delivery). */
-            'pay_amount' => 'sometimes|numeric|decimal:0,2|min:0|max:9999999999',
-            /** K2: the store's money a courier may hold before paying in; 0 (the default): a cash order is paid for before the pickup. */
-            'cash_limit' => 'sometimes|numeric|decimal:0,2|min:0|max:9999999999',
+            /** Whole so'm per delivery (pay_mode per_delivery). */
+            'pay_amount' => ['sometimes', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999999', new WholeSom($saved?->pay_amount)],
+            /** K2: the store's money a courier may hold before paying in, whole so'm; 0 (the default): a cash order is paid for before the pickup. */
+            'cash_limit' => ['sometimes', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999999', new WholeSom($saved?->cash_limit)],
         ];
     }
 

@@ -1,11 +1,15 @@
 import 'package:courier_data/courier_data.dart';
 import 'package:flutter/material.dart';
+import 'package:rizqim_core/rizqim_core.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
 
 import '../../l10n/l10n.dart';
 import '../../services.dart';
 import '../../shell/notice.dart';
 import 'delivery_words.dart';
+
+bool _largeText(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(1) >= 1.6;
 
 /// The bottom of a work screen, where the thumb is: at most one big button ([label]), under it a small one for the
 /// rare way out. Never two big ones: on a motorbike the wrong one would be pressed.
@@ -19,6 +23,7 @@ class ActionBar extends StatelessWidget {
     this.busy = false,
     this.danger = false,
     this.hint,
+    this.due,
     this.lessKey = const Key('detail-less'),
     this.lessLabel,
     this.onLess,
@@ -35,9 +40,27 @@ class ActionBar extends StatelessWidget {
   final bool busy;
   final bool danger;
   final String? hint;
+
+  /// What has to be paid at the till before the button is of use (`CourierStore.cashDue`). The button works all the
+  /// same: the server decides, and the money may have been taken a second ago.
+  final String? due;
   final Key lessKey;
   final String? lessLabel;
   final VoidCallback? onLess;
+
+  /// With very large text one line as wide as the bar: together with the offline banner more would push the button off
+  /// a small screen. The full size is in [CashDueBlock].
+  Widget _dueLine(BuildContext context) {
+    final Widget line = Text(
+      dueText(context.tr, due!),
+      key: const Key('bar-due'),
+      style: RzType.headline.copyWith(color: context.rz.fg),
+      textAlign: TextAlign.center,
+    );
+    return _largeText(context)
+        ? FittedBox(fit: BoxFit.scaleDown, child: line)
+        : line;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -58,6 +81,11 @@ class ActionBar extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
+              if (due != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: _dueLine(context),
+                ),
               if (hint != null)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
@@ -123,20 +151,114 @@ class ActionBar extends StatelessWidget {
   }
 }
 
-/// The money, said so that it cannot be read two ways: take this much, or take nothing.
+/// What the courier pays at the till before the food is theirs, and what happens then. Nothing when nothing is due.
+class CashDueBlock extends StatelessWidget {
+  const CashDueBlock({super.key, required this.deliveryUuid});
+
+  final String deliveryUuid;
+
+  @override
+  Widget build(BuildContext context) {
+    final CourierStore? store = CourierScope.of(context).session.store;
+    final String? due = store?.cashDue(deliveryUuid);
+    if (store == null || due == null) return const SizedBox.shrink();
+    final AppL10n tr = context.tr;
+    final RzColors c = context.rz;
+    final DateTime? asOf = store.unanswered == null ? null : store.cashAsOf;
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      child: DecoratedBox(
+        key: const Key('money-due'),
+        decoration: BoxDecoration(
+          color: c.dangerSoft,
+          borderRadius: BorderRadius.circular(RzRadius.card),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: <Widget>[
+              // With large text the sum needs the whole line
+              if (!_largeText(context)) ...<Widget>[
+                Icon(Icons.point_of_sale, size: 32, color: c.dangerSoftFg),
+                const SizedBox(width: 14),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 4,
+                  children: <Widget>[
+                    Text(
+                      dueText(tr, due),
+                      style: RzType.title.copyWith(color: c.dangerSoftFg),
+                    ),
+                    Text(
+                      tr.t('cash.due.text'),
+                      style: RzType.body.copyWith(color: c.dangerSoftFg),
+                    ),
+                    if (asOf != null)
+                      Text(
+                        tr.t('cash.asOf.old', <String, Object?>{
+                          'time': formatDateTime(
+                            asOf,
+                            locale: localeOf(tr),
+                            now: store.now(),
+                          ),
+                        }),
+                        key: const Key('money-due-old'),
+                        style: RzType.body.copyWith(color: c.dangerSoftFg),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The money, said so that it cannot be read two ways: take this much, or take nothing. Above it what the courier pays
+/// in first, while there is something ([CashDueBlock]).
 class MoneyBlock extends StatelessWidget {
-  const MoneyBlock({super.key, required this.payment, this.unpaid = false});
+  const MoneyBlock({
+    super.key,
+    required this.payment,
+    this.unpaid = false,
+    this.deliveryUuid,
+  });
 
   MoneyBlock.of(Delivery d, {Key? key})
-    : this(key: key, payment: d.payment, unpaid: d.flags.unpaidOnline);
+    : this(
+        key: key,
+        payment: d.payment,
+        unpaid: d.flags.unpaidOnline,
+        deliveryUuid: d.uuid,
+      );
 
   final DeliveryPayment payment;
+  final String? deliveryUuid;
 
   /// `flags.unpaid_online`.
   final bool unpaid;
 
   @override
   Widget build(BuildContext context) {
+    final String? uuid = deliveryUuid;
+    final CourierStore? store = CourierScope.of(context).session.store;
+    if (uuid == null || store?.cashDue(uuid) == null) return _money(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 10,
+      children: <Widget>[
+        CashDueBlock(deliveryUuid: uuid),
+        _money(context),
+      ],
+    );
+  }
+
+  Widget _money(BuildContext context) {
     final AppL10n tr = context.tr;
     final RzColors c = context.rz;
     if (payment.collectsCash) {
@@ -292,7 +414,13 @@ class IssueNotice extends StatelessWidget {
           ),
         const SizedBox(height: 4),
         Text(
-          refusalText(tr, issue.outcome!),
+          refusalText(
+            tr,
+            issue.outcome!,
+            // A part may have been paid since
+            due: CourierScope.of(context).session.store
+                ?.cashDue(issue.deliveryUuid),
+          ),
           style: RzType.body.copyWith(color: c.dangerSoftFg),
         ),
       ],

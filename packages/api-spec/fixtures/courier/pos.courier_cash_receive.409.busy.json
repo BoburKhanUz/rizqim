@@ -1,0 +1,26 @@
+{
+  "name": "pos.courier_cash_receive.409.busy",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/pos/courier-cash/41/receive",
+    "query": null,
+    "headers": {
+      "Idempotency-Key": "0198c0de-0000-7000-8000-00000000a001"
+    },
+    "body": {
+      "counted_amount": "75000.00",
+      "note": null,
+      "shift_uuid": "0198c0de-8888-7000-8000-000000000001",
+      "approval_token": null
+    }
+  },
+  "status": 409,
+  "response": {
+    "success": false,
+    "message": "Kuryer hisobi band: birozdan keyin qayta urinib ko'ring.",
+    "data": {
+      "reason": "busy"
+    }
+  },
+  "note": "payout too. Send it again with the same Idempotency-Key."
+}

@@ -24,6 +24,8 @@ const refuse = (reason: string, message: string, data: Record<string, unknown> =
 export class FakeCouriers extends FakeDispatch {
   // The codes of the orders whose store hands over by code, by order uuid
   readonly codes: Record<string, string> = {}
+  // K2: whether the store's owners and managers are in charge of the couriers' cash (`cash` of the server: whether it is kept)
+  cashRight = true
   private readonly wrong: Record<string, number> = {}
 
   constructor() {
@@ -36,11 +38,14 @@ export class FakeCouriers extends FakeDispatch {
   }
 
   answer(method: string, path: string, query: Record<string, string>, body: Record<string, unknown> | null, idempotencyKey: string | null, user: ApiUser): CourierReply | null {
-    const permissions = PERMISSIONS[user.role] ?? []
+    const usual = PERMISSIONS[user.role] ?? []
+    const permissions = this.cashRight && usual.length > 0 ? [...usual, 'courier_cash.manage'] : usual
     if (method === 'GET' && path === '/me/permissions') {
       return { status: 200, body: { success: true, message: '', data: { role: user.role, store_id: user.store_id, branch_id: user.branch_id, permissions } } }
     }
-    return this.handle({ method, path: `/v1${path}`, query, body, idempotencyKey }, { id: user.id, name: user.name ?? '', permissions, branchId: user.role === 'owner' ? null : user.branch_id })
+    const request = { method, path: `/v1${path}`, query, body, idempotencyKey }
+    const own = user.role === 'courier' ? this.handleCourier(request, user.id) : null
+    return own ?? this.handle(request, { id: user.id, name: user.name ?? '', permissions, branchId: user.role === 'owner' ? null : user.branch_id })
   }
 
   // HandoverCode::complete: the order's own courier needs the customer's code; null: the order may be handed over

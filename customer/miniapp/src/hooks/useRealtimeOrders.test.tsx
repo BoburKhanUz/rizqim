@@ -891,3 +891,20 @@ describe('Phase 8 (H1-W): the partner app\'s alerts', () => {
     expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey)).toEqual([['order-alerts']]);
   });
 });
+
+describe("Phase 7 (K2): the couriers' cash", () => {
+  it("a courier's cash that changed is read again, on the store's channel too, and not the orders", async () => {
+    signIn({ role: 'owner', store_id: 5 });
+    renderHook(() => useRealtimeOrders(), { wrapper });
+    await settle();
+    act(() => latestEcho().connectAndSubscribe());
+    await settle(5_000);
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+
+    act(() => latestEcho().emit('.courier.cash_changed', { courier_id: 41 }, 'store.5'));
+    await settle(5_000);
+
+    expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey)).toEqual([['courier-cash'], ['dispatch', 'couriers'], ['dispatch', 'deliveries']]);
+    expect(client.getQueryData(['courier-cash-kept'])).toBe(true);
+  });
+});

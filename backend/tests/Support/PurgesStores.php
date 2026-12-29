@@ -16,7 +16,7 @@ trait PurgesStores
 {
     /**
      * Removes the stores for good: their rows in every table of TenantRls::TABLES (children before the tables they
-     * reference; audit lines, the stock ledger and closed stock counts with their guarding trigger off for that moment), the money records of their orders,
+     * reference; audit lines, the stock ledger, the couriers' cash and closed stock counts with their guarding trigger off for that moment), the money records of their orders,
      * the stores (what is left goes with them by its own ON DELETE CASCADE) and then the users: the stores' staff and
      * $userIds (customers, referrers), with the audit lines that name them and no store.
      *
@@ -62,6 +62,17 @@ trait PurgesStores
                         ->orWhere(fn ($lines) => $lines->whereNull('store_id')->whereIn('user_id', $userIds))->delete();
                 } finally {
                     $this->purgeAsOwner('ALTER TABLE audit_logs ENABLE TRIGGER audit_logs_append_only');
+                }
+
+                continue;
+            }
+            // Phase 7, K2: what was written on a courier's account stays (migration 2027_01_12_100100)
+            if (in_array($table, ['courier_cash_entries', 'courier_cash_handovers'], true)) {
+                $this->purgeAsOwner("ALTER TABLE {$table} DISABLE TRIGGER USER");
+                try {
+                    DB::table($table)->whereIn('store_id', $storeIds)->delete();
+                } finally {
+                    $this->purgeAsOwner("ALTER TABLE {$table} ENABLE TRIGGER USER");
                 }
 
                 continue;

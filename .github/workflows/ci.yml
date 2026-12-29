@@ -255,6 +255,9 @@ jobs:
               - 'packages/dart/rizqim_api/**'
               - 'packages/dart/rizqim_core/**'
               - 'pos/packages/pos_sync/**'
+              # K2-I: the till that takes the couriers' cash is the cashier app's own data layer
+              - 'pos/packages/pos_core/**'
+              - 'pos/packages/pos_data/**'
               - 'pubspec*'
               - 'backend/app/Actions/Auth/**'
               - 'backend/app/Actions/Order/**'
@@ -266,6 +269,9 @@ jobs:
               # what a cancel gives back and the alarm of a new order: both are on the way of an order's status
               - 'backend/app/Domain/Partner/**'
               - 'backend/app/Domain/Pos/Releases/**'
+              # K2-I: the couriers' cash goes into and out of a shift's drawer, X and Z, and switching the app off waits for it
+              - 'backend/app/Domain/Pos/Shifts/**'
+              - 'backend/app/Services/Admin/System/FeatureFlagAdmin.php'
               - 'backend/app/Domain/Realtime/**'
               - 'backend/app/Enums/**'
               - 'backend/app/Events/**'
@@ -547,10 +553,10 @@ jobs:
           echo "$got"
           [ "$got" = "rizqim_app|f|0|rizqim_owner" ] || { echo "::error::migrations must run as rizqim_owner and the app must connect as rizqim_app (not a superuser)"; exit 1; }
           # M4 stage 3: the app bypasses row-level security and may take the tenant role, which is bound by the
-          # policies (no login, no BYPASSRLS, not a member of the owner); the migrations put the policy on 48 tables
+          # policies (no login, no BYPASSRLS, not a member of the owner); the migrations put the policy on 52 tables
           got=$(psql -X -h 127.0.0.1 -U rizqim_app -d testing -Atc "select (select rolbypassrls from pg_roles where rolname = current_user), pg_has_role(current_user, 'rizqim_tenant', 'SET'), (select rolcanlogin or rolbypassrls or rolsuper from pg_roles where rolname = 'rizqim_tenant'), pg_has_role('rizqim_tenant', 'rizqim_owner', 'MEMBER'), (select count(*) from pg_class c join pg_policy p on p.polrelid = c.oid and p.polname = 'tenant' where c.relrowsecurity and not c.relforcerowsecurity)")
           echo "$got"
-          [ "$got" = "t|t|f|f|48" ] || { echo "::error::rizqim_app must have BYPASSRLS and SET ROLE to rizqim_tenant (NOLOGIN, NOBYPASSRLS, not a member of the owner), and 48 tables must carry the policy"; exit 1; }
+          [ "$got" = "t|t|f|f|52" ] || { echo "::error::rizqim_app must have BYPASSRLS and SET ROLE to rizqim_tenant (NOLOGIN, NOBYPASSRLS, not a member of the owner), and 52 tables must carry the policy"; exit 1; }
 
       # M4 stage 3: the whole suite with row-level security ON: every transaction of a tenant request runs as
       # rizqim_tenant, so a legitimate write that PostgreSQL would refuse fails a test here. The normal `backend-tests` job (one
@@ -1523,7 +1529,8 @@ jobs:
   # K1-I: the courier app's data layer (courier_data, no phone) against the real Postgres-backed Laravel, twice. First
   # courier/tool/server-check.sh: every scenario on Laravel and on the app's own FakeCourierServer, which must answer
   # alike. Then scripts/courier-e2e.sh with Reverb: the customer orders in the Mini App, the store cooks and assigns, the
-  # courier delivers by the customer's code; a day offline, an order given away, a cancel, a revoked phone.
+  # courier delivers by the customer's code; a day offline, an order given away, a cancel, a revoked phone. And the
+  # couriers' cash (K2-I): paid in at the till (pos_data, X and Z) and in the panel, debts, leaving, switching the app off.
   # The app itself: format, analyze and its tests in the flutter job, the APKs and their size in courier-android
   courier-stack-e2e:
     name: Courier stack e2e (Laravel, Reverb, courier_data)

@@ -8,6 +8,7 @@ import { AuthProvider } from '../AuthProvider';
 import { I18nProvider } from '../I18nProvider';
 import { ApiConfigContext } from '@/lib/apiConfig';
 import { getStaffApi, setSession } from '@/lib/session/client';
+import { courierFixture } from '@/test/courierFixtures';
 import { API, json, mockFetch } from '@/test/helpers';
 import { OrdersBoard } from './OrdersBoard';
 
@@ -212,6 +213,21 @@ describe('the orders board', () => {
     renderBoard();
     await user.click(await screen.findByRole('button', { name: 'Tayyorlashni boshlash' }));
     expect(await screen.findByRole('alert')).toHaveTextContent("Bu amal uchun ruxsatingiz yo'q.");
+  });
+
+  // Phase 7 (K2): the courier's limit is asked on the board's own road too
+  it('says what a courier has to pay in before the order leaves', async () => {
+    const user = userEvent.setup();
+    const order = makeOrder({ status: 'courier_assigned' });
+    const refusal = courierFixture('order.status.409.cash_limit');
+    mockFetch({
+      ...signIn(OWNER),
+      'GET /api/v1/staff/orders': serveOrders([order]),
+      [`POST /api/v1/staff/orders/${order.uuid}/status`]: () => json(refusal.response, refusal.status),
+    });
+    renderBoard();
+    await user.click(await screen.findByRole('button', { name: "Yo'lga chiqdi" }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Kuryer avval [\d\s]+ so'm to'lashi kerak\. Avval buyurtmani kuryerga biriktiring/);
   });
 
   it('assigns a courier to a ready delivery order', async () => {

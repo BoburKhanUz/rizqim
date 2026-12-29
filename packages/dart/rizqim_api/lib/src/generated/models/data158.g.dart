@@ -7,23 +7,23 @@ part of 'data158.dart';
 // **************************************************************************
 
 Data158 _$Data158FromJson(Map<String, dynamic> json) => Data158(
-  data: (json['data'] as List<dynamic>)
-      .map((e) => Data157.fromJson(e as Map<String, dynamic>))
+  store: Store3.fromJson(json['store'] as Map<String, dynamic>),
+  period: Period2.fromJson(json['period'] as Map<String, dynamic>),
+  accounts: Accounts.fromJson(json['accounts'] as Map<String, dynamic>),
+  summary: (json['summary'] as List<dynamic>)
+      .map((e) => Summary4.fromJson(e as Map<String, dynamic>))
       .toList(),
-  currentPage: (json['current_page'] as num).toInt(),
-  lastPage: (json['last_page'] as num).toInt(),
-  perPage: (json['per_page'] as num).toInt(),
-  total: (json['total'] as num).toInt(),
-  from: (json['from'] as num?)?.toInt(),
-  to: (json['to'] as num?)?.toInt(),
+  net: Net.fromJson(json['net'] as Map<String, dynamic>),
+  info: Info.fromJson(json['info'] as Map<String, dynamic>),
+  checks: Checks2.fromJson(json['checks'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data158ToJson(Data158 instance) => <String, dynamic>{
-  'data': instance.data,
-  'current_page': instance.currentPage,
-  'last_page': instance.lastPage,
-  'per_page': instance.perPage,
-  'total': instance.total,
-  'from': instance.from,
-  'to': instance.to,
+  'store': instance.store,
+  'period': instance.period,
+  'accounts': instance.accounts,
+  'summary': instance.summary,
+  'net': instance.net,
+  'info': instance.info,
+  'checks': instance.checks,
 };

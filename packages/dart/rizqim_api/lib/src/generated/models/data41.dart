@@ -4,23 +4,22 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'delivery_state.dart';
-
 part 'data41.g.dart';
 
 @JsonSerializable()
 class Data41 {
   const Data41({
-    required this.uuid,
-    required this.state,
-    required this.version,
+    required this.handoverUuid,
+    required this.balance,
+    required this.held,
   });
 
   factory Data41.fromJson(Map<String, Object?> json) => _$Data41FromJson(json);
 
-  final String uuid;
-  final DeliveryState state;
-  final int version;
+  @JsonKey(name: 'handover_uuid')
+  final String handoverUuid;
+  final String balance;
+  final String held;
 
   Map<String, Object?> toJson() => _$Data41ToJson(this);
 }

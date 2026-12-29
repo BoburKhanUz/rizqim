@@ -183,6 +183,13 @@ class PaymentPaymeProtocolTest extends TestCase
         $period = ['from' => 1760000000000, 'to' => 1760000010000];
         $this->assertSame(['trx-normal'], array_column($this->rpc('GetStatement', $period)->assertOk()->json('result.transactions'), 'id'));
 
+        // Enough other statements' payments for the plan to be a choice: over two rows every index of the table costs the same,
+        // and a vacuum between two tests may have left the table counted as empty
+        $row = (array) \Illuminate\Support\Facades\DB::table('payments')->where('provider_transaction_id', 'trx-normal')->first();
+        \Illuminate\Support\Facades\DB::table('payments')->insert(array_map(fn (int $i) => ['id' => $row['id'] + 1000 + $i, 'uuid' => (string) \Illuminate\Support\Str::uuid(),
+            'provider_transaction_id' => "trx-old-{$i}", 'payload' => json_encode(['time' => 1750000000000 + $i])] + $row, range(1, 500)));
+        \Illuminate\Support\Facades\DB::unprepared('ANALYZE payments');
+
         $plan = \Illuminate\Support\Facades\DB::transaction(function () {
             \Illuminate\Support\Facades\DB::statement('SET LOCAL enable_seqscan = off');
 

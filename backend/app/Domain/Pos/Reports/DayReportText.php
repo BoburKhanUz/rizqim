@@ -2,6 +2,7 @@
 
 namespace App\Domain\Pos\Reports;
 
+use App\Domain\Pos\Shifts\CashMovementType;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
 
@@ -155,8 +156,15 @@ final class DayReportText
         if ((int) $report['voids']['count'] > 0) {
             $lines[] = "O'chirilgan taomlar: " . (int) $report['voids']['count'] . ' ta, ' . self::plain($report['voids']['amount']);
         }
-        if (Money::of($report['cash']['total'])->isPositive()) {
-            $lines[] = 'Kassadan chiqim: ' . self::plain($report['cash']['total']) . $this->categories($report['cash']['by_category']);
+        // K2: cash given back to a courier is no expense: the store owed it (they had paid in for food that came back)
+        $toCouriers = array_filter($report['cash']['by_category'], self::isToCourier(...));
+        $returned = Money::sum(...array_column($toCouriers, 'amount'));
+        $spent = Money::of($report['cash']['total'])->minus($returned);
+        if ($spent->isPositive()) {
+            $lines[] = 'Kassadan chiqim: ' . self::plain($spent->toString()) . $this->categories(array_values(array_diff_key($report['cash']['by_category'], $toCouriers)));
+        }
+        if ($returned->isPositive()) {
+            $lines[] = 'Kuryerlarga qaytarildi (xarajat emas): ' . self::plain($returned->toString());
         }
         if ((int) $report['unassigned_payments']['count'] > 0) {
             $lines[] = "Smenaga tushmagan to'lovlar: " . (int) $report['unassigned_payments']['count'] . ' ta, ' . self::som($report['unassigned_payments']['amount']) . ' (menejer tekshirsin)';
@@ -236,6 +244,14 @@ final class DayReportText
         }
 
         return $name . (count($report['branches']) > 1 ? ' (' . count($report['branches']) . ' filial)' : '');
+    }
+
+    /**
+     * @param  array{type: string, category: string|null, amount: string}  $row
+     */
+    private static function isToCourier(array $row): bool
+    {
+        return $row['type'] === CashMovementType::CASH_OUT->value && $row['category'] === CashMovementType::COURIER_CATEGORY;
     }
 
     /**

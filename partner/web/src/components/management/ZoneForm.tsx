@@ -4,7 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { Button, Field, fieldClass, FormError } from '@rizqim/ui';
 import type { DeliveryZone, ManagedBranch, ZoneInput, ZonePolygon } from '@rizqim/staff';
 import { useI18n } from '../I18nProvider';
-import { Check, NumberField, parseDecimal } from './fields';
+import { Check, NumberField, hasTiyin, parseDecimal } from './fields';
 import { parseGeometry, shapesToGeometry, type Shape } from './polygon';
 
 export interface ZoneFormErrors {
@@ -86,6 +86,7 @@ export function ZoneForm({
     if (name.trim() === '') problems.name = t('zones_nameRequired');
     if (priorityValue === undefined || (priorityValue !== null && !Number.isInteger(priorityValue))) problems.priority = t('mgmt_integerInvalid');
     if (priceValue === undefined) problems.delivery_price = t('mgmt_numberInvalid');
+    else if (hasTiyin(priceValue, zone?.delivery_price)) problems.delivery_price = t('mgmt_wholeSom');
     if (minValue === undefined) problems.min_order_amount = t('mgmt_numberInvalid');
     if (freeValue === undefined) problems.free_delivery_from = t('mgmt_numberInvalid');
     if (etaValue === undefined || (etaValue !== null && !Number.isInteger(etaValue))) problems.eta_minutes = t('mgmt_integerInvalid');

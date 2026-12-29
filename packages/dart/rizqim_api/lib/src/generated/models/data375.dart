@@ -4,26 +4,18 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'booking2.dart';
-import 'payment5.dart';
-import 'fiscal29.dart';
+import 'bookings.dart';
 
 part 'data375.g.dart';
 
 @JsonSerializable()
 class Data375 {
-  const Data375({
-    required this.booking,
-    required this.payment,
-    required this.fiscal,
-  });
+  const Data375({required this.bookings});
 
   factory Data375.fromJson(Map<String, Object?> json) =>
       _$Data375FromJson(json);
 
-  final Booking2 booking;
-  final Payment5 payment;
-  final Fiscal29 fiscal;
+  final List<Bookings> bookings;
 
   Map<String, Object?> toJson() => _$Data375ToJson(this);
 }

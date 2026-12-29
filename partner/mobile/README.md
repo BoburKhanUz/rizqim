@@ -41,6 +41,14 @@ CI ishi: `partner-app`.
 - **Ekranlarni ko'rish**: `PARTNER_SHOTS=<papka> flutter test test/shell_shots_test.dart` har ekranni uz va ru, 360x640
   va 412x860 da rasmga oladi.
 
+## Kuryer puli (K2-M)
+
+- Ilovada **pul amali yo'q** (egasining qarori): pul kassada, panelda, Mini App yoki Telegramda qabul qilinadi. Ilova faqat 409
+  `cash_limit` ni tushuntiradi (`orders/order_words.dart`): qaysi kuryer avval qancha topshiradi; kuryer hali biriktirilmagan bo'lsa, summa
+  aytilmaydi (u boshqa odam haqida bo'lishi mumkin). 409 `busy` dan keyin o'sha amal o'sha `Idempotency-Key` bilan ketadi.
+- Ro'yxat qatori balandligi oldindan hisoblanadi (`orders/order_tile_layout.dart`): sig'magan narsa yangi qatorga o'tadi, kesilmaydi.
+  Buyurtma sahifasida katta matnda (`isTight`) xabar tepada, tugmalar ustma-ust turadi.
+
 ## Yig'ish
 
 ```

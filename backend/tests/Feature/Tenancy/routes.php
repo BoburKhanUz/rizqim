@@ -1083,6 +1083,8 @@ $courier = [
         'refused' => fn (array $json) => ($json['data']['results'][0]['status'] ?? null) === 'rejected' && $json['data']['results'][0]['reason'] === 'not_assigned',
         'not_ref' => ['op_id' => 'the id the phone gave its own action, unique per store (courier_ops)'],
     ],
+    // K2-S4
+    'GET api/v1/courier/earnings' => ['ok' => $o(200, 200, 403)],
 ];
 $courier = array_map(fn (array $entry) => $entry + ['phone' => true], $courier);
 $away = fn (array $s) => ['uuid' => $s['away_delivery']->uuid];
@@ -1103,6 +1105,30 @@ $dispatch = [
     'PUT api/v1/dispatch/settings' => ['body' => fn (array $s) => ['fail_wait_s' => 300], 'ok' => $o(200, 403, 403)],
 ];
 $dispatch = array_map(fn (array $entry) => $entry + ['ok' => $o(200, 200, 403)], $dispatch);
+
+/*
+ * Phase 7, K2-S0 (docs/PHASE7_K2_PLAN.md 2.2): the couriers' cash, by the staff (K2-S3) and through the open shift of the world's
+ * till (K2-S3T). The cashier holds pos.cash_in_out, not courier_cash.manage; a courier's limit is the owner's.
+ */
+$cashOf = fn (array $s) => ['courier_id' => $s['courier']->id];
+$counted = fn (array $s) => ['counted_amount' => '1000', 'note' => 'Kassaga topshirdi'];
+$paidOut = fn (array $s) => ['amount' => '1000', 'note' => 'Yetkazish haqi'];
+$owed = fn (array $s) => ['courier_id' => $s['owed_courier']->id];
+$courierCash = [
+    'GET api/v1/courier/cash' => ['phone' => true, 'ok' => $o(200, 200, 403)],
+    'GET api/v1/dispatch/cash' => ['ok' => $o(200, 200, 403)],
+    'GET api/v1/dispatch/cash/{courier_id}/entries' => ['params' => $cashOf, 'ok' => $o(200, 200, 403)],
+    'PUT api/v1/dispatch/cash/{courier_id}/limit' => ['params' => $cashOf, 'body' => fn (array $s) => ['cash_limit' => '200000'], 'ok' => $o(200, 403, 403)],
+    'POST api/v1/dispatch/cash/{courier_id}/receive' => ['params' => $cashOf, 'body' => $counted, 'ok' => $o(200, 200, 403)],
+    'POST api/v1/dispatch/cash/{courier_id}/payout' => ['params' => $owed, 'body' => $paidOut, 'ok' => $o(200, 200, 403)],
+    'POST api/v1/dispatch/cash/{courier_id}/non-cash' => ['params' => $cashOf, 'body' => fn (array $s) => ['order_uuid' => $s['cash_order']->uuid, 'note' => "Kartaga o'tkazgan"], 'ok' => $o(200, 200, 403)],
+    'POST api/v1/dispatch/cash/{courier_id}/shortage' => ['params' => $cashOf, 'body' => fn (array $s) => ['amount' => '1000', 'reason' => 'Kamomad'], 'ok' => $o(200, 200, 403)],
+    'POST api/v1/dispatch/cash/{courier_id}/charge' => ['params' => $cashOf, 'body' => fn (array $s) => ['amount' => '1000', 'reason' => "Taom yo'qoldi", 'order_uuid' => $s['courier_order']->uuid], 'ok' => $o(200, 200, 403)],
+    'GET api/v1/pos/courier-cash' => ['ok' => $o(200)],
+    'POST api/v1/pos/courier-cash/{courier_id}/receive' => ['params' => $cashOf, 'body' => fn (array $s) => $counted($s) + ['shift_uuid' => $s['shift']->uuid], 'ok' => $o(200)],
+    'POST api/v1/pos/courier-cash/{courier_id}/payout' => ['params' => $owed, 'body' => fn (array $s) => $paidOut($s) + ['shift_uuid' => $s['shift']->uuid], 'ok' => $o(200)],
+    'GET api/v1/pos/shifts/{uuid}/courier-cash' => ['params' => fn (array $s) => ['uuid' => $s['shift']->uuid], 'ok' => $o(200)],
+];
 
 /*
  * Phase 8, H0 and H1 (docs/PHASE8_PLAN.md 6.2): the partner's mobile app: the alarm of a new order, and the app's own
@@ -1155,5 +1181,5 @@ return [
         'POST api/v1/owner/stock/counts/{uuid}/post' => 'needs a submitted count; the world\'s count is a draft (409 count_changed). StockControlPermissionsTest::test_another_store_reaches_nothing_of_this_one proves the 404 for a count of another store in the state the route needs',
         'GET api/v1/owner/stock/counts/{uuid}/variance' => 'needs a posted count; the world\'s count is a draft (409 count_changed). StockControlPermissionsTest::test_another_store_reaches_nothing_of_this_one proves the 404 for a count of another store in the state the route needs',
     ],
-    'routes' => $pos + $owner + $rest + $courier + $dispatch + $partnerApp,
+    'routes' => $pos + $owner + $rest + $courier + $dispatch + $courierCash + $partnerApp,
 ];

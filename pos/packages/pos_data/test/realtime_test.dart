@@ -281,7 +281,8 @@ void main() {
         int resyncs = 0;
         rt.resubscribed.listen((_) => resyncs++);
         rt.start();
-        await settle();
+        // The first connection is up, however slow the machine is
+        await until(() => resyncs == 1);
         hub.dropAll();
         await settle();
         expect(rt.state, isNot(PosLiveState.live));

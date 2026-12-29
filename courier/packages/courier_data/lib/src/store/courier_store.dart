@@ -6,6 +6,10 @@ import 'dart:math';
 import 'package:pos_sync/pos_sync.dart' show FileSyncStorage, SyncStorage;
 
 import '../api/courier_api.dart';
+import '../cash/amount.dart';
+import '../cash/cash_account.dart';
+import '../cash/cash_due.dart';
+import '../earnings/earnings.dart';
 import '../live/courier_live.dart';
 import '../models/delivery.dart';
 import '../models/enums.dart';
@@ -256,6 +260,16 @@ class CourierStore {
   List<Delivery> _history = const <Delivery>[];
   String? _historyCursor;
   ({String? from, String? to}) _historyRange = (from: null, to: null);
+  CashSummary? _cash;
+
+  /// [_mark] of the request that brought [_cash].
+  int _cashMark = 0;
+  DateTime? _cashAsOf;
+  List<CashEntry> _cashEntries = const <CashEntry>[];
+  String? _cashCursor;
+
+  /// The earning of what was delivered in this session, by delivery.
+  final Map<String, String> _earned = <String, String>{};
   final Map<String, String> _keys = <String, String>{};
   final Map<QueuedAction, Completer<ActionOutcome?>> _waiters =
       <QueuedAction, Completer<ActionOutcome?>>{};
@@ -319,6 +333,38 @@ class CourierStore {
 
   List<Delivery> get history => _history;
   bool get historyHasMore => _historyCursor != null;
+
+  /// What the courier owes the store or is owed, as last heard, also without a connection. `null`: the server keeps no
+  /// cash, and the app shows nothing of it.
+  CashSummary? get cash => _cash;
+
+  /// When [cash] was last true, by the server's clock.
+  DateTime? get cashAsOf => _cash == null ? null : _cashAsOf;
+
+  /// The lines of the account read so far, newest first ([loadCash]). In memory only.
+  List<CashEntry> get cashEntries => _cashEntries;
+  bool get cashHasMore => _cashCursor != null;
+
+  /// What has to be paid at the till before this food can be taken; `null`: nothing. Without a connection it is worked
+  /// out from the last known numbers and what was picked up since ([dueAtPickup]).
+  String? cashDue(String uuid) {
+    final CashSummary? cash = _cash;
+    final Delivery? d = delivery(uuid);
+    if (cash == null || d == null || !awaitsPickup(d)) return null;
+    final PayMode mode = _me?.settings.payMode ?? PayMode.none;
+    var waiting = 0;
+    for (final Delivery other in _view) {
+      final Delivery? told = _server[other.uuid]?.delivery;
+      if (told != null && awaitsPickup(told) && !awaitsPickup(other)) {
+        waiting += cashWorth(told, mode);
+      }
+    }
+    final int due = dueAtPickup(d, cash: cash, payMode: mode, waiting: waiting);
+    return due > 0 ? amountOf(due) : null;
+  }
+
+  /// What the courier earned with a delivery the server has taken as delivered; `null`: not known, or nothing.
+  String? earnedWith(String uuid) => _earned[uuid] ?? delivery(uuid)?.earning;
 
   /// Actions of the signed-in courier that wait for the server, oldest first.
   List<QueuedAction> get pendingActions =>
@@ -452,6 +498,9 @@ class CourierStore {
     _view = const <Delivery>[];
     _history = const <Delivery>[];
     _historyCursor = null;
+    _forgetCash();
+    _cashMark = 0;
+    _earned.clear();
     _keys.clear();
     _answerWaiters();
     _notify();
@@ -529,9 +578,12 @@ class CourierStore {
       sender.reached();
       _refreshError = null;
       _refreshedAt = clock.device();
+      // The list's `rev` covers the account too: nothing newer to ask for
+      if (!_meWanted) _cashAsOf = clock.now();
       _reportStale();
       unawaited(queue.tidy().catchError((Object _) {}));
       _publish();
+      _forgetPaid();
       return const RefreshResult.ok();
     } on CourierApiException catch (e) {
       if (_owner != owner) return const RefreshResult.stop();
@@ -600,6 +652,13 @@ class CourierStore {
   void _takeMe(CourierMe me, String? etag, int asked) {
     _me = me;
     _meEtag = etag;
+    if (me.cash == null) {
+      _forgetCash();
+    } else if (asked > _cashMark) {
+      _cash = me.cash;
+      _cashMark = asked;
+      _cashAsOf = me.serverTime;
+    }
     if (asked < _shiftAt) {
       // Asked before the shift was started or ended here
       _meWanted = true;
@@ -663,6 +722,9 @@ class CourierStore {
     final _Held? have = _server[d.uuid];
     if (have != null && have.isNewerThan(d, asked)) return;
     _server[d.uuid] = _Held(d, asked);
+    if (d.state == DeliveryState.delivered && d.earning != null) {
+      _earned[d.uuid] = d.earning!;
+    }
     if (d.isOver) _drop(d.uuid);
   }
 
@@ -739,6 +801,103 @@ class CourierStore {
     _history = <Delivery>[..._history, ...page.deliveries];
     _historyCursor = page.nextCursor;
     _notify();
+  }
+
+  void _forgetCash() {
+    _cash = null;
+    _cashAsOf = null;
+    _cashEntries = const <CashEntry>[];
+    _cashCursor = null;
+  }
+
+  /// The money was taken at the till: "pay first" is not true any more, and the button works.
+  void _forgetPaid() {
+    if (_cash == null) return;
+    for (final QueuedAction a in issues.toList()) {
+      if (a.outcome?.reason == SyncRejectReason.cashLimit &&
+          delivery(a.deliveryUuid) != null &&
+          cashDue(a.deliveryUuid) == null) {
+        acknowledgeIssue(a.opId).ignore();
+      }
+    }
+  }
+
+  /// The account now and its newest lines. `false`: this server has no such page yet; nothing is wrong.
+  Future<bool> loadCash() async {
+    final int asked = _next();
+    final CashAccountPage? page = await _built(() => api.cash());
+    if (page == null || _me?.cash == null) return false;
+    _cashEntries = page.entries;
+    _cashCursor = page.nextCursor;
+    if (asked > _cashMark) {
+      final CashSummary? known = _me?.cash;
+      _cash = page.summary;
+      _cashMark = asked;
+      _cashAsOf = clock.now();
+      if (known?.balance != page.summary.balance ||
+          known?.held != page.summary.held ||
+          known?.limit != page.summary.limit) {
+        // What the orders ask for at the pick-up has changed with it
+        _meWanted = true;
+        refresher.request();
+      }
+    }
+    _notify();
+    return true;
+  }
+
+  Future<void> loadMoreCash() async {
+    final String? cursor = _cashCursor;
+    if (cursor == null) return;
+    final CashAccountPage? page = await _built(() => api.cash(cursor: cursor));
+    // Pressed twice, or read from the top meanwhile
+    if (page == null || _cashCursor != cursor) return;
+    _cashEntries = <CashEntry>[..._cashEntries, ...page.entries];
+    _cashCursor = page.nextCursor;
+    _notify();
+  }
+
+  /// What was earned from [from] to [to] (days in the store's zone, `YYYY-MM-DD`; at most 90 between them). Never kept
+  /// on the phone. `null`: this server has no such page yet.
+  Future<Earnings?> loadEarnings({String? from, String? to}) =>
+      _built(() => api.earnings(from: from, to: to));
+
+  /// What the open shift has brought so far. The contract has no figure for it: it is added up from the history, which
+  /// is newest first. `null`: no shift is open, or it is too long to add up.
+  Future<ShiftEarnings?> loadShiftEarnings() async {
+    final DateTime? since = onShift ? shift?.startedAt : null;
+    if (since == null) return null;
+    // The day in UTC is never after the day in the store's zone
+    final String from = isoUtc(since).substring(0, 10);
+    var total = 0;
+    var deliveries = 0;
+    String? cursor;
+    for (var page = 0; page < 20; page++) {
+      final DeliveryPage p = await _online(
+        () => api.history(from: from, cursor: cursor),
+      );
+      for (final Delivery d in p.deliveries) {
+        if (d.times.endedAt?.isBefore(since) ?? true) continue;
+        if (d.state != DeliveryState.delivered) continue;
+        deliveries++;
+        total += tiyinOf(d.earning);
+      }
+      cursor = p.nextCursor;
+      if (cursor == null) {
+        return ShiftEarnings(total: amountOf(total), deliveries: deliveries);
+      }
+    }
+    return null;
+  }
+
+  /// [_online] for a route that an older server does not have yet (501 `not_implemented`): `null` then.
+  Future<T?> _built<T>(Future<T> Function() call) async {
+    try {
+      return await _online(call);
+    } on CourierApiException catch (e) {
+      if (e.reason == RefusalReason.notImplemented) return null;
+      rethrow;
+    }
   }
 
   /// A request a screen waits for: an answer that comes after the session ended is nobody's, a 401 ends the session.

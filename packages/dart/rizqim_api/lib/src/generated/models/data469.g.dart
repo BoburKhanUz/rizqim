@@ -8,48 +8,72 @@ part of 'data469.dart';
 
 Data469 _$Data469FromJson(Map<String, dynamic> json) => Data469(
   uuid: json['uuid'] as String,
-  code: json['code'] as String,
-  kind: json['kind'] as String,
-  faceValue: json['face_value'] as String,
-  balance: json['balance'] as String,
-  currency: json['currency'] as String,
-  validFrom: json['valid_from'] as String,
-  validUntil: json['valid_until'] as String?,
-  status: json['status'] as String,
-  statusLabel: json['status_label'] as String,
-  branch: json['branch'] == null
+  shiftUuid: json['shift_uuid'] as String?,
+  zNumber: (json['z_number'] as num?)?.toInt(),
+  branchId: (json['branch_id'] as num).toInt(),
+  businessDate: json['business_date'] as String,
+  source: Source.fromJson(json['source'] as String),
+  terminalRef: json['terminal_ref'] as String?,
+  shared: json['shared'] as bool,
+  finalValue: json['final'] as bool,
+  shifts: (json['shifts'] as List<dynamic>)
+      .map((e) => Shifts7.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  bankTotal: json['bank_total'] as String,
+  bankCount: (json['bank_count'] as num?)?.toInt(),
+  rizqimTotal: json['rizqim_total'] as String?,
+  rizqimCount: (json['rizqim_count'] as num?)?.toInt(),
+  rizqimBreakdown: json['rizqim_breakdown'] == null
       ? null
-      : Branch21.fromJson(json['branch'] as Map<String, dynamic>),
-  sale: Sale5.fromJson(json['sale'] as Map<String, dynamic>),
-  buyer: Buyer5.fromJson(json['buyer'] as Map<String, dynamic>),
+      : RizqimBreakdown4.fromJson(
+          json['rizqim_breakdown'] as Map<String, dynamic>,
+        ),
+  difference: json['difference'] as String?,
+  threshold: json['threshold'] as String?,
+  overThreshold: json['over_threshold'] as bool?,
+  transactions: (json['transactions'] as List<dynamic>?)
+      ?.map((e) => Transactions5.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  unmatched: json['unmatched'] == null
+      ? null
+      : Unmatched4.fromJson(json['unmatched'] as Map<String, dynamic>),
+  history: (json['history'] as List<dynamic>)
+      .map((e) => History4.fromJson(e as Map<String, dynamic>))
+      .toList(),
   note: json['note'] as String?,
-  fiscal: Fiscal40.fromJson(json['fiscal'] as Map<String, dynamic>),
-  blocked: json['blocked'] == null
+  enteredBy: json['entered_by'] == null
       ? null
-      : Blocked6.fromJson(json['blocked'] as Map<String, dynamic>),
-  print: json['print'] == null
-      ? null
-      : Print5.fromJson(json['print'] as Map<String, dynamic>),
+      : EnteredBy5.fromJson(json['entered_by'] as Map<String, dynamic>),
+  alertedAt: json['alerted_at'] as String?,
   createdAt: json['created_at'] as String?,
+  updatedAt: json['updated_at'] as String?,
 );
 
 Map<String, dynamic> _$Data469ToJson(Data469 instance) => <String, dynamic>{
   'uuid': instance.uuid,
-  'code': instance.code,
-  'kind': instance.kind,
-  'face_value': instance.faceValue,
-  'balance': instance.balance,
-  'currency': instance.currency,
-  'valid_from': instance.validFrom,
-  'valid_until': instance.validUntil,
-  'status': instance.status,
-  'status_label': instance.statusLabel,
-  'branch': instance.branch,
-  'sale': instance.sale,
-  'buyer': instance.buyer,
+  'shift_uuid': instance.shiftUuid,
+  'z_number': instance.zNumber,
+  'branch_id': instance.branchId,
+  'business_date': instance.businessDate,
+  'source': instance.source,
+  'terminal_ref': instance.terminalRef,
+  'shared': instance.shared,
+  'final': instance.finalValue,
+  'shifts': instance.shifts,
+  'bank_total': instance.bankTotal,
+  'bank_count': instance.bankCount,
+  'rizqim_total': instance.rizqimTotal,
+  'rizqim_count': instance.rizqimCount,
+  'rizqim_breakdown': instance.rizqimBreakdown,
+  'difference': instance.difference,
+  'threshold': instance.threshold,
+  'over_threshold': instance.overThreshold,
+  'transactions': instance.transactions,
+  'unmatched': instance.unmatched,
+  'history': instance.history,
   'note': instance.note,
-  'fiscal': instance.fiscal,
-  'blocked': instance.blocked,
-  'print': instance.print,
+  'entered_by': instance.enteredBy,
+  'alerted_at': instance.alertedAt,
   'created_at': instance.createdAt,
+  'updated_at': instance.updatedAt,
 };

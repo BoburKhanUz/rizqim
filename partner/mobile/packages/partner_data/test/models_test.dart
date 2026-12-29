@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:dio/dio.dart';
 import 'package:partner_data/partner_data.dart';
 import 'package:partner_data/testing.dart';
 import 'package:test/test.dart';
@@ -18,6 +19,46 @@ void main() {
     String() => 'from_the_future',
     _ => v,
   };
+
+  test("the refusals of a courier's cash limit are read", () {
+    final PartnerFixtures courier = PartnerFixtures.courier();
+    final List<String> names = <String>[
+      for (final String n in courier.names)
+        if (RegExp(r'409\.cash_limit').hasMatch(n)) n,
+    ];
+    expect(names, contains('order.status.409.cash_limit'));
+    for (final String name in names) {
+      final Map<String, Object?> body = courier.response(name);
+      final Map<String, Object?> data = courier.data(name);
+      PartnerException read(Map<String, Object?> data) =>
+          PartnerException.fromResponse(
+            Response<Object?>(
+              requestOptions: RequestOptions(),
+              statusCode: courier.status(name),
+              data: <String, Object?>{...body, 'data': data},
+            ),
+          );
+      final PartnerException e = read(data);
+      expect(e.failure, ApiFailure.refused, reason: name);
+      expect(e.reason, PartnerRefusal.cashLimit, reason: name);
+      expect(e.cashDue, data['due'], reason: name);
+      expect(e.assignFirst, data['assign_first'], reason: name);
+      expect(e.courierId, data['courier_id'], reason: name);
+      expect(e.message, body['message'], reason: name);
+      // The delivery may be missing, and so may everything else
+      expect(
+        read(<String, Object?>{...data, 'delivery_uuid': null}).cashDue,
+        data['due'],
+      );
+      final PartnerException bare = read(<String, Object?>{
+        'reason': data['reason'],
+      });
+      expect(bare.reason, PartnerRefusal.cashLimit);
+      expect(bare.cashDue, isNull);
+      expect(bare.assignFirst, isFalse);
+      expect(bare.courierId, isNull);
+    }
+  });
 
   test('every answer of the contract is read by its model', () {
     final Set<String> read = <String>{};

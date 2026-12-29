@@ -8,6 +8,7 @@ use App\Models\AuditLog;
 use App\Models\BranchPackagingRule;
 use App\Models\FiscalReceipt;
 use App\Models\Order;
+use App\Rules\WholeSom;
 use App\Services\Payment\Fiscal\OnlineFiscalReceiptBuilder;
 use App\Support\Money;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -227,6 +228,26 @@ class PosPackagingTest extends TestCase
         // A choyxona branch has no packaging module
         $this->useProfile($this->branch, 'choyxona');
         $this->actingAs($this->owner, 'sanctum')->getJson($base)->assertStatus(403)->assertJsonPath('data.reason', 'module_disabled');
+    }
+
+    public function test_the_price_is_in_whole_som_and_an_old_one_with_tiyin_may_stay(): void
+    {
+        $this->withBearer(null);
+        $base = "/api/v1/owner/branches/{$this->branch->id}/packaging-rules";
+        $body = ['name' => 'Quti', 'basis' => 'order', 'order_types' => ['takeaway']];
+        $this->actingAs($this->owner, 'sanctum')->postJson($base, $body + ['unit_price' => '1500.50'])
+            ->assertStatus(422)->assertJsonPath('errors.unit_price.0', WholeSom::MESSAGE);
+        foreach (['1500', '1500.00', 1500] as $price) {
+            $id = (int) $this->actingAs($this->owner, 'sanctum')->postJson($base, $body + ['unit_price' => $price])
+                ->assertCreated()->assertJsonPath('data.unit_price', '1500.00')->json('data.id');
+        }
+
+        BranchPackagingRule::whereKey($id)->update(['unit_price' => '1000.50']);
+        foreach ([['is_active' => false], ['name' => 'Katta quti', 'unit_price' => '1000.50']] as $change) {
+            $this->actingAs($this->owner, 'sanctum')->putJson("{$base}/{$id}", $change)->assertOk()->assertJsonPath('data.unit_price', '1000.50');
+        }
+        $this->actingAs($this->owner, 'sanctum')->putJson("{$base}/{$id}", ['unit_price' => '1000.75'])
+            ->assertStatus(422)->assertJsonPath('errors.unit_price.0', WholeSom::MESSAGE);
     }
 
     public function test_the_bootstrap_carries_the_rules_for_offline_pricing(): void

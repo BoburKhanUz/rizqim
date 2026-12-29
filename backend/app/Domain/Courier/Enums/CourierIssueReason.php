@@ -5,7 +5,8 @@ namespace App\Domain\Courier\Enums;
 /**
  * Phase 7 (5.2, 5.3): why a row of courier_sync_issues was opened (`reason`; its `type` is the op that raised it, a
  * CourierOpType). Each reason allows its own decisions (POST /dispatch/issues/{uuid}/resolve; any other is 422
- * `decision_not_allowed`). K2 adds `over_limit` and `lost_delivered`.
+ * `decision_not_allowed`). The last three are K2's (the courier's cash): the book opens them itself, with no op behind
+ * them (`type` is then the step they are about: picked_up for `over_limit`, delivered for `cash_unsettled`).
  */
 enum CourierIssueReason: string
 {
@@ -19,6 +20,15 @@ enum CourierIssueReason: string
     case UNPAID_ONLINE = 'unpaid_online';
     /** A wrong code, or none, sent offline in code mode: delivered and disputed (Z5) */
     case CODE_MISMATCH = 'code_mismatch';
+    /** K2: food left the store (offline, or in a step nobody told us of) with the courier above their cash limit */
+    case OVER_LIMIT = 'over_limit';
+    /**
+     * K2: the order ended, or was taken from the courier who had the food, while the courier app was off: a person says what became of
+     * it. `cash_kept` only where the order ended so (StaffIssues::decisions)
+     */
+    case CASH_UNSETTLED = 'cash_unsettled';
+    /** K2: the food was written off as lost, and the courier's `delivered` came after it */
+    case LOST_THEN_DELIVERED = 'lost_then_delivered';
 
     /**
      * @return list<string>
@@ -36,7 +46,9 @@ enum CourierIssueReason: string
         return match ($this) {
             self::TOO_OLD, self::NOT_ASSIGNED => [CourierIssueDecision::MARK_DELIVERED, CourierIssueDecision::DISMISS],
             self::ORDER_CANCELED => [CourierIssueDecision::CASH_KEPT, CourierIssueDecision::CASH_RETURNED, CourierIssueDecision::DISMISS],
-            self::UNPAID_ONLINE, self::CODE_MISMATCH => [CourierIssueDecision::DISMISS],
+            self::UNPAID_ONLINE, self::CODE_MISMATCH, self::OVER_LIMIT => [CourierIssueDecision::DISMISS],
+            self::CASH_UNSETTLED => [CourierIssueDecision::CASH_KEPT, CourierIssueDecision::CASH_SETTLED],
+            self::LOST_THEN_DELIVERED => [CourierIssueDecision::DISMISS, CourierIssueDecision::CASH_KEPT],
         };
     }
 }

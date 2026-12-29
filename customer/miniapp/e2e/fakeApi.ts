@@ -919,6 +919,9 @@ export class FakeApi {
       }
       this.touch(order, next, { cancel_reason: reason, cancel_note: typeof body.note === 'string' ? body.note : null })
     } else {
+      // K2: 409 `cash_limit` until the courier has paid in
+      const refused = next === 'on_the_way' || next === 'delivered' ? this.couriers.movedByOrder(order.uuid, next) : null
+      if (refused) return refused
       this.touch(order, next)
     }
     return ok(order)
@@ -927,6 +930,7 @@ export class FakeApi {
   // POST /orders/{uuid}/complete: the courier hands the order over
   private complete(order: Order): ApiReply {
     if (order.status !== 'on_the_way' && order.status !== 'delivery') return fail(422, 'Buyurtma yo\'lda emas.')
+    this.couriers.movedByOrder(order.uuid, 'delivered')
     this.touch(order, 'delivered', { payment_status: 'paid' })
     return ok(order)
   }

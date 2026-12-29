@@ -4,26 +4,43 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'schedule2.dart';
-import 'entry2.dart';
-import 'fiscal22.dart';
+import 'rows10.dart';
 
 part 'data347.g.dart';
 
 @JsonSerializable()
 class Data347 {
   const Data347({
-    required this.schedule,
-    required this.entry,
-    required this.fiscal,
+    required this.daysBefore,
+    required this.rulePercent,
+    required this.paid,
+    required this.computedRetained,
+    required this.retained,
+    required this.refund,
+    required this.overridden,
+    required this.cashRefund,
+    required this.transferRefund,
+    required this.rows,
   });
 
   factory Data347.fromJson(Map<String, Object?> json) =>
       _$Data347FromJson(json);
 
-  final Schedule2 schedule;
-  final Entry2 entry;
-  final Fiscal22 fiscal;
+  @JsonKey(name: 'days_before')
+  final int daysBefore;
+  @JsonKey(name: 'rule_percent')
+  final String rulePercent;
+  final String paid;
+  @JsonKey(name: 'computed_retained')
+  final String computedRetained;
+  final String retained;
+  final String refund;
+  final bool overridden;
+  @JsonKey(name: 'cash_refund')
+  final String cashRefund;
+  @JsonKey(name: 'transfer_refund')
+  final String transferRefund;
+  final List<Rows10> rows;
 
   Map<String, Object?> toJson() => _$Data347ToJson(this);
 }

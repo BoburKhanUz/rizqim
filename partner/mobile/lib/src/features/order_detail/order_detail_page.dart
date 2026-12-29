@@ -49,10 +49,13 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
   OrderNote? _note;
   _Say _say = _Say.nothing;
 
-  /// The status [_say] speaks of, and whether the order was seen in it since: once it has another one, what was said is
-  /// over. `null`: it is about no status.
-  String? _about;
+  /// What the order is while [_say] is true of it, and whether it was seen so since: once it is not so any more, what
+  /// was said is over. `null`: it is about no state.
+  bool Function(PartnerOrder o)? _about;
   bool _aboutSeen = false;
+
+  /// What is known of the order. What is said stands on top of it when the text is large ([isTight]).
+  final ScrollController _scroll = ScrollController();
 
   /// What the buttons were for when they were drawn last.
   String? _offered;
@@ -95,6 +98,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     unawaited(_sub.cancel());
     _news.close(_reader);
     _guard.dispose();
+    _scroll.dispose();
     _watch.close();
     super.dispose();
   }
@@ -109,21 +113,44 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
         _watch.order?.isNew == false) {
       _say = _Say.nothing;
     }
-    final String? now = _watch.order?.statusCode;
-    if (_about != null && now == _about) {
-      _aboutSeen = true;
-    } else if (_about != null && now != null && _aboutSeen) {
-      _speak(_Say.nothing);
+    final PartnerOrder? now = _watch.order;
+    if (_about case final bool Function(PartnerOrder o) about
+        when now != null) {
+      if (about(now)) {
+        _aboutSeen = true;
+      } else if (_aboutSeen) {
+        _speak(_Say.nothing);
+      }
     }
     setState(() {});
   }
 
-  /// [about]: the status that is spoken of.
-  void _speak(_Say say, {String? about}) {
+  /// [about]: what the order is while this is true of it.
+  void _speak(_Say say, {bool Function(PartnerOrder o)? about}) {
     _say = say;
     _about = about;
-    _aboutSeen = about != null && _watch.order?.statusCode == about;
+    final PartnerOrder? now = _watch.order;
+    _aboutSeen = about != null && now != null && about(now);
+    if (say == _Say.nothing) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients || !isTight(context)) return;
+      if (_scroll.offset > 0) _scroll.jumpTo(0);
+    });
   }
+
+  static bool Function(PartnerOrder o)? _inStatus(String? status) =>
+      status == null ? null : (PartnerOrder o) => o.statusCode == status;
+
+  /// While a refusal is true: a courier who has to pay in first is told of until the order goes on or is another's.
+  static bool Function(PartnerOrder o)? _whileRefused(
+    PartnerException e,
+    String? seen,
+  ) => e.reason != PartnerRefusal.cashLimit
+      ? _inStatus(e.currentStatus)
+      : (PartnerOrder o) => e.assignFirst
+            ? o.courier == null && !o.isFinished
+            : o.statusCode == seen &&
+                  (e.courierId == null || o.courier?.id == e.courierId);
 
   void _read(OrderNote note) {
     if (!mounted) return;
@@ -132,7 +159,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
       _speak(
         _Say.note,
         about: note.tone == NoticeTone.success
-            ? _watch.order?.statusCode
+            ? _inStatus(_watch.order?.statusCode)
             : null,
       );
     });
@@ -152,7 +179,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
             about: switch (r.outcome) {
               AcceptOutcome.done ||
               AcceptOutcome.byOther ||
-              AcceptOutcome.cancelled => r.status,
+              AcceptOutcome.cancelled => _inStatus(r.status),
               _ => null,
             },
           );
@@ -198,7 +225,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
       await _orders.setStatus(widget.uuid, to);
     } on PartnerException catch (e) {
       _error = e;
-      _speak(_Say.error, about: e.currentStatus);
+      _speak(_Say.error, about: _whileRefused(e, seen));
     } finally {
       _sending = false;
       if (mounted) setState(() {});
@@ -263,46 +290,96 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     }
     // Without an answer to the list the order itself is not asked for: it is just as old
     final PartnerException? stale = problem ?? _orders.problem;
-    return Column(
-      children: <Widget>[
-        Expanded(
-          child: RefreshIndicator(
-            onRefresh: widget.data.refresh,
-            semanticsLabel: tr.t('orders.loading'),
-            child: SingleChildScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 12,
-                children: <Widget>[
-                  if (stale != null)
-                    OrderNotice(
-                      key: const Key('detail-stale'),
-                      tone: NoticeTone.warning,
-                      text: isOffline(stale)
-                          ? tr.t('orderDetail.offline')
-                          : readErrorText(tr, stale),
-                      actionLabel: tr.t('common.retry'),
-                      onAction: () => unawaited(_check()),
+    final bool tight = isTight(context);
+    final List<Widget> said = _said(tr, order);
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints box) => Column(
+        children: <Widget>[
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: widget.data.refresh,
+              semanticsLabel: tr.t('orders.loading'),
+              child: SingleChildScrollView(
+                controller: _scroll,
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 12,
+                  children: <Widget>[
+                    // Over the buttons large text would leave no room for them
+                    if (tight) ...said,
+                    if (stale != null)
+                      OrderNotice(
+                        key: const Key('detail-stale'),
+                        tone: NoticeTone.warning,
+                        text: isOffline(stale)
+                            ? tr.t('orderDetail.offline')
+                            : readErrorText(tr, stale),
+                        actionLabel: tr.t('common.retry'),
+                        onAction: () => unawaited(_check()),
+                      ),
+                    OrderSections(
+                      order: order,
+                      data: widget.data,
+                      open: widget.open,
                     ),
-                  OrderSections(
-                    order: order,
-                    data: widget.data,
-                    open: widget.open,
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-        _bottom(tr, order),
-      ],
+          // Something of the order always stays on the screen
+          ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: box.maxHeight * 0.8),
+            child: tight
+                // Buttons of several lines each, on a low screen
+                ? SingleChildScrollView(
+                    child: _bottom(tr, order, said: const <Widget>[]),
+                  )
+                : _bottom(tr, order, said: said),
+          ),
+        ],
+      ),
     );
   }
 
-  Widget _bottom(AppL10n tr, PartnerOrder order) {
-    final OrderActions can = OrderActions.of(order, widget.data.session.can);
+  OrderActions _can(PartnerOrder order) =>
+      OrderActions.of(order, widget.data.session.can);
+
+  /// What there is to read before a button is pressed.
+  List<Widget> _said(AppL10n tr, PartnerOrder order) => <Widget>[
+    ?_notice(tr),
+    if (_run != null)
+      TimeBuilder<bool>(
+        value: () => (_run?.attempts ?? 0) > 1,
+        builder: (BuildContext context, bool bad) => bad
+            ? Text(
+                tr.t('orderDetail.acceptRetry'),
+                key: const Key('detail-accept-retry'),
+                textAlign: TextAlign.center,
+                style: RzType.body.copyWith(color: context.rz.fgMuted),
+              )
+            : const SizedBox.shrink(),
+      ),
+    if (order.isPos && !order.isFinished)
+      Text(
+        tr.t('orderDetail.pos'),
+        textAlign: TextAlign.center,
+        style: RzType.footnote.copyWith(color: context.rz.fgMuted),
+      )
+    else if (_can(order).step == OrderStatus.onTheWay &&
+        (widget.data.session.bootstrap?.courierApp ?? false))
+      Text(
+        tr.t('orderDetail.courierDoesIt'),
+        textAlign: TextAlign.center,
+        style: RzType.footnote.copyWith(color: context.rz.fgMuted),
+      ),
+  ];
+
+  /// The buttons, under [said]. In a box of a known height.
+  Widget _bottom(AppL10n tr, PartnerOrder order, {required List<Widget> said}) {
+    final OrderActions can = _can(order);
     final bool accepting = _run != null;
     final bool idle = !accepting && !_sending && !_away;
     final OrderStatus? step = can.step;
@@ -328,33 +405,44 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
       () => unawaited(_errand(widget.onCourier)),
     );
     final VoidCallback end = press(() => unawaited(_errand(widget.onCancel)));
+    final List<Widget> others = <Widget>[
+      if (can.courier && !courierFirst)
+        BusyButton(
+          key: const Key('detail-courier'),
+          label: courier,
+          outlined: true,
+          onPressed: idle ? assign : null,
+        ),
+      if (can.reject)
+        BusyButton(
+          key: const Key('detail-reject'),
+          label: tr.t('orderDetail.reject'),
+          outlined: true,
+          danger: true,
+          onPressed: idle ? end : null,
+        ),
+      if (can.cancel)
+        BusyButton(
+          key: const Key('detail-cancel'),
+          label: tr.t('orderDetail.cancel'),
+          outlined: true,
+          danger: true,
+          onPressed: idle ? end : null,
+        ),
+    ];
     return BottomPanel(
       children: <Widget>[
-        ?_notice(tr),
-        if (accepting)
-          TimeBuilder<bool>(
-            value: () => (_run?.attempts ?? 0) > 1,
-            builder: (BuildContext context, bool bad) => bad
-                ? Text(
-                    tr.t('orderDetail.acceptRetry'),
-                    key: const Key('detail-accept-retry'),
-                    textAlign: TextAlign.center,
-                    style: RzType.body.copyWith(color: context.rz.fgMuted),
-                  )
-                : const SizedBox.shrink(),
-          ),
-        if (order.isPos && !order.isFinished)
-          Text(
-            tr.t('orderDetail.pos'),
-            textAlign: TextAlign.center,
-            style: RzType.footnote.copyWith(color: context.rz.fgMuted),
-          )
-        else if (step == OrderStatus.onTheWay &&
-            (widget.data.session.bootstrap?.courierApp ?? false))
-          Text(
-            tr.t('orderDetail.courierDoesIt'),
-            textAlign: TextAlign.center,
-            style: RzType.footnote.copyWith(color: context.rz.fgMuted),
+        // A long answer of the server scrolls: the buttons stay
+        if (said.isNotEmpty)
+          Flexible(
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 10,
+                children: said,
+              ),
+            ),
           ),
         if (can.accept)
           BusyButton(
@@ -379,39 +467,13 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
             label: courier,
             onPressed: idle ? assign : null,
           ),
-        if (can.reject || can.cancel || (can.courier && !courierFirst))
+        if (isTight(context))
+          ...others
+        else if (others.isNotEmpty)
           Row(
             spacing: 10,
             children: <Widget>[
-              if (can.courier && !courierFirst)
-                Expanded(
-                  child: BusyButton(
-                    key: const Key('detail-courier'),
-                    label: courier,
-                    outlined: true,
-                    onPressed: idle ? assign : null,
-                  ),
-                ),
-              if (can.reject)
-                Expanded(
-                  child: BusyButton(
-                    key: const Key('detail-reject'),
-                    label: tr.t('orderDetail.reject'),
-                    outlined: true,
-                    danger: true,
-                    onPressed: idle ? end : null,
-                  ),
-                ),
-              if (can.cancel)
-                Expanded(
-                  child: BusyButton(
-                    key: const Key('detail-cancel'),
-                    label: tr.t('orderDetail.cancel'),
-                    outlined: true,
-                    danger: true,
-                    onPressed: idle ? end : null,
-                  ),
-                ),
+              for (final Widget button in others) Expanded(child: button),
             ],
           ),
       ],
@@ -429,7 +491,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
         return OrderNotice(
           key: key,
           tone: NoticeTone.warning,
-          text: changeErrorText(tr, _error!),
+          text: changeErrorText(tr, _error!, order: _watch.order),
         );
       case _Say.accept:
         final AcceptResult r = _accepted!;

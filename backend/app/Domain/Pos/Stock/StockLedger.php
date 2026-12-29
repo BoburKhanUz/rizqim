@@ -203,18 +203,19 @@ final class StockLedger
 
     /**
      * Wave S: which of these order items the ledger holds as `waste` (a cooked void: CookedVoids). The cost sweeper
-     * asks under the store's lock before it posts a `sale`, so one plate never leaves as both.
+     * asks under the store's lock before it posts a `sale`, so one plate never leaves as both. K2: $seq 0 is that plate; a higher one
+     * is food that was lost before it and cooked again (WastedDeliveries), which hinders no sale.
      *
      * @param  array<int, int>  $orderItemIds
      * @return list<int>
      */
-    public function wastedIds(int $storeId, array $orderItemIds): array
+    public function wastedIds(int $storeId, array $orderItemIds, int $seq = 0): array
     {
         if ($orderItemIds === []) {
             return [];
         }
 
-        return array_values($this->rows($storeId, StockMovement::SOURCE_ORDER_ITEM, $orderItemIds)->where('kind', StockMovementKind::WASTE->value)
+        return array_values($this->rows($storeId, StockMovement::SOURCE_ORDER_ITEM, $orderItemIds)->where('kind', StockMovementKind::WASTE->value)->where('seq', $seq)
             ->distinct()->pluck('source_id')->map(fn ($id) => (int) $id)->all());
     }
 

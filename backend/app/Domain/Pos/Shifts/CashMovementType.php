@@ -28,6 +28,13 @@ enum CashMovementType: string
     public const TIPS_CATEGORY = 'tips';
 
     /**
+     * The category of a courier's cash (Phase 7, K2-S3T), `cash_in` or `cash_out`: one movement per hand-over at the till
+     * (ShiftService::recordCourier). Not one of categories(): by hand it is refused (422 movement_category_invalid), or the
+     * drawer would hold money no courier's account knows of.
+     */
+    public const COURIER_CATEGORY = 'courier';
+
+    /**
      * Categories per manual type; `other` needs a note.
      *
      * @return list<string>

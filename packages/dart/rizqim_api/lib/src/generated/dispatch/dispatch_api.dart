@@ -6,6 +6,12 @@ import 'package:dio/dio.dart';
 import 'package:retrofit/retrofit.dart';
 
 import '../models/delivery_state.dart';
+import '../models/dispatch_cash_charge_request.dart';
+import '../models/dispatch_cash_limit_request.dart';
+import '../models/dispatch_cash_non_cash_request.dart';
+import '../models/dispatch_cash_payout_request.dart';
+import '../models/dispatch_cash_receive_request.dart';
+import '../models/dispatch_cash_shortage_request.dart';
 import '../models/dispatch_issue_resolve_request.dart';
 import '../models/dispatch_override_confirm_request.dart';
 import '../models/dispatch_pickup_request.dart';
@@ -14,10 +20,17 @@ import '../models/dispatch_release_request.dart';
 import '../models/dispatch_resolve_failure_request.dart';
 import '../models/dispatch_returned_request.dart';
 import '../models/dispatch_settings_request.dart';
+import '../models/get_v1_dispatch_cash_courier_id_entries_response.dart';
+import '../models/get_v1_dispatch_cash_response.dart';
 import '../models/get_v1_dispatch_couriers_live_response.dart';
 import '../models/get_v1_dispatch_deliveries_response.dart';
 import '../models/get_v1_dispatch_issues_response.dart';
 import '../models/get_v1_dispatch_settings_response.dart';
+import '../models/post_v1_dispatch_cash_courier_id_charge_response.dart';
+import '../models/post_v1_dispatch_cash_courier_id_non_cash_response.dart';
+import '../models/post_v1_dispatch_cash_courier_id_payout_response.dart';
+import '../models/post_v1_dispatch_cash_courier_id_receive_response.dart';
+import '../models/post_v1_dispatch_cash_courier_id_shortage_response.dart';
 import '../models/post_v1_dispatch_couriers_id_shift_end_response.dart';
 import '../models/post_v1_dispatch_deliveries_uuid_override_confirm_response.dart';
 import '../models/post_v1_dispatch_deliveries_uuid_pickup_response.dart';
@@ -26,6 +39,7 @@ import '../models/post_v1_dispatch_deliveries_uuid_release_response.dart';
 import '../models/post_v1_dispatch_deliveries_uuid_resolve_failure_response.dart';
 import '../models/post_v1_dispatch_deliveries_uuid_returned_response.dart';
 import '../models/post_v1_dispatch_issues_uuid_resolve_response.dart';
+import '../models/put_v1_dispatch_cash_courier_id_limit_response.dart';
 import '../models/put_v1_dispatch_settings_response.dart';
 
 part 'dispatch_api.g.dart';
@@ -34,11 +48,116 @@ part 'dispatch_api.g.dart';
 abstract class DispatchApi {
   factory DispatchApi(Dio dio, {String? baseUrl}) = _DispatchApi;
 
+  /// Kuryerlar puli: the accounts.
+  ///
+  /// Everybody who may deliver in the store, and a former or blocked courier (`active: false`) with something still.
+  /// open. `max_receivable`: the most that can be received now (the debt, the food carried and `due_orders`);.
+  /// `max_payout`: the most that can be given back; `due_orders`: the orders the courier has to pay in for before the.
+  /// pickup, with what is still missing for each. Permission: courier_cash.manage.
+  @GET('/v1/dispatch/cash')
+  Future<GetV1DispatchCashResponse> dispatchCashIndex();
+
+  /// Qarz yozish: charge a courier by hand.
+  ///
+  /// `amount` more is owed, for a reason somebody answers for: food that nobody's line says was lost, a mistake put right. With.
+  /// `order_uuid` it is that order's one correction: 409 `already_charged` when the order has a charge, or a `non-cash`,.
+  /// already. A wrong charge is taken back with `shortage`; a second one for the same order goes without `order_uuid`. 409.
+  /// `busy`. 404 `not_found`: no such courier of the store, or an order this courier never carried in it. Permission:.
+  /// courier_cash.manage.
+  ///
+  /// [idempotencyKey] - Required: a new UUID per action, the same one when retrying it (428 or 400 without).
+  @POST('/v1/dispatch/cash/{courier_id}/charge')
+  Future<PostV1DispatchCashCourierIdChargeResponse> dispatchCashCharge({
+    @Path('courier_id') required String courierId,
+    @Header('Idempotency-Key') required String idempotencyKey,
+    @Body() required DispatchCashChargeRequest body,
+  });
+
+  /// Kuryer puli tarixi: the lines of an account.
+  ///
+  /// Newest first, 50 a page (`cursor` from `next_cursor`). Permission: courier_cash.manage.
+  ///
+  /// [cursor] - next_cursor of the previous page.
+  @GET('/v1/dispatch/cash/{courier_id}/entries')
+  Future<GetV1DispatchCashCourierIdEntriesResponse> dispatchCashEntries({
+    @Path('courier_id') required String courierId,
+    @Query('cursor') String? cursor,
+  });
+
+  /// Kuryer limiti: set a courier's own limit.
+  ///
+  /// Counts from the next pickup on; food that is out already stays out. `limit`: the one that holds now (the courier's.
+  /// own, or the store's after null). 409 `busy`: the account is in use, nothing was written, try again with the same key.
+  /// Permission: staff.manage.
+  ///
+  /// [idempotencyKey] - Required: a new UUID per action, the same one when retrying it (428 or 400 without).
+  @PUT('/v1/dispatch/cash/{courier_id}/limit')
+  Future<PutV1DispatchCashCourierIdLimitResponse> dispatchCashLimit({
+    @Path('courier_id') required String courierId,
+    @Header('Idempotency-Key') required String idempotencyKey,
+    @Body() required DispatchCashLimitRequest body,
+  });
+
+  /// Mijoz o'tkazma bilan to'lagan: the order's cash was not cash.
+  ///
+  /// Takes the whole cash of a delivered order off the courier's account, once. 422 `not_collected`: that order's cash is.
+  /// not on this account. 409 `already_reversed`, `busy`. 404: no such order of the store. Permission:.
+  /// courier_cash.manage.
+  ///
+  /// [idempotencyKey] - Required: a new UUID per action, the same one when retrying it (428 or 400 without).
+  @POST('/v1/dispatch/cash/{courier_id}/non-cash')
+  Future<PostV1DispatchCashCourierIdNonCashResponse> dispatchCashNonCash({
+    @Path('courier_id') required String courierId,
+    @Header('Idempotency-Key') required String idempotencyKey,
+    @Body() required DispatchCashNonCashRequest body,
+  });
+
+  /// Pulni qaytardim: pay the courier back.
+  ///
+  /// What the courier paid in for food that came back, or earned from it. 422 `exceeds_credit` (`max`): more than the.
+  /// store owes them, or the food they carry is worth. 409 `busy`. Permission: courier_cash.manage.
+  ///
+  /// [idempotencyKey] - Required: a new UUID per action, the same one when retrying it (428 or 400 without).
+  @POST('/v1/dispatch/cash/{courier_id}/payout')
+  Future<PostV1DispatchCashCourierIdPayoutResponse> dispatchCashPayout({
+    @Path('courier_id') required String courierId,
+    @Header('Idempotency-Key') required String idempotencyKey,
+    @Body() required DispatchCashPayoutRequest body,
+  });
+
+  /// Pulni oldim: receive the courier's cash.
+  ///
+  /// 422 `exceeds_due` (`max`): more than the courier can owe; `nothing_to_hand_over`: they owe nothing; `self_receive`:.
+  /// nobody receives their own cash. 409 `busy`: the account is in use, try again with the same key. Permission:.
+  /// courier_cash.manage.
+  ///
+  /// [idempotencyKey] - Required: a new UUID per action, the same one when retrying it (428 or 400 without).
+  @POST('/v1/dispatch/cash/{courier_id}/receive')
+  Future<PostV1DispatchCashCourierIdReceiveResponse> dispatchCashReceive({
+    @Path('courier_id') required String courierId,
+    @Header('Idempotency-Key') required String idempotencyKey,
+    @Body() required DispatchCashReceiveRequest body,
+  });
+
+  /// Kamomadni yopish: write a debt off.
+  ///
+  /// The store gives up `amount` of what the courier owes. 422 `exceeds_balance` (`max`). 409 `busy`. Permission:.
+  /// courier_cash.manage.
+  ///
+  /// [idempotencyKey] - Required: a new UUID per action, the same one when retrying it (428 or 400 without).
+  @POST('/v1/dispatch/cash/{courier_id}/shortage')
+  Future<PostV1DispatchCashCourierIdShortageResponse> dispatchCashShortage({
+    @Path('courier_id') required String courierId,
+    @Header('Idempotency-Key') required String idempotencyKey,
+    @Body() required DispatchCashShortageRequest body,
+  });
+
   /// Kuryerlar: who is on shift.
   ///
   /// Everyone who may deliver in the caller's store (branch). `online`: on shift in K1; with tracking (K3) also a.
   /// signal in the last minutes, and then `last_seen_s` and `position` (`lat`, `lng`, `age_s`) are filled.
-  /// `needs_reassign`: blocked or signed out with a delivery on the way. Permission: orders.assign_courier.
+  /// `needs_reassign`: blocked or signed out with a delivery on the way. `cash_balance` (K2: what the courier owes the store;.
+  /// below zero the store owes them) is there for a holder of courier_cash.manage only. Permission: orders.assign_courier.
   @GET('/v1/dispatch/couriers/live')
   Future<GetV1DispatchCouriersLiveResponse> dispatchCourierLive();
 
@@ -59,9 +178,10 @@ abstract class DispatchApi {
   /// Yetkazishlar: the store's deliveries.
   ///
   /// Left without `state`: every delivery that is not final (released ones included: they wait for a courier).
-  /// `held=1`: those whose goods a courier still holds. `order_uuid`: the delivery of that order, final or not (at most.
+  /// `held=1`: those whose goods a courier still holds (final ones too: cancelled, or `delivered` with another food of the.
+  /// order still out). `order_uuid`: the delivery of that order, final or not (at most.
   /// one; an empty list when it has none, or the order is another store's or branch's). `handover` while a hand-over on the way is not confirmed: the.
-  /// former courier, who holds the food (`role` from). Newest first, 50 a page. Permission: orders.assign_courier.
+  /// former courier, who holds the food (`role` from); of a final delivery, whoever still holds food if it is not its courier. Newest first, 50 a page. Permission: orders.assign_courier.
   ///
   /// [state] - One state; left out: every delivery that is not final.
   ///
@@ -98,8 +218,10 @@ abstract class DispatchApi {
   /// Olib ketdi: mark picked up for the courier.
   ///
   /// The order goes on the way as if the courier had pressed it. 409 `invalid_state`: nobody has it, or it left already. 409 `not_ready`: the store asks for a finished.
-  /// kitchen first. 409 `cash_limit` (`due`, `assign_first`): K2; `override_limit: true` passes it for a holder of.
-  /// courier_cash.manage (wave K1: there is no limit, `override_limit` is ignored). Permission: orders.assign_courier.
+  /// kitchen first. 409 `cash_limit` (K2): the courier pays `due` in first (`courier_id`; `assign_first` is true only on an.
+  /// order route that would have chosen the courier itself). `override_limit: true` passes it and needs.
+  /// courier_cash.manage (403 without); while the server keeps no courier's cash there is no limit and it is ignored.
+  /// 409 `busy`: the courier's account is in use, try again. Permission: orders.assign_courier.
   ///
   /// [idempotencyKey] - Required: a new UUID per action, the same one when retrying it (428 or 400 without).
   @POST('/v1/dispatch/deliveries/{uuid}/pickup')
@@ -113,6 +235,8 @@ abstract class DispatchApi {
   ///
   /// Hands the delivery to `courier_id`. Before the pickup it is a new offer (or assignment) to them; on the way.
   /// (picked up, at the customer, failed) it is a hand-over: `flags.handover_pending` until the new courier confirms.
+  /// Once the staff have said what became of the food (`returned`: received or lost), the next food is taken from the store,.
+  /// by the same courier too: `picked_up` with `flags.handover_pending` and no `handover`, and the limit is asked at that pickup.
   /// 422 `courier_unavailable`: not assignable staff of the store or branch, blocked, at the store's max_active, or.
   /// a courier who declined this order. 409 `final_state`, `version_conflict`. Permission: orders.assign_courier.
   ///
@@ -160,8 +284,9 @@ abstract class DispatchApi {
   ///
   /// After a failure or a cancellation on the way. `result` received: the store has the food.
   /// (`times.returned_at`, `flags.return_pending` cleared). lost: it did not come back; needs courier_cash.manage.
-  /// and a `note` (K2; in wave K1 `lost` is always 422 `decision_not_allowed`). 409 `invalid_state`: nothing to.
-  /// bring back. Permission: orders.assign_courier.
+  /// (403 without) and a `note`; its worth in cash goes to the courier's account (422 `decision_not_allowed` while the.
+  /// server keeps no courier's cash). 409 `invalid_state`: nothing to bring back. 409 `busy`: the courier's account is in.
+  /// use, try again. Permission: orders.assign_courier.
   ///
   /// [idempotencyKey] - Required: a new UUID per action, the same one when retrying it (428 or 400 without).
   @POST('/v1/dispatch/deliveries/{uuid}/returned')
@@ -175,7 +300,8 @@ abstract class DispatchApi {
   /// Muammolar: sync issues.
   ///
   /// The open ones, oldest first (`resolved=1`: the resolved, newest first), 50 a page. `type`: the action that raised.
-  /// it; `reason`: too_old, not_assigned, order_canceled, unpaid_online, code_mismatch; `decisions`: what may be.
+  /// it; `reason`: too_old, not_assigned, order_canceled, unpaid_online, code_mismatch, and of the couriers' cash (K2).
+  /// over_limit, cash_unsettled, lost_then_delivered (more may come); `decisions`: what may be.
   /// decided about this one. Permission: orders.cancel.
   ///
   /// [resolved] - 0 (default): open issues; 1: resolved ones, newest first.
@@ -190,9 +316,12 @@ abstract class DispatchApi {
   /// Muammoni hal qilish: resolve an issue.
   ///
   /// `decision` must be one of the issue's `decisions` (422 `decision_not_allowed` with them). mark_delivered.
-  /// delivers the order (an ordinary move, with everything that follows); dismiss only closes the issue; cash_kept.
-  /// and cash_returned say what became of the cash of a cancelled order. 409 `already_resolved`; 404 `not_found`.
-  /// Permission: orders.cancel.
+  /// delivers the order (an ordinary move, with everything that follows); dismiss only closes the issue; cash_kept (the.
+  /// courier has it for the store), cash_returned (to the customer) and cash_settled (with the store, outside the system).
+  /// say what became of the cash, and need courier_cash.manage once the server keeps the couriers' cash (403 without).
+  /// `lost_then_delivered`: booked as the lost food, found. dismiss: so it was; cash_kept and cash_returned: it was another.
+  /// food, and the loss is owed again.
+  /// 409 `already_resolved`, `busy`; 404 `not_found`. Permission: orders.cancel.
   ///
   /// [idempotencyKey] - Required: a new UUID per action, the same one when retrying it (428 or 400 without).
   @POST('/v1/dispatch/issues/{uuid}/resolve')

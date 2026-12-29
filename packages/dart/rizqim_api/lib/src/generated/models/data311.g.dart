@@ -7,19 +7,17 @@ part of 'data311.dart';
 // **************************************************************************
 
 Data311 _$Data311FromJson(Map<String, dynamic> json) => Data311(
-  count: Count9.fromJson(json['count'] as Map<String, dynamic>),
+  branchId: (json['branch_id'] as num).toInt(),
   seesMoney: json['sees_money'] as bool,
-  rows: (json['rows'] as List<dynamic>)
-      .map((e) => Rows9.fromJson(e as Map<String, dynamic>))
+  balances: (json['balances'] as List<dynamic>)
+      .map((e) => Balances.fromJson(e as Map<String, dynamic>))
       .toList(),
-  totals: json['totals'] == null
-      ? null
-      : Totals8.fromJson(json['totals'] as Map<String, dynamic>),
+  summary: Summary9.fromJson(json['summary'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data311ToJson(Data311 instance) => <String, dynamic>{
-  'count': instance.count,
+  'branch_id': instance.branchId,
   'sees_money': instance.seesMoney,
-  'rows': instance.rows,
-  'totals': instance.totals,
+  'balances': instance.balances,
+  'summary': instance.summary,
 };

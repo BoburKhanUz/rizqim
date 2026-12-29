@@ -1,0 +1,24 @@
+{
+  "name": "dispatch.cash_receive.409.busy",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/dispatch/cash/41/receive",
+    "query": null,
+    "headers": {
+      "Idempotency-Key": "0198c0de-0000-7000-8000-00000000a001"
+    },
+    "body": {
+      "counted_amount": "75000.00",
+      "note": null
+    }
+  },
+  "status": 409,
+  "response": {
+    "success": false,
+    "message": "Kuryer hisobi band: birozdan keyin qayta urinib ko'ring.",
+    "data": {
+      "reason": "busy"
+    }
+  },
+  "note": "Every money write of the couriers' cash, and an online pickup (dispatch, order status). Send it again with the same Idempotency-Key."
+}

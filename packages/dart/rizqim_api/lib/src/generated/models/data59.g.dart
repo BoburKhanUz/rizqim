@@ -7,15 +7,15 @@ part of 'data59.dart';
 // **************************************************************************
 
 Data59 _$Data59FromJson(Map<String, dynamic> json) => Data59(
-  changeToken: json['change_token'] as String,
-  method: json['method'] as String,
-  expiresIn: (json['expires_in'] as num).toInt(),
-  matchCode: json['match_code'] as String?,
+  regions: (json['regions'] as List<dynamic>)
+      .map((e) => Regions.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  districts: (json['districts'] as List<dynamic>)
+      .map((e) => Districts.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data59ToJson(Data59 instance) => <String, dynamic>{
-  'change_token': instance.changeToken,
-  'method': instance.method,
-  'match_code': instance.matchCode,
-  'expires_in': instance.expiresIn,
+  'regions': instance.regions,
+  'districts': instance.districts,
 };

@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { Bike, ChefHat, ChevronDown, Clock, MapPin, ShoppingBag, StickyNote, Store, Utensils, Wallet } from 'lucide-react';
 import {
   actionLabel,
@@ -41,11 +41,13 @@ interface StaffOrderCardProps {
   // Phase 8 (H1-W): somebody has to have seen this paid order; null: nothing to say
   seen: SeenAlert | null;
   onSee: (seen: SeenAlert) => void;
+  // Phase 7 (K2): whether the courier has paid for the food they are about to take
+  cashMark?: ReactNode;
 }
 
 // An open order of GET /staff/orders: who and what, how long it has been waiting, how far the kitchen is, and the buttons
 // that move it on (the package decides which; the backend still checks each press).
-export function StaffOrderCard({ order, now, showBranch, couriers, courierId, onPickCourier, onAction, onCancel, busy, seen, onSee }: StaffOrderCardProps) {
+export function StaffOrderCard({ order, now, showBranch, couriers, courierId, onPickCourier, onAction, onCancel, busy, seen, onSee, cashMark }: StaffOrderCardProps) {
   const language = useLanguageStore((state) => state.language);
   const tx = useStaffText(ORDER_TEXT);
   // The lines of an order the kitchen is cooking are open at once: that is what the cook and the manager look for
@@ -86,7 +88,7 @@ export function StaffOrderCard({ order, now, showBranch, couriers, courierId, on
 
   return (
     <article aria-label={`${staffText('orderWord', language)} ${code}`} className="flex flex-col gap-2.5 rounded-card border border-line bg-surface p-3">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="text-headline font-bold text-fg">{code}</span>
         <StatusBadge status={order.status} audience="staff" />
         <time dateTime={order.created_at ?? undefined} className="ml-auto text-footnote text-fg-muted">
@@ -219,6 +221,7 @@ export function StaffOrderCard({ order, now, showBranch, couriers, courierId, on
             <br />
             {staffText('waitingForPickup', language)}
           </p>
+          {cashMark}
           {actions.map((action) => actionButton(action, { fullWidth: true }))}
         </div>
       )}

@@ -11,6 +11,7 @@ use App\Models\Branch;
 use App\Models\BranchPackagingRule;
 use App\Models\Category;
 use App\Models\Product;
+use App\Rules\WholeSom;
 use App\Support\RowId;
 use App\Support\UzValidation;
 use Dedoc\Scramble\Attributes\Group;
@@ -120,7 +121,7 @@ class BranchPackagingRulesController extends ManagementController
             'category_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
             'product_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
             'quantity' => ['sometimes', 'integer', 'min:1', 'max:' . PackagingRules::MAX_QUANTITY],
-            'unit_price' => [$required, 'numeric', 'min:0', 'max:' . PackagingRules::MAX_PRICE, 'decimal:0,2'],
+            'unit_price' => [$required, 'numeric', 'min:0', 'max:' . PackagingRules::MAX_PRICE, 'decimal:0,2', new WholeSom($rule?->unit_price)],
             'mxik' => ['sometimes', 'nullable', 'string', 'regex:' . FiscalSettings::MXIK_PATTERN],
             'package_code' => ['sometimes', 'nullable', 'string', 'regex:' . FiscalSettings::PACKAGE_CODE_PATTERN],
             'unit' => ['sometimes', 'nullable', 'string', 'max:32'],

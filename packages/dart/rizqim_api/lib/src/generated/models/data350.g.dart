@@ -7,39 +7,19 @@ part of 'data350.dart';
 // **************************************************************************
 
 Data350 _$Data350FromJson(Map<String, dynamic> json) => Data350(
-  event: Event11.fromJson(json['event'] as Map<String, dynamic>),
-  guests: Guests4.fromJson(json['guests'] as Map<String, dynamic>),
-  lines: (json['lines'] as List<dynamic>)
-      .map((e) => Lines47.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  packageTotal: json['package_total'] as String,
-  hallTotal: json['hall_total'] as String,
-  extrasTotal: json['extras_total'] as String,
-  orders: Orders4.fromJson(json['orders'] as Map<String, dynamic>),
-  total: json['total'] as String,
-  advances: Advances3.fromJson(json['advances'] as Map<String, dynamic>),
-  due: json['due'] as String,
-  excess: json['excess'] as String,
-  settlement: json['settlement'] == null
-      ? null
-      : Settlement5.fromJson(json['settlement'] as Map<String, dynamic>),
+  contractNo: json['contract_no'] as String?,
+  text: json['text'] as String,
+  lines: (json['lines'] as List<dynamic>).map((e) => e as String).toList(),
+  fields: Map<String, String>.from(json['fields'] as Map),
   warnings: (json['warnings'] as List<dynamic>)
-      .map((e) => Warnings19.fromJson(e as Map<String, dynamic>))
+      .map((e) => Warnings14.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data350ToJson(Data350 instance) => <String, dynamic>{
-  'event': instance.event,
-  'guests': instance.guests,
+  'contract_no': instance.contractNo,
+  'text': instance.text,
   'lines': instance.lines,
-  'package_total': instance.packageTotal,
-  'hall_total': instance.hallTotal,
-  'extras_total': instance.extrasTotal,
-  'orders': instance.orders,
-  'total': instance.total,
-  'advances': instance.advances,
-  'due': instance.due,
-  'excess': instance.excess,
-  'settlement': instance.settlement,
+  'fields': instance.fields,
   'warnings': instance.warnings,
 };

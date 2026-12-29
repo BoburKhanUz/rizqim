@@ -59,7 +59,7 @@ with 2.
 | `return` | + | `order_item` | a deducted line was voided before it reached the kitchen |
 | `adjust` ("Sanoq tuzatishi") | + or − | `count` | a count was approved: counted − expected (§7) |
 | `waste` ("Chiqit") | − (a void's reversal: +) | `writeoff` | a manual write-off (§9) |
-| `waste` | − | `order_item` | a line was cooked and voided before payment (§10) |
+| `waste` | − | `order_item` | a line was cooked and voided before payment, or its delivery failed and the order was cancelled (§10) |
 
 ## 3. Moving average
 
@@ -100,8 +100,8 @@ exception for `adjust` (below the table).
 There is no second sweeper. `Costing\Sweep\CostSweeper` ([COSTING.md](COSTING.md) §3) writes a line's
 `order_item_costs` row and its `sale` movements **in one transaction** under the store's ledger lock: **"has a cost
 row" is "was deducted"**. So the line set, the windows (72 h / 168 h, nightly 35 days), the sale instant and
-`costing:sweep --from` are the sweeper's own. Each run does four passes: qozons, lines, returns, cooked voids
-(§10). A failed stock pass (all but the lines) is logged and never stops the costing. Stores without any recipe are not swept at all, so nothing is
+`costing:sweep --from` are the sweeper's own. Each run does five passes: qozons, lines, returns, cooked voids,
+wasted deliveries (both §10). A failed stock pass (all but the lines) is logged and never stops the costing. Stores without any recipe are not swept at all, so nothing is
 deducted for them.
 
 **What a line takes** (`Consumption`, by the recipes of its sale instant):
@@ -193,7 +193,7 @@ food was served.
 
 **Offline and online.** Till and sync code are unchanged. Offline lines are posted by the next sweep after they arrive:
 `occurred_at` is the sale instant (the till's clock within 48 h), `posted_at` is now. A delivered online order is
-deducted by the same rules at its branch.
+deducted by the same rules at its branch, also when it was refunded before the sweep saw it. One whose delivery failed and that was cancelled leaves as waste (§10).
 
 ## 5. Where a line's cost comes from
 
@@ -303,6 +303,7 @@ approved inside those 2 minutes would adjust the cooked food away, and the pass 
 `waste` stamped before `counted_at`: deducted twice. So right after that sweep the review and the approval also post
 the cooked voids the pass has not reached yet, up to now (`CookedVoids::unsettled`, through
 `StockSweep::unsettledCookedVoids`): a void from before the count is in `expected`, one after it is part of `after`.
+The wasted deliveries (§10) need no such step: their pass has no settle window, so the sweep before the count posts them.
 The pass's cursor does not move; the five-minute run and the nightly repair skip what is already in the ledger. A
 failure is logged and the count goes on.
 
@@ -387,8 +388,8 @@ holds more than zero.
 **Waste report** (`GET /owner/stock/waste?from=&to=`, default the last 30 days, at most 93 apart; `Control/WasteReport`).
 Two sections that are never added together:
 
-1. `ingredients`: `waste` rows by reason and ingredient: the write-offs that are not voided, and cooked voids
-   (`voided_cooked`, §10).
+1. `ingredients`: `waste` rows by reason and ingredient: the write-offs that are not voided, cooked voids and
+   wasted deliveries (both `voided_cooked`, §10).
 2. `dishes`: ready food written off a qozon (`menu_batch_writeoffs`), by dish and reason. It does **not** move the
    ledger (the ingredients left when the qozon was started). Unsold leftovers have their own total.
 
@@ -416,7 +417,7 @@ consumption rules as a sale.
 
 - Taken: `voided_at`, `sent_at` and `fire_mode` set, the order has a branch, no `sale` row yet.
 - **Not taken:** a line voided with `restock: true` (`order_items.void_restock`: it was not cooked); an online order's
-  line (no `fire_mode`); a line paid and deducted before it was voided (its `sale` rows stay); a dish without a recipe.
+  line (no `fire_mode`; for a failed delivery see below); a line paid and deducted before it was voided (its `sale` rows stay); a dish without a recipe.
   A store without any recipe is not swept.
 - **Paid, then voided before the sweep ran.** The cost sweep never costs a voided line, so a line that was sent, paid
   and voided (without restock) inside the five minutes before its first sweep gets no `sale` row and no
@@ -439,6 +440,38 @@ consumption rules as a sale.
 - **Against the sale pass:** a line is posted here only when the ledger, read under the store's lock, holds neither a
   `sale` nor a `waste` row for it; and the sale pass skips a line that holds a `waste` row (§4). Whichever of the two
   takes the lock first posts the line; the other one finds the row and leaves it.
+
+**Wasted deliveries (K2-S6).** An online order whose cancellation gave nothing back to the stock is cooked food too. The
+fifth pass (`Sweep/WastedDeliveries`) posts its lines as `waste` with the same key (`order_item`, the line, `seq` 0).
+The cancellation itself writes nothing to the ledger, so a failure here never touches the order; the courier's money
+is not part of this either.
+
+- Taken: orders in `canceled` whose `order.cancelled` audit line (written in the cancellation's transaction) says
+  `no_restock`: a `delivery_failed_*` reason, or any reason once food of the order had left the store with a courier (K2-FM2). The reason and the delivery
+  row are not asked: only that line says what the cancellation did. A cancelled order never becomes a sale.
+- Not taken: a cancellation that restocked; a voided line; a till line never sent; a line on a paid bill (it is that
+  bill's `sale`); a line with a `sale` or `waste` row. A qozon portion gives its modifiers only and is not given back.
+- `occurred_at` is the cancellation (the business day of the loss); recipes and prices are those of the line's sale
+  instant, as for a delivered line (§4). No `order_item_costs` row: the profit report is untouched.
+- No cursor: every run reads the cancellations of its window (72 h; nightly 35 days; `--from`) that the ledger does not
+  know. Never before the floor above (A3's go-live for the store).
+
+**Food cooked again (K2-FM2).** An order may see more than one food: the first is lost and the kitchen cooks another. As many
+foods as were cooked leave the store room, each once:
+
+| Food | Row |
+|---|---|
+| the order's end, delivered | `sale`, seq 0 |
+| the order's end, cancelled | `waste`, seq 0, at the cancellation |
+| food n, after which another one left the store | `waste`, seq n (1, 2, ...), at the moment it was lost |
+
+- The record is the audit line `delivery.food_replaced` (`food_no`, `gone_at`), written by the move that took the next food, in its
+  transaction. The courier's journal is not read, and it does not matter which of the foods the customer got.
+- Lost and not cooked again: only the order's end. Lost, found and delivered: one food, one `sale`.
+- Not known, so no row: food nobody ever told of (taken offline, the order cancelled, the issue dismissed).
+- Food that came BACK to the store goes out again as the same food: one food, one `sale`. When another was cooked in its place,
+  nobody tells the server: the store writes the old one off by hand (§9).
+- The stock check and the floor are the same as above. Only seq 0 competes with the `sale`.
 
 ## 11. Low stock and the nightly stock message
 
@@ -546,7 +579,8 @@ ledger is never changed.
 - Low stock is read when looked at and at report time; there is no push alert and no till warning. A store that sets
   thresholds but enters no stock-in gets the same list every night.
 - **Lag:** stock leaves at payment (plus up to five minutes), so an open tab is not deducted yet.
-- Cooked voids: lines voided before A3 went live for the store, and cancelled online orders, are not counted. A line
+- Cooked voids: lines voided before A3 went live for the store, and online orders cancelled **with** restocking (whether
+  or not the kitchen had cooked), are not counted; only a failed delivery is (§10). A line
   voided without the restock mark although it was not cooked is written off; a count corrects it.
 - Qozon consumption follows the planned output, not what the cook really put in. A recipe whose yield was typed in
   other units than the batch counts deducts wrongly by that factor.

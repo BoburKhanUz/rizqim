@@ -169,6 +169,28 @@ describe('deliveries', () => {
     expect(within(card).getByRole('button', { name: 'Boshqa kuryerga berish' })).toBeInTheDocument();
   });
 
+  it('sends the order again with the same courier once the food is off their hands', async () => {
+    const lost: Delivery = { ...CASH_FAILED, times: { ...CASH_FAILED.times, returned_at: CASH_FAILED.fail!.failed_at } };
+    const { calls } = serve({ deliveries: [lost], extra: { [`POST ${D}/deliveries/${lost.uuid}/reassign`]: () => ok({ uuid: lost.uuid, state: 'picked_up', version: lost.version + 1 }) } });
+    renderPage(<CouriersView />);
+    await userEvent.click(within(await cardOf(lost.order_code)).getByRole('button', { name: "Yana jo'natish" }));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent("o'shaning o'zi yana jo'natiladi");
+    await userEvent.click(await within(dialog).findByRole('radio', { name: new RegExp(lost.courier!.name!) }));
+    await userEvent.click(within(dialog).getByRole('button', { name: "Yana jo'natish" }));
+    await waitFor(() => expect(writes(calls)).toHaveLength(1));
+    expect(await writes(calls)[0]!.json()).toEqual({ courier_id: lost.courier!.id, version: lost.version });
+  });
+
+  it('asks about the food of a delivered order that another courier still has', async () => {
+    const left: Delivery = { ...AWAY, state: 'delivered', handover: { role: 'from', name: 'Jasur', phone: null } };
+    serve({ deliveries: [RELEASED], held: [left] });
+    renderPage(<CouriersView />);
+    const card = await cardOf(left.order_code);
+    expect(within(card).getByText('Ovqatni hozir ushlab turgan: Jasur')).toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: 'Ovqat qaytdi' })).toBeInTheDocument();
+  });
+
   it('says that more food is out than the page can show', async () => {
     let page = 0;
     serve({
@@ -271,7 +293,7 @@ describe('issues', () => {
     await userEvent.click(await screen.findByRole('tab', { name: 'Muammolar' }));
     expect(await screen.findByText('Bekor qilingan buyurtma topshirilgan')).toBeInTheDocument();
     const actions = screen.getByRole('group', { name: 'K7M2QX: qaror' });
-    expect(within(actions).getAllByRole('button').map((one) => one.textContent)).toEqual(["Pul do'konda qoldi", 'Pul mijozga qaytarildi', "Hech narsa o'zgartirmaslik"]);
+    expect(within(actions).getAllByRole('button').map((one) => one.textContent)).toEqual(["Pul kuryerda: hisobiga yozish", 'Pul mijozga qaytarildi', "Hech narsa o'zgartirmaslik"]);
     await userEvent.click(within(actions).getByRole('button', { name: 'Pul mijozga qaytarildi' }));
     const dialog = await screen.findByRole('alertdialog');
     expect(dialog).toHaveTextContent('Avval pulni mijozga bering');
@@ -306,6 +328,30 @@ describe('settings', () => {
     expect(await writes(calls)[0]!.json()).toEqual({ confirmation: 'code', fail_wait_s: 900 });
     expect(writes(calls)[0]!.headers.get('Idempotency-Key')).toBeTruthy();
     expect(screen.getByRole('checkbox', { name: /Mijozdan kod so'raladi/ })).toBeChecked();
+  });
+
+  it('takes the limit and the pay in whole so\'m only, and leaves an old one with tiyin alone', async () => {
+    const saved = { ...(courierFixture('dispatch.settings').response.data as unknown as DispatchSettings), pay_mode: 'per_delivery', pay_amount: '7000.50', cash_limit: '200000.50' } as DispatchSettings;
+    const { calls } = serve({ permissions: ['staff.manage', 'courier_cash.manage'], extra: { [`GET ${D}/settings`]: () => ok(saved), [`PUT ${D}/settings`]: async (request) => ok({ ...saved, ...((await request.json()) as object) }) } });
+    renderPage(<CouriersView />);
+    await userEvent.click(await screen.findByRole('tab', { name: 'Sozlamalar' }));
+    const limit = await screen.findByDisplayValue('200 000,50');
+    const pay = screen.getByDisplayValue('7 000,50');
+    const save = screen.getByRole('button', { name: 'Saqlash' });
+    await userEvent.clear(limit);
+    await userEvent.type(limit, '300 000,50');
+    await userEvent.clear(pay);
+    await userEvent.type(pay, '8000.50');
+    await userEvent.click(save);
+    expect(screen.getAllByText("Summani tiyinsiz, butun so'mda yozing (masalan 15000).")).toHaveLength(2);
+    expect(writes(calls)).toHaveLength(0);
+    await userEvent.clear(limit);
+    await userEvent.type(limit, '200 000,50');
+    await userEvent.clear(pay);
+    await userEvent.type(pay, '8000');
+    await userEvent.click(save);
+    expect(await screen.findByText('Sozlamalar saqlandi.')).toBeInTheDocument();
+    expect(await writes(calls)[0]!.json()).toEqual({ pay_amount: 8000 });
   });
 
   it.each([

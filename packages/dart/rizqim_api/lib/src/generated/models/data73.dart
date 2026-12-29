@@ -4,43 +4,25 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'items5.dart';
+import 'pagination.dart';
+
 part 'data73.g.dart';
 
 @JsonSerializable()
 class Data73 {
   const Data73({
-    required this.id,
-    required this.branchId,
-    required this.hallId,
-    required this.productVariantId,
-    required this.productName,
-    required this.variantName,
-    required this.unit,
-    required this.quantityPerGuest,
-    required this.isActive,
-    required this.sortOrder,
+    required this.items,
+    required this.unreadCount,
+    required this.pagination,
   });
 
   factory Data73.fromJson(Map<String, Object?> json) => _$Data73FromJson(json);
 
-  final int id;
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  @JsonKey(name: 'hall_id')
-  final int? hallId;
-  @JsonKey(name: 'product_variant_id')
-  final int productVariantId;
-  @JsonKey(name: 'product_name')
-  final String? productName;
-  @JsonKey(name: 'variant_name')
-  final String? variantName;
-  final String? unit;
-  @JsonKey(name: 'quantity_per_guest')
-  final num quantityPerGuest;
-  @JsonKey(name: 'is_active')
-  final bool isActive;
-  @JsonKey(name: 'sort_order')
-  final int sortOrder;
+  final List<Items5> items;
+  @JsonKey(name: 'unread_count')
+  final int unreadCount;
+  final Pagination pagination;
 
   Map<String, Object?> toJson() => _$Data73ToJson(this);
 }

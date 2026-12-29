@@ -11,7 +11,7 @@ PostV1OwnerPosLanRotateResponse _$PostV1OwnerPosLanRotateResponseFromJson(
 ) => PostV1OwnerPosLanRotateResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data225.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data235.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1OwnerPosLanRotateResponseToJson(

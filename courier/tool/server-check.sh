@@ -105,13 +105,21 @@ export CACHE_STORE=database QUEUE_CONNECTION=sync SESSION_DRIVER=array REALTIME_
 export BROADCAST_CONNECTION=null SMS_DRIVER=log LOG_CHANNEL=stderr LOG_LEVEL=info TELEGRAM_ALLOW_MOCK_AUTH=false
 export APP_CONFIG_CACHE="$RUN/config.php" APP_ROUTES_CACHE="$RUN/routes.php" APP_EVENTS_CACHE="$RUN/events.php"
 export BCRYPT_ROUNDS=4
+ROUTER="$BACKEND/vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php"
 if [ "$E2E" = 1 ]; then
-  # The live channel, and a bot whose launches of the Mini App the check signs itself; Telegram is never called
+  # The live channel, and a bot whose launches of the Mini App the check signs itself; Telegram is never called: what the
+  # bot sends goes to a file (fake_telegram.php), which the check reads, and it presses the buttons at the webhook
   export BROADCAST_CONNECTION=reverb REVERB_APP_ID=courier-e2e REVERB_APP_KEY=courier-e2e REVERB_APP_SECRET
   export REVERB_HOST=127.0.0.1 REVERB_PORT REVERB_SCHEME=http REVERB_SERVER_HOST=127.0.0.1 REVERB_SERVER_PORT="$REVERB_PORT"
   export REVERB_ALLOWED_ORIGINS='*' TELEGRAM_BOT_USERNAME=rizqim_e2e_bot TELEGRAM_BOT_TOKEN
   REVERB_APP_SECRET="$(random_key)"
   TELEGRAM_BOT_TOKEN="$(random_key)"
+  export TELEGRAM_WEBHOOK_SECRET COURIER_CHECK_TELEGRAM="$RUN/telegram.jsonl"
+  TELEGRAM_WEBHOOK_SECRET="$(random_key)"
+  : > "$COURIER_CHECK_TELEGRAM"
+  # The router runs before Laravel does (auto_prepend_file does not work with one)
+  printf '<?php require "%s"; return require "%s";\n' "$COURIER/tool/fake_telegram.php" "$ROUTER" > "$RUN/router.php"
+  ROUTER="$RUN/router.php"
 fi
 # A slow answer holds up nobody else
 export PHP_CLI_SERVER_WORKERS=2
@@ -138,8 +146,7 @@ php artisan migrate:fresh --force --no-interaction > "$RUN/migrate.log" 2>&1 || 
 log "starting $BACKEND on :$PORT"
 # As `php artisan serve` does it, but with the compiled code kept between requests: several times faster
 cd "$BACKEND/public"
-setsid php -d opcache.enable_cli=1 -d opcache.jit=off -S "127.0.0.1:$PORT" \
-  "$BACKEND/vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php" > "$RUN/server.log" 2>&1 &
+setsid php -d opcache.enable_cli=1 -d opcache.jit=off -S "127.0.0.1:$PORT" "$ROUTER" > "$RUN/server.log" 2>&1 &
 PIDS+=("$!")
 
 wait_for() { # name url pid curl-options...

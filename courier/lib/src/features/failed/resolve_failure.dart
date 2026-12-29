@@ -111,7 +111,7 @@ class _ResolveFailureState extends State<ResolveFailure> {
         ?.me
         ?.courier;
     if (me == null) return const SizedBox.shrink();
-    // The food is back at the store: the server refuses to send the courier again
+    // The food is off the courier's hands: the server refuses `retry`, the store sends the order out again itself
     final bool retry =
         me.permissions.contains('orders.assign_courier') &&
         widget.delivery.times.returnedAt == null;

@@ -31,40 +31,42 @@ class StoreSwitchedOff
      * What the control centre shows next to the switch. `live_deliveries`: not over, or cancelled while the food is still
      * with the courier (`return_pending`). `open_shifts`: switching off ends every shift but one with food on the way (picked
      * up, at the customer, failed and not brought back); that one is only marked (`needs_reassign`), and with the app off
-     * nothing ends it by itself: a sign-out of the courier does, or `courier:reconcile --apply`.
+     * nothing ends it by itself: a sign-out of the courier does, or `courier:reconcile --apply`. `cash_outstanding` (K2): the
+     * couriers whose cash is not settled (OpenCash::inStore); while it is not 0 the switch goes off by force only, and after
+     * that the sums stay as they are.
      *
      * @param  list<int>  $storeIds
-     * @return array<int, array{live_deliveries: int, open_shifts: int}>
+     * @return array<int, array{live_deliveries: int, open_shifts: int, cash_outstanding: int}>
      */
     public static function counts(array $storeIds): array
     {
         $by = fn (Builder $query) => $query->whereIn('store_id', $storeIds)->groupBy('store_id')->selectRaw('store_id, count(*) as total')->pluck('total', 'store_id');
         $deliveries = $by(Delivery::query()->active());
         $shifts = $by(CourierShift::query()->open());
+        $cash = app(OpenCash::class)->counts($storeIds);
 
         $counts = [];
         foreach ($storeIds as $id) {
-            $counts[$id] = ['live_deliveries' => (int) ($deliveries[$id] ?? 0), 'open_shifts' => (int) ($shifts[$id] ?? 0)];
+            $counts[$id] = ['live_deliveries' => (int) ($deliveries[$id] ?? 0), 'open_shifts' => (int) ($shifts[$id] ?? 0), 'cash_outstanding' => $cash[$id] ?? 0];
         }
 
         return $counts;
     }
 
     /**
-     * The rows that no longer say what their order says, as they would be: tried and rolled back unless $apply.
+     * The rows that no longer say what their order says, as they would be: tried and rolled back unless $apply. No balance is
+     * touched: goods that were in a courier's hands when their order ended out of the app's sight become a `cash_unsettled`
+     * issue (CourierCashBook::closedUnseen), and a person decides once the app is on again.
      *
      * @return array{changes: list<array{order: string, from: string, to: string}>, shifts: int}
      */
     public function reconcile(int $storeId, bool $apply): array
     {
         $changes = [];
-        // Every row that is not over, a released one too: its order may have gone on with somebody since
-        Delivery::query()->whereNotIn('state', [DeliveryState::DELIVERED->value, DeliveryState::CANCELED->value])->where('store_id', $storeId)->select(['id', 'order_id'])->chunkById(200, function ($deliveries) use (&$changes, $apply) {
-            foreach ($deliveries as $delivery) {
-                $change = $this->follow((int) $delivery->order_id, $apply);
-                if ($change !== null) {
-                    $changes[] = $change;
-                }
+        $this->eachUnfinished($storeId, function (int $orderId) use (&$changes, $apply) {
+            $change = $this->follow($orderId, $apply);
+            if ($change !== null) {
+                $changes[] = $change;
             }
         });
 
@@ -83,6 +85,43 @@ class StoreSwitchedOff
         }
 
         return ['changes' => $changes, 'shifts' => $open];
+    }
+
+    /**
+     * The app goes on again (I-12): the deliveries catch up with what their orders did meanwhile, before anybody looks at them.
+     * The shifts are alive and are left alone, and so are the balances. A row that fails is reported and catches up with its
+     * order's next move (DeliveryAdoption); it does not keep the app off.
+     */
+    public function switchedOn(int $storeId): void
+    {
+        $this->eachUnfinished($storeId, fn (int $orderId) => rescue(fn () => $this->follow($orderId, true)));
+    }
+
+    /**
+     * The food one courier still holds on paper, in a store with the app off: each such delivery catches up with its order, as
+     * reconcile() would. Not inside a transaction: every order is locked in one of its own. A row that fails is reported and stays.
+     */
+    public function catchUp(int $storeId, int $courierId): void
+    {
+        $orders = Delivery::query()->where('store_id', $storeId)->where('cash_held_by', $courierId)
+            ->whereNotIn('state', [DeliveryState::DELIVERED->value, DeliveryState::CANCELED->value])->orderBy('id')->pluck('order_id');
+        foreach ($orders as $orderId) {
+            rescue(fn () => $this->follow((int) $orderId, true));
+        }
+    }
+
+    /**
+     * Every row that is not over, a released one too: its order may have gone on with somebody since.
+     *
+     * @param  callable(int): mixed  $each  gets the order's id
+     */
+    private function eachUnfinished(int $storeId, callable $each): void
+    {
+        Delivery::query()->whereNotIn('state', [DeliveryState::DELIVERED->value, DeliveryState::CANCELED->value])->where('store_id', $storeId)->select(['id', 'order_id'])->chunkById(200, function ($deliveries) use ($each) {
+            foreach ($deliveries as $delivery) {
+                $each((int) $delivery->order_id);
+            }
+        });
     }
 
     /**

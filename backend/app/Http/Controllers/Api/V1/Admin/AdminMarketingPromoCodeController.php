@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Http\Requests\Admin\AdminRules;
 use App\Models\PromoCode;
+use App\Rules\WholeSom;
 use App\Services\Admin\AdminAudit;
 use App\Services\Admin\Marketing\MarketingException;
 use App\Services\Admin\Marketing\PromoCodes;
@@ -101,7 +102,7 @@ class AdminMarketingPromoCodeController extends AdminMarketingController
      *
      * `code` (3-50 letters, digits, `-` or `_`; stored upper case, one per code), `type` (`percentage` or `fixed`),
      * `value` (percentage: above 0, up to 100, two decimals; fixed: whole so'm above 0), `min_order_amount` (so'm,
-     * default 0), `max_discount_amount` (a cap in so'm, only for `percentage`; ignored for `fixed`), `usage_limit`
+     * default 0), `max_discount_amount` (a cap in whole so'm, only for `percentage`; ignored for `fixed`), `usage_limit`
      * (total uses, empty = unlimited), `per_user_limit` (uses per customer, empty = unlimited), `store_id` (empty = every
      * store), `is_active` (default true), `expires_at` (ISO 8601, in the future, empty = never), `reason`. Answers the
      * row (201). 422 `invalid_value` when the value does not fit the type.
@@ -246,7 +247,7 @@ class AdminMarketingPromoCodeController extends AdminMarketingController
             'type' => [$present, Rule::in(array_keys(PromoCodes::TYPES))],
             'value' => [$present, 'numeric', 'min:0.01', 'max:100000000', 'decimal:0,2'],
             'min_order_amount' => 'sometimes|nullable|numeric|min:0|max:999999999|decimal:0,2',
-            'max_discount_amount' => 'sometimes|nullable|numeric|min:0.01|max:999999999|decimal:0,2',
+            'max_discount_amount' => ['sometimes', 'nullable', 'numeric', 'min:0.01', 'max:999999999', 'decimal:0,2', new WholeSom($existing?->max_discount_amount)],
             'usage_limit' => 'sometimes|nullable|integer|min:1|max:10000000',
             'per_user_limit' => 'sometimes|nullable|integer|min:1|max:1000',
             'store_id' => ['sometimes', ...$this->storeRules()],

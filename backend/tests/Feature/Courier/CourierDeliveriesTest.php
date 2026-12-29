@@ -415,11 +415,11 @@ class CourierDeliveriesTest extends TestCase
         $walk($answers);
         ksort($keys);
         $this->assertSame([
-            'accepted_at', 'address', 'apartment', 'arrival_radius_m', 'arrived_at', 'assigned_at', 'branch', 'branch_name', 'can_return_at', 'cash', 'cash_to_collect',
+            'accepted_at', 'address', 'apartment', 'arrival_radius_m', 'arrived_at', 'assigned_at', 'balance', 'branch', 'branch_name', 'can_return_at', 'cash', 'cash_to_collect',
             'code_attempts_left', 'completed_at', 'confirmation', 'courier', 'customer', 'data', 'decline_enabled', 'decline_reasons', 'deliveries', 'delivery',
             'delivery_fee', 'disputed', 'dropoff', 'due_at_pickup', 'earning', 'end_reason', 'end_shift_with_cash', 'ended_at', 'entrance', 'fail', 'fail_reasons',
-            'fail_return_after_s', 'fail_wait_s', 'failed_at', 'far_from_dropoff', 'first_name', 'flags', 'floor', 'gps', 'handover', 'handover_pending', 'id', 'ingest',
-            'items', 'lat', 'latest', 'lng', 'max_active', 'message', 'method', 'name', 'needs_reassign', 'next_cursor', 'note', 'offer_expires_at', 'offer_mode',
+            'fail_return_after_s', 'fail_wait_s', 'failed_at', 'far_from_dropoff', 'first_name', 'flags', 'floor', 'gps', 'handover', 'handover_pending', 'held', 'id', 'ingest',
+            'items', 'lat', 'latest', 'limit', 'lng', 'max_active', 'message', 'method', 'name', 'needs_reassign', 'next_cursor', 'note', 'offer_expires_at', 'offer_mode',
             'offer_timeout_s', 'op_id', 'order_code', 'order_uuid', 'paid', 'pay_mode', 'payment', 'permissions', 'phone', 'picked_up_at', 'pickup', 'quantity', 'reason',
             'release', 'results', 'return_pending', 'returned_at', 'rev', 'sequence', 'server_time', 'settings', 'shift', 'started_at', 'state', 'status', 'store',
             'success', 'this_device', 'times', 'total', 'tracking_required', 'unpaid_online', 'url', 'uuid', 'version',

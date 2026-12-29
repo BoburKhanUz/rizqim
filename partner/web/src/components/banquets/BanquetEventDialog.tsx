@@ -5,7 +5,7 @@ import { Trash2 } from 'lucide-react';
 import { Button, CardSkeletons, Dialog, FormError, IconButton, InlineError, formatMoney } from '@rizqim/ui';
 import { useI18n } from '../I18nProvider';
 import { errorText } from '../management/errors';
-import { Check, NumberField, PhoneField, parseDecimal, phoneToE164, phoneToInput } from '../management/fields';
+import { Check, NumberField, PhoneField, hasTiyin, parseDecimal, phoneToE164, phoneToInput } from '../management/fields';
 import { DateField, SelectField, TextField, TimeField } from '../pos/fields';
 import { NO_ERRORS, sortServerErrors, type FormErrors } from '../pos/serverErrors';
 import { EVENT_TYPES, SLOTS, newKey, type BanquetEvent, type EventInput, type EventType, type ExtraInput, type Slot } from './api';
@@ -123,6 +123,7 @@ export function BanquetEventDialog({
       const price = parseDecimal(line.price);
       const q = parseDecimal(line.quantity);
       if (line.name.trim() === '' || price === undefined || price === null || price < 0 || q === undefined || q === null || q <= 0) problems.extras = t('bq_err_freeExtra');
+      else if (hasTiyin(price, editing?.lines.find((saved) => saved.uuid === line.lineUuid)?.unit_price)) problems.extras = t('mgmt_wholeSom');
       else
         extraLines.push({
           ...(line.lineUuid ? { line_uuid: line.lineUuid } : {}),

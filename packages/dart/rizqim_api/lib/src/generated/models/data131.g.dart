@@ -7,39 +7,29 @@ part of 'data131.dart';
 // **************************************************************************
 
 Data131 _$Data131FromJson(Map<String, dynamic> json) => Data131(
-  id: (json['id'] as num).toInt(),
-  name: json['name'] as String,
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  branch: json['branch'] == null
-      ? null
-      : Branch5.fromJson(json['branch'] as Map<String, dynamic>),
-  polygon: Polygon2.fromJson(json['polygon'] as Map<String, dynamic>),
-  bbox: Bbox2.fromJson(json['bbox'] as Map<String, dynamic>),
-  areaKm2: json['area_km2'] as String,
-  deliveryPrice: json['delivery_price'] as String,
-  minOrderAmount: json['min_order_amount'] as String,
-  freeDeliveryFrom: json['free_delivery_from'] as String?,
-  etaMinutes: (json['eta_minutes'] as num?)?.toInt(),
-  priority: (json['priority'] as num).toInt(),
-  active: json['active'] as bool,
-  createdAt: json['created_at'] as String?,
-  updatedAt: json['updated_at'] as String?,
+  productId: (json['product_id'] as num).toInt(),
+  productName: json['product_name'] as String,
+  inCalculator: json['in_calculator'] as bool,
+  personsPerKg: json['persons_per_kg'] as String,
+  yieldQuantity: json['yield_quantity'] as String?,
+  yieldUnit: json['yield_unit'] as String,
+  yieldMissing: json['yield_missing'] as bool,
+  portionGrams: (json['portion_grams'] as num?)?.toInt(),
+  currentVersion: (json['current_version'] as num).toInt(),
+  lines: (json['lines'] as List<dynamic>)
+      .map((e) => Lines2.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data131ToJson(Data131 instance) => <String, dynamic>{
-  'id': instance.id,
-  'name': instance.name,
-  'branch_id': instance.branchId,
-  'branch': instance.branch,
-  'polygon': instance.polygon,
-  'bbox': instance.bbox,
-  'area_km2': instance.areaKm2,
-  'delivery_price': instance.deliveryPrice,
-  'min_order_amount': instance.minOrderAmount,
-  'free_delivery_from': instance.freeDeliveryFrom,
-  'eta_minutes': instance.etaMinutes,
-  'priority': instance.priority,
-  'active': instance.active,
-  'created_at': instance.createdAt,
-  'updated_at': instance.updatedAt,
+  'product_id': instance.productId,
+  'product_name': instance.productName,
+  'in_calculator': instance.inCalculator,
+  'persons_per_kg': instance.personsPerKg,
+  'yield_quantity': instance.yieldQuantity,
+  'yield_unit': instance.yieldUnit,
+  'yield_missing': instance.yieldMissing,
+  'portion_grams': instance.portionGrams,
+  'current_version': instance.currentVersion,
+  'lines': instance.lines,
 };

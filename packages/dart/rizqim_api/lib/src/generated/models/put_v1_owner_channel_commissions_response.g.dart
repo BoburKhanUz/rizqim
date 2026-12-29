@@ -11,7 +11,7 @@ _$PutV1OwnerChannelCommissionsResponseFromJson(Map<String, dynamic> json) =>
     PutV1OwnerChannelCommissionsResponse(
       success: json['success'] as bool,
       message: json['message'] as String,
-      data: Data104.fromJson(json['data'] as Map<String, dynamic>),
+      data: Data114.fromJson(json['data'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$PutV1OwnerChannelCommissionsResponseToJson(

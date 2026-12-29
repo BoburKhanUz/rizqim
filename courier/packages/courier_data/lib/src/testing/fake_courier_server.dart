@@ -1,14 +1,16 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math' show max;
+import 'dart:math' show max, min;
 
 import 'package:dio/dio.dart';
 import 'package:rizqim_api/rizqim_api.dart'
     show MemoryKeyValueStore, RizqimClient, SecureKeyValueStore, UserSession;
 
+import '../cash/amount.dart';
 import '../models/events.dart';
 import '../models/json.dart';
 import 'courier_fixtures.dart';
+import 'fake_cash.dart';
 import 'fake_courier_live.dart';
 
 /// What the fake answers.
@@ -90,6 +92,9 @@ class FakeCourierAccount {
   /// `settings` overrides (`confirmation`, `decline_enabled`, `offer_mode`, ...).
   final Json settings = <String, Object?>{};
 
+  /// The cash account; `null`: the server keeps no cash (K1, and today's server).
+  FakeCash? cash;
+
   /// No sign-in ([FakeCourierServer.block]); the tokens of before are dead.
   bool blocked = false;
 
@@ -134,6 +139,12 @@ class FakeDelivery {
   /// The kitchen has finished (`pickup_requires_ready`).
   bool ready = true;
   int codeAttemptsLeft = 5;
+
+  /// Whose hands the food is in on paper (`cash_held_by`), for how much (`cash_held_amount`, tiyin), and the pay mode
+  /// as it was then.
+  int? heldBy;
+  int heldAmount = 0;
+  String? payMode;
 
   /// When the present courier pressed "arrived" and "failed", as the phone says (not cut to the assignment): the waits
   /// are counted between two presses of the phone as well.
@@ -226,6 +237,9 @@ class FakeAppliedOp {
 /// Faults are scripted: [offline], [fault] (no answer, an answer lost after the server did the work, any status, a
 /// slow answer, a page that is not the API's), [envelopeErrors] (422 on the whole request), [lockDelivery] (`retry`), [expireAccess] / [killRefresh] (401, `refresh_reused`),
 /// [revoke] / [revokeDevice] / [block]; the live channel ([live]) can repeat, hold back, reorder and lose events.
+///
+/// Cash is kept for a courier once [keepCash] was called (K2); the till's side of it: [receiveCash], [payOutCash],
+/// [setCashLimit], [bookCash], [foodBack].
 class FakeCourierServer {
   FakeCourierServer({DateTime? now, CourierFixtures? fixtures})
     : fixtures = fixtures ?? CourierFixtures(),
@@ -548,6 +562,8 @@ class FakeCourierServer {
     bool paid = false,
     bool ready = true,
     String? uuid,
+    String? cashToCollect,
+    String? deliveryFee,
   }) {
     final int n = ++_serial;
     final Json j = jsonCopy(_acceptedTemplate)! as Json;
@@ -566,6 +582,8 @@ class FakeCourierServer {
         ? isoUtc(_now.add(const Duration(seconds: 180)))
         : null;
     final Json payment = j['payment']! as Json;
+    payment['cash_to_collect'] = cashToCollect ?? payment['cash_to_collect'];
+    payment['delivery_fee'] = deliveryFee ?? payment['delivery_fee'];
     if (!cash) payment['method'] = 'click';
     if (!cash || paid) {
       payment['paid'] = true;
@@ -596,6 +614,7 @@ class FakeCourierServer {
       ..ready = ready
       ..had.add(courierId);
     if (at >= 3) d.arrivedAt = _now;
+    if (at >= 2) _takeFood(d, courierId);
     deliveries[d.uuid] = d;
     _rev++;
     if (state == 'offered') {
@@ -636,10 +655,16 @@ class FakeCourierServer {
     if (onTheWay) {
       d.json['state'] = 'picked_up';
       d.json['fail'] = null;
-      // Given on again before the hand-over: the food is still with the first one
-      d.formerCourierId ??= from;
-      d.flags['handover_pending'] = d.formerCourierId != toCourierId;
-      if (d.formerCourierId == toCourierId) d.formerCourierId = null;
+      if (d.heldBy == null && d.times['returned_at'] != null) {
+        // The staff have dealt with the food: the next one is taken from the store, by the same courier too
+        d.formerCourierId = null;
+        d.flags['handover_pending'] = true;
+      } else {
+        // Given on again before the hand-over: the food is still with the first one
+        d.formerCourierId ??= from;
+        d.flags['handover_pending'] = d.formerCourierId != toCourierId;
+        if (d.formerCourierId == toCourierId) d.formerCourierId = null;
+      }
     } else {
       final FakeCourierAccount? to = couriers[toCourierId];
       final bool offer =
@@ -713,6 +738,289 @@ class FakeCourierServer {
     _changed(d);
   }
 
+  // --- cash (K2) -------------------------------------------------------------------------------------------------
+
+  /// The server keeps the cash of [courierId] from now on.
+  FakeCash keepCash(int courierId, {String limit = '0.00'}) {
+    final FakeCash cash = couriers[courierId]!.cash = FakeCash(limit: limit);
+    _rev++;
+    return cash;
+  }
+
+  FakeCash _cashOf(int courierId) =>
+      couriers[courierId]?.cash ??
+      (throw StateError('no cash is kept for $courierId'));
+
+  String _setOf(int courierId, String key) =>
+      '${_setting(couriers[courierId]!, key)}';
+
+  /// S of 5.4: what the food of [d] counts for.
+  int _worth(FakeDelivery d, String payMode) {
+    final Json payment = d.json['payment']! as Json;
+    return max(
+      0,
+      tiyinOf(stringOf(payment['cash_to_collect'])) -
+          (payMode == 'delivery_fee'
+              ? tiyinOf(stringOf(payment['delivery_fee']))
+              : 0),
+    );
+  }
+
+  /// H of 5.4.
+  int _held(int courierId, {FakeDelivery? but}) => deliveries.values
+      .where((FakeDelivery d) => d.heldBy == courierId && d != but)
+      .fold(0, (int sum, FakeDelivery d) => sum + d.heldAmount);
+
+  /// `CourierCashBook::dueAtPickup`; 0: nothing.
+  int _due(FakeDelivery d, int courierId) {
+    final FakeCash? cash = couriers[courierId]?.cash;
+    if (cash == null || d.heldBy == courierId) return 0;
+    final int worth = _worth(d, _setOf(courierId, 'pay_mode'));
+    if (worth == 0) return 0;
+    return max(0, cash.balance + _held(courierId, but: d) + worth - cash.limit);
+  }
+
+  /// The food is in [courierId]'s hands. The columns are written also while no cash is kept (K1).
+  void _takeFood(FakeDelivery d, int courierId) {
+    if (d.heldBy == courierId) return;
+    final String mode = couriers.containsKey(courierId)
+        ? _setOf(courierId, 'pay_mode')
+        : 'none';
+    d
+      ..heldBy = courierId
+      ..payMode = mode
+      ..heldAmount = _worth(d, mode);
+  }
+
+  /// The food left without a check (offline, or a step the server filled in): over the limit the staff hear of it.
+  void _takeUnchecked(FakeDelivery d, int courierId) {
+    if (_due(d, courierId) > 0) {
+      couriers[courierId]!.cash!.overLimit.add(d.uuid);
+    }
+    _takeFood(d, courierId);
+  }
+
+  /// `CourierCashBook::delivered` and `CourierEarningsBook::delivered`.
+  void _bookDelivered(FakeDelivery d, int courierId) {
+    final FakeCash? cash = couriers[courierId]?.cash;
+    final Json payment = d.json['payment']! as Json;
+    final int fee = tiyinOf(stringOf(payment['delivery_fee']));
+    final String mode = d.payMode ?? 'none';
+    if (cash != null) {
+      final int collected = tiyinOf(stringOf(payment['cash_to_collect']));
+      if (collected > 0) _line(courierId, 'collected', collected, d: d);
+      if (mode == 'delivery_fee' && fee > 0) {
+        _line(courierId, 'fee_kept', -fee, d: d);
+      }
+      d.json['earning'] = switch (mode) {
+        'delivery_fee' => amountOf(fee),
+        'per_delivery' => payPerDelivery,
+        _ => null,
+      };
+    }
+    _letGo(d);
+  }
+
+  void _letGo(FakeDelivery d) => d
+    ..heldBy = null
+    ..heldAmount = 0;
+
+  void _line(
+    int courierId,
+    String type,
+    int amount, {
+    FakeDelivery? d,
+    String? note,
+  }) => _cashOf(courierId).book(
+    type,
+    amount,
+    uuid: '0198c0de-5555-7000-8000-${(++_serial).toString().padLeft(12, '0')}',
+    at: _now,
+    orderCode: stringOf(d?.json['order_code']),
+    orderUuid: stringOf(d?.json['order_uuid']),
+    note: note,
+  );
+
+  void _cashChanged(int courierId) {
+    _rev++;
+    _emit(courierId, 'event.courier_cash_changed', <String, Object?>{
+      'courier_id': courierId,
+    });
+  }
+
+  /// The till (or the owner) takes [amount] from the courier, also before a pick-up. No more than there is to take
+  /// (422 `exceeds_due` for the staff).
+  void receiveCash(int courierId, String amount) {
+    final int sum = tiyinOf(amount);
+    final int most =
+        _cashOf(courierId).balance +
+        _held(courierId) +
+        deliveries.values
+            .where(
+              (FakeDelivery d) =>
+                  d.courierId == courierId &&
+                  d.heldBy != courierId &&
+                  (d.state == 'accepted' || _onTheWay(d)),
+            )
+            .fold(
+              0,
+              (int n, FakeDelivery d) =>
+                  n + _worth(d, _setOf(courierId, 'pay_mode')),
+            );
+    if (sum <= 0 || sum > most) {
+      throw StateError('exceeds_due: at most ${amountOf(max(0, most))}');
+    }
+    _line(courierId, 'handover', -sum);
+    _cashChanged(courierId);
+  }
+
+  /// The store pays [amount] back (422 `exceeds_credit` for the staff over what may be paid).
+  void payOutCash(int courierId, String amount, {String? note}) {
+    final int sum = tiyinOf(amount);
+    final int most = _cashOf(courierId).maxPayout(_held(courierId));
+    if (sum <= 0 || sum > most) {
+      throw StateError('exceeds_credit: at most ${amountOf(most)}');
+    }
+    _line(courierId, 'payout', sum, note: note);
+    _cashChanged(courierId);
+  }
+
+  void setCashLimit(int courierId, String limit) {
+    _cashOf(courierId).limit = tiyinOf(limit);
+    _cashChanged(courierId);
+  }
+
+  /// Any other line: `shortage`, `non_cash`, `adjustment`, or a type only a newer server knows.
+  void bookCash(int courierId, String type, String amount, {String? note}) {
+    _line(courierId, type, tiyinOf(amount), note: note);
+    _cashChanged(courierId);
+  }
+
+  /// The staff say what became of the food that did not reach the customer: it is back, or [lost] and paid for.
+  void foodBack(String uuid, {bool lost = false}) {
+    final FakeDelivery d = deliveries[uuid]!;
+    final int? holder = d.heldBy;
+    if (holder == null) return;
+    if (lost && couriers[holder]?.cash != null) {
+      _line(holder, 'goods_lost', d.heldAmount, d: d);
+    }
+    _letGo(d);
+    d.times['returned_at'] ??= isoUtc(_now);
+    d.flags['return_pending'] = false;
+    if (couriers[holder]?.cash != null) _cashChanged(holder);
+  }
+
+  /// `pay_amount` of the pay mode `per_delivery`.
+  String payPerDelivery = '15000.00';
+
+  /// Lines on a page of `GET /courier/cash`.
+  int cashPageSize = 50;
+
+  FakeResponse _cashPage(RequestOptions o, FakeCourierAccount me) {
+    final FakeCash? cash = me.cash;
+    if (cash == null) return _fixture('error.501.not_implemented');
+    final int from = int.tryParse(o.uri.queryParameters['cursor'] ?? '') ?? 0;
+    final List<Json> lines = cash.entries.reversed.toList();
+    final int to = min(lines.length, from + cashPageSize);
+    final int held = _held(me.id);
+    return _ok(<String, Object?>{
+      ...cash.summary(held),
+      'max_payout': amountOf(cash.maxPayout(held)),
+      'entries': lines.sublist(min(from, to), to),
+      'next_cursor': to < lines.length ? '$to' : null,
+    });
+  }
+
+  /// A day of the store: Tashkent has one offset all year.
+  static String _day(DateTime t) =>
+      isoUtc(t.add(const Duration(hours: 5))).substring(0, 10);
+
+  static final RegExp _dayFormat = RegExp(r'^\d{4}-\d\d-\d\d$');
+
+  /// `CourierDeliveriesRequest::days`: the days asked for, or the 422.
+  ({String from, String to, FakeResponse? refused}) _days(RequestOptions o) {
+    final String? from = o.uri.queryParameters['from'];
+    final String? to = o.uri.queryParameters['to'];
+    ({String from, String to, FakeResponse? refused}) no(String field) =>
+        (from: '', to: '', refused: _invalid(<String>[field]));
+    if (from != null && !_dayFormat.hasMatch(from)) return no('from');
+    if (to != null && !_dayFormat.hasMatch(to)) return no('to');
+    final DateTime last = DateTime.parse('${to ?? _day(_now)}T00:00:00Z');
+    final DateTime first = from == null
+        ? last.subtract(const Duration(days: 29))
+        : DateTime.parse('${from}T00:00:00Z');
+    if (first.isAfter(last)) return no(to == null ? 'from' : 'to');
+    if (last.difference(first).inDays > 90) return no('from');
+    return (
+      from: isoUtc(first).substring(0, 10),
+      to: isoUtc(last).substring(0, 10),
+      refused: null,
+    );
+  }
+
+  /// The final deliveries of [me] in the days asked for, newest first.
+  List<FakeDelivery> _ended(FakeCourierAccount me, String from, String to) {
+    final List<FakeDelivery> all = <FakeDelivery>[
+      for (final FakeDelivery d in deliveries.values)
+        if (d.courierId == me.id &&
+            (d.state == 'delivered' || d.state == 'canceled'))
+          if (_day(timeOf(d.times['ended_at']) ?? _now) case final String day
+              when day.compareTo(from) >= 0 && day.compareTo(to) <= 0)
+            d,
+    ];
+    final Map<String, int> made = <String, int>{
+      for (final (int i, FakeDelivery d) in all.indexed) d.uuid: i,
+    };
+    return all..sort((FakeDelivery a, FakeDelivery b) {
+      final int by = '${b.times['ended_at']}'.compareTo(
+        '${a.times['ended_at']}',
+      );
+      return by != 0 ? by : made[b.uuid]!.compareTo(made[a.uuid]!);
+    });
+  }
+
+  FakeResponse _earningsPage(RequestOptions o, FakeCourierAccount me) {
+    if (me.cash == null) return _fixture('error.501.not_implemented');
+    final ({String from, String to, FakeResponse? refused}) days = _days(o);
+    if (days.refused != null) return days.refused!;
+    final Map<String, ({int count, int sum})> byDay =
+        <String, ({int count, int sum})>{};
+    var cash = 0;
+    for (final FakeDelivery d in _ended(me, days.from, days.to).reversed) {
+      if (d.state != 'delivered') continue;
+      final String day = _day(timeOf(d.times['ended_at'])!);
+      final ({int count, int sum}) was = byDay[day] ?? (count: 0, sum: 0);
+      byDay[day] = (
+        count: was.count + 1,
+        sum: was.sum + tiyinOf(stringOf(d.json['earning'])),
+      );
+      cash += tiyinOf(
+        stringOf((d.json['payment']! as Json)['cash_to_collect']),
+      );
+    }
+    return _ok(<String, Object?>{
+      'total': amountOf(
+        byDay.values.fold<int>(
+          0,
+          (int n, ({int count, int sum}) d) => n + d.sum,
+        ),
+      ),
+      'deliveries': byDay.values.fold<int>(
+        0,
+        (int n, ({int count, int sum}) d) => n + d.count,
+      ),
+      'cash_collected': amountOf(cash),
+      'days': <Json>[
+        for (final MapEntry<String, ({int count, int sum})> e in byDay.entries)
+          <String, Object?>{
+            'date': e.key,
+            'deliveries': e.value.count,
+            'amount': amountOf(e.value.sum),
+          },
+      ],
+    });
+  }
+
   /// Something changed that this fake does not model: a new `rev` and ETag.
   void markChanged() => _rev++;
 
@@ -755,6 +1063,13 @@ class FakeCourierServer {
           )['handover'];
     if (former || d.state == 'offered') j['customer'] = null;
     if (former) j['dropoff'] = null;
+    // Only for one that is yet to be picked up or taken over
+    if (!former &&
+        (d.state == 'offered' ||
+            d.state == 'accepted' ||
+            d.flags['handover_pending'] == true)) {
+      (j['payment']! as Json)['due_at_pickup'] = amountOf(_due(d, courierId));
+    }
     return j;
   }
 
@@ -1024,21 +1339,23 @@ class FakeCourierServer {
         () => _me(me, token),
       );
     }
+    if (get && rest == 'cash') return _cashPage(o, me);
+    if (get && rest == 'earnings') return _earningsPage(o, me);
     if (!get && rest == 'shift/start') return _shiftStart(me, token, body);
     if (!get && rest == 'shift/end') return _shiftEnd(me, token);
     if (get && rest == 'deliveries') {
       final String scope = o.uri.queryParameters['scope'] ?? 'active';
       if (scope == 'history') {
+        final ({String from, String to, FakeResponse? refused}) days = _days(o);
+        if (days.refused != null) return days.refused!;
         final Json data = fixtures.data('courier.deliveries.history');
         data['deliveries'] = <Json>[
-          for (final FakeDelivery d in deliveries.values.toList().reversed)
-            if (d.courierId == me.id &&
-                (d.state == 'delivered' || d.state == 'canceled'))
-              <String, Object?>{
-                ...jsonCopy(d.json)! as Json,
-                'customer': null,
-                'dropoff': null,
-              },
+          for (final FakeDelivery d in _ended(me, days.from, days.to))
+            <String, Object?>{
+              ...jsonCopy(d.json)! as Json,
+              'customer': null,
+              'dropoff': null,
+            },
         ];
         data['next_cursor'] = null;
         return _ok(data);
@@ -1172,6 +1489,7 @@ class FakeCourierServer {
     final Json? shift = _shiftView(me, token);
     data['shift'] = shift != null && shift['state'] == 'open' ? shift : null;
     (data['settings']! as Json).addAll(me.settings);
+    data['cash'] = me.cash?.summary(_held(me.id));
     data['server_time'] = isoUtc(_now);
     data['rev'] = '$_rev';
     return data;
@@ -1243,6 +1561,12 @@ class FakeCourierServer {
             },
         ];
         return _fixture('courier.shift_end.409.active_deliveries', data: data);
+      }
+      final int balance = me.cash?.balance ?? 0;
+      if (balance > 0 && _setting(me, 'end_shift_with_cash') == 'block') {
+        final Json data = fixtures.data('courier.shift_end.409.cash_in_hand');
+        data['balance'] = amountOf(balance);
+        return _fixture('courier.shift_end.409.cash_in_hand', data: data);
       }
       for (final FakeDelivery d in deliveries.values.toList()) {
         if (d.courierId == me.id &&
@@ -1511,6 +1835,7 @@ class FakeCourierServer {
       }
       if (type == 'picked_up' && d.times['picked_up_at'] == null) {
         // Cancelled before the pick-up the phone reports now: the courier has the food, it must come back
+        _takeUnchecked(d, me.id);
         d.flags['return_pending'] = true;
         d.times['picked_up_at'] = stamp;
         _changed(d);
@@ -1537,6 +1862,7 @@ class FakeCourierServer {
     void takeOver() {
       if (!handover) return;
       final int? former = d.formerCourierId;
+      _takeUnchecked(d, me.id);
       d.flags['handover_pending'] = false;
       d.formerCourierId = null;
       d.times['picked_up_at'] = stamp;
@@ -1555,14 +1881,23 @@ class FakeCourierServer {
 
     switch (type) {
       case 'picked_up':
+        if (!handover && pickupRequiresReady && !d.ready) {
+          return result('rejected', reason: 'not_ready');
+        }
+        final int due = _due(d, me.id);
+        if (due > 0 && !offline) {
+          return result(
+            'rejected',
+            reason: 'cash_limit',
+            data: <String, Object?>{'due': amountOf(due)},
+          );
+        }
         if (handover) {
           takeOver();
           _changed(d);
           return result('applied');
         }
-        if (pickupRequiresReady && !d.ready) {
-          return result('rejected', reason: 'not_ready');
-        }
+        _takeUnchecked(d, me.id);
         if (state == 'offered') d.json['sequence'] = _nextSequence(me.id);
         d.json['state'] = 'picked_up';
         d.json['offer_expires_at'] = null;
@@ -1618,6 +1953,9 @@ class FakeCourierServer {
           disputed = refusal != null;
         }
         takeOver();
+        // The pick-up may have been skipped: the food has left either way
+        _takeUnchecked(d, me.id);
+        _bookDelivered(d, me.id);
         d.json['state'] = 'delivered';
         d.json['offer_expires_at'] = null;
         d.json['fail'] = null;

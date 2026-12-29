@@ -230,8 +230,10 @@ enum PosRefreshReason {
 /// keeps the table: each event, where the backend dispatches it, and why each omission is safe).
 abstract final class PosRelevance {
   /// `order.*` (a bill change only when it is not `payment` or `fiscal`), `kitchen.item_status_changed`,
-  /// `kitchen.order_assembled`, `booking.changed`, `table.state_changed`, and names this build does not know.
-  static bool floor(PosEvent e) => ScreenRelevance.floor(e.name, e.data);
+  /// `kitchen.order_assembled`, `booking.changed`, `table.state_changed`, and names this build does not know. K2: a
+  /// courier's money is not on the floor (the shared table does not know the name and would read the floor again).
+  static bool floor(PosEvent e) =>
+      e is! PosCourierCashChanged && ScreenRelevance.floor(e.name, e.data);
 
   /// The till's pickup board: `queue.*` and `order.created` / `status_changed` / `assigned`.
   static bool pickup(PosEvent e) => ScreenRelevance.pickup(e.name);

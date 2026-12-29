@@ -7,33 +7,13 @@ part of 'data113.dart';
 // **************************************************************************
 
 Data113 _$Data113FromJson(Map<String, dynamic> json) => Data113(
-  id: (json['id'] as num).toInt(),
-  uuid: json['uuid'] as String,
-  name: json['name'] as String,
-  baseUnit: json['base_unit'] as String?,
-  kind: json['kind'] as String,
-  supplierNote: json['supplier_note'] as String?,
-  archived: json['archived'] as bool,
-  price: json['price'] as String?,
-  priceSince: json['price_since'] as String?,
-  priceMissing: json['price_missing'] as bool,
-  hasRecipe: json['has_recipe'] as bool,
-  usedIn: (json['used_in'] as num).toInt(),
-  locked: json['locked'] as bool,
+  rates: (json['rates'] as List<dynamic>)
+      .map((e) => Rates.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  channels: json['channels'] as List<dynamic>,
 );
 
 Map<String, dynamic> _$Data113ToJson(Data113 instance) => <String, dynamic>{
-  'id': instance.id,
-  'uuid': instance.uuid,
-  'name': instance.name,
-  'base_unit': instance.baseUnit,
-  'kind': instance.kind,
-  'supplier_note': instance.supplierNote,
-  'archived': instance.archived,
-  'price': instance.price,
-  'price_since': instance.priceSince,
-  'price_missing': instance.priceMissing,
-  'has_recipe': instance.hasRecipe,
-  'used_in': instance.usedIn,
-  'locked': instance.locked,
+  'rates': instance.rates,
+  'channels': instance.channels,
 };

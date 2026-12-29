@@ -4,24 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'accounts2.dart';
+import 'meta7.dart';
+
 part 'data401.g.dart';
 
 @JsonSerializable()
 class Data401 {
-  const Data401({
-    required this.channel,
-    required this.lastRemindedAt,
-    required this.nextAllowedAt,
-  });
+  const Data401({required this.accounts, required this.meta});
 
   factory Data401.fromJson(Map<String, Object?> json) =>
       _$Data401FromJson(json);
 
-  final String channel;
-  @JsonKey(name: 'last_reminded_at')
-  final String lastRemindedAt;
-  @JsonKey(name: 'next_allowed_at')
-  final String nextAllowedAt;
+  final List<Accounts2> accounts;
+  final Meta7 meta;
 
   Map<String, Object?> toJson() => _$Data401ToJson(this);
 }

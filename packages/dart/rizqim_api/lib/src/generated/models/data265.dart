@@ -4,50 +4,35 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'summary7.dart';
-import 'orders.dart';
-import 'stations8.dart';
-import 'products8.dart';
-import 'hours2.dart';
-import 'expo.dart';
+import 'period4.dart';
+import 'previous_period.dart';
+import 'branches4.dart';
+import 'totals5.dart';
 
 part 'data265.g.dart';
 
 @JsonSerializable()
 class Data265 {
   const Data265({
+    required this.period,
     required this.branchId,
-    required this.from,
-    required this.to,
-    required this.timezone,
-    required this.dayStartsAt,
-    required this.stationId,
-    required this.summary,
-    required this.orders,
-    required this.stations,
-    required this.products,
-    required this.hours,
-    required this.expo,
+    required this.compare,
+    required this.previousPeriod,
+    required this.branches,
+    required this.totals,
   });
 
   factory Data265.fromJson(Map<String, Object?> json) =>
       _$Data265FromJson(json);
 
+  final Period4 period;
   @JsonKey(name: 'branch_id')
-  final int branchId;
-  final String from;
-  final String to;
-  final String timezone;
-  @JsonKey(name: 'day_starts_at')
-  final String dayStartsAt;
-  @JsonKey(name: 'station_id')
-  final int? stationId;
-  final Summary7 summary;
-  final Orders orders;
-  final List<Stations8> stations;
-  final List<Products8> products;
-  final List<Hours2> hours;
-  final Expo? expo;
+  final int? branchId;
+  final String? compare;
+  @JsonKey(name: 'previous_period')
+  final PreviousPeriod? previousPeriod;
+  final List<Branches4> branches;
+  final Totals5 totals;
 
   Map<String, Object?> toJson() => _$Data265ToJson(this);
 }
