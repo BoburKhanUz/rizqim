@@ -145,7 +145,7 @@ class KitchenBoardController extends ChangeNotifier {
   final Map<String, VoidedTicket> _voidedTickets = <String, VoidedTicket>{};
   DateTime? _boundary;
 
-  /// Server soati − qurilma soati, oxirgi javobdan (pishayotgan chipta yoki `Date` sarlavhasi bo'yicha); `null` —
+  /// Server soati − qurilma soati, oxirgi javobning `Date` sarlavhasi bo'yicha; `null` —
   /// hali ma'lum emas. Bekor qilingan buyurtma va o'chirilgan qatorning "yaqinda"ligi shu bilan tekshiriladi.
   Duration? _serverOffset;
 
@@ -552,15 +552,9 @@ class KitchenBoardController extends ChangeNotifier {
         for (final KitchenLine l in e.ticket.lines) l.id,
   };
 
-  /// Javobdan server soati ofseti: pishayotgan chiptaning kutish vaqti (server soati = kutish boshlanishi + kutish;
-  /// oldindan buyurtmada boshlanish oshxonaga tushish vaqti), bo'lmasa HTTP `Date` sarlavhasi. Oshxonaga hali tushmagan
-  /// oldindan buyurtmadan soat chiqmaydi.
+  /// Javobdan server soati ofseti: HTTP `Date` sarlavhasi. Chiptaning vaqtlaridan "hozir" chiqarilmaydi: erta to'langan
+  /// stolda server kutishni to'xtatadi, internetsiz ochilgan buyurtmada kutish qabul qilingan vaqtdan sanalmaydi.
   static Duration? _offsetOf(KitchenTicketList list) {
-    for (final KitchenTicket t in list.tickets) {
-      if (t.isCooking && t.waitingStart != null) {
-        return serverNowAt(t, t.receivedAt).difference(t.receivedAt);
-      }
-    }
     final DateTime? server = list.serverTime;
     final DateTime? received = list.receivedAt;
     return server != null && received != null
@@ -568,12 +562,9 @@ class KitchenBoardController extends ChangeNotifier {
         : null;
   }
 
-  /// [at] (qurilma soati) payti server soati bo'yicha; ofset noma'lum bo'lsa [fallback] yoki qurilma soati. Devorga
-  /// ko'rsatiladigan va serverga yuboriladigan vaqt shundan: planshet soati qo'lda noto'g'ri qo'yilgan bo'lishi mumkin.
-  DateTime serverNow(DateTime at, {DateTime? fallback}) {
-    final Duration? offset = _serverOffset;
-    return offset != null ? at.add(offset) : (fallback ?? at);
-  }
+  /// [at] (qurilma soati) payti server soati bo'yicha; ofset noma'lum bo'lsa — qurilma soati. Devorga ko'rsatiladigan va
+  /// serverga yuboriladigan vaqt shundan: planshet soati qo'lda noto'g'ri qo'yilgan bo'lishi mumkin.
+  DateTime serverNow(DateTime at) => at.add(_serverOffset ?? Duration.zero);
 
   /// Yangi o'chirilgan qatorlarni qayd qiladi ([voidWindow] shundan sanaladi). Qaytaradi: ish paytida endi o'chirilgan
   /// qatorlar (ovoz uchun). Birinchi yuklashda yaqinda o'chirilganlar ko'rsatiladi, lekin ovoz chalinmaydi.
@@ -598,8 +589,7 @@ class KitchenBoardController extends ChangeNotifier {
         // Server soati bo'yicha qachon o'chirilgan: eskisi (restartdan oldingi) qayta ko'rsatilmaydi
         final DateTime? voidedAt = l.voidedAt;
         final bool recent = voidedAt != null
-            ? serverNow(at, fallback: serverNowAt(t, at)).difference(voidedAt) <
-                  voidWindow
+            ? serverNow(at).difference(voidedAt) < voidWindow
             : wasLive.contains(l.id);
         if (!recent) {
           _voidSeen[l.id] = _longAgo;

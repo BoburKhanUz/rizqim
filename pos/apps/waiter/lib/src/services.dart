@@ -33,7 +33,11 @@ class WaiterServices {
        updatePrefs = UpdateNoticePrefs(prefsStore) {
     // Every time on the phone is the store's, as at the till, whatever zone the phone is set to
     receiptZone = () => this.data.session.bootstrap?.branch.timezone;
+    this.data.http.onServerTime = (DateTime at) =>
+        _serverAhead = at.difference(now());
   }
+
+  Duration _serverAhead = Duration.zero;
 
   final RizqimClient client;
 
@@ -75,6 +79,10 @@ class WaiterServices {
   PosSession get session => data.session;
 
   DateTime now() => (clock ?? DateTime.now)();
+
+  /// The time now by the server's clock (the last answer's `Date`): the phone's own may be wrong, or be put right
+  /// during the shift.
+  DateTime serverNow() => now().add(_serverAhead);
 }
 
 /// Ilova sozlamalaridan real-time ([AppConfig.reverbKey] bo'sh bo'lsa `null`).

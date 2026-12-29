@@ -310,6 +310,11 @@ class BanquetSettlementTest extends TestCase
         $this->assertSame([[$entry->uuid, 'refund', '3000000.00', 'cash', $entry->fiscal_receipt_uuid]], array_map(fn (array $e) => [$e['uuid'], $e['type'], $e['amount'], $e['tender'], $e['fiscal']['receipt_uuid']], $given));
         $this->assertNotNull($entry->fiscal_receipt_uuid);
         $this->assertSame($given, $give($key, $other));
+        // Whose drawer it was: the till knows its shift by the uuid (NR3 2)
+        $shift = (string) PosShift::whereKey($entry->shift_id)->value('uuid');
+        $this->assertNotSame('', $shift);
+        $this->assertSame($shift, $given[0]['shift_uuid']);
+        $this->assertSame($shift, collect($this->pos('GET', "/banquets/{$event->uuid}/payments")->assertOk()->json('data.entries'))->firstWhere('type', 'refund')['shift_uuid']);
 
         // This till pressed "give back" at the same time: it gave nothing
         $this->assertSame([], $give((string) Str::uuid(), $this->pinSession($this->till, $this->manager)));

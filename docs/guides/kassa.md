@@ -842,7 +842,8 @@ chiqadi, avans undagi "oldindan to'langan" qism bo'ladi — shuning uchun hech n
 **Avansni qaytarish** (bron bekor bo'lsa) — bron sahifasida avans yonidagi **Qaytarish**: sabab ("Mijoz bekor qildi", "Xona band
 bo'lib qoldi"), menejer tasdig'i. Naqd bo'lsa, kassa qutisi ochiladi va summa kassadan chiqqan hisoblanadi. Kassa hisobida
 naqd kam bo'lsa, kassa bir marta ogohlantiradi ("Kassada pul kam"): pul haqiqatan bo'lsa — **Baribir qaytarish** (menejer PIN'i
-qayta so'ralmaydi), bo'lmasa — **Yo'q** (avans o'zgarmaydi).
+qayta so'ralmaydi), bo'lmasa — **Yo'q** (avans o'zgarmaydi). Javob kelmasa, sahifada "Oxirgi so'rovning javobi kelmadi"
+turadi: mijozga pul berishdan oldin **Javobini so'rash** ni bosing. Avans ikki marta qaytarilmaydi, quti javob kelganda ochiladi.
 
 **Avansni ushlab qolish** (mehmon kelmadi yoki kech bekor qildi) — **Ushlab qolish**: sabab ("Mehmon kelmadi", "Kech bekor
 qildi"), menejer tasdig'i. Bu faqat bron bekor, "Kelmadi" yoki yakunlangan bo'lsa mumkin. Avansni qaytarish yoki ushlab qolishni

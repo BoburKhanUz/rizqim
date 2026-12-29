@@ -574,7 +574,7 @@ void main() {
           await tapKey(tester, 'banquet-settle');
           expect(t.p.drawerKicks, kicks);
         }
-        await tapKey(tester, 'banquet-settle');
+        await tapKey(tester, lost ? 'payout-ask' : 'banquet-settle');
         if (lost) t.expectSentAgain('/settle');
         expect(t.b.settlements[a]!['excess_status'], 'refunded');
         expect(t.p.drawerKicks, kicks + 1);
@@ -618,8 +618,8 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
 
-      // The server says "refunded", this till has not handed the money over yet: the button is still there
-      await tapKey(tester, 'banquet-refund-excess');
+      // The server says "refunded", this till has not handed the money over yet: the page says so and asks
+      await tapKey(tester, 'payout-ask');
       expect(find.byType(AlertDialog), findsNothing);
       t.expectSentAgain('/settlement/refund-excess');
       expect(t.p.drawerKicks, kicks + 1);
@@ -653,6 +653,7 @@ void main() {
           tester,
           t.p.h.data.banquetOps.refundExcess(a, cashShortOk: true),
         );
+        t.b.entries[a]!.last['shift_uuid'] = 'other-till';
         if (older) {
           t.withoutField('/settlement/refund-excess', 'refund_entries');
         }

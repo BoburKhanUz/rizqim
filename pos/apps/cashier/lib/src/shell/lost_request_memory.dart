@@ -12,8 +12,9 @@ class LostRequestEntry {
 }
 
 /// Audit F7: unanswered money requests kept for the run of the app, by scope (a bill's payment:
-/// `LostRequest.billPayScope`). In memory only: an `Idempotency-Key` and a manager's approval token are never
-/// written to the disk. At most [keep] entries (the oldest goes).
+/// `LostRequest.billPayScope`; a banquet's or a booking's cash payout: `CashPayout`). In memory only: an
+/// `Idempotency-Key` and a manager's approval token are never written to the disk. At most [keep] entries (the oldest
+/// goes).
 class LostRequestMemory {
   static const int keep = 100;
 

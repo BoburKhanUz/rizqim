@@ -9,6 +9,7 @@ use App\Models\BanquetEvent;
 use App\Models\BanquetPayment;
 use App\Models\BanquetPaymentEntry;
 use App\Models\Branch;
+use App\Models\PosShift;
 use App\Models\User;
 use App\Support\Money;
 
@@ -20,7 +21,7 @@ final class BanquetPaymentPresenter
 {
     public const ROW = 'array{uuid: string, kind: string, kind_label: string, due_date: string|null, amount: string, status: string, status_label: string, overdue: bool, tender: string|null, card_type: string|null, transaction_id: string|null, reference: string|null, shift_id: int|null, paid_at: string|null, paid_by: array{id: int, name: string|null}|null, fiscal: array{receipt_uuid: string|null, status: string|null}, refunded_amount: string, retained_amount: string, settle_receipt_uuid: string|null, note: string|null}';
 
-    public const ENTRY = 'array{uuid: string, type: string, type_label: string, payment_uuid: string|null, amount: string, tender: string, card_type: string|null, reference: string|null, business_date: string|null, shift_id: int|null, user: array{id: int, name: string|null}|null, approved_by: int|null, reason: string|null, transfer_pending: bool, fiscal: array{receipt_uuid: string|null, status: string|null}, original_receipt_uuid: string|null, created_at: string|null}';
+    public const ENTRY = 'array{uuid: string, type: string, type_label: string, payment_uuid: string|null, amount: string, tender: string, card_type: string|null, reference: string|null, business_date: string|null, shift_id: int|null, shift_uuid: string|null, user: array{id: int, name: string|null}|null, approved_by: int|null, reason: string|null, transfer_pending: bool, fiscal: array{receipt_uuid: string|null, status: string|null}, original_receipt_uuid: string|null, created_at: string|null}';
 
     public const SUMMARY = 'array{total: string, paid: string, outstanding: string, overdue: bool, overdue_amount: string, overdue_count: int, next_due: array{date: string, amount: string, kind: string}|null}';
 
@@ -106,6 +107,8 @@ final class BanquetPaymentPresenter
             'reference' => $entry->reference,
             'business_date' => $entry->business_date->toDateString(),
             'shift_id' => $entry->shift_id !== null ? (int) $entry->shift_id : null,
+            // A till knows its shift by the uuid: whose drawer the money left
+            'shift_uuid' => $entry->shift_id !== null ? (string) PosShift::whereKey($entry->shift_id)->value('uuid') : null,
             'user' => $entry->user !== null ? ['id' => (int) $entry->user->id, 'name' => $entry->user->name] : null,
             'approved_by' => $entry->approved_by !== null ? (int) $entry->approved_by : null,
             'reason' => $entry->reason,

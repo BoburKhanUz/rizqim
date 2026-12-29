@@ -439,6 +439,74 @@ class PosSyncSendMovedLineTest extends TestCase
         $this->assertFalse($away->refresh()->isVoid());
     }
 
+    /** NR3 3: a part that came back was paid on a bill of its own: the rest of the line is voided, the paid part is told of. */
+    public function test_a_void_leaves_the_part_that_came_back_and_was_paid(): void
+    {
+        $knew = (int) $this->order->version;
+        $part = $this->back($this->move(0, '1'));
+        [$line, $tea] = array_map(fn (array $line) => OrderItem::where('client_line_id', $line['line_id'])->sole(), $this->lines);
+        $bill = $this->tillAs('POST', "/pos/orders/{$this->order->uuid}/bills", ['version' => (int) $this->order->refresh()->version, 'mode' => 'items', 'bills' => [
+            ['items' => [['order_item_id' => $part->id, 'quantity' => '1']], 'guests' => 1],
+            ['items' => [['order_item_id' => $line->id, 'quantity' => '1'], ['order_item_id' => $tea->id, 'quantity' => '1']]],
+        ]])->assertCreated()->json('data.bills.0');
+        $this->tillAs('POST', "/pos/bills/{$bill['uuid']}/payments", ['shift_uuid' => $this->shift->uuid, 'tenders' => [['tender' => 'cash', 'amount' => $bill['total']]]])->assertSuccessful();
+
+        foreach ([1, 2] as $_) {
+            $result = $this->void($knew);
+            $this->assertSame(['conflict', 'line_moved'], [$result['status'], $result['reason']], (string) json_encode($result));
+            $this->assertStringContainsString('puli olingan', $result['message']);
+            $this->assertTrue($line->refresh()->isVoid());
+            $this->assertFalse($part->refresh()->isVoid());
+            $this->assertFalse($tea->refresh()->isVoid());
+        }
+    }
+
+    /** NR3 4: the device saw the part as a row of its own; the line then left and came back once more. The part is not its line. */
+    public function test_a_part_the_device_knew_stays_when_its_line_left_and_came_back_again(): void
+    {
+        $line = $this->move(0);
+        $part = $this->back($line, '1');
+        $this->back($line);
+        $knew = (int) $this->order->refresh()->version; // two rows on the device's screen: 1 and 1
+        $this->back($this->move(0));
+
+        $sent = $this->send([$this->lines[0]['line_id']], $knew);
+        $this->assertSame([(int) $line->id], $sent['refs']['sent'], (string) json_encode($sent));
+        $this->assertNull($part->refresh()->sent_at);
+    }
+
+    /** The same for a void: the other row of the screen was not voided by the waiter. */
+    public function test_a_void_leaves_the_part_the_device_knew_when_its_line_left_and_came_back_again(): void
+    {
+        $line = $this->move(0);
+        $part = $this->back($line, '1');
+        $this->back($line);
+        $knew = (int) $this->order->refresh()->version;
+        $this->back($this->move(0));
+
+        $this->assertSame('applied', $this->void($knew)['status']);
+        $this->assertTrue($line->refresh()->isVoid());
+        $this->assertFalse($part->refresh()->isVoid());
+    }
+
+    /** A kg dish from the kazan: what came back is voided with the line, its stock is given back once. */
+    public function test_a_void_gives_the_stock_of_a_kg_part_back_once(): void
+    {
+        $free = DiningTable::create(['store_id' => $this->store->id, 'branch_id' => $this->branch->id, 'hall_id' => $this->hall->id, 'name' => 'Stol 7', 'kind' => 'table', 'seats' => 4]);
+        $this->lines = [$this->line($this->plov, '1.5'), $this->line($this->tea, '1')];
+        $left = fn () => (string) $this->kazan->refresh()->quantity_left;
+        $before = $left();
+        $this->order = $this->opened((int) $free->id, $this->lines);
+        $knew = (int) $this->order->version;
+        $this->assertNotSame($before, $left());
+        $this->back($this->move(0, '0.5'));
+
+        foreach ([1, 2] as $_) {
+            $this->assertSame('applied', $this->void($knew)['status']);
+            $this->assertSame($before, $left());
+        }
+    }
+
     /** How many times something of this order went to the kitchen. */
     private function tickets(): int
     {

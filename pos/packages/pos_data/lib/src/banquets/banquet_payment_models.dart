@@ -145,6 +145,7 @@ class PosBanquetPaymentEntry {
     this.reference,
     this.businessDate,
     this.shiftId,
+    this.shiftUuid,
     this.userName,
     this.reason,
     this.transferPending = false,
@@ -167,6 +168,7 @@ class PosBanquetPaymentEntry {
       reference: j.strOrNull('reference'),
       businessDate: j.strOrNull('business_date'),
       shiftId: j.intOrNull('shift_id'),
+      shiftUuid: j.strOrNull('shift_uuid'),
       userName: j.objOrNull('user')?.strOrNull('name'),
       reason: j.strOrNull('reason'),
       transferPending: j.boolean('transfer_pending'),
@@ -189,6 +191,9 @@ class PosBanquetPaymentEntry {
   final String? reference;
   final String? businessDate;
   final int? shiftId;
+
+  /// The shift whose drawer it was (`null`: none, or an older server).
+  final String? shiftUuid;
   final String? userName;
   final String? reason;
 

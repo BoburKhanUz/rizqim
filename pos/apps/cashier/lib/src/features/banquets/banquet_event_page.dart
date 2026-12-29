@@ -15,8 +15,10 @@ import 'banquet_cancel_dialog.dart';
 import 'banquet_form_page.dart';
 import 'banquet_format.dart';
 import 'banquet_pay_dialog.dart';
+import 'banquet_payout.dart';
 import 'banquet_printing.dart';
 import 'banquet_settlement_page.dart';
+import 'cash_payout.dart';
 
 /// P6-51…P6-54: tadbir kartasi kassada: mijoz, zallar, vaqt, mehmonlar, paket va qatorlar, jamilar, ogohlantirishlar,
 /// to'lov jadvali (to'langan / kutilmoqda / muddati o'tgan — "To'lash"), amallar: o'zgartirish, "Tadbirni boshlash"
@@ -228,11 +230,8 @@ class _BanquetEventPageState extends State<BanquetEventPage> {
   Future<void> _cancel() async {
     final PosBanquetEvent? e = _event;
     if (e == null) return;
-    final PosBanquetSchedule? s = await showBanquetCancelDialog(
-      context,
-      event: e,
-    );
-    if (s != null && mounted) await _load();
+    await showBanquetCancelDialog(context, event: e);
+    if (mounted) await _load();
   }
 
   @override
@@ -341,6 +340,15 @@ class _BanquetEventPageState extends State<BanquetEventPage> {
   }
 
   List<Widget> _warnings(PosBanquetEvent e) => <Widget>[
+    if (CashPayout(_scope, e.uuid).unanswered != null)
+      UnansweredPayoutNotice(
+        onAsk: _busy
+            ? null
+            : () => _run(() async {
+                await payBanquetOut(context, e, null);
+                if (mounted) await _load();
+              }),
+      ),
     for (final PosBanquetWarning w in e.warnings) ...<Widget>[
       NoticeBanner(
         key: ValueKey<String>('banquet-warning-${w.code}'),

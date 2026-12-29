@@ -905,7 +905,8 @@ final class PosSyncApplier
      *
      * NR2 finding 4: the device voided the line as it saw it. The parts taken off it that it did not know of go with it
      * when they came back to this order and wait here (also when the line itself is away, or voided already); the others
-     * are told of: `line_moved` with `voided: true`. A device that does not say what it knew is told, no more is voided.
+     * are told of: `line_moved` with `voided: true` (a paid one too: it never holds the unpaid rest back). A device that
+     * does not say what it knew is told, no more is voided.
      *
      * @param  array<string, mixed>  $payload
      * @return array<string, mixed>
@@ -920,15 +921,19 @@ final class PosSyncApplier
         $gone = $item !== null && !$item->isVoid() ? [$item] : [];
         $line = $item ?? $away;
         foreach ($line === null ? [] : $this->partsOf($order, $payload, [(int) $line->id]) as $piece) {
+            $paid = $this->orders->isPaidFor($piece);
             if ((int) $piece->order_id !== (int) $order->id) {
                 if ($gone !== [] && $this->waitsToBeSent($piece)) {
                     $flags[] = $this->movedFlag($piece) + ['voided' => true]; // named, not voided there
                 }
-            } elseif ($this->waitsToBeSent($piece) && is_numeric($payload['base_version'] ?? null)) {
+            } elseif (!$paid && $this->waitsToBeSent($piece) && is_numeric($payload['base_version'] ?? null)) {
                 $gone[] = $piece;
             } elseif (!$piece->isVoid()) {
-                $flags[] = ['message' => $this->pieceName($piece) . ' shu buyurtmada alohida qatorda turibdi' . ($piece->sent_at !== null ? " va oshxonaga yuborilgan: uni menejer onlayn o'chirsin." : ": kerak bo'lmasa, uni ham o'chiring.")]
-                    + $this->movedFlag($piece) + ['voided' => true];
+                $flags[] = ['message' => $this->pieceName($piece) . ' shu buyurtmada alohida qatorda turibdi' . match (true) {
+                    $paid => " va puli olingan: u o'chirilmadi.",
+                    $piece->sent_at !== null => " va oshxonaga yuborilgan: uni menejer onlayn o'chirsin.",
+                    default => ": kerak bo'lmasa, uni ham o'chiring.",
+                }] + $this->movedFlag($piece) + ['voided' => true];
             }
         }
         if ($item === null && $gone === []) {
@@ -1906,7 +1911,8 @@ final class PosSyncApplier
     /**
      * What was taken off the lines $lines by moves the device did not know of, wherever it is now and in any state: the
      * line it names was still whole to it. A part of a part too, and one taken off while the line itself was away. A
-     * part that left $order at a version the device had seen is a row of its own to it, with all that came of it.
+     * part that left $order, or came to it, at a version the device had seen is a row of its own to it, with all that
+     * came of it.
      *
      * @param  array<string, mixed>  $payload
      * @param  list<int>  $lines
@@ -1925,6 +1931,11 @@ final class PosSyncApplier
                 $missed[$moved] = $news;
             } elseif ($news && in_array($moved, $lines, true)) {
                 $missed[$moved] = true;
+            }
+        }
+        foreach ($missed === [] || $seen === null ? [] : AuditLog::where('action', 'pos.item_moved_in')->where('model_type', $order->getMorphClass())->where('model_id', $order->id)->get() as $row) {
+            if (isset($row->payload_json['version']) && (int) $row->payload_json['version'] <= $seen) {
+                $missed[(int) ($row->payload_json['item_id'] ?? 0)] = false;
             }
         }
 

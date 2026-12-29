@@ -11,7 +11,7 @@ import '../../shell/approval_dialog.dart';
 import '../../shell/plan_gate.dart';
 import '../../shell/pos_scope.dart';
 import '../../shell/routes.dart';
-import '../banquets/short_drawer.dart';
+import '../banquets/cash_payout.dart';
 import '../billing/cashier_ui.dart';
 import '../billing/receipts.dart';
 import '../billing/tender_form.dart';
@@ -248,68 +248,76 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
     if (r != null && mounted) setState(() => _b = r.booking);
   }
 
-  /// A deposit given back whose answer was lost, and the reason it went with: pressed again it is the same request.
-  final LostRequest _lostRefund = LostRequest();
-  String? _lostReason;
+  CashPayout get _payout => CashPayout(_scope, _b.uuid);
 
   Future<void> _settle(PosBookingPayment p, {required bool refund}) async {
-    final String? before = _lostReason;
-    final String? reason =
-        refund &&
-            before != null &&
-            (_lostRefund.pendingFor('${p.uuid}|$before|false') ||
-                _lostRefund.pendingFor('${p.uuid}|$before|true'))
-        ? before
-        : await askReason(
-            context,
-            title: refund ? 'Avansni qaytarish' : 'Avansni ushlab qolish',
-            message: refund
-                ? "Qaytarish uchun: mijoz arizasi, shaxsni tasdiqlovchi hujjat nusxasi, qaytarish dalolatnomasi va asl bo'nak "
-                      'cheki. Menejer tasdiqlaydi.'
-                : "Mehmon kelmadi yoki kech bekor qildi: avans ushlab qolinadi. Menejer tasdiqlaydi.",
-            presets: refund
-                ? const <String>['Mijoz bekor qildi', 'Xona band bo\'lib qoldi']
-                : const <String>['Mehmon kelmadi', 'Kech bekor qildi'],
-            confirmLabel: refund ? 'Qaytarish' : 'Ushlab qolish',
-            confirmVariant: RzButtonVariant.danger,
-          );
+    // A deposit given back whose answer did not come is the first thing asked for, whatever is pressed
+    if (_payout.unanswered != null) return _refund(null);
+    final String? reason = await askReason(
+      context,
+      title: refund ? 'Avansni qaytarish' : 'Avansni ushlab qolish',
+      message: refund
+          ? "Qaytarish uchun: mijoz arizasi, shaxsni tasdiqlovchi hujjat nusxasi, qaytarish dalolatnomasi va asl bo'nak "
+                'cheki. Menejer tasdiqlaydi.'
+          : "Mehmon kelmadi yoki kech bekor qildi: avans ushlab qolinadi. Menejer tasdiqlaydi.",
+      presets: refund
+          ? const <String>['Mijoz bekor qildi', 'Xona band bo\'lib qoldi']
+          : const <String>['Mehmon kelmadi', 'Kech bekor qildi'],
+      confirmLabel: refund ? 'Qaytarish' : 'Ushlab qolish',
+      confirmVariant: RzButtonVariant.danger,
+    );
     if (reason == null || !mounted) return;
-    setState(() => _busy = true);
-    await runGuarded(context, () async {
-      if (refund) _lostReason = reason;
-      final PosDepositResult? r = refund
-          ? await withShortDrawerWarning<PosDepositResult>(
-              context,
-              _lostRefund,
-              '${p.uuid}|$reason',
-              confirmLabel: 'Baribir qaytarish',
-              send: (bool shortOk, String? token, String? key) =>
-                  _scope.data.bookings.refundDeposit(
-                    _b.uuid,
-                    p.uuid,
-                    reason: reason,
-                    cashShortOk: shortOk,
-                    approvalToken: token,
-                    idempotencyKey: key,
-                  ),
-            )
-          : await withApproval<PosDepositResult>(
-              context,
-              (String? token) => _scope.data.bookings.retainDeposit(
-                _b.uuid,
-                p.uuid,
-                reason: reason,
-                approvalToken: token,
-              ),
-            );
-      if (r == null || !mounted) return;
-      setState(() => _b = r.booking);
-      if (refund && p.tender == 'cash') ReceiptPrinter.of(context).openDrawer();
-      showPosMessage(
+    if (refund) {
+      return _refund(<String, Object?>{
+        'payment': p.uuid,
+        'reason': reason,
+        'cash': p.tender == 'cash',
+      });
+    }
+    await _guarded(() async {
+      final PosDepositResult r = await withApproval<PosDepositResult>(
         context,
-        refund ? 'Avans qaytarildi.' : 'Avans ushlab qolindi.',
+        (String? token) => _scope.data.bookings.retainDeposit(
+          _b.uuid,
+          p.uuid,
+          reason: reason,
+          approvalToken: token,
+        ),
       );
+      if (!mounted) return;
+      setState(() => _b = r.booking);
+      showPosMessage(context, 'Avans ushlab qolindi.');
     });
+  }
+
+  /// Gives a deposit back, or first asks for the answer that did not come ([CashPayout.send]; `null`: only that).
+  Future<void> _refund(PayoutBody? body) => _guarded(() async {
+    final CashPayout payout = _payout;
+    final PayoutBody? asked = payout.unanswered ?? body;
+    if (asked == null) return;
+    final PosDepositResult? r = await payout.send<PosDepositResult>(
+      context,
+      body: () => asked,
+      confirmLabel: 'Baribir qaytarish',
+      request: (PayoutBody b, String? token, String key) =>
+          _scope.data.bookings.refundDeposit(
+            _b.uuid,
+            '${b['payment']}',
+            reason: '${b['reason']}',
+            cashShortOk: b['cash_short_ok'] == true,
+            approvalToken: token,
+            idempotencyKey: key,
+          ),
+    );
+    if (r == null || !mounted) return;
+    setState(() => _b = r.booking);
+    if (asked['cash'] == true) ReceiptPrinter.of(context).openDrawer();
+    showPosMessage(context, 'Avans qaytarildi.');
+  });
+
+  Future<void> _guarded(Future<void> Function() action) async {
+    setState(() => _busy = true);
+    await runGuarded(context, action);
     if (mounted) setState(() => _busy = false);
   }
 
@@ -583,6 +591,8 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
           bold: true,
           tone: StatusTone.success,
         ),
+        if (_payout.unanswered != null)
+          UnansweredPayoutNotice(onAsk: _busy ? null : () => _refund(null)),
         if (_b.depositUnsettled)
           const Padding(
             padding: EdgeInsets.only(top: 8),

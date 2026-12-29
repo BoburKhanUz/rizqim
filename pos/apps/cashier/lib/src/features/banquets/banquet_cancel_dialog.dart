@@ -6,22 +6,21 @@ import 'package:pos_data/pos_data.dart';
 import 'package:rizqim_core/rizqim_core.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
 
-import '../../shell/approval_dialog.dart';
 import '../../shell/pos_scope.dart';
 import '../billing/cashier_ui.dart';
 import '../billing/payment_messages.dart';
 import 'banquet_format.dart';
-import 'banquet_printing.dart';
-import 'short_drawer.dart';
+import 'banquet_payout.dart';
+import 'cash_payout.dart';
 
 /// P6-53: tadbirni kassada bekor qilish (`banquets.manage`): avval hisob (necha kun qoldi, qoida foizi, to'langan,
 /// ushlab qolinadigan va qaytariladigan qism, har to'lov qaysi yo'l bilan qaytadi), menejer o'z summasini sabab bilan
 /// berishi mumkin; tasdiqlanganda naqd qaytarish shu kassaning ochiq smenasidan (`pos.refund` yoki menejer PIN'i),
-/// qaytarish cheklari va "Bekor qilish haqi" cheki chop etiladi. Natija — yangilangan jadval.
-Future<PosBanquetSchedule?> showBanquetCancelDialog(
+/// qaytarish cheklari va "Bekor qilish haqi" cheki chop etiladi. Javobi kelmagan qaytarish bo'lsa, avval o'sha so'raladi ([payBanquetOut]).
+Future<void> showBanquetCancelDialog(
   BuildContext context, {
   required PosBanquetEvent event,
-}) => showScopedDialog<PosBanquetSchedule>(
+}) => showScopedDialog<void>(
   context,
   (BuildContext context) => BanquetCancelDialog(event: event),
   barrierDismissible: false,
@@ -40,7 +39,6 @@ class _BanquetCancelDialogState extends State<BanquetCancelDialog> {
   final TextEditingController _reason = TextEditingController();
   final TextEditingController _retained = TextEditingController();
   final TextEditingController _override = TextEditingController();
-  final LostRequest _lost = LostRequest();
   PosBanquetCancellationQuote? _quote;
   String? _error;
   bool _busy = false;
@@ -120,57 +118,23 @@ class _BanquetCancelDialogState extends State<BanquetCancelDialog> {
       _error = null;
     });
     try {
-      final PosBanquetSchedule? s =
-          await withShortDrawerWarning<PosBanquetSchedule>(
-            context,
-            _lost,
-            '$reason|$_retainedValue|${_override.text}',
-            confirmLabel: 'Baribir bekor qilish',
-            send: (bool shortOk, String? token, String? key) =>
-                scope.data.banquetPayments.cancel(
-                  widget.event.uuid,
-                  reason: reason,
-                  retained: _retainedValue,
-                  overrideReason: q.overridden ? _override.text.trim() : null,
-                  cashShortOk: shortOk,
-                  approvalToken: token,
-                  idempotencyKey: key,
-                ),
-          );
-      if (s == null || !mounted) return;
-      // The refund receipts (cash from the drawer) and the retained part's sale receipt
-      bool cash = false;
-      for (final PosBanquetPaymentEntry e in s.entries) {
-        if (e.type != 'refund' && e.type != 'retain') continue;
-        final bool drawer = e.type == 'refund' && e.tender == 'cash';
-        await printBanquetEntry(
-          context,
-          event: widget.event,
-          entry: e,
-          openDrawer: drawer && !cash,
-        );
-        cash = cash || drawer;
-        if (!mounted) return;
-      }
-      showPosMessage(
+      final Object? answer = await payBanquetOut(
         context,
-        q.paid.isZero
-            ? 'Tadbir bekor qilindi, zal bo\'shadi.'
-            : 'Tadbir bekor qilindi: qaytarildi ${q.refund.format()}, ushlab qolindi ${q.retained.format()}.',
+        widget.event,
+        cancelBody(
+          reason: reason,
+          retained: _retainedValue,
+          overrideReason: q.overridden ? _override.text.trim() : null,
+        ),
       );
-      Navigator.pop(context, s);
-    } on PosNetworkException {
-      if (mounted) {
-        setState(
-          () => _error = "Aloqa yo'q: holat noma'lum. Qayta yuborish xavfsiz — ikki marta bajarilmaydi.",
-        );
-      }
+      if (answer != null && mounted) Navigator.pop(context);
     } on PosApprovalCancelled {
       // nothing
     } on PosException catch (e) {
       if (mounted) {
         setState(
           () => _error = switch (e) {
+            _ when CashPayout(scope, widget.event.uuid).unanswered != null => "Javob kelmadi: holat noma'lum. Qayta yuborish xavfsiz — ikki marta bajarilmaydi.",
             final PosOfflineUnavailable _ => banquetsOfflineText,
             final PosValidationException v => v.firstError,
             _ => paymentRefusalText(e) ?? e.message,

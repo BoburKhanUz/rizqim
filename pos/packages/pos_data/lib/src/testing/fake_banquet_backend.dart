@@ -646,6 +646,7 @@ class FakeBanquetBackend {
     'reference': x['reference'],
     'business_date': today,
     'shift_id': x['shift_uuid'] == null ? null : 1,
+    'shift_uuid': x['shift_uuid'],
     'user': x['user'],
     'approved_by': null,
     'reason': x['reason'],

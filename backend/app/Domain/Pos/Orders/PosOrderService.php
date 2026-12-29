@@ -615,6 +615,8 @@ class PosOrderService implements PosOrderOpener
                         'amount' => (string) $moved->total_price,
                         'from_order' => $source->uuid,
                         'from_place' => $from,
+                        // From this version on a device knows of it (the offline void: PosSyncApplier::partsOf)
+                        'version' => (int) $target->version + 1,
                         'approved_by' => $approvedBy,
                     ], fn ($value) => $value !== null), ['actor' => $actor]);
 
@@ -689,14 +691,19 @@ class PosOrderService implements PosOrderOpener
         if ($banquet !== [] || \App\Models\BanquetEventLine::where('order_item_id', $item->id)->exists()) {
             throw new PosOrderException("Banket buyurtmasidagi taomni ko'chirib bo'lmaydi.", 422, 'banquet_order');
         }
-        $billed = \App\Models\OrderBillItem::where('order_item_id', $item->id)
+        if ($this->isPaidFor($item)) {
+            throw new PosOrderException("Bu taomning puli (yoki bir qismi) olingan: u shu hisobda qoladi. Ko'chirish uchun avval o'sha to'lovni qaytaring.", 409, 'paid_bill_affected');
+        }
+    }
+
+    /** The dish, or a share of it, is on a bill being paid: it stays as it is until that payment is refunded. */
+    public function isPaidFor(OrderItem $item): bool
+    {
+        return \App\Models\OrderBillItem::where('order_item_id', $item->id)
             ->whereHas('bill', fn ($bill) => $bill->where('status', '!=', BillStatus::VOID->value)
                 ->where(fn ($query) => $query->where('status', BillStatus::PAID->value)
                     ->orWhereExists(fn ($payments) => $payments->selectRaw('1')->from('payments')->whereColumn('payments.bill_id', 'order_bills.id'))))
             ->exists();
-        if ($billed) {
-            throw new PosOrderException("Bu taomning puli (yoki bir qismi) olingan: u shu hisobda qoladi. Ko'chirish uchun avval o'sha to'lovni qaytaring.", 409, 'paid_bill_affected');
-        }
     }
 
     /**

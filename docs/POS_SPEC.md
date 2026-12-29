@@ -1470,8 +1470,8 @@ qaytarish (2.3) kabi: bir marta, o'sha smenaning `refunds` va `refunds.late` ida
     Ofitsiant ilovasi va oshxona ekranida ham shunday (bron, chaqirilgan vaqt, choy puli, buyurtma ochilgan vaqt;
     doska soati, qabul qilingan vaqt, muddat, qozon), telefon yoki ekran mintaqasidan qat'i nazar (`storeHm`);
     "Ingredient tugadi — Bugun oxirigacha" do'kon soati bo'yicha yarim tunda ochiladi (kassada ham). Hozirgi vaqt server soatidan olinadi
-    (oshxona ekrani — doska javobidagi farq, kassa — `services.now()`, ofitsiant bron yozganda — bootstrap'dagi
-    farq): planshet soati noto'g'ri terilgan bo'lsa ham muddat va bron vaqti surilmaydi.
+    (oshxona ekrani — doska javobining `Date` sarlavhasi, chipta vaqtlaridan emas, kassa — `services.now()`, ofitsiant bron yozganda — oxirgi
+    javobning `Date` sarlavhasi): planshet soati noto'g'ri terilgan bo'lsa ham muddat va bron vaqti surilmaydi.
     Kassada **tanlanadigan** kun va vaqt ham do'kon vaqti: bronlar va tadbirlar taqvimi (kun 05:00 dan 05:00 gacha),
     bron shakli, bron kartasi, oldindan buyurtmaning tayyor bo'lish vaqti va tadbir kuni. Kassa tanlangan vaqtni
     do'kon mintaqasidan aniq lahzaga aylantirib yuboradi (`storeInstant`); Asia/Tashkent'ga sozlangan planshetda

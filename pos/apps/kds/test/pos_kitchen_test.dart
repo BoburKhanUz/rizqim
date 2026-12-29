@@ -714,20 +714,20 @@ void main() {
     );
 
     testWidgets(
-      'a cancellation during work uses the server time of the cooking tickets (no Date header), the tablet 5 min ahead',
+      'a cancellation during work uses the server time learned from the Date header, also when its own answer has none',
       (WidgetTester tester) async {
         final KdsHarness h = posKitchen(stationValues: allStations);
-        h.state.sendDate = false;
         h.state.now = () => h.now.subtract(const Duration(minutes: 5));
         final String uuid = h.state.addPosOrder(
           lines: const <PosLine>[PosLine("Qo'y shashlik", '4', station: 1)],
         );
-        // another table keeps cooking: its waiting time gives the server clock
+        // another table keeps cooking
         h.state.addPosOrder(
           table: 'Xona 9',
           lines: const <PosLine>[PosLine('Osh', '1', station: 2)],
         );
         await pumpBoard(tester, h);
+        h.state.sendDate = false;
         h.state.cancelOrder(uuid, reason: 'Mehmonlar ketdi');
         await event(tester);
         expect(find.text(VoidBadge.label), findsWidgets);
