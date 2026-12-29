@@ -1109,22 +1109,21 @@ serverScenarios = <String, Future<void> Function(CheckRun)>{
           branches.pause(id),
           refusal(PartnerRefusal.noClosingTime, 422),
         );
-        BranchHours window(int from, int to) {
-          String at(int hours) => phone.data.clock
-              .now()
-              .toUtc()
-              .add(Duration(hours: 5 + hours))
-              .toIso8601String()
-              .substring(11, 16);
-          return BranchHours(open: at(from), close: at(to));
-        }
-
-        final BranchHours now = window(-2, 2);
+        // Whatever the time of day the check runs at: open now and over midnight,
+        // later on neither
+        final bool morning =
+            phone.data.clock.now().toUtc().add(const Duration(hours: 5)).hour <
+            12;
+        final BranchHours now = morning
+            ? const BranchHours(open: '23:00', close: '13:00')
+            : const BranchHours(open: '12:00', close: '03:00');
         await branches.setHours(id, now);
         final DateTime closes = now.closesAfter(phone.data.clock.now())!;
         expect((await branches.pause(id)).pausedUntil, closes);
         // Other hours meanwhile: the pause goes on, with the end it has
-        final BranchHours later = window(2, 4);
+        final BranchHours later = morning
+            ? const BranchHours(open: '14:00', close: '16:00')
+            : const BranchHours(open: '06:00', close: '08:00');
         expect((await branches.setHours(id, later)).pausedUntil, closes);
         expect((await branches.resume(id)).state, BranchState.offHours);
         await expectLater(
