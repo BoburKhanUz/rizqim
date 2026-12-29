@@ -48,7 +48,15 @@ void main() {
     await accepted();
     final String missed = await stack.order(shop, branch: second);
     await o.push('ring', missed);
-    await stack.pass(missed, const Duration(minutes: 11));
+    const Duration rung = Duration(minutes: 11);
+    // Just after midnight in Tashkent this alarm rang yesterday, and is counted there
+    final String rangOn = DateTime.now()
+        .toUtc()
+        .add(const Duration(hours: 5))
+        .subtract(rung)
+        .toIso8601String()
+        .substring(0, 10);
+    await stack.pass(missed, rung);
     expect((await stack.books(missed)).state, 'expired');
 
     final String panel = await stack.miniApp(karim);
@@ -91,14 +99,15 @@ void main() {
       (6, 3, 1, 2),
     );
     expect((all.revenue, all.averageCheck), ('300000.00', '100000.00'));
-    expect((all.answeredAlarms, all.missedAlarms), (4, 1));
+    final int missedToday = rangOn == all.day ? 1 : 0;
+    expect((all.answeredAlarms, all.missedAlarms), (4, missedToday));
     expect(
       <String, int>{for (final TodayStatus s in all.byStatus) s.code: s.count},
       <String, int>{'new': 1, 'accepted': 1, 'delivered': 3, 'canceled': 1},
     );
     final TodaySummary there = await agrees(branch: second);
     expect((there.ordersCount, there.revenue), (2, '100000.00'));
-    expect((there.answeredAlarms, there.missedAlarms), (1, 1));
+    expect((there.answeredAlarms, there.missedAlarms), (1, missedToday));
     expect((await agrees(branch: first)).ordersCount, 4);
   });
 }
