@@ -158,7 +158,7 @@ class OrderDetail {
   /// `null`: nobody yet, or not one of the store's staff (the system, RIZQIM).
   final PersonRef? acceptedBy;
 
-  /// `store_own_account`: the store gives the money back itself.
+  /// `store_own_account`: the store gives the money back itself; `store_cash`: the cash of its till.
   final String? refundBy;
   final bool? refundReturned;
 

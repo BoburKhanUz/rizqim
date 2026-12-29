@@ -145,14 +145,27 @@ export const orders = defineSection({
     orders_refundManualLeft: "{{amount}} mijozga to'lov tizimi kabinetida yoki naqd qaytariladi",
     // Owner decision 4 (refund_by: store_own_account)
     orders_refundByStore: "Pulni ovqatxona o'z hisobidan qaytaradi",
-    orders_refundByStoreHint: "Pul ovqatxonaning o'z to'lov hisobida, RIZQIM'da emas: ovqatxonaga xabar bering. Yetkazilgan buyurtmaning komissiyasi faqat ikki xodim tekshiruvidan keyin qaytadi.",
+    orders_refundByStoreHint: "Pul ovqatxonaning o'z to'lov hisobida, RIZQIM'da emas. Qaytarganini ovqatxonadan so'rab, shu yerda belgilang. Yetkazilgan buyurtmaning komissiyasi faqat ikki xodim tekshiruvidan keyin qaytadi.",
     orders_refundByStoreLeft: "{{amount}} mijozga ovqatxona o'z hisobidan qaytaradi",
     // Review 5: the store's own refund is done (seen back, or marked by a member)
     orders_refundByStoreDone: "Pulni ovqatxona o'z hisobidan qaytardi",
+    // L wave: the cash of a marketplace order is in the store's till (refund_by: store_cash)
+    orders_refundByCash: 'Pulni ovqatxona naqd qaytaradi',
+    orders_refundByCashHint: "Pul naqd to'langan va ovqatxonada turibdi: uni ovqatxona kassasidan qaytaradi. Qaytarganida shu yerda ko'rinadi.",
+    orders_refundByCashLeft: '{{amount}} mijozga ovqatxona naqd qaytaradi',
+    orders_refundByCashDone: 'Pulni ovqatxona naqd qaytardi',
+    orders_refundedAtTill: 'Kassadan berildi: {{name}}, {{time}}',
+    orders_refundedByStoreHand: 'Ovqatxona belgiladi: {{name}}, {{time}}',
     orders_refundedManually: "Qo'lda belgilandi: {{name}}, {{time}}",
     orders_markStoreRefunded: 'Ovqatxona pulni qaytardi',
     orders_markStoreRefundedText:
       "Ovqatxona mijozning pulini o'z to'lov hisobidan qaytarganini tekshirdingizmi (chek, kabinet)? Click, Uzum va Paynet qaytarishni RIZQIM'ga tasdiqlamaydi. Belgilasangiz mijoz «qaytarildi» deb ko'radi. Hisob-kitob va komissiyaga tegmaydi: ular qaytarish tasdiqlanganda hal qilingan.",
+    orders_markCashRefundedText:
+      "Odatda ovqatxona buni kassada o'zi belgilaydi. Ovqatxona mijozga naqd pulni berganini tekshirdingizmi? Belgilasangiz mijoz «qaytarildi» deb ko'radi, kassada esa bu pul qayta so'ralmaydi.",
+    orders_markRizqimRefunded: 'RIZQIM pulni qaytardi',
+    orders_markRizqimRefundedText:
+      "Pulni to'lov tizimi kabinetida mijozga qaytardingizmi? Avval qaytaring, keyin belgilang: mijozga «pulingiz qaytarildi» degan xabar boradi, belgini qaytarib bo'lmaydi. Hisob-kitob va komissiyaga tegmaydi.",
+    orders_markRizqimRefundedDone: 'Belgilandi: RIZQIM pulni mijozga qaytardi.',
     orders_markStoreRefundedSubmit: 'Belgilash',
     orders_markStoreRefundedDone: 'Belgilandi: ovqatxona pulni mijozga qaytardi.',
     orders_refundAutomatic: '{{amount}} avtomatik qaytdi (keshbek)',
@@ -190,7 +203,7 @@ export const orders = defineSection({
     orders_messageTitleStore: 'Ovqatxonaga xabar',
     orders_messageTitleCustomer: 'Mijozga xabar',
     orders_messageStoreText: "Xabar ovqatxonaning buyurtmalar chatiga va menejerlarga Telegram orqali boradi.",
-    orders_messageCustomerText: 'Xabar mijozga RIZQIM boti orqali boradi.',
+    orders_messageCustomerText: "Xabar mijozga RIZQIM boti orqali boradi; Telegrami bo'lmasa, ilovasiga xabar bo'lib boradi.",
     orders_messageText: 'Xabar matni',
     orders_messageSend: 'Yuborish',
     orders_messageSent: 'Xabar yuborildi.',

@@ -3,8 +3,6 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToStore;
-use App\Services\Notifications\TellCustomerOfRefund;
-use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -17,7 +15,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property array<string, mixed>|null $execution
  * @property \Illuminate\Support\Carbon|null $decided_at
  */
-#[ObservedBy(TellCustomerOfRefund::class)]
 class OrderRefundRequest extends Model
 {
     use BelongsToStore;

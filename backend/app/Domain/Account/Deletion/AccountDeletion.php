@@ -8,10 +8,12 @@ use App\Enums\ComplaintSupportStatus;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Enums\UserRole;
+use App\Models\Payment;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Auth\PhoneOtpService;
 use App\Services\Auth\TokenService;
+use App\Services\Payment\StoreOwnRefund;
 use App\Support\Money;
 use App\Support\Tenancy\TenantRls;
 use Illuminate\Database\Query\Builder;
@@ -434,6 +436,9 @@ final class AccountDeletion
      * Somebody must be able to reach this person and pay them back: while one stands the account is NEVER erased,
      * however long it takes (owner decision), and operations are told (HeldDeletionsSource). Its id and uuid, or null.
      *
+     * L wave: a refund made by hand never changes the payment's status (Click, Uzum and Paynet confirm none), so an order
+     * whose whole money was recorded as given back (StoreOwnRefund::allReturned) owes nothing and is left out.
+     *
      * A read of the database as it is now: the eraser asks twice in one transaction, and the answer can differ.
      *
      * @phpstan-impure
@@ -442,12 +447,19 @@ final class AccountDeletion
      */
     public static function owedOrder(int $userId): ?object
     {
-        /** @var object{id: int, uuid: string, short_code: string|null, store_id: int}|null $order */
-        $order = TenantRls::asApp(fn () => self::ownOrders($userId)->where(fn (Builder $query) => $query
-            ->where(fn (Builder $owed) => $owed->whereIn('status', [OrderStatus::CANCELED->value, OrderStatus::REJECTED->value])->where('payment_status', PaymentStatus::PAID->value))
-            ->orWhereNotNull('store_refund_review_at'))->orderBy('id')->first(['id', 'uuid', 'short_code', 'store_id']));
+        return TenantRls::asApp(function () use ($userId): ?object {
+            $orders = self::ownOrders($userId)->where(fn (Builder $query) => $query
+                ->where(fn (Builder $owed) => $owed->whereIn('status', [OrderStatus::CANCELED->value, OrderStatus::REJECTED->value])->where('payment_status', PaymentStatus::PAID->value))
+                ->orWhereNotNull('store_refund_review_at'))->orderBy('id')->get(['id', 'uuid', 'short_code', 'store_id', 'store_refund_review_at']);
+            if ($orders->isEmpty()) {
+                return null;
+            }
+            $payments = Payment::query()->whereIn('order_id', $orders->pluck('id'))->get(['id', 'order_id', 'amount', 'status', 'payload'])->groupBy('order_id');
+            /** @var object{id: int, uuid: string, short_code: string|null, store_id: int}|null $owed */
+            $owed = $orders->first(fn (object $order) => $order->store_refund_review_at !== null || !StoreOwnRefund::allReturned($payments->get($order->id, [])));
 
-        return $order;
+            return $owed;
+        });
     }
 
     /**

@@ -10,7 +10,8 @@ enum NotificationType: string
     // The customer's own order: accepted, preparing, on the way, delivered, cancelled, refunded
     case ORDER_UPDATES = 'order_updates';
     case PROMOTIONS = 'promotions';
-    // A new order for the store's managers (the owner when the store has no manager)
+    // A new order for the store's managers (the owner when the store has no manager); a complaint about an order and money
+    // of an order to give back (App\Services\Notifications\StoreNotices)
     case STAFF_NEW_ORDER = 'staff_new_order';
     // An order that is ready or was handed to the courier (managers and owners stand in when there is no courier)
     case COURIER_TASKS = 'courier_tasks';
@@ -42,7 +43,7 @@ enum NotificationType: string
         return match ($this) {
             self::ORDER_UPDATES => "Buyurtmangiz qabul qilinishi, tayyorlanishi, yo'lga chiqishi va yetkazilishi haqida",
             self::PROMOTIONS => 'Yangi aksiyalar va maxsus takliflar haqida',
-            self::STAFF_NEW_ORDER => "Do'koningizga yangi buyurtma kelganda",
+            self::STAFF_NEW_ORDER => "Do'koningizga yangi buyurtma yoki uning ustidan shikoyat kelganda, buyurtma puli qaytarilishi kerak bo'lganda",
             self::COURIER_TASKS => 'Buyurtma tayyor bo\'lganda yoki sizga biriktirilganda',
             self::POS_ALERTS => "Kassada: yuborilgan taom o'chirilsa, xona puli yoki xizmat haqi olib tashlansa, buyurtma bekor qilinsa, avans qaytarilsa yoki ushlab qolinsa, nasiya, xona uzoq ochiq qolsa",
             self::DEBT_REMINDERS => "Nasiya hisobingizdagi qarz haqida ovqatxona yuboradigan eslatmalar",

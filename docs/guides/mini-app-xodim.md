@@ -249,7 +249,8 @@ Kartochkada **Hozir ochiq** yoki **Hozir yopiq** ko'rinadi. Manzil, hudud va rad
   [Moliya bo'limida](hamkor-panel.md#12-moliya).
 - **Profil** → **Tizim va ish vaqti sozlamalari**: **Do'kon sozlamalari** (logo, banner, **Do'kon ochiq**, **Ish vaqti**, **Yetkazib berish**,
   **Olib ketish**, **To'lov tizimlari**).
-- **Profil** → **Shikoyatlar va e'tirozlar**: mijoz shikoyatlariga javob yozish.
+- **Profil** → **Shikoyatlar va e'tirozlar**: mijoz shikoyatlariga javob yozish. Yangi shikoyat kelganda ovqatxonaning buyurtmalar
+  chatiga va menejerlarga xabar boradi; javobingiz mijozga darhol yetib boradi.
 
 ## 10. Kuryer: yetkazish qadamlari
 

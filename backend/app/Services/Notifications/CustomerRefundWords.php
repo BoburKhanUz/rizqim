@@ -24,17 +24,18 @@ final class CustomerRefundWords
     public const TO_BALANCE = "Mablag' keshbek balansingizga qaytarildi.";
 
     /**
-     * The line of a cancelled or rejected order; null when nobody paid it (cash is paid at the door or the counter).
+     * The line of a cancelled or rejected order; null when nobody paid it (cash is paid at the door or the counter;
+     * cash the till has taken goes back from the till).
      */
     public static function closed(Order $order): ?string
     {
-        if (!in_array($order->status, [OrderStatus::CANCELED, OrderStatus::REJECTED], true) || $order->payment_method === 'cash'
+        if (!in_array($order->status, [OrderStatus::CANCELED, OrderStatus::REJECTED], true) || ($order->payment_method === 'cash' && self::ofStore($order) === null)
             || !in_array($order->payment_status, [PaymentStatus::PAID, PaymentStatus::REFUNDED], true)) {
             return null;
         }
 
         return match (true) {
-            self::storeGivesBack($order) => StoreOwnRefund::LABEL . '.',
+            self::storeGivesBack($order) => StoreOwnRefund::label(self::storeRefundBy($order)) . '.',
             !self::isBack($order) => self::WILL_BE,
             $order->payment_method === 'keshbek' => self::TO_BALANCE,
             default => self::IS_BACK,
@@ -44,14 +45,21 @@ final class CustomerRefundWords
     /** Whether the money of a closed order is with the customer again. */
     public static function isBack(Order $order): bool
     {
-        return $order->payment_method !== 'cash'
-            && ($order->payment_status === PaymentStatus::REFUNDED || (self::ofStore($order)['returned'] ?? false));
+        return ($order->payment_method !== 'cash' && $order->payment_status === PaymentStatus::REFUNDED) || (self::ofStore($order)['returned'] ?? false);
     }
 
-    /** Owner decision 4: money paid into the restaurant's own account goes back from there; not seen back yet. */
+    /** Owner decision 4: money paid into the restaurant's own account goes back from there, its till's cash in cash; not seen back yet. */
     public static function storeGivesBack(Order $order): bool
     {
-        return (self::ofStore($order)['returned'] ?? true) === false;
+        return self::storeRefundBy($order) !== null;
+    }
+
+    /** StoreOwnRefund's code of how the restaurant gives it back; null: not the restaurant's to give, or done. */
+    public static function storeRefundBy(Order $order): ?string
+    {
+        $refund = self::ofStore($order);
+
+        return $refund !== null && !$refund['returned'] ? $refund['refund_by'] : null;
     }
 
     /**
@@ -88,8 +96,8 @@ final class CustomerRefundWords
     /** @return array{refund_by: string, returned: bool}|null */
     private static function ofStore(Order $order): ?array
     {
-        return StoreOwnRefund::isStoreOwned($order)
-            ? StoreOwnRefund::forCustomer($order, $order->payments()->get(['id', 'order_id', 'provider', 'provider_transaction_id', 'status', 'payload']))
+        return StoreOwnRefund::isStoreOwned($order) || $order->payment_method === 'cash'
+            ? StoreOwnRefund::forCustomer($order, $order->payments()->get(['id', 'order_id', 'provider', 'provider_transaction_id', 'amount', 'status', 'payload']))
             : null;
     }
 }

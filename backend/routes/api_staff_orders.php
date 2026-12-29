@@ -16,6 +16,8 @@ Route::middleware(['auth:sanctum', 'staff.store', 'tenant', 'throttle:api'])->pr
     Route::get('/orders/{uuid}', [StaffOrderController::class, 'show'])->whereUuid('uuid')->middleware(['permission:orders.view', \App\Http\Middleware\ConditionalGet::using('order', 120)]);
     // [P2-30] orders.assign_courier too: the dispatcher marks the assigned courier's pick-up (on_the_way)
     Route::post('/orders/{uuid}/status', [StaffOrderController::class, 'updateStatus'])->whereUuid('uuid')->middleware('permission:orders.manage,kitchen.manage,orders.assign_courier');
+    // L wave: a store without a till gave the cash of an order back by hand
+    Route::post('/orders/{uuid}/cash-refunded', [StaffOrderController::class, 'cashRefunded'])->whereUuid('uuid')->middleware(['permission:pos.refund', 'not-staff-session']);
 
     // Kitchen display: tickets, and a line bumped ready or recalled
     Route::get('/kitchen/tickets', [StaffOrderController::class, 'tickets'])->middleware(['permission:kitchen.manage,orders.view', \App\Http\Middleware\ConditionalGet::using('branch', 120)]);

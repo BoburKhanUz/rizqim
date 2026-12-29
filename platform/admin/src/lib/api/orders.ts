@@ -106,8 +106,8 @@ export interface RefundExecution {
   refund_by?: RefundBy | null;
 }
 
-/** Owner decision 4: who gives the money back — the store, from its own provider account (RIZQIM holds none of it) */
-export type RefundBy = 'store_own_account';
+/** Owner decision 4: who gives the money back — the store: from its own provider account, or the cash of its till (RIZQIM holds none of it) */
+export type RefundBy = 'store_own_account' | 'store_cash';
 
 export interface RefundRequest {
   id: number;
@@ -195,8 +195,10 @@ export interface OrderCard extends Omit<OrderRow, 'store' | 'branch' | 'courier'
     refund_by?: RefundBy | null;
     /** Review 5: that refund is done (the provider's cancel arrived, or a member marked it); null when there is none */
     refund_returned?: boolean | null;
-    /** Review 5: marked done by hand by a member ("Ovqatxona pulni qaytardi"), never the provider's confirmation */
-    refunded_manually?: { by: Actor | null; at: string | null } | null;
+    /** What of it is still to be given back by hand, whoever gives it ("0.00": nothing) */
+    refund_due?: string;
+    /** Recorded as given back by hand: by a member (`platform`), at the store's till or by its own mark; never the provider's confirmation */
+    refunded_manually?: { by: Actor | null; at: string | null; amount?: string; via?: 'platform' | 'till' | 'store' } | null;
     created_at: string | null;
   }[];
   refunds: { paid: string; refunded: string; refundable: string; requests: RefundRequest[] };
@@ -225,7 +227,7 @@ export interface OrderCard extends Omit<OrderRow, 'store' | 'branch' | 'courier'
     can_decide_store_refund: boolean;
     /** ... and may approve it: false for the member who proposed it (four eyes) */
     can_approve_store_refund: boolean;
-    /** Review 5: "Ovqatxona pulni qaytardi" — the store's own refund was decided and is not seen back yet */
+    /** Review 5: "Ovqatxona pulni qaytardi", or without a `refund_by` "RIZQIM pulni qaytardi" — a refund by hand was decided and is not seen back yet */
     can_mark_store_refunded?: boolean;
   };
 }

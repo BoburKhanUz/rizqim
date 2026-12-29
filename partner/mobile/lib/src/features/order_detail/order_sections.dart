@@ -147,7 +147,8 @@ class OrderSections extends StatelessWidget {
                 color: o.isPaid ? c.success : c.fg,
               ),
             ),
-            if (detail?.refundBy == 'store_own_account')
+            if (detail?.refundBy == 'store_own_account' ||
+                detail?.refundBy == 'store_cash')
               OrderNotice(
                 key: const Key('detail-refund'),
                 tone: detail!.refundReturned == true
@@ -156,6 +157,8 @@ class OrderSections extends StatelessWidget {
                 text: tr.t(
                   detail.refundReturned == true
                       ? 'orderDetail.refund.done'
+                      : detail.refundBy == 'store_cash'
+                      ? 'orderDetail.refund.cash'
                       : 'orderDetail.refund.byStore',
                 ),
               ),

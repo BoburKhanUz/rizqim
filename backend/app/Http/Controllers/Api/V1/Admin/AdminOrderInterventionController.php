@@ -70,10 +70,12 @@ class AdminOrderInterventionController extends AdminController
 
         $order = $result->order;
 
+        // Owner decision 4: money the store holds (its own account, or its till) is the store's to give back
+        $stores = \App\Services\Payment\StoreOwnRefund::label(\App\Services\Payment\StoreOwnRefund::of($order, $order->payments()->get()));
+
         return $this->success($this->card($request, $order), match (true) {
             !$result->manualRefundRequired => 'Buyurtma bekor qilindi.',
-            // Owner decision 4: the money is in the store's own account
-            \App\Services\Payment\StoreOwnRefund::of($order, $order->payments()->get()) !== null => "Buyurtma bekor qilindi. " . \App\Services\Payment\StoreOwnRefund::LABEL . ': ovqatxonaga xabar bering.',
+            $stores !== null => "Buyurtma bekor qilindi. {$stores}: ovqatxonaga xabar bering.",
             default => "Buyurtma bekor qilindi. To'lov mijozga qaytarilishi kerak: qaytarish so'rovini yarating.",
         });
     }
@@ -117,7 +119,7 @@ class AdminOrderInterventionController extends AdminController
      * Message the store or the customer
      *
      * `to`: `store` (the store's order chats: its admin chat and the managers who get order cards) or `customer` (the
-     * RIZQIM bot); `text` (1–1000 characters, sent as plain text); `reason`. Queued like every Telegram message. 422
+     * RIZQIM bot; without Telegram a push of their app); `text` (1–1000 characters, sent as plain text); `reason`. Queued like every Telegram message. 422
      * `no_recipient` when there is nobody to send it to; 503 `telegram_not_configured` without the bot.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{recipients: int}}')]

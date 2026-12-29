@@ -563,7 +563,9 @@ oladigan holatlar; `courier_assigned` — `POST /orders/{uuid}/assign-courier` b
 qaytara olmagan bo'lsa) tushgan pulni qaytarish yozilgan bo'lsa (pulni ovqatxona o'z kabinetidan qaytaradi, RIZQIM'da u
 pul yo'q), aks holda `null` (OPERATIONS.md, 31-bo'lim); `refund_returned` — o'sha qaytarish tugaganmi (provayderning
 bekor qilishi kelgan yoki RIZQIM xodimi «Ovqatxona pulni qaytardi» deb belgilagan: panel «Pulni ovqatxona o'z hisobidan
-qaytardi» deydi, qaytarish ko'rsatmasini emas), qaytarish bo'lmasa `null`. P2-30: `waiting_seconds` — oshxona
+qaytardi» deydi, qaytarish ko'rsatmasini emas), qaytarish bo'lmasa `null`. **Naqd buyurtma** (L to'lqini): `refund_by:
+"store_cash"` — pul ovqatxona kassasida, uni ovqatxona naqd qaytaradi; `refund_due` — hali qaytarilmagan summa (qaytarish
+bo'lmasa `null`), `can_mark_cash_refunded` — shu xodim qaytarilganini panelda belgilay oladi (kassasi yo'q filial). P2-30: `waiting_seconds` — oshxona
 chiptasidagi qoida bilan (qabul qilingandan, qabul qilinmagan bo'lsa yaratilgandan; yangi va oshxonadagi buyurtmada
 hozirgacha, keyin tayyor bo'lgunicha, tayyor bo'lmay yopilgan bo'lsa yopilgunicha). Doska ishlayotgan soatni
 `accepted_at` (yoki `created_at`) dan o'zi sanaydi, to'xtaganini serverdan oladi.
@@ -583,6 +585,18 @@ xabar (Telegram kartasi, push, signal, bildirishnoma, `order.created`) checkout'
 (`StoreOrderNews`), kartada "To'langan (Click)". Muddati o'tsa yoki mijoz to'lamay bekor qilsa, faqat mijozga aytiladi.
 Avvalroq to'lovsiz qabul qilingan buyurtmani mijoz pishirish boshlanguncha bekor qila oladi; to'lovi keyin kelsa, do'konga
 "#... to'landi" deb aytiladi.
+
+**`POST /staff/orders/{uuid}/cash-refunded`** (`pos.refund`; PIN sessiyada yo'q) — kassasi yo'q ovqatxona naqd buyurtma
+pulini mijozga berganini belgilaydi: bir marta, `refund_due` ning hammasiga; mijozga xabar boradi, javob — buyurtma
+tafsiloti. 409 `use_till` (filialda kassa bor: pul undan beriladi), `already_returned`, `nothing_to_return`.
+
+**Kassadan qaytarish (`pos.cash_in_out`, L to'lqini).** `GET /pos/order-refunds` — xodim filiallarining qaytarilishi hal
+qilingan, hali qaytarilmagan naqd marketplace buyurtmalari: `{order_uuid, short_code, amount, order_total, order_type,
+customer_name, decided_at}`. `POST /pos/order-refunds/{uuid}/pay` `{shift_uuid, amount, approval_token?}` (`Idempotency-Key`
+majburiy, 428) — pul ochiq smenadan chiqadi: `cash_out`, `order_refund` toifasi, izohda buyurtma raqami; to'lovga
+qaytarilgan summa yoziladi, mijozga xabar boradi. Qaysi kalit bilan kelsa ham bir marta: 409 `already_returned`,
+`amount_changed` (`data.amount`), `nothing_to_return`, `not_enough_cash` (`data.expected_cash`), `shift_closed`. Internetsiz
+yo'q. Komissiya va hisob-kitobga tegmaydi: ular qaytarish tasdiqlanganda bir marta hal qilingan.
 
 **Kim nimani ko'radi (maydonlar).** Mijozning ismi va telefoni (`customer`), yetkazish manzili (`delivery`) va kuryer
 (`courier`) faqat `orders.manage` huquqi borlarga (standart: ega, menejer, kassir, ofitsiant). Oshpazga (`orders.view` +
@@ -1643,8 +1657,9 @@ o'chirilmaydi:
 `{refund_by: "store_own_account", returned: bool}` — buyurtma puli ovqatxonaning o'z to'lov hisobiga tushgan va uni
 qaytarish yozilgan (bekor qilingan to'langan buyurtma, tasdiqlangan qaytarish so'rovi, ovqatxona kabinetidagi qaytarish);
 `returned` — to'lov provayderda qaytgan (`refunded`/`cancelled`) yoki RIZQIM xodimi «Ovqatxona pulni qaytardi» deb
-belgilagan bo'lsa (`POST /admin/orders/{uuid}/store-own-refund/returned`) `true`. Boshqa hollarda `null`. `returned: false`
-bo'lsa Mini App «Pulni ovqatxona o'z hisobidan qaytaradi» deb yozadi; Telegram xabari va ilova push'i ham «qaytarildi»
+belgilagan bo'lsa (`POST /admin/orders/{uuid}/store-own-refund/returned`) `true`. Naqd buyurtmada `refund_by: "store_cash"`
+(pulni ovqatxona naqd qaytaradi). Boshqa hollarda `null`. `returned: false`
+bo'lsa Mini App «Pulni ovqatxona o'z hisobidan qaytaradi» yoki «Pulni ovqatxona naqd qaytaradi» deb yozadi; Telegram xabari va ilova push'i ham «qaytarildi»
 demaydi.
 
 **Bekor qilingan to'langan buyurtma va qisman qaytarish.** Onlayn yoki keshbek bilan to'langan buyurtma `canceled` yoki
@@ -1652,7 +1667,7 @@ demaydi.
 «To'lovingiz qaytariladi», keshbekda «Mablag' keshbek balansingizga qaytarildi», ovqatxona hisobidagi pulda «Pulni ovqatxona
 o'z hisobidan qaytaradi». Muddat va'da qilinmaydi; «qaytarildi» faqat pul qaytgach aytiladi. Naqd va to'lanmagan buyurtmada pul
 haqida gap yo'q. Qaytarish so'rovi **qisman** (yoki yetkazilmagan buyurtma bo'yicha) tasdiqlansa, mijozga summasi bilan bitta
-xabar boradi (`telegram_customer_refund_approved`), `GET /orders` esa `refund_amount: string|null` — shunday tasdiqlangan
+xabar boradi (`RefundNotices`: kim, qancha va qanday qaytaradi; lentada `refund_promised`), `GET /orders` esa `refund_amount: string|null` — shunday tasdiqlangan
 summalar jami — qaytaradi. Yetkazilgan buyurtmaning to'liq qaytarilishi `refunded` holatining o'zi, `refund_amount` unda `null`.
 
 **Buyurtma cheklari (`receipts`).** `GET /orders` (barcha scope'lar) mijozning **o'z** buyurtmalarida `seller` va
@@ -3871,6 +3886,7 @@ Bugun bo'limining manbalari (`App\Services\Admin\Today\Attention`, `App\Provider
 | `payout_pending` | tasdiq kutayotgan pul yechish so'rovlari (karta raqami ko'rsatilmaydi) | `finance.view` | `warning` | `/finance?payout={id}` |
 | `topup_pending` | 30 daqiqadan beri to'lanmagan balans to'ldirishlari (Click/Payme), oxirgi 3 kun | `finance.view` | `info` | `/finance?topup={uuid}` |
 | `store_refund_review` | Wave P: ovqatxonaning o'z kassasi orqali qaytarilgan yetkazilgan buyurtmalar — komissiya menejer qaroriga qadar saqlanmoqda (`store_refund_review_at`; quyida «Ovqatxona kassasidan qaytarish») | `finance.view` | `critical` | `/orders/{uuid}` |
+| `refund_owed` | L to'lqini: to'langan, lekin bekor qilingan yoki rad etilgan marketplace buyurtmalari, puli qo'lda qaytarilishi kerak (`StoreOwnRefund::openByHand`) — qaytarilgani yozilmaguncha; `subtitle` da summa va kim qaytarishi | `orders.view` | `critical` | `/orders/{uuid}` |
 
 Boshqa bo'limlarniki: buyurtmalar (P4-14 — qabul qilinmagan, kechikkan, kuryersiz), monitoring (P4-15 — ochiq
 ogohlantirishlar). `/pos?…` va `/finance?…` havolalari shu bo'limlar o'z kartalarini qo'shguncha bo'lim sahifasini ochadi.
@@ -4014,7 +4030,7 @@ o'z nomidan ishlaydi: `OrderPolicy` `platform` rolidagi a'zoga `orders.intervene
 | Qolgan hamma holat: yetkazilgan buyurtmaning bir qismi (oldingi qismdan keyingi qoldiq ham), bekor qilingan / rad etilgan / qaytarilgan buyurtma | `balance` yoki `manual` | buyurtma holati o'zgarmaydi. Summa hali to'langan to'lovlarga, eng eskisidan boshlab, har biriga hali tasdiqlanmagan qismigacha bo'linadi (`allocations`). **Keshbek** to'lovning ulushi darhol mijoz balansiga aynan shu summada qaytadi (`OrderStatusService::refundKeshbek` kabi; to'lov `payload.refunded_to_balance_parts`; hammasi qaytgach to'lov `refunded`, boshqa to'langan to'lov qolmasa buyurtmaning `payment_status` ham `refunded` — keyingi qaytarish yo'li uni yana qaytarmaydi). Boshqa to'lovlarning ulushi — qo'lda qaytarish, to'lovga `manual_refund_approved` (o'z ulushi bilan) yoziladi. Hammasi balansga ketgan bo'lsa `balance`, aks holda `manual` |
 
 `automatic_amount` — o'zi qaytgan qism (keshbek balansga, Paylov orqali), `manual_amount` — tasdiqlovchi to'lov tizimi
-kabinetida (Payme, Click) yoki naqd qaytaradigan qism (`provider_refund: "manual"`, Paylov o'zi qaytarsa `"paylov"`, 0
+kabinetida (Payme, Click) qaytaradigan qism, naqd buyurtmada — ovqatxona kassasidan qaytaradigan qism (`provider_refund: "manual"`, Paylov o'zi qaytarsa `"paylov"`, 0
 bo'lsa `"none"`), `allocations[]` — `{payment_id, provider, amount, kind: "balance"|"manual"|"provider"}`. Faqat tasdiq
 tegishli to'lovlar `payload.refund_request_ids` oladi; tasdiqdan oldin qaytarilgan to'lov hech qachon belgilanmaydi.
 **Click/Payme orqali avtomatik qaytarish yo'q**: kodda Payme qaytarishi faqat Payme'ning `CancelTransaction` webhook'i
@@ -4024,22 +4040,28 @@ sifatida keladi (kabinetdan qilinganda), Click qaytarish API (`payment/reversal`
 Click/Payme/Uzum/Paynet hisobiga tushgan bo'lsa (Paylov — RIZQIM'ning `payment/cancel` i bajarilmay qolsa), qo'lda
 qaytariladigan ulush tasdiqlovchiniki emas: `execution.refund_by: "store_own_account"`, so'rovning o'zida ham `refund_by`
 (kutilayotgan so'rovda — hozir to'langan pul ovqatxona hisobida bo'lsa), javob xabari «… ni mijozga ovqatxona o'z
-hisobidan qaytaradi: ovqatxonaga xabar bering.». Buyurtma kartasida `refund_by` (buyurtma) va `payments[].refund_by`;
+hisobidan qaytaradi: ovqatxonaga va mijozga xabar yuborildi.». Naqd buyurtma puli ovqatxona kassasida (L to'lqini):
+`execution.refund_by: "store_cash"`, «… ovqatxona naqd qaytaradi: …». Yetkazilgan naqd buyurtmaning `pending` to'lovi
+qaytarish tasdiqlanganda `paid` (`paid_at` — yetkazilgan vaqt) bo'ladi. Tasdiqda ovqatxona (buyurtmalar chati, menejerlar,
+hamkor ilovasi) va mijoz pulni kim qaytarishini biladi. Buyurtma kartasida `refund_by` (buyurtma) va `payments[].refund_by`;
 review 5: `refund_returned` (buyurtma; `payments[].refund_returned`) — qaytarish tugaganmi, `payments[].refunded_manually`
-— `{by: {id, name, role, team}, at}` xodim qo'lda belgilagan bo'lsa, aks holda `null`; `actions.can_mark_store_refunded`.
+— `{by: {id, name, role, team}, at, amount, via}` qo'lda qaytarilgani yozilgan bo'lsa (`via`: `till` — kassadan berildi,
+`store` — ovqatxona belgiladi, `platform` — RIZQIM xodimi), aks holda `null`; `payments[].refund_due` — hali qaytarilmagan
+summa; `actions.can_mark_store_refunded`.
 So'ragan xodim akkaunti o'chirilgan so'rovni (`requested_by` NULL) yetkazilgan shunday buyurtma uchun tasdiqlab
 bo'lmaydi: 422 `requester_missing` (yangi so'rov yarating).
 
 **`POST /admin/orders/{uuid}/store-own-refund/returned`** (`orders.refund_approve`, step-up, `reason`, `Idempotency-Key`)
-— «Ovqatxona pulni qaytardi»: ovqatxona o'z hisobidan qaytaradigan pul (yuqorida) provayder tasdig'isiz (Click, Uzum,
+— «Ovqatxona pulni qaytardi»: ovqatxona o'z hisobidan yoki naqd qaytaradigan pul (yuqorida) provayder tasdig'isiz (Click, Uzum,
 Paynet; Paylov — `manual_refund_required` dan keyin) qaytarilganini bitta xodim belgilaydi. Qaytarishi hal qilingan
 (tasdiqlangan so'rov ulushi yoki bekor qilingan/qaytarilgan buyurtmadagi qo'lda qaytarish belgisi), hali qaytmagan har
 bir shunday to'lovga `payload.refunded_manually_by` / `refunded_manually_at` / `refunded_manually_covers` yoziladi —
 to'lov `status` i o'zgarmaydi (provayder tasdig'i emas). Ledger va komissiyaga tegmaydi. Javob — buyurtma kartasi, xabar
 «Belgilandi: ovqatxona pulni mijozga qaytardi.»; qayta yuborilsa hech narsa o'zgarmaydi («Allaqachon belgilangan …»,
-200). 422 `not_store_own_refund` (platforma yig'gan pul), 422 `no_approved_refund`, 404 `not_found`. Jurnal:
-`admin.orders.store_own_refund.returned` (xodim, vaqt, `payment_ids`, `reason`). Ovqatxona tomonida bunday endpoint
-yo'q.
+200). Mijozga «pul qaytarildi» xabari boradi. 422 `not_store_own_refund` (kassa buyurtmasi), 422
+`no_approved_refund`, 404 `not_found`. Jurnal: `admin.orders.store_own_refund.returned` (xodim, vaqt, `payment_ids`,
+`refund_by`, `amount`, `reason`). RIZQIM yig'gan pul (`refund_by: null`) ham shu yo'l bilan belgilanadi: «RIZQIM pulni
+qaytardi». Belgilangan summa qayta so'ralmaydi va mijoz hisobini o'chirishni ushlab turmaydi. Ovqatxona tomonida faqat naqd pulniki bor (kassa va `cash-refunded`, yuqorida).
 Boshqa hollarda `null`. **Yetkazilgan shunday buyurtmaning komissiyasi faqat ikki kishilik tekshiruvdan keyin
 qaytariladi**: shu so'rov (biri so'raydi, boshqasi tasdiqlaydi) yoki «Ovqatxona kassasidan qaytarish» (taklif + boshqa
 xodim tasdig'i). `OrderStatusService::refund` ni bitta xodim (superadmin ham) to'g'ridan-to'g'ri chaqirsa — 422
@@ -5368,6 +5390,13 @@ yordam xizmati** (`support_status`): `new` (Yangi) → `in_progress` (Ko'rib chi
   `owner_replied` (javobni tuzatish) holatida, qator qulfi ostida saqlanadi. Mijoz RIZQIMga yuborgan (`in_review`) yoki
   yopilgan shikoyatda javob o'zgartirilmaydi va holat orqaga qaytmaydi: 409, `data.reason = complaint_not_open`,
   `data.status` (audit S4). Do'kon ro'yxati (`GET /complaints`) ega/menejer uchun `orders.view` talab qiladi (audit S5).
+- **Kim nimani eshitadi** (`App\Services\Notifications\ComplaintNotices`). Yangi shikoyat: ovqatxonaning buyurtmalar chati va
+  `orders.view` huquqi bor menejerlari (menejer yetib bo'lmasa — ega): Telegram, hamkor ilovasining push'i va xabarlar
+  ro'yxati (`staff_new_order` sozlamasi bo'yicha). Ovqatxona javobi, RIZQIM javobi va hal qilinishi: mijozga Telegram yoki
+  push (`order_updates` sozlamasi) va xabarlar ro'yxatida qator (`complaint_reply`, `admin_complaint_reply`,
+  `complaint_resolved`). O'zi bosgan narsa (yuborish, RIZQIMga o'tkazish) haqida hech kimga xabar kelmaydi. Xabar
+  yetmasa ham shikoyat va javob saqlanadi.
+- `GET /complaints?status=pending` — faqat shu holatdagilar (hamkor panelining belgisi shuni sanaydi).
 - Mijoz ovqatxona javobidan keyin shikoyatni RIZQIMga yuborsa (`POST /complaints/{id}/escalate`, `in_review`) va yordam
   tomonida u `answered` yoki `resolved` bo'lsa, u yana ochiladi: mas'ul bo'lsa `in_progress`, bo'lmasa `new`
   (`support_status_changed_at` yangilanadi, `resolved_at` tozalanadi). Allaqachon ochiq bo'lsa, o'zgarmaydi.
@@ -5375,8 +5404,11 @@ yordam xizmati** (`support_status`): `new` (Yangi) → `in_progress` (Ko'rib chi
   ovqatxonaning shikoyat API'larida (`GET /complaints`, `POST /complaints`, `.../reply`, `.../escalate`) ko'rinmaydi.
 - `POST .../reply {text, canned_reply_id?}` — 1–1000 belgi oddiy matn mijozning Telegramiga RIZQIM boti orqali, navbat
   bilan (buyurtma aralashuvlaridagi yo'l): "📣 RIZQIM yordam xizmati / Shikoyatingiz bo'yicha (buyurtma #KOD): ...".
-  Javob saqlanadi (`complaint_replies`), holat `answered`. Telegram yo'q — 422 `no_recipient`, bot sozlanmagan — 503
-  `telegram_not_configured` (ikkalasida hech narsa saqlanmaydi), hal qilingan — 409 `already_resolved`. Bir xodim
+  Ilovasi bor mijozga push ham boradi. Javob saqlanadi (`complaint_replies`), holat `answered`; mijoz uni o'z ro'yxatida
+  o'qiydi (`GET /complaints` → `replies[]`: `id`, `body`, `created_at`; kim yozgani ko'rsatilmaydi, ovqatxonaga umuman
+  berilmaydi). Telegrami yo'q mijozga ham javob beriladi: `channel` `app`, push va ilovadagi ro'yxat. Telegrami bor
+  mijozda bot sozlanmagan bo'lsa — 503 `telegram_not_configured`, mijoz akkaunti o'chirilgan bo'lsa — 422
+  `no_recipient` (ikkalasida hech narsa saqlanmaydi), hal qilingan — 409 `already_resolved`. Bir xodim
   daqiqasiga ko'pi bilan 20 ta javob yuboradi (`admin-complaint-reply`, `support.complaint_replies_per_minute`), keyin
   429.
 - `POST .../resolve {note}` — 3–1000 belgi. `resolved`, ovqatxona tomoni `closed`, izoh `resolution_comment` ga

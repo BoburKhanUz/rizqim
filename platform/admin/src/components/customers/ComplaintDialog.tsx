@@ -178,7 +178,7 @@ function ComplaintView({ card, assignees, onMode, onDone }: { card: ComplaintCar
           )}
         </div>
       )}
-      {actions.manage && !actions.reply && !actions.reopen && card.customer && !card.customer.telegram_linked && <p className="text-caption text-fg-muted">{t('customers_noTelegramHint')}</p>}
+      {actions.reply && card.customer && !card.customer.telegram_linked && <p className="text-caption text-fg-muted">{t('customers_noTelegramHint')}</p>}
 
       {card.history.length > 0 && (
         <Block title={t('customers_history')}>
@@ -219,7 +219,7 @@ function ReplyForm({ card, onCancel, onDone }: { card: ComplaintCard; onCancel: 
   };
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
-      <p className="text-footnote text-fg-muted">{t('customers_replyText', { name: card.customer?.name ?? '—' })}</p>
+      <p className="text-footnote text-fg-muted">{t(card.customer?.telegram_linked === false ? 'customers_replyTextApp' : 'customers_replyText', { name: card.customer?.name ?? '—' })}</p>
       <Field label={t('customers_canned')}>
         {(control) => (
           <select

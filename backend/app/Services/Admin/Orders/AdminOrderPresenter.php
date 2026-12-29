@@ -152,7 +152,7 @@ class AdminOrderPresenter
             ->orderByDesc('id')
             ->get();
         $approved = $requests->filter(fn (OrderRefundRequest $request) => $request->status === OrderRefundRequest::APPROVED)->sortBy('id')->values()->all();
-        $balance = RefundRequestService::balanceOf($order->payments, $approved);
+        $balance = RefundRequestService::balanceOf(StoreOwnRefund::withCash($order, $order->payments), $approved);
         $can = fn (AdminPermission $permission) => $this->permissions->has($viewer, $permission);
 
         $this->approved = [(int) $order->id => $approved];
@@ -234,13 +234,18 @@ class AdminOrderPresenter
                 'confirmation' => $payment->provider === 'paylov' && is_string($payment->payload['paylov']['state'] ?? null) ? $payment->payload['paylov']['state'] : null,
                 'provider_refund' => $payment->provider === 'paylov' && is_string($payment->payload['paylov']['refund']['status'] ?? null) ? $payment->payload['paylov']['refund']['status'] : null,
                 // Owner decision 4: who gives this payment's money back when a refund of it is recorded
-                'refund_by' => StoreOwnRefund::refundRecorded($payment) && StoreOwnRefund::isStores($order, $payment) ? StoreOwnRefund::REFUND_BY : null,
+                'refund_by' => StoreOwnRefund::refundRecorded($payment) ? StoreOwnRefund::refundBy($order, $payment) : null,
                 // Review finding 5: that refund is done (the provider's cancel arrived, or marked by hand); null: none
-                'refund_returned' => StoreOwnRefund::refundRecorded($payment) && StoreOwnRefund::isStores($order, $payment) ? StoreOwnRefund::returned($payment) : null,
-                // Marked done by hand by a platform member ("Ovqatxona pulni qaytardi"), never the provider's confirmation
+                'refund_returned' => StoreOwnRefund::refundRecorded($payment) && StoreOwnRefund::refundBy($order, $payment) !== null ? StoreOwnRefund::returned($payment) : null,
+                // L wave: what of it is still to be given back by hand, whoever gives it ("0.00": nothing)
+                'refund_due' => StoreOwnRefund::leftByHand($payment)->toString(),
+                // Recorded as given back by hand: by a platform member, or by the store (its till or its own mark: `via`);
+                // never the provider's confirmation
                 'refunded_manually' => is_numeric($payment->payload[StoreOwnRefund::MANUAL_BY] ?? null) ? [
                     'by' => self::actor(\App\Models\User::query()->find((int) $payment->payload[StoreOwnRefund::MANUAL_BY])),
                     'at' => is_string($payment->payload[StoreOwnRefund::MANUAL_AT] ?? null) ? $payment->payload[StoreOwnRefund::MANUAL_AT] : null,
+                    'amount' => StoreOwnRefund::returnedByHand($payment)->toString(),
+                    'via' => is_string($payment->payload[StoreOwnRefund::MANUAL_VIA] ?? null) ? $payment->payload[StoreOwnRefund::MANUAL_VIA] : 'platform',
                 ] : null,
                 'created_at' => $payment->created_at?->toIso8601String(),
             ])->all(),
@@ -249,7 +254,8 @@ class AdminOrderPresenter
             'store_refund_review' => $storeRefundReviews[0] ?? null,
             'store_refund_reviews' => $storeRefundReviews,
             // Owner decision 4: `store_own_account` once a refund of money paid into the store's own account was
-            // recorded (the store gives it back from there, RIZQIM holds none of it), else null
+            // recorded (the store gives it back from there, RIZQIM holds none of it), `store_cash` for the cash of its
+            // till (L wave), else null
             'refund_by' => StoreOwnRefund::of($order, $order->payments),
             // Review finding 5: whether that refund is done (every such payment seen back: "Ovqatxona o'z hisobidan
             // qaytardi"); null when there is none
@@ -302,11 +308,12 @@ class AdminOrderPresenter
                 'can_approve_store_refund' => $can(AdminPermission::ORDERS_REFUND_APPROVE) && $order->store_refund_review_at !== null
                     && ($storeRefundReviews[0]['proposed_by'] ?? null) !== (int) $viewer->id,
                 'message_store' => $can(AdminPermission::ORDERS_INTERVENE),
-                'message_customer' => $can(AdminPermission::ORDERS_INTERVENE) && $order->user?->telegram_id !== null,
+                'message_customer' => $can(AdminPermission::ORDERS_INTERVENE) && $order->user !== null && app(\App\Services\Notifications\NotificationRouter::class)->reachable($order->user),
                 'can_request_refund' => $can(AdminPermission::ORDERS_REFUND_REQUEST) && $this->refunds->canRequest($order)
                     && $balance['refundable']->isPositive() && !$base['refund_pending'],
                 'can_approve_refund' => $can(AdminPermission::ORDERS_REFUND_APPROVE),
-                // Review finding 5: "Ovqatxona pulni qaytardi" (POST /admin/orders/{uuid}/store-own-refund/returned)
+                // Review finding 5: "Ovqatxona pulni qaytardi", and "RIZQIM pulni qaytardi" when `refund_by` is null (L wave)
+                // (POST /admin/orders/{uuid}/store-own-refund/returned)
                 'can_mark_store_refunded' => $can(AdminPermission::ORDERS_REFUND_APPROVE)
                     && StoreOwnRefund::markable($order, $order->payments)['reason'] === null,
             ],
@@ -333,7 +340,8 @@ class AdminOrderPresenter
             'decided_at' => $request->decided_at?->toIso8601String(),
             'decision_note' => $request->decision_note,
             'execution' => $request->execution,
-            // Owner decision 4: the store gives the money back from its own account (store_own_account) or null
+            // Owner decision 4: the store gives the money back from its own account (store_own_account), L wave: or in
+            // cash (store_cash), or null
             'refund_by' => $this->refundByOf($request),
             'mine' => (int) $request->requested_by === (int) $viewer->id,
             'can_decide' => $this->refunds->canDecide($request, $viewer),
@@ -342,7 +350,7 @@ class AdminOrderPresenter
 
     /**
      * Owner decision 4: an approved request says it (execution.refund_by, recorded at approval); one not decided yet is
-     * the store's to pay back when the order's money still paid is in the store's own account.
+     * the store's to pay back when the store holds the order's money still paid (its own account, or its cash).
      */
     private function refundByOf(OrderRefundRequest $request): ?string
     {
@@ -352,13 +360,12 @@ class AdminOrderPresenter
         if ($request->status !== OrderRefundRequest::PENDING) {
             return null;
         }
-        $order = Order::query()->whereKey($request->order_id)->first(['id', 'store_id', 'payment_owner']);
+        $order = Order::query()->whereKey($request->order_id)->first(['id', 'store_id', 'status', 'payment_owner', 'payment_method', 'channel']);
         if ($order === null) {
             return null;
         }
 
-        return StoreOwnRefund::wouldBe($order, Payment::query()->where('order_id', $order->id)->get(['id', 'provider', 'provider_transaction_id', 'status', 'payload']))
-            ? StoreOwnRefund::REFUND_BY : null;
+        return StoreOwnRefund::wouldBe($order, StoreOwnRefund::withCash($order, Payment::query()->where('order_id', $order->id)->get(['id', 'provider', 'provider_transaction_id', 'status', 'payload'])));
     }
 
     /**
@@ -393,7 +400,7 @@ class AdminOrderPresenter
 
         $approved = $this->approved[(int) $order->id] ?? RefundRequestService::approvedRequests([(int) $order->id])->get()->all();
 
-        return RefundRequestService::balanceOf($order->payments, $approved)['refundable']->isPositive();
+        return RefundRequestService::balanceOf(StoreOwnRefund::withCash($order, $order->payments), $approved)['refundable']->isPositive();
     }
 
     /**

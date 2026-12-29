@@ -1025,7 +1025,7 @@ class OrderStatusService
         }
 
         foreach ($plan->manual ?? [] as $payment) {
-            $payment->update(['payload' => array_merge($payment->payload ?? [], [
+            $payment->update(['payload' => array_merge(\Illuminate\Support\Arr::except($payment->payload ?? [], [\App\Services\Payment\StoreOwnRefund::SETTLED]), [
                 'manual_refund_required' => true,
                 'manual_refund_reason' => "order_{$to->value}",
                 'manual_refund_flagged_at' => now()->toIso8601String(),
@@ -1033,18 +1033,24 @@ class OrderStatusService
         }
 
         $stores = $plan->byStore;
+        $cash = $plan->manual?->contains(fn (\App\Models\Payment $payment) => \App\Services\Payment\StoreOwnRefund::isStoreCash($order, $payment)) ?? false;
 
         Log::warning("Manual refund required for {$to->value} order {$order->uuid}", [
             'order_id' => $order->id,
             'payment_method' => $order->payment_method,
             'amount' => $amount->toString(),
-            'refund_by' => $stores ? \App\Services\Payment\StoreOwnRefund::REFUND_BY : null,
+            'refund_by' => match (true) {
+                $stores => \App\Services\Payment\StoreOwnRefund::REFUND_BY,
+                $cash => \App\Services\Payment\StoreOwnRefund::REFUND_BY_CASH,
+                default => null,
+            },
         ]);
 
         return "To'lov avtomatik qaytarilmadi: " . number_format($amount->toFloat(), 0, '.', ' ')
             . " UZS ({$order->payment_method}) mijozga qo'lda qaytarilishi kerak."
             . ($returned->isPositive() ? ' Avval ' . number_format($returned->toFloat(), 0, '.', ' ') . ' UZS qaytarilgan.' : '')
-            . ($stores ? ' ' . \App\Services\Payment\StoreOwnRefund::LABEL . " (pul ovqatxonaning o'z to'lov hisobida, RIZQIM'da emas)." : '');
+            . ($stores ? ' ' . \App\Services\Payment\StoreOwnRefund::LABEL . " (pul ovqatxonaning o'z to'lov hisobida, RIZQIM'da emas)." : '')
+            . ($cash ? ' ' . \App\Services\Payment\StoreOwnRefund::CASH_LABEL . '.' : '');
     }
 
     /**

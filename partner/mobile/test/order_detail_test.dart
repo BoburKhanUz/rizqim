@@ -840,4 +840,21 @@ void main() {
       expect(find.textContaining('Нет в наличии'), findsOneWidget);
     },
   );
+
+  testWidgets("a cash order's money is given back in cash, from the till", (
+    WidgetTester tester,
+  ) async {
+    final OrdersWorld w = OrdersWorld();
+    final FakeOrder paid = w.server.addOrder(
+      paid: true,
+      refund: RefundRoute.manual,
+    );
+    w.server.move(paid.uuid, OrderStatus.canceled, reason: 'out_of_stock');
+    await open(tester, w);
+    await openDetail(tester, paid.uuid);
+    expect(
+      textIn(tester, 'detail-refund'),
+      contains('Mijozga qaytariladigan pul'),
+    );
+  });
 }

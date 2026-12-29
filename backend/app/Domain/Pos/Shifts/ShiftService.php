@@ -54,7 +54,7 @@ final class ShiftService
     private const CATEGORY_LABELS = [
         'collection' => 'inkassatsiya', 'owner' => 'egaga', 'supplies' => "xo'jalik mollari", 'utilities' => "kommunal to'lov",
         'other' => 'boshqa', 'daily_wage' => 'kunlik ish haqi', 'advance' => 'avans', 'bonus' => 'mukofot', 'payroll' => 'ish haqi hisob-kitobi', 'tips' => 'choy puli',
-        'bazaar' => 'bozorlik', 'meat' => "go'sht", 'bread' => 'non', 'courier' => 'kuryerga qaytarildi',
+        'bazaar' => 'bozorlik', 'meat' => "go'sht", 'bread' => 'non', 'courier' => 'kuryerga qaytarildi', 'order_refund' => 'mijozga pul qaytarildi',
     ];
 
     public function __construct(
@@ -435,6 +435,51 @@ final class ShiftService
             $this->cashOutAlert($shift, $type, CashMovementType::COURIER_CATEGORY, $amount, null, $courier->name, $user, $approvedBy);
         }
         // After the hand-over commits (ShouldDispatchAfterCommit)
+        event(new ShiftChangedBroadcast($shift, 'cash_movement'));
+
+        return $movement;
+    }
+
+    /**
+     * L wave: the cash of a marketplace order given back to the customer from the drawer; the only writer of the category
+     * `order_refund`. For App\Services\Payment\StoreCashRefunds, inside its transaction, which holds the shift's lock and
+     * the order's. Like a movement by hand: pos.cash_in_out or a manager's token for it, an open shift, no more than the
+     * drawer holds, the audit, the owner's alert.
+     *
+     * @throws PosActionException 409 shift_closed, not_enough_cash (`expected_cash`); 403 approval_required and the approval's own
+     */
+    public function recordOrderRefund(PosShift $shift, Payment $payment, Money $amount, string $orderCode, User $user, ?Device $device, ?string $approvalToken): CashMovement
+    {
+        if (DB::transactionLevel() === 0 || !$amount->isPositive()) {
+            throw new \LogicException('An order\'s refund is part of its record: above zero, in its transaction');
+        }
+        if (!$shift->isOpen()) {
+            throw PosActionException::conflict('shift_closed', 'Smena yopilgan.');
+        }
+        $approvedBy = $this->approvals->authorize($user, Permission::POS_CASH_IN_OUT, $shift, $approvalToken, $device);
+        $expected = $this->report->expectedCash($shift);
+        if ($amount->isGreaterThan($expected)) {
+            throw PosActionException::conflict('not_enough_cash', "Kassada buncha naqd pul yo'q.", ['expected_cash' => $expected->toString()]);
+        }
+
+        $type = CashMovementType::CASH_OUT;
+        $category = CashMovementType::ORDER_REFUND_CATEGORY;
+        $note = "#{$orderCode}";
+        $movement = $this->movement($shift, $type, $amount, $user, $device, [
+            'category' => $category,
+            'note' => $note,
+            'payment_id' => (int) $payment->id,
+            'approved_by' => $approvedBy,
+        ]);
+        $this->audit->record('pos.cash_movement', $shift, [], [], array_filter([
+            'type' => $type->value,
+            'category' => $category,
+            'amount' => $amount->toString(),
+            'note' => $note,
+            'approved_by' => $approvedBy,
+        ], fn ($value) => $value !== null), ['actor' => $user, 'device' => $device]);
+        $this->cashOutAlert($shift, $type, $category, $amount, $note, null, $user, $approvedBy);
+        // After the transaction commits (ShouldDispatchAfterCommit)
         event(new ShiftChangedBroadcast($shift, 'cash_movement'));
 
         return $movement;

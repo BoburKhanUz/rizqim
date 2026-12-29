@@ -35,6 +35,7 @@ Ruxsatni ega beradi.
 |---|:-:|:-:|
 | Boshqaruv paneli | ha | ha |
 | Buyurtmalar | ha | ha |
+| Shikoyatlar | ha | ha |
 | Menyu | ko'radi va o'zgartiradi | faqat ko'radi |
 | Stop-list | ha | ha |
 | Qozon | ha | ha |
@@ -184,6 +185,17 @@ Bu tugmalar kartochkada emas, kartochkani ochganda **Amallar** bo'limida turadi 
 
 Sababsiz rad etib bo'lmaydi: "Sababni tanlang." xabari chiqadi. Sabab buyurtma tarixida saqlanadi.
 
+### Naqd buyurtma pulini mijozga qaytarish
+
+Mijoz naqd to'lagan pul sizda, shuning uchun uni siz qaytarasiz. RIZQIM qaytarishni tasdiqlasa, sizga xabar keladi va buyurtma
+ichida **Mijozga ... naqd qaytaring** yozuvi chiqadi.
+
+- **Kassangiz bo'lsa**: pulni kassadan bering — **Smena → Mijozga qaytariladigan pul**. Shunda kassadagi hisob to'g'ri qoladi.
+- **Kassangiz bo'lmasa**: pulni mijozga bering, keyin shu yerda **Pul qaytarildi** ni bosing. Tugma pul qaytarish huquqi bor xodimda
+  ko'rinadi.
+
+Belgi bir marta qo'yiladi va qaytarib olinmaydi. Mijozga "ovqatxona pulingizni naqd qaytardi" degan xabar boradi.
+
 ### Kuryer biriktirish
 
 1. Yetkazish buyurtmasi **Tayyor** ustuniga o'tgach, **Kuryerni biriktirish** tugmasini bosing.
@@ -209,6 +221,13 @@ telefoni (bosib qo'ng'iroq qilasiz), yetkazish manzili va zona, to'lov usuli va 
 
 Qizil xabar sababini yozadi. Eng ko'p uchraydigani: **Buyurtma holati allaqachon o'zgargan** — boshqa qurilma yoki oshxona
 buyurtmani o'zgartirgan. Ro'yxat o'zi yangilanadi, qayta urining.
+
+### Shikoyatlar
+
+Mijoz buyurtma ustidan shikoyat yuborsa, ovqatxonaning buyurtmalar chatiga va menejerlarga xabar keladi (menejer bo'lmasa — egaga),
+panel menyusida esa **Shikoyatlar** yonida javob kutayotganlar soni ko'rinadi. Bo'limni oching: javobsizlari tepada turadi. Javobni
+yozib **Javob yuborish**ni bosing — u mijozga darhol boradi. Mijoz javobdan qoniqmasa, shikoyatni RIZQIM'ga yuborishi mumkin; shundan
+keyin javob yozib bo'lmaydi, RIZQIM qarori shu yerda ko'rinadi. Javob yozish uchun buyurtmalarni boshqarish ruxsati kerak.
 
 ## 5. Menyu
 

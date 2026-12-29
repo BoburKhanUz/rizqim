@@ -383,6 +383,8 @@ const Map<String, String> reportOnlyCategories = <String, String>{
   'payroll': 'Ish haqi (hisob-kitob)',
   // K2: written by "Kuryerdan pul qabul qilish" and "Kuryerga qaytarish" only
   'courier': 'Kuryer puli',
+  // L wave: written by "Mijozga qaytariladigan pul" only
+  'order_refund': 'Mijozga pul qaytarildi',
 };
 
 /// Harakat nomi: "Bozorlik · Go'sht".

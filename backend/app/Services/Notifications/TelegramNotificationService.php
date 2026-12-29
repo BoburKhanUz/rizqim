@@ -8,7 +8,6 @@ use App\Services\Admin\Orders\OrderSla;
 use App\Enums\NotificationChannel;
 use App\Enums\NotificationType;
 use App\Models\Order;
-use App\Models\OrderRefundRequest;
 use App\Services\Payment\StoreOwnRefund;
 use App\Services\Push\OrderPushMessages;
 use App\Services\Telegram\TelegramMessenger;
@@ -611,37 +610,6 @@ class TelegramNotificationService
     }
 
     /**
-     * L1-7: a part of a paid order was approved to go back (OrderRefundRequest, TellCustomerOfRefund).
-     */
-    public function sendRefundApproved(OrderRefundRequest $refund): void
-    {
-        $order = $refund->order;
-        if ($order?->user === null || $order->channel->isPos()) {
-            return;
-        }
-
-        $message = null;
-        if ($order->user->telegram_id && $this->telegram->isConfigured()) {
-            $toBalance = ($refund->execution['mode'] ?? null) === 'balance';
-            $values = ['code' => $order->short_code, 'sum' => $this->sum($refund->amount)];
-            $message = $toBalance
-                ? TelegramText::markdown("💸 *Buyurtmangiz bo'yicha pul qaytarildi*\n🆔 ID: #{code}\n💰 Summa: *{sum} UZS*\n👛 Mablag' keshbek balansingizga qaytarildi.", $values)
-                : TelegramText::markdown("💸 *Buyurtmangiz bo'yicha pul qaytariladi*\n🆔 ID: #{code}\n💰 Summa: *{sum} UZS*", $values);
-            if (($refund->execution['refund_by'] ?? null) === StoreOwnRefund::REFUND_BY) {
-                $message->say("\n🏪 {label}.", ['label' => StoreOwnRefund::LABEL]);
-            }
-        }
-
-        $this->router->send($order->user, new NotificationMessage(
-            NotificationType::ORDER_UPDATES,
-            telegram: $message !== null ? new TelegramContent((string) $message, $message->options(), [
-                'user_id' => $order->user->id, 'order_id' => $order->id, 'type' => 'telegram_customer_refund_approved',
-            ]) : null,
-            push: $this->pushMessages->forRefundApproved($order, $refund),
-        ));
-    }
-
-    /**
      * "Returned" only once the money is back: Payme refunded it (refunded_by_provider) or it went to the keshbek
      * balance, both leaving the payment refunded. Cash, and a card payment flagged for a manual refund, are still to
      * be returned; owner decision 4: by the restaurant from its own account when it was paid there.
@@ -659,7 +627,7 @@ class TelegramNotificationService
             $message->say("\n👛 Mablag' keshbek balansingizga qaytarildi.");
         }
 
-        return CustomerRefundWords::storeGivesBack($order) ? $message->say("\n🏪 {label}.", ['label' => StoreOwnRefund::LABEL]) : $message;
+        return CustomerRefundWords::storeGivesBack($order) ? $message->say("\n🏪 {label}.", ['label' => StoreOwnRefund::label(CustomerRefundWords::storeRefundBy($order))]) : $message;
     }
 
     private function sum(mixed $amount): string

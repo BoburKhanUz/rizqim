@@ -187,6 +187,11 @@ const L10nTable orderDetailL10n = <String, L10nText>{
     ru: 'Деньги поступили на счёт заведения: вернуть их клиенту должно само заведение.',
     en: 'The money went to the store’s own account: your store has to give it back to the customer.',
   ),
+  'orderDetail.refund.cash': L10nText(
+    uz: "Pulni mijozga naqd qaytaring: kassada Smena → «Mijozga qaytariladigan pul». Kassangiz bo'lmasa, panelda belgilang.",
+    ru: 'Верните деньги клиенту наличными: на кассе Smena → «Mijozga qaytariladigan pul». Если кассы нет, отметьте это в панели.',
+    en: 'Give the customer the cash back: at the till, Smena → «Mijozga qaytariladigan pul». Without a till, mark it in the partner panel.',
+  ),
   'orderDetail.refund.done': L10nText(
     uz: 'Pul mijozga qaytarilgan.',
     ru: 'Деньги клиенту возвращены.',

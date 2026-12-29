@@ -282,21 +282,29 @@ export function StoreRefundReviewDialog({ order, action, onDone, onClose }: { or
   );
 }
 
-// Review 5: the store gave the money back from its own account; Click / Uzum / Paynet never confirm a refund to RIZQIM
+const MARK_WORDS = {
+  store_own_account: { title: 'orders_markStoreRefunded', text: 'orders_markStoreRefundedText', done: 'orders_markStoreRefundedDone' },
+  store_cash: { title: 'orders_markStoreRefunded', text: 'orders_markCashRefundedText', done: 'orders_markStoreRefundedDone' },
+  rizqim: { title: 'orders_markRizqimRefunded', text: 'orders_markRizqimRefundedText', done: 'orders_markRizqimRefundedDone' },
+} as const;
+
+// Review 5: the money was given back by hand (by the store, or by RIZQIM from its cabinet); Click / Uzum / Paynet never confirm a refund to RIZQIM
 export function MarkStoreRefundedDialog({ order, onDone, onClose }: { order: OrderCard; onDone: (message: string) => void; onClose: () => void }) {
   const t = useT();
   const mark = useMarkStoreRefunded();
   const [key] = useState(idempotencyKey);
+  // No `refund_by`: RIZQIM collected the money and gives it back itself
+  const words = MARK_WORDS[order.refund_by ?? 'rizqim'];
   return (
     <ReasonForm
-      title={t('orders_markStoreRefunded')}
-      text={t('orders_markStoreRefundedText')}
+      title={t(words.title)}
+      text={t(words.text)}
       submitLabel={t('orders_markStoreRefundedSubmit')}
       busy={mark.isPending}
       error={mark.error ? errorText(mark.error, t) : null}
       reasonError={fieldError(mark.error, 'reason')}
       onClose={onClose}
-      onSubmit={(reason) => mark.mutate({ uuid: order.uuid, reason, key }, { onSuccess: () => onDone(t('orders_markStoreRefundedDone')) })}
+      onSubmit={(reason) => mark.mutate({ uuid: order.uuid, reason, key }, { onSuccess: () => onDone(t(words.done)) })}
     />
   );
 }

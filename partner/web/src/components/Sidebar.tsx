@@ -7,6 +7,7 @@ import { LogOut } from 'lucide-react';
 import { Button, cx } from '@rizqim/ui';
 import { sectionOf, type NavItem, type NavKey } from '@/lib/permissions';
 import { roleLabel } from '@/lib/labels';
+import type { MessageKey } from '@/i18n';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { useT } from './I18nProvider';
 
@@ -17,9 +18,12 @@ interface SidebarProps {
   // Narrow windows: the sidebar is a drawer, open or closed
   open: boolean;
   onLogout: () => void;
-  // A number next to a section (orders waiting for acceptance); 0 or missing: none
+  // A number next to a section (orders waiting for acceptance, complaints without an answer); 0 or missing: none
   badges?: Partial<Record<NavKey, number>>;
 }
+
+// What a section's number counts, for a screen reader; without its own words: new orders
+const BADGE_WORDS: Partial<Record<NavKey, MessageKey>> = { complaints: 'cmpl_waiting' };
 
 export function Sidebar({ items, userName, role, open, onLogout, badges = {} }: SidebarProps) {
   const t = useT();
@@ -59,7 +63,7 @@ export function Sidebar({ items, userName, role, open, onLogout, badges = {} }: 
                 {badge > 0 && (
                   <span className="inline-flex min-w-6 items-center justify-center rounded-full bg-brand px-1.5 text-caption font-bold text-on-brand">
                     {badge > 99 ? '99+' : badge}
-                    <span className="sr-only"> ({t('newOrdersCount', { n: badge })})</span>
+                    <span className="sr-only"> ({t(BADGE_WORDS[item.key] ?? 'newOrdersCount', { n: badge })})</span>
                   </span>
                 )}
               </Link>

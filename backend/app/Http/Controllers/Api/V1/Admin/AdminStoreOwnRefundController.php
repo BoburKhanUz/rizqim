@@ -18,7 +18,7 @@ use Illuminate\Http\Request;
 
 /**
  * Review finding 5 (owner decision 4): the store gave back, from its own provider account, money RIZQIM never held
- * (`refund_by: store_own_account`), and the provider sends no refund confirmation (Click, Uzum, Paynet; Paylov once its
+ * (`refund_by: store_own_account`), or in cash (`store_cash`, L wave), and the provider sends no refund confirmation (Click, Uzum, Paynet; Paylov once its
  * cancel failed for good). One member with admin.orders.refund_approve records it (a step-up and a `reason`; audited
  * with the actor, the time and the payment ids): StoreOwnRefundReturned.
  */
@@ -33,20 +33,23 @@ class AdminStoreOwnRefundController extends AdminController
     ) {}
 
     /**
-     * Mark a store's own refund as done
+     * Mark a refund made by hand as done
      *
      * "Ovqatxona pulni qaytardi": the store returned the customer's money from its own Click / Payme / Uzum / Paynet /
-     * Paylov account (checked with the store: a receipt, the store's cabinet). Each such payment of the order whose refund
+     * Paylov account (checked with the store: a receipt, the store's cabinet), or the cash of its till (`store_cash`: the
+     * store records that itself at the till; this is for the one that could not). Each such payment of the order whose refund
      * was decided (an approved refund request's share, or a refund flagged by the order's cancel or refund) is marked done
      * by hand (`payments[].refunded_manually`), never as the provider's confirmation (its `status` stays). The customer's
      * order then reads refunded (`refund.returned` true), the admin card and the partner order detail
      * `refund_returned: true`. The ledger and the commission are not touched: the two-person flow decided them. One
-     * member is enough; marking again changes nothing (200). 422 `not_store_own_refund` for money RIZQIM collected (it
-     * refunds that itself), 422 `no_approved_refund` when no refund of the store's money was decided yet. `reason` is
-     * required. Answers the order card. Stores have no such action.
+     * member is enough; marking again changes nothing (200). "RIZQIM pulni qaytardi" (the card's `refund_by` null, L wave):
+     * money RIZQIM collected and gave back from its own provider cabinet is marked by the same call. The money recorded
+     * so cannot be asked for again and no longer holds the customer's account deletion; the customer is told. 422
+     * `not_store_own_refund` for a POS order (its till refunds it), 422 `no_approved_refund` when no refund by hand was
+     * decided yet. `reason` is required. Answers the order card.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array<string, mixed>}')]
-    #[ApiDocResponse(422, 'Not the store\'s money (not_store_own_refund) or no refund decided (no_approved_refund)', type: 'array{success: false, message: string, code: string, data: array{reason: string}}')]
+    #[ApiDocResponse(422, 'A POS order (not_store_own_refund) or no refund by hand decided (no_approved_refund)', type: 'array{success: false, message: string, code: string, data: array{reason: string}}')]
     #[ApiDocResponse(404, 'No such order (not_found)', type: 'array{success: false, message: string, code: string, data: array{reason: string}}')]
     public function returned(Request $request, string $uuid): JsonResponse
     {
@@ -68,13 +71,19 @@ class AdminStoreOwnRefundController extends AdminController
         AdminAudit::for($request)->subject($order)->store((int) $order->store_id)->meta([
             'short_code' => $order->short_code,
             'payment_ids' => $result['payment_ids'],
-            'refund_by' => \App\Services\Payment\StoreOwnRefund::REFUND_BY,
+            'refund_by' => $result['refund_by'],
+            'amount' => $result['amount'],
             'replayed' => $result['replayed'],
         ]);
 
         return $this->success(
             $this->presenter->card($order->fresh() ?? $order, $member, $this->sla->limits()),
-            $result['replayed'] ? "Allaqachon belgilangan: ovqatxona pulni qaytargan." : "Belgilandi: ovqatxona pulni mijozga qaytardi.",
+            match (true) {
+                $result['refund_by'] === \App\Services\Payment\StoreOwnRefund::REFUND_BY_CASH => $result['replayed']
+                    ? 'Allaqachon belgilangan: ovqatxona pulni naqd qaytargan.' : 'Belgilandi: ovqatxona pulni mijozga naqd qaytardi.',
+                $result['refund_by'] !== null => $result['replayed'] ? 'Allaqachon belgilangan: ovqatxona pulni qaytargan.' : 'Belgilandi: ovqatxona pulni mijozga qaytardi.',
+                default => $result['replayed'] ? 'Allaqachon belgilangan: RIZQIM pulni qaytargan.' : 'Belgilandi: RIZQIM pulni mijozga qaytardi.',
+            },
         );
     }
 }

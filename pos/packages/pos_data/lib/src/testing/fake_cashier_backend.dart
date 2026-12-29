@@ -198,6 +198,17 @@ class FakeCashierBackend {
       );
     }
 
+    // L wave: the cash of marketplace orders given back
+    if (m == 'GET' && p == '/v1/pos/order-refunds') {
+      return orderRefunds == null
+          ? _fail(404, null, 'Topilmadi.')
+          : _ok(orderRefunds!);
+    }
+    if (m == 'POST' &&
+        (x = _match(r'^/v1/pos/order-refunds/([^/]+)/pay$', p)) != null) {
+      return _payOrderRefund(x!.group(1)!, r);
+    }
+
     // Smena
     if ((x = _match(r'^/v1/pos/shifts/([^/]+)(?:/(.+))?$', p)) != null &&
         x!.group(1) != 'current') {
@@ -2636,6 +2647,80 @@ class FakeCashierBackend {
       status: 201,
       message: 'Yozildi.',
     );
+  }
+
+  // --- L wave: the cash of marketplace orders given back ---------------------------------------------------------------
+
+  /// `GET /pos/order-refunds`; `null`: a server that does not know the route.
+  List<Map<String, Object?>>? orderRefunds = <Map<String, Object?>>[];
+
+  void seedOrderRefund({
+    String uuid = '0c6f1d2e-1111-4a2b-9c3d-4e5f60718293',
+    String code = 'ORD-AB12CD',
+    String amount = '20000.00',
+  }) => (orderRefunds ??= <Map<String, Object?>>[]).add(<String, Object?>{
+    'order_uuid': uuid,
+    'short_code': code,
+    'amount': amount,
+    'order_total': '50000.00',
+    'order_type': 'pickup',
+    'customer_name': null,
+    'decided_at': _iso(state.now()),
+  });
+
+  FakeResponse _payOrderRefund(String uuid, FakeRequest r) {
+    if (r.idempotencyKey == null) {
+      return _fail(428, 'idempotency_key_required', 'Idempotency-Key yo\'q.');
+    }
+    final Map<String, Object?>? row = orderRefunds
+        ?.where((Map<String, Object?> e) => e['order_uuid'] == uuid)
+        .firstOrNull;
+    if (row == null) {
+      return _fail(
+        409,
+        'already_returned',
+        'Bu buyurtma puli mijozga allaqachon qaytarilgan.',
+      );
+    }
+    final Map<String, Object?>? shift = state.shift;
+    if (shift == null || shift['uuid'] != r.data['shift_uuid']) {
+      return _fail(409, 'shift_closed', 'Smena yopilgan.');
+    }
+    final FakeResponse? denied = state.authorize(
+      r.member,
+      'pos.cash_in_out',
+      r.data['approval_token'],
+    );
+    if (denied != null) return denied;
+    final int amount = _t(row['amount']);
+    final int cash = _t(
+      (_report(shift)['cash']! as Map<String, Object?>)['expected'],
+    );
+    if (amount > cash) {
+      return FakeResponse(409, <String, Object?>{
+        'success': false,
+        'message': "Kassada buncha naqd pul yo'q.",
+        'data': <String, Object?>{
+          'reason': 'not_enough_cash',
+          'expected_cash': _m(cash),
+        },
+      });
+    }
+    orderRefunds!.remove(row);
+    movements.add(<String, Object?>{
+      'uuid': _uuid('m'),
+      'type': 'cash_out',
+      'category': 'order_refund',
+      'amount': _m(amount),
+      'note': '#${row['short_code']}',
+      'employee': null,
+      'user': <String, Object?>{'id': r.member['id'], 'name': r.member['name']},
+      'approved_by': null,
+      'created_at': _iso(state.now()),
+      'shift_uuid': shift['uuid'],
+    });
+    _shiftEvent(shift, 'cash_movement');
+    return _ok(<String, Object?>{'order_uuid': uuid, 'amount': _m(amount)});
   }
 
   // --- K2-P: the couriers' cash ----------------------------------------------------------------------------------------

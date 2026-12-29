@@ -1815,7 +1815,7 @@ Ularni ovqatxonaga qaytarish (masalan Moliya → tuzatish, ikki kishilik) — eg
 
 ### 4-qaror: ovqatxona o'z hisobidan qaytaradigan pul
 
-**«Ovqatxona hisobidagi» buyurtma** (`StoreOwnRefund::isStoreOwned`): `payment_owner: STORE` va to'lov usuli naqd emas — pul ovqatxonaning o'z Click/Payme/Uzum/Paynet/Paylov hisobiga tushgan. Naqd buyurtmalar (POS buyurtmalari ham) bunga kirmaydi va o'zgarmagan.
+**«Ovqatxona hisobidagi» buyurtma** (`StoreOwnRefund::isStoreOwned`): `payment_owner: STORE` va to'lov usuli naqd emas — pul ovqatxonaning o'z Click/Payme/Uzum/Paynet/Paylov hisobiga tushgan. Naqd buyurtmalar (POS buyurtmalari ham) bunga kirmaydi: naqd marketplace buyurtmasi — pastda, «Naqd pulni ovqatxona qaytaradi».
 
 **Belgi.** RIZQIM pulni o'zi qaytara olmasa (Click/Payme/Uzum/Paynet — qaytarish faqat ovqatxona kabinetida; Paylov — RIZQIM'ning `payment/cancel` i butunlay bajarilmagan, `manual_refund_required`) yoki ovqatxona o'z kabinetida qaytargan bo'lsa (`store_refund_review`), qaytarish `refund_by: store_own_account` oladi, matni **«Pulni ovqatxona o'z hisobidan qaytaradi»**:
 
@@ -1840,11 +1840,21 @@ qaytarish tasdig'ini yubormaydi — mijoz abadiy «Qaytarilmoqda» ko'rardi. `PO
 qachon, qaysi to'lovlar): ovqatxona pulni qaytarganini (chek, kabinet) tekshirgan xodim belgilaydi. To'lovga
 `payload.refunded_manually_by` / `_at` / `_covers` yoziladi (to'lovning `status` i provayder aytganicha qoladi — bu
 provayder tasdig'i emas), mijozda «qaytarildi», kartadagi ko'rsatmalar tozalanadi. Ledger va komissiyaga **tegmaydi**
-(ularni ikki kishilik oqim hal qilgan). Qayta bosish hech narsani o'zgartirmaydi (200). Rad etiladi: platforma yig'gan
-pul (422 `not_store_own_refund`) va qaytarishi hal qilinmagan buyurtma (422 `no_approved_refund`: tasdiqlangan so'rov
+(ularni ikki kishilik oqim hal qilgan). Qayta bosish hech narsani o'zgartirmaydi (200). RIZQIM
+hisobiga tushgan pul ham shunday belgilanadi («RIZQIM pulni qaytardi», `refund_by: null`): avval kabinetda qaytaring, keyin
+belgilang. Belgilangan pul qayta so'ralmaydi va hisobni o'chirishni ushlab turmaydi. Rad etiladi: kassa (POS) buyurtmasi
+(422 `not_store_own_refund`) va qaytarishi hal qilinmagan buyurtma (422 `no_approved_refund`: tasdiqlangan so'rov
 ulushi yoki bekor qilingan/qaytarilgan buyurtmadagi `manual_refund_required` yo'q). Ovqatxona tomonida bunday tugma
-**yo'q** (ovqatxona mijozga «qaytardim» deya olmasin). Admin buyurtma kartasida «Ovqatxona pulni qaytardi» tugmasi
+**yo'q** (ovqatxona mijozga «qaytardim» deya olmasin); naqd pul — bundan mustasno (pastda). Admin buyurtma kartasida «Ovqatxona pulni qaytardi» tugmasi
 (`actions.can_mark_store_refunded`).
+
+**Naqd pulni ovqatxona qaytaradi (L to'lqini, egasining qarori).** Marketplace'dagi naqd buyurtma puli ovqatxona kassasida,
+shuning uchun uni RIZQIM emas, ovqatxona qaytaradi: `refund_by: store_cash`, «Pulni ovqatxona naqd qaytaradi». Tasdiqlanganda
+ovqatxona (buyurtmalar chati, menejerlar, hamkor ilovasi) va mijoz xabar oladi. Pul ochiq smenadan beriladi: kassada
+**Smena → «Mijozga qaytariladigan pul»** (`order_refund` toifali chiqim, buyurtma raqami bilan; X va Z da ko'rinadi).
+Kassasi yo'q filial (ochiq smena yo'q va oxirgi 7 kunda smena ochilmagan) panelda **«Pul qaytarildi»** ni bosadi. Ikkalasi ham
+bo'lmasa, RIZQIM xodimi kartada «Ovqatxona pulni qaytardi» deb belgilaydi. Summa bir marta yoziladi; komissiya va hisob-kitob
+tasdiqda bir marta o'zgargan. Internetsiz kassa bu ro'yxatni ko'rmaydi, qolgan ishini davom ettiradi.
 
 **Komissiya faqat ikki kishilik tekshiruvdan keyin qaytadi** (yetkazilgan buyurtma, 50 000 / komissiya 5 000 misolida — testlar `StoreOwnAccountRefundTest`):
 

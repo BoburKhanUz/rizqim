@@ -4,7 +4,6 @@ namespace App\Services\Push;
 
 use App\Domain\Pos\Takeaway\ScheduledPickup;
 use App\Models\Order;
-use App\Models\OrderRefundRequest;
 use App\Services\Notifications\CustomerRefundWords;
 use App\Services\Payment\StoreOwnRefund;
 
@@ -38,7 +37,7 @@ class OrderPushMessages
             // Owner decision 4: money paid into the restaurant's own account goes back from there, never "returned"
             // before it is seen back
             'refunded' => match (true) {
-                CustomerRefundWords::storeGivesBack($order) => ['Pulni ovqatxona qaytaradi', "{$code} buyurtmangiz bo'yicha pulni ovqatxona o'z hisobidan qaytaradi."],
+                CustomerRefundWords::storeGivesBack($order) => ['Pulni ovqatxona qaytaradi', "{$code} buyurtmangiz bo'yicha pulni ovqatxona " . (CustomerRefundWords::storeRefundBy($order) === StoreOwnRefund::REFUND_BY_CASH ? 'naqd' : "o'z hisobidan") . ' qaytaradi.'],
                 CustomerRefundWords::isBack($order) => ['Pul qaytarildi', "{$code} buyurtmangiz bo'yicha pul qaytarildi."],
                 default => ['Pul qaytariladi', "{$code} buyurtmangiz bo'yicha pul qaytariladi."],
             },
@@ -54,20 +53,6 @@ class OrderPushMessages
     public function forCustomerWaiting(Order $order, string $wait): PushContent
     {
         return new PushContent("To'lovingiz keldi", "#{$order->short_code}: {$wait}", $this->data($order, 'order_updates'), $this->collapseKey($order));
-    }
-
-    /** A part of a paid order was approved to go back. */
-    public function forRefundApproved(Order $order, OrderRefundRequest $refund): PushContent
-    {
-        $sum = number_format((float) $refund->amount, 0, '.', ' ') . ' UZS';
-        $code = "#{$order->short_code}";
-        [$title, $body] = match (true) {
-            ($refund->execution['refund_by'] ?? null) === StoreOwnRefund::REFUND_BY => ['Pulni ovqatxona qaytaradi', "{$code} buyurtmangiz bo'yicha {$sum} ni ovqatxona o'z hisobidan qaytaradi."],
-            ($refund->execution['mode'] ?? null) === 'balance' => ['Pul qaytarildi', "{$code} buyurtmangiz bo'yicha {$sum} keshbek balansingizga qaytarildi."],
-            default => ['Pul qaytariladi', "{$code} buyurtmangiz bo'yicha {$sum} qaytariladi."],
-        };
-
-        return new PushContent($title, $body, $this->data($order, 'order_updates'), $this->collapseKey($order));
     }
 
     /**

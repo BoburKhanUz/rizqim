@@ -109,15 +109,14 @@ class CustomerRefundWordsTest extends TestCase
         $this->assertNull($this->inTheirList($order)['refund_amount']);
         $before = count($this->chat(self::CUSTOMER_CHAT));
 
-        $refund = $this->approve($order, '20000');
+        $this->approve($order, '20000');
 
         $this->assertCount($before + 1, $this->chat(self::CUSTOMER_CHAT));
-        $this->assertSame("💸 Buyurtmangiz bo'yicha pul qaytariladi\n🆔 ID: #{$order->short_code}\n💰 Summa: 20 000 UZS", $this->lastIn(self::CUSTOMER_CHAT)['text']);
-        $this->assertSame("#{$order->short_code} buyurtmangiz bo'yicha 20 000 UZS qaytariladi.", app(OrderPushMessages::class)->forRefundApproved($order, $refund)->body);
+        $this->assertSame("💸 Pul qaytarish tasdiqlandi\nBuyurtma #{$order->short_code}\n\n20 000 so'mni RIZQIM to'lagan usulingizga qaytaradi.", $this->lastIn(self::CUSTOMER_CHAT)['text']);
         $this->assertSame('20000.00', $this->inTheirList($order)['refund_amount']);
-        $this->assertSame(['telegram_customer_refund_approved'], NotificationLog::where('order_id', $order->id)->pluck('type')->all());
+        $this->assertSame(['refund_promised'], NotificationLog::where('order_id', $order->id)->where('user_id', $this->customer->id)->pluck('type')->all());
         $feed = $this->getJson('/api/v1/notifications')->assertOk()->json('data.items.0');
-        $this->assertSame("Buyurtmangiz #{$order->short_code} bo'yicha pul qaytarish tasdiqlandi.", $feed['message']);
+        $this->assertStringStartsWith("Buyurtma #{$order->short_code}: pulingiz qaytariladi.", $feed['message']);
 
         $this->approve($order->fresh(), '5000');
         $this->assertSame('25000.00', $this->inTheirList($order)['refund_amount']);
@@ -126,17 +125,17 @@ class CustomerRefundWordsTest extends TestCase
     public function test_a_part_goes_to_the_keshbek_balance_or_from_the_restaurants_account(): void
     {
         $this->approve($this->order('keshbek', status: OrderStatus::DELIVERED), '20000');
-        $this->assertStringContainsString("👛 Mablag' keshbek balansingizga qaytarildi.", $this->lastIn(self::CUSTOMER_CHAT)['text']);
+        $this->assertStringContainsString("20 000 so'm keshbek balansingizga qaytarildi.", $this->lastIn(self::CUSTOMER_CHAT)['text']);
 
         $this->approve($this->order('click', 'STORE', OrderStatus::DELIVERED), '20000');
-        $this->assertStringContainsString('🏪 ' . StoreOwnRefund::LABEL . '.', $this->lastIn(self::CUSTOMER_CHAT)['text']);
+        $this->assertStringContainsString("ni ovqatxona o'z to'lov hisobidan qaytaradi.", $this->lastIn(self::CUSTOMER_CHAT)['text']);
     }
 
     public function test_a_part_of_an_order_paid_in_cash_is_told_and_shown_too(): void
     {
         $order = $this->order('cash', status: OrderStatus::DELIVERED);
         $this->approve($order, '20000');
-        $this->assertStringContainsString('💰 Summa: 20 000 UZS', $this->lastIn(self::CUSTOMER_CHAT)['text']);
+        $this->assertStringContainsString("20 000 so'mni ovqatxona naqd qaytaradi", $this->lastIn(self::CUSTOMER_CHAT)['text']);
         $this->assertSame('20000.00', $this->inTheirList($order)['refund_amount']);
     }
 

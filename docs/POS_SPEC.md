@@ -131,6 +131,10 @@ texnik qaror, egasi uchun farqi yo'q.
   `alerts.cash_out_amount` (standart 500 000 so'm) dan kam bo'lmasa, egaga xabar boradi.
   Choyxona kategoriyalari: bozorlik, ish haqi, xodimga berilgan pul (avans). Xodimga berilgan pul xodimga bog'lanadi
   (kassa kamomadi "ish haqi" deb tushuntirilmasligi uchun).
+- **Mijozga qaytariladigan pul** (L to'lqini): naqd to'langan marketplace buyurtmasining tasdiqlangan qaytarishi ochiq smenadan
+  beriladi — `order_refund` toifali chiqim, buyurtma raqami bilan (`/pos/order-refunds`, `pos.cash_in_out`). Bir buyurtma bir
+  marta; qo'lda chiqim qilinmaydi. Faqat onlayn; ro'yxatni bilmaydigan eski serverda karta ko'rinmaydi. Kassasi yo'q filial buni
+  hamkor panelida belgilaydi.
 - **X-hisobot** — smenani yopmasdan oraliq hisobot: to'lov turlari bo'yicha, kanal bo'yicha, chegirma, o'chirish,
   qaytarish, kirim/chiqim, kutilayotgan naqd. Avans ofseti (`prepayment`) va nasiyaga yopilgan summa (`account`)
   **alohida** qatorda: ular bugun kassaga tushgan pul emas.

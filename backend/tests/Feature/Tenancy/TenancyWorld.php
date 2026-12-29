@@ -591,6 +591,15 @@ trait TenancyWorld
         $this->own($o, 'POST', "/orders/{$w['cash_order']->uuid}/assign-courier", ['courier_id' => $w['courier']->id]);
         $this->own($w['courier_token'], 'POST', "/orders/{$w['cash_order']->uuid}/status", ['status' => 'on_the_way']);
         $this->own($w['courier_token'], 'POST', "/orders/{$w['cash_order']->uuid}/status", ['status' => 'delivered']);
+        // L wave: a cancelled cash order whose money the store has to give back
+        $w['refund_order'] = Order::create([
+            'store_id' => $w['store']->id, 'branch_id' => $w['branch']->id, 'user_id' => $this->customer->id, 'status' => OrderStatus::CANCELED,
+            'order_type' => 'pickup', 'payment_method' => 'cash', 'payment_status' => 'paid', 'total_price' => $this->n('3000'), 'commission_amount' => 0,
+        ]);
+        Payment::create([
+            'order_id' => $w['refund_order']->id, 'store_id' => $w['store']->id, 'provider' => 'cash', 'amount' => $w['refund_order']->total_price,
+            'status' => 'paid', 'paid_at' => now(), 'payload' => ['manual_refund_required' => true],
+        ]);
         $accounts = app(\App\Domain\Courier\Cash\CashAccounts::class);
         $accounts->quickly(fn () => $accounts->write($accounts->lock((int) $w['store']->id, [(int) $w['owed_courier']->id])[$w['owed_courier']->id],
             \App\Domain\Courier\Enums\CashEntryType::ADJUSTMENT, \App\Support\Money::of('-5000'), (int) $w['owner']->id));

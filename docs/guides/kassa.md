@@ -905,6 +905,14 @@ boradi." yoziladi va egaga Telegram'ga xabar boradi. Chiqim baribir yoziladi —
 
 Egasi kirim-chiqim huquqini kassirdan olib qo'ygan bo'lsa, oldingidek menejer PIN'i so'raladi.
 
+### Mijozga qaytariladigan pul
+
+RIZQIM orqali kelgan **naqd** buyurtma puli qaytarilishi tasdiqlansa, u **Smena** ekranida **Mijozga qaytariladigan pul** degan
+kartada chiqadi: buyurtma raqami va summa. Mijoz kelganda **Pulni berish** ni bosing va tasdiqlang: kassa qutisi ochiladi, pul shu
+smenadan chiqim bo'lib yoziladi, mijozga xabar boradi. Buni **Chiqim** qilib yozmang, aks holda pul ikki marta chiqadi. Javob
+kelmasa, shu tugmani yana bosing: ikki marta yozilmaydi. Qaytariladigan pul bo'lmasa, karta ko'rinmaydi. Internet yo'qligida
+tugma ishlamaydi.
+
 ### X hisobot
 
 X — smenani yopmasdan oraliq hisobot. **X hisobot** tugmasi: savdo (cheklar, qaytarilgan, sof tushum), to'lov turlari va karta

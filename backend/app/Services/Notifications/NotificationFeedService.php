@@ -52,7 +52,7 @@ class NotificationFeedService
 
         // Normalize type by removing telegram prefix helper strings
         $normalizedType = str_replace(
-            ['telegram_customer_', 'telegram_courier_', 'telegram_branch_couriers_', 'telegram_branch_'],
+            ['telegram_customer_', 'telegram_courier_', 'telegram_branch_couriers_', 'telegram_branch_', 'telegram_manager_'],
             '',
             $log->type
         );
@@ -95,13 +95,44 @@ class NotificationFeedService
             } elseif ($normalizedType === 'canceled' || $normalizedType === 'rejected') {
                 $title = 'Bekor qilindi ❌';
                 $message = "Buyurtmangiz #{$short} bekor qilindi.";
-            } elseif ($normalizedType === 'refund_approved') {
-                $title = 'Pul qaytarish tasdiqlandi 💸';
-                $message = "Buyurtmangiz #{$short} bo'yicha pul qaytarish tasdiqlandi.";
+            } elseif ($normalizedType === 'courier_delay_warning') {
+                $title = 'Kuryer kechikmoqda ⚠️';
+                $message = "Buyurtma #{$short}: kuryer hali yo'lga chiqmadi.";
+            } elseif ($normalizedType === 'admin_message_customer') {
+                $title = "RIZQIM'dan xabar";
+                $message = "RIZQIM sizga #{$short} buyurtmangiz haqida xabar yubordi.";
             }
-        } elseif ($normalizedType === 'complaint_reply') {
+        }
+
+        // A complaint always has an order, so these are looked at whether or not the row has one
+        $about = $log->order ? "Buyurtma #{$log->order->short_code}: " : '';
+        if ($normalizedType === ComplaintNotices::STORE_ANSWERED) {
             $title = 'Shikoyatga javob ✍️';
-            $message = "Sizning shikoyatingizga javob berildi.";
+            $message = "{$about}ovqatxona shikoyatingizga javob berdi. Javobni «Shikoyatlar» bo'limida o'qing.";
+        } elseif ($normalizedType === ComplaintNotices::TEAM_ANSWERED) {
+            $title = 'Shikoyatga javob ✍️';
+            $message = "{$about}RIZQIM shikoyatingizga javob berdi. Javobni «Shikoyatlar» bo'limida o'qing.";
+        } elseif ($normalizedType === ComplaintNotices::RESOLVED) {
+            $title = 'Shikoyatingiz hal qilindi ✅';
+            $message = "{$about}RIZQIM shikoyatingizni hal qildi. Izohni «Shikoyatlar» bo'limida o'qing.";
+        } elseif ($normalizedType === ComplaintNotices::FILED) {
+            $title = 'Yangi shikoyat';
+            $message = "{$about}mijoz shikoyat yubordi. «Shikoyatlar» bo'limida javob yozing.";
+        } elseif ($normalizedType === RefundNotices::STORE_CASH) {
+            $title = 'Mijozga naqd pul qaytaring 💸';
+            $message = "{$about}qaytarish tasdiqlandi, pulni mijozga siz naqd berasiz.";
+        } elseif ($normalizedType === RefundNotices::STORE_ACCOUNT) {
+            $title = 'Mijozga pul qaytaring 💸';
+            $message = "{$about}qaytarish tasdiqlandi, pulni o'z to'lov hisobingizdan qaytarasiz.";
+        } elseif ($normalizedType === RefundNotices::STORE_INFO) {
+            $title = 'Mijozga pul qaytariladi 💸';
+            $message = "{$about}pulni mijozga RIZQIM qaytaradi, sizdan hech narsa kerak emas.";
+        } elseif ($normalizedType === RefundNotices::PROMISED) {
+            $title = 'Pul qaytarish tasdiqlandi 💸';
+            $message = "{$about}pulingiz qaytariladi. Kim qaytarishi «Buyurtmalar» bo'limida yozilgan.";
+        } elseif ($normalizedType === RefundNotices::RETURNED) {
+            $title = 'Pul qaytarildi ✅';
+            $message = "{$about}pulingiz qaytarildi. Olmagan bo'lsangiz, shikoyat yuboring.";
         } elseif ($normalizedType === 'store_payment_required') {
             $title = 'To\'lov Talab Qilinadi ⚠️';
             $message = "Do'konda qarz limiti tugaganligi sababli buyurtma olish to'xtatildi. Iltimos to'lov qiling.";

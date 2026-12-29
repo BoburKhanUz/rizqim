@@ -170,6 +170,7 @@ ko'rasiz (masalan Operator pul yechish so'rovlarini ko'rmaydi). Bu yerda nimalar
 | Hisob-kitob xatolari | Yetkazilgan buyurtmaning puli yoki komissiyasi hisobga yozilmadi. Tizim o'zi qayta urinadi; "Avtomatik urinishlar tugadi" bo'lsa — texnik jamoaga xabar bering |
 | Ish vaqtida oflayn kassalar | Filial ochiq, lekin kassa yoki oshxona ekrani 10 daqiqadan beri aloqada emas. Ovqatxonaga qo'ng'iroq qiling: internet, quvvat |
 | Muddati o'tgan hisob-fakturalar | POS obunasi to'lanmagan. Moliya eslatma yuboradi |
+| Mijozga qaytarilmagan pul | To'langan buyurtma bekor qilingan yoki rad etilgan, puli hali mijozga qaytmagan. Qatorda kim qaytarishi yozilgan. RIZQIM qaytaradigan bo'lsa: kabinetda qaytaring va kartada **RIZQIM pulni qaytardi** ni bosing. Ovqatxona qaytaradigan bo'lsa: eslating, qaytargach belgilang |
 | Pul yechish so'rovlari | Ovqatxona pul yechishni so'radi, Moliya tasdig'ini kutmoqda |
 | To'lanmay qolgan to'ldirishlar | Ovqatxona Click/Payme orqali balansni to'ldirishni boshlagan, lekin to'lov kelmagan. Kabinetni tekshiring |
 | Qabul qilinmagan, kechikkan, kuryersiz buyurtmalar; tizim ogohlantirishlari | Buyurtmalar va Monitoring bo'limlari (ularning qo'llanmasiga qarang) |
@@ -307,10 +308,16 @@ uni **boshqa** xodim (Moliya yoki Superadmin) tasdiqlaydi yoki rad etadi; o'zing
 Tasdiq kutayotgan so'rovlar Moliya xodimiga Buyurtmalar sahifasining tepasida ko'rinadi.
 
 Tasdiqlanganda: yetkazilgan buyurtma to'liq qaytarilsa, holati "Qaytarildi" bo'ladi, ovqatxona komissiyasi va unga
-o'tkazilgan pul qaytariladi, keshbek mijozga o'zi qaytadi. **Click, Payme va naqd pulni tasdiqlagan xodim o'zi qaytaradi**
-(to'lov tizimi kabinetida yoki naqd) — kartada "... mijozga to'lov tizimi kabinetida yoki naqd qaytariladi" deb yoziladi.
-Mijozga tasdiq haqida xabar (Telegram va push) summasi bilan o'zi boradi va "Buyurtmalarim"da ko'rinadi; muddat aytilmaydi.
-Markaz hozircha to'lov tizimiga o'zi murojaat qilmaydi.
+o'tkazilgan pul qaytariladi, keshbek mijozga o'zi qaytadi. Qolgan pulni kim qaytarishini karta va tasdiq xabari aytadi:
+
+- **RIZQIM hisobiga tushgan Click yoki Payme** — tasdiqlagan xodim to'lov tizimi kabinetida qaytaradi (Markaz to'lov tizimiga
+  o'zi murojaat qilmaydi) va buyurtma kartasida **RIZQIM pulni qaytardi** ni bosadi. Belgilanmaguncha pul qarz bo'lib turadi va
+  mijozning hisobi o'chirilmaydi.
+- **Ovqatxonaning o'z hisobiga tushgan pul** — ovqatxona o'z kabinetidan qaytaradi.
+- **Naqd to'langan buyurtma** — pul ovqatxona kassasida, uni ovqatxona naqd qaytaradi. Siz naqd bermaysiz.
+
+Ovqatxona va mijozga summasi bilan xabar o'zi boradi, mijozga u "Buyurtmalarim"da ham ko'rinadi; muddat aytilmaydi. Ovqatxona naqdni kassadan bersa yoki panelda belgilasa, kartada "Kassadan berildi" yoki
+"Ovqatxona belgiladi" ko'rinadi. Belgilamagan bo'lsa, qaytarganini tekshirib, **Ovqatxona pulni qaytardi** ni o'zingiz bosing.
 
 **Ovqatxona sifati (30 kun)** — sahifa pastidagi tugma: har bir ovqatxona uchun buyurtmalar soni, qabul qilish ulushi,
 o'rtacha qabul qilish va tayyorlash vaqti, bekor qilish ulushi va reyting. Eng zaifi birinchi.
@@ -649,8 +656,8 @@ Shikoyatni bosing:
   hamkasbga berish mumkin.
 - **Javob yozish** — mijozga RIZQIM boti orqali Telegramda boradi. **Tayyor javob**ni tanlasangiz, matn o'zi yoziladi,
   uni o'zgartirib yuborish mumkin. Yuborilgach shikoyat "Javob berildi" bo'ladi va javob "RIZQIM javoblari"da qoladi.
-  Mijozning Telegrami bo'lmasa, tugma yo'q — hal qilish izohini u Mini App'da ko'radi.
-- **Hal qilish** — qanday hal qilinganini yozing. Izoh mijozga Mini App'dagi shikoyatlar ro'yxatida ko'rinadi.
+  Mijozning Telegrami bo'lmasa ham javob yozing: u javobni ilovadagi **Shikoyatlar**da o'qiydi, telefoniga xabar ham boradi.
+- **Hal qilish** — qanday hal qilinganini yozing. Izoh mijozga xabar bo'lib boradi va shikoyatlar ro'yxatida ko'rinadi.
 - **Qayta ochish** — hal qilingan shikoyat bo'yicha ish davom etsa.
 
 Mijoz ovqatxona javobidan qoniqmay shikoyatni RIZQIMga yuborsa, u yana ochiq bo'ladi: mas'ul xodimi bo'lsa "Ko'rib
@@ -677,7 +684,7 @@ Kerak bo'lsa, kartada tekshirib, **Bloklash** (sabab bilan).
 
 | Ko'ringan | Sabab va nima qilish kerak |
 |---|---|
-| "Mijozning Telegram akkaunti yo'q: javobni yuborib bo'lmaydi" | Mijoz botga ulanmagan. Hal qilish izohini yozing — u Mini App'da ko'radi |
+| "Mijozning akkaunti o'chirilgan: javobni yuborib bo'lmaydi" | Javob yozadigan odam yo'q. Shikoyatni izoh bilan hal qiling |
 | "Telegram bot sozlanmagan" | Texnik jamoaga ayting (bot tokeni) |
 | "Shikoyat hal qilingan. Javob yozish uchun avval uni qayta oching" | **Qayta ochish**ni bosing |
 | "Hisob allaqachon bloklangan" | Boshqa xodim sizdan oldin bloklagan: sahifani yangilang |
@@ -1085,7 +1092,7 @@ Har bir amal oldidan markaz kerak bo'lsa **6 xonali kod** ("Amalni tasdiqlang" o
 
 1. **Mijozlar va yordam → Shikoyatlar**. "Kutmoqda" (qizil) va "Ochiq" birinchi turadi.
 2. Shikoyatni oching → **Olish** (sizga biriktiriladi, "Ko'rib chiqilmoqda").
-3. **Javob yozish** (kerak bo'lsa **Tayyor javob**ni tanlab tahrirlang) → **Yuborish**: javob mijozning Telegramiga boradi, shikoyat "Javob berildi" bo'ladi.
+3. **Javob yozish** (kerak bo'lsa **Tayyor javob**ni tanlab tahrirlang) → **Yuborish**: javob mijozning Telegramiga (Telegrami bo'lmasa — ilovasiga) boradi, shikoyat "Javob berildi" bo'ladi.
 4. Masala hal bo'lgach **Hal qilish** va qanday hal qilingani izohini yozing — mijoz uni Mini App'da ko'radi. Ish davom etsa: **Qayta ochish**.
 
 ### Promo-kod yaratish va o'chirib qo'yish

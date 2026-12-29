@@ -2167,13 +2167,23 @@ class FakePartnerServer {
               'created_at': isoUtc(h.at),
             },
         ],
-        'refund_by': o.refund == RefundRoute.storeOwn && o.status.isCancellation
-            ? 'store_own_account'
-            : null,
-        'refund_returned':
-            o.refund == RefundRoute.storeOwn && o.status.isCancellation
-            ? false
-            : null,
+        // Money the store holds is the store's to give back: its own account, or the cash of its till
+        ...switch ((o.refund, o.paymentMethod)) {
+          (RefundRoute.storeOwn, _) when o.status.isCancellation =>
+            const <String, Object?>{
+              'refund_by': 'store_own_account',
+              'refund_returned': false,
+            },
+          (RefundRoute.manual, 'cash') when o.status.isCancellation =>
+            const <String, Object?>{
+              'refund_by': 'store_cash',
+              'refund_returned': false,
+            },
+          _ => const <String, Object?>{
+            'refund_by': null,
+            'refund_returned': null,
+          },
+        },
         if (stores[o.storeId]!.appOn) ...<String, Object?>{
           'accepted_by': _person(acceptedBy()),
           'next_statuses': _nextStatuses(o, reader),

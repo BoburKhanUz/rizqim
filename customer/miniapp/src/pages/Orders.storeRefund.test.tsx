@@ -65,6 +65,13 @@ describe('Orders: a refund the restaurant makes from its own account', () => {
     expect(screen.getAllByText('Qaytarildi')).toHaveLength(2);
   });
 
+  it('says the restaurant gives the cash of a cash order back', async () => {
+    await showOrders([orderAt(5, { payment_method: 'cash', refund: { refund_by: 'store_cash', returned: false } })]);
+
+    expect(screen.getByTestId('order-refund-by-store')).toHaveTextContent('Pulni ovqatxona naqd qaytaradi');
+    expect(screen.getByText('Qaytarilmoqda')).toBeInTheDocument();
+  });
+
   it('says it in Russian and English too', async () => {
     useLanguageStore.setState({ language: 'ru' });
     await showOrders([orderAt(4, { status: 'canceled', refund: { refund_by: 'store_own_account', returned: false } })]);

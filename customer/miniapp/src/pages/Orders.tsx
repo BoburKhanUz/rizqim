@@ -226,8 +226,8 @@ export default function Orders() {
     const storeName = [order.store_name, order.branch_name].filter((name, index, all) => name && all.indexOf(name) === index).join(' · ');
     const hasReason = (order.status === 'canceled' || order.status === 'rejected') && (order.cancel_reason || order.cancel_note);
     const payBy = order.payment_expires_at ? formatTime(order.payment_expires_at) : '';
-    // Owner decision 4: money paid into the restaurant's own account comes back from there: never "refunded" before it is
-    const refundByStore = order.refund?.refund_by === 'store_own_account' && !order.refund.returned;
+    // Owner decision 4: money the restaurant holds (its own account, or its till) comes back from there: never "refunded" before it is
+    const refundByStore = order.refund != null && !order.refund.returned;
     // A paid order that was cancelled or rejected: what happens to the money (cash was never taken)
     const closedPaid = (order.status === 'canceled' || order.status === 'rejected') && order.payment_method !== 'cash' && !refundByStore;
     const moneyKey = !closedPaid ? undefined : order.payment_status === 'refunded' || order.refund?.returned ? 'orderMoneyIsBack' : order.payment_status === 'paid' ? 'orderMoneyComesBack' : undefined;
@@ -289,7 +289,7 @@ export default function Orders() {
 
         {refundByStore && (
           <p className="mt-3 rounded-control bg-info-soft p-3 text-footnote font-medium text-info-soft-fg" data-testid="order-refund-by-store">
-            {t('orderRefundByStore')}
+            {t(order.refund?.refund_by === 'store_cash' ? 'orderRefundByStoreCash' : 'orderRefundByStore')}
           </p>
         )}
 

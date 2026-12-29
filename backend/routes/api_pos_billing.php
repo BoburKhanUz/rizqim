@@ -11,6 +11,7 @@ use App\Domain\Courier\Http\Controllers\PosCourierCashController;
 use App\Http\Controllers\Api\V1\PosBilling\PosApprovalController;
 use App\Http\Controllers\Api\V1\PosBilling\PosBillController;
 use App\Http\Controllers\Api\V1\PosBilling\PosFiscalReceiptController;
+use App\Http\Controllers\Api\V1\PosBilling\PosOrderRefundController;
 use App\Http\Controllers\Api\V1\PosBilling\PosRefundController;
 use App\Http\Controllers\Api\V1\PosBilling\PosShiftController;
 use App\Http\Middleware\EnsureIdempotency;
@@ -38,6 +39,13 @@ Route::middleware(['auth:sanctum', 'staff.store', 'tenant', 'throttle:api'])->pr
 
     // Refunds within the shift: pos.refund, or a manager's approval token (checked in the service)
     Route::post('/refunds', [PosRefundController::class, 'store'])->middleware(['permission:pos.take_payment,pos.refund', $idempotent('pos.refunds')]);
+
+    // L wave: the cash of marketplace orders the store gives back, from the open shift (as a cash movement by hand:
+    // pos.cash_in_out, or a manager's approval token for it, checked in the service)
+    Route::middleware('permission:pos.cash_in_out,pos.open_shift,pos.close_shift')->group(function () use ($idempotent) {
+        Route::get('/order-refunds', [PosOrderRefundController::class, 'index']);
+        Route::post('/order-refunds/{uuid}/pay', [PosOrderRefundController::class, 'pay'])->whereUuid('uuid')->middleware($idempotent('pos.order_refunds.pay'));
+    });
 
     // Shifts, the cash drawer, X and Z
     Route::post('/shifts', [PosShiftController::class, 'store'])->middleware(['permission:pos.open_shift', $idempotent('pos.shifts.open')]);

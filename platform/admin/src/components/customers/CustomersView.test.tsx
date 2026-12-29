@@ -72,6 +72,15 @@ describe('CustomersView', () => {
     expect(within(screen.getByRole('list', { name: 'RIZQIM javoblari' })).getByText("Buyurtmangiz kechikkani uchun uzr so'raymiz.")).toBeInTheDocument();
   });
 
+  it('a customer without Telegram is answered too, in the app', async () => {
+    const card = complaintCard();
+    const { user } = setup({ [`GET /complaints/${UUID}`]: () => ok(complaintCard({ customer: { ...card.customer!, telegram_linked: false } })) }, SUPPORT, { tab: 'complaints', complaint: UUID });
+    const dialog = await screen.findByRole('dialog', { name: 'Shikoyat: Sifat muammosi' });
+    expect(within(dialog).getByText(/javobni u RIZQIM ilovasida/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Javob yozish' }));
+    expect(screen.getByText(/Olim Egamovda Telegram yo'q/)).toBeInTheDocument();
+  });
+
   it('resolves with a note and shows a refusal', async () => {
     const { user, callsTo } = setup(
       { [`POST /complaints/${UUID}/resolve`]: () => refusal(409, 'Shikoyat allaqachon hal qilingan.', { reason: 'already_resolved' }) },

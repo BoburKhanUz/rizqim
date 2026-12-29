@@ -17,6 +17,7 @@ import '../../terminal/bank_terminal_view.dart';
 import '../billing/cashier_ui.dart';
 import '../courier_cash/courier_cash_attempt.dart';
 import '../courier_cash/courier_cash_page.dart';
+import '../order_refunds/order_refunds_card.dart';
 import '../settings/cashier_prefs.dart';
 import 'cash_movement_dialog.dart';
 import 'opening_check.dart';
@@ -44,6 +45,9 @@ class _ShiftPageState extends State<ShiftPage> with RefreshingState {
   bool _started = false;
   bool _busy = false;
   bool _openNoticeShown = false;
+
+  /// L wave: the cash to give back to customers; `null`: the server does not know of it (an older one), not asked again.
+  List<PosOrderRefund>? _refunds = const <PosOrderRefund>[];
   final TextEditingController _opening = TextEditingController();
   final TextEditingController _note = TextEditingController();
 
@@ -143,12 +147,26 @@ class _ShiftPageState extends State<ShiftPage> with RefreshingState {
           }
         });
       }
+      if (current.shift != null) unawaited(_loadRefunds());
       final PosShiftSummary? now = current.shift?.toSummary();
       if (_scope.session.shift?.uuid != now?.uuid) {
         _scope.session.updateShift(now);
       }
     } on PosException catch (e) {
       if (mounted) setState(() => _error = e);
+    }
+  }
+
+  /// Nothing on this page waits for it, and its failure says nothing.
+  Future<void> _loadRefunds() async {
+    if (_refunds == null || _drawerReason(limited: false) != null) return;
+    try {
+      final List<PosOrderRefund> owed = await _scope.data.orderRefunds.owed();
+      if (mounted) setState(() => _refunds = owed);
+    } on PosNotFound {
+      if (mounted) setState(() => _refunds = null);
+    } on Object {
+      // The list as it was
     }
   }
 
@@ -252,8 +270,8 @@ class _ShiftPageState extends State<ShiftPage> with RefreshingState {
   bool get _courierApp =>
       _scope.session.bootstrap?.features.courierApp ?? false;
 
-  /// Why the couriers' money cannot be taken or given now; `null`: it can.
-  String? _courierReason({required bool limited}) {
+  /// Why the couriers' or a customer's money cannot be taken or given now; `null`: it can.
+  String? _drawerReason({required bool limited}) {
     final PosSession session = _scope.session;
     // As the server's routes: someone who works with the drawer, themselves or with the manager's PIN
     final bool allowed =
@@ -283,7 +301,7 @@ class _ShiftPageState extends State<ShiftPage> with RefreshingState {
               d,
         ];
         if (open.isEmpty) return const SizedBox.shrink();
-        final String? reason = _courierReason(limited: limited);
+        final String? reason = _drawerReason(limited: limited);
         return Padding(
           padding: const EdgeInsets.only(bottom: 16),
           child: PosCard(
@@ -326,7 +344,7 @@ class _ShiftPageState extends State<ShiftPage> with RefreshingState {
   }
 
   Widget _courierCard(RzColors c, {required bool limited}) {
-    final String? reason = _courierReason(limited: limited);
+    final String? reason = _drawerReason(limited: limited);
     return PosCard(
       title: 'Kuryerlar puli',
       child: Column(
@@ -710,6 +728,14 @@ class _ShiftPageState extends State<ShiftPage> with RefreshingState {
           ],
         ),
         const SizedBox(height: 16),
+        OrderRefundsCard(
+          refunds: _refunds ?? const <PosOrderRefund>[],
+          shiftUuid: shift.uuid,
+          reason: _drawerReason(limited: limited),
+          onChanged: () {
+            if (mounted) unawaited(refresh());
+          },
+        ),
         if (_courierApp) ...<Widget>[
           _courierUnanswered(limited: limited),
           _courierCard(c, limited: limited),

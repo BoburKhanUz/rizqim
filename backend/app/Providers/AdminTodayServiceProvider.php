@@ -8,6 +8,7 @@ use App\Services\Admin\Today\Attention\FailedFiscalReceiptsSource;
 use App\Services\Admin\Today\Attention\OfflineTerminalsSource;
 use App\Services\Admin\Today\Attention\OverdueInvoicesSource;
 use App\Services\Admin\Today\Attention\PendingPayoutsSource;
+use App\Services\Admin\Today\Attention\RefundsOwedSource;
 use App\Services\Admin\Today\Attention\SettlementFailuresSource;
 use App\Services\Admin\Today\Attention\StoreRefundReviewsSource;
 use App\Services\Admin\Today\Attention\StuckTopupsSource;
@@ -33,6 +34,7 @@ class AdminTodayServiceProvider extends ServiceProvider
             PendingPayoutsSource::class,
             StuckTopupsSource::class,
             StoreRefundReviewsSource::class,
+            RefundsOwedSource::class,
         ], AttentionSource::TAG);
     }
 

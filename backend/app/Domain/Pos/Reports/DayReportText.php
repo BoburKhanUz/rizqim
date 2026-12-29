@@ -32,6 +32,7 @@ final class DayReportText
     private const CATEGORIES = [
         'purchase|bazaar' => 'bozorlik', 'purchase|meat' => "go'sht", 'purchase|bread' => 'non', 'purchase|supplies' => "xo'jalik mollari", 'purchase|other' => 'boshqa xarid',
         'cash_out|supplies' => "xo'jalik mollari", 'cash_out|utilities' => 'kommunal', 'cash_out|other' => 'boshqa',
+        'cash_out|order_refund' => 'mijozga qaytarildi',
     ];
 
     /**
