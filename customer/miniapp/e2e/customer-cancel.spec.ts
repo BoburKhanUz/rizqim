@@ -42,3 +42,18 @@ test('customer cannot cancel an order the store already accepted', async ({ page
   await expect(active.getByRole('link', { name: /Shikoyat qilish/ })).toBeVisible()
   await expect(active.getByRole('button', { name: /Bekor qilish/ })).toHaveCount(0)
 })
+
+test('customer cancels an order paid after the closing, which the store has not decided about', async ({ page, api }) => {
+  const paid = api.addOrder({ status: 'new', payment_status: 'paid', payment_method: 'click', can_cancel: true })
+
+  await page.goto('/orders')
+  const active = page.getByRole('region', { name: 'Faol buyurtmalar' })
+  await active.getByText(`#${paid.short_code}`, { exact: true }).click()
+  await active.getByRole('button', { name: /Bekor qilish/ }).click()
+
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('To\'lovingiz qaytariladi')
+  await dialog.getByRole('button', { name: 'Bekor qilish', exact: true }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page.getByRole('region', { name: 'Buyurtmalar tarixi' }).getByText(`#${paid.short_code}`, { exact: true })).toBeVisible()
+})

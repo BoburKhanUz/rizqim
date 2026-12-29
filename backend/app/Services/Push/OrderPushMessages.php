@@ -88,6 +88,12 @@ class OrderPushMessages
         );
     }
 
+    /** News of an order for the store's staff that is not a new order to act on. */
+    public function forStore(Order $order, string $title, string $body): PushContent
+    {
+        return new PushContent($title, $body, $this->data($order, 'staff_new_order'), $this->collapseKey($order));
+    }
+
     /**
      * An order the courier has to take (or that waits for one).
      */

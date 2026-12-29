@@ -3,6 +3,7 @@
 namespace App\Services\Admin\Orders;
 
 use App\Models\Store;
+use App\Services\Order\PaymentWindow;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
@@ -45,7 +46,7 @@ class StoreQualityService
         $in = fn (array $values) => implode(', ', array_fill(0, max(1, count($values)), '?'));
 
         $sql = "with o as (
-                select orders.id, orders.store_id, orders.status, orders.created_at, orders.payment_method, orders.cancel_reason,
+                select orders.id, orders.store_id, orders.status, orders.created_at, orders.payment_method, orders.cancel_reason, orders.cancelled_by, orders.store_decides_from,
                     case when orders.pickup_at is not null then orders.kitchen_fire_at end as fire_at,
                     (select min(h.created_at) from order_status_histories h where h.order_id = orders.id and h.status = 'accepted') as accepted_at,
                     (select min(h.created_at) from order_status_histories h where h.order_id = orders.id and h.status = 'accepted' and h.user_id is not null) as staff_accepted_at,
@@ -55,7 +56,7 @@ class StoreQualityService
             . ($storeId !== null ? ' and orders.store_id = ?' : '') . "
             ), r as (
                 select * from o
-                where not (coalesce(o.cancel_reason, '') = 'payment_timeout' or (o.cancel_reason = 'customer_request' and o.accepted_at is null))
+                where not (coalesce(o.cancel_reason, '') = 'payment_timeout' or (o.cancel_reason = 'customer_request' and o.accepted_at is null) or " . PaymentWindow::sqlMoneyWentBack('o') . ")
             )
             select r.store_id,
                 count(*) as orders,

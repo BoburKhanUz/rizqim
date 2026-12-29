@@ -64,14 +64,14 @@ final class OwnerQualityService
         // The same filters and aggregates as StoreQualityService::build()
         $reached = DB::query()->fromSub(
             $scope->selectRaw(
-                "orders.id, orders.status, orders.created_at, orders.payment_method, orders.cancel_reason,
+                "orders.id, orders.status, orders.created_at, orders.payment_method, orders.cancel_reason, orders.cancelled_by, orders.store_decides_from,
                 CASE WHEN orders.pickup_at IS NOT NULL THEN orders.kitchen_fire_at END AS fire_at,
                 (SELECT MIN(h.created_at) FROM order_status_histories h WHERE h.order_id = orders.id AND h.status = 'accepted') AS accepted_at,
                 (SELECT MIN(h.created_at) FROM order_status_histories h WHERE h.order_id = orders.id AND h.status = 'accepted' AND h.user_id IS NOT NULL) AS staff_accepted_at,
                 (SELECT MIN(h.created_at) FROM order_status_histories h WHERE h.order_id = orders.id AND h.status = 'ready') AS ready_at"
             ),
             'o',
-        )->whereRaw("NOT (COALESCE(o.cancel_reason, '') = 'payment_timeout' OR (o.cancel_reason = 'customer_request' AND o.accepted_at IS NULL))");
+        )->whereRaw("NOT (COALESCE(o.cancel_reason, '') = 'payment_timeout' OR (o.cancel_reason = 'customer_request' AND o.accepted_at IS NULL) OR " . PaymentWindow::sqlMoneyWentBack('o') . ')');
 
         $row = DB::query()->fromSub($reached, 'r')->selectRaw(
             "COUNT(*) AS orders, COUNT(r.accepted_at) AS accepted,

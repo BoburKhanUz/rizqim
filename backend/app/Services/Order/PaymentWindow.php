@@ -2,8 +2,8 @@
 
 namespace App\Services\Order;
 
-use App\Domain\Delivery\ZoneResolver;
 use App\Domain\Marketplace\BranchHours;
+use App\Enums\StoreStatus;
 use App\Models\Branch;
 use App\Models\Order;
 use App\Models\Store;
@@ -24,10 +24,6 @@ final class PaymentWindow
     /** How long after `payment_due_at` CancelUnpaidOnlineOrdersJob still waits for a payment already being made. */
     public const GRACE_MINUTES = 10;
 
-    public function __construct(
-        private readonly ZoneResolver $zones,
-    ) {}
-
     /** The end of the time to pay at the checkout, when it comes before the usual one; else null. */
     public static function cutAt(Branch $branch, Store $store, string $method, ?CarbonInterface $pickupAt, CarbonInterface $now): ?CarbonInterface
     {
@@ -40,21 +36,51 @@ final class PaymentWindow
         return $end !== null && $end->lessThan($now->copy()->addMinutes($ttl)) ? $end : null;
     }
 
-    /** Whether the store takes orders at this moment, so that a payment may accept the order by itself. */
-    public function mayPromise(Order $order, ?CarbonInterface $now = null): bool
+    /**
+     * Whether the checkout would still take this order, so that its payment may accept it by itself: the store and the
+     * branch take orders at all, and the hour is right (a pickup for later: its own time is still to come).
+     */
+    public static function mayPromise(Order $order, ?CarbonInterface $now = null): bool
     {
         $now ??= now();
         if ($order->channel->isPos()) {
             return true;
         }
-        if ($order->pickup_at !== null) {
-            return $order->pickup_at->greaterThan($now);
-        }
-        $store = $order->store;
-        $branch = $order->branch;
 
-        return $store === null || $branch === null
-            || ((bool) $store->getRawOriginal('is_open') && $this->zones->isBranchOpen($branch, $now, $store));
+        return $order->pickup_at !== null ? !self::switchedOff($order) && $order->pickup_at->greaterThan($now) : !self::isClosed($order, $now);
+    }
+
+    /** The store or the branch takes no orders at this moment: switched off, or by its hours. */
+    public static function isClosed(Order $order, ?CarbonInterface $now = null): bool
+    {
+        return self::switchedOff($order) || ($order->branch !== null && BranchHours::opensAt($order->branch, $order->store, $now ?? now()) !== null);
+    }
+
+    /**
+     * A later pickup the store could be asked about only when its time had gone by: the reason it was not accepted by
+     * itself, whether the store was open or not.
+     */
+    public static function pickupMissed(Order $order): bool
+    {
+        return $order->pickup_at !== null && $order->store_decides_from !== null && $order->pickup_at->lessThanOrEqualTo($order->store_decides_from);
+    }
+
+    /**
+     * SQL, for the reports: an order of $table the system ended because the provider gave its money back before the store
+     * decided (CancelUnpaidOnlineOrdersJob). Neither the store's cancellation nor an order it failed to accept.
+     */
+    public static function sqlMoneyWentBack(string $table): string
+    {
+        return "({$table}.status = 'canceled' and {$table}.store_decides_from is not null and {$table}.cancelled_by is null and coalesce({$table}.cancel_reason, '') = 'other')";
+    }
+
+    /** Closed by hand, switched off, suspended or rejected, whatever the hour (CreateOrderAction refuses the same). */
+    private static function switchedOff(Order $order): bool
+    {
+        $store = $order->store;
+
+        return ($order->branch !== null && !BranchHours::works($order->branch))
+            || ($store !== null && (!$store->getRawOriginal('is_open') || !$store->is_active || in_array($store->status, [StoreStatus::SUSPENDED, StoreStatus::REJECTED], true)));
     }
 
     /** From when the store can be expected to answer: its opening, or now when it is not the hour that closes it. */

@@ -889,16 +889,16 @@ export class FakeApi {
     Object.assign(order, patch, { status, updated_at: new Date().toISOString() })
   }
 
-  // POST /orders/{uuid}/cancel: the customer's own order, only while new and unpaid
+  // POST /orders/{uuid}/cancel: the customer's own order, only while new and unpaid, or when the order says so (can_cancel)
   private cancelByCustomer(order: Order, body: Record<string, unknown>): ApiReply {
     if (order.user_id !== this.user.id) return fail(403, 'Faqat o\'zingizning buyurtmangizni bekor qila olasiz.')
     if (body.reason !== undefined && body.reason !== 'customer_request') {
       return fail(422, 'The given data was invalid.', { reason: ['Bekor qilish sababi noto\'g\'ri.'] })
     }
-    if (order.status !== 'new' || order.payment_status === 'paid' || order.payment_status === 'refunded') {
+    if (!(order.can_cancel ?? (order.status === 'new' && order.payment_status !== 'paid' && order.payment_status !== 'refunded'))) {
       return fail(422, 'Buyurtmani endi bekor qilib bo\'lmaydi.')
     }
-    this.touch(order, 'canceled', { cancel_reason: 'customer_request', cancel_note: typeof body.note === 'string' ? body.note : null })
+    this.touch(order, 'canceled', { ...(order.can_cancel === undefined ? {} : { can_cancel: false }), cancel_reason: 'customer_request', cancel_note: typeof body.note === 'string' ? body.note : null })
     return ok(order)
   }
 

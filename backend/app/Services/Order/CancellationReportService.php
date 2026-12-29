@@ -23,7 +23,8 @@ use Illuminate\Support\Facades\DB;
  *
  * Who cancelled (CancelActor) is derived, the actor's ROLE first (a POS order's user_id is the staff member who opened
  * it, so a cashier cancelling their own bill is the restaurant, never the customer): a store role the restaurant; a
- * super admin or platform member RIZQIM; otherwise `cancelled_by` = the order's own user the customer; nobody with the payment_timeout reason the system; anything
+ * super admin or platform member RIZQIM; otherwise `cancelled_by` = the order's own user the customer; nobody with the payment_timeout reason, or for money the
+ * provider gave back before the store decided, the system; anything
  * else (cancellations from before the actor was recorded) unknown. Old rows without a reason are `unspecified`.
  * The approved partial refunds are a separate block on their own basis (`refunds.basis` = `decided_at`, informational,
  * never taken off revenue); `refunds.refunded_orders` is the count of refunded ORDERS placed in the period, so it names
@@ -74,7 +75,7 @@ final class CancellationReportService
             ->groupByRaw('1, 2')
             ->selectRaw(
                 "orders.cancel_reason AS reason, CASE
-                    WHEN orders.cancelled_by IS NULL THEN CASE WHEN orders.cancel_reason = ? THEN ? ELSE ? END
+                    WHEN orders.cancelled_by IS NULL THEN CASE WHEN orders.cancel_reason = ? OR " . PaymentWindow::sqlMoneyWentBack('orders') . " THEN ? ELSE ? END
                     WHEN actors.role IN ({$in($platformRoles)}) THEN ?
                     WHEN actors.role IN ({$in($storeRoles)}) THEN ?
                     WHEN orders.cancelled_by = orders.user_id THEN ?

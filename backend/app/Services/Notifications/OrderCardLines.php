@@ -6,6 +6,7 @@ use App\Domain\Pos\Takeaway\ScheduledPickup;
 use App\Enums\OrderStatus;
 use App\Models\Order;
 use App\Services\Admin\Orders\OrderSla;
+use App\Services\Order\PaymentWindow;
 
 /**
  * The lines of a store's order card (Telegram) that say what must be known before anybody cooks: whether an online
@@ -41,9 +42,20 @@ final class OrderCardLines
 
         return match (true) {
             OrderSla::paidOnline($order) => "💳 To'langan (" . ucfirst($method) . ")\n"
-                . ($order->status === OrderStatus::NEW && $order->store_decides_from !== null ? "🌙 Do'kon yopilgandan keyin to'landi: qabul qilish yoki rad etish sizga bog'liq\n" : ''),
+                . self::whyItIsYours($order),
             OrderSla::awaitsPayment($order) => "⏳ To'lov kutilmoqda (" . ucfirst($method) . ")\n",
             default => "❗️ To'lanmagan (" . ucfirst($method) . ")\n",
         };
+    }
+
+    /** Paid, and still not accepted by its payment (PaymentWindow): why the store is asked. */
+    private static function whyItIsYours(Order $order): string
+    {
+        if ($order->status !== OrderStatus::NEW || $order->store_decides_from === null) {
+            return '';
+        }
+
+        return (PaymentWindow::pickupMissed($order) ? "⏰ Olib ketish vaqti o'tgandan keyin to'landi" : "🌙 Do'kon yopilgandan keyin to'landi")
+            . ": qabul qilish yoki rad etish sizga bog'liq\n";
     }
 }

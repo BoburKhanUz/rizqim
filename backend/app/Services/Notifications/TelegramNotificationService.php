@@ -29,6 +29,18 @@ class TelegramNotificationService
 
     public function sendOrderCreated(Order $order): void
     {
+        $this->sendCard($order);
+    }
+
+    /** The card of a new order once more, to whoever had it: it still waits for an answer. */
+    public function sendOrderWaits(Order $order): void
+    {
+        $this->sendCard($order, ['⏰ ', 'Javobingizni kutmoqda']);
+    }
+
+    /** @param  array{0: string, 1: string}|null  $title */
+    private function sendCard(Order $order, ?array $title = null): void
+    {
         $store = $order->store;
         
         if (!$store) {
@@ -39,7 +51,7 @@ class TelegramNotificationService
             return;
         }
 
-        [$message, $keyboard] = $this->card($order);
+        [$message, $keyboard] = $this->card($order, title: $title);
 
         // The store's order chat, and the managers who may act on the order (else its owners), so no button answers
         // "ruxsat yo'q"
@@ -293,12 +305,15 @@ class TelegramNotificationService
         return [(string) $message, $keyboard];
     }
 
-    /** @return array{0: TelegramText, 1: array<string, mixed>} */
-    protected function card(Order $order, ?string $actorName = null): array
+    /**
+     * @param  array{0: string, 1: string}|null  $title  its sign and words; null: those of the order's status
+     * @return array{0: TelegramText, 1: array<string, mixed>}
+     */
+    protected function card(Order $order, ?string $actorName = null, ?array $title = null): array
     {
         $statusValue = $order->status->value ?? $order->status;
 
-        [$sign, $words] = match($statusValue) {
+        [$sign, $words] = $title ?? match($statusValue) {
             'new' => ['🆕 ', 'Yangi buyurtma'],
             'accepted' => ['✅ ', 'Buyurtma qabul qilindi'],
             'preparing' => ['🍳 ', 'Tayyorlanmoqda'],
@@ -497,9 +512,10 @@ class TelegramNotificationService
     }
 
     /**
-     * Tells the staff who got the new order's card that the customer cancelled it themselves.
+     * Tells the staff who got the new order's card that the customer cancelled it themselves; $money is what becomes of
+     * the money, when it was paid.
      */
-    public function sendCustomerCancelled(Order $order): void
+    public function sendCustomerCancelled(Order $order, ?string $money = null): void
     {
         if (!$this->telegram->isConfigured()) {
             return;
@@ -511,6 +527,9 @@ class TelegramNotificationService
             'total' => $this->sum($order->total_price),
             'reason' => $order->cancel_reason?->label() ?? CancelReason::CUSTOMER_REQUEST->label(),
         ]);
+        if ($money !== null) {
+            $message->say("\n💳 {money}", ['money' => $money]);
+        }
         $this->sayNote($message, $order);
 
         foreach ($this->orderCardChatIds($order) as $chatId) {

@@ -33,7 +33,7 @@ Bir kishi javob bersa, qolgan telefonlar jim bo'ladi va kim qabul qilgani ko'rin
 
 Signal oynasida: **Qabul qilish**, **Rad etish**, **Buyurtmani ko'rish**, **Ovozni o'chirish**. To'langan buyurtma o'zi qabul bo'ladi, unda
 **Ko'rdim** ni bosasiz. Hali to'lanmagan onlayn buyurtma uchun signal chalmaydi: u **Faol** ro'yxatida kulrang, "To'lov kutilmoqda" deb
-turadi va qabul qilinmaydi. Mijoz keyinroq olib ketsa, "Keyinroq olib ketadi: 17:00" va tayyorlashni qachon boshlash yoziladi. Rad etish uchun sababni tanlab, tugmani ikki soniya **bosib turasiz**.
+turadi va qabul qilinmaydi. Mijoz keyinroq olib ketsa, "Keyinroq olib ketadi: 17:00" va tayyorlashni qachon boshlash yoziladi. Do'kon yopilgandan keyin to'langan buyurtma uchun signal kechasi emas, do'kon ochilganda chaladi. Rad etish uchun sababni tanlab, tugmani ikki soniya **bosib turasiz**.
 
 **Qachon chalishini tanlash:** ⚙ → **Signal sozlamalari** → **Yangi buyurtma tushganda**. Bir nechta filialingiz bo'lsa, har biriga alohida.
 

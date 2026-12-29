@@ -64,6 +64,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property \Illuminate\Support\Carbon|null $pickup_at P6-34: a pickup for later (ScheduledPickup)
  * @property \Illuminate\Support\Carbon|null $payment_due_at the time to pay online ends before the usual one (PaymentWindow)
  * @property \Illuminate\Support\Carbon|null $store_decides_from paid while the store was closed: it answers from then on (PaymentWindow)
+ * @property \Illuminate\Support\Carbon|null $store_asked_at when it was asked to (AskStoreAtOpeningJob)
  * @property \Illuminate\Support\Carbon|null $kitchen_fire_at
  * @property \Illuminate\Support\Carbon|null $kitchen_fired_at
  *
@@ -114,7 +115,7 @@ class Order extends Model
         'pickup_status', 'pickup_ready_at', 'pickup_called_at', 'pickup_call_count', 'pickup_handed_at',
         'table_label', 'assembled_at', 'assembled_by', 'packaging_amount', 'packaging_lines', 'pickup_at',
         'kitchen_fire_at', 'kitchen_fired_at', 'promo_note', 'banquet_amount', 'banquet_lines', 'seller_snapshot',
-        'fiscal_route', 'payment_due_at', 'store_decides_from',
+        'fiscal_route', 'payment_due_at', 'store_decides_from', 'store_asked_at',
     ];
     
     protected static function boot()
@@ -219,7 +220,7 @@ class Order extends Model
     // Wave P review: the platform's review of a store-initiated provider refund is internal (control centre only: the
     // admin order card reads it explicitly); never serialized into the customer's, the store's or the POS order JSON
     // fiscal_route (wave F): who issues the order's receipt, an internal decision (MarketplaceFiscalRoute)
-    protected $hidden = ['store_refund_review_at', 'seller_snapshot', 'fiscal_route'];
+    protected $hidden = ['store_refund_review_at', 'seller_snapshot', 'fiscal_route', 'store_asked_at'];
 
     /** The column default, so an order just created reads its channel like one loaded back (P1-21). */
     protected $attributes = [
@@ -296,6 +297,7 @@ class Order extends Model
             'pickup_at' => 'datetime',
             'payment_due_at' => 'datetime',
             'store_decides_from' => 'datetime',
+            'store_asked_at' => 'datetime',
             'kitchen_fire_at' => 'datetime',
             'kitchen_fired_at' => 'datetime',
         ];
@@ -469,12 +471,16 @@ class Order extends Model
      * Whether the customer may still cancel the order themselves (POST /orders/{uuid}/cancel): only while it is new
      * and nothing was paid for it (cash, or an online payment still pending). Keshbek is paid at checkout.
      * An online order the store accepted though it was not paid (an older app could) too, until it is cooked: nothing
-     * else would end it.
+     * else would end it. And one paid after the store's closing, until the store decides: it was promised nothing, and
+     * the money goes back as of any cancelled paid order.
      */
     public function isCancellableByCustomer(): bool
     {
         $unpaidAccepted = $this->status === \App\Enums\OrderStatus::ACCEPTED
             && in_array((string) $this->payment_method, \App\Services\Admin\Orders\OrderSla::onlineMethods(), true);
+        if ($this->status === \App\Enums\OrderStatus::NEW && $this->payment_status === \App\Enums\PaymentStatus::PAID && $this->store_decides_from !== null) {
+            return true;
+        }
 
         return ($this->status === \App\Enums\OrderStatus::NEW || $unpaidAccepted)
             && !in_array($this->payment_status, [\App\Enums\PaymentStatus::PAID, \App\Enums\PaymentStatus::REFUNDED], true);

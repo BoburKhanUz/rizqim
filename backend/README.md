@@ -152,6 +152,7 @@ Docker'da artisan buyruqlarini `www-data` nomidan bajaring: `docker compose exec
 | Vazifa | Jadval | Izoh |
 |---|---|---|
 | `CancelUnpaidOnlineOrdersJob` (`routes/console.php`) | har daqiqa, `withoutOverlapping(10)` | to'lanmagan onlayn buyurtmalarni bekor qiladi; navbatga tushmaydi, scheduler ichida bajariladi |
+| `AskStoreAtOpeningJob` (`routes/console.php`) | har daqiqa, `withoutOverlapping(10)` | yopilgandan keyin to'langan buyurtmani do'kon ochilganda bir marta eslatadi va signalni ochadi; navbatga tushmaydi |
 | `CheckUnacceptedAssignmentsJob` (`bootstrap/app.php`) | har daqiqa | `ShouldQueue`: kuryer biriktirilganiga 15 daqiqa bo'lib ham yo'lga chiqmasa, filial menejeriga bir marta Telegram ogohlantirishi |
 | `RetryFailedSettlementsJob` (`routes/console.php`) | har 10 daqiqa, `withoutOverlapping(30)` | yetkazilgan, lekin hisob-kitob yozuvi muvaffaqiyatsiz bo'lgan buyurtmalarni qayta yozadi; navbatga tushmaydi. Qo'lda: `php artisan orders:retry-settlements <id_yoki_uuid>...` |
 | `sanctum:prune-expired --hours=24` | har kuni | muddati o'tgan tokenlarni o'chiradi |

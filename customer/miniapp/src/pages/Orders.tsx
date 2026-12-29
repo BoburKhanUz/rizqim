@@ -282,6 +282,7 @@ export default function Orders() {
         {isPaidUndecided(order) && (
           <p className="mt-3 rounded-control bg-info-soft p-3 text-footnote font-medium text-info-soft-fg" data-testid="order-paid-undecided">
             {tx('paidUndecided')}
+            {isCancellableByCustomer(order) && ` ${tx('paidUndecidedCancel')}`}
           </p>
         )}
 
@@ -505,6 +506,7 @@ export default function Orders() {
 
       {cancelTarget && (
         <CustomerCancelDialog
+          paid={cancelTarget.payment_status === 'paid'}
           isPending={cancelMutation.isPending}
           error={cancelError}
           onClose={closeCancelDialog}

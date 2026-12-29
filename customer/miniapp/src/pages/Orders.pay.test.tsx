@@ -83,6 +83,26 @@ describe('Orders: paying an unpaid online order', () => {
     expect(within(cardOf(3)).queryByTestId('order-paid-undecided')).not.toBeInTheDocument();
   });
 
+  it.each([
+    ['uz', 'Bekor qilish', /o'zingiz bekor qilishingiz mumkin/, /To'lovingiz qaytariladi/],
+    ['ru', 'Отменить', /можете отменить его сами/, /Деньги вам вернут/],
+    ['en', 'Cancel', /cancel it yourself/, /Your money will be returned/],
+  ] as const)('lets the customer cancel an order the store has not decided about, and says the money goes back (%s)', async (language, button, hint, words) => {
+    await renderOrders([orderAt(1, { payment_status: 'paid', can_cancel: true }), orderAt(2, { payment_status: 'paid', can_cancel: false })]);
+    act(() => useLanguageStore.setState({ language }));
+    expect(within(cardOf(1)).getByTestId('order-paid-undecided')).toHaveTextContent(hint);
+    expect(within(cardOf(2)).getByTestId('order-paid-undecided')).not.toHaveTextContent(hint);
+
+    fireEvent.click(screen.getByText(`#${codeOf(1)}`));
+    fireEvent.click(within(cardOf(1)).getByRole('button', { name: new RegExp(button) }));
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveTextContent(words);
+
+    post.mockResolvedValue({ data: { success: true, data: orderAt(1, { status: 'canceled', payment_status: 'paid' }) } });
+    fireEvent.click(within(dialog).getAllByRole('button').at(-1)!);
+    await waitFor(() => expect(post).toHaveBeenCalledWith(`/orders/${uuidOf(1)}/cancel`, expect.objectContaining({ reason: 'customer_request' })));
+  });
+
   it('asks the server for the link and opens the payment page', async () => {
     post.mockResolvedValue({ data: { success: true, data: { payment_url: 'https://pay.example/57', payment_method: 'click', expires_at: null } } });
     await renderOrders([orderAt(1)]);

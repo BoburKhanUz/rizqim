@@ -104,8 +104,9 @@ class OrderAlerts
             return null;
         }
         if ($order->status === OrderStatus::NEW) {
-            // An online order that is paid and still new (its automatic acceptance failed) waits for the store too
-            return OrderSla::awaitsStore($order) ? OrderAlertKind::ACCEPT : null;
+            // An online order that is paid and still new waits for the store too: from its opening, when it was paid while
+            // the store was closed (AskStoreAtOpeningJob), else at once
+            return OrderSla::awaitsStore($order) && !$order->store_decides_from?->isFuture() ? OrderAlertKind::ACCEPT : null;
         }
         $online = in_array((string) $order->payment_method, OrderSla::onlineMethods(), true);
         if ($order->status !== OrderStatus::ACCEPTED || $order->payment_status !== PaymentStatus::PAID || !$online) {

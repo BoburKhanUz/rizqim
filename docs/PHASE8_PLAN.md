@@ -200,6 +200,7 @@ tuzatadi (4.4).
 | O'tish | Qachon | Izoh |
 |---|---|---|
 | yo'q → `ringing` (`kind = accept`) | `OrderCreated`, to'lov usuli onlayn **emas** (naqd, keshbek) | `OrderSla::awaitsStore` bilan bir xil qoida (`OrderSla.php:50-54`) |
+| yo'q → `ringing` (`kind = accept`), do'kon ochilganda | onlayn buyurtma do'kon ish soatidan keyin to'langan: `new` va to'langan, `orders.store_decides_from` = ochilish vaqti | kechasi signal yo'q (faqat karta va oddiy push); `AskStoreAtOpeningJob` har daqiqada vaqti kelganini topadi, kartani eslatadi va signalni bir marta ochadi (`orders.store_asked_at`). Do'kon qo'lda yopilgan bo'lsa kutilmaydi, signal darhol |
 | yo'q → `ringing` (`kind = seen`) | `OrderStatusUpdated`: yangi holat `accepted`, **tarix qatorida `user_id` bo'sh va buyurtma to'langan** (F4) | to'lanmagan onlayn buyurtma **chalmaydi** (F5 tuzatiladi, faqat bayroq yoqiq do'konda) |
 | — (signal ochilmaydi) | xodim to'lanmagan onlayn buyurtmani o'zi qabul qilgan (F5), keyin to'lov kelgan | **qoida:** odam qabul qilgan = ko'rgan; signal kerak emas (test shu holatni qotiradi) |
 | `ringing` → `acked` (`accepted` / `rejected`) | buyurtma `new` dan **odam** tomonidan chiqdi: ilova, kassa, veb, Mini App yoki Telegram tugmasi | `ack_via` sinxron tinglovchida **so'rovning o'zidan** olinadi (F11): himoya turi, qurilma turi, yo'l nomi → `partner_app`, `pos`, `web`, `miniapp`, `telegram`, `system`, `unknown` |

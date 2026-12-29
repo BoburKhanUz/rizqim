@@ -133,7 +133,12 @@ qabul qiling, pishirishni o'sha vaqtda boshlang: kutish vaqti ham shundan sanala
 
 **Yopilgandan keyin to'langan buyurtma.** Mijoz to'lov sahifasini ochiq qoldirib, siz yopilgach to'lashi mumkin. Bunday buyurtma
 o'zi qabul bo'lmaydi: **Yangi** ustunida "To'langan" bo'lib turadi. Pishira olsangiz, **Qabul qilish**ni bosing. Bo'lmasa, **Rad etish**ni
-bosing. Mijozga do'kon yopiqligi aytilgan.
+bosing. Mijozga do'kon yopiqligi aytilgan. Xabar sizga darhol keladi, lekin kechasi javob berish shart emas: do'kon ochilganda
+Telegram va telefon yana bir marta eslatadi, hamkor ilovasining signali ham shunda chaladi.
+Mijoz keyinroq olib ketishga buyurtma berib, o'sha vaqt o'tgach to'lasa ham shunday bo'ladi: unga olib ketish vaqti o'tgani aytilgan.
+Siz javob bermasingizdan Payme yoki Paylov pulni mijozga qaytarsa, buyurtma o'zi bekor bo'ladi va sizga xabar keladi: tayyorlamang.
+Siz qabul qilguncha mijozning o'zi ham bunday buyurtmani bekor qila oladi: signal to'xtaydi, xabarda pulni kim qaytarishi yoziladi.
+Pul to'g'ridan-to'g'ri o'zingizning hisobingizga tushgan bo'lsa, uni mijozga siz qaytarasiz.
 
 ### Buyurtma kartochkasi
 

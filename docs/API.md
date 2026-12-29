@@ -583,7 +583,7 @@ ovqatxonaning ishi emas: `awaits_payment: true`. Uni `accepted` qilish — 422 `
 ilovasi, Telegram tugmasi, kassa — hammasida; rad etish va bekor qilish ishlaydi), `next_statuses` da `accepted` yo'q. Do'konga
 xabar (Telegram kartasi, push, signal, bildirishnoma, `order.created`) checkout'da emas, **to'langanda bir marta** boradi
 (`StoreOrderNews`), kartada "To'langan (Click)". Muddati o'tsa yoki mijoz to'lamay bekor qilsa, faqat mijozga aytiladi.
-Avvalroq to'lovsiz qabul qilingan buyurtmani mijoz pishirish boshlanguncha bekor qila oladi; to'lovi keyin kelsa, do'konga
+Mijoz buyurtmasidagi `can_cancel` — hozir o'zi bekor qila oladimi. Avvalroq to'lovsiz qabul qilingan buyurtmani mijoz pishirish boshlanguncha bekor qila oladi; to'lovi keyin kelsa, do'konga
 "#... to'landi" deb aytiladi.
 
 **`POST /staff/orders/{uuid}/cash-refunded`** (`pos.refund`; PIN sessiyada yo'q) — kassasi yo'q ovqatxona naqd buyurtma
@@ -7408,7 +7408,16 @@ Mini App savati jami summani **o'zi hisoblamaydi**: uni server beradi, buyurtman
 - Yopilishdan keyin havola berilmaydi (`payment_expired`), lekin to'lov sahifasi ochiq qolgan bo'lishi mumkin: buyurtma yana
   10 daqiqa saqlanadi (30 daqiqadan oshmaydi). Shu orada yoki do'kon yopiq payt kelgan to'lov qabul qilinadi, buyurtma esa
   o'zi `accepted` bo'lmaydi: `new` + `paid` holida do'konga boradi va do'kon hal qiladi. Mijozga "To'lovingiz keldi. Do'kon hozir
-  yopiq..." deyiladi. SLA `accept` shunda do'kon ochilgan vaqtdan sanaladi (`orders.store_decides_from`).
+  yopiq..." deyiladi; do'kon ochiq, faqat olib ketish vaqti o'tib ketgan bo'lsa — "Olib ketish vaqti (12:20) o'tib ketdi...". SLA `accept` shunda do'kon ochilgan vaqtdan sanaladi (`orders.store_decides_from`);
+  o'sha vaqtda do'konga yana bir marta eslatiladi va signal chaladi (`AskStoreAtOpeningJob`), kechasi esa faqat karta va push.
+  Do'kon yoki filial shu orada qo'lda yopilgan yoki o'chirilgan bo'lsa ham shunday, keyinroqqa olib ketish uchun ham; ish
+  soati esa keyinroqqa olib ketishda so'ralmaydi, uning o'z vaqti hali kelmagan bo'lsa bas.
+- Do'kon hal qilguncha mijoz bunday buyurtmani o'zi bekor qila oladi (`POST /orders/{uuid}/cancel`; mijoz buyurtmasida `can_cancel:
+  true`). Pul boshqa bekor qilingan to'langan buyurtmadagidek qaytishga belgilanadi, signal to'xtaydi, do'konga karta va push boradi
+  (pulni kim qaytarishi bilan). Do'kon bir lahza oldin qabul qilgan bo'lsa — mijozga 422, pul o'z joyida qoladi.
+- Do'kon hal qilmasidan Payme yoki Paylov pulni qaytarsa, buyurtma bir daqiqa ichida o'zi `canceled` bo'ladi: `payment_status:
+  refunded`, `cancel_reason: other`, `cancel_note` "To'lovni Payme qaytardi, shuning uchun buyurtma bekor bo'ldi." (`payment_timeout`
+  emas: mijoz to'lagan edi). Do'konga "pulni mijozga qaytardi, tayyorlamang" deyiladi; do'kon sifati hisobiga kirmaydi.
 
 ### `POST /orders/{uuid}/payment-link` — to'lanmagan onlayn buyurtma uchun yangi havola
 

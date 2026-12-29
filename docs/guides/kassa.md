@@ -901,9 +901,17 @@ Qarzdorga Telegram orqali eslatma faqat **qo'lda** yuboriladi. Tugma filialda na
 
 ## 17. Onlayn buyurtmalarni qabul qilish
 
-Telegram yoki ilovadan kelgan buyurtmalar **Navbat** bo'limida **Yangi onlayn buyurtmalar (N)** ro'yxatida chiqadi. Yangi
-buyurtma kelganda ovoz chalinadi (**Sozlamalar** da o'chirish mumkin). Click yoki Payme bilan to'langan buyurtma o'zi
-qabul qilinadi. Hali to'lanmagan onlayn buyurtma bu ro'yxatda chiqmaydi: to'langach keladi.
+Telegram yoki ilovadan kelgan buyurtmalar **Navbat** bo'limida **Yangi onlayn buyurtmalar (N)** ro'yxatida chiqadi. Click,
+Payme yoki Paylov bilan to'langan buyurtma o'zi qabul qilinadi: u bu ro'yxatga tushmaydi, darhol **Ochiq buyurtmalar** da
+chiqadi. Hali to'lanmagan onlayn buyurtma hech bir ro'yxatda yo'q: to'langach keladi.
+
+**Ovoz** har bir yangi onlayn buyurtmaga bir marta chalinadi: qabul qilishingizni kutayotganiga ham, to'langani uchun o'zi
+qabul qilinganiga ham. **Sozlamalar** da o'chirish mumkin.
+
+- Ovoz **Navbat** bo'limi kassa yoqilgandan keyin kamida bir marta ochilgan bo'lsa chalinadi (keyin boshqa bo'limda
+  ishlasangiz ham). Ochganingizda ro'yxatda turgan buyurtmalarga ovoz yo'q: ularni ko'zdan kechiring.
+- Aloqa uzilgan payt kelgan buyurtmaga ovoz aloqa qaytgach chalinadi.
+- Kassaning o'zida ochilgan buyurtmaga va panelda yoki telefonda kimdir qabul qilgan naqd buyurtmaga ovoz yo'q.
 
 Har kartochkada: raqam (`#E101`), kanal, turi (**Yetkazish**, **Olib ketish**, **Zalda**), to'lov, taomlar, mijoz izohi
 (**Izoh:**). Qancha vaqt o'tgani ham yoziladi: **Hozir keldi**, "5 daq oldin". Qabul qilinmay N daqiqadan oshsa (standart

@@ -110,6 +110,13 @@ describe('isCancellableByCustomer', () => {
   ])('%s + %s payment: %s', (status, payment_status, expected, payment_method = 'cash') => {
     expect(isCancellableByCustomer({ status, payment_status, payment_method } as Parameters<typeof isCancellableByCustomer>[0])).toBe(expected);
   });
+
+  it('believes the server: an order paid after the closing may be cancelled until the store decides', () => {
+    const order = { status: 'new', payment_status: 'paid', payment_method: 'click' } as const;
+    expect(isCancellableByCustomer({ ...order, can_cancel: true })).toBe(true);
+    expect(isCancellableByCustomer({ ...order, can_cancel: false })).toBe(false);
+    expect(isCancellableByCustomer({ ...order, payment_status: 'pending', can_cancel: false })).toBe(false);
+  });
 });
 
 describe('getCancelErrorMessage', () => {

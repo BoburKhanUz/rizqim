@@ -19,8 +19,8 @@ import 'closed_orders.dart';
 import 'kitchen_output_texts.dart';
 import 'unseen_paid_orders.dart';
 
-/// Barcha kanallar navbati (POS_SPEC 2.5; 13-ekranlar 5, 14): qabul kutayotgan Telegram va mobil buyurtmalar (ovoz,
-/// N daqiqadan oshsa ogohlantirish; qabul qilish yoki rad etish), "fiskal kutmoqda" ro'yxati (qayta urinish) va hamma
+/// Barcha kanallar navbati (POS_SPEC 2.5; 13-ekranlar 5, 14): qabul kutayotgan Telegram va mobil buyurtmalar (ovoz —
+/// onlayn to'langani uchun ham, u darhol ochiq buyurtmalarga tushadi; N daqiqadan oshsa ogohlantirish; qabul qilish yoki rad etish), "fiskal kutmoqda" ro'yxati (qayta urinish) va hamma
 /// ochiq buyurtmalar (zal, olib ketish, onlayn). Real-time hodisa yoki polling bilan yangilanadi.
 class QueuePage extends StatefulWidget {
   const QueuePage({super.key});
@@ -28,6 +28,15 @@ class QueuePage extends StatefulWidget {
   @override
   State<QueuePage> createState() => _QueuePageState();
 }
+
+/// The payment methods whose payment accepts the order (backend `orders.online_payment_methods`).
+const Set<String> _onlineMethods = <String>{
+  'click',
+  'payme',
+  'paylov',
+  'uzum',
+  'paynet',
+};
 
 enum _Filter { all, hall, takeaway, online }
 
@@ -121,13 +130,20 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
         if (e.isNetworkError) rethrow;
       }
       if (!mounted) return;
-      final bool fresh = pending.any(
-        (PosOnlineOrder o) => !_seen.contains(o.uuid),
-      );
+      final bool fresh =
+          pending.any((PosOnlineOrder o) => !_seen.contains(o.uuid)) ||
+          open.any((PosOpenOrder o) => _justPaid(o) && !_seen.contains(o.uuid));
       if (fresh && !_firstLoad && CashierPrefs.instance.sound) {
         unawaited(SystemSound.play(SystemSoundType.alert));
       }
-      _seen.addAll(pending.map((PosOnlineOrder o) => o.uuid));
+      // Every outside order of both lists: whichever it is read in next, it has been heard (or seen by whoever took it)
+      _seen
+        ..addAll(pending.map((PosOnlineOrder o) => o.uuid))
+        ..addAll(
+          open
+              .where((PosOpenOrder o) => !o.isPos)
+              .map((PosOpenOrder o) => o.uuid),
+        );
       _firstLoad = false;
       setState(() {
         _open = open;
@@ -138,6 +154,17 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
     } on PosException catch (e) {
       if (mounted) setState(() => _error = e);
     }
+  }
+
+  /// Paid online: the payment itself accepts such an order, so it is never in "new" and nobody has looked at it yet. A
+  /// cash one gets here only by somebody's hand, and one already cooked and ready needs no sound.
+  static bool _justPaid(PosOpenOrder o) {
+    final PosOnlineOrder? online = o.online;
+    return !o.isPos &&
+        online != null &&
+        online.isPaid &&
+        _onlineMethods.contains(online.paymentMethod) &&
+        (o.status == 'accepted' || o.status == 'preparing');
   }
 
   int get _alertMinutes =>

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\BranchStatus;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
+use App\Enums\StoreStatus;
 use App\Events\PaymentPaid;
 use App\Jobs\CancelUnpaidOnlineOrdersJob;
 use App\Models\Order;
@@ -16,6 +17,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -188,6 +190,84 @@ class PaymentAfterClosingTest extends TestCase
         $this->at('23:05');
         $this->pay($order);
         $this->assertSame(OrderStatus::ACCEPTED, $order->refresh()->status, 'the store is open when it is wanted');
+    }
+
+    /**
+     * What the checkout would refuse at the moment the money comes: the hour is not asked for a later pickup, whether the
+     * store and the branch take orders at all is.
+     *
+     * @return array<string, array{\Closure(self): mixed}>
+     */
+    public static function switchedOff(): array
+    {
+        return [
+            'the store closed by hand' => [fn (self $test) => $test->store->update(['is_open' => false])],
+            'the branch closed for a while' => [fn (self $test) => $test->branch->update(['status' => BranchStatus::TEMPORARILY_CLOSED])],
+            'the store switched off' => [fn (self $test) => $test->store->forceFill(['is_active' => false])->save()],
+            'the store suspended' => [fn (self $test) => $test->store->forceFill(['status' => StoreStatus::SUSPENDED])->save()],
+        ];
+    }
+
+    /** @param  \Closure(self): mixed  $switchOff */
+    #[DataProvider('switchedOff')]
+    public function test_a_store_or_branch_switched_off_meanwhile_promises_neither_now_nor_later(\Closure $switchOff): void
+    {
+        $this->at('12:00');
+        $now = $this->checkout($this->customer, 1, 'click');
+        $later = $this->checkout($this->customer, 1, 'click');
+        $later->forceFill(['pickup_at' => Carbon::parse('2026-12-29 14:00', 'Asia/Tashkent')->utc()])->save();
+        $switchOff($this);
+        $this->at('12:10');
+        foreach ([$now, $later] as $order) {
+            $this->pay($order);
+            $this->assertSame(OrderStatus::NEW, $order->refresh()->status);
+            $this->assertSame('2026-12-29 07:10', $order->store_decides_from?->format('Y-m-d H:i'), 'it is asked now, not in the morning');
+        }
+    }
+
+    public function test_a_later_pickup_paid_after_its_own_time_is_not_told_that_the_store_is_closed(): void
+    {
+        $this->at('12:00');
+        $order = $this->pickup($this->checkout($this->customer, 1, 'click'), '12:20');
+        $this->at('12:22');
+        $this->pay($order);
+        $this->assertSame(OrderStatus::NEW, $order->refresh()->status);
+        [$told] = $this->sentTo('5009');
+        $this->assertStringNotContainsString('yopiq', $told, 'the store works from nine to eleven at night');
+        $this->assertStringContainsString("Olib ketish vaqti (12:20) o'tib ketdi", $told);
+        $this->assertStringContainsString('pulingiz qaytariladi', $told);
+        [$card] = $this->sentTo('-1005');
+        $this->assertStringNotContainsString('yopilgandan keyin', $card);
+        $this->assertStringContainsString("Olib ketish vaqti o'tgandan keyin to'landi", $card);
+    }
+
+    public function test_a_later_pickup_the_store_cannot_answer_is_told_why(): void
+    {
+        // Its time went by and the hours are over too: the customer waits for the morning
+        $this->at('22:40');
+        $missed = $this->pickup($this->checkout($this->customer, 1, 'click'), '22:59');
+        $this->at('23:05');
+        $this->pay($missed);
+        $this->assertStringContainsString("Do'kon hozir yopiq, 09:00 da ochiladi", $this->sentTo('5009')[0]);
+        $this->assertStringContainsString("Olib ketish vaqti o'tgandan keyin to'landi", $this->sentTo('-1005')[0]);
+
+        // Its time is still to come, the store was closed by hand
+        $this->travelTo(Carbon::parse('2026-12-30 12:00', 'Asia/Tashkent')->utc());
+        $paused = $this->checkout($this->customer, 1, 'click');
+        $paused->forceFill(['pickup_at' => Carbon::parse('2026-12-30 14:00', 'Asia/Tashkent')->utc()])->save();
+        $this->store->update(['is_open' => false]);
+        $this->pay($paused);
+        $this->assertStringContainsString("Do'kon hozir yopiq. ", $this->sentTo('5009')[1]);
+        $this->assertStringContainsString('yopilgandan keyin', $this->sentTo('-1005')[1]);
+    }
+
+    /** The earliest pickup a checkout gives is 20 minutes away, sooner than the 30 minutes to pay. */
+    private function pickup(Order $order, string $time): Order
+    {
+        $at = Carbon::parse("2026-12-29 {$time}", 'Asia/Tashkent')->utc();
+        $order->forceFill(['pickup_at' => $at, 'payment_due_at' => $at])->save();
+
+        return $order;
     }
 
     public function test_payme_in_two_steps_over_the_closing(): void

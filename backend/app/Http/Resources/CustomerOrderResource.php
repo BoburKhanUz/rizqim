@@ -90,6 +90,7 @@ class CustomerOrderResource extends JsonResource
      *     pickup_status: string|null,
      *     pickup_at: string|null,
      *     payment_expires_at: string|null,
+     *     can_cancel: bool,
      *     created_at: string|null,
      *     updated_at: string|null,
      *     items: list<array{id: int, product_name: string, variant_name: string|null, quantity: float, unit: \App\Enums\MenuUnit, unit_price: string, modifiers: list<array{id: int, uuid: string, group_id: int|null, group_name: string|null, name: string, price_delta: string, quantity: int, total: string}>, modifiers_total: string, total_price: string, combo_parts: list<array{slot_name: string, name: string, variant_name: string|null, quantity: int, label: string}>|null}>,
@@ -144,6 +145,8 @@ class CustomerOrderResource extends JsonResource
             'pickup_at' => $order->pickup_at?->toJSON(),
             // Until when an online order waits for its payment; null when it does not
             'payment_expires_at' => PaymentLinkService::expiresAt($order)?->toIso8601String(),
+            // Whether POST /orders/{uuid}/cancel is open to them now
+            'can_cancel' => $order->isCancellableByCustomer(),
             'created_at' => $order->created_at?->toJSON(),
             'updated_at' => $order->updated_at?->toJSON(),
             'items' => $order->items

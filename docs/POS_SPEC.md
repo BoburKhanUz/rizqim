@@ -217,7 +217,7 @@ birida kanal belgisi, turi (zal, olib ketish, yetkazish), holati va vaqti.
   2.11) chiqadi — kassada, panelda, Telegram'da, hamkor ilovasida yoki o'zi qabul qilinganidan qat'i nazar. Qabul
   qilgan kassirga faqat bo'ladigan narsa aytiladi: marka qaysi kassadan chiqadi, ekranda ko'rinadi yoki hech qayerdan
   bilinmaydi.
-- Yangi onlayn buyurtma kelganda ovoz va belgi. To'lovi kutilayotgan onlayn buyurtma kassaga chiqmaydi va qabul qilinmaydi. Qabul qilinmagan buyurtma N daqiqadan oshsa, ogohlantirish.
+- Yangi onlayn buyurtma kelganda ovoz (har buyurtmaga bir marta; onlayn to'langani darhol ochiq buyurtmalarga tushadi, unga ham) va belgi. To'lovi kutilayotgan onlayn buyurtma kassaga chiqmaydi va qabul qilinmaydi. Qabul qilinmagan buyurtma N daqiqadan oshsa, ogohlantirish.
 - Agregator buyurtmasini qo'lda kiritish: kanal `aggregator`, tashqi raqam (`external_id`) majburiy.
 - **Onlayn naqd olib ketish kassada to'lanadi** (L ko'rigi, 2-topilma). Telegram yoki mobil ilovaning `pickup` + `cash` buyurtmasi qabul qilingach
   kassada "Pulni olish" bilan bitta schyotga olinadi: naqd, karta, QR, aralash. Pul ochiq smenaga, kassa qutisiga, X va Z ga tushadi; X/Z da alohida

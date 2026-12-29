@@ -57,7 +57,8 @@ class OrderStatusService
      *    preparing (P2-30); P2-33: that move and the next `ready` are quiet (result->quiet, OrderStatusUpdated::quiet):
      *    no customer alert, and callers send no staff alert (OrderAlertService::statusChanged);
      *  - customer: the actor cancels their own order (POST /orders/{uuid}/cancel): refused with 422 unless it is still
-     *    new and unpaid (or already cancelled by them: a retried cancel is the no-op), and only for customer_request.
+     *    new and unpaid, or paid and undecided (or already cancelled by them: a retried cancel is the no-op), and only
+     *    for customer_request.
      *  - staff_request: the status was asked for by a person through a general order endpoint (the staff and the
      *    older status endpoints, assign-courier, the courier's complete, a Telegram button). Such a request moves a
      *    POS order (pos_hall, pos_takeaway) only through the kitchen (accepted, preparing, ready): anything else

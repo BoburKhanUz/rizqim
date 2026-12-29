@@ -1,5 +1,6 @@
 <?php
 
+use App\Jobs\AskStoreAtOpeningJob;
 use App\Jobs\CancelUnpaidOnlineOrdersJob;
 use App\Jobs\RetryFailedSettlementsJob;
 use App\Jobs\SweepMissedReferralBonusesJob;
@@ -15,6 +16,8 @@ Artisan::command('inspire', function () {
 
 // Unpaid online orders give back stock and promo use after config('orders.unpaid_online_ttl_minutes')
 Schedule::job(new CancelUnpaidOnlineOrdersJob)->everyMinute()->withoutOverlapping(10);
+// Orders paid after closing: the store is asked, and the alarm rings, when it opens
+Schedule::job(new AskStoreAtOpeningJob)->everyMinute()->withoutOverlapping(10);
 
 // Wave P: Paylov payments still unconfirmed (getTransactions did not say `payed` yet) are checked again, and full
 // refunds Paylov did not answer are asked again (App\Services\Payment\Paylov\PaylovReconciler)

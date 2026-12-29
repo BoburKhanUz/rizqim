@@ -23,7 +23,6 @@ class MarkOrderAsPaid
         protected LedgerService $ledger,
         protected \App\Services\Finance\SettlementRecoveryService $settlements,
         protected StoreOrderNews $store,
-        protected PaymentWindow $window,
     ) {}
 
     /**
@@ -77,9 +76,12 @@ class MarkOrderAsPaid
                     return null;
                 }
 
-                if ($order->status === OrderStatus::NEW && ($order->store_decides_from !== null || !$this->window->mayPromise($order))) {
+                if ($order->status === OrderStatus::NEW && ($order->store_decides_from !== null || !PaymentWindow::mayPromise($order))) {
                     if ($order->store_decides_from === null) {
-                        $order->update(['store_decides_from' => PaymentWindow::decidesFrom($order)]);
+                        $now = now();
+                        $from = PaymentWindow::decidesFrom($order, $now);
+                        // Closed by its hours: the alarm waits for the opening (AskStoreAtOpeningJob), the card does not
+                        $order->update(['store_decides_from' => $from, 'store_asked_at' => $from->greaterThan($now) ? null : $now]);
                         $leftToStore = $order;
                     }
 

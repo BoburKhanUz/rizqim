@@ -65,6 +65,8 @@ function ErrorLine({ message }: { message: string | null }) {
 }
 
 interface CustomerCancelDialogProps {
+  // Paid already: the money goes back
+  paid: boolean;
   isPending: boolean;
   error: string | null;
   onConfirm: (note: string) => void;
@@ -72,7 +74,7 @@ interface CustomerCancelDialogProps {
 }
 
 // "Cancel your order?" for the customer: just an optional note, the reason is always customer_request.
-export function CustomerCancelDialog({ isPending, error, onConfirm, onClose }: CustomerCancelDialogProps) {
+export function CustomerCancelDialog({ paid, isPending, error, onConfirm, onClose }: CustomerCancelDialogProps) {
   const language = useLanguageStore((state) => state.language);
   const [note, setNote] = useState('');
   const noteId = useId();
@@ -84,7 +86,11 @@ export function CustomerCancelDialog({ isPending, error, onConfirm, onClose }: C
       busy={isPending}
       onClose={onClose}
       title={pick(language, { uz: 'Buyurtmani bekor qilish', ru: 'Отмена заказа', en: 'Cancel order' })}
-      description={pick(language, {
+      description={pick(language, paid ? {
+        uz: "Buyurtmani bekor qilmoqchimisiz? To'lovingiz qaytariladi. Bu amalni qaytarib bo'lmaydi.",
+        ru: 'Вы уверены, что хотите отменить заказ? Деньги вам вернут. Это действие нельзя отменить.',
+        en: 'Do you want to cancel this order? Your money will be returned. This cannot be undone.',
+      } : {
         uz: "Buyurtmani bekor qilmoqchimisiz? Bu amalni qaytarib bo'lmaydi.",
         ru: 'Вы уверены, что хотите отменить заказ? Это действие нельзя отменить.',
         en: 'Do you want to cancel this order? This cannot be undone.',

@@ -140,6 +140,8 @@ export interface Order {
   pickup_at?: string | null;
   // Until when an online order waits for its payment (30 minutes, or the branch's closing when that is sooner); null when it does not
   payment_expires_at?: string | null;
+  // Whether the customer may cancel the order themselves now (a customer's own orders only)
+  can_cancel?: boolean;
   packaging_amount?: Decimal;
   packaging_lines?: OrderPackagingLine[] | null;
   // Phase 7 (K1): the 4 digits the customer tells the courier; null unless the order is on its way and the store hands over by code
