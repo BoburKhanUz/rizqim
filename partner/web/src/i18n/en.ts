@@ -86,7 +86,7 @@ export const en: Messages = {
   revenueNote: 'Delivered orders',
   averageCheck: 'Average check',
   activeOrders: 'Active orders',
-  deliveredCount: 'Delivered',
+  deliveredCount: 'Delivered / handed over',
   canceledCount: 'Cancelled',
   byStatus: 'By status',
   topProducts: 'Best sellers',

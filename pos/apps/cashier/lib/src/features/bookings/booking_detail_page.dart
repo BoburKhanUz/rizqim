@@ -11,6 +11,7 @@ import '../../shell/approval_dialog.dart';
 import '../../shell/plan_gate.dart';
 import '../../shell/pos_scope.dart';
 import '../../shell/routes.dart';
+import '../banquets/cash_payout.dart';
 import '../billing/cashier_ui.dart';
 import '../billing/receipts.dart';
 import '../billing/tender_form.dart';
@@ -194,7 +195,7 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
   Future<void> _addItem() async {
     final PreorderDraft? d = await showPreorderPicker(
       context,
-      start: _b.startsAt.toLocal(),
+      start: _b.startsAt,
     );
     if (d == null || !mounted) return;
     await _act(
@@ -247,7 +248,25 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
     if (r != null && mounted) setState(() => _b = r.booking);
   }
 
+  CashPayout get _payout => CashPayout(_scope, _b.uuid);
+
   Future<void> _settle(PosBookingPayment p, {required bool refund}) async {
+    PayoutBody refundBody(String reason) => <String, Object?>{
+      'payment': p.uuid,
+      'reason': reason,
+      'cash': p.tender == 'cash',
+      'words': _refundWords(p.remaining),
+    };
+    // A deposit given back whose answer did not come: the same one again is asked for its answer, with its reason;
+    // before anything else it is found out what became of it
+    final PayoutBody? kept = _payout.unanswered;
+    if (kept != null) {
+      final bool go = await _clearPayout(
+        refund ? refundBody('${kept['reason']}') : const <String, Object?>{},
+      );
+      if (!go || !mounted) return;
+      if (_payout.unanswered != null) return _refund(null);
+    }
     final String? reason = await askReason(
       context,
       title: refund ? 'Avansni qaytarish' : 'Avansni ushlab qolish',
@@ -262,32 +281,85 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
       confirmVariant: RzButtonVariant.danger,
     );
     if (reason == null || !mounted) return;
-    setState(() => _busy = true);
-    await runGuarded(context, () async {
+    if (refund) {
+      return _refund(refundBody(reason));
+    }
+    await _guarded(() async {
       final PosDepositResult r = await withApproval<PosDepositResult>(
         context,
-        (String? token) => refund
-            ? _scope.data.bookings.refundDeposit(
-                _b.uuid,
-                p.uuid,
-                reason: reason,
-                approvalToken: token,
-              )
-            : _scope.data.bookings.retainDeposit(
-                _b.uuid,
-                p.uuid,
-                reason: reason,
-                approvalToken: token,
-              ),
+        (String? token) => _scope.data.bookings.retainDeposit(
+          _b.uuid,
+          p.uuid,
+          reason: reason,
+          approvalToken: token,
+        ),
       );
       if (!mounted) return;
       setState(() => _b = r.booking);
-      if (refund && p.tender == 'cash') ReceiptPrinter.of(context).openDrawer();
-      showPosMessage(
+      showPosMessage(context, 'Avans ushlab qolindi.');
+    });
+  }
+
+  static String _refundWords(PosMoney amount) =>
+      'Avansni qaytarish, ${amount.format()}';
+
+  /// [CashPayout.clear] with the booking as the server has it now.
+  Future<bool> _clearPayout(PayoutBody? pressed) async {
+    bool go = false;
+    await _guarded(() async {
+      go = await _payout.clear(
         context,
-        refund ? 'Avans qaytarildi.' : 'Avans ushlab qolindi.',
+        pressed,
+        notDone: (PayoutBody kept) async {
+          final PosBooking fresh = await _scope.data.bookings.get(_b.uuid);
+          if (mounted) setState(() => _b = fresh);
+          final PosBookingPayment? p = fresh.payments
+              .where((PosBookingPayment p) => p.uuid == kept['payment'])
+              .firstOrNull;
+          if (p == null) return '${kept['words']}';
+          return p.refundedAmount.isPositive || p.status == 'refunded'
+              ? null
+              : _refundWords(p.remaining);
+        },
       );
     });
+    return go;
+  }
+
+  /// "Javobini so'rash".
+  Future<void> _askPayout() async {
+    if (await _clearPayout(null) && mounted) await _refund(null);
+  }
+
+  /// Gives a deposit back, or asks for the answer that did not come ([CashPayout.send], after [_clearPayout]; `null`:
+  /// only that).
+  Future<void> _refund(PayoutBody? body) => _guarded(() async {
+    final CashPayout payout = _payout;
+    final PayoutBody? asked = payout.unanswered ?? body;
+    if (asked == null) return;
+    final PosDepositResult? r = await payout.send<PosDepositResult>(
+      context,
+      body: () => asked,
+      confirmLabel: 'Baribir qaytarish',
+      request: (PayoutBody b, String? token, String key) =>
+          _scope.data.bookings.refundDeposit(
+            _b.uuid,
+            '${b['payment']}',
+            reason: '${b['reason']}',
+            cashShortOk: b['cash_short_ok'] == true,
+            approvalToken: token,
+            idempotencyKey: key,
+          ),
+    );
+    if (r == null || !mounted) return;
+    setState(() => _b = r.booking);
+    if (asked['cash'] == true) ReceiptPrinter.of(context).openDrawer();
+    showPosMessage(context, 'Avans qaytarildi.');
+  });
+
+  Future<void> _guarded(Future<void> Function() action) async {
+    setState(() => _busy = true);
+    await runGuarded(context, action);
     if (mounted) setState(() => _busy = false);
   }
 
@@ -324,7 +396,7 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        '${longDay(_b.startsAt)} · ${hm(_b.startsAt)}–${hm(_b.endsAt)}',
+                        '${longDay(_b.startsAt.toStoreDay())} · ${hm(_b.startsAt)}–${hm(_b.endsAt)}',
                         style: RzType.headline.copyWith(color: c.fg),
                       ),
                     ),
@@ -561,6 +633,8 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
           bold: true,
           tone: StatusTone.success,
         ),
+        if (_payout.unanswered case final PayoutBody kept)
+          UnansweredPayoutNotice(kept: kept, onAsk: _busy ? null : _askPayout),
         if (_b.depositUnsettled)
           const Padding(
             padding: EdgeInsets.only(top: 8),

@@ -14,7 +14,7 @@ Data406 _$Data406FromJson(Map<String, dynamic> json) => Data406(
   device: json['device'] == null
       ? null
       : Device13.fromJson(json['device'] as Map<String, dynamic>),
-  user: User23.fromJson(json['user'] as Map<String, dynamic>),
+  user: User25.fromJson(json['user'] as Map<String, dynamic>),
   stations: (json['stations'] as List<dynamic>)
       .map((e) => Stations12.fromJson(e as Map<String, dynamic>))
       .toList(),

@@ -1,3 +1,4 @@
+import { isHandedOver } from '@rizqim/staff';
 import { StatusBadge as BaseStatusBadge } from '@rizqim/ui';
 import { getOrderStatusLook } from '../../lib/orderStatus';
 import { useLanguageStore, type TranslationKey } from '../../store/languageStore';
@@ -8,7 +9,7 @@ interface StatusBadgeProps {
   audience?: 'customer' | 'staff';
   // Words that say more than the status (owner decision 4: a refund the restaurant still has to make)
   labelKey?: TranslationKey;
-  // The order's type, for the staff: a pickup order that is `delivered` was handed over at the counter
+  // The order's type, for the staff: one that is `delivered` and no delivery was handed over
   orderType?: string;
   className?: string;
 }
@@ -20,7 +21,7 @@ export function StatusBadge({ status, audience = 'customer', labelKey, orderType
   // Subscribing to the language re-renders the badge when it changes (t itself never changes)
   useLanguageStore((state) => state.language);
   const look = getOrderStatusLook(status);
-  const handedOver = audience === 'staff' && status === 'delivered' && orderType === 'pickup';
+  const handedOver = audience === 'staff' && isHandedOver(status, orderType);
   const key = labelKey ?? (handedOver ? 'status_handedOver' : audience === 'staff' ? look.staffLabelKey : look.labelKey);
   return <BaseStatusBadge status={status} label={key ? t(key) : status} className={className} />;
 }

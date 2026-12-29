@@ -4,6 +4,7 @@ import 'package:rizqim_cashier/src/features/bookings/booking_detail_page.dart';
 import 'package:rizqim_cashier/src/features/bookings/booking_form_page.dart';
 import 'package:rizqim_cashier/src/features/order/order_page.dart';
 
+import 'support/banquets.dart';
 import 'support/harness.dart';
 import 'support/p22.dart';
 
@@ -43,7 +44,7 @@ void main() {
       expect(created['dining_table_id'], 3);
       expect(created['event_type'], 'tugilgan_kun');
       expect(created['status'], 'confirmed');
-      expect(DateTime.parse('${created['starts_at']}').toLocal().hour, 15);
+      expect(created['starts_at'], startsWith('2026-10-22T10:00'));
       // Standart davomiylik — 5 soat
       expect(
         DateTime.parse('${created['ends_at']}')
@@ -54,8 +55,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Shu kungi bronlar (2)'), findsOneWidget);
 
-      // 2-xona 12:00 (5 soat) — Jamshid akaning broni (14:00) bilan to'qnashadi
-      await tapKey(tester, 'slot-2-12');
+      // 2-xona 16:00 (5 soat) — Jamshid akaning broni (19:00) bilan to'qnashadi
+      await tapKey(tester, 'slot-2-16');
       await enter(tester, 'booking-name', 'Olim');
       await tapKey(tester, 'booking-save');
       expect(find.byType(BookingFormPage), findsOneWidget);
@@ -96,7 +97,7 @@ void main() {
         (b['items']! as List<Object?>).single! as Map<String, Object?>;
     expect(item['product_name'], 'Osh');
     expect(item['quantity'], 2.0);
-    expect(DateTime.parse('${item['due_at']}').toLocal().hour, 20);
+    expect(item['due_at'], startsWith('2026-10-22T15:00'));
     expect(find.byType(BookingDetailPage), findsOneWidget);
     expect(find.text('Osh (Choyxona oshi)'), findsOneWidget);
   });
@@ -218,4 +219,66 @@ void main() {
       expect(p.backend.bookings[uuid]!['deposit_available'], '0.00');
     },
   );
+
+  // N2: cash handed back from a drawer that should hold less is a question, once; a lost answer is asked for again
+  for (final bool lost in <bool>[false, true]) {
+    testWidgets(
+      'a cash deposit back from a short drawer: asked once, paid once${lost ? ', also after a lost answer' : ''}',
+      (WidgetTester tester) async {
+        final BanquetTill t = BanquetTill();
+        final P22 p = t.p;
+        final String uuid = p.backend.seedBooking(
+          tableId: 2,
+          start: DateTime.utc(2026, 10, 22, 14),
+          name: 'Jamshid aka',
+          deposit: '300000.00',
+        );
+        final Map<String, Object?> payment =
+            (p.backend.bookings[uuid]!['payments']! as List<Object?>).single!
+                as Map<String, Object?>;
+        payment['tender'] = 'cash';
+        await pumpHome(tester, p.h);
+        t.leaveInDrawer(100000);
+        await openSection(tester, 'Bronlar');
+        await tapKey(tester, 'booking-$uuid');
+        await tapText(tester, 'Qaytarish');
+        await tester.tap(find.text('Mijoz bekor qildi'));
+        await tester.pumpAndSettle();
+        // (the page's buttons turn while it waits: nothing settles behind the two dialogs)
+        Future<void> steps() async {
+          for (int i = 0; i < 6; i++) {
+            await tester.pump(const Duration(milliseconds: 200));
+          }
+        }
+
+        await tester.tap(buttonLabeled('Qaytarish').last);
+        await steps();
+        for (final String key in <String>['5', '9', '2', '6', 'Kirish']) {
+          await tester.tap(find.bySemanticsLabel(key).last);
+          await tester.pump();
+        }
+        await steps();
+        expect(find.text('Kassada pul kam'), findsOneWidget);
+        expect(payment['status'], 'taken');
+        final int kicks = p.drawerKicks;
+        if (lost) t.loseAnswer('/refund', 'cash_short_ok: true');
+        // The manager is not asked again
+        await tester.tap(buttonLabeled('Baribir qaytarish'));
+        await steps();
+        expect(payment['status'], 'refunded');
+        if (lost) {
+          expect(p.drawerKicks, kicks);
+          // (the message at the bottom lies over the button for a while)
+          await tester.pump(const Duration(seconds: 10));
+          await tester.pumpAndSettle();
+          await tapText(tester, 'Qaytarish');
+          expect(find.byType(AlertDialog), findsNothing);
+          t.expectSentAgain('/refund');
+        }
+        expect(p.drawerKicks, kicks + 1);
+        expect(find.text('Avans qaytarildi.'), findsOneWidget);
+        expect(find.text("Menejer tasdig'i"), findsNothing);
+      },
+    );
+  }
 }

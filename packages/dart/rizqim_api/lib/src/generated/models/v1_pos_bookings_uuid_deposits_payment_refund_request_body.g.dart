@@ -12,6 +12,7 @@ _$V1PosBookingsUuidDepositsPaymentRefundRequestBodyFromJson(
 ) => V1PosBookingsUuidDepositsPaymentRefundRequestBody(
   reason: json['reason'] as String,
   approvalToken: json['approval_token'] as String?,
+  cashShortOk: json['cash_short_ok'] as bool?,
 );
 
 Map<String, dynamic> _$V1PosBookingsUuidDepositsPaymentRefundRequestBodyToJson(
@@ -19,4 +20,5 @@ Map<String, dynamic> _$V1PosBookingsUuidDepositsPaymentRefundRequestBodyToJson(
 ) => <String, dynamic>{
   'reason': instance.reason,
   'approval_token': instance.approvalToken,
+  'cash_short_ok': instance.cashShortOk,
 };

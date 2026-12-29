@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'user24.dart';
+import 'user26.dart';
 import 'approved_by2.dart';
 
 part 'entries12.g.dart';
@@ -53,7 +53,7 @@ class Entries12 {
   final String? fiscalStatus;
   @JsonKey(name: 'branch_id')
   final int? branchId;
-  final User24? user;
+  final User26? user;
   @JsonKey(name: 'approved_by')
   final ApprovedBy2? approvedBy;
   final String? note;

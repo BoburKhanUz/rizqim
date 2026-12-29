@@ -148,8 +148,11 @@ final class QrPaymentService
     private function saveCreated(PosQrPayment $qr, Order $order, OrderBill $bill, Money $due, User $user, ?Device $device, ?Closure $applied): array
     {
         return DB::transaction(function () use ($qr, $order, $bill, $due, $user, $device, $applied) {
+            // The order first, then the bill, as a payment takes them (PaymentService::pay): the row saved below needs the
+            // order's key, and a payment that holds the order while it waits for the bill would be a deadlock
+            $order = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
             $bill = OrderBill::whereKey($bill->id)->lockForUpdate()->firstOrFail();
-            if (!$this->assertPayable($order->refresh(), $bill)->equals($due)) {
+            if (!$this->assertPayable($order, $bill)->equals($due)) {
                 throw PosActionException::conflict('bill_changed', "Schyot hozirgina o'zgardi: QR'ni qayta so'rang.");
             }
             $replaced = [];

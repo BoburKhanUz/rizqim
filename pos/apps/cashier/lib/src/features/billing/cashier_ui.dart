@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -122,7 +123,17 @@ class AmountRow extends StatelessWidget {
             Text(trailing!, style: RzType.footnote.copyWith(color: c.fgMuted)),
             const SizedBox(width: 8),
           ],
-          Text(value, style: base),
+          // A long sum on a narrow phone is drawn smaller, never past the edge: the narrowest place of a row is a
+          // dialog, 128 px less than the screen
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: math.max(120, MediaQuery.sizeOf(context).width - 128),
+            ),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(value, style: base),
+            ),
+          ),
         ],
       ),
     );
@@ -248,25 +259,22 @@ class LoadingBox extends StatelessWidget {
 
 String _pad2(int n) => n.toString().padLeft(2, '0');
 
-/// Qurilma vaqtida "20:15".
-String hm(DateTime d) {
-  final DateTime l = d.toLocal();
-  return '${_pad2(l.hour)}:${_pad2(l.minute)}';
-}
+/// An instant as the clock on the store's wall shows it, "20:15": the same as on paper, whatever zone the tablet is set to.
+String hm(DateTime d) => storeHm(d);
 
-/// "22.10" yoki to'liq "22.10.2026".
-String dm(DateTime d, {bool year = false}) {
-  final DateTime l = d.toLocal();
-  return year
-      ? '${_pad2(l.day)}.${_pad2(l.month)}.${l.year}'
-      : '${_pad2(l.day)}.${_pad2(l.month)}';
-}
+/// An instant's day in the store's zone: "22.10", or in full "22.10.2026".
+String dm(DateTime d, {bool year = false}) => _dm(d.toStoreTime(), year);
 
-/// `YYYY-MM-DD` (qurilma kuni).
-String isoDay(DateTime d) {
-  final DateTime l = d.toLocal();
-  return '${l.year}-${_pad2(l.month)}-${_pad2(l.day)}';
-}
+/// A calendar day (a date picked on the screen, [StoreWallTime.toStoreDay]) as it is: "22.10" or "22.10.2026".
+String dayDm(DateTime day, {bool year = false}) => _dm(day, year);
+
+String _dm(DateTime l, bool year) => year
+    ? '${_pad2(l.day)}.${_pad2(l.month)}.${l.year}'
+    : '${_pad2(l.day)}.${_pad2(l.month)}';
+
+/// `YYYY-MM-DD` of a calendar day (an instant: its [StoreWallTime.toStoreDay] first).
+String isoDay(DateTime day) =>
+    '${day.year}-${_pad2(day.month)}-${_pad2(day.day)}';
 
 const List<String> _weekdays = <String>[
   'Dushanba',
@@ -293,11 +301,9 @@ const List<String> _months = <String>[
   'dekabr',
 ];
 
-/// "Payshanba, 22-oktabr".
-String longDay(DateTime d) {
-  final DateTime l = d.toLocal();
-  return '${_weekdays[l.weekday - 1]}, ${l.day}-${_months[l.month - 1]}';
-}
+/// "Payshanba, 22-oktabr" of a calendar day (an instant: its [StoreWallTime.toStoreDay] first).
+String longDay(DateTime day) =>
+    '${_weekdays[day.weekday - 1]}, ${day.day}-${_months[day.month - 1]}';
 
 /// "5 daqiqa", "1 soat 20 daqiqa".
 String minutesLabel(int minutes) {

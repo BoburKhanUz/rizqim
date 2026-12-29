@@ -3,6 +3,7 @@
 namespace App\Services\Order;
 
 use App\Enums\OrderStatus;
+use App\Enums\OrderType;
 use RuntimeException;
 
 class OrderTransitionException extends RuntimeException
@@ -33,27 +34,27 @@ class OrderTransitionException extends RuntimeException
         return $this->status === 409 ? ['reason' => $this->reason] + $this->data : [];
     }
 
-    public static function illegal(OrderStatus $from, OrderStatus $to): self
+    public static function illegal(OrderStatus $from, OrderStatus $to, ?OrderType $type): self
     {
-        return new self("Buyurtmani «{$from->label()}» holatidan «{$to->label()}» holatiga o'tkazib bo'lmaydi.");
+        return new self("Buyurtmani «{$from->label($type)}» holatidan «{$to->label($type)}» holatiga o'tkazib bo'lmaydi.");
     }
 
     /**
      * The action was offered for a status the order has since left (e.g. an old Telegram button).
      */
-    public static function stale(OrderStatus $from, OrderStatus $to): self
+    public static function stale(OrderStatus $from, OrderStatus $to, ?OrderType $type): self
     {
-        return new self("Buyurtmani «{$from->label()}» holatidan «{$to->label()}» holatiga o'tkazib bo'lmaydi.", 422, 'stale');
+        return new self("Buyurtmani «{$from->label($type)}» holatidan «{$to->label($type)}» holatiga o'tkazib bo'lmaydi.", 422, 'stale');
     }
 
     /**
      * Phase 8 (H1): the person decided on another status than the order has (option `expect`): 409 with what it is.
      */
-    public static function movedOn(OrderStatus $now): self
+    public static function movedOn(OrderStatus $now, ?OrderType $type): self
     {
-        return new self("Buyurtma holati o'zgargan: hozir «{$now->label()}». Ekranni yangilang.", 409, 'stale', [
+        return new self("Buyurtma holati o'zgargan: hozir «{$now->label($type)}». Ekranni yangilang.", 409, 'stale', [
             'status' => $now->value,
-            'status_label' => $now->label(),
+            'status_label' => $now->label($type),
         ]);
     }
 
@@ -63,11 +64,11 @@ class OrderTransitionException extends RuntimeException
      *
      * @param  array<string, mixed>  $preview  CancelPreview::of
      */
-    public static function moneyMoved(OrderStatus $now, array $preview): self
+    public static function moneyMoved(OrderStatus $now, ?OrderType $type, array $preview): self
     {
         return new self("Buyurtma to'lovi o'zgargan. Yangi ma'lumotni ko'rib, qaytadan tasdiqlang.", 409, 'stale', [
             'status' => $now->value,
-            'status_label' => $now->label(),
+            'status_label' => $now->label($type),
             'preview' => $preview,
         ]);
     }

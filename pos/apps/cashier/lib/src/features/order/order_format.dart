@@ -48,7 +48,7 @@ String? itemUnitLabel(PosOrderItem i) {
 PosToneChip kitchenStatusChip(PosOrderItem i) {
   final String? due = i.dueAt == null
       ? null
-      : formatReceiptTime(i.dueAt!.toLocal());
+      : formatReceiptTime(i.dueAt!.toStoreTime());
   return switch (i.kitchenStatus) {
     PosKitchenStatus.pending when i.fireMode == PosFireMode.hold => PosToneChip(
       label: due == null ? 'Ushlab turilgan' : 'Ushlab turilgan · $due',

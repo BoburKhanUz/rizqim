@@ -8,6 +8,7 @@ use App\Domain\Pos\Menu\BatchYieldReport;
 use App\Domain\Pos\Menu\WriteOffReason;
 use App\Domain\Pos\Setup\PosModule;
 use App\Domain\Pos\Setup\PosModules;
+use App\Domain\Pos\Shifts\DrawerLedger;
 use App\Models\Branch;
 use App\Models\Store;
 use App\Models\User;
@@ -60,14 +61,14 @@ final class AccountingExport
     /** The "Kunlar" row of the online orders that have no branch (a whole-store workbook). */
     public const NO_BRANCH = 'Filialsiz';
 
-    /** Cash types that leave the drawer for the owner's costs, with the label the accountant reads. */
+    /** Cash types that leave the drawer, by hand or by a till's own act, with the label the accountant reads. */
     private const MOVEMENT_TYPES = ['purchase' => 'Xarid', 'cash_out' => 'Chiqim', 'wage' => 'Ish haqi'];
 
     private const CATEGORIES = [
         'bazaar' => 'Bozorlik', 'meat' => "Go'sht", 'bread' => 'Non', 'supplies' => "Ta'minot", 'other' => 'Boshqa',
-        'collection' => 'Inkassatsiya', 'owner' => 'Ega', 'utilities' => 'Kommunal', 'daily_wage' => 'Kunlik ish haqi',
+        'utilities' => 'Kommunal', 'daily_wage' => 'Kunlik ish haqi',
         'advance' => 'Avans', 'bonus' => 'Mukofot', 'payroll' => 'Ish haqi qaydnomasi', 'tips' => 'Choy puli',
-        'courier' => 'Kuryer puli', 'order_refund' => 'Mijozga pul qaytarildi',
+        'order_refund' => 'Mijozga pul qaytarildi',
     ];
 
     /**
@@ -86,7 +87,7 @@ final class AccountingExport
         "Kun — biznes kun (filialning kun boshi bo'yicha); asos — smenalar: tushum smena hisobotlari (Z) bilan bir xil.",
         "MXIK, qadoq kodi va QQS stavkasi — kod buyurtma vaqtidagi (sotuv qatoriga yozib qo'yiladi); chekdagi kod to'lov paytida olinadi, oraliqda o'zgartirilgan bo'lsa farq qilishi mumkin. Kod o'zgargan taom davr ichida ikki qatorda chiqadi. Kodsiz sotilgan qator kodsiz ko'rsatiladi; bu yozuv kiritilishidan oldingi qatorlarda — taomning bugungi qiymati.",
         "Chegirma schyot darajasida: taom qatoriga taqsimlanmagan, shuning uchun jami blokida alohida qator.",
-        "Chiqimlar — faqat kassadan naqd chiqqani (xarid, chiqim, ish haqi), miqdorsiz; kartadan yoki o'tkazma bilan xarid tizimda yo'q.",
+        "Chiqimlar — faqat kassadan naqd chiqqani (xarid, chiqim, ish haqi), miqdorsiz; kartadan yoki o'tkazma bilan xarid tizimda yo'q. Egasiga berilgan, inkassatsiya qilingan va kuryerlarga qaytarilgan pul ham shu varaqda, lekin xarajat emas: kategoriyasida yozilgan.",
         "Tushum — kassada olingan pul (qaytarishdan oldin): shu kunning smena hisobotlari (Z) yig'indisi; qaytarish alohida ustunda.",
         "Onlayn tushum — kassadan o'tmagan yetkazilgan buyurtmalar; Tushum ustuniga kirmaydi. Filiali yo'q onlayn buyurtmalar \"Filialsiz\" qatorida.",
         "Kechikkan to'lov — kassa internetsiz olgan, lekin serverga smenasi yopilgandan keyin yetib kelgan pul: kassaning keyingi smenasi kunida ko'rsatiladi, Tushum, Naqd va Karta ustunlariga kirmaydi (o'sha smenaning kutilgan naqdiga ham). Kunning umumiy daromadi = Tushum + Onlayn tushum + Kechikkan to'lov.",
@@ -429,29 +430,36 @@ final class AccountingExport
                 'type' => $type,
                 'type_label' => self::MOVEMENT_TYPES[$type] ?? $type,
                 'category' => $category,
-                'category_label' => self::CATEGORIES[$category] ?? $category,
+                'category_label' => self::categoryLabel($type, $category),
                 'amount' => Money::of($movement->amount)->toString(),
                 'note' => (string) ($movement->note ?? ''),
                 'entered_by' => (string) ($users[$movement->user_id] ?? ''),
                 'approved_by' => (string) ($users[$movement->approved_by] ?? ''),
                 'employee' => (string) ($users[$movement->employee_id] ?? ''),
             ];
-            $key = $type . '|' . $category;
+            // What the store did not spend stands after its expenses
+            $key = (DrawerLedger::handedOver($type, $category) === null ? '0' : '1') . '|' . $type . '|' . $category;
             $totals[$key] = ($totals[$key] ?? Money::zero())->plus($movement->amount);
         }
 
         ksort($totals);
         $byCategory = [];
         foreach ($totals as $key => $amount) {
-            [$type, $category] = explode('|', $key);
+            [, $type, $category] = explode('|', $key, 3);
             $byCategory[] = [
                 'type' => $type, 'type_label' => self::MOVEMENT_TYPES[$type] ?? $type,
-                'category' => $category, 'category_label' => self::CATEGORIES[$category] ?? $category,
+                'category' => $category, 'category_label' => self::categoryLabel($type, $category),
                 'amount' => $amount->toString(),
             ];
         }
 
         return ['rows' => $rows, 'by_category' => $byCategory];
+    }
+
+    /** Money the store did not spend is said so, in the words of the day report. */
+    private static function categoryLabel(string $type, string $category): string
+    {
+        return DrawerLedger::handedOver($type, $category) ?? self::CATEGORIES[$category] ?? $category;
     }
 
     /**

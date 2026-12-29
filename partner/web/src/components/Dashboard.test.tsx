@@ -44,6 +44,8 @@ describe('Dashboard', () => {
     expect(screen.getByText('Naqd pul')).toBeInTheDocument();
     expect(screen.getByText('10 daq')).toBeInTheDocument();
     expect(screen.getByText('Tayyorlanmoqda')).toBeInTheDocument(); // a status badge in the staff's words
+    expect(screen.getByText('Yetkazildi / topshirildi')).toBeInTheDocument(); // a count over every kind of order
+    expect(screen.getByText(/^Yetkazildi \/ topshirildi: 30 /)).toBeInTheDocument();
 
     const url = new URL(calls[0]!.url);
     expect(url.pathname).toBe('/api/v1/owner/analytics');

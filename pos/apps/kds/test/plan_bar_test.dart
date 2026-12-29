@@ -18,7 +18,7 @@ Map<String, Object?> plan({
   int daysToLock = 4,
   DateTime? now,
 }) {
-  final DateTime lockAt = (now ?? DateTime(2026, 10, 21, 12)).add(
+  final DateTime lockAt = (now ?? DateTime.utc(2026, 10, 21, 7)).add(
     Duration(days: daysToLock),
   );
   return <String, Object?>{

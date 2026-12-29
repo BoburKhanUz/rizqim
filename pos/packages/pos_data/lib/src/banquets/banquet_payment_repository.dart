@@ -71,11 +71,16 @@ class PosBanquetPaymentRepository {
   }
 
   /// `POST /pos/banquets/{uuid}/cancellation`: bekor qilish. [retained] boshqa bo'lsa [overrideReason] majburiy.
+  ///
+  /// Always asks: a drawer that should hold less than the cash given back answers [PosConflict] `not_enough_cash`
+  /// (`expected_cash`), nothing written; [cashShortOk] — the cashier was told and goes on. An older server ignores the
+  /// field and cancels as before.
   Future<PosBanquetSchedule> cancel(
     String uuid, {
     required String reason,
     String? retained,
     String? overrideReason,
+    bool cashShortOk = false,
     String? approvalToken,
     String? idempotencyKey,
   }) async {
@@ -90,6 +95,7 @@ class PosBanquetPaymentRepository {
         'retained': ?retained,
         'override_reason': ?overrideReason,
         'approval_token': ?approvalToken,
+        'cash_short_ok': cashShortOk,
       },
     );
   }

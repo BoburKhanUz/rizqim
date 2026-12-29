@@ -17,7 +17,7 @@ Movements5 _$Movements5FromJson(Map<String, dynamic> json) => Movements5(
       : Employee5.fromJson(json['employee'] as Map<String, dynamic>),
   user: json['user'] == null
       ? null
-      : User32.fromJson(json['user'] as Map<String, dynamic>),
+      : User34.fromJson(json['user'] as Map<String, dynamic>),
   approvedBy: (json['approved_by'] as num?)?.toInt(),
   createdAt: json['created_at'] as String?,
   approver: json['approver'] == null

@@ -152,6 +152,38 @@ void main() {
     expect(BrandBadge.textOn(const Color(0xFF0F766E)), Colors.white);
   });
 
+  testWidgets(
+    '"Bugun oxirigacha" ends at midnight on the store clock, not the tablet\'s',
+    (tester) async {
+      final KdsHarness h = KdsHarness(realtime: false);
+      h.state
+        ..permissions = <String>['orders.view', 'stoplist.manage']
+        ..addOrder();
+      final IngredientServer server = IngredientServer();
+      h.backend.respond = server.call;
+      h.now = DateTime.utc(2026, 10, 22, 20); // 01:00 on the 23rd in Tashkent
+      await pumpBoard(tester, h);
+      await tester.tap(
+        find.byKey(const ValueKey<String>('ingredient-stop-open')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const ValueKey<String>('ingredient-1')),
+          matching: find.text('Tugadi'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Bugun oxirigacha'));
+      await tester.pump();
+      await tester.tap(
+        find.byKey(const ValueKey<String>('ingredient-confirm')),
+      );
+      await tester.pumpAndSettle();
+      expect((server.lastBody! as Map)['until'], '2026-10-23T19:00:00.000Z');
+    },
+  );
+
   testWidgets('quick stop: stop with a reason, shown on the header, reopen', (
     tester,
   ) async {

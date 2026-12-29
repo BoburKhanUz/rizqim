@@ -141,6 +141,10 @@ abstract class PosBanquetOperationsApi {
   /// billed apart and `bill` is that bill (its own receipt; `settlement.settlement.extra_bills`). An order closed by.
   /// a direct payment before the settlement is opened again for it (the banquet charge on a bill of its own). 409.
   /// `invalid_transition`, `order_closed`, `shift_not_open`, `stale_version`; 422 `mxik_missing`. pos.take_payment.
+  /// With `cash_short_ok: false` advances over the total are not given back from a drawer that should hold less: the.
+  /// event is settled, `excess_status` stays `pending` and `excess_short` says what the drawer should hold: ask the.
+  /// cashier, then POST .../settlement/refund-excess with `cash_short_ok: true`. Without the field it is not asked.
+  /// `refund_entries`: the money entries this very request wrote for that return (its receipts, cash from this drawer).
   ///
   /// [idempotencyKey] - Required: a new UUID per action, the same one when retrying it (428 or 400 without).
   @POST('/v1/pos/banquets/{uuid}/settle')
@@ -164,6 +168,10 @@ abstract class PosBanquetOperationsApi {
   ///
   /// After the final bill is covered: what the advances hold beyond it goes back against their advance receipts,.
   /// newest first (cash from the open shift's drawer: pos.refund or a manager's `approval_token`). pos.take_payment.
+  /// With `cash_short_ok: false` a drawer that should hold less than the cash given back answers 409 `not_enough_cash`.
+  /// (`expected_cash`), nothing written: ask the cashier, then send it with `true`. Without the field it is not asked.
+  /// `refund_entries`: the money entries this very request wrote; empty when another till gave the money back meanwhile.
+  /// (nothing to print, no cash to hand over here).
   ///
   /// [idempotencyKey] - Required: a new UUID per action, the same one when retrying it (428 or 400 without).
   @POST('/v1/pos/banquets/{uuid}/settlement/refund-excess')

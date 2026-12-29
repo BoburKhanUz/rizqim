@@ -15,7 +15,7 @@ Data487 _$Data487FromJson(Map<String, dynamic> json) => Data487(
   method: json['method'] as String,
   reason: json['reason'] as String,
   approvedBy: (json['approved_by'] as num?)?.toInt(),
-  fiscal: Fiscal40.fromJson(json['fiscal'] as Map<String, dynamic>),
+  fiscal: Fiscal42.fromJson(json['fiscal'] as Map<String, dynamic>),
   createdAt: json['created_at'] as String?,
 );
 

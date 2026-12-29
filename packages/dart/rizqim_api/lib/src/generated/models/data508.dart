@@ -7,7 +7,7 @@ import 'package:json_annotation/json_annotation.dart';
 import 'branch21.dart';
 import 'sale5.dart';
 import 'buyer5.dart';
-import 'fiscal41.dart';
+import 'fiscal43.dart';
 import 'blocked6.dart';
 import 'print5.dart';
 
@@ -57,7 +57,7 @@ class Data508 {
   final Sale5 sale;
   final Buyer5 buyer;
   final String? note;
-  final Fiscal41 fiscal;
+  final Fiscal43 fiscal;
   final Blocked6? blocked;
   final Print5? print;
   @JsonKey(name: 'created_at')

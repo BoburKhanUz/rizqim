@@ -35,7 +35,7 @@ class KdsIngredient {
       reason: entry?['reason'] is String ? entry!['reason']! as String : null,
       until: entry == null
           ? null
-          : DateTime.tryParse('${entry['until'] ?? ''}')?.toLocal(),
+          : DateTime.tryParse('${entry['until'] ?? ''}'),
     );
   }
 

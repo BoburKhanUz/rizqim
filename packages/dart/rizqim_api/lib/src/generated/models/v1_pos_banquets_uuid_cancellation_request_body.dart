@@ -13,6 +13,7 @@ class V1PosBanquetsUuidCancellationRequestBody {
     this.retained,
     this.overrideReason,
     this.approvalToken,
+    this.cashShortOk,
   });
 
   factory V1PosBanquetsUuidCancellationRequestBody.fromJson(
@@ -25,6 +26,8 @@ class V1PosBanquetsUuidCancellationRequestBody {
   final String? overrideReason;
   @JsonKey(name: 'approval_token')
   final String? approvalToken;
+  @JsonKey(name: 'cash_short_ok')
+  final bool? cashShortOk;
 
   Map<String, Object?> toJson() =>
       _$V1PosBanquetsUuidCancellationRequestBodyToJson(this);

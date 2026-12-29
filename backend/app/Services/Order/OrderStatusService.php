@@ -16,6 +16,7 @@ use App\Models\OrderAssignment;
 use App\Models\OrderStatusHistory;
 use App\Models\ProductVariant;
 use App\Models\User;
+use App\Services\Auth\StaffReview;
 use App\Services\Finance\LedgerService;
 use App\Services\Finance\SettlementRecoveryService;
 use App\Services\Payment\RefundPlan;
@@ -128,7 +129,7 @@ class OrderStatusService
 
             // Phase 8 (H1): decided on a screen that is out of date
             if (isset($options['expect']) && $options['expect'] !== $from) {
-                throw OrderTransitionException::movedOn($from);
+                throw OrderTransitionException::movedOn($from, $order->order_type);
             }
 
             // Review U-B1: read under the lock, after the no-op (a repeated request for the status a closed order has)
@@ -143,7 +144,7 @@ class OrderStatusService
             }
 
             if (isset($options['from']) && !in_array($from, $options['from'], true)) {
-                throw OrderTransitionException::stale($from, $to);
+                throw OrderTransitionException::stale($from, $to, $order->order_type);
             }
 
             // Same status with another courier: only a waiting assignment can be handed to someone else.
@@ -155,7 +156,7 @@ class OrderStatusService
             $recall = !empty($options['kitchen_recall']) && $from === OrderStatus::READY && $to === OrderStatus::PREPARING;
             $handover = $reassign && !empty($options['reassign_on_the_way']) && in_array($to, [OrderStatus::ON_THE_WAY, OrderStatus::DELIVERY], true);
             if (($reassign && $to !== OrderStatus::COURIER_ASSIGNED && !$handover) || (!$reassign && !$recall && !$release && !$from->canTransitionTo($to, $order->type))) {
-                throw OrderTransitionException::illegal($from, $to);
+                throw OrderTransitionException::illegal($from, $to, $order->order_type);
             }
 
             // Not paid yet: not the store's work, whoever asks and from whatever app. The payment itself passes: it marked
@@ -185,7 +186,7 @@ class OrderStatusService
             // move itself: who may not cancel hears nothing of the money
             $shown = array_filter($options['expect_money'] ?? [], fn ($value) => $value !== null);
             if ($cancellation && $shown !== [] && !$this->moneyIs($order, $shown)) {
-                throw OrderTransitionException::moneyMoved($from, app(\App\Domain\Partner\Orders\CancelPreview::class)->of($order, $to));
+                throw OrderTransitionException::moneyMoved($from, $order->order_type, app(\App\Domain\Partner\Orders\CancelPreview::class)->of($order, $to));
             }
 
             // P2-33: the kitchen correcting itself is not news: a line recalled from a ready order (ready -> preparing),
@@ -674,6 +675,8 @@ class OrderStatusService
             ->whereIn('role', [UserRole::COURIER->value, UserRole::MANAGER->value, UserRole::OWNER->value])
             // P4-31: a blocked account cannot take or work an order
             ->whereNull('blocked_at')
+            // K3: nor can the closed account of the store reviewers: nobody can sign in to it
+            ->tap(app(StaffReview::class)->withoutClosed(...))
             ->where(function (Builder $query) {
                 $query->where('role', UserRole::OWNER->value)
                     ->orWhere(fn (Builder $query) => $this->joined($query));
@@ -701,6 +704,7 @@ class OrderStatusService
             ->where('store_id', $order->store_id)
             ->where('role', UserRole::COURIER->value)
             ->whereNull('blocked_at')
+            ->tap(app(StaffReview::class)->withoutClosed(...))
             ->where(fn (Builder $query) => $this->joined($query))
             ->addSelect(['active_orders' => Order::query()
                 ->selectRaw('count(*)')
@@ -922,7 +926,15 @@ class OrderStatusService
         }
 
         if ($plan->stranded?->isNotEmpty()) {
-            // Cannot happen today (RefundPlan); should it, a person has to look: a refund request gives this money back
+            // Cannot happen today (RefundPlan); should it, a person has to look: a refund request gives this money back. The
+            // flag moves nothing; it keeps the payment in the admin panel's list of money owed (RefundsOwedSource) until then
+            foreach ($plan->stranded as $payment) {
+                $payment->update(['payload' => array_merge(\Illuminate\Support\Arr::except($payment->payload ?? [], [\App\Services\Payment\StoreOwnRefund::SETTLED]), [
+                    'manual_refund_required' => true,
+                    'manual_refund_reason' => 'other_money_on_keshbek_order',
+                    'manual_refund_flagged_at' => now()->toIso8601String(),
+                ])]);
+            }
             Log::critical("Keshbek order {$order->uuid} has other paid money: only the keshbek went back, refund the rest by a refund request", [
                 'order_id' => $order->id,
                 'payment_ids' => $plan->stranded->map(fn (\App\Models\Payment $payment) => (int) $payment->id)->all(),

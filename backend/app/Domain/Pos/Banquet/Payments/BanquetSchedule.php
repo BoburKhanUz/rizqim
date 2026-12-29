@@ -12,6 +12,7 @@ use App\Models\BanquetPayment;
 use App\Models\BanquetSettlement;
 use App\Models\Branch;
 use App\Models\User;
+use App\Rules\WholeSom;
 use App\Services\Audit\AuditLogger;
 use App\Support\Money;
 use Illuminate\Support\Carbon;
@@ -33,7 +34,8 @@ use Illuminate\Support\Facades\DB;
  *    schedule is closed — no re-plan, no edit (409 `event_billed`), no row payment or transfer: the remainder is paid
  *    on the settlement bill at the till (cash, card, QR). A bank transfer is recorded only before the settle.
  *
- * Amounts are whole so'm by the template's percents (half-up); the last row takes the rest.
+ * Amounts are whole so'm by the template's percents (half-up); the last row takes the rest. What a person writes (a row, a
+ * part paid, a retained part) is whole too: refuseTiyin(). Only an event priced with tiyin before that rule has a row with it.
  */
 final class BanquetSchedule
 {
@@ -175,6 +177,12 @@ final class BanquetSchedule
             $due = $existing->filter(fn (BanquetPayment $row) => $row->status === BanquetPaymentStatus::DUE)->keyBy('uuid');
             $before = $existing->map(fn (BanquetPayment $row) => [$row->kind->value, $row->due_date?->toDateString(), Money::of($row->amount)->toString(), $row->status->value])->all();
             $order = (int) $existing->where('status', '!==', BanquetPaymentStatus::DUE)->max('sort_order');
+            // Whole so'm: a row left as it was may keep its tiyin, and one row holds those of a total that has them
+            $stored = fn (array $input): ?string => $due->get((string) ($input['uuid'] ?? ''))?->amount;
+            $odd = array_filter($rows, fn (array $input) => !self::isWhole(Money::of($input['amount'])) && !Money::of($input['amount'])->equals($stored($input) ?? '0'));
+            if (count($odd) > (self::isWhole($target) ? 0 : 1)) {
+                throw PosActionException::invalid('amount_not_whole', WholeSom::MESSAGE);
+            }
             $kept = [];
             foreach ($rows as $index => $input) {
                 $amount = Money::of($input['amount']);
@@ -207,6 +215,23 @@ final class BanquetSchedule
 
             return $event;
         });
+    }
+
+    /**
+     * Whole so'm only, unless it is one of $whole: all of a sum that has tiyin (an event priced before the rule).
+     *
+     * @throws PosActionException 422 `amount_not_whole`
+     */
+    public static function refuseTiyin(Money $amount, Money ...$whole): void
+    {
+        if (!self::isWhole($amount) && array_filter($whole, fn (Money $sum) => $sum->equals($amount)) === []) {
+            throw PosActionException::invalid('amount_not_whole', WholeSom::MESSAGE);
+        }
+    }
+
+    private static function isWhole(Money $amount): bool
+    {
+        return $amount->roundTo(0)->equals($amount);
     }
 
     /**

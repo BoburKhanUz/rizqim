@@ -28,6 +28,7 @@ use App\Domain\Pos\Contracts\AdvanceLedger;
 use App\Domain\Pos\Contracts\PosTender;
 use App\Domain\Pos\Orders\PosChargesCalculator;
 use App\Domain\Pos\Shifts\BusinessDay;
+use App\Domain\Pos\Shifts\ShiftReport;
 use App\Domain\Pos\Shifts\ShiftStatus;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
@@ -90,7 +91,10 @@ use Throwable;
  */
 final class BanquetSettlementService
 {
-    public const PREVIEW = 'array{event: array{uuid: string, status: string, version: int, order_uuid: string|null}, guests: array{guaranteed: int, minimum: int, actual: int|null, billed: int}, lines: list<array{uuid: string, kind: string, name: string, unit_price: string, quantity: string, persons: int|null, amount: string}>, package_total: string, hall_total: string, extras_total: string, orders: array{lines: string, discount: string, service_charge: string, other_charges: string, total: string}, total: string, advances: array{total: string, applied: string, rows: list<array{uuid: string, tender: string, amount: string, paid_at: string|null}>}, due: string, excess: string, settlement: array{uuid: string, status: string, bill_uuid: string|null, applied_amount: string, excess_amount: string, excess_status: string, settled_at: string|null, extra_bills: list<array{uuid: string, status: string, total: string, paid_amount: string}>, extra_bills_notice: string|null}|null, warnings: list<' . BanquetWarnings::WARNING . '>}';
+    /** The preview's fields (an answer that adds its own: BanquetOpsController::REFUNDED) */
+    public const PREVIEW_FIELDS = 'event: array{uuid: string, status: string, version: int, order_uuid: string|null}, guests: array{guaranteed: int, minimum: int, actual: int|null, billed: int}, lines: list<array{uuid: string, kind: string, name: string, unit_price: string, quantity: string, persons: int|null, amount: string}>, package_total: string, hall_total: string, extras_total: string, orders: array{lines: string, discount: string, service_charge: string, other_charges: string, total: string}, total: string, advances: array{total: string, applied: string, rows: list<array{uuid: string, tender: string, amount: string, paid_at: string|null}>}, due: string, excess: string, settlement: array{uuid: string, status: string, bill_uuid: string|null, applied_amount: string, excess_amount: string, excess_status: string, settled_at: string|null, extra_bills: list<array{uuid: string, status: string, total: string, paid_amount: string}>, extra_bills_notice: string|null}|null, warnings: list<' . BanquetWarnings::WARNING . '>';
+
+    public const PREVIEW = 'array{' . self::PREVIEW_FIELDS . '}';
 
     public function __construct(
         private readonly BanquetEventService $events,
@@ -197,9 +201,13 @@ final class BanquetSettlementService
     }
 
     /**
-     * @return array{settlement: BanquetSettlement, bill: OrderBill}
+     * @param  bool|null  $cashShortOk  for the return of the advances over the total, as in refundExcess(). The settlement is
+     *                                  never held up: with false a short drawer leaves the return pending and `short` says
+     *                                  what the drawer should hold
+     * @return array{settlement: BanquetSettlement, bill: OrderBill, short?: string, refunds?: list<BanquetPaymentEntry>}
+     *                                  `refunds`: the entries that return wrote, now, by this call
      */
-    public function settle(BanquetEvent $event, User $actor, ?string $shiftUuid, ?Device $device, ?int $version = null, ?string $approvalToken = null): array
+    public function settle(BanquetEvent $event, User $actor, ?string $shiftUuid, ?Device $device, ?int $version = null, ?string $approvalToken = null, ?bool $cashShortOk = null): array
     {
         $event = BanquetEvent::whereKey($event->id)->firstOrFail();
         if ($event->status === BanquetEventStatus::CONFIRMED) {
@@ -363,18 +371,22 @@ final class BanquetSettlementService
         }
 
         $settlement->refresh();
+        $short = [];
+        $refunds = [];
         if ($settlement->excess_status === 'pending') {
             try {
-                $this->refundExcess($event, $actor, $approvalToken, $device?->id);
+                $refunds = $this->refundExcess($event, $actor, $approvalToken, $device?->id, $cashShortOk);
             } catch (BookingException $e) {
-                // No refund right now (no approval, no open shift): it stays pending for the manager
-                if (!in_array($e->reason, ['approval_required', 'approval_invalid', 'refund_needs_shift'], true)) {
+                // No refund right now (no approval, no open shift, a short drawer the cashier is asked about): it stays
+                // pending for the manager
+                if (!in_array($e->reason, ['approval_required', 'approval_invalid', 'refund_needs_shift', 'not_enough_cash'], true)) {
                     throw $e;
                 }
+                $short = $e->reason === 'not_enough_cash' ? ['short' => (string) ($e->context['expected_cash'] ?? '0.00')] : [];
             }
         }
 
-        return ['settlement' => $settlement->refresh(), 'bill' => $bill->refresh()];
+        return ['settlement' => $settlement->refresh(), 'bill' => $bill->refresh(), 'refunds' => $refunds] + $short;
     }
 
     /**
@@ -426,10 +438,15 @@ final class BanquetSettlementService
     /**
      * Gives back the advances paid over the event total, newest advance first, each part against its advance
      * receipt (REFUND). Nothing when there is no excess left.
+     *
+     * @param  bool|null  $cashShortOk  the drawer should hold less than the cash given back: false — tell the cashier first
+     *                                  (409 `not_enough_cash`, nothing written), true — they go on; null (a till of before,
+     *                                  which cannot ask) — goes on as it always did. Never a refusal for good
+     * @return list<BanquetPaymentEntry> the entries this call wrote (none: another till gave it back, or nothing is left)
      */
-    public function refundExcess(BanquetEvent $event, User $actor, ?string $approvalToken, ?int $deviceId): BanquetSettlement
+    public function refundExcess(BanquetEvent $event, User $actor, ?string $approvalToken, ?int $deviceId, ?bool $cashShortOk = null): array
     {
-        $entries = DB::transaction(function () use ($event, $actor, $approvalToken, $deviceId) {
+        $entries = DB::transaction(function () use ($event, $actor, $approvalToken, $deviceId, $cashShortOk) {
             // Review C9 (H2): one lock order with a till payment — the terminal's open shift first, then the event
             $openShift = $deviceId !== null
                 ? PosShift::where('device_id', $deviceId)->where('branch_id', $event->branch_id)->where('status', ShiftStatus::OPEN->value)->value('id')
@@ -472,6 +489,14 @@ final class BanquetSettlementService
             $nonTransfer = collect($plan)->contains(fn (array $item) => $item[0]->tender !== BanquetPaymentService::BANK_TRANSFER);
             $approver = $nonTransfer ? app(ApprovalGate::class)->approver($actor, 'pos.refund', $approvalToken, $deviceId, $event) : null;
 
+            // The same warning as a refund's (RefundService): the transaction is rolled back, so the manager's token stands
+            $cash = Money::sum(...array_map(fn (array $item) => $item[1], array_filter($plan, fn (array $item) => $item[0]->tender === 'cash')));
+            $expected = $needsCash ? app(ShiftReport::class)->expectedCash(PosShift::findOrFail($shiftId)) : null;
+            $short = $expected !== null && $cash->isGreaterThan($expected);
+            if ($short && $cashShortOk === false) {
+                throw new BookingException("Kassada buncha naqd pul yo'q.", 'not_enough_cash', 409, ['expected_cash' => $expected->toString()]);
+            }
+
             // Freed by a refund of the settled bill, not an advance over the total
             $released = $settlement->status === BanquetSettlement::SETTLED && collect($settlement->applications ?? [])->contains(fn (array $item) => ($item['reversed'] ?? false) && ($settlement->settled_at?->lte($item['at']) ?? false));
             $entries = [];
@@ -509,7 +534,7 @@ final class BanquetSettlementService
                 'approved_by' => $approver,
                 'shift_id' => $shiftId,
                 'rows' => array_map(fn (array $item) => ['payment_uuid' => $item[0]->uuid, 'tender' => $item[0]->tender, 'amount' => $item[1]->toString()], $plan),
-            ], ['actor' => $actor, 'store_id' => (int) $event->store_id, 'branch_id' => (int) $event->branch_id]);
+            ] + ($short ? ['cash_short' => true, 'expected_cash' => $expected->toString()] : []), ['actor' => $actor, 'store_id' => (int) $event->store_id, 'branch_id' => (int) $event->branch_id]);
 
             return $entries;
         });
@@ -519,7 +544,7 @@ final class BanquetSettlementService
             $this->refundReceipt($store, $entry);
         }
 
-        return BanquetSettlement::where('banquet_event_id', $event->id)->firstOrFail();
+        return $entries;
     }
 
     /**

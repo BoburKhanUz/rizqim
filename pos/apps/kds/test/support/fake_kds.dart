@@ -165,7 +165,8 @@ class KdsHarness {
     );
   }
 
-  DateTime now = DateTime(2026, 10, 21, 12);
+  /// Noon at the store (Tashkent), whatever zone the machine is on.
+  DateTime now = DateTime.utc(2026, 10, 21, 7);
   final MemoryKeyValueStore store = MemoryKeyValueStore();
   final SilentTicketSound sound = SilentTicketSound();
   late final FakeKds backend;

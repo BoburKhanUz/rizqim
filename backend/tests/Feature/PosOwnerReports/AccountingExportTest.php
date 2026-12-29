@@ -169,7 +169,10 @@ class AccountingExportTest extends TestCase
         $move($other, 'cash_out', 'collection', '300000', 'Inkassatsiya', '2026-12-14 12:00:00');
         // L review, D10: the cash given back for an online order (StoreCashRefunds)
         $move($other, 'cash_out', 'order_refund', '20000', 'Buyurtma', '2026-12-14 12:10:00');
-        // Not an expense: cash in, and a movement of a shift on another day
+        // Money the store did not spend
+        $move($other, 'cash_out', 'owner', '250000', null, '2026-12-14 12:15:00');
+        $move($other, 'cash_out', 'courier', '15000', null, '2026-12-14 12:20:00');
+        // Not in the list: cash in, and a movement of a shift on another day
         $move($shift, 'cash_in', 'owner', '999000', null, '2026-12-14 12:30:00');
         $this->sale($this->shiftOn('2026-12-20'), [['Osh', '1', '1000']], '2026-12-20 08:00:00');
         $move(PosShift::where('business_date', '2026-12-20')->first(), 'purchase', 'meat', '777000', null, '2026-12-20 08:30:00');
@@ -180,8 +183,8 @@ class AccountingExportTest extends TestCase
         // Local time is UTC+5
         $this->assertSame(['2026-12-14', '14:15', $this->branch->name, 7, 'Xarid', 'Bozorlik', 150000, 'Sabzi', $this->cashier->name, '', ''], $rows[1]);
         $this->assertSame(['2026-12-14', '16:00', $this->branch->name, 7, 'Ish haqi', 'Kunlik ish haqi', 80000, 'Kunlik', $this->cashier->name, $this->manager->name, $this->waiter->name], $rows[3]);
-        $this->assertSame(['2026-12-14', '17:00', $this->otherBranch->name, 3, 'Chiqim', 'Inkassatsiya', 300000, 'Inkassatsiya', $this->cashier->name, '', ''], $rows[4]);
-        $this->assertCount(6, array_filter($rows, fn (array $row) => preg_match('/^\d{4}-/', (string) $row[0]) === 1) + [0, 0, 0, 0, 0, 0]);
+        $this->assertSame(['2026-12-14', '17:00', $this->otherBranch->name, 3, 'Chiqim', 'Inkassatsiya, xarajat emas', 300000, 'Inkassatsiya', $this->cashier->name, '', ''], $rows[4]);
+        $this->assertCount(7, array_filter($rows, fn (array $row) => preg_match('/^\d{4}-/', (string) $row[0]) === 1));
 
         $totals = [];
         foreach ($rows as $row) {
@@ -189,8 +192,11 @@ class AccountingExportTest extends TestCase
                 $totals[$row[4] . '/' . $row[5]] = $row[6];
             }
         }
-        ksort($totals);
-        $this->assertSame(['Chiqim/Inkassatsiya' => 300000, 'Chiqim/Mijozga pul qaytarildi' => 20000, 'Ish haqi/Kunlik ish haqi' => 80000, 'Xarid/Bozorlik' => 200000], $totals);
+        // What the store did not spend stands last, in the words of the day report's page (DrawerLedger)
+        $this->assertSame([
+            'Chiqim/Mijozga pul qaytarildi' => 20000, 'Xarid/Bozorlik' => 200000, 'Ish haqi/Kunlik ish haqi' => 80000,
+            'Chiqim/Inkassatsiya, xarajat emas' => 300000, 'Chiqim/Kuryerlarga qaytarildi (xarajat emas)' => 15000, 'Chiqim/Egasiga berildi, xarajat emas' => 250000,
+        ], $totals);
     }
 
     public function test_texts_are_never_formulas(): void

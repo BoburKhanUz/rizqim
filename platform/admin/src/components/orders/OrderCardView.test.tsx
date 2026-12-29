@@ -47,8 +47,8 @@ describe('OrderCardView', () => {
     expect(within(screen.getByRole('region', { name: 'Jurnal' })).getByText('admin.orders.status_fixed')).toBeInTheDocument();
   });
 
-  it('says a collected pickup order was handed over, in its badge and history', async () => {
-    setup({ [`GET /orders/${UUID}`]: () => ok(card({ type: 'pickup', courier: null })) });
+  it.each(['pickup', 'dine_in'] as const)('says a finished %s order was handed over, in its badge and history', async (type) => {
+    setup({ [`GET /orders/${UUID}`]: () => ok(card({ type, courier: null })) });
     const history = await screen.findByRole('region', { name: 'Holatlar tarixi' });
     expect(within(history).getByText('Topshirildi')).toBeInTheDocument();
     expect(screen.getAllByText('Topshirildi')).toHaveLength(2);

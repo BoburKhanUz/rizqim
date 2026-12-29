@@ -196,12 +196,12 @@ describe('the Z report', () => {
       ...({ late_payments: { count: 3, amount: '260000.00', cash: '110000.00' } } as object),
     });
     const { article } = await openZ({ [`GET /api/v1/pos/shifts/${Z.uuid}`]: () => ok({ ...Z, summary }) });
-    const row = (label: string) => within(article).getByText(label).closest('div') as HTMLElement;
+    const row = (label: string | RegExp) => within(article).getByText(label).closest('div') as HTMLElement;
 
     expect(row('shundan mehmon hisobidan (100% chegirma)')).toHaveTextContent("45 000 so'm (1)");
     expect(row('shundan oldingi sotuvlar uchun')).toHaveTextContent("33 000 so'm (2)");
     // Review L (LH 4): which bill, and the day it was sold
-    expect(row('#POSAB12CD-1 (19-okt)')).toHaveTextContent("30 000 so'm");
+    expect(row(/^#POSAB12CD-1 \(19-okt( 2026)?\)/)).toHaveTextContent("30 000 so'm");
     expect(row('QR qaytarish javobi kutilmoqda')).toHaveTextContent("17 000 so'm (1)");
     const late = within(article).getByRole('group', { name: "Kechikib kelgan to'lovlar" });
     expect(late).toHaveTextContent("260 000 so'm (3)");

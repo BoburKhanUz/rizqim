@@ -103,11 +103,11 @@ class _AccountsPageState extends State<AccountsPage> {
     if (a == null) return;
     setState(() => _statementLoading = true);
     try {
-      final DateTime now = _scope.services.now();
+      final DateTime today = _scope.services.now().toStoreDay();
       final PosAccountStatement s = await _scope.data.accounts.statement(
         a.uuid,
-        from: _days == 0 ? null : isoDay(now.subtract(Duration(days: _days))),
-        to: isoDay(now),
+        from: _days == 0 ? null : isoDay(today.subtract(Duration(days: _days))),
+        to: isoDay(today),
       );
       if (!mounted || _selected?.uuid != a.uuid) return;
       setState(() {

@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'user35.dart';
+import 'user37.dart';
 import 'store7.dart';
 import 'branches7.dart';
 import 'linked_stores.dart';
@@ -31,7 +31,7 @@ class Data523 {
   factory Data523.fromJson(Map<String, Object?> json) =>
       _$Data523FromJson(json);
 
-  final User35 user;
+  final User37 user;
   final Store7 store;
   final List<Branches7> branches;
   @JsonKey(name: 'linked_stores')

@@ -125,6 +125,9 @@ class PosBanquetOpsRepository {
 
   /// `POST /pos/banquets/{uuid}/settle`: yakuniy schyot (zakladlar ayirilgan); `approval_token` — ortiqcha zakladni
   /// naqd qaytarish uchun menejer tasdig'i (ixtiyoriy).
+  ///
+  /// A drawer that should hold less than the advances over the total never holds the settlement up: the return stays
+  /// pending and [PosSettleResult.excessShort] says what the drawer should hold (then [refundExcess]).
   Future<PosSettleResult> settle(
     String uuid, {
     String? shiftUuid,
@@ -142,13 +145,19 @@ class PosBanquetOpsRepository {
         'shift_uuid': ?shiftUuid,
         'version': ?version,
         'approval_token': ?approvalToken,
+        'cash_short_ok': false,
       },
     );
   }
 
   /// `POST /pos/banquets/{uuid}/settlement/refund-excess`: tadbir summasidan ortiq zakladni qaytarish.
+  ///
+  /// Always asks: a drawer that should hold less than the cash given back answers [PosConflict] `not_enough_cash`
+  /// (`expected_cash`), nothing written; [cashShortOk] — the cashier was told and goes on. An older server ignores the
+  /// field and pays out as before.
   Future<PosBanquetSettlement> refundExcess(
     String uuid, {
+    bool cashShortOk = false,
     String? approvalToken,
     String? idempotencyKey,
   }) async {
@@ -158,7 +167,10 @@ class PosBanquetOpsRepository {
       '/v1/pos/banquets/${_id(uuid)}/settlement/refund-excess',
       (Object? data) => PosBanquetSettlement.fromJson(dataObject(data)),
       idempotencyKey: idempotencyKey,
-      body: <String, Object?>{'approval_token': ?approvalToken},
+      body: <String, Object?>{
+        'approval_token': ?approvalToken,
+        'cash_short_ok': cashShortOk,
+      },
     );
   }
 }

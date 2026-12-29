@@ -2,10 +2,13 @@
 
 namespace Tests\Feature\Courier;
 
+use App\Domain\Courier\Dispatch\OrderDispatcher;
+use App\Enums\OrderStatus;
 use App\Enums\UserRole;
 use App\Models\User;
 use App\Services\Auth\StaffPhoneLoginService;
 use App\Services\Auth\StaffReview;
+use App\Services\Order\OrderTransitionException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -73,6 +76,30 @@ class ClosedReviewerTest extends TestCase
         $this->artisan('courier:shifts-sweep');
         $this->assertFalse($this->shiftOf($this->reviewer)?->isOpen());
         $this->assertNull($this->row());
+    }
+
+    /** Offered to nobody and given nothing: not by the list the staff choose from, not by hand, not by the system. */
+    public function test_a_closed_account_is_given_no_order(): void
+    {
+        $this->onShift($this->reviewer);
+        $order = $this->deliveryOrder(OrderStatus::READY);
+        $offered = function () use ($order): array {
+            $this->app['auth']->forgetGuards();
+            $listed = $this->flushHeaders()->actingAs($this->manager, 'sanctum')->getJson('/api/v1/couriers')->assertOk()->json('data');
+
+            return [
+                in_array($this->reviewer->id, array_column($listed, 'id'), true),
+                app(OrderDispatcher::class)->candidates($order, $this->manager)->contains('id', $this->reviewer->id),
+                $this->statuses()->leastLoadedCourier($order)?->is($this->reviewer),
+            ];
+        };
+        User::query()->where('store_id', $this->store->id)->where('role', UserRole::COURIER->value)->whereKeyNot($this->reviewer->id)->update(['blocked_at' => now()]);
+        $this->assertSame([true, true, true], $offered(), 'an open account works as any courier');
+
+        $this->close();
+        $this->assertSame([false, false, false], $offered());
+        $this->expectException(OrderTransitionException::class);
+        $this->statuses()->transition($order, OrderStatus::COURIER_ASSIGNED, $this->manager, ['courier_id' => $this->reviewer->id]);
     }
 
     /** Food on the way is nobody's to lose: the staff see whose it is and give it on, as with a blocked courier. */

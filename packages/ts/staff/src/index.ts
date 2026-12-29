@@ -58,6 +58,7 @@ export {
   CANCEL_REASON_LABELS,
   cancelReasonLabel,
   COURIER_ACTION_LABELS,
+  isHandedOver,
   normalizePaymentMethod,
   ORDER_TYPE_LABELS,
   orderTypeLabel,

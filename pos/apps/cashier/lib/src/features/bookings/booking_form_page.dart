@@ -43,6 +43,8 @@ class BookingFormPage extends StatefulWidget {
   final List<PosCalendarRoom> rooms;
   final PosBooking? booking;
   final int? roomId;
+
+  /// The instant the new booking starts at (a slot of the calendar).
   final DateTime? start;
 
   @override
@@ -55,8 +57,9 @@ class _BookingFormPageState extends State<BookingFormPage> {
   late final Set<int> _extra = <int>{
     ...?b?.tableIds.where((int id) => id != b?.diningTableId),
   };
-  late DateTime _start = (b?.startsAt ?? widget.start ?? _defaultStart())
-      .toLocal();
+
+  /// An instant; what is picked for it is the store's day and hour, on a tablet in any zone.
+  late DateTime _start = b?.startsAt ?? widget.start ?? _defaultStart();
   late int _minutes = b == null
       ? 300
       : b!.endsAt.difference(b!.startsAt).inMinutes;
@@ -81,10 +84,21 @@ class _BookingFormPageState extends State<BookingFormPage> {
   String? _error;
   bool _slotApplied = false;
 
-  static DateTime _defaultStart() {
-    final DateTime now = DateTime.now();
-    return DateTime(now.year, now.month, now.day, 19);
-  }
+  DateTime _defaultStart() => _at(_today, const TimeOfDay(hour: 19, minute: 0));
+
+  /// The store's day by the till's clock.
+  DateTime get _today => PosScope.of(context).services.now().toStoreDay();
+
+  /// [time] on the store's clock of [day].
+  static DateTime _at(DateTime day, TimeOfDay time) => DateTime.utc(
+    day.year,
+    day.month,
+    day.day,
+    time.hour,
+    time.minute,
+  ).fromStoreTime();
+
+  TimeOfDay get _startTime => TimeOfDay.fromDateTime(_start.toStoreTime());
 
   @override
   void didChangeDependencies() {
@@ -120,39 +134,19 @@ class _BookingFormPageState extends State<BookingFormPage> {
   Future<void> _pickDate() async {
     final DateTime? d = await showDatePicker(
       context: context,
-      initialDate: _start,
-      firstDate: DateTime.now().subtract(const Duration(days: 1)),
-      lastDate: DateTime.now().add(const Duration(days: 365)),
+      initialDate: _start.toStoreDay(),
+      firstDate: _today.subtract(const Duration(days: 1)),
+      lastDate: _today.add(const Duration(days: 365)),
     );
-    if (d != null) {
-      setState(
-        () => _start = DateTime(
-          d.year,
-          d.month,
-          d.day,
-          _start.hour,
-          _start.minute,
-        ),
-      );
-    }
+    if (d != null) setState(() => _start = _at(d, _startTime));
   }
 
   Future<void> _pickTime() async {
     final TimeOfDay? t = await showTimePicker(
       context: context,
-      initialTime: TimeOfDay.fromDateTime(_start),
+      initialTime: _startTime,
     );
-    if (t != null) {
-      setState(
-        () => _start = DateTime(
-          _start.year,
-          _start.month,
-          _start.day,
-          t.hour,
-          t.minute,
-        ),
-      );
-    }
+    if (t != null) setState(() => _start = _at(_start.toStoreDay(), t));
   }
 
   Future<void> _addItem() async {
@@ -338,7 +332,7 @@ class _BookingFormPageState extends State<BookingFormPage> {
             OutlinedButton.icon(
               onPressed: _pickDate,
               icon: const Icon(Icons.calendar_today_outlined),
-              label: Text(longDay(_start)),
+              label: Text(longDay(_start.toStoreDay())),
             ),
             OutlinedButton.icon(
               onPressed: _pickTime,
@@ -350,11 +344,9 @@ class _BookingFormPageState extends State<BookingFormPage> {
                 label: Text('$h:00'),
                 materialTapTargetSize: MaterialTapTargetSize.padded,
                 onPressed: () => setState(
-                  () => _start = DateTime(
-                    _start.year,
-                    _start.month,
-                    _start.day,
-                    h,
+                  () => _start = _at(
+                    _start.toStoreDay(),
+                    TimeOfDay(hour: h, minute: 0),
                   ),
                 ),
               ),

@@ -80,7 +80,7 @@ Future<OpenOrderRequest?> showOpenOrderDialog(
                           Expanded(
                             child: Text(
                               'Bron kutilmoqda'
-                              '${r.startsAt == null ? '' : ': ${formatReceiptTime(r.startsAt!.toLocal())}'}'
+                              '${r.startsAt == null ? '' : ': ${formatReceiptTime(r.startsAt!.toStoreTime())}'}'
                               '${r.guests == null ? '' : ', ${r.guests} kishi'}'
                               '${r.contactName == null ? '' : ', ${r.contactName}'}'
                               '${r.contactPhone == null ? '' : ' (${r.contactPhone})'}. '

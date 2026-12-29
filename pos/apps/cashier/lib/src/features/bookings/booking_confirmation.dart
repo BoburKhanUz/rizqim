@@ -182,7 +182,7 @@ class _BookingConfirmationCardState extends State<BookingConfirmationCard> {
     }
     if (at == null) return null;
     final DateTime now = _scope.services.now();
-    final String when = isoDay(at) == isoDay(now)
+    final String when = dm(at, year: true) == dm(now, year: true)
         ? hm(at)
         : '${dm(at)} ${hm(at)}';
     final String via = PosConfirmationSent.label(channel);

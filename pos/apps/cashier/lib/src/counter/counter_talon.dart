@@ -130,8 +130,8 @@ class CounterReceiptView extends StatelessWidget {
               <String>[
                 if (receipt.order.shortCode != null)
                   '#${receipt.order.shortCode}',
-                hm(receipt.paidAt.toLocal()),
-                dm(receipt.paidAt.toLocal(), year: true),
+                hm(receipt.paidAt),
+                dm(receipt.paidAt, year: true),
               ].join(' · '),
               textAlign: TextAlign.center,
               style: RzType.footnote.copyWith(color: c.fgMuted),

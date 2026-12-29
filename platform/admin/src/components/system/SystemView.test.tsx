@@ -114,7 +114,7 @@ describe('SystemView', () => {
     expect(within(sms).getByText('Tayyor: SMS Eskiz orqali yuboriladi')).toBeInTheDocument();
     expect(within(sms).getByText('••••9876')).toBeInTheDocument();
     expect(within(sms).queryByText(/Onlinegroup API kaliti/)).not.toBeInTheDocument();
-    expect(within(sms).getByText(/^Oxirgi o'zgarish: 27-noy, /)).toBeInTheDocument();
+    expect(within(sms).getByText(/^Oxirgi o'zgarish: 27-noy( 2026)?, /)).toBeInTheDocument();
     const telegram = screen.getByRole('region', { name: 'Telegram' });
     expect(within(telegram).getByText('Kiritilgan, oxiri ••••WXYZ')).toBeInTheDocument();
     expect(within(telegram).queryByRole('button', { name: /almashtirish/i })).not.toBeInTheDocument();

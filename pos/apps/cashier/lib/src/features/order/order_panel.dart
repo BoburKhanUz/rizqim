@@ -389,7 +389,7 @@ class _RoundSection extends StatelessWidget {
               Expanded(
                 child: Text(
                   <String>[
-                    if (at != null) formatReceiptTime(at.toLocal()),
+                    if (at != null) formatReceiptTime(at.toStoreTime()),
                     ?who,
                   ].join(' · '),
                   maxLines: 1,

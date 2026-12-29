@@ -2,8 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:pos_data/pos_data.dart';
-import 'package:rizqim_core/rizqim_core.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
+
+import '../features/billing/cashier_ui.dart' show hm;
 
 /// Yuqori paneldagi aloqa belgisi: "Aloqa yo'q" (server javob bermayapti), "Jonli" (real-time ulangan va kanal obunasi
 /// tasdiqlangan), "Ulanmoqda", "Qayta ulanmoqda" yoki "Har 15 soniyada" (real-time sozlanmagan yoki obuna rad
@@ -89,7 +90,7 @@ class _ConnectionIndicatorState extends State<ConnectionIndicator> {
             "Aloqa yo'q",
             net.lastContactAt == null
                 ? "Server javob bermayapti"
-                : "Server javob bermayapti. Oxirgi aloqa: ${formatTime(net.lastContactAt!.toLocal())}",
+                : "Server javob bermayapti. Oxirgi aloqa: ${hm(net.lastContactAt!)}",
           )
         : switch (live) {
             // M2: subscribed, but the server says real-time is not live or the channel went silent: fast polling

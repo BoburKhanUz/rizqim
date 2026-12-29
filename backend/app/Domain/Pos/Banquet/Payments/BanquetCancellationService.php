@@ -13,6 +13,7 @@ use App\Domain\Pos\Billing\PosActionException;
 use App\Domain\Pos\Booking\ApprovalGate;
 use App\Domain\Pos\Booking\BookingDepositService;
 use App\Domain\Pos\Shifts\BusinessDay;
+use App\Domain\Pos\Shifts\ShiftReport;
 use App\Domain\Pos\Shifts\ShiftStatus;
 use App\Models\BanquetCancellation;
 use App\Models\BanquetEvent;
@@ -73,11 +74,13 @@ class BanquetCancellationService
     public const QUOTE = 'array{days_before: int, rule_percent: string, paid: string, computed_retained: string, retained: string, refund: string, overridden: bool, cash_refund: string, transfer_refund: string, rows: list<array{payment_uuid: string, kind: string, tender: string|null, amount: string, retain: string, refund: string, refund_path: string|null}>}';
 
     /**
-     * @return BanquetCancellation
+     * @param  bool|null  $cashShortOk  the drawer should hold less than the cash given back: false — tell the cashier first
+     *                                  (409 `not_enough_cash`, nothing written), true — they go on; null (the panel, a till
+     *                                  of before) — goes on as it always did. Never a refusal for good
      */
-    public function cancel(BanquetEvent $event, string $reason, ?Money $retained, ?string $overrideReason, ?string $approvalToken, User $actor, ?int $deviceId, ?\Closure $applied = null): BanquetCancellation
+    public function cancel(BanquetEvent $event, string $reason, ?Money $retained, ?string $overrideReason, ?string $approvalToken, User $actor, ?int $deviceId, ?\Closure $applied = null, ?bool $cashShortOk = null): BanquetCancellation
     {
-        [$cancellation, $entries, $event] = DB::transaction(function () use ($event, $reason, $retained, $overrideReason, $approvalToken, $actor, $deviceId, $applied) {
+        [$cancellation, $entries, $event] = DB::transaction(function () use ($event, $reason, $retained, $overrideReason, $approvalToken, $actor, $deviceId, $applied, $cashShortOk) {
             // Review C9: one lock order with a till payment (PaymentService, BanquetPaymentService::pay): the shift, then the event
             $shiftId = $this->shiftOf($event, $deviceId);
             $event = BanquetEvent::whereKey($event->id)->lockForUpdate()->firstOrFail();
@@ -101,6 +104,12 @@ class BanquetCancellationService
             }
             if (Money::of($quote['refund'])->minus($quote['transfer_refund'])->isPositive()) {
                 $approver = $this->approvals->approver($actor, self::REFUND_PERMISSION, $approvalToken, $deviceId, $event);
+            }
+            // The same warning as a refund's (RefundService): the transaction is rolled back, so the manager's token stands
+            $expected = $shiftId !== null && Money::of($quote['cash_refund'])->isPositive() ? app(ShiftReport::class)->expectedCash(PosShift::findOrFail($shiftId)) : null;
+            $short = $expected !== null && Money::of($quote['cash_refund'])->isGreaterThan($expected);
+            if ($short && $cashShortOk === false) {
+                throw PosActionException::conflict('not_enough_cash', "Kassada buncha naqd pul yo'q.", ['expected_cash' => $expected->toString()]);
             }
 
             $entries = [];
@@ -189,6 +198,8 @@ class BanquetCancellationService
                 'override_reason' => $quote['overridden'] ? $overrideReason : null,
                 'approved_by' => $approver,
                 'shift_id' => $shiftId,
+                'cash_short' => $short ? true : null,
+                'expected_cash' => $short ? $expected->toString() : null,
             ], fn ($value) => $value !== null), ['actor' => $actor]);
 
             event(new \App\Domain\Pos\Banquet\BanquetEventChanged($event, BanquetEventStatus::CANCELLED->value, false));
@@ -232,6 +243,9 @@ class BanquetCancellationService
         $computed = Money::min($paid, $paid->percent($percent, 0));
         if ($retained !== null && ($retained->isNegative() || $retained->isGreaterThan($paid))) {
             throw PosActionException::invalid('retained_invalid', "Ushlab qolinadigan summa 0 dan " . $paid->toString() . " so'mgacha bo'lsin.", ['paid' => $paid->toString()]);
+        }
+        if ($retained !== null) {
+            BanquetSchedule::refuseTiyin($retained, $paid);
         }
         $keep = $retained ?? $computed;
 

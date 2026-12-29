@@ -27,6 +27,7 @@ class BanquetFormPage extends StatefulWidget {
   final PosBanquetEvent? event;
 
   /// Yangi tadbir kuni.
+  /// The store's calendar day (a date only).
   final DateTime? day;
   final List<PosBanquetCalendarHall> halls;
   final int? hallId;
@@ -88,8 +89,6 @@ class _BanquetFormPageState extends State<BanquetFormPage> {
         }
       }
     } else {
-      final DateTime d = widget.day ?? DateTime.now();
-      _day = DateTime(d.year, d.month, d.day);
       if (widget.hallId != null) _halls.add(widget.hallId!);
     }
   }
@@ -99,6 +98,9 @@ class _BanquetFormPageState extends State<BanquetFormPage> {
     super.didChangeDependencies();
     if (!_started) {
       _started = true;
+      if (widget.event == null) {
+        _day = widget.day ?? _scope.services.now().toStoreDay();
+      }
       unawaited(_load());
     }
   }
@@ -234,14 +236,16 @@ class _BanquetFormPageState extends State<BanquetFormPage> {
   }
 
   Future<void> _pickDay() async {
-    final DateTime now = _scope.services.now().toLocal();
+    final DateTime today = _scope.services.now().toStoreDay();
     final DateTime? d = await showDatePicker(
       context: context,
-      initialDate: _day.isBefore(now) ? now : _day,
-      firstDate: DateTime(now.year, now.month, now.day),
-      lastDate: DateTime(now.year + 2, 12, 31),
+      initialDate: _day.isBefore(today) ? today : _day,
+      firstDate: today,
+      lastDate: DateTime.utc(today.year + 2, 12, 31),
     );
-    if (d != null) setState(() => _day = d);
+    if (d != null) {
+      setState(() => _day = DateTime.utc(d.year, d.month, d.day));
+    }
   }
 
   @override

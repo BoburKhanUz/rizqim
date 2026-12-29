@@ -731,6 +731,7 @@ void main() {
     for (final (OrderType type, String word, String other)
         in <(OrderType, String, String)>[
           (OrderType.pickup, 'Topshirildi', 'Yetkazildi'),
+          (OrderType.dineIn, 'Topshirildi', 'Yetkazildi'),
           (OrderType.delivery, 'Yetkazildi', 'Topshirildi'),
         ]) {
       testWidgets('${type.wire}: its badge and its history say $word', (

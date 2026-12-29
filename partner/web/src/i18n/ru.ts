@@ -86,7 +86,7 @@ export const ru: Messages = {
   revenueNote: 'Доставленные заказы',
   averageCheck: 'Средний чек',
   activeOrders: 'Активные заказы',
-  deliveredCount: 'Доставлено',
+  deliveredCount: 'Доставлено / выдано',
   canceledCount: 'Отменено',
   byStatus: 'По статусам',
   topProducts: 'Самые популярные блюда',

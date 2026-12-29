@@ -191,7 +191,7 @@ describe('the statement', () => {
     const dialog = await screen.findByRole('dialog');
     await within(dialog).findByText('Yakuniy qarz');
     const before = calls.length;
-    fireEvent.change(within(dialog).getByLabelText('Boshlanish sanasi'), { target: { value: '2027-01-01' } });
+    fireEvent.change(within(dialog).getByLabelText('Boshlanish sanasi'), { target: { value: '2099-01-01' } });
     expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
     expect(calls.length).toBe(before);
   });

@@ -334,11 +334,11 @@ class PickupTimeButton extends StatelessWidget {
 }
 
 /// Olib ketish vaqti do'kon vaqtida (talon va paket yorlig'i uchun): serverning `local_time` i ("dd.MM HH:mm") dan,
-/// bo'lmasa qurilma vaqtida.
+/// bo'lmasa do'kon mintaqasidan ([StoreWallTime.toStoreTime]).
 DateTime pickupLocalTime(PosPickupTime p) {
   final RegExpMatch? m = RegExp(r'^(\d{2})\.(\d{2}) (\d{2}):(\d{2})$')
       .firstMatch(p.localTime.trim());
-  if (m == null) return p.pickupAt.toLocal();
+  if (m == null) return p.pickupAt.toStoreTime();
   final DateTime utc = p.pickupAt.toUtc();
   final int month = int.parse(m[2]!);
   // 31.12 evening in UTC can already be 01.01 in the store
@@ -356,7 +356,7 @@ DateTime pickupLocalTime(PosPickupTime p) {
 String? pickupTimeLabel(PosPickupTime? p) {
   if (p == null) return null;
   final String t = p.localTime.trim();
-  if (t.isEmpty) return formatReceiptTime(p.pickupAt.toLocal());
+  if (t.isEmpty) return formatReceiptTime(p.pickupAt.toStoreTime());
   final int space = t.lastIndexOf(' ');
   return space < 0 ? t : t.substring(space + 1);
 }

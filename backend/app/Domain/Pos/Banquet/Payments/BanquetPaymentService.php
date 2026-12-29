@@ -371,6 +371,7 @@ class BanquetPaymentService
                 'row_amount' => Money::of($row->amount)->toString(),
             ]);
         }
+        BanquetSchedule::refuseTiyin($amount, Money::of($row->amount));
 
         return $amount;
     }

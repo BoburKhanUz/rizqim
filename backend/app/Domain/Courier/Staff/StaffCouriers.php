@@ -13,7 +13,6 @@ use App\Enums\Permission;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Auth\PermissionService;
-use App\Services\Auth\StaffReview;
 use App\Services\Order\OrderStatusService;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -28,12 +27,11 @@ class StaffCouriers
         private readonly PermissionService $permissions,
         private readonly AuditLogger $audit,
         private readonly CourierSignals $signals,
-        private readonly StaffReview $review,
     ) {}
 
     /**
      * Everyone who may deliver, and whoever has an open shift although they may not any more (blocked with an order on
-     * the way: `needs_reassign`). Not the closed account of the store reviewers: nobody can sign in to it. On shift first.
+     * the way: `needs_reassign`). On shift first.
      *
      * @return list<array<string, mixed>>
      */
@@ -41,8 +39,7 @@ class StaffCouriers
     {
         $storeId = (int) $staff->store_id;
         $open = $this->shifts($staff)->open()->get()->keyBy('courier_id');
-        $people = $this->orders->assignableStaff($storeId, $staff)->get(['id', 'name', 'role', 'store_id', 'phone', 'phone_verified_at', 'is_app_review'])
-            ->reject(fn (User $courier) => $this->review->isClosed($courier))
+        $people = $this->orders->assignableStaff($storeId, $staff)->get(['id', 'name'])
             ->concat(User::query()->whereKey($open->keys()->all())->get(['id', 'name']))->unique('id');
         $active = Delivery::query()->where('store_id', $storeId)->whereIn('courier_id', $people->pluck('id')->all())->active()
             ->groupBy('courier_id')->selectRaw('courier_id, count(*) as total')->pluck('total', 'courier_id');
@@ -73,7 +70,10 @@ class StaffCouriers
                 'last_seen_s' => CourierSignals::silence($record),
                 'position' => $record?->point !== null && !$record->mock && $online
                     ? ['lat' => $record->point->lat, 'lng' => $record->point->lng, 'age_s' => $record->point->ageSeconds((int) now()->getTimestamp())] : null,
-            ] + ($record?->mock === true ? ['mock_location' => true] : []) + ($balances !== null ? ['cash_balance' => $balances[$courier->id] ?? '0.00'] : []);
+            ] + ($record?->mock === true ? ['mock_location' => true] : [])
+                // Open for the orders in hand alone; signed out, `needs_reassign` says what is to be done
+                + ($shift?->over_hours_at !== null && !$needsReassign ? ['over_hours' => (int) config('courier.shift.max_hours')] : [])
+                + ($balances !== null ? ['cash_balance' => $balances[$courier->id] ?? '0.00'] : []);
         })->sortBy([['on_shift', 'desc'], ['courier.name', 'asc'], ['courier.id', 'asc']])->all());
     }
 

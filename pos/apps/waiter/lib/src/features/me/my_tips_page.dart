@@ -255,7 +255,7 @@ class _TipRow extends StatelessWidget {
                   ),
                   if (at != null)
                     Text(
-                      formatReceiptTime(at.toLocal()),
+                      storeHm(at),
                       style: RzType.footnote.copyWith(color: c.fgMuted),
                     ),
                 ],

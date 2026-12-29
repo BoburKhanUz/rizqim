@@ -23,7 +23,7 @@ Data508 _$Data508FromJson(Map<String, dynamic> json) => Data508(
   sale: Sale5.fromJson(json['sale'] as Map<String, dynamic>),
   buyer: Buyer5.fromJson(json['buyer'] as Map<String, dynamic>),
   note: json['note'] as String?,
-  fiscal: Fiscal41.fromJson(json['fiscal'] as Map<String, dynamic>),
+  fiscal: Fiscal43.fromJson(json['fiscal'] as Map<String, dynamic>),
   blocked: json['blocked'] == null
       ? null
       : Blocked6.fromJson(json['blocked'] as Map<String, dynamic>),

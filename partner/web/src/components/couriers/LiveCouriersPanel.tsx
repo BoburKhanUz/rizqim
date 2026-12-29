@@ -91,6 +91,12 @@ export function LiveCouriersPanel({ onDone }: { onDone: (message: string | null)
                     <Contact courier={one} />
                     {/* The server sends it only where the cash is kept, and only to somebody with courier_cash.manage */}
                     {one.cash_balance !== undefined && signOf(one.cash_balance) !== 0 && <p className="text-footnote font-medium text-fg">{balanceText(one.cash_balance, t, language)}</p>}
+                    {one.over_hours !== undefined && (
+                      <p className="flex items-start gap-2 rounded-control bg-warning-soft px-3 py-2 text-footnote font-bold text-warning-soft-fg">
+                        <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+                        {t('cour_shift_overHours', { n: one.over_hours })}
+                      </p>
+                    )}
                     {one.needs_reassign && (
                       <p className="flex items-start gap-2 rounded-control bg-warning-soft px-3 py-2 text-footnote font-bold text-warning-soft-fg">
                         <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />

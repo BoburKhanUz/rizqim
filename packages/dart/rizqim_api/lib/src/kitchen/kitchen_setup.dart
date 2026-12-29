@@ -239,6 +239,9 @@ class KitchenSetupService {
   final Dio _dio;
   final DateTime Function() _clock;
 
+  /// The store's zone (IANA name) from the last bootstrap (`branch.timezone`); `null` before it or from an older server.
+  String? storeZone;
+
   static const String _bootstrapPath = '/v1/pos/bootstrap';
   static const String _batchesPath = '/v1/owner/batches';
   static const String _catalogPath = '/v1/catalog';
@@ -260,6 +263,10 @@ class KitchenSetupService {
       _bootstrapPath,
       <String, Object?>{'branch_id': ?branchId},
     );
+    final Object? branch = data['branch'];
+    if (branch is Map && branch['timezone'] is String) {
+      storeZone = branch['timezone']! as String;
+    }
     final List<KitchenStation> stations =
         _list(
             data['stations'],

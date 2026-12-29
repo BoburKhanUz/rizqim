@@ -100,6 +100,22 @@ class OverHoursShiftTest extends TestCase
         $this->api($this->phone, 'GET', 'me')->assertOk()->assertJsonPath('data.shift.state', 'open');
     }
 
+    public function test_the_live_list_says_it_of_that_shift_alone(): void
+    {
+        $colleague = $this->colleague();
+        $rows = fn () => collect($this->actingAs($this->manager, 'sanctum')->getJson('/api/v1/dispatch/couriers/live')->assertOk()->json('data'))->keyBy('courier.id');
+        $this->bring($this->phone, $this->assigned(), 'accepted');
+        $this->travel(15)->hours();
+        $this->assertArrayNotHasKey('over_hours', $rows()[$this->courier->id]);
+
+        $this->overHours();
+        $this->app['auth']->forgetGuards();
+        $rows = $rows();
+        $this->assertSame([true, 16], [$rows[$this->courier->id]['on_shift'], $rows[$this->courier->id]['over_hours'] ?? null]);
+        $this->assertArrayNotHasKey('over_hours', $rows[$colleague->id], 'nothing in hand: that shift has ended');
+        $this->assertFalse($rows[$colleague->id]['on_shift']);
+    }
+
     public function test_the_system_gives_that_courier_nothing_more_but_the_staff_may(): void
     {
         $this->bring($this->phone, $this->assigned(), 'accepted');

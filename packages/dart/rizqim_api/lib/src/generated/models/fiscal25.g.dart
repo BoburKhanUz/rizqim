@@ -7,17 +7,11 @@ part of 'fiscal25.dart';
 // **************************************************************************
 
 Fiscal25 _$Fiscal25FromJson(Map<String, dynamic> json) => Fiscal25(
-  status: json['status'] as String?,
   receiptUuid: json['receipt_uuid'] as String?,
-  error: json['error'] as String?,
-  receipt: json['receipt'] == null
-      ? null
-      : Receipt6.fromJson(json['receipt'] as Map<String, dynamic>),
+  status: json['status'] as String?,
 );
 
 Map<String, dynamic> _$Fiscal25ToJson(Fiscal25 instance) => <String, dynamic>{
-  'status': instance.status,
   'receipt_uuid': instance.receiptUuid,
-  'error': instance.error,
-  'receipt': instance.receipt,
+  'status': instance.status,
 };

@@ -33,12 +33,7 @@ Future<ExportOutcome> runExport(SyncExporter exporter) async {
   }
 }
 
-String _two(int n) => n.toString().padLeft(2, '0');
-
-String _time(DateTime t) {
-  final DateTime l = t.toLocal();
-  return '${_two(l.day)}.${_two(l.month)}.${l.year} ${_two(l.hour)}:${_two(l.minute)}';
-}
+String _time(DateTime t) => '${dm(t, year: true)} ${hm(t)}';
 
 /// Sozlamalardagi "Zaxira" kartochkasi: zaxira papkasi, oxirgi nusxa vaqti, xato, oxirgi tiklash va "Navbatni faylga
 /// saqlash". Server `offline.export` demasa butunlay yashirin.

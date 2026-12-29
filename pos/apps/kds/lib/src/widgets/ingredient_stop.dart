@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:pos_core/pos_core.dart';
 import 'package:rizqim_api/rizqim_api.dart';
-import 'package:rizqim_core/rizqim_core.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
 
 import '../ingredients/kds_ingredients.dart';
@@ -216,7 +216,7 @@ class _IngredientStopDialogState extends State<_IngredientStopDialog> {
         ? <String>[
             'Tugagan',
             if (reason != null && reason.isNotEmpty) reason,
-            if (until != null) '${formatTime(until)} gacha',
+            if (until != null) '${storeHm(until)} gacha',
           ].join(' · ')
         : '${i.dishes} ta taom yopiladi';
     return Container(
@@ -298,7 +298,8 @@ class _ReasonDialogState extends State<_ReasonDialog> {
     return switch (_until) {
       1 => now.add(const Duration(hours: 1)),
       2 => now.add(const Duration(hours: 3)),
-      3 => DateTime(now.year, now.month, now.day + 1),
+      // Midnight on the store's clock, not the tablet's
+      3 => now.toStoreDay().add(const Duration(days: 1)).fromStoreTime(),
       _ => null,
     };
   }

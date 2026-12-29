@@ -59,7 +59,8 @@ class BanquetPaymentController extends MenuStaffController
      *
      * `rows`: the unpaid rows as they should be (`uuid` of an existing unpaid row keeps it; `kind` deposit, interim or
      * final; `due_date`; `amount`); they must add up to what is still to pay (422 `schedule_sum_mismatch` with
-     * `expected`; the same `uuid` twice: 422). Paid rows never change. `version`: the event's (409 `version_conflict`).
+     * `expected`; the same `uuid` twice: 422), in whole so'm (422 `amount_not_whole`; an old row with tiyin may stay as it
+     * is). Paid rows never change. `version`: the event's (409 `version_conflict`).
      * Once the final settlement exists (the event is billed, `event.billed`) the schedule is closed: 409
      * `event_billed` (the remainder is paid on the settlement bill). Needs banquets.manage and the `banquet` module;
      * audited.
@@ -97,7 +98,7 @@ class BanquetPaymentController extends MenuStaffController
      * lands in the open shift of the terminal (or `shift_uuid`; 409 `shift_not_open`) — the X/Z shows it under
      * `banquets.taken` — and an ADVANCE receipt is issued at once (`fiscal`). The event becomes `confirmed` once its
      * deposit row is paid in full. 409 `payment_not_due`, `event_not_payable`, `event_billed` (the final settlement
-     * exists: pay the settlement bill instead); 422 `amount_exceeds_row`,
+     * exists: pay the settlement bill instead); 422 `amount_exceeds_row`, `amount_not_whole` (a part is in whole so'm),
      * `tender_invalid`, `card_type_required`, `transaction_id_required`, `mxik_missing`. Needs pos.take_payment. The
      * same Idempotency-Key returns the same payment.
      */
@@ -232,6 +233,8 @@ class BanquetPaymentController extends MenuStaffController
      * against the advance receipts), a bank transfer marked "to be returned by transfer"; the retained part is a SALE
      * receipt of the cancellation service paid by the advance (prepayment). The unpaid rows go and the halls are free.
      * Nothing paid: the event is just released. 409 `event_not_cancellable`. Needs banquets.manage.
+     * With `cash_short_ok: false` a drawer that should hold less than the cash given back answers 409 `not_enough_cash`
+     * (`expected_cash`), nothing written: ask the cashier, then send it with `true`. Without the field it is not asked.
      */
     #[HeaderParameter('Idempotency-Key', description: 'Required: a new UUID per cancellation, the same one when retrying it (400 without).', type: 'string')]
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . BanquetPaymentPresenter::SCHEDULE . '}')]
@@ -243,6 +246,7 @@ class BanquetPaymentController extends MenuStaffController
             'retained' => 'nullable|numeric|min:0|max:9999999999|decimal:0,2',
             'override_reason' => 'nullable|string|max:500',
             'approval_token' => 'nullable|string|max:255',
+            'cash_short_ok' => 'nullable|boolean',
         ], UzValidation::messages());
         $user = $request->user();
         $event = $this->event($request, $uuid, true);
@@ -256,6 +260,7 @@ class BanquetPaymentController extends MenuStaffController
             $user,
             $this->permissions->terminalOf($user)?->id,
             fn () => app(IdempotencyService::class)->markApplied($request),
+            isset($data['cash_short_ok']) ? (bool) $data['cash_short_ok'] : null,
         );
 
         return $this->success(app(BanquetPaymentPresenter::class)->schedule($event->refresh()), 'Tadbir bekor qilindi.');

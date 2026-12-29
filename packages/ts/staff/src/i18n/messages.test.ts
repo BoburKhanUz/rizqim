@@ -19,6 +19,7 @@ describe('statusLabel', () => {
   it('says a collected pickup order was handed over, and a delivery was delivered', () => {
     expect((['uz', 'ru', 'en'] as const).map((language) => statusLabel('delivered', language, 'pickup'))).toEqual(['Topshirildi', 'Выдан', 'Handed over']);
     expect((['uz', 'ru', 'en'] as const).map((language) => statusLabel('delivered', language, 'delivery'))).toEqual(['Yetkazildi', 'Доставлен', 'Delivered']);
+    expect((['uz', 'ru', 'en'] as const).map((language) => statusLabel('delivered', language, 'dine_in'))).toEqual(['Topshirildi', 'Выдан', 'Handed over']);
     expect(statusLabel('delivered', 'uz')).toBe('Yetkazildi');
     expect(statusLabel('ready', 'uz', 'pickup')).toBe('Tayyor');
   });

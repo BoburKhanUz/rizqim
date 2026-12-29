@@ -4,6 +4,7 @@ namespace Tests\Feature\AdminOrders;
 
 use App\Enums\OrderStatus;
 use App\Models\Complaint;
+use App\Services\Order\OrderTransitionException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use OpenSpout\Reader\XLSX\Reader;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -11,8 +12,9 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Tests\TestCase;
 
 /**
- * A delivered pickup order was collected at the counter, so RIZQIM's screens, the staff's card and both exports say
- * "Topshirildi"; a delivery order keeps "Yetkazildi".
+ * A `delivered` order nobody carried (a pickup collected at the counter, a dine-in order served in the hall) reads
+ * "Topshirildi" on RIZQIM's screens, on the staff's card, in both exports and in the refusals; a delivery order keeps
+ * "Yetkazildi".
  */
 class PickupStatusLabelTest extends TestCase
 {
@@ -27,6 +29,7 @@ class PickupStatusLabelTest extends TestCase
     }
 
     #[TestWith(['pickup', 'Topshirildi'])]
+    #[TestWith(['dine_in', 'Topshirildi'])]
     #[TestWith(['delivery', 'Yetkazildi'])]
     public function test_every_screen_names_a_delivered_order_by_its_type(string $type, string $label): void
     {
@@ -80,14 +83,36 @@ class PickupStatusLabelTest extends TestCase
     }
 
     #[TestWith(['pickup', 'Topshirildi'])]
+    #[TestWith(['dine_in', 'Topshirildi'])]
     #[TestWith(['delivery', 'Yetkazildi'])]
     public function test_the_status_an_admin_may_move_an_order_to_is_named_by_its_type(string $type, string $label): void
     {
-        $order = $this->orderWithHistory(60, ['accepted' => 50, $type === 'pickup' ? 'ready' : 'on_the_way' => 30], ['order_type' => $type]);
+        $order = $this->orderWithHistory(60, ['accepted' => 50, $type === 'delivery' ? 'on_the_way' : 'ready' => 30], ['order_type' => $type]);
 
         $card = $this->adminJson('GET', "/orders/{$order->uuid}", $this->confirmedSession($this->makeMember()))->assertOk();
 
         $this->assertSame($label, collect($card->json('data.actions.transitions'))->firstWhere('status', OrderStatus::DELIVERED->value)['label']);
+    }
+
+    #[TestWith(['pickup', 'Topshirildi'])]
+    #[TestWith(['dine_in', 'Topshirildi'])]
+    #[TestWith(['delivery', 'Yetkazildi'])]
+    public function test_a_refused_move_names_the_finished_order_by_its_type(string $type, string $label): void
+    {
+        $order = $this->orderWithHistory(60, ['accepted' => 50, 'delivered' => 10], ['order_type' => $type]);
+
+        $this->assertSame(
+            "Buyurtmani «{$label}» holatidan «Tayyorlanmoqda» holatiga o'tkazib bo'lmaydi.",
+            $this->adminJson('POST', "/orders/{$order->uuid}/status", $this->confirmedSession($this->makeMember()), ['status' => 'preparing', 'reason' => 'Xato bosilgan'])->json('message'),
+        );
+        $this->app['auth']->forgetGuards();
+        $this->flushHeaders();
+        $this->actingAs($this->owner, 'sanctum')->postJson("/api/v1/staff/orders/{$order->uuid}/status", ['status' => 'preparing'])
+            ->assertJsonPath('message', "Buyurtmani «{$label}» holatidan «Tayyorlanmoqda» holatiga o'tkazib bo'lmaydi.");
+
+        $movedOn = OrderTransitionException::movedOn(OrderStatus::DELIVERED, $order->order_type);
+        $this->assertStringContainsString("«{$label}»", $movedOn->getMessage());
+        $this->assertSame($label, $movedOn->data['status_label']);
     }
 
     /**

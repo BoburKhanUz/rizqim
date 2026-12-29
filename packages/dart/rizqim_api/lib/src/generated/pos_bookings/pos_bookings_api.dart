@@ -194,7 +194,7 @@ abstract class PosBookingsApi {
 
   /// Take a deposit.
   ///
-  /// `amount`, `tender` cash|card|qr (`card_type`, `transaction_id` for card and QR). Issues an ADVANCE receipt.
+  /// `amount` (whole so'm), `tender` cash|card|qr (`card_type`, `transaction_id` for card and QR). Issues an ADVANCE receipt.
   /// (`fiscal_receipt_uuid`, `fiscal_status`). The `Idempotency-Key` header is required: a retry returns the same.
   /// deposit and never a second receipt. A requested booking becomes confirmed. A deposit is a payment: it needs.
   /// pos.take_payment, or a manager's one-time `approval_token` for it (POST /pos/approvals; the hostess desk). A cash.
@@ -214,6 +214,10 @@ abstract class PosBookingsApi {
   /// What is left of it goes back to the guest. `reason` required. Needs pos.refund: a cashier sends a manager's.
   /// one-time `approval_token` (POST /pos/approvals). By default no receipt is issued (the refund is documented with.
   /// a refund act; a store may switch on a REFUND receipt). Not while the guests are seated (arrived).
+  ///
+  /// `cash_short_ok: false` (a cash deposit, a till with an open shift): when the drawer should hold less than the sum,.
+  /// 409 `not_enough_cash` (`expected_cash`) and nothing is written: ask the cashier, then send it with `true`. Without.
+  /// the field it is not asked.
   ///
   /// [idempotencyKey] - Optional: a new UUID per action, the same one when retrying it; a repeat returns the first answer.
   @POST('/v1/pos/bookings/{uuid}/deposits/{payment}/refund')

@@ -1781,9 +1781,9 @@ class FakePartnerServer {
     OrderStatus.refunded: 'Qaytarildi',
   };
 
-  /// A collected pickup was handed over, not delivered.
+  /// Only a delivery order is delivered: any other was handed over.
   static String? _labelOf(FakeOrder o) =>
-      o.type == OrderType.pickup && o.status == OrderStatus.delivered
+      o.type != OrderType.delivery && o.status == OrderStatus.delivered
       ? 'Topshirildi'
       : _labels[o.status];
 

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pos_core/pos_core.dart' show storeHm;
 import 'package:rizqim_kds/src/widgets/line_marks.dart';
 import 'package:rizqim_kds/src/widgets/mangal_card.dart';
 import 'package:rizqim_kds/src/widgets/ticket_card.dart';
@@ -384,7 +385,9 @@ void main() {
         // when each one moves to the board: due minus the lead of its station kind
         final DateTime base = h.now;
         expect(
-          find.text('Doskada: ${_hm(base.add(const Duration(minutes: 30)))}'),
+          find.text(
+            'Doskada: ${storeHm(base.add(const Duration(minutes: 30)))}',
+          ),
           findsOneWidget,
         );
 
@@ -711,20 +714,20 @@ void main() {
     );
 
     testWidgets(
-      'a cancellation during work uses the server time of the cooking tickets (no Date header), the tablet 5 min ahead',
+      'a cancellation during work uses the server time learned from the Date header, also when its own answer has none',
       (WidgetTester tester) async {
         final KdsHarness h = posKitchen(stationValues: allStations);
-        h.state.sendDate = false;
         h.state.now = () => h.now.subtract(const Duration(minutes: 5));
         final String uuid = h.state.addPosOrder(
           lines: const <PosLine>[PosLine("Qo'y shashlik", '4', station: 1)],
         );
-        // another table keeps cooking: its waiting time gives the server clock
+        // another table keeps cooking
         h.state.addPosOrder(
           table: 'Xona 9',
           lines: const <PosLine>[PosLine('Osh', '1', station: 2)],
         );
         await pumpBoard(tester, h);
+        h.state.sendDate = false;
         h.state.cancelOrder(uuid, reason: 'Mehmonlar ketdi');
         await event(tester);
         expect(find.text(VoidBadge.label), findsWidgets);
@@ -920,6 +923,3 @@ void main() {
     expect(formatCount(2.0), '2');
   });
 }
-
-String _hm(DateTime t) =>
-    '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';

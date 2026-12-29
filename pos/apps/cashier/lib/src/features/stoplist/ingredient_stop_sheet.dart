@@ -1,11 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:pos_core/pos_core.dart' show StoreWallTime;
 import 'package:pos_data/pos_data.dart';
-import 'package:rizqim_core/rizqim_core.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
 
 import '../../shell/pos_scope.dart';
+import '../billing/cashier_ui.dart' show hm;
 
 /// Ingredient to'xtatish ruxsati: kassir va menejer (`stoplist.manage`); modul `ingredient_stoplist`.
 const String ingredientStopPermission = 'stoplist.manage';
@@ -93,7 +94,8 @@ class _IngredientStopDialogState extends State<_IngredientStopDialog> {
   Future<void> _stop(PosIngredient i) async {
     final _Choice? choice = await showDialog<_Choice>(
       context: context,
-      builder: (BuildContext context) => _ReasonDialog(name: i.name),
+      builder: (BuildContext context) =>
+          _ReasonDialog(name: i.name, now: _scope.services.now),
     );
     if (choice == null || !mounted) return;
     await _run(
@@ -196,7 +198,7 @@ class _IngredientStopDialogState extends State<_IngredientStopDialog> {
         ? <String>[
             'Tugagan',
             if (reason != null && reason.isNotEmpty) reason,
-            if (until != null) '${formatTime(until.toLocal())} gacha',
+            if (until != null) '${hm(until)} gacha',
           ].join(' · ')
         : '${i.criticalCount} ta taom yopiladi';
     return Container(
@@ -257,9 +259,12 @@ class _Choice {
 
 /// Sabab (ixtiyoriy) va muddat: qo'lda ochilguncha, 1 yoki 3 soat, bugun oxirigacha.
 class _ReasonDialog extends StatefulWidget {
-  const _ReasonDialog({required this.name});
+  const _ReasonDialog({required this.name, required this.now});
 
   final String name;
+
+  /// The till's clock (it knows the server's time), not the tablet's.
+  final DateTime Function() now;
 
   @override
   State<_ReasonDialog> createState() => _ReasonDialogState();
@@ -277,11 +282,12 @@ class _ReasonDialogState extends State<_ReasonDialog> {
   ];
 
   DateTime? _untilValue() {
-    final DateTime now = DateTime.now();
+    final DateTime now = widget.now();
     return switch (_until) {
       1 => now.add(const Duration(hours: 1)),
       2 => now.add(const Duration(hours: 3)),
-      3 => DateTime(now.year, now.month, now.day + 1),
+      // Midnight on the store's clock, not the tablet's
+      3 => now.toStoreDay().add(const Duration(days: 1)).fromStoreTime(),
       _ => null,
     };
   }

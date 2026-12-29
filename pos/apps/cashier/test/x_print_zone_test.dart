@@ -3,7 +3,12 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pos_core/pos_core.dart';
 import 'package:pos_data/pos_data.dart';
+import 'package:pos_data/testing.dart';
+import 'package:rizqim_cashier/src/features/billing/cashier_ui.dart';
 import 'package:rizqim_cashier/src/printing/offline_summary.dart';
+
+import 'support/harness.dart';
+import 'support/p22.dart';
 
 /// Second review N3: what the till prints is dated in the store's zone (bootstrap; Asia/Tashkent without one), not in
 /// the tablet's: a tablet left on UTC with the wall time typed by hand printed everything 5 hours early.
@@ -77,5 +82,54 @@ void main() {
         if (File(path).readAsStringSync().contains('.toLocal()')) path,
     ];
     expect(offenders, isEmpty);
+  });
+
+  // N2 6: what the screen shows is the store's time too, so it never differs from the paper beside it
+  test('a time on the screen is the store wall time; a picked one is turned back into the instant', () {
+    expect(hm(at), '18:30');
+    expect(dm(at), '22.10');
+    expect(dm(DateTime.utc(2026, 10, 22, 20, 15), year: true), '23.10.2026');
+    receiptZone = () => 'Asia/Bishkek';
+    expect(hm(at), '19:30');
+    // Picked on the screen: the instant at which the store's clock shows it, whatever zone the picked value carries
+    expect(
+      DateTime(2026, 10, 22, 19).fromStoreTime(),
+      DateTime.utc(2026, 10, 22, 13),
+    );
+    receiptZone = null;
+    expect(
+      DateTime(2026, 10, 22, 19).fromStoreTime(),
+      DateTime.utc(2026, 10, 22, 14),
+    );
+    // Before 05:00 the instant is on the day before in UTC, and back
+    final DateTime night = DateTime.utc(2026, 10, 23, 1, 30).fromStoreTime();
+    expect(night, DateTime.utc(2026, 10, 22, 20, 30));
+    expect(night.toStoreTime(), DateTime.utc(2026, 10, 23, 1, 30));
+    expect(night.toStoreDay(), DateTime.utc(2026, 10, 23));
+    // A calendar day is written as it is
+    final DateTime day = night.toStoreDay();
+    expect(isoDay(day), '2026-10-23');
+    expect(dayDm(day), '23.10');
+    expect(longDay(day), 'Juma, 23-oktabr');
+  });
+
+  testWidgets('the shift page and the X tell the store time', (
+    WidgetTester tester,
+  ) async {
+    final P22 p = P22()..state.openShift();
+    final DateTime opened = DateTime.parse('${p.state.shift!['opened_at']}');
+    await pumpHome(tester, p.h);
+    await openSection(tester, 'Smena');
+    expect(
+      find.textContaining(
+        'ochildi ${formatReceiptDate(storeWallTime(opened)).substring(0, 5)} '
+        '${formatReceiptTime(storeWallTime(opened))}',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  test('no screen takes a time in the tablet zone', () {
+    expect(deviceTimeOffenders(), isEmpty);
   });
 }

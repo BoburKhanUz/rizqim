@@ -245,7 +245,7 @@ List<String> limitedModeLines(OfflineStatus s, DateTime now) {
           'Navbatda ${s.queueSize} ta amal (${s.queuedOrders} ta yangi buyurtma)',
         if (oldest != null)
           'eng eskisi ${minutesLabel(now.difference(oldest).inMinutes)} oldin',
-        if (!s.online && since != null) 'oxirgi aloqa ${hm(since.toLocal())}',
+        if (!s.online && since != null) 'oxirgi aloqa ${hm(since)}',
       ].join(' · '),
     // The 24 h limit: only a NEW order is refused; the text itself says that open orders and payment go on
     if (s.active && !s.canOpenOrders && s.blockReason != null) s.blockReason!,
@@ -547,7 +547,7 @@ class _SyncErrorsCardState extends State<SyncErrorsCard> {
                 ?e.localNumber,
                 ?e.tableRef,
                 if (e.amount != null) "${e.amount} so'm",
-                if (e.occurredAt != null) hm(e.occurredAt!.toLocal()),
+                if (e.occurredAt != null) hm(e.occurredAt!),
                 ?e.staffName,
               ].join(' · '),
               style: RzType.headline.copyWith(color: c.fg),

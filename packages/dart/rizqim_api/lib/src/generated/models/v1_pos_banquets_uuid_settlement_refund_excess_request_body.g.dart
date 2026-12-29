@@ -11,8 +11,12 @@ _$V1PosBanquetsUuidSettlementRefundExcessRequestBodyFromJson(
   Map<String, dynamic> json,
 ) => V1PosBanquetsUuidSettlementRefundExcessRequestBody(
   approvalToken: json['approval_token'] as String?,
+  cashShortOk: json['cash_short_ok'] as bool?,
 );
 
 Map<String, dynamic> _$V1PosBanquetsUuidSettlementRefundExcessRequestBodyToJson(
   V1PosBanquetsUuidSettlementRefundExcessRequestBody instance,
-) => <String, dynamic>{'approval_token': instance.approvalToken};
+) => <String, dynamic>{
+  'approval_token': instance.approvalToken,
+  'cash_short_ok': instance.cashShortOk,
+};

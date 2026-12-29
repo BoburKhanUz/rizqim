@@ -2423,6 +2423,10 @@ class FakeCashierBackend {
     'amount': '0.00',
   };
 
+  /// What the open shift's drawer should hold now.
+  int get expectedCash =>
+      _t((_report(state.shift!)['cash']! as Map<String, Object?>)['expected']);
+
   Map<String, Object?> _report(Map<String, Object?> shift) {
     final String id = '${shift['uuid']}';
     final List<Map<String, Object?>> pays = _shiftPayments(id);
@@ -4498,6 +4502,22 @@ class FakeCashierBackend {
       final int left = _t(p['remaining']);
       if (left <= 0) {
         return _fail(422, 'deposit_settled', 'Avans qoldig\'i yo\'q.');
+      }
+      if (op == 'refund' &&
+          p['tender'] == 'cash' &&
+          state.shift != null &&
+          r.data['cash_short_ok'] == false &&
+          left > expectedCash) {
+        // The server rolls the approval back with the refused refund
+        state.releaseApproval(r.data['approval_token']);
+        return FakeResponse(409, <String, Object?>{
+          'success': false,
+          'message': "Kassada buncha naqd pul yo'q.",
+          'data': <String, Object?>{
+            'reason': 'not_enough_cash',
+            'expected_cash': _m(expectedCash),
+          },
+        });
       }
       p
         ..['remaining'] = '0.00'

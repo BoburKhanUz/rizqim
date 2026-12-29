@@ -17,6 +17,7 @@ Data43 _$Data43FromJson(Map<String, dynamic> json) => Data43(
       ? null
       : Position.fromJson(json['position'] as Map<String, dynamic>),
   mockLocation: json['mock_location'] as bool?,
+  overHours: (json['over_hours'] as num?)?.toInt(),
   cashBalance: json['cash_balance'] as String?,
 );
 
@@ -29,5 +30,6 @@ Map<String, dynamic> _$Data43ToJson(Data43 instance) => <String, dynamic>{
   'last_seen_s': instance.lastSeenS,
   'position': instance.position,
   'mock_location': instance.mockLocation,
+  'over_hours': instance.overHours,
   'cash_balance': instance.cashBalance,
 };

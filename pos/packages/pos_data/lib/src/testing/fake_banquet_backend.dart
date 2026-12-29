@@ -646,6 +646,7 @@ class FakeBanquetBackend {
     'reference': x['reference'],
     'business_date': today,
     'shift_id': x['shift_uuid'] == null ? null : 1,
+    'shift_uuid': x['shift_uuid'],
     'user': x['user'],
     'approved_by': null,
     'reason': x['reason'],
@@ -1459,6 +1460,10 @@ class FakeBanquetBackend {
       );
       if (denied != null) return denied;
     }
+    final int expected = cashier.expectedCash;
+    if (r.data['cash_short_ok'] == false && _t(q['cash_refund']) > expected) {
+      return _notEnoughCash(r, expected);
+    }
     final String uuid = '${e['uuid']}';
     for (final Map<String, Object?> part
         in (q['rows']! as List<Object?>).cast<Map<String, Object?>>()) {
@@ -1840,10 +1845,51 @@ class FakeBanquetBackend {
     cashier.prepayBill(bill, order, applied);
     e['version'] = (e['version']! as int) + 1;
     _sync(e);
+    // The server gives the money over the total back by itself when who settles may refund; a drawer that should hold less
+    // leaves it pending and says so
+    final bool pays = excess > 0 && _can(r, 'pos.refund');
+    final bool short =
+        pays &&
+        r.data['cash_short_ok'] == false &&
+        _excessCash(uuid, excess) > cashier.expectedCash;
+    final List<Object?> written = pays && !short
+        ? _payOutExcess(e, settlements[uuid]!, state.shift!, r)
+        : const <Object?>[];
     return _ok(<String, Object?>{
       'settlement': _settlement(e),
       'bill': bill,
+      'excess_short': short
+          ? <String, Object?>{'expected_cash': _m(cashier.expectedCash)}
+          : null,
+      'refund_entries': written,
     }, message: 'Yakuniy hisob tayyor.');
+  }
+
+  /// The server rolls the approval back with the refused payout.
+  FakeResponse _notEnoughCash(FakeRequest r, int expected) {
+    state.releaseApproval(r.data['approval_token']);
+    return FakeResponse(409, <String, Object?>{
+      'success': false,
+      'message': "Kassada buncha naqd pul yo'q.",
+      'data': <String, Object?>{
+        'reason': 'not_enough_cash',
+        'expected_cash': _m(expected),
+      },
+    });
+  }
+
+  /// The part of the payout that leaves the drawer (newest row first, as [_refundExcess] gives it).
+  int _excessCash(String uuid, int excess) {
+    int left = excess;
+    int cash = 0;
+    for (final Map<String, Object?> row in _rowsOf(uuid).reversed) {
+      if (left == 0) break;
+      if (row['status'] != 'paid') continue;
+      final int part = math.min(left, row['amount']! as int);
+      left -= part;
+      if (row['tender'] == 'cash') cash += part;
+    }
+    return cash;
   }
 
   FakeResponse _refundExcess(Map<String, Object?> e, FakeRequest r) {
@@ -1857,11 +1903,11 @@ class FakeBanquetBackend {
     final String uuid = '${e['uuid']}';
     final Map<String, Object?>? s = settlements[uuid];
     if (s == null || s['excess_status'] != 'pending') {
-      return _fail(
-        409,
-        'nothing_to_refund',
-        "Qaytariladigan ortiqcha zaklad yo'q.",
-      );
+      // As the server: nothing is left (another till gave it back), nothing is written, the answer says so
+      return _ok(<String, Object?>{
+        ..._settlement(e),
+        'refund_entries': const <Object?>[],
+      }, message: 'Ortiqcha zaklad qaytarildi.');
     }
     final Map<String, Object?>? shift = state.shift;
     if (shift == null) {
@@ -1877,6 +1923,27 @@ class FakeBanquetBackend {
       r.data['approval_token'],
     );
     if (denied != null) return denied;
+    final int cash = _excessCash(uuid, s['excess']! as int);
+    final int expected = cashier.expectedCash;
+    if (r.data['cash_short_ok'] == false && cash > expected) {
+      return _notEnoughCash(r, expected);
+    }
+    final List<Object?> written = _payOutExcess(e, s, shift, r);
+    return _ok(<String, Object?>{
+      ..._settlement(e),
+      'refund_entries': written,
+    }, message: 'Ortiqcha zaklad qaytarildi.');
+  }
+
+  /// Writes the return of the excess; the entries as the server's answer names them.
+  List<Object?> _payOutExcess(
+    Map<String, Object?> e,
+    Map<String, Object?> s,
+    Map<String, Object?> shift,
+    FakeRequest r,
+  ) {
+    final String uuid = '${e['uuid']}';
+    final List<Object?> written = <Object?>[];
     int left = s['excess']! as int;
     for (final Map<String, Object?> row in _rowsOf(uuid).reversed) {
       if (left == 0) break;
@@ -1893,7 +1960,7 @@ class FakeBanquetBackend {
         original: row['receipt_uuid'] as String?,
       );
       row['refunded'] = (row['refunded']! as int) + part;
-      _entriesOf(uuid).add(<String, Object?>{
+      final Map<String, Object?> entry = <String, Object?>{
         'uuid': _uuid('n'),
         'type': 'refund',
         'payment_uuid': row['uuid'],
@@ -1908,10 +1975,12 @@ class FakeBanquetBackend {
         'receipt_uuid': receipt,
         'original_receipt_uuid': row['receipt_uuid'],
         'created_at': _iso(state.now()),
-      });
+      };
+      _entriesOf(uuid).add(entry);
+      written.add(_entryView(entry));
     }
     s['excess_status'] = 'refunded';
-    return _ok(_settlement(e), message: 'Ortiqcha zaklad qaytarildi.');
+    return written;
   }
 
   // --- qog'ozlar -----------------------------------------------------------------------------------------------------

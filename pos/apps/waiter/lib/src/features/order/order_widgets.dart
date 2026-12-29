@@ -464,7 +464,7 @@ class RoundSection extends StatelessWidget {
                   if (at != null) ...<Widget>[
                     const SizedBox(width: 8),
                     Text(
-                      formatReceiptTime(at.toLocal()),
+                      storeHm(at),
                       style: RzType.body.copyWith(color: c.fgMuted),
                     ),
                   ],

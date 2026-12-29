@@ -23,6 +23,7 @@ use App\Models\Branch;
 use App\Models\Order;
 use App\Models\ProductVariant;
 use App\Models\Store;
+use App\Rules\WholeSom;
 use App\Services\Auth\PermissionService;
 use App\Support\Money;
 use App\Support\RowId;
@@ -442,7 +443,7 @@ class BookingController extends MenuStaffController
     /**
      * Take a deposit
      *
-     * `amount`, `tender` cash|card|qr (`card_type`, `transaction_id` for card and QR). Issues an ADVANCE receipt
+     * `amount` (whole so'm), `tender` cash|card|qr (`card_type`, `transaction_id` for card and QR). Issues an ADVANCE receipt
      * (`fiscal_receipt_uuid`, `fiscal_status`). The `Idempotency-Key` header is required: a retry returns the same
      * deposit and never a second receipt. A requested booking becomes confirmed. A deposit is a payment: it needs
      * pos.take_payment, or a manager's one-time `approval_token` for it (POST /pos/approvals; the hostess desk). A cash
@@ -454,7 +455,7 @@ class BookingController extends MenuStaffController
     {
         $key = $this->idempotencyKey($request);
         $data = $request->validate([
-            'amount' => 'required|numeric|min:0.01|max:999999999|decimal:0,2',
+            'amount' => ['required', 'numeric', 'min:0.01', 'max:999999999', 'decimal:0,2', new WholeSom()],
             'tender' => ['required', 'string', Rule::in([PosTender::CASH->value, PosTender::CARD->value, PosTender::QR->value])],
             'card_type' => 'nullable|string|max:32',
             'transaction_id' => 'nullable|string|max:100',
@@ -489,6 +490,10 @@ class BookingController extends MenuStaffController
      * What is left of it goes back to the guest. `reason` required. Needs pos.refund: a cashier sends a manager's
      * one-time `approval_token` (POST /pos/approvals). By default no receipt is issued (the refund is documented with
      * a refund act; a store may switch on a REFUND receipt). Not while the guests are seated (arrived).
+     *
+     * `cash_short_ok: false` (a cash deposit, a till with an open shift): when the drawer should hold less than the sum,
+     * 409 `not_enough_cash` (`expected_cash`) and nothing is written: ask the cashier, then send it with `true`. Without
+     * the field it is not asked.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{booking: ' . BookingPresenter::DETAIL . ', payment: ' . BookingPresenter::PAYMENT . ', fiscal: ' . PosFiscalReceipt::FISCAL . '}}')]
     public function refundDeposit(Request $request, string $uuid, string $payment): JsonResponse
@@ -496,6 +501,7 @@ class BookingController extends MenuStaffController
         $data = $request->validate([
             'reason' => 'required|string|max:500',
             'approval_token' => 'nullable|string|max:255',
+            'cash_short_ok' => 'nullable|boolean',
         ], UzValidation::messages());
 
         return $this->settleDeposit($request, $data, $uuid, $payment, true);
@@ -520,7 +526,7 @@ class BookingController extends MenuStaffController
     }
 
     /**
-     * @param  array{reason: string, approval_token?: string|null}  $data
+     * @param  array{reason: string, approval_token?: string|null, cash_short_ok?: bool|null}  $data
      */
     private function settleDeposit(Request $request, array $data, string $uuid, string $paymentUuid, bool $refund): JsonResponse
     {
@@ -533,7 +539,7 @@ class BookingController extends MenuStaffController
 
         $deviceId = $this->permissions->terminalOf($user)?->id;
         $payment = $refund
-            ? $this->deposits->refund($booking, $payment, $data['reason'], $data['approval_token'] ?? null, $user, $deviceId)
+            ? $this->deposits->refund($booking, $payment, $data['reason'], $data['approval_token'] ?? null, $user, $deviceId, isset($data['cash_short_ok']) ? (bool) $data['cash_short_ok'] : null)
             : $this->deposits->retain($booking, $payment, $data['reason'], $data['approval_token'] ?? null, $user, $deviceId);
 
         return $this->success([

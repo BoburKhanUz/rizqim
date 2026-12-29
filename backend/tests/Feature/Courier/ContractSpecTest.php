@@ -21,8 +21,8 @@ class ContractSpecTest extends TestCase
     /** Objects whose keys are optional by design: each key is present only with its own reject reason (7.2) */
     private const OPTIONAL_KEYS = ['$.data.results[].data'];
 
-    /** Single keys that are there for some callers only: `cash_balance` of the live list (K2: courier_cash.manage) */
-    private const OPTIONAL_FIELDS = ['$.data[].cash_balance', '$.data[].mock_location', '$.data.courier_gps'];
+    /** Single keys that are there for some callers only: `cash_balance` of the live list (K2: courier_cash.manage); of such a shift only: `over_hours` */
+    private const OPTIONAL_FIELDS = ['$.data[].cash_balance', '$.data[].mock_location', '$.data[].over_hours', '$.data.courier_gps'];
 
     /** @var array<string, mixed> */
     private array $spec;

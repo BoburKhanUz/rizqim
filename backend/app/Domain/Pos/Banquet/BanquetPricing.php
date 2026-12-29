@@ -9,6 +9,8 @@ use App\Models\BanquetHallRate;
 use App\Models\BanquetPackage;
 use App\Support\Money;
 use App\Support\Quantity;
+use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 
 /**
  * P6-52: what an event costs. total = package × max(guests_guaranteed, guests_minimum) + the rent of each hall for
@@ -141,7 +143,7 @@ class BanquetPricing
             $quantity = Quantity::of($extra['quantity'] ?? $line->quantity ?? '1')->toString();
             $line->quantity = $quantity;
             $line->persons = $perPerson ? $guests : null;
-            $line->amount = Money::of($line->unit_price)->times($quantity)->times($perPerson ? $guests : 1)->toString();
+            $line->amount = self::extraAmount(Money::of($line->unit_price), $quantity, $perPerson ? $guests : 1)->toString();
             $line->frozen = $frozen;
             if (array_key_exists('note', $extra)) {
                 $line->note = $extra['note'];
@@ -157,6 +159,17 @@ class BanquetPricing
         }
 
         $this->totals($event);
+    }
+
+    /**
+     * price × quantity × the guests, worked out exactly and rounded once, half-up, to whole so'm, as an order's line
+     * (OrderLineBuilder::lineTotal). A price stored with tiyin before WholeSom keeps its sum as agreed.
+     */
+    private static function extraAmount(Money $price, string $quantity, int $persons): Money
+    {
+        $exact = BigDecimal::of($price->toString())->multipliedBy($quantity)->multipliedBy($persons);
+
+        return Money::of($exact->toScale($price->roundTo(0)->equals($price) ? 0 : 2, RoundingMode::HalfUp));
     }
 
     /**

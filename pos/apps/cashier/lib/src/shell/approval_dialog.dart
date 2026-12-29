@@ -105,6 +105,9 @@ class LostRequest {
   /// Oxirgi urinish javobsiz qolgan (qayta yuborish xavfsiz).
   bool get pending => _key != null;
 
+  /// The unanswered request is this one: [run] with it sends it again as it was.
+  bool pendingFor(String signature) => pending && _signature == signature;
+
   void clear() {
     _signature = null;
     _key = null;

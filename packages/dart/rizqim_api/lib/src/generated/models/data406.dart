@@ -7,7 +7,7 @@ import 'package:json_annotation/json_annotation.dart';
 import 'store5.dart';
 import 'branch18.dart';
 import 'device13.dart';
-import 'user23.dart';
+import 'user25.dart';
 import 'stations12.dart';
 import 'station_routes.dart';
 import 'printers.dart';
@@ -74,7 +74,7 @@ class Data406 {
   final Store5 store;
   final Branch18 branch;
   final Device13? device;
-  final User23 user;
+  final User25 user;
   final List<Stations12> stations;
   @JsonKey(name: 'station_routes')
   final StationRoutes stationRoutes;

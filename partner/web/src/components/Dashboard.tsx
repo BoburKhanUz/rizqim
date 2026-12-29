@@ -128,7 +128,7 @@ function DashboardBody({ data }: { data: Analytics }) {
             <ul className="divide-y divide-line">
               {statuses.map(([status, count]) => (
                 <li key={status} className="flex items-center justify-between gap-3 py-2.5">
-                  <StatusBadge status={status} label={statusLabel(language, status)} />
+                  <StatusBadge status={status} label={status === 'delivered' ? t('deliveredCount') : statusLabel(language, status)} />
                   <span className="text-body font-bold text-fg">{formatNumber(count, language)}</span>
                 </li>
               ))}

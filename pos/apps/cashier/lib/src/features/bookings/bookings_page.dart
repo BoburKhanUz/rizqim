@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:pos_core/pos_core.dart';
 import 'package:pos_data/pos_data.dart';
 import 'package:rizqim_core/rizqim_core.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
@@ -23,6 +24,7 @@ class BookingsPage extends StatefulWidget {
 }
 
 class _BookingsPageState extends State<BookingsPage> with RefreshingState {
+  /// The store's calendar day shown (a date only).
   late DateTime _day;
   PosBookingCalendar? _calendar;
   PosException? _error;
@@ -44,8 +46,7 @@ class _BookingsPageState extends State<BookingsPage> with RefreshingState {
     super.didChangeDependencies();
     if (!_started) {
       _started = true;
-      final DateTime now = _scope.services.now().toLocal();
-      _day = DateTime(now.year, now.month, now.day);
+      _day = _scope.services.now().toStoreDay();
       startRefreshing(
         _scope.realtime,
         filter: (PosEvent e) => e is PosBookingChanged,
@@ -82,7 +83,7 @@ class _BookingsPageState extends State<BookingsPage> with RefreshingState {
 
   void _setDay(DateTime d) {
     setState(() {
-      _day = DateTime(d.year, d.month, d.day);
+      _day = d;
       _calendar = null;
       _found = null;
     });
@@ -111,7 +112,7 @@ class _BookingsPageState extends State<BookingsPage> with RefreshingState {
       BookingFormPage(
         rooms: _rooms,
         roomId: roomId,
-        start: start ?? DateTime(_day.year, _day.month, _day.day, 19),
+        start: start ?? _day.add(const Duration(hours: 19)).fromStoreTime(),
       ),
     );
     if (b == null || !mounted) return;
@@ -147,7 +148,7 @@ class _BookingsPageState extends State<BookingsPage> with RefreshingState {
   }
 
   Widget _toolbar(RzColors c) {
-    final DateTime today = _scope.services.now().toLocal();
+    final DateTime today = _scope.services.now().toStoreDay();
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
       child: Wrap(
@@ -163,16 +164,12 @@ class _BookingsPageState extends State<BookingsPage> with RefreshingState {
           for (var i = 0; i < 7; i++)
             Builder(
               builder: (BuildContext context) {
-                final DateTime d = DateTime(
-                  today.year,
-                  today.month,
-                  today.day + i,
-                );
+                final DateTime d = today.add(Duration(days: i));
                 return ChoiceChip(
                   label: Text(
                     i == 0
                         ? 'Bugun'
-                        : (i == 1 ? 'Ertaga' : '${_weekday(d)} ${dm(d)}'),
+                        : (i == 1 ? 'Ertaga' : '${_weekday(d)} ${dayDm(d)}'),
                   ),
                   selected: d == _day,
                   materialTapTargetSize: MaterialTapTargetSize.padded,
@@ -274,7 +271,8 @@ class _BookingsPageState extends State<BookingsPage> with RefreshingState {
   }
 
   List<PosBooking> _dayBookings(PosBookingCalendar cal) {
-    final DateTime start = _day.add(const Duration(hours: 5));
+    // The restaurant's day: 05:00 to 05:00 of the store's clock
+    final DateTime start = _day.add(const Duration(hours: 5)).fromStoreTime();
     final DateTime end = start.add(const Duration(days: 1));
     final Map<String, PosBooking> all = <String, PosBooking>{
       for (final PosCalendarRoom r in cal.rooms)
@@ -282,15 +280,16 @@ class _BookingsPageState extends State<BookingsPage> with RefreshingState {
       for (final PosBooking b in cal.unassigned) b.uuid: b,
     };
     return all.values.where((PosBooking b) {
-        final DateTime s = b.startsAt.toLocal();
-        return !s.isBefore(start) && s.isBefore(end);
+        return !b.startsAt.isBefore(start) && b.startsAt.isBefore(end);
       }).toList()
       ..sort((PosBooking a, PosBooking b) => a.startsAt.compareTo(b.startsAt));
   }
 
   Widget _grid(RzColors c, PosBookingCalendar cal) {
-    final DateTime origin = _day.add(const Duration(hours: _firstHour));
-    final DateTime now = _scope.services.now().toLocal();
+    final DateTime origin = _day
+        .add(const Duration(hours: _firstHour))
+        .fromStoreTime();
+    final DateTime now = _scope.services.now();
     final double nowX = now.difference(origin).inMinutes / 60 * _hourWidth;
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -393,9 +392,9 @@ class _BookingsPageState extends State<BookingsPage> with RefreshingState {
 
   Widget? _block(RzColors c, PosBooking b, DateTime origin) {
     final double left =
-        b.startsAt.toLocal().difference(origin).inMinutes / 60 * _hourWidth;
+        b.startsAt.difference(origin).inMinutes / 60 * _hourWidth;
     final double right =
-        b.endsAt.toLocal().difference(origin).inMinutes / 60 * _hourWidth;
+        b.endsAt.difference(origin).inMinutes / 60 * _hourWidth;
     const double max = _hours * _hourWidth;
     if (right <= 0 || left >= max) return null;
     final double l = left.clamp(0, max);

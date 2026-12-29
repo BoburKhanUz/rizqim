@@ -12,9 +12,11 @@ use App\Domain\Fiscal\FiscalPaymentForm;
 use App\Domain\Fiscal\FiscalReceiptType;
 use App\Domain\Pos\Accounts\PosOwnerAlerts;
 use App\Domain\Pos\Contracts\PosTender;
+use App\Domain\Pos\Shifts\ShiftReport;
 use App\Models\Booking;
 use App\Models\BookingPayment;
 use App\Models\Branch;
+use App\Models\PosShift;
 use App\Models\Store;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
@@ -180,9 +182,9 @@ class BookingDepositService
         return !app(BookingRules::class)->depositMissing(Branch::findOrFail($booking->branch_id), $booking, $taken)->isPositive();
     }
 
-    public function refund(Booking $booking, BookingPayment $payment, string $reason, ?string $approvalToken, User $actor, ?int $deviceId): BookingPayment
+    public function refund(Booking $booking, BookingPayment $payment, string $reason, ?string $approvalToken, User $actor, ?int $deviceId, ?bool $cashShortOk = null): BookingPayment
     {
-        [$payment, $amount] = $this->settle($booking, $payment, BookingPaymentStatus::REFUNDED, $reason, $approvalToken, $actor, $deviceId);
+        [$payment, $amount] = $this->settle($booking, $payment, BookingPaymentStatus::REFUNDED, $reason, $approvalToken, $actor, $deviceId, $cashShortOk);
 
         $store = Store::findOrFail($booking->store_id);
         if (PosSettingsReader::fiscalFlag($store, 'deposit_refund_receipt')) {
@@ -247,11 +249,15 @@ class BookingDepositService
     /**
      * Closes what is left of the deposit as refunded or retained, under the booking's and the deposit's locks.
      *
+     * $cashShortOk (a cash refund from an open shift): the drawer should hold less than the sum. False: told, nothing is
+     * written (409 `not_enough_cash`, `expected_cash`; the approval stands); true, or null (a till of before, the panel):
+     * it goes on and the audit row says so. Never a refusal for good.
+     *
      * @return array{0: BookingPayment, 1: Money}
      */
-    private function settle(Booking $booking, BookingPayment $payment, BookingPaymentStatus $to, string $reason, ?string $approvalToken, User $actor, ?int $deviceId): array
+    private function settle(Booking $booking, BookingPayment $payment, BookingPaymentStatus $to, string $reason, ?string $approvalToken, User $actor, ?int $deviceId, ?bool $cashShortOk = null): array
     {
-        $result = DB::transaction(function () use ($booking, $payment, $to, $reason, $approvalToken, $actor, $deviceId) {
+        $result = DB::transaction(function () use ($booking, $payment, $to, $reason, $approvalToken, $actor, $deviceId, $cashShortOk) {
             $booking = $this->bookings->lockFresh($booking, null);
             $payment = BookingPayment::whereKey($payment->id)->where('booking_id', $booking->id)->lockForUpdate()->firstOrFail();
 
@@ -278,6 +284,14 @@ class BookingDepositService
                 $booking,
             );
 
+            $drawer = $to === BookingPaymentStatus::REFUNDED ? $this->refundDrawer($booking, $deviceId) : [];
+            $expected = $payment->tender === PosTender::CASH->value && ($drawer['refunded_shift_id'] ?? null) !== null
+                ? app(ShiftReport::class)->expectedCash(PosShift::findOrFail($drawer['refunded_shift_id'])) : null;
+            $short = $expected !== null && $amount->isGreaterThan($expected);
+            if ($short && $cashShortOk === false) {
+                throw new BookingException("Kassada buncha naqd pul yo'q.", 'not_enough_cash', 409, ['expected_cash' => $expected->toString()]);
+            }
+
             $payment->forceFill([
                 $to === BookingPaymentStatus::REFUNDED ? 'refunded_amount' : 'retained_amount' => $amount->toString(),
                 'status' => $to,
@@ -285,7 +299,7 @@ class BookingDepositService
                 'settled_at' => now(),
                 'settled_by' => $actor->id,
                 'approved_by' => $approver,
-            ] + ($to === BookingPaymentStatus::REFUNDED ? $this->refundDrawer($booking, $deviceId) : []))->save();
+            ] + $drawer)->save();
 
             $booking->version = $booking->version + 1;
             $booking->save();
@@ -296,6 +310,8 @@ class BookingDepositService
                 'reason' => $reason,
                 'approved_by' => $approver,
                 'shift_id' => $payment->refunded_shift_id,
+                'cash_short' => $short ? true : null,
+                'expected_cash' => $short ? $expected->toString() : null,
             ], fn ($value) => $value !== null), ['actor' => $actor]);
 
             return [$payment, $amount, $booking];

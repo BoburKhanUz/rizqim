@@ -6,7 +6,7 @@ import 'package:json_annotation/json_annotation.dart';
 
 import 'account5.dart';
 import 'entry4.dart';
-import 'fiscal32.dart';
+import 'fiscal34.dart';
 
 part 'data429.g.dart';
 
@@ -23,7 +23,7 @@ class Data429 {
 
   final Account5 account;
   final Entry4 entry;
-  final Fiscal32 fiscal;
+  final Fiscal34 fiscal;
 
   Map<String, Object?> toJson() => _$Data429ToJson(this);
 }

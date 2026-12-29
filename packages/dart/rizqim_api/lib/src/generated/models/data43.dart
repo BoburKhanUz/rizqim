@@ -20,6 +20,7 @@ class Data43 {
     required this.lastSeenS,
     required this.position,
     this.mockLocation,
+    this.overHours,
     this.cashBalance,
   });
 
@@ -38,6 +39,8 @@ class Data43 {
   final Position? position;
   @JsonKey(name: 'mock_location')
   final bool? mockLocation;
+  @JsonKey(name: 'over_hours')
+  final int? overHours;
   @JsonKey(name: 'cash_balance')
   final String? cashBalance;
 

@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'receipt19.dart';
+import 'receipt17.dart';
 
 part 'fiscal38.g.dart';
 
@@ -24,7 +24,7 @@ class Fiscal38 {
   @JsonKey(name: 'receipt_uuid')
   final String? receiptUuid;
   final String? error;
-  final Receipt19? receipt;
+  final Receipt17? receipt;
 
   Map<String, Object?> toJson() => _$Fiscal38ToJson(this);
 }

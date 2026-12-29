@@ -3,6 +3,7 @@ import 'package:pos_core/pos_core.dart';
 import '../billing/billing_models.dart';
 import '../json.dart';
 import 'banquet_models.dart';
+import 'banquet_payment_models.dart';
 
 /// P6-54: ishlab chiqarish varag'idagi taom: paketdagi kishi boshiga miqdor × rejalangan mehmonlar (`unit`: portion,
 /// piece, kg, l). [kg] — kg/l taomlar uchun miqdorning o'zi, porsiya taomlarda porsiya og'irligi sozlangan bo'lsa.
@@ -271,6 +272,7 @@ class PosBanquetSettlement {
     this.warnings = const <PosBanquetWarning>[],
     this.extraBills = const <PosSettlementExtraBill>[],
     this.extraBillsNotice,
+    this.refundEntries,
   });
 
   factory PosBanquetSettlement.fromJson(PosJson j) {
@@ -299,6 +301,9 @@ class PosBanquetSettlement {
           ? settlement.objects('extra_bills', PosSettlementExtraBill.fromJson)
           : const <PosSettlementExtraBill>[],
       extraBillsNotice: settlement?.strOrNull('extra_bills_notice'),
+      refundEntries: j.has('refund_entries')
+          ? j.objects('refund_entries', PosBanquetPaymentEntry.fromJson)
+          : null,
     );
   }
 
@@ -326,6 +331,10 @@ class PosBanquetSettlement {
 
   /// Review C10: the server's plain words about [extraBills] (`null` — none).
   final String? extraBillsNotice;
+
+  /// The answer of `refund-excess` only: the entries that very request wrote. Empty: it gave nothing back (another till
+  /// did). `null`: an older server does not say.
+  final List<PosBanquetPaymentEntry>? refundEntries;
 }
 
 /// Review C10: one of the event order's bills besides the settlement's.
@@ -356,13 +365,32 @@ class PosSettlementExtraBill {
 
 /// `POST /pos/banquets/{uuid}/settle` javobi: yakuniy hisob va schyot (qoldiq `POST /pos/bills/{uuid}/payments`).
 class PosSettleResult {
-  const PosSettleResult({required this.settlement, required this.bill});
+  const PosSettleResult({
+    required this.settlement,
+    required this.bill,
+    this.excessShort,
+    this.refundEntries = const <PosBanquetPaymentEntry>[],
+  });
 
   factory PosSettleResult.fromJson(PosJson j) => PosSettleResult(
     settlement: PosBanquetSettlement.fromJson(j.obj('settlement')),
     bill: PosBill.fromJson(j.obj('bill')),
+    excessShort: PosMoney.tryParse(
+      j.objOrNull('excess_short')?.str('expected_cash'),
+    ),
+    refundEntries: j.has('refund_entries')
+        ? j.objects('refund_entries', PosBanquetPaymentEntry.fromJson)
+        : const <PosBanquetPaymentEntry>[],
   );
 
   final PosBanquetSettlement settlement;
   final PosBill bill;
+
+  /// The advances over the total were not given back: the drawer should hold only this much, and the cashier decides.
+  /// `null`: nothing to ask (an older server too).
+  final PosMoney? excessShort;
+
+  /// The advances over the total that the settlement gave back by itself (who settled may refund): the entries this very
+  /// request wrote. Empty: none (or an older server, which does not say).
+  final List<PosBanquetPaymentEntry> refundEntries;
 }

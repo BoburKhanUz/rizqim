@@ -6,15 +6,16 @@ import '../../l10n/l10n.dart';
 // How the order screens word what the server sends: codes to words in the three languages, money, times. The app works
 // out no sum: an amount is the server's string, only its digits are grouped.
 
-/// A status in the app's language; one this build does not know as the server words it. [type]: the order's, since a
-/// pickup order that is `delivered` was handed over, not delivered.
+/// A status in the app's language; one this build does not know as the server words it. [type]: the order's, since only a
+/// delivery order is delivered: any other that is `delivered` was handed over.
 String statusWord(
   AppL10n tr,
   String code, {
   String fallback = '',
   OrderType? type,
 }) {
-  final String key = code == 'delivered' && type == OrderType.pickup
+  final String key =
+      code == 'delivered' && type != null && type != OrderType.delivery
       ? 'orders.status.handedOver'
       : 'orders.status.$code';
   if (tr.has(key)) return tr.t(key);

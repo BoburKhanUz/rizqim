@@ -3914,7 +3914,8 @@ kartasidagi tarixda) pul haqiqatan qaytmaganini tekshiring. Keyin:
 - `yozuvsiz` va tugamagan buyurtmadagi `ortiqcha` ga so'rov ochib bo'lmaydi, ularni moliya jamoasi alohida hal qiladi.
 
 Kassa buyurtmalari kirmaydi. Bugungi kodda bekor qilinayotgan keshbek buyurtmada boshqa to'langan to'lov uchrasa, `critical`
-log yoziladi: `Keshbek order … has other paid money`. So'rov matnini `RefundCheckSqlTest` shu fayldan o'qib tekshiradi.
+log yoziladi (`Keshbek order … has other paid money`) va to'lov boshqaruv markazidagi «Mijozga qaytarilmagan pul» ro'yxatida
+pul qaytarilguncha turadi, shuning uchun bu so'rov uni ko'rsatmaydi. So'rov matnini `RefundCheckSqlTest` shu fayldan o'qib tekshiradi.
 
 ## 50.1. Joylashdan oldin: eski «qo'lda qaytarish» belgilarini sanash
 

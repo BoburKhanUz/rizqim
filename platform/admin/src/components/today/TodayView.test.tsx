@@ -117,7 +117,7 @@ describe('Bugun', () => {
     expect(subscription).toHaveTextContent("249 000 so'm");
 
     expect(screen.getByText('Yangilandi: 14:30')).toBeInTheDocument();
-    expect(screen.getByText('10-noy, Toshkent vaqti')).toBeInTheDocument();
+    expect(screen.getByText(/^10-noy( 2026)?, Toshkent vaqti$/)).toBeInTheDocument();
   });
 
   it('lists what needs attention, most urgent first, each row a link to its card', async () => {

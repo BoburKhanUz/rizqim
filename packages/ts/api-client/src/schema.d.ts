@@ -6410,8 +6410,9 @@ export interface paths {
          * Kuryerlar: who is on shift
          * @description Everyone who may deliver in the caller's store (branch). `online`: on shift in K1; with tracking (K3) also a
          *     signal in the last minutes, and then `last_seen_s` and `position` (`lat`, `lng`, `age_s`) are filled.
-         *     `needs_reassign`: blocked or signed out with a delivery on the way. `cash_balance` (K2: what the courier owes the store;
-         *     below zero the store owes them) is there for a holder of courier_cash.manage only. Permission: orders.assign_courier.
+         *     `needs_reassign`: blocked or signed out with a delivery on the way. `over_hours`: the shift is past its
+         *     most hours (that number) and open only for the orders in hand. `cash_balance` (K2: what the courier owes the
+         *     store; below zero the store owes them) is there for a holder of courier_cash.manage only. Permission: orders.assign_courier.
          */
         get: operations["dispatchCourier.live"];
         put?: never;
@@ -13590,6 +13591,8 @@ export interface paths {
          *     against the advance receipts), a bank transfer marked "to be returned by transfer"; the retained part is a SALE
          *     receipt of the cancellation service paid by the advance (prepayment). The unpaid rows go and the halls are free.
          *     Nothing paid: the event is just released. 409 `event_not_cancellable`. Needs banquets.manage.
+         *     With `cash_short_ok: false` a drawer that should hold less than the cash given back answers 409 `not_enough_cash`
+         *     (`expected_cash`), nothing written: ask the cashier, then send it with `true`. Without the field it is not asked.
          */
         post: operations["banquetPayment.cancel"];
         delete?: never;
@@ -13699,7 +13702,8 @@ export interface paths {
          * Edit the unpaid rows of the schedule
          * @description `rows`: the unpaid rows as they should be (`uuid` of an existing unpaid row keeps it; `kind` deposit, interim or
          *     final; `due_date`; `amount`); they must add up to what is still to pay (422 `schedule_sum_mismatch` with
-         *     `expected`; the same `uuid` twice: 422). Paid rows never change. `version`: the event's (409 `version_conflict`).
+         *     `expected`; the same `uuid` twice: 422), in whole so'm (422 `amount_not_whole`; an old row with tiyin may stay as it
+         *     is). Paid rows never change. `version`: the event's (409 `version_conflict`).
          *     Once the final settlement exists (the event is billed, `event.billed`) the schedule is closed: 409
          *     `event_billed` (the remainder is paid on the settlement bill). Needs banquets.manage and the `banquet` module;
          *     audited.
@@ -13780,7 +13784,7 @@ export interface paths {
          *     lands in the open shift of the terminal (or `shift_uuid`; 409 `shift_not_open`) — the X/Z shows it under
          *     `banquets.taken` — and an ADVANCE receipt is issued at once (`fiscal`). The event becomes `confirmed` once its
          *     deposit row is paid in full. 409 `payment_not_due`, `event_not_payable`, `event_billed` (the final settlement
-         *     exists: pay the settlement bill instead); 422 `amount_exceeds_row`,
+         *     exists: pay the settlement bill instead); 422 `amount_exceeds_row`, `amount_not_whole` (a part is in whole so'm),
          *     `tender_invalid`, `card_type_required`, `transaction_id_required`, `mxik_missing`. Needs pos.take_payment. The
          *     same Idempotency-Key returns the same payment.
          */
@@ -13852,6 +13856,10 @@ export interface paths {
          *     billed apart and `bill` is that bill (its own receipt; `settlement.settlement.extra_bills`). An order closed by
          *     a direct payment before the settlement is opened again for it (the banquet charge on a bill of its own). 409
          *     `invalid_transition`, `order_closed`, `shift_not_open`, `stale_version`; 422 `mxik_missing`. pos.take_payment.
+         *     With `cash_short_ok: false` advances over the total are not given back from a drawer that should hold less: the
+         *     event is settled, `excess_status` stays `pending` and `excess_short` says what the drawer should hold: ask the
+         *     cashier, then POST .../settlement/refund-excess with `cash_short_ok: true`. Without the field it is not asked.
+         *     `refund_entries`: the money entries this very request wrote for that return (its receipts, cash from this drawer).
          */
         post: operations["banquetOps.settle"];
         delete?: never;
@@ -13895,6 +13903,10 @@ export interface paths {
          * Refund the advances over the total
          * @description After the final bill is covered: what the advances hold beyond it goes back against their advance receipts,
          *     newest first (cash from the open shift's drawer: pos.refund or a manager's `approval_token`). pos.take_payment.
+         *     With `cash_short_ok: false` a drawer that should hold less than the cash given back answers 409 `not_enough_cash`
+         *     (`expected_cash`), nothing written: ask the cashier, then send it with `true`. Without the field it is not asked.
+         *     `refund_entries`: the money entries this very request wrote; empty when another till gave the money back meanwhile
+         *     (nothing to print, no cash to hand over here).
          */
         post: operations["banquetOps.refundExcess"];
         delete?: never;
@@ -14393,7 +14405,7 @@ export interface paths {
         put?: never;
         /**
          * Take a deposit
-         * @description `amount`, `tender` cash|card|qr (`card_type`, `transaction_id` for card and QR). Issues an ADVANCE receipt
+         * @description `amount` (whole so'm), `tender` cash|card|qr (`card_type`, `transaction_id` for card and QR). Issues an ADVANCE receipt
          *     (`fiscal_receipt_uuid`, `fiscal_status`). The `Idempotency-Key` header is required: a retry returns the same
          *     deposit and never a second receipt. A requested booking becomes confirmed. A deposit is a payment: it needs
          *     pos.take_payment, or a manager's one-time `approval_token` for it (POST /pos/approvals; the hostess desk). A cash
@@ -14421,6 +14433,10 @@ export interface paths {
          * @description What is left of it goes back to the guest. `reason` required. Needs pos.refund: a cashier sends a manager's
          *     one-time `approval_token` (POST /pos/approvals). By default no receipt is issued (the refund is documented with
          *     a refund act; a store may switch on a REFUND receipt). Not while the guests are seated (arrived).
+         *
+         *     `cash_short_ok: false` (a cash deposit, a till with an open shift): when the drawer should hold less than the sum,
+         *     409 `not_enough_cash` (`expected_cash`) and nothing is written: ask the cashier, then send it with `true`. Without
+         *     the field it is not asked.
          */
         post: operations["booking.refundDeposit"];
         delete?: never;
@@ -39930,6 +39946,7 @@ export interface operations {
                                 age_s: number;
                             } | null;
                             mock_location?: boolean;
+                            over_hours?: number;
                             cash_balance?: string;
                         }[];
                     };
@@ -44688,7 +44705,7 @@ export interface operations {
                             cooldown_days?: number;
                         };
                         /** @enum {integer} */
-                        split_step?: "1" | "100" | "500" | "1000";
+                        split_step?: 1 | 100 | 500 | 1000;
                     };
                 };
             };
@@ -62212,6 +62229,7 @@ export interface operations {
                     retained?: number | null;
                     override_reason?: string | null;
                     approval_token?: string | null;
+                    cash_short_ok?: boolean | null;
                 };
             };
         };
@@ -62287,6 +62305,7 @@ export interface operations {
                                 reference: string | null;
                                 business_date: string | null;
                                 shift_id: number | null;
+                                shift_uuid: string | null;
                                 user: {
                                     id: number;
                                     name: string | null;
@@ -62721,6 +62740,7 @@ export interface operations {
                                 reference: string | null;
                                 business_date: string | null;
                                 shift_id: number | null;
+                                shift_uuid: string | null;
                                 user: {
                                     id: number;
                                     name: string | null;
@@ -62855,6 +62875,7 @@ export interface operations {
                                 reference: string | null;
                                 business_date: string | null;
                                 shift_id: number | null;
+                                shift_uuid: string | null;
                                 user: {
                                     id: number;
                                     name: string | null;
@@ -62979,6 +63000,7 @@ export interface operations {
                                 reference: string | null;
                                 business_date: string | null;
                                 shift_id: number | null;
+                                shift_uuid: string | null;
                                 user: {
                                     id: number;
                                     name: string | null;
@@ -63110,6 +63132,7 @@ export interface operations {
                                     reference: string | null;
                                     business_date: string | null;
                                     shift_id: number | null;
+                                    shift_uuid: string | null;
                                     user: {
                                         id: number;
                                         name: string | null;
@@ -63149,6 +63172,7 @@ export interface operations {
                                 reference: string | null;
                                 business_date: string | null;
                                 shift_id: number | null;
+                                shift_uuid: string | null;
                                 user: {
                                     id: number;
                                     name: string | null;
@@ -63271,6 +63295,7 @@ export interface operations {
                                     reference: string | null;
                                     business_date: string | null;
                                     shift_id: number | null;
+                                    shift_uuid: string | null;
                                     user: {
                                         id: number;
                                         name: string | null;
@@ -63310,6 +63335,7 @@ export interface operations {
                                 reference: string | null;
                                 business_date: string | null;
                                 shift_id: number | null;
+                                shift_uuid: string | null;
                                 user: {
                                     id: number;
                                     name: string | null;
@@ -63506,6 +63532,7 @@ export interface operations {
                     shift_uuid?: string | null;
                     version?: number | null;
                     approval_token?: string | null;
+                    cash_short_ok?: boolean | null;
                 };
             };
         };
@@ -63756,6 +63783,35 @@ export interface operations {
                                 } | null;
                                 created_at: string | null;
                             };
+                            excess_short: {
+                                expected_cash: string;
+                            } | null;
+                            refund_entries: {
+                                uuid: string;
+                                type: string;
+                                type_label: string;
+                                payment_uuid: string | null;
+                                amount: string;
+                                tender: string;
+                                card_type: string | null;
+                                reference: string | null;
+                                business_date: string | null;
+                                shift_id: number | null;
+                                shift_uuid: string | null;
+                                user: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                approved_by: number | null;
+                                reason: string | null;
+                                transfer_pending: boolean;
+                                fiscal: {
+                                    receipt_uuid: string | null;
+                                    status: string | null;
+                                };
+                                original_receipt_uuid: string | null;
+                                created_at: string | null;
+                            }[];
                         };
                     };
                 };
@@ -63871,6 +63927,7 @@ export interface operations {
             content: {
                 "application/json": {
                     approval_token?: string | null;
+                    cash_short_ok?: boolean | null;
                 };
             };
         };
@@ -63947,6 +64004,32 @@ export interface operations {
                             warnings: {
                                 code: string;
                                 message: string;
+                            }[];
+                            refund_entries: {
+                                uuid: string;
+                                type: string;
+                                type_label: string;
+                                payment_uuid: string | null;
+                                amount: string;
+                                tender: string;
+                                card_type: string | null;
+                                reference: string | null;
+                                business_date: string | null;
+                                shift_id: number | null;
+                                shift_uuid: string | null;
+                                user: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                approved_by: number | null;
+                                reason: string | null;
+                                transfer_pending: boolean;
+                                fiscal: {
+                                    receipt_uuid: string | null;
+                                    status: string | null;
+                                };
+                                original_receipt_uuid: string | null;
+                                created_at: string | null;
                             }[];
                         };
                     };
@@ -66807,6 +66890,7 @@ export interface operations {
                 "application/json": {
                     reason: string;
                     approval_token?: string | null;
+                    cash_short_ok?: boolean | null;
                 };
             };
         };

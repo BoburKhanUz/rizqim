@@ -126,6 +126,13 @@ describe('couriers on shift', () => {
     expect(screen.queryByTestId('couriers-map')).not.toBeInTheDocument();
   });
 
+  it('says of a shift past its most hours that it is not a plain one', async () => {
+    const [one] = courierFixture('dispatch.couriers_live').response.data as unknown as LiveCourier[];
+    serve({ extra: { [`GET ${D}/couriers/live`]: () => ok([{ ...one, over_hours: 16 }]) } });
+    renderPage(<CouriersView />);
+    expect(await screen.findByText("Smenasi 16 soatdan oshgan: unga yangi taklif bormaydi, smena qo'lidagi buyurtmalar tugagach yopiladi")).toBeInTheDocument();
+  });
+
   it('warns about a courier who signed out with orders in hand', async () => {
     const [one] = courierFixture('dispatch.couriers_live').response.data as unknown as LiveCourier[];
     serve({ extra: { [`GET ${D}/couriers/live`]: () => ok([{ ...one, needs_reassign: true }]) } });

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:pos_core/pos_core.dart';
 import 'package:rizqim_api/rizqim_api.dart';
 import 'package:rizqim_core/rizqim_core.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
@@ -420,7 +421,7 @@ class _Header extends StatelessWidget {
     final String status = ticket.isPaidCooking
         ? "To'langan"
         : OrderStatus.fromWire(ticket.status)?.staffLabel ?? ticket.status;
-    final String accepted = formatTime(ticket.acceptedAt ?? ticket.createdAt);
+    final String accepted = storeHm(ticket.acceptedAt ?? ticket.createdAt);
     final TextStyle meta = KdsType.meta.copyWith(color: fg);
 
     return Semantics(
@@ -657,7 +658,7 @@ class _LineRow extends StatelessWidget {
                             const SizedBox(width: 4),
                             Flexible(
                               child: Text(
-                                'Muddat ${formatTime(due)} · hali yuborilmagan',
+                                'Muddat ${storeHm(due)} · hali yuborilmagan',
                                 style: KdsType.modifier.copyWith(
                                   color: c.warningSoftFg,
                                   fontWeight: FontWeight.w700,

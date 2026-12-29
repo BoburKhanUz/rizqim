@@ -112,6 +112,26 @@ class ApiDocsSpecTest extends TestCase
         $this->assertSame('boolean', $this->doc['components']['schemas']['Category']['properties']['is_active']['type']);
     }
 
+    public function test_the_values_of_a_whole_number_field_are_numbers(): void
+    {
+        $settings = $this->doc['paths']['/v1/owner/branches/{id}/pos-settings']['put']['requestBody']['content']['application/json']['schema']['properties']['pos_settings']['properties'];
+        $this->assertSame(['integer', [1, 100, 500, 1000]], [$settings['split_step']['type'], $settings['split_step']['enum']]);
+
+        $words = [];
+        $walk = function (array $node, string $at) use (&$walk, &$words): void {
+            if (($node['type'] ?? null) === 'integer' && array_filter((array) ($node['enum'] ?? []), is_string(...)) !== []) {
+                $words[] = $at;
+            }
+            foreach ($node as $key => $child) {
+                if (is_array($child)) {
+                    $walk($child, "{$at}/{$key}");
+                }
+            }
+        };
+        $walk($this->doc, '');
+        $this->assertSame([], $words);
+    }
+
     public function test_public_routes_need_no_token(): void
     {
         $this->assertSame([], $this->doc['paths']['/v1/payments/click/webhook']['post']['security']);
@@ -248,7 +268,7 @@ class ApiDocsSpecTest extends TestCase
         $this->assertSame(['quick_add', 'auto_guest'], $bootstrap['quick_items']['items']['properties']['source']['enum']);
 
         // Bodies the generator could not see before
-        $this->assertSame(['reason', 'approval_token'], array_keys($body('/v1/pos/bookings/{uuid}/deposits/{payment}/refund')));
+        $this->assertSame(['reason', 'approval_token', 'cash_short_ok'], array_keys($body('/v1/pos/bookings/{uuid}/deposits/{payment}/refund')));
         $this->assertSame(['reason', 'approval_token'], array_keys($body('/v1/pos/bookings/{uuid}/deposits/{payment}/retain')));
         $this->assertArrayHasKey('version', $body('/v1/pos/bookings/{uuid}/confirm'));
         $this->assertArrayHasKey('product_variant_uuid', $body('/v1/pos/bookings/{uuid}/items'));

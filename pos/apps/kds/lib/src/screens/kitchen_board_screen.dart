@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:pos_core/pos_core.dart';
 import 'package:rizqim_api/rizqim_api.dart';
-import 'package:rizqim_core/rizqim_core.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
 
 import '../ingredients/kds_ingredients.dart';
@@ -100,6 +100,9 @@ class _KitchenBoardScreenState extends State<KitchenBoardScreen> {
   bool _choosing = false;
 
   DateTime _read() => (widget.clock ?? DateTime.now)();
+
+  /// The time now by the server's clock (the tablet's may be wrong).
+  DateTime _serverNow() => widget.controller.serverNow(_read());
 
   @override
   void initState() {
@@ -205,12 +208,12 @@ class _KitchenBoardScreenState extends State<KitchenBoardScreen> {
                 title: "Aloqa yo'q",
                 message: last == null
                     ? 'Server bilan bog\'lanib bo\'lmadi. Qayta urinilmoqda.'
-                    : 'Oxirgi yangilanish ${formatTime(last)}. Ekrandagi chiptalar eskirgan bo\'lishi mumkin.',
+                    : 'Oxirgi yangilanish ${storeHm(board.serverNow(last))}. Ekrandagi chiptalar eskirgan bo\'lishi mumkin.',
                 actionLabel: 'Qayta urinish',
                 onAction: () => unawaited(board.refresh()),
               ),
             if (widget.plan != null)
-              KdsPlanBar(controller: widget.plan!, now: _read),
+              KdsPlanBar(controller: widget.plan!, now: _serverNow),
             _TopBar(
               terminal: widget.terminal,
               staffName: widget.auth.staff?.userName ?? '',
@@ -220,6 +223,7 @@ class _KitchenBoardScreenState extends State<KitchenBoardScreen> {
               realtime: widget.realtime,
               lan: widget.lan,
               clock: _now,
+              serverNow: board.serverNow,
               muted: settings.muted,
               onToggleMute: () => widget.settings.update(
                 settings.copyWith(muted: !settings.muted),
@@ -228,7 +232,10 @@ class _KitchenBoardScreenState extends State<KitchenBoardScreen> {
               onSignOut: _signOut,
             ),
             if (widget.ingredients != null)
-              IngredientStopBar(controller: widget.ingredients!, now: _read),
+              IngredientStopBar(
+                controller: widget.ingredients!,
+                now: _serverNow,
+              ),
             if (board.ready && !choosing)
               _SectionBar(
                 tab: tab,
@@ -756,6 +763,7 @@ class _TopBar extends StatelessWidget {
     required this.count,
     required this.realtime,
     required this.clock,
+    required this.serverNow,
     required this.muted,
     required this.onToggleMute,
     required this.onSettings,
@@ -770,6 +778,9 @@ class _TopBar extends StatelessWidget {
   final int count;
   final BranchRealtime? realtime;
   final ValueNotifier<DateTime> clock;
+
+  /// What the server's clock shows at a moment of the tablet's: the hour on the wall.
+  final DateTime Function(DateTime at) serverNow;
   final bool muted;
   final VoidCallback onToggleMute;
   final VoidCallback onSettings;
@@ -847,7 +858,7 @@ class _TopBar extends StatelessWidget {
               ValueListenableBuilder<DateTime>(
                 valueListenable: clock,
                 builder: (BuildContext context, DateTime now, _) => Text(
-                  formatTime(now),
+                  storeHm(serverNow(now)),
                   style: RzType.title.copyWith(color: c.fg),
                 ),
               ),

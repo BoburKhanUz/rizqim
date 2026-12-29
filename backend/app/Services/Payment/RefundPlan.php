@@ -29,7 +29,8 @@ use Illuminate\Support\Collection;
  * order of another method, and the till bills its own orders and the pickups to be paid in cash, no other
  * (OrderPaidOneWayTest). Other paid money on a keshbek
  * order is therefore a row written by hand or a new way to pay that forgot this class: no way back is decided for it,
- * it is `$stranded`, and the refund says so in the log (OrderStatusService::refundKeshbek).
+ * it is `$stranded`, and the refund says so in the log and in the admin panel's list of money owed
+ * (OrderStatusService::refundKeshbek).
  */
 final class RefundPlan
 {

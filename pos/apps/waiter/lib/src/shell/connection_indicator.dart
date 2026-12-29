@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:pos_core/pos_core.dart' show storeHm;
 import 'package:pos_data/pos_data.dart';
-import 'package:rizqim_core/rizqim_core.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
 
 /// Yuqori paneldagi aloqa belgisi: "Lokal tarmoq" (P6: internet yo'q, buyurtmalar markaz kassa orqali), "Aloqa yo'q"
@@ -95,7 +95,7 @@ class _ConnectionIndicatorState extends State<ConnectionIndicator> {
             "Aloqa yo'q",
             net.lastContactAt == null
                 ? "Server javob bermayapti"
-                : "Server javob bermayapti. Oxirgi aloqa: ${formatTime(net.lastContactAt!.toLocal())}",
+                : "Server javob bermayapti. Oxirgi aloqa: ${storeHm(net.lastContactAt)}",
           )
         : switch (live) {
             // M2: subscribed, but the server says real-time is not live or the channel went silent: fast polling

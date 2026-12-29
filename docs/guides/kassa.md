@@ -496,7 +496,8 @@ chegirma qayta hisoblanadi, summali chegirma o'z hisobida qoladi.
 
 - Ikki hisobdan birining **schyoti chop etilgan** bo'lsa, menejer tasdig'i so'raladi.
 - Taom turgan schyotga **to'lov boshlangan** bo'lsa, taom ko'chmaydi: avval to'lovni qaytaring ([14-bo'lim](#14-pulni-qaytarish)).
-- Kompleks va kombo butunligicha ko'chadi. Og'irligi hali kiritilmagan taom avval tortiladi. Vazndan sotilgan, qo'shimchali taom
+- Kompleks va kombo ichidagi taomlari bilan ko'chadi: bir nechta bo'lsa, nechtasini ko'chirishni tanlaysiz (3 ta kombodan 1 tasi),
+  ichidan bitta taomni alohida ko'chirib bo'lmaydi. Og'irligi hali kiritilmagan taom avval tortiladi. Vazndan sotilgan, qo'shimchali taom
   bo'linmaydi: hammasi ko'chadi.
 - **Oxirgi taom** ochiq hisobga ko'chsa, bo'shagan hisob yopiladi va stol bo'shaydi. Unda chegirma (foizli ham, summali ham) yoki olib
   tashlangan xizmat haqi bo'lsa, ular yangi hisobga o'tmaydi: kassa ko'chirishdan oldin nima yo'qolishini va yangi jamini aytadi,
@@ -839,7 +840,13 @@ Kechqurun schyot to'lashda avans **Avans** to'lov turi sifatida birinchi taklif 
 chiqadi, avans undagi "oldindan to'langan" qism bo'ladi — shuning uchun hech narsa ikki marta hisoblanmaydi.
 
 **Avansni qaytarish** (bron bekor bo'lsa) — bron sahifasida avans yonidagi **Qaytarish**: sabab ("Mijoz bekor qildi", "Xona band
-bo'lib qoldi"), menejer tasdig'i. Naqd bo'lsa, kassa qutisi ochiladi va summa kassadan chiqqan hisoblanadi.
+bo'lib qoldi"), menejer tasdig'i. Naqd bo'lsa, kassa qutisi ochiladi va summa kassadan chiqqan hisoblanadi. Kassa hisobida
+naqd kam bo'lsa, kassa bir marta ogohlantiradi ("Kassada pul kam"): pul haqiqatan bo'lsa — **Baribir qaytarish** (menejer PIN'i
+qayta so'ralmaydi), bo'lmasa — **Yo'q** (avans o'zgarmaydi). Javob kelmasa, sahifada "Oxirgi so'rovning javobi kelmadi"
+va so'rovning summasi turadi: mijozga pul berishdan oldin **Javobini so'rash** ni bosing. Kassa serverdan tekshiradi. Avans
+qaytarilgan bo'lsa, quti ochiladi (ikki marta qaytarilmaydi). Qaytarilmagan bo'lsa, kassa so'raydi: **Hozir bajarish** yoki
+**Kerak emas**. **Ushlab qolish** ni bossangiz ham avval shu aniqlanadi. Buni o'sha kassir ilovani yopmasdan qilsin: ilova
+yopilsa yoki boshqa xodim kirsa, eslatma o'chadi.
 
 **Avansni ushlab qolish** (mehmon kelmadi yoki kech bekor qildi) — **Ushlab qolish**: sabab ("Mehmon kelmadi", "Kech bekor
 qildi"), menejer tasdig'i. Bu faqat bron bekor, "Kelmadi" yoki yakunlangan bo'lsa mumkin. Avansni qaytarish yoki ushlab qolishni
@@ -1281,6 +1288,8 @@ Ro'yxatda uchraydigan sabablar:
 | "Offlayn sotilgan narx menyuda bo'lmagan: server narxi qo'yildi" | Kassadagi menyu nusxasidagi narx serverda o'sha paytda bo'lmagan. Taom **server narxida** yozildi, buyurtma jami kassada ko'ringanidan boshqacha bo'lishi mumkin |
 | "Amal ma'lumotlari serverda saqlanmadi" | Amalda noto'g'ri yoki juda katta qiymat bor. Menejer qo'lda tekshiradi; navbat to'xtamaydi |
 | "Taom shu orada boshqa hisobga ko'chirilgan (Stol 7)" | Internetsiz turgan qurilma eski stoldan yuborgan, o'chirgan yoki berildi degan taom boshqa stolda. Oshxonaga **yuborilmagan** bo'lsa, o'sha stolning hisobini ochib yuboring |
+| "'Shashlik'ning bir qismi (1 ta) shu orada boshqa hisobga ko'chirilgan (Stol 7)" | Eski stolda qolgani oshxonaga ketgan, ko'chgan qismi ketmagan: Stol 7 ning hisobini ochib yuboring. Kurs yuborilganda ham shunday |
+| "To'liq o'chirilmadi: 'Shashlik'ning bir qismi (1 ta) … (Stol 7)" | Eski stolda qolgani o'chirildi, ko'chgan qismi Stol 7 da turibdi: u ham kerak bo'lmasa, o'sha hisobda o'chiring |
 | "Qo'shimcha menyuda topilmadi" | Taomning qo'shimchasi menyudan o'chirilgan. Amal qo'llanmadi |
 
 **Narx serverda boshqacha bo'lsa.** Internet qaytgach tepada sariq lenta chiqadi: "Narx serverda boshqacha: offlayn sotuv server
