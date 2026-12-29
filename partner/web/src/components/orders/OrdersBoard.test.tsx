@@ -512,6 +512,24 @@ describe('the orders board', () => {
     expect(within(drawer).queryByRole('button', { name: 'Pul qaytarildi' })).not.toBeInTheDocument();
   });
 
+  // Review LR, E1: an online pickup paid at the till and cancelled since; an older server sends no `till_refund_due`
+  it.each([
+    ['cash', { till_refund_due: '20000.00' }],
+    ['by card', { till_refund_due: '20000.00', refund_by: null, refund_returned: null, refund_due: null }],
+  ])('says the till gives back the money it took %s, on the bill', async (_, over) => {
+    const { drawer } = await openCash(over);
+    const note = await within(drawer).findByTestId('order-till-refund');
+    expect(note).toHaveTextContent('Bu buyurtmaning puli kassada olingan: uni ovqatxona kassadan qaytaradi.');
+    expect(note).toHaveTextContent(/Qaytarish kerak: 20.000.*«Schyotni ochish»/);
+    expect(within(drawer).queryByTestId('order-cash-refund')).not.toBeInTheDocument();
+  });
+
+  it('says the till gave the money back', async () => {
+    const { drawer } = await openCash({ till_refund_due: '0.00', refund_returned: true, refund_due: '0.00' });
+    expect(await within(drawer).findByTestId('order-till-refund-done')).toHaveTextContent('Pul mijozga kassadan qaytarildi');
+    expect(within(drawer).queryByTestId('order-till-refund')).not.toBeInTheDocument();
+  });
+
   it('lets a store without a till mark the cash as given back, once it is confirmed', async () => {
     const { user, drawer, order, calls } = await openCash({ can_mark_cash_refunded: true });
     await user.click(await within(drawer).findByRole('button', { name: 'Pul qaytarildi' }));

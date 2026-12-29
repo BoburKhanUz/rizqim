@@ -7,11 +7,13 @@ import 'package:rizqim_ui/rizqim_ui.dart';
 
 import '../../shell/approval_dialog.dart';
 import '../../shell/pos_scope.dart';
+import '../../shell/routes.dart';
 import '../billing/cashier_ui.dart';
 import '../billing/receipts.dart';
 
 /// L wave: "Mijozga qaytariladigan pul" on the shift page: marketplace orders paid in cash whose refund RIZQIM approved.
-/// The money leaves the open shift's drawer here and nowhere else. Nothing to give back, or a server that does not know
+/// The money leaves the open shift's drawer here and nowhere else. Review LR, E1: also online pickups paid at a till and
+/// cancelled since: such a row only opens the order's bill, where the money is given back. Nothing to give back, or a server that does not know
 /// this yet: no card.
 class OrderRefundsCard extends StatefulWidget {
   const OrderRefundsCard({
@@ -91,6 +93,11 @@ class _OrderRefundsCardState extends State<OrderRefundsCard> {
     }
   }
 
+  Future<void> _openBill(PosOrderRefund r) async {
+    await CashierRoutes.openBilling<void>(context, orderUuid: r.orderUuid);
+    widget.onChanged();
+  }
+
   @override
   Widget build(BuildContext context) {
     final RzColors c = context.rz;
@@ -105,10 +112,16 @@ class _OrderRefundsCardState extends State<OrderRefundsCard> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Text(
-              "RIZQIM qaytarishni tasdiqlagan. Pulni mijozga shu yerdan bering, chiqim qilib yozmang.",
-              style: RzType.body.copyWith(color: c.fgMuted),
-            ),
+            if (widget.refunds.any((PosOrderRefund r) => !r.onBill))
+              Text(
+                "RIZQIM qaytarishni tasdiqlagan. Pulni mijozga shu yerdan bering, chiqim qilib yozmang.",
+                style: RzType.body.copyWith(color: c.fgMuted),
+              ),
+            if (widget.refunds.any((PosOrderRefund r) => r.onBill))
+              Text(
+                "Bekor qilingan buyurtmaning kassada olingan puli schyotidan qaytariladi: «Pulni qaytarish»ni bosing.",
+                style: RzType.body.copyWith(color: c.fgMuted),
+              ),
             for (final PosOrderRefund r in widget.refunds) ...<Widget>[
               const SizedBox(height: 12),
               Row(
@@ -126,12 +139,14 @@ class _OrderRefundsCardState extends State<OrderRefundsCard> {
                   const SizedBox(width: 12),
                   RzButton(
                     key: ValueKey<String>('order-refund-${r.orderUuid}'),
-                    label: 'Pulni berish',
-                    icon: Icons.north_east_rounded,
+                    label: r.onBill ? 'Schyotni ochish' : 'Pulni berish',
+                    icon: r.onBill
+                        ? Icons.receipt_long_rounded
+                        : Icons.north_east_rounded,
                     size: RzButtonSize.lg,
                     variant: RzButtonVariant.secondary,
                     onPressed: widget.reason == null && !_busy
-                        ? () => unawaited(_pay(r))
+                        ? () => unawaited(r.onBill ? _openBill(r) : _pay(r))
                         : null,
                   ),
                 ],

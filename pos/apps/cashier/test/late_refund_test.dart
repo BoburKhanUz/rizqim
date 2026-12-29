@@ -23,11 +23,14 @@ void main() {
     WidgetTester tester, {
     String tender = 'cash',
     String openingCash = '1000000.00',
+    bool pickup = false,
   }) async {
     final P22 p = P22();
     p.state.openShift();
     p.state.shift!['opened_at'] = '2020-01-01T08:00:00.000Z';
-    final String uuid = p.state.seedOrder(tableId: 1, guests: 2);
+    final String uuid = pickup
+        ? p.backend.seedTillPickup()
+        : p.state.seedOrder(tableId: 1, guests: 2);
     await pumpHome(tester, p.h);
     final PosOrder order = await settle(tester, p.h.data.orders.get(uuid));
     final PosBill bill = (await settle(
@@ -145,6 +148,48 @@ void main() {
       expect(p.backend.refunds.single['method'], 'cash');
       expect(p.drawerKicks, kicks + 1);
       await tester.pump(const Duration(seconds: 6));
+    },
+  );
+
+  // Review LR, E1: an online pickup paid here yesterday and cancelled since waits in "Mijozga qaytariladigan pul"
+  testWidgets(
+    'cancelled after the shift was closed: the row opens the bill, the money goes back there once',
+    (WidgetTester tester) async {
+      final (P22 p, String uuid, PosBill bill) = await paidYesterday(
+        tester,
+        pickup: true,
+      );
+      p.state.orders[uuid]!['status'] = 'canceled';
+      await openSection(tester, 'Smena');
+      await tester.pumpAndSettle();
+      expect(find.text('Mijozga qaytariladigan pul'), findsOneWidget);
+      expect(find.textContaining(bill.total.format()), findsWidgets);
+      expect(find.textContaining('Bekor qilingan buyurtma'), findsOneWidget);
+      expect(find.textContaining('RIZQIM qaytarishni'), findsNothing);
+      expect(find.text('Pulni berish'), findsNothing);
+
+      final int kicks = p.drawerKicks;
+      final Finder open = find.byKey(ValueKey<String>('order-refund-$uuid'));
+      await tester.ensureVisible(open);
+      await tester.tap(open);
+      await tester.pumpAndSettle();
+      // The bill's page: nothing was paid by the press itself
+      expect(p.h.adapter.to('POST', '/order-refunds'), isEmpty);
+      expect(p.backend.refunds, isEmpty);
+      expect(p.drawerKicks, kicks);
+      expect(find.text('Buyurtma bekor qilingan'), findsOneWidget);
+      await tapKey(tester, 'refund-${bill.uuid}');
+      await enterAmount(tester, bill.total.toApiString().split('.').first);
+      await tapText(tester, 'Taom sifatsiz');
+      await tapButton(tester, 'Qaytarish');
+      await typePin(tester, '5926');
+      await tester.pumpAndSettle();
+      expect(p.backend.refunds, hasLength(1));
+      await tester.pump(const Duration(seconds: 6));
+
+      tester.state<NavigatorState>(find.byType(Navigator).last).pop();
+      await tester.pumpAndSettle();
+      expect(find.text('Mijozga qaytariladigan pul'), findsNothing);
     },
   );
 

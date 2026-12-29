@@ -45,7 +45,7 @@ final class BillableOrder
 
         $taken = OrderBill::query()
             ->where('order_id', $order->id)
-            ->where('status', '!=', BillStatus::VOID->value)
+            ->current()
             ->where(fn ($query) => $query->where('status', BillStatus::PAID->value)
                 ->orWhereExists(fn ($payments) => $payments->selectRaw('1')->from('payments')->whereColumn('payments.bill_id', 'order_bills.id')))
             ->get();

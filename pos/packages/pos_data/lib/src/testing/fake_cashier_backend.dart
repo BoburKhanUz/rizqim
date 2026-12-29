@@ -206,7 +206,7 @@ class FakeCashierBackend {
     if (m == 'GET' && p == '/v1/pos/order-refunds') {
       return orderRefunds == null
           ? _fail(404, null, 'Topilmadi.')
-          : _ok(orderRefunds!);
+          : _ok(<Map<String, Object?>>[...orderRefunds!, ..._billRefunds()]);
     }
     if (m == 'POST' &&
         (x = _match(r'^/v1/pos/order-refunds/([^/]+)/pay$', p)) != null) {
@@ -2908,6 +2908,22 @@ class FakeCashierBackend {
     'customer_name': null,
     'decided_at': _iso(state.now()),
   });
+
+  /// Review LR, E1: online pickups paid at the till and cancelled since; their money goes back on the bill.
+  Iterable<Map<String, Object?>> _billRefunds() => <Map<String, Object?>>[
+    for (final Map<String, Object?> o in state.orders.values)
+      if (isTillPickup(o) && o['status'] == 'canceled' && _heldOf(o) > 0)
+        <String, Object?>{
+          'order_uuid': o['uuid'],
+          'short_code': o['short_code'],
+          'amount': _m(_heldOf(o)),
+          'order_total': o['total_price'],
+          'order_type': 'pickup',
+          'customer_name': null,
+          'decided_at': o['updated_at'],
+          'bill_refund': true,
+        },
+  ];
 
   FakeResponse _payOrderRefund(String uuid, FakeRequest r) {
     if (r.idempotencyKey == null) {

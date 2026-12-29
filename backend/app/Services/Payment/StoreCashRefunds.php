@@ -2,7 +2,9 @@
 
 namespace App\Services\Payment;
 
+use App\Domain\Pos\Billing\OnlineTillPayment;
 use App\Domain\Pos\Billing\PosActionException;
+use App\Domain\Pos\Billing\TillMoney;
 use App\Domain\Pos\Shifts\ShiftService;
 use App\Domain\Pos\Shifts\ShiftStatus;
 use App\Models\Device;
@@ -60,17 +62,19 @@ class StoreCashRefunds
     }
 
     /**
-     * The orders whose cash is still to be given back at these branches, the longest waiting first.
+     * The orders whose cash is still to be given back at these branches, the longest waiting first. `bill`: a till took the
+     * money (review LR, E1: whichever shift, closed or not): this list only names the order, its bill gives the money back.
      *
      * @param  list<int>|null  $branchIds  null: every branch of the store
-     * @return list<array{order: Order, amount: Money, decided_at: string|null}>
+     * @return list<array{order: Order, amount: Money, decided_at: string|null, bill: bool}>
      */
     public function owed(int $storeId, ?array $branchIds): array
     {
-        $payments = StoreOwnRefund::openByHand(Payment::query())->where('payments.store_id', $storeId)->where('payments.provider', 'cash')
-            ->whereIn('payments.order_id', Order::query()->where('store_id', $storeId)->where('payment_method', 'cash')
-                ->when($branchIds !== null, fn (Builder $orders) => $orders->where(fn (Builder $own) => $own->whereIn('branch_id', $branchIds ?? [])->orWhereNull('branch_id')))
-                ->select('id'))
+        $here = fn () => Order::query()->where('store_id', $storeId)->where('payment_method', 'cash')
+            ->when($branchIds !== null, fn (Builder $orders) => $orders->where(fn (Builder $own) => $own->whereIn('branch_id', $branchIds ?? [])->orWhereNull('branch_id')));
+        $payments = StoreOwnRefund::openByHand(Payment::query())->where('payments.store_id', $storeId)
+            ->where(fn (Builder $cash) => $cash->where('payments.provider', 'cash')->orWhereNotNull('payments.shift_id'))
+            ->whereIn('payments.order_id', $here()->select('id'))
             ->orderBy('payments.id')->limit(self::LIMIT)->get()->groupBy('order_id');
         $orders = Order::query()->with('user:id,name')->whereKey($payments->keys()->all())->get()->keyBy('id');
 
@@ -78,13 +82,18 @@ class StoreCashRefunds
         foreach ($payments as $orderId => $own) {
             $order = $orders->get($orderId);
             $due = $order !== null ? self::dueOf($order, $own) : Money::zero();
+            $bill = $order !== null && !$due->isPositive() && !in_array($order->status, OnlineTillPayment::CLOSED, true);
+            $due = $bill ? TillMoney::due($order, $own) : $due;
             if ($order !== null && $due->isPositive()) {
-                $rows[] = ['order' => $order, 'amount' => $due, 'decided_at' => $own->map(fn (Payment $payment) => self::decidedAt($payment))->filter()->min()];
+                $rows[] = ['order' => $order, 'amount' => $due, 'decided_at' => $own->map(fn (Payment $payment) => self::decidedAt($payment))->filter()->min(), 'bill' => $bill];
             }
+        }
+        foreach (TillMoney::owedOrders($here()->with('user:id,name'), self::LIMIT) as $order) {
+            $rows[] = ['order' => $order, 'amount' => OnlineTillPayment::held($order), 'decided_at' => TillMoney::since($order), 'bill' => true];
         }
         usort($rows, fn (array $a, array $b) => strcmp((string) $a['decided_at'], (string) $b['decided_at']));
 
-        return $rows;
+        return array_slice($rows, 0, self::LIMIT);
     }
 
     /**
@@ -155,6 +164,10 @@ class StoreCashRefunds
         $all = Payment::where('order_id', $order->id)->orderBy('id')->lockForUpdate()->get();
         $payments = array_values(array_filter(self::cashOf($order, $all), fn (Payment $payment) => StoreOwnRefund::leftByHand($payment)->isPositive()));
         if ($payments === []) {
+            // Review LR, E2: money a till took goes back on its bill, never from this list nor by a mark
+            if (TillMoney::on($order)->isPositive()) {
+                throw PosActionException::conflict(TillMoney::REASON, TillMoney::GIVEN_BACK_BY . " #{$order->short_code} buyurtmasini raqami bilan toping va «Pulni qaytarish»ni bosing.");
+            }
             $done = $all->contains(fn (Payment $payment) => StoreOwnRefund::isStoreCash($order, $payment) && StoreOwnRefund::returnedByHand($payment)->isPositive());
 
             throw $done

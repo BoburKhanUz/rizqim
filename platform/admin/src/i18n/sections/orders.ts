@@ -155,6 +155,10 @@ export const orders = defineSection({
     orders_refundByCashHint: "Pul naqd to'langan va ovqatxonada turibdi: uni ovqatxona kassasidan qaytaradi. Qaytarganida shu yerda ko'rinadi.",
     orders_refundByCashLeft: '{{amount}} mijozga ovqatxona naqd qaytaradi',
     orders_refundByCashDone: 'Pulni ovqatxona naqd qaytardi',
+    // Review LR, E1: the server's own sentence (TillMoney::GIVEN_BACK_BY), the same in the store's panel
+    orders_refundTill: 'Bu buyurtmaning puli kassada olingan: uni ovqatxona kassadan qaytaradi.',
+    orders_refundTillLeft: 'Kassadan qaytariladi: {{amount}}',
+    orders_refundTillDone: 'Pul mijozga kassadan qaytarildi',
     orders_refundedAtTill: 'Kassadan berildi: {{name}}, {{time}}',
     orders_refundedByStoreHand: 'Ovqatxona belgiladi: {{name}}, {{time}}',
     orders_refundedManually: "Qo'lda belgilandi: {{name}}, {{time}}",

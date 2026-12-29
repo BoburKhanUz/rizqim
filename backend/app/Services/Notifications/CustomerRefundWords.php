@@ -2,7 +2,9 @@
 
 namespace App\Services\Notifications;
 
+use App\Domain\Pos\Billing\TillMoney;
 use App\Enums\OrderStatus;
+use App\Enums\OrderType;
 use App\Enums\PaymentStatus;
 use App\Models\Order;
 use App\Models\OrderRefundRequest;
@@ -110,7 +112,9 @@ final class CustomerRefundWords
     {
         foreach ($orders->values()->chunk(1000) as $chunk) {
             // Only money that was paid is asked back (cash too): an order nobody paid costs no query
-            $ids = $chunk->filter(fn (Order $order) => in_array($order->payment_status, [PaymentStatus::PAID, PaymentStatus::REFUNDED], true))
+            $ids = $chunk->filter(fn (Order $order) => in_array($order->payment_status, [PaymentStatus::PAID, PaymentStatus::REFUNDED], true)
+                // A till may hold a part of it: the order is `pending` then
+                || ($order->payment_method === 'cash' && $order->order_type === OrderType::PICKUP && self::isClosed($order)))
                 ->map(fn (Order $order) => (int) $order->id)->values()->all();
             $parts = $ids === [] ? collect() : OrderRefundRequest::query()->whereIn('order_id', $ids)->where('status', OrderRefundRequest::APPROVED)
                 ->get(['id', 'order_id', 'amount', 'status', 'execution'])->filter(fn (OrderRefundRequest $refund) => self::isTold($refund))->groupBy('order_id');
@@ -144,6 +148,10 @@ final class CustomerRefundWords
                 $returned = $returned->plus(self::isClosed($order) || !empty($payment->payload['refund_request_ids']) ? $amount : Money::zero());
             } elseif ($payment->status === PaymentStatus::PAID && $payment->provider === 'keshbek') {
                 $returned = $returned->plus(Money::sum(...array_map(fn ($part) => Money::of((string) ($part['amount'] ?? '0')), array_values((array) ($payment->payload['refunded_to_balance_parts'] ?? [])))));
+            } elseif ($payment->status === PaymentStatus::PAID && TillMoney::took($payment)) {
+                // Review LR, E1: what the till still holds of a closed order, and what it gave back
+                $due = $due->plus(TillMoney::dueOf($payment, $order->status));
+                $returned = $returned->plus(self::isClosed($order) ? Money::of($payment->amount)->minus(TillMoney::left($payment)) : Money::zero());
             } elseif ($payment->status === PaymentStatus::PAID) {
                 $due = $due->plus(PaylovPayments::isBeingRefunded($payment) ? $amount : StoreOwnRefund::leftByHand($payment));
                 $returned = $returned->plus(StoreOwnRefund::returnedByHand($payment));

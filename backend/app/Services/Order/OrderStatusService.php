@@ -281,7 +281,7 @@ class OrderStatusService
                 // Review L: money a till took for it goes back at the till, and no till takes more
                 $atTill = RefundPlan::locked($order)->till;
                 if ($atTill !== null) {
-                    $notes[] = "To'lov kassada olingan: " . number_format($atTill->toFloat(), 0, '.', ' ') . " UZS mijozga kassadan qaytarilishi kerak.";
+                    $notes[] = \App\Domain\Pos\Billing\TillMoney::GIVEN_BACK_BY . ' Summa: ' . number_format($atTill->toFloat(), 0, '.', ' ') . " so'm.";
                 }
                 \App\Domain\Pos\Billing\OnlineTillPayment::cancelled($order, $actor);
             }

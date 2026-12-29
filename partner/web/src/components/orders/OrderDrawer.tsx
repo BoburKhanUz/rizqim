@@ -9,7 +9,7 @@ import type { MessageKey } from '@/i18n';
 import { orderTypeLabel, statusLabel } from '@/lib/labels';
 import { useI18n } from '../I18nProvider';
 import { channelLabel, waitingOf } from './boardModel';
-import { CashRefund } from './CashRefund';
+import { CashRefund, TillRefund, tillRefundDue } from './CashRefund';
 import { actionVariant } from './OrderCard';
 
 interface OrderDrawerProps {
@@ -56,6 +56,7 @@ export function OrderDrawer({ order, detail, detailLoading, detailError, onRetry
   }, []);
 
   const shown: StaffOrder = detail ?? order;
+  const tillRefund = tillRefundDue(detail);
   const code = formatOrderCode(shown);
   const waiting = waitingOf(shown, now);
   const later = pickupForLaterWords(shown, language, now);
@@ -214,7 +215,7 @@ export function OrderDrawer({ order, detail, detailLoading, detailError, onRetry
                 <p>{t('board_refundByStoreHint')}</p>
               </div>
             )}
-            {detail?.refund_by === 'store_cash' && <CashRefund detail={detail} />}
+            {tillRefund !== null ? <TillRefund due={tillRefund} /> : detail?.refund_by === 'store_cash' && <CashRefund detail={detail} />}
             <dl className="mt-1 flex flex-col gap-1 text-body">
               <MoneyRow label={t('board_subtotal')} value={money(shown.subtotal)} />
               {nonZero(shown.discount) && <MoneyRow label={t('board_discount')} value={`−${money(shown.discount)}`} />}

@@ -12,6 +12,7 @@ use App\Domain\Pos\Shifts\OpeningCheck;
 use App\Enums\OrderChannel;
 use App\Enums\OrderStatus;
 use App\Models\Branch;
+use App\Models\OrderBill;
 use App\Models\PosShift;
 use App\Models\Store;
 use App\Models\User;
@@ -750,9 +751,11 @@ final class DayReport
             ->where('orders.store_id', $store->id)
             ->where(function (Builder $query) use ($shiftIds, $online) {
                 if ($shiftIds !== []) {
-                    $query->orWhereIn('orders.id', fn (Builder $bills) => $bills->select('order_bills.order_id')->from('order_bills')
-                        ->whereIn('order_bills.shift_id', $shiftIds)
-                        ->where('order_bills.status', BillStatus::PAID->value));
+                    $query->orWhereIn('orders.id', fn (Builder $bills) => $bills->select('b.order_id')->from('order_bills as b')
+                        ->whereIn('b.shift_id', $shiftIds)
+                        ->where('b.status', BillStatus::PAID->value)
+                        // Paid again: sold on the day of the first bill
+                        ->whereRaw('not ' . OrderBill::REPEAT_SQL));
                 }
                 foreach ($online as $scope) {
                     $query->orWhere(fn (Builder $query) => $scope($query));

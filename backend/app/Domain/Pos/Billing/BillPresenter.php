@@ -165,7 +165,7 @@ final class BillPresenter
      */
     public function order(Order $order): array
     {
-        $bills = OrderBill::where('order_id', $order->id)->where('status', '!=', BillStatus::VOID->value)->get();
+        $bills = OrderBill::where('order_id', $order->id)->current()->get();
         $paid = Money::sum(...Payment::whereIn('bill_id', $bills->pluck('id'))->whereIn('status', ['paid', 'refunded'])->pluck('amount')->all());
 
         $unbilled = null;

@@ -3,6 +3,7 @@
 namespace App\Services\Payment;
 
 use App\Domain\Pos\Billing\OnlineTillPayment;
+use App\Domain\Pos\Billing\TillMoney;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Models\Order;
@@ -377,7 +378,8 @@ final class StoreOwnRefund
      * cash, or (refundBy null) by RIZQIM, from its provider cabinet. Their refund was decided — a share of an approved refund request (manual_refund_approved), or a refund flagged
      * by a cancel or a refund of the order (manual_refund_required on a cancelled, rejected or refunded order; Paylov's
      * cancel that failed for good) — and they are not seen back yet. `reason`: null (some to mark), `already` (all done),
-     * `not_store_own_refund` (a POS order: its refunds are the till's own) or `no_approved_refund` (no refund by hand
+     * `not_store_own_refund` (a POS order: its refunds are the till's own), `till_money` (a till took it: given back on its
+     * bill, never by a mark; TillMoney) or `no_approved_refund` (no refund by hand
      * decided for it yet; keshbek goes back to the balance by itself).
      *
      * @param  iterable<Payment>  $payments  the order's payments
@@ -395,8 +397,12 @@ final class StoreOwnRefund
             return ['reason' => 'no_approved_refund', 'payments' => []];
         }
         $open = array_values(array_filter($decided, fn (Payment $payment) => !self::returned($payment)));
+        $marked = array_values(array_filter($open, fn (Payment $payment) => !TillMoney::took($payment)));
+        if ($open !== [] && $marked === []) {
+            return ['reason' => TillMoney::REASON, 'payments' => []];
+        }
 
-        return ['reason' => $open === [] ? 'already' : null, 'payments' => $open];
+        return ['reason' => $open === [] ? 'already' : null, 'payments' => $marked];
     }
 
     /**

@@ -170,7 +170,7 @@ ko'rasiz (masalan Operator pul yechish so'rovlarini ko'rmaydi). Bu yerda nimalar
 | Hisob-kitob xatolari | Yetkazilgan buyurtmaning puli yoki komissiyasi hisobga yozilmadi. Tizim o'zi qayta urinadi; "Avtomatik urinishlar tugadi" bo'lsa — texnik jamoaga xabar bering |
 | Ish vaqtida oflayn kassalar | Filial ochiq, lekin kassa yoki oshxona ekrani 10 daqiqadan beri aloqada emas. Ovqatxonaga qo'ng'iroq qiling: internet, quvvat |
 | Muddati o'tgan hisob-fakturalar | POS obunasi to'lanmagan. Moliya eslatma yuboradi |
-| Mijozga qaytarilmagan pul | To'langan buyurtma bekor qilingan yoki rad etilgan, puli hali mijozga qaytmagan. Qatorda kim qaytarishi yozilgan. RIZQIM qaytaradigan bo'lsa: kabinetda qaytaring va kartada **RIZQIM pulni qaytardi** ni bosing. Ovqatxona qaytaradigan bo'lsa: eslating, qaytargach belgilang |
+| Mijozga qaytarilmagan pul | To'langan buyurtma bekor qilingan yoki rad etilgan, puli hali mijozga qaytmagan. Qatorda kim qaytarishi yozilgan. RIZQIM qaytaradigan bo'lsa: kabinetda qaytaring va kartada **RIZQIM pulni qaytardi** ni bosing. Ovqatxona qaytaradigan bo'lsa: eslating, qaytargach belgilang. Puli kassada olingan bo'lsa: eslating, belgilanmaydi — kassa qaytargach qator o'zi yo'qoladi |
 | Pul yechish so'rovlari | Ovqatxona pul yechishni so'radi, Moliya tasdig'ini kutmoqda |
 | To'lanmay qolgan to'ldirishlar | Ovqatxona Click/Payme orqali balansni to'ldirishni boshlagan, lekin to'lov kelmagan. Kabinetni tekshiring |
 | Qabul qilinmagan, kechikkan, kuryersiz buyurtmalar; tizim ogohlantirishlari | Buyurtmalar va Monitoring bo'limlari (ularning qo'llanmasiga qarang) |

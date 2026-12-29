@@ -26,6 +26,8 @@ final class OwedRefunds
     public static function payments(): Builder
     {
         return StoreOwnRefund::openByHand(Payment::query())->where('payments.provider', '<>', 'keshbek')
+            // Review LR, E2: money a till took goes back on its bill, never by a mark (TillMoney::owedOrders lists it)
+            ->whereNull('payments.shift_id')
             ->whereExists(fn ($order) => $order->selectRaw('1')->from((new Order())->getTable())->whereColumn('orders.id', 'payments.order_id')->whereNull('orders.deleted_at')
                 // A till's own bills are refunded at the till, an aggregator's by the aggregator
                 ->whereIn('orders.channel', [OrderChannel::TELEGRAM->value, OrderChannel::MOBILE->value])

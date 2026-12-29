@@ -149,6 +149,7 @@ class OrderDetail {
     this.acceptedBy,
     this.refundBy,
     this.refundReturned,
+    this.tillRefundDue,
     this.nextStatuses,
     this.statusCode = '',
   });
@@ -161,6 +162,10 @@ class OrderDetail {
   /// `store_own_account`: the store gives the money back itself; `store_cash`: the cash of its till.
   final String? refundBy;
   final bool? refundReturned;
+
+  /// Review LR, E1: money a till took for the order and gives back on its bill: what is left of it, `0.00` once all of it
+  /// went back; `null`: no such money, or an older server.
+  final String? tillRefundDue;
 
   /// The statuses the person who asked may set now, as the server names them; `null`: an older server, which does not
   /// say. Read it through [PartnerOrder.offered].
@@ -293,6 +298,7 @@ class PartnerOrder {
               refundReturned: j['refund_returned'] is bool
                   ? j['refund_returned']! as bool
                   : null,
+              tillRefundDue: moneyOf(j['till_refund_due']),
               nextStatuses: switch (j['next_statuses']) {
                 final List<Object?> l => List<String>.unmodifiable(
                   l.whereType<String>(),

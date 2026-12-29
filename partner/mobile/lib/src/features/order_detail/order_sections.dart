@@ -153,7 +153,19 @@ class OrderSections extends StatelessWidget {
                 tone: NoticeTone.warning,
                 text: tr.t('orderDetail.tillUnpaid'),
               ),
-            if (detail?.refundBy == 'store_own_account' ||
+            if (detail?.tillRefundDue case final String due)
+              OrderNotice(
+                key: const Key('detail-refund-till'),
+                tone: isSomeMoney(due)
+                    ? NoticeTone.warning
+                    : NoticeTone.success,
+                text: isSomeMoney(due)
+                    ? tr.t('orderDetail.refund.till', <String, Object?>{
+                        'sum': moneyWord(tr, due),
+                      })
+                    : tr.t('orderDetail.refund.done'),
+              )
+            else if (detail?.refundBy == 'store_own_account' ||
                 detail?.refundBy == 'store_cash')
               OrderNotice(
                 key: const Key('detail-refund'),

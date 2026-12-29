@@ -28,9 +28,11 @@ class PosOrderRefundController extends PosBillingController
      *
      * The marketplace orders of the caller's branches paid in cash whose refund was decided and whose money was not given
      * back yet, the longest waiting first (at most 100). `amount`: what the customer gets now. `customer_name` only for
-     * orders.manage. Needs pos.cash_in_out, pos.open_shift or pos.close_shift.
+     * orders.manage. `bill_refund: true`: a till took the order's money (an online pickup paid at the till, cancelled since):
+     * it is given back on the order's bill (POST /pos/refunds, today's shift), `pay` answers 409 `till_money` for it; no key
+     * otherwise. Needs pos.cash_in_out, pos.open_shift or pos.close_shift.
      */
-    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: list<array{order_uuid: string, short_code: string|null, amount: string, order_total: string, order_type: string, customer_name: string|null, decided_at: string|null}>}')]
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: list<array{order_uuid: string, short_code: string|null, amount: string, order_total: string, order_type: string, customer_name: string|null, decided_at: string|null, bill_refund?: bool}>}')]
     public function index(Request $request): JsonResponse
     {
         $user = $this->staff($request);
@@ -44,7 +46,7 @@ class PosOrderRefundController extends PosBillingController
             'order_type' => $row['order']->order_type->value,
             'customer_name' => $this->permissions->allows($user, Permission::ORDERS_MANAGE, $row['order']) ? $row['order']->user?->name : null,
             'decided_at' => $row['decided_at'],
-        ], $rows));
+        ] + ($row['bill'] ? ['bill_refund' => true] : []), $rows));
     }
 
     /**
@@ -53,11 +55,11 @@ class PosOrderRefundController extends PosBillingController
      * `amount` (the sum the list showed) leaves the drawer of the open shift `shift_uuid` as one `cash_out` movement of the
      * category `order_refund` with the order's number, and the refund is recorded as given back; the customer is told. 409
      * `amount_changed` (`amount`: the sum now), `already_returned`, `nothing_to_return`, `not_enough_cash` (`expected_cash`),
-     * `shift_closed`; 404 for another store's or branch's order or shift. Needs pos.cash_in_out, or a manager's
+     * `shift_closed`, `till_money` (the money is given back on the order's bill); 404 for another store's or branch's order or shift. Needs pos.cash_in_out, or a manager's
      * `approval_token` for it (403 `approval_required`).
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{order_uuid: string, amount: string}}')]
-    #[ApiDocResponse(409, 'amount_changed, already_returned, nothing_to_return, not_enough_cash, shift_closed (data.reason)', type: 'array{success: false, message: string, data: array{reason: string, amount?: string, expected_cash?: string}}')]
+    #[ApiDocResponse(409, 'amount_changed, already_returned, nothing_to_return, not_enough_cash, shift_closed, till_money (data.reason)', type: 'array{success: false, message: string, data: array{reason: string, amount?: string, expected_cash?: string}}')]
     public function pay(Request $request, string $uuid): JsonResponse
     {
         $user = $this->staff($request);

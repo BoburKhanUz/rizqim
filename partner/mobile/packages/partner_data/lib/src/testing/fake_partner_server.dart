@@ -207,6 +207,9 @@ class FakeOrder {
   /// `till_unpaid`: a cash pickup the store's open till has not taken the money of.
   bool tillUnpaid = false;
 
+  /// `till_refund_due`: what the store's till still gives back of the money it took; `null`: an older server.
+  String? tillRefundDue;
+
   bool get paid => paymentStatus == 'paid';
   bool get awaitsPayment =>
       status == OrderStatus.newOrder &&
@@ -2188,6 +2191,7 @@ class FakePartnerServer {
             'refund_returned': null,
           },
         },
+        'till_refund_due': ?o.tillRefundDue,
         if (stores[o.storeId]!.appOn) ...<String, Object?>{
           'accepted_by': _person(acceptedBy()),
           'next_statuses': _nextStatuses(o, reader),

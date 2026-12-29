@@ -46,7 +46,7 @@ final class OnlineTillPayment
     private const ACTIVE = [OrderStatus::ACCEPTED, OrderStatus::PREPARING, OrderStatus::READY];
 
     /** Money of such an order goes back to the customer. */
-    private const CLOSED = [OrderStatus::CANCELED, OrderStatus::REJECTED, OrderStatus::REFUNDED];
+    public const CLOSED = [OrderStatus::CANCELED, OrderStatus::REJECTED, OrderStatus::REFUNDED];
 
     /** A pickup of the Mini App or the customer app paid in cash. */
     public static function concerns(Order $order): bool
@@ -71,7 +71,7 @@ final class OnlineTillPayment
     public static function withHeld(Builder $orders): Builder
     {
         return $orders->addSelect(['till_held' => Payment::query()
-            ->selectRaw('coalesce(sum(payments.amount - coalesce((select sum(r.amount) from pos_refunds as r where r.payment_id = payments.id), 0)), 0)')
+            ->selectRaw('coalesce(sum(' . TillMoney::LEFT_SQL . '), 0)')
             ->whereColumn('payments.order_id', 'orders.id')
             ->whereNotNull('payments.shift_id')
             ->where('payments.status', PaymentStatus::PAID->value)]);
@@ -137,7 +137,7 @@ final class OnlineTillPayment
         if (!self::concerns($order) || $order->closed_at !== null) {
             return false;
         }
-        $bills = OrderBill::where('order_id', $order->id)->where('status', '!=', BillStatus::VOID->value)->get(['status', 'total']);
+        $bills = OrderBill::where('order_id', $order->id)->current()->get(['status', 'total']);
 
         return $bills->isNotEmpty()
             && $bills->every(fn (OrderBill $bill) => $bill->status === BillStatus::PAID)
@@ -162,7 +162,7 @@ final class OnlineTillPayment
             ->whereIn('payments.status', [PaymentStatus::PAID->value, PaymentStatus::REFUNDED->value])
             ->whereIn('orders.channel', OrderChannel::customerValues())
             // Given back and to be paid again (givenBack): not taken
-            ->whereRaw("(payments.status = 'paid' or not exists (select 1 from order_bills as vb where vb.id = payments.bill_id and vb.status = 'void'))")
+            ->whereRaw("(payments.status = 'paid' or not exists (select 1 from order_bills as vb where vb.id = payments.bill_id and (vb.status = 'void' or vb.reopened_at is not null)))")
             ->distinct()->pluck('orders.id');
         if (!$today) {
             return $taken->map(fn ($id) => (int) $id)->values()->all();
@@ -190,7 +190,9 @@ final class OnlineTillPayment
     /**
      * The till gave money of the order back (RefundService, in its transaction). An order still to be handed over is paid
      * again, a wrong tender most often: once a bill's payments are all back the bill is voided, whatever receipts it had,
-     * so its lines are billed, sold and costed once, and the money is due. One handed over stays as it is. Of one cancelled
+     * so its lines are billed, sold and costed once, and the money is due. A bill of a shift closed since is not voided but
+     * reopened (OrderBill::$reopened_at): the closed day's report, profit and staff pay keep that sale, today has the refund,
+     * and paid again it is no second sale (OrderBill::REPEAT_SQL). One handed over stays as it is. Of one cancelled
      * or refunded the customer was promised the money: they hear that it is back (queued, once the refund is committed).
      */
     public static function givenBack(Order $order, OrderBill $bill, PosRefund $refund): void
@@ -218,7 +220,7 @@ final class OnlineTillPayment
             return;
         }
         OrderBill::whereKey($bill->id)->where('status', BillStatus::PAID->value)
-            ->update(['status' => BillStatus::VOID->value, 'voided_at' => now(), 'updated_at' => now()]);
+            ->update((self::onClosedShift($bill) ? ['reopened_at' => now()] : ['status' => BillStatus::VOID->value, 'voided_at' => now()]) + ['updated_at' => now()]);
         if ($order->closed_at !== null) {
             // The payment the checkout wrote for it waits again, as before OrderCloser::settleOnline
             Payment::where('order_id', $order->id)->whereNull('bill_id')->where('provider', 'cash')->where('status', PaymentStatus::CANCELLED->value)
@@ -227,6 +229,14 @@ final class OnlineTillPayment
         $order->forceFill(['closed_at' => null, 'payment_status' => PaymentStatus::PENDING->value]);
         OrderCloser::bumpVersion($order);
         $order->save();
+    }
+
+    /** Whether a shift that is closed counted the bill, or money of it: its reports are finished. */
+    private static function onClosedShift(OrderBill $bill): bool
+    {
+        return PosShift::where('status', '!=', ShiftStatus::OPEN->value)
+            ->where(fn ($query) => $query->whereKey($bill->getAttribute('shift_id'))->orWhereIn('id', Payment::where('bill_id', $bill->id)->whereNotNull('shift_id')->select('shift_id')))
+            ->exists();
     }
 
     /** Money the till still has to give back: the order was cancelled, rejected or refunded with it in the till. */
@@ -248,7 +258,7 @@ final class OnlineTillPayment
             return null;
         }
         $taken = collect($payments)->filter(fn (Payment $payment) => $payment->getAttribute('shift_id') !== null && in_array($payment->status, [PaymentStatus::PAID, PaymentStatus::REFUNDED], true));
-        $held = $taken->filter(fn (Payment $payment) => !StoreOwnRefund::returned($payment));
+        $held = $taken->filter(fn (Payment $payment) => TillMoney::left($payment)->isPositive());
         // Given back before it was cancelled, and not paid again (givenBack): nothing was promised
         if ($taken->isEmpty() || ($held->isEmpty() && $order->payment_status === PaymentStatus::PENDING)) {
             return null;
@@ -263,7 +273,7 @@ final class OnlineTillPayment
         return array_unique($tenders) === [PosTender::CASH->value] ? StoreOwnRefund::REFUND_BY_CASH : StoreOwnRefund::REFUND_BY;
     }
 
-    /** The till's money still on an online order: its payments less what the till gave back. */
+    /** The till's money still on an online order (TillMoney). */
     public static function held(Order $order): Money
     {
         if (!self::concerns($order)) {
@@ -272,13 +282,8 @@ final class OnlineTillPayment
         if (array_key_exists('till_held', $order->getAttributes())) {
             return Money::of($order->getAttribute('till_held') ?? 0);
         }
-        $payments = Payment::where('order_id', $order->id)->whereNotNull('shift_id')->where('status', PaymentStatus::PAID->value)->get(['id', 'amount']);
-        if ($payments->isEmpty()) {
-            return Money::zero();
-        }
 
-        return Money::sum(...$payments->pluck('amount')->all())
-            ->minus(Money::of(PosRefund::whereIn('payment_id', $payments->pluck('id'))->sum('amount')));
+        return TillMoney::on($order);
     }
 
     /**
@@ -295,7 +300,7 @@ final class OnlineTillPayment
             ->whereIn('status', [BillStatus::OPEN->value, BillStatus::PRINTED->value])
             ->whereNotExists(fn ($payments) => $payments->selectRaw('1')->from('payments')->whereColumn('payments.bill_id', 'order_bills.id'))
             ->update(['status' => BillStatus::VOID->value, 'voided_at' => now(), 'updated_at' => now()]);
-        if (OrderBill::where('order_id', $order->id)->where('status', '!=', BillStatus::VOID->value)->exists()) {
+        if (OrderBill::where('order_id', $order->id)->current()->exists()) {
             OrderItem::withComboParts()->where('order_id', $order->id)->whereNull('voided_at')
                 ->whereIn('kitchen_status', KitchenItemStatus::cookingValues())
                 ->update(['voided_at' => now(), 'voided_by' => $actor?->id, 'void_reason' => 'Buyurtma bekor qilindi']);

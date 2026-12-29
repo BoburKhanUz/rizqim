@@ -236,6 +236,8 @@ final class RefundService
                     $shift = null;
                 }
             }
+            // The order before its payments, as every road that gives money back takes them (TillMoney)
+            $order = Order::whereKey($attempt->order_id)->lockForUpdate()->firstOrFail();
             $payment = Payment::whereKey($attempt->payment_id)->lockForUpdate()->firstOrFail();
             $attempt = PosQrRefundAttempt::whereKey($attempt->id)->lockForUpdate()->firstOrFail();
             if ($attempt->status === QrRefundStatus::REFUNDED) {
@@ -249,12 +251,11 @@ final class RefundService
             if ($shift !== null && $payment->shift_id !== null && (int) $payment->shift_id !== (int) $shift->id) {
                 $originShiftId = (int) $payment->shift_id;
             }
-            $order = Order::findOrFail($attempt->order_id);
             $bill = OrderBill::findOrFail($attempt->bill_id);
             $user = User::findOrFail($attempt->user_id);
             $device = $attempt->device_id !== null ? Device::find($attempt->device_id) : null;
             $amount = Money::of($attempt->amount);
-            $left = Money::of($payment->amount)->minus(Money::of(PosRefund::where('payment_id', $payment->id)->sum('amount')));
+            $left = TillMoney::left($payment);
 
             return $this->record($user, $payment, $order, $bill, $shift, PosTender::QR, $amount, $left, $attempt->reason, $attempt->approved_by, $device, $applied,
                 fn (PosRefund $refund) => app(QrRefunds::class)->settle($attempt, $refund, $result), (string) $attempt->uuid, $originShiftId,
@@ -266,8 +267,9 @@ final class RefundService
     }
 
     /**
-     * Locks the shift (first, as payments and the Z do: closed meanwhile, nothing leaves its drawer) and the payment,
-     * and checks the bill has its sale receipt and the amount fits what is left of the payment.
+     * Locks the shift (first, as payments and the Z do: closed meanwhile, nothing leaves its drawer), the order and the
+     * payment (the order first, as a cancel, RIZQIM's approval and a mark by hand do: of two roads at once the second sees
+     * what the first gave back), and checks the bill has its sale receipt and the amount fits what is left of the payment.
      *
      * @return array{0: PosShift, 1: Payment, 2: OrderBill, 3: Money, 4: bool}  the last: a reversal on an unpaid bill
      *
@@ -279,6 +281,7 @@ final class RefundService
         if (!$shift->isOpen()) {
             throw PosActionException::conflict('shift_closed', 'Smena yopilgan.');
         }
+        Order::whereKey($payment->order_id)->lockForUpdate()->firstOrFail();
         $bill = OrderBill::findOrFail($payment->bill_id);
         // Audit au3 M1: a payment on a bill that is not paid yet is reversed, not refunded (unpaid())
         $reversal = $this->unpaid($bill);
@@ -287,8 +290,7 @@ final class RefundService
             throw PosActionException::conflict('bill_not_fiscalized', "Schyotning sotuv cheki hali chiqmagan: qaytarishni keyinroq qiling.");
         }
 
-        $refunded = Money::of(PosRefund::where('payment_id', $payment->id)->sum('amount'));
-        $left = Money::of($payment->amount)->minus($refunded);
+        $left = TillMoney::left($payment);
         if ($amount->isGreaterThan($left)) {
             throw PosActionException::invalid('refund_exceeds_payment', "Qaytarish summasi to'lovdan qolganidan ({$left->toString()} so'm) ko'p.", ['left' => $left->toString()]);
         }
@@ -377,7 +379,8 @@ final class RefundService
             $reversed($refund);
         }
 
-        if ($left->minus($amount)->isZero()) {
+        // (a provider's late answer may name more than is left)
+        if (!$left->minus($amount)->isPositive()) {
             $payment->forceFill(['status' => PaymentStatus::REFUNDED->value])->save();
             $open = Payment::where('order_id', $order->id)->where('status', PaymentStatus::PAID->value)->whereIn('provider', array_map(fn (PosTender $t) => $t->value, PosTender::cases()))->exists();
             if (!$open) {

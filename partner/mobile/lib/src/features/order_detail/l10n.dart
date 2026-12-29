@@ -197,6 +197,12 @@ const L10nTable orderDetailL10n = <String, L10nText>{
     ru: 'Верните деньги клиенту наличными: на кассе Smena → «Mijozga qaytariladigan pul». Если кассы нет, отметьте это в панели.',
     en: 'Give the customer the cash back: at the till, Smena → «Mijozga qaytariladigan pul». Without a till, mark it in the partner panel.',
   ),
+  // Review LR, E1: the server's own sentence, the same in the panels
+  'orderDetail.refund.till': L10nText(
+    uz: 'Bu buyurtmaning puli kassada olingan: uni ovqatxona kassadan qaytaradi. Summa: {sum}.',
+    ru: 'Деньги за этот заказ приняты на кассе: ресторан возвращает их из кассы. Сумма: {sum}.',
+    en: 'The money for this order was taken at the till: the restaurant gives it back from the till. Amount: {sum}.',
+  ),
   'orderDetail.refund.done': L10nText(
     uz: 'Pul mijozga qaytarilgan.',
     ru: 'Деньги клиенту возвращены.',

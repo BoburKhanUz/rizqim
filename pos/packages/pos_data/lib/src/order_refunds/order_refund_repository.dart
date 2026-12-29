@@ -14,6 +14,7 @@ class PosOrderRefund {
     required this.amount,
     this.orderTotal = PosMoney.zero,
     this.customerName,
+    this.onBill = false,
   });
 
   factory PosOrderRefund.fromJson(PosJson j) => PosOrderRefund(
@@ -22,6 +23,7 @@ class PosOrderRefund {
     amount: j.money('amount'),
     orderTotal: j.money('order_total'),
     customerName: j.strOrNull('customer_name'),
+    onBill: j.map['bill_refund'] == true,
   );
 
   final String orderUuid;
@@ -31,13 +33,17 @@ class PosOrderRefund {
   final PosMoney amount;
   final PosMoney orderTotal;
   final String? customerName;
+
+  /// Review LR, E1: a till took this money (an online pickup cancelled since). It goes back on the order's bill, out of
+  /// today's shift; [PosOrderRefundRepository.pay] is refused (`till_money`).
+  final bool onBill;
 }
 
 /// L wave: giving that cash back from the open shift's drawer. Online only: a till without the server does not know what
 /// was decided. The server writes an order's refund once, whatever key it comes with.
 ///
 /// Refusals: [PosApprovalRequired] (`pos.cash_in_out`); [PosConflict] `already_returned`, `nothing_to_return`,
-/// `amount_changed` (`amount`), `not_enough_cash` (`expected_cash`), `shift_closed`. An older server has no such route
+/// `amount_changed` (`amount`), `not_enough_cash` (`expected_cash`), `shift_closed`, `till_money` ([PosOrderRefund.onBill]). An older server has no such route
 /// ([PosNotFound]).
 class PosOrderRefundRepository {
   PosOrderRefundRepository(this._http, {this.offline});

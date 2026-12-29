@@ -258,6 +258,20 @@ describe('OrderCardView', () => {
     expect(screen.getByText(/Kassadan berildi: Kassir 1/)).toBeInTheDocument();
   });
 
+  // Review LR, E1: a till took the money of an online pickup cancelled since; an older server sends no `till_refund_due`
+  it('says the store gives the money its till took back from the till, in the words the store reads', async () => {
+    setup({ [`GET /orders/${UUID}`]: () => ok(card({ refund_by: 'store_cash', refund_returned: false, till_refund_due: '50000.00' })) });
+    expect(await screen.findByTestId('order-till-refund')).toHaveTextContent('Bu buyurtmaning puli kassada olingan: uni ovqatxona kassadan qaytaradi.');
+    expect(screen.getByText(/Kassadan qaytariladi: 50.000/)).toBeInTheDocument();
+    expect(screen.queryByTestId('order-refund-by-store')).not.toBeInTheDocument();
+  });
+
+  it('says the till gave it back', async () => {
+    setup({ [`GET /orders/${UUID}`]: () => ok(card({ refund_by: null, refund_returned: null, till_refund_due: '0.00' })) });
+    expect(await screen.findByText('Pul mijozga kassadan qaytarildi')).toBeInTheDocument();
+    expect(screen.queryByTestId('order-till-refund')).not.toBeInTheDocument();
+  });
+
   // L wave: RIZQIM collected it, so RIZQIM gives it back and says so
   it('lets a member mark that RIZQIM gave the money back', async () => {
     const owed = card({ status: 'rejected', status_label: 'Rad etildi', refund_by: null, refund_returned: null, actions: { ...card().actions, can_mark_store_refunded: true } });

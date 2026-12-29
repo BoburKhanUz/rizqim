@@ -14,6 +14,7 @@ use App\Domain\Pos\Setup\PosSettings;
 use App\Domain\Pos\Shifts\ShiftStatus;
 use App\Enums\CostStatus;
 use App\Models\Branch;
+use App\Models\OrderBill;
 use App\Models\Store;
 use App\Support\Money;
 use App\Support\StoreTimezone;
@@ -223,7 +224,8 @@ final class ProfitReport
 
     /**
      * Review L (LH 4): the refunds of the period's shifts, and of them those of bills sold on an earlier business day:
-     * they belong to the day the money went back, never to the day of the sale.
+     * they belong to the day the money went back, never to the day of the sale. Not the refund of a bill that was paid again
+     * since (OrderBill::$reopened_at): that payment is no sale of this report either.
      *
      * @param  array<int, mixed>  $branchIds
      * @return array{count: int, amount: string, earlier: array{count: int, amount: string, items: list<array{number: string|null, sale_date: string|null, amount: string, method: string}>}}
@@ -238,6 +240,9 @@ final class ProfitReport
             ->where('s.store_id', $store->id)
             ->whereIn('s.branch_id', $branchIds)
             ->whereBetween('s.business_date', [$from, $to])
+            ->whereNotExists(fn ($paid) => $paid->selectRaw('1')->from('order_bills as back')
+                ->join('order_bills as again', fn ($join) => $join->on('again.order_id', '=', 'back.order_id')->on('again.id', '>', 'back.id')->where('again.status', '=', BillStatus::PAID->value))
+                ->whereColumn('back.id', 'r.bill_id')->whereNotNull('back.reopened_at'))
             ->orderByDesc('r.id')
             ->selectRaw('r.id, r.amount, (sold.business_date < s.business_date) as earlier')
             ->get();
@@ -366,6 +371,8 @@ final class ProfitReport
             ->whereNull('oi.combo_parent_id')
             // Voided after its bill was paid (a refunded order cancelled while cooking): not served, not a sale
             ->whereNull('oi.voided_at')
+            // Paid again after its first bill was given back on a later day: sold and costed on that bill's day
+            ->whereRaw('not ' . OrderBill::REPEAT_LINE_SQL)
             ->when($byDay, fn ($query) => $query->groupBy('b.shift_id')->addSelect('b.shift_id'));
 
         if (!$daySums) {
@@ -584,6 +591,7 @@ final class ProfitReport
                 ->where('s.store_id', $store->id)
                 ->whereIn('s.branch_id', array_map(fn (Branch $branch) => (int) $branch->id, $branches))
                 ->whereBetween('s.business_date', [$from, $to])
+                ->whereRaw('not ' . OrderBill::REPEAT_SQL)
                 ->sum('b.discount'));
         }
         foreach ($this->days->onlineScopes($store, $branches, $from, $to, $wholeStore) as $scope) {

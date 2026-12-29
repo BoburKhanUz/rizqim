@@ -12,6 +12,28 @@ import { useI18n } from '../I18nProvider';
 // The generated types do not know these two fields yet; an older server does not send them.
 type CashDetail = StaffOrderDetail & { refund_due?: string | null; can_mark_cash_refunded?: boolean };
 
+/** Review LR, E1: what the till still gives back of the money it took for the order ("0.00": all went back); null: no such money. */
+export const tillRefundDue = (detail: StaffOrderDetail | null | undefined): string | null =>
+  (detail as { till_refund_due?: string | null } | null | undefined)?.till_refund_due ?? null;
+
+/** Review LR, E1: a till took the money, in cash or by card: it goes back on the order's bill, never by a mark here. */
+export function TillRefund({ due }: { due: string }) {
+  const { t, language } = useI18n();
+  if (Number(due) === 0) {
+    return (
+      <div role="note" className="mt-1 rounded-control bg-success-soft px-3 py-2 text-footnote text-success-soft-fg" data-testid="order-till-refund-done">
+        <p className="font-bold">{t('board_refundTillDone')}</p>
+      </div>
+    );
+  }
+  return (
+    <div role="note" className="mt-1 rounded-control bg-warning-soft px-3 py-2 text-footnote text-warning-soft-fg" data-testid="order-till-refund">
+      <p className="font-bold">{t('board_refundTill')}</p>
+      <p>{t('board_refundTillLeft', { amount: formatMoney(due, language) })}</p>
+    </div>
+  );
+}
+
 interface Door {
   POST(path: string, init: { params: { path: { uuid: string } } }): Promise<{ data?: unknown; error?: unknown; response: Response }>;
 }

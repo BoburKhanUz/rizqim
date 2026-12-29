@@ -2,6 +2,8 @@
 
 namespace App\Services\Admin\Today\Attention;
 
+use App\Domain\Pos\Billing\OnlineTillPayment;
+use App\Domain\Pos\Billing\TillMoney;
 use App\Enums\AdminPermission;
 use App\Models\Order;
 use App\Models\Payment;
@@ -75,6 +77,20 @@ class RefundsOwedSource extends TodayAttentionSource
             );
         }
 
-        return ['count' => $read->count() < self::SCAN ? $payments->count() : (int) OwedRefunds::payments()->distinct()->count('payments.order_id'), 'items' => $items];
+        // Review LR, E1: money a till took for an order cancelled since, until the till gave it back
+        $till = TillMoney::owedOrders(Order::query()->whereKeyNot($payments->keys()->all())->with(['store' => fn ($store) => $store->withTrashed()->select(['id', 'name'])]), self::SCAN);
+        foreach ($till->take(max(0, $limit - count($items))) as $order) {
+            $items[] = new AttentionItem(
+                kind: $this->kind(),
+                severity: $this->severity(),
+                title: $this->join(['#' . ($order->short_code ?? substr((string) $order->uuid, 0, 8)), $order->store?->name]) ?? '',
+                subtitle: $this->join([$this->money(OnlineTillPayment::held($order)), ucfirst((string) $order->payment_method), TillMoney::GIVEN_BACK_BY]),
+                href: '/orders/' . $order->uuid,
+                since: TillMoney::since($order),
+                storeId: (int) $order->store_id,
+            );
+        }
+
+        return ['count' => $till->count() + ($read->count() < self::SCAN ? $payments->count() : (int) OwedRefunds::payments()->distinct()->count('payments.order_id')), 'items' => $items];
     }
 }

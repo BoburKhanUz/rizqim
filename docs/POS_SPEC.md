@@ -134,7 +134,10 @@ texnik qaror, egasi uchun farqi yo'q.
 - **Mijozga qaytariladigan pul** (L to'lqini): naqd to'langan marketplace buyurtmasining tasdiqlangan qaytarishi ochiq smenadan
   beriladi — `order_refund` toifali chiqim, buyurtma raqami bilan (`/pos/order-refunds`, `pos.cash_in_out`). Bir buyurtma bir
   marta; qo'lda chiqim qilinmaydi. Faqat onlayn; ro'yxatni bilmaydigan eski serverda karta ko'rinmaydi. Kassasi yo'q filial buni
-  hamkor panelida belgilaydi.
+  hamkor panelida belgilaydi. Kassa pulini olgan, keyin bekor qilingan onlayn olib ketish buyurtmasi ham shu ro'yxatda turadi (LR
+  ko'rigi, E1), olgan smena yopilgan bo'lsa ham: «Schyotni ochish» faqat schyotini ochadi, pul «Pulni qaytarish» bilan, menejer
+  tasdig'i bilan, bugungi smenadan qaytadi. Qaytmaguncha RIZQIM «Bugun» ida turadi va mijoz hisobi o'chirilmaydi. Kassa olgan pul faqat
+  kassadan va bir marta qaytadi: RIZQIM so'rovi ham, qo'lda belgi ham rad etiladi (`till_money`).
 - **X-hisobot** — smenani yopmasdan oraliq hisobot: to'lov turlari bo'yicha, kanal bo'yicha, chegirma, o'chirish,
   qaytarish, kirim/chiqim, kutilayotgan naqd. Avans ofseti (`prepayment`) va nasiyaga yopilgan summa (`account`)
   **alohida** qatorda: ular bugun kassaga tushgan pul emas.
@@ -226,7 +229,8 @@ birida kanal belgisi, turi (zal, olib ketish, yetkazish), holati va vaqti.
   Marketplace komissiyasi (10%) o'zgarmaydi. Savdo bir marta sanaladi (kun hisoboti, foyda, ko'chirma, ombor). Keyin bekor qilinsa pul kassadan
   qaytariladi: mijozga Telegram, push, bildirishnomalar va "Buyurtmalarim" da pulni ovqatxona qaytarishi (naqd yoki o'z hisobidan) aytiladi, "qaytardi"
   faqat kassa qaytargach; kassa ro'yxatida "Pul qaytarilmagan". Hali topshirilmagan buyurtmaning puli to'liq qaytarilsa (xato to'lov turi), schyot bekor bo'ladi va pul qaytadan olinadi (`payment_status =
-  pending`, `closed_at` yo'q). Pul olinmasdan topshirish **to'xtatilmaydi**: smenasi ochiq filialda kassa, panel, Mini App, hamkor ilovasi va Telegram buni aytadi, buyurtma
+  pending`, `closed_at` yo'q). Pulni olgan smena yopilgan bo'lsa, schyot bekor bo'lmaydi (`order_bills.reopened_at`): yopilgan kunning hisoboti,
+  foydasi va ish haqi o'zgarmaydi, qaytarish va yangi to'lov bugun yoziladi, taom ikkinchi marta sotilmaydi va tannarxi ikkinchi marta olinmaydi. Pul olinmasdan topshirish **to'xtatilmaydi**: smenasi ochiq filialda kassa, panel, Mini App, hamkor ilovasi va Telegram buni aytadi, buyurtma
   topshirilgan biznes kuni "Bugun yopilgan" da pulini olish uchun turadi (qachon buyurtma qilingani farqsiz; kun almashganda filialning hamma ochiq
   smenasi o'sha kunniki bo'lsa, ular yopilguncha). Hisobotning onlayn qismi ham naqd olib ketishni topshirilgan kunga yozadi (`HandOver`), boshqasini
   buyurtma berilgan kunga: yuborilgan kun hisoboti keyin o'zgarmaydi. Yetkazish buyurtmasining naqdi kuryer yo'li (PHASE7 K2). **Offlayn olinmaydi**:

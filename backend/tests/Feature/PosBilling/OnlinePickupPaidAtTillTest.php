@@ -266,9 +266,9 @@ class OnlinePickupPaidAtTillTest extends TestCase
         $payment = Payment::where('bill_id', $bill->id)->sole();
 
         $preview = app(CancelPreview::class)->of($order->refresh(), OrderStatus::CANCELED);
-        $this->assertSame(['226000.00', 'manual', "226 000 so'm kassada olingan: pulni kassadan qaytaring."], [$preview['paid_amount'], $preview['refund'], $preview['text']]);
+        $this->assertSame(['226000.00', 'manual', "226 000 so'm kassada olingan: uni ovqatxona kassadan qaytaradi."], [$preview['paid_amount'], $preview['refund'], $preview['text']]);
         $this->to($order, OrderStatus::CANCELED, ['cancel_reason' => 'other']);
-        $this->assertStringContainsString('mijozga kassadan qaytarilishi kerak', (string) $order->statusHistories()->latest('id')->value('notes'));
+        $this->assertStringContainsString("uni ovqatxona kassadan qaytaradi. Summa: 226 000 so'm.", (string) $order->statusHistories()->latest('id')->value('notes'));
 
         // The till finds it and gives the money back; the platform's own refund request is not a second road
         $row = collect($this->pos('GET', '/orders?scope=closed')->json('data'))->firstWhere('uuid', $order->uuid);

@@ -79,7 +79,7 @@ final class CancelPreview
             $sum = number_format($part['amount']->toFloat(), 0, '.', ' ') . " so'm";
 
             if (isset($part['till'])) {
-                return "{$sum} kassada olingan: pulni kassadan qaytaring.";
+                return "{$sum} kassada olingan: uni ovqatxona kassadan qaytaradi.";
             }
 
             // Paylov is asked after the cancellation and may refuse for good (RefundPaylovPayment): no promise here

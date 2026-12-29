@@ -46,7 +46,7 @@ class AdminRefundsOwedController extends AdminController
      * A refund made today is marked on its order's card, which tells the customer. Up to 100 orders, each with the `amount`
      * the member saw as owed: an order that owes another sum now is left as it is. `reason` is required; every marked order
      * has its own line in the audit log. `skipped` names the orders left as they are: `already`, `amount_changed`,
-     * `no_approved_refund`, `not_store_own_refund` or `not_found`. Send an Idempotency-Key; marking again changes nothing.
+     * `no_approved_refund`, `not_store_own_refund`, `till_money` (a till took it and gives it back) or `not_found`. Send an Idempotency-Key; marking again changes nothing.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{marked: list<string>, skipped: list<array{uuid: string, reason: string}>, amount: string}}')]
     public function settledEarlier(Request $request): JsonResponse

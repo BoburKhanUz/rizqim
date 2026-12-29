@@ -135,7 +135,7 @@ class StaffOrderPresenter
             // Owner decision 4: the store gives the money back from its own account (`store_own_account`), or, of a cash order,
             // in cash (`store_cash`, L wave), once a refund of it was recorded; or null
             $payments = \App\Models\Payment::query()->where('order_id', $order->id)
-                ->get(['id', 'order_id', 'provider', 'provider_transaction_id', 'amount', 'status', 'payload']);
+                ->get(['id', 'order_id', 'provider', 'provider_transaction_id', 'amount', 'status', 'payload', 'shift_id']);
             $data['refund_by'] = \App\Services\Payment\StoreOwnRefund::of($order, $payments);
             // Review finding 5: that refund is done (the provider's cancel arrived, or a platform member recorded the store's
             // refund): the panel then says "refunded", never "refund it" again; null when there is no such refund
@@ -147,6 +147,12 @@ class StaffOrderPresenter
             $data['can_mark_cash_refunded'] = $cashDue->isPositive()
                 && $this->permissions->allows($viewer, Permission::POS_REFUND, $order)
                 && !app(\App\Services\Payment\StoreCashRefunds::class)->hasTill($order);
+            // Review LR, E1: money a till took for it goes back at the till: what is left of it ("0.00": all of it went back)
+            $till = \App\Domain\Pos\Billing\TillMoney::detail($order, $payments);
+            $data['till_refund_due'] = $till !== null ? $till['due']->toString() : null;
+            if ($till !== null && $till['refund_by'] !== null) {
+                $data = ['refund_by' => $till['refund_by'], 'refund_returned' => $till['returned'], 'refund_due' => $till['due']->toString()] + $data;
+            }
             // Phase 8 (H1): "Ali qabul qildi" for the second person who pressed; no answer of a store without the app changes
             if (Features::enabledInRequest(Features::PARTNER_APP, (int) $order->store_id)) {
                 $data['accepted_by'] = $this->acceptedBy($order);

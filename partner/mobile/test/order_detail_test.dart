@@ -890,6 +890,42 @@ void main() {
   });
 
   testWidgets(
+    'money the till took goes back at the till: its own words, until it is back',
+    (WidgetTester tester) async {
+      final OrdersWorld w = OrdersWorld();
+      final FakeOrder held = w.server.addOrder(
+        paid: true,
+        refund: RefundRoute.manual,
+      )..tillRefundDue = '226000.00';
+      final FakeOrder returned = w.server.addOrder(
+        paid: true,
+        refund: RefundRoute.manual,
+      )..tillRefundDue = '0.00';
+      for (final FakeOrder o in <FakeOrder>[held, returned]) {
+        w.server.move(o.uuid, OrderStatus.canceled, reason: 'out_of_stock');
+      }
+      await open(tester, w);
+      await openDetail(tester, held.uuid);
+      expect(
+        textIn(tester, 'detail-refund-till'),
+        allOf(
+          contains(
+            'Bu buyurtmaning puli kassada olingan: uni ovqatxona kassadan qaytaradi.',
+          ),
+          contains('226'),
+        ),
+      );
+      expect(byKey('detail-refund'), findsNothing);
+      await back(tester);
+      await openDetail(tester, returned.uuid);
+      expect(
+        textIn(tester, 'detail-refund-till'),
+        contains('Pul mijozga qaytarilgan'),
+      );
+    },
+  );
+
+  testWidgets(
     'a cash pickup not paid at the till: it is said, and it can be handed over',
     (WidgetTester tester) async {
       final OrdersWorld w = OrdersWorld();

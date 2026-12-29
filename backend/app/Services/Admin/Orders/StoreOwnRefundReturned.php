@@ -2,6 +2,7 @@
 
 namespace App\Services\Admin\Orders;
 
+use App\Domain\Pos\Billing\TillMoney;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\User;
@@ -121,6 +122,9 @@ final class StoreOwnRefundReturned
                     'not_store_own_refund',
                     422,
                 );
+            }
+            if ($markable['reason'] === TillMoney::REASON) {
+                throw new AdminOrderException(TillMoney::GIVEN_BACK_BY, TillMoney::REASON);
             }
             if ($markable['reason'] !== null) {
                 throw new AdminOrderException(

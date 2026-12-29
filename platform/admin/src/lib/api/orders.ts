@@ -234,6 +234,8 @@ export interface OrderCard extends Omit<OrderRow, 'store' | 'branch' | 'courier'
   refund_by?: RefundBy | null;
   /** Review 5: that refund is done (every such payment seen back); null when there is none */
   refund_returned?: boolean | null;
+  /** Review LR, E1: what the till still gives back of the money it took for the order ("0.00": all of it went back); null: no such money */
+  till_refund_due?: string | null;
   actions: {
     can_intervene: boolean;
     can_cancel: boolean;

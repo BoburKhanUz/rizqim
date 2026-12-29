@@ -588,14 +588,23 @@ Mijoz buyurtmasidagi `can_cancel` — hozir o'zi bekor qila oladimi. Avvalroq to
 
 **`POST /staff/orders/{uuid}/cash-refunded`** (`pos.refund`; PIN sessiyada yo'q) — kassasi yo'q ovqatxona naqd buyurtma
 pulini mijozga berganini belgilaydi: bir marta, `refund_due` ning hammasiga; mijozga xabar boradi, javob — buyurtma
-tafsiloti. 409 `use_till` (filialda kassa bor: pul undan beriladi), `already_returned`, `nothing_to_return`.
+tafsiloti. 409 `use_till` (filialda kassa bor: pul undan beriladi), `already_returned`, `nothing_to_return`, `till_money`.
+
+**Kassa olgan pul — bitta yo'l (LR ko'rigi, E1, E2).** Kassa pulini olgan onlayn olib ketish buyurtmasining puli faqat kassada, o'z
+schyotidan qaytariladi (`POST /pos/refunds`; olgan smena yopilgan bo'lsa ham — bugungi smenadan). Qolgan summa: to'lov − `pos_refunds` −
+oldin qo'lda belgilangani (`TillMoney`), hamma yo'l uni buyurtma qulfi ostida o'qiydi. RIZQIM so'rovi va tasdig'i (422), qo'lda belgi
+(422, panelda 409) va `POST /pos/order-refunds/{uuid}/pay` (409) `till_money` bilan rad etiladi, gap hammaga bir xil: «Bu buyurtmaning
+puli kassada olingan: uni ovqatxona kassadan qaytaradi.» `GET /staff/orders/{uuid}` va `GET /admin/orders/{uuid}` da
+`till_refund_due`: kassa yana qancha qaytarishi (`"0.00"` — hammasi qaytgan, `null` — bunday pul yo'q); hammasi naqd olingan bo'lsa
+`refund_by: store_cash`, `refund_returned` ham to'ladi, karta, QR va aralashda `refund_by` `null`.
 
 **Kassadan qaytarish (`pos.cash_in_out`, L to'lqini).** `GET /pos/order-refunds` — xodim filiallarining qaytarilishi hal
 qilingan, hali qaytarilmagan naqd marketplace buyurtmalari: `{order_uuid, short_code, amount, order_total, order_type,
-customer_name, decided_at}`. `POST /pos/order-refunds/{uuid}/pay` `{shift_uuid, amount, approval_token?}` (`Idempotency-Key`
+customer_name, decided_at, bill_refund?}`. `bill_refund: true` (LR ko'rigi, E1) — kassa pulini olgan, keyin bekor qilingan onlayn olib
+ketish buyurtmasi (olgan smena ochiq yoki yopiq): ro'yxat uni faqat ko'rsatadi, pul schyotidan qaytariladi, `pay` — 409 `till_money`. `POST /pos/order-refunds/{uuid}/pay` `{shift_uuid, amount, approval_token?}` (`Idempotency-Key`
 majburiy, 428) — pul ochiq smenadan chiqadi: `cash_out`, `order_refund` toifasi, izohda buyurtma raqami; to'lovga
 qaytarilgan summa yoziladi, mijozga xabar boradi. Qaysi kalit bilan kelsa ham bir marta: 409 `already_returned`,
-`amount_changed` (`data.amount`), `nothing_to_return`, `not_enough_cash` (`data.expected_cash`), `shift_closed`. Internetsiz
+`amount_changed` (`data.amount`), `nothing_to_return`, `not_enough_cash` (`data.expected_cash`), `shift_closed`, `till_money`. Internetsiz
 yo'q. Komissiya va hisob-kitobga tegmaydi: ular qaytarish tasdiqlanganda bir marta hal qilingan.
 
 **Kim nimani ko'radi (maydonlar).** Mijozning ismi va telefoni (`customer`), yetkazish manzili (`delivery`) va kuryer
@@ -3929,7 +3938,7 @@ Bugun bo'limining manbalari (`App\Services\Admin\Today\Attention`, `App\Provider
 | `payout_pending` | tasdiq kutayotgan pul yechish so'rovlari (karta raqami ko'rsatilmaydi) | `finance.view` | `warning` | `/finance?payout={id}` |
 | `topup_pending` | 30 daqiqadan beri to'lanmagan balans to'ldirishlari (Click/Payme), oxirgi 3 kun | `finance.view` | `info` | `/finance?topup={uuid}` |
 | `store_refund_review` | Wave P: ovqatxonaning o'z kassasi orqali qaytarilgan yetkazilgan buyurtmalar — komissiya menejer qaroriga qadar saqlanmoqda (`store_refund_review_at`; quyida «Ovqatxona kassasidan qaytarish») | `finance.view` | `critical` | `/orders/{uuid}` |
-| `refund_owed` | L to'lqini: puli qo'lda qaytarilishi kerak marketplace buyurtmalari (`StoreOwnRefund::openByHand`): to'langan, lekin bekor qilingan yoki rad etilgan, va yetkazilgandan keyin butun yoki qisman qaytarish tasdiqlangan — qaytarilgani yozilmaguncha; `subtitle` da hali qaytarilmagan summa va kim qaytarishi | `orders.view` | `critical` | `/orders/{uuid}` |
+| `refund_owed` | L to'lqini: puli qo'lda qaytarilishi kerak marketplace buyurtmalari (`StoreOwnRefund::openByHand`): to'langan, lekin bekor qilingan yoki rad etilgan, va yetkazilgandan keyin butun yoki qisman qaytarish tasdiqlangan — qaytarilgani yozilmaguncha; va kassa pulini olgan, keyin bekor qilingan olib ketish buyurtmalari — kassa qaytarmaguncha (`TillMoney::owedOrders`); `subtitle` da hali qaytarilmagan summa va kim qaytarishi | `orders.view` | `critical` | `/orders/{uuid}` |
 
 Boshqa bo'limlarniki: buyurtmalar (P4-14 — qabul qilinmagan, kechikkan, kuryersiz), monitoring (P4-15 — ochiq
 ogohlantirishlar). `/pos?…` va `/finance?…` havolalari shu bo'limlar o'z kartalarini qo'shguncha bo'lim sahifasini ochadi.
@@ -4108,12 +4117,13 @@ qaytardi». Belgilangan summa qayta so'ralmaydi va mijoz hisobini o'chirishni us
 
 **`GET /admin/orders/refunds-owed`** (`orders.view`; `per_page` 1–100, `cursor`) — «Bugun»dagi `refund_owed` buyurtmalari, eng
 eskisi birinchi: `data[]` (`uuid`, `short_code`, `status`, `status_label`, `payment_method`, `store`, `amount` — hali
-qaytarilmagan summa, `refund_by`, `since`, `created_at`), `count` (hammasi), `next_cursor`. Mijoz ma'lumoti yo'q.
+qaytarilmagan summa, `refund_by`, `since`, `created_at`), `count` (hammasi), `next_cursor`. Mijoz ma'lumoti yo'q. Pulini kassa olgan
+buyurtmalar bu ro'yxatda yo'q: ularni faqat kassa qaytaradi, belgi qo'yilmaydi.
 
 **`POST /admin/orders/refunds-owed/settled-earlier`** (`orders.refund_approve`, step-up, `Idempotency-Key`) — puli ancha avval
 qaytarilgan buyurtmalarni birdan belgilash: `reason`, `orders[]` (1–100 ta: `uuid`, `amount` — xodim ko'rgan qoldiq). Belgi
 yuqoridagining o'zi, lekin **mijozga xabar bormaydi**. Javob: `marked[]`, `skipped[]` (`uuid`, `reason`: `already`,
-`amount_changed`, `no_approved_refund`, `not_store_own_refund`, `not_found`), `amount`. Jurnal: har bir belgilangan buyurtmaga bitta
+`amount_changed`, `no_approved_refund`, `not_store_own_refund`, `till_money`, `not_found`), `amount`. Jurnal: har bir belgilangan buyurtmaga bitta
 `admin.orders.store_own_refund.settled_earlier` (`payment_ids`, `refund_by`, `amount`, `reason`, `customer_not_told`).
 
 Boshqa hollarda `refund_by` `null`. **Yetkazilgan shunday buyurtmaning komissiyasi faqat ikki kishilik tekshiruvdan keyin

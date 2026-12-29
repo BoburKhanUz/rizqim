@@ -1854,7 +1854,9 @@ ovqatxona (buyurtmalar chati, menejerlar, hamkor ilovasi) va mijoz xabar oladi. 
 **Smena → «Mijozga qaytariladigan pul»** (`order_refund` toifali chiqim, buyurtma raqami bilan; X va Z da ko'rinadi).
 Kassasi yo'q filial (ochiq smena yo'q va oxirgi 7 kunda smena ochilmagan) panelda **«Pul qaytarildi»** ni bosadi. Ikkalasi ham
 bo'lmasa, RIZQIM xodimi kartada «Ovqatxona pulni qaytardi» deb belgilaydi. Summa bir marta yoziladi; komissiya va hisob-kitob
-tasdiqda bir marta o'zgargan. Internetsiz kassa bu ro'yxatni ko'rmaydi, qolgan ishini davom ettiradi.
+tasdiqda bir marta o'zgargan. **Kassada to'langan** onlayn olib ketish buyurtmasining puli esa faqat kassadan, schyotidan qaytadi: RIZQIM
+qaytarish so'rovini ochmaydi, tasdiqlamaydi va qo'lda belgilamaydi («Bu buyurtmaning puli kassada olingan: uni ovqatxona kassadan
+qaytaradi.»); eski ochiq so'rovni rad eting. Bekor qilinganidan keyin u kassa qaytarguncha «Bugun» da turadi. Internetsiz kassa bu ro'yxatni ko'rmaydi, qolgan ishini davom ettiradi.
 
 **Komissiya faqat ikki kishilik tekshiruvdan keyin qaytadi** (yetkazilgan buyurtma, 50 000 / komissiya 5 000 misolida — testlar `StoreOwnAccountRefundTest`):
 
@@ -3941,6 +3943,7 @@ WITH shares AS (  -- tasdiqlangan ulushlar; belgi qaysilarini qoplagani bilan
            coalesce((p.payload->>'manual_refund_flagged_at')::timestamptz, s.approved_at, o.updated_at AT TIME ZONE 'UTC') AS qachondan
     FROM payments p JOIN orders o ON o.id = p.order_id LEFT JOIN shares s ON s.id = p.id
     WHERE p.status = 'paid' AND p.provider <> 'keshbek' AND o.deleted_at IS NULL AND o.channel IN ('telegram', 'mobile')
+      AND p.shift_id IS NULL  -- kassa olgan pulni faqat kassa qaytaradi, belgilanmaydi
       AND (p.payload->>'manual_refund_required' = 'true' OR p.payload->>'manual_refund_approved' IS NOT NULL)
       AND p.payload->>'manual_refund_settled' IS NULL
       AND (o.status IN ('canceled', 'rejected', 'refunded') OR p.payload->>'manual_refund_approved' IS NOT NULL

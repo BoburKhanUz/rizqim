@@ -202,6 +202,10 @@ ichida **Mijozga ... naqd qaytaring** yozuvi chiqadi.
 - **Kassangiz bo'lmasa**: pulni mijozga bering, keyin shu yerda **Pul qaytarildi** ni bosing. Tugma pul qaytarish huquqi bor xodimda
   ko'rinadi.
 
+- **Puli kassada olingan bo'lsa** (olib ketish, naqd yoki karta): buyurtmada "Bu buyurtmaning puli kassada olingan: uni ovqatxona
+  kassadan qaytaradi." yoziladi. Kassada **Smena → Mijozga qaytariladigan pul → Schyotni ochish** ni bosib qaytaring. Panelda belgi
+  qo'yilmaydi; kassa qaytargach "Pul mijozga kassadan qaytarildi" chiqadi.
+
 Belgi bir marta qo'yiladi va qaytarib olinmaydi. Mijozga "ovqatxona pulingizni naqd qaytardi" degan xabar boradi.
 
 ### Kuryer biriktirish

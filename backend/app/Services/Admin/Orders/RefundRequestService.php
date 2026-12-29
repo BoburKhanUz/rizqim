@@ -2,6 +2,7 @@
 
 namespace App\Services\Admin\Orders;
 
+use App\Domain\Pos\Billing\TillMoney;
 use App\Enums\AdminPermission;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
@@ -276,7 +277,7 @@ class RefundRequestService
 
             // Review L: a till took it: the till gives it back, out of its drawer and with a refund receipt
             if (\App\Domain\Pos\Billing\OnlineTillPayment::held($order)->isPositive()) {
-                throw new AdminOrderException("Bu buyurtmaning puli kassada olingan: uni ovqatxona kassadan qaytaradi.", 'till_money');
+                throw new AdminOrderException(TillMoney::GIVEN_BACK_BY, TillMoney::REASON);
             }
 
             $money = Money::of($amount);
@@ -318,6 +319,10 @@ class RefundRequestService
             }
 
             $order = Order::whereKey($refund->order_id)->lockForUpdate()->firstOrFail();
+            // Review LR, E2: the till took the money after the request was made: it has its own road back
+            if (\App\Domain\Pos\Billing\OnlineTillPayment::held($order)->isPositive()) {
+                throw new AdminOrderException(TillMoney::GIVEN_BACK_BY . " So'rovni rad eting.", TillMoney::REASON);
+            }
             // Review finding 7: a delivered store-owned order's commission goes back only after two people; an asker
             // whose account was deleted is nobody (whole or partial request alike: make a new request)
             if ($refund->requested_by === null && $order->status === OrderStatus::DELIVERED && StoreOwnRefund::isStoreOwned($order)) {

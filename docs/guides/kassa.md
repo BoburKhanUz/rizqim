@@ -948,11 +948,13 @@ Mijoz Mini App yoki ilovada **olib ketish** va **naqd** ni tanlagan bo'lsa, puln
 - Pul olingan, lekin fiskal chek hali kutilayotgan bo'lsa, qatorda **Fiskal kutmoqda** turadi, **Pulni olish** esa yo'q: mijozdan ikkinchi marta
   so'ramang.
 - To'lov turini adashib tanlasangiz (naqd o'rniga karta), **Pulni qaytarish** bilan hammasini qaytaring: buyurtma hali topshirilmagan bo'lsa, unda
-  yana **Pulni olish** chiqadi. Aralash to'lovda hamma qismi qaytarilgach chiqadi.
+  yana **Pulni olish** chiqadi. Aralash to'lovda hamma qismi qaytarilgach chiqadi. Kecha olingan pulda ham shunday: kechagi hisobot
+  o'zgarmaydi, qaytarish va yangi to'lov bugungi smenada turadi.
 - Bir mijozning bir nechta buyurtmasi bo'lsa, har birining puli alohida olinadi (har birining o'z cheki bor).
 - Ilovada to'langan (Click, Payme) buyurtmadan pul olinmaydi. **Yetkazish** buyurtmasining naqd pulini kuryer oladi.
 - Puli olingan buyurtma keyin bekor qilinsa (kassada, panelda, Telegram'da), **Bugun yopilgan** da qizil **Pul qaytarilmagan** belgisi va
-  qaytariladigan summa turadi. Bosing va smena yopilguncha **Pulni qaytarish** bilan qaytaring ([14-bo'lim](#14-pulni-qaytarish)). Mijozga pulni
+  qaytariladigan summa turadi. Bosing va **Pulni qaytarish** bilan qaytaring ([14-bo'lim](#14-pulni-qaytarish)). Smena yopilgan bo'lsa, u
+  **Smena** → **Mijozga qaytariladigan pul** da turadi: pul bugungi smenadan qaytadi. Mijozga pulni
   ovqatxona qaytarishi aytilgan; siz qaytargach, unga "pulingizni qaytardi" xabari boradi. Mijoz shikoyat bilan pulini so'rasa ham shunday qaytariladi.
 - Puli olingan, hali topshirilmagan buyurtma **Navbat** da **Puli olingan** belgisi bilan turadi, internet bo'lmasa ham.
 - **Internet bo'lmasa** bu pul olinmaydi: buyurtma boshqa joyda to'langan yoki bekor qilingan bo'lishi mumkin. Internet qaytishini kuting.
@@ -1019,7 +1021,12 @@ Egasi kirim-chiqim huquqini kassirdan olib qo'ygan bo'lsa, oldingidek menejer PI
 RIZQIM orqali kelgan **naqd** buyurtma puli qaytarilishi tasdiqlansa, u **Smena** ekranida **Mijozga qaytariladigan pul** degan
 kartada chiqadi: buyurtma raqami va summa. Mijoz kelganda **Pulni berish** ni bosing va tasdiqlang: kassa qutisi ochiladi, pul shu
 smenadan chiqim bo'lib yoziladi, mijozga xabar boradi. Buni **Chiqim** qilib yozmang, aks holda pul ikki marta chiqadi. Javob
-kelmasa, shu tugmani yana bosing: ikki marta yozilmaydi. Qaytariladigan pul bo'lmasa, karta ko'rinmaydi. Internet yo'qligida
+kelmasa, shu tugmani yana bosing: ikki marta yozilmaydi.
+
+Shu kartada **kassada to'langan**, keyin bekor qilingan onlayn buyurtma ham chiqadi, puli kecha olingan bo'lsa ham. Unda
+**Schyotni ochish** ni bosing, keyin **Pulni qaytarish** ([14-bo'lim](#14-pulni-qaytarish)): tugmaning o'zi pul bermaydi.
+
+Qaytariladigan pul bo'lmasa, karta ko'rinmaydi. Internet yo'qligida
 tugma ishlamaydi.
 
 ### X hisobot

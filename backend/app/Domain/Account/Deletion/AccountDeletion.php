@@ -3,6 +3,7 @@
 namespace App\Domain\Account\Deletion;
 
 use App\Domain\Courier\Staff\OpenCash;
+use App\Domain\Pos\Billing\TillMoney;
 use App\Enums\OrderChannel;
 use App\Enums\ComplaintSupportStatus;
 use App\Enums\OrderStatus;
@@ -459,6 +460,8 @@ final class AccountDeletion
             $finished = array_map(fn (OrderStatus $status) => $status->value, self::FINISHED);
             $orders = self::ownOrders($userId)->where(fn (Builder $query) => $query
                 ->where(fn (Builder $owed) => $owed->whereIn('status', $closed)->where('payment_status', PaymentStatus::PAID->value))
+                // Review LR, E1: a till holds a part of it (the order was never `paid`)
+                ->orWhere(fn (Builder $till) => TillMoney::owed($till))
                 ->orWhereNotNull('store_refund_review_at')
                 ->orWhereExists(fn (Builder $payments) => $payments->selectRaw('1')->from('payments')->whereColumn('payments.order_id', 'orders.id')
                     ->where('payments.provider', '<>', 'keshbek')->where(fn (Builder $open) => $open
@@ -470,14 +473,15 @@ final class AccountDeletion
                 return null;
             }
             $payments = Payment::query()->whereIn('order_id', $orders->pluck('id'))
-                ->get(['id', 'order_id', 'provider', 'provider_transaction_id', 'amount', 'status', 'payload'])->groupBy('order_id');
+                ->get(['id', 'order_id', 'provider', 'provider_transaction_id', 'amount', 'status', 'payload', 'shift_id'])->groupBy('order_id');
             /** @var object{id: int, uuid: string, short_code: string|null, store_id: int}|null $owed */
             $owed = $orders->first(function (object $order) use ($payments, $closed, $finished): bool {
                 $own = $payments->get($order->id, collect());
 
                 return $order->store_refund_review_at !== null
                     || (in_array($order->status, $closed, true) && $order->payment_status === PaymentStatus::PAID->value && !StoreOwnRefund::allReturned($own))
-                    || $own->contains(fn (Payment $payment) => $payment->provider !== 'keshbek' && (StoreOwnRefund::leftByHand($payment)->isPositive()
+                    || $own->contains(fn (Payment $payment) => $payment->provider !== 'keshbek' && (TillMoney::dueOf($payment, OrderStatus::from($order->status))->isPositive()
+                        || (!TillMoney::took($payment) && StoreOwnRefund::leftByHand($payment)->isPositive())
                         || PaylovPayments::isBeingRefunded($payment) || (in_array($order->status, $finished, true) && PaylovPayments::isUnconfirmed($payment))));
             });
 

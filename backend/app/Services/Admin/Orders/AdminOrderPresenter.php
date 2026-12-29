@@ -153,6 +153,7 @@ class AdminOrderPresenter
             ->get();
         $approved = $requests->filter(fn (OrderRefundRequest $request) => $request->status === OrderRefundRequest::APPROVED)->sortBy('id')->values()->all();
         $balance = RefundRequestService::balanceOf(StoreOwnRefund::withCash($order, $order->payments), $approved);
+        $till = \App\Domain\Pos\Billing\TillMoney::detail($order, $order->payments);
         $can = fn (AdminPermission $permission) => $this->permissions->has($viewer, $permission);
 
         $this->approved = [(int) $order->id => $approved];
@@ -256,10 +257,13 @@ class AdminOrderPresenter
             // Owner decision 4: `store_own_account` once a refund of money paid into the store's own account was
             // recorded (the store gives it back from there, RIZQIM holds none of it), `store_cash` for the cash of its
             // till (L wave), else null
-            'refund_by' => StoreOwnRefund::of($order, $order->payments),
+            'refund_by' => $till !== null ? $till['refund_by'] : StoreOwnRefund::of($order, $order->payments),
             // Review finding 5: whether that refund is done (every such payment seen back: "Ovqatxona o'z hisobidan
             // qaytardi"); null when there is none
-            'refund_returned' => StoreOwnRefund::returnedOf($order, $order->payments),
+            'refund_returned' => $till !== null ? ($till['refund_by'] !== null ? $till['returned'] : null) : StoreOwnRefund::returnedOf($order, $order->payments),
+            // Review LR, E1: what the till still has to give back of the money it took ("0.00": all of it went back); null:
+            // no such money
+            'till_refund_due' => $till !== null ? $till['due']->toString() : null,
             'refunds' => [
                 'paid' => $balance['paid']->toString(),
                 'refunded' => $balance['refunded']->toString(),
@@ -310,7 +314,7 @@ class AdminOrderPresenter
                 'message_store' => $can(AdminPermission::ORDERS_INTERVENE),
                 'message_customer' => $can(AdminPermission::ORDERS_INTERVENE) && $order->user !== null && app(\App\Services\Notifications\NotificationRouter::class)->reachable($order->user),
                 'can_request_refund' => $can(AdminPermission::ORDERS_REFUND_REQUEST) && $this->refunds->canRequest($order)
-                    && $balance['refundable']->isPositive() && !$base['refund_pending'],
+                    && $balance['refundable']->isPositive() && !$base['refund_pending'] && !\App\Domain\Pos\Billing\OnlineTillPayment::held($order)->isPositive(),
                 'can_approve_refund' => $can(AdminPermission::ORDERS_REFUND_APPROVE),
                 // Review finding 5: "Ovqatxona pulni qaytardi", and "RIZQIM pulni qaytardi" when `refund_by` is null (L wave)
                 // (POST /admin/orders/{uuid}/store-own-refund/returned)

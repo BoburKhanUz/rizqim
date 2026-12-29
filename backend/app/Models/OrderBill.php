@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToStore;
 use App\Domain\Pos\Billing\BillStatus;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -24,6 +25,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property \Illuminate\Support\Carbon|null $printed_at
  * @property \Illuminate\Support\Carbon|null $paid_at
  * @property \Illuminate\Support\Carbon|null $voided_at
+ * @property \Illuminate\Support\Carbon|null $reopened_at paid on a shift closed since and given back whole: the closed day keeps it, the order is billed again
  * @property int|null $waiter_id the order's waiter when the bill was paid (staff pay sales attribution)
  */
 class OrderBill extends Model
@@ -53,7 +55,7 @@ class OrderBill extends Model
         'room_fee_amount', 'min_spend_topup_amount', 'service_charge_amount', 'place_fee_amount', 'total',
         'guests_share', 'basis', 'printed_count', 'printed_at', 'paid_at', 'shift_id', 'fiscal_receipt_uuid',
         'fiscal_status', 'fiscal_error', 'created_by', 'voided_at', 'created_at', 'updated_at', 'seat_no',
-        'waiter_id', 'packaging_amount', 'banquet_amount',
+        'waiter_id', 'packaging_amount', 'banquet_amount', 'reopened_at',
     ];
 
     protected function casts(): array
@@ -76,7 +78,28 @@ class OrderBill extends Model
             'printed_at' => 'datetime',
             'paid_at' => 'datetime',
             'voided_at' => 'datetime',
+            'reopened_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Review LR, E1: as SQL, for a bill `b` made after another bill of its order was reopened (`reopened_at`): the same sale
+     * paid again. A report that counts dishes, cost or profit counts them on the first bill's day only; the money of both.
+     */
+    public const REPEAT_SQL = 'exists (select 1 from order_bills as rb where rb.order_id = b.order_id and rb.reopened_at is not null and rb.reopened_at <= b.created_at and rb.id < b.id)';
+
+    /** REPEAT_SQL of one line `bi` of the bill `b`: it was on the reopened bill (another part of a split order was not). */
+    public const REPEAT_LINE_SQL = 'exists (select 1 from order_bills as rb join order_bill_items as ri on ri.bill_id = rb.id and ri.order_item_id = bi.order_item_id'
+        . ' where rb.order_id = b.order_id and rb.reopened_at is not null and rb.reopened_at <= b.created_at and rb.id < b.id)';
+
+    /**
+     * The bills the order stands on now: neither voided nor given back whole after their shift was closed.
+     *
+     * @param  Builder<OrderBill>  $query
+     */
+    public function scopeCurrent(Builder $query): void
+    {
+        $query->where('order_bills.status', '!=', BillStatus::VOID->value)->whereNull('order_bills.reopened_at');
     }
 
     /**

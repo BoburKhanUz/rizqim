@@ -100,6 +100,9 @@ export function OrderCardView({ uuid }: { uuid: string }) {
     setNotice(message);
   };
   const actions = order.actions;
+  // Review LR, E1: money a till took is given back at the till; its words stand in place of the general ones
+  const tillDue = order.till_refund_due ?? null;
+  const refundBy = tillDue === null ? order.refund_by : null;
   const anyAction =
     actions.can_cancel || (actions.can_intervene && actions.transitions.length > 0) || actions.message_store || actions.message_customer || actions.can_request_refund || actions.can_decide_store_refund || actions.can_mark_store_refunded;
 
@@ -120,18 +123,25 @@ export function OrderCardView({ uuid }: { uuid: string }) {
             <SlaBadge sla={order.sla} now={now} />
             {order.refund_pending && <Pill tone="warning">{t('orders_refundPending')}</Pill>}
             {order.manual_refund_required && <Pill tone="danger">{t('orders_manualRefund')}</Pill>}
-            {order.refund_by && order.refund_returned !== true && <Pill tone="warning">{t(REFUND_WORDS[order.refund_by].todo)}</Pill>}
-            {order.refund_by && order.refund_returned === true && <Pill tone="success">{t(REFUND_WORDS[order.refund_by].done)}</Pill>}
+            {tillDue && Number(tillDue) > 0 && <Pill tone="warning">{t('orders_refundTillLeft', { amount: exactMoney(tillDue) })}</Pill>}
+            {tillDue && Number(tillDue) === 0 && <Pill tone="success">{t('orders_refundTillDone')}</Pill>}
+            {refundBy && order.refund_returned !== true && <Pill tone="warning">{t(REFUND_WORDS[refundBy].todo)}</Pill>}
+            {refundBy && order.refund_returned === true && <Pill tone="success">{t(REFUND_WORDS[refundBy].done)}</Pill>}
           </div>
-          {/* Review 5: once the money is seen back the instruction goes: a store that refunded is never told to refund again */}
-          {order.refund_by && order.refund_returned !== true && (
-            <p className="text-footnote text-warning-soft-fg" data-testid="order-refund-by-store">
-              {t(REFUND_WORDS[order.refund_by].hint)}
+          {tillDue && Number(tillDue) > 0 && (
+            <p className="text-footnote text-warning-soft-fg" data-testid="order-till-refund">
+              {t('orders_refundTill')}
             </p>
           )}
-          {order.refund_by && order.refund_returned === true && (
+          {/* Review 5: once the money is seen back the instruction goes: a store that refunded is never told to refund again */}
+          {refundBy && order.refund_returned !== true && (
+            <p className="text-footnote text-warning-soft-fg" data-testid="order-refund-by-store">
+              {t(REFUND_WORDS[refundBy].hint)}
+            </p>
+          )}
+          {refundBy && order.refund_returned === true && (
             <p className="text-footnote text-success-soft-fg" data-testid="order-refund-by-store-done">
-              {t(REFUND_WORDS[order.refund_by].done)}
+              {t(REFUND_WORDS[refundBy].done)}
             </p>
           )}
           <p className="break-words text-footnote text-fg">

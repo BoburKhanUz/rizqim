@@ -75,7 +75,7 @@ class AdminOrderInterventionController extends AdminController
 
         return $this->success($this->card($request, $order), match (true) {
             // Review L: a till took the money and gives it back
-            \App\Domain\Pos\Billing\OnlineTillPayment::held($order)->isPositive() => 'Buyurtma bekor qilindi. Puli kassada olingan: uni ovqatxona kassadan qaytaradi.',
+            \App\Domain\Pos\Billing\OnlineTillPayment::held($order)->isPositive() => 'Buyurtma bekor qilindi. ' . \App\Domain\Pos\Billing\TillMoney::GIVEN_BACK_BY,
             !$result->manualRefundRequired => 'Buyurtma bekor qilindi.',
             $stores !== null => "Buyurtma bekor qilindi. {$stores}: ovqatxonaga xabar bering.",
             default => "Buyurtma bekor qilindi. To'lov mijozga qaytarilishi kerak: qaytarish so'rovini yarating.",
