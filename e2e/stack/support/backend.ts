@@ -1,7 +1,9 @@
 // A thin client of the real backend API for what the tests do "from outside" the two apps: a customer placing an order,
 // the kitchen display's PIN session and bumps. Everything else is done through the apps' own screens.
+import { execFileSync } from 'node:child_process'
 import { createHmac, randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { stack, type Seed } from './env'
 
 interface Envelope<T> {
@@ -149,4 +151,14 @@ export function logSize(): number {
   } catch {
     return 0
   }
+}
+
+// support/partner.php: the flag of the partner app, a pause whose time has gone by
+export function partner(action: 'on' | 'off' | 'passes', id: number): void {
+  execFileSync(resolve(stack.php), [resolve('support/partner.php'), action, String(id)], { stdio: 'pipe' })
+}
+
+// One command of the backend's scheduler, which the stack does not run
+export function artisan(...args: string[]): void {
+  execFileSync(resolve(stack.php), ['artisan', ...args], { stdio: 'pipe' })
 }

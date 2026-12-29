@@ -3783,3 +3783,25 @@ bilan yana kiriladi. Odam shu hisobda o'zi SMS bilan tasdiqlagan raqamga (`sms`)
 
 Kalit almashtirilgan kuni ikki va undan ko'p do'konda ishlaydigan ega va menejerlarga ayting: ilovadan chiqib, SMS kod bilan
 qayta kirsin. Kalit sizib chiqqan bo'lsa bu yaxshi: eski kalit bilan yasalgan belgi ham ishlamaydi.
+
+## 52. Pauzadagi filial vaqtida ochilmadi (8-bosqich, H2)
+
+«Band» (hamkor ilovasi yoki panel) filialni `temporarily_closed` qiladi va `branch_pauses` ga qator yozadi. Uni `scheduler` har
+daqiqada ishlatadigan `branches:end-pauses` ochadi. Bayroqqa bog'liq emas: `partner_app` o'chirilsa ham pauza vaqtida
+tugaydi. Pauza kassaga tegmaydi (sotuv, to'lov, smena ishlayveradi).
+
+Tezkor yordam: ega yoki menejer ilovada **Hozir ochish** ni bosadi (panelda ham bor). Keyin sababini toping (`12` — filial `id` si):
+
+```bash
+docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT b.name, b.status, b.is_active, b.open_time, b.close_time, p.started_at, p.until, p.ended_at, p.end_reason FROM branches b LEFT JOIN branch_pauses p ON p.branch_id = b.id WHERE b.id = 12 ORDER BY p.id DESC LIMIT 5"'
+```
+
+| Ko'rinish | Sabab | Nima qilish |
+|---|---|---|
+| `ended_at` bo'sh, `until` 2 daqiqadan ko'p oldin | `scheduler` ishlamayapti. Bu **hamma** do'konga tegadi | `docker compose ps scheduler`; `docker compose exec -u www-data scheduler php artisan health:scheduler`; `docker compose up -d scheduler`. Kutmasdan ochish: `docker compose exec -u www-data scheduler php artisan branches:end-pauses` (takror ishlatsa zarari yo'q) |
+| `ended_at` bo'sh, `until` hali kelmagan | pauza davom etyapti: vaqtlar bazada UTC, Toshkent +5 soat | kuting yoki **Hozir ochish** |
+| `end_reason` = `status_changed`, `status` `active` emas | pauza paytida kimdir filial holatini qo'lda o'zgartirgan (panel yoki Mini App) va u shunday qolgan | panel → Filiallar → **Holati**: **Faol**. Kim qilgani: jurnalda `branch.pause_ended` va `branch.updated` |
+| pauza yo'q yoki tugagan, `status` = `temporarily_closed` | filial qo'lda **Vaqtincha yopiq** qilingan: bunda muddat yo'q, o'zi ochilmaydi | yuqoridagidek **Faol** |
+| `end_reason` = `expired` yoki `resumed`, `status` = `active`, lekin buyurtma yo'q | filial o'chirilgan (`is_active` = `f`), hozir ish vaqti emas (`open_time`/`close_time`, Toshkent vaqti), yoki do'konning o'zi yopiq/qarz sababli qulflangan | filial ish vaqti, do'kon sozlamasi va balansni tekshiring |
+
+Bazada `status` ni qo'lda `UPDATE` qilmang: ochiq pauza qatori qoladi, jurnal va Mini App keshi esa o'zgarishni bilmaydi.

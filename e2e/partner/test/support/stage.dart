@@ -30,12 +30,20 @@ Future<T> until<T extends Object>(
 class Shop {
   Shop(Json j)
     : id = j['id']! as int,
+      uuid = j['uuid']! as String,
+      product = j['product']! as int,
       branches = (j['branches']! as List<Object?>).cast<int>(),
       variant = j['variant']! as String,
       customer = j['customer']! as String;
 
   final int id;
+
+  /// How the customer's screens name the shop.
+  final String uuid;
   final List<int> branches;
+
+  /// Its one dish, sold in one size: [variant].
+  final int product;
   final String variant;
 
   /// The token of the store's customer in the Mini App.
@@ -59,7 +67,20 @@ typedef Delivery = ({
   int tier,
   int? seq,
   int? user,
+
+  /// The branch's extra number it went to, by its place.
+  int? extra,
   String? status,
+});
+
+/// What the customer sees of a shop in the Mini App: on its card, in its menu and at the checkout of an order to take away
+/// and of one to be brought (`null`: the order would be taken; else the server's words).
+typedef Storefront = ({
+  bool card,
+  bool menu,
+  bool accepting,
+  String? pickup,
+  String? delivery,
 });
 
 /// The order and its alarm as the database has them.
@@ -93,6 +114,7 @@ class Books {
         tier: d['tier']! as int,
         seq: d['seq'] as int?,
         user: d['user'] as int?,
+        extra: d['extra'] as int?,
         status: d['status'] as String?,
       ),
   ];
@@ -210,6 +232,23 @@ class Stack {
   Future<void> pass(String order, Duration d) =>
       _do('pass', <String, Object?>{'order': order, 'seconds': d.inSeconds});
 
+  /// As if [by] had asked for no code in the app for an hour.
+  Future<void> forgetCodes(Person by) =>
+      _do('forget_codes', <String, Object?>{'person': by.id});
+
+  /// A phone number that is nobody's in RIZQIM.
+  Future<String> number() async => (await _do('number'))['phone']! as String;
+
+  /// The branch's pause as if [d] had gone by. The branch stays closed until the [scheduler] has run.
+  Future<void> pausePasses(int branch, Duration d) => _do(
+    'pause_passes',
+    <String, Object?>{'branch': branch, 'seconds': d.inSeconds},
+  );
+
+  /// The scheduler's run of [command].
+  Future<void> scheduler(String command) =>
+      _do('scheduler', <String, Object?>{'command': command});
+
   /// The worker has nothing of the order's alarm left to do now.
   Future<void> settled(String order) =>
       _do('settle', <String, Object?>{'order': order});
@@ -297,27 +336,88 @@ class Stack {
     String pay = 'cash',
     bool delivery = false,
   }) async {
-    final Json o = await call(
-      'POST',
-      'orders',
-      token: shop.customer,
-      headers: <String, String>{'Idempotency-Key': random()},
-      data: <String, Object?>{
-        'store_id': shop.id,
-        'branch_id': branch ?? shop.branches.first,
-        'type': delivery ? 'delivery' : 'pickup',
-        if (delivery) ...<String, Object?>{
-          'address': 'Amir Temur 1',
-          'latitude': 41.312,
-          'longitude': 69.241,
-        },
-        'payment_method': pay,
-        'items': <Json>[
-          <String, Object?>{'variant_id': shop.variant, 'quantity': 2},
-        ],
-      },
+    final ({int status, Json body}) r = await checkout(
+      shop,
+      branch: branch,
+      pay: pay,
+      delivery: delivery,
     );
-    return o['order_uuid']! as String;
+    if (r.status != 201) {
+      throw StateError('the order: ${r.status} ${jsonEncode(r.body)}');
+    }
+    return (r.body['data']! as Json)['order_uuid']! as String;
+  }
+
+  /// The answer to the checkout, whatever it is.
+  Future<({int status, Json body})> checkout(
+    Shop shop, {
+    int? branch,
+    String pay = 'cash',
+    bool delivery = false,
+  }) => send(
+    'POST',
+    'orders',
+    token: shop.customer,
+    headers: <String, String>{'Idempotency-Key': random()},
+    data: _cart(shop, branch: branch, pay: pay, delivery: delivery),
+  );
+
+  Json _cart(
+    Shop shop, {
+    required int? branch,
+    required String pay,
+    required bool delivery,
+  }) => <String, Object?>{
+    'store_id': shop.id,
+    'type': delivery ? 'delivery' : 'pickup',
+    if (branch != null || !delivery) 'branch_id': branch ?? shop.branches.first,
+    if (delivery) ...<String, Object?>{
+      'address': 'Amir Temur 1',
+      'latitude': 41.312,
+      'longitude': 69.241,
+    },
+    'payment_method': pay,
+    'items': <Json>[
+      <String, Object?>{'variant_id': shop.variant, 'quantity': 2},
+    ],
+  };
+
+  /// The shop as the customer sees it now.
+  Future<Storefront> storefront(Shop shop) async {
+    final ({int status, Json body}) area = await send(
+      'GET',
+      'stores?lat=41.312&lng=69.241',
+      token: shop.customer,
+    );
+    final Json card = (area.body['data']! as List<Object?>)
+        .cast<Json>()
+        .singleWhere(
+          (Json s) => s['id'] == shop.uuid || s['uuid'] == shop.uuid,
+        );
+    final Json menu =
+        (await call(
+              'GET',
+              'catalog?store_id=${shop.uuid}',
+              token: shop.customer,
+            ))['store']!
+            as Json;
+    Future<String?> refusal({required bool delivery}) async {
+      final ({int status, Json body}) r = await send(
+        'POST',
+        'orders/preview',
+        token: shop.customer,
+        data: _cart(shop, branch: null, pay: 'cash', delivery: delivery),
+      );
+      return r.status < 300 ? null : '${r.body['message']}';
+    }
+
+    return (
+      card: card['is_open']! as bool,
+      menu: menu['is_open']! as bool,
+      accepting: menu['accepting_orders'] as bool? ?? true,
+      pickup: await refusal(delivery: false),
+      delivery: await refusal(delivery: true),
+    );
   }
 
   /// The customer pays in the Click app: Click's two requests to the webhook.

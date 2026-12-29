@@ -502,6 +502,10 @@ yoziladi (mijozning manzili saqlanmaydi) va faqat ega hamda superadminga ko'rsat
 | `device.pairing_code_created`, `device.paired`, `device.renamed`, `device.revoked` | terminal va qurilmalar |
 | `delivery_zone.created`, `delivery_zone.updated`, `delivery_zone.deleted` | yetkazib berish hududi (panel yoki API; narx, filial, faollik; shakl o'zgarsa `polygon_changed`) (P2-12) |
 | `branch.created`, `branch.updated`, `branch.deleted` | filial API orqali yaratilsa, o'zgarsa yoki o'chirilsa (P2-12) |
+| `branch.paused` | filialga pauza («Band») qo'yilsa yoki uning vaqti almashtirilsa: `until`, `reason` (`minutes`/`until_close`) (8-bosqich, H2) |
+| `branch.pause_ended` | pauza tugasa: `end_reason` — `expired` (vaqti keldi, odam yozilmaydi), `resumed` (qo'lda ochildi), `status_changed` (filial holati qo'lda o'zgartirildi); `status` — filialda qolgan holat |
+| `branch.alert_sms_changed` | filialning javobsiz buyurtma SMS'i yoqilsa yoki o'chirilsa (`sms_enabled`) |
+| `branch.alert_phone_added`, `branch.alert_phone_removed` | SMS oladigan qo'shimcha raqam kod bilan tasdiqlanib qo'shilsa yoki o'chirilsa (`n` — nechanchi raqam, telefon niqoblangan) |
 | `account.linked` | Telegram hisobi telefon bo'yicha boshqa hisobga birlashtirilsa |
 
 Xodim PIN sessiyasi orqali qilingan har bir amalda terminal ham yoziladi. Jurnalga **hech qachon** PIN, parol, token,

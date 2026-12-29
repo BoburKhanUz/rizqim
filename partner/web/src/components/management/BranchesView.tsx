@@ -58,12 +58,12 @@ export function BranchesView() {
       ) : branches.data.length === 0 ? (
         <EmptyState icon={Store} title={t('branches_empty')} text={t('branches_emptyText')} />
       ) : (
-        <ul className="grid gap-4 lg:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {branches.data.map((branch) => (
             <li key={branch.id}>
               <Card className="flex h-full flex-col gap-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0 flex-[1_1_8rem] wrap-break-word">
                     <h2 className="text-headline font-bold text-fg">{branch.name}</h2>
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       <Pill tone={branch.is_open_now ? 'success' : 'danger'}>{branch.is_open_now ? t('branches_openNow') : t('branches_closedNow')}</Pill>
@@ -75,14 +75,14 @@ export function BranchesView() {
                       {!branch.is_active && <Pill tone="neutral">{t('branches_disabled')}</Pill>}
                     </div>
                   </div>
-                  <div className="flex shrink-0 gap-1">
+                  <div className="ml-auto flex shrink-0 gap-1">
                     {canEdit && <IconButton icon={Pencil} label={t('branches_editAria', { name: branch.name })} onClick={() => setDialog({ kind: 'form', branch })} />}
                     {canCreate && <IconButton icon={Trash2} variant="danger" label={t('branches_deleteAria', { name: branch.name })} onClick={() => setDialog({ kind: 'delete', branch })} />}
                   </div>
                 </div>
                 <div className="flex flex-col gap-1.5 text-footnote text-fg-muted">
                   <dl className="flex flex-col gap-1.5">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <Clock aria-hidden="true" className="size-4 shrink-0" />
                       <dt className="sr-only">{t('branches_hours')}</dt>
                       <dd className="text-fg">{hoursText(branch.working_hours, t)}</dd>

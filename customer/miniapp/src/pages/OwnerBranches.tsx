@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import { Clock, MapPin, Pencil, Phone } from 'lucide-react';
-import { useMenuBranches, useUpdateBranch, type Localized, type MenuBranch } from '@rizqim/staff';
+import { CirclePause, Clock, MapPin, Pencil, Phone } from 'lucide-react';
+import { branchTime, isPaused, pauseReadInterval, pauseText, useMenuBranches, useUpdateBranch, type Localized, type MenuBranch } from '@rizqim/staff';
 import { hapticFeedback } from '../lib/telegram';
 import { notificationOccurred } from '../lib/twa';
 import { showAlert } from '../lib/dialogs';
 import { getApiErrorMessage, getApiFieldErrors, logApiError } from '../lib/apiError';
 import { useMainButton } from '../hooks/useMainButton';
 import { useStaffText } from '../hooks/useStaffText';
+import { useLanguageStore } from '../store/languageStore';
 import { Button, Card, CardSkeletons, EmptyState, Field, InlineError, PageHeader, fieldClass } from '../components/ui';
 import { Pill } from '../components/staff/Pill';
 import { Switch } from '../components/staff/Switch';
@@ -31,6 +32,7 @@ const TEXT = {
   closes: { uz: 'Yopilish vaqti', ru: 'Время закрытия' },
   tempSwitch: { uz: 'Vaqtincha yopiq', ru: 'Временно закрыт' },
   tempHint: { uz: 'Yopiq filialga yetkazib berish buyurtmasi tushmaydi', ru: 'В закрытый филиал не поступают заказы на доставку' },
+  pausedHint: { uz: "Filial pauzada, soat {{time}} da o'zi ochiladi. Hozir ochish uchun buni o'chirib, saqlang.", ru: 'Филиал на паузе и откроется сам в {{time}}. Чтобы открыть сейчас, выключите это и сохраните.' },
   failed: { uz: "Filialni saqlab bo'lmadi", ru: 'Не удалось сохранить филиал' },
   loading: { uz: 'Filiallar yuklanmoqda', ru: 'Загрузка филиалов' },
   webHint: { uz: 'Manzil, hudud va radiusni web panelda tahrirlang.', ru: 'Адрес, зону и радиус меняйте в веб-панели.' },
@@ -42,7 +44,8 @@ interface Draft {
   allDay: boolean;
   open: string;
   close: string;
-  temporarilyClosed: boolean;
+  // null: nobody touched it, so the switch shows how the branch is now (a pause may begin or end meanwhile)
+  temporarilyClosed: boolean | null;
 }
 
 function toDraft(branch: MenuBranch): Draft {
@@ -50,12 +53,13 @@ function toDraft(branch: MenuBranch): Draft {
     allDay: branch.working_hours.all_day,
     open: hhmm(branch.working_hours.open) || '09:00',
     close: hhmm(branch.working_hours.close) || '22:00',
-    temporarilyClosed: branch.status === 'temporarily_closed',
+    temporarilyClosed: null,
   };
 }
 
 function BranchCard({ branch, editing, onEdit }: { branch: MenuBranch; editing: boolean; onEdit: () => void }) {
   const tx = useStaffText(TEXT);
+  const language = useLanguageStore((state) => state.language);
   const hours = branch.working_hours;
   const inactive = branch.status === 'inactive' || !branch.is_active;
   return (
@@ -78,6 +82,8 @@ function BranchCard({ branch, editing, onEdit }: { branch: MenuBranch; editing: 
         </div>
         {inactive ? (
           <Pill tone="neutral">{tx('inactive')}</Pill>
+        ) : isPaused(branch) ? (
+          <Pill tone="warning">{pauseText('badge', language)}</Pill>
         ) : branch.status === 'temporarily_closed' ? (
           <Pill tone="warning">{tx('tempClosed')}</Pill>
         ) : branch.is_open_now ? (
@@ -94,6 +100,13 @@ function BranchCard({ branch, editing, onEdit }: { branch: MenuBranch; editing: 
         {!hours.all_day && hours.overnight && <Pill tone="info">{tx('overnight')}</Pill>}
       </div>
 
+      {branch.pause && (
+        <p className="flex items-center gap-2 text-body font-bold text-warning-soft-fg">
+          <CirclePause aria-hidden="true" className="size-4 shrink-0" />
+          {pauseText('until', language, { time: branchTime(branch.pause.until, hours) })}
+        </p>
+      )}
+
       {!editing && (
         <Button variant="secondary" icon={Pencil} onClick={onEdit} fullWidth aria-label={tx('editAria', { name: branch.name })}>
           {tx('edit')}
@@ -108,6 +121,8 @@ function BranchEditor({ branch, onDone }: { branch: MenuBranch; onDone: () => vo
   const [draft, setDraft] = useState<Draft>(() => toDraft(branch));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const inactive = branch.status === 'inactive' || !branch.is_active;
+  const closedNow = branch.status === 'temporarily_closed';
+  const temporarilyClosed = draft.temporarilyClosed ?? closedNow;
 
   const update = useUpdateBranch({
     onSuccess: () => {
@@ -132,7 +147,8 @@ function BranchEditor({ branch, onDone }: { branch: MenuBranch; onDone: () => vo
         // open_time and close_time go together; both empty is "open all day"
         open_time: draft.allDay ? null : draft.open,
         close_time: draft.allDay ? null : draft.close,
-        ...(inactive ? {} : { status: draft.temporarilyClosed ? 'temporarily_closed' : 'active' }),
+        // Only when the person changed it: a status ends the branch's pause, or closes the branch after one with no end
+        ...(inactive || temporarilyClosed === closedNow ? {} : { status: temporarilyClosed ? 'temporarily_closed' : 'active' }),
       },
     });
   };
@@ -161,14 +177,14 @@ function BranchEditor({ branch, onDone }: { branch: MenuBranch; onDone: () => vo
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="text-body font-medium text-fg">{tx('tempSwitch')}</p>
-            <p className="text-footnote text-fg-muted">{tx('tempHint')}</p>
+            <p className="text-footnote text-fg-muted">{branch.pause ? tx('pausedHint', { time: branchTime(branch.pause.until, branch.working_hours) }) : tx('tempHint')}</p>
             {errors.status && (
               <p role="alert" className="text-footnote font-bold text-danger-soft-fg">
                 {errors.status}
               </p>
             )}
           </div>
-          <Switch checked={draft.temporarilyClosed} onChange={(temporarilyClosed) => setDraft({ ...draft, temporarilyClosed })} label={tx('tempSwitch')} />
+          <Switch checked={temporarilyClosed} onChange={(closed) => setDraft({ ...draft, temporarilyClosed: closed })} label={tx('tempSwitch')} />
         </div>
       )}
       <Button variant="secondary" onClick={onDone} disabled={update.isPending} fullWidth>
@@ -182,7 +198,7 @@ function BranchEditor({ branch, onDone }: { branch: MenuBranch; onDone: () => vo
 // manager their own. Address, delivery radius and zones are drawn on the web panel.
 export default function OwnerBranches() {
   const tx = useStaffText(TEXT);
-  const { data: branches, isLoading, error, refetch, isRefetching } = useMenuBranches();
+  const { data: branches, isLoading, error, refetch, isRefetching } = useMenuBranches({ refetchInterval: pauseReadInterval });
   const [editingId, setEditingId] = useState<number | null>(null);
 
   if (isLoading && !branches) {
