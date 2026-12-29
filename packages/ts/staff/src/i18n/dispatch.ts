@@ -1,4 +1,4 @@
-import type { CourierIssue, CourierIssueDecision, Delivery, DeliveryDecisionKind, DeliveryState } from '../api/dispatch';
+import type { CourierIssue, CourierIssueDecision, Delivery, DeliveryDecisionKind, DeliveryState, LiveCourier } from '../api/dispatch';
 import { cashLimitRefusal, cashMaximum, type CashEntryType, type CashLimitRefusal } from '../api/courierCash';
 import { isStaffApiError } from '../api/errors';
 import { cashMoney } from '../format';
@@ -358,6 +358,21 @@ const WORDS = {
     en: 'The food is with the courier now ({{name}}). After the cancellation they must bring it back, not hand it over: call them.',
   },
   lastContact: { uz: "Kuryer bilan oxirgi aloqa: {{n}} daqiqa oldin.", ru: 'Последняя связь с курьером: {{n}} мин назад.', en: 'Last contact with the courier: {{n}} min ago.' },
+  // Wave K3: the couriers' list of a store that follows its couriers
+  contactOnline: { uz: 'Aloqada', ru: 'На связи', en: 'In contact' },
+  contactLost: { uz: "Aloqa yo'q", ru: 'Нет связи', en: 'Out of contact' },
+  seenNow: { uz: 'Oxirgi aloqa: hozirgina', ru: 'Последняя связь: только что', en: 'Last contact: just now' },
+  seenMinutes: { uz: 'Oxirgi aloqa: {{n}} daqiqa oldin', ru: 'Последняя связь: {{n}} мин назад', en: 'Last contact: {{n}} min ago' },
+  seenHours: { uz: 'Oxirgi aloqa: {{n}} soat oldin', ru: 'Последняя связь: {{n}} ч назад', en: 'Last contact: {{n}} h ago' },
+  mockLocation: { uz: 'Soxta joylashuv yoqilgan', ru: 'Включена подмена местоположения', en: 'Fake location is on' },
+  mockLocationHint: {
+    uz: "Kuryerning joyi xaritada ko'rinmaydi. Telefonidagi soxta joylashuvni o'chirishini so'rang.",
+    ru: 'Место курьера на карте не показывается. Попросите его выключить подмену местоположения в телефоне.',
+    en: "The courier's place is not shown on the map. Ask them to turn the fake location off on their phone.",
+  },
+  mapTitle: { uz: 'Kuryerlar xaritada', ru: 'Курьеры на карте', en: 'Couriers on the map' },
+  mapZoomIn: { uz: 'Kattalashtirish', ru: 'Приблизить', en: 'Zoom in' },
+  mapZoomOut: { uz: 'Kichiklashtirish', ru: 'Отдалить', en: 'Zoom out' },
   someCourier: { uz: 'kuryer', ru: 'курьер', en: 'courier' },
 
   // A decision the server did not take
@@ -460,6 +475,31 @@ export const DISPATCH_TEXTS: Record<string, Text> = {
 };
 
 export const dispatchText = (word: DispatchWord, language: Language | string, params?: Record<string, string | number>): string => fillParams(localize(WORDS[word], language), params);
+
+export interface CourierContact {
+  online: boolean;
+  label: string;
+  /** When the phone was last heard; null: nobody knows. */
+  seen: string | null;
+  /** The phone sends made-up places. A mark for the manager to ask about, no judgement. */
+  mock: string | null;
+}
+
+// Whether a courier on shift can be reached, as the server judged it (its limits differ with and without an order in hand).
+// Null where nothing is known: off shift, signed out (`needs_reassign`: `online` is false then without any tracking), or a
+// store that does not follow its couriers, whose list looks as before K3.
+export function courierContact(courier: LiveCourier, language: Language | string): CourierContact | null {
+  const { on_shift, online, last_seen_s: seen } = courier;
+  const mock = courier.mock_location === true;
+  if (!on_shift || courier.needs_reassign || (seen === null && !mock)) return null;
+  const minutes = seen === null ? null : Math.floor(Math.max(0, seen) / 60);
+  return {
+    online,
+    label: dispatchText(online ? 'contactOnline' : 'contactLost', language),
+    seen: minutes === null ? null : minutes === 0 ? dispatchText('seenNow', language) : minutes < 60 ? dispatchText('seenMinutes', language, { n: minutes }) : dispatchText('seenHours', language, { n: Math.floor(minutes / 60) }),
+    mock: mock ? dispatchText('mockLocation', language) : null,
+  };
+}
 
 export const deliveryStateLabel = (state: DeliveryState, language: Language | string): string => localize(DELIVERY_STATE_LABELS[state], language);
 export const failReasonLabel = (reason: NonNullable<Delivery['fail']>['reason'], language: Language | string): string => localize(FAIL_REASONS[reason], language);

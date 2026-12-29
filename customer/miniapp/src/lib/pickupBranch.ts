@@ -34,7 +34,7 @@ export function pickupBranchHint(storeId: number | string): number | null {
 }
 
 // Great-circle distance in km (the haversine formula, as the server measures a branch's radius)
-function distanceKm(a: LatLng, b: LatLng): number {
+export function distanceKm(a: LatLng, b: LatLng): number {
   const rad = (degrees: number) => (degrees * Math.PI) / 180;
   const dLat = rad(b.lat - a.lat);
   const dLng = rad(b.lng - a.lng);

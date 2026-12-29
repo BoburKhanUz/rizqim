@@ -1,0 +1,26 @@
+/* The marks of the tracking map: the courier's is the big filled one, the two places are quiet. */
+.rz-place {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  border: 2px solid var(--rz-brand);
+  background-color: var(--rz-surface);
+  color: var(--rz-brand);
+}
+.rz-place--courier {
+  border-color: var(--rz-surface);
+  background-color: var(--rz-brand);
+  color: var(--rz-on-brand);
+  box-shadow: 0 0 0 2px var(--rz-brand);
+}
+
+/* OpenStreetMap tiles are light only: in the dark theme they are inverted, as in the panel (zoneMap.css) */
+:root[data-theme="dark"] .rz-tracking-map .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .rz-tracking-map .leaflet-tile-pane {
+    filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9);
+  }
+}

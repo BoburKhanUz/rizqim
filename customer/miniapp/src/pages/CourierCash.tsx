@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronDown, ShieldAlert, Wallet } from 'lucide-react';
+import { ChevronDown, MapPinOff, ShieldAlert, Wallet } from 'lucide-react';
 import {
   CASH_PERMISSION,
   cashAccountActions,
@@ -12,16 +12,20 @@ import {
   cashText,
   cashToHandOver,
   cashWaiting,
+  courierContact,
   dispatchErrorText,
+  dispatchText,
   dueBeyondDebt,
   useCashEntries,
   useCourierCashAccounts,
+  useLiveCouriers,
   useMyPermissions,
   useOpenDeliveries,
   useOpenCashMoves,
   type CashAccountAction,
   type CourierCashAccount,
   type Delivery,
+  type LiveCourier,
 } from '@rizqim/staff';
 import { CashEntries } from '../components/staff/CashEntries';
 import { CashIssues } from '../components/staff/CashIssues';
@@ -58,6 +62,8 @@ export default function CourierCash() {
   // Which order waits for whom; without orders.assign_courier only what the account itself lists
   const seesDeliveries = mayCash && may.includes('orders.assign_courier');
   const deliveries = useOpenDeliveries({ enabled: seesDeliveries, refetchInterval: pollMs });
+  // K3: when each phone was last heard; a store that does not follow its couriers is asked this once
+  const live = useLiveCouriers({ enabled: seesDeliveries, refetchInterval: pollMs, onlyTracked: true });
 
   const header = <PageHeader title={tx('title')} subtitle={tx('subtitle')} back />;
   const page = (children: React.ReactNode) => (
@@ -91,7 +97,7 @@ export default function CourierCash() {
         <ul className="flex flex-col gap-3">
           {sorted.map((account) => (
             <li key={account.courier.id}>
-              <Account account={account} waiting={waitingFor(account)} toTake={cashWaiting(open.filter((delivery) => delivery.courier?.id === account.courier.id))} listed={!seesDeliveries || !deliveries.data} permissions={may} />
+              <Account account={account} live={live.data?.find((one) => one.courier.id === account.courier.id)} waiting={waitingFor(account)} toTake={cashWaiting(open.filter((delivery) => delivery.courier?.id === account.courier.id))} listed={!seesDeliveries || !deliveries.data} permissions={may} />
             </li>
           ))}
         </ul>
@@ -101,7 +107,7 @@ export default function CourierCash() {
 }
 
 // `waiting`: their orders at the store that say something about cash; `toTake`: what all of those will take
-function Account({ account, waiting, toTake, listed, permissions }: { account: CourierCashAccount; waiting: Delivery[]; toTake: number; listed: boolean; permissions: readonly string[] }) {
+function Account({ account, live, waiting, toTake, listed, permissions }: { account: CourierCashAccount; live: LiveCourier | undefined; waiting: Delivery[]; toTake: number; listed: boolean; permissions: readonly string[] }) {
   const language = useLanguageStore((state) => state.language);
   const tx = useStaffText(CASH_TEXT);
   const viewerId = useAuthStore((state) => state.user?.id ?? null);
@@ -111,6 +117,7 @@ function Account({ account, waiting, toTake, listed, permissions }: { account: C
   const [nonCash, setNonCash] = useState<CashOrder | null>(null);
   const { name } = account.courier;
   const standing = cashStanding(account, toTake);
+  const contact = live ? courierContact(live, language) : null;
   const actions = cashAccountActions(account, permissions, viewerId, useOpenCashMoves(account.courier.id));
   const written = ({ balance }: { balance: string }) => {
     setAction(null);
@@ -130,7 +137,21 @@ function Account({ account, waiting, toTake, listed, permissions }: { account: C
           <p className={cx('text-body font-bold', standing.kind === 'owes' ? 'text-danger-soft-fg' : 'text-fg')}>{cashStandingText(standing, language)}</p>
           {toAmount(account.held) > 0 && <p className="text-footnote text-fg-muted">{cashAmountText('held', account.held, language)}</p>}
           <p className="text-footnote text-fg-muted">{cashLimitLabel(account.limit, language)}</p>
+          {contact && (
+            <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-footnote text-fg-muted">
+              <Pill tone={contact.online ? 'success' : 'danger'}>{contact.label}</Pill>
+              {contact.seen}
+            </p>
+          )}
         </div>
+        {contact?.mock && (
+          <p className="flex items-start gap-2 rounded-control bg-warning-soft px-3 py-2 text-footnote text-warning-soft-fg">
+            <MapPinOff aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            <span>
+              <span className="block font-bold">{contact.mock}</span> {dispatchText('mockLocationHint', language)}
+            </span>
+          </p>
+        )}
 
         {waiting.length > 0 && (
           <ul aria-label={tx('ordersOf', { name })} className="flex flex-col gap-2">

@@ -292,6 +292,9 @@ export class FakeApi {
   /** The geocoding provider is down: both endpoints answer 503, as the real ones do. */
   geocoderDown = false
 
+  /** What GET /orders/{uuid}/tracking answers: a store that does not follow its couriers. */
+  tracking: Record<string, unknown> = { state: 'unavailable', courier: null, position: null, eta_minutes: null, next_poll_s: 60 }
+
   calls: ApiCall[] = []
   /** Wave P: the analytics batches the app posted (POST /analytics/events) and the fake took (202), oldest first. */
   analyticsBatches: Array<Record<string, unknown>> = []
@@ -476,6 +479,8 @@ export class FakeApi {
     if (method === 'GET' && path === '/geocode/search') return this.geocodeSearch(query)
     if (method === 'GET' && path === '/geocode/reverse') return this.geocodeReverse(query)
     if (method === 'GET' && path === '/orders') return this.listOrders(query)
+    // Phase 7 (K3); e2e/order-tracking.spec.ts answers it itself, with the ETag
+    if (method === 'GET' && /^\/orders\/[^/]+\/tracking$/.test(path)) return ok(this.tracking)
     if (method === 'GET' && path === '/catalog/availability') return this.availabilityReply(query)
     if (method === 'GET' && path === '/delivery/quote') return this.deliveryQuote(query)
     if (method === 'GET' && /^\/stores\/[^/]+\/branches\/[^/]+\/pickup-slots$/.test(path)) {

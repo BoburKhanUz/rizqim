@@ -43,6 +43,8 @@ function serve({ permissions = ALL, deliveries = [AWAY, RELEASED], held = [] as 
 const cardOf = (code: string) => screen.findByTestId(`delivery-${code}`);
 const writes = (calls: Request[]) => calls.filter((call) => call.method !== 'GET' && call.url.includes('/dispatch/'));
 
+// Leaflet needs a real browser (e2e/couriers.spec.ts)
+vi.mock('./CouriersMap', () => ({ CouriersMap: ({ couriers }: { couriers: { name: string }[] }) => <div data-testid="couriers-map">{couriers.map((one) => one.name).join(', ')}</div> }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }), usePathname: () => '/couriers' }));
 
 describe('who may see "Kuryerlar"', () => {
@@ -101,6 +103,27 @@ describe('couriers on shift', () => {
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Avval uni boshqa kuryerga bering');
     expect(within(dialog).getByText('Buyurtmalar: K7M2QX')).toBeInTheDocument();
     expect(writes(calls)[0]!.headers.get('Idempotency-Key')).toBeTruthy();
+  });
+
+  it('says who can be reached, when they were last heard, and whose location is a fake', async () => {
+    serve({ extra: { [`GET ${D}/couriers/live`]: answer('dispatch.couriers_live.tracking') } });
+    renderPage(<CouriersView />);
+    const list = await screen.findByRole('list', { name: 'Smenadagi kuryerlar' });
+    const card = (name: string) => within(list).getAllByRole('listitem').find((item) => item.textContent?.includes(name))!;
+    expect(card('Sardor')).toHaveTextContent('AloqadaOxirgi aloqa: hozirgina');
+    expect(card('Dilshod')).toHaveTextContent("Aloqa yo'qOxirgi aloqa: 10 daqiqa oldin");
+    expect(card('Aziz')).toHaveTextContent('Soxta joylashuv yoqilgan');
+    expect(card('Sardor')).not.toHaveTextContent('Soxta');
+    // On the map only those whose place is known now
+    expect(screen.getByRole('region', { name: 'Kuryerlar xaritada' })).toHaveTextContent('Sardor Aliyev');
+    expect(screen.getByTestId('couriers-map').textContent).toBe('Sardor Aliyev');
+  });
+
+  it('says nothing of contact in a store that does not follow its couriers', async () => {
+    serve();
+    renderPage(<CouriersView />);
+    expect(await screen.findByRole('list', { name: 'Smenadagi kuryerlar' })).not.toHaveTextContent(/[Aa]loqa|Soxta/);
+    expect(screen.queryByTestId('couriers-map')).not.toBeInTheDocument();
   });
 
   it('warns about a courier who signed out with orders in hand', async () => {

@@ -2,11 +2,11 @@
 
 import 'leaflet/dist/leaflet.css';
 import './zoneMap.css';
-import { useEffect } from 'react';
 import { divIcon, type LatLngBoundsExpression, type LeafletEvent, type LeafletMouseEvent, type Marker as LeafletMarker } from 'leaflet';
-import { CircleMarker, MapContainer, Marker, Polygon, TileLayer, Tooltip, useMap, useMapEvents } from 'react-leaflet';
+import { CircleMarker, MapContainer, Marker, Polygon, TileLayer, Tooltip, useMapEvents } from 'react-leaflet';
 import { useMapConfig } from '@/lib/apiConfig';
 import { useI18n } from '../I18nProvider';
+import { FitView, KeepSized } from './mapParts';
 import { boundsOf, type EditorAction, type EditorState, type LatLng, type Shape } from './polygon';
 
 const MAX_ZOOM = 19;
@@ -48,29 +48,6 @@ function DrawOnClick({ drawing, dispatch }: { drawing: boolean; dispatch: (actio
       if (drawing) dispatch({ type: 'addPoint', point: [event.latlng.lat, event.latlng.lng] });
     },
   });
-  return null;
-}
-
-// Fits the view to `bounds` whenever `fitKey` changes (another zone picked, the zones just loaded), not on every edit
-function FitView({ bounds, fitKey }: { bounds: LatLngBoundsExpression | null; fitKey: string }) {
-  const map = useMap();
-  useEffect(() => {
-    // Not animated: a map removed mid-flight (the page changes) throws in the next frame
-    if (bounds) map.fitBounds(bounds, { padding: [32, 32], maxZoom: 16, animate: false });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- refit on a new key only, not when an edit moves the bounds
-  }, [map, fitKey]);
-  return null;
-}
-
-// Leaflet measures its container once: tell it when the layout changes
-function KeepSized() {
-  const map = useMap();
-  useEffect(() => {
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => map.invalidateSize());
-    observer.observe(map.getContainer());
-    return () => observer.disconnect();
-  }, [map]);
   return null;
 }
 

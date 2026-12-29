@@ -14,7 +14,8 @@ import { FakeApi } from './fakeApi'
 import { installTelegram } from './fixtures'
 import { E2E_API_PORT } from '../playwright.config'
 
-const CONDITIONAL = [/^\/orders$/, /^\/notifications$/, /^\/staff\/orders(\/[^/]+)?$/, /^\/catalog(\/availability)?$/, /^\/stores$/]
+const TRACKING = /^\/orders\/[^/]+\/tracking$/
+const CONDITIONAL = [/^\/orders$/, TRACKING, /^\/notifications$/, /^\/staff\/orders(\/[^/]+)?$/, /^\/catalog(\/availability)?$/, /^\/stores$/]
 
 interface Exchange {
   path: string
@@ -50,7 +51,9 @@ test.beforeAll(async () => {
       const raw = JSON.stringify(result.body)
       const headers: Record<string, string> = { 'Content-Type': 'application/json' }
       if (req.method === 'GET' && result.status === 200 && CONDITIONAL.some((pattern) => pattern.test(path))) {
-        const tag = `"e2e.${createHash('sha256').update(`${header('authorization') ?? ''}\n${url.pathname}${url.search}\n${raw}`).digest('base64url').slice(0, 22)}"`
+        // The tracking's tag leaves the age of the point out (docs/PHASE7_PLAN.md, K3-S0)
+        const tagged = TRACKING.test(path) ? raw.replace(/"age_s":\d+/, '') : raw
+        const tag = `"e2e.${createHash('sha256').update(`${header('authorization') ?? ''}\n${url.pathname}${url.search}\n${tagged}`).digest('base64url').slice(0, 22)}"`
         const sent = header('if-none-match')
         const matched = sent !== null && sent.split(',').some((candidate) => candidate.trim().replace(/^W\//, '') === tag)
         exchanges.push({ path, search: url.search, ifNoneMatch: sent, status: matched ? 304 : 200 })
@@ -151,4 +154,29 @@ test("home: the bell's poll and the marketplace reads revalidate", async ({ page
   expect(again.length).toBe(2)
   expect(again[1]?.ifNoneMatch).toMatch(/^(W\/)?"e2e\./)
   expect(again[1]?.status).toBe(304)
+})
+
+test("tracking: a 304 never brings the stored answer's age back, neither at a poll nor on coming back to the page", async ({ page }) => {
+  api.addOrder({ status: 'on_the_way', order_type: 'delivery', type: 'delivery', short_code: 'K304' })
+  const uuid = api.orders[0]!.uuid
+  const say = (age_s: number) => {
+    api.tracking = { state: 'arrived', courier: { first_name: 'Sardor' }, position: { lat: 41.28433, lng: 69.20518, age_s }, eta_minutes: null, next_poll_s: 15 }
+  }
+  const asked = () => of(`/orders/${uuid}/tracking`)
+  say(40)
+  await page.clock.install()
+  await page.goto('/orders')
+  const block = page.getByTestId('order-tracking')
+  await expect(block).toContainText('Kuryer joyi 40 soniya oldin yangilandi')
+  say(56)
+  await page.clock.runFor(16_000)
+  await expect.poll(() => asked().map((one) => one.status)).toEqual([200, 304])
+  // The browser's own cache would have handed the page the 40 seconds of the first answer here
+  await expect(block).toContainText('Kuryer joyi 50 soniya oldin yangilandi')
+
+  // Opened again: nothing is known, so nothing is claimed by a tag, and the answer is the server's own
+  say(70)
+  await page.reload()
+  await expect(block).toContainText('Kuryer joyi 70 soniya oldin yangilandi')
+  expect(asked().at(-1)).toMatchObject({ ifNoneMatch: null, status: 200 })
 })

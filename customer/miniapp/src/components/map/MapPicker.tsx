@@ -1,11 +1,12 @@
 import 'leaflet/dist/leaflet.css';
 import './mapPicker.css';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { MouseEvent as ReactMouseEvent, RefObject } from 'react';
+import type { RefObject } from 'react';
 import type { LatLngTuple, LeafletEvent, LeafletMouseEvent, Marker as LeafletMarker } from 'leaflet';
 import { MapContainer, Marker, TileLayer, useMap, useMapEvents } from 'react-leaflet';
-import { platform } from '../../platform';
+import { openAttributionLink } from './attributionLink';
 import { roundCoordinate } from './geo';
+import { KeepSized } from './KeepSized';
 import { AREA_ZOOM, CITY_ZOOM, DEFAULT_MAP_CENTER, MAP_ATTRIBUTION, MAP_MAX_ZOOM, MAP_TILE_URL, PIN_ZOOM } from './mapConfig';
 import { pinIcon } from './pinIcon';
 import type { LatLng } from './types';
@@ -46,30 +47,6 @@ function FollowPosition({ lat, lng, lastPickRef }: { lat: number | null; lng: nu
   }, [map, lat, lng, lastPickRef]);
 
   return null;
-}
-
-// Leaflet only measures its container once: tell it when the layout changes (keyboard, rotation, form growing)
-function KeepSized() {
-  const map = useMap();
-
-  useEffect(() => {
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => map.invalidateSize());
-    observer.observe(map.getContainer());
-    return () => observer.disconnect();
-  }, [map]);
-
-  return null;
-}
-
-// A plain link would navigate the Mini App's own WebView away from the app. Only the attribution has links that go
-// anywhere: every other <a> in the map is Leaflet's own (the zoom +/- buttons are <a href="#">) and must be left alone.
-function openAttributionLink(event: ReactMouseEvent<HTMLDivElement>) {
-  if (!(event.target instanceof Element)) return;
-  const link = event.target.closest('a');
-  if (!link || !link.closest('.leaflet-control-attribution')) return;
-  event.preventDefault();
-  platform.openExternal(link.href);
 }
 
 export default function MapPicker({ position, onPick, fallbackCenter = null, height = 220 }: MapPickerProps) {

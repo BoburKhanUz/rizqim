@@ -21,6 +21,7 @@ import {
   type DeliveryState,
   type DispatchSettings,
   type DispatchSettingsChange,
+  type LiveCourier,
 } from '../api/dispatch';
 import { cashLimitRefusal, isCashBusy } from '../api/courierCash';
 import { newIdempotencyKey } from '../api/idempotency';
@@ -108,11 +109,14 @@ export interface ReadOptions {
   retry?: false;
 }
 
-export function useLiveCouriers(options: ReadOptions = {}) {
+// `onlyTracked`: asked again only while the store follows its couriers (K3), for a screen that shows nothing but their contact
+export function useLiveCouriers({ onlyTracked = false, refetchInterval, ...options }: ReadOptions & { onlyTracked?: boolean } = {}) {
   const read = useDispatchRead();
   const queryClient = useQueryClient();
+  const tracked = (live: readonly LiveCourier[] | undefined) => live === undefined || live.some((one) => one.last_seen_s !== null || one.mock_location === true);
   return useQuery({
     ...options,
+    refetchInterval: onlyTracked ? (query) => (tracked(query.state.data) ? (refetchInterval ?? false) : false) : refetchInterval,
     queryKey: dispatchKeys.couriers,
     queryFn: async () => {
       const live = await read(fetchLiveCouriers);

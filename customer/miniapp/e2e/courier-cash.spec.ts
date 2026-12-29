@@ -247,3 +247,17 @@ test('a store without the courier app: one question per launch, and the screens 
   await expect(page.getByRole('button', { name: 'Kuryerlar puli' })).toHaveCount(0)
   expect(asked()).toEqual(['/dispatch/couriers/live'])
 })
+
+test('the manager sees who can be reached, and whose location is a fake', async ({ page, api }) => {
+  api.signInAs('manager')
+  Object.assign(api.couriers, { on: true, cash: true })
+  api.couriers.addCourier(SARDOR.id, SARDOR.name, { last_seen_s: 12 })
+  api.couriers.addCourier(43, 'Dilshod Karimov', { online: false, last_seen_s: 640 })
+  api.couriers.addCourier(44, 'Aziz Rahimov', { last_seen_s: 8, mock_location: true })
+  for (const id of [SARDOR.id, 43, 44]) api.couriers.book(id, 'collected', '85000.00')
+  await page.goto('/manager/cash')
+  await expect(page.getByRole('article', { name: SARDOR.name })).toContainText('Oxirgi aloqa: hozirgina')
+  await expect(page.getByRole('article', { name: 'Dilshod Karimov' })).toContainText("Aloqa yo'q")
+  await expect(page.getByRole('article', { name: 'Aziz Rahimov' })).toContainText('Soxta joylashuv yoqilgan')
+  await look(page, 'contact')
+})

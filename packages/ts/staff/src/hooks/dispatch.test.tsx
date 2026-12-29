@@ -369,3 +369,20 @@ describe('withActionKey', () => {
     expect(keys[2]).not.toBe(keys[0]);
   });
 });
+
+describe('useLiveCouriers, asked again only while the store follows its couriers', () => {
+  it.each([
+    ['dispatch.couriers_live', 1],
+    ['dispatch.couriers_live.tracking', 3],
+  ] as const)('%s', async (name, times) => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+    try {
+      const { calls } = mockFetch({ [`GET ${D}/couriers/live`]: answer(name) });
+      setup(() => useLiveCouriers({ refetchInterval: 10_000, onlyTracked: true }));
+      await act(() => vi.advanceTimersByTimeAsync(25_000));
+      expect(calls).toHaveLength(times);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

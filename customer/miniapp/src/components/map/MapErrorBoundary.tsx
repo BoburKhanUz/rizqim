@@ -6,6 +6,8 @@ import { Button } from '../ui';
 interface MapErrorBoundaryProps {
   children: ReactNode;
   height: number;
+  /** Shown instead of the notice of the address form. */
+  fallback?: ReactNode;
 }
 
 interface MapErrorBoundaryState {
@@ -23,6 +25,7 @@ export default class MapErrorBoundary extends Component<MapErrorBoundaryProps, M
 
   render() {
     if (!this.state.failed) return this.props.children;
+    if (this.props.fallback !== undefined) return this.props.fallback;
 
     return (
       <div

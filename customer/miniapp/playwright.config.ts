@@ -11,7 +11,7 @@ const APP_URL = `http://127.0.0.1:${E2E_APP_PORT}`
 // The API's origin in the app's test build. Nothing listens there: every call is answered inside the page
 export const E2E_APP_API_ORIGIN = 'http://api.app.test'
 // Specs of the Mini App that run in the installed app too
-const SHARED = ['marketplace.spec.ts', 'menu.spec.ts', 'combo-pickup.spec.ts', 'look.spec.ts']
+const SHARED = ['marketplace.spec.ts', 'menu.spec.ts', 'combo-pickup.spec.ts', 'look.spec.ts', 'order-tracking.spec.ts']
 const isCI = Boolean(process.env.CI)
 
 // Browser end-to-end tests of the Mini App against the production build, with the whole API mocked in the browser
