@@ -28,9 +28,9 @@ export const GROUP_LABEL: Record<StatusGroup, Parameters<Translate>[0]> = {
   canceled: 'orders_group_canceled',
 };
 
-// The server words `delivered` as "Yetkazildi" for every order: a pickup order was handed over at the counter instead
+// An older server words `delivered` as "Yetkazildi" for every order: one that is no delivery was handed over instead
 export const orderStatusLabel = (status: string, label: string, type: string, t: Translate): string =>
-  status === 'delivered' && type === 'pickup' ? t('orders_handedOver') : label;
+  status === 'delivered' && type !== 'delivery' ? t('orders_handedOver') : label;
 
 export const STAGE_LABEL: Record<SlaStage, Parameters<Translate>[0]> = {
   accept: 'orders_stage_accept',

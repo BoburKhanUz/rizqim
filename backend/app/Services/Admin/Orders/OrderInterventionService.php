@@ -99,7 +99,7 @@ class OrderInterventionService
             throw new AdminOrderException("Pulni qaytarish so'rov va tasdiq orqali qilinadi.", 'use_refund_request');
         }
         if ($to !== $order->status && !$order->status->canTransitionTo($to, $order->order_type)) {
-            throw new AdminOrderException(OrderTransitionException::illegal($order->status, $to)->getMessage(), 'illegal');
+            throw new AdminOrderException(OrderTransitionException::illegal($order->status, $to, $order->order_type)->getMessage(), 'illegal');
         }
 
         $result = $this->transition($order, $to, $member, array_filter([
@@ -112,7 +112,7 @@ class OrderInterventionService
             $order = $result->order;
             // The next one to act hears about it as after any staff move (couriers when a delivery order is ready)
             DB::afterCommit(fn () => $this->alerts->statusChanged($order, $to->value));
-            $this->tellStore($order, "ℹ️ Buyurtma #{$order->short_code} holati RIZQIM jamoasi tomonidan o'zgartirildi: {$result->from->label()} → {$to->label()}.");
+            $this->tellStore($order, "ℹ️ Buyurtma #{$order->short_code} holati RIZQIM jamoasi tomonidan o'zgartirildi: {$result->from->label($order->order_type)} → {$to->label($order->order_type)}.");
         }
 
         return $result;

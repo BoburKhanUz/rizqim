@@ -14,7 +14,8 @@ type ListData = OkData<'dispatchDelivery.index'>;
 // `food_lost_at`: the food was written off as lost. `times.returned_at` is there for a loss and for a return
 export type Delivery = ListData['deliveries'][number] & { food_lost_at?: string | null };
 export type DeliveryState = Delivery['state'];
-export type LiveCourier = OkData<'dispatchCourier.live'>[number];
+// over_hours: only of an open shift past its most hours (that number); an older server never says it
+export type LiveCourier = OkData<'dispatchCourier.live'>[number] & { over_hours?: number };
 export type CourierIssue = OkData<'dispatchIssue.index'>['issues'][number];
 export type CourierIssueDecision = JsonRequest<'dispatchIssue.resolve'>['decision'];
 export type DispatchSettings = OkData<'dispatchSettings.show'>;

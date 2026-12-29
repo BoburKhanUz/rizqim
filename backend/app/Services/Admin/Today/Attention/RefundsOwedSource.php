@@ -68,7 +68,7 @@ class RefundsOwedSource extends TodayAttentionSource
                 title: $this->join(['#' . ($order->short_code ?? substr((string) $order->uuid, 0, 8)), $order->store?->name]) ?? '',
                 subtitle: $this->join([
                     $this->money(Money::sum(...$own->map(fn (Payment $payment) => StoreOwnRefund::leftByHand($payment))->all())),
-                    ucfirst((string) $order->payment_method),
+                    ucfirst((string) ($own->first()->provider ?? $order->payment_method)), // not the order's method: a keshbek order may hold card money
                     StoreOwnRefund::label($by) ?? 'Pulni RIZQIM qaytaradi',
                 ]),
                 href: '/orders/' . $order->uuid,

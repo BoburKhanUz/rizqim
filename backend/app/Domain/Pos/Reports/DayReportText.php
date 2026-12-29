@@ -2,7 +2,6 @@
 
 namespace App\Domain\Pos\Reports;
 
-use App\Domain\Pos\Shifts\CashMovementType;
 use App\Domain\Pos\Shifts\DrawerLedger;
 use App\Domain\Pos\Shifts\OpeningCheck;
 use App\Domain\Pos\Shifts\ShiftOwnerSummary;
@@ -281,8 +280,7 @@ final class DayReportText
      */
     private static function isHandedOver(array $row): bool
     {
-        return $row['type'] === CashMovementType::CASH_OUT->value
-            && in_array($row['category'], [CashMovementType::COURIER_CATEGORY, CashMovementType::OWNER_CATEGORY, CashMovementType::COLLECTION_CATEGORY], true);
+        return DrawerLedger::handedOver($row['type'], $row['category']) !== null;
     }
 
     /**

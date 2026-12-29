@@ -17,11 +17,12 @@ enum OrderStatus: string
     case REFUNDED = 'refunded';
     
     /**
-     * @param  OrderType|string|null  $orderType  of the order whose status this is: a pickup is handed over, not delivered
+     * @param  OrderType|string|null  $orderType  of the order whose status this is: only a delivery order is delivered, any other is handed over
      */
     public function label(OrderType|string|null $orderType = null): string
     {
-        if ($this === self::DELIVERED && ($orderType === OrderType::PICKUP || $orderType === OrderType::PICKUP->value)) {
+        $type = $orderType instanceof OrderType ? $orderType : OrderType::tryFrom((string) $orderType);
+        if ($this === self::DELIVERED && $type !== null && $type !== OrderType::DELIVERY) {
             return 'Topshirildi';
         }
 

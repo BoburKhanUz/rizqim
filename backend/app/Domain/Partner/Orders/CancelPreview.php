@@ -51,7 +51,7 @@ final class CancelPreview
         return match (true) {
             $order->status === $to => 'Buyurtma allaqachon shu holatda.',
             $order->channel->isPos() => OrderTransitionException::posOrder()->getMessage(),
-            !$order->status->canTransitionTo($to, $order->type) => OrderTransitionException::illegal($order->status, $to)->getMessage(),
+            !$order->status->canTransitionTo($to, $order->type) => OrderTransitionException::illegal($order->status, $to, $order->order_type)->getMessage(),
             default => null,
         };
     }

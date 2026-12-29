@@ -148,6 +148,7 @@ describe('StaffOrderDetail', () => {
 
   it.each([
     ['pickup', 'Topshirildi', 'Yetkazildi'],
+    ['dine_in', 'Topshirildi', 'Yetkazildi'],
     ['delivery', 'Yetkazildi', 'Topshirildi'],
   ])('words a finished %s order in the badge and the history', async (type, word, other) => {
     order = detail({ type, status: 'delivered' });

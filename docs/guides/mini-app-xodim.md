@@ -83,7 +83,7 @@ Rangli belgilar:
 - **Oshxona: 2/5 tayyor** — oshxonada taomlar qancha tayyor. Hammasi tayyor bo'lsa yashil.
 - **Puli kassada olinmagan** — naqd olib ketish buyurtmasi, filialda kassa smenasi ochiq, pulni kassir hali olmagan. Topshirish to'xtamaydi,
   lekin avval pul olinganini kassirdan so'rang. Telegramdagi buyurtma xabarida ham topshirilganda shu aytiladi.
-- Holat belgisi: sariq — **Yangi**; ko'k — jarayonda; yashil — **Yetkazildi**; qizil — **Bekor qilindi** yoki **Rad etildi**.
+- Holat belgisi: sariq — **Yangi**; ko'k — jarayonda; yashil — **Yetkazildi** (olib ketish va zaldagi buyurtmada **Topshirildi**); qizil — **Bekor qilindi** yoki **Rad etildi**.
 
 ### Tugmalar
 

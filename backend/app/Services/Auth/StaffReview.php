@@ -7,6 +7,7 @@ use App\Enums\Permission;
 use App\Enums\UserRole;
 use App\Models\Store;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
@@ -108,6 +109,24 @@ class StaffReview
         }
 
         return true;
+    }
+
+    /**
+     * The people of $query (over `users`, store staff only) without the accounts isClosed() is true of.
+     *
+     * @param  Builder<User>  $query
+     */
+    public function withoutClosed(Builder $query): void
+    {
+        $query->where(function (Builder $query) {
+            $query->where('users.is_app_review', false);
+            foreach (self::APPS as $app) {
+                if ($this->isOn($app)) {
+                    $query->orWhere(fn (Builder $query) => $query->where('users.role', self::ROLES[$app]->value)->where('users.store_id', $this->storeId())
+                        ->whereNotNull('users.phone_verified_at')->where('users.phone', (string) $this->value($app, 'phone')));
+                }
+            }
+        });
     }
 
     /**

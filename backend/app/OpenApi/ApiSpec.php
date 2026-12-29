@@ -89,6 +89,7 @@ class ApiSpec
      * - error responses in our `{success: false, message, data}` envelope point to one ErrorResponse schema instead of
      *   repeating each literal message (clients branch on the status, not the text);
      * - success envelopes keep `message` a plain string, not the literal Scramble read from the code;
+     * - the allowed values of a whole-number field are numbers: Scramble reads Rule::in([1, 100]) as "1", "100";
      * - /broadcasting/auth (a framework route Scramble cannot read) gets its request and response;
      * - paths, methods and components are sorted, so a change in the code shows up as a small, stable diff.
      *
@@ -100,6 +101,9 @@ class ApiSpec
         $spec['servers'] = [['url' => '/api', 'description' => 'Rizqim backend']];
 
         $usesErrorSchema = false;
+        if (isset($spec['paths'])) {
+            $spec['paths'] = self::withNumericValues($spec['paths']);
+        }
 
         foreach ($spec['paths'] ?? [] as $path => $operations) {
             foreach ($operations as $method => $operation) {
@@ -146,6 +150,19 @@ class ApiSpec
         }
 
         return $spec;
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $node
+     * @return array<array-key, mixed>
+     */
+    private static function withNumericValues(array $node): array
+    {
+        if (($node['type'] ?? null) === 'integer' && is_array($node['enum'] ?? null)) {
+            $node['enum'] = array_map(fn ($value) => is_string($value) && is_numeric($value) ? (int) $value : $value, $node['enum']);
+        }
+
+        return array_map(fn ($child) => is_array($child) ? self::withNumericValues($child) : $child, $node);
     }
 
     /**

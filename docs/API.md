@@ -286,7 +286,7 @@ shunda ham «can't parse entities» (400) desa, xabar o'sha zahoti belgisiz, tug
 olib ketishingiz mumkin» (manzil bilan), `delivered` — «topshirildi» (manzilsiz); yetkazishda `ready` — «tayyor, uni
 kuryer olib chiqadi», `courier_assigned` — «Kuryer biriktirildi». Holatning inglizcha kodi hech qaysi xabarda chiqmaydi.
 `GET /notifications` turlariga `telegram_customer_ready` va `telegram_customer_courier_assigned` qo'shildi. Mini App olib
-ketish buyurtmasining `delivered` holatini «Topshirildi» / «Выдан» / «Handed over» deb ko'rsatadi.
+ketish va zaldagi buyurtmaning `delivered` holatini «Topshirildi» / «Выдан» / «Handed over» deb ko'rsatadi.
 
 **Telegramdagi buyurtma kartasi (tugmalar).** Olib ketish ikki bosqich: «Olib ketishga tayyor» (`ready`) buyurtmani
 `ready` qiladi, keyin «Mijozga topshirildi» (`handover`, faqat `ready` dan) `delivered` qiladi. `ready` yetkazish

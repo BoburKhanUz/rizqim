@@ -112,6 +112,26 @@ class ApiDocsSpecTest extends TestCase
         $this->assertSame('boolean', $this->doc['components']['schemas']['Category']['properties']['is_active']['type']);
     }
 
+    public function test_the_values_of_a_whole_number_field_are_numbers(): void
+    {
+        $settings = $this->doc['paths']['/v1/owner/branches/{id}/pos-settings']['put']['requestBody']['content']['application/json']['schema']['properties']['pos_settings']['properties'];
+        $this->assertSame(['integer', [1, 100, 500, 1000]], [$settings['split_step']['type'], $settings['split_step']['enum']]);
+
+        $words = [];
+        $walk = function (array $node, string $at) use (&$walk, &$words): void {
+            if (($node['type'] ?? null) === 'integer' && array_filter((array) ($node['enum'] ?? []), is_string(...)) !== []) {
+                $words[] = $at;
+            }
+            foreach ($node as $key => $child) {
+                if (is_array($child)) {
+                    $walk($child, "{$at}/{$key}");
+                }
+            }
+        };
+        $walk($this->doc, '');
+        $this->assertSame([], $words);
+    }
+
     public function test_public_routes_need_no_token(): void
     {
         $this->assertSame([], $this->doc['paths']['/v1/payments/click/webhook']['post']['security']);

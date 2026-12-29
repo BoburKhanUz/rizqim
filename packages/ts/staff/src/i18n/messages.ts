@@ -22,12 +22,16 @@ export const STAFF_STATUS_LABELS: Record<OrderStatus, Required<Localized>> = {
   refunded: { uz: 'Qaytarildi', ru: 'Возвращен', en: 'Refunded' },
 };
 
-// A pickup order that is `delivered` was collected at the counter: nobody delivered it (the customer's pages say the same).
+// A `delivered` order that is no delivery was collected at the counter or served in the hall: nobody delivered it (the
+// customer's pages say the same).
 const HANDED_OVER_LABEL: Required<Localized> = { uz: 'Topshirildi', ru: 'Выдан', en: 'Handed over' };
+
+// The word is "Yetkazildi" for a delivery order alone (the server's OrderStatus::label has the same rule)
+export const isHandedOver = (status: string, type?: string | null): boolean => status === 'delivered' && !!type && type !== 'delivery';
 
 // The staff label of `status`; a status the package does not know is shown as the API sent it. `type`: the order's.
 export function statusLabel(status: string, language: Language | string, type?: string | null): string {
-  if (status === 'delivered' && type === 'pickup') return localize(HANDED_OVER_LABEL, language);
+  if (isHandedOver(status, type)) return localize(HANDED_OVER_LABEL, language);
   return Object.hasOwn(STAFF_STATUS_LABELS, status) ? localize(STAFF_STATUS_LABELS[status as OrderStatus], language) : status;
 }
 

@@ -10,6 +10,7 @@ use App\Models\Order;
 use App\Models\OrderBill;
 use App\Models\Payment;
 use App\Models\User;
+use App\Services\Admin\Today\Attention\RefundsOwedSource;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Log;
@@ -169,9 +170,15 @@ class OrderPaidOneWayTest extends TestCase
             $this->assertSame($ending, $order->refresh()->status->value);
         }
 
-        // The keshbek of both went back; the card's money is where it was, and somebody is told, once
+        // The keshbek of both went back; the card's money is where it was, and somebody is told: in the log, once, and in
+        // the admin panel's list of money owed until it is given back
         $this->assertSame('200000.00', (string) $customer->fresh()->balance);
-        $this->assertSame([PaymentStatus::PAID, []], [$card->fresh()->status, $card->fresh()->payload]);
+        $this->assertSame(PaymentStatus::PAID, $card->fresh()->status);
+        $owed = fn (): array => app(RefundsOwedSource::class)->collect(5);
+        $this->assertSame(1, $owed()['count']);
+        [$line] = $owed()['items'];
+        $this->assertSame(['critical', '/orders/' . $mixed->uuid], [$line->severity, $line->href]);
+        $this->assertStringStartsWith("25 000 so'm · Click · ", (string) $line->subtitle);
         Log::shouldHaveReceived('critical')->once()->withArgs(fn (string $message, array $context) => str_contains($message, $mixed->uuid)
             && $context === ['order_id' => $mixed->id, 'payment_ids' => [$card->id], 'amount' => '25000.00']);
 
@@ -184,6 +191,11 @@ class OrderPaidOneWayTest extends TestCase
         $this->adminJson('POST', "/refund-requests/{$request['id']}/approve", $finance, ['reason' => 'Tasdiqlandi'])
             ->assertOk()->assertJsonPath('data.execution.manual_amount', '25000.00')->assertJsonPath('data.execution.automatic_amount', '0.00');
         $this->assertSame('200000.00', (string) $customer->fresh()->balance);
+
+        // Approved is not returned yet; marked as given back, it leaves the list
+        $this->assertSame(1, $owed()['count']);
+        $this->adminJson('POST', "/orders/{$mixed->uuid}/store-own-refund/returned", $finance, ['reason' => 'Kabinetda qaytarildi'])->assertOk();
+        $this->assertSame(['count' => 0, 'items' => []], $owed());
     }
 
     private function as(User $user): static

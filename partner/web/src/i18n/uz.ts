@@ -90,7 +90,7 @@ export const uz = {
   revenueNote: 'Yetkazilgan buyurtmalar',
   averageCheck: "O'rtacha chek",
   activeOrders: 'Faol buyurtmalar',
-  deliveredCount: 'Yetkazildi',
+  deliveredCount: 'Yetkazildi / topshirildi',
   canceledCount: 'Bekor qilindi',
   byStatus: "Holatlar bo'yicha",
   topProducts: "Eng ko'p sotilgan taomlar",

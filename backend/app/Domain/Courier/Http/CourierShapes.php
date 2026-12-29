@@ -176,9 +176,9 @@ final class CourierShapes
 
     public const SYNC = 'array{results: list<' . self::SYNC_RESULT . '>, rev: string, server_time: string}';
 
-    /** 7.3 GET /dispatch/couriers/live. `position`, `last_seen_s`: K3 (null until then, and for a courier who is not tracked). `mock_location` (K3): there, and true, only while the phone sends points of a mock provider (`position` is null then). `cash_balance` (K2): there only for a holder of courier_cash.manage. */
+    /** 7.3 GET /dispatch/couriers/live. `position`, `last_seen_s`: K3 (null until then, and for a courier who is not tracked). `mock_location` (K3): there, and true, only while the phone sends points of a mock provider (`position` is null then). `over_hours`: there only for an open shift past its most hours, that number: no offer comes to it, and it ends with the orders in hand. `cash_balance` (K2): there only for a holder of courier_cash.manage. */
     public const LIVE_COURIER = 'array{courier: ' . self::PERSON . ', on_shift: bool, online: bool, needs_reassign: bool, active_deliveries: int, last_seen_s: int|null, '
-        . 'position: array{lat: float, lng: float, age_s: int}|null, mock_location?: bool, cash_balance?: string}';
+        . 'position: array{lat: float, lng: float, age_s: int}|null, mock_location?: bool, over_hours?: int, cash_balance?: string}';
 
     /** K3: POST /courier/locations. `shift`: `ended` means the same as a 401: stop. */
     public const LOCATIONS = 'array{accepted: int, upload_s: int, sample_s: int, rev: string|null, shift: ' . self::E . '\IngestShift}';

@@ -154,7 +154,7 @@ class RefundCheckSqlTest extends TestCase
     }
 
     /** Whatever the money was: after a cancellation by today's code nothing is left that nobody was told about. */
-    public function test_a_cancellation_of_today_leaves_only_what_paylov_was_asked_for_or_the_critical_log_names(): void
+    public function test_a_cancellation_of_today_leaves_only_what_paylov_was_asked_for(): void
     {
         Bus::fake([RefundPaylovPayment::class]);
         $names = [];
@@ -172,9 +172,8 @@ class RefundCheckSqlTest extends TestCase
         $both = fn (string ...$names) => array_merge(...array_map(fn (string $name) => ["{$name}, STORE", "{$name}, PLATFORM"], $names));
         array_walk($left, fn (array &$names) => sort($names));
         $asked = $both('paylov, paid', 'paylov, refund asked already', 'paylov, twice', 'paylov and click', 'paylov and keshbek');
-        $critical = $both('keshbek, with a card payment');
         sort($asked);
-        sort($critical);
-        $this->assertEquals(["so'ralgan" => $asked, 'boshqa_usul' => $critical], $left);
+        // Card money on a keshbek order is told too: flagged, in the admin panel's list of money owed (OrderPaidOneWayTest)
+        $this->assertSame(["so'ralgan" => $asked], $left);
     }
 }

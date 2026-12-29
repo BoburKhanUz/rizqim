@@ -159,6 +159,20 @@ final class DrawerLedger
         return $lines;
     }
 
+    /**
+     * The words of cash that left the drawer though the store did not spend it (handed to the owner, collected, given
+     * back to a courier); null: an expense.
+     */
+    public static function handedOver(string $type, ?string $category): ?string
+    {
+        return $type !== CashMovementType::CASH_OUT->value ? null : match ($category) {
+            CashMovementType::COURIER_CATEGORY => self::OUT['couriers_out'],
+            CashMovementType::OWNER_CATEGORY => self::OUT['owner'],
+            CashMovementType::COLLECTION_CATEGORY => self::OUT['collection'],
+            default => null,
+        };
+    }
+
     private static function amount(mixed $amount): Money
     {
         return Money::of(is_numeric($amount) ? (string) $amount : 0);
