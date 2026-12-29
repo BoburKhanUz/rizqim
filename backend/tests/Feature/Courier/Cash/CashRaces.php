@@ -54,7 +54,7 @@ trait CashRaces
     /**
      * Runs $work in $count processes that start at the same moment, while this one holds what $hold locked for $holdUs;
      * $untilAllWait: only until each of them waits for a lock (a wait longer than CashAccounts::WAIT is given up by design, and
-     * what a slow machine needs afterwards counts too).
+     * what the first needs after that counts too).
      *
      * @param  callable(int): string  $work
      * @param  (callable(): mixed)|null  $hold
@@ -72,6 +72,8 @@ trait CashRaces
             $pid = pcntl_fork();
             $this->assertNotSame(-1, $pid, 'fork failed');
             if ($pid === 0) {
+                // The whole suite's heap (over 1 GB) is inherited: collected at the wrong moment, it keeps a lock for 0.2-0.5 s
+                gc_disable();
                 static $inherited = [];
                 try {
                     $inherited[] = DB::connection()->getPdo();
