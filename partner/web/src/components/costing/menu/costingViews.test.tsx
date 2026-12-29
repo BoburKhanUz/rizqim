@@ -138,7 +138,7 @@ describe('ProfitSection', () => {
     renderPage(<ProfitSection />);
     expect(await screen.findByText("Davrda kassadan qaytarilgan pul: 2 ta, 60 000 so'm (foydadan ayirilmagan)")).toBeInTheDocument();
     expect(screen.getByText("Shundan oldingi sotuvlar uchun: 1 ta, 50 000 so'm")).toBeInTheDocument();
-    expect(screen.getByText("#POSAB12CD-1 (30-noy): 50 000 so'm")).toBeInTheDocument();
+    expect(screen.getByText(/^#POSAB12CD-1 \(30-noy( 2026)?\): 50 000 so'm$/)).toBeInTheDocument();
   });
 
   it('is closed without costs.view', async () => {

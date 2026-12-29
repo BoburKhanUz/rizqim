@@ -200,8 +200,11 @@ describe('Voronka tab', () => {
   });
 
   it('warns when the period starts before the data does', async () => {
-    setup('funnel', { 'GET /metrics/mini-app-funnel': () => ok(miniAppFunnel({ data_since: '2026-12-01' })) });
-    expect(await screen.findByText(/ma'lumot yig'ila boshlagan kundan \(01.12.2026\) oldin boshlanadi/)).toBeInTheDocument();
+    // Yesterday: the page opens on the last 30 days, which begin before it whatever the day of the run
+    const since = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+    setup('funnel', { 'GET /metrics/mini-app-funnel': () => ok(miniAppFunnel({ data_since: since })) });
+    const shown = since.split('-').reverse().join('.');
+    expect(await screen.findByText((text) => text.includes(`ma'lumot yig'ila boshlagan kundan (${shown}) oldin boshlanadi`))).toBeInTheDocument();
   });
 
   it('drops the old numbers and shows the error when a filter change fails', async () => {

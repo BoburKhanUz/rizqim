@@ -84,7 +84,7 @@ describe('Kunlik', () => {
     await openTab('Kunlik');
     const refunds = within(await screen.findByTestId('day-report')).getByRole('region', { name: 'Qaytarishlar' });
     expect(refunds).toHaveTextContent("Shundan oldingi sotuvlar uchun1 ta · 85 000 so'm");
-    expect(refunds).toHaveTextContent("#POSAB12CD-1 (19-okt)85 000 so'm");
+    expect(refunds).toHaveTextContent(/#POSAB12CD-1 \(19-okt( 2026)?\)85 000 so'm/);
   });
 
   it('counts cash handed on between the shifts of one till once', async () => {
