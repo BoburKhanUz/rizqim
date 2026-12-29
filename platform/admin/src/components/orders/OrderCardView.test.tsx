@@ -47,6 +47,14 @@ describe('OrderCardView', () => {
     expect(within(screen.getByRole('region', { name: 'Jurnal' })).getByText('admin.orders.status_fixed')).toBeInTheDocument();
   });
 
+  it('says a collected pickup order was handed over, in its badge and history', async () => {
+    setup({ [`GET /orders/${UUID}`]: () => ok(card({ type: 'pickup', courier: null })) });
+    const history = await screen.findByRole('region', { name: 'Holatlar tarixi' });
+    expect(within(history).getByText('Topshirildi')).toBeInTheDocument();
+    expect(screen.getAllByText('Topshirildi')).toHaveLength(2);
+    expect(screen.queryByText('Yetkazildi')).not.toBeInTheDocument();
+  });
+
   it('messages the store with a reason', async () => {
     const { user, callsTo } = setup({ [`POST /orders/${UUID}/message`]: () => ok({ recipients: 2 }) });
     await user.click(await screen.findByRole('button', { name: 'Ovqatxonaga yozish' }));

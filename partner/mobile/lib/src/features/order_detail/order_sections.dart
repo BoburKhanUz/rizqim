@@ -205,7 +205,7 @@ class OrderSections extends StatelessWidget {
             children: <Widget>[
               for (final OrderMove move in detail.history)
                 _Sum(
-                  statusWord(tr, move.status),
+                  statusWord(tr, move.status, type: o.type),
                   momentWord(move.at, data.clock.now()),
                 ),
             ],

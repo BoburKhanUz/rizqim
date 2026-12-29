@@ -78,7 +78,7 @@ export function OrderDrawer({ order, detail, detailLoading, detailError, onRetry
               {t('board_detailTitle', { code })}
             </h2>
             <p className="mt-1 flex flex-wrap items-center gap-2 text-footnote text-fg-muted">
-              <StatusBadge status={shown.status} label={statusLabel(language, shown.status)} />
+              <StatusBadge status={shown.status} label={statusLabel(language, shown.status, shown.type)} />
               <span>{orderTypeLabel(language, shown.type)}</span>
               <span aria-hidden="true">·</span>
               <span>{channelLabel(t, shown.channel)}</span>
@@ -231,7 +231,7 @@ export function OrderDrawer({ order, detail, detailLoading, detailError, onRetry
               <ol className="flex flex-col gap-2 border-l-2 border-line pl-4">
                 {detail.status_history.map((entry, index) => (
                   <li key={`${entry.status}-${index}`} className="flex items-center justify-between gap-3 text-footnote">
-                    <span className="text-fg">{statusLabel(language, entry.status)}</span>
+                    <span className="text-fg">{statusLabel(language, entry.status, shown.type)}</span>
                     <span className="text-fg-muted">{entry.created_at ? formatDateTime(entry.created_at, language) : '—'}</span>
                   </li>
                 ))}

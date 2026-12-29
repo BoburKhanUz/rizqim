@@ -6,16 +6,24 @@ import '../../l10n/l10n.dart';
 // How the order screens word what the server sends: codes to words in the three languages, money, times. The app works
 // out no sum: an amount is the server's string, only its digits are grouped.
 
-/// A status in the app's language; one this build does not know as the server words it.
-String statusWord(AppL10n tr, String code, {String fallback = ''}) {
-  final String key = 'orders.status.$code';
+/// A status in the app's language; one this build does not know as the server words it. [type]: the order's, since a
+/// pickup order that is `delivered` was handed over, not delivered.
+String statusWord(
+  AppL10n tr,
+  String code, {
+  String fallback = '',
+  OrderType? type,
+}) {
+  final String key = code == 'delivered' && type == OrderType.pickup
+      ? 'orders.status.handedOver'
+      : 'orders.status.$code';
   if (tr.has(key)) return tr.t(key);
   return fallback.isEmpty ? code : fallback;
 }
 
 String orderStatusWord(AppL10n tr, PartnerOrder o) => o.awaitsPayment
     ? tr.t('orders.paid.awaited')
-    : statusWord(tr, o.statusCode, fallback: o.statusLabel);
+    : statusWord(tr, o.statusCode, fallback: o.statusLabel, type: o.type);
 
 String _wordOr(AppL10n tr, String prefix, String code) {
   final String key = '$prefix.${code.toLowerCase()}';
@@ -203,6 +211,7 @@ String changeErrorText(AppL10n tr, PartnerException e, {PartnerOrder? order}) {
         tr,
         e.currentStatus ?? '',
         fallback: e.currentStatusLabel ?? '—',
+        type: order?.type,
       ),
     });
   }

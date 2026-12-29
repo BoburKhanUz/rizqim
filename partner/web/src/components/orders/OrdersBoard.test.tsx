@@ -36,6 +36,9 @@ function makeOrder(over: Partial<StaffOrder> = {}): StaffOrder {
     branch_name: 'Chilonzor',
     payment_method: 'cash',
     payment_status: 'pending',
+    awaits_payment: false,
+    pickup: null,
+    packaging_amount: '0.00',
     subtotal: '40000.00',
     discount: '0.00',
     delivery_price: '5000.00',
@@ -83,6 +86,8 @@ const detailOf = (order: StaffOrder): StaffOrderDetail => ({
   status_history: [{ from_status: null, status: 'new', created_at: order.created_at }],
   refund_by: null,
   refund_returned: null,
+  refund_due: null,
+  can_mark_cash_refunded: false,
 });
 
 function renderBoard(permissions = OWNER, ui: ReactElement = <OrdersBoard />) {
@@ -396,6 +401,28 @@ describe('the orders board', () => {
     expect(await screen.findByText("Bu filtrlar bo'yicha buyurtma topilmadi")).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Filtrlarni tozalash' }));
     expect(screen.getByLabelText('Buyurtma raqami')).toHaveValue('');
+  });
+
+  it('says a collected pickup order was handed over, on its card and in its detail, and a delivery was delivered', async () => {
+    const user = userEvent.setup();
+    const delivery = makeOrder({ status: 'delivered' });
+    const pickup = makeOrder({ status: 'delivered', type: 'pickup', delivery: null });
+    mockFetch({
+      ...signIn(OWNER),
+      'GET /api/v1/staff/orders': serveOrders([], [delivery, pickup]),
+      [`GET /api/v1/staff/orders/${pickup.uuid}`]: () => ok({ ...detailOf(pickup), status_history: [{ from_status: 'ready', status: 'delivered', created_at: pickup.created_at }] }),
+    });
+    renderBoard();
+    const cardOf = async (order: StaffOrder) => (await screen.findByRole('button', { name: `#${order.short_code} buyurtmani ochish` })).closest('article')!;
+
+    expect(within(await cardOf(pickup)).getByText('Topshirildi')).toBeInTheDocument();
+    expect(within(await cardOf(delivery)).getByText('Yetkazildi')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: `#${pickup.short_code} buyurtmani ochish` }));
+    const drawer = await screen.findByRole('dialog', { name: `Buyurtma #${pickup.short_code}` });
+    // The badge and the history line
+    await waitFor(() => expect(within(drawer).getAllByText('Topshirildi')).toHaveLength(2));
+    expect(within(drawer).queryByText('Yetkazildi')).not.toBeInTheDocument();
   });
 
   it('collapses the finished column and remembers it', async () => {

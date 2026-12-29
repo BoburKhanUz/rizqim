@@ -176,7 +176,8 @@ export type BranchPosSettings = Omit<GeneratedPosSettings, 'pos_settings' | 'kit
 };
 type GeneratedPosSettingsPatch = NonNullable<JsonRequest<'branchPosSettings.update'>>;
 export type BranchPosSettingsPatch = Omit<GeneratedPosSettingsPatch, 'pos_settings'> & {
-  pos_settings?: NonNullable<GeneratedPosSettingsPatch['pos_settings']> & {
+  // `split_step` is left out of the generated patch: the client types its integer enum as strings, the server takes numbers
+  pos_settings?: Omit<NonNullable<GeneratedPosSettingsPatch['pos_settings']>, 'split_step'> & {
     // 0-100 with up to 2 decimals; null (or 0): the cashier always needs a manager's PIN for a discount
     cashier_discount_max_percent?: number | null;
     alerts?: { cash_out_amount?: number | null };
@@ -184,7 +185,7 @@ export type BranchPosSettingsPatch = Omit<GeneratedPosSettingsPatch, 'pos_settin
     booking_confirmation?: Partial<BookingConfirmationSettings>;
     auto_print_bill?: boolean;
     bill_printer?: number | null;
-    split_step?: number;
+    split_step?: SplitStep;
   };
 };
 
@@ -207,5 +208,5 @@ export async function fetchBranchPosSettings(api: StaffApi, branchId: number): P
 // PUT: only what is sent changes. `holidays` REPLACES the whole list (the room tariff's "holiday" days come from it);
 // an unknown key is a 422 and nothing is saved.
 export async function saveBranchPosSettings(api: StaffApi, branchId: number, patch: BranchPosSettingsPatch): Promise<BranchPosSettings> {
-  return unwrap(await api.client.PUT('/v1/owner/branches/{id}/pos-settings', { params: { path: { id: branchId } }, body: patch })).data;
+  return unwrap(await api.client.PUT('/v1/owner/branches/{id}/pos-settings', { params: { path: { id: branchId } }, body: patch as never })).data;
 }

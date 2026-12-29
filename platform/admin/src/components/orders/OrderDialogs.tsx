@@ -21,7 +21,7 @@ import {
 import { ApiError } from '@/lib/api/client';
 import { errorText, fieldError } from '@/lib/errors';
 import { useT } from '../I18nProvider';
-import { exactMoney, parseAmountInput } from './ordersModel';
+import { exactMoney, parseAmountInput, orderStatusLabel } from './ordersModel';
 import { providerName, type StoreRefundAction } from './StoreRefundReviewSection';
 
 // The action dialogs of Buyurtmalar. Each asks for a reason (3–500 characters, it goes into the audit log); the step-up
@@ -143,7 +143,7 @@ export function StatusDialog({ order, onDone, onClose }: { order: OrderCard; onD
             <select {...control} data-autofocus className={fieldClass} value={status} onChange={(event) => setStatus(event.target.value)}>
               {order.actions.transitions.map((option) => (
                 <option key={option.status} value={option.status}>
-                  {option.label}
+                  {orderStatusLabel(option.status, option.label, order.type, t)}
                 </option>
               ))}
             </select>

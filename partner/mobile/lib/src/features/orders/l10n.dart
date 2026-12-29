@@ -181,9 +181,21 @@ const L10nTable ordersL10n = <String, L10nText>{
     en: 'On the way',
   ),
   'orders.status.delivered': L10nText(
+    uz: 'Yetkazildi',
+    ru: 'Доставлен',
+    en: 'Delivered',
+  ),
+  // `delivered` of a pickup order: it was collected at the counter
+  'orders.status.handedOver': L10nText(
     uz: 'Topshirildi',
     ru: 'Выдан',
     en: 'Handed over',
+  ),
+  // A count over both kinds of order
+  'orders.status.deliveredAny': L10nText(
+    uz: 'Yetkazildi / topshirildi',
+    ru: 'Доставлен / выдан',
+    en: 'Delivered / handed over',
   ),
   'orders.status.canceled': L10nText(
     uz: 'Bekor qilindi',

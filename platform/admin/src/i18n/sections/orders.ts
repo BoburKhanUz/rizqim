@@ -17,6 +17,7 @@ export const orders = defineSection({
     orders_listLabel: "Buyurtmalar ro'yxati",
     orders_filters: 'Filtrlar',
     orders_statusFilter: 'Holat',
+    orders_handedOver: 'Topshirildi',
     orders_slaFilter: 'Kechikish',
     orders_group_active: 'Faol',
     orders_group_new: 'Yangi',

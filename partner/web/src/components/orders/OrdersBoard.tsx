@@ -145,7 +145,7 @@ export function OrdersBoard() {
       try {
         const result = await mutation.mutateAsync({ uuid: order.uuid, action, ...extra });
         setDialog(null);
-        setNotice({ tone: 'success', text: t('board_done', { code: formatOrderCode(order), status: staffStatusLabel(result.status, language) }) });
+        setNotice({ tone: 'success', text: t('board_done', { code: formatOrderCode(order), status: staffStatusLabel(result.status, language, order.type) }) });
       } catch (error) {
         // Phase 7 (K2): the courier's money (they pay in first, their account is in use) has its own words
         const message = cashRefusalText(error, t, language) ?? actionErrorMessage(error, t);

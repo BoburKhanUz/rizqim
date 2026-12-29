@@ -15,6 +15,7 @@ import { OpeningCheckLine } from './OpeningCheckLine';
 import { readShiftWriteOffs, ShiftWriteOffs } from '../dailymenu/ShiftWriteOffs';
 
 type Language = 'uz' | 'ru' | 'en';
+type DrawerLineKey = 'tips' | 'vouchers' | 'banquets' | 'tip_payouts' | 'banquet_refunds';
 
 function Figure({ label, value, strong, tone }: { label: string; value: ReactNode; strong?: boolean; tone?: 'danger' | 'success' | 'warning' }) {
   return (
@@ -58,8 +59,9 @@ export function ShiftReportView({ shift, report, branchName }: { shift: Shift; r
   const extras = readShiftExtras(report);
   // Wave L: the drawer line by line, so that the lines add up to the expected cash; the owner's money is no expense
   const moves = readDrawerMoves(report);
-  const cash = report.cash as Record<string, string | undefined>;
-  const drawerLine = (key: 'tips' | 'vouchers' | 'banquets' | 'tip_payouts' | 'banquet_refunds', label: string, sign: '+' | '−') =>
+  // Partial: a Z report kept from before these lines has none of them
+  const cash: Partial<Pick<ShiftReport['cash'], DrawerLineKey>> = report.cash;
+  const drawerLine = (key: DrawerLineKey, label: string, sign: '+' | '−') =>
     Number(cash[key] ?? 0) > 0 ? <Figure label={label} value={`${sign} ${money(cash[key] as string)}`} /> : null;
   const countLine = (line: { count: number; amount: string }) => `${money(line.amount)} (${line.count})`;
   // A2: a bozorlik expense can be written into the stock from here

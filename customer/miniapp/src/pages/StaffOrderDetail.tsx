@@ -146,7 +146,7 @@ function OrderDetailBody({ order, updatedAt }: { order: StaffOrderDetailData; up
 
       <Card className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          {order.awaits_payment ? <Pill icon={Clock}>{tx('awaitsPayment')}</Pill> : <StatusBadge status={order.status} audience="staff" />}
+          {order.awaits_payment ? <Pill icon={Clock}>{tx('awaitsPayment')}</Pill> : <StatusBadge status={order.status} audience="staff" orderType={order.type} />}
           <span className="text-footnote text-fg-muted">
             {orderTypeLabel(order.type, language)}
             {table && ` · ${table}`}
@@ -273,7 +273,7 @@ function OrderDetailBody({ order, updatedAt }: { order: StaffOrderDetailData; up
           <ol className="flex flex-col gap-1.5">
             {order.status_history.map((entry, index) => (
               <li key={`${entry.status}-${index}`} className="flex items-baseline justify-between gap-3 text-body">
-                <span className="font-medium text-fg">{statusLabel(entry.status, language)}</span>
+                <span className="font-medium text-fg">{statusLabel(entry.status, language, order.type)}</span>
                 <time dateTime={entry.created_at ?? undefined} className="text-footnote text-fg-muted">
                   {formatDateTime(entry.created_at, language)}
                 </time>

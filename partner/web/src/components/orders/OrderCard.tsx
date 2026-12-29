@@ -141,7 +141,7 @@ export function OrderCard({ order, now, primary, busy, showBranch, seen, onSee, 
       <div className="flex items-center justify-between gap-2">
         <span className="font-bold text-fg">{formatMoney(order.total_price, language)}</span>
         {(order.status === 'canceled' || order.status === 'rejected' || order.status === 'refunded' || order.status === 'delivered') && (
-          <StatusBadge status={order.status} label={statusLabel(language, order.status)} />
+          <StatusBadge status={order.status} label={statusLabel(language, order.status, order.type)} />
         )}
       </div>
 

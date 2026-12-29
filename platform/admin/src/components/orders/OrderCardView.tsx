@@ -13,7 +13,7 @@ import { OPS_EVENTS, usePlatformOps } from '@/lib/realtime';
 import { useCan } from '../AuthProvider';
 import { useT } from '../I18nProvider';
 import { CancelDialog, DecideRefundDialog, MarkStoreRefundedDialog, MessageDialog, RefundRequestDialog, StatusDialog, StoreRefundReviewDialog } from './OrderDialogs';
-import { exactMoney, money, STAGE_LABEL } from './ordersModel';
+import { exactMoney, money, STAGE_LABEL, orderStatusLabel } from './ordersModel';
 import { SlaBadge } from './SlaBadge';
 import { StoreRefundReviewSection, type StoreRefundAction } from './StoreRefundReviewSection';
 import { useNow } from './useNow';
@@ -116,7 +116,7 @@ export function OrderCardView({ uuid }: { uuid: string }) {
       <div className="flex max-w-5xl flex-col gap-5">
         <Card className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2">
-            <StatusBadge status={order.status} label={order.status_label} />
+            <StatusBadge status={order.status} label={orderStatusLabel(order.status, order.status_label, order.type, t)} />
             <SlaBadge sla={order.sla} now={now} />
             {order.refund_pending && <Pill tone="warning">{t('orders_refundPending')}</Pill>}
             {order.manual_refund_required && <Pill tone="danger">{t('orders_manualRefund')}</Pill>}
@@ -207,7 +207,7 @@ function HistorySection({ order }: { order: OrderCard }) {
           {order.history.map((row, index) => (
             <li key={`${row.status}-${row.at}-${index}`} className="flex flex-col gap-0.5 border-l-2 border-line pl-3">
               <span className="flex flex-wrap items-center gap-2">
-                <StatusBadge status={row.status} label={row.status_label} />
+                <StatusBadge status={row.status} label={orderStatusLabel(row.status, row.status_label, order.type, t)} />
                 <span className="text-caption text-fg-muted">{when(row.at)}</span>
               </span>
               <span className="text-footnote text-fg">{row.actor ? `${row.actor.name} (${row.actor.team ? t('orders_historyTeam') : row.actor.role})` : t('orders_historySystem')}</span>

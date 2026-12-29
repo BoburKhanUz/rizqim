@@ -223,6 +223,18 @@ describe('ManagerDashboard: open orders and the archive', () => {
     expect(screen.queryByText('#A100')).not.toBeInTheDocument();
   });
 
+  it('says in the archive that a pickup order was handed over, and a delivery was delivered', async () => {
+    serveOrders([makeOrder({ id: 1, short_code: 'A100', status: 'delivered', type: 'pickup', order_type: 'pickup' }), makeOrder({ id: 2, short_code: 'A200', status: 'delivered' })]);
+    renderWithClient(<ManagerDashboard />);
+    await settle();
+    fireEvent.click(archiveTab());
+    await settle();
+
+    const card = (code: string) => screen.getByText(code).closest('article')!;
+    expect(within(card('#A100')).getByText('Topshirildi')).toBeInTheDocument();
+    expect(within(card('#A200')).getByText('Yetkazildi')).toBeInTheDocument();
+  });
+
   it('loads the archive a page at a time', async () => {
     serveOrders(Array.from({ length: 25 }, (_, i) => makeOrder({ id: i + 1, short_code: `D${i + 1}`, status: 'delivered' })));
     renderWithClient(<ManagerDashboard />);

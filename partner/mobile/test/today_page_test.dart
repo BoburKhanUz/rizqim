@@ -79,6 +79,11 @@ void main() {
     expect(_textIn(tester, 'today-revenue'), contains("150 000,01 so'm"));
     expect(_textIn(tester, 'today-average'), contains("75 000,01 so'm"));
     expect(_textIn(tester, 'today-status-delivered'), endsWith('2'));
+    // The count is over deliveries and pickups alike
+    expect(
+      _textIn(tester, 'today-status-delivered'),
+      contains('Yetkazildi / topshirildi'),
+    );
     expect(_textIn(tester, 'today-status-preparing'), endsWith('1'));
     expect(_key('today-status-new'), findsNothing);
     expect(_textIn(tester, 'today-canceled'), endsWith('2'));

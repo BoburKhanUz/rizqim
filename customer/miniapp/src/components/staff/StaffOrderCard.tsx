@@ -94,7 +94,7 @@ export function StaffOrderCard({ order, now, showBranch, couriers, courierId, on
     <article aria-label={`${staffText('orderWord', language)} ${code}`} className={cx('flex flex-col gap-2.5 rounded-card border border-line p-3', order.awaits_payment ? 'bg-surface-2' : 'bg-surface')}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="text-headline font-bold text-fg">{code}</span>
-        {order.awaits_payment ? <Pill icon={Clock}>{tx('awaitsPayment')}</Pill> : <StatusBadge status={order.status} audience="staff" />}
+        {order.awaits_payment ? <Pill icon={Clock}>{tx('awaitsPayment')}</Pill> : <StatusBadge status={order.status} audience="staff" orderType={order.type} />}
         <time dateTime={order.created_at ?? undefined} className="ml-auto text-footnote text-fg-muted">
           {formatTime(order.created_at)}
         </time>

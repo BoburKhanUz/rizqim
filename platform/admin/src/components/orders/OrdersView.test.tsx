@@ -54,6 +54,14 @@ describe('OrdersView', () => {
     expect(screen.getByTestId('live-status')).toHaveTextContent('Har 15 soniyada yangilanadi');
   });
 
+  it('says a collected pickup order was handed over, not delivered', async () => {
+    const done = { status: 'delivered', status_label: 'Yetkazildi', status_group: 'done' as const, sla: null };
+    setup({ 'GET /orders': () => ok(page([row({ ...done, type: 'pickup' }), row({ ...done, uuid: 'u-2', short_code: 'ORD-ZZ99' })])) });
+    const list = await screen.findByRole('list', { name: "Buyurtmalar ro'yxati" });
+    expect(within(within(list).getByRole('link', { name: '#ORD-AB12CD buyurtmasini ochish' })).getByText('Topshirildi')).toBeInTheDocument();
+    expect(within(within(list).getByRole('link', { name: '#ORD-ZZ99 buyurtmasini ochish' })).getByText('Yetkazildi')).toBeInTheDocument();
+  });
+
   it('filters by chips and search, one request per change', async () => {
     const { user, callsTo } = setup();
     await screen.findByRole('list', { name: "Buyurtmalar ro'yxati" });

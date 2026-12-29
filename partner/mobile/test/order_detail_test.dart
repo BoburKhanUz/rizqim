@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rizqim_partner/src/features/order_detail/order_actions.dart';
 import 'package:rizqim_partner/src/l10n/l10n.dart';
@@ -724,6 +725,36 @@ void main() {
       expect(o.status, OrderStatus.delivered);
       expect(byKey('detail-step-delivered'), findsNothing);
     });
+  });
+
+  group('a finished order', () {
+    for (final (OrderType type, String word, String other)
+        in <(OrderType, String, String)>[
+          (OrderType.pickup, 'Topshirildi', 'Yetkazildi'),
+          (OrderType.delivery, 'Yetkazildi', 'Topshirildi'),
+        ]) {
+      testWidgets('${type.wire}: its badge and its history say $word', (
+        WidgetTester tester,
+      ) async {
+        final OrdersWorld w = OrdersWorld();
+        final FakeOrder o = w.server.addOrder(
+          type: type,
+          status: OrderStatus.ready,
+        );
+        w.server.move(o.uuid, OrderStatus.delivered);
+        await open(tester, w);
+        await openDetail(tester, o.uuid);
+        await settleLarge(tester);
+        // The history is below the first screenful
+        await tester.scrollUntilVisible(
+          find.text("Buyurtma yo'li"),
+          400,
+          scrollable: find.byType(Scrollable).last,
+        );
+        expect(find.text(word), findsWidgets);
+        expect(find.text(other), findsNothing);
+      });
+    }
   });
 
   group('the customer', () {

@@ -146,6 +146,19 @@ describe('StaffOrderDetail', () => {
     expect(within(history).getByText('10m 0s')).toBeInTheDocument(); // accepted -> preparing
   });
 
+  it.each([
+    ['pickup', 'Topshirildi', 'Yetkazildi'],
+    ['delivery', 'Yetkazildi', 'Topshirildi'],
+  ])('words a finished %s order in the badge and the history', async (type, word, other) => {
+    order = detail({ type, status: 'delivered' });
+    order.status_history = [{ from_status: 'ready', status: 'delivered', created_at: at(1) }];
+    renderDetail();
+    await settle();
+
+    expect(screen.getAllByText(word)).toHaveLength(2);
+    expect(screen.queryByText(other)).not.toBeInTheDocument();
+  });
+
   it('hides the customer for a role that may not see them (the cook)', async () => {
     order = detail({ customer: null, delivery: null, courier: null });
     renderDetail();
