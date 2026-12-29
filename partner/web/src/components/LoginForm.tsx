@@ -17,7 +17,11 @@ const RESEND_SECONDS = 60;
 function messageFor(error: unknown, t: Translate, fallback: string): string {
   if (!(error instanceof SessionError)) return t('unknownError');
   if (error.status === 0 || error.reason === 'unreachable') return t('networkError');
-  if (error.status === 429) return t('rateLimited');
+  if (error.status === 429) {
+    const wait = error.retryAfter;
+    if (wait === null) return t('rateLimited');
+    return wait > 3600 ? t('rateLimitedHours', { count: Math.ceil(wait / 3600) }) : t('rateLimitedMinutes', { count: Math.ceil(wait / 60) });
+  }
   // The backend words its refusals ("Kod noto'g'ri", "Bugun urinishlar soni tugadi") in Uzbek already
   return error.message || fallback;
 }

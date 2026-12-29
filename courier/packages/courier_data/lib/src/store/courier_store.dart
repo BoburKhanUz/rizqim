@@ -273,6 +273,9 @@ class CourierStore {
 
   /// The earning of what was delivered in this session, by delivery.
   final Map<String, String> _earned = <String, String>{};
+
+  /// What the server said last of the deliveries that ended in this session with their food lost.
+  final Map<String, Delivery> _lost = <String, Delivery>{};
   final Map<String, String> _keys = <String, String>{};
   final Map<QueuedAction, Completer<ActionOutcome?>> _waiters =
       <QueuedAction, Completer<ActionOutcome?>>{};
@@ -380,6 +383,9 @@ class CourierStore {
 
   /// What the courier earned with a delivery the server has taken as delivered; `null`: not known, or nothing.
   String? earnedWith(String uuid) => _earned[uuid] ?? delivery(uuid)?.earning;
+
+  /// A delivery that is over and has left the phone, when the server said that its food was lost (the courier may have said it is back).
+  Delivery? lostFood(String uuid) => _lost[uuid];
 
   /// Actions of the signed-in courier that wait for the server, oldest first.
   List<QueuedAction> get pendingActions =>
@@ -519,6 +525,7 @@ class CourierStore {
     _forgetCash();
     _cashMark = 0;
     _earned.clear();
+    _lost.clear();
     _keys.clear();
     _answerWaiters();
     _notify();
@@ -745,6 +752,9 @@ class CourierStore {
 
   /// One delivery from the server: versions never go back, an ended one leaves the phone.
   void _merge(Delivery d, int asked) {
+    if (d.isOver && d.foodLostAt != null) {
+      _lost[d.uuid] = d.withoutPersonalData();
+    }
     if (_isPast(d, asked)) return;
     final _Held? have = _server[d.uuid];
     if (have != null && have.isNewerThan(d, asked)) return;

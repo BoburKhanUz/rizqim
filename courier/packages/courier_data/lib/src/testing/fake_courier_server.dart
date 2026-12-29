@@ -152,6 +152,9 @@ class FakeDelivery {
   int heldAmount = 0;
   String? payMode;
 
+  /// Whose hands it was in when it was lost: only they read what that cost them.
+  int? lostBy;
+
   /// When the present courier pressed "arrived" and "failed", as the phone says (not cut to the assignment): the waits
   /// are counted between two presses of the phone as well.
   DateTime? arrivedAt;
@@ -689,7 +692,9 @@ class FakeCourierServer {
       ..arrivedAt = null
       ..failedAt = null
       ..times['arrived_at'] = null
-      ..times['returned_at'] = null;
+      ..times['returned_at'] = null
+      ..json['food_lost_at'] = null
+      ..json['food_lost_charged'] = null;
     d.codeAttemptsLeft = 5;
     d.times['assigned_at'] = isoUtc(_now);
     d.json['version'] = d.version + 1;
@@ -907,9 +912,13 @@ class FakeCourierServer {
     final FakeDelivery d = deliveries[uuid]!;
     final int? holder = d.heldBy;
     if (holder == null) return;
-    if (lost && couriers[holder]?.cash != null) {
-      _line(holder, 'goods_lost', d.heldAmount, d: d);
-    }
+    final bool charged =
+        lost && couriers[holder]?.cash != null && d.heldAmount > 0;
+    if (charged) _line(holder, 'goods_lost', d.heldAmount, d: d);
+    d
+      ..lostBy = lost ? holder : null
+      ..json['food_lost_at'] = lost ? isoUtc(_now) : null
+      ..json['food_lost_charged'] = charged ? amountOf(d.heldAmount) : null;
     _letGo(d);
     d.times['returned_at'] ??= isoUtc(_now);
     d.flags['return_pending'] = false;
@@ -1069,6 +1078,7 @@ class FakeCourierServer {
           )['handover'];
     if (former || d.state == 'offered') j['customer'] = null;
     if (former) j['dropoff'] = null;
+    if (d.lostBy != courierId) j['food_lost_charged'] = null;
     // Only for one that is yet to be picked up or taken over
     if (!former &&
         (d.state == 'offered' ||

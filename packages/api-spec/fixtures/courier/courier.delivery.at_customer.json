@@ -79,7 +79,9 @@
         "completed_at": null,
         "returned_at": null,
         "ended_at": null
-      }
+      },
+      "food_lost_at": null,
+      "food_lost_charged": null
     }
   },
   "note": "far_from_dropoff: the courier confirmed \"I am there\" from further than arrival_radius_m (or handed over further away than that)."

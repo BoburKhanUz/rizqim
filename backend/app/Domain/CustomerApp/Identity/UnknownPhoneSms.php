@@ -3,15 +3,18 @@
 namespace App\Domain\CustomerApp\Identity;
 
 use App\Domain\ClientErrors\ClientErrorLimits;
+use App\Services\Auth\PhoneOtpService;
+use App\Services\Sms\SmsFailures;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 
 /**
  * Phase 9, C0-S1 (plan 3.1, "SMS byudjetini tugatish"): sign-in codes texted to phones that hold no account yet
- * (new customers of the app) come out of budgets of their own: per client address a day, and platform-wide a
- * minute and a day. Past any of them the phone is answered like every other and sent nothing: never a 429, so the
- * answer does not say whether the phone holds an account.
+ * (new customers of the app) come out of budgets of their own: per client address a day, per phone a day, and
+ * platform-wide a minute and a day. Past any of them the phone is answered like every other and sent nothing: never a
+ * 429, so the answer does not say whether the phone holds an account. The platform-wide ones running out is heard of by
+ * the `sms_failures` alert: new customers wait for a code that is not coming.
  */
 class UnknownPhoneSms
 {
@@ -22,7 +25,7 @@ class UnknownPhoneSms
      */
     public function countAddress(Request $request): bool
     {
-        $perAddress = max(0, (int) config('customer_app.unknown_sms.per_address_per_day', 10));
+        $perAddress = max(0, (int) config('customer_app.unknown_sms.per_address_per_day', 40));
 
         // Counted with an atomic increment, so parallel requests cannot go past the limit
         return RateLimiter::hit('otp-unknown:' . ClientErrorLimits::ipKey((string) $request->ip()), 86400) <= $perAddress;
@@ -33,8 +36,9 @@ class UnknownPhoneSms
      *
      * @param  bool  $withinShare what countAddress() said for this request
      */
-    public function take(bool $withinShare): bool
+    public function take(string $phone, bool $withinShare): bool
     {
+        $perPhone = max(0, (int) config('customer_app.unknown_sms.per_phone_per_day', 5));
         $perMinute = max(0, (int) config('customer_app.unknown_sms.per_minute', 10));
         $perDay = max(0, (int) config('customer_app.unknown_sms.per_day', 300));
 
@@ -43,6 +47,11 @@ class UnknownPhoneSms
             return false;
         }
         if (RateLimiter::hit('otp-unknown:minute', 60) > $perMinute) {
+            app(SmsFailures::class)->record(SmsFailures::BUDGET);
+
+            return false;
+        }
+        if (RateLimiter::hit('otp-unknown:phone:' . PhoneOtpService::phoneKey($phone), 86400) > $perPhone) {
             return false;
         }
 
@@ -51,6 +60,12 @@ class UnknownPhoneSms
             Log::warning('customer_app.unknown_sms: 80% of the daily budget for new phones is used', ['used' => $today, 'per_day' => $perDay]);
         }
 
-        return $today <= $perDay;
+        if ($today > $perDay) {
+            app(SmsFailures::class)->record(SmsFailures::BUDGET);
+
+            return false;
+        }
+
+        return true;
     }
 }

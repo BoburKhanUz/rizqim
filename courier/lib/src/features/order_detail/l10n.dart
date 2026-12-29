@@ -127,6 +127,11 @@ const L10nTable orderDetailL10n = <String, L10nText>{
     ru: 'От вас больше ничего не нужно. Что делать с заказом, решит заведение.',
     en: 'Nothing more is needed from you. The store decides what to do with the order.',
   ),
+  'orderDetail.lost.text': L10nText(
+    uz: "Buyurtma bilan nima qilishni do'kon hal qiladi.",
+    ru: 'Что делать с заказом, решит заведение.',
+    en: 'The store decides what to do with the order.',
+  ),
   'orderDetail.return': L10nText(
     uz: "Ovqatni do'konga qaytardim",
     ru: 'Еду вернул(а) в заведение',

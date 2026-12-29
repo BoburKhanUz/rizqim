@@ -275,7 +275,7 @@ class ContractFixturesTest extends TestCase
         $this->assertSame(array_merge(array_keys($canonical), ['courier', 'last_contact_s']), array_keys($staff));
         $this->assertSame(
             ['uuid', 'order_uuid', 'order_code', 'state', 'version', 'sequence', 'offer_expires_at', 'pickup', 'dropoff', 'customer', 'items', 'payment', 'confirmation',
-                'code_attempts_left', 'earning', 'flags', 'fail', 'handover', 'times'],
+                'code_attempts_left', 'earning', 'flags', 'fail', 'handover', 'times', 'food_lost_at', 'food_lost_charged'],
             array_keys($canonical),
         );
         $this->assertSame(['assigned_at', 'accepted_at', 'picked_up_at', 'arrived_at', 'completed_at', 'returned_at', 'ended_at'], array_keys($canonical['times']));

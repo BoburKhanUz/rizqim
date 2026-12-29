@@ -161,6 +161,21 @@ describe('DeliveryDecisions', () => {
     await waitFor(() => expect(writes().map((call) => call.body)).toEqual([{ courier_id: 41, version: 7 }]));
   });
 
+  it('says that the food was lost, on the card and before it is sent again', async () => {
+    dispatch.cash = true;
+    permissions = [...ALL, 'courier_cash.manage'];
+    show(dispatch.addDelivery({ state: 'failed', version: 7, courier: { id: 41, name: 'Sardor Aliyev' } }).order_uuid);
+    fireEvent.click(await screen.findByRole('button', { name: "Ovqat yo'qoldi" }));
+    const lost = screen.getByRole('alertdialog');
+    fireEvent.change(within(lost).getByRole('textbox'), { target: { value: 'Tushib ketgan' } });
+    press("Ovqat yo'qoldi", lost);
+    expect(await screen.findByText("Ovqat yo'qolgan")).toBeInTheDocument();
+    expect(screen.queryByText("Ovqat do'konda")).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: "Yana jo'natish" }));
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Ovqat yo\'qolgan, u qayta tayyorlanadi');
+    expect(screen.getByRole('alertdialog')).not.toHaveTextContent("o'shaning o'zi");
+  });
+
   it('hides the decisions a person has no permission for', async () => {
     permissions = ['orders.assign_courier'];
     show(dispatch.addDelivery({ state: 'failed' }).order_uuid);

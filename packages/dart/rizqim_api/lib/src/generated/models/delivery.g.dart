@@ -36,6 +36,8 @@ Delivery _$DeliveryFromJson(Map<String, dynamic> json) => Delivery(
       ? null
       : Handover3.fromJson(json['handover'] as Map<String, dynamic>),
   times: Times3.fromJson(json['times'] as Map<String, dynamic>),
+  foodLostAt: json['food_lost_at'] as String?,
+  foodLostCharged: json['food_lost_charged'] as String?,
 );
 
 Map<String, dynamic> _$DeliveryToJson(Delivery instance) => <String, dynamic>{
@@ -58,4 +60,6 @@ Map<String, dynamic> _$DeliveryToJson(Delivery instance) => <String, dynamic>{
   'fail': instance.fail,
   'handover': instance.handover,
   'times': instance.times,
+  'food_lost_at': instance.foodLostAt,
+  'food_lost_charged': instance.foodLostCharged,
 };

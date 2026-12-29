@@ -41,6 +41,8 @@ class Deliveries2 {
     required this.fail,
     required this.handover,
     required this.times,
+    required this.foodLostAt,
+    required this.foodLostCharged,
     required this.courier,
     required this.lastContactS,
   });
@@ -71,6 +73,10 @@ class Deliveries2 {
   final Fail4? fail;
   final Handover4? handover;
   final Times4 times;
+  @JsonKey(name: 'food_lost_at')
+  final String? foodLostAt;
+  @JsonKey(name: 'food_lost_charged')
+  final String? foodLostCharged;
   final Courier4? courier;
   @JsonKey(name: 'last_contact_s')
   final int? lastContactS;

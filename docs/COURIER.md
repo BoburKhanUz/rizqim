@@ -128,7 +128,8 @@ Naqd buyurtmaning puli kuryer orqali keladi, shuning uchun har kuryerning do'kon
   Buyurtma ochiq qoladi: «Yana jo'natish» bilan o'sha ovqatning o'zi yana chiqadi (kuryer avvalgisi ham bo'ladi) yoki buyurtmani bekor qiling. Ombor o'zi
   o'zgarmaydi: o'rniga yangi ovqat pishirilgan bo'lsa, eskisini «Ombor» → «Chiqit»da qo'lda hisobdan chiqaring.
 - **Yo'qoldi yoki buzildi**: naqd buyurtma puli kuryerning qarziga yoziladi, nima bo'lgani yoziladi. Onlayn to'langan bo'lsa undan hech narsa undirilmaydi, zararni
-  do'kon ko'taradi; undirmoqchi bo'lsangiz «Qarz yozish», sababi bilan.
+  do'kon ko'taradi; undirmoqchi bo'lsangiz «Qarz yozish», sababi bilan. Kuryer ilovasida (buyurtma sahifasi va «Tarix») ovqat yo'qolgan deb belgilangani va hisobiga
+  yozilgan summa ko'rinadi.
 - **Mijoz naqd emas, o'tkazma qilgan**: «Pul» → kuryer → «Tarix» → «Naqd emas, o'tkazma ekan». Avval pul kelganini tekshiring; buyurtmaga bir marta.
 - **Bekor qilingan yoki noaniq tugagan buyurtma pulini kuryer olgan**: «Muammolar»da qaror bering.
   - «Pul kuryerda: hisobiga yozish» — pul hali kuryerda: u do'konga qarz bo'ladi. Pulni olgan bo'lsangiz buni **bosmang**.

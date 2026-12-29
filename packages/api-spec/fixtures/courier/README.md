@@ -47,6 +47,8 @@ Hodisa: `{name, channels[], event, data}`. Push: `{name, channel_id, ttl_s, data
 5. `Delivery` hamma joyda bir xil shakl (`courier.delivery`). Xodim javoblarida unga `courier {id, name} | null` va
    `last_contact_s | null` qo'shiladi (`dispatch.deliveries`); xodim mijoz va manzilni doim ko'radi. Kuryerga:
    - taklifda (`offered`) `customer: null`, manzil va pul ko'rinadi (masofani ilova nuqtalardan hisoblaydi);
+   - ovqat yo'qolgan deb belgilansa `food_lost_at` (`times.returned_at` qaytganda ham, yo'qolganda ham yoziladi) va shu kuryer hisobiga
+     yozilgan bo'lsa `food_lost_charged` (`courier.delivery.food_lost`); xodim javobida `food_lost_charged` doim `null`;
    - bekor qilingach darhol, topshirilgach `times.ended_at` dan 2 soat keyin va tarixda `customer` ham `dropoff` ham `null`.
 6. Sabab ro'yxatlari (`decline_reasons`, `fail_reasons`) kod; matn ilovada (uz/ru/en).
 7. Yozuvchi har so'rov (sync'dan tashqari) `Idempotency-Key` bilan; sync'da har amalning o'z `op_id` si.

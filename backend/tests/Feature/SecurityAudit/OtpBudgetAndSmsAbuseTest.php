@@ -93,6 +93,8 @@ class OtpBudgetAndSmsAbuseTest extends TestCase
         $this->staffWithLoginPhone('+998901110012');
         $this->staffWithLoginPhone('+998901110013');
 
+        config(['auth.phone_verification.address_per_minute' => 1]);
+
         // One code a minute per caller: another address of the same /64 is the same caller
         $this->loginSendCode('2001:db8:1:2::1', '+998901110011')->assertOk();
         $this->loginSendCode('2001:db8:1:2:aaaa:bbbb:cccc:dddd', '+998901110012')->assertStatus(429);

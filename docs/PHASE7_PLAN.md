@@ -504,7 +504,8 @@ Delivery {uuid, order_uuid, order_code, state, version, sequence, offer_expires_
   flags {disputed, far_from_dropoff, handover_pending, return_pending, unpaid_online},
   fail? {reason, note?, failed_at, can_return_at},
   handover {role "from"|"to", name, phone?} | null,   // handover_pending: topshirishdagi BOSHQA kuryer; from = undan ol, to = unga ber
-  times {assigned_at, accepted_at?, picked_up_at?, arrived_at?, completed_at?, returned_at?, ended_at?}}
+  times {assigned_at, accepted_at?, picked_up_at?, arrived_at?, completed_at?, returned_at?, ended_at?},
+  food_lost_at?, food_lost_charged?}   // ovqat yo'qolgan deb belgilangan vaqt; o'z hisobiga yozilgan puli (faqat kuryerning o'ziga)
 Shift {uuid, state "open"|"ended", started_at, ended_at?, end_reason?, needs_reassign, this_device}
 Ingest {token, expires_at, url}
 CashEntry {uuid, type, amount, balance_after, order_code?, order_uuid?, note?, created_at}

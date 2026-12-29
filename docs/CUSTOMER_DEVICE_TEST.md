@@ -15,7 +15,8 @@ Bitta telefonga taxminan yarim kun ketadi. 3.7 ertasi kuni qilinadi.
 - **Ilova fayli** (`.apk`, sinov serveri uchun yig'ilgan) va yoqilgan server: dasturchi yoki egasi tayyorlaydi ([CUSTOMER_APP.md](CUSTOMER_APP.md) 5-bo'lim,
   [OPERATIONS.md](OPERATIONS.md) 48.1).
 - **Click, Payme, Paylov** ilovalari va kartasi. Sinov serverida to'lov sinov rejimida bo'lsa, pul yechilmaydi; bo'lmasa eng arzon taomni oling.
-- **Mobil internet**: har telefon o'z SIM'i bilan. Bitta Wi-Fi'dan daqiqasiga 1 ta, soatiga 5 ta kod so'rasa bo'ladi, qolgani «Juda ko'p urinish» deydi.
+- **Mobil internet**: har telefon o'z SIM'i bilan. Bitta Wi-Fi'dan hamma telefon kod so'rasa bo'ladi. Bitta **raqam** esa daqiqasiga 1 ta, soatiga 5 ta kod oladi, qolgani
+  «Juda ko'p urinish» deydi va qancha kutishni aytadi.
 - Soniya o'lchash uchun ikkinchi telefon: ekranni videoga olib, vaqtni videodan sanang.
 
 | Telefon | Yozing |

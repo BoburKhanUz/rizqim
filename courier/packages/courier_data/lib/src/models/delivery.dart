@@ -28,6 +28,8 @@ class Delivery {
     required this.fail,
     required this.handover,
     required this.times,
+    required this.foodLostAt,
+    required this.foodLostCharged,
   });
 
   factory Delivery.fromJson(Json j) => Delivery._(
@@ -74,6 +76,8 @@ class Delivery {
     times: DeliveryTimes.fromJson(
       jsonOf(j['times']) ?? const <String, Object?>{},
     ),
+    foodLostAt: timeOf(j['food_lost_at']),
+    foodLostCharged: moneyOf(j['food_lost_charged']),
   );
 
   /// The server's object (what [toJson] gives back).
@@ -110,6 +114,12 @@ class Delivery {
   /// The other courier of a hand-over on the way, while it is not confirmed.
   final DeliveryHandover? handover;
   final DeliveryTimes times;
+
+  /// The store wrote the food off as lost ([DeliveryTimes.returnedAt] is there too then). `null` also from a server that does not say it yet.
+  final DateTime? foodLostAt;
+
+  /// The sum of that food where it is on this courier's own account; `null` where nothing was charged to them.
+  final String? foodLostCharged;
 
   Json toJson() => raw;
 

@@ -106,6 +106,22 @@ void main() {
     expect(from.flags.handoverPending, isTrue);
   });
 
+  test('food that was lost, and an older server that does not say so', () {
+    final Json json = fixtures.data('courier.delivery.food_lost');
+    final Delivery lost = Delivery.fromJson(json);
+    expect(lost.state, DeliveryState.failed);
+    expect(lost.foodLostAt, lost.times.returnedAt);
+    expect(lost.foodLostAt, isNotNull);
+    expect(lost.foodLostCharged, '75000.00');
+
+    json
+      ..remove('food_lost_at')
+      ..remove('food_lost_charged');
+    final Delivery before = Delivery.fromJson(json);
+    expect(before.times.returnedAt, isNotNull);
+    expect((before.foodLostAt, before.foodLostCharged), (null, null));
+  });
+
   test('the lists', () {
     final DeliveryPage active = DeliveryPage.fromJson(
       fixtures.data('courier.deliveries.active'),

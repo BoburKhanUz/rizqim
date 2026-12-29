@@ -40,6 +40,8 @@ class Deliveries {
     required this.fail,
     required this.handover,
     required this.times,
+    required this.foodLostAt,
+    required this.foodLostCharged,
   });
 
   factory Deliveries.fromJson(Map<String, Object?> json) =>
@@ -68,6 +70,10 @@ class Deliveries {
   final Fail? fail;
   final Handover? handover;
   final Times times;
+  @JsonKey(name: 'food_lost_at')
+  final String? foodLostAt;
+  @JsonKey(name: 'food_lost_charged')
+  final String? foodLostCharged;
 
   Map<String, Object?> toJson() => _$DeliveriesToJson(this);
 }

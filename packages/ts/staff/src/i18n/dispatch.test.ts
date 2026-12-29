@@ -68,12 +68,13 @@ describe('the dispatch texts', () => {
     expect(words('lost', failed).text.join(' ')).toContain('Buyurtma ochiq qoladi: keyin uni bekor qiling.');
     const again = words('reassign', back);
     expect(again.label).toBe("Yana jo'natish");
-    // The answer of the server does not say which of the two it was: each has its own sentence
     expect(again.text).toEqual([
-      "Ovqat do'konga qaytgan bo'lsa, o'shaning o'zi yana jo'natiladi. O'rniga yangisi pishirilgan bo'lsa, eskisini ombor sahifasida qo'lda hisobdan chiqaring.",
-      "Ovqat yo'qolgan bo'lsa, u qayta tayyorlanadi: kuryer yangi ovqatni do'kondan oladi.",
+      "Ovqat do'konga qaytgan, o'shaning o'zi yana jo'natiladi. O'rniga yangisi pishirilgan bo'lsa, eskisini ombor sahifasida qo'lda hisobdan chiqaring.",
       "Kuryerni tanlang, avvalgisi ham bo'ladi.",
     ]);
+    const lost = words('reassign', { ...back, food_lost_at: '2027-01-15T10:00:00Z' });
+    expect(lost.label).toBe("Yana jo'natish");
+    expect(lost.text).toEqual(["Ovqat yo'qolgan, u qayta tayyorlanadi: kuryer yangi ovqatni do'kondan oladi.", "Kuryerni tanlang, avvalgisi ham bo'ladi."]);
     for (const language of ['uz', 'ru', 'en'] as const) expect(deliveryDecisionLabel('reassign', back, language)).not.toMatch(/boshqa|другую|another/i);
   });
 
@@ -88,6 +89,7 @@ describe('the dispatch texts', () => {
       "Holati: «Kuryer yo'lda» edi, endi «Yetkazib bo'lmadi».",
       'Kuryer: Ali edi, endi hech kim.',
     ]);
+    expect(deliveryChangeTexts([{ kind: 'lost' }], 'uz')).toEqual(["Ovqat yo'qolgan deb belgilangan."]);
     const refusal = courierFixture('dispatch.reassign.422.courier_unavailable');
     expect(dispatchErrorText(new StaffApiError(refusal.status, refusal.response), 'ru')).toContain('Выберите другого');
     expect(dispatchErrorText(new TypeError('Failed to fetch'), 'uz')).toContain('ikki marta bajarilmaydi');

@@ -1,7 +1,10 @@
 import 'package:courier_data/courier_data.dart';
 import 'package:courier_data/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rizqim_courier/src/features/orders/delivery_words.dart';
+import 'package:rizqim_courier/src/l10n/l10n.dart';
 import 'package:rizqim_courier/src/platform/push.dart';
+import 'package:rizqim_courier/src/registry.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/harness.dart';
@@ -182,6 +185,138 @@ void main() {
       expect(byKey('detail-pending'), findsOneWidget);
       await reconnect(tester, w);
       expect(done(w), <String>['returned applied']);
+      await closeApp(tester, w);
+    });
+  });
+
+  group('the store said what became of the food', () {
+    /// Failed at the door, and the store has written down that the food is back, or [lost].
+    Future<(PhoneWorld, FakeDelivery)> settled(
+      WidgetTester tester, {
+      required bool lost,
+      bool cash = true,
+      bool olderServer = false,
+      AppLanguage language = AppLanguage.uz,
+    }) async {
+      final PhoneWorld w = phone(language: language);
+      w.server.keepCash(sardor, limit: '500000.00');
+      final FakeDelivery d = w.server.addDelivery(
+        state: 'at_customer',
+        cash: cash,
+        cashToCollect: '85000.00',
+      );
+      d.json['state'] = 'failed';
+      w.server.foodBack(d.uuid, lost: lost);
+      if (olderServer) {
+        d.json
+          ..remove('food_lost_at')
+          ..remove('food_lost_charged');
+      }
+      await openFromList(tester, w, d);
+      return (w, d);
+    }
+
+    String charged(PhoneWorld w) =>
+        say(w, 'orders.lost.charged', <String, Object?>{
+          'sum': moneyText(AppL10n(w.language, mergedTexts()), '85000.00'),
+        });
+
+    for (final AppLanguage language in AppLanguage.values) {
+      testWidgets(
+        'lost, a cash order: it is on their account (${language.code})',
+        (WidgetTester tester) async {
+          final (PhoneWorld w, _) = await settled(
+            tester,
+            lost: true,
+            language: language,
+          );
+          expect(byKey('detail-lost'), findsOneWidget);
+          expect(find.text(say(w, 'orders.lost')), findsOneWidget);
+          expect(find.textContaining(charged(w)), findsOneWidget);
+          expect(find.text(say(w, 'orderDetail.returned')), findsNothing);
+          expect(
+            find.textContaining(say(w, 'orderDetail.returned.text')),
+            findsNothing,
+          );
+          await closeApp(tester, w);
+        },
+      );
+    }
+
+    testWidgets('lost, paid online: nothing is on their account', (
+      WidgetTester tester,
+    ) async {
+      final (PhoneWorld w, _) = await settled(tester, lost: true, cash: false);
+      expect(find.text(say(w, 'orders.lost')), findsOneWidget);
+      expect(find.text(say(w, 'orderDetail.lost.text')), findsOneWidget);
+      expect(find.textContaining('hisobingizga'), findsNothing);
+      await closeApp(tester, w);
+    });
+
+    testWidgets('it is back, or an older server that says no more than that', (
+      WidgetTester tester,
+    ) async {
+      for (final bool lost in <bool>[false, true]) {
+        final (PhoneWorld w, _) = await settled(
+          tester,
+          lost: lost,
+          olderServer: lost,
+        );
+        expect(byKey('detail-returned'), findsOneWidget);
+        expect(find.text(say(w, 'orderDetail.returned')), findsOneWidget);
+        expect(find.text(say(w, 'orders.lost')), findsNothing);
+        await closeApp(tester, w);
+      }
+    });
+
+    testWidgets(
+      'lost before the courier said it is back: the server knows better',
+      (WidgetTester tester) async {
+        final PhoneWorld w = phone();
+        w.server.keepCash(sardor, limit: '500000.00');
+        final FakeDelivery d = w.server.addDelivery(
+          state: 'picked_up',
+          cashToCollect: '85000.00',
+        );
+        await openFromList(tester, w, d);
+        w.server.cancel(d.uuid);
+        await reread(tester, w);
+        w.server.foodBack(d.uuid, lost: true);
+        await tapKey(tester, 'detail-main');
+        await tapKey(tester, 'return-sure');
+        expect(done(w), <String>['returned duplicate']);
+        expect(byKey('detail-done'), findsOneWidget);
+        expect(find.text(say(w, 'orders.lost')), findsOneWidget);
+        expect(find.text(charged(w)), findsOneWidget);
+        expect(find.text(say(w, 'orderDetail.done.returned')), findsNothing);
+        await closeApp(tester, w);
+      },
+    );
+
+    testWidgets('a cancelled order, in the history', (
+      WidgetTester tester,
+    ) async {
+      final PhoneWorld w = phone();
+      w.server.keepCash(sardor, limit: '500000.00');
+      final FakeDelivery d = w.server.addDelivery(
+        state: 'picked_up',
+        cashToCollect: '85000.00',
+      );
+      await openFromList(tester, w, d);
+      w.server
+        ..cancel(d.uuid)
+        ..foodBack(d.uuid, lost: true);
+      await reread(tester, w);
+      // Over for the courier: the page says so, the history says how it ended
+      await tapKey(tester, 'detail-main');
+      await tapKey(tester, 'orders-history');
+      final Finder row = byKey('history-${d.uuid}');
+      for (final String text in <String>[say(w, 'orders.lost'), charged(w)]) {
+        expect(
+          find.descendant(of: row, matching: find.text(text)),
+          findsOneWidget,
+        );
+      }
       await closeApp(tester, w);
     });
   });

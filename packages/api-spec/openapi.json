@@ -52216,6 +52216,18 @@
                                                                     "returned_at",
                                                                     "ended_at"
                                                                 ]
+                                                            },
+                                                            "food_lost_at": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "food_lost_charged": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
                                                             }
                                                         },
                                                         "required": [
@@ -52237,7 +52249,9 @@
                                                             "flags",
                                                             "fail",
                                                             "handover",
-                                                            "times"
+                                                            "times",
+                                                            "food_lost_at",
+                                                            "food_lost_charged"
                                                         ]
                                                     }
                                                 },
@@ -52688,6 +52702,18 @@
                                                         "returned_at",
                                                         "ended_at"
                                                     ]
+                                                },
+                                                "food_lost_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "food_lost_charged": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 }
                                             },
                                             "required": [
@@ -52709,7 +52735,9 @@
                                                 "flags",
                                                 "fail",
                                                 "handover",
-                                                "times"
+                                                "times",
+                                                "food_lost_at",
+                                                "food_lost_charged"
                                             ]
                                         }
                                     },
@@ -54405,6 +54433,18 @@
                                                                             "returned_at",
                                                                             "ended_at"
                                                                         ]
+                                                                    },
+                                                                    "food_lost_at": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "food_lost_charged": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
                                                                     }
                                                                 },
                                                                 "required": [
@@ -54426,7 +54466,9 @@
                                                                     "flags",
                                                                     "fail",
                                                                     "handover",
-                                                                    "times"
+                                                                    "times",
+                                                                    "food_lost_at",
+                                                                    "food_lost_charged"
                                                                 ]
                                                             }
                                                         },
@@ -57640,6 +57682,18 @@
                                                                     "ended_at"
                                                                 ]
                                                             },
+                                                            "food_lost_at": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "food_lost_charged": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
                                                             "courier": {
                                                                 "type": [
                                                                     "object",
@@ -57685,6 +57739,8 @@
                                                             "fail",
                                                             "handover",
                                                             "times",
+                                                            "food_lost_at",
+                                                            "food_lost_charged",
                                                             "courier",
                                                             "last_contact_s"
                                                         ]

@@ -36,6 +36,8 @@ Deliveries2 _$Deliveries2FromJson(Map<String, dynamic> json) => Deliveries2(
       ? null
       : Handover4.fromJson(json['handover'] as Map<String, dynamic>),
   times: Times4.fromJson(json['times'] as Map<String, dynamic>),
+  foodLostAt: json['food_lost_at'] as String?,
+  foodLostCharged: json['food_lost_charged'] as String?,
   courier: json['courier'] == null
       ? null
       : Courier4.fromJson(json['courier'] as Map<String, dynamic>),
@@ -63,6 +65,8 @@ Map<String, dynamic> _$Deliveries2ToJson(Deliveries2 instance) =>
       'fail': instance.fail,
       'handover': instance.handover,
       'times': instance.times,
+      'food_lost_at': instance.foodLostAt,
+      'food_lost_charged': instance.foodLostCharged,
       'courier': instance.courier,
       'last_contact_s': instance.lastContactS,
     };

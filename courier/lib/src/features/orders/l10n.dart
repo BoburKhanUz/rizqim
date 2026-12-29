@@ -223,6 +223,16 @@ const L10nTable ordersL10n = <String, L10nText>{
     en: 'The server did not accept this. Call the store and tell them how the order stands.',
   ),
   'orders.sure.no': L10nText(uz: "Yo'q", ru: 'Нет', en: 'No'),
+  'orders.lost': L10nText(
+    uz: "Ovqat yo'qolgan deb belgilangan",
+    ru: 'Еда отмечена как пропавшая',
+    en: 'The food was marked as lost',
+  ),
+  'orders.lost.charged': L10nText(
+    uz: "Yo'qolgan ovqat puli hisobingizga yozildi: {sum}",
+    ru: 'Стоимость пропавшей еды записана на ваш счёт: {sum}',
+    en: 'The price of the lost food was added to your account: {sum}',
+  ),
   'orders.history': L10nText(uz: 'Tarix', ru: 'История', en: 'History'),
   'orders.history.empty': L10nText(
     uz: "Hali tugallangan buyurtma yo'q",

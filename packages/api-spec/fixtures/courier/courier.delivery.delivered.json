@@ -79,7 +79,9 @@
         "completed_at": "2027-01-15T09:33:00.000000Z",
         "returned_at": null,
         "ended_at": "2027-01-15T09:33:00.000000Z"
-      }
+      },
+      "food_lost_at": null,
+      "food_lost_charged": null
     }
   },
   "note": "Final, within two hours of times.ended_at: the customer and the address are still there."

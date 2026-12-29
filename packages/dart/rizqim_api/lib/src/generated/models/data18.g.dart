@@ -36,6 +36,8 @@ Data18 _$Data18FromJson(Map<String, dynamic> json) => Data18(
       ? null
       : Handover2.fromJson(json['handover'] as Map<String, dynamic>),
   times: Times2.fromJson(json['times'] as Map<String, dynamic>),
+  foodLostAt: json['food_lost_at'] as String?,
+  foodLostCharged: json['food_lost_charged'] as String?,
 );
 
 Map<String, dynamic> _$Data18ToJson(Data18 instance) => <String, dynamic>{
@@ -58,4 +60,6 @@ Map<String, dynamic> _$Data18ToJson(Data18 instance) => <String, dynamic>{
   'fail': instance.fail,
   'handover': instance.handover,
   'times': instance.times,
+  'food_lost_at': instance.foodLostAt,
+  'food_lost_charged': instance.foodLostCharged,
 };

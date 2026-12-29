@@ -120,7 +120,9 @@
               "completed_at": null,
               "returned_at": null,
               "ended_at": null
-            }
+            },
+            "food_lost_at": null,
+            "food_lost_charged": null
           }
         },
         {
@@ -201,7 +203,9 @@
               "completed_at": null,
               "returned_at": "2027-01-15T10:05:00.000000Z",
               "ended_at": null
-            }
+            },
+            "food_lost_at": null,
+            "food_lost_charged": null
           }
         }
       ],

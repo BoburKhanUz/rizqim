@@ -1285,6 +1285,52 @@ serverScenarios = <String, Future<void> Function(CheckRun)>{
         await app.loadCash();
         expect(app.cashEntries.first.type, CashEntryType.goodsLost);
         expect(app.cashEntries.first.amount, orderTotal);
+        // Which was which is said by the orders too
+        await app.loadHistory();
+        final Map<String, Delivery> over = <String, Delivery>{
+          for (final Delivery d in app.history) d.uuid: d,
+        };
+        expect(over[lost]!.foodLostAt, isNotNull);
+        expect(over[lost]!.foodLostCharged, orderTotal);
+        expect(over[back]!.times.returnedAt, isNotNull);
+        expect(over[back]!.foodLostAt, isNull);
+        expect(over[back]!.foodLostCharged, isNull);
+      },
+  'the lost food of an order paid online is on nobody\'s account':
+      (CheckRun run) async {
+        final CheckCourier sardor = await run.courierWith(
+          const <String, Object?>{'cash_limit': '0.00'},
+        );
+        final CheckPhone phone = await run.onShift(sardor);
+        final CourierStore app = phone.store;
+        final String d = await run.atCustomer(phone, sardor, cash: false);
+        await run.applied(phone, app.failed(d, reason: 'wrong_address'));
+        await run.server.foodBack(d, lost: true);
+        await phone.refresh();
+        expect(app.delivery(d)!.foodLostAt, isNotNull);
+        expect(app.delivery(d)!.foodLostCharged, isNull);
+        await app.loadCash();
+        expect(app.cashEntries, isEmpty);
+      },
+  'the store wrote the food off before the courier said it is back':
+      (CheckRun run) async {
+        final CheckCourier sardor = await run.courierWith(
+          const <String, Object?>{'cash_limit': '100000.00'},
+        );
+        final CheckPhone phone = await run.onShift(sardor);
+        final CourierStore app = phone.store;
+        final String d = await run.offered(phone, sardor);
+        await app.accept(d);
+        await run.applied(phone, app.pickedUp(d));
+        await run.server.cancel(d);
+        await phone.refresh();
+        expect(app.delivery(d)!.mustReturnFood, isTrue);
+        await run.server.foodBack(d, lost: true);
+        final ActionOutcome said = (await phone.word(app.returned(d)))!;
+        expect(said.status, SyncStatus.duplicate);
+        expect(app.delivery(d), isNull);
+        expect(app.lostFood(d)!.foodLostAt, isNotNull);
+        expect(app.lostFood(d)!.foodLostCharged, orderTotal);
       },
   'the food was lost: the same courier takes the next one, and pays in for it again':
       (CheckRun run) async {
@@ -1304,8 +1350,13 @@ serverScenarios = <String, Future<void> Function(CheckRun)>{
           app.failed(d, reason: 'absent', callAttempts: 1),
         );
         await run.server.foodBack(d, lost: true);
+        await phone.refresh();
+        expect(app.delivery(d)!.foodLostAt, isNotNull);
+        expect(app.delivery(d)!.foodLostCharged, orderTotal);
         await run.server.reassign(d, sardor);
         await phone.refresh();
+        expect(app.delivery(d)!.foodLostAt, isNull);
+        expect(app.delivery(d)!.foodLostCharged, isNull);
         // On its way as before, but the food is taken from the store, and nobody has it to give away
         expect(app.delivery(d)!.startsAgain, isTrue);
         expect(app.cashDue(d), orderTotal);

@@ -148,6 +148,37 @@ class AuthRateLimitTest extends TestCase
         $this->checkCode($phone(50), '203.0.113.45')->assertStatus(422);
     }
 
+    /** A store's couriers and managers share its Wi-Fi: the same rule, whether or not the customer app is switched on */
+    public function test_the_staffs_code_check_is_limited_per_phone_and_60_an_address(): void
+    {
+        config(['customer_app.enabled' => false]);
+        $phone = fn (int $n) => sprintf('+99890556%04d', $n);
+        $check = fn (string $phone, string $ip, string $type = 'courier') => $this->checkCode($phone, $ip, [
+            'account' => 'staff', 'device' => ['type' => $type, 'uuid' => '9b2f7a4e-1d3c-4b5a-8e6f-0a1b2c3d4e5f']]);
+
+        $this->assertThrottledAfter(10, fn () => $check($phone(0), '203.0.113.48'));
+        $check($phone(0), '203.0.113.49', 'partner_mobile')->assertStatus(429)->assertHeader('Retry-After');
+        for ($n = 1; $n <= 49; $n++) {
+            $check($phone($n), '203.0.113.48', $n % 2 ? 'courier' : 'partner_mobile')->assertStatus(422);
+        }
+        $check($phone(50), '203.0.113.48')->assertStatus(429);
+        $check($phone(50), '203.0.113.50')->assertStatus(422);
+    }
+
+    /** Several staff accounts on one phone: the choice is limited by its token */
+    public function test_the_choice_of_a_staff_account_is_limited_per_token_and_60_an_address(): void
+    {
+        $choose = fn (string $token, string $ip) => $this->withServerVariables(['REMOTE_ADDR' => $ip])->postJson('/api/v1/auth/phone/select-account', [
+            'selection_token' => $token, 'user_id' => 1, 'device' => ['type' => 'courier', 'uuid' => '9b2f7a4e-1d3c-4b5a-8e6f-0a1b2c3d4e5f']]);
+
+        $this->assertThrottledAfter(10, fn () => $choose('ticket-0', '203.0.113.51'));
+        $choose('ticket-0', '203.0.113.52')->assertStatus(429);
+        for ($n = 1; $n <= 49; $n++) {
+            $choose("ticket-{$n}", '203.0.113.51')->assertStatus(422);
+        }
+        $choose('ticket-50', '203.0.113.51')->assertStatus(429);
+    }
+
     public function test_the_choice_between_accounts_is_limited_per_token_in_the_app(): void
     {
         config(['customer_app.enabled' => true]);
@@ -156,18 +187,6 @@ class AuthRateLimitTest extends TestCase
             $choose("sel_{$phone}")->assertStatus(422);
         }
         $this->assertThrottledAfter(10, fn () => $choose('sel_hammered'));
-    }
-
-    /** Staff sign-in is as it was: ten codes a minute an address, whatever the phones */
-    public function test_the_staff_code_check_stays_ten_a_minute_an_address(): void
-    {
-        config(['customer_app.enabled' => true]);
-        $n = 0;
-        $this->assertThrottledAfter(10, function () use (&$n) {
-            return $this->checkCode(sprintf('+99890666%04d', $n++), '203.0.113.47', ['account' => 'staff', 'device' => ['type' => 'courier', 'uuid' => '9b2f7a4e-1d3c-4b5a-8e6f-0a1b2c3d4e5f']]);
-        });
-        // A customer device named in a staff sign-in opens no wider door
-        $this->checkCode('+998906669999', '203.0.113.47', ['account' => 'staff'])->assertStatus(429);
     }
 
     public function test_order_creation_is_throttled_per_user(): void

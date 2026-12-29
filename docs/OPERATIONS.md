@@ -1328,10 +1328,52 @@ Kirish kodlari (hamkor paneli, xodim va kassa telefon orqali kirishi, Mini App'd
 **Ogohlantirish `sms_failures` (review 17).** Har yuborilmagan SMS keshda sanaladi (sabab bo'yicha, daqiqalik), Monitoring → Qoidalar → «SMS yuborilmayapti» (standart: 15 daqiqa oynasi, chegara 3) navbatchi guruhiga (yoki superadmin chatiga) yozadi:
 - `config` (kritik, 1 tadan): API kalit yo'q, gateway kalitni rad etdi (401/403 — kalit bekor qilingan yoki `sms:send` ruxsati yo'q), manzil https emas, noma'lum `sms_driver`. Bu holatlar Sentry'ga ham yuboriladi (`SmsGatewayException`, kalitsiz). Barcha kirish kodlari to'xtaydi — darhol kalitni tekshiring;
 - `disabled` (kritik): `local`/`testing` dan boshqa muhitda (production, staging ham) `sms_driver = log` — hech kimga SMS ketmaydi (staging'da ataylab `log` bo'lsa, u yerda bu qoidani o'chirib qo'ying). Jurnalga faqat yashirilgan raqam yoziladi (kod va matn yo'q); to'liq satr faqat `local`/`testing` da;
+- `budget` (kritik, chegaradan): o'zimiz qo'ygan kod chegarasi tugadi, kod so'ragan odamga SMS ketmayapti (pastda, «Kod yuborish chegaralari»);
 - `delivery` (diqqat, chegaradan): gateway limiti (429), 422, javob yo'q / 5xx (3 urinishdan keyin), gateway xabari bo'lmagan javob (muvaffaqiyat faqat 200/201 + `id` + ma'lum holat).
 Oyna davomida xato bo'lmasa ogohlantirish o'zi yopiladi.
 
-**Limitlar (review 17, audit S3).** Raqam va foydalanuvchi limitlari `otp-send` throttle'ida (kirmagan so'rovchi IP bo'yicha, IPv6 — /64 tarmog'i bo'yicha). Butun platforma uchun umumiy chegara endi throttle'da emas, `PhoneOtpService::send` ichida — faqat gateway'ga haqiqatan berilgan SMS sanaladi (noto'g'ri tanali yoki SMS yubormaydigan so'rov uni sarflamaydi): daqiqasiga `SMS_OTP_GLOBAL_PER_MINUTE` (standart 40; gateway kalit bo'yicha daqiqasiga 60 so'rov oladi) va kuniga `SMS_OTP_GLOBAL_PER_DAY` (standart 1000; SIM paketlari oylik). Oshsa 429 «Juda ko'p urinish...». Gateway'ning o'z 429 javobi ham foydalanuvchiga xuddi shunday 429 bo'lib qaytadi (avval 500 edi). Kirish yo'li (`POST /auth/phone/send-code`) hisobi yo'q raqamga SMS yubormaydi (`PHONE_LOGIN_SMS_TO_UNKNOWN_PHONES`, [AUTH.md](AUTH.md)), shuning uchun begona odam umumiy chegarani faqat hisobi bor raqamlar orqali (raqam boshiga soatiga 5 ta) yoki kirgan holda sarflay oladi — hujum paytida `delivery`/429 ko'paysa chegarani vaqtincha oshiring yoki manzillarni bloklang.
+**Kod yuborish chegaralari.** Uch qavat: raqam, manzil, butun platforma.
+
+| Chegara | Standart | Sozlama (`backend/.env`) | Tugasa |
+|---|---|---|---|
+| Bitta raqam, kim va qayerdan so'rasa ham | daqiqasiga 1, soatiga 5 | kodda (`OtpSendLimits`) | 429 |
+| Kirgan odam | daqiqasiga 1, soatiga 5 | kodda | 429 |
+| Kirmagan odam, bitta manzildan (IPv6: /64 tarmog'i) | daqiqasiga 10, soatiga 60, kuniga 200 so'rov | `SMS_OTP_ADDRESS_PER_MINUTE`, `_PER_HOUR`, `_PER_DAY` | 429; kunlik chegarada jurnalga bitta `otp-send: an address used up...` |
+| Hisobi yo'q raqamlar (faqat mijoz ilovasi), bitta manzildan | kuniga 40 | `CUSTOMER_APP_UNKNOWN_SMS_PER_ADDRESS_PER_DAY` | javob o'sha 200, SMS ketmaydi |
+| Hisobi yo'q bitta raqam | kuniga 5 SMS | `CUSTOMER_APP_UNKNOWN_SMS_PER_PHONE_PER_DAY` | 200, SMS ketmaydi |
+| Hisobi yo'q raqamlar, butun platforma | daqiqasiga 10, kuniga 300 SMS | `CUSTOMER_APP_UNKNOWN_SMS_PER_MINUTE`, `_PER_DAY` | 200, SMS ketmaydi; `budget` ogohlantirishi, kunlikning 80% ida jurnal |
+| Hamma kodlar, butun platforma | daqiqasiga 40, kuniga 1000 SMS | `SMS_OTP_GLOBAL_PER_MINUTE`, `SMS_OTP_GLOBAL_PER_DAY` | 429 hammaga; `budget` ogohlantirishi |
+
+Manzil chegarasi ataylab keng: bitta operator manzili ortida minglab telefon, do'kon Wi-Fi'ida hamma kuryer va menejer bor. 429 matni va
+`Retry-After` qachon qayta urinishni aytadi. Platforma byudjetidan faqat shlyuzga haqiqatan berilgan SMS sanaladi: noto'g'ri so'rov yoki SMS
+ketmaydigan raqam uni sarflamaydi. Shlyuzning o'z 429 i `delivery` da ko'rinadi.
+
+**Eng yomon kun (standart sozlamada).** Bitta manzil: hisobi bor raqamlarga ko'pi bilan 200 SMS (buning uchun kamida 2 ta haqiqiy raqamni
+bilishi kerak, har biriga soatiga 5 ta), begona raqamlarga ko'pi bilan 40 ta. Ming manzil ham: hammasi 1000 SMS, shundan begonalarga 300
+ta. Pulda: shu son × bitta SMS narxi (kod bitta segment). Pul shundan oshmaydi, lekin byudjet tugasa haqiqiy odamlar ham kira olmaydi:
+begonalar byudjetini tugatishga 8 ta, umumiysini tugatishga 5 ta manzil yetadi (umumiysiga hisobi bor raqamlar ro'yxati ham kerak). `budget`
+ogohlantirishi shuning uchun kritik.
+
+**Nimaga qarash.** `budget` ogohlantirishi va jurnaldagi `otp-send` / `customer_app.unknown_sms` qatorlari. Bugungi sarf va eng ko'p so'ragan
+manzillar:
+
+```bash
+docker compose exec -u www-data scheduler php artisan tinker --execute='foreach (["otp-global:day", "otp-global:minute", "otp-unknown:day"] as $k) { echo $k, " ", Illuminate\Support\Facades\RateLimiter::attempts($k), PHP_EOL; }'
+docker compose logs edge --since 24h --no-log-prefix | grep send-code | grep -o '"client_ip":"[^"]*"' | sort | uniq -c | sort -rn | head
+```
+
+Bitta-ikkita manzil qolganidan o'n baravar ko'p so'rasa yoki `otp-unknown:day` oshgani bilan yangi mijozlar oshmasa, bu hujum. Ko'p manzil
+ozgina-ozgina so'rasa va yangi hisoblar ochilayotgan bo'lsa, odam ko'paygan: chegarani oshiring.
+
+**Tez qisish** (`backend/.env`, keyin `docker compose up -d --force-recreate backend queue queue-reports queue-sweep scheduler`):
+1. Begona raqamlarga SMS: `CUSTOMER_APP_UNKNOWN_SMS_PER_ADDRESS_PER_DAY=5`; to'liq to'xtatish: `CUSTOMER_APP_UNKNOWN_SMS_PER_DAY=0` (hisobi borlar
+   kiraveradi, yangi mijoz ilovadan ro'yxatdan o'ta olmaydi, Telegram ochiq).
+2. Manzillar: `SMS_OTP_ADDRESS_PER_HOUR=5`, `SMS_OTP_ADDRESS_PER_DAY=20`. Bitta operator yoki Wi-Fi ortidagilar yana bir-birini kutadi, shuning
+   uchun hujum tugagach qaytaring.
+3. Byudjet tugab, haqiqiy odamlar kira olmayotgan bo'lsa: avval 1 va 2, keyin `SMS_OTP_GLOBAL_PER_DAY` ni oshiring.
+
+`PHONE_LOGIN_SMS_TO_UNKNOWN_PHONES` ni yoqmang: u yoqilsa begona raqamlar byudjetlari ishlamaydi va bitta manzil kuniga 200 ta begona raqamga
+SMS jo'nata oladi. Mijoz ilovasiga u kerak emas.
 
 **Navbat muddati.** Kod `ttl_seconds: 300` bilan ketadi (kod 5 daqiqa yashaydi); boshqa SMS (bron tasdig'i, Telegram havolasi) `ONLINEGROUP_SMS_MESSAGE_TTL` (standart 3600 s) gacha navbatda kutadi.
 
@@ -3362,7 +3404,7 @@ Hammasi `backend/.env` da, boshqasi aytilgan bo'lsa shu yerda yozilgan. Ro'yxatg
 | 1 | `ACCOUNT_DELETION_MARKER_KEY` | bir marta yaratiladi (47.1) | «meniki emas» bilan naqd taqiqini aylanib o'tsa bo'ladi |
 | 2 | `CORS_ALLOWED_ORIGINS` | `...,https://localhost` | ilova ochiladi, lekin birorta so'rovi o'tmaydi |
 | 3 | `REVERB_ALLOWED_ORIGINS` (Docker'da **ildiz** `.env`) | `...,localhost` (host, `https://` siz; `*` bo'lsa shart emas) | jonli yangilanish yo'q, ilova so'rov bilan yangilanadi |
-| 4 | SMS (`SMS_DRIVER` va provayder kalitlari) | haqiqiy provayder | kirish kodi kelmaydi. Notanish raqamlar chegarasi: `CUSTOMER_APP_UNKNOWN_SMS_*` |
+| 4 | SMS (`SMS_DRIVER` va provayder kalitlari) | haqiqiy provayder | kirish kodi kelmaydi. Notanish raqamlar chegarasi: `CUSTOMER_APP_UNKNOWN_SMS_*` (28-bo'lim, «Kod yuborish chegaralari») |
 | 5 | `TELEGRAM_BOT_USERNAME`, `SITE_URL` | bot va sayt | ilovadagi yordam va shartlar havolalari bo'sh yoki noto'g'ri |
 | 6 | `CUSTOMER_APP_MIN_VERSION`, `CUSTOMER_APP_LATEST_VERSION`, `CUSTOMER_APP_STORE_URL` | `0.0.0`, chiqarilgan versiya, bo'sh | sinovda darvoza kerak emas |
 | 7 | `ACCOUNT_DELETION_ENABLED` | `true`, faqat 1-qadamdan keyin | ilovada "Hisobni o'chirish hozircha ishlamaydi" |

@@ -24,11 +24,13 @@ return [
     ],
 
     // Sign-in codes texted to phones that hold no account yet (client = customer_mobile): the platform's budget for
-    // them a day and a minute, and per client address a day. Past it the answer is the same 200, without an SMS
+    // them a day and a minute, per client address a day (many people share a mobile operator's), and per phone a day
+    // (a stranger's phone is not to be rung all day). Past any of them the answer is the same 200, without an SMS
     'unknown_sms' => [
         'per_day' => (int) env('CUSTOMER_APP_UNKNOWN_SMS_PER_DAY', 300),
         'per_minute' => (int) env('CUSTOMER_APP_UNKNOWN_SMS_PER_MINUTE', 10),
-        'per_address_per_day' => (int) env('CUSTOMER_APP_UNKNOWN_SMS_PER_ADDRESS_PER_DAY', 10),
+        'per_address_per_day' => (int) env('CUSTOMER_APP_UNKNOWN_SMS_PER_ADDRESS_PER_DAY', 40),
+        'per_phone_per_day' => (int) env('CUSTOMER_APP_UNKNOWN_SMS_PER_PHONE_PER_DAY', 5),
     ],
 
     // A sign-in on a new device confirmed in Telegram: the request's lifetime (seconds), how many an account may be

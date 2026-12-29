@@ -332,6 +332,14 @@ final List<_Scene> _scenes = <_Scene>[
     await tapKey(t, 'detail-main');
     await tapKey(t, 'return-sure');
   }),
+  _Scene('lost', 'detail-main', (WidgetTester t, PhoneWorld w) async {
+    w.server.keepCash(sardor, limit: '500000.00');
+    final FakeDelivery d = await _opened(t, w, state: 'picked_up');
+    await _failedOnTheWay(t);
+    w.server.foodBack(d.uuid, lost: true);
+    await reread(t, w);
+    expect(byKey('detail-lost'), findsOneWidget);
+  }),
   _Scene('canceled', 'detail-main', (WidgetTester t, PhoneWorld w) async {
     final FakeDelivery d = await _opened(t, w, state: 'picked_up');
     w.server.cancel(d.uuid);

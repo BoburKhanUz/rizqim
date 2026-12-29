@@ -76,7 +76,9 @@
         "completed_at": null,
         "returned_at": null,
         "ended_at": null
-      }
+      },
+      "food_lost_at": null,
+      "food_lost_charged": null
     }
   },
   "note": "An offer in code mode: the branch, the address and the money, but customer is null until it is accepted. The app works the distance out from pickup and dropoff."

@@ -257,6 +257,8 @@ void main() {
       'org.json.',
       'org.junit.',
       'uz.rizqim.courier.track.',
+      // An interface of android.jar: a test may fake it in memory
+      'android.content.SharedPreferences',
     ];
     final List<String> problems = <String>[];
     for (final String dir in <String>[

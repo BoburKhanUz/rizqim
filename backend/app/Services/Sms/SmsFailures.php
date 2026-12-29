@@ -33,7 +33,10 @@ final class SmsFailures
     /** No answer or 5xx through every try */
     public const UNAVAILABLE = 'unavailable';
 
-    public const REASONS = [self::CONFIG, self::DISABLED, self::RATE_LIMITED, self::REFUSED, self::UNEXPECTED, self::UNAVAILABLE];
+    /** Not handed to the gateway: our own budget of sign-in codes is used up (PhoneOtpService, UnknownPhoneSms) */
+    public const BUDGET = 'budget';
+
+    public const REASONS = [self::CONFIG, self::DISABLED, self::RATE_LIMITED, self::REFUSED, self::UNEXPECTED, self::UNAVAILABLE, self::BUDGET];
 
     /** The longest window a rule can read (AlertKind::SMS_FAILURES fields), in minutes */
     public const MAX_WINDOW = 1440;

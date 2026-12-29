@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFailure, readSignIn, type ServerAnswer } from './answers';
+import { failureText } from './words';
 
 // The frozen answers of the server: packages/api-spec/fixtures/customer
 const fixtures = import.meta.glob<{ success?: boolean; message?: string; data?: unknown }>('../../../../../packages/api-spec/fixtures/customer/*.json', { eager: true, import: 'default' });
@@ -78,6 +79,8 @@ describe('what the fixtures do not say', () => {
     expect(readFailure(answer(-1))).toEqual({ code: 'unavailable' });
     expect(readFailure(answer(429, { retryAfter: 1200 }))).toEqual({ code: 'tooMany', waitSeconds: 1200 });
     expect(readFailure(answer(429))).toEqual({ code: 'tooMany', waitSeconds: 60 });
+    const said = (waitSeconds: number) => failureText((key, params) => `${key} ${params?.count ?? ''}`, { code: 'tooMany', waitSeconds });
+    expect([said(45), said(60), said(3600), said(72_000)]).toEqual(['errorTooManySeconds 45', 'errorTooManyMinutes 1', 'errorTooManyMinutes 60', 'errorTooManyHours 20']);
     expect(readFailure(answer(500), 'send')).toEqual({ code: 'smsFailed' });
     expect(readFailure(answer(422), 'send')).toEqual({ code: 'phoneInvalid' });
   });

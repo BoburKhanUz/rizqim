@@ -290,7 +290,7 @@ export class FakeDispatch {
         if (!next || one.declinedBy.includes(next.courier.id) || next.active_deliveries >= this.settings.max_active) return this.refusal('dispatch.reassign.422.courier_unavailable');
         if (!AWAY.includes(one.state)) return done({ courier: next.courier, state: this.settings.offer_mode === 'offer' ? 'offered' : 'accepted' });
         // The food is off their hands (lost, or back): the next one is taken from the store
-        if (!one.held && one.times.returned_at !== null) return done({ courier: next.courier, state: 'picked_up', fail: null, flags: { ...one.flags, handover_pending: true }, handover: null, times: { ...one.times, returned_at: null } });
+        if (!one.held && one.times.returned_at !== null) return done({ courier: next.courier, state: 'picked_up', fail: null, flags: { ...one.flags, handover_pending: true }, handover: null, times: { ...one.times, returned_at: null }, food_lost_at: null });
         return done({ courier: next.courier, state: 'picked_up', fail: null, flags: { ...one.flags, handover_pending: true }, handover: one.courier && { role: 'from', name: one.courier.name ?? '', phone: '+998907778899' } });
       }
       case 'pickup':
@@ -322,7 +322,7 @@ export class FakeDispatch {
         if (body.result !== 'received' && !body.note) return refuse(422, 'Izoh yozing.', null);
         if (!(one.state === 'failed' || one.state === 'canceled' || (one.state === 'delivered' && one.held)) || !(one.held || one.flags.return_pending)) return this.refusal('dispatch.returned.409.invalid_state');
         if (body.result === 'lost' && this.cashOf(one) > 0) this.book(this.holder(one), 'goods_lost', sum(this.cashOf(one)), { order: one, note: String(body.note) });
-        return done({ held: false, flags: { ...one.flags, return_pending: false }, times: { ...one.times, returned_at: one.times.returned_at ?? now } });
+        return done({ held: false, flags: { ...one.flags, return_pending: false }, times: { ...one.times, returned_at: one.times.returned_at ?? now }, food_lost_at: body.result === 'lost' ? now : null });
       default:
         if (one.state !== 'failed') return this.refusal('dispatch.resolve_failure.409.not_failed');
         if (body.decision === 'cancel') {

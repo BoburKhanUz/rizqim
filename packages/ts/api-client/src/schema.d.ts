@@ -37402,6 +37402,8 @@ export interface operations {
                                     returned_at: string | null;
                                     ended_at: string | null;
                                 };
+                                food_lost_at: string | null;
+                                food_lost_charged: string | null;
                             }[];
                             rev: string | null;
                             next_cursor: string | null;
@@ -37521,6 +37523,8 @@ export interface operations {
                                 returned_at: string | null;
                                 ended_at: string | null;
                             };
+                            food_lost_at: string | null;
+                            food_lost_charged: string | null;
                         };
                     };
                 };
@@ -38152,6 +38156,8 @@ export interface operations {
                                         returned_at: string | null;
                                         ended_at: string | null;
                                     };
+                                    food_lost_at: string | null;
+                                    food_lost_charged: string | null;
                                 } | null;
                             }[];
                             rev: string;
@@ -39398,6 +39404,8 @@ export interface operations {
                                     returned_at: string | null;
                                     ended_at: string | null;
                                 };
+                                food_lost_at: string | null;
+                                food_lost_charged: string | null;
                                 courier: {
                                     id: number;
                                     name: string;

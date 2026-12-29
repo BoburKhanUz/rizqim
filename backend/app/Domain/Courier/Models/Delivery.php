@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 /**
  * Phase 7, K1 (docs/PHASE7_PLAN.md 5.2, section 6): the delivery of an order, one row per order (unique order_id),
@@ -149,6 +150,15 @@ class Delivery extends Model
     public function isOnTheWay(): bool
     {
         return $this->state->isOnTheWay($this->returned_at !== null);
+    }
+
+    /**
+     * When the food `returned_at` is about was written off as lost; null: it is back at the store, or still out. (The courier may have said
+     * before it that they brought it back. One that came back after a loss is another.)
+     */
+    public function foodLostAt(): ?Carbon
+    {
+        return $this->returned_at !== null && $this->food_gone_at?->gte($this->returned_at) ? $this->food_gone_at : null;
     }
 
     /**

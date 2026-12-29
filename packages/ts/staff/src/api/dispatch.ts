@@ -11,7 +11,8 @@ import type { JsonRequest, OkData } from './types';
 // the screen showed: another one now is a 409 `version_conflict`, and nothing was changed.
 
 type ListData = OkData<'dispatchDelivery.index'>;
-export type Delivery = ListData['deliveries'][number];
+// `food_lost_at`: the food was written off as lost. `times.returned_at` is there for a loss and for a return
+export type Delivery = ListData['deliveries'][number] & { food_lost_at?: string | null };
 export type DeliveryState = Delivery['state'];
 export type LiveCourier = OkData<'dispatchCourier.live'>[number];
 export type CourierIssue = OkData<'dispatchIssue.index'>['issues'][number];

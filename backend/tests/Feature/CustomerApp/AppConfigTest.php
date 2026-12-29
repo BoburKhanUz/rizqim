@@ -106,7 +106,7 @@ class AppConfigTest extends TestCase
         // phpunit.xml and CI set none of the CUSTOMER_APP_* variables: these are the shipped defaults
         $this->assertFalse($config['enabled']);
         $this->assertSame(['min_version' => '0.0.0', 'latest' => '0.0.0', 'url' => ''], $config['release']);
-        $this->assertSame(['per_day' => 300, 'per_minute' => 10, 'per_address_per_day' => 10], $config['unknown_sms']);
+        $this->assertSame(['per_day' => 300, 'per_minute' => 10, 'per_address_per_day' => 40, 'per_phone_per_day' => 5], $config['unknown_sms']);
         $this->assertSame(['ttl' => 600, 'per_hour' => 3, 'per_day' => 5, 'device_block_hours' => 24], $config['approval']);
         $this->assertSame(600, $config['claim']['ttl']);
         $this->assertSame(300, $config['selection']['ttl']);

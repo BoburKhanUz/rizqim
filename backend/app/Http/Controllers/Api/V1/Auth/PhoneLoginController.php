@@ -106,7 +106,7 @@ class PhoneLoginController extends Controller
         $sent = match (true) {
             $app && app(ReviewAccount::class)->appliesTo($request->phone) => $this->otp->answerWithoutSms($request->phone),
             $this->holdsAnAccount($request->phone, $app) => $this->otp->sendAfterResponse($request->phone),
-            $app && app(UnknownPhoneSms::class)->take($withinShare) => $this->otp->sendAfterResponse($request->phone),
+            $app && app(UnknownPhoneSms::class)->take($request->phone, $withinShare) => $this->otp->sendAfterResponse($request->phone),
             default => $this->otp->answerWithoutSms($request->phone),
         };
 

@@ -101,6 +101,14 @@ String actionText(AppL10n tr, QueuedAction a) => switch (a.type) {
 String dueText(AppL10n tr, String due) =>
     tr.t('cash.due', <String, Object?>{'sum': moneyText(tr, due)});
 
+/// "The price of the lost food was added to your account"; `null` where nothing was.
+String? lostChargeText(AppL10n tr, Delivery d) => switch (d.foodLostCharged) {
+  final String sum => tr.t('orders.lost.charged', <String, Object?>{
+    'sum': moneyText(tr, sum),
+  }),
+  null => null,
+};
+
 /// Why the server refused an action, and what to do about it. [due]: what is due at the till now, when that is known
 /// better than from the refusal.
 String refusalText(AppL10n tr, ActionOutcome outcome, {String? due}) {
