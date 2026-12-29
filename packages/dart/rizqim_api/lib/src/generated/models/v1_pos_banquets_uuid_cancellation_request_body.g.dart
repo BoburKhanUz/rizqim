@@ -13,6 +13,7 @@ _$V1PosBanquetsUuidCancellationRequestBodyFromJson(Map<String, dynamic> json) =>
       retained: json['retained'] as num?,
       overrideReason: json['override_reason'] as String?,
       approvalToken: json['approval_token'] as String?,
+      cashShortOk: json['cash_short_ok'] as bool?,
     );
 
 Map<String, dynamic> _$V1PosBanquetsUuidCancellationRequestBodyToJson(
@@ -22,4 +23,5 @@ Map<String, dynamic> _$V1PosBanquetsUuidCancellationRequestBodyToJson(
   'retained': instance.retained,
   'override_reason': instance.overrideReason,
   'approval_token': instance.approvalToken,
+  'cash_short_ok': instance.cashShortOk,
 };

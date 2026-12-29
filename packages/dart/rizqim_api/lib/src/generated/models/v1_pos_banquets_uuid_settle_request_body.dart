@@ -12,6 +12,7 @@ class V1PosBanquetsUuidSettleRequestBody {
     this.shiftUuid,
     this.version,
     this.approvalToken,
+    this.cashShortOk,
   });
 
   factory V1PosBanquetsUuidSettleRequestBody.fromJson(
@@ -23,6 +24,8 @@ class V1PosBanquetsUuidSettleRequestBody {
   final int? version;
   @JsonKey(name: 'approval_token')
   final String? approvalToken;
+  @JsonKey(name: 'cash_short_ok')
+  final bool? cashShortOk;
 
   Map<String, Object?> toJson() =>
       _$V1PosBanquetsUuidSettleRequestBodyToJson(this);

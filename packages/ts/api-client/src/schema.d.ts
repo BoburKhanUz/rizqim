@@ -13591,6 +13591,8 @@ export interface paths {
          *     against the advance receipts), a bank transfer marked "to be returned by transfer"; the retained part is a SALE
          *     receipt of the cancellation service paid by the advance (prepayment). The unpaid rows go and the halls are free.
          *     Nothing paid: the event is just released. 409 `event_not_cancellable`. Needs banquets.manage.
+         *     With `cash_short_ok: false` a drawer that should hold less than the cash given back answers 409 `not_enough_cash`
+         *     (`expected_cash`), nothing written: ask the cashier, then send it with `true`. Without the field it is not asked.
          */
         post: operations["banquetPayment.cancel"];
         delete?: never;
@@ -13854,6 +13856,9 @@ export interface paths {
          *     billed apart and `bill` is that bill (its own receipt; `settlement.settlement.extra_bills`). An order closed by
          *     a direct payment before the settlement is opened again for it (the banquet charge on a bill of its own). 409
          *     `invalid_transition`, `order_closed`, `shift_not_open`, `stale_version`; 422 `mxik_missing`. pos.take_payment.
+         *     With `cash_short_ok: false` advances over the total are not given back from a drawer that should hold less: the
+         *     event is settled, `excess_status` stays `pending` and `excess_short` says what the drawer should hold: ask the
+         *     cashier, then POST .../settlement/refund-excess with `cash_short_ok: true`. Without the field it is not asked.
          */
         post: operations["banquetOps.settle"];
         delete?: never;
@@ -62217,6 +62222,7 @@ export interface operations {
                     retained?: number | null;
                     override_reason?: string | null;
                     approval_token?: string | null;
+                    cash_short_ok?: boolean | null;
                 };
             };
         };
@@ -63511,6 +63517,7 @@ export interface operations {
                     shift_uuid?: string | null;
                     version?: number | null;
                     approval_token?: string | null;
+                    cash_short_ok?: boolean | null;
                 };
             };
         };
@@ -63761,6 +63768,9 @@ export interface operations {
                                 } | null;
                                 created_at: string | null;
                             };
+                            excess_short: {
+                                expected_cash: string;
+                            } | null;
                         };
                     };
                 };

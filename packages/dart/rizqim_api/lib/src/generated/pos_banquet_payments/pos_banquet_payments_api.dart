@@ -46,6 +46,8 @@ abstract class PosBanquetPaymentsApi {
   /// against the advance receipts), a bank transfer marked "to be returned by transfer"; the retained part is a SALE.
   /// receipt of the cancellation service paid by the advance (prepayment). The unpaid rows go and the halls are free.
   /// Nothing paid: the event is just released. 409 `event_not_cancellable`. Needs banquets.manage.
+  /// With `cash_short_ok: false` a drawer that should hold less than the cash given back answers 409 `not_enough_cash`.
+  /// (`expected_cash`), nothing written: ask the cashier, then send it with `true`. Without the field it is not asked.
   ///
   /// [idempotencyKey] - Required: a new UUID per action, the same one when retrying it (428 or 400 without).
   @POST('/v1/pos/banquets/{uuid}/cancellation')

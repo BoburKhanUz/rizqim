@@ -128086,7 +128086,7 @@
             },
             "post": {
                 "operationId": "banquetPayment.cancel",
-                "description": "`reason` required. The rule table decides the retained part of what was paid (GET …/cancellation shows it); a\nmanager may send `retained` (0 … paid) with `override_reason` (422 `override_reason_required`; audited, the\nowner hears it). Refunds: cash from the drawer of the open shift on this terminal (409 `refund_needs_shift`\nelsewhere; pos.refund or a manager's `approval_token`), card and QR the way they were paid (REFUND receipts\nagainst the advance receipts), a bank transfer marked \"to be returned by transfer\"; the retained part is a SALE\nreceipt of the cancellation service paid by the advance (prepayment). The unpaid rows go and the halls are free.\nNothing paid: the event is just released. 409 `event_not_cancellable`. Needs banquets.manage.",
+                "description": "`reason` required. The rule table decides the retained part of what was paid (GET …/cancellation shows it); a\nmanager may send `retained` (0 … paid) with `override_reason` (422 `override_reason_required`; audited, the\nowner hears it). Refunds: cash from the drawer of the open shift on this terminal (409 `refund_needs_shift`\nelsewhere; pos.refund or a manager's `approval_token`), card and QR the way they were paid (REFUND receipts\nagainst the advance receipts), a bank transfer marked \"to be returned by transfer\"; the retained part is a SALE\nreceipt of the cancellation service paid by the advance (prepayment). The unpaid rows go and the halls are free.\nNothing paid: the event is just released. 409 `event_not_cancellable`. Needs banquets.manage.\nWith `cash_short_ok: false` a drawer that should hold less than the cash given back answers 409 `not_enough_cash`\n(`expected_cash`), nothing written: ask the cashier, then send it with `true`. Without the field it is not asked.",
                 "summary": "Cancel the event with its refund and retained parts",
                 "tags": [
                     "POS: banquet payments"
@@ -128141,6 +128141,12 @@
                                             "null"
                                         ],
                                         "maxLength": 255
+                                    },
+                                    "cash_short_ok": {
+                                        "type": [
+                                            "boolean",
+                                            "null"
+                                        ]
                                     }
                                 },
                                 "required": [
@@ -133563,7 +133569,7 @@
         "/v1/pos/banquets/{uuid}/settle": {
             "post": {
                 "operationId": "banquetOps.settle",
-                "description": "At the till: the package, hall rent and extras join the event's order as its `banquet` charge, the order is billed\nas one bill and the paid advances are offset on it (prepayment, in the open shift: `shift_uuid` or the\nterminal's). The answer carries the `bill`: pay what is left on POST /pos/bills/{uuid}/payments with any tender;\nonce it is covered ONE sale receipt is issued for the full total (the advances as its prepayment part), the order\ncloses and the event becomes `settled`. Advances over the total are refunded against their advance receipts (cash\nfrom the drawer needs pos.refund or a manager's `approval_token`; else `excess_status` stays `pending` — POST\n.../settlement/refund-excess). Retrying before money is on the bill recomputes it; lines added after only the\nadvances were offset are billed again onto the same settlement; once its receipt exists, lines added since are\nbilled apart and `bill` is that bill (its own receipt; `settlement.settlement.extra_bills`). An order closed by\na direct payment before the settlement is opened again for it (the banquet charge on a bill of its own). 409\n`invalid_transition`, `order_closed`, `shift_not_open`, `stale_version`; 422 `mxik_missing`. pos.take_payment.",
+                "description": "At the till: the package, hall rent and extras join the event's order as its `banquet` charge, the order is billed\nas one bill and the paid advances are offset on it (prepayment, in the open shift: `shift_uuid` or the\nterminal's). The answer carries the `bill`: pay what is left on POST /pos/bills/{uuid}/payments with any tender;\nonce it is covered ONE sale receipt is issued for the full total (the advances as its prepayment part), the order\ncloses and the event becomes `settled`. Advances over the total are refunded against their advance receipts (cash\nfrom the drawer needs pos.refund or a manager's `approval_token`; else `excess_status` stays `pending` — POST\n.../settlement/refund-excess). Retrying before money is on the bill recomputes it; lines added after only the\nadvances were offset are billed again onto the same settlement; once its receipt exists, lines added since are\nbilled apart and `bill` is that bill (its own receipt; `settlement.settlement.extra_bills`). An order closed by\na direct payment before the settlement is opened again for it (the banquet charge on a bill of its own). 409\n`invalid_transition`, `order_closed`, `shift_not_open`, `stale_version`; 422 `mxik_missing`. pos.take_payment.\nWith `cash_short_ok: false` advances over the total are not given back from a drawer that should hold less: the\nevent is settled, `excess_status` stays `pending` and `excess_short` says what the drawer should hold: ask the\ncashier, then POST .../settlement/refund-excess with `cash_short_ok: true`. Without the field it is not asked.",
                 "summary": "Settle the event",
                 "tags": [
                     "POS: banquet operations"
@@ -133613,6 +133619,12 @@
                                             "null"
                                         ],
                                         "maxLength": 255
+                                    },
+                                    "cash_short_ok": {
+                                        "type": [
+                                            "boolean",
+                                            "null"
+                                        ]
                                     }
                                 }
                             }
@@ -134824,11 +134836,26 @@
                                                         "ticket",
                                                         "created_at"
                                                     ]
+                                                },
+                                                "excess_short": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "expected_cash": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "expected_cash"
+                                                    ]
                                                 }
                                             },
                                             "required": [
                                                 "settlement",
-                                                "bill"
+                                                "bill",
+                                                "excess_short"
                                             ]
                                         }
                                     },

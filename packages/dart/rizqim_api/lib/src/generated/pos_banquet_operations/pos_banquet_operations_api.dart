@@ -141,6 +141,9 @@ abstract class PosBanquetOperationsApi {
   /// billed apart and `bill` is that bill (its own receipt; `settlement.settlement.extra_bills`). An order closed by.
   /// a direct payment before the settlement is opened again for it (the banquet charge on a bill of its own). 409.
   /// `invalid_transition`, `order_closed`, `shift_not_open`, `stale_version`; 422 `mxik_missing`. pos.take_payment.
+  /// With `cash_short_ok: false` advances over the total are not given back from a drawer that should hold less: the.
+  /// event is settled, `excess_status` stays `pending` and `excess_short` says what the drawer should hold: ask the.
+  /// cashier, then POST .../settlement/refund-excess with `cash_short_ok: true`. Without the field it is not asked.
   ///
   /// [idempotencyKey] - Required: a new UUID per action, the same one when retrying it (428 or 400 without).
   @POST('/v1/pos/banquets/{uuid}/settle')

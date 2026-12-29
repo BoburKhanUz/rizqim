@@ -2321,6 +2321,7 @@ export 'models/corrections4.dart';
 export 'models/tips2.dart';
 export 'models/ticket.dart';
 export 'models/bill.dart';
+export 'models/excess_short.dart';
 export 'models/data373.dart';
 export 'models/post_v1_pos_banquets_uuid_settle_response.dart';
 export 'models/v1_pos_banquets_uuid_settle_request_body.dart';
