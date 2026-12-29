@@ -106,6 +106,91 @@ const L10nTable shiftL10n = <String, L10nText>{
     ru: 'Заведение вернёт вам: {sum}. Спросите в кассе, прежде чем уйти.',
     en: 'The store pays you back: {sum}. Ask at the till before you leave.',
   ),
+  'shift.location.on': L10nText(
+    uz: "Joylashuv yoqilgan: do'kon sizni xaritada ko'radi.",
+    ru: 'Местоположение включено: заведение видит вас на карте.',
+    en: 'Location is on: the store sees you on the map.',
+  ),
+  'shift.location.resting': L10nText(
+    uz: "Hozir buyurtma yo'q, joylashuvingiz olinmayapti. Buyurtma bilan o'zi yoqiladi.",
+    ru: 'Сейчас заказа нет, местоположение не читается. С заказом оно включится само.',
+    en: 'You have no order now, so your location is not read. It turns on by itself with an order.',
+  ),
+  'shift.location.lost': L10nText(
+    uz: "Joylashuv yo'qoldi.",
+    ru: 'Местоположение потеряно.',
+    en: 'Location is lost.',
+  ),
+  'shift.location.consent': L10nText(
+    uz: "Do'kon sizni xaritada ko'rmayapti: hali rozilik bermagansiz.",
+    ru: 'Заведение не видит вас на карте: вы ещё не дали согласие.',
+    en: 'The store does not see you on the map: you have not agreed yet.',
+  ),
+  'shift.location.consent.fix': L10nText(
+    uz: "O'qib chiqish",
+    ru: 'Прочитать',
+    en: 'Read about it',
+  ),
+  'shift.location.permission': L10nText(
+    uz: "Ilovaga joylashuvga ruxsat berilmagan. Ishlayverasiz, lekin do'kon sizni ko'rmaydi.",
+    ru: 'У приложения нет доступа к местоположению. Работать можно, но заведение вас не видит.',
+    en: 'The app has no access to your location. You can go on working, but the store does not see you.',
+  ),
+  'shift.location.permission.fix': L10nText(
+    uz: 'Ruxsat berish',
+    ru: 'Разрешить',
+    en: 'Allow',
+  ),
+  'shift.location.blocked': L10nText(
+    uz: "Joylashuv ruxsati o'chirilgan. Ochilgan sahifada: Ruxsatlar, Joylashuv, \"Ilovadan foydalanilganda\".",
+    ru: 'Доступ к местоположению выключен. На открывшейся странице: Разрешения, Местоположение, «При использовании приложения».',
+    en: 'Access to your location is off. On the page that opens: Permissions, Location, "While using the app".',
+  ),
+  'shift.location.blocked.fix': L10nText(
+    uz: 'Sozlamalarni ochish',
+    ru: 'Открыть настройки',
+    en: 'Open settings',
+  ),
+  'shift.location.approximate': L10nText(
+    uz: 'Faqat taxminiy joylashuvga ruxsat berilgan, xaritaga bu yetmaydi. "Aniq joylashuv"ni yoqing.',
+    ru: 'Разрешено только примерное местоположение, для карты этого мало. Включите «Точное местоположение».',
+    en: 'Only the approximate location is allowed, which is not enough for the map. Turn on "Use precise location".',
+  ),
+  'shift.location.approximate.fix': L10nText(
+    uz: 'Aniq joylashuvni yoqish',
+    ru: 'Включить точное',
+    en: 'Turn on precise',
+  ),
+  'shift.location.off': L10nText(
+    uz: "Telefonda joylashuv o'chirilgan.",
+    ru: 'В телефоне выключено местоположение.',
+    en: 'Location is switched off in the phone.',
+  ),
+  'shift.location.off.fix': L10nText(
+    uz: 'Joylashuvni yoqish',
+    ru: 'Включить местоположение',
+    en: 'Turn location on',
+  ),
+  'shift.location.stopped': L10nText(
+    uz: "Joylashuv xizmati to'xtab qolgan.",
+    ru: 'Служба местоположения остановилась.',
+    en: 'The location service has stopped.',
+  ),
+  'shift.location.stopped.fix': L10nText(
+    uz: 'Qayta yoqish',
+    ru: 'Включить снова',
+    en: 'Start it again',
+  ),
+  'shift.location.killed': L10nText(
+    uz: "Telefon batareyani tejab, ilovani to'xtatib qo'ygan edi. Hozir hammasi joyida. Yana takrorlanmasligi uchun telefonni sozlang.",
+    ru: 'Телефон остановил приложение, чтобы сберечь батарею. Сейчас всё работает. Настройте телефон, чтобы это не повторилось.',
+    en: 'The phone had stopped the app to save the battery. It works again now. Set the phone up so that it does not happen again.',
+  ),
+  'shift.location.killed.fix': L10nText(
+    uz: "Qanday sozlashni ko'rish",
+    ru: 'Как настроить',
+    en: 'See how',
+  ),
   'shift.needsReassign': L10nText(
     uz: "Do'kon qo'lingizdagi buyurtmalarni boshqa kuryerga beradi. Yangi buyurtma kelmaydi.",
     ru: 'Заведение передаст ваши заказы другому курьеру. Новых заказов не будет.',

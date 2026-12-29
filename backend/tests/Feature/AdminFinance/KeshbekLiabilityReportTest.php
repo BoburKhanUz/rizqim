@@ -21,6 +21,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use OpenSpout\Reader\XLSX\Reader;
+use Tests\Concerns\AsSchemaOwner;
 use Tests\Feature\AdminOrders\AdminOrdersFixtures;
 use Tests\Feature\Referral\ReferralOrders;
 use Tests\TestCase;
@@ -479,6 +480,7 @@ class KeshbekLiabilityReportTest extends TestCase
      * (referral_bonus and the legacy referral-note commission rows), and the keshbek payments through the
      * provider-leading index: EXPLAIN of every query the report sends, sequential scans off.
      */
+    #[AsSchemaOwner] // only the owner of a table can ANALYZE it: for another role PostgreSQL skips it with a warning
     public function test_the_report_reads_through_its_indexes(): void
     {
         // Review P2: plans from real statistics of a known content — some rows of every kind, then ANALYZE — not from

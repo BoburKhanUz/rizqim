@@ -4,7 +4,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Button, EmptyState } from '../../components/ui';
 import { rememberPickupBranch } from '../../lib/pickupBranch';
 import { hapticFeedback } from '../../lib/telegram';
+import { platform } from '../../platform';
 import { useOffline } from '../../platform/hooks';
+import { useAuthStore } from '../../store/authStore';
 import { useLanguageStore } from '../../store/languageStore';
 import { useAddressStore } from '../../store/useAddressStore';
 import { toLatLng } from './coordinates';
@@ -78,12 +80,16 @@ function PickupNearby({ lat, lng }: { lat: number; lng: number }) {
   );
 }
 
+// The server's own rule (User::hasTelegram): a sign-in by phone alone leaves none, or a made-up one
+const hasTelegram = (id: string | null | undefined): boolean => Boolean(id) && !String(id).startsWith('temp_');
+
 // "Do'kon ochilsa xabar bering": one request per pin, shown as sent once made, and the customer can take it back.
 // `lat` and `lng` are the rounded point (areaPoint), never the pin itself.
 function NotifyWhenOpen({ lat, lng, address }: { lat: number; lng: number; address: Parameters<typeof placeNamesOf>[0] }) {
   const t = useLanguageStore((state) => state.t);
   const client = useQueryClient();
   const { offline } = useOffline();
+  const canBeWrittenTo = useAuthStore(({ user }) => platform.kind !== 'app' || hasTelegram(user?.telegram_id));
   const key = ['area-demand', lat, lng] as const;
   const state = useQuery({ queryKey: key, queryFn: () => fetchAreaDemand(lat, lng), staleTime: 60_000, retry: 1 });
   const done = (next: AreaDemandState) => client.setQueryData(key, next);
@@ -92,6 +98,8 @@ function NotifyWhenOpen({ lat, lng, address }: { lat: number; lng: number; addre
 
   // Unknown (still loading, failed) or switched off: no button rather than one that cannot work
   if (!state.data || (!state.data.available && !state.data.requested)) return null;
+  // The message goes out through Telegram only: a customer of the installed app without it is not promised one
+  if (!state.data.requested && !canBeWrittenTo) return null;
 
   const failed = ask.isError || cancel.isError;
   return (

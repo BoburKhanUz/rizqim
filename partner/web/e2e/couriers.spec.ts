@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { unreadable } from './axe'
 import { expect, openSignedIn, OWNER, test, type Account } from './fixtures'
 import type { FakeBackend } from './fake/backend'
+import { courierFixture } from './fake/couriers'
 
 // "Kuryerlar" (Phase 7, K1): who is on shift, the deliveries and the decisions about them, issues, settings; and the warning
 // before an order a courier has is cancelled. The server is held against the contract's fixtures (fake/couriers.ts).
@@ -182,6 +183,34 @@ test('cancelling an order on the board warns when a courier holds the food', asy
   await expect.poll(() => away.order.status).toBe('canceled')
 })
 
+for (const { width, theme } of [
+  { width: 1360, theme: 'light' },
+  { width: 360, theme: 'dark' },
+] as const) {
+  test(`a store that follows its couriers: who can be reached, a fake location and the map, ${width} px, ${theme}`, async ({ page, api, signIn, reverb }) => {
+    void reverb
+    seed(api)
+    // The contract's tracked store
+    const tracked = courierFixture('dispatch.couriers_live.tracking').response.data as unknown as typeof api.couriers.couriers
+    api.couriers.couriers = [...tracked, { ...tracked[0]!, courier: { id: 46, name: 'Olim Saidov' }, active_deliveries: 1, position: { lat: 41.291, lng: 69.222, age_s: 20 } }]
+    await page.setViewportSize({ width, height: 900 })
+    await page.emulateMedia({ colorScheme: theme })
+    await openSignedIn(page, signIn, '/couriers')
+    const one = (name: string) => page.getByRole('list', { name: 'Smenadagi kuryerlar' }).getByRole('listitem').filter({ hasText: name })
+    await expect(one('Dilshod Karimov')).toContainText("Aloqa yo'q")
+    await expect(one('Dilshod Karimov')).toContainText('Oxirgi aloqa: 10 daqiqa oldin')
+    await expect(one('Aziz Rahimov')).toContainText('Soxta joylashuv yoqilgan')
+    await expect(one('Bekzod Umarov')).toContainText('Aloqada')
+    const map = page.getByRole('region', { name: 'Kuryerlar xaritada' })
+    await expect(map.locator('path.rz-courier')).toHaveCount(2)
+    for (const name of ['Sardor Aliyev', 'Olim Saidov']) await expect(map.locator('.leaflet-tooltip', { hasText: name })).toBeVisible()
+    await expect(map.getByRole('button', { name: 'Kattalashtirish' })).toBeVisible()
+    expect(await fits(page)).toBe(true)
+    expect(await unreadable(page)).toEqual([])
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/panel-tracked-${width}-${theme}.png`, fullPage: true, animations: 'disabled' })
+  })
+}
+
 test('with letters twice as large a delivery still has room for its text', async ({ page, api, signIn, reverb }) => {
   void reverb
   seed(api)
@@ -205,6 +234,8 @@ for (const { width, theme } of [
     api.couriers.addDelivery({ order_code: 'QAYTAR1', state: 'canceled', courier: JASUR, flags: { disputed: false, far_from_dropoff: false, handover_pending: false, return_pending: true, unpaid_online: false } })
     api.couriers.addDelivery({ order_code: 'BOSH01', state: 'released', courier: null })
     api.couriers.addIssue({ reason: 'order_canceled', order_code: 'MUAMMO1', decisions: ['cash_kept', 'cash_returned', 'dismiss'] })
+    // A store whose couriers are tracked: the settings with the two switches of the location
+    api.couriers.settings = courierFixture('dispatch.settings.tracking').response.data as unknown as typeof api.couriers.settings
     await page.setViewportSize({ width, height: 900 })
     await page.emulateMedia({ colorScheme: theme })
     await openSignedIn(page, signIn, '/couriers')
@@ -228,6 +259,7 @@ for (const { width, theme } of [
     await shot('issues')
     await page.getByRole('tab', { name: 'Sozlamalar' }).click()
     await expect(page.getByRole('button', { name: 'Saqlash' })).toBeVisible()
+    await expect(page.getByRole('checkbox', { name: /^Joylashuvsiz smena boshlanmaydi/ })).toBeVisible()
     await shot('settings')
   })
 }

@@ -179,6 +179,8 @@ describe('deliveryWarnings', () => {
     expect(deliveryWarnings(row('picked_up', { code_attempts_left: 0 }))).toEqual(['codeLocked']);
     expect(deliveryWarnings(row('failed', { held: true }))).toEqual(['heldFood']);
     expect(deliveryWarnings(row('canceled', { held: true, times: { ...SAMPLE!.times, returned_at: '2027-01-15T09:40:00Z' } }))).toEqual(['heldSaysBack']);
+    expect(deliveryWarnings(row('failed', { times: back }))).toEqual(['foodBack']);
+    expect(deliveryWarnings(row('failed', { times: back, food_lost_at: '2027-01-15T10:00:00Z' }))).toEqual(['foodLost']);
     // Another courier is still out with food of an order that was delivered (K2)
     expect(deliveryWarnings(row('delivered', { held: true }))).toEqual(['heldFood']);
     expect(deliveryWarnings(row('delivered'))).toEqual([]);

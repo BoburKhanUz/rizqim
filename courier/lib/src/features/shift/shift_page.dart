@@ -7,6 +7,7 @@ import 'package:rizqim_ui/rizqim_ui.dart';
 
 import '../../l10n/l10n.dart';
 import '../../platform/courier_platform.dart';
+import '../../platform/location_shift.dart';
 import '../../platform/offer_readiness.dart';
 import '../../services.dart';
 import '../../shell/error_text.dart';
@@ -14,11 +15,13 @@ import '../../shell/navigation.dart';
 import '../../shell/notice.dart';
 import '../../shell/takeover.dart';
 import '../cash/routes.dart';
+import '../onboarding/location_page.dart';
 import '../onboarding/offer_signal_card.dart';
 import '../onboarding/routes.dart';
 import '../orders/delivery_words.dart';
 import '../orders/routes.dart';
 import '../orders/work_widgets.dart';
+import 'location_card.dart';
 
 /// Coming to work and going home. A section of the shell (no `Scaffold`). Both are the server's to answer: without a
 /// connection nothing is pretended. Before the start the phone is asked whether an offer could be heard on it.
@@ -37,6 +40,9 @@ class _ShiftPageState extends State<ShiftPage> {
   OfferReadiness? _readiness;
   bool _busy = false;
   String? _error;
+
+  /// The store has refused to start without a location ([LocationCard] says what is missing).
+  bool _noLocation = false;
 
   @override
   void initState() {
@@ -77,19 +83,29 @@ class _ShiftPageState extends State<ShiftPage> {
     setState(() {
       _busy = true;
       _error = null;
+      _noLocation = false;
     });
     String? error;
     var takeOver = false;
+    var noLocation = false;
     // As the phone is now, not as it was when the page opened
     final OfferReadiness readiness = await _check();
-    if (_verdict(store, readiness) != ShiftStartVerdict.refuse) {
+    if (_verdict(store, readiness) != ShiftStartVerdict.refuse && mounted) {
+      final bool followed = ShiftLocation.of(context).tracked;
+      final bool? location = await locationForShift(context);
       try {
         await store.startShift(
           notificationsEnabled: readiness.notificationsEnabled,
+          locationEnabled: location,
         );
+        // It became known only now that the store follows its couriers: the explanation comes right after
+        if (!followed && mounted && ShiftLocation.of(context).shouldAsk) {
+          unawaited(Navigator.of(context).pushNamed<Object?>(locationRoute));
+        }
       } on CourierApiException catch (e) {
         takeOver = e.canTakeOver;
         if (!takeOver) error = errorText(tr, e);
+        noLocation = e.reason == RefusalReason.trackingRequired;
         if (e.reason == RefusalReason.notificationsRequired && mounted) {
           unawaited(Navigator.of(context).pushNamed<Object?>(onboardingRoute));
         }
@@ -101,6 +117,7 @@ class _ShiftPageState extends State<ShiftPage> {
     setState(() {
       _busy = false;
       _error = error;
+      _noLocation = noLocation;
     });
     if (takeOver) await takeOverShift(context);
   }
@@ -328,6 +345,8 @@ class _ShiftPageState extends State<ShiftPage> {
                     ),
                   ),
                 ),
+                // The shift's own state: whether the store sees the courier
+                LocationCard(refused: _noLocation),
                 if (ended != null)
                   Notice(key: const Key('shift-ended'), text: ended),
                 if (waits)

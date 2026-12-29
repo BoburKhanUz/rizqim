@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 /**
  * Phase 7, K1 (docs/PHASE7_PLAN.md 5.2, section 6): the delivery of an order, one row per order (unique order_id),
@@ -152,6 +153,15 @@ class Delivery extends Model
     }
 
     /**
+     * When the food `returned_at` is about was written off as lost; null: it is back at the store, or still out. (The courier may have said
+     * before it that they brought it back. One that came back after a loss is another.)
+     */
+    public function foodLostAt(): ?Carbon
+    {
+        return $this->returned_at !== null && $this->food_gone_at?->gte($this->returned_at) ? $this->food_gone_at : null;
+    }
+
+    /**
      * The deliveries that are "on the way" (5.2): picked up, at the customer, or failed and not brought back.
      *
      * @param  Builder<self>  $query
@@ -172,6 +182,20 @@ class Delivery extends Model
     public function scopeTaken(Builder $query): void
     {
         $query->where(fn (Builder $q) => $q->where('state', DeliveryState::ACCEPTED->value)->orWhere(fn (Builder $out) => $out->onTheWay()));
+    }
+
+    /**
+     * Food in the hands of these couriers of an order that is not theirs to deliver, or not any more: with somebody else by now, whether that one
+     * has other food or none (handoverFromId()), cancelled and not back, delivered with another courier's food (isLeftWith()).
+     *
+     * @param  Builder<self>  $query
+     * @param  list<int>  $courierIds
+     */
+    public function scopeFoodLeftWith(Builder $query, array $courierIds): void
+    {
+        $query->whereIn('cash_held_by', $courierIds)->where(fn (Builder $why) => $why->where('return_pending', true)
+            ->orWhere(fn (Builder $given) => $given->whereColumn('cash_held_by', '!=', 'courier_id')->whereIn('state', array_map(fn (DeliveryState $state) => $state->value, DeliveryState::active())))
+            ->orWhere(fn (Builder $left) => $left->where('state', DeliveryState::DELIVERED->value)->whereNull('returned_at')));
     }
 
     /**

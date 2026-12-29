@@ -36,7 +36,7 @@ Online3 _$Online3FromJson(Map<String, dynamic> json) => Online3(
       : Delivery6.fromJson(json['delivery'] as Map<String, dynamic>),
   courier: json['courier'] == null
       ? null
-      : Courier9.fromJson(json['courier'] as Map<String, dynamic>),
+      : Courier10.fromJson(json['courier'] as Map<String, dynamic>),
   itemsTotal: (json['items_total'] as num).toInt(),
   itemsReady: (json['items_ready'] as num).toInt(),
   items: (json['items'] as List<dynamic>)

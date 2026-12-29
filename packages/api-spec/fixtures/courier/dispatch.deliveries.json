@@ -87,6 +87,8 @@
             "returned_at": null,
             "ended_at": null
           },
+          "food_lost_at": null,
+          "food_lost_charged": null,
           "courier": {
             "id": 41,
             "name": "Sardor Aliyev"
@@ -162,6 +164,8 @@
             "returned_at": null,
             "ended_at": null
           },
+          "food_lost_at": null,
+          "food_lost_charged": null,
           "courier": null,
           "last_contact_s": null
         }
@@ -169,5 +173,5 @@
       "next_cursor": null
     }
   },
-  "note": "Delivery plus courier (null when released) and last_contact_s (null until K3). Staff always read the customer and the address. The only dispatch answer with whole deliveries: a write answers uuid, state and version, and the page reads this list again."
+  "note": "Delivery plus courier (null when released) and last_contact_s (null until K3). food_lost_at: when the food was written off as lost; null: it is back at the store, or still out. food_lost_charged is the courier's own to read: null here. Staff always read the customer and the address. The only dispatch answer with whole deliveries: a write answers uuid, state and version, and the page reads this list again."
 }

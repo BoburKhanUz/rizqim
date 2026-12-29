@@ -109,6 +109,8 @@ class FieldReport {
     required this.complete,
     required this.fixes,
     required this.requests,
+    this.regimes = const <RegimeEvent>[],
+    this.pausedAccuracy = const <int>[],
   });
 
   /// The row of the table this run measures: what its `start` line says, not what is chosen on the screen now.
@@ -130,6 +132,13 @@ class FieldReport {
   final bool complete;
   final int fixes;
   final int requests;
+
+  /// When the service went over to which regime. `paused` to `active` against the tester's own watch is the wake-up
+  /// (docs/COURIER_FIELD_TEST.md, "K3 o'lchovlari").
+  final List<RegimeEvent> regimes;
+
+  /// The accuracy of every fix taken while standing still (no GPS), in metres, sorted; the ones too coarse for a map too.
+  final List<int> pausedAccuracy;
 
   Duration get measured => started == null || ended == null
       ? Duration.zero
@@ -513,7 +522,21 @@ FieldReport? computeFieldReport(
     complete: complete,
     fixes: fixes.length,
     requests: requests.length,
+    regimes: window.whereType<RegimeEvent>().toList(),
+    pausedAccuracy: _pausedAccuracy(window),
   );
+}
+
+List<int> _pausedAccuracy(List<FieldEvent> window) {
+  final List<int> metres = <int>[];
+  var paused = false;
+  for (final FieldEvent e in window) {
+    if (e is RegimeEvent) paused = e.regime == 'paused';
+    if (!paused) continue;
+    if (e is FixEvent) metres.add(e.accuracyM);
+    if (e is CoarseFixEvent) metres.add(e.accuracyM);
+  }
+  return metres..sort();
 }
 
 String _minutes(int seconds) => '${seconds ~/ 60} min';

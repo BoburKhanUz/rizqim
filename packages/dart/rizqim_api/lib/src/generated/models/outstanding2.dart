@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'courier11.dart';
+import 'courier12.dart';
 
 part 'outstanding2.g.dart';
 
@@ -15,7 +15,7 @@ class Outstanding2 {
   factory Outstanding2.fromJson(Map<String, Object?> json) =>
       _$Outstanding2FromJson(json);
 
-  final Courier11 courier;
+  final Courier12 courier;
   final String balance;
 
   Map<String, Object?> toJson() => _$Outstanding2ToJson(this);

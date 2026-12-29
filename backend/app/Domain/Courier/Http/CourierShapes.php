@@ -53,12 +53,13 @@ final class CourierShapes
 
     /**
      * 7.1 Delivery. Never the confirmation code. There is no distance field: the app works it out from the points of
-     * `pickup` and `dropoff` (an offer shows both).
+     * `pickup` and `dropoff` (an offer shows both). `food_lost_at`: the food was written off as lost (`times.returned_at` is there for a return and
+     * for a loss). `food_lost_charged`: its sum, where it is on the reading courier's own cash account; null in the staff's answers.
      */
     private const DELIVERY_FIELDS = 'uuid: string, order_uuid: string, order_code: string, state: ' . self::E . '\DeliveryState, version: int, sequence: int, '
         . 'offer_expires_at: string|null, pickup: ' . self::PICKUP . ', dropoff: ' . self::DROPOFF . '|null, customer: ' . self::CUSTOMER . '|null, '
         . 'items: list<' . self::ITEM . '>, payment: ' . self::PAYMENT . ', confirmation: ' . self::E . '\ConfirmationMode, code_attempts_left: int|null, '
-        . 'earning: string|null, flags: ' . self::FLAGS . ', fail: ' . self::FAIL . '|null, handover: ' . self::HANDOVER . '|null, times: ' . self::TIMES;
+        . 'earning: string|null, flags: ' . self::FLAGS . ', fail: ' . self::FAIL . '|null, handover: ' . self::HANDOVER . '|null, times: ' . self::TIMES . ', food_lost_at: string|null, food_lost_charged: string|null';
 
     public const DELIVERY = 'array{' . self::DELIVERY_FIELDS . '}';
 
@@ -76,8 +77,11 @@ final class CourierShapes
 
     public const GPS_MODE = 'array{sample_s: int, min_distance_m: int, upload_s: int}';
 
-    /** K3. `idle`: null unless the store tracks couriers without an order (track_idle). */
-    public const GPS = 'array{active: ' . self::GPS_MODE . ', idle: ' . self::GPS_MODE . '|null, paused: array{heartbeat_s: int}, max_batch: int, max_age_s: int}';
+    /**
+     * K3. `idle`: null unless the store tracks couriers without an order (track_idle). `paused`: standing still: a saving fix
+     * every `sample_s`; with an order the batch leaves as often, without one every `heartbeat_s`.
+     */
+    public const GPS = 'array{active: ' . self::GPS_MODE . ', idle: ' . self::GPS_MODE . '|null, paused: array{sample_s: int, heartbeat_s: int}, max_batch: int, max_age_s: int}';
 
     /**
      * K2: the courier's cash account; null while the server keeps none. `balance`: what the courier owes the store (below
@@ -159,9 +163,19 @@ final class CourierShapes
 
     public const SYNC = 'array{results: list<' . self::SYNC_RESULT . '>, rev: string, server_time: string}';
 
-    /** 7.3 GET /dispatch/couriers/live. `position`, `last_seen_s`: K3 (null until then). `cash_balance` (K2): there only for a holder of courier_cash.manage. */
+    /** 7.3 GET /dispatch/couriers/live. `position`, `last_seen_s`: K3 (null until then, and for a courier who is not tracked). `mock_location` (K3): there, and true, only while the phone sends points of a mock provider (`position` is null then). `cash_balance` (K2): there only for a holder of courier_cash.manage. */
     public const LIVE_COURIER = 'array{courier: ' . self::PERSON . ', on_shift: bool, online: bool, needs_reassign: bool, active_deliveries: int, last_seen_s: int|null, '
-        . 'position: array{lat: float, lng: float, age_s: int}|null, cash_balance?: string}';
+        . 'position: array{lat: float, lng: float, age_s: int}|null, mock_location?: bool, cash_balance?: string}';
+
+    /** K3: POST /courier/locations. `shift`: `ended` means the same as a 401: stop. */
+    public const LOCATIONS = 'array{accepted: int, upload_s: int, sample_s: int, rev: string|null, shift: ' . self::E . '\IngestShift}';
+
+    /**
+     * K3: GET /orders/{uuid}/tracking. `courier`: null until the food has left and after the end. `position.visible_s`: the page
+     * hides the point by itself when its age is above it (it follows the pace the courier's phone was told).
+     */
+    public const TRACKING = 'array{state: ' . self::E . '\TrackingState, courier: array{first_name: string}|null, position: array{lat: float, lng: float, age_s: int, visible_s: int}|null, '
+        . 'pickup: array{lat: float, lng: float}|null, eta_minutes: int|null, next_poll_s: int}';
 
     public const STAFF_DELIVERIES = 'array{deliveries: list<' . self::STAFF_DELIVERY . '>, next_cursor: string|null}';
 
@@ -171,10 +185,13 @@ final class CourierShapes
 
     public const ISSUES = 'array{issues: list<' . self::ISSUE . '>, next_cursor: string|null}';
 
-    /** The whole of courier_settings a store may change (GET and PUT /dispatch/settings). */
+    /**
+     * The whole of courier_settings a store may change (GET and PUT /dispatch/settings). `courier_gps` (K3): there, and true,
+     * only while the couriers of the store are tracked: `tracking_required` and `track_idle` mean something then. Read only.
+     */
     public const SETTINGS = 'array{offer_mode: ' . self::E . '\OfferMode, offer_timeout_s: int, decline_enabled: bool, confirmation: ' . self::E . '\ConfirmationMode, '
         . 'pickup_requires_ready: bool, max_active: int, fail_wait_s: int, fail_return_after_s: int, arrival_radius_m: int, tracking_required: bool, track_idle: bool, '
-        . 'end_shift_with_cash: ' . self::E . '\EndShiftWithCash, pay_mode: ' . self::E . '\CourierPayMode, pay_amount: string, cash_limit: string}';
+        . 'end_shift_with_cash: ' . self::E . '\EndShiftWithCash, pay_mode: ' . self::E . '\CourierPayMode, pay_amount: string, cash_limit: string, courier_gps?: true}';
 
     // --- refusals: `data.reason` names each (the fixtures hold one of every reason)
 

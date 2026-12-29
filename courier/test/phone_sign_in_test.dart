@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rizqim_api/rizqim_api.dart';
 import 'package:rizqim_courier/src/features/login/phone_input.dart';
 import 'package:rizqim_courier/src/features/login/phone_sign_in.dart';
+import 'package:rizqim_courier/src/shell/wait.dart';
 
 import 'support/harness.dart';
 
@@ -37,6 +38,17 @@ class _Case {
 }
 
 void main() {
+  test('a wait is a clock face, with hours from an hour on', () {
+    expect(
+      <String>[
+        waitLabel(const Duration(seconds: 95)),
+        waitLabel(const Duration(minutes: 59, seconds: 59)),
+        waitLabel(const Duration(hours: 22, minutes: 5)),
+      ],
+      <String>['1:35', '59:59', '22:05:00'],
+    );
+  });
+
   test(
     'phone, code, in: the account kind and the device are the app\'s to say',
     () async {

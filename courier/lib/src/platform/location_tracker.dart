@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 
 /// What the location service does with its uploads.
@@ -7,6 +9,47 @@ enum TrackerMode {
 
   /// `POST /courier/locations` with the shift's ingest token (wave K3).
   ingest,
+}
+
+/// The numbers of the regimes, as the server gives them with the shift (`gps` of `/courier/me`). The Kotlin side checks
+/// every one of them again (`track/TrackSettings.kt`, the same names) and has its own for one that makes no sense.
+class TrackerSettings {
+  const TrackerSettings({
+    this.activeSampleS,
+    this.activeDistanceM,
+    this.activeUploadS,
+    this.idleSampleS,
+    this.idleDistanceM,
+    this.idleUploadS,
+    this.pausedSampleS,
+    this.heartbeatS,
+    this.maxBatch,
+    this.maxAgeS,
+  });
+
+  final int? activeSampleS;
+  final int? activeDistanceM;
+  final int? activeUploadS;
+  final int? idleSampleS;
+  final int? idleDistanceM;
+  final int? idleUploadS;
+  final int? pausedSampleS;
+  final int? heartbeatS;
+  final int? maxBatch;
+  final int? maxAgeS;
+
+  Map<String, int> toMap() => <String, int>{
+    'activeSampleS': ?activeSampleS,
+    'activeDistanceM': ?activeDistanceM,
+    'activeUploadS': ?activeUploadS,
+    'idleSampleS': ?idleSampleS,
+    'idleDistanceM': ?idleDistanceM,
+    'idleUploadS': ?idleUploadS,
+    'pausedSampleS': ?pausedSampleS,
+    'heartbeatS': ?heartbeatS,
+    'maxBatch': ?maxBatch,
+    'maxAgeS': ?maxAgeS,
+  };
 }
 
 /// What the Kotlin service is started with. It knows nothing else of the session (only the ingest token).
@@ -20,6 +63,7 @@ class TrackerStart {
     this.keepActive = false,
     this.label = '',
     this.attempt = '',
+    this.settings = const TrackerSettings(),
   });
 
   final TrackerMode mode;
@@ -27,7 +71,7 @@ class TrackerStart {
   /// The health address ([TrackerMode.test]) or the full address of `/courier/locations`.
   final String url;
 
-  /// The ingest token; `null` in the field test.
+  /// The ingest token; `null` in the field test. Never logged, and never in a text ([toString] has none).
   final String? token;
 
   /// A delivery is on its way (`accepted` … `at_customer`): the active sampling (10 s, 25 m).
@@ -44,6 +88,7 @@ class TrackerStart {
   /// journal's `start` line, so a journal is never read as another scenario.
   final String label;
   final String attempt;
+  final TrackerSettings settings;
 
   Map<String, Object?> toMap() => <String, Object?>{
     'mode': mode.name,
@@ -54,6 +99,7 @@ class TrackerStart {
     'keepActive': keepActive,
     'label': label,
     'attempt': attempt,
+    'settings': settings.toMap(),
   };
 }
 
@@ -97,6 +143,7 @@ abstract final class TrackerStop {
 /// A snapshot of the service. Never a coordinate.
 class TrackerStatus {
   const TrackerStatus({
+    this.known = true,
     this.running = false,
     this.wanted = false,
     this.mode,
@@ -108,6 +155,7 @@ class TrackerStatus {
     this.lastStatus,
     this.lastStop,
     this.rev,
+    this.wasKilled = false,
     this.permission = false,
     this.permissionCoarse = false,
     this.locationEnabled = false,
@@ -128,11 +176,15 @@ class TrackerStatus {
       lastStatus: map['lastStatus'] as int?,
       lastStop: map['lastStop'] as String?,
       rev: map['rev'] as String?,
+      wasKilled: map['wasKilled'] == true,
       permission: map['permission'] == true,
       permissionCoarse: map['permissionCoarse'] == true,
       locationEnabled: map['locationEnabled'] == true,
     );
   }
+
+  /// False: this platform has no location service (tests, a desktop run); nothing else here means anything then.
+  final bool known;
 
   /// The service is alive in this process.
   final bool running;
@@ -145,7 +197,7 @@ class TrackerStatus {
   /// `fused` (Google Play services) or `manager` (the platform provider).
   final String? source;
 
-  /// `active`, `idle`, `paused` or `silent`.
+  /// `active`, `paused`, `idle`, `idle_paused` or `silent` (`Regime` in `track/TrackRules.kt`).
   final String? regime;
 
   /// Points waiting in the phone's buffer.
@@ -161,6 +213,10 @@ class TrackerStatus {
 
   /// The `rev` of the last upload's answer (wave K3: a change means "ask the server what is new").
   final String? rev;
+
+  /// The service of this shift was found dead when the app was opened, and was started again: the phone stops the app to
+  /// save its battery.
+  final bool wasKilled;
 
   /// Precise location is granted.
   final bool permission;
@@ -224,6 +280,10 @@ abstract class LocationTracker {
 
   Future<TrackerStatus> status();
 
+  /// "Read [status] again": the service started or stopped, its regime changed, location was switched on or off, or an
+  /// answer of the server brought a new `rev`. Nothing of the tracking is in the event. One listener at a time.
+  Stream<void> get changes;
+
   /// The field test's journal as the service wrote it (`track/EventLog.kt` documents the lines).
   Future<String> fieldTestLog();
 
@@ -277,7 +337,21 @@ class MethodChannelLocationTracker implements LocationTracker {
     final Map<Object?, Object?>? map = await _quiet<Map<Object?, Object?>>(
       'status',
     );
-    return map == null ? const TrackerStatus() : TrackerStatus.fromMap(map);
+    return map == null
+        ? const TrackerStatus(known: false)
+        : TrackerStatus.fromMap(map);
+  }
+
+  @override
+  Stream<void> get changes {
+    late final StreamController<void> events;
+    events = StreamController<void>(
+      onListen: () => _channel.setMethodCallHandler((MethodCall call) async {
+        if (call.method == 'changed' && !events.isClosed) events.add(null);
+      }),
+      onCancel: () => _channel.setMethodCallHandler(null),
+    );
+    return events.stream;
   }
 
   @override

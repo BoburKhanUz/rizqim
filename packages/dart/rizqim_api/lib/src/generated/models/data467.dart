@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'qr6.dart';
+import 'qr4.dart';
 
 part 'data467.g.dart';
 
@@ -15,7 +15,7 @@ class Data467 {
   factory Data467.fromJson(Map<String, Object?> json) =>
       _$Data467FromJson(json);
 
-  final Qr6 qr;
+  final Qr4 qr;
 
   Map<String, Object?> toJson() => _$Data467ToJson(this);
 }

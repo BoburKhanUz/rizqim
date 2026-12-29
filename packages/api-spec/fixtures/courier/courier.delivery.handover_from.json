@@ -72,7 +72,9 @@
         "completed_at": null,
         "returned_at": null,
         "ended_at": null
-      }
+      },
+      "food_lost_at": null,
+      "food_lost_charged": null
     }
   },
   "note": "The same delivery as the FORMER courier reads it (their active list and this route) until the new one confirms: hand the food to the person in handover; customer and dropoff are null, and every op of theirs is not_assigned."

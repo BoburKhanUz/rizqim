@@ -1,0 +1,34 @@
+{
+  "name": "order.tracking.pressure",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/orders/5f0c7a52-8d1b-4a53-9a55-1c2f6f1a0001/tracking",
+    "query": null,
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "state": "delivering",
+      "courier": {
+        "first_name": "Sardor"
+      },
+      "position": {
+        "lat": 41.28433,
+        "lng": 69.20518,
+        "age_s": 14,
+        "visible_s": 180
+      },
+      "pickup": {
+        "lat": 41.2756,
+        "lng": 69.2034
+      },
+      "eta_minutes": 10,
+      "next_poll_s": 60
+    }
+  },
+  "note": "The server is busy (geo:pressure): ask once a minute. The courier's phone was told to send every 60 seconds, so its point is good for longer (`visible_s`). The pressure is part of the ETag: a page that asks with its tag gets this answer once when it comes and one more when it goes."
+}

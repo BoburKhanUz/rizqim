@@ -43,6 +43,8 @@ function serve({ permissions = ALL, deliveries = [AWAY, RELEASED], held = [] as 
 const cardOf = (code: string) => screen.findByTestId(`delivery-${code}`);
 const writes = (calls: Request[]) => calls.filter((call) => call.method !== 'GET' && call.url.includes('/dispatch/'));
 
+// Leaflet needs a real browser (e2e/couriers.spec.ts)
+vi.mock('./CouriersMap', () => ({ CouriersMap: ({ couriers }: { couriers: { name: string }[] }) => <div data-testid="couriers-map">{couriers.map((one) => one.name).join(', ')}</div> }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }), usePathname: () => '/couriers' }));
 
 describe('who may see "Kuryerlar"', () => {
@@ -101,6 +103,27 @@ describe('couriers on shift', () => {
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Avval uni boshqa kuryerga bering');
     expect(within(dialog).getByText('Buyurtmalar: K7M2QX')).toBeInTheDocument();
     expect(writes(calls)[0]!.headers.get('Idempotency-Key')).toBeTruthy();
+  });
+
+  it('says who can be reached, when they were last heard, and whose location is a fake', async () => {
+    serve({ extra: { [`GET ${D}/couriers/live`]: answer('dispatch.couriers_live.tracking') } });
+    renderPage(<CouriersView />);
+    const list = await screen.findByRole('list', { name: 'Smenadagi kuryerlar' });
+    const card = (name: string) => within(list).getAllByRole('listitem').find((item) => item.textContent?.includes(name))!;
+    expect(card('Sardor')).toHaveTextContent('AloqadaOxirgi aloqa: hozirgina');
+    expect(card('Dilshod')).toHaveTextContent("Aloqa yo'qOxirgi aloqa: 10 daqiqa oldin");
+    expect(card('Aziz')).toHaveTextContent('Soxta joylashuv yoqilgan');
+    expect(card('Sardor')).not.toHaveTextContent('Soxta');
+    // On the map only those whose place is known now
+    expect(screen.getByRole('region', { name: 'Kuryerlar xaritada' })).toHaveTextContent('Sardor Aliyev');
+    expect(screen.getByTestId('couriers-map').textContent).toBe('Sardor Aliyev');
+  });
+
+  it('says nothing of contact in a store that does not follow its couriers', async () => {
+    serve();
+    renderPage(<CouriersView />);
+    expect(await screen.findByRole('list', { name: 'Smenadagi kuryerlar' })).not.toHaveTextContent(/[Aa]loqa|Soxta/);
+    expect(screen.queryByTestId('couriers-map')).not.toBeInTheDocument();
   });
 
   it('warns about a courier who signed out with orders in hand', async () => {
@@ -169,13 +192,18 @@ describe('deliveries', () => {
     expect(within(card).getByRole('button', { name: 'Boshqa kuryerga berish' })).toBeInTheDocument();
   });
 
-  it('sends the order again with the same courier once the food is off their hands', async () => {
-    const lost: Delivery = { ...CASH_FAILED, times: { ...CASH_FAILED.times, returned_at: CASH_FAILED.fail!.failed_at } };
+  it.each([
+    { food: 'back', food_lost_at: null, card: "Ovqat do'konda", said: "o'shaning o'zi yana jo'natiladi", unsaid: 'qayta tayyorlanadi' },
+    { food: 'lost', food_lost_at: CASH_FAILED.fail!.failed_at, card: "Ovqat yo'qolgan", said: 'qayta tayyorlanadi', unsaid: "o'shaning o'zi" },
+  ])('sends the order again with the same courier once the food is off their hands: $food', async ({ food_lost_at, card, said, unsaid }) => {
+    const lost: Delivery = { ...CASH_FAILED, times: { ...CASH_FAILED.times, returned_at: CASH_FAILED.fail!.failed_at }, food_lost_at };
     const { calls } = serve({ deliveries: [lost], extra: { [`POST ${D}/deliveries/${lost.uuid}/reassign`]: () => ok({ uuid: lost.uuid, state: 'picked_up', version: lost.version + 1 }) } });
     renderPage(<CouriersView />);
+    expect(within(await cardOf(lost.order_code)).getByText(card)).toBeInTheDocument();
     await userEvent.click(within(await cardOf(lost.order_code)).getByRole('button', { name: "Yana jo'natish" }));
     const dialog = await screen.findByRole('alertdialog');
-    expect(dialog).toHaveTextContent("o'shaning o'zi yana jo'natiladi");
+    expect(dialog).toHaveTextContent(said);
+    expect(dialog).not.toHaveTextContent(unsaid);
     await userEvent.click(await within(dialog).findByRole('radio', { name: new RegExp(lost.courier!.name!) }));
     await userEvent.click(within(dialog).getByRole('button', { name: "Yana jo'natish" }));
     await waitFor(() => expect(writes(calls)).toHaveLength(1));
@@ -328,6 +356,38 @@ describe('settings', () => {
     expect(await writes(calls)[0]!.json()).toEqual({ confirmation: 'code', fail_wait_s: 900 });
     expect(writes(calls)[0]!.headers.get('Idempotency-Key')).toBeTruthy();
     expect(screen.getByRole('checkbox', { name: /Mijozdan kod so'raladi/ })).toBeChecked();
+  });
+
+  it.each([
+    ['uz', 'Sozlamalar', 'Kuryerning joylashuvi', /^Joylashuvsiz smena boshlanmaydi/, /^Buyurtmasiz paytda ham ko'rinsin/],
+    ['ru', 'Настройки', 'Геолокация курьера', /^Без геолокации смена не начинается/, /^Видеть курьера и без заказа/],
+    ['en', 'Settings', "The courier's location", /^No shift without the location/, /^See the courier without an order too/],
+  ] as const)('offers the two switches of the location only where the couriers are tracked (%s)', async (language, tab, title, required, idle) => {
+    serve();
+    const { unmount } = renderPage(<CouriersView />, language);
+    await userEvent.click(await screen.findByRole('tab', { name: tab }));
+    await screen.findAllByRole('checkbox');
+    expect(screen.queryByText(title)).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: required })).not.toBeInTheDocument();
+    unmount();
+
+    let saved = courierFixture('dispatch.settings.tracking').response.data as unknown as DispatchSettings;
+    const { calls } = serve({ extra: { [`GET ${D}/settings`]: () => ok(saved), [`PUT ${D}/settings`]: async (request) => ok((saved = { ...saved, ...((await request.json()) as object) })) } });
+    renderPage(<CouriersView />, language);
+    await userEvent.click(await screen.findByRole('tab', { name: tab }));
+    expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument();
+    // Nobody is shut out unless the owner decides so
+    expect(screen.getByRole('checkbox', { name: required })).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: idle })).not.toBeChecked();
+    await userEvent.click(screen.getByRole('checkbox', { name: required }));
+    await userEvent.click(screen.getByRole('button', { name: language === 'uz' ? 'Saqlash' : language === 'ru' ? 'Сохранить' : 'Save' }));
+    await waitFor(() => expect(writes(calls)).toHaveLength(1));
+    expect(await writes(calls)[0]!.json()).toEqual({ tracking_required: true });
+    await userEvent.click(screen.getByRole('checkbox', { name: idle }));
+    await userEvent.click(screen.getByRole('button', { name: language === 'uz' ? 'Saqlash' : language === 'ru' ? 'Сохранить' : 'Save' }));
+    await waitFor(() => expect(writes(calls)).toHaveLength(2));
+    expect(await writes(calls)[1]!.json()).toEqual({ track_idle: true });
+    expect(screen.getByRole('checkbox', { name: required })).toBeChecked();
   });
 
   it('takes the limit and the pay in whole so\'m only, and leaves an old one with tiyin alone', async () => {

@@ -236,7 +236,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
       if (!finished && d.state != DeliveryState.offered) {
         return _goneBody(tr, store);
       }
-      if (finished) return _done(tr, store, d);
+      if (finished) return _done(tr, store, store.lostFood(_uuid) ?? d);
     }
     if (d.state == DeliveryState.offered) {
       return OfferPanel(offer: d, onClose: _leave);
@@ -396,6 +396,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
   Widget _failed(AppL10n tr, CourierStore store, Delivery d) {
     final DeliveryFail? fail = d.fail;
     final bool back = d.times.returnedAt != null;
+    final bool lost = d.foodLostAt != null;
     return WaitBuilder(
       left: () {
         final Duration? left = back
@@ -406,14 +407,25 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
       builder: (BuildContext context, Duration? left) => _page(
         store: store,
         children: <Widget>[
-          _task(
-            Icons.report_problem_outlined,
-            tr.t(back ? 'orderDetail.returned' : 'orderDetail.failed'),
-            key: back ? const Key('detail-returned') : null,
-            text: tr.t(
-              back ? 'orderDetail.returned.text' : 'orderDetail.failed.text',
+          if (lost)
+            _task(
+              Icons.report_problem_outlined,
+              tr.t('orders.lost'),
+              key: const Key('detail-lost'),
+              text: <String>[
+                ?lostChargeText(tr, d),
+                tr.t('orderDetail.lost.text'),
+              ].join('\n'),
+            )
+          else
+            _task(
+              Icons.report_problem_outlined,
+              tr.t(back ? 'orderDetail.returned' : 'orderDetail.failed'),
+              key: back ? const Key('detail-returned') : null,
+              text: tr.t(
+                back ? 'orderDetail.returned.text' : 'orderDetail.failed.text',
+              ),
             ),
-          ),
           if (fail != null)
             WorkCard(
               title: tr.t('orderDetail.failed.why'),
@@ -501,6 +513,9 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
 
   Widget _done(AppL10n tr, CourierStore store, Delivery d) {
     final bool delivered = d.state == DeliveryState.delivered;
+    final bool good =
+        delivered || (d.times.returnedAt != null && d.foodLostAt == null);
+    final String? charged = lostChargeText(tr, d);
     // Known once the server has taken the delivery
     final String? earned = delivered && store.cash != null
         ? store.earnedWith(d.uuid) ?? d.earning
@@ -509,9 +524,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
       store: store,
       children: <Widget>[
         _task(
-          delivered || d.times.returnedAt != null
-              ? Icons.check_circle
-              : Icons.cancel_outlined,
+          good ? Icons.check_circle : Icons.cancel_outlined,
           _doneText(tr, d),
           key: const Key('detail-done'),
           text: delivered && d.payment.collectsCash
@@ -519,8 +532,13 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                   'sum': moneyText(tr, d.payment.cashToCollect),
                 })
               : null,
-          good: delivered || d.times.returnedAt != null,
+          good: good,
         ),
+        if (charged != null)
+          WorkCard(
+            key: const Key('detail-lost-charged'),
+            children: <Widget>[Text(charged, style: RzType.body)],
+          ),
         if (earned != null)
           WorkCard(
             key: const Key('detail-earned'),
@@ -538,7 +556,9 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
       d.state == DeliveryState.delivered
       ? tr.t('orderDetail.done.delivered')
       : tr.t(
-          d.times.returnedAt != null
+          d.foodLostAt != null
+              ? 'orders.lost'
+              : d.times.returnedAt != null
               ? 'orderDetail.done.returned'
               : 'orderDetail.done.canceled',
         );

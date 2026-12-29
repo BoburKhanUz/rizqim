@@ -1,0 +1,29 @@
+{
+  "name": "courier.locations.still",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/courier/locations",
+    "query": null,
+    "headers": {
+      "Authorization": "Bearer ingest-token-sample"
+    },
+    "body": {
+      "points": [],
+      "still": true,
+      "sent_at": "2027-01-15T09:45:00.000000Z"
+    }
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "accepted": 0,
+      "upload_s": 30,
+      "sample_s": 10,
+      "rev": "48213377",
+      "shift": "open"
+    }
+  },
+  "note": "Standing still with an order (a red light, the restaurant, the door): nothing new to say, and the last point is true now, so the customer goes on seeing the courier. Every paused.sample_s."
+}

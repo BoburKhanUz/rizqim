@@ -4,48 +4,38 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'parts.dart';
+import 'combo_fiscal_mode.dart';
+import 'fiscal.dart';
+
 part 'data121.g.dart';
 
 @JsonSerializable()
 class Data121 {
   const Data121({
-    required this.id,
-    required this.uuid,
     required this.name,
-    required this.baseUnit,
-    required this.kind,
-    required this.supplierNote,
-    required this.archived,
+    required this.quantity,
+    required this.basePrice,
+    required this.delta,
     required this.price,
-    required this.priceSince,
-    required this.priceMissing,
-    required this.hasRecipe,
-    required this.usedIn,
-    required this.locked,
+    required this.parts,
+    required this.fiscalMode,
+    required this.fiscal,
   });
 
   factory Data121.fromJson(Map<String, Object?> json) =>
       _$Data121FromJson(json);
 
-  final int id;
-  final String uuid;
   final String name;
-  @JsonKey(name: 'base_unit')
-  final String? baseUnit;
-  final String kind;
-  @JsonKey(name: 'supplier_note')
-  final String? supplierNote;
-  final bool archived;
-  final String? price;
-  @JsonKey(name: 'price_since')
-  final String? priceSince;
-  @JsonKey(name: 'price_missing')
-  final bool priceMissing;
-  @JsonKey(name: 'has_recipe')
-  final bool hasRecipe;
-  @JsonKey(name: 'used_in')
-  final int usedIn;
-  final bool locked;
+  final int quantity;
+  @JsonKey(name: 'base_price')
+  final String basePrice;
+  final String delta;
+  final String price;
+  final List<Parts> parts;
+  @JsonKey(name: 'fiscal_mode')
+  final ComboFiscalMode fiscalMode;
+  final Fiscal fiscal;
 
   Map<String, Object?> toJson() => _$Data121ToJson(this);
 }

@@ -12,7 +12,7 @@ _$PostV1DispatchCashCourierIdChargeResponseFromJson(
 ) => PostV1DispatchCashCourierIdChargeResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data35.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data36.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1DispatchCashCourierIdChargeResponseToJson(

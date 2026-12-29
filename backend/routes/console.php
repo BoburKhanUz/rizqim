@@ -321,6 +321,44 @@ Artisan::command('courier:shifts-sweep', function () {
     return 0;
 })->purpose('End the courier shifts nobody ended (every 5 minutes)');
 Schedule::command('courier:shifts-sweep')->everyFiveMinutes()->withoutOverlapping(10);
+// K3 (docs/PHASE7_PLAN.md "Signal yo'qolsa"): the phones that went silent. Reads nothing while COURIER_GPS_ENABLED is off
+Artisan::command('courier:signals-sweep', function () {
+    $done = app(\App\Domain\Courier\Staff\SilentCouriers::class)->run();
+    $this->info($done === null ? 'Nothing is known: tracking is off, or redis-geo does not answer'
+        : "{$done['told']} courier(s) told, {$done['staff']} store(s) told, {$done['ended']} shift(s) ended");
+
+    return 0;
+})->purpose('Tell the couriers whose phones went silent, and the staff; end their shifts when nothing is on the way (every minute)');
+Schedule::command('courier:signals-sweep')->everyMinute()->withoutOverlapping(5);
+// K3: too many positions for this server: the phones are asked for less (`geo:pressure`). By hand, and it runs out by itself
+Artisan::command('courier:geo-pressure {pace : off, or the seconds between two batches of a phone: 60, 120, 300} {--minutes=60 : how long, 1 to 1440}', function () {
+    $paces = array_slice((array) config('courier.gps.pressure_upload_s'), 1);
+    $pace = (string) $this->argument('pace');
+    $minutes = filter_var($this->option('minutes'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 1440]]);
+    if ($minutes === false || ($pace !== 'off' && !in_array($pace, array_map('strval', $paces), true))) {
+        $this->error('off, ' . implode(', ', $paces) . '; --minutes=1..1440');
+
+        return 2;
+    }
+    try {
+        app(\App\Domain\Courier\Tracking\GeoStore::class)->press($pace === 'off' ? null : (int) $pace, 60 * $minutes);
+    } catch (\App\Domain\Courier\Tracking\GeoDown $e) {
+        $this->error($e->getMessage());
+
+        return 1;
+    }
+    $this->info($pace === 'off' ? 'The phones go back to their usual pace' : "Every phone is asked for a batch each {$pace} s, for {$minutes} min");
+
+    return 0;
+})->purpose('Slow the couriers\' phones down for a while, or let them go back');
+Artisan::command('courier:geo-status', function () {
+    $geo = app(\App\Domain\Courier\Tracking\GeoHealth::class)->snapshot();
+    foreach ($geo as $what => $value) {
+        $this->line("{$what}: " . (is_scalar($value) && !is_bool($value) ? $value : json_encode($value)));
+    }
+
+    return $geo['status'] === 'fail' ? 1 : 0;
+})->purpose('What redis-geo holds of the couriers\' positions: sums alone');
 // K2 (docs/PHASE7_K2_PLAN.md 2.4): the cash of a delivered order that could not be booked in the move itself, and the courier's
 // earning that could not be written there. Not for a store with the flag off
 Artisan::command('courier:cash-retry', function () {

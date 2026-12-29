@@ -2,6 +2,7 @@
 
 namespace App\Domain\Courier\Deliveries;
 
+use App\Domain\Courier\Cash\CashLines;
 use App\Domain\Courier\Contracts\CourierCashBook;
 use App\Domain\Courier\Enums\ConfirmationMode;
 use App\Domain\Courier\Enums\DeliveryState;
@@ -43,6 +44,9 @@ class DeliveryPresenter
             && ($delivery->ended_at === null || $delivery->ended_at->copy()->addHours($hours)->isFuture());
 
         $shape = $this->shape($delivery, $open && $delivery->state !== DeliveryState::OFFERED, $open, $this->handover($delivery, $theirs));
+        if ($shape['food_lost_at'] !== null) {
+            $shape['food_lost_charged'] = $this->lostOnAccountOf($delivery, (int) $viewer->id);
+        }
 
         return match (true) {
             // Also of an order they delivered themselves, with food they had taken before
@@ -55,7 +59,8 @@ class DeliveryPresenter
     }
 
     /**
-     * The shape itself, for the staff's answers as well (K1-S2 adds `courier` and `last_contact_s`).
+     * The shape itself, for the staff's answers as well (K1-S2 adds `courier` and `last_contact_s`). `food_lost_charged` is the courier's own to read
+     * (forCourier).
      *
      * @param  array{role: string, name: string, phone: string|null}|null  $handover
      * @return array<string, mixed>
@@ -142,7 +147,18 @@ class DeliveryPresenter
                 'returned_at' => $delivery->returned_at?->toJSON(),
                 'ended_at' => $delivery->ended_at?->toJSON(),
             ],
+            'food_lost_at' => $delivery->foodLostAt()?->toJSON(),
+            'food_lost_charged' => null,
         ];
+    }
+
+    /** What the lost food put on this courier's cash account: null where it was another's, was paid online, or the charge was taken back. */
+    private function lostOnAccountOf(Delivery $delivery, int $courierId): ?string
+    {
+        $lines = CashLines::of($delivery);
+        $loss = $lines->loss(DeliveryFoods::last($delivery));
+
+        return $loss !== null && $loss->courier_id === $courierId && $lines->holds($loss) ? (string) $loss->amount : null;
     }
 
     /**
@@ -179,7 +195,7 @@ class DeliveryPresenter
         ];
     }
 
-    private static function firstName(?string $name): ?string
+    public static function firstName(?string $name): ?string
     {
         $first = strtok(trim((string) $name), " \t");
 

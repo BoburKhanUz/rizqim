@@ -7,6 +7,7 @@ import '../features/login/login_page.dart';
 import '../features/onboarding/routes.dart';
 import '../l10n/l10n.dart';
 import '../platform/courier_platform.dart';
+import '../platform/location_shift.dart';
 import '../platform/push_payload.dart';
 import '../services.dart';
 import 'message_page.dart';
@@ -30,6 +31,7 @@ class _ShellGateState extends State<ShellGate> {
   late final AppLifecycleListener _lifecycle;
   SessionController? _session;
   late CourierPlatform _platform;
+  late ShiftLocation _location;
   final List<StreamSubscription<TaskPush>> _pushes =
       <StreamSubscription<TaskPush>>[];
   bool _atWork = false;
@@ -51,6 +53,8 @@ class _ShellGateState extends State<ShellGate> {
     final SessionController session = CourierScope.of(context).session;
     _session = session;
     session.addListener(_changed);
+    // Before the session: a service left from a shift that is over is stopped as soon as that is known
+    _location = ShiftLocation.of(context)..start();
     session.start().ignore();
     _changed();
   }
@@ -61,6 +65,7 @@ class _ShellGateState extends State<ShellGate> {
     _session?.removeListener(_changed);
     if (_session != null) {
       _platform.permissions.removeListener(_explainPermissions);
+      _location.stop();
     }
     _stopListening();
     super.dispose();

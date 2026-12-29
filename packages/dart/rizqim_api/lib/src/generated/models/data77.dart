@@ -4,46 +4,34 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'actor.dart';
-import 'device11.dart';
+import 'tracking_state.dart';
+import 'courier7.dart';
+import 'position2.dart';
+import 'pickup5.dart';
 
 part 'data77.g.dart';
 
 @JsonSerializable()
 class Data77 {
   const Data77({
-    required this.id,
-    required this.action,
-    required this.actor,
-    required this.device,
-    required this.subjectType,
-    required this.subjectId,
-    required this.branchId,
-    required this.before,
-    required this.after,
-    required this.meta,
-    required this.ip,
-    required this.createdAt,
+    required this.state,
+    required this.courier,
+    required this.position,
+    required this.pickup,
+    required this.etaMinutes,
+    required this.nextPollS,
   });
 
   factory Data77.fromJson(Map<String, Object?> json) => _$Data77FromJson(json);
 
-  final int id;
-  final String action;
-  final Actor? actor;
-  final Device11? device;
-  @JsonKey(name: 'subject_type')
-  final String? subjectType;
-  @JsonKey(name: 'subject_id')
-  final int? subjectId;
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
-  final Map<String, dynamic>? before;
-  final Map<String, dynamic>? after;
-  final Map<String, dynamic>? meta;
-  final String? ip;
-  @JsonKey(name: 'created_at')
-  final String createdAt;
+  final TrackingState state;
+  final Courier7? courier;
+  final Position2? position;
+  final Pickup5? pickup;
+  @JsonKey(name: 'eta_minutes')
+  final int? etaMinutes;
+  @JsonKey(name: 'next_poll_s')
+  final int nextPollS;
 
   Map<String, Object?> toJson() => _$Data77ToJson(this);
 }

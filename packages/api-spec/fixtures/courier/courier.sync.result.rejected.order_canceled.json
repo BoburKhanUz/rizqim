@@ -95,7 +95,9 @@
               "completed_at": null,
               "returned_at": null,
               "ended_at": "2027-01-15T09:44:00.000000Z"
-            }
+            },
+            "food_lost_at": null,
+            "food_lost_charged": null
           }
         }
       ],

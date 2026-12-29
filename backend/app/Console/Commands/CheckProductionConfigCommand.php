@@ -98,6 +98,8 @@ class CheckProductionConfigCommand extends Command
         $problems = array_merge($problems, $this->reverbProblems(), $this->databaseRoleProblems(), $this->tenantRlsProblems(), $this->ofdMarketplaceProblems(), $this->courierCodeProblems(), $this->accountProblems(), $this->accountDeletionProblems(), $this->staffReviewProblems());
         $this->warnPaymentProviders();
         $this->warnPaymentCredentials();
+        $this->warnCourierTracking();
+        $this->warnCustomerAppAddresses();
 
         if ($problems !== []) {
             $this->error('XAVFLI SOZLAMALAR: production uchun ishga tushirish rad etildi.');
@@ -386,6 +388,42 @@ class CheckProductionConfigCommand extends Command
     }
 
     /**
+     * Phase 9, C1-I: the page of the customer app is https://localhost inside the phone (Capacitor), so the server must
+     * name that address itself. Without it the phone's own browser refuses every answer (or the socket, or the pictures)
+     * and no log of the server shows it. Said, never refused: Telegram and the other apps do not depend on it.
+     */
+    private function warnCustomerAppAddresses(): void
+    {
+        if (config('customer_app.enabled') !== true) {
+            return;
+        }
+
+        if (array_intersect(['*', 'https://localhost'], (array) config('cors.allowed_origins', [])) === []) {
+            $this->warn("OGOHLANTIRISH: CUSTOMER_APP_ENABLED=true, lekin CORS_ALLOWED_ORIGINS da https://localhost yo'q: mijoz ilovasi serverdan hech qanday javob ololmaydi (kira olmaydi, katalog ochilmaydi). backend/.env dagi ro'yxatga vergul bilan aynan https://localhost ni qo'shing: portsiz, http emas (docs/OPERATIONS.md, 48-bo'lim).");
+        }
+
+        // The socket compares the host of the page alone
+        if (config('broadcasting.default') === 'reverb'
+            && array_intersect(['*', 'localhost'], (array) config('reverb.apps.apps.0.allowed_origins', [])) === []) {
+            $this->warn("OGOHLANTIRISH: CUSTOMER_APP_ENABLED=true, lekin REVERB_ALLOWED_ORIGINS da localhost yo'q: ilovada buyurtma holati darhol emas, faqat so'rov bilan yangilanadi. Ro'yxatga vergul bilan localhost ni qo'shing: https:// siz (Docker'da ildizdagi .env; docs/OPERATIONS.md, 48-bo'lim).");
+        }
+
+        // The app shows pictures of the API's host only, and of those its build was told
+        $originOf = static function (mixed $url): ?string {
+            $parts = is_string($url) ? parse_url($url) : false;
+
+            return empty($parts['scheme']) || empty($parts['host'])
+                ? null
+                : strtolower($parts['scheme'] . '://' . $parts['host']) . (isset($parts['port']) ? ':' . $parts['port'] : '');
+        };
+        $disk = app(\App\Services\Catalog\MenuImageService::class)->disk();
+        $pictures = $originOf(config("filesystems.disks.{$disk}.url")) ?? $originOf(config("filesystems.disks.{$disk}.endpoint"));
+        if ($pictures !== null && $pictures !== $originOf(config('app.url'))) {
+            $this->warn("OGOHLANTIRISH: CUSTOMER_APP_ENABLED=true, rasmlar esa boshqa manzilda ({$pictures}): ilova ularni faqat yig'ish paytida shu manzil berilgan bo'lsa ko'rsatadi. GitHub'dagi CUSTOMER_APP_IMAGE_ORIGINS shu manzil ekanini tekshiring (docs/CUSTOMER_APP.md, 4-bo'lim).");
+        }
+    }
+
+    /**
      * The store reviewers' sign-in of the staff apps (StaffReview, docs/PLAY_CONSOLE.md): a fixed code that opens a staff
      * account. A code that is easy to guess, a phone of two apps or no store is refused; an account that is not ready is
      * said (the store's owner makes it in the panel, before or after the deploy); and that it is on is said every time.
@@ -460,6 +498,33 @@ class CheckProductionConfigCommand extends Command
         }
 
         return [];
+    }
+
+    /**
+     * Phase 7, K3: where the couriers are. Warnings alone: whatever is wrong here, orders, tills and couriers work, and the
+     * application must start. Says nothing while tracking is switched off, and never a value.
+     */
+    private function warnCourierTracking(): void
+    {
+        if (config('courier.gps.enabled') !== true) {
+            return;
+        }
+        $key = (string) config('courier.gps.ingest_key');
+        if (strlen($key) < \App\Domain\Courier\Tracking\Gps::MIN_KEY_LENGTH) {
+            $this->warn("OGOHLANTIRISH: COURIER_GPS_ENABLED=true, lekin COURIER_INGEST_KEY yo'q yoki 32 belgidan qisqa: kuryer joylashuvi o'chiq turibdi. Kalit yarating (openssl rand -hex 32) va backend/.env ga yozing.");
+
+            return;
+        }
+        if (in_array($key, [(string) config('app.key'), (string) config('courier.confirmation.code_key')], true)) {
+            $this->warn("OGOHLANTIRISH: COURIER_INGEST_KEY boshqa kalit bilan bir xil (APP_KEY yoki COURIER_CODE_KEY): o'ziniki bo'lsin (openssl rand -hex 32).");
+        }
+        $place = fn (string $connection) => [config("database.redis.{$connection}.host"), (string) config("database.redis.{$connection}.port")];
+        if ($place((string) config('courier.gps.connection')) === $place('default')) {
+            $this->warn("OGOHLANTIRISH: REDIS_GEO_HOST umumiy Redis'ga qaragan: kuryer nuqtalari navbat va sessiyalar bilan bitta xotirada turadi. Alohida `redis-geo` xizmatini ko'rsating.");
+        }
+        if (app(\App\Domain\Courier\Tracking\GeoHealth::class)->snapshot()['status'] === 'fail') {
+            $this->warn("OGOHLANTIRISH: redis-geo javob bermayapti: kuryerlar xaritada ko'rinmaydi (buyurtma, kassa va smena ishlayveradi). docker compose up -d redis-geo (docs/OPERATIONS.md, 49.6).");
+        }
     }
 
     /**

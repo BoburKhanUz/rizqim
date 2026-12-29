@@ -4,17 +4,42 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'shift2.dart';
+import 'courier.dart';
+import 'shift.dart';
+import 'ingest.dart';
+import 'settings.dart';
+import 'gps.dart';
+import 'cash.dart';
+import 'release2.dart';
 
 part 'data22.g.dart';
 
 @JsonSerializable()
 class Data22 {
-  const Data22({required this.shift});
+  const Data22({
+    required this.courier,
+    required this.shift,
+    required this.ingest,
+    required this.settings,
+    required this.gps,
+    required this.cash,
+    required this.release,
+    required this.serverTime,
+    required this.rev,
+  });
 
   factory Data22.fromJson(Map<String, Object?> json) => _$Data22FromJson(json);
 
-  final Shift2 shift;
+  final Courier courier;
+  final Shift? shift;
+  final Ingest? ingest;
+  final Settings settings;
+  final Gps? gps;
+  final Cash? cash;
+  final Release2 release;
+  @JsonKey(name: 'server_time')
+  final String serverTime;
+  final String rev;
 
   Map<String, Object?> toJson() => _$Data22ToJson(this);
 }

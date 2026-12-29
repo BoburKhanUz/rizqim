@@ -75,37 +75,25 @@ class AppServiceProvider extends ServiceProvider
             return $limits;
         });
 
-        RateLimiter::for('otp-send', function (Request $request) {
-            // Audit S3: an anonymous IPv6 caller is its /64 network (a subscriber owns the whole /64, so one address a
-            // request would be a new bucket each time); the key is an HMAC, as the error-report limits'
-            $user = $request->user() ? 'user:' . $request->user()->id : \App\Domain\ClientErrors\ClientErrorLimits::ipKey((string) $request->ip());
-            $phone = 'phone:' . (is_scalar($request->input('phone')) ? (string) $request->input('phone') : '');
+        // A phone and a signed-in caller strictly, an address widely (many people behind one)
+        RateLimiter::for('otp-send', fn (Request $request) => \App\Services\Auth\OtpSendLimits::forRequest($request));
 
-            // The platform-wide SMS budget is not here: PhoneOtpService::send counts it, for the codes really handed
-            // to the gateway (a junk request refused by validation used to spend it)
-            return [
-                Limit::perMinute(1)->by('cooldown:' . $user),
-                Limit::perMinute(1)->by('cooldown:' . $phone),
-                Limit::perHour(5)->by('hourly:' . $user),
-                Limit::perHour(5)->by('hourly:' . $phone),
-            ];
-        });
-
-        // 10 a minute a user; without a session 10 an address. Phase 9: except the customer app's own sign-in, where
-        // many phones share a mobile operator's address (CGNAT): 10 a minute a phone (or a selection token) whatever
-        // address asks, and 60 an address. Guessing is held by the code itself (5 tries a code, 30 a day a phone)
+        // 10 a minute a user; without a session 10 an address. Except the phone sign-in of the staff (partner, courier)
+        // and, while it is switched on, of the customer app: many phones share a mobile operator's address (CGNAT) or a
+        // store's Wi-Fi. There 10 a minute a phone (or a selection token) whatever address asks, and 60 an address.
+        // Guessing is held by the code itself (5 tries a code, 30 a day a phone)
         RateLimiter::for('otp-verify', function (Request $request) use ($byUser) {
-            $app = !$request->user() && \App\Domain\CustomerApp\CustomerAppServiceProvider::enabled() && match ($request->path()) {
-                'api/v1/auth/phone/verify' => $request->input('account') !== 'staff',
-                'api/v1/auth/phone/select-account' => $request->has('ref'),
-                default => false,
+            $staff = match ($request->path()) {
+                'api/v1/auth/phone/verify' => $request->input('account') === 'staff',
+                'api/v1/auth/phone/select-account' => !$request->has('ref'),
+                default => null,
             };
-            if (!$app) {
+            if ($request->user() || $staff === null || (!$staff && !\App\Domain\CustomerApp\CustomerAppServiceProvider::enabled())) {
                 return Limit::perMinute(10)->by($byUser($request));
             }
 
             $limits = [Limit::perMinute(60)->by('app-address:' . \App\Domain\ClientErrors\ClientErrorLimits::ipKey((string) $request->ip()))];
-            $subject = $request->input($request->has('ref') ? 'selection_token' : 'phone');
+            $subject = $request->input($request->path() === 'api/v1/auth/phone/verify' ? 'phone' : 'selection_token');
             if (is_string($subject) && $subject !== '') {
                 $limits[] = Limit::perMinute(10)->by('app-subject:' . hash_hmac('sha256', $subject, (string) config('app.key')));
             }

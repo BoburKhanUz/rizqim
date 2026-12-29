@@ -55,6 +55,9 @@ class CourierServices {
   final LocationTracker tracker;
   final AppPermissions permissions;
 
+  /// The field test is taking the location service for itself or giving it back: the shift keeps its hands off it.
+  final ValueNotifier<bool> fieldTestBusy = ValueNotifier<bool>(false);
+
   /// Push; off when the build has no Firebase settings.
   final PushService push;
   final LanguageController language;

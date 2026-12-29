@@ -162,6 +162,15 @@ class PermissionFlow extends ChangeNotifier {
         (PermissionKind kind) => !_marks.contains('lost.seen.${kind.name}'),
       );
 
+  /// A mark of the app's own, next to the flow's: what the person has agreed to or put off.
+  bool marked(String mark) => _marks.contains('own.$mark');
+
+  Future<void> setMark(String mark, {bool on = true}) async {
+    await _readMarks();
+    await (on ? _mark('own.$mark') : _unmark('own.$mark'));
+    _changed();
+  }
+
   /// Reads every state again (at start, and when the app comes back to the screen). Never asks anything.
   Future<void> refresh() async {
     await _readMarks();

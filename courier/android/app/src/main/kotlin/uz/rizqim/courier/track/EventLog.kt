@@ -15,6 +15,8 @@ import java.io.IOException
  *   cleared from recent apps and the service lived on), `resume` (the app was reopened with the service gone),
  *   `alive` (the app was reopened and the service was still there), `expired` (a forgotten test ended by itself);
  * * `P;t;acc;kept` - a fix (accuracy in metres; kept 1/0 by the sampling rules);
+ * * `C;t;acc` - a fix too coarse for a map (over 100 m; accuracy in metres), used for the wake-up only;
+ * * `G;t;regime` - the regime from here on (`paused` to `active` is the wake-up the field test measures);
  * * `R;t;ok;status;ms` - an HTTPS request (ok 1/0);
  * * `M;t;pssKb` - memory of the process;
  * * `B;t;level;charging;saver;screen` - battery percent, charging 1/0, battery saver 1/0, screen on 1/0.
@@ -25,6 +27,10 @@ class EventLog(private val file: File, private val maxBytes: Long = 2L * 1024 * 
 
     fun point(t: Long, accuracyM: Float, kept: Boolean) =
         append("P;$t;${accuracyM.toInt()};${if (kept) 1 else 0}")
+
+    fun coarse(t: Long, accuracyM: Float) = append("C;$t;${minOf(accuracyM, 100_000f).toInt()}")
+
+    fun regime(t: Long, regime: Regime) = append("G;$t;${regime.name.lowercase()}")
 
     fun request(t: Long, ok: Boolean, status: Int, millis: Long) =
         append("R;$t;${if (ok) 1 else 0};$status;$millis")

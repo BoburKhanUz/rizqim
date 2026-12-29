@@ -95,6 +95,12 @@ class FakeCourierAccount {
   /// The cash account; `null`: the server keeps no cash (K1, and today's server).
   FakeCash? cash;
 
+  /// The store follows its couriers (`courier_gps`, K3); off by default, as in every store.
+  bool tracked = false;
+
+  /// Raise it and the next answers carry another ingest token (the real server makes a new one every time).
+  int ingestSerial = 1;
+
   /// No sign-in ([FakeCourierServer.block]); the tokens of before are dead.
   bool blocked = false;
 
@@ -145,6 +151,9 @@ class FakeDelivery {
   int? heldBy;
   int heldAmount = 0;
   String? payMode;
+
+  /// Whose hands it was in when it was lost: only they read what that cost them.
+  int? lostBy;
 
   /// When the present courier pressed "arrived" and "failed", as the phone says (not cut to the assignment): the waits
   /// are counted between two presses of the phone as well.
@@ -683,7 +692,9 @@ class FakeCourierServer {
       ..arrivedAt = null
       ..failedAt = null
       ..times['arrived_at'] = null
-      ..times['returned_at'] = null;
+      ..times['returned_at'] = null
+      ..json['food_lost_at'] = null
+      ..json['food_lost_charged'] = null;
     d.codeAttemptsLeft = 5;
     d.times['assigned_at'] = isoUtc(_now);
     d.json['version'] = d.version + 1;
@@ -901,9 +912,13 @@ class FakeCourierServer {
     final FakeDelivery d = deliveries[uuid]!;
     final int? holder = d.heldBy;
     if (holder == null) return;
-    if (lost && couriers[holder]?.cash != null) {
-      _line(holder, 'goods_lost', d.heldAmount, d: d);
-    }
+    final bool charged =
+        lost && couriers[holder]?.cash != null && d.heldAmount > 0;
+    if (charged) _line(holder, 'goods_lost', d.heldAmount, d: d);
+    d
+      ..lostBy = lost ? holder : null
+      ..json['food_lost_at'] = lost ? isoUtc(_now) : null
+      ..json['food_lost_charged'] = charged ? amountOf(d.heldAmount) : null;
     _letGo(d);
     d.times['returned_at'] ??= isoUtc(_now);
     d.flags['return_pending'] = false;
@@ -1063,6 +1078,7 @@ class FakeCourierServer {
           )['handover'];
     if (former || d.state == 'offered') j['customer'] = null;
     if (former) j['dropoff'] = null;
+    if (d.lostBy != courierId) j['food_lost_charged'] = null;
     // Only for one that is yet to be picked up or taken over
     if (!former &&
         (d.state == 'offered' ||
@@ -1490,9 +1506,26 @@ class FakeCourierServer {
     data['shift'] = shift != null && shift['state'] == 'open' ? shift : null;
     (data['settings']! as Json).addAll(me.settings);
     data['cash'] = me.cash?.summary(_held(me.id));
+    _tracking(data, me, token);
     data['server_time'] = isoUtc(_now);
     data['rev'] = '$_rev';
     return data;
+  }
+
+  /// `ingest` and `gps`: the numbers whenever the store tracks, the token only for a shift open on this phone.
+  void _tracking(Json data, FakeCourierAccount me, _Token token) {
+    if (!me.tracked) return;
+    final Json tracking = fixtures.data('courier.shift_start.tracking');
+    data['gps'] = tracking['gps'];
+    final Json? shift = _shiftView(me, token);
+    if (shift == null ||
+        shift['state'] != 'open' ||
+        shift['this_device'] != true ||
+        shift['needs_reassign'] == true) {
+      return;
+    }
+    data['ingest'] = (tracking['ingest']! as Json)
+      ..['token'] = 'ingest-${shift['uuid']}-${me.ingestSerial}';
   }
 
   /// An open shift as `shift/start` makes it (give it to an account to begin with one).
@@ -1521,6 +1554,11 @@ class FakeCourierServer {
         _setting(me, 'offer_mode') == 'offer') {
       return _fixture('courier.shift_start.422.notifications_required');
     }
+    if (body['location_enabled'] == false &&
+        me.tracked &&
+        _setting(me, 'tracking_required') == true) {
+      return _fixture('courier.shift_start.422.tracking_required');
+    }
     final bool open = _openShift(me.id) != null;
     if (open &&
         me.shiftDevice != token.deviceUuid &&
@@ -1536,6 +1574,7 @@ class FakeCourierServer {
     _rev++;
     final Json data = fixtures.data('courier.shift_start');
     data['shift'] = _shiftView(me, token);
+    _tracking(data, me, token);
     return _fixture('courier.shift_start', data: data);
   }
 

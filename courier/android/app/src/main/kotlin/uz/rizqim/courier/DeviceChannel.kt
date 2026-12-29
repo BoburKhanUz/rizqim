@@ -23,7 +23,7 @@ import uz.rizqim.courier.device.PrivateWindow
 
 /**
  * What the Dart side needs of the phone and no plugin of the app gives (`lib/src/platform/device_settings.dart`):
- * the battery exception and its system page, the notification pages of the app and of one channel, the interruption
+ * the battery exception and its system page, the switch of location, the maker's autostart page, the notification pages of the app and of one channel, the interruption
  * filter and the alarm volume, whether location is approximate only, the looping ring of an offer shown while the app
  * is in front, and no screenshots of the screens with a customer or money.
  *
@@ -55,6 +55,8 @@ class DeviceChannel(private val activity: Activity) : MethodChannel.MethodCallHa
             when (call.method) {
                 "batteryExempt" -> result.success(batteryExempt())
                 "openBatterySettings" -> result.success(openBatterySettings())
+                "openLocationSettings" -> result.success(launch(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)))
+                "openAutostartSettings" -> result.success(openAutostartSettings())
                 "openNotificationSettings" -> result.success(openNotificationSettings(call.argument<String>("channelId")))
                 "soundState" -> result.success(soundState())
                 "locationApproximate" -> result.success(LocationService.hasCoarseOnly(activity))
@@ -89,6 +91,11 @@ class DeviceChannel(private val activity: Activity) : MethodChannel.MethodCallHa
      */
     private fun openBatterySettings(): Boolean =
         launch(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) || openAppDetails()
+
+    /** The maker's list of apps that may start by themselves, else the app's own page (battery and permissions). */
+    private fun openAutostartSettings(): Boolean =
+        DeviceRules.autostartPages(Build.MANUFACTURER).any { (app, page) -> launch(Intent().setClassName(app, page)) } ||
+            openAppDetails()
 
     /** The page of one channel, else the app's notification page, else the app's details page. */
     private fun openNotificationSettings(channelId: String?): Boolean {

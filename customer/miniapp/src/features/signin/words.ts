@@ -29,7 +29,8 @@ const TEXT: Record<Exclude<FailureCode, 'tooMany' | 'newAccountLimit'>, SigninTe
 export function failureText(t: Translate, failure: Failure): string {
   if (failure.code === 'tooMany') {
     const seconds = failure.waitSeconds ?? 60;
-    return seconds < 60 ? t('errorTooManySeconds', { count: Math.ceil(seconds) }) : t('errorTooManyMinutes', { count: Math.ceil(seconds / 60) });
+    if (seconds < 60) return t('errorTooManySeconds', { count: Math.ceil(seconds) });
+    return seconds > 3600 ? t('errorTooManyHours', { count: Math.ceil(seconds / 3600) }) : t('errorTooManyMinutes', { count: Math.ceil(seconds / 60) });
   }
   if (failure.code === 'newAccountLimit') return failure.days ? t('errorNewAccountLimitDays', { count: failure.days }) : t('errorNewAccountLimit');
   return t(TEXT[failure.code]);

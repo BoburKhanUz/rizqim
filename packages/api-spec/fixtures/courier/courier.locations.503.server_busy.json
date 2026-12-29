@@ -1,0 +1,32 @@
+{
+  "name": "courier.locations.503.server_busy",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/courier/locations",
+    "query": null,
+    "headers": {
+      "Authorization": "Bearer ingest-token-sample"
+    },
+    "body": {
+      "points": [
+        {
+          "t": "2027-01-15T09:44:35.000000Z",
+          "lat": 41.28512,
+          "lng": 69.20344,
+          "acc": 12.5,
+          "spd": 6.2,
+          "hdg": 118.0,
+          "bat": 71
+        }
+      ],
+      "sent_at": "2027-01-15T09:45:00.000000Z"
+    }
+  },
+  "status": 503,
+  "response": {
+    "success": false,
+    "message": "Hozir so'rovlar juda ko'p. Bir necha soniyadan keyin qayta urinib ko'ring.",
+    "error": "server_busy"
+  },
+  "note": "nginx's own (too many batches in the pool at once), with Retry-After and without data: the same to the phone as geo_unavailable."
+}

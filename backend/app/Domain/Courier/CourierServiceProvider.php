@@ -20,10 +20,16 @@ use App\Domain\Courier\Events\DeliveryReleased;
 use App\Domain\Courier\Events\DeliveryUpdated;
 use App\Domain\Courier\Http\Middleware\CourierEnvelope;
 use App\Domain\Courier\Http\Middleware\EnsureCourierAccess;
+use App\Domain\Courier\Http\Middleware\EnsureIngest;
+use App\Domain\Courier\Http\Middleware\HandOutIngest;
+use App\Domain\Courier\Http\Middleware\HearCourier;
+use App\Domain\Courier\Http\Middleware\ReadLocationsBody;
 use App\Domain\Courier\Notify\CashNotices;
 use App\Domain\Courier\Notify\CashRefusals;
 use App\Domain\Courier\Notify\CourierNotices;
 use App\Domain\Courier\Notify\RevokedPhones;
+use App\Domain\Courier\Tracking\GeoStore;
+use App\Domain\Courier\Tracking\RedisGeo;
 use App\Domain\Pos\Setup\PosBootstrap;
 use App\Events\Broadcast\ShiftChangedBroadcast;
 use App\Features\Features;
@@ -64,12 +70,20 @@ class CourierServiceProvider extends ServiceProvider
         // K2-S5: a pickup refused by the cash limit, until its transaction is rolled back
         $this->app->scoped(CashRefusals::class);
         $this->app->tag([PosFeaturesSection::class], PosBootstrap::CONTRIBUTORS);
+        // K3-S5: where the couriers are
+        $this->app->bind(GeoStore::class, RedisGeo::class);
     }
 
     public function boot(Router $router): void
     {
         $router->aliasMiddleware('courier.access', EnsureCourierAccess::class);
         $router->aliasMiddleware('courier.envelope', CourierEnvelope::class);
+        // K3: the phone's signs of life, and the token of its positions
+        $router->aliasMiddleware('courier.heard', HearCourier::class);
+        $router->aliasMiddleware('courier.ingest-token', HandOutIngest::class);
+        // K3: POST /courier/locations alone
+        $router->aliasMiddleware('courier.ingest', EnsureIngest::class);
+        $router->aliasMiddleware('courier.locations-body', ReadLocationsBody::class);
 
         // K2-S5: what the staff were told about a courier's cash follows what happens to it (all three events come after the commit)
         Event::listen(CourierCashChanged::class, static fn (CourierCashChanged $event) => rescue(fn () => app(CashNotices::class)->accountChanged($event->storeId)));
@@ -86,5 +100,8 @@ class CourierServiceProvider extends ServiceProvider
         // GET /courier/* and POST /courier/sync: per caller (never per IP: couriers of one store share a network)
         RateLimiter::for('courier', fn (Request $request) => Limit::perMinute((int) config('courier.rate_limit_per_minute'))
             ->by('courier:' . ($request->user()?->getAuthIdentifier() ?? $request->ip())));
+        // K3, GET /orders/{uuid}/tracking: per customer
+        RateLimiter::for('order-tracking', fn (Request $request) => Limit::perMinute((int) config('courier.gps.tracking.rate_per_minute'))
+            ->by('order-tracking:' . ($request->user()?->getAuthIdentifier() ?? $request->ip())));
     }
 }

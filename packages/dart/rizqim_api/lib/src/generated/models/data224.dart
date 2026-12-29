@@ -4,16 +4,18 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'packages.dart';
+
 part 'data224.g.dart';
 
 @JsonSerializable()
 class Data224 {
-  const Data224({required this.deleted});
+  const Data224({required this.packages});
 
   factory Data224.fromJson(Map<String, Object?> json) =>
       _$Data224FromJson(json);
 
-  final bool deleted;
+  final List<Packages> packages;
 
   Map<String, Object?> toJson() => _$Data224ToJson(this);
 }

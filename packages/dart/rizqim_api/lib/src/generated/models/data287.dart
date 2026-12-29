@@ -4,19 +4,16 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'settings6.dart';
-
 part 'data287.g.dart';
 
 @JsonSerializable()
 class Data287 {
-  const Data287({required this.channels, required this.settings});
+  const Data287({required this.id});
 
   factory Data287.fromJson(Map<String, Object?> json) =>
       _$Data287FromJson(json);
 
-  final List<dynamic> channels;
-  final List<Settings6> settings;
+  final int id;
 
   Map<String, Object?> toJson() => _$Data287ToJson(this);
 }

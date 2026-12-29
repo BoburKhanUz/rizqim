@@ -7,6 +7,7 @@ part of 'data133.dart';
 // **************************************************************************
 
 Data133 _$Data133FromJson(Map<String, dynamic> json) => Data133(
+  saved: json['saved'] as bool,
   target: json['target'] as String,
   targetId: (json['target_id'] as num).toInt(),
   name: json['name'] as String,
@@ -14,16 +15,17 @@ Data133 _$Data133FromJson(Map<String, dynamic> json) => Data133(
   yieldInBatchUnits: json['yield_in_batch_units'] as bool,
   recipe: json['recipe'] == null
       ? null
-      : Recipe2.fromJson(json['recipe'] as Map<String, dynamic>),
+      : Recipe.fromJson(json['recipe'] as Map<String, dynamic>),
   inherited: json['inherited'] == null
       ? null
-      : Inherited2.fromJson(json['inherited'] as Map<String, dynamic>),
+      : Inherited.fromJson(json['inherited'] as Map<String, dynamic>),
   versions: (json['versions'] as List<dynamic>)
-      .map((e) => Versions2.fromJson(e as Map<String, dynamic>))
+      .map((e) => Versions.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data133ToJson(Data133 instance) => <String, dynamic>{
+  'saved': instance.saved,
   'target': instance.target,
   'target_id': instance.targetId,
   'name': instance.name,

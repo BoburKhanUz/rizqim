@@ -23,6 +23,7 @@ class PartnerWebClientIpTest extends TestCase
 
     public function test_two_partners_signing_in_through_the_panel_get_their_own_sms_limit(): void
     {
+        config(['auth.phone_verification.address_per_minute' => 1]);
         $this->viaPartnerWeb('203.0.113.10')->postJson('/api/v1/auth/phone/send-code', ['phone' => '+998901111111'])->assertSuccessful();
         $this->viaPartnerWeb('203.0.113.11')->postJson('/api/v1/auth/phone/send-code', ['phone' => '+998902222222'])->assertSuccessful();
 

@@ -234,6 +234,9 @@ class CourierStore {
   CourierOwner? _owner;
   CourierSession _session = CourierSession.signedOut;
   CourierMe? _me;
+  Ingest? _ingest;
+  GpsConfig? _gps;
+  bool _trackingKnown = false;
   Shift? _shift;
   String? _meEtag;
   String? _listEtag;
@@ -270,6 +273,9 @@ class CourierStore {
 
   /// The earning of what was delivered in this session, by delivery.
   final Map<String, String> _earned = <String, String>{};
+
+  /// What the server said last of the deliveries that ended in this session with their food lost.
+  final Map<String, Delivery> _lost = <String, Delivery>{};
   final Map<String, String> _keys = <String, String>{};
   final Map<QueuedAction, Completer<ActionOutcome?>> _waiters =
       <QueuedAction, Completer<ActionOutcome?>>{};
@@ -298,6 +304,18 @@ class CourierStore {
   CourierOwner? get owner => _owner;
   CourierSession get session => _session;
   CourierMe? get me => _me;
+
+  /// The key of the location service for the shift on this phone, as the server gave it in this run of the app; it is
+  /// never written to the phone's storage from here. `null`: no shift here, a store that does not follow its couriers,
+  /// or not known yet ([trackingKnown]).
+  Ingest? get ingest => _ingest;
+
+  /// How the store follows its couriers; `null`: it does not.
+  GpsConfig? get gps => _gps;
+
+  /// The server has said in this run whether the courier is followed. Without a connection after a restart it has not,
+  /// and a missing [ingest] then means nothing.
+  bool get trackingKnown => _trackingKnown;
   CourierSettings? get settings => _me?.settings;
 
   /// The shift as last heard (from `me`, `shift/start`, `shift/end`).
@@ -365,6 +383,9 @@ class CourierStore {
 
   /// What the courier earned with a delivery the server has taken as delivered; `null`: not known, or nothing.
   String? earnedWith(String uuid) => _earned[uuid] ?? delivery(uuid)?.earning;
+
+  /// A delivery that is over and has left the phone, when the server said that its food was lost (the courier may have said it is back).
+  Delivery? lostFood(String uuid) => _lost[uuid];
 
   /// Actions of the signed-in courier that wait for the server, oldest first.
   List<QueuedAction> get pendingActions =>
@@ -441,7 +462,7 @@ class CourierStore {
     final int asked = _next();
     final Json? snapshot = jsonOf(await _doc(storage, _snapshotKey(owner)));
     final Json? me = jsonOf(snapshot?['me']);
-    if (me != null) _takeMe(CourierMe.fromJson(me), null, asked);
+    if (me != null) _takeMe(CourierMe.fromJson(me), null, asked, kept: true);
     for (final Json j in jsonListOf(snapshot?['deliveries'])) {
       final Delivery d = Delivery.fromJson(j);
       _server[d.uuid] = _Held(d, asked);
@@ -488,6 +509,9 @@ class CourierStore {
     _session = next;
     _me = null;
     _shift = null;
+    _ingest = null;
+    _gps = null;
+    _trackingKnown = false;
     _meEtag = null;
     _listEtag = null;
     _listRev = null;
@@ -501,6 +525,7 @@ class CourierStore {
     _forgetCash();
     _cashMark = 0;
     _earned.clear();
+    _lost.clear();
     _keys.clear();
     _answerWaiters();
     _notify();
@@ -539,6 +564,13 @@ class CourierStore {
   /// itself.
   void onPush(String event) {
     if (!_pushesAboutDeliveries.contains(event)) _meWanted = true;
+    refresher.request(inBackground: true);
+  }
+
+  /// The location service heard that something of this courier has changed (`rev` of its answers): what it was, only the
+  /// server knows. Also in the background.
+  void onChanged() {
+    _meWanted = true;
     refresher.request(inBackground: true);
   }
 
@@ -649,7 +681,8 @@ class CourierStore {
     }
   }
 
-  void _takeMe(CourierMe me, String? etag, int asked) {
+  /// [kept]: read from the phone, not from the server.
+  void _takeMe(CourierMe me, String? etag, int asked, {bool kept = false}) {
     _me = me;
     _meEtag = etag;
     if (me.cash == null) {
@@ -665,6 +698,7 @@ class CourierStore {
       return;
     }
     _shift = me.shift;
+    _takeTracking(me.ingest, me.gps, known: !kept);
     // The shift is here or closed: the reason for the device mismatch may be gone
     if (sender.halt == SenderHalt.deviceMismatch &&
         (me.shift?.thisDevice ?? true)) {
@@ -718,6 +752,9 @@ class CourierStore {
 
   /// One delivery from the server: versions never go back, an ended one leaves the phone.
   void _merge(Delivery d, int asked) {
+    if (d.isOver && d.foodLostAt != null) {
+      _lost[d.uuid] = d.withoutPersonalData();
+    }
     if (_isPast(d, asked)) return;
     final _Held? have = _server[d.uuid];
     if (have != null && have.isNewerThan(d, asked)) return;
@@ -959,6 +996,12 @@ class CourierStore {
     }
   }
 
+  void _takeTracking(Ingest? ingest, GpsConfig? gps, {bool known = true}) {
+    _ingest = ingest;
+    _gps = gps;
+    _trackingKnown = known;
+  }
+
   void _takeShift(Shift s) {
     _shift = s;
     _shiftAt = _next();
@@ -969,22 +1012,25 @@ class CourierStore {
 
   /// Starts the shift on this phone. Refusals ([CourierApiException.reason]): `shift_on_other_device`
   /// ([CourierApiException.canTakeOver]: call again with [takeover]), `notifications_required`, `tracking_required`,
-  /// 426 `app_outdated`. [notificationsEnabled]: `null` when the app does not know (never refused).
+  /// 426 `app_outdated`. [notificationsEnabled] and [locationEnabled]: `null` when the app does not know (never refused).
   Future<Shift> startShift({
     bool takeover = false,
     bool? notificationsEnabled,
+    bool? locationEnabled,
     CourierPoint? at,
   }) async {
     final ShiftStartResult r = await _keyed(
-      'shift/start ${_shift?.uuid} $takeover $notificationsEnabled ${at?.toJson()}',
+      'shift/start ${_shift?.uuid} $takeover $notificationsEnabled $locationEnabled ${at?.toJson()}',
       (String key) => api.startShift(
         deviceUuid: _deviceUuid(),
         idempotencyKey: key,
         takeover: takeover,
         notificationsEnabled: notificationsEnabled,
+        locationEnabled: locationEnabled,
         at: at,
       ),
     );
+    _takeTracking(r.ingest, r.gps);
     _takeShift(r.shift);
     // The shift is here now: a queue that stood on device_mismatch goes out
     sender.resume();
@@ -1000,6 +1046,7 @@ class CourierStore {
       'shift/end ${_shift?.uuid}',
       (String key) => api.endShift(idempotencyKey: key),
     );
+    _ingest = null;
     _takeShift(s);
     return s;
   }

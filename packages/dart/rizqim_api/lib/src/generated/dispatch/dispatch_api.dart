@@ -333,7 +333,8 @@ abstract class DispatchApi {
 
   /// Sozlamalar: the courier settings.
   ///
-  /// A store that never saved them reads the defaults. Permission: staff.manage.
+  /// A store that never saved them reads the defaults. `courier_gps` is there, and true, only while the couriers of the store.
+  /// are tracked (read only): `tracking_required` and `track_idle` change nothing in any other store. Permission: staff.manage.
   @GET('/v1/dispatch/settings')
   Future<GetV1DispatchSettingsResponse> dispatchSettingsShow();
 

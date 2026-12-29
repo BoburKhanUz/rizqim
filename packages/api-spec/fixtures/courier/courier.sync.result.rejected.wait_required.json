@@ -108,7 +108,9 @@
               "completed_at": null,
               "returned_at": null,
               "ended_at": null
-            }
+            },
+            "food_lost_at": null,
+            "food_lost_charged": null
           }
         }
       ],

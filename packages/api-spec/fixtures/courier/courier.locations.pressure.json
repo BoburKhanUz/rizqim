@@ -1,0 +1,38 @@
+{
+  "name": "courier.locations.pressure",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/courier/locations",
+    "query": null,
+    "headers": {
+      "Authorization": "Bearer ingest-token-sample"
+    },
+    "body": {
+      "points": [
+        {
+          "t": "2027-01-15T09:44:35.000000Z",
+          "lat": 41.28512,
+          "lng": 69.20344,
+          "acc": 12.5,
+          "spd": 6.2,
+          "hdg": 118.0,
+          "bat": 71
+        }
+      ],
+      "sent_at": "2027-01-15T09:45:00.000000Z"
+    }
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "accepted": 1,
+      "upload_s": 60,
+      "sample_s": 10,
+      "rev": "48213377",
+      "shift": "open"
+    }
+  },
+  "note": "The server is busy (geo:pressure): upload_s doubles, 60, 120, 300 at most. The app keeps the answer's pace until the next answer."
+}

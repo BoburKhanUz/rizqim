@@ -286,7 +286,7 @@ class AnalyticsEventIngestionTest extends TestCase
     public function test_events_from_before_sign_in_link_to_the_signed_in_user_and_anonymous_calls_are_refused(): void
     {
         $session = (string) Str::uuid();
-        $launch = now()->subSeconds(3);
+        $launch = $this->freezeSecond()->copy()->subSeconds(3); // a moment of .9995 s and later rounds up to the next second in milliseconds
 
         // No token yet: the endpoint takes nothing (the app keeps the events in memory until the sign-in has finished)
         $this->withServerVariables(['REMOTE_ADDR' => self::IP])

@@ -130,8 +130,8 @@ class ContractEventsTest extends TestCase
             DeliveryDispatcher::class => ['candidates', 'next', 'passOn'],
             DeliveryConfirmation::class => ['mode', 'modeFor', 'codeFor', 'verify'],
             CourierNotifier::class => [
-                'offered', 'assigned', 'released', 'canceled', 'reassigned', 'shiftEnded', 'sessionRevoked', 'deliveryFailed', 'syncIssue',
-                'needsReassign', 'offersExhausted',
+                'offered', 'assigned', 'released', 'canceled', 'reassigned', 'shiftEnded', 'sessionRevoked', 'locationLost', 'courierSilent', 'deliveryFailed', 'syncIssue',
+                'needsReassign', 'shiftOverHours', 'offersExhausted',
             ],
         ];
         foreach ($methods as $contract => $expected) {

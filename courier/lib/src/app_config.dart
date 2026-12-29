@@ -82,10 +82,10 @@ abstract final class AppConfig {
   };
 
   /// pubspec.yaml'dagi versiya bilan bir xil (scripts/check-app-versions.sh tekshiradi); serverga yuboriladi.
-  static const String version = '0.2.0';
+  static const String version = '0.3.0';
 
-  /// pubspec.yaml'dagi qurilish raqami (`0.2.0+2` dagi `2`).
-  static const int build = 2;
+  /// pubspec.yaml'dagi qurilish raqami (`0.3.0+3` dagi `3`).
+  static const int build = 3;
 
   /// `<version>+<build>`: `X-Rizqim-App-Version` sarlavhasi va kirish so'rovi uchun.
   static const String fullVersion = '$version+$build';
@@ -96,7 +96,7 @@ abstract final class AppConfig {
   /// Yig'ilgan commit'ning qisqa xeshi (CI beradi); bo'sh — noma'lum.
   static const String commit = String.fromEnvironment('RIZQIM_COMMIT');
 
-  /// Ekranda va ulashilgan natijada ko'rinadigan nom: `0.2.0+2 · field-test · 1a2b3c4`.
+  /// Ekranda va ulashilgan natijada ko'rinadigan nom: `0.3.0+3 · field-test · 1a2b3c4`.
   static String get buildName =>
       describeBuild(version: fullVersion, label: buildLabel, commit: commit);
 

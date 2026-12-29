@@ -3,9 +3,15 @@
     <!-- Texts the system shows without the Flutter engine: the location service's notification and its channel.
          Uzbek (Latin) is the default; values-ru and values-en follow the phone's language. -->
     <string name="tracking_channel">Joylashuv</string>
-    <string name="tracking_channel_description">Smena ochiq paytida joylashuv yuborilayotganini ko\'rsatadi</string>
-    <string name="tracking_title">Smena ochiq</string>
-    <string name="tracking_text">Joylashuvingiz do\'konga yuborilmoqda</string>
+    <string name="tracking_channel_description">Smena paytida joylashuv yoqilganini ko\'rsatadi</string>
+    <string name="tracking_title">Smena ochiq, joylashuv yoqilgan</string>
+    <string name="tracking_text">Do\'kon sizni, mijoz esa yo\'ldagi buyurtmasini xaritada ko\'rishi uchun. Smena yopilganda o\'chadi</string>
     <string name="tracking_test_title">Joylashuv sinovi</string>
     <string name="tracking_test_text">Sinov ishlayapti. Joylashuv hech qayerga yuborilmaydi</string>
+    <string name="tracking_idle_title">Smena ochiq</string>
+    <string name="tracking_idle_text">Hozir buyurtma yo\'q, joylashuvingiz olinmayapti</string>
+    <string name="tracking_off_title">Joylashuv o\'chirilgan</string>
+    <string name="tracking_off_text">Telefonda joylashuvni yoqing, aks holda do\'kon sizni ko\'rmaydi</string>
+    <string name="news_title">Buyurtmalarda yangilik bor</string>
+    <string name="news_text">Ilovani oching</string>
 </resources>

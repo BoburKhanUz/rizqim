@@ -3,10 +3,13 @@
 namespace Tests\Feature\Courier;
 
 use App\Domain\Courier\Models\CourierSettings;
+use App\Domain\Courier\Tracking\Gps;
 use App\Enums\UserRole;
 use App\Models\AuditLog;
+use App\Features\Features;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Pennant\Feature;
 use Tests\Support\CourierContract;
 use Tests\TestCase;
 
@@ -113,6 +116,21 @@ class DispatchCouriersTest extends TestCase
             $this->assertSame(CourierContract::response('dispatch.shift_end.404.not_found'), $answer->json());
         }
         $this->assertTrue($this->shiftOf($this->courier)->isOpen());
+    }
+
+    /** The panel offers the two switches of the location only where the couriers are tracked. */
+    public function test_a_tracked_store_is_told_so_beside_its_settings(): void
+    {
+        config(['courier.settings.cash_limit' => '0.00', 'courier.gps.enabled' => true, 'courier.gps.ingest_key' => str_repeat('k', Gps::MIN_KEY_LENGTH)]);
+        $this->assertSame(CourierContract::response('dispatch.settings'), $this->dispatch($this->owner, 'GET', 'settings')->assertOk()->json());
+
+        Feature::for($this->store)->activate(Features::COURIER_GPS);
+        $this->assertSame(CourierContract::response('dispatch.settings.tracking'), $this->dispatch($this->owner, 'GET', 'settings')->assertOk()->json());
+
+        $changed = $this->dispatch($this->owner, 'PUT', 'settings', ['tracking_required' => true, 'track_idle' => true, 'courier_gps' => false])->assertOk()->json('data');
+        $this->assertSame([true, true, true], [$changed['tracking_required'], $changed['track_idle'], $changed['courier_gps']]);
+        $audit = AuditLog::query()->where('action', 'courier.settings_updated')->sole();
+        $this->assertEquals([['tracking_required' => false, 'track_idle' => false], ['tracking_required' => true, 'track_idle' => true]], [$audit->before, $audit->after]);
     }
 
     public function test_the_settings_are_the_defaults_until_they_are_changed(): void

@@ -46,12 +46,13 @@ class DispatchHousekeepingTest extends TestCase
         $this->artisan('courier:shifts-sweep')->assertSuccessful();
     }
 
-    public function test_a_shift_ends_after_16_hours_and_what_was_not_picked_up_goes_on(): void
+    /** With an order that was accepted: OverHoursShiftTest. */
+    public function test_a_shift_ends_after_16_hours_and_what_was_not_accepted_goes_on(): void
     {
         $this->startShift($this->phone)->assertOk();
         $this->travel(15)->hours();
-        $waiting = $this->bring($this->phone, $this->assigned(), 'accepted');
         $this->travel(59)->minutes();
+        $waiting = $this->assigned();
         $this->sweep();
         $this->assertTrue($this->shiftOf($this->courier)->isOpen());
 
@@ -74,8 +75,8 @@ class DispatchHousekeepingTest extends TestCase
         $this->assertTrue($this->shiftOf($this->courier)->isOpen());
         $this->assertSame('picked_up', $delivery->refresh()->state->value);
 
+        // With its last order, not with the next sweep
         $this->setStatus($delivery->order, $this->owner, 'delivered')->assertOk();
-        $this->sweep();
         $this->assertSame('max', $this->shiftOf($this->courier)->end_reason->value);
     }
 

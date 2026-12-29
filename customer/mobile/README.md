@@ -37,4 +37,6 @@ Namuna ma'lumoti haqiqiy ilovaga tushib qolmaydi: Vite, Gradle va `check-manifes
   o'zgarganda: platforma chegarasi, to'plamlar, sahifa brauzerda), `customer-app-server` (`check-server.sh`).
 * **Reliz:** `.github/workflows/release-customer.yml` (qo'lda, faqat `main` dan ishga tushiriladi) `scripts/release.sh` bilan imzolangan AAB va APK
   yig'adi, hech qayerga chiqarmaydi. Egasi nima tayyorlaydi va qadamlar: docs/CUSTOMER_APP.md.
+* **Do'kon sahifasi:** matnlar `store/listing/`, rasmlar `node store/pictures.mjs` (ilovaning namuna yig'ilishidan; docs/CUSTOMER_APP.md, 8-bo'lim).
+* **Telefonda sinash:** docs/CUSTOMER_DEVICE_TEST.md.
 * **Serverda yoqish va o'chirish:** docs/OPERATIONS.md, 48.

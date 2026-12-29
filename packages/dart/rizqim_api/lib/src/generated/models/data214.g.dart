@@ -7,11 +7,23 @@ part of 'data214.dart';
 // **************************************************************************
 
 Data214 _$Data214FromJson(Map<String, dynamic> json) => Data214(
-  extras: (json['extras'] as List<dynamic>)
-      .map((e) => Extras.fromJson(e as Map<String, dynamic>))
+  roles: (json['roles'] as List<dynamic>)
+      .map((e) => Roles.fromJson(e as String))
       .toList(),
+  permissions: (json['permissions'] as List<dynamic>)
+      .map((e) => Permissions.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  matrix: (json['matrix'] as Map<String, dynamic>).map(
+    (k, e) => MapEntry(k, Map<String, bool>.from(e as Map)),
+  ),
+  defaults: (json['defaults'] as Map<String, dynamic>).map(
+    (k, e) => MapEntry(k, Map<String, bool>.from(e as Map)),
+  ),
 );
 
 Map<String, dynamic> _$Data214ToJson(Data214 instance) => <String, dynamic>{
-  'extras': instance.extras,
+  'roles': instance.roles,
+  'permissions': instance.permissions,
+  'matrix': instance.matrix,
+  'defaults': instance.defaults,
 };

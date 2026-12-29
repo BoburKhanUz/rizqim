@@ -37,6 +37,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use Tests\Concerns\AsSchemaOwner;
 use Tests\Support\CourierContract;
 use Tests\TestCase;
 
@@ -265,6 +266,7 @@ class CashDeskTest extends TestCase
     }
 
     /** The list tells when somebody last brought money: the last row of each courier, not every hand-over the store ever had. */
+    #[AsSchemaOwner] // only the owner of a table can ANALYZE it: for another role PostgreSQL skips it with a warning
     public function test_the_list_does_not_read_the_history(): void
     {
         $second = $this->second->id;

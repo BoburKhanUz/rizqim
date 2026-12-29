@@ -1,3 +1,4 @@
+import { FAKE_NATIVE_KEY, type NativeCall } from './app/fakeNative'
 import { addLavashToCart } from './cartFlow'
 import { expect, test } from './fixtures'
 
@@ -60,8 +61,10 @@ test('the order shows its fiscal and refund receipts and opens them on ofd.soliq
   await refund.scrollIntoViewIfNeeded()
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/miniapp-order-receipts.png` })
 
-  // Telegram opens it outside the Mini App (WebApp.openLink): record what it is asked to open
-  await page.evaluate(() => {
+  // Telegram opens it outside the Mini App (WebApp.openLink): record what it is asked to open. The installed app hands it to
+  // the phone, whose stand-in keeps every call (e2e/app/fakeNative.ts)
+  const isApp = test.info().project.name === 'app'
+  if (!isApp) await page.evaluate(() => {
     const opened: string[] = []
     ;(window as unknown as { __opened: string[] }).__opened = opened
     const webApp = (window as unknown as { Telegram: { WebApp: { openLink: (url: string) => void } } }).Telegram.WebApp
@@ -69,7 +72,10 @@ test('the order shows its fiscal and refund receipts and opens them on ofd.soliq
   })
   await sale.click()
   await refund.click()
-  expect(await page.evaluate(() => (window as unknown as { __opened: string[] }).__opened)).toEqual([SALE_URL, REFUND_URL])
+  const opened = isApp
+    ? await page.evaluate((key) => (window as unknown as Record<string, { __calls: NativeCall[] }>)[key].__calls.filter(({ method }) => method === 'openExternal').map(({ args }) => args[0]), FAKE_NATIVE_KEY)
+    : await page.evaluate(() => (window as unknown as { __opened: string[] }).__opened)
+  expect(opened).toEqual([SALE_URL, REFUND_URL])
 
   await history.getByText(`#${pending.short_code}`, { exact: true }).click()
   await expect(page.getByText('Chek tayyorlanmoqda')).toBeVisible()

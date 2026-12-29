@@ -8,10 +8,12 @@ use App\Domain\Courier\Http\CourierRefusal;
 use App\Domain\Courier\Models\CourierShift;
 use App\Domain\Courier\Models\Delivery;
 use App\Domain\Courier\Shifts\CourierShifts;
+use App\Domain\Courier\Tracking\CourierSignals;
 use App\Enums\Permission;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Auth\PermissionService;
+use App\Services\Auth\StaffReview;
 use App\Services\Order\OrderStatusService;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -25,11 +27,13 @@ class StaffCouriers
         private readonly OrderStatusService $orders,
         private readonly PermissionService $permissions,
         private readonly AuditLogger $audit,
+        private readonly CourierSignals $signals,
+        private readonly StaffReview $review,
     ) {}
 
     /**
      * Everyone who may deliver, and whoever has an open shift although they may not any more (blocked with an order on
-     * the way: `needs_reassign`). On shift first.
+     * the way: `needs_reassign`). Not the closed account of the store reviewers: nobody can sign in to it. On shift first.
      *
      * @return list<array<string, mixed>>
      */
@@ -37,7 +41,8 @@ class StaffCouriers
     {
         $storeId = (int) $staff->store_id;
         $open = $this->shifts($staff)->open()->get()->keyBy('courier_id');
-        $people = $this->orders->assignableStaff($storeId, $staff)->get(['id', 'name'])
+        $people = $this->orders->assignableStaff($storeId, $staff)->get(['id', 'name', 'role', 'store_id', 'phone', 'phone_verified_at', 'is_app_review'])
+            ->reject(fn (User $courier) => $this->review->isClosed($courier))
             ->concat(User::query()->whereKey($open->keys()->all())->get(['id', 'name']))->unique('id');
         $active = Delivery::query()->where('store_id', $storeId)->whereIn('courier_id', $people->pluck('id')->all())->active()
             ->groupBy('courier_id')->selectRaw('courier_id, count(*) as total')->pluck('total', 'courier_id');
@@ -47,20 +52,28 @@ class StaffCouriers
         $balances = $cash->active() && $this->permissions->allows($staff, Permission::COURIER_CASH_MANAGE)
             ? $cash->balances($storeId, array_values($people->map(fn (User $courier) => (int) $courier->id)->all())) : null;
 
-        return array_values($people->map(function (User $courier) use ($open, $active, $balances) {
+        // K3: null: the store is not tracked, or nothing can be asked now; on shift is then all that is known
+        $onShift = array_values(array_map('intval', $open->keys()->all()));
+        $state = $onShift !== [] ? $this->signals->read($storeId, $onShift) : null;
+        $withOrder = $state !== null ? CourierSignals::withOrder($storeId, $onShift) : [];
+
+        return array_values($people->map(function (User $courier) use ($open, $active, $balances, $state, $withOrder) {
             $shift = $open->get($courier->id);
             $needsReassign = (bool) $shift?->needs_reassign;
+            $record = $shift !== null ? $state?->of((int) $courier->id, (int) $shift->id) : null;
+            $online = $state === null || CourierSignals::online($record, $withOrder[(int) $courier->id] ?? null, $state);
 
             return [
                 'courier' => ['id' => (int) $courier->id, 'name' => (string) $courier->name],
                 'on_shift' => $shift !== null,
-                // Without tracking (K3) on shift is all that is known; signed out, nothing comes from the phone
-                'online' => $shift !== null && !$needsReassign,
+                // Signed out, nothing comes from the phone
+                'online' => $shift !== null && !$needsReassign && $online,
                 'needs_reassign' => $needsReassign,
                 'active_deliveries' => (int) ($active[$courier->id] ?? 0),
-                'last_seen_s' => null,
-                'position' => null,
-            ] + ($balances !== null ? ['cash_balance' => $balances[$courier->id] ?? '0.00'] : []);
+                'last_seen_s' => CourierSignals::silence($record),
+                'position' => $record?->point !== null && !$record->mock && $online
+                    ? ['lat' => $record->point->lat, 'lng' => $record->point->lng, 'age_s' => $record->point->ageSeconds((int) now()->getTimestamp())] : null,
+            ] + ($record?->mock === true ? ['mock_location' => true] : []) + ($balances !== null ? ['cash_balance' => $balances[$courier->id] ?? '0.00'] : []);
         })->sortBy([['on_shift', 'desc'], ['courier.name', 'asc'], ['courier.id', 'asc']])->all());
     }
 

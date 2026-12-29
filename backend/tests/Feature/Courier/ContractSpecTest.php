@@ -22,7 +22,7 @@ class ContractSpecTest extends TestCase
     private const OPTIONAL_KEYS = ['$.data.results[].data'];
 
     /** Single keys that are there for some callers only: `cash_balance` of the live list (K2: courier_cash.manage) */
-    private const OPTIONAL_FIELDS = ['$.data[].cash_balance'];
+    private const OPTIONAL_FIELDS = ['$.data[].cash_balance', '$.data[].mock_location', '$.data.courier_gps'];
 
     /** @var array<string, mixed> */
     private array $spec;
@@ -48,7 +48,7 @@ class ContractSpecTest extends TestCase
             $this->assertSame([], $problems, "{$name} does not fit the 200 schema of {$fixture['request']['method']} {$path}");
             $checked[$fixture['request']['method'] . ' ' . $path] = true;
         }
-        $this->assertCount(35, $checked, 'Every operation of the courier app (21 of K1, 14 of K2 with the till\'s four) has a 200 fixture that was held to the document');
+        $this->assertCount(37, $checked, 'Every operation of the courier app (21 of K1, 14 of K2 with the till\'s four, 2 of K3) has a 200 fixture that was held to the document');
     }
 
     public function test_every_request_fixture_fits_the_request_schema(): void
@@ -90,17 +90,18 @@ class ContractSpecTest extends TestCase
                         $headers[$parameter['name']] = $parameter['required'] ?? false;
                     }
                 }
-                // Every write but sync: a required Idempotency-Key
-                $this->assertSame($method !== 'get' && $path !== '/v1/courier/sync', ($headers['Idempotency-Key'] ?? false) === true, $key);
+                // Every write but sync and the positions: a required Idempotency-Key
+                $this->assertSame($method !== 'get' && !in_array($path, ['/v1/courier/sync', '/v1/courier/locations'], true), ($headers['Idempotency-Key'] ?? false) === true, $key);
                 // The two polled answers are conditional GETs
                 $this->assertSame(in_array($key, ['GET /v1/courier/me', 'GET /v1/courier/deliveries'], true), array_key_exists('If-None-Match', $headers), $key);
                 // K1-S1 and K1-S2 built every route: none documents the 501 of the contract's first wave any more
-                foreach (['200', '401', '403'] as $status) {
+                // The positions know no store, no flag and no role: 401 is their only gate
+                foreach ($path === '/v1/courier/locations' ? ['200', '401', '413', '422', '503'] : ['200', '401', '403'] as $status) {
                     $this->assertArrayHasKey($status, $operation['responses'], "{$key}: no {$status}");
                 }
                 // K2: documented exactly as long as it is what the route answers
                 $listed = strtoupper($method) . ' ' . preg_replace('/\{courier_?id\}/i', '{courier_id}', substr($path, strlen('/v1/')));
-                $this->assertSame(in_array($listed, ContractRoutesTest::NOT_BUILT, true), isset($operation['responses']['501']), "{$key}: 501");
+                $this->assertSame(in_array($listed, [...ContractRoutesTest::NOT_BUILT, ...TrackingContractTest::NOT_BUILT], true), isset($operation['responses']['501']), "{$key}: 501");
                 $this->assertContains($operation['tags'][0], ['Courier app', 'Dispatch'], $key);
                 $this->assertNotSame('', trim($operation['summary'] ?? ''), $key);
             }

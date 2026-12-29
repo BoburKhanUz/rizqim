@@ -97,6 +97,35 @@ Entry point: `courier_platform.dart` (`PlatformScope.of(context)`; tests: `Couri
   `DeviceChannel.kt` (`secureScreen`), which sets or clears `FLAG_SECURE` on the window. Anything but a plain `false`
   keeps the window private (`PrivateWindow.kt`).
 
+## Location: what Google Play asks for
+
+Read on 2026-12-28. The page is `features/onboarding/location_page.dart`; a test holds its words in three languages.
+
+- **The explanation** (prominent disclosure) is inside the app, in normal use, not only in the privacy policy; it comes
+  immediately before the system's dialog; it says what is collected, what for and with whom it is shared; it has the word
+  "location" and "even when the app is closed or not in use".
+  https://support.google.com/googleplay/android-developer/answer/10144311 ,
+  https://support.google.com/googleplay/android-developer/answer/11150561 ,
+  https://support.google.com/googleplay/android-developer/answer/9799150
+- **The consent** is a deliberate tap. Back, home or a tap outside is not one; nothing disappears by itself; there is a way
+  to refuse; nothing is collected before it; the app goes on without it. "Agree" is better than "Allow", which reads
+  like the system's own dialog.
+- **The foreground service** continues what the person started and ends when it is done. In Play Console the owner declares
+  `FOREGROUND_SERVICE_LOCATION`: what it does, what breaks without it, a video of the way to it, and the use case
+  "Background Location Updates: User-initiated location sharing".
+  https://support.google.com/googleplay/android-developer/answer/13392821 ,
+  https://developer.android.com/develop/background-work/services/fgs/service-types
+- **From 2027-01-27**, for apps that target Android 17 (API 37) or newer: an app that asks for `ACCESS_FINE_LOCATION`
+  needs a declaration in Play Console. This app targets 36.
+  https://support.google.com/googleplay/android-developer/answer/16926792 ,
+  https://support.google.com/googleplay/android-developer/answer/16558241
+- `ACCESS_BACKGROUND_LOCATION` is not declared, so its own review does not apply.
+
+## Makers' autostart pages
+
+`DeviceRules.autostartPages` names activities of Xiaomi, Tecno/Infinix and Huawei that no maker documents. They may move
+with any update, so each is tried in turn and the app's own page in the settings opens when none is there.
+
 ## Only a phone can answer
 
 1. Does the channel play `courier_offer.wav` on the alarm stream, and is it loud enough from a pocket? Nobody has
@@ -110,5 +139,7 @@ Entry point: `courier_platform.dart` (`PlatformScope.of(context)`; tests: `Couri
    app is closed?
 8. After the person sets the channel's sound to "None", does the check say "channelSilent"?
 9. Tap a push, kill the app, open it from the launcher: does the old order open again?
-10. Is a screenshot of an order refused, is the order blank in the list of recent apps, and does the list of orders
+10. Which of the makers' autostart pages open, and do the steps on the phone page match the menus?
+11. What the location service does: `docs/COURIER_FIELD_TEST.md`, section 10.
+12. Is a screenshot of an order refused, is the order blank in the list of recent apps, and does the list of orders
     allow a screenshot again?

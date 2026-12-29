@@ -28,6 +28,16 @@ class DeviceRulesTest {
     }
 
     @Test
+    fun autostartPagesOfTheMakersThatHaveOne() {
+        for (maker in listOf("Xiaomi", "Redmi", "POCO", "TECNO", "INFINIX", "HUAWEI", " Honor ")) {
+            assertTrue(maker, DeviceRules.autostartPages(maker).isNotEmpty())
+        }
+        for (maker in listOf("samsung", "Google", "")) assertTrue(maker, DeviceRules.autostartPages(maker).isEmpty())
+        // an explicit page of the maker's package, nothing that another app could answer
+        for ((app, page) in DeviceRules.autostartPages("huawei")) assertTrue(page.startsWith(app))
+    }
+
+    @Test
     fun onlyAnIdOpensAChannelPage() {
         assertTrue(DeviceRules.channelIdAllowed("courier_offers_v1"))
         assertTrue(DeviceRules.channelIdAllowed("orders"))

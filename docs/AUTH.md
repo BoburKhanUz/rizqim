@@ -101,8 +101,10 @@ qurilma yaratiladi.
 1. `POST /auth/phone/send-code {phone}` — kod yuboriladi. Javob raqam ro'yxatdan o'tgan-o'tmaganidan qat'i nazar bir xil.
    Audit S3: SMS faqat **hisobi bor** raqamga ketadi (xodimning kirish raqami yoki mijozning tasdiqlangan raqami);
    boshqa raqamga javob aynan shunday («Tasdiqlash kodi yuborildi»), lekin SMS yuborilmaydi — begona odam platforma
-   hisobidan istalgan +998 raqamga SMS jo'nata olmaydi. Yangi mijozlarni telefon orqali ro'yxatdan o'tkazadigan ilova
-   chiqqanda `PHONE_LOGIN_SMS_TO_UNKNOWN_PHONES=true` qo'yiladi (shunda har qanday raqamga kod ketadi). Kirgan
+   hisobidan istalgan +998 raqamga SMS jo'nata olmaydi. Mijoz ilovasi (`client: customer_mobile`) yangi odamni ham
+   ro'yxatdan o'tkazadi: u yerda hisobi yo'q raqamga ham kod ketadi, alohida byudjetlardan (pastda).
+   `PHONE_LOGIN_SMS_TO_UNKNOWN_PHONES=true` hamma so'rovda har qanday raqamga yuboradi va bu byudjetlarni chetlab
+   o'tadi: qo'yilmaydi. Kirgan
    foydalanuvchining `POST /phone/send-code` so'rovi avvalgidek har qanday raqamga yuboradi.
    X to'lqini 2-bosqich (R4): shu rejimda javob SMS shlyuzini kutmaydi — kod saqlanadi, SMS javob ketgandan keyin
    shlyuzga beriladi, shuning uchun shlyuzning sekinligi, o'z limiti (429) yoki nosozligi javobda ko'rinmaydi (har doim
@@ -126,7 +128,21 @@ qurilma yaratiladi.
    kod bir xil 422 matnini oladi («Tasdiqlash kodi noto'g'ri yoki muddati tugagan...») — matn raqamda hisob
    bor-yo'qligini bildirmaydi.
 
-Kod 5 daqiqa amal qiladi, 5 marta tekshirish mumkin, daqiqasiga 1 ta va soatiga 5 ta yuboriladi. Yangi kod so'ralsa,
+**Kod so'rash chegaralari** (`OtpSendLimits`; sonlar, eng yomon kun va tez qisish: [OPERATIONS.md](OPERATIONS.md) 28-bo'lim).
+Bitta raqam daqiqasiga 1, soatiga 5 ta, qaysi manzildan so'ralsa ham; kirgan odam ham shunday. Kirmagan odamni faqat manzilidan
+taniymiz, manzil esa bitta odam emas (mobil operator yoki do'kon Wi-Fi'i ortida ko'pchilik), shuning uchun manzilga keng
+chegara: daqiqasiga 10, soatiga 60, kuniga 200 (`SMS_OTP_ADDRESS_PER_*`). Bu mijoz ilovasi, hamkor va kuryer ilovalari hamda
+hamkor paneliga birdek: hammasi shu bitta yo'ldan so'raydi va so'rovdagi hech bir belgi kim so'rayotganini isbotlamaydi.
+Kassa bu yo'lni ishlatmaydi (PIN). «Qayta yuborish»ni ketma-ket bosgan odam qo'shnilarining ulushini sarflamaydi (avval raqam
+tekshiriladi), manzil tufayli rad etilgan so'rov esa raqamning soatlik 5 tasidan olmaydi. Rad javobi (429) matnida va
+`Retry-After` da qachon qayta urinish aytiladi. Mijoz ilovasida hisobi yo'q raqamlarga yana: manzildan kuniga 40, bitta raqamga
+kuniga 5 SMS, platformaga kuniga 300; oshsa javob o'sha 200, SMS ketmaydi (hisob bor-yo'qligi bilinmasin).
+
+**Kodni tekshirish chegarasi** (`throttle:otp-verify`: `verify` va `select-account`). Mijoz ilovasi va xodimlar (hamkor, kuryer; `account: "staff"`)
+uchun bir xil: bitta raqam (yoki `selection_token`) daqiqasiga 10, qaysi manzildan bo'lsa ham; bitta manzil daqiqasiga 60. Do'kon Wi-Fi'idagi
+kuryerlar bir-birini to'xtatib qo'ymaydi. Kodni topib olishdan kodning o'z chegaralari saqlaydi (pastda). Kassa bu yo'lni ishlatmaydi.
+
+Kod 5 daqiqa amal qiladi, 5 marta tekshirish mumkin. Yangi kod so'ralsa,
 oldingisi o'chmaydi: muddati tugaguncha oxirgi **ikkita** kod qabul qilinadi (har birining o'z 5 ta urinishi bor), biri
 to'g'ri kelsa ikkalasi ham sarflanadi. Shunda begona odam qayta-qayta kod so'rab, egasi terayotgan kodni bekor qila
 olmaydi. Bitta raqam uchun barcha kodlar bo'yicha jami sutkasiga 30 ta urinish
@@ -577,7 +593,9 @@ yozgan formatda: P4-33 dan oldin 2FA o'rnatgan a'zolar qayta o'rnatmaydi (`App\M
 | `ACCOUNT_DELETION_MARKER_KEY` | bo'sh | o'chirilgan hisob belgilarining HMAC kaliti (kamida 32 belgi). Kalit yoqishdan **oldin** yoziladi va **hech qachon almashtirilmaydi** (OPERATIONS.md, 47-bo'lim) |
 | `ACCOUNT_DELETION_WAIT_DAYS` | 14 | so'rovdan o'chirishgacha kutish, kun |
 | `CUSTOMER_APP_ENABLED` | false | mijoz ilovasining yangi yo'llari (o'chiq: 403 `customer_app_off`) |
-| `PHONE_LOGIN_SMS_TO_UNKNOWN_PHONES` | false | `POST /auth/phone/send-code` hisobi yo'q raqamga ham SMS yuboradimi (mijoz ilovasi telefon orqali ro'yxatdan o'tkazsa `true`) |
+| `PHONE_LOGIN_SMS_TO_UNKNOWN_PHONES` | false | `POST /auth/phone/send-code` hisobi yo'q raqamga ham SMS yuboradimi. Yoqilmaydi: mijoz ilovasiga kerak emas, begona raqamlar byudjetini chetlab o'tadi |
+| `SMS_OTP_ADDRESS_PER_MINUTE`, `_PER_HOUR`, `_PER_DAY` | 10, 60, 200 | kirmagan odamlarning kod so'rovi, bitta manzildan |
+| `CUSTOMER_APP_UNKNOWN_SMS_PER_DAY`, `_PER_MINUTE`, `_PER_ADDRESS_PER_DAY`, `_PER_PHONE_PER_DAY` | 300, 10, 40, 5 | mijoz ilovasida hisobi yo'q raqamlarga SMS |
 
 ## Hisobni o'chirish va kirish (9-bosqich, C0-I1)
 

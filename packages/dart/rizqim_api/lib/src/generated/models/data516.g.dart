@@ -6,18 +6,9 @@ part of 'data516.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data516 _$Data516FromJson(Map<String, dynamic> json) => Data516(
-  enabled: json['enabled'] as bool,
-  minLeadMinutes: (json['min_lead_minutes'] as num).toInt(),
-  slotMinutes: (json['slot_minutes'] as num).toInt(),
-  slots: (json['slots'] as List<dynamic>)
-      .map((e) => Slots11.fromJson(e as Map<String, dynamic>))
-      .toList(),
-);
+Data516 _$Data516FromJson(Map<String, dynamic> json) =>
+    Data516(received: json['received'] as bool);
 
 Map<String, dynamic> _$Data516ToJson(Data516 instance) => <String, dynamic>{
-  'enabled': instance.enabled,
-  'min_lead_minutes': instance.minLeadMinutes,
-  'slot_minutes': instance.slotMinutes,
-  'slots': instance.slots,
+  'received': instance.received,
 };

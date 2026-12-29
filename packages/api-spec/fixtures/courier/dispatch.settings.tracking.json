@@ -1,0 +1,34 @@
+{
+  "name": "dispatch.settings.tracking",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/dispatch/settings",
+    "query": null,
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "offer_mode": "offer",
+      "offer_timeout_s": 180,
+      "decline_enabled": true,
+      "confirmation": "none",
+      "pickup_requires_ready": false,
+      "max_active": 3,
+      "fail_wait_s": 600,
+      "fail_return_after_s": 1200,
+      "arrival_radius_m": 150,
+      "tracking_required": false,
+      "track_idle": false,
+      "end_shift_with_cash": "warn",
+      "pay_mode": "none",
+      "pay_amount": "0.00",
+      "cash_limit": "0.00",
+      "courier_gps": true
+    }
+  },
+  "note": "`courier_gps`: a key that is there only when it is true (the couriers of the store are tracked now): the panel offers `tracking_required` and `track_idle` then. Read only; it is in the answer of the PUT as well."
+}

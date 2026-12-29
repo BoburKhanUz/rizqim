@@ -398,8 +398,9 @@ export default function CustomerProfile() {
         )}
       </Card>
 
-      <div className="grid grid-cols-2 gap-3">
-        <Card>
+      {/* Side by side, one under the other where a large text needs the width */}
+      <div className="flex flex-wrap gap-3">
+        <Card className="min-w-min flex-1 basis-2/5">
           <span className="block text-footnote text-fg-muted">{t('profileCashback')}</span>
           {/* Review 1: a referral bonus taken back after it was spent leaves a debt (below zero), paid off by the next bonus */}
           <p data-testid="profile-cashback" className={`mt-1 text-headline font-bold ${(user?.balance ?? 0) < 0 ? 'text-danger' : 'text-fg'}`}>
@@ -407,7 +408,7 @@ export default function CustomerProfile() {
           </p>
           {(user?.balance ?? 0) < 0 && <p className="mt-1 text-caption text-fg-muted">{t('profileCashbackDebt')}</p>}
         </Card>
-        <Card>
+        <Card className="min-w-min flex-1 basis-2/5">
           <span className="block text-footnote text-fg-muted">{t('profileOrdersLabel')}</span>
           <p className="mt-1 text-headline font-bold text-fg">
             {t('profileOrdersCount', { n: `${completedOrdersCount}${hasMoreOrders ? '+' : ''}` })}
@@ -476,7 +477,7 @@ export default function CustomerProfile() {
             </select>}
 
             {/* Where exactly: find yourself, look an address up or drop a pin on the map */}
-            <AddressLocationField key={editingAddressId ?? 'new'} value={location} onChange={patchLocation} onPlaceNames={setPlaceNames} required />
+            <AddressLocationField key={editingAddressId ?? 'new'} value={location} onChange={patchLocation} onPlaceNames={setPlaceNames} onClose={resetAddressForm} required />
 
             <input
               type="text"
@@ -546,7 +547,7 @@ export default function CustomerProfile() {
         <Card className="flex flex-col gap-3">
           <p className="text-footnote text-fg">{t('inviteText', { amount: formatMoney(5000, language), min: formatMoney(50000, language) })}</p>
           {user?.id && (
-            <div className="flex items-center justify-between gap-3 rounded-control bg-surface-2 py-1 pl-3 pr-1">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 rounded-control bg-surface-2 py-1 pl-3 pr-1">
               <span className="select-text text-body font-medium text-fg-muted">rizqim_{user.id}</span>
               <Button
                 variant="secondary"
@@ -610,7 +611,7 @@ export default function CustomerProfile() {
               className="flex min-h-14 w-full items-center gap-3 px-4 text-left text-body font-medium text-fg focus-visible:outline-2 focus-visible:outline-brand"
             >
               <FileText aria-hidden="true" className="size-5 shrink-0 text-brand" />
-              <span className="flex-1">{label}</span>
+              <span className="min-w-0 flex-1 hyphens-auto break-words">{label}</span>
               <ExternalLink aria-hidden="true" className="size-4 shrink-0 text-fg-muted" />
             </LegalLink>
           ))}

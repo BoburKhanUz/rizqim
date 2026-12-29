@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:courier_data/courier_data.dart';
 import 'package:flutter/material.dart';
 
+import '../features/onboarding/location_page.dart';
 import '../features/onboarding/routes.dart';
 import '../l10n/l10n.dart';
 import '../platform/courier_platform.dart';
@@ -38,16 +39,21 @@ Future<bool> takeOverShift(BuildContext context) async {
   );
   if (sure != true) return false;
   final OfferReadiness readiness = await platform.offers.check();
+  if (!context.mounted) return false;
+  final bool? location = await locationForShift(context);
   try {
     await store.startShift(
       takeover: true,
       notificationsEnabled: readiness.notificationsEnabled,
+      locationEnabled: location,
     );
     return true;
   } on CourierApiException catch (e) {
     messenger.showSnackBar(SnackBar(content: Text(errorText(tr, e))));
     // The page that repairs it is one the app has
-    if (e.reason == RefusalReason.notificationsRequired && context.mounted) {
+    if ((e.reason == RefusalReason.notificationsRequired ||
+            e.reason == RefusalReason.trackingRequired) &&
+        context.mounted) {
       unawaited(Navigator.of(context).pushNamed<Object?>(onboardingRoute));
     }
     return false;

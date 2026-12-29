@@ -51,6 +51,10 @@ x-backend-environment: &backend-environment
   REDIS_HOST: redis
   REDIS_PORT: 6379
   REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+  # 7-bosqich (K3): kuryerlarning oxirgi nuqtasi alohida Redis'da (`redis-geo` xizmati, pastda)
+  REDIS_GEO_HOST: redis-geo
+  REDIS_GEO_PORT: 6379
+  REDIS_GEO_PASSWORD: ${REDIS_PASSWORD:-}
   # Real-time updates (Laravel Reverb, `reverb` xizmati). M2: standart bo'yicha YOQIQ (reverb). Ildiz .env da
   # REVERB_APP_ID/KEY/SECRET bo'lmasa, backend konteyneri ularni birinchi ishga tushishda bir marta yaratadi va
   # backend_storage volume'ida (storage/app/.realtime/reverb.env, faqat root o'qiydi) saqlaydi; queue, scheduler va reverb
@@ -245,6 +249,25 @@ services:
     healthcheck:
       test: ["CMD-SHELL", "redis-cli $${REDIS_PASSWORD:+-a \"$$REDIS_PASSWORD\" --no-auth-warning} ping | grep -q PONG"]
       interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Kuryerlarning oxirgi nuqtasi va signali (7-bosqich, K3; docs/OPERATIONS.md, 49.6). Umumiy Redis'dan ALOHIDA: bu yerdagi hamma
+  # narsa yo'qolsa ham bo'ladi (nuqta 3 daqiqa, signal bir kun yashaydi), shuning uchun diskka yozmaydi, chegaraga yetsa eng
+  # eskisini o'zi o'chiradi (allkeys-lru) va navbat, sessiya, kassaga tegmaydi. To'xtasa: kuryer nuqtasi ko'rinmaydi, boshqa hamma narsa
+  # ishlayveradi; shuning uchun hech bir xizmat uni kutmaydi (depends_on yo'q). Joylashuv yoqilmaguncha bo'sh turadi (~3 MB).
+  redis-geo:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--requirepass", "${REDIS_PASSWORD:-}", "--maxmemory", "${REDIS_GEO_MAXMEMORY:-256mb}", "--maxmemory-policy", "allkeys-lru", "--maxclients", "500"]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+    # Ma'lumot + ulanishlar buferi; chegaradan oshsa faqat shu konteyner to'xtaydi
+    mem_limit: ${REDIS_GEO_MEM_LIMIT:-384m}
+    cpus: 0.5
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli $${REDIS_PASSWORD:+-a \"$$REDIS_PASSWORD\" --no-auth-warning} ping | grep -q PONG"]
+      interval: 10s
       timeout: 5s
       retries: 10
 

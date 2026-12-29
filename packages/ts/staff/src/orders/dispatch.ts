@@ -103,13 +103,13 @@ export const mainDecision = (row: DeliveryRow, decisions: readonly DeliveryDecis
 };
 
 // What is worth a second look on a delivery, by the names of the words that say it (i18n/dispatch.ts)
-export type DeliveryWarning = 'heldSaysBack' | 'heldFood' | 'foodBack' | 'handoverPending' | 'unpaidOnline' | 'codeLocked' | 'farFromDropoff' | 'disputed';
+export type DeliveryWarning = 'heldSaysBack' | 'heldFood' | 'foodBack' | 'foodLost' | 'handoverPending' | 'unpaidOnline' | 'codeLocked' | 'farFromDropoff' | 'disputed';
 
 export function deliveryWarnings(row: DeliveryRow): DeliveryWarning[] {
   const list: DeliveryWarning[] = [];
   if (row.state === 'failed' || row.state === 'canceled' || row.state === 'delivered') {
     if (foodToReturn(row)) list.push(foodIsBack(row) ? 'heldSaysBack' : 'heldFood');
-    else if (row.state === 'failed') list.push('foodBack');
+    else if (row.state === 'failed') list.push(row.food_lost_at ? 'foodLost' : 'foodBack');
   }
   if (row.flags.handover_pending) list.push('handoverPending');
   if (row.flags.unpaid_online) list.push('unpaidOnline');
@@ -166,6 +166,7 @@ export type DeliveryChange =
   | { kind: 'state'; from: DeliveryState; to: DeliveryState }
   | { kind: 'courier'; from: string | null; to: string | null }
   | { kind: 'returned' }
+  | { kind: 'lost' }
   | { kind: 'other' };
 
 // What happened to a delivery between the one the person acted on and the one read after the refusal
@@ -174,7 +175,8 @@ export function deliveryChanges(before: Delivery, after: Delivery | undefined, s
   const changes: DeliveryChange[] = [];
   if (after.state !== before.state) changes.push({ kind: 'state', from: before.state, to: after.state });
   if (after.courier?.id !== before.courier?.id) changes.push({ kind: 'courier', from: before.courier?.name ?? null, to: after.courier?.name ?? null });
-  if (before.times.returned_at === null && after.times.returned_at !== null) changes.push({ kind: 'returned' });
+  if (!before.food_lost_at && after.food_lost_at) changes.push({ kind: 'lost' });
+  else if (before.times.returned_at === null && after.times.returned_at !== null) changes.push({ kind: 'returned' });
   return changes.length > 0 ? changes : [{ kind: 'other' }];
 }
 

@@ -3,7 +3,7 @@
 #
 #   courier/tool/server-check.sh                      # start Laravel on a fresh database, run the check, stop and clean up
 #   courier/tool/server-check.sh -- --name takeover   # arguments after `--` go to `dart test`
-#   courier/tool/server-check.sh --e2e                # Reverb too, and e2e/courier instead (scripts/courier-e2e.sh)
+#   courier/tool/server-check.sh --e2e                # Reverb and redis-geo too, and e2e/courier instead (scripts/courier-e2e.sh)
 #
 # What runs: the app's own data layer (CourierStore, CourierApi, RizqimClient; plain Dart, no phone) signs in with a code
 # from the SMS log and drives /courier/* through a courier's day and through what goes wrong in it. Every scenario of
@@ -12,7 +12,9 @@
 # of the server that the app does not know, fails here. The store's side is test_server/staff.php and the staff routes.
 #
 # Needs: PHP with pdo_pgsql and `composer install` done in the backend, the Dart workspace resolved (`flutter pub get` at
-# the repository root), `dart`, `curl` and `psql` on PATH, and a Postgres. No Redis, no queue worker.
+# the repository root), `dart`, `curl` and `psql` on PATH, and a Postgres. No Redis, no queue worker. With --e2e also
+# redis-server and redis-cli (the store of the couriers' positions, K3), PHP's redis extension, and Node with `npm ci` done in
+# packages/ts/api-client and customer/miniapp: the order page's own code reads the real answers.
 #
 #   COURIER_CHECK_BACKEND   the backend to run               (<repository>/backend)
 #   COURIER_CHECK_PORT      its port                         (the first free one from 18400; Reverb: from 18480)
@@ -38,7 +40,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --e2e) E2E=1; shift ;;
     --) shift; TEST_ARGS=("$@"); break ;;
-    -h | --help) sed -n '2,23p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h | --help) sed -n '2,25p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unknown argument: $1 (see --help)" >&2; exit 2 ;;
   esac
 done
@@ -49,6 +51,13 @@ die() { printf '[server-check] %s\n' "$*" >&2; exit 1; }
 for tool in php dart curl psql createdb dropdb setsid; do
   command -v "$tool" > /dev/null || die "$tool is not on PATH"
 done
+if [ "$E2E" = 1 ]; then
+  for tool in redis-server redis-cli node; do
+    command -v "$tool" > /dev/null || die "$tool is not on PATH"
+  done
+  [ -d "$ROOT/customer/miniapp/node_modules" ] || die "run: npm ci (in customer/miniapp)"
+  [ -f "$ROOT/packages/ts/api-client/dist/index.js" ] || die "run: npm ci && npm run build (in packages/ts/api-client)"
+fi
 [ -f "$BACKEND/vendor/autoload.php" ] || die "no $BACKEND/vendor: run composer install there"
 [ -f "$ROOT/.dart_tool/package_config.json" ] || die "run: flutter pub get (at the repository root)"
 case "$DB_NAME" in
@@ -65,6 +74,8 @@ elif port_in_use "$PORT"; then
 fi
 REVERB_PORT=18480
 while [ "$REVERB_PORT" = "$PORT" ] || port_in_use "$REVERB_PORT"; do REVERB_PORT=$((REVERB_PORT + 1)); done
+GEO_PORT=18560
+while [ "$GEO_PORT" = "$PORT" ] || [ "$GEO_PORT" = "$REVERB_PORT" ] || port_in_use "$GEO_PORT"; do GEO_PORT=$((GEO_PORT + 1)); done
 
 RUN="$(mktemp -d "${TMPDIR:-/tmp}/courier-server-check.XXXXXX")"
 PIDS=()
@@ -117,6 +128,11 @@ if [ "$E2E" = 1 ]; then
   export TELEGRAM_WEBHOOK_SECRET COURIER_CHECK_TELEGRAM="$RUN/telegram.jsonl"
   TELEGRAM_WEBHOOK_SECRET="$(random_key)"
   : > "$COURIER_CHECK_TELEGRAM"
+  # K3: the server's own switch is on, each store's is its flag; the positions in a Redis of their own, as in production
+  export COURIER_GPS_ENABLED=true COURIER_INGEST_KEY REDIS_CLIENT=phpredis
+  export REDIS_GEO_HOST=127.0.0.1 REDIS_GEO_PORT="$GEO_PORT" REDIS_GEO_DB=0 REDIS_GEO_PASSWORD
+  COURIER_INGEST_KEY="$(random_key)"
+  REDIS_GEO_PASSWORD="$(random_key)"
   # The router runs before Laravel does (auto_prepend_file does not work with one)
   printf '<?php require "%s"; return require "%s";\n' "$COURIER/tool/fake_telegram.php" "$ROUTER" > "$RUN/router.php"
   ROUTER="$RUN/router.php"
@@ -172,6 +188,19 @@ if [ "$E2E" = 1 ]; then
   PIDS+=("$!")
   # A plain GET is answered 404: it is up when it answers at all
   wait_for reverb "http://127.0.0.1:$REVERB_PORT/" "${PIDS[1]}"
+  log "starting redis-geo on :$GEO_PORT"
+  printf '%s\n' 'bind 127.0.0.1' "port $GEO_PORT" "requirepass $REDIS_GEO_PASSWORD" 'save ""' 'appendonly no' \
+    'maxmemory 16mb' 'maxmemory-policy allkeys-lru' "dir $RUN" > "$RUN/geo.conf"
+  # A test takes it away (the file, then SHUTDOWN) and gives it back, empty as after any restart (the file goes)
+  export COURIER_CHECK_GEO_DOWN="$RUN/geo.down"
+  # shellcheck disable=SC2016 # the inner shell's own
+  setsid bash -c 'while :; do [ -e "$1.down" ] || redis-server "$1.conf"; sleep 0.1; done' geo "$RUN/geo" > "$RUN/geo.log" 2>&1 &
+  PIDS+=("$!")
+  for ((i = 0; ; i++)); do
+    [ "$(REDISCLI_AUTH="$REDIS_GEO_PASSWORD" redis-cli -p "$GEO_PORT" ping 2> /dev/null)" = PONG ] && break
+    [ "$i" -lt 100 ] || { tail -n 30 "$RUN/geo.log" >&2; die "redis-geo did not come up"; }
+    sleep 0.1
+  done
   export COURIER_CHECK_REVERB_URL="ws://127.0.0.1:$REVERB_PORT" COURIER_CHECK_REVERB_KEY="$REVERB_APP_KEY"
   cd "$ROOT/e2e/courier"
   SUITE='test'

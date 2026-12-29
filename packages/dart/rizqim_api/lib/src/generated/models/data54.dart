@@ -29,6 +29,7 @@ class Data54 {
     required this.payMode,
     required this.payAmount,
     required this.cashLimit,
+    this.courierGps,
   });
 
   factory Data54.fromJson(Map<String, Object?> json) => _$Data54FromJson(json);
@@ -62,6 +63,8 @@ class Data54 {
   final String payAmount;
   @JsonKey(name: 'cash_limit')
   final String cashLimit;
+  @JsonKey(name: 'courier_gps')
+  final bool? courierGps;
 
   Map<String, Object?> toJson() => _$Data54ToJson(this);
 }

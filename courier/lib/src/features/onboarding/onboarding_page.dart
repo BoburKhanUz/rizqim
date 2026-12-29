@@ -5,9 +5,11 @@ import 'package:rizqim_ui/rizqim_ui.dart';
 
 import '../../l10n/l10n.dart';
 import '../../platform/courier_platform.dart';
+import '../../platform/location_shift.dart';
 import '../../platform/offer_readiness.dart';
 import '../../platform/permission_flow.dart';
 import 'offer_signal_card.dart';
+import 'routes.dart';
 
 /// Explains each permission before the system asks for it: what it is for, and what works without it. Nothing is
 /// asked before a tap, and "Continue" is always there: no permission is a condition for going on.
@@ -63,7 +65,16 @@ class _OnboardingPageState extends State<OnboardingPage> {
   Future<void> _act(PermissionKind kind) async {
     if (_busy != null) return;
     setState(() => _busy = kind);
-    final bool done = await _platform!.permissions.act(kind);
+    final PermissionFlow flow = _platform!.permissions;
+    var done = true;
+    if (kind == PermissionKind.location &&
+        flow.action(kind) == PermissionAction.ask &&
+        ShiftLocation.of(context).tracked) {
+      // A store that follows its couriers: the whole explanation goes right before the system's question
+      await Navigator.of(context).pushNamed<Object?>(locationRoute);
+    } else {
+      done = await flow.act(kind);
+    }
     if (!mounted) return;
     setState(() => _busy = null);
     if (!done) _settingsFailed();
@@ -164,6 +175,19 @@ class _OnboardingPageState extends State<OnboardingPage> {
                 onFix: _fix,
               ),
             ],
+          ],
+          if (ShiftLocation.of(context).tracked) ...<Widget>[
+            const SizedBox(height: 12),
+            TextButton(
+              key: const Key('onboarding-phone'),
+              onPressed: () =>
+                  Navigator.of(context).pushNamed<Object?>(phoneRoute),
+              style: TextButton.styleFrom(minimumSize: const Size(64, 48)),
+              child: Text(
+                context.tr.t('onboarding.phone.title'),
+                textAlign: TextAlign.center,
+              ),
+            ),
           ],
         ],
       ),

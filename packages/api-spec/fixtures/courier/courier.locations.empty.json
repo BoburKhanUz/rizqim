@@ -1,0 +1,28 @@
+{
+  "name": "courier.locations.empty",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/courier/locations",
+    "query": null,
+    "headers": {
+      "Authorization": "Bearer ingest-token-sample"
+    },
+    "body": {
+      "points": [],
+      "sent_at": "2027-01-15T09:45:00.000000Z"
+    }
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "accepted": 0,
+      "upload_s": 30,
+      "sample_s": 10,
+      "rev": "48213377",
+      "shift": "open"
+    }
+  },
+  "note": "No point: the phone's signal alone (no order and track_idle off, every paused.heartbeat_s). upload_s is the pace with an order: this route does not know whether there is one, and a phone that has its own longer pace keeps it."
+}

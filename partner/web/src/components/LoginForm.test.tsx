@@ -43,6 +43,21 @@ describe('LoginForm', () => {
     expect(start).toHaveBeenCalled();
   });
 
+  it.each([
+    ['1500', "Juda ko'p urinish. 25 daqiqadan so'ng qayta urinib ko'ring."],
+    ['72000', "Juda ko'p urinish. 20 soatdan so'ng qayta urinib ko'ring."],
+    [null, "Juda ko'p urinish. Birozdan so'ng qayta urinib ko'ring."],
+  ])('says when to ask for a code again (Retry-After %s)', async (retryAfter, said) => {
+    mockFetch({ 'POST /api/session/send-code': () => new Response('{}', { status: 429, headers: retryAfter ? { 'Retry-After': retryAfter } : {} }) });
+    const typing = userEvent.setup();
+    renderPage(<LoginForm />);
+
+    await typing.type(screen.getByLabelText('Telefon raqami'), '901234567');
+    await typing.click(screen.getByRole('button', { name: 'Kod yuborish' }));
+
+    expect(await screen.findByText(said)).toBeInTheDocument();
+  });
+
   it('lets the same person in two stores pick the store after the code', async () => {
     const { calls } = mockFetch({
       'POST /api/session/send-code': () => json({ ok: true }),

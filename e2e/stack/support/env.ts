@@ -10,6 +10,12 @@ export const stack = {
   // The control center (platform/admin) and the file with the invite link `php artisan rizqim:admin:create` printed
   admin: read('E2E_ADMIN_URL', 'http://127.0.0.1:13300'),
   adminInviteFile: read('E2E_ADMIN_INVITE_FILE', '.run/admin-invite.url'),
+  // The built page of the installed customer app (support/customerApp.ts serves it at https://localhost)
+  customerAppDist: read('E2E_CUSTOMER_APP_DIST', '.run/customer-app-dist'),
+  // Reverb speaks plain ws in the stack; the installed app's page needs wss (support/customerApp.ts)
+  reverbPort: Number(read('E2E_REVERB_PORT', '18080')),
+  reverbTlsPort: Number(read('E2E_REVERB_TLS_PORT', '18443')),
+  tlsDir: read('E2E_TLS_DIR', '.run'),
   // The backend's laravel.log: the SMS "driver" of the stack is `log`, so the sign-in codes are read from it
   logFile: read('E2E_LOG_FILE', '../../backend/storage/logs/laravel.log'),
   // php in backend/ with the stack's own environment (support/partner.php)

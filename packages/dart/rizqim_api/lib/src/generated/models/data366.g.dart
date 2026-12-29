@@ -7,11 +7,13 @@ part of 'data366.dart';
 // **************************************************************************
 
 Data366 _$Data366FromJson(Map<String, dynamic> json) => Data366(
-  settlement: Settlement4.fromJson(json['settlement'] as Map<String, dynamic>),
-  bill: Bill.fromJson(json['bill'] as Map<String, dynamic>),
+  schedule: Schedule2.fromJson(json['schedule'] as Map<String, dynamic>),
+  entry: Entry2.fromJson(json['entry'] as Map<String, dynamic>),
+  fiscal: Fiscal22.fromJson(json['fiscal'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data366ToJson(Data366 instance) => <String, dynamic>{
-  'settlement': instance.settlement,
-  'bill': instance.bill,
+  'schedule': instance.schedule,
+  'entry': instance.entry,
+  'fiscal': instance.fiscal,
 };

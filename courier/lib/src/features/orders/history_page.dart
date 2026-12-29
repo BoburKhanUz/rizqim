@@ -119,6 +119,7 @@ class _HistoryPageState extends State<HistoryPage> {
     final RzColors c = context.rz;
     final bool delivered = d.state == DeliveryState.delivered;
     final DateTime? at = d.times.endedAt ?? d.times.completedAt;
+    final String? charged = lostChargeText(tr, d);
     return Card(
       key: Key('history-${d.uuid}'),
       child: Padding(
@@ -166,6 +167,9 @@ class _HistoryPageState extends State<HistoryPage> {
                       }),
                       style: RzType.body,
                     ),
+                  if (!delivered && d.foodLostAt != null)
+                    Text(tr.t('orders.lost'), style: RzType.body),
+                  if (charged != null) Text(charged, style: RzType.body),
                 ],
               ),
             ),

@@ -1,0 +1,9 @@
+{
+  "name": "push.location_lost",
+  "channel_id": "orders",
+  "ttl_s": 300,
+  "data": {
+    "type": "courier_tasks",
+    "event": "location_lost"
+  }
+}

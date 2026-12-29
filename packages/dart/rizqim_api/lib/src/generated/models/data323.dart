@@ -4,29 +4,18 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'movements.dart';
+import 'count8.dart';
 
 part 'data323.g.dart';
 
 @JsonSerializable()
 class Data323 {
-  const Data323({
-    required this.branchId,
-    required this.seesMoney,
-    required this.movements,
-    required this.nextCursor,
-  });
+  const Data323({required this.count});
 
   factory Data323.fromJson(Map<String, Object?> json) =>
       _$Data323FromJson(json);
 
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  @JsonKey(name: 'sees_money')
-  final bool seesMoney;
-  final List<Movements> movements;
-  @JsonKey(name: 'next_cursor')
-  final String? nextCursor;
+  final Count8 count;
 
   Map<String, Object?> toJson() => _$Data323ToJson(this);
 }

@@ -178,9 +178,13 @@ class PhoneOtpService
     private function withinGlobalBudget(): bool
     {
         [$perMinute, $perDay] = $this->globalBudget();
+        if (RateLimiter::hit('otp-global:minute', 60) <= $perMinute && RateLimiter::hit('otp-global:day', 86400) <= $perDay) {
+            return true;
+        }
+        // People are refused a sign-in: the `sms_failures` alert
+        app(SmsFailures::class)->record(SmsFailures::BUDGET);
 
-        return RateLimiter::hit('otp-global:minute', 60) <= $perMinute
-            && RateLimiter::hit('otp-global:day', 86400) <= $perDay;
+        return false;
     }
 
     /**

@@ -7,7 +7,7 @@ part of 'data467.dart';
 // **************************************************************************
 
 Data467 _$Data467FromJson(Map<String, dynamic> json) =>
-    Data467(qr: Qr6.fromJson(json['qr'] as Map<String, dynamic>));
+    Data467(qr: Qr4.fromJson(json['qr'] as Map<String, dynamic>));
 
 Map<String, dynamic> _$Data467ToJson(Data467 instance) => <String, dynamic>{
   'qr': instance.qr,

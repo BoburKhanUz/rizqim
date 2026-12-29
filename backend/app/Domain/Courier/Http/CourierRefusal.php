@@ -48,6 +48,23 @@ class CourierRefusal extends RuntimeException implements ShouldntReport
         return new self(EnsureCourierAccess::MESSAGE, 403, EnsureCourierAccess::REASON);
     }
 
+    /** K3: the ingest token opens nothing (any more); which part of it is wrong is not said. */
+    public static function ingestInvalid(): self
+    {
+        return new self('Joylashuv yuborish tugadi. Ilovani oching.', 401, 'ingest_invalid');
+    }
+
+    public static function payloadTooLarge(): self
+    {
+        return new self("So'rov hajmi juda katta.", 413, 'payload_too_large');
+    }
+
+    /** K3: a Redis the positions need does not answer: the phone keeps its points. */
+    public static function geoUnavailable(): self
+    {
+        return new self("Joylashuv vaqtincha qabul qilinmayapti.", 503, 'geo_unavailable');
+    }
+
     public static function noShift(): self
     {
         return new self('Smena topilmadi.', 404, 'not_found');
@@ -109,6 +126,11 @@ class CourierRefusal extends RuntimeException implements ShouldntReport
     public static function shiftInAnotherStore(): self
     {
         return self::start(ShiftStartRefusal::SHIFT_ON_OTHER_DEVICE, "Smenangiz boshqa do'konda ochiq qolgan. O'sha do'kon uni tugatishi kerak.", ['takeover' => false]);
+    }
+
+    public static function trackingRequired(): self
+    {
+        return self::start(ShiftStartRefusal::TRACKING_REQUIRED, "Do'kon joylashuvni kuzatishni talab qiladi. Joylashuv ruxsatini yoqing.");
     }
 
     public static function notificationsRequired(): self

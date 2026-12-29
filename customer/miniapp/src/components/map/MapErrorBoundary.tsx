@@ -1,11 +1,14 @@
 import { Component } from 'react';
 import type { ReactNode } from 'react';
+import { useAddressTexts } from '../../i18n/extra/orders';
 import { platform } from '../../platform';
 import { Button } from '../ui';
 
 interface MapErrorBoundaryProps {
   children: ReactNode;
   height: number;
+  /** Shown instead of the notice of the address form. */
+  fallback?: ReactNode;
 }
 
 interface MapErrorBoundaryState {
@@ -23,21 +26,21 @@ export default class MapErrorBoundary extends Component<MapErrorBoundaryProps, M
 
   render() {
     if (!this.state.failed) return this.props.children;
+    if (this.props.fallback !== undefined) return this.props.fallback;
 
-    return (
-      <div
-        className="flex flex-col items-center justify-center gap-2 rounded-card bg-danger-soft px-4 text-center"
-        style={{ height: this.props.height }}
-        role="alert"
-      >
-        <p className="text-footnote font-bold text-danger-soft-fg">Xaritani yuklab bo'lmadi.</p>
-        <p className="text-caption text-danger-soft-fg">
-          Joylashuvni "Joylashuvimni aniqlash" tugmasi yoki manzilni qidirish orqali belgilashingiz mumkin.
-        </p>
-        <Button variant="secondary" onClick={() => platform.reload()}>
-          Sahifani yangilash
-        </Button>
-      </div>
-    );
+    return <MapFailed height={this.props.height} />;
   }
+}
+
+function MapFailed({ height }: { height: number }) {
+  const t = useAddressTexts();
+  return (
+    <div className="flex flex-col items-center justify-center gap-2 rounded-card bg-danger-soft px-4 text-center" style={{ height }} role="alert">
+      <p className="text-footnote font-bold text-danger-soft-fg">{t('mapFailed')}</p>
+      <p className="text-caption text-danger-soft-fg">{t('mapFailedHint')}</p>
+      <Button variant="secondary" onClick={() => platform.reload()}>
+        {t('mapReload')}
+      </Button>
+    </div>
+  );
 }

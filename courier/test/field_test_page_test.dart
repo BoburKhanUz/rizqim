@@ -183,7 +183,7 @@ void main() {
       expect(shared, contains('2-urinish: sozlashdan keyin'));
       expect(shared, isNot(contains('1-urinish')));
       // which build was measured
-      expect(shared, contains('Rizqim Kuryer 0.2.0+2'));
+      expect(shared, contains('Rizqim Kuryer 0.3.0+3'));
       expect(
         shared,
         contains('[OK] Qayta ochilgach joylashuv tiklanishi: 4 s (≤ 15 s)'),
@@ -194,6 +194,35 @@ void main() {
       await leave(tester);
     },
   );
+
+  testWidgets('the result carries the regimes and the accuracy without GPS', (
+    WidgetTester tester,
+  ) async {
+    final Journal j = Journal()
+      ..start(scenario: FieldScenario.still90)
+      ..regime(0, 'active')
+      ..regime(180, 'paused')
+      ..fix(240, acc: 40)
+      ..coarse(300, 500)
+      ..regime(420, 'active');
+    final Harness h = Harness(clock: () => j.at(500));
+    h.tracker.log = j.toString();
+    await openFieldTest(tester, h);
+    await tester.ensureVisible(find.byKey(const Key('field-test-share')));
+    await tester.tap(find.byKey(const Key('field-test-share')));
+    await tester.pumpAndSettle();
+    final String shared = h.tracker.shared.single;
+    expect(
+      shared,
+      matches(
+        RegExp(
+          r'regimes: \d\d:\d\d:\d\d active, \d\d:\d\d:\d\d paused, \d\d:\d\d:\d\d active',
+        ),
+      ),
+    );
+    expect(shared, contains('paused fixes: 2, median 500 m, over 100 m: 1'));
+    await leave(tester);
+  });
 
   testWidgets('a share sheet that cannot open says so', (
     WidgetTester tester,

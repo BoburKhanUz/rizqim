@@ -1,11 +1,11 @@
 import { Plus } from 'lucide-react';
 import type { MenuUnit, Product } from '../../types';
-import { formatMoney } from '../../lib/format';
 import { getProductBasePrice } from '../../lib/catalog';
 import { isProductSoldOut } from '../../lib/stock';
 import { isMeasuredUnit, unitLabel } from '../../lib/quantity';
 import { catalogTexts } from '../../i18n/extra/catalog';
 import { ProductImage, cx } from '../ui';
+import { Money } from './Money';
 import { Offscreen } from './Offscreen';
 import { SoldOutBadge } from './SoldOutBadge';
 
@@ -62,7 +62,7 @@ export function ProductCard({ product, priceUnit, storeName, cartQty, onOpen, on
       </div>
       <div className="mt-auto flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-3 pb-2">
         <span className={cx('text-body font-bold', soldOut ? 'text-fg-muted' : 'text-fg')}>
-          {formatMoney(getProductBasePrice(product))}
+          <Money amount={getProductBasePrice(product)} />
           {measured && <span className="text-footnote font-medium text-fg-muted"> / {unitLabel(measured.unit)}</span>}
         </span>
         {!soldOut && blockedText && <span className="text-caption font-medium text-fg-muted">{blockedText}</span>}

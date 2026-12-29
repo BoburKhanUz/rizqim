@@ -11,7 +11,7 @@ use Tests\TestCase;
 /**
  * Wave M1 workload isolation: backend/docker/nginx.conf sends each request to the php-fpm pool its path belongs to
  * (critical: tills, KDS, terminals, payment webhooks, health; market: Mini App customer reads; analytics: the Mini App's
- * analytics batches; default: the rest).
+ * analytics batches; geo: the couriers' positions; default: the rest).
  * This test reads the two routing maps of that file and applies them to every registered route the way nginx does
  * (regexes in order, first match wins), so a new route prefix cannot silently land in a pool nobody chose for it:
  * it fails until the prefix is assigned in nginx.conf. It also pins the rules the owner relies on: a till route is
@@ -155,6 +155,11 @@ class FpmPoolRoutingTest extends TestCase
             'partner app: open alerts' => ['GET', '/api/v1/staff/alerts', '', '', $customer, 'fpm_critical'],
             'partner app: start' => ['GET', '/api/v1/staff/app/bootstrap', '', '', $customer, 'fpm_critical'],
             'partner app: own alarm settings' => ['PUT', '/api/v1/me/order-alert-away', '', '', $customer, 'fpm_default'],
+            // Phase 7 (K3): positions in a pool of their own; the customer's map is a customer read like the order's page
+            'courier app: positions' => ['POST', '/api/v1/courier/locations', '', '', 'Bearer v1.17.41.7.88.1800000000.x', 'fpm_geo'],
+            'courier app: positions, trailing slash' => ['POST', '/api/v1/courier/locations/', '', '', '', 'fpm_geo'],
+            'courier app: nothing below the positions' => ['POST', '/api/v1/courier/locations/1', '', '', '', 'fpm_default'],
+            'customer: where the courier is' => ['GET', '/api/v1/orders/x1/tracking', '', '', $customer, 'fpm_market'],
             'dispatch: live couriers' => ['GET', '/api/v1/dispatch/couriers/live', '', '', $customer, 'fpm_default'],
             // Wave P step 2: its own small pool and location (a body cap of 32 KB, limits): never a worker of the
             // default pool, where checkout runs, nor a market or critical one
@@ -554,6 +559,88 @@ class FpmPoolRoutingTest extends TestCase
         $this->assertStringContainsString('proxy_pass $backend_upstream;', $e[1]);
     }
 
+    /**
+     * Phase 7 (K3-S0): POST /api/v1/courier/locations, every 30 s from every phone on the road, has a location and a pool
+     * of its own: 16 KB refused before a worker is taken, limits per phone, address and in all, and workers that open no
+     * PostgreSQL connection, so PgBouncer is not asked to have room for them.
+     */
+    public function test_courier_positions_have_their_own_location_pool_and_limits(): void
+    {
+        $conf = $this->nginxConf();
+        $this->assertSame(1, preg_match('/^    location ~ (\S*courier\/locations\S*) \{\n(.*?)^    \}/ms', $conf, $m), 'location ~ ... of the positions');
+        [, $regex, $location] = $m;
+        $this->assertContains([$regex, 'geo'], array_map(fn (array $e) => [ltrim($e[0], '~'), $e[1]], $this->maps()['rizqim_path_class']));
+        foreach (['/api/v1/courier/locationsx', '/api/v1/courier/locations/1', '/api/v1/courier/sync', '/x/api/v1/courier/locations'] as $uri) {
+            $this->assertSame(0, preg_match('#'.$regex.'#', $uri), $uri);
+        }
+        $this->assertSame(16384, config('courier.gps.max_body_bytes'));
+        foreach ([
+            'set $rizqim_geo 1;',
+            'client_max_body_size 16k;',
+            'client_body_buffer_size 16k;',
+            'include /etc/nginx/rizqim-pools-geo.conf;',
+            'error_page 413 @rizqim_too_large;',
+            'error_page 503 @rizqim_busy;',
+            'error_page 429 @rizqim_rate_limited;',
+            'fastcgi_pass fpm_geo;',
+            'fastcgi_param SCRIPT_FILENAME $document_root/index.php;',
+            'fastcgi_param SCRIPT_NAME /index.php;',
+            'fastcgi_param REMOTE_ADDR $realip_remote_addr;',
+            'fastcgi_connect_timeout 2s;',
+            'fastcgi_read_timeout 10s;',
+        ] as $directive) {
+            $this->assertStringContainsString($directive, $location);
+        }
+        $this->assertSame(1, substr_count($conf, 'include /etc/nginx/rizqim-pools-geo.conf;'));
+        $this->assertLessThan(strpos($conf, 'location ~ \.php$ {'), strpos($conf, 'location ~ '.$regex.' {'));
+
+        // nginx's own refusals are the frozen ones
+        foreach (['courier.locations.413.payload_too_large' => 'rizqim_too_large', 'courier.locations.429.too_many_requests' => 'rizqim_rate_limited', 'courier.locations.503.server_busy' => 'rizqim_busy'] as $fixture => $name) {
+            $this->assertSame(1, preg_match('/^    location @'.$name.' \{(.*?)^    \}/ms', $conf, $t), $name);
+            $this->assertSame(1, preg_match("/return \\d{3} '((?:[^'\\\\]|\\\\.)*)'/", $t[1], $body), $name);
+            $this->assertSame(\Tests\Support\CourierContract::response($fixture), json_decode(stripslashes($body[1]), true), $fixture);
+        }
+
+        // Not counted anywhere else
+        foreach (['rizqim_geo_client', 'rizqim_geo_ip', 'rizqim_geo_all'] as $key) {
+            $this->assertMatchesRegularExpression('/map \$rizqim_geo \$'.$key.' \{\s*default\s+"";\s*1\s+[^;\s]+;\s*\}/', $conf);
+        }
+        // Per phone: the shift and the courier the token names, never its signature; anything else counts by its address
+        $token = \App\Domain\Courier\Tracking\IngestToken::class;
+        config(['courier.gps.enabled' => true, 'courier.gps.ingest_key' => str_repeat('k', 32)]);
+        $shift = (new \App\Domain\Courier\Models\CourierShift)->forceFill(['id' => 17, 'courier_id' => 41, 'store_id' => 7, 'device_id' => 88]);
+        $this->assertSame('g17.41', $this->lookup('rizqim_geo_token', 'Bearer '.$token::issue($shift)['token']));
+        $this->assertSame('', $this->lookup('rizqim_geo_token', 'Bearer 12|abcdef'));
+        $this->assertSame('', $this->lookup('rizqim_geo_token', ''));
+
+        $rendered = $this->rendered([]);
+        foreach ([
+            'limit_conn rizqim_geo_all 8;', 'limit_conn rizqim_geo_ip 4;', 'limit_conn rizqim_geo_client 2;',
+            'limit_req zone=rizqim_geo_rate burst=6 nodelay;', 'limit_req zone=rizqim_geo_ip_rate burst=60 nodelay;', 'limit_req zone=rizqim_geo_all_rate burst=50 nodelay;',
+            'limit_req_status 429;', 'limit_conn_status 503;',
+        ] as $line) {
+            $this->assertStringContainsString($line, $rendered['rizqim-pools-geo.conf']);
+        }
+        $this->assertStringContainsString('zone=rizqim_geo_rate:10m rate=6r/m;', $rendered['rizqim-pools-http.conf']);
+        $this->assertStringContainsString('zone=rizqim_geo_ip_rate:10m rate=300r/m;', $rendered['rizqim-pools-http.conf']);
+        $this->assertStringContainsString('zone=rizqim_geo_all_rate:1m rate=25r/s;', $rendered['rizqim-pools-http.conf']);
+        // Faster than the fastest pace the app is told, twice over
+        $this->assertGreaterThanOrEqual(2 * 60 / config('courier.gps.active.upload_s'), (int) $this->poolsEnv([])['NGINX_GEO_RATE']);
+
+        // The pool: no worker until the first batch; not in PgBouncer's sum (14 still fits, below)
+        $fpm = (string) file_get_contents(base_path('docker/php-fpm.conf'));
+        $this->assertSame(1, preg_match('/^\[geo\]\s*$(.*?)(?=^\[|\z)/ms', $fpm, $pool));
+        foreach (['pm = ondemand', 'pm.max_children = ${FPM_GEO_CHILDREN}', 'listen.backlog = ${FPM_GEO_BACKLOG}', 'process.priority = ${FPM_GEO_PRIORITY}', 'clear_env = no'] as $line) {
+            $this->assertStringContainsString($line, $pool[1]);
+        }
+        $this->assertSame('2', $this->poolsEnv([])['FPM_GEO_CHILDREN']);
+
+        // The largest batch a phone can send fits: every point with every field at its longest
+        $point = ['t' => '2027-01-15T09:45:00.000000Z', 'lat' => -41.286123456789, 'lng' => -169.21123456789, 'acc' => 1000.123456789, 'spd' => 100.123456789, 'hdg' => 359.123456789, 'bat' => 100, 'mock' => false];
+        $batch = ['points' => array_fill(0, (int) config('courier.gps.max_batch'), $point), 'still' => false, 'sent_at' => '2027-01-15T09:45:00.000000Z'];
+        $this->assertLessThan(16384, strlen((string) json_encode($batch)));
+    }
+
     /** R2-1, R2-5, R2-6: pools.sh refuses a configuration where one client can fill the market pool */
     public function test_pools_sh_defaults_keep_one_client_below_the_market_cap(): void
     {
@@ -593,6 +680,11 @@ class FpmPoolRoutingTest extends TestCase
             'analytics: address rate below a client\'s' => [['NGINX_ANALYTICS_RATE' => '60', 'NGINX_ANALYTICS_IP_RATE' => '30'], 'NGINX_ANALYTICS_IP_RATE'],
             'analytics: burst 0' => [['NGINX_ANALYTICS_BURST' => '0'], 'NGINX_ANALYTICS_BURST'],
             'analytics: no workers' => [['FPM_ANALYTICS_CHILDREN' => '0'], 'FPM_ANALYTICS_CHILDREN'],
+            'geo: in flight beyond its workers and their listen queue' => [['FPM_GEO_CHILDREN' => '1', 'FPM_GEO_BACKLOG' => '2', 'NGINX_GEO_MAX_INFLIGHT' => '8'], 'NGINX_GEO_MAX_INFLIGHT'],
+            'geo: one phone can fill its pool' => [['NGINX_GEO_MAX_INFLIGHT' => '8', 'NGINX_GEO_CONN_PER_CLIENT' => '5', 'NGINX_GEO_CONN_PER_IP' => '6'], 'NGINX_GEO_CONN_PER_CLIENT'],
+            'geo: one address can fill its pool' => [['NGINX_GEO_MAX_INFLIGHT' => '8', 'NGINX_GEO_CONN_PER_IP' => '8'], 'NGINX_GEO_CONN_PER_IP'],
+            'geo: address rate below a phone\'s' => [['NGINX_GEO_RATE' => '60', 'NGINX_GEO_IP_RATE' => '30'], 'NGINX_GEO_IP_RATE'],
+            'geo: no workers' => [['FPM_GEO_CHILDREN' => '0'], 'FPM_GEO_CHILDREN'],
             'R2-6: TLS to the pooler, which has none' => [['DB_POOLER' => 'pgbouncer', 'DB_SSLMODE' => 'require'], 'DB_SSLMODE'],
         ];
     }
@@ -608,7 +700,7 @@ class FpmPoolRoutingTest extends TestCase
 
     public function test_pools_sh_accepts_the_pooler_when_the_workers_fit(): void
     {
-        // critical + market + default + analytics = 4 + 4 + 4 + 2
+        // critical + market + default + analytics = 4 + 4 + 4 + 2; the geo workers never open PostgreSQL
         $this->assertSame(0, $this->poolsSh(['env'], ['DB_POOLER' => 'pgbouncer', 'PGBOUNCER_POOL_SIZE' => '14'])->getExitCode());
         $this->assertSame(0, $this->poolsSh(['env'], ['DB_POOLER' => 'direct', 'PGBOUNCER_POOL_SIZE' => '1', 'DB_SSLMODE' => 'require'])->getExitCode());
         $this->assertSame(0, $this->poolsSh(['env'], ['DB_POOLER' => 'pgbouncer', 'DB_SSLMODE' => 'prefer'])->getExitCode());
@@ -671,7 +763,7 @@ class FpmPoolRoutingTest extends TestCase
         return array_combine($m[1], $m[2]);
     }
 
-    public function test_only_the_market_and_analytics_pools_are_limited(): void
+    public function test_only_the_market_analytics_and_geo_pools_are_limited(): void
     {
         $conf = $this->nginxConf();
         foreach (['rizqim_market_client', 'rizqim_market_ip', 'rizqim_market_all'] as $key) {
@@ -684,8 +776,8 @@ class FpmPoolRoutingTest extends TestCase
 
         // Each location's include names only its own zones; the zones are keyed by the (empty elsewhere) keys
         $rendered = $this->rendered([]);
-        $this->assertSame(['rizqim-pools-analytics.conf', 'rizqim-pools-http.conf', 'rizqim-pools-landing.conf', 'rizqim-pools-limits.conf'], array_keys($rendered));
-        foreach (['rizqim-pools-limits.conf' => 'rizqim_market_', 'rizqim-pools-analytics.conf' => 'rizqim_analytics_'] as $file => $prefix) {
+        $this->assertSame(['rizqim-pools-analytics.conf', 'rizqim-pools-geo.conf', 'rizqim-pools-http.conf', 'rizqim-pools-landing.conf', 'rizqim-pools-limits.conf'], array_keys($rendered));
+        foreach (['rizqim-pools-limits.conf' => 'rizqim_market_', 'rizqim-pools-analytics.conf' => 'rizqim_analytics_', 'rizqim-pools-geo.conf' => 'rizqim_geo_'] as $file => $prefix) {
             preg_match_all('/^(limit_req|limit_conn)\s+(zone=)?(\S+)/m', $rendered[$file], $m);
             $this->assertNotEmpty($m[3]);
             foreach ($m[3] as $zone) {
@@ -700,6 +792,7 @@ class FpmPoolRoutingTest extends TestCase
             '$rizqim_market_client', '$rizqim_market_ip', '$rizqim_market_client', '$rizqim_market_ip', '$rizqim_market_all',
             '$rizqim_analytics_client', '$rizqim_analytics_ip', '$rizqim_analytics_client', '$rizqim_analytics_ip', '$rizqim_analytics_all',
             '$rizqim_landing_ip',
+            '$rizqim_geo_client', '$rizqim_geo_ip', '$rizqim_geo_all', '$rizqim_geo_client', '$rizqim_geo_ip', '$rizqim_geo_all',
         ], $m[2]);
     }
 
@@ -710,8 +803,8 @@ class FpmPoolRoutingTest extends TestCase
 
         $fpm = (string) file_get_contents(base_path('docker/php-fpm.conf'));
         preg_match_all('/^\[(\w+)\]\s*$/m', $fpm, $names);
-        $this->assertSame(['global', 'critical', 'market', 'default', 'analytics'], $names[1]);
-        foreach (['critical', 'market', 'default', 'analytics'] as $pool) {
+        $this->assertSame(['global', 'critical', 'market', 'default', 'analytics', 'geo'], $names[1]);
+        foreach (['critical', 'market', 'default', 'analytics', 'geo'] as $pool) {
             $this->assertMatchesRegularExpression(
                 '/^\['.$pool.'\][^\[]*^listen = '.preg_quote($upstreams['fpm_'.$pool], '/').'$/ms',
                 $fpm,

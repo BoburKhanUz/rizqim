@@ -7,43 +7,31 @@ part of 'data271.dart';
 // **************************************************************************
 
 Data271 _$Data271FromJson(Map<String, dynamic> json) => Data271(
-  enabled: json['enabled'] as bool,
-  sendTime: json['send_time'] as String,
-  recipients: json['recipients'] as String,
-  branchIds: (json['branch_ids'] as List<dynamic>?)
-      ?.map((e) => (e as num).toInt())
+  period: Period6.fromJson(json['period'] as Map<String, dynamic>),
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  collecting: json['collecting'] as bool,
+  computedAt: json['computed_at'] as String?,
+  summary: Summary6.fromJson(json['summary'] as Map<String, dynamic>),
+  anonymous: Anonymous.fromJson(json['anonymous'] as Map<String, dynamic>),
+  months: (json['months'] as List<dynamic>)
+      .map((e) => Months.fromJson(e as Map<String, dynamic>))
       .toList(),
-  perBranch: json['per_branch'] as bool,
-  includeProfit: json['include_profit'] as bool,
-  includeLowStock: json['include_low_stock'] as bool,
-  timezone: json['timezone'] as String,
-  nextDueAt: json['next_due_at'] as String?,
-  sendTimes: (json['send_times'] as List<dynamic>)
-      .map((e) => e as String)
+  histogram: (json['histogram'] as List<dynamic>)
+      .map((e) => Histogram.fromJson(e as Map<String, dynamic>))
       .toList(),
-  storeChatLinked: json['store_chat_linked'] as bool,
-  ownersWithTelegram: (json['owners_with_telegram'] as num).toInt(),
-  paused: json['paused'] as String?,
-  lastError: json['last_error'] as String?,
-  lastRun: json['last_run'] == null
-      ? null
-      : LastRun2.fromJson(json['last_run'] as Map<String, dynamic>),
+  top: (json['top'] as List<dynamic>?)
+      ?.map((e) => Top.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data271ToJson(Data271 instance) => <String, dynamic>{
-  'enabled': instance.enabled,
-  'send_time': instance.sendTime,
-  'recipients': instance.recipients,
-  'branch_ids': instance.branchIds,
-  'per_branch': instance.perBranch,
-  'include_profit': instance.includeProfit,
-  'include_low_stock': instance.includeLowStock,
-  'timezone': instance.timezone,
-  'next_due_at': instance.nextDueAt,
-  'send_times': instance.sendTimes,
-  'store_chat_linked': instance.storeChatLinked,
-  'owners_with_telegram': instance.ownersWithTelegram,
-  'paused': instance.paused,
-  'last_error': instance.lastError,
-  'last_run': instance.lastRun,
+  'period': instance.period,
+  'branch_id': instance.branchId,
+  'collecting': instance.collecting,
+  'computed_at': instance.computedAt,
+  'summary': instance.summary,
+  'anonymous': instance.anonymous,
+  'months': instance.months,
+  'histogram': instance.histogram,
+  'top': instance.top,
 };

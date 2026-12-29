@@ -79,7 +79,9 @@
         "completed_at": null,
         "returned_at": null,
         "ended_at": null
-      }
+      },
+      "food_lost_at": null,
+      "food_lost_charged": null
     }
   },
   "note": "K2: limit 0, balance 0, pay_mode delivery_fee: the courier pays the cash without their fee in before the pickup (85000 - 10000). 0.00 when nothing is due, and once the food is theirs."

@@ -32,6 +32,12 @@ abstract class DeviceSettings {
   /// The system's battery optimisation list (the app's own page as the fallback).
   Future<bool> openBatterySettings();
 
+  /// The switch of location for the whole phone.
+  Future<bool> openLocationSettings();
+
+  /// The maker's list of apps that may start by themselves; the app's own page where there is none.
+  Future<bool> openAutostartSettings();
+
   /// The notification page of [channelId], or of the whole app when it is `null`.
   Future<bool> openNotificationSettings({String? channelId});
 
@@ -82,6 +88,14 @@ class MethodChannelDevice
   @override
   Future<bool> openBatterySettings() async =>
       await _call<bool>('openBatterySettings') ?? false;
+
+  @override
+  Future<bool> openLocationSettings() async =>
+      await _call<bool>('openLocationSettings') ?? false;
+
+  @override
+  Future<bool> openAutostartSettings() async =>
+      await _call<bool>('openAutostartSettings') ?? false;
 
   @override
   Future<bool> openNotificationSettings({String? channelId}) async =>
@@ -153,6 +167,8 @@ class FakeDeviceSettings
 
   int batterySettingsOpened = 0;
   int notificationSettingsOpened = 0;
+  int locationSettingsOpened = 0;
+  int autostartSettingsOpened = 0;
 
   /// The channel of the last notification page opened; `null`: the app's page.
   String? lastChannelOpened;
@@ -170,6 +186,18 @@ class FakeDeviceSettings
   @override
   Future<bool> openBatterySettings() async {
     batterySettingsOpened++;
+    return !noPages;
+  }
+
+  @override
+  Future<bool> openLocationSettings() async {
+    locationSettingsOpened++;
+    return !noPages;
+  }
+
+  @override
+  Future<bool> openAutostartSettings() async {
+    autostartSettingsOpened++;
     return !noPages;
   }
 

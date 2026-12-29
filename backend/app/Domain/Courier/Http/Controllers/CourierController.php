@@ -15,6 +15,8 @@ use App\Domain\Courier\Models\CourierSettings;
 use App\Domain\Courier\Models\CourierShift;
 use App\Domain\Courier\Shifts\CourierDevice;
 use App\Domain\Courier\Shifts\CourierShifts;
+use App\Domain\Courier\Tracking\Gps;
+use App\Domain\Courier\Tracking\IngestToken;
 use App\Domain\Pos\Releases\AppReleaseState;
 use App\Domain\Pos\Releases\AppVersion;
 use App\Domain\Pos\Releases\PosAppReleases;
@@ -53,7 +55,8 @@ class CourierController extends Controller
      * (POST /courier/shift/start with `takeover: true`). `settings`: what the app
      * needs of the store's courier settings (`decline_reasons` and `fail_reasons` are codes; the app holds the texts).
      * `cash`: what the courier owes the store (`balance`, below zero: the store owes them), the cash worth of the food they carry
-     * (`held`) and their limit; null while the server keeps no courier's cash. `ingest` and `gps` (K3) are null until that wave. `release`: `state` ok | update_available |
+     * (`held`) and their limit; null while the server keeps no courier's cash. `ingest` (the token of
+     * POST /courier/locations) and `gps` (how often to look and to send) are null while the store's couriers are not tracked, and `ingest` off shift: the app then tracks nothing. `release`: `state` ok | update_available |
      * update_required with the latest version and its download address. `rev`: the caller's revision (the same one
      * GET /courier/deliveries carries). Conditional: send the last ETag in If-None-Match. `server_time`: when this
      * answer was made; a 304 brings none and the app keeps the last one, so the clock skew is worked out of the answer
@@ -99,7 +102,7 @@ class CourierController extends Controller
                 'permissions' => array_map(fn (Permission $permission) => $permission->value, app(PermissionService::class)->permissionsFor($user)),
             ],
             'shift' => $shift !== null ? $this->present($shift, $deviceId) : null,
-            'ingest' => null,
+            'ingest' => $shift !== null ? IngestToken::forPhone($shift, $deviceId) : null,
             'settings' => [
                 'offer_mode' => $settings->offer_mode->value,
                 'offer_timeout_s' => $settings->offer_timeout_s,
@@ -115,7 +118,7 @@ class CourierController extends Controller
                 'end_shift_with_cash' => $settings->end_shift_with_cash->value,
                 'pay_mode' => $settings->pay_mode->value,
             ],
-            'gps' => null,
+            'gps' => Gps::enabledFor($storeId) ? Gps::rules($settings) : null,
             'cash' => app(CourierCashBook::class)->summary($storeId, (int) $user->id),
             'release' => [
                 'state' => $release['state'] ?? AppReleaseState::OK->value,
@@ -132,11 +135,12 @@ class CourierController extends Controller
      *
      * Opens the courier's shift on this device (`device_uuid`). Already open on this device: the same answer. Open
      * on another device: 409 `shift_on_other_device` with `takeover: true`; sent again with `takeover: true` (a new
-     * Idempotency-Key) the shift moves here and the other device is signed out of it. `ingest` and `gps`: K3 (null
-     * until then).
+     * Idempotency-Key) the shift moves here and the other device is signed out of it. `ingest` and `gps`: as in
+     * GET /courier/me.
      *
      * Refusals (ShiftStartRefusal): 422 `notifications_required` (only when the app says `notifications_enabled: false`
-     * and the store offers deliveries; left out = unknown, not refused); 422 `tracking_required` (from K3 on); 426
+     * and the store offers deliveries; left out = unknown, not refused); 422 `tracking_required` (only when the app says
+     * `location_enabled: false`, the store's couriers are tracked and it requires it); 426
      * `app_outdated`. A blocked account is a 401 here as on every route.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . CourierShapes::SHIFT_START . '}')]
@@ -155,10 +159,21 @@ class CourierController extends Controller
             && CourierSettings::forStore((int) $user->store_id)->offer_mode === OfferMode::OFFER) {
             throw CourierRefusal::notificationsRequired();
         }
+        // Null: an app that does not say (before K3), never refused
+        $located = $request->input('location_enabled') !== null ? $request->boolean('location_enabled') : null;
+        $tracked = Gps::enabledFor((int) $user->store_id);
+        if ($located === false && $tracked && CourierSettings::forStore((int) $user->store_id)->tracking_required) {
+            throw CourierRefusal::trackingRequired();
+        }
 
-        $shift = app(CourierShifts::class)->start($user, $device, $request->boolean('takeover'));
+        $shift = app(CourierShifts::class)->start($user, $device, $request->boolean('takeover'), $located);
 
-        return $this->success(['shift' => $this->present($shift, (int) $device->id), 'ingest' => null, 'gps' => null], 'OK');
+        // `ingest` is put in by HandOutIngest: this answer is kept in PostgreSQL for a repeat, and a token is not
+        return $this->success([
+            'shift' => $this->present($shift, (int) $device->id),
+            'ingest' => null,
+            'gps' => $tracked ? Gps::rules(CourierSettings::forStore((int) $user->store_id)) : null,
+        ], 'OK');
     }
 
     /**

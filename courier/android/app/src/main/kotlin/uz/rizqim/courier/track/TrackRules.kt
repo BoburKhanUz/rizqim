@@ -1,172 +1,195 @@
 package uz.rizqim.courier.track
 
 /**
- * Sampling and upload rules of docs/PHASE7_PLAN.md 7.5, as pure functions.
+ * What the tracker does now (docs/PHASE7_PLAN.md, "Telefon rejimlari"):
  *
- * | regime  | sample             | upload                                  |
- * |---------|--------------------|-----------------------------------------|
- * | ACTIVE  | 10 s, 25 m, <=100 m | every 30 s or 6 points                  |
- * | IDLE    | 60 s, 150 m        | every 120 s (`track_idle` on)           |
- * | PAUSED  | one point / 5 min  | with it (still > 3 min, or low battery) |
- * | SILENT  | no points          | an empty batch every 5 min (`track_idle` off) |
+ * | regime      | when                                              | location         | upload             |
+ * |-------------|---------------------------------------------------|------------------|--------------------|
+ * | ACTIVE      | an order, on the way                              | GPS, 10 s, 25 m  | 30 s or 6 points   |
+ * | PAUSED      | an order, standing for 3 minutes                  | no GPS, 60 s     | 60 s               |
+ * | IDLE        | no order, the store follows (`track_idle`)        | no GPS, 60 s, 150 m | 120 s           |
+ * | IDLE_PAUSED | the same, standing for 3 minutes or battery < 10% | no GPS, 300 s    | 300 s              |
+ * | SILENT      | no order, `track_idle` off                        | not asked for    | empty, every 300 s |
  */
-enum class Regime { ACTIVE, IDLE, PAUSED, SILENT }
+enum class Regime { ACTIVE, PAUSED, IDLE, IDLE_PAUSED, SILENT }
+
+/** HIGH switches GPS on; BALANCED is Wi-Fi and the antennas. */
+enum class Accuracy { HIGH, BALANCED }
 
 data class Sampling(
-    /** Seconds between kept points. */
+    val accuracy: Accuracy,
+    /** Seconds between fixes. */
     val sampleS: Int,
-    /** Metres the courier must have moved for a point to be kept. */
-    val minDistanceM: Int,
-    /** Seconds between uploads. */
-    val uploadS: Int,
-)
-
-/**
- * What the server may tune (`gps` of `GET /courier/me` and the answer of every upload); the defaults are the plan's.
- */
-data class TrackSettings(
-    val active: Sampling = Sampling(sampleS = 10, minDistanceM = 25, uploadS = 30),
-    val idle: Sampling = Sampling(sampleS = 60, minDistanceM = 150, uploadS = 120),
-    /** PAUSED and SILENT: one point (or an empty batch) this often. */
-    val heartbeatS: Int = 300,
-    val maxAccuracyM: Float = 100f,
-    /** Still for longer than this: PAUSED. */
-    val stillAfterS: Int = 180,
-    /** Below this battery level a courier without an active delivery is PAUSED. */
-    val lowBatteryPct: Int = 10,
-    val maxBatch: Int = 50,
-    /** Points older than this are not worth sending: the server refuses them (time +-5 minutes). */
-    val maxAgeS: Int = 300,
-    /** Never upload more often than this, whatever happens (the server allows 6 a minute per token). */
-    val minUploadGapS: Int = 10,
-    /** An upload that got no answer at all is tried once more after this ([TrackRules.quickRetry]). */
-    val quickRetryS: Int = 10,
+    /** Metres that make a new point; `null`: standing, a fix only says whether the courier has left. */
+    val minDistanceM: Int?,
 )
 
 /** Why a fix was kept or dropped (the reason is logged in the field test, never the coordinates). */
-enum class Verdict { KEEP_MOVED, KEEP_HEARTBEAT, DROP_INVALID, DROP_INACCURATE, DROP_OLD, DROP_TOO_SOON, DROP_TOO_CLOSE }
+enum class Verdict {
+    KEEP_MOVED,
 
-val Verdict.keeps: Boolean get() = this == Verdict.KEEP_MOVED || this == Verdict.KEEP_HEARTBEAT
+    /** The same place once more: the server has forgotten the last point. */
+    KEEP_AGAIN,
+    DROP_INVALID,
+    DROP_INACCURATE,
+    DROP_OLD,
+    DROP_TOO_SOON,
+    DROP_TOO_CLOSE,
+}
 
+val Verdict.keeps: Boolean get() = this == Verdict.KEEP_MOVED || this == Verdict.KEEP_AGAIN
+
+/** What an answer means for the batch and for the tracking. */
+enum class Outcome {
+    /** The server has it: forget the whole batch, however many points it accepted. */
+    TAKEN,
+
+    /** The server will never take it: forget it, go on. */
+    DROP,
+
+    /** Busy, broken or no network: the points wait for the next regular upload. */
+    KEEP,
+
+    /** The shift is over or the token is dead: stop, forget the token and the points. */
+    STOP,
+}
+
+/** The rules themselves, as pure functions; [TrackMachine] puts them on a timeline. */
 object TrackRules {
-    /**
-     * The regime the tracker works in.
-     *
-     * [stillS]: seconds since the courier last moved by the regime's distance; [batteryPct] `null` when unknown.
-     */
+    /** A rougher fix is never sent (the server would leave it out). */
+    const val MAX_ACCURACY_M = 100f
+
+    /** Not farther than this from where they stopped: the courier is still there. */
+    const val STILL_WITHIN_M = 50.0
+    const val STILL_AFTER_S = 180
+    const val LOW_BATTERY_PCT = 10
+
+    /** How long the server keeps a point nobody confirms. */
+    const val POINT_LIFE_S = 180
+
+    /** The same place is sent again at most this often. */
+    const val AGAIN_AFTER_S = 60
+
+    /** Never upload more often than this, whatever happens. */
+    const val MIN_UPLOAD_GAP_S = 10
+
+    /** Never less often than this, whatever the server says: it calls a courier silent for longer "lost". */
+    const val MAX_UPLOAD_S = 900
+
+    /** [stillS]: seconds since the courier last left a place; [batteryPct] `null` when unknown. */
     fun regime(
         activeDelivery: Boolean,
         trackIdle: Boolean,
         stillS: Long,
         batteryPct: Int?,
-        settings: TrackSettings = TrackSettings(),
+        settings: TrackSettings,
         keepActive: Boolean = false,
     ): Regime = when {
         // The field test's walking rows count fixes against the active pace: a stop at a crossing must not thin them
         keepActive -> Regime.ACTIVE
-        !activeDelivery && !trackIdle -> Regime.SILENT
-        stillS > settings.stillAfterS -> Regime.PAUSED
-        !activeDelivery && batteryPct != null && batteryPct < settings.lowBatteryPct -> Regime.PAUSED
-        activeDelivery -> Regime.ACTIVE
+        activeDelivery -> if (stillS >= STILL_AFTER_S) Regime.PAUSED else Regime.ACTIVE
+        !trackIdle -> Regime.SILENT
+        stillS >= STILL_AFTER_S || (batteryPct != null && batteryPct < LOW_BATTERY_PCT) -> Regime.IDLE_PAUSED
         else -> Regime.IDLE
     }
 
-    /** The sampling of [regime]; PAUSED keeps the distance of where it came from so that movement wakes it up. */
-    fun sampling(regime: Regime, activeDelivery: Boolean, settings: TrackSettings = TrackSettings()): Sampling =
-        when (regime) {
-            Regime.ACTIVE -> settings.active
-            Regime.IDLE -> settings.idle
-            Regime.PAUSED, Regime.SILENT -> if (activeDelivery) settings.active else settings.idle
-        }
-
-    /**
-     * Whether [next] is kept after [last] (the last kept point; `null`: the first one).
-     *
-     * A point is kept when the courier moved by the distance and the sample time passed, or, standing still, once
-     * every heartbeat. Anything inaccurate, impossible, or not newer than [last] is dropped.
-     *
-     * [elapsedSinceLastMs]: time since [last] was kept by a clock that never jumps (`elapsedRealtime`), when the
-     * caller has one. Point times are wall clock; if that clock is set back, every new fix would look older than
-     * [last] until the clock caught up. With real time having passed, the elapsed time is used in place of the
-     * difference of the two wall times.
-     */
-    fun judge(
-        last: TrackPoint?,
-        next: TrackPoint,
-        sampling: Sampling,
-        settings: TrackSettings = TrackSettings(),
-        elapsedSinceLastMs: Long? = null,
-    ): Verdict {
-        if (!next.isValid) return Verdict.DROP_INVALID
-        if (next.acc > settings.maxAccuracyM) return Verdict.DROP_INACCURATE
-        if (last == null) return Verdict.KEEP_MOVED
-        var dt = next.t - last.t
-        if (dt <= 0) {
-            if (elapsedSinceLastMs == null || elapsedSinceLastMs < sampling.sampleS * 1000L) return Verdict.DROP_OLD
-            dt = elapsedSinceLastMs
-        }
-        if (dt >= settings.heartbeatS * 1000L) {
-            return if (distanceMeters(last, next) >= sampling.minDistanceM) Verdict.KEEP_MOVED else Verdict.KEEP_HEARTBEAT
-        }
-        if (dt < sampling.sampleS * 1000L) return Verdict.DROP_TOO_SOON
-        if (distanceMeters(last, next) < sampling.minDistanceM) return Verdict.DROP_TOO_CLOSE
-        return Verdict.KEEP_MOVED
+    /** What to ask of the phone in [regime]; `null`: nothing at all. */
+    fun sampling(regime: Regime, settings: TrackSettings): Sampling? = when (regime) {
+        Regime.ACTIVE -> Sampling(Accuracy.HIGH, settings.activeSampleS, settings.activeDistanceM)
+        Regime.PAUSED -> Sampling(Accuracy.BALANCED, settings.pausedSampleS, null)
+        Regime.IDLE -> Sampling(Accuracy.BALANCED, settings.idleSampleS, settings.idleDistanceM)
+        Regime.IDLE_PAUSED -> Sampling(Accuracy.BALANCED, settings.heartbeatS, null)
+        Regime.SILENT -> null
     }
 
     /**
-     * Seconds between uploads in [regime]. [serverUploadS] is the `upload_s` of the last answer (the server doubles
-     * it under pressure: 30, 60, 120, 300); it only ever slows the active regime down.
+     * Whether the courier has left [stop]. A fix too rough to be sent counts too: in PAUSED there is no GPS, and
+     * waiting for a good fix would cost the first minutes of the way.
      */
-    fun uploadEveryS(regime: Regime, serverUploadS: Int?, settings: TrackSettings = TrackSettings()): Int =
-        when (regime) {
-            Regime.ACTIVE -> maxOf(settings.active.uploadS, serverUploadS ?: 0)
-            Regime.IDLE -> maxOf(settings.idle.uploadS, serverUploadS ?: 0)
-            Regime.PAUSED, Regime.SILENT -> maxOf(settings.heartbeatS, serverUploadS ?: 0)
-        }
-
-    /** Points that trigger an upload before its time in the active regime: 6 at the plan's 30 s / 10 s. */
-    fun uploadAtPoints(uploadEveryS: Int, settings: TrackSettings = TrackSettings()): Int =
-        maxOf(6, 2 * uploadEveryS / maxOf(1, settings.active.sampleS))
+    fun left(stop: TrackPoint?, next: TrackPoint): Boolean =
+        stop != null && next.isValid && distanceMeters(stop, next) > maxOf(STILL_WITHIN_M, next.acc.toDouble())
 
     /**
-     * Whether an upload is due [sinceLastS] seconds after the last attempt (successful or not: a refused upload is
-     * retried at the same pace, never faster) with [buffered] points waiting.
+     * Whether [next] becomes a point after [last] (`null`: the first one). [lapsed]: the server no longer knows where
+     * the courier is ([POINT_LIFE_S] passed), so the same place is worth sending again.
+     *
+     * Time is counted by [TrackPoint.at], the clock that never jumps: a phone whose date is set back or forward goes on.
      */
-    fun uploadDue(
-        regime: Regime,
-        sinceLastS: Long,
-        buffered: Int,
-        serverUploadS: Int? = null,
-        settings: TrackSettings = TrackSettings(),
-    ): Boolean {
-        if (sinceLastS < settings.minUploadGapS) return false
+    fun judge(last: TrackPoint?, next: TrackPoint, regime: Regime, settings: TrackSettings, lapsed: Boolean = false): Verdict {
+        if (!next.isValid) return Verdict.DROP_INVALID
+        if (next.acc > MAX_ACCURACY_M) return Verdict.DROP_INACCURATE
+        if (last == null) return Verdict.KEEP_MOVED
+        val sampling = sampling(regime, settings) ?: return Verdict.DROP_TOO_SOON
+        val dt = next.at - last.at
+        if (dt <= 0) return Verdict.DROP_OLD
+        val again = lapsed && dt >= AGAIN_AFTER_S * 1000L
+        if (sampling.minDistanceM == null) return if (again) Verdict.KEEP_AGAIN else Verdict.DROP_TOO_CLOSE
+        if (dt < sampling.sampleS * 1000L) return Verdict.DROP_TOO_SOON
+        if (distanceMeters(last, next) >= sampling.minDistanceM) return Verdict.KEEP_MOVED
+        return if (again) Verdict.KEEP_AGAIN else Verdict.DROP_TOO_CLOSE
+    }
+
+    /**
+     * Seconds between uploads in [regime]. [serverUploadS]: `upload_s` of the last answer, the pace of the active
+     * regime (the server doubles it under pressure: 30, 60, 120, 300); the longer of the two holds.
+     */
+    fun uploadEveryS(regime: Regime, serverUploadS: Int?, settings: TrackSettings): Int {
+        val own = when (regime) {
+            Regime.ACTIVE -> settings.activeUploadS
+            Regime.PAUSED -> settings.pausedSampleS
+            Regime.IDLE -> settings.idleUploadS
+            Regime.IDLE_PAUSED, Regime.SILENT -> settings.heartbeatS
+        }
+        return maxOf(own, serverUploadS ?: 0).coerceAtMost(MAX_UPLOAD_S)
+    }
+
+    /** Points that bring the active upload forward: 6 at 30 s and 10 s. */
+    private fun uploadAtPoints(uploadEveryS: Int, settings: TrackSettings): Int =
+        maxOf(6, 2 * uploadEveryS / maxOf(1, settings.activeSampleS))
+
+    /**
+     * Whether an upload is due [sinceLastS] seconds after the last attempt, successful or not: a refused upload and one
+     * without an answer are tried again at the same pace, never faster.
+     */
+    fun uploadDue(regime: Regime, sinceLastS: Long, buffered: Int, serverUploadS: Int?, settings: TrackSettings): Boolean {
+        if (sinceLastS < MIN_UPLOAD_GAP_S) return false
         val every = uploadEveryS(regime, serverUploadS, settings)
         if (sinceLastS >= every) return true
         return when (regime) {
             Regime.ACTIVE -> buffered >= uploadAtPoints(every, settings)
-            // "with it": the heartbeat point goes as soon as it is taken
-            Regime.PAUSED -> buffered > 0 && sinceLastS >= settings.minUploadGapS * 3L
-            Regime.IDLE, Regime.SILENT -> false
+            // The one point of five minutes must not wait until it is too old to be taken
+            Regime.IDLE_PAUSED -> buffered > 0 && sinceLastS >= every / 2
+            Regime.PAUSED, Regime.IDLE, Regime.SILENT -> false
         }
     }
 
     /**
-     * Whether a failed upload is tried once more after [TrackSettings.quickRetryS] instead of at the next regular
-     * time. Only when there was no answer at all ([status] 0): asleep in Doze the phone is woken by an alarm about
-     * every nine minutes and the radio may not be up yet, so waiting for the next alarm would double the gap. An
-     * answer of the server (429, 503, anything) keeps the pace: it is never retried faster (7.5).
+     * What an answer means, by its status alone: nginx refuses with its own 429 and 503, without a reason in the body.
+     * [answered]: a 2xx whose body is the contract's.
      */
-    fun quickRetry(status: Int, alreadyRetried: Boolean): Boolean = status == 0 && !alreadyRetried
+    fun outcome(status: Int, answered: Boolean, shiftOpen: Boolean): Outcome = when {
+        answered && !shiftOpen -> Outcome.STOP
+        answered -> Outcome.TAKEN
+        status == 401 -> Outcome.STOP
+        status == 413 || status == 422 -> Outcome.DROP
+        else -> Outcome.KEEP
+    }
 
     /**
      * A field test that was started and never stopped ends by itself: the longest row lasts 90 minutes, so after
-     * [maxHours] the "wanted" mark no longer restarts the tracking when the app is opened. A shift (ingest mode) is
-     * ended by the server, not by this.
+     * [maxHours] the "wanted" mark no longer restarts the tracking when the app is opened. A shift is ended by the
+     * server, not by this.
      */
     fun testExpired(startedAt: Long, now: Long, maxHours: Int = 6): Boolean =
         startedAt <= 0 || now < startedAt || now - startedAt > maxHours * 3_600_000L
 
-    /** The field test sends its requests to an `https://` address only (cleartext is blocked on the phone anyway). */
-    fun testUrlAllowed(url: String): Boolean =
+    /** An ingest token lives a day; one kept longer (a phone that lay switched off) is thrown away unused. */
+    fun tokenOutlived(savedAt: Long, now: Long, hours: Int = 24): Boolean = now - savedAt >= hours * 3_600_000L
+
+    /** The phone was already on when the tracking began: a dead service is then not the work of a restart or an empty battery. */
+    fun phoneStayedOn(startedAt: Long, now: Long, elapsed: Long): Boolean = now - elapsed < startedAt
+
+    /** The tracker sends to an `https://` address only (cleartext is blocked on the phone anyway). */
+    fun urlAllowed(url: String): Boolean =
         url.length > "https://".length && url.startsWith("https://", ignoreCase = true)
 }

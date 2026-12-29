@@ -252,8 +252,15 @@ jobs:
             # fiscal and stock domains have their own tests
             courier_stack:
               - 'courier/packages/courier_data/**'
-              - 'courier/tool/server-check.sh'
+              - 'courier/tool/**'
               - 'e2e/courier/**'
+              # K3-I: the order page's own code reads the real answers about the courier's place
+              - 'customer/miniapp/src/services/api.ts'
+              - 'customer/miniapp/src/services/orderTracking.ts'
+              - 'customer/miniapp/src/store/authStore.ts'
+              - 'customer/miniapp/src/lib/session.ts'
+              - 'customer/miniapp/package-lock.json'
+              - 'customer/miniapp/vite.config.ts'
               - 'scripts/courier-e2e.sh'
               - 'packages/api-spec/fixtures/courier/**'
               - 'packages/dart/rizqim_api/**'
@@ -447,6 +454,7 @@ jobs:
           REDIS_PORT: 6379
           REDIS_TEST_DB: 14
           REDIS_TEST_CACHE_DB: 15
+          REDIS_TEST_GEO_DB: 13
         run: php artisan test --testsuite=Redis --fail-on-skipped
 
       # P1-11: packages/api-spec/openapi.json must be what the code generates (model schemas come from the migrated
@@ -1018,18 +1026,24 @@ jobs:
           docker run --rm --entrypoint php rizqim-backend:ci -m | grep -qx uv
           test "$(docker run --rm --entrypoint php rizqim-backend:ci -r 'require "vendor/autoload.php"; echo get_class(React\EventLoop\Loop::get());')" = 'React\EventLoop\ExtUvLoop'
 
-      # Wave M1: the php-fpm pools (critical, market, default; wave P: analytics) and nginx's routing/limits load in the
+      # Wave M1: the php-fpm pools (critical, market, default; wave P: analytics; Phase 7: geo) and nginx's routing/limits load in the
       # real image (defaults and an override)
       - name: Backend image php-fpm pools and nginx config are valid
         run: |
           docker run --rm --entrypoint rizqim-pools rizqim-backend:ci check
           docker run --rm --entrypoint sh rizqim-backend:ci -c 'rizqim-pools check && grep -q "rizqim_analytics_all 8;" /etc/nginx/rizqim-pools-analytics.conf'
           docker run --rm --entrypoint sh -e FPM_MARKET_CHILDREN=2 rizqim-backend:ci -c 'rizqim-pools check && grep -q "rizqim_market_all 8;" /etc/nginx/rizqim-pools-limits.conf && grep -q "rizqim_market_client 2;" /etc/nginx/rizqim-pools-limits.conf'
-          # 4 + 4 + 4 + 2 workers (critical, market, default, analytics)
+          docker run --rm --entrypoint sh rizqim-backend:ci -c 'rizqim-pools check && grep -q "zone=rizqim_geo_all_rate burst=50" /etc/nginx/rizqim-pools-geo.conf'
+          # C2-R: the customer app's preflight is answered by nginx itself (no php-fpm runs here); a stranger's is passed on
+          docker run --rm --entrypoint sh -e CORS_ALLOWED_ORIGINS=https://panel.example.uz,https://localhost rizqim-backend:ci -c '
+            rizqim-pools check && nginx
+            ask() { printf "OPTIONS /api/v1/orders HTTP/1.0\r\nOrigin: %s\r\nAccess-Control-Request-Method: POST\r\n\r\n" "$1" | nc -w 5 127.0.0.1 80; }
+            ask https://localhost | tee /dev/stderr | grep -qi "^Access-Control-Allow-Origin: https://localhost" && ask https://evil.example | grep -q " 502 "'
+          # 4 + 4 + 4 + 2 workers (critical, market, default, analytics; the geo pool opens no PostgreSQL connection)
           docker run --rm --entrypoint rizqim-pools -e DB_POOLER=pgbouncer -e PGBOUNCER_POOL_SIZE=14 rizqim-backend:ci check
           # Fail closed (M1 review R2-6): a bad value, one client able to fill the market pool, more workers than
           # PgBouncer connections, TLS to the pooler: the entrypoint stops before supervisord starts anything
-          for bad in FPM_MARKET_CHILDREN=x NGINX_MARKET_CONN_PER_CLIENT=10 NGINX_MARKET_BURST=0 DB_SSLMODE=require PGBOUNCER_POOL_SIZE=13 NGINX_ANALYTICS_CONN_PER_CLIENT=5; do
+          for bad in FPM_MARKET_CHILDREN=x NGINX_MARKET_CONN_PER_CLIENT=10 NGINX_MARKET_BURST=0 DB_SSLMODE=require PGBOUNCER_POOL_SIZE=13 NGINX_ANALYTICS_CONN_PER_CLIENT=5 NGINX_GEO_CONN_PER_CLIENT=5; do
             rc=0; timeout 60 docker run --rm -e "$bad" -e DB_POOLER=pgbouncer rizqim-backend:ci supervisord -c /etc/supervisor/conf.d/supervisord.conf 2> /tmp/err.txt || rc=$?
             if [ "$rc" != 1 ] || ! grep -q '^pools.sh: ' /tmp/err.txt; then echo "not refused at start: $bad (exit $rc)" >&2; cat /tmp/err.txt >&2; exit 1; fi
           done
@@ -1345,7 +1359,8 @@ jobs:
   # order appears on the partner web board over the socket, the kitchen bumps its lines through the staff API with a PIN
   # session, the board and the manager's Mini App follow; and (P4-12) the first superadmin made by `rizqim:admin:create`
   # accepts the invite, sets up 2FA with TOTP codes the test computes, invites and re-roles a member behind step-up, and
-  # finds it in the audit log and the search.
+  # finds it in the audit log and the search; and (C1-I) the installed customer app's page signs a new number in, orders and
+  # deletes the account.
   # scripts/e2e-stack.sh does all of it (it is the same command to run locally).
   e2e-stack:
     name: Cross-app e2e (Laravel, Reverb, partner web, Mini App)
@@ -1540,9 +1555,10 @@ jobs:
   # alike. Then scripts/courier-e2e.sh with Reverb: the customer orders in the Mini App, the store cooks and assigns, the
   # courier delivers by the customer's code; a day offline, an order given away, a cancel, a revoked phone. And the
   # couriers' cash (K2-I): paid in at the till (pos_data, X and Z) and in the panel, debts, leaving, switching the app off.
+  # And where the couriers are (K3-I): redis-geo, batches as the phone sends them, the order page's own code (Node), silence.
   # The app itself: format, analyze and its tests in the flutter job, the APKs and their size in courier-android
   courier-stack-e2e:
-    name: Courier stack e2e (Laravel, Reverb, courier_data)
+    name: Courier stack e2e (Laravel, Reverb, redis-geo, courier_data)
     needs: changes
     if: needs.changes.outputs.courier_stack == 'true'
     runs-on: ubuntu-latest
@@ -1563,6 +1579,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
+      PUPPETEER_SKIP_DOWNLOAD: 'true'
       # Exact version, the same as in the flutter job
       FLUTTER_VERSION: 3.47.5
     steps:
@@ -1604,6 +1621,28 @@ jobs:
         run: |
           dart format --output=none --set-exit-if-changed e2e/courier
           flutter analyze e2e/courier
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            customer/miniapp/package-lock.json
+            packages/ts/api-client/package-lock.json
+
+      - name: Build the API client
+        working-directory: packages/ts/api-client
+        run: |
+          npm ci
+          npm run build
+
+      - name: Install the Mini App's dependencies
+        working-directory: customer/miniapp
+        run: npm ci
+
+      # The binaries alone: the script starts redis-geo itself, on a port and with a password of its own
+      - name: Install Redis
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends redis-server
 
       # The scripts create their own database (rizqim_courier_e2e) and drop it, and make their keys for the run
       - name: The data layer on the real server and on its fake

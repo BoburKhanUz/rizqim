@@ -4,24 +4,15 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'modules.dart';
-
 part 'data83.g.dart';
 
 @JsonSerializable()
 class Data83 {
-  const Data83({
-    required this.branchId,
-    required this.modules,
-    required this.plans,
-  });
+  const Data83({required this.id});
 
   factory Data83.fromJson(Map<String, Object?> json) => _$Data83FromJson(json);
 
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  final Modules modules;
-  final List<List<dynamic>> plans;
+  final int id;
 
   Map<String, Object?> toJson() => _$Data83ToJson(this);
 }

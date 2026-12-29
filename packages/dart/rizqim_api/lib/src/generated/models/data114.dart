@@ -4,19 +4,29 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'rates.dart';
+import 'pos_settings2.dart';
 
 part 'data114.g.dart';
 
 @JsonSerializable()
 class Data114 {
-  const Data114({required this.rates, required this.channels});
+  const Data114({
+    required this.branchId,
+    required this.timezone,
+    required this.businessDayStartsAt,
+    required this.posSettings,
+  });
 
   factory Data114.fromJson(Map<String, Object?> json) =>
       _$Data114FromJson(json);
 
-  final List<Rates> rates;
-  final List<dynamic> channels;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  final String timezone;
+  @JsonKey(name: 'business_day_starts_at')
+  final String businessDayStartsAt;
+  @JsonKey(name: 'pos_settings')
+  final PosSettings2 posSettings;
 
   Map<String, Object?> toJson() => _$Data114ToJson(this);
 }

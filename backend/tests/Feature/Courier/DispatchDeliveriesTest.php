@@ -486,6 +486,44 @@ class DispatchDeliveriesTest extends TestCase
         $this->assertSame('goods_lost', CourierCashEntry::query()->sole()->type->value);
     }
 
+    /** `times.returned_at` is written by both, so the answer says a loss by itself: `food_lost_at` */
+    public function test_the_staff_read_whether_the_food_was_lost_or_came_back(): void
+    {
+        $row = fn (Delivery $delivery) => $this->dispatch($this->manager, 'GET', "deliveries?order_uuid={$delivery->order->uuid}")->assertOk()->json('data.deliveries.0');
+
+        $back = $this->failed();
+        $this->assertNull($row($back)['food_lost_at']);
+        $this->move('returned', $back, ['result' => 'received'])->assertOk();
+        $this->assertNotNull($row($back)['times']['returned_at']);
+        $this->assertNull($row($back)['food_lost_at']);
+
+        $lost = $this->failed();
+        $this->move('returned', $lost, ['result' => 'lost', 'note' => "Yo'lda tushib qolgan"])->assertOk();
+        $this->assertNotNull($row($lost)['times']['returned_at']);
+        $this->assertSame($lost->refresh()->food_gone_at->toJSON(), $row($lost)['food_lost_at']);
+
+        // The next courier is sent for new food: the lost one is not what the card is about any more, also when they come back without it
+        $this->travel(60)->seconds();
+        $this->move('reassign', $lost, ['courier_id' => $this->second->id])->assertOk();
+        $this->assertNull($row($lost)['food_lost_at']);
+        $lost->refresh()->forceFill(['state' => 'failed', 'failed_at' => now(), 'fail_reason' => 'absent'])->save();
+        $this->move('returned', $lost, ['result' => 'received'])->assertOk();
+        $this->assertNotNull($lost->refresh()->food_gone_at);
+        $this->assertNull($row($lost)['food_lost_at']);
+    }
+
+    /** The courier said they brought it back, the staff could not find it: lost, though `returned_at` is the courier's */
+    public function test_food_the_courier_said_was_back_can_still_be_lost(): void
+    {
+        $phone = $this->phone($this->courier);
+        $this->startShift($phone)->assertOk();
+        $delivery = $this->bring($phone, $this->assigned(), 'returned');
+        $this->travel(60)->seconds();
+        $this->move('returned', $delivery, ['result' => 'lost', 'note' => "Do'konda yo'q"])->assertOk();
+
+        $this->assertNotNull($this->dispatch($this->manager, 'GET', "deliveries?order_uuid={$delivery->order->uuid}")->json('data.deliveries.0.food_lost_at'));
+    }
+
     // --- every write
 
     public function test_a_page_that_is_behind_changes_nothing(): void

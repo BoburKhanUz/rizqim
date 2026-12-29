@@ -7,13 +7,11 @@ part of 'data393.dart';
 // **************************************************************************
 
 Data393 _$Data393FromJson(Map<String, dynamic> json) => Data393(
-  booking: Booking3.fromJson(json['booking'] as Map<String, dynamic>),
-  payment: Payment6.fromJson(json['payment'] as Map<String, dynamic>),
-  fiscal: Fiscal30.fromJson(json['fiscal'] as Map<String, dynamic>),
+  channel: Channel4.fromJson(json['channel'] as String),
+  queued: json['queued'] as bool,
 );
 
 Map<String, dynamic> _$Data393ToJson(Data393 instance) => <String, dynamic>{
-  'booking': instance.booking,
-  'payment': instance.payment,
-  'fiscal': instance.fiscal,
+  'channel': instance.channel,
+  'queued': instance.queued,
 };

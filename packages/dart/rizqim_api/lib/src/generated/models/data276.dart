@@ -4,50 +4,37 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'summary7.dart';
-import 'orders.dart';
-import 'stations8.dart';
-import 'products8.dart';
-import 'hours2.dart';
-import 'expo.dart';
+import 'period7.dart';
+import 'steps.dart';
+import 'weeks.dart';
 
 part 'data276.g.dart';
 
 @JsonSerializable()
 class Data276 {
   const Data276({
-    required this.branchId,
-    required this.from,
-    required this.to,
-    required this.timezone,
-    required this.dayStartsAt,
-    required this.stationId,
-    required this.summary,
-    required this.orders,
-    required this.stations,
-    required this.products,
-    required this.hours,
-    required this.expo,
+    required this.period,
+    required this.collecting,
+    required this.dataSince,
+    required this.minGroup,
+    required this.suppressedWeeks,
+    required this.steps,
+    required this.weeks,
   });
 
   factory Data276.fromJson(Map<String, Object?> json) =>
       _$Data276FromJson(json);
 
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  final String from;
-  final String to;
-  final String timezone;
-  @JsonKey(name: 'day_starts_at')
-  final String dayStartsAt;
-  @JsonKey(name: 'station_id')
-  final int? stationId;
-  final Summary7 summary;
-  final Orders orders;
-  final List<Stations8> stations;
-  final List<Products8> products;
-  final List<Hours2> hours;
-  final Expo? expo;
+  final Period7 period;
+  final bool collecting;
+  @JsonKey(name: 'data_since')
+  final String? dataSince;
+  @JsonKey(name: 'min_group')
+  final int minGroup;
+  @JsonKey(name: 'suppressed_weeks')
+  final int suppressedWeeks;
+  final List<Steps> steps;
+  final List<Weeks> weeks;
 
   Map<String, Object?> toJson() => _$Data276ToJson(this);
 }

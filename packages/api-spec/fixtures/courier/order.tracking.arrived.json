@@ -1,0 +1,34 @@
+{
+  "name": "order.tracking.arrived",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/orders/5f0c7a52-8d1b-4a53-9a55-1c2f6f1a0001/tracking",
+    "query": null,
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "state": "arrived",
+      "courier": {
+        "first_name": "Sardor"
+      },
+      "position": {
+        "lat": 41.28433,
+        "lng": 69.20518,
+        "age_s": 14,
+        "visible_s": 120
+      },
+      "pickup": {
+        "lat": 41.2756,
+        "lng": 69.2034
+      },
+      "eta_minutes": null,
+      "next_poll_s": 15
+    }
+  },
+  "note": "The courier is at the door."
+}

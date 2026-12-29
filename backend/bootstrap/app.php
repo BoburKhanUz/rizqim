@@ -213,7 +213,11 @@ return Application::configure(basePath: dirname(__DIR__))
             }
 
             $retryAfter = max(1, (int) ($e->getHeaders()['Retry-After'] ?? 60));
-            $wait = $retryAfter >= 60 ? ceil($retryAfter / 60) . ' daqiqadan' : $retryAfter . ' soniyadan';
+            $wait = match (true) {
+                $retryAfter > 3600 => ceil($retryAfter / 3600) . ' soatdan',
+                $retryAfter >= 60 => ceil($retryAfter / 60) . ' daqiqadan',
+                default => $retryAfter . ' soniyadan',
+            };
 
             return response()->json([
                 'success' => false,

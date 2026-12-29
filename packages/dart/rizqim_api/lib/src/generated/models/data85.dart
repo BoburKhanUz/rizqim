@@ -4,9 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'batches2.dart';
-import 'days2.dart';
-import 'write_offs2.dart';
+import 'modules.dart';
 
 part 'data85.g.dart';
 
@@ -14,26 +12,16 @@ part 'data85.g.dart';
 class Data85 {
   const Data85({
     required this.branchId,
-    required this.from,
-    required this.to,
-    required this.batches,
-    required this.days,
-    required this.writeOffs,
-    required this.inSets,
+    required this.modules,
+    required this.plans,
   });
 
   factory Data85.fromJson(Map<String, Object?> json) => _$Data85FromJson(json);
 
   @JsonKey(name: 'branch_id')
   final int branchId;
-  final String from;
-  final String to;
-  final List<Batches2> batches;
-  final List<Days2> days;
-  @JsonKey(name: 'write_offs')
-  final List<WriteOffs2> writeOffs;
-  @JsonKey(name: 'in_sets')
-  final List<dynamic> inSets;
+  final Modules modules;
+  final List<List<dynamic>> plans;
 
   Map<String, Object?> toJson() => _$Data85ToJson(this);
 }

@@ -97,10 +97,10 @@ PgBouncer `STARTUP_WAIT_SECONDS` (120) ichida javob bermasa, konteyner xato bila
 `CONCURRENTLY` quradi (yozuvlar to'xtamaydi). Batafsil: [OPERATIONS.md](OPERATIONS.md), 13-bo'lim; har migratsiyaning qulfi va
 tinch soat kerakligi: 46-bo'lim.
 
-**PHP-FPM pullari (M1, ixtiyoriy, `backend/.env`).** `backend` konteynerida to'rtta php-fpm puli: `critical` (kassa, oshxona
+**PHP-FPM pullari (M1, ixtiyoriy, `backend/.env`).** `backend` konteynerida beshta php-fpm puli: `critical` (kassa, oshxona
 ekrani, terminal, to'lov webhook'lari, salomatlik tekshiruvi), `market` (Mini App mijozining o'qish so'rovlari: cheklangan),
 `default` (panel, admin, mijozning buyurtma berishi va boshqa yozuvlari), `analytics` (faqat Mini App statistikasi
-`POST /analytics/events`: kichik, cheklangan, tana ≤ 32 KB). nginx so'rovni yo'liga qarab yo'naltiradi. Standartlari
+`POST /analytics/events`: kichik, cheklangan, tana ≤ 32 KB), `geo` (faqat kuryerlar joylashuvi `POST /courier/locations`; joylashuv yoqilmaguncha bo'sh). nginx so'rovni yo'liga qarab yo'naltiradi. Standartlari
 qavsda; sozlamasangiz shular ishlaydi: `FPM_CRITICAL_CHILDREN` (4), `FPM_MARKET_CHILDREN` (4), `FPM_DEFAULT_CHILDREN` (4),
 `FPM_MAX_REQUESTS` (500), `FPM_MARKET_BACKLOG` (32), `FPM_MARKET_PRIORITY` (10), `FPM_DEFAULT_PRIORITY` (5),
 `NGINX_MARKET_MAX_INFLIGHT` (`FPM_MARKET_CHILDREN` × 4), `NGINX_MARKET_RATE` (5 so'rov/s bir mijozga), `NGINX_MARKET_BURST` (20),
@@ -108,7 +108,7 @@ qavsda; sozlamasangiz shular ishlaydi: `FPM_CRITICAL_CHILDREN` (4), `FPM_MARKET_
 `NGINX_MARKET_CONN_PER_IP` (in-flight / 2), `NGINX_RETRY_AFTER` (2 s); statistika puli: `FPM_ANALYTICS_CHILDREN` (2),
 `FPM_ANALYTICS_BACKLOG` (8), `FPM_ANALYTICS_PRIORITY` (15), `NGINX_ANALYTICS_MAX_INFLIGHT` (ishchilar × 4),
 `NGINX_ANALYTICS_RATE` (30 so'rov/daq bir mijozga), `NGINX_ANALYTICS_BURST` (10), `NGINX_ANALYTICS_IP_RATE` (600/daq bir IP ga),
-`NGINX_ANALYTICS_IP_BURST` (100), `NGINX_ANALYTICS_CONN_PER_CLIENT` (in-flight / 4), `NGINX_ANALYTICS_CONN_PER_IP` (in-flight / 2); sayt ko'rishlari: `NGINX_LANDING_RATE` (120/daq bir IP ga, o'z zonasi), `NGINX_LANDING_BURST` (20). Noto'g'ri qiymat (son emas, chegaradan tashqari) yoki
+`NGINX_ANALYTICS_IP_BURST` (100), `NGINX_ANALYTICS_CONN_PER_CLIENT` (in-flight / 4), `NGINX_ANALYTICS_CONN_PER_IP` (in-flight / 2); sayt ko'rishlari: `NGINX_LANDING_RATE` (120/daq bir IP ga, o'z zonasi), `NGINX_LANDING_BURST` (20); joylashuv puli: `FPM_GEO_CHILDREN` (2), `FPM_GEO_BACKLOG` (16), `FPM_GEO_PRIORITY` (10), `NGINX_GEO_*` (OPERATIONS.md, 14). Noto'g'ri qiymat (son emas, chegaradan tashqari) yoki
 izolyatsiyani buzadigan juftlik (bitta mijoz bozor pulining yarmidan ko'pini, bitta IP hammasini egallay oladi; ishchilar
 `PGBOUNCER_POOL_SIZE` dan ko'p) bilan konteyner ishga tushmaydi (entrypoint supervisord'dan oldin `rizqim-pools check` qiladi)
 va logda sababi yoziladi. Avval bitta pul (5 ishchi) edi, endi standart 14 ishchi (4+4+4+2; `PGBOUNCER_POOL_SIZE` kamida 14
@@ -127,7 +127,7 @@ o'zgarishi faqat php-fpm qayta ishga tushganda ko'rinadi (`docker compose up -d`
 
 ## 3. Ishga tushirish
 
-Xizmatlar: `postgres` (17, M3 dan pgBackRest bilan: `infra/postgres`), `redis` (7, AOF, parol ixtiyoriy), `backend` (nginx + php-fpm, deploy qadamlarini shu bajaradi), `queue` (`--queue=alerts,default,broadcasts`: yangi buyurtma signali (`backend/.env` da `PARTNER_ALERTS_QUEUE=alerts` bo'lsa; qiymat faqat ishchi yangi buyruq bilan ishga tushgandan keyin qo'yiladi, standart `default`), Telegram xabarlari va h.k., so'ng Reverb eventlari), `queue-reports` (`--queue=reports`: og'ir CSV hisobotlar, `SendOrderReport`, egalarning kechki hisoboti), `queue-sweep` (S to'lqini, `--queue=sweep`: tannarx va ombor hisobi, `CostSoldLines`; [OPERATIONS.md](OPERATIONS.md) 45-bo'lim), `scheduler`, `reverb` (WebSocket, 9-bo'lim), `frontend` (nginx), `partner-web` (hamkor veb-panel, Next.js, 4-bo'lim), `platform-admin` (RIZQIM boshqaruv markazi, Next.js, 4-bo'lim, «RIZQIM boshqaruv markazi»). `queue`, `queue-reports`, `queue-sweep`, `scheduler`, `reverb`, `frontend`, `partner-web` va `platform-admin` `backend` healthcheck'i (`/up`) o'tgunicha kutadi.
+Xizmatlar: `postgres` (17, M3 dan pgBackRest bilan: `infra/postgres`), `redis` (7, AOF, parol ixtiyoriy), `redis-geo` (kuryerlarning oxirgi nuqtasi; diskka yozmaydi, hech bir xizmat uni kutmaydi), `backend` (nginx + php-fpm, deploy qadamlarini shu bajaradi), `queue` (`--queue=alerts,default,broadcasts`: yangi buyurtma signali (`backend/.env` da `PARTNER_ALERTS_QUEUE=alerts` bo'lsa; qiymat faqat ishchi yangi buyruq bilan ishga tushgandan keyin qo'yiladi, standart `default`), Telegram xabarlari va h.k., so'ng Reverb eventlari), `queue-reports` (`--queue=reports`: og'ir CSV hisobotlar, `SendOrderReport`, egalarning kechki hisoboti), `queue-sweep` (S to'lqini, `--queue=sweep`: tannarx va ombor hisobi, `CostSoldLines`; [OPERATIONS.md](OPERATIONS.md) 45-bo'lim), `scheduler`, `reverb` (WebSocket, 9-bo'lim), `frontend` (nginx), `partner-web` (hamkor veb-panel, Next.js, 4-bo'lim), `platform-admin` (RIZQIM boshqaruv markazi, Next.js, 4-bo'lim, «RIZQIM boshqaruv markazi»). `queue`, `queue-reports`, `queue-sweep`, `scheduler`, `reverb`, `frontend`, `partner-web` va `platform-admin` `backend` healthcheck'i (`/up`) o'tgunicha kutadi.
 
 ```bash
 git clone <repo-url> rizqim && cd rizqim
@@ -194,7 +194,7 @@ Restoran egasi, menejeri va boshqa xodimlar uchun veb-panel ([partner/web/README
   `proxy_set_header Host $host; proxy_set_header X-Forwarded-Proto https; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`.
 - **Mijoz IP manzili.** Kirish so'rovlari (SMS kod, kodni tekshirish, refresh) backend'ga Next serveri orqali boradi;
   panel backend'ga mijozning IP manzilini `X-Forwarded-For` da uzatadi (backend uni faqat xususiy tarmoqdan, ya'ni
-  compose tarmog'idagi `partner-web` dan qabul qiladi). Usiz backend'ning IP bo'yicha limitlari (SMS: daqiqada 1 ta,
+  compose tarmog'idagi `partner-web` dan qabul qiladi). Usiz backend'ning IP bo'yicha limitlari (SMS kod so'rash,
   noto'g'ri kod, refresh) va audit IP'si barcha hamkorlar uchun bitta bo'lardi. Panel kelgan `X-Forwarded-For` ning
   faqat **oxirgi** yozuvini oladi — uni tashqi proksi yozadi (`$proxy_add_x_forwarded_for` yoki `$remote_addr`);
   brauzer yuborgan chapdagi yozuvlar e'tiborga olinmaydi. Shuning uchun `partner-web` porti standart bo'yicha faqat

@@ -134,6 +134,19 @@ describe('the page', () => {
     expect(new Set(calls.map((call) => call.path))).toEqual(new Set(['/me/permissions', '/dispatch/cash', '/dispatch/cash/41/entries', '/dispatch/cash/41/non-cash']));
   });
 
+  it('says who can be reached, and whose location is a fake', async () => {
+    dispatch.addCourier(43, 'Dilshod Karimov', { online: false, last_seen_s: 640 });
+    dispatch.addCourier(44, 'Aziz Rahimov', { last_seen_s: 8, mock_location: true });
+    for (const id of [43, 44]) dispatch.book(id, 'collected', '10000.00');
+    show();
+    const card = await screen.findByRole('article', { name: 'Dilshod Karimov' });
+    expect(await within(card).findByText("Aloqa yo'q")).toBeInTheDocument();
+    expect(card).toHaveTextContent('Oxirgi aloqa: 10 daqiqa oldin');
+    expect(screen.getByRole('article', { name: 'Aziz Rahimov' })).toHaveTextContent('Soxta joylashuv yoqilgan');
+    // Nothing is known of the third one: their card is as before
+    expect(screen.getByRole('article', { name: NAME })).not.toHaveTextContent(/[Aa]loqa/);
+  });
+
   it.each(['uz', 'ru', 'en'] as const)('is written in the language of the person (%s)', async (language) => {
     useLanguageStore.setState({ language });
     show();

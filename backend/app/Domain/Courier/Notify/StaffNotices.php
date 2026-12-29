@@ -3,6 +3,7 @@
 namespace App\Domain\Courier\Notify;
 
 use App\Domain\Courier\Enums\CourierIssueReason;
+use App\Domain\Courier\Enums\CourierShiftEndReason;
 use App\Domain\Courier\Enums\DeliveryState;
 use App\Domain\Courier\Enums\FailReason;
 use App\Domain\Courier\Enums\FailureDecision;
@@ -10,6 +11,7 @@ use App\Domain\Courier\Enums\TelegramOrderMessageKind;
 use App\Domain\Courier\Models\CourierShift;
 use App\Domain\Courier\Models\CourierSyncIssue;
 use App\Domain\Courier\Models\Delivery;
+use App\Domain\Courier\Staff\SilentCouriers;
 use App\Enums\NotificationType;
 use App\Enums\Permission;
 use App\Enums\UserRole;
@@ -23,6 +25,7 @@ use App\Services\Notifications\TelegramContent;
 use App\Services\Push\PushContent;
 use App\Services\Telegram\TelegramMessenger;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
@@ -113,6 +116,70 @@ class StaffNotices
             : "{$name} tizimdan chiqdi, tugallanmagan buyurtmalari bor: {$codes}. Kuryer bilan bog'laning yoki ularni boshqa kuryerga bering.";
         $this->send((int) $shift->store_id, $shift, 'Kuryer chiqib ketdi', $text, '⚠️', new PushContent('Kuryer chiqib ketdi', $text,
             ['type' => 'dispatch', 'event' => 'needs_reassign'], "dispatch-shift-{$shift->uuid}"));
+    }
+
+    /** K3-F2: the shift is past its most hours and something accepted is not finished. Nothing is said when that is over meanwhile. */
+    public function shiftOverHours(int $shiftId): void
+    {
+        $shift = CourierShift::query()->with('courier:id,name')->find($shiftId);
+        if ($shift === null || !$shift->isOpen() || $shift->over_hours_at === null) {
+            return;
+        }
+        $left = Delivery::query()->with('order:id,short_code')->where('store_id', $shift->store_id)->where('courier_id', $shift->courier_id)->taken()
+            ->orderBy('id')->get();
+        if ($left->isEmpty()) {
+            return;
+        }
+        $codes = $left->map(fn (Delivery $delivery) => $this->code($delivery))->implode(', ');
+        $name = $shift->courier->name ?? 'Kuryer';
+        $hours = (int) config('courier.shift.max_hours');
+        $text = "{$name} smenasi {$hours} soatdan oshdi, tugallanmagan buyurtmalari bor: {$codes}. Unga yangi taklif bormaydi, smena shu buyurtmalar tugagach o'zi yopiladi."
+            . " Kuryer bilan bog'laning yoki ularni boshqa kuryerga bering.";
+        $this->send((int) $shift->store_id, $shift, 'Kuryer smenasi uzaydi', $text, '⏰', new PushContent('Kuryer smenasi uzaydi', $text,
+            ['type' => 'dispatch', 'event' => 'shift_over_hours'], "dispatch-shift-{$shift->uuid}"));
+    }
+
+    /**
+     * K3: no signal from the phone of a courier who is on the way or has accepted an order (it stays theirs until the staff
+     * give it to somebody: the food may be with them already, unsent), who holds food of an order that is not theirs to
+     * deliver any more, or who has the store's money and whose shift ended for it (`stale`). Silent about it when none is so any
+     * more. That there is money is said, never how much: not everybody who hands out couriers may see the cash.
+     */
+    public function courierSilent(int $shiftId): void
+    {
+        $shift = CourierShift::query()->with('courier:id,name')->find($shiftId);
+        if ($shift === null) {
+            return;
+        }
+        $name = $shift->courier->name ?? 'Kuryer';
+        $money = SilentCouriers::holdsMoney($shift);
+        if (!$shift->isOpen()) {
+            if ($shift->end_reason === CourierShiftEndReason::STALE && $money) {
+                $this->silent($shift, "{$name} telefonidan signal kelmadi, smenasi yopildi. Unda do'kon puli bor. Kuryerga qo'ng'iroq qiling.");
+            }
+
+            return;
+        }
+        [$away, $waiting] = Delivery::query()->with('order:id,short_code')->where('store_id', $shift->store_id)->where('courier_id', $shift->courier_id)->taken()
+            ->orderBy('id')->get()->partition(fn (Delivery $delivery) => $delivery->isOnTheWay());
+        $food = Delivery::query()->with('order:id,short_code')->where('store_id', $shift->store_id)->foodLeftWith([(int) $shift->courier_id])->orderBy('id')->get();
+        if ($away->isEmpty() && $waiting->isEmpty() && $food->isEmpty()) {
+            return;
+        }
+        $codes = fn (Collection $deliveries): string => $deliveries->map(fn (Delivery $delivery) => $this->code($delivery))->implode(', ');
+        $text = "{$name} telefonidan signal kelmayapti."
+            . ($away->isNotEmpty() ? " Yo'ldagi buyurtmalari: {$codes($away)}." : '')
+            . ($waiting->isNotEmpty() ? " Hali olib ketilmagan buyurtmalari: {$codes($waiting)}." : '')
+            . ($food->isNotEmpty() ? " Ovqati unda qolgan buyurtmalar: {$codes($food)}." : '')
+            . ($money ? " Unda do'kon puli bor." : '')
+            . " Kuryerga qo'ng'iroq qiling." . ($waiting->isNotEmpty() ? " Buyurtma hali do'konda bo'lsa, uni boshqa kuryerga berishingiz mumkin." : '');
+        $this->silent($shift, $text);
+    }
+
+    private function silent(CourierShift $shift, string $text): void
+    {
+        $this->send((int) $shift->store_id, $shift, "Kuryer bilan aloqa yo'q", $text, '📡', new PushContent("Kuryer bilan aloqa yo'q", $text,
+            ['type' => 'dispatch', 'event' => 'courier_silent'], "dispatch-silent-{$shift->uuid}"));
     }
 
     /** What a button decides. */

@@ -11,8 +11,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Phase 7, K1-S2 (docs/PHASE7_PLAN.md 5.1): the shifts nobody ends. One open for 16 hours ends by itself (`max`), what
- * was not picked up goes on to somebody else; one with food on the way stays open until that is over, and is ended by the
- * next run. A `needs_reassign` shift with nothing accepted or on the way any more ends as signed out. One whose phone has no session
+ * was not accepted goes on to somebody else; one with an order accepted or on the way gets no new offer any more, the store is told
+ * once, and it ends with the last of those orders (CourierShifts::overHours()), or in the next run at the latest. A `needs_reassign` shift with nothing accepted or on the way any more ends as signed out. One whose phone has no session
  * left (its tokens ran out while it lay switched off, or an end of the session that could not end the shift) is signed out
  * as CourierSignOut does.
  *
@@ -20,12 +20,13 @@ use Illuminate\Support\Facades\DB;
  */
 class ShiftSweep
 {
-    public function __construct(private readonly CourierShifts $shifts) {}
+    public function __construct(private readonly CourierShifts $shifts, private readonly ClosedReviewers $reviewers) {}
 
     /** @return int the shifts that ended */
     public function run(): int
     {
         $ended = 0;
+        rescue(fn () => $this->reviewers->signOut());
         CourierShift::query()->open()
             ->where(fn ($query) => $query->where('needs_reassign', true)->orWhere('started_at', '<=', now()->subHours((int) config('courier.shift.max_hours')))
                 ->orWhere(fn ($gone) => $gone->signedOut()))
@@ -51,7 +52,9 @@ class ShiftSweep
             try {
                 $this->shifts->end($shift, CourierShiftEndReason::MAX);
             } catch (CourierRefusal) {
-                // Food on the way: never ended under it
+                // An order accepted or on the way: never ended under it, and none is taken from the courier
+                $this->shifts->overHours($shift);
+
                 return false;
             }
         }

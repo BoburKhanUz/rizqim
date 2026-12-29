@@ -4,19 +4,23 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'branch_status.dart';
-import 'pause6.dart';
-
 part 'data110.g.dart';
 
 @JsonSerializable()
 class Data110 {
   const Data110({
     required this.branchId,
-    required this.status,
-    required this.isOpenNow,
-    required this.pause,
-    required this.serverTime,
+    required this.configured,
+    required this.size,
+    required this.sizeLabel,
+    required this.widthMm,
+    required this.heightMm,
+    required this.scope,
+    required this.scopeLabel,
+    required this.categoryIds,
+    required this.perUnit,
+    required this.bagLabel,
+    required this.updatedAt,
   });
 
   factory Data110.fromJson(Map<String, Object?> json) =>
@@ -24,12 +28,25 @@ class Data110 {
 
   @JsonKey(name: 'branch_id')
   final int branchId;
-  final BranchStatus status;
-  @JsonKey(name: 'is_open_now')
-  final bool isOpenNow;
-  final Pause6? pause;
-  @JsonKey(name: 'server_time')
-  final String serverTime;
+  final bool configured;
+  final String size;
+  @JsonKey(name: 'size_label')
+  final String sizeLabel;
+  @JsonKey(name: 'width_mm')
+  final int widthMm;
+  @JsonKey(name: 'height_mm')
+  final int heightMm;
+  final String scope;
+  @JsonKey(name: 'scope_label')
+  final String scopeLabel;
+  @JsonKey(name: 'category_ids')
+  final List<int> categoryIds;
+  @JsonKey(name: 'per_unit')
+  final bool perUnit;
+  @JsonKey(name: 'bag_label')
+  final bool bagLabel;
+  @JsonKey(name: 'updated_at')
+  final String? updatedAt;
 
   Map<String, Object?> toJson() => _$Data110ToJson(this);
 }

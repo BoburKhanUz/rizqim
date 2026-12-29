@@ -11,7 +11,7 @@ _$PatchV1PosBanquetsUuidGuestsResponseFromJson(Map<String, dynamic> json) =>
     PatchV1PosBanquetsUuidGuestsResponse(
       success: json['success'] as bool,
       message: json['message'] as String,
-      data: Data359.fromJson(json['data'] as Map<String, dynamic>),
+      data: Data361.fromJson(json['data'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$PatchV1PosBanquetsUuidGuestsResponseToJson(

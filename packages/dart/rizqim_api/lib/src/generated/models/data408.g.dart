@@ -7,13 +7,13 @@ part of 'data408.dart';
 // **************************************************************************
 
 Data408 _$Data408FromJson(Map<String, dynamic> json) => Data408(
-  accounts: (json['accounts'] as List<dynamic>)
-      .map((e) => Accounts2.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  meta: Meta7.fromJson(json['meta'] as Map<String, dynamic>),
+  handoverUuid: json['handover_uuid'] as String,
+  cashMovementUuid: json['cash_movement_uuid'] as String,
+  balance: json['balance'] as String,
 );
 
 Map<String, dynamic> _$Data408ToJson(Data408 instance) => <String, dynamic>{
-  'accounts': instance.accounts,
-  'meta': instance.meta,
+  'handover_uuid': instance.handoverUuid,
+  'cash_movement_uuid': instance.cashMovementUuid,
+  'balance': instance.balance,
 };

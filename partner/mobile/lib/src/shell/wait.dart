@@ -3,10 +3,14 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
-/// [wait] as a clock face (`1:35`), rounded up: it never says 0:00 while there is still something to wait.
+/// [wait] as a clock face (`1:35`, from an hour on `1:59:59`), rounded up: it never says 0:00 while there is
+/// still something to wait.
 String waitLabel(Duration wait) {
   final int seconds = (wait.inMilliseconds / 1000).ceil();
-  return '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
+  String two(int n) => n.toString().padLeft(2, '0');
+  return seconds < 3600
+      ? '${seconds ~/ 60}:${two(seconds % 60)}'
+      : '${seconds ~/ 3600}:${two(seconds ~/ 60 % 60)}:${two(seconds % 60)}';
 }
 
 /// Rebuilds every second while [left] says there is something to wait for (429, the next SMS code).

@@ -20,21 +20,28 @@
 | A refusal's `data` is always an object (`courier.envelope`: `{}` when there is nothing to say), and a malformed
 | {uuid} is a 404 `not_found` in the envelope (bootstrap/app.php).
 |
-| /courier/cash and /courier/earnings: wave K2 (docs/PHASE7_K2_PLAN.md 2.2), built by K2-S3 and K2-S4. K3
-| adds /courier/locations (its own token and php-fpm pool `geo`).
+| K3: every request is a sign of life of the phone (`courier.heard`), and the start of a shift hands out the token of its
+| positions (`courier.ingest-token`, outside the Idempotency-Key check: a token is never kept in a table).
+|
+| /courier/cash and /courier/earnings: wave K2 (docs/PHASE7_K2_PLAN.md 2.2), built by K2-S3 and K2-S4.
+|
+| /courier/locations (K3) stands apart: no session, no store and no flag, only the ingest token of an open shift
+| (`courier.ingest`: 401 `ingest_invalid`). It must stay so: its php-fpm pool (`geo`) opens no PostgreSQL connection,
+| so nothing that reads the database may be put on it, `throttle:` neither (it writes the shared Redis; nginx limits).
 */
 
 use App\Domain\Courier\Http\Controllers\CourierCashController;
 use App\Domain\Courier\Http\Controllers\CourierController;
 use App\Domain\Courier\Http\Controllers\CourierDeliveryController;
+use App\Domain\Courier\Http\Controllers\CourierLocationController;
 use App\Domain\Courier\Http\Controllers\CourierSyncController;
 use App\Domain\Courier\Http\Middleware\RestoreShiftKey;
 use App\Http\Middleware\ConditionalGet;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['courier.envelope', 'auth:sanctum', 'not-staff-session', 'staff.store', 'tenant', 'feature:courier_app', 'courier.access', 'throttle:courier'])->prefix('courier')->group(function () {
+Route::middleware(['courier.envelope', 'auth:sanctum', 'not-staff-session', 'staff.store', 'tenant', 'feature:courier_app', 'courier.access', 'throttle:courier', 'courier.heard'])->prefix('courier')->group(function () {
     Route::get('/me', [CourierController::class, 'me'])->middleware([RestoreShiftKey::class, ConditionalGet::using('user', 120)]);
-    Route::post('/shift/start', [CourierController::class, 'shiftStart'])->middleware('idempotency.required:courier.shift_start');
+    Route::post('/shift/start', [CourierController::class, 'shiftStart'])->middleware(['courier.ingest-token', 'idempotency.required:courier.shift_start']);
     Route::post('/shift/end', [CourierController::class, 'shiftEnd'])->middleware('idempotency.required:courier.shift_end');
 
     Route::get('/deliveries', [CourierDeliveryController::class, 'index'])->middleware(ConditionalGet::using('user', 120));
@@ -47,3 +54,5 @@ Route::middleware(['courier.envelope', 'auth:sanctum', 'not-staff-session', 'sta
     Route::get('/cash', [CourierCashController::class, 'cash']);
     Route::get('/earnings', [CourierCashController::class, 'earnings']);
 });
+
+Route::post('/courier/locations', [CourierLocationController::class, 'store'])->middleware(['courier.envelope', 'courier.ingest', 'courier.locations-body']);

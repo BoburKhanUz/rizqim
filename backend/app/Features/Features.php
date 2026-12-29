@@ -30,6 +30,12 @@ final class Features
      */
     public const COURIER_APP = 'courier_app';
 
+    /**
+     * Phase 7, K3 (docs/PHASE7_PLAN.md 5.1, `gps.enabled`): the store's couriers are tracked during a shift. Works only with
+     * COURIER_APP and the server's own switch (App\Domain\Courier\Tracking\Gps). Off: as before wave K3.
+     */
+    public const COURIER_GPS = 'courier_gps';
+
     /** Phase 8 (docs/PHASE8_PLAN.md 3): the partner's mobile app: the alarm of a new order (/staff/alerts*). */
     public const PARTNER_APP = 'partner_app';
 
@@ -51,6 +57,12 @@ final class Features
             'default' => false,
             // K0 changes no answer of a store without the app (plan D6), GET /features included: its clients learn
             // it from the courier routes themselves (403 `courier_app_off`); the till from its bootstrap (K2)
+            'client' => false,
+        ],
+        self::COURIER_GPS => [
+            'label' => 'Kuryer joylashuvi',
+            'description' => "Smenadagi kuryerning joylashuvi: do'kon va mijoz uni xaritada ko'radi, ilova to'xtab qolsa ogohlantiradi. Kuryer ilovasi yoqiq bo'lgan do'konda ishlaydi. O'chiq bo'lsa joylashuv so'ralmaydi, smena o'zi yopilmaydi.",
+            'default' => false,
             'client' => false,
         ],
         self::PARTNER_APP => [

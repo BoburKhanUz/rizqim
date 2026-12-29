@@ -32,6 +32,9 @@
   border-color: var(--rz-line);
   box-shadow: none;
 }
+.rz-zone-map .leaflet-tooltip-top::before {
+  border-top-color: var(--rz-surface);
+}
 
 /* OpenStreetMap tiles are light only: in the dark theme they are inverted so the map does not glare */
 :root[data-theme="dark"] .rz-zone-map .leaflet-tile-pane {
@@ -64,6 +67,13 @@
   stroke: var(--rz-surface);
   stroke-width: 2;
   fill: var(--rz-danger);
+  fill-opacity: 1;
+}
+
+.rz-zone-map path.rz-courier {
+  stroke: var(--rz-surface);
+  stroke-width: 3;
+  fill: var(--rz-brand);
   fill-opacity: 1;
 }
 

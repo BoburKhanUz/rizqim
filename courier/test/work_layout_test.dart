@@ -9,6 +9,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rizqim_courier/src/features/cash/routes.dart';
 import 'package:rizqim_courier/src/features/shift/routes.dart';
 import 'package:rizqim_courier/src/l10n/l10n.dart';
+import 'package:rizqim_courier/src/platform/fake_location_tracker.dart';
+import 'package:rizqim_courier/src/platform/location_tracker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/harness.dart';
@@ -16,7 +18,7 @@ import 'support/work.dart';
 
 // Every work screen on a small phone with large text and on a usual one, light and dark, in the three languages:
 // nothing overflows (a RenderFlex overflow fails the test) and the main button is on the screen without scrolling.
-// The scenes with the cash kept (K2) also on 320 px with text twice as large.
+// The scenes with the cash kept (K2) and with the location (K3) also on 320 px with text twice as large.
 // COURIER_SHOTS=<folder> also writes a picture of every step in a readable font, for looking at; nothing is compared.
 
 final String? _shots = Platform.environment['COURIER_SHOTS'];
@@ -25,12 +27,24 @@ final String? _shots = Platform.environment['COURIER_SHOTS'];
 class _Scene {
   const _Scene(this.name, this.main, this.play, {this.shift = true})
     : cash = false,
+      agreed = null,
       tiny = false;
 
   /// The server keeps the courier's cash.
   const _Scene.cash(this.name, this.main, this.play, {this.tiny = true})
     : shift = true,
+      agreed = null,
       cash = true;
+
+  /// The store follows its couriers (K3); [agreed]: this one has agreed to it.
+  const _Scene.followed(
+    this.name,
+    this.main,
+    this.play, {
+    this.shift = true,
+    bool this.agreed = true,
+  }) : cash = false,
+       tiny = true;
 
   final String name;
 
@@ -39,6 +53,7 @@ class _Scene {
   final Future<void> Function(WidgetTester tester, PhoneWorld w) play;
   final bool shift;
   final bool cash;
+  final bool? agreed;
 
   /// Also on 320 px with text twice as large.
   final bool tiny;
@@ -317,6 +332,14 @@ final List<_Scene> _scenes = <_Scene>[
     await tapKey(t, 'detail-main');
     await tapKey(t, 'return-sure');
   }),
+  _Scene('lost', 'detail-main', (WidgetTester t, PhoneWorld w) async {
+    w.server.keepCash(sardor, limit: '500000.00');
+    final FakeDelivery d = await _opened(t, w, state: 'picked_up');
+    await _failedOnTheWay(t);
+    w.server.foodBack(d.uuid, lost: true);
+    await reread(t, w);
+    expect(byKey('detail-lost'), findsOneWidget);
+  }),
   _Scene('canceled', 'detail-main', (WidgetTester t, PhoneWorld w) async {
     final FakeDelivery d = await _opened(t, w, state: 'picked_up');
     w.server.cancel(d.uuid);
@@ -487,7 +510,88 @@ final List<_Scene> _scenes = <_Scene>[
     await tapKey(t, 'nav-$shiftRoute');
     await tapKey(t, 'shift-end');
   }),
+  _Scene.followed(
+    'location_ask',
+    'location-agree',
+    (WidgetTester t, PhoneWorld w) async {
+      await tapKey(t, 'nav-$shiftRoute');
+      await tapKey(t, 'shift-start');
+    },
+    shift: false,
+    agreed: false,
+  ),
+  _Scene.followed(
+    'location_ask_end',
+    'location-later',
+    (WidgetTester t, PhoneWorld w) async {
+      w.server.couriers[sardor]!.settings['tracking_required'] = true;
+      w.store.refresh(unconditional: true).ignore();
+      await settle(t);
+      await tapKey(t, 'nav-$shiftRoute');
+      await tapKey(t, 'shift-start');
+      await t.drag(find.byType(Scrollable).last, const Offset(0, -2000));
+      await settle(t);
+    },
+    shift: false,
+    agreed: false,
+  ),
+  _Scene.followed('location_on', 'shift-end', (
+    WidgetTester t,
+    PhoneWorld w,
+  ) async {
+    await tapKey(t, 'nav-$shiftRoute');
+  }),
+  _Scene.followed('location_off', 'shift-end', (
+    WidgetTester t,
+    PhoneWorld w,
+  ) async {
+    await tapKey(t, 'nav-$shiftRoute');
+    _tracker(w)
+      ..locationEnabled = false
+      ..tell();
+    await settle(t);
+    await t.ensureVisible(byKey('shift-location-fix'));
+    await settle(t);
+  }),
+  _Scene.followed('location_consent', 'shift-end', (
+    WidgetTester t,
+    PhoneWorld w,
+  ) async {
+    await tapKey(t, 'nav-$shiftRoute');
+    await t.ensureVisible(byKey('shift-location-fix'));
+    await settle(t);
+  }, agreed: false),
+  _Scene.followed('location_killed', 'shift-end', (
+    WidgetTester t,
+    PhoneWorld w,
+  ) async {
+    await _killed(t, w, 'Xiaomi');
+    await t.ensureVisible(byKey('shift-location-fix'));
+    await settle(t);
+  }),
+  for (final String maker in <String>['Xiaomi', 'HUAWEI', 'Nokia'])
+    _Scene.followed('phone_${maker.toLowerCase()}', 'phone-battery', (
+      WidgetTester t,
+      PhoneWorld w,
+    ) async {
+      await _killed(t, w, maker);
+      await tapKey(t, 'shift-location-fix');
+      await t.ensureVisible(byKey('phone-battery'));
+      await settle(t);
+    }),
 ];
+
+FakeLocationTracker _tracker(PhoneWorld w) =>
+    w.services.tracker as FakeLocationTracker;
+
+Future<void> _killed(WidgetTester t, PhoneWorld w, String maker) async {
+  await tapKey(t, 'nav-$shiftRoute');
+  _tracker(w)
+    ..facts = DeviceFacts(manufacturer: maker)
+    ..wasKilled = true
+    ..tell();
+  await settle(t);
+}
 
 Future<void> _fonts() async {
   final String fonts =
@@ -563,6 +667,14 @@ void main() {
           WidgetTester tester,
         ) async {
           final PhoneWorld w = phone(shift: scene.shift, language: language);
+          if (scene.agreed != null) {
+            w.server.couriers[sardor]!
+              ..tracked = true
+              ..settings['tracking_required'] = false;
+          }
+          if (scene.agreed ?? false) {
+            w.permissionMemory.marks.add('own.location.agreed.$sardor');
+          }
           if (scene.cash) w.server.keepCash(sardor, limit: '50000.00');
           await work(tester, w, size: size, textScale: scale, themeMode: mode);
           await scene.play(tester, w);

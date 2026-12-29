@@ -13,6 +13,7 @@ use App\Domain\Courier\Models\CourierSettings;
 use App\Domain\Courier\Models\CourierShift;
 use App\Domain\Courier\Models\Delivery;
 use App\Domain\Courier\Models\DeliveryDecline;
+use App\Domain\Courier\Tracking\CourierSignals;
 use App\Enums\OrderStatus;
 use App\Enums\UserRole;
 use App\Models\Order;
@@ -36,6 +37,7 @@ class OrderDispatcher implements DeliveryDispatcher
         private readonly OrderStatusService $orders,
         private readonly DeliveryAdoption $adoption,
         private readonly PermissionService $permissions,
+        private readonly CourierSignals $signals,
     ) {}
 
     public function candidates(Order $order, ?User $assigner = null, array $except = []): Collection
@@ -46,7 +48,7 @@ class OrderDispatcher implements DeliveryDispatcher
         $load = fn (QueryBuilder $query) => $query->selectRaw('count(*)')->from('orders')->whereNull('orders.deleted_at')->where('orders.store_id', $storeId)
             ->whereColumn('orders.courier_id', 'users.id')->whereIn('orders.status', $inHand)->where('orders.id', '!=', $order->id);
         $onShift = CourierShift::query()->selectRaw('count(*)')->whereColumn('courier_shifts.courier_id', 'users.id')
-            ->where('courier_shifts.store_id', $storeId)->open()->where('courier_shifts.needs_reassign', false);
+            ->where('courier_shifts.store_id', $storeId)->takesOrders();
         $deliveryId = Delivery::query()->where('order_id', $order->id)->value('id');
 
         return $this->orders->assignableStaff($storeId, $assigner)
@@ -125,14 +127,22 @@ class OrderDispatcher implements DeliveryDispatcher
 
     /**
      * Whom the system itself may give the order: on shift, and allowed to deliver for its branch by the rules of today.
+     * K3: whose phone is out of contact comes last, and is not left out: they may be the only one.
      *
      * @param  list<int>  $except
      * @return Collection<int, User>
      */
     private function onShift(Order $order, array $except = []): Collection
     {
-        return $this->candidates($order, null, $except)
+        $couriers = $this->candidates($order, null, $except)
             ->filter(fn (User $courier) => (int) $courier->getAttribute('on_shift') > 0 && $this->mayDeliver($courier, $order))->values();
+        $offline = $couriers->count() > 1 ? $this->signals->offline((int) $order->store_id, array_values($couriers->map(fn (User $courier) => (int) $courier->id)->all())) : [];
+        if ($offline === []) {
+            return $couriers;
+        }
+        [$last, $first] = $couriers->partition(fn (User $courier) => isset($offline[(int) $courier->id]));
+
+        return $first->concat($last)->values();
     }
 
     /**

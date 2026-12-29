@@ -1,9 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="tracking_channel">Местоположение</string>
-    <string name="tracking_channel_description">Показывает, что во время смены отправляется местоположение</string>
-    <string name="tracking_title">Смена открыта</string>
-    <string name="tracking_text">Ваше местоположение отправляется в заведение</string>
+    <string name="tracking_channel_description">Показывает, что во время смены включена геолокация</string>
+    <string name="tracking_title">Смена открыта, геолокация включена</string>
+    <string name="tracking_text">Чтобы заведение видело вас на карте, а клиент — свой заказ в пути. Выключится с закрытием смены</string>
     <string name="tracking_test_title">Тест местоположения</string>
     <string name="tracking_test_text">Тест идёт. Местоположение никуда не отправляется</string>
+    <string name="tracking_idle_title">Смена открыта</string>
+    <string name="tracking_idle_text">Сейчас нет заказа, ваше местоположение не запрашивается</string>
+    <string name="tracking_off_title">Геолокация выключена</string>
+    <string name="tracking_off_text">Включите её в телефоне, иначе заведение вас не видит</string>
+    <string name="news_title">Есть новости по заказам</string>
+    <string name="news_text">Откройте приложение</string>
 </resources>

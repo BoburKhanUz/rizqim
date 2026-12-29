@@ -15,6 +15,8 @@ use App\Domain\Courier\Http\Middleware\EnsureCourierAccess;
 use App\Domain\Courier\Models\CourierSettings;
 use App\Domain\Courier\Models\CourierShift;
 use App\Domain\Courier\Models\Delivery;
+use App\Domain\Courier\Tracking\CourierSignals;
+use App\Domain\Courier\Tracking\Gps;
 use App\Enums\OrderStatus;
 use App\Features\Features;
 use App\Http\Middleware\EnsureFeature;
@@ -41,6 +43,7 @@ class CourierShifts
     public function __construct(
         private readonly ShiftKey $keys,
         private readonly OrderStatusService $orders,
+        private readonly CourierSignals $signals,
     ) {}
 
     public function open(int $courierId, int $storeId): ?CourierShift
@@ -54,10 +57,10 @@ class CourierShifts
         return CourierShift::query()->where('courier_id', $courierId)->where('store_id', $storeId)->orderByDesc('id')->first();
     }
 
-    /** On shift and reachable: the courier may be offered an order, or be picked for one automatically. */
+    /** On shift, reachable and within the hours of a shift: the courier may be offered an order, or be picked for one automatically. */
     public function onShift(int $courierId, int $storeId): bool
     {
-        return CourierShift::query()->where('courier_id', $courierId)->where('store_id', $storeId)->open()->where('needs_reassign', false)->exists();
+        return CourierShift::query()->where('courier_id', $courierId)->where('store_id', $storeId)->takesOrders()->exists();
     }
 
     /**
@@ -70,12 +73,13 @@ class CourierShifts
 
     /**
      * Opens the courier's shift on $device, or answers the one that is open there. On another device: refused, or
-     * moved here with $takeover (the other device loses the permission key).
+     * moved here with $takeover (the other device loses the permission key). $located (K3): what the app said of its
+     * permission to track; null: nothing.
      *
      * @throws CourierRefusal
      * @throws AuthenticationException
      */
-    public function start(User $courier, Device $device, bool $takeover = false): CourierShift
+    public function start(User $courier, Device $device, bool $takeover = false, ?bool $located = null): CourierShift
     {
         $storeId = (int) $courier->store_id;
         $changed = false;
@@ -124,6 +128,7 @@ class CourierShifts
             throw new CourierRefusal("Bu imkoniyat do'koningiz uchun yoqilmagan.", 403, EnsureFeature::reason(Features::COURIER_APP));
         }
         $this->keepKey($shift, (int) $device->id);
+        $this->signals->started($shift, $located, $changed);
         if ($changed) {
             event(new CourierShiftChanged($shift));
         }
@@ -156,30 +161,41 @@ class CourierShifts
     /**
      * Writes the permission key of a shift that is open on this device. Under the shift's lock: an end, a takeover or a
      * block that came first is seen, and one that comes after drops the key once it has committed. Written without the
-     * lock, a slow request would give the key back to a phone whose shift is over.
+     * lock, a slow request would give the key back to a phone whose shift is over. K3: that phone alone is heard from now on.
      */
     public function keepKey(CourierShift $shift, int $deviceId): void
     {
         DB::transaction(function () use ($shift, $deviceId) {
             $locked = CourierShift::query()->whereKey($shift->getKey())->lockForUpdate()->first();
-            if ($locked !== null && $locked->isOpen() && !$locked->needs_reassign && $locked->device_id === $deviceId) {
+            if ($locked !== null && $locked->isOpen() && !$locked->needs_reassign && $locked->device_id === $deviceId && !$this->untracked($locked)) {
                 $this->keys->put($locked);
+                // Under the lock as well: the end of the shift that comes after shuts the phone out again
+                $this->signals->admitted($locked);
             }
         });
+    }
+
+    /** K3: the server tracks couriers, but not this store's (`courier_gps` off): no key, so a phone that goes on sending is told 401. */
+    private function untracked(CourierShift $shift): bool
+    {
+        return Gps::serverEnabled() && !Gps::enabledFor((int) $shift->store_id);
     }
 
     /** keepKey() for a request that changes nothing else: only when Redis lost the key of the shift on this device. */
     public function restoreKey(int $courierId, int $storeId, int $deviceId): void
     {
         $shift = $this->open($courierId, $storeId);
-        if ($shift !== null && $shift->device_id === $deviceId && ($this->keys->get((int) $shift->id)['device_id'] ?? null) !== $deviceId) {
+        // Not tracked: no key is written, and none is missing (asked before the lock that keepKey() takes)
+        if ($shift !== null && $shift->device_id === $deviceId && !$this->untracked($shift) && ($this->keys->kept((int) $shift->id)['device_id'] ?? null) !== $deviceId) {
             $this->keepKey($shift, $deviceId);
         }
     }
 
     /**
      * Ends the shift: what was not picked up goes back (to the next courier, or to the store), then the shift. An ended
-     * shift is answered as it is. $actor: who asked; null is the system.
+     * shift is answered as it is. $actor: who asked; null is the system. `stale` and `max` are nobody's decision: only the offers go
+     * back, and an accepted order refuses it as one on the way does (its food may be picked up, unsent on the phone: signOut()).
+     * What becomes of a shift that `max` could not end is overHours()'s.
      *
      * @throws CourierRefusal 409 `active_deliveries`: something is on the way; 409 `cash_in_hand` (K2): the courier's own end while
      *                        they owe the store and its setting is `block` (nothing was changed)
@@ -194,22 +210,50 @@ class CourierShifts
                 return $current;
             }
             // Refused before anything is locked or let go
-            $this->refuseOnTheWay($current);
+            $byItself = in_array($reason, [CourierShiftEndReason::STALE, CourierShiftEndReason::MAX], true);
+            $this->refuseOnTheWay($current, $byItself);
             if ($reason === CourierShiftEndReason::MANUAL) {
                 $this->refuseWithCash($current);
             }
 
-            $this->handBackWaiting((int) $current->courier_id, (int) $current->store_id);
+            $this->handBackWaiting((int) $current->courier_id, (int) $current->store_id, $byItself);
 
             $locked = CourierShift::query()->whereKey($current->getKey())->lockForUpdate()->firstOrFail();
             if ($locked->isOpen()) {
                 // A pickup that committed meanwhile rolls the whole end back
-                $this->refuseOnTheWay($locked);
-                $this->close($locked, $reason);
+                $this->refuseOnTheWay($locked, $byItself);
+                $this->close($locked, $reason, offersOnly: $byItself);
             }
 
             return $locked;
         });
+    }
+
+    /**
+     * The shift is past its most hours and something accepted is not finished: nothing is taken from the courier, but no offer
+     * reaches them any more, what they had not accepted goes back, and settle() ends the shift with the last of the orders. The staff
+     * hear of it, once: they may give the orders to somebody else. Another phone or a new session makes the shift no younger.
+     */
+    public function overHours(CourierShift $shift): void
+    {
+        if ($shift->over_hours_at !== null) {
+            return;
+        }
+        $marked = DB::transaction(function () use ($shift) {
+            $this->handBackWaiting((int) $shift->courier_id, (int) $shift->store_id, offersOnly: true);
+            $locked = CourierShift::query()->whereKey($shift->getKey())->lockForUpdate()->first();
+            // Settled, ended, marked or signed out a moment ago: the next sweep looks again
+            if ($locked === null || !$locked->isOpen() || $locked->needs_reassign || $locked->over_hours_at !== null || !$this->hasTaken($locked)) {
+                return null;
+            }
+            $locked->update(['over_hours_at' => now()]);
+            DB::afterCommit(fn () => rescue(fn () => $this->passOnIfGone((int) $locked->courier_id, (int) $locked->store_id)));
+
+            return $locked;
+        });
+        if ($marked !== null) {
+            $this->notifier()?->shiftOverHours($marked);
+        }
     }
 
     /**
@@ -316,6 +360,32 @@ class CourierShifts
         CourierShift::query()->where('store_id', $storeId)->open()->get()->each(fn (CourierShift $shift) => $this->signOutQuietly($shift));
     }
 
+    /**
+     * K3: the store's couriers are not tracked any more (`courier_gps` went off): their phones are told 401 at the next batch,
+     * and nothing of where they were is left. The shifts go on.
+     */
+    public function untrackStore(int $storeId): void
+    {
+        CourierShift::query()->where('store_id', $storeId)->open()->get()->each(fn (CourierShift $shift) => $this->forgetPhone($shift));
+    }
+
+    /** A key that outlived its shift (the shared Redis was away when it ended): looked at again, the courier may be back at work. */
+    public function dropLeftKey(int $shiftId): void
+    {
+        $shift = CourierShift::query()->find($shiftId);
+        if ($shift !== null && (!$shift->isOpen() || $shift->needs_reassign)) {
+            $this->forgetPhone($shift);
+        }
+    }
+
+    /** The phone of the shift sends no more, and nothing of where it was is left. */
+    private function forgetPhone(CourierShift $shift): void
+    {
+        // The key last: were the store tracked again in between, its phone is told 401 and asks for a new token, never `ended`
+        $this->signals->forget($shift);
+        $this->keys->forget((int) $shift->id);
+    }
+
     private function signOutQuietly(CourierShift $shift): void
     {
         $this->keys->forget((int) $shift->id);
@@ -323,14 +393,19 @@ class CourierShifts
     }
 
     /**
-     * Something of this courier's is no longer on the way, or theirs: a shift that waited for that (`needs_reassign`) ends
-     * with the last of them, the accepted ones included. Called inside the order's lock, last.
+     * Something of this courier's is no longer on the way, or theirs: a shift that waited for that (`needs_reassign`, or past
+     * its hours) ends with the last of them, the accepted ones included. Called inside the order's lock, last.
      */
     public function settle(int $courierId, int $storeId): void
     {
         $shift = $this->lockOpen($courierId, $storeId);
-        if ($shift !== null && $shift->needs_reassign && !$this->hasTaken($shift)) {
+        if ($shift === null || !($shift->needs_reassign || $shift->over_hours_at !== null) || $this->hasTaken($shift)) {
+            return;
+        }
+        if ($shift->needs_reassign) {
             $this->close($shift, CourierShiftEndReason::SIGNED_OUT);
+        } else {
+            $this->close($shift, CourierShiftEndReason::MAX, offersOnly: true);
         }
     }
 
@@ -369,7 +444,7 @@ class CourierShifts
         }
         $locked->update(['needs_reassign' => true]);
         // Again: a request of the phone may have written the key since it was dropped (keepKey())
-        DB::afterCommit(fn () => $this->keys->forget((int) $locked->id));
+        DB::afterCommit(fn () => $this->forgetPhone($locked));
         DB::afterCommit(fn () => rescue(fn () => $this->passOnIfGone((int) $locked->courier_id, (int) $locked->store_id, $keepAccepted)));
         event(new CourierShiftChanged($locked));
 
@@ -380,7 +455,7 @@ class CourierShifts
     {
         $shift->update(['ended_at' => now(), 'end_reason' => $reason, 'needs_reassign' => false]);
         DB::afterCommit(function () use ($shift, $offersOnly) {
-            $this->keys->forget((int) $shift->id);
+            $this->forgetPhone($shift);
             rescue(fn () => $this->passOnIfGone((int) $shift->courier_id, (int) $shift->store_id, $offersOnly));
         });
         event(new CourierShiftChanged($shift));
@@ -393,13 +468,14 @@ class CourierShifts
      * An offer and the end of a shift that ran at the same moment: neither transaction saw the other. Both call this
      * once they have committed, so the later of the two finds the other one's row: the offer of a courier who is not on
      * shift goes on at once, not when it expires. No lock is held between them (an end locks orders first, the shift last).
-     * $offersOnly: one accepted in the meantime stays (signOut(), $keepAccepted).
+     * $offersOnly: one accepted in the meantime stays (signOut(), $keepAccepted), as it does for a shift past its hours.
      */
     public function passOnIfGone(int $courierId, int $storeId, bool $offersOnly = false): void
     {
         if (!Features::enabledInRequest(Features::COURIER_APP, $storeId) || $this->onShift($courierId, $storeId)) {
             return;
         }
+        $offersOnly = $offersOnly || $this->open($courierId, $storeId)?->over_hours_at !== null;
         Delivery::query()->where('store_id', $storeId)->where('courier_id', $courierId)->where('state', DeliveryState::OFFERED->value)
             ->orderBy('order_id')->get()
             ->each(fn (Delivery $delivery) => app(DeliveryHandBack::class)->shiftEnded($delivery, $courierId, $offersOnly));
@@ -457,15 +533,25 @@ class CourierShifts
 
     private function hasTaken(CourierShift $shift): bool
     {
-        return Delivery::query()->where('store_id', $shift->store_id)->where('courier_id', $shift->courier_id)->taken()->exists();
+        return $this->taken($shift)->exists();
     }
 
     /**
+     * @return Builder<Delivery>
+     */
+    private function taken(CourierShift $shift): Builder
+    {
+        return Delivery::query()->where('store_id', $shift->store_id)->where('courier_id', $shift->courier_id)->taken();
+    }
+
+    /**
+     * @param  bool  $accepted  one that was accepted counts as well
+     *
      * @throws CourierRefusal
      */
-    private function refuseOnTheWay(CourierShift $shift): void
+    private function refuseOnTheWay(CourierShift $shift, bool $accepted = false): void
     {
-        $deliveries = $this->onTheWay($shift)->with('order:id,short_code')->orderBy('sequence')->orderBy('id')->get();
+        $deliveries = ($accepted ? $this->taken($shift) : $this->onTheWay($shift))->with('order:id,short_code')->orderBy('sequence')->orderBy('id')->get();
         if ($deliveries->isNotEmpty()) {
             throw CourierRefusal::activeDeliveries(array_values($deliveries->map(fn (Delivery $delivery) => [
                 'uuid' => (string) $delivery->uuid,

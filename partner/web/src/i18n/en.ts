@@ -71,6 +71,8 @@ export const en: Messages = {
   changePhone: 'Change the number',
   chooseAccount: 'Which account do you want to use?',
   rateLimited: 'Too many attempts. Please try again a little later.',
+  rateLimitedMinutes: 'Too many attempts. Try again in {{count}} min.',
+  rateLimitedHours: 'Too many attempts. Try again in {{count}} h.',
 
   noAccessTitle: 'This account has no access to the dashboard',
   noAccessText: 'The dashboard is for restaurant owners and managers. Sign in with another account or contact the owner.',

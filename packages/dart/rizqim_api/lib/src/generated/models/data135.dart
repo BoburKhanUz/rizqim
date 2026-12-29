@@ -4,9 +4,9 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'recipe4.dart';
-import 'inherited4.dart';
-import 'versions4.dart';
+import 'recipe2.dart';
+import 'inherited2.dart';
+import 'versions2.dart';
 
 part 'data135.g.dart';
 
@@ -34,9 +34,9 @@ class Data135 {
   final String yieldUnit;
   @JsonKey(name: 'yield_in_batch_units')
   final bool yieldInBatchUnits;
-  final Recipe4? recipe;
-  final Inherited4? inherited;
-  final List<Versions4> versions;
+  final Recipe2? recipe;
+  final Inherited2? inherited;
+  final List<Versions2> versions;
 
   Map<String, Object?> toJson() => _$Data135ToJson(this);
 }

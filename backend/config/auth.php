@@ -157,6 +157,11 @@ return [
         // Review 17 M3: codes sent by the whole platform (every IP and phone together), per minute and per day
         'global_per_minute' => (int) env('SMS_OTP_GLOBAL_PER_MINUTE', 40),
         'global_per_day' => (int) env('SMS_OTP_GLOBAL_PER_DAY', 1000),
+        // POST /auth/phone/send-code without a session, per address (IPv6: its /64): wide, because a mobile operator or
+        // a store's Wi-Fi puts many people behind one. The phone's own limit (1 a minute, 5 an hour) is in OtpSendLimits
+        'address_per_minute' => (int) env('SMS_OTP_ADDRESS_PER_MINUTE', 10),
+        'address_per_hour' => (int) env('SMS_OTP_ADDRESS_PER_HOUR', 60),
+        'address_per_day' => (int) env('SMS_OTP_ADDRESS_PER_DAY', 200),
     ],
 
     // Audit S3: POST /auth/phone/send-code texts only phones that hold an account (staff login phones, customers'

@@ -52216,6 +52216,18 @@
                                                                     "returned_at",
                                                                     "ended_at"
                                                                 ]
+                                                            },
+                                                            "food_lost_at": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "food_lost_charged": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
                                                             }
                                                         },
                                                         "required": [
@@ -52237,7 +52249,9 @@
                                                             "flags",
                                                             "fail",
                                                             "handover",
-                                                            "times"
+                                                            "times",
+                                                            "food_lost_at",
+                                                            "food_lost_charged"
                                                         ]
                                                     }
                                                 },
@@ -52688,6 +52702,18 @@
                                                         "returned_at",
                                                         "ended_at"
                                                     ]
+                                                },
+                                                "food_lost_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "food_lost_charged": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 }
                                             },
                                             "required": [
@@ -52709,7 +52735,9 @@
                                                 "flags",
                                                 "fail",
                                                 "handover",
-                                                "times"
+                                                "times",
+                                                "food_lost_at",
+                                                "food_lost_charged"
                                             ]
                                         }
                                     },
@@ -53072,10 +53100,119 @@
                 }
             }
         },
+        "/v1/courier/locations": {
+            "post": {
+                "operationId": "courierLocation.store",
+                "description": "Not the session: `Authorization: Bearer <ingest.token>` of GET /courier/me or POST /courier/shift/start, good for\nthis route alone and for as long as the shift is open on that phone. The body may be packed (`Content-Encoding:\ngzip`), at most 16 KB either way. No Idempotency-Key: a batch sent twice does no harm.\n\nOnly the newest good point is kept, for three minutes; there is no history. Left out without a word (they are not in `accepted`): a\npoint older than `gps.max_age_s`, rougher than 100 m, one that would need more than 150 km/h, a mock one. Every batch, an\nempty one too, is the phone's signal. The answer sets the pace: `upload_s` and `sample_s` from now on (longer when\nthe server is busy); a `rev` other than the last one: read the deliveries again (null: nothing known); `shift: ended`: stop, as after a 401.\n\n401 `ingest_invalid`: the shift ended, moved to another phone, or tracking was switched off: stop and forget the\ntoken; GET /courier/me says what now. 413 and 422: drop the batch. 429 and 503 (nginx's own too: `error` instead of `data.reason`): keep\nthe points and send them with the next batch at the usual pace.",
+                "summary": "Joylashuv: the phone's points and its signal",
+                "tags": [
+                    "Courier app"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CourierLocationsRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "accepted": {
+                                                    "type": "integer"
+                                                },
+                                                "upload_s": {
+                                                    "type": "integer"
+                                                },
+                                                "sample_s": {
+                                                    "type": "integer"
+                                                },
+                                                "rev": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "shift": {
+                                                    "$ref": "#/components/schemas/IngestShift"
+                                                }
+                                            },
+                                            "required": [
+                                                "accepted",
+                                                "upload_s",
+                                                "sample_s",
+                                                "rev",
+                                                "shift"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "description": "ingest_invalid",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "413": {
+                        "description": "payload_too_large",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "geo_unavailable",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": []
+            }
+        },
         "/v1/courier/me": {
             "get": {
                 "operationId": "courier.me",
-                "description": "What the app reads first and after every reconnect. `shift`: the open shift or null; `this_device: false`: it is\nopen on another phone (or on this one before a reinstall): this one works after a takeover\n(POST /courier/shift/start with `takeover: true`). `settings`: what the app\nneeds of the store's courier settings (`decline_reasons` and `fail_reasons` are codes; the app holds the texts).\n`cash`: what the courier owes the store (`balance`, below zero: the store owes them), the cash worth of the food they carry\n(`held`) and their limit; null while the server keeps no courier's cash. `ingest` and `gps` (K3) are null until that wave. `release`: `state` ok | update_available |\nupdate_required with the latest version and its download address. `rev`: the caller's revision (the same one\nGET /courier/deliveries carries). Conditional: send the last ETag in If-None-Match. `server_time`: when this\nanswer was made; a 304 brings none and the app keeps the last one, so the clock skew is worked out of the answer\nof POST /courier/sync, which is never conditional.\n\n426 `app_outdated` (`current`, `minimum`, `url`, `courier`: whose token it is) when the app is below the minimum version: only here, on\nsign-in and on POST /courier/shift/start, never on sync or the lists.",
+                "description": "What the app reads first and after every reconnect. `shift`: the open shift or null; `this_device: false`: it is\nopen on another phone (or on this one before a reinstall): this one works after a takeover\n(POST /courier/shift/start with `takeover: true`). `settings`: what the app\nneeds of the store's courier settings (`decline_reasons` and `fail_reasons` are codes; the app holds the texts).\n`cash`: what the courier owes the store (`balance`, below zero: the store owes them), the cash worth of the food they carry\n(`held`) and their limit; null while the server keeps no courier's cash. `ingest` (the token of\nPOST /courier/locations) and `gps` (how often to look and to send) are null while the store's couriers are not tracked, and `ingest` off shift: the app then tracks nothing. `release`: `state` ok | update_available |\nupdate_required with the latest version and its download address. `rev`: the caller's revision (the same one\nGET /courier/deliveries carries). Conditional: send the last ETag in If-None-Match. `server_time`: when this\nanswer was made; a 304 brings none and the app keeps the last one, so the clock skew is worked out of the answer\nof POST /courier/sync, which is never conditional.\n\n426 `app_outdated` (`current`, `minimum`, `url`, `courier`: whose token it is) when the app is below the minimum version: only here, on\nsign-in and on POST /courier/shift/start, never on sync or the lists.",
                 "summary": "Men: the courier, their shift and the store's settings",
                 "tags": [
                     "Courier app"
@@ -53356,11 +53493,15 @@
                                                         "paused": {
                                                             "type": "object",
                                                             "properties": {
+                                                                "sample_s": {
+                                                                    "type": "integer"
+                                                                },
                                                                 "heartbeat_s": {
                                                                     "type": "integer"
                                                                 }
                                                             },
                                                             "required": [
+                                                                "sample_s",
                                                                 "heartbeat_s"
                                                             ]
                                                         },
@@ -53617,7 +53758,7 @@
         "/v1/courier/shift/start": {
             "post": {
                 "operationId": "courier.shiftStart",
-                "description": "Opens the courier's shift on this device (`device_uuid`). Already open on this device: the same answer. Open\non another device: 409 `shift_on_other_device` with `takeover: true`; sent again with `takeover: true` (a new\nIdempotency-Key) the shift moves here and the other device is signed out of it. `ingest` and `gps`: K3 (null\nuntil then).\n\nRefusals (ShiftStartRefusal): 422 `notifications_required` (only when the app says `notifications_enabled: false`\nand the store offers deliveries; left out = unknown, not refused); 422 `tracking_required` (from K3 on); 426\n`app_outdated`. A blocked account is a 401 here as on every route.",
+                "description": "Opens the courier's shift on this device (`device_uuid`). Already open on this device: the same answer. Open\non another device: 409 `shift_on_other_device` with `takeover: true`; sent again with `takeover: true` (a new\nIdempotency-Key) the shift moves here and the other device is signed out of it. `ingest` and `gps`: as in\nGET /courier/me.\n\nRefusals (ShiftStartRefusal): 422 `notifications_required` (only when the app says `notifications_enabled: false`\nand the store offers deliveries; left out = unknown, not refused); 422 `tracking_required` (only when the app says\n`location_enabled: false`, the store's couriers are tracked and it requires it); 426\n`app_outdated`. A blocked account is a 401 here as on every route.",
                 "summary": "Smenani boshlash: start the shift",
                 "tags": [
                     "Courier app"
@@ -53777,11 +53918,15 @@
                                                         "paused": {
                                                             "type": "object",
                                                             "properties": {
+                                                                "sample_s": {
+                                                                    "type": "integer"
+                                                                },
                                                                 "heartbeat_s": {
                                                                     "type": "integer"
                                                                 }
                                                             },
                                                             "required": [
+                                                                "sample_s",
                                                                 "heartbeat_s"
                                                             ]
                                                         },
@@ -54288,6 +54433,18 @@
                                                                             "returned_at",
                                                                             "ended_at"
                                                                         ]
+                                                                    },
+                                                                    "food_lost_at": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "food_lost_charged": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
                                                                     }
                                                                 },
                                                                 "required": [
@@ -54309,7 +54466,9 @@
                                                                     "flags",
                                                                     "fail",
                                                                     "handover",
-                                                                    "times"
+                                                                    "times",
+                                                                    "food_lost_at",
+                                                                    "food_lost_charged"
                                                                 ]
                                                             }
                                                         },
@@ -56891,6 +57050,9 @@
                                                             "age_s"
                                                         ]
                                                     },
+                                                    "mock_location": {
+                                                        "type": "boolean"
+                                                    },
                                                     "cash_balance": {
                                                         "type": "string"
                                                     }
@@ -57520,6 +57682,18 @@
                                                                     "ended_at"
                                                                 ]
                                                             },
+                                                            "food_lost_at": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "food_lost_charged": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
                                                             "courier": {
                                                                 "type": [
                                                                     "object",
@@ -57565,6 +57739,8 @@
                                                             "fail",
                                                             "handover",
                                                             "times",
+                                                            "food_lost_at",
+                                                            "food_lost_charged",
                                                             "courier",
                                                             "last_contact_s"
                                                         ]
@@ -58742,7 +58918,7 @@
         "/v1/dispatch/settings": {
             "get": {
                 "operationId": "dispatchSettings.show",
-                "description": "A store that never saved them reads the defaults. Permission: staff.manage.",
+                "description": "A store that never saved them reads the defaults. `courier_gps` is there, and true, only while the couriers of the store\nare tracked (read only): `tracking_required` and `track_idle` change nothing in any other store. Permission: staff.manage.",
                 "summary": "Sozlamalar: the courier settings",
                 "tags": [
                     "Dispatch"
@@ -58808,6 +58984,9 @@
                                                 },
                                                 "cash_limit": {
                                                     "type": "string"
+                                                },
+                                                "courier_gps": {
+                                                    "type": "boolean"
                                                 }
                                             },
                                             "required": [
@@ -58941,6 +59120,9 @@
                                                 },
                                                 "cash_limit": {
                                                     "type": "string"
+                                                },
+                                                "courier_gps": {
+                                                    "type": "boolean"
                                                 }
                                             },
                                             "required": [
@@ -62301,6 +62483,165 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/v1/orders/{uuid}/tracking": {
+            "get": {
+                "operationId": "orderTracking.show",
+                "description": "`position` only while the courier is on the way to this customer next (`delivering`, `arrived`) and the\npoint is not older than `visible_s`; else null, and `state` says why. `visible_s`: two minutes, and more while the server\nslows the phones down; the page hides the point by itself when its age is above it. Near the door of another customer of\nthe same trip it is null too, and the state stays: say the words without a map. `delivering_other`: another customer\ncomes first, `eta_minutes` counts that stop. No surname and no phone number.\n`pickup`: the branch the order left from, beside `position` only; null as well when the branch has no place.\n`eta_minutes`: a rough one, in steps of five; null when unknown.\n\nAsk again after `next_poll_s`; stop at `finished` and `unavailable`. The ETag is weak and covers everything but\n`age_s`: after a 304 the page goes on counting the age itself, and asks at the pace of the last 200.\n\n404 `not_found` for an order that is not the caller's.",
+                "summary": "Kuryer qayerda: follow the courier of an own order (customer)",
+                "tags": [
+                    "Orders"
+                ],
+                "parameters": [
+                    {
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "If-None-Match",
+                        "in": "header",
+                        "description": "Optional: the ETag of the last 200 answer.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "state": {
+                                                    "$ref": "#/components/schemas/TrackingState"
+                                                },
+                                                "courier": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "first_name": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "first_name"
+                                                    ]
+                                                },
+                                                "position": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "lat": {
+                                                            "type": "number"
+                                                        },
+                                                        "lng": {
+                                                            "type": "number"
+                                                        },
+                                                        "age_s": {
+                                                            "type": "integer"
+                                                        },
+                                                        "visible_s": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "lat",
+                                                        "lng",
+                                                        "age_s",
+                                                        "visible_s"
+                                                    ]
+                                                },
+                                                "pickup": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "lat": {
+                                                            "type": "number"
+                                                        },
+                                                        "lng": {
+                                                            "type": "number"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "lat",
+                                                        "lng"
+                                                    ]
+                                                },
+                                                "eta_minutes": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "next_poll_s": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "state",
+                                                "courier",
+                                                "position",
+                                                "pickup",
+                                                "eta_minutes",
+                                                "next_poll_s"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "not_found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "304": {
+                        "description": "Not Modified: the state and the point are the last ones. No body.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "null"
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -215639,6 +215980,100 @@
                 ],
                 "title": "CourierIssueReason"
             },
+            "CourierLocationsRequest": {
+                "type": "object",
+                "description": "POST /courier/locations (7.2, 7.5): where the phone was. Only a body that no version of the app sends is a 422 (the app\ndrops that batch); a point that is merely of no use (too old, too rough, too fast, mock) is left out of `accepted`\nand nothing else happens. The body is at most 16 KB (413), plain or gzip.",
+                "properties": {
+                    "points": {
+                        "type": "array",
+                        "description": "Oldest first, at most 50. Empty: the phone is there and has nothing to say (the signal alone).",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "t": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "description": "When the phone was there, by the same clock as `sent_at`."
+                                },
+                                "lat": {
+                                    "type": "number",
+                                    "minimum": -90,
+                                    "maximum": 90
+                                },
+                                "lng": {
+                                    "type": "number",
+                                    "minimum": -180,
+                                    "maximum": 180
+                                },
+                                "acc": {
+                                    "type": "number",
+                                    "description": "Accuracy, metres (the radius of 68%).",
+                                    "minimum": 0,
+                                    "maximum": 100000
+                                },
+                                "spd": {
+                                    "type": [
+                                        "number",
+                                        "null"
+                                    ],
+                                    "description": "Speed, metres a second.",
+                                    "minimum": 0,
+                                    "maximum": 1000
+                                },
+                                "hdg": {
+                                    "type": [
+                                        "number",
+                                        "null"
+                                    ],
+                                    "description": "Heading, degrees from the north.",
+                                    "minimum": 0,
+                                    "maximum": 360
+                                },
+                                "bat": {
+                                    "type": [
+                                        "integer",
+                                        "null"
+                                    ],
+                                    "description": "Battery, per cent.",
+                                    "minimum": 0,
+                                    "maximum": 100
+                                },
+                                "mock": {
+                                    "type": [
+                                        "boolean",
+                                        "null"
+                                    ],
+                                    "description": "true: the phone says the point comes from a mock provider (Location.isMock)."
+                                }
+                            },
+                            "required": [
+                                "t",
+                                "lat",
+                                "lng",
+                                "acc"
+                            ]
+                        },
+                        "maxItems": 50
+                    },
+                    "still": {
+                        "type": [
+                            "boolean",
+                            "null"
+                        ],
+                        "description": "true: the phone has not moved since the last point it sent: the server takes that point as true now. Left\nout = false."
+                    },
+                    "sent_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "The phone's clock when the batch left, written anew at every try: the server shifts every `t` by the\ndifference."
+                    }
+                },
+                "required": [
+                    "points",
+                    "sent_at"
+                ],
+                "title": "CourierLocationsRequest"
+            },
             "CourierOpType": {
                 "type": "string",
                 "description": "Phase 7 (7.2, Z7, Z8): the delivery actions of POST /courier/sync, the only ones a phone queues offline.\n",
@@ -215695,6 +216130,13 @@
                             "null"
                         ],
                         "description": "Whether the offers' notification channel is on in the phone. Left out = unknown, never refused; an\nexplicit false in a store that offers deliveries (offer_mode = offer) is 422 `notifications_required`."
+                    },
+                    "location_enabled": {
+                        "type": [
+                            "boolean",
+                            "null"
+                        ],
+                        "description": "K3: whether the app can track: the exact location permission, and location switched on. Left out = unknown,\nnever refused; an explicit false in a tracked store that requires it is 422 `tracking_required`."
                     },
                     "lat": {
                         "type": [
@@ -217599,6 +218041,15 @@
                     "to"
                 ],
                 "title": "HandoverRole"
+            },
+            "IngestShift": {
+                "type": "string",
+                "description": "Phase 7, K3: `shift` of the answer of POST /courier/locations.\n| |\n|---|\n| `open` <br/>  |\n| `ended` <br/> The shift is over: the phone stops, as after a 401 `ingest_invalid` (which is what it nearly always meets) |",
+                "enum": [
+                    "open",
+                    "ended"
+                ],
+                "title": "IngestShift"
             },
             "Ingredient": {
                 "type": "object",
@@ -223378,6 +223829,20 @@
                     "role_weights"
                 ],
                 "title": "TipPoolRule"
+            },
+            "TrackingState": {
+                "type": "string",
+                "description": "Phase 7, K3 (docs/PHASE7_PLAN.md 7.3): `state` of GET /orders/{uuid}/tracking, what the customer is told about their courier. `position` is there for DELIVERING and ARRIVED only.\n| |\n|---|\n| `unavailable` <br/> Nothing to follow: no delivery of the courier app (its flag off, a pickup order, a courier who is not tracked) |\n| `waiting` <br/> Nobody has the food on the road: not picked up, being handed to another courier, or failed at the door and the store decides. It may leave (again): go on asking |\n| `delivering` <br/> On the way to this customer next |\n| `delivering_other` <br/> On the way, but to somebody else first: where the courier is would show another customer's address |\n| `no_signal` <br/> On the way to this customer, and the phone has said nothing for `courier.gps.tracking.visible_s` |\n| `arrived` <br/> At the door |\n| `finished` <br/> The order is delivered or cancelled: nobody to follow any more. Stop asking |",
+                "enum": [
+                    "unavailable",
+                    "waiting",
+                    "delivering",
+                    "delivering_other",
+                    "no_signal",
+                    "arrived",
+                    "finished"
+                ],
+                "title": "TrackingState"
             },
             "UpdateAlertSettingsRequest": {
                 "type": "object",

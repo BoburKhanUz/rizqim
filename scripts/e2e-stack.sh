@@ -8,15 +8,20 @@
 # What it starts (all on 127.0.0.1, high ports, so it does not meet a dev server on 8000/3000/5173):
 #   Laravel API   (php artisan serve, APP_ENV=e2e)     $E2E_BACKEND_PORT  18000   on a Postgres database it WIPES and seeds
 #   Reverb        (php artisan reverb:start)           $E2E_REVERB_PORT   18080
+#   Reverb behind TLS, opened by the customer app's test itself            $E2E_REVERB_TLS_PORT  18443
 #   Partner web   (next start, the production build)   $E2E_PARTNER_PORT  13000
 #   Mini App      (vite preview of a production build, /api proxied to the backend)  $E2E_MINIAPP_PORT 14173
 #   Control center (platform/admin, next start, the production build)   $E2E_ADMIN_PORT    13300
+#   Customer app  (the installed app's page: a build only, no server; the test itself serves it at https://localhost, the
+#                  address it has inside the phone)
 # then runs Playwright from e2e/stack (customer order -> partner web board -> kitchen bump -> Mini App manager screen; and the
 # control center journey, tests/admin-journey.spec.ts: the first superadmin made by `php artisan rizqim:admin:create`
 # accepts the invite link, sets up 2FA with TOTP codes the test computes itself, invites and re-roles a second member
 # behind step-up, and finds it in the audit log and the search; then, in a second test, the new sections: block and unblock a
 # customer with a reason behind step-up, resolve a complaint, create and switch off a promo code, toggle a feature flag, load
-# Ko'rsatkichlar, download an .xlsx export; and tests/branch-pause.spec.ts: a branch paused in the partner web is closed in the
+# Ko'rsatkichlar, download an .xlsx export); the customer app's whole way, tests/phone-app.spec.ts: sign in with the SMS
+# code, order, see it accepted, sign out and in again, delete the account);
+# and tests/branch-pause.spec.ts: a branch paused in the partner web is closed in the
 # customer's Mini App, opens at its time by the scheduler's command, and the branch form of the Mini App does not disturb it).
 #
 # Needs: PHP 8.3 with pdo_pgsql and `composer install` done in backend/, Node 22 with `npm ci` done in partner/web,
@@ -33,7 +38,7 @@
 # Before wiping, the script asks Laravel itself which environment and database it is on (the stack keeps its own
 # config/route/event caches under e2e/stack/.run, so a developer's cached backend/bootstrap/cache/config.php is never
 # read) and refuses unless that is APP_ENV=e2e on exactly this database.
-# Other variables: E2E_SKIP_BUILD=1 reuses the builds of the last run; E2E_BACKEND_PORT, E2E_REVERB_PORT,
+# Other variables: E2E_SKIP_BUILD=1 reuses the builds of the last run; E2E_BACKEND_PORT, E2E_REVERB_PORT, E2E_REVERB_TLS_PORT,
 # E2E_PARTNER_PORT, E2E_MINIAPP_PORT, E2E_ADMIN_PORT move the servers. The control center test waits for the next 30 s TOTP time
 # step before each sensitive action (the backend takes every code once), so it needs about two minutes of wall clock.
 set -euo pipefail
@@ -44,6 +49,7 @@ PIDS="$RUN/pids"
 
 BACKEND_PORT="${E2E_BACKEND_PORT:-18000}"
 REVERB_PORT="${E2E_REVERB_PORT:-18080}"
+REVERB_TLS_PORT="${E2E_REVERB_TLS_PORT:-18443}"
 PARTNER_PORT="${E2E_PARTNER_PORT:-13000}"
 MINIAPP_PORT="${E2E_MINIAPP_PORT:-14173}"
 ADMIN_PORT="${E2E_ADMIN_PORT:-13300}"
@@ -97,6 +103,7 @@ fi
 command -v php > /dev/null || die "php is not installed"
 command -v node > /dev/null || die "node is not installed"
 command -v curl > /dev/null || die "curl is not installed"
+command -v openssl > /dev/null || die "openssl is not installed"
 [ -f "$ROOT/backend/vendor/autoload.php" ] || die "run: cd backend && composer install"
 for dir in partner/web platform/admin customer/miniapp e2e/stack; do
   [ -d "$ROOT/$dir/node_modules" ] || die "run: cd $dir && npm ci"
@@ -108,7 +115,7 @@ case "$DB_NAME" in
   *) die "refusing to wipe database '$DB_NAME': its name must contain 'e2e' or 'testing' (E2E_DB_DATABASE)" ;;
 esac
 
-for port in "$BACKEND_PORT" "$REVERB_PORT" "$PARTNER_PORT" "$MINIAPP_PORT" "$ADMIN_PORT"; do
+for port in "$BACKEND_PORT" "$REVERB_PORT" "$REVERB_TLS_PORT" "$PARTNER_PORT" "$MINIAPP_PORT" "$ADMIN_PORT"; do
   if (exec 3<> "/dev/tcp/127.0.0.1/$port") 2> /dev/null; then
     die "port $port is already in use (another stack still running? scripts/e2e-stack.sh --stop)"
   fi
@@ -152,10 +159,13 @@ BACKEND_ENV=(
   SMS_DRIVER=log LOG_CHANNEL=stderr LOG_LEVEL=info
   BROADCAST_CONNECTION=reverb REVERB_APP_ID=e2e REVERB_APP_KEY="$REVERB_KEY" REVERB_APP_SECRET=e2e-reverb-secret
   REVERB_HOST=127.0.0.1 REVERB_PORT="$REVERB_PORT" REVERB_SCHEME=http
-  REVERB_SERVER_HOST=127.0.0.1 REVERB_SERVER_PORT="$REVERB_PORT" REVERB_ALLOWED_ORIGINS='*'
+  # localhost: the customer app's page (as on a server: docs/OPERATIONS.md 48.1); the web apps are on 127.0.0.1
+  REVERB_SERVER_HOST=127.0.0.1 REVERB_SERVER_PORT="$REVERB_PORT" REVERB_ALLOWED_ORIGINS="127.0.0.1,localhost"
   TELEGRAM_BOT_TOKEN="$BOT_TOKEN" TELEGRAM_BOT_USERNAME="$BOT_USERNAME" TELEGRAM_ALLOW_MOCK_AUTH=false
-  # The partner web calls the API straight from the browser: its origin must be allowed
-  CORS_ALLOWED_ORIGINS="http://127.0.0.1:$PARTNER_PORT,http://127.0.0.1:$MINIAPP_PORT"
+  # The partner web and the customer app call the API straight from the browser: their origins must be allowed
+  CORS_ALLOWED_ORIGINS="http://127.0.0.1:$PARTNER_PORT,http://127.0.0.1:$MINIAPP_PORT,https://localhost"
+  # The customer app and the deletion of an account, off by default (the key: this run's own)
+  CUSTOMER_APP_ENABLED=true ACCOUNT_DELETION_ENABLED=true ACCOUNT_DELETION_MARKER_KEY="$(openssl rand -base64 48 | tr -d '\n')"
   E2E_SEED_FILE="$RUN/seed.json"
   # The control center: invite links point to it (the browser never calls the backend itself, the app's server does: no CORS)
   ADMIN_APP_URL="http://127.0.0.1:$ADMIN_PORT"
@@ -218,7 +228,7 @@ grep -Eo "http://127\.0\.0\.1:$ADMIN_PORT/invite/[A-Za-z0-9_-]+" "$RUN/admin-cre
 
 # --- Builds ----------------------------------------------------------------------------------------------------------
 
-if [ "${E2E_SKIP_BUILD:-0}" != 1 ] || [ ! -d "$ROOT/partner/web/.next" ] || [ ! -d "$ROOT/platform/admin/.next" ] || [ ! -d "$RUN/miniapp-dist" ]; then
+if [ "${E2E_SKIP_BUILD:-0}" != 1 ] || [ ! -d "$ROOT/partner/web/.next" ] || [ ! -d "$ROOT/platform/admin/.next" ] || [ ! -d "$RUN/miniapp-dist" ] || [ ! -d "$RUN/customer-app-dist" ]; then
   log "building the partner web"
   (cd "$ROOT/partner/web" && npm run build > "$RUN/partner-build.log" 2>&1) || { tail -n 30 "$RUN/partner-build.log" >&2; die "partner web build failed"; }
 
@@ -232,6 +242,14 @@ if [ "${E2E_SKIP_BUILD:-0}" != 1 ] || [ ! -d "$ROOT/partner/web/.next" ] || [ ! 
     VITE_REVERB_APP_KEY="$REVERB_KEY" VITE_REVERB_HOST=127.0.0.1 VITE_REVERB_PORT="$REVERB_PORT" VITE_REVERB_SCHEME=http \
     npx vite build --outDir "$RUN/miniapp-dist" --emptyOutDir > "$RUN/miniapp-build.log" 2>&1) \
     || { tail -n 30 "$RUN/miniapp-build.log" >&2; die "Mini App build failed"; }
+
+  # The same source as the installed app's page (customer/mobile wraps it): the API at its full address, the native side
+  # played by the test (VITE_FAKE_NATIVE). Its page is an https one, from which the socket opens over TLS only
+  log "building the customer app's page"
+  (cd "$ROOT/customer/miniapp" && env VITE_API_URL="http://127.0.0.1:$BACKEND_PORT/api/v1" VITE_FAKE_NATIVE=true VITE_SENTRY_DSN= VITE_APP_DEBUG= \
+    VITE_REVERB_APP_KEY="$REVERB_KEY" VITE_REVERB_HOST=127.0.0.1 VITE_REVERB_PORT="$REVERB_TLS_PORT" VITE_REVERB_SCHEME=https \
+    npx vite build --mode app --outDir "$RUN/customer-app-dist" --emptyOutDir > "$RUN/customer-app-build.log" 2>&1) \
+    || { tail -n 30 "$RUN/customer-app-build.log" >&2; die "customer app build failed"; }
 fi
 
 # --- Servers ---------------------------------------------------------------------------------------------------------
@@ -269,12 +287,15 @@ wait_for_reverb
 
 # --- Tests -----------------------------------------------------------------------------------------------------------
 
+# For the TLS end of the customer app's socket (e2e/stack/support/customerApp.ts): known to this machine only, new in every run
+openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=127.0.0.1 -keyout "$RUN/tls.key" -out "$RUN/tls.crt" 2> /dev/null
+
 log "running the tests"
 status=0
 (cd "$ROOT/e2e/stack" && env \
   E2E_BACKEND_URL="http://127.0.0.1:$BACKEND_PORT" E2E_PARTNER_URL="http://127.0.0.1:$PARTNER_PORT" \
   E2E_MINIAPP_URL="http://127.0.0.1:$MINIAPP_PORT" E2E_ADMIN_URL="http://127.0.0.1:$ADMIN_PORT" E2E_ADMIN_INVITE_FILE="$RUN/admin-invite.url" E2E_LOG_FILE="$RUN/backend.log" E2E_SEED_FILE="$RUN/seed.json" E2E_PHP="$RUN/php" \
-  E2E_BOT_TOKEN="$BOT_TOKEN" E2E_BOT_USERNAME="$BOT_USERNAME" \
+  E2E_BOT_TOKEN="$BOT_TOKEN" E2E_BOT_USERNAME="$BOT_USERNAME" E2E_CUSTOMER_APP_DIST="$RUN/customer-app-dist" E2E_REVERB_PORT="$REVERB_PORT" E2E_REVERB_TLS_PORT="$REVERB_TLS_PORT" E2E_TLS_DIR="$RUN" \
   npx playwright test ${PLAYWRIGHT_ARGS[@]+"${PLAYWRIGHT_ARGS[@]}"}) || status=$?
 
 if [ "$status" -ne 0 ]; then

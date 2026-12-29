@@ -7,7 +7,8 @@ import type { CashEntryType } from '../api/courierCash';
 import type { CourierIssue, CourierIssueDecision } from '../api/dispatch';
 import { formatMoney } from '../format';
 import { cashMoveWords, cashStandingText, COURIER_CASH_TEXTS } from './courierCash';
-import { cashEntryLabel, cashLimitText, deliveryChangeTexts, deliveryDecisionLabel, deliveryDecisionWords, DISPATCH_TEXTS, dispatchErrorText, issueDecisionText, issueReasonText } from './dispatch';
+import type { LiveCourier } from '../api/dispatch';
+import { cashEntryLabel, cashLimitText, courierContact, deliveryChangeTexts, deliveryDecisionLabel, deliveryDecisionWords, DISPATCH_TEXTS, dispatchErrorText, issueDecisionText, issueReasonText } from './dispatch';
 
 const [SAMPLE] = courierFixture('dispatch.deliveries').response.data.deliveries as Delivery[];
 // Amounts of its own: the fixtures' may change
@@ -67,12 +68,13 @@ describe('the dispatch texts', () => {
     expect(words('lost', failed).text.join(' ')).toContain('Buyurtma ochiq qoladi: keyin uni bekor qiling.');
     const again = words('reassign', back);
     expect(again.label).toBe("Yana jo'natish");
-    // The answer of the server does not say which of the two it was: each has its own sentence
     expect(again.text).toEqual([
-      "Ovqat do'konga qaytgan bo'lsa, o'shaning o'zi yana jo'natiladi. O'rniga yangisi pishirilgan bo'lsa, eskisini ombor sahifasida qo'lda hisobdan chiqaring.",
-      "Ovqat yo'qolgan bo'lsa, u qayta tayyorlanadi: kuryer yangi ovqatni do'kondan oladi.",
+      "Ovqat do'konga qaytgan, o'shaning o'zi yana jo'natiladi. O'rniga yangisi pishirilgan bo'lsa, eskisini ombor sahifasida qo'lda hisobdan chiqaring.",
       "Kuryerni tanlang, avvalgisi ham bo'ladi.",
     ]);
+    const lost = words('reassign', { ...back, food_lost_at: '2027-01-15T10:00:00Z' });
+    expect(lost.label).toBe("Yana jo'natish");
+    expect(lost.text).toEqual(["Ovqat yo'qolgan, u qayta tayyorlanadi: kuryer yangi ovqatni do'kondan oladi.", "Kuryerni tanlang, avvalgisi ham bo'ladi."]);
     for (const language of ['uz', 'ru', 'en'] as const) expect(deliveryDecisionLabel('reassign', back, language)).not.toMatch(/boshqa|другую|another/i);
   });
 
@@ -87,6 +89,7 @@ describe('the dispatch texts', () => {
       "Holati: «Kuryer yo'lda» edi, endi «Yetkazib bo'lmadi».",
       'Kuryer: Ali edi, endi hech kim.',
     ]);
+    expect(deliveryChangeTexts([{ kind: 'lost' }], 'uz')).toEqual(["Ovqat yo'qolgan deb belgilangan."]);
     const refusal = courierFixture('dispatch.reassign.422.courier_unavailable');
     expect(dispatchErrorText(new StaffApiError(refusal.status, refusal.response), 'ru')).toContain('Выберите другого');
     expect(dispatchErrorText(new TypeError('Failed to fetch'), 'uz')).toContain('ikki marta bajarilmaydi');
@@ -142,5 +145,33 @@ describe('the dispatch texts', () => {
   it('say whose loss lost food is', () => {
     expect(words('lost', failed).money).toContain("kuryer hisobiga qarz bo'lib yoziladi");
     expect(words('lost', paid).money).toContain('undan hech narsa undirilmaydi');
+  });
+});
+
+// K3: GET /dispatch/couriers/live of a store that follows its couriers
+describe('courierContact', () => {
+  const tracked = courierFixture('dispatch.couriers_live.tracking').response.data as unknown as LiveCourier[];
+  const of = (name: string) => courierContact(tracked.find((one) => one.courier.name.startsWith(name))!, 'uz');
+
+  it('says who can be reached and when they were last heard, as the server judged it', () => {
+    expect(of('Sardor')).toEqual({ online: true, label: 'Aloqada', seen: 'Oxirgi aloqa: hozirgina', mock: null });
+    expect(of('Dilshod')).toEqual({ online: false, label: "Aloqa yo'q", seen: 'Oxirgi aloqa: 10 daqiqa oldin', mock: null });
+    // Without an order a phone speaks up every five minutes: that is contact, whatever the number
+    expect(of('Bekzod')).toEqual({ online: true, label: 'Aloqada', seen: 'Oxirgi aloqa: 4 daqiqa oldin', mock: null });
+    expect(of('Aziz')?.mock).toBe('Soxta joylashuv yoqilgan');
+    expect(courierContact({ ...tracked[1]!, last_seen_s: 7_300 }, 'ru')?.seen).toBe('Последняя связь: 2 ч назад');
+  });
+
+  it('has nothing to say of somebody off shift or never heard, nor in a store that does not follow its couriers', () => {
+    expect(of('Jasur')).toBeNull();
+    for (const one of courierFixture('dispatch.couriers_live').response.data as unknown as LiveCourier[]) expect(courierContact(one, 'uz')).toBeNull();
+  });
+
+  // The server calls a courier who may not work any more offline too, whether their store follows its couriers or not
+  it('leaves a courier who was signed out to the words of before, and never says "out of contact" of a phone nobody has heard', () => {
+    const untracked = courierFixture('dispatch.couriers_live').response.data as unknown as LiveCourier[];
+    expect(courierContact({ ...untracked[0]!, on_shift: true, online: false, needs_reassign: true }, 'uz')).toBeNull();
+    expect(courierContact({ ...tracked[0]!, online: false, needs_reassign: true }, 'uz')).toBeNull();
+    expect(courierContact({ ...tracked[1]!, last_seen_s: null }, 'uz')).toBeNull();
   });
 });

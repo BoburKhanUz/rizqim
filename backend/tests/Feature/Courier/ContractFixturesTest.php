@@ -65,10 +65,15 @@ class ContractFixturesTest extends TestCase
         'pos.courier_cash_receive.403.approval_required' => 403, 'pos.courier_cash_receive.409.busy' => 409,
         'pos.courier_cash_receive.409.shift_closed' => 409, 'pos.courier_cash_receive.422.exceeds_due' => 422,
         'pos.courier_cash_receive.422.nothing_to_hand_over' => 422, 'pos.courier_cash_receive.422.self_receive' => 422,
+        // K3-S0 (docs/PHASE7_PLAN.md "K3-S0 da aniqlangan")
+        'courier.locations.401.ingest_invalid' => 401, 'courier.locations.413.payload_too_large' => 413, 'courier.locations.429.too_many_requests' => 429,
+        'courier.locations.503.geo_unavailable' => 503, 'courier.locations.503.server_busy' => 503, 'order.tracking.404.not_found' => 404,
     ];
 
     /** Refusals whose body carries no `data.reason`: the API's own bodies of today */
-    private const WITHOUT_REASON = ['error.401.unauthenticated', 'error.403.forbidden', 'error.429.too_many_requests', 'dispatch.resolve_failure.403.forbidden', 'dispatch.issues.403.forbidden'];
+    private const WITHOUT_REASON = ['error.401.unauthenticated', 'error.403.forbidden', 'error.429.too_many_requests', 'dispatch.resolve_failure.403.forbidden', 'dispatch.issues.403.forbidden',
+        // nginx's own (docker/nginx.conf): `error` instead of `data`
+        'courier.locations.429.too_many_requests', 'courier.locations.503.server_busy'];
 
     public function test_every_file_is_well_formed_and_named_after_itself(): void
     {
@@ -161,8 +166,8 @@ class ContractFixturesTest extends TestCase
     }
 
     /**
-     * Why a shift does not start: one enum, one file per case with the case's status. `tracking_required` is frozen
-     * now and unused until K3. `notifications_required` is answered only when the app says `notifications_enabled:
+     * Why a shift does not start: one enum, one file per case with the case's status. `tracking_required` is
+     * answered from K3-S5 on, for an explicit `location_enabled: false` alone. `notifications_required` is answered only when the app says `notifications_enabled:
      * false` in offer mode (a missing value is "unknown" and never refuses): the sample of the refusal says false, the
      * sample of the answer says true.
      */
@@ -184,6 +189,8 @@ class ContractFixturesTest extends TestCase
         $this->assertTrue(CourierContract::fixture('courier.shift_start')['request']['body']['notifications_enabled']);
         $this->assertFalse(CourierContract::fixture('courier.shift_start.422.notifications_required')['request']['body']['notifications_enabled']);
         $this->assertArrayHasKey('notifications_enabled', (new \App\Domain\Courier\Http\Requests\CourierShiftStartRequest())->rules());
+        $this->assertFalse(CourierContract::fixture('courier.shift_start.422.tracking_required')['request']['body']['location_enabled']);
+        $this->assertTrue(CourierContract::fixture('courier.shift_start.tracking')['request']['body']['location_enabled']);
     }
 
     /**
@@ -268,7 +275,7 @@ class ContractFixturesTest extends TestCase
         $this->assertSame(array_merge(array_keys($canonical), ['courier', 'last_contact_s']), array_keys($staff));
         $this->assertSame(
             ['uuid', 'order_uuid', 'order_code', 'state', 'version', 'sequence', 'offer_expires_at', 'pickup', 'dropoff', 'customer', 'items', 'payment', 'confirmation',
-                'code_attempts_left', 'earning', 'flags', 'fail', 'handover', 'times'],
+                'code_attempts_left', 'earning', 'flags', 'fail', 'handover', 'times', 'food_lost_at', 'food_lost_charged'],
             array_keys($canonical),
         );
         $this->assertSame(['assigned_at', 'accepted_at', 'picked_up_at', 'arrived_at', 'completed_at', 'returned_at', 'ended_at'], array_keys($canonical['times']));
@@ -493,6 +500,7 @@ class ContractFixturesTest extends TestCase
         $this->assertSame(['token', 'expires_at', 'url'], array_keys($later['ingest']));
         $this->assertSame(['active', 'idle', 'paused', 'max_batch', 'max_age_s'], array_keys($later['gps']));
         $this->assertSame(array_keys($later['gps']['active']), array_keys($later['gps']['idle']));
+        $this->assertSame(['sample_s', 'heartbeat_s'], array_keys($later['gps']['paused']));
         $this->assertSame(['balance', 'held', 'limit'], array_keys($later['cash']));
         CourierContract::assertMatches('courier.me.tracking', CourierContract::response('courier.me'));
         $start = CourierContract::response('courier.shift_start')['data'];
@@ -505,6 +513,8 @@ class ContractFixturesTest extends TestCase
         $this->assertSame(config('courier.settings'), $settings, 'GET /dispatch/settings of a store that saved nothing is the config');
         $this->assertSame(CourierSettings::FIELDS, array_keys($settings));
         CourierContract::assertMatches('dispatch.settings', CourierContract::response('dispatch.settings_update'));
+        // K3: a key of its own, only where the couriers are tracked
+        $this->assertSame($settings + ['courier_gps' => true], CourierContract::response('dispatch.settings.tracking')['data']);
         $this->assertSame([], array_values(array_diff(array_keys(CourierContract::fixture('dispatch.settings_update')['request']['body']), CourierSettings::FIELDS)));
 
         // K2: the reasons about cash, in a list of their own

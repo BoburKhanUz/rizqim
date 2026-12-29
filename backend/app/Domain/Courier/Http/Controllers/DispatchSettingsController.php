@@ -25,7 +25,8 @@ class DispatchSettingsController extends Controller
     /**
      * Sozlamalar: the courier settings
      *
-     * A store that never saved them reads the defaults. Permission: staff.manage.
+     * A store that never saved them reads the defaults. `courier_gps` is there, and true, only while the couriers of the store
+     * are tracked (read only): `tracking_required` and `track_idle` change nothing in any other store. Permission: staff.manage.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . CourierShapes::SETTINGS . '}')]
     #[ApiDocResponse(403, 'courier_app_off (data.reason), or the permission is missing (no reason)', type: CourierShapes::ERROR)]

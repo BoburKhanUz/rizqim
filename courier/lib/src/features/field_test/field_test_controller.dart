@@ -112,6 +112,7 @@ class FieldTestController extends ChangeNotifier {
   Future<void> start() async {
     if (_busy || running) return;
     _busy = true;
+    services.fieldTestBusy.value = true;
     _problem = null;
     _notify();
     try {
@@ -158,6 +159,7 @@ class FieldTestController extends ChangeNotifier {
       };
     } finally {
       _busy = false;
+      services.fieldTestBusy.value = false;
       await refresh();
     }
   }
@@ -165,11 +167,13 @@ class FieldTestController extends ChangeNotifier {
   Future<void> stop() async {
     if (_busy) return;
     _busy = true;
+    services.fieldTestBusy.value = true;
     _notify();
     try {
       await services.tracker.stop();
     } finally {
       _busy = false;
+      services.fieldTestBusy.value = false;
       await refresh();
     }
   }
@@ -237,6 +241,23 @@ class FieldTestController extends ChangeNotifier {
       out.writeln(
         '$mark ${rowLabel(row.kind)}: ${row.value}'
         '${row.limit.isEmpty ? '' : ' (${row.limit})'}',
+      );
+    }
+    // Not judged: what only a phone can tell about standing still (docs/COURIER_FIELD_TEST.md, "K3 o'lchovlari")
+    if (report.regimes.isNotEmpty) {
+      String clock(int t) =>
+          DateTime.fromMillisecondsSinceEpoch(t)
+              .toIso8601String()
+              .substring(11, 19);
+      out.writeln(
+        'regimes: ${report.regimes.map((RegimeEvent e) => '${clock(e.t)} ${e.regime}').join(', ')}',
+      );
+    }
+    final List<int> still = report.pausedAccuracy;
+    if (still.isNotEmpty) {
+      out.writeln(
+        'paused fixes: ${still.length}, median ${still[still.length ~/ 2]} m, '
+        'over 100 m: ${still.where((int m) => m > 100).length}',
       );
     }
     out.writeln(

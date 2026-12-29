@@ -5,6 +5,7 @@
 import 'package:dio/dio.dart';
 import 'package:retrofit/retrofit.dart';
 
+import '../models/get_v1_orders_uuid_tracking_response.dart';
 import '../models/get_v1_stores_store_branches_branch_pickup_slots_response.dart';
 import '../models/post_v1_orders_preview_response.dart';
 import '../models/post_v1_orders_response.dart';
@@ -208,6 +209,28 @@ abstract class OrdersApi {
   Future<PostV1OrdersUuidStatusResponse> orderUpdateStatus({
     @Path('uuid') required String uuid,
     @Body() required V1OrdersUuidStatusRequestBody body,
+  });
+
+  /// Kuryer qayerda: follow the courier of an own order (customer).
+  ///
+  /// `position` only while the courier is on the way to this customer next (`delivering`, `arrived`) and the.
+  /// point is not older than `visible_s`; else null, and `state` says why. `visible_s`: two minutes, and more while the server.
+  /// slows the phones down; the page hides the point by itself when its age is above it. Near the door of another customer of.
+  /// the same trip it is null too, and the state stays: say the words without a map. `delivering_other`: another customer.
+  /// comes first, `eta_minutes` counts that stop. No surname and no phone number.
+  /// `pickup`: the branch the order left from, beside `position` only; null as well when the branch has no place.
+  /// `eta_minutes`: a rough one, in steps of five; null when unknown.
+  ///
+  /// Ask again after `next_poll_s`; stop at `finished` and `unavailable`. The ETag is weak and covers everything but.
+  /// `age_s`: after a 304 the page goes on counting the age itself, and asks at the pace of the last 200.
+  ///
+  /// 404 `not_found` for an order that is not the caller's.
+  ///
+  /// [ifNoneMatch] - Optional: the ETag of the last 200 answer.
+  @GET('/v1/orders/{uuid}/tracking')
+  Future<GetV1OrdersUuidTrackingResponse> orderTrackingShow({
+    @Path('uuid') required String uuid,
+    @Header('If-None-Match') String? ifNoneMatch,
   });
 
   /// Pickup times of a branch.

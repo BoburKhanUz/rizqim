@@ -2,6 +2,7 @@
 
 namespace App\Services\Admin\Monitoring;
 
+use App\Domain\Courier\Tracking\GeoHealth;
 use App\Jobs\QueueHeartbeatJob;
 use App\Models\Alert;
 use App\Models\AlertRule;
@@ -21,7 +22,7 @@ use Throwable;
  *
  * M3: and the server itself: `postgres` (connections, longest transaction, lock waits, WAL archiver), `pitr` (the
  * continuous backup: last backups, last WAL sent, the off-site copy), `drill` (the last restore drill), `partitions`
- * (the journals' months), `disk` and `redis.memory`. Thresholds are the alert rules' own, so the page and the alerts
+ * (the journals' months), `disk` and `redis.memory`. K3: `courier_geo`, the store of the couriers' positions. Thresholds are the alert rules' own, so the page and the alerts
  * agree. Something that could not be measured says so (`unknown`, `missing`, `stale`), never `ok`.
  */
 class MonitoringStatus
@@ -37,6 +38,7 @@ class MonitoringStatus
         private readonly BackupState $backups,
         private readonly RedisStats $redis,
         private readonly PartitionManager $partitionManager,
+        private readonly GeoHealth $geo,
     ) {}
 
     /**
@@ -57,6 +59,7 @@ class MonitoringStatus
         $disk = $this->disk();
         $memory = $this->redis->memory();
         $worker = QueueHeartbeatJob::last();
+        $couriers = $this->geo->snapshot();
 
         $status = $report['status'];
         $needsLook = in_array($reverb['status'], ['fail'], true)
@@ -65,6 +68,7 @@ class MonitoringStatus
             || $drill['status'] === 'failed'
             || in_array($disk['status'], ['warning', 'fail', 'stale'], true)
             || $partitions['status'] === 'fail'
+            || $couriers['status'] === 'fail'
             || $postgres['status'] === 'warning'
             || ($memory !== null && $memory['percent'] !== null && $memory['percent'] >= $this->threshold(AlertKind::REDIS_MEMORY));
         if ($status === 'ok' && $needsLook) {
@@ -78,6 +82,8 @@ class MonitoringStatus
             'checked_at' => now()->toIso8601String(),
             'database' => $checks['database'],
             'redis' => $checks['redis'] + ['memory' => $memory],
+            // Phase 7, K3: where the couriers are (redis-geo); `off` until COURIER_GPS_ENABLED
+            'courier_geo' => $couriers,
             'queue' => [
                 'status' => $checks['queue']['status'],
                 'queues' => $this->queues->snapshot(),

@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rizqim_courier/src/platform/location_tracker.dart';
@@ -43,7 +46,83 @@ void main() {
       'keepActive': false,
       'label': '',
       'attempt': '',
+      'settings': <String, int>{},
     });
+  });
+
+  test(
+    'the server\'s numbers go under the names the Kotlin side reads',
+    () async {
+      answer((MethodCall _) => null);
+      const TrackerSettings settings = TrackerSettings(
+        activeSampleS: 10,
+        activeDistanceM: 25,
+        activeUploadS: 30,
+        idleSampleS: 60,
+        idleDistanceM: 150,
+        idleUploadS: 120,
+        pausedSampleS: 60,
+        heartbeatS: 300,
+        maxBatch: 50,
+        maxAgeS: 300,
+      );
+      await tracker.start(
+        const TrackerStart(
+          mode: TrackerMode.ingest,
+          url: 'https://api.test/x',
+          settings: settings,
+        ),
+      );
+      final Map<Object?, Object?> sent =
+          calls.single.arguments as Map<Object?, Object?>;
+      expect(sent['settings'], settings.toMap());
+      final String kotlin = File(
+        'android/app/src/main/kotlin/uz/rizqim/courier/track/TrackSettings.kt',
+      ).readAsStringSync();
+      for (final String name in settings.toMap().keys) {
+        expect(kotlin, contains('"$name"'), reason: name);
+      }
+      // a number the server did not give is left to the Kotlin side
+      expect(const TrackerSettings(activeSampleS: 5).toMap(), <String, int>{
+        'activeSampleS': 5,
+      });
+    },
+  );
+
+  test('the service says "look again" and nothing else', () async {
+    var heard = 0;
+    final StreamSubscription<void> listening = tracker.changes.listen(
+      (void _) => heard++,
+    );
+    Future<void> call(String method) => TestDefaultBinaryMessengerBinding
+        .instance
+        .defaultBinaryMessenger
+        .handlePlatformMessage(
+          channel.name,
+          const StandardMethodCodec().encodeMethodCall(MethodCall(method)),
+          (_) {},
+        );
+    await call('changed');
+    await call('something else');
+    await pumpEventQueue();
+    expect(heard, 1);
+    await listening.cancel();
+  });
+
+  test('the token is not in the words of a start', () {
+    final String ingest = 'ingest-${'x' * 6}';
+    final TrackerStart start = TrackerStart(
+      mode: TrackerMode.ingest,
+      url: 'https://api.test/x',
+      token: ingest,
+    );
+    expect('$start', isNot(contains(ingest)));
+  });
+
+  test('without the platform nothing is known', () async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null);
+    expect((await tracker.status()).known, isFalse);
   });
 
   test('a field test start names its scenario and attempt', () async {

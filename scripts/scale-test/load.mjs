@@ -14,10 +14,14 @@
 //           backlog_days: the cost rows of the last N days are removed first (kit database only), as if the worker had been down: the first sweep re-costs them
 //   owner   {stores, think_s:[a,b], days}                         one owner per swept store reads profit, balances, movements, variance, waste...
 //   nightly {profit, timeout_s}                                   sql/nightly.sql + `reports:dispatch-daily`; ends the run when every report is closed
-// Every POST carries a fresh Idempotency-Key. Stats: per-label latency percentiles, status counts, 10 s timeline of the
+// Phase 7, K3-L (needs GEO=1, SERVER=fpm; block f):
+//   geo     {rps, phones, watchers, poll_s, checkout_rps, rounds, round_s, gap_s, settle_s}  the couriers' positions and the customers who
+//           watch them, on and off in turns (a pair = one round with them, one without), over the till (`lunch`) and a steady checkout;
+//           ends the run after the last pair and a look at `courier:geo-pressure`
+// Every POST carries a fresh Idempotency-Key (but the positions, as the phone sends them). Stats: per-label latency percentiles, status counts, 10 s timeline of the
 // till (POS) endpoints, CPU seconds of php and postgres processes, pg_stat_database deltas, pg_stat_activity samples.
 import fs from 'fs';
-import { exec, spawn } from 'child_process';
+import { exec, execFile, spawn } from 'child_process';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((a, v, i, arr) => (v.startsWith('--') ? a.concat([[v.slice(2), arr[i + 1]]]) : a), []));
 const T = JSON.parse(fs.readFileSync(args.tokens));
@@ -879,7 +883,139 @@ async function probe304(c) {
   }
 }
 
+// f) Phase 7, K3-L: the couriers' positions (POST /courier/locations) at more than nginx lets through, and the customers who
+// follow them (GET /orders/{uuid}/tracking), against the till and the checkout. Absolute times of a shared machine say little,
+// so the load goes on and off in short rounds: each pair has one round with it and one without, close together and in
+// alternating order, and the pairs are compared, not the runs. The first settle_s of a round are not counted (what the round
+// before left in the queues; nginx's burst of the first second is).
+const G = { rps: 60, phones: 1800, watchers: 100, poll_s: 15, checkout_rps: 2, rounds: 4, round_s: 8, gap_s: 1, settle_s: 1, ...(cfg.geo || {}) };
+let geoSetup = null, geoOut = null;
+const geoWindows = []; // {on, pair, from, to}: ms, as samples
+async function geoPrepare() {
+  const store = T.stores.find((s) => s.kind === 'market').store_id;
+  const out = await new Promise((res, rej) => execFile('php', [`${process.env.SC}/php/geo/setup.php`, G.phones, G.watchers, store].map(String), { maxBuffer: 1 << 24 }, (e, o, err) => (e ? rej(new Error(`php/geo/setup.php: ${err.slice(0, 600)}`)) : res(o))));
+  geoSetup = JSON.parse(out);
+  // The watched couriers spread evenly among the others, as they come in the day
+  const step = Math.max(1, Math.floor(G.phones / G.watchers)), others = geoSetup.phones.slice(G.watchers);
+  geoSetup.order = [];
+  for (let w = 0, o = 0; w < G.watchers || o < others.length;) {
+    if (w < G.watchers) geoSetup.order.push(w++);
+    for (let k = 1; k < step && o < others.length; k++) geoSetup.order.push(G.watchers + o++);
+    if (w >= G.watchers) while (o < others.length) geoSetup.order.push(G.watchers + o++);
+  }
+}
+const addressOf = (net, i) => `100.${net}.${(i >> 8) & 255}.${(i & 255) + 1}`;
+const geoReplies = {}; // status -> count; for a 200 also what it carried
+async function sendBatch(i, k) {
+  // The phone's bytes (courier/android .../track/IngestCodec.kt): 30 s of the way, a point every 10 s, no Idempotency-Key
+  const at = Date.now(), iso = (ms) => new Date(ms).toISOString();
+  const points = [20, 10, 0].map((ago, n) => `{"t":"${iso(at - ago * 1000)}","lat":${(geoSetup.lat + 0.005 + (k * 3 + n) * 0.0004).toFixed(6)},"lng":${(geoSetup.lng + (i % 100) * 0.0001).toFixed(6)},"acc":12.0,"spd":4.4,"hdg":271,"bat":64}`);
+  const s = performance.now();
+  let status = 0, data = null;
+  try {
+    const res = await fetch(`${BASE}/courier/locations`, { method: 'POST', signal: AbortSignal.timeout(15000), body: `{"points":[${points}],"sent_at":"${iso(at)}"}`,
+      headers: { Authorization: 'Bearer ' + geoSetup.phones[i], Accept: 'application/json', 'Content-Type': 'application/json', 'X-Forwarded-For': addressOf(66, i) } });
+    status = res.status;
+    const json = await res.json().catch(() => null);
+    data = json?.data ?? null;
+    // nginx's own refusal has no `reason`: PHP was not asked
+    const kind = status === 200 ? `200 accepted=${data?.accepted > 0 ? 'yes' : 'no'}` : `${status} ${data?.reason || (json?.data ? 'php' : 'nginx')}`;
+    geoReplies[kind] = (geoReplies[kind] || 0) + 1;
+  } catch (e) { status = -1; geoReplies[`-1 ${e.name}`] = (geoReplies[`-1 ${e.name}`] || 0) + 1; }
+  samples.push([now(), 'POST /courier/locations', performance.now() - s, status, 'geo', 0, 0]);
+  return data;
+}
+/** fn(n) `rate` times a second until `end` (ms, as now()), whatever the answers take: an open stream. */
+async function stream(rate, end, fn) {
+  const start = now(), flying = [];
+  for (let n = 0; now() < end; n++) {
+    const due = start + (n * 1000) / rate;
+    if (due > now()) await sleep(due - now());
+    if (now() < end) flying.push(fn(n));
+  }
+  await Promise.all(flying);
+}
+async function geoRounds() {
+  const states = {}, tags = geoSetup.watched.map(() => ({ etags: new Map(), uncond: false }));
+  let phone = 0, watcher = 0;
+  const watch = async (w) => {
+    const r = await call('geo', 'GET /orders/:id/tracking', 'GET', `/orders/${geoSetup.watched[w].order}/tracking`, geoSetup.watched[w].token, undefined, addressOf(65, w), tags[w]);
+    const state = r.data?.state || `status ${r.status}`;
+    states[state] = (states[state] || 0) + 1;
+    return r;
+  };
+  let checkout = true, buyer = 0;
+  const orders = (async () => {
+    while (checkout) {
+      const s = pick(mktStores), c = buyer++ % T.customers.length;
+      call('checkout', 'POST /orders', 'POST', '/orders', T.customers[c], { store_id: s.store_id, type: 'pickup', branch_id: s.branch_id, payment_method: 'cash', items: clean(items(s, 2)) }, addressOf(64, c));
+      await sleep(1000 / G.checkout_rps);
+    }
+  })();
+  // The tills and the workers warm up; every watched courier is somewhere before the first round, as in the middle of a day
+  await stream(20, now() + (G.watchers / 20) * 1000, (n) => sendBatch(n % G.watchers, 0));
+  await sleep(1000);
+  for (let pair = 0; pair < G.rounds; pair++) {
+    for (const on of pair % 2 ? [true, false] : [false, true]) {
+      const from = now(), to = from + G.round_s * 1000;
+      if (on) await Promise.all([stream(G.rps, to, () => { const p = phone++; return sendBatch(geoSetup.order[p % geoSetup.order.length], Math.floor(p / geoSetup.order.length)); }), stream(G.watchers / G.poll_s, to, () => watch(watcher++ % G.watchers))]);
+      else await sleep(to - now());
+      geoWindows.push({ on, pair, from: from + G.settle_s * 1000, to, start: from });
+      await sleep(G.gap_s * 1000);
+    }
+  }
+  checkout = false; await orders;
+  // The operator's brake: every answer tells the phone to send less often, and the page to ask less often
+  const artisan = (line) => sh(`cd ${process.env.BACKEND} && php artisan ${line}`);
+  // next_poll_s of a page just opened, and of one that asks with the tag of its last answer
+  const look = async (n) => ({ upload_s: (await sendBatch(geoSetup.order.at(-n), 0))?.upload_s ?? null, next_poll_s: (tags[1].etags.clear(), (await watch(1)).data?.next_poll_s ?? null), next_poll_s_with_a_tag: (await watch(0)).data?.next_poll_s ?? null });
+  tags[0].etags.clear();
+  const pressure = { before: await look(1) };
+  await artisan('courier:geo-pressure 60 --minutes=2'); pressure.at_60 = await look(2);
+  await artisan('courier:geo-pressure 300 --minutes=2'); pressure.at_300 = await look(3);
+  await artisan('courier:geo-pressure off'); pressure.off = await look(4);
+  geoOut = { states, pressure };
+}
+function geoReport() {
+  const inside = (w) => (x) => x[0] - x[2] >= w.from && x[0] - x[2] < w.to; // by when it was sent
+  const of = { till: (x) => x[4] === 'pos', checkout: (x) => x[4] === 'checkout' };
+  const r1 = (v) => (v === null || v === undefined ? null : +v.toFixed(1)), mid = (l) => pct(l.slice().sort((a, b) => a - b), 50);
+  const lat = (keep, windows) => windows.flatMap((w) => scen.filter((x) => keep(x) && inside(w)(x)).map((x) => x[2])).sort((a, b) => a - b);
+  const seconds = (on) => geoWindows.filter((w) => w.on === on).reduce((a, w) => a + (w.to - w.from) / 1000, 0);
+  const compare = {};
+  for (const [name, keep] of Object.entries(of)) {
+    const side = (on) => lat(keep, geoWindows.filter((w) => w.on === on)), a = side(false), b = side(true);
+    const pairs = Array.from({ length: G.rounds }, (_, p) => {
+      const [off, on] = [false, true].map((on) => lat(keep, geoWindows.filter((w) => w.pair === p && w.on === on)));
+      return { n: [off.length, on.length], p50: [r1(pct(off, 50)), r1(pct(on, 50))], p95: [r1(pct(off, 95)), r1(pct(on, 95))] };
+    });
+    const change = (k) => pairs.map((p) => (p[k][0] ? +((100 * p[k][1]) / p[k][0] - 100).toFixed(0) : null)).filter((v) => v !== null);
+    // How much the rounds WITHOUT the load differ among themselves: a change smaller than that says nothing
+    const quiet = (k) => pairs.map((p) => p[k][0]).filter((v) => v !== null);
+    const spread = (l) => (l.length ? +((100 * (Math.max(...l) - Math.min(...l))) / mid(l)).toFixed(0) : null);
+    compare[name] = { n: { without: a.length, with: b.length }, p50: { without: r1(pct(a, 50)), with: r1(pct(b, 50)) }, p95: { without: r1(pct(a, 95)), with: r1(pct(b, 95)) },
+      change_pct: { p50: { median: mid(change('p50')), pairs: change('p50') }, p95: { median: mid(change('p95')), pairs: change('p95') } },
+      spread_of_quiet_rounds_pct: { p50: spread(quiet('p50')), p95: spread(quiet('p95')) }, errors: scen.filter((x) => keep(x) && (x[3] >= 500 || x[3] < 0)).length };
+  }
+  // Both servers' own books of the route: what nginx answered, and what reached PHP
+  const logs = `${process.env.SCALE_WORK}/logs`, tail = (f, from) => (fs.existsSync(f) ? fs.readFileSync(f).subarray(from).toString().split('\n').filter((l) => l.includes('/courier/locations')) : []);
+  const fpm = tail(`${logs}/php-fpm-access.log`, geoLogs.fpm).map((l) => l.match(/" (\d+) ([\d.]+) ms(?: cpu=([\d.]+))?/)).filter(Boolean).map((m) => ({ st: m[1], ms: +m[2], cpu: ((+m[3] || 0) * +m[2]) / 100 }));
+  const ngx = {}; for (const l of tail(`${logs}/nginx-access.log`, geoLogs.ngx)) { const st = l.match(/" (\d{3}) /)?.[1]; ngx[st] = (ngx[st] || 0) + 1; }
+  const wallMs = fpm.map((x) => x.ms).sort((a, b) => a - b), whole = geoWindows.filter((w) => w.on).reduce((a, w) => a + (w.to - w.start) / 1000, 0);
+  const sent = scen.filter((x) => x[1] === 'POST /courier/locations');
+  // After nginx's burst of 50 is spent: the last half of each round
+  const late = geoWindows.filter((w) => w.on).map((w) => { const from = (w.start + w.to) / 2; const l = sent.filter((x) => x[0] - x[2] >= from && x[0] - x[2] < w.to); return { rps: l.length / ((w.to - from) / 1000), ok: l.filter((x) => x[3] === 200).length / ((w.to - from) / 1000) }; });
+  const workers = +(process.env.FPM_GEO_CHILDREN || 2), byStatus = {}; for (const x of fpm) byStatus[x.st] = (byStatus[x.st] || 0) + 1;
+  return { cfg: G, seconds: { with: seconds(true), without: seconds(false) }, compare,
+    locations: { sent: sent.length, replies: geoReplies, sent_per_s: r1(late.reduce((a, l) => a + l.rps, 0) / late.length), passed_per_s: r1(late.reduce((a, l) => a + l.ok, 0) / late.length), passed_per_s_rounds: late.map((l) => r1(l.ok)) },
+    nginx: ngx, php: { requests: fpm.length, by_status: byStatus, cpu_ms_mean: r1(fpm.reduce((a, x) => a + x.cpu, 0) / Math.max(1, fpm.length)), wall_ms_p50: r1(pct(wallMs, 50)), wall_ms_p95: r1(pct(wallMs, 95)), workers, busy_pct: r1((100 * wallMs.reduce((a, b) => a + b, 0)) / 1000 / (whole * workers)) },
+    tracking: { states: geoOut.states }, pressure: geoOut.pressure };
+}
+const sizeOf = (f) => { try { return fs.statSync(`${process.env.SCALE_WORK}/logs/${f}`).size; } catch { return 0; } };
+const geoLogs = { fpm: 0, ngx: 0 };
+
 // ---------------------------------------------------------------- main
+if (cfg.geo) await geoPrepare();
 // Postgres CPU of the real-time processes' backends (role scale_rt, RT=1): by backend pid from pg_stat_activity
 async function rtPgTicks(role = 'scale_rt') {
   // role '*': every backend of THIS database (the pooler's server connections live for the whole run), so the figure
@@ -904,6 +1040,7 @@ const rtSetup = { ...rt };
 const redis0 = await redisStats();
 const setupMs = now();
 samples.length = 0; for (const k of Object.keys(errors)) if (k.startsWith('POST /pos/shifts') || k.startsWith('GET /pos/shifts')) delete errors[k];
+geoLogs.fpm = sizeOf('php-fpm-access.log'); geoLogs.ngx = sizeOf('nginx-access.log');
 const shift0 = now(); S0 = shift0;
 const jobs = [sampleActivity()];
 if (cfg.lunch) lunchStores.forEach((s) => s.tills.forEach((t, i) => jobs.push(lunchTill(s, t, i, cfg.lunch))));
@@ -921,6 +1058,7 @@ if (cfg.sweep) jobs.push(sweepLoop(cfg.sweep));
 if (cfg.sweep?.receipts_s) stockStores.filter((x) => x.stock_mode === 'full' && x.ingredients?.length).forEach((x) => jobs.push(stockClerk(x, cfg.sweep)));
 if (cfg.owner) take(cfg.owner.stores, stockStores).forEach((x) => jobs.push(ownerScreens(x, cfg.owner)));
 if (cfg.nightly) jobs.push(nightly(cfg.nightly).then(() => { S0 = -1e15; }));
+if (cfg.geo) jobs.push(geoRounds().then(() => { S0 = -1e15; }));
 await Promise.all(jobs);
 fast?.stop();
 const wall = (now() - shift0) / 1000;
@@ -939,7 +1077,7 @@ const res = {
   label: args.label || '', cfg, wall_s: +wall.toFixed(1), setup_s: +(setupMs / 1000).toFixed(1),
   requests: scen.length, rps: +(scen.length / wall).toFixed(2),
   endpoints: summarize(scen, wall),
-  by_group: Object.fromEntries(['pos', 'poll', 'report', 'mkt', 'sync', 'hub', 'rt', 'owner', 'stock'].map((g) => [g, scen.filter((x) => x[4] === g).length]).filter(([, n]) => n)),
+  by_group: Object.fromEntries(['pos', 'poll', 'report', 'mkt', 'sync', 'hub', 'rt', 'owner', 'stock', 'geo', 'checkout'].map((g) => [g, scen.filter((x) => x[4] === g).length]).filter(([, n]) => n)),
   errors, retry_after: retryAfter, sync_outcomes: syncOutcome,
   sync_drain_ms: drain.length ? { n: drain.length, p50: pct(drain.sort((a, b) => a - b), 50), p95: pct(drain, 95), max: drain[drain.length - 1] } : undefined,
   cpu_s: Object.fromEntries(Object.keys(cpu1).map((k) => [k, +((cpu1[k] - cpu0[k]) / hz).toFixed(2)])),
@@ -968,6 +1106,7 @@ if (cfg.sweep) {
   };
 }
 if (cfg.nightly) res.nightly = nightlyOut;
+if (cfg.geo) res.geo = geoReport();
 // spike phases (market window) for the POS endpoints
 if (cfg.market?.start_s !== undefined) {
   const a = shift0 + cfg.market.start_s * 1000, b = shift0 + (cfg.market.end_s || DURATION / 1000) * 1000;
@@ -1007,4 +1146,15 @@ if (res.sweep) {
   till with no sweep     : all ${b3(res.sweep.till_no_sweep.all)} | order ${b3(res.sweep.till_no_sweep.endpoints['POST /pos/orders'])} | payment ${b3(res.sweep.till_no_sweep.endpoints['POST /pos/bills/:id/payments'])}`);
 }
 if (res.nightly) console.log(`nightly: ${JSON.stringify(res.nightly)}`);
+if (res.geo) {
+  const g = res.geo, side = (c) => `n=${c.n.without}/${c.n.with} p50 ${c.p50.without} -> ${c.p50.with} ms, p95 ${c.p95.without} -> ${c.p95.with} ms | change by pairs, median: p50 ${c.change_pct.p50.median} % (${c.change_pct.p50.pairs.join(', ')}), p95 ${c.change_pct.p95.median} % (${c.change_pct.p95.pairs.join(', ')}) | the quiet rounds differ by ${c.spread_of_quiet_rounds_pct.p50} % / ${c.spread_of_quiet_rounds_pct.p95} % | errors ${c.errors}`;
+  console.log(`geo: ${g.cfg.rounds} pairs of ${g.cfg.round_s} s, without -> with the couriers' load
+  till     : ${side(g.compare.till)}
+  checkout : ${side(g.compare.checkout)}
+  locations: ${g.locations.sent} sent; in the second half of a round ${g.locations.sent_per_s}/s sent, ${g.locations.passed_per_s}/s let through (${g.locations.passed_per_s_rounds.join(', ')}); ${JSON.stringify(g.locations.replies)}
+  nginx    : ${JSON.stringify(g.nginx)}; PHP saw ${g.php.requests} ${JSON.stringify(g.php.by_status)}
+  handler  : CPU ${g.php.cpu_ms_mean} ms on average, wall p50 ${g.php.wall_ms_p50} p95 ${g.php.wall_ms_p95} ms; ${g.php.workers} workers busy ${g.php.busy_pct} %
+  tracking : ${JSON.stringify(g.tracking.states)}
+  pressure : ${JSON.stringify(g.pressure)}`);
+}
 process.exit(0);

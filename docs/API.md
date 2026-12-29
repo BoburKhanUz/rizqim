@@ -7447,14 +7447,24 @@ namunalar va har rad javobi `packages/api-spec/fixtures/courier/*.json` da (shar
 | `GET /dispatch/couriers/live`, `POST /dispatch/couriers/{id}/shift/end` | xodim: kim smenada |
 | `GET /dispatch/deliveries` (`state`, `held=1`, `order_uuid`), `POST …/{uuid}/reassign`, `/pickup`, `/release`, `/override-confirm`, `/returned`, `/resolve-failure` | xodim: yetkazishlar; `version` eskirgan bo'lsa 409 `version_conflict` |
 | `GET /dispatch/issues`, `POST …/{uuid}/resolve` | server qabul qilmagan oflayn amallar |
-| `GET`, `PUT /dispatch/settings` | do'kon sozlamalari (`staff.manage`) |
+| `GET`, `PUT /dispatch/settings` | do'kon sozlamalari (`staff.manage`); `courier_gps: true` kaliti faqat kuryerlari hozir kuzatiladigan do'konda (`tracking_required` va `track_idle` shunda ma'noli) |
 
-- `Idempotency-Key` `/courier/sync` dan boshqa har yozuvda majburiy. Rad javobida `data` doim obyekt, sabab `data.reason` da.
+- `Idempotency-Key` `/courier/sync` va `/courier/locations` dan boshqa har yozuvda majburiy. Rad javobida `data` doim obyekt, sabab `data.reason` da.
 - Mijoz: `GET /orders` da `delivery_code` (4 raqam) faqat buyurtma yo'lda va topshirish kod bilan bo'lsa, aks holda `null`.
   Mini App kuryeri `POST /orders/{uuid}/complete` ga shu kodni `code` da yuboradi.
 - Kanal `private-courier.{userId}`: `delivery.offered`, `delivery.updated`, `delivery.released`, `courier.shift_changed`, `courier.cash_changed` (K2); faqat id va
   versiya, shaxsiy ma'lumotsiz.
 - Yoqish va o'chirish — OPERATIONS.md, 49; umumiy qoidalar — [COURIER.md](COURIER.md).
+
+### Joylashuv (K3)
+
+Qoidalar: [PHASE7_PLAN.md](PHASE7_PLAN.md), «K3-S0 da aniqlangan». Server (`COURIER_GPS_ENABLED`, `COURIER_INGEST_KEY`) va do'kon (`courier_gps` bayrog'i) yoqmaguncha
+`ingest` va `gps` `null`.
+
+| Yo'l | Kim | Nima uchun |
+|---|---|---|
+| `POST /courier/locations` | telefon, `Authorization: Bearer <ingest.token>` (sessiya emas) | nuqtalar (≤ 50, tana ≤ 16 KB, gzip mumkin) va signal; 401 `ingest_invalid` = to'xta; 413, 422 = to'plamni tashla; 429, 503 = keyinroq |
+| `GET /orders/{uuid}/tracking` | mijoz, faqat o'z buyurtmasi (aks holda 404) | `state`, kuryer ismi, nuqta, filialning joyi (`pickup`), taxminiy vaqt, `next_poll_s`; nuqta yoshi `position.visible_s` dan oshsa sahifa uni yashiradi, boshqa mijozning eshigi yaqinida nuqta `null` (holat rost qoladi); ETag (bosim ham ichida); 20/daqiqa |
 
 ### Kuryer puli va daromadi (K2)
 
@@ -7492,6 +7502,10 @@ Balans: musbat — kuryer do'konga qarz, manfiy — do'kon kuryerga qarz.
   - `lost_then_delivered` da `dismiss` = yo'qolgan ovqat topilgan, `cash_kept` yoki `cash_returned` = boshqa ovqat, yo'qolgani yana qarzga yoziladi;
   - `POST /dispatch/deliveries/{uuid}/reassign`: ovqati yo'qolgan yoki qaytgan buyurtma **o'sha kuryerga** ham beriladi, limit yana so'raladi. Yo'qolganida bu yangi ovqat,
     qaytganida o'sha ovqatning o'zi (ombor o'zgarmaydi);
+  - har bir yetkazishda (kuryer va xodim javobida) `food_lost_at`: ovqat yo'qolgan deb belgilangan vaqt, qaytgan yoki hali kuryerda bo'lsa `null`. `times.returned_at` ikkalasida ham
+    yoziladi, shuning uchun «ovqat do'konda» deyishdan oldin `food_lost_at` ga qarang; ovqat yana jo'natilsa ikkalasi `null` bo'ladi;
+  - yonida `food_lost_charged`: yo'qolgan ovqat puli o'qiyotgan **kuryerning o'z hisobida** tursa (`goods_lost`) shu summa. Onlayn to'langan buyurtmada, boshqa kuryer
+    yo'qotganda, yozuv qaytarib olinganda va xodim javobida `null`. Ikkala maydonni bilmaydigan eski ilova ishlayveradi;
   - `GET /dispatch/deliveries?held=1` da `delivered` ham bo'lishi mumkin: boshqa kuryerda shu buyurtmaning ikkinchi ovqati qolgan, `handover` uning ismi;
     `returned` bilan yopiladi;
   - `POST /courier/shift/end`: `block` da qarzi bor kuryerga 409 `cash_in_hand`;

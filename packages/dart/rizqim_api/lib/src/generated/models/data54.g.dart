@@ -24,6 +24,7 @@ Data54 _$Data54FromJson(Map<String, dynamic> json) => Data54(
   payMode: CourierPayMode.fromJson(json['pay_mode'] as String),
   payAmount: json['pay_amount'] as String,
   cashLimit: json['cash_limit'] as String,
+  courierGps: json['courier_gps'] as bool?,
 );
 
 Map<String, dynamic> _$Data54ToJson(Data54 instance) => <String, dynamic>{
@@ -42,4 +43,5 @@ Map<String, dynamic> _$Data54ToJson(Data54 instance) => <String, dynamic>{
   'pay_mode': instance.payMode,
   'pay_amount': instance.payAmount,
   'cash_limit': instance.cashLimit,
+  'courier_gps': instance.courierGps,
 };

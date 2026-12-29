@@ -378,7 +378,7 @@ Hisob (production, `max_connections = 100`):
   ishga tushirgan buyruqlar ≤ 6, reverb 1, backup 1, migratsiya 1, qo'lda `psql`/`artisan` 3–4) + 3 superuser zaxirasi = **49 < 100**.
 - php-fpm tomoni: har konteynerda `FPM_CRITICAL_CHILDREN + FPM_MARKET_CHILDREN + FPM_DEFAULT_CHILDREN + FPM_ANALYTICS_CHILDREN`
   (standart 4+4+4+2 = 14) ulanish; konteynerlar soni × 14 ≤ `PGBOUNCER_MAX_CLIENT_CONN` (1000). Ishchilarni ko'paytirish uchun `max_connections` ni
-  oshirish shart emas, lekin **ishchilarni erkin qo'shib bo'lmaydi**: to'rttala php-fpm puli PgBouncer'ning bitta pulini
+  oshirish shart emas, lekin **ishchilarni erkin qo'shib bo'lmaydi**: to'rttala php-fpm puli (beshinchisi, `geo`, bazaga ulanmaydi) PgBouncer'ning bitta pulini
   (`PGBOUNCER_POOL_SIZE` ta server ulanishi) bo'lishadi. Har ishchiga bir vaqtda ko'pi bilan bitta ulanish kerak, shuning
   uchun **konteynerlar soni × (to'rttala pul ishchilari yig'indisi) ≤ `PGBOUNCER_POOL_SIZE`** bo'lishi shart: aks holda bazada
   sekinlashgan bozor so'rovlari barcha ulanishlarni olib, kassa so'rovi bo'sh ulanish kutib qoladi (sinovda pul 4, ishchilar
@@ -462,7 +462,7 @@ urinish o'tadi). Hozircha o'zgartirilmadi; shikoyat bo'lsa IP chegarasini ovqatx
 ## 14. PHP-FPM pullari: kassa bozor yukidan ajratilgan (M1)
 
 **Nima uchun.** Avval kassa ham, Mini App ham bitta php-fpm pulida edi: 250 mijozlik bozor to'lqini kassa so'rovlarining
-p95 ini 0,16 s dan 9 s ga chiqardi (`docs/scale/RESULTS.md`, 3-topilma). Endi `backend` konteynerida to'rtta pul bor va nginx
+p95 ini 0,16 s dan 9 s ga chiqardi (`docs/scale/RESULTS.md`, 3-topilma). Endi `backend` konteynerida beshta pul bor va nginx
 (`backend/docker/nginx.conf`) so'rovni yo'liga qarab yuboradi:
 
 | Pul | Yo'llar (`/api/v1/...`) | Ishchilar | Cheklov |
@@ -471,6 +471,7 @@ p95 ini 0,16 s dan 9 s ga chiqardi (`docs/scale/RESULTS.md`, 3-topilma). Endi `b
 | `market` | Mini App mijoz ekranlarining **o'qish** (GET) so'rovlari: `stores` (ro'yxat), `stores/{id}/zones`, `catalog` (mijoz), `catalog/availability` (`branch_id` siz), `orders` (o'z buyurtmalari), `notifications`, `addresses`, `locations`, `geocode/*`, `complaints`; mijoz ilovasi: `app/config`, `checkout/attempts/{key}` | `FPM_MARKET_CHILDREN` (4), `ondemand`, `nice` 10 | ha (pastda) |
 | `default` | qolgan hammasi: `owner/*` (hamkor panel), `partner/*` (hamkor ilovasi, 8-bosqich), `admin/*`, `auth/*` (Mini App kirishi `auth/telegram` ham), `user`, `me/*`, `features`, `devices`, `couriers`, `reports/*`, `promo/validate`, `store-applications`, `telegram/webhook`, `/api/broadcasting/auth`, yuqoridagi mijoz yo'llarining **yozuvlari** (POST/PUT/DELETE: buyurtma berish `POST /orders`, bekor qilish, baho, manzil, shikoyat); buyurtma berish kutadigan o'qishlar: `delivery/quote`, `stores/{id}/branches/{id}/pickup-slots`, savatning do'koni `stores?for=checkout`; `pos_*` kanal yoki `branch_id` aytilgan, lekin kassa shaklida bo'lmagan `catalog*` so'rovlari | `FPM_DEFAULT_CHILDREN` (4), `ondemand`, `nice` 5 | yo'q |
 | `analytics` | Mini App statistikasi `POST analytics/events` (oxiridagi `/` bilan ham; P to'lqini, 2-qadam) va ilova xatolari `POST client-errors`, `POST pos/client-errors` (34-bo'lim; kassaniki ham shu yerda, `critical` da emas) va sayt ko'rishlari `POST landing/visits` (37-bo'lim): nginx'da har birining o'z `location`i | `FPM_ANALYTICS_CHILDREN` (2), `ondemand`, `nice` 15, navbat `FPM_ANALYTICS_BACKLOG` (8) | ha (pastda): tana ≤ 32 KB (statistika) / ≤ 128 KB (xatolar) / ≤ 2 KB (sayt ko'rishlari), umumiy limit zonalari, qisqa kutish |
+| `geo` | kuryerlar joylashuvi `POST courier/locations` (7-bosqich, K3; o'z `location`i). Joylashuv yoqilmaguncha so'rov kelmaydi va ishchi ochilmaydi | `FPM_GEO_CHILDREN` (2), `ondemand`, `nice` 10, navbat `FPM_GEO_BACKLOG` (16) | ha (pastda) |
 
 Kuryer ilovasining navbati (`POST courier/sync`) ham `default` pulida, lekin nginx'da o'z `location`i bor: tana 64 KB dan
 katta bo'lsa (`chunked` ham) nginx PHP'ga yetkazmasdan **413** `payload_too_large` qaytaradi; boshqa nginx cheklovi yo'q.
@@ -514,6 +515,14 @@ tashlaydi) — bu qabul qilingan narx; buyurtma berish sekinlashmaydi. Laravel'n
 20/daq, IP 600/daq, kunlik byudjet; `docs/API.md`, «Analitika hodisalari») shundan keyin ishlaydi. `pools.sh` bozordagi
 qoidalarni bu pulga ham qo'llaydi (bitta mijoz/IP pulni to'ldira olmaydi; in-flight ≤ ishchilar + navbat).
 
+**Joylashuv puli (`geo`).** Yo'ldagi har telefon 30 soniyada bir to'plam yuboradi. Ishchilari PostgreSQL ochmaydi (faqat Redis),
+shuning uchun PgBouncer hisobiga kirmaydi. Chegaralar: tana 16 KB (**413**); bir vaqtda `NGINX_GEO_MAX_INFLIGHT` (ishchilar × 4 = 8; bir IP
+yarmi, bir telefon chorak qismi) — **503**; bir telefon (IP + tokendagi smena va kuryer raqami) daqiqasiga `NGINX_GEO_RATE` (6) + `NGINX_GEO_BURST` (6),
+bir IP daqiqasiga `NGINX_GEO_IP_RATE` (300) + `NGINX_GEO_IP_BURST` (60), hammasi **soniyasiga** `NGINX_GEO_ALL_RATE` (25) + `NGINX_GEO_ALL_BURST` (50) — **429**.
+Rad etilgan to'plam yo'qolmaydi: telefon nuqtalarni keyingisiga qo'shadi. O'lchangan narxi: bir to'plam ~8–10 ms protsessor vaqti. Yoqish, kuzatish, o'chirish: 49.6.
+Ikki ishchi yetadi, to'plamning o'rtacha **umumiy** vaqti 80 ms dan kam ekan (2 ishchi ÷ 25 so'rov/s); logda shundan ko'p va 503 bo'lsa avval protsessorga qarang,
+ishchi qo'shish band serverga yordam bermaydi. O'lchov: `docs/PHASE7_PLAN.md`, «K3-L natijasi».
+
 **Bozor cheklovlari** (faqat `market` puliga; `critical` va `default` ga hech qachon):
 - butun pul: bir vaqtda PHP'dagi bozor so'rovlari `NGINX_MARKET_MAX_INFLIGHT` dan (standart ishchilar × 4 = 16) oshsa, nginx darhol
   **503** + `Retry-After: 2` qaytaradi (soniyalab navbatda kutmaydi);
@@ -536,7 +545,7 @@ qoidalarni bu pulga ham qo'llaydi (bitta mijoz/IP pulni to'ldira olmaydi; in-fli
 - `FPM_MARKET_BACKLOG` (32) — market pulining `listen.backlog` i; `FPM_MARKET_PRIORITY` (10) va `FPM_DEFAULT_PRIORITY` (5) —
   ishchilarning `nice` qiymati: protsessor yetmaganda kassa ishchilari oldin oladi.
 
-**O'lchamlarni tanlash.** Har ishchi ~30–50 MB xotira (opcache umumiy). Standart 4+4+4+2 = 14 ishchi (avval 5): ~0,5–0,7 GB.
+**O'lchamlarni tanlash.** Har ishchi ~30–50 MB xotira (opcache umumiy). Standart 4+4+4+2 = 14 ishchi (avval 5): ~0,5–0,7 GB; joylashuv yoqilsa yana `geo` ning 2 tasi (bazaga ulanmaydi).
 `critical` ni filialdagi bir vaqtda ishlaydigan kassa+oshxona ekranlari soniga qarab (har 10–15 qurilmaga ~1 ishchi; ular
 ko'pincha 50–150 ms li qisqa so'rovlar), `market` ni protsessor yadrolariga qarab (yadro × 1–2) tanlang. Bazaga ulanishlar
 hisobi (konteynerlar × 14 ishchi): 12-bo'lim. `analytics` ni oshirishga odatda hojat yo'q (har paket bitta `INSERT`).
@@ -548,6 +557,7 @@ hisobi (konteynerlar × 14 ishchi): 12-bo'lim. `analytics` ni oshirishga odatda 
 - nginx'da `limiting connections by zone "rizqim_market_all"` — bozor 503 berdi; `"rizqim_market_client"` / `"rizqim_market_ip"` —
   bitta mijoz / IP o'z ulushidan oshdi; `limiting requests ... "rizqim_market_rate"` (`"rizqim_market_ip_rate"`) — bir mijoz (IP)
   429 oldi. Bular ko'p va doimiy bo'lsa, `FPM_MARKET_CHILDREN`/`NGINX_MARKET_MAX_INFLIGHT` ni (protsessor yetsa) oshiring.
+- `"rizqim_geo_*"` zonalari — joylashuv to'plami rad etildi (telefon keyin yuboradi); `"rizqim_geo_all_rate"` doimiy bo'lsa kuryerlar bitta serverga ko'p: 49.6 dagi `courier:geo-pressure`;
 - `"rizqim_analytics_*"` zonalari — statistika paketlari rad etildi (yo'qotilsa ham bo'ladi); `client intended to send too
   large body` — 32 KB dan katta statistika tanasi (413).
 O'zgartirish: `backend/.env` da qiymat, so'ng `docker compose up -d backend`. Qaytarish: qatorni o'chiring (standart qaytadi).
@@ -1318,10 +1328,52 @@ Kirish kodlari (hamkor paneli, xodim va kassa telefon orqali kirishi, Mini App'd
 **Ogohlantirish `sms_failures` (review 17).** Har yuborilmagan SMS keshda sanaladi (sabab bo'yicha, daqiqalik), Monitoring → Qoidalar → «SMS yuborilmayapti» (standart: 15 daqiqa oynasi, chegara 3) navbatchi guruhiga (yoki superadmin chatiga) yozadi:
 - `config` (kritik, 1 tadan): API kalit yo'q, gateway kalitni rad etdi (401/403 — kalit bekor qilingan yoki `sms:send` ruxsati yo'q), manzil https emas, noma'lum `sms_driver`. Bu holatlar Sentry'ga ham yuboriladi (`SmsGatewayException`, kalitsiz). Barcha kirish kodlari to'xtaydi — darhol kalitni tekshiring;
 - `disabled` (kritik): `local`/`testing` dan boshqa muhitda (production, staging ham) `sms_driver = log` — hech kimga SMS ketmaydi (staging'da ataylab `log` bo'lsa, u yerda bu qoidani o'chirib qo'ying). Jurnalga faqat yashirilgan raqam yoziladi (kod va matn yo'q); to'liq satr faqat `local`/`testing` da;
+- `budget` (kritik, chegaradan): o'zimiz qo'ygan kod chegarasi tugadi, kod so'ragan odamga SMS ketmayapti (pastda, «Kod yuborish chegaralari»);
 - `delivery` (diqqat, chegaradan): gateway limiti (429), 422, javob yo'q / 5xx (3 urinishdan keyin), gateway xabari bo'lmagan javob (muvaffaqiyat faqat 200/201 + `id` + ma'lum holat).
 Oyna davomida xato bo'lmasa ogohlantirish o'zi yopiladi.
 
-**Limitlar (review 17, audit S3).** Raqam va foydalanuvchi limitlari `otp-send` throttle'ida (kirmagan so'rovchi IP bo'yicha, IPv6 — /64 tarmog'i bo'yicha). Butun platforma uchun umumiy chegara endi throttle'da emas, `PhoneOtpService::send` ichida — faqat gateway'ga haqiqatan berilgan SMS sanaladi (noto'g'ri tanali yoki SMS yubormaydigan so'rov uni sarflamaydi): daqiqasiga `SMS_OTP_GLOBAL_PER_MINUTE` (standart 40; gateway kalit bo'yicha daqiqasiga 60 so'rov oladi) va kuniga `SMS_OTP_GLOBAL_PER_DAY` (standart 1000; SIM paketlari oylik). Oshsa 429 «Juda ko'p urinish...». Gateway'ning o'z 429 javobi ham foydalanuvchiga xuddi shunday 429 bo'lib qaytadi (avval 500 edi). Kirish yo'li (`POST /auth/phone/send-code`) hisobi yo'q raqamga SMS yubormaydi (`PHONE_LOGIN_SMS_TO_UNKNOWN_PHONES`, [AUTH.md](AUTH.md)), shuning uchun begona odam umumiy chegarani faqat hisobi bor raqamlar orqali (raqam boshiga soatiga 5 ta) yoki kirgan holda sarflay oladi — hujum paytida `delivery`/429 ko'paysa chegarani vaqtincha oshiring yoki manzillarni bloklang.
+**Kod yuborish chegaralari.** Uch qavat: raqam, manzil, butun platforma.
+
+| Chegara | Standart | Sozlama (`backend/.env`) | Tugasa |
+|---|---|---|---|
+| Bitta raqam, kim va qayerdan so'rasa ham | daqiqasiga 1, soatiga 5 | kodda (`OtpSendLimits`) | 429 |
+| Kirgan odam | daqiqasiga 1, soatiga 5 | kodda | 429 |
+| Kirmagan odam, bitta manzildan (IPv6: /64 tarmog'i) | daqiqasiga 10, soatiga 60, kuniga 200 so'rov | `SMS_OTP_ADDRESS_PER_MINUTE`, `_PER_HOUR`, `_PER_DAY` | 429; kunlik chegarada jurnalga bitta `otp-send: an address used up...` |
+| Hisobi yo'q raqamlar (faqat mijoz ilovasi), bitta manzildan | kuniga 40 | `CUSTOMER_APP_UNKNOWN_SMS_PER_ADDRESS_PER_DAY` | javob o'sha 200, SMS ketmaydi |
+| Hisobi yo'q bitta raqam | kuniga 5 SMS | `CUSTOMER_APP_UNKNOWN_SMS_PER_PHONE_PER_DAY` | 200, SMS ketmaydi |
+| Hisobi yo'q raqamlar, butun platforma | daqiqasiga 10, kuniga 300 SMS | `CUSTOMER_APP_UNKNOWN_SMS_PER_MINUTE`, `_PER_DAY` | 200, SMS ketmaydi; `budget` ogohlantirishi, kunlikning 80% ida jurnal |
+| Hamma kodlar, butun platforma | daqiqasiga 40, kuniga 1000 SMS | `SMS_OTP_GLOBAL_PER_MINUTE`, `SMS_OTP_GLOBAL_PER_DAY` | 429 hammaga; `budget` ogohlantirishi |
+
+Manzil chegarasi ataylab keng: bitta operator manzili ortida minglab telefon, do'kon Wi-Fi'ida hamma kuryer va menejer bor. 429 matni va
+`Retry-After` qachon qayta urinishni aytadi. Platforma byudjetidan faqat shlyuzga haqiqatan berilgan SMS sanaladi: noto'g'ri so'rov yoki SMS
+ketmaydigan raqam uni sarflamaydi. Shlyuzning o'z 429 i `delivery` da ko'rinadi.
+
+**Eng yomon kun (standart sozlamada).** Bitta manzil: hisobi bor raqamlarga ko'pi bilan 200 SMS (buning uchun kamida 2 ta haqiqiy raqamni
+bilishi kerak, har biriga soatiga 5 ta), begona raqamlarga ko'pi bilan 40 ta. Ming manzil ham: hammasi 1000 SMS, shundan begonalarga 300
+ta. Pulda: shu son × bitta SMS narxi (kod bitta segment). Pul shundan oshmaydi, lekin byudjet tugasa haqiqiy odamlar ham kira olmaydi:
+begonalar byudjetini tugatishga 8 ta, umumiysini tugatishga 5 ta manzil yetadi (umumiysiga hisobi bor raqamlar ro'yxati ham kerak). `budget`
+ogohlantirishi shuning uchun kritik.
+
+**Nimaga qarash.** `budget` ogohlantirishi va jurnaldagi `otp-send` / `customer_app.unknown_sms` qatorlari. Bugungi sarf va eng ko'p so'ragan
+manzillar:
+
+```bash
+docker compose exec -u www-data scheduler php artisan tinker --execute='foreach (["otp-global:day", "otp-global:minute", "otp-unknown:day"] as $k) { echo $k, " ", Illuminate\Support\Facades\RateLimiter::attempts($k), PHP_EOL; }'
+docker compose logs edge --since 24h --no-log-prefix | grep send-code | grep -o '"client_ip":"[^"]*"' | sort | uniq -c | sort -rn | head
+```
+
+Bitta-ikkita manzil qolganidan o'n baravar ko'p so'rasa yoki `otp-unknown:day` oshgani bilan yangi mijozlar oshmasa, bu hujum. Ko'p manzil
+ozgina-ozgina so'rasa va yangi hisoblar ochilayotgan bo'lsa, odam ko'paygan: chegarani oshiring.
+
+**Tez qisish** (`backend/.env`, keyin `docker compose up -d --force-recreate backend queue queue-reports queue-sweep scheduler`):
+1. Begona raqamlarga SMS: `CUSTOMER_APP_UNKNOWN_SMS_PER_ADDRESS_PER_DAY=5`; to'liq to'xtatish: `CUSTOMER_APP_UNKNOWN_SMS_PER_DAY=0` (hisobi borlar
+   kiraveradi, yangi mijoz ilovadan ro'yxatdan o'ta olmaydi, Telegram ochiq).
+2. Manzillar: `SMS_OTP_ADDRESS_PER_HOUR=5`, `SMS_OTP_ADDRESS_PER_DAY=20`. Bitta operator yoki Wi-Fi ortidagilar yana bir-birini kutadi, shuning
+   uchun hujum tugagach qaytaring.
+3. Byudjet tugab, haqiqiy odamlar kira olmayotgan bo'lsa: avval 1 va 2, keyin `SMS_OTP_GLOBAL_PER_DAY` ni oshiring.
+
+`PHONE_LOGIN_SMS_TO_UNKNOWN_PHONES` ni yoqmang: u yoqilsa begona raqamlar byudjetlari ishlamaydi va bitta manzil kuniga 200 ta begona raqamga
+SMS jo'nata oladi. Mijoz ilovasiga u kerak emas.
 
 **Navbat muddati.** Kod `ttl_seconds: 300` bilan ketadi (kod 5 daqiqa yashaydi); boshqa SMS (bron tasdig'i, Telegram havolasi) `ONLINEGROUP_SMS_MESSAGE_TTL` (standart 3600 s) gacha navbatda kutadi.
 
@@ -3352,7 +3404,7 @@ Hammasi `backend/.env` da, boshqasi aytilgan bo'lsa shu yerda yozilgan. Ro'yxatg
 | 1 | `ACCOUNT_DELETION_MARKER_KEY` | bir marta yaratiladi (47.1) | «meniki emas» bilan naqd taqiqini aylanib o'tsa bo'ladi |
 | 2 | `CORS_ALLOWED_ORIGINS` | `...,https://localhost` | ilova ochiladi, lekin birorta so'rovi o'tmaydi |
 | 3 | `REVERB_ALLOWED_ORIGINS` (Docker'da **ildiz** `.env`) | `...,localhost` (host, `https://` siz; `*` bo'lsa shart emas) | jonli yangilanish yo'q, ilova so'rov bilan yangilanadi |
-| 4 | SMS (`SMS_DRIVER` va provayder kalitlari) | haqiqiy provayder | kirish kodi kelmaydi. Notanish raqamlar chegarasi: `CUSTOMER_APP_UNKNOWN_SMS_*` |
+| 4 | SMS (`SMS_DRIVER` va provayder kalitlari) | haqiqiy provayder | kirish kodi kelmaydi. Notanish raqamlar chegarasi: `CUSTOMER_APP_UNKNOWN_SMS_*` (28-bo'lim, «Kod yuborish chegaralari») |
 | 5 | `TELEGRAM_BOT_USERNAME`, `SITE_URL` | bot va sayt | ilovadagi yordam va shartlar havolalari bo'sh yoki noto'g'ri |
 | 6 | `CUSTOMER_APP_MIN_VERSION`, `CUSTOMER_APP_LATEST_VERSION`, `CUSTOMER_APP_STORE_URL` | `0.0.0`, chiqarilgan versiya, bo'sh | sinovda darvoza kerak emas |
 | 7 | `ACCOUNT_DELETION_ENABLED` | `true`, faqat 1-qadamdan keyin | ilovada "Hisobni o'chirish hozircha ishlamaydi" |
@@ -3366,6 +3418,9 @@ Qo'llash (konteynerlar qayta yaratiladi, `reverb` 3-qadam uchun):
 docker compose up -d --force-recreate backend queue queue-reports queue-sweep scheduler reverb
 ```
 
+`php artisan app:check-production` ilova yoqilgan-u, 2 yoki 3-qatordagi manzil yozilmagan bo'lsa ogohlantiradi. 2-qatordagi ro'yxatni konteyner ishga tushishda o'qiydi:
+ilovaning dastlabki so'rovlariga (`OPTIONS`) nginx'ning o'zi javob beradi, PHP ishchisi band bo'lmaydi. Shuning uchun `.env` o'zgarsa, konteyner qayta **yaratiladi** (`restart` yetmaydi).
+
 Tekshirish: birinchisi `"enabled":true` ni, ikkinchisi `access-control-allow-origin: https://localhost` ni ko'rsatsin.
 
 ```bash
@@ -3377,7 +3432,7 @@ curl -si -X OPTIONS https://api.<domen>/api/v1/orders -H 'Origin: https://localh
 APK: `VITE_API_URL=https://api.<domen>/api/v1 customer/mobile/scripts/build.sh release` (manzil APK ichida qotib qoladi: `stg` va
 production uchun alohida yig'iladi). `android/key.properties` bo'lmasa debug kaliti bilan imzolanadi: keyin haqiqiy
 kalitli versiya uning ustiga o'rnatilmaydi, sinovchi eskisini o'chiradi. Birinchi kirgan odam bilan telefon ro'yxatidan
-o'ting: `customer/mobile/NOTES.md`, "What only a phone can show". Haqiqiy kalitli fayllar GitHub'da yig'iladi: [CUSTOMER_APP.md](CUSTOMER_APP.md).
+o'ting: [CUSTOMER_DEVICE_TEST.md](CUSTOMER_DEVICE_TEST.md). Haqiqiy kalitli fayllar GitHub'da yig'iladi: [CUSTOMER_APP.md](CUSTOMER_APP.md).
 
 **10-qadamdan oldin: ilova uchun alohida yozilgan narx va yashirishlar.** Ilova Telegram menyusi bilan sotadi: `mobile`
 kanaliga yozilgan narx, yashirilgan taom va brend qoidasi **o'qilmaydi**, hamkor paneli ularni endi ko'rsatmaydi (qatorlar
@@ -3541,20 +3596,20 @@ ombor qoldig'idan chiqadi va hisobotda «Pishgan taom bekor qilindi» bo'lib ko'
 - Kodni qaytarsangiz yangi chiqit yozilmaydi, yozilgani qoladi (ombor daftari faqat qo'shiladi); sanoq (inventarizatsiya) farqni to'g'rilaydi.
 
 Ishlar (`scheduler`): `courier:offers-expire` (har daqiqa), `courier:shifts-sweep` (har 5 daqiqa; 16 soatlik smena va
-telefonida birorta ham jonli sessiya qolmagan smena),
+telefonida birorta ham jonli sessiya qolmagan smena; 16 soatdan oshganida tugallanmagan buyurtmasi bo'lsa buyurtma kuryerda qoladi, yangisi berilmaydi, do'konga bir marta
+«smenasi 16 soatdan oshdi» deb yoziladi, smena oxirgi buyurtma bilan o'zi yopiladi: `courier_shifts.over_hours_at`),
 `courier:cards-sweep` (har soat; Telegram kartalaridan mijoz ma'lumotini olish), `courier:prune` (kuniga 03:47: jurnal 180 kun,
-koordinata 30 kun). Takliflar o'tmay qolsa, avval `scheduler` ni tekshiring.
+koordinata 30 kun), `courier:signals-sweep` (har daqiqa; faqat joylashuv yoqilganda, 49.6). Takliflar o'tmay qolsa, avval `scheduler` ni tekshiring.
 
 **Smena telefondagi sessiya bilan tugaydi.** Javobsiz taklif har holda darhol keyingi kuryerga o'tadi
 (xodim qo'lda tanlagan bo'lsa do'konga qaytadi). Qolgani sessiyani kim tugatganiga bog'liq:
 
 - **Xodimning ishisiz** (kuryer o'zi chiqdi, eski token qayta ishlatildi, muddat o'tdi, boshqa telefonlardagi sessiyalar
-  yopildi): kuryer qabul qilgan buyurtma **undan olinmaydi**, chunki ovqat allaqachon qo'lida bo'lib, «oldim» telefonda
+  yopildi, xodim uning kirish telefonini almashtirdi): kuryer qabul qilgan buyurtma **undan olinmaydi**, chunki ovqat allaqachon qo'lida bo'lib, «oldim» telefonda
   yuborilmay turgan bo'lishi mumkin. Tugallanmagan buyurtmasi (qabul qilingan yoki yo'ldagi) bo'lsa smena «egasiz» belgilanadi:
   yangi buyurtma kelmaydi, xodimga bir marta xabar boradi, buyurtmalar xodim boshqasiga bermaguncha yoki kuryer qayta kirib
   yetkazmaguncha unda turadi, oxirgisi bilan smena ham tugaydi. Tugallanmagani bo'lmasa smena darhol tugaydi.
-- **Xodimning ishi** («Barcha sessiyalarni yopish», blok, xodimlardan chiqarish, qurilmani bekor qilish, kirish telefonini
-  almashtirish): olib ketilmaganlari do'konga qaytadi, qabul qilinganlari ham; yo'lda ovqati bo'lsa smena «egasiz» belgilanadi.
+- **Xodimning ishi** («Barcha sessiyalarni yopish», blok, xodimlardan chiqarish, qurilmani bekor qilish): olib ketilmaganlari do'konga qaytadi, qabul qilinganlari ham; yo'lda ovqati bo'lsa smena «egasiz» belgilanadi.
 
 Oddiy token yangilash va smenani boshqa telefonga ko'chirish smenani tugatmaydi. O'chiq yotgan telefon: refresh token muddati
 (30 kun) yoki 16 soat, qaysi biri oldin kelsa.
@@ -3567,11 +3622,12 @@ Eski telefondagi yuborilmagan amallar o'chmaydi: o'sha kuryer qayta kirsa ketadi
 ### 49.3. Joylashdan oldin tekshiruv
 
 Skriptlar **dasturchi kompyuterida** (yoki CI da) ishlaydi, serverda emas: PHP, Dart/Flutter va o'z PostgreSQL'i kerak, bazani
-bo'shatib oladi.
+bo'shatib oladi. `courier-e2e.sh` ga yana `redis-server` va Node kerak (`npm ci`: `packages/ts/api-client`, u yerda `npm run build` ham, va `customer/miniapp`).
 
 ```bash
 courier/tool/server-check.sh   # ilova ma'lumot qatlami haqiqiy Laravel va soxta serverda, javoblar bir xil
-scripts/courier-e2e.sh         # bitta kuryer kuni: mijoz, do'kon, ilova, Reverb, Mini App; kuryer puli kassa, panel va Telegram tugmasi bilan (Telegram soxta)
+scripts/courier-e2e.sh         # bitta kuryer kuni: mijoz, do'kon, ilova, Reverb, Mini App; kuryer puli kassa, panel va Telegram tugmasi bilan (Telegram soxta);
+                               # joylashuv: haqiqiy redis-geo, telefon yuboradigan to'plamlar, mijoz sahifasi, jim qolgan telefon
 ```
 
 Ikkalasi o'z bazasini (`rizqim_courier_e2e`) yaratadi va o'chiradi. CI: `courier-stack-e2e`; APK va hajmi: `courier-android`.
@@ -3660,6 +3716,90 @@ yaxlitlamang. Kuryer hisobida tiyin qolgan bo'lsa: butun qismini oddiy yo'l bila
 aynan o'sha summada «Qarzdan kechish» (kuryer qarzdor) yoki «Qarz yozish» (do'kon qarzdor) bilan yoping: tiyinli summa faqat shu ikki
 amalda va faqat hisobni nolga tushirsa qabul qilinadi. Eski narxdagi `,50` li naqd buyurtma limiti 0 bo'lgan kuryerga berilsa,
 olib ketishdan oldingi to'lov ham `,50` chiqadi va to'liq yig'ilmaydi; shuning uchun narxlarni pilotdan **oldin** tuzating.
+
+### 49.6. Kuryer joylashuvi (K3): yoqish, kuzatish, o'chirish
+
+Smenadagi kuryerning telefoni 30 soniyada bir marta qayerdaligini yuboradi; mijoz uni faqat o'z buyurtmasi yo'lda paytda, xodim esa «Hozir»
+ro'yxatida ko'radi. Marshrut saqlanmaydi: faqat **oxirgi nuqta**, 3 daqiqa, alohida `redis-geo` konteynerida (diskka yozmaydi). Bazaga, jurnalga va logga
+koordinata ham, token ham tushmaydi. Standart holatda **o'chiq**, hech kimdan joylashuv so'ralmaydi.
+
+**Yoqish** (har qadam alohida qaytariladi, tartibini buzmang):
+
+1. **Yangi relizni joylang.** `redis-geo` u bilan birga ko'tariladi va bo'sh turadi. Tekshirish: `docker compose ps redis-geo` — `healthy`. Ko'tarilmasa
+   deploy to'xtamaydi, faqat ogohlantiradi.
+2. **Kalit va umumiy tugma** (`backend/.env`; kalit `APP_KEY` ham, `COURIER_CODE_KEY` ham emas):
+
+   ```bash
+   openssl rand -hex 32        # chiqqanini COURIER_INGEST_KEY ga yozing
+   # COURIER_INGEST_KEY=...
+   # COURIER_GPS_ENABLED=true
+   docker compose up -d --force-recreate backend queue queue-reports queue-sweep scheduler
+   docker compose exec -u www-data backend php artisan app:check-production   # "OGOHLANTIRISH ... joylashuv/redis-geo" bo'lmasin
+   docker compose exec -u www-data backend php artisan courier:geo-status     # status: ok
+   ```
+3. **Do'konga yoqing**: boshqaruv markazi → Tizim → Funksiyalar → «Kuryer joylashuvi» (`courier_gps`), avval faqat sinov do'koni. Ilova buni 2 daqiqa ichida
+   biladi, smenani qayta boshlash shart emas.
+4. **Ruxsat bermagan telefon.** Standart holatda u ham ishlayveradi, faqat joyi ko'rinmaydi. Ega panelda «Kuryerlar → Sozlamalar → Kuryerning joylashuvi» da «Joylashuvsiz smena boshlanmaydi» ni
+   yoqsa, ruxsatsiz kuryer yangi smena boshlay olmaydi va ilova sababini aytadi. O'sha joyda «Buyurtmasiz paytda ham ko'rinsin» ham bor; ikkalasi faqat bayroq yoqilgan do'konda chiqadi.
+   Bayroqdan oldin boshlangan smenalarga tegilmaydi.
+
+**Nimani kuzatish kerak**
+
+| Qayerda | Me'yor | Bo'lmasa |
+|---|---|---|
+| Monitoring → Holat, `courier_geo.status` (yoki `courier:geo-status`) | `ok` (o'chiq serverda `off`) | `fail`: `docker compose logs redis-geo`, so'ng `docker compose up -d redis-geo`. Buyurtma, kassa, smena va pul ishlayveradi |
+| `batches_per_minute` | yo'ldagi kuryer × 2 atrofida | kuryer bor, son 0: telefonlar yetib kelmayapti (nginx, `geo` puli, ruxsat) |
+| `memory.percent`, `evicted_keys` | bir necha foiz, 0 | `evicted_keys` o'ssa ildiz `.env` da `REDIS_GEO_MAXMEMORY` va `REDIS_GEO_MEM_LIMIT` ni birga oshiring |
+| `docker compose logs backend`: `geo ... "POST /api/v1/courier/locations"` | 200, ~10–30 ms | 503 — `redis-geo`; 429 — chegara; 401 ko'p — smena tugagan yoki kalit almashgan (telefon o'zi to'xtaydi) |
+
+**Kuryerdan xabar kelmay qolsa** (`courier:signals-sweep`, har daqiqa). Telefonga bir marta «joylashuv kelmayapti» pushi, uzoq cho'zilsa xodimga bir marta xabar boradi.
+30 daqiqa jim turgan va **birorta buyurtmasi yo'q** kuryerning smenasi o'zi yopiladi (sababi `stale`); buyurtma qabul qilgani yoki yo'lda ovqati bori hech qachon yopilmaydi
+(ovqat allaqachon unda, telefoni esa aloqasiz bo'lishi mumkin): do'kon xabar oladi va kerak bo'lsa buyurtmani o'zi boshqa kuryerga beradi. Yopilish pul
+hisobiga tegmaydi: kuryerda do'kon puli bo'lsa xabarda shu yoziladi. Yangi takliflar jim kuryerga eng oxirida boradi. `redis-geo` yoki `scheduler` to'xtab turgan
+vaqt hech kimga jimlik deb yozilmaydi: sanash qayta boshlanadi. Server tashqaridan yopilib qolsa ham (Caddy, nginx, tarmoq, uzoq deploy) shunday: 3 daqiqadan beri **hech bir**
+kuryer eshitilmasa va kamida uchtasi birga jim bo'lgan bo'lsa, bu bizning uzilish (6 soatgacha). Smenada bir-ikki kuryergina bo'lsa kassa, panel yoki mijoz sahifasi so'rov yubora olganiga
+qaraladi: olgan bo'lsa telefonning o'zi jim, olmagan bo'lsa ko'pi bilan 1 soat kutiladi. Sonlar: `config/courier.php`, `gps.outage`.
+
+| Kim | Nimani oladi | Qachon |
+|---|---|---|
+| Kuryer | «joylashuv kelmayapti» pushi | buyurtma bilan 5 daqiqa, buyurtmasiz 15 daqiqa jimlikdan keyin; bir jimlikda bir marta, 30 daqiqada ko'pi bilan bitta |
+| Menejer va ega (Telegram) | «… telefonidan signal kelmayapti»: yo'ldagi va hali olib ketilmagan buyurtmalari | buyurtmasi bor kuryer 10 daqiqa jim; bir jimlikda bir marta |
+| Menejer va ega (Telegram) | «… signal kelmadi, smenasi yopildi. Unda do'kon puli bor» | smena `stale` bilan yopildi va kuryerda pul bor. Puli yo'q bo'lsa xabar bormaydi |
+
+Kuryer aybdor degani emas: internet yo'q joy, batareya tejash yoki ilovani telefon o'zi yopgani. Avval qo'ng'iroq qiling. Shu xabarlar ko'paysa kuryerning telefoni
+sozlanmagan (ilovada «Telefonni sozlash»).
+
+**Shikoyat bo'lsa**
+
+| Nima deyishadi | Nima bo'lgan | Nima qilinadi |
+|---|---|---|
+| Mijoz: «xaritada kuryer yo'q» | Kuryer hali olib ketmagan; undan oldin boshqa mijoz bor; kuryer shu safardagi boshqa mijozning uyidan 300 m ichida (uning manzili ko'rinmasligi uchun; «sizga olib kelyapti» yozuvi turadi); 2 daqiqadan beri (telefonlar sekinlatilgan bo'lsa ko'proq, pastda) nuqta yo'q; nuqta noaniq (100 m dan qo'pol) yoki soxta | Xodim «Hozir» ro'yxatida oxirgi aloqani ko'radi. Buyurtmaning o'ziga ta'siri yo'q |
+| Kuryer: «joylashuv qayta yoqilmayapti» | Bayroq o'chirilib yoqilganda telefon buni keyingi so'rovida biladi (2 daqiqagacha); server tomonda kutish yo'q | Smena kartasida «Qayta yoqish» darhol ishlaydi |
+
+**Yuk ko'p bo'lsa** (`geo` 429/503 doimiy, protsessor band): telefonlardan siyrakroq yuborishni so'rang. Muddati tugagach o'zi avvalgi holiga qaytadi:
+
+```bash
+docker compose exec -u www-data backend php artisan courier:geo-pressure 120 --minutes=60   # 60, 120 yoki 300 soniyada bir
+docker compose exec -u www-data backend php artisan courier:geo-pressure off
+```
+
+Narxi: mijoz kuryerning **eskiroq joyini** ko'radi. Odatda nuqta 2 daqiqagacha ko'rsatiladi, 60/120/300 da 3, 5 va 11 daqiqagacha (kuryer xaritada goh ko'rinib, goh yo'qolib turmasligi uchun);
+yoshi sahifada yozilgan. Shuning uchun 120 va 300 faqat server ko'tarolmayotganda. Ochiq turgan mijoz sahifasi sekinlashishni keyingi so'rovida biladi va o'zi ham daqiqada bir so'raydi, kutayotgani ham.
+
+**O'chirish** (istalgan paytda, buyurtma yo'lda bo'lsa ham; smena yopilmaydi, pul va yetkazishga ta'siri yo'q):
+
+- **Bitta do'kon**: `courier_gps` bayrog'ini o'chiring. Kuryerlarning nuqtalari shu zahoti o'chadi, tokenlari ishlamaydi.
+- **Hamma do'kon**: `backend/.env` da `COURIER_GPS_ENABLED=false`, so'ng 2-qadamdagi `up -d --force-recreate`. Telefonlar 401 olib o'zi to'xtaydi. Qolgan nuqtalar 3
+  daqiqada (sekinlatilgan bo'lsa ko'pi bilan 12), signallar bir kunda o'zi yo'qoladi; darhol kerak bo'lsa `docker compose restart redis-geo`.
+- **Shoshilinch**: `docker compose stop redis-geo`. Mijoz va xodim nuqtani ko'rmaydi, telefon 503 oladi, boshqa hamma narsa ishlaydi.
+
+Eski kodga qaytish: avval bayroq, keyin kod. K3 dan oldingi kod `redis-geo` ni bilmaydi, konteyner qolsa zarari yo'q.
+
+**Kalitni almashtirish** (`COURIER_INGEST_KEY` oshkor bo'lsa): yangi qiymat va 2-qadamdagi `up -d --force-recreate`. Eski tokenlar shu zahoti 401 oladi; ilova keyingi
+`/courier/me` da yangisini oladi. Smena va sessiyalar uzilmaydi.
+
+**`php artisan cache:clear` / `optimize:clear`** kuryerlarni endi chiqarib yubormaydi: smena kaliti keshdan alohida, tozalanmaydigan joyda. Shu reliz
+joylanayotgan paytda ochiq smenalarning eski joydagi kaliti ham o'qiladi.
 
 ---
 

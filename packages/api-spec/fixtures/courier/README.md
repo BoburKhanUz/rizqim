@@ -47,6 +47,8 @@ Hodisa: `{name, channels[], event, data}`. Push: `{name, channel_id, ttl_s, data
 5. `Delivery` hamma joyda bir xil shakl (`courier.delivery`). Xodim javoblarida unga `courier {id, name} | null` va
    `last_contact_s | null` qo'shiladi (`dispatch.deliveries`); xodim mijoz va manzilni doim ko'radi. Kuryerga:
    - taklifda (`offered`) `customer: null`, manzil va pul ko'rinadi (masofani ilova nuqtalardan hisoblaydi);
+   - ovqat yo'qolgan deb belgilansa `food_lost_at` (`times.returned_at` qaytganda ham, yo'qolganda ham yoziladi) va shu kuryer hisobiga
+     yozilgan bo'lsa `food_lost_charged` (`courier.delivery.food_lost`); xodim javobida `food_lost_charged` doim `null`;
    - bekor qilingach darhol, topshirilgach `times.ended_at` dan 2 soat keyin va tarixda `customer` ham `dropoff` ham `null`.
 6. Sabab ro'yxatlari (`decline_reasons`, `fail_reasons`) kod; matn ilovada (uz/ru/en).
 7. Yozuvchi har so'rov (sync'dan tashqari) `Idempotency-Key` bilan; sync'da har amalning o'z `op_id` si.
@@ -55,7 +57,8 @@ Hodisa: `{name, channels[], event, data}`. Push: `{name, channel_id, ttl_s, data
    ilova oxirgisini saqlaydi, farqni doim `sync` javobidan oladi. Boshqa kuryer ishlatgan `op_id`: `not_assigned`, uning
    natijasi hech qachon qaytmaydi.
 9. `shift/start`: `notifications_enabled` ixtiyoriy; `notifications_required` faqat u aniq `false` va do'kon `offer`
-   rejimida bo'lganda. `tracking_required` muzlatilgan, K3 gacha qaytmaydi.
+   rejimida bo'lganda. `tracking_required` faqat `location_enabled` aniq `false`
+   bo'lsa, do'kon kuryerlarini kuzatsa va joylashuv majburiy bo'lsa.
 
 10. **Faol ro'yxat**: yakunlanmagan va bo'shatilmagan yetkazishlar, bekor qilingan-u ovqati qaytmagani
     (`return_pending`) va tasdiqlanmagan topshirishdagi eski kuryerniki. Tarix `times.ended_at` kunlari bo'yicha.
@@ -85,7 +88,7 @@ Hodisa: `{name, channels[], event, data}`. Push: `{name, channel_id, ttl_s, data
     qaytardi): avval biriktiring, pulni oling, keyin olib ketish. Umumiy holat yo'lida ham shu maydonlar (`order.status.409.cash_limit`).
     **`delivery_uuid` `null` bo'lishi mumkin**: yetkazish shu amalning o'zida yaratilgan va u bilan qaytarilgan. Mijoz buyurtma va
     `courier_id` bo'yicha davom etadi, `delivery_uuid` ga tayanmaydi.
-20. `couriers_live[].cash_balance` **1-qoidadan yagona istisno**: kalit faqat pul hisobi yuritilganda va so'ragan xodimda
+20. `couriers_live[].cash_balance` **1-qoidadan istisno**: kalit faqat pul hisobi yuritilganda va so'ragan xodimda
     `courier_cash.manage` bo'lsa bor (`dispatch.couriers_live.cash`).
 21. **Kassa yo'llari kassa konvertida**: kalitsiz yozuv 428 `idempotency_key_required`, menejer PIN tasdig'i `approval_token`. Kassa
     bootstrap'ida `features.courier_app`: `false` bo'lsa ilova bu yo'llarni so'ramaydi.
@@ -94,6 +97,15 @@ Hodisa: `{name, channels[], event, data}`. Push: `{name, channel_id, ttl_s, data
     Xato qarz `shortage` bilan yopiladi. Yo'qolgan ovqat topilsa uning qarzi ham `adjustment` bilan (manfiy) qaytariladi. `non-cash` va `charge` uchun buyurtma `entries[].order_uuid` da (`order_code` bilan birga `null`).
 24. **Bitta hikoya**: K7M2QX namunalari `delivery_fee` rejimida, limit 0: naqd 85000, haqi 10000, olishdan oldin 75000. Jurnal, `due` va
     balanslar shu formuladan (`docs/PHASE7_PLAN.md` 5.4); yangi namuna ham shunga mos bo'lsin.
+25. **Joylashuv** (`courier.locations*`): sessiya emas, `ingest.token`; `Idempotency-Key` yo'q. Yaroqsiz nuqta rad emas, `accepted` ga kirmaydi; ilova har 200 da to'plamni unutadi.
+    nginx'ning 429 va 503 ida `data` yo'q, `error` bor: ilova bu yo'lda faqat holat kodiga qaraydi. `still: true` = oxirgi nuqta hozir ham to'g'ri.
+26. **Kuzatuv** (`order.tracking.*`): ekran `state` ga qarab chiziladi, har holatga bitta fayl. `position` faqat `delivering` va `arrived` da, u yerda ham `null` bo'lishi mumkin
+    (`*.withheld`: kuryer boshqa mijozning eshigi yaqinida; bu "signal yo'q" emas, sahifa so'zlarni xaritasiz yozadi); `pickup` = buyurtma chiqqan filial joyi, faqat `position` bilan birga
+    (filialning joyi kiritilmagan bo'lsa u paytda ham `null`): sahifa xarita uchun `/catalog` ni o'qimaydi. Noma'lum `state` = `unavailable` dek.
+    `position.visible_s`: yoshi shundan oshgan nuqtani sahifa o'zi yashiradi (odatda 120; server telefonlarni sekinlatsa kattaroq). ETag `age_s` dan boshqa hammasini va bosim darajasini qamraydi.
+27. `couriers_live[].mock_location`: 1-qoidadan ikkinchi istisno, kalit faqat `true` bo'lganda bor (`dispatch.couriers_live.tracking`).
+28. `/dispatch/settings` dagi `courier_gps`: 1-qoidadan uchinchi istisno, kalit faqat `true` bo'lganda bor (`dispatch.settings.tracking`); faqat o'qiladi. Panel `tracking_required` va
+    `track_idle` ni shunda taklif qiladi. `tracking_required` standart `false`.
 
 25. **Buyurtmaning ikkinchi ovqati**: yo'qolgan ovqat o'rniga yangisi chiqqan, keyin birinchisi topshirilgan bo'lishi mumkin. Ikkinchisi turgan kuryerga yetkazish
     `canceled` + `return_pending` bo'lib keladi (faol ro'yxatda, `returned` amali bilan); xodimga `delivered`, `held=1` ro'yxatida, `handover` = kimda turgani.
@@ -123,4 +135,5 @@ K2: `/courier/cash`, `/courier/earnings`, `/dispatch/cash/*`, `/pos/courier-cash
 `CashTillContractTest::NOT_BUILT`). K2-S3 gacha K1 yo'llarida hech narsa o'zgarmaydi: `me.cash` `null`, `due_at_pickup` 0, `returned` ning
 `result: lost` qiymati 422 `decision_not_allowed`, `override_limit` e'tiborga olinmaydi, `cash_limit` va `cash_in_hand` qaytmaydi.
 
-Yo'q (K3): `/courier/locations`, `/orders/{uuid}/tracking`.
+K3 (S0, shakl muzlatilgan): `/courier/locations`, `/orders/{uuid}/tracking`, `push.location_lost`, `mock_location`, `shift/start` da `location_enabled`. Ikkala
+yo'l K3-S5 da qurildi. Kuzatuv o'chiq (server yoki do'kon) bo'lsa `ingest` va `gps` `null`, joylashuv 401 `ingest_invalid`, mijozga `unavailable`.

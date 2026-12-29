@@ -7,25 +7,13 @@ part of 'data274.dart';
 // **************************************************************************
 
 Data274 _$Data274FromJson(Map<String, dynamic> json) => Data274(
-  period: Period7.fromJson(json['period'] as Map<String, dynamic>),
-  collecting: json['collecting'] as bool,
-  dataSince: json['data_since'] as String?,
-  minGroup: (json['min_group'] as num).toInt(),
-  suppressedWeeks: (json['suppressed_weeks'] as num).toInt(),
-  steps: (json['steps'] as List<dynamic>)
-      .map((e) => Steps.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  weeks: (json['weeks'] as List<dynamic>)
-      .map((e) => Weeks.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  queued: json['queued'] as bool,
+  businessDate: json['business_date'] as String,
+  chats: (json['chats'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data274ToJson(Data274 instance) => <String, dynamic>{
-  'period': instance.period,
-  'collecting': instance.collecting,
-  'data_since': instance.dataSince,
-  'min_group': instance.minGroup,
-  'suppressed_weeks': instance.suppressedWeeks,
-  'steps': instance.steps,
-  'weeks': instance.weeks,
+  'queued': instance.queued,
+  'business_date': instance.businessDate,
+  'chats': instance.chats,
 };

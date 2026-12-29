@@ -40,6 +40,8 @@ class Data18 {
     required this.fail,
     required this.handover,
     required this.times,
+    required this.foodLostAt,
+    required this.foodLostCharged,
   });
 
   factory Data18.fromJson(Map<String, Object?> json) => _$Data18FromJson(json);
@@ -67,6 +69,10 @@ class Data18 {
   final Fail2? fail;
   final Handover2? handover;
   final Times2 times;
+  @JsonKey(name: 'food_lost_at')
+  final String? foodLostAt;
+  @JsonKey(name: 'food_lost_charged')
+  final String? foodLostCharged;
 
   Map<String, Object?> toJson() => _$Data18ToJson(this);
 }

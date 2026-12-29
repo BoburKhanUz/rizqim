@@ -47,6 +47,12 @@ interface CourierNotifier
     /** `session_revoked`: the courier was blocked, removed or their device revoked: the app signs out, the journal stays. */
     public function sessionRevoked(User $courier): void;
 
+    /** K3 `location_lost`: the courier's phone went silent during a shift (config courier.gps.lost): open the app. */
+    public function locationLost(CourierShift $shift): void;
+
+    /** K3, to the staff: silent for longer (`lost.staff_after_s`) with a delivery on the way (call them) or accepted (it can be given to somebody else). Once per silence. */
+    public function courierSilent(CourierShift $shift): void;
+
     /** To the staff: a delivery failed at the door and waits for their decision (retry or cancel). */
     public function deliveryFailed(Delivery $delivery): void;
 
@@ -55,6 +61,9 @@ interface CourierNotifier
 
     /** To the staff: a courier went away (blocked, signed out) with deliveries on the way: hand them to somebody. */
     public function needsReassign(CourierShift $shift): void;
+
+    /** To the staff, once per shift: it is past its most hours with an order not finished. No new offer reaches the courier, and it ends with the last order. */
+    public function shiftOverHours(CourierShift $shift): void;
 
     /** To the staff: nobody took the order (a courier chosen by hand declined it or did not answer, it was declined or expired config courier.offers.max_per_order times, or nobody is left). */
     public function offersExhausted(Delivery $delivery): void;

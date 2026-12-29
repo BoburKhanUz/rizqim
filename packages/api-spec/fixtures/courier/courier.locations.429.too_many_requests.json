@@ -1,0 +1,22 @@
+{
+  "name": "courier.locations.429.too_many_requests",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/courier/locations",
+    "query": null,
+    "headers": {
+      "Authorization": "Bearer ingest-token-sample"
+    },
+    "body": {
+      "points": [],
+      "sent_at": "2027-01-15T09:45:00.000000Z"
+    }
+  },
+  "status": 429,
+  "response": {
+    "success": false,
+    "message": "So'rovlar juda tez yuborilyapti. Bir necha soniyadan keyin qayta urinib ko'ring.",
+    "error": "too_many_requests"
+  },
+  "note": "nginx's own (6 a minute and a burst of 6 per phone; per address; in all), with Retry-After and without data. The phone keeps its points and goes on at its usual pace."
+}

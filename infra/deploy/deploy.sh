@@ -173,25 +173,29 @@ service_state() {
 }
 
 # Hamma xizmat tayyor bo'lguncha kutadi. db-roles bir martalik: exited:0 yaxshi. Qolganlar: healthy (healthcheck bor) yoki running.
+# redis-geo (kuryerlar joylashuvi, K3) kutilmaydi: usiz ham buyurtma, kassa va smena ishlaydi, u tufayli reliz qaytarilmaydi (faqat ogohlantirish)
 # Qaytish: 0 hammasi tayyor, 1 vaqt tugadi yoki xizmat yiqildi (sababi logga yoziladi)
 wait_all_ready() {
-    local deadline=$((SECONDS + HEALTH_TIMEOUT)) svc st pending bad
+    local deadline=$((SECONDS + HEALTH_TIMEOUT)) svc st pending bad optional
     local -a services
     mapfile -t services < <(list_services)
     while :; do
         pending=""
         bad=""
+        optional=""
         for svc in "${services[@]}"; do
             st="$(service_state "$svc")"
             case "$svc:$st" in
                 db-roles:exited:0) ;;
                 db-roles:*) bad="$bad $svc=$st" ;;
                 *:healthy | *:running) ;;
+                redis-geo:*) optional="$optional $svc=$st" ;;
                 *:unhealthy | *:exited:* | *:dead | *:restarting | *:missing) bad="$bad $svc=$st" ;;
                 *) pending="$pending $svc=$st" ;;
             esac
         done
         if [ -z "$pending" ] && [ -z "$bad" ]; then
+            [ -z "$optional" ] || warn "ishga tushmagan, lekin relizga xalaqit bermaydi (kuryerlar joylashuvi ko'rinmaydi):$optional"
             log "hamma xizmat tayyor (${#services[@]} ta)"
             return 0
         fi

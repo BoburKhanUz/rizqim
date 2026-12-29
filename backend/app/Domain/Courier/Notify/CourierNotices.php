@@ -97,6 +97,27 @@ class CourierNotices implements CourierNotifier
         ))));
     }
 
+    public function locationLost(CourierShift $shift): void
+    {
+        $courierId = (int) $shift->courier_id;
+        $until = $this->until(CourierPushEvent::LOCATION_LOST);
+        $this->later(fn () => $this->push($courierId, new PushContent(
+            'Joylashuv kelmayapti',
+            "Smena davom etyapti, lekin telefoningizdan joylashuv kelmayapti. Ilovani oching.",
+            ['type' => CourierPushEvent::TYPE, 'event' => CourierPushEvent::LOCATION_LOST->value],
+            // The shift's tag: "shift ended" replaces it on the phone
+            'courier-shift',
+            CourierPushEvent::LOCATION_LOST->channel(),
+            $until,
+        )));
+    }
+
+    public function courierSilent(CourierShift $shift): void
+    {
+        $id = (int) $shift->id;
+        $this->later(fn () => app(StaffNotices::class)->courierSilent($id));
+    }
+
     public function deliveryFailed(Delivery $delivery): void
     {
         $id = (int) $delivery->id;
@@ -113,6 +134,12 @@ class CourierNotices implements CourierNotifier
     {
         $id = (int) $shift->id;
         $this->later(fn () => app(StaffNotices::class)->needsReassign($id));
+    }
+
+    public function shiftOverHours(CourierShift $shift): void
+    {
+        $id = (int) $shift->id;
+        $this->later(fn () => app(StaffNotices::class)->shiftOverHours($id));
     }
 
     public function offersExhausted(Delivery $delivery): void

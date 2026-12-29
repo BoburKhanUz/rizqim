@@ -2,207 +2,224 @@ package uz.rizqim.courier.track
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** docs/PHASE7_PLAN.md 7.5: the sampling ("siyraklash") and upload rules. */
+/** The regimes, the sampling and the upload pace of docs/PHASE7_PLAN.md, "K3-S0 da aniqlangan". */
 class TrackRulesTest {
-    private val active = TrackSettings().active
-    private val idle = TrackSettings().idle
+    private val s = TrackSettings()
 
     /** A point [metres] north of the start, [seconds] after it. */
     private fun at(seconds: Long, metres: Double, acc: Float = 10f) = TrackPoint(
         t = T0 + seconds * 1000,
+        at = E0 + seconds * 1000,
         lat = LAT + metres / 111_320.0,
         lng = LNG,
         acc = acc,
     )
 
+    private fun regime(
+        order: Boolean,
+        trackIdle: Boolean = false,
+        stillS: Long = 0,
+        battery: Int? = 80,
+        keepActive: Boolean = false,
+    ) = TrackRules.regime(order, trackIdle, stillS, battery, s, keepActive)
+
+    // --- regimes ------------------------------------------------------------------------------------------------
+
+    @Test
+    fun `which regime`() {
+        assertEquals(Regime.ACTIVE, regime(order = true))
+        assertEquals(Regime.IDLE, regime(order = false, trackIdle = true))
+        // track_idle off (the default): the phone is not asked for its location at all without an order
+        assertEquals(Regime.SILENT, regime(order = false))
+        assertEquals(Regime.SILENT, regime(order = false, stillS = 999, battery = 5))
+    }
+
+    @Test
+    fun `standing for three minutes`() {
+        assertEquals(Regime.ACTIVE, regime(order = true, stillS = 179))
+        assertEquals(Regime.PAUSED, regime(order = true, stillS = 180))
+        assertEquals(Regime.IDLE, regime(order = false, trackIdle = true, stillS = 179))
+        assertEquals(Regime.IDLE_PAUSED, regime(order = false, trackIdle = true, stillS = 180))
+    }
+
+    @Test
+    fun `a battery below 10 percent slows down only a courier without an order`() {
+        assertEquals(Regime.IDLE_PAUSED, regime(order = false, trackIdle = true, battery = 9))
+        assertEquals(Regime.IDLE, regime(order = false, trackIdle = true, battery = 10))
+        assertEquals(Regime.IDLE, regime(order = false, trackIdle = true, battery = null))
+        assertEquals(Regime.ACTIVE, regime(order = true, battery = 3))
+    }
+
+    @Test
+    fun `the field test's walking rows never leave the active regime`() {
+        assertEquals(Regime.ACTIVE, regime(order = true, stillS = 600, battery = 3, keepActive = true))
+        assertEquals(Regime.PAUSED, regime(order = true, stillS = 600))
+    }
+
+    @Test
+    fun `what each regime asks of the phone - the table of the plan`() {
+        assertEquals(Sampling(Accuracy.HIGH, 10, 25), TrackRules.sampling(Regime.ACTIVE, s))
+        // GPS is off while the courier stands: Wi-Fi and the antennas are enough to notice that they left
+        assertEquals(Sampling(Accuracy.BALANCED, 60, null), TrackRules.sampling(Regime.PAUSED, s))
+        assertEquals(Sampling(Accuracy.BALANCED, 60, 150), TrackRules.sampling(Regime.IDLE, s))
+        assertEquals(Sampling(Accuracy.BALANCED, 300, null), TrackRules.sampling(Regime.IDLE_PAUSED, s))
+        assertNull(TrackRules.sampling(Regime.SILENT, s))
+    }
+
+    // --- fixes --------------------------------------------------------------------------------------------------
+
     @Test
     fun `the first accurate fix is kept`() {
-        assertEquals(Verdict.KEEP_MOVED, TrackRules.judge(null, at(0, 0.0), active))
+        assertEquals(Verdict.KEEP_MOVED, TrackRules.judge(null, at(0, 0.0), Regime.ACTIVE, s))
     }
 
     @Test
     fun `active - 10 seconds and 25 metres`() {
         val last = at(0, 0.0)
-        assertEquals(Verdict.DROP_TOO_SOON, TrackRules.judge(last, at(9, 100.0), active))
-        assertEquals(Verdict.DROP_TOO_CLOSE, TrackRules.judge(last, at(10, 24.0), active))
-        assertEquals(Verdict.KEEP_MOVED, TrackRules.judge(last, at(10, 26.0), active))
+        assertEquals(Verdict.DROP_TOO_SOON, TrackRules.judge(last, at(9, 100.0), Regime.ACTIVE, s))
+        assertEquals(Verdict.DROP_TOO_CLOSE, TrackRules.judge(last, at(10, 24.0), Regime.ACTIVE, s))
+        assertEquals(Verdict.KEEP_MOVED, TrackRules.judge(last, at(10, 26.0), Regime.ACTIVE, s))
     }
 
     @Test
     fun `idle - 60 seconds and 150 metres`() {
         val last = at(0, 0.0)
-        assertEquals(Verdict.DROP_TOO_SOON, TrackRules.judge(last, at(59, 500.0), idle))
-        assertEquals(Verdict.DROP_TOO_CLOSE, TrackRules.judge(last, at(60, 149.0), idle))
-        assertEquals(Verdict.KEEP_MOVED, TrackRules.judge(last, at(60, 151.0), idle))
+        assertEquals(Verdict.DROP_TOO_SOON, TrackRules.judge(last, at(59, 500.0), Regime.IDLE, s))
+        assertEquals(Verdict.DROP_TOO_CLOSE, TrackRules.judge(last, at(60, 149.0), Regime.IDLE, s))
+        assertEquals(Verdict.KEEP_MOVED, TrackRules.judge(last, at(60, 151.0), Regime.IDLE, s))
     }
 
     @Test
-    fun `accuracy worse than 100 metres is dropped, exactly 100 is kept`() {
-        assertEquals(Verdict.DROP_INACCURATE, TrackRules.judge(null, at(0, 0.0, acc = 100.5f), active))
-        assertEquals(Verdict.KEEP_MOVED, TrackRules.judge(null, at(0, 0.0, acc = 100f), active))
-        // an inaccurate fix does not become a heartbeat point either
-        assertEquals(Verdict.DROP_INACCURATE, TrackRules.judge(at(0, 0.0), at(600, 0.0, acc = 400f), active))
+    fun `accuracy worse than 100 metres is never sent, exactly 100 is`() {
+        assertEquals(Verdict.DROP_INACCURATE, TrackRules.judge(null, at(0, 0.0, acc = 100.5f), Regime.ACTIVE, s))
+        assertEquals(Verdict.KEEP_MOVED, TrackRules.judge(null, at(0, 0.0, acc = 100f), Regime.ACTIVE, s))
+        assertEquals(
+            Verdict.DROP_INACCURATE,
+            TrackRules.judge(at(0, 0.0), at(600, 0.0, acc = 400f), Regime.PAUSED, s, lapsed = true),
+        )
     }
 
     @Test
     fun `impossible fixes are dropped`() {
-        val zero = TrackPoint(t = T0, lat = 0.0, lng = 0.0, acc = 5f)
-        val off = TrackPoint(t = T0, lat = 91.0, lng = LNG, acc = 5f)
-        val nan = TrackPoint(t = T0, lat = Double.NaN, lng = LNG, acc = 5f)
-        for (p in listOf(zero, off, nan)) assertEquals(Verdict.DROP_INVALID, TrackRules.judge(null, p, active))
+        val zero = TrackPoint(t = T0, at = E0, lat = 0.0, lng = 0.0, acc = 5f)
+        val off = TrackPoint(t = T0, at = E0, lat = 91.0, lng = LNG, acc = 5f)
+        val nan = TrackPoint(t = T0, at = E0, lat = Double.NaN, lng = LNG, acc = 5f)
+        for (p in listOf(zero, off, nan)) assertEquals(Verdict.DROP_INVALID, TrackRules.judge(null, p, Regime.ACTIVE, s))
     }
 
     @Test
     fun `a fix not newer than the last kept one is dropped`() {
         val last = at(100, 0.0)
-        assertEquals(Verdict.DROP_OLD, TrackRules.judge(last, at(100, 500.0), active))
-        assertEquals(Verdict.DROP_OLD, TrackRules.judge(last, at(40, 500.0), active))
+        assertEquals(Verdict.DROP_OLD, TrackRules.judge(last, at(100, 500.0), Regime.ACTIVE, s))
+        assertEquals(Verdict.DROP_OLD, TrackRules.judge(last, at(40, 500.0), Regime.ACTIVE, s))
     }
 
     @Test
-    fun `standing still - one point every five minutes`() {
+    fun `the phone's clock set back or forward changes nothing`() {
+        val last = at(1000, 0.0)
+        // the wall clock went back ten minutes; the clock that never jumps says 30 s
+        val back = at(1030, 80.0).copy(t = T0 + 400_000)
+        assertEquals(Verdict.KEEP_MOVED, TrackRules.judge(last, back, Regime.ACTIVE, s))
+        val forward = at(1002, 80.0).copy(t = T0 + 9_000_000)
+        assertEquals(Verdict.DROP_TOO_SOON, TrackRules.judge(last, forward, Regime.ACTIVE, s))
+    }
+
+    @Test
+    fun `standing still a new point is kept only when the server has forgotten the last one`() {
         val last = at(0, 0.0)
-        var kept = 0
-        var anchor = last
-        // 30 minutes of fixes every 10 s that wander a few metres
-        for (s in 10L..1800L step 10) {
-            val next = at(s, (s % 3).toDouble())
-            val verdict = TrackRules.judge(anchor, next, active)
-            if (verdict.keeps) {
-                assertEquals(Verdict.KEEP_HEARTBEAT, verdict)
-                kept++
-                anchor = next
-            }
-        }
-        assertEquals(6, kept)
+        // a rough fix 40 m aside would only make the dot jump on the customer's map
+        assertEquals(Verdict.DROP_TOO_CLOSE, TrackRules.judge(last, at(120, 40.0, acc = 60f), Regime.PAUSED, s))
+        assertEquals(Verdict.KEEP_AGAIN, TrackRules.judge(last, at(120, 40.0, acc = 60f), Regime.PAUSED, s, lapsed = true))
+        // and not with every fix: the buffer must not fill with one place while there is no network
+        assertEquals(Verdict.DROP_TOO_CLOSE, TrackRules.judge(last, at(59, 0.0), Regime.ACTIVE, s, lapsed = true))
+        assertEquals(Verdict.KEEP_AGAIN, TrackRules.judge(last, at(60, 0.0), Regime.ACTIVE, s, lapsed = true))
     }
 
     @Test
-    fun `walking for a minute keeps a point every 10 seconds, not every fix`() {
-        var anchor = at(0, 0.0)
-        var kept = 0
-        // a fix a second at 1,4 m/s: 25 m takes 18 s
-        for (s in 1L..180L) {
-            val next = at(s, s * 1.4)
-            if (TrackRules.judge(anchor, next, active).keeps) {
-                kept++
-                anchor = next
-            }
-        }
-        assertEquals(10, kept)
+    fun `left the place - farther than 50 metres and than the fix's own accuracy`() {
+        val stop = at(0, 0.0)
+        assertFalse(TrackRules.left(stop, at(60, 49.0)))
+        assertTrue(TrackRules.left(stop, at(60, 51.0)))
+        assertFalse(TrackRules.left(stop, at(60, 180.0, acc = 200f)))
+        // too rough to be sent, good enough to know that they left
+        assertTrue(TrackRules.left(stop, at(60, 260.0, acc = 200f)))
+        assertFalse(TrackRules.left(null, at(60, 260.0)))
     }
 
-    @Test
-    fun `regimes`() {
-        val s = TrackSettings()
-        assertEquals(Regime.ACTIVE, TrackRules.regime(activeDelivery = true, trackIdle = false, stillS = 0, batteryPct = 80, settings = s))
-        assertEquals(Regime.IDLE, TrackRules.regime(activeDelivery = false, trackIdle = true, stillS = 0, batteryPct = 80, settings = s))
-        // track_idle off (Q4): no points at all without a delivery
-        assertEquals(Regime.SILENT, TrackRules.regime(activeDelivery = false, trackIdle = false, stillS = 0, batteryPct = 80, settings = s))
-        assertEquals(Regime.SILENT, TrackRules.regime(activeDelivery = false, trackIdle = false, stillS = 999, batteryPct = 5, settings = s))
-        // still for more than 3 minutes, with or without a delivery
-        assertEquals(Regime.ACTIVE, TrackRules.regime(activeDelivery = true, trackIdle = true, stillS = 180, batteryPct = 80, settings = s))
-        assertEquals(Regime.PAUSED, TrackRules.regime(activeDelivery = true, trackIdle = true, stillS = 181, batteryPct = 80, settings = s))
-        assertEquals(Regime.PAUSED, TrackRules.regime(activeDelivery = false, trackIdle = true, stillS = 181, batteryPct = 80, settings = s))
-        // battery below 10 percent pauses only a courier without a delivery
-        assertEquals(Regime.PAUSED, TrackRules.regime(activeDelivery = false, trackIdle = true, stillS = 0, batteryPct = 9, settings = s))
-        assertEquals(Regime.IDLE, TrackRules.regime(activeDelivery = false, trackIdle = true, stillS = 0, batteryPct = 10, settings = s))
-        assertEquals(Regime.ACTIVE, TrackRules.regime(activeDelivery = true, trackIdle = true, stillS = 0, batteryPct = 3, settings = s))
-        assertEquals(Regime.IDLE, TrackRules.regime(activeDelivery = false, trackIdle = true, stillS = 0, batteryPct = null, settings = s))
-    }
+    // --- uploads ------------------------------------------------------------------------------------------------
 
-    @Test
-    fun `a paused courier wakes up by the distance of where they came from`() {
-        assertEquals(active, TrackRules.sampling(Regime.PAUSED, activeDelivery = true))
-        assertEquals(idle, TrackRules.sampling(Regime.PAUSED, activeDelivery = false))
-        assertEquals(active, TrackRules.sampling(Regime.ACTIVE, activeDelivery = true))
-        assertEquals(idle, TrackRules.sampling(Regime.IDLE, activeDelivery = false))
-    }
+    private fun due(regime: Regime, sinceS: Long, buffered: Int = 0, server: Int? = null) =
+        TrackRules.uploadDue(regime, sinceS, buffered, server, s)
 
     @Test
     fun `active uploads every 30 seconds or at 6 points`() {
-        assertFalse(TrackRules.uploadDue(Regime.ACTIVE, sinceLastS = 29, buffered = 5))
-        assertTrue(TrackRules.uploadDue(Regime.ACTIVE, sinceLastS = 30, buffered = 0))
-        assertTrue(TrackRules.uploadDue(Regime.ACTIVE, sinceLastS = 12, buffered = 6))
+        assertFalse(due(Regime.ACTIVE, 29, buffered = 5))
+        assertTrue(due(Regime.ACTIVE, 30))
+        assertTrue(due(Regime.ACTIVE, 12, buffered = 6))
         // never faster than once in 10 seconds, however many points wait
-        assertFalse(TrackRules.uploadDue(Regime.ACTIVE, sinceLastS = 9, buffered = 50))
+        assertFalse(due(Regime.ACTIVE, 9, buffered = 50))
     }
 
     @Test
-    fun `idle uploads every 120 seconds, silent and paused every 5 minutes`() {
-        assertFalse(TrackRules.uploadDue(Regime.IDLE, sinceLastS = 119, buffered = 40))
-        assertTrue(TrackRules.uploadDue(Regime.IDLE, sinceLastS = 120, buffered = 0))
-        assertFalse(TrackRules.uploadDue(Regime.SILENT, sinceLastS = 299, buffered = 0))
-        // an empty batch is the heartbeat
-        assertTrue(TrackRules.uploadDue(Regime.SILENT, sinceLastS = 300, buffered = 0))
-        assertFalse(TrackRules.uploadDue(Regime.PAUSED, sinceLastS = 299, buffered = 0))
-        assertTrue(TrackRules.uploadDue(Regime.PAUSED, sinceLastS = 300, buffered = 0))
-        // the heartbeat point goes with its upload, not five minutes later
-        assertTrue(TrackRules.uploadDue(Regime.PAUSED, sinceLastS = 30, buffered = 1))
+    fun `the other regimes keep their pace`() {
+        assertFalse(due(Regime.PAUSED, 59))
+        assertTrue(due(Regime.PAUSED, 60))
+        assertFalse(due(Regime.IDLE, 119, buffered = 40))
+        assertTrue(due(Regime.IDLE, 120))
+        assertFalse(due(Regime.SILENT, 299))
+        assertTrue(due(Regime.SILENT, 300))
+        assertFalse(due(Regime.IDLE_PAUSED, 299))
+        assertTrue(due(Regime.IDLE_PAUSED, 300))
+        // the one point of five minutes goes when it is taken, not when it is five minutes old and refused
+        assertTrue(due(Regime.IDLE_PAUSED, 150, buffered = 1))
+        assertFalse(due(Regime.IDLE_PAUSED, 149, buffered = 1))
     }
 
     @Test
-    fun `server pressure slows the uploads down and never speeds them up`() {
-        assertEquals(30, TrackRules.uploadEveryS(Regime.ACTIVE, serverUploadS = null))
-        assertEquals(60, TrackRules.uploadEveryS(Regime.ACTIVE, serverUploadS = 60))
-        assertEquals(300, TrackRules.uploadEveryS(Regime.ACTIVE, serverUploadS = 300))
-        assertEquals(30, TrackRules.uploadEveryS(Regime.ACTIVE, serverUploadS = 5))
-        assertEquals(120, TrackRules.uploadEveryS(Regime.IDLE, serverUploadS = 60))
-        assertEquals(300, TrackRules.uploadEveryS(Regime.PAUSED, serverUploadS = 60))
+    fun `the answer's upload_s slows a phone down and never speeds it up`() {
+        assertEquals(30, TrackRules.uploadEveryS(Regime.ACTIVE, null, s))
+        assertEquals(60, TrackRules.uploadEveryS(Regime.ACTIVE, 60, s))
+        assertEquals(300, TrackRules.uploadEveryS(Regime.ACTIVE, 300, s))
+        assertEquals(30, TrackRules.uploadEveryS(Regime.ACTIVE, 5, s))
+        assertEquals(60, TrackRules.uploadEveryS(Regime.PAUSED, 30, s))
+        assertEquals(120, TrackRules.uploadEveryS(Regime.PAUSED, 120, s))
+        assertEquals(120, TrackRules.uploadEveryS(Regime.IDLE, 30, s))
+        assertEquals(300, TrackRules.uploadEveryS(Regime.IDLE_PAUSED, 60, s))
+        assertEquals(300, TrackRules.uploadEveryS(Regime.SILENT, 30, s))
+        // a silly number from outside does not silence the phone for a day
+        assertEquals(900, TrackRules.uploadEveryS(Regime.ACTIVE, 86_400, s))
         // at 60 s the six-point trigger must not bring the 30 s pace back
-        assertFalse(TrackRules.uploadDue(Regime.ACTIVE, sinceLastS = 30, buffered = 6, serverUploadS = 60))
-        assertTrue(TrackRules.uploadDue(Regime.ACTIVE, sinceLastS = 30, buffered = 12, serverUploadS = 60))
-        assertTrue(TrackRules.uploadDue(Regime.ACTIVE, sinceLastS = 60, buffered = 0, serverUploadS = 60))
+        assertFalse(due(Regime.ACTIVE, 30, buffered = 6, server = 60))
+        assertTrue(due(Regime.ACTIVE, 30, buffered = 12, server = 60))
+        assertTrue(due(Regime.ACTIVE, 60, server = 60))
     }
+
+    @Test
+    fun `what each answer means`() {
+        assertEquals(Outcome.TAKEN, TrackRules.outcome(200, answered = true, shiftOpen = true))
+        assertEquals(Outcome.STOP, TrackRules.outcome(200, answered = true, shiftOpen = false))
+        assertEquals(Outcome.STOP, TrackRules.outcome(401, answered = false, shiftOpen = true))
+        // the server will never take this batch: the next one may be fine
+        assertEquals(Outcome.DROP, TrackRules.outcome(413, answered = false, shiftOpen = true))
+        assertEquals(Outcome.DROP, TrackRules.outcome(422, answered = false, shiftOpen = true))
+        // busy (nginx or the app, with or without a reason), a server error, no network: the points wait
+        for (status in listOf(429, 503, 500, 501, 502, 504, 404, 403, 0, -1)) {
+            assertEquals("$status", Outcome.KEEP, TrackRules.outcome(status, answered = false, shiftOpen = true))
+        }
+        // a 200 that is not the contract's (someone else's page on a public Wi-Fi) took nothing
+        assertEquals(Outcome.KEEP, TrackRules.outcome(200, answered = false, shiftOpen = true))
+    }
+
+    // --- the rest -----------------------------------------------------------------------------------------------
 
     @Test
     fun `distance`() {
         assertEquals(100.0, distanceMeters(at(0, 0.0), at(0, 100.0)), 0.5)
         assertEquals(0.0, distanceMeters(at(0, 0.0), at(5, 0.0)), 0.001)
-    }
-
-    private companion object {
-        const val T0 = 1_800_000_000_000L
-        const val LAT = 41.3
-        const val LNG = 69.2
-    }
-
-    // --- after the review of K0-A -------------------------------------------------------------------------------
-
-    @Test
-    fun `the field test's walking rows never leave the active regime`() {
-        // standing at a traffic light for ten minutes must not thin the fixes the test counts
-        assertEquals(Regime.ACTIVE, TrackRules.regime(activeDelivery = true, trackIdle = true, stillS = 600, batteryPct = 50, keepActive = true))
-        assertEquals(Regime.ACTIVE, TrackRules.regime(activeDelivery = true, trackIdle = true, stillS = 600, batteryPct = 3, keepActive = true))
-        // without the flag the plan's rule holds (the stationary rows measure exactly that)
-        assertEquals(Regime.PAUSED, TrackRules.regime(activeDelivery = true, trackIdle = true, stillS = 600, batteryPct = 50))
-    }
-
-    @Test
-    fun `a wall clock set back does not silence the tracker`() {
-        val last = at(1000, 0.0)
-        // the phone's clock went back ten minutes; 30 s of real time passed since the last kept point
-        val next = at(400, 80.0)
-        assertEquals(Verdict.DROP_OLD, TrackRules.judge(last, next, active))
-        assertEquals(Verdict.KEEP_MOVED, TrackRules.judge(last, next, active, elapsedSinceLastMs = 30_000))
-        // two fixes of the same instant are still one point
-        assertEquals(Verdict.DROP_OLD, TrackRules.judge(last, at(1000, 80.0), active, elapsedSinceLastMs = 200))
-        assertEquals(Verdict.DROP_OLD, TrackRules.judge(last, at(999, 80.0), active, elapsedSinceLastMs = 9_000))
-    }
-
-    @Test
-    fun `an upload that got no answer is tried once more soon, a refusal never`() {
-        // no answer at all (the radio was still asleep when the alarm woke the phone)
-        assertTrue(TrackRules.quickRetry(status = 0, alreadyRetried = false))
-        assertFalse(TrackRules.quickRetry(status = 0, alreadyRetried = true))
-        // the server answered: 429 and 503 keep the pace (docs/PHASE7_PLAN.md 7.5), success needs nothing
-        for (status in listOf(200, 401, 422, 429, 500, 503)) {
-            assertFalse("$status", TrackRules.quickRetry(status = status, alreadyRetried = false))
-        }
-        assertEquals(10, TrackSettings().quickRetryS)
     }
 
     @Test
@@ -216,12 +233,38 @@ class TrackRulesTest {
     }
 
     @Test
-    fun `the field test only talks to an https address`() {
-        assertTrue(TrackRules.testUrlAllowed("https://api.example.uz/api/v1/health"))
-        assertTrue(TrackRules.testUrlAllowed("HTTPS://api.example.uz/x"))
-        assertFalse(TrackRules.testUrlAllowed("http://localhost/api/v1/health"))
-        assertFalse(TrackRules.testUrlAllowed("https://"))
-        assertFalse(TrackRules.testUrlAllowed(""))
-        assertFalse(TrackRules.testUrlAllowed("ftp://x"))
+    fun `a token kept longer than it can live is not used again`() {
+        val hour = 3_600_000L
+        assertFalse(TrackRules.tokenOutlived(savedAt = T0, now = T0 + 23 * hour))
+        assertTrue(TrackRules.tokenOutlived(savedAt = T0, now = T0 + 24 * hour))
+        // the phone's clock was set back: the server decides, not the phone
+        assertFalse(TrackRules.tokenOutlived(savedAt = T0 + hour, now = T0))
+    }
+
+    @Test
+    fun `the tracker only talks to an https address`() {
+        assertTrue(TrackRules.urlAllowed("https://api.example.uz/api/v1/health"))
+        assertTrue(TrackRules.urlAllowed("HTTPS://api.example.uz/x"))
+        assertFalse(TrackRules.urlAllowed("http://localhost/api/v1/health"))
+        assertFalse(TrackRules.urlAllowed("https://"))
+        assertFalse(TrackRules.urlAllowed(""))
+        assertFalse(TrackRules.urlAllowed("ftp://x"))
+    }
+
+    private companion object {
+        const val T0 = 1_800_000_000_000L
+        const val E0 = 50_000_000L
+        const val LAT = 41.3
+        const val LNG = 69.2
+    }
+
+    @Test
+    fun `a service that died with the phone was not killed by its battery manager`() {
+        val started = 1_798_000_000_000L
+        val now = started + 3_600_000L
+        // switched on long before the shift: something ended the service while the phone ran
+        assertTrue(TrackRules.phoneStayedOn(started, now, elapsed = 9 * 3_600_000L))
+        // switched on ten minutes ago: the battery was empty, or it was restarted
+        assertFalse(TrackRules.phoneStayedOn(started, now, elapsed = 600_000L))
     }
 }

@@ -172,6 +172,18 @@ describe('notifications', () => {
     expect(open).toHaveBeenCalledExactlyOnceWith({ type: 'order_updates', order_uuid: ORDER });
   });
 
+  it('tapped before the app listens (it was closed): the first listener gets it, once', async () => {
+    const { bridge, emit } = await start();
+    emit('push.pushNotificationActionPerformed', tap('m1', { type: 'order_updates', order_uuid: 'old' }));
+    emit('push.pushNotificationActionPerformed', tap('m2', { type: 'order_updates', order_uuid: ORDER }));
+    const [first, second] = [vi.fn(), vi.fn()];
+    const stop = bridge.push.onOpen(first);
+    expect(first).toHaveBeenCalledExactlyOnceWith({ type: 'order_updates', order_uuid: ORDER });
+    stop();
+    bridge.push.onOpen(second);
+    expect(second).not.toHaveBeenCalled();
+  });
+
   it('a sign-in notice and an unknown type open no page', async () => {
     const { emit, effects } = await start();
     emit('push.pushNotificationActionPerformed', tap('m1', { type: 'new_device_sign_in', notice_id: '7' }));

@@ -7,8 +7,8 @@ part of 'data503.dart';
 // **************************************************************************
 
 Data503 _$Data503FromJson(Map<String, dynamic> json) =>
-    Data503(alertReadyAt: json['alert_ready_at'] as String);
+    Data503(serverTime: json['server_time'] as String);
 
 Map<String, dynamic> _$Data503ToJson(Data503 instance) => <String, dynamic>{
-  'alert_ready_at': instance.alertReadyAt,
+  'server_time': instance.serverTime,
 };

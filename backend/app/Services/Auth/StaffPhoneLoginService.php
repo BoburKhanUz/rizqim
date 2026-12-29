@@ -178,7 +178,9 @@ class StaffPhoneLoginService
         ]), array_filter(['store_id' => $storeId ?? $staff->store_id]));
 
         if ($previous !== null) {
-            $this->tokens->revokeAppSessions($staff);
+            // Another number for the sign-in decides nothing of a courier's orders: what they have accepted stays theirs until they
+            // sign in again or the staff give it to somebody (CourierSignOut::account)
+            $this->tokens->revokeAppSessions($staff, ownDoing: true);
         }
     }
 

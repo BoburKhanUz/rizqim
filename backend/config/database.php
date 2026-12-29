@@ -239,6 +239,21 @@ return [
             'backoff_cap' => env('REDIS_BACKOFF_CAP', 1000),
         ],
 
+        // Phase 7 (K3): where the couriers are now (config courier.gps). A small Redis of its own that writes nothing to
+        // disk and may drop its keys (allkeys-lru): never the shared one, whose keys must not be dropped. Used only while
+        // tracking is switched on. Short waits and no retry: it is asked in the middle of other requests, and doing
+        // without it is always right
+        'geo' => [
+            'host' => env('REDIS_GEO_HOST', '127.0.0.1'),
+            'username' => env('REDIS_GEO_USERNAME'),
+            'password' => env('REDIS_GEO_PASSWORD'),
+            'port' => env('REDIS_GEO_PORT', '6379'),
+            'database' => env('REDIS_GEO_DB', '0'),
+            'timeout' => 0.25,
+            'read_timeout' => 0.25,
+            'max_retries' => 0,
+        ],
+
     ],
 
 ];

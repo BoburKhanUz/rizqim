@@ -311,6 +311,8 @@ export class SessionError extends Error {
     readonly reason?: string,
     // The staff accounts of a phone that holds several (reason account_selection_required)
     readonly accounts: AccountChoice[] = [],
+    // Seconds the server asks to wait (429); null: it did not say
+    readonly retryAfter: number | null = null,
   ) {
     super(message);
   }
@@ -330,7 +332,9 @@ async function postSession<T>(path: string, body?: unknown, headers?: Record<str
     throw new SessionError('', 0, 'unreachable');
   }
   const json = (await response.json().catch(() => null)) as { message?: string; reason?: string; accounts?: AccountChoice[] } | null;
-  if (!response.ok) throw new SessionError(json?.message ?? '', response.status, json?.reason, Array.isArray(json?.accounts) ? json.accounts : []);
+  if (!response.ok) {
+    throw new SessionError(json?.message ?? '', response.status, json?.reason, Array.isArray(json?.accounts) ? json.accounts : [], Number(response.headers.get('Retry-After')) || null);
+  }
   return json as T;
 }
 

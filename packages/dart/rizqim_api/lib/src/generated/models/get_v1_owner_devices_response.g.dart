@@ -12,7 +12,7 @@ GetV1OwnerDevicesResponse _$GetV1OwnerDevicesResponseFromJson(
   success: json['success'] as bool,
   message: json['message'] as String,
   data: (json['data'] as List<dynamic>)
-      .map((e) => Data145.fromJson(e as Map<String, dynamic>))
+      .map((e) => Data147.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 

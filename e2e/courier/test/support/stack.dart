@@ -57,7 +57,7 @@ Future<void> until(
 
 /// A Mini App: signed in with Telegram's launch data, a plain token.
 class MiniApp {
-  MiniApp._(this._server, this._token);
+  MiniApp._(this._server, this.token);
 
   static int _accounts = 0;
 
@@ -88,16 +88,16 @@ class MiniApp {
   }
 
   final RealCheckServer _server;
-  final String _token;
+  final String token;
 
   Future<({int status, Json body})> call(
     String method,
     String path, [
     Json? body,
-  ]) => _server.call(_token, method, path, body);
+  ]) => _server.call(token, method, path, body);
 
   /// A delivery order of two burgers, paid in cash at the door.
-  Future<String> order(int store) async {
+  Future<String> order(int store, {double latitude = 41.312}) async {
     final Json s = _server.stores[store]!;
     final ({int status, Json body}) r = await call(
       'POST',
@@ -109,7 +109,7 @@ class MiniApp {
         'address': 'Amir Temur 1',
         'apartment': '14',
         'floor': '3',
-        'latitude': 41.312,
+        'latitude': latitude,
         'longitude': 69.241,
         'items': <Json>[
           <String, Object?>{'variant_id': s['variant'], 'quantity': 2},
@@ -150,6 +150,14 @@ class Telegram {
           when methods.contains(method))
         params,
   ];
+
+  /// How many messages with [words] in them were sent to [chat].
+  int count(int chat, String words) => _calls(const <String>{'sendMessage'})
+      .where(
+        (Json m) =>
+            '${m['chat_id']}' == '$chat' && '${m['text']}'.contains(words),
+      )
+      .length;
 
   /// The newest message to [chat] with [words] in it, as it reads now; `null`: none was sent.
   ({String text, Map<String, String> buttons})? message(
@@ -265,6 +273,25 @@ class Office {
     await call('POST', '/v1/orders/$order/assign-courier', <String, Object?>{
       'courier_id': to.id,
     });
+  }
+
+  /// The courier in the store's list of those on shift.
+  Future<Json> live(CheckCourier courier) async => <Json>[
+    for (final Object? c
+        in (await call('GET', '/v1/dispatch/couriers/live'))! as List<Object?>)
+      if (((c! as Json)['courier']! as Json)['id'] == courier.id) c as Json,
+  ].single;
+
+  /// A flag of this store, switched in the control centre.
+  Future<void> flag(String name, {required bool on}) async {
+    final Json operator = await _server.staff('operator');
+    final ({int status, Json body}) r = await send(
+      'PUT',
+      '/v1/admin/system/feature-flags/$name/stores/$store',
+      body: <String, Object?>{'active': on, 'reason': "Do'kon so'radi"},
+      token: operator['token']! as String,
+    );
+    expect(r.status, 200, reason: '${r.body}');
   }
 
   /// The delivery of [order] as the dispatcher sees it.

@@ -22,6 +22,11 @@ class CourierShiftStartRequest extends CourierRequest
              * explicit false in a store that offers deliveries (offer_mode = offer) is 422 `notifications_required`.
              */
             'notifications_enabled' => 'nullable|boolean',
+            /**
+             * K3: whether the app can track: the exact location permission, and location switched on. Left out = unknown,
+             * never refused; an explicit false in a tracked store that requires it is 422 `tracking_required`.
+             */
+            'location_enabled' => 'nullable|boolean',
             /** Where the shift starts; never stored. */
             'lat' => 'nullable|numeric|between:-90,90',
             'lng' => 'nullable|numeric|between:-180,180',

@@ -72,6 +72,8 @@ export const uz = {
   changePhone: "Raqamni o'zgartirish",
   chooseAccount: 'Qaysi hisobga kirasiz?',
   rateLimited: "Juda ko'p urinish. Birozdan so'ng qayta urinib ko'ring.",
+  rateLimitedMinutes: "Juda ko'p urinish. {{count}} daqiqadan so'ng qayta urinib ko'ring.",
+  rateLimitedHours: "Juda ko'p urinish. {{count}} soatdan so'ng qayta urinib ko'ring.",
 
   // Kirish huquqi yo'q
   noAccessTitle: "Bu hisob uchun panelga kirish yo'q",

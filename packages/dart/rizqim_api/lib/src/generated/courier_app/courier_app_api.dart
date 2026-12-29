@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:retrofit/retrofit.dart';
 
 import '../models/courier_decline_request.dart';
+import '../models/courier_locations_request.dart';
 import '../models/courier_shift_start_request.dart';
 import '../models/courier_sync_request.dart';
 import '../models/delivery_scope.dart';
@@ -16,6 +17,7 @@ import '../models/get_v1_courier_earnings_response.dart';
 import '../models/get_v1_courier_me_response.dart';
 import '../models/post_v1_courier_deliveries_uuid_accept_response.dart';
 import '../models/post_v1_courier_deliveries_uuid_decline_response.dart';
+import '../models/post_v1_courier_locations_response.dart';
 import '../models/post_v1_courier_shift_end_response.dart';
 import '../models/post_v1_courier_shift_start_response.dart';
 import '../models/post_v1_courier_sync_response.dart';
@@ -131,6 +133,25 @@ abstract class CourierAppApi {
     @Query('to') DateTime? to,
   });
 
+  /// Joylashuv: the phone's points and its signal.
+  ///
+  /// Not the session: `Authorization: Bearer <ingest.token>` of GET /courier/me or POST /courier/shift/start, good for.
+  /// this route alone and for as long as the shift is open on that phone. The body may be packed (`Content-Encoding:.
+  /// gzip`), at most 16 KB either way. No Idempotency-Key: a batch sent twice does no harm.
+  ///
+  /// Only the newest good point is kept, for three minutes; there is no history. Left out without a word (they are not in `accepted`): a.
+  /// point older than `gps.max_age_s`, rougher than 100 m, one that would need more than 150 km/h, a mock one. Every batch, an.
+  /// empty one too, is the phone's signal. The answer sets the pace: `upload_s` and `sample_s` from now on (longer when.
+  /// the server is busy); a `rev` other than the last one: read the deliveries again (null: nothing known); `shift: ended`: stop, as after a 401.
+  ///
+  /// 401 `ingest_invalid`: the shift ended, moved to another phone, or tracking was switched off: stop and forget the.
+  /// token; GET /courier/me says what now. 413 and 422: drop the batch. 429 and 503 (nginx's own too: `error` instead of `data.reason`): keep.
+  /// the points and send them with the next batch at the usual pace.
+  @POST('/v1/courier/locations')
+  Future<PostV1CourierLocationsResponse> courierLocationStore({
+    @Body() required CourierLocationsRequest body,
+  });
+
   /// Men: the courier, their shift and the store's settings.
   ///
   /// What the app reads first and after every reconnect. `shift`: the open shift or null; `this_device: false`: it is.
@@ -138,7 +159,8 @@ abstract class CourierAppApi {
   /// (POST /courier/shift/start with `takeover: true`). `settings`: what the app.
   /// needs of the store's courier settings (`decline_reasons` and `fail_reasons` are codes; the app holds the texts).
   /// `cash`: what the courier owes the store (`balance`, below zero: the store owes them), the cash worth of the food they carry.
-  /// (`held`) and their limit; null while the server keeps no courier's cash. `ingest` and `gps` (K3) are null until that wave. `release`: `state` ok | update_available |.
+  /// (`held`) and their limit; null while the server keeps no courier's cash. `ingest` (the token of.
+  /// POST /courier/locations) and `gps` (how often to look and to send) are null while the store's couriers are not tracked, and `ingest` off shift: the app then tracks nothing. `release`: `state` ok | update_available |.
   /// update_required with the latest version and its download address. `rev`: the caller's revision (the same one.
   /// GET /courier/deliveries carries). Conditional: send the last ETag in If-None-Match. `server_time`: when this.
   /// answer was made; a 304 brings none and the app keeps the last one, so the clock skew is worked out of the answer.
@@ -170,11 +192,12 @@ abstract class CourierAppApi {
   ///
   /// Opens the courier's shift on this device (`device_uuid`). Already open on this device: the same answer. Open.
   /// on another device: 409 `shift_on_other_device` with `takeover: true`; sent again with `takeover: true` (a new.
-  /// Idempotency-Key) the shift moves here and the other device is signed out of it. `ingest` and `gps`: K3 (null.
-  /// until then).
+  /// Idempotency-Key) the shift moves here and the other device is signed out of it. `ingest` and `gps`: as in.
+  /// GET /courier/me.
   ///
   /// Refusals (ShiftStartRefusal): 422 `notifications_required` (only when the app says `notifications_enabled: false`.
-  /// and the store offers deliveries; left out = unknown, not refused); 422 `tracking_required` (from K3 on); 426.
+  /// and the store offers deliveries; left out = unknown, not refused); 422 `tracking_required` (only when the app says.
+  /// `location_enabled: false`, the store's couriers are tracked and it requires it); 426.
   /// `app_outdated`. A blocked account is a 401 here as on every route.
   ///
   /// [idempotencyKey] - Required: a new UUID per action, the same one when retrying it (428 or 400 without).

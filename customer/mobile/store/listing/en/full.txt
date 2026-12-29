@@ -1,0 +1,24 @@
+Rizqim is for ordering food from restaurants, cafes and tea houses near you in Uzbekistan.
+
+Choose your address and the list keeps the places that serve it. Open a menu, choose a size and extras, and add the dish to the cart. Before you confirm, you see the price of the dishes, the delivery and the total separately.
+
+How you get it
+• Delivery: mark your address on the map or find it by name.
+• Pickup: choose the branch and the time.
+
+How you pay
+• In cash.
+• Online, on the page of a payment system the place accepts. You never type a card number into Rizqim.
+
+After you order
+• The app shows the status: accepted, being prepared, on the way. You can turn on notifications.
+• Your past orders are kept.
+• If something is wrong, you can write a complaint in the app. You can also rate the place.
+
+Signing in
+You need your phone number and a code from an SMS. If you ordered through the Rizqim bot in Telegram before, the same account opens.
+
+Your data
+The app asks for your location only when you press the button. You can also type the address. You can delete your account in Profile.
+
+The app works in Uzbek, Russian and English, in light and dark mode. The places depend on the city.

@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data464.dart';
+import 'data466.dart';
 
 part 'get_v1_pos_pickup_slots_response.g.dart';
 
@@ -21,7 +21,7 @@ class GetV1PosPickupSlotsResponse {
 
   final bool success;
   final String message;
-  final Data464 data;
+  final Data466 data;
 
   Map<String, Object?> toJson() => _$GetV1PosPickupSlotsResponseToJson(this);
 }
