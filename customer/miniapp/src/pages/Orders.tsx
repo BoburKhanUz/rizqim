@@ -228,13 +228,31 @@ export default function Orders() {
     const payBy = order.payment_expires_at ? formatTime(order.payment_expires_at) : '';
     // Owner decision 4: money the restaurant holds (its own account, or its till) comes back from there: never "refunded" before it is
     const refundByStore = order.refund != null && !order.refund.returned;
-    // A paid order that was cancelled or rejected: what happens to the money (cash: only what the restaurant had taken and gave back)
-    const closedPaid = (order.status === 'canceled' || order.status === 'rejected') && (order.payment_method !== 'cash' || order.refund?.returned) && !refundByStore;
-    const moneyKey = !closedPaid ? undefined : order.payment_status === 'refunded' || order.refund?.returned ? 'orderMoneyIsBack' : order.payment_status === 'paid' ? 'orderMoneyComesBack' : undefined;
-    const refundAmount = order.status !== 'refunded' && order.refund_amount ? order.refund_amount : null;
+    // Said "returned" only of money that is back: a sum still on its way outweighs what came back already
+    const moneyDue = Number(order.refund_due ?? 0) > 0 ? order.refund_due : null;
+    const moneyBack = Number(order.refund_returned ?? 0) > 0 ? order.refund_returned : null;
+    const canceled = order.status === 'canceled' || order.status === 'rejected';
+    // A paid order that was cancelled or rejected: what happens to the money (cash the till never took is not spoken of)
+    const closedPaid = canceled && (order.payment_method !== 'cash' || order.refund?.returned) && !refundByStore;
+    const allBack = !moneyDue && (moneyBack != null || order.payment_status === 'refunded' || order.refund?.returned === true);
+    const moneyKey =
+      (closedPaid || (canceled && moneyBack && !refundByStore)) && allBack
+        ? 'orderMoneyIsBack'
+        : (closedPaid && order.payment_status === 'paid') || (order.status === 'refunded' && moneyDue && !refundByStore)
+          ? 'orderMoneyComesBack'
+          : undefined;
+    // Approved parts: an older server names only their sum
+    const partKnown = moneyDue != null || moneyBack != null;
+    const partOf = order.status !== 'refunded' && order.refund_amount ? order.refund_amount : null;
+    const refundLines = !partOf
+      ? []
+      : ([
+          ['orderRefundApproved', partKnown ? moneyDue : partOf],
+          ['orderRefundReturned', moneyBack],
+        ] as const);
     // What the status alone would say wrongly: a refund still to come, and a pickup nobody "delivered"
     const badgeKey =
-      refundByStore && order.status === 'refunded' ? 'status_refundByStore' : order.status === 'delivered' && order.type !== 'delivery' ? 'status_handedOver' : undefined;
+      (refundByStore || moneyDue) && order.status === 'refunded' ? 'status_refundByStore' : order.status === 'delivered' && order.type !== 'delivery' ? 'status_handedOver' : undefined;
 
     return (
       <Card key={order.id} padded={false} className="p-4">
@@ -294,13 +312,16 @@ export default function Orders() {
           </p>
         )}
 
-        {(moneyKey || refundAmount) && (
+        {(moneyKey || refundLines.length > 0) && (
           <div className="mt-3 flex flex-col gap-1 rounded-control bg-info-soft p-3 text-footnote font-medium text-info-soft-fg" data-testid="order-money">
             {moneyKey && <p>{t(moneyKey)}</p>}
-            {refundAmount && (
-              <p>
-                {t('orderRefundApproved')}: <span className="whitespace-nowrap font-bold">{formatMoney(refundAmount, language)}</span>
-              </p>
+            {refundLines.map(
+              ([key, sum]) =>
+                sum && (
+                  <p key={key}>
+                    {t(key)}: <span className="whitespace-nowrap font-bold">{formatMoney(sum, language)}</span>
+                  </p>
+                ),
             )}
           </div>
         )}

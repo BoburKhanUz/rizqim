@@ -99,9 +99,9 @@ final class AccountEraser
     /**
      * Carries out a request that is pending and due. The outcome:
      * - ERASED;
-     * - POSTPONED: held back. By money owed to the customer (AccountDeletion::owedOrder) or to the former courier
-     *   (AccountDeletion::courierCash): for as long as it is owed, without a limit — operations are told after account_deletion.postpone_days (HeldDeletionsSource). By an
-     *   unfinished order, a waiting refund request or an open complaint: at most postpone_days past the first due day. By a
+     * - POSTPONED: held back. By money owed to the customer or that may still have to go back to them
+     *   (AccountDeletion::moneyHold), or owed to the former courier (AccountDeletion::courierCash): for as long as it is so, without a limit — operations are told after account_deletion.postpone_days (HeldDeletionsSource). By an
+     *   unfinished order that was not paid with real money, a waiting refund request of a keshbek order or an open complaint: at most postpone_days past the first due day. By a
      *   courier's debt: postpone_days past the notice to the store (AccountDeletion::lastDayOfDebt);
      * - SCHEDULED: a held erasure got its real day (execute_after), DeletionNotices::NOTICE_DAYS ahead, and the
      *   person was told that day: when nothing holds it any more, or two days before the limit of a soft hold. An
@@ -331,9 +331,9 @@ final class AccountEraser
         $cash = AccountDeletion::courierCash($userId);
         $this->tellStores($request, $user, $cash);
 
-        // Money owed to the customer, or to the former courier: never erased over, no limit (owner decisions). Whatever
+        // Money owed to the customer (or that may still have to go back), or to the former courier: never erased over, no limit (owner decisions). Whatever
         // was announced is void
-        if (AccountDeletion::owedOrder($userId) !== null || $cash['credit'] !== []) {
+        if (AccountDeletion::moneyHold($userId) !== null || $cash['credit'] !== []) {
             $request->forceFill(['postponed_from' => $request->postponed_from ?? $request->execute_after, 'final_notice_at' => null])->save();
 
             return self::POSTPONED;
@@ -402,7 +402,7 @@ final class AccountEraser
         // The last statements before the commit: an order that became owed since the first check stops everything, and so
         // does a store that owes the courier now, or one they did not owe then
         $late = AccountDeletion::courierCash($userId);
-        if (AccountDeletion::owedOrder($userId) !== null || $late['credit'] !== []
+        if (AccountDeletion::moneyHold($userId) !== null || $late['credit'] !== []
             || array_diff(array_column($late['debt'], 'store_id'), array_column($cash['debt'], 'store_id')) !== []) {
             throw new OwedMoneyAppeared();
         }

@@ -5,6 +5,7 @@ namespace App\Services\Admin\Orders;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\User;
+use App\Services\Audit\AuditLogger;
 use App\Services\Notifications\RefundNotices;
 use App\Services\Payment\StoreOwnRefund;
 use App\Support\Money;
@@ -20,11 +21,68 @@ use Illuminate\Support\Facades\DB;
  * two-person flow that approved the refund. Money RIZQIM collected (`refund_by` null) is marked the same way: RIZQIM gave it back from its
  * provider cabinet, which sends no confirmation either. Idempotent; refused for a POS order and for an order whose
  * refund was not decided. Money of the store's own account has no store-side action: only the member who checked it says it.
- * The customer hears that the money was given back, and what to do when it was not (RefundNotices).
+ * The customer hears that the money was given back, and what to do when it was not (RefundNotices); settledEarlier marks a
+ * list of old ones without that message.
  */
 final class StoreOwnRefundReturned
 {
     public function __construct(private readonly RefundNotices $notices) {}
+
+    /** The audit action of settledEarlier(), one line an order */
+    public const SETTLED_EARLIER = 'admin.orders.store_own_refund.settled_earlier';
+
+    /**
+     * L review, D4: several refunds that were given back long ago, marked at once without a word to the customers. Each order
+     * by itself, its mark and its line of the audit log in one transaction; one that owes another sum than the member saw,
+     * or cannot be marked, is left as it is.
+     *
+     * @param  list<array{uuid: string, amount: string}>  $orders
+     * @param  array{ip: string|null, user_agent: string}  $client
+     * @return array{marked: list<string>, skipped: list<array{uuid: string, reason: string}>, amount: string}
+     */
+    public function settledEarlier(array $orders, User $member, string $reason, array $client): array
+    {
+        $found = Order::query()->whereIn('uuid', array_column($orders, 'uuid'))->get()->keyBy('uuid');
+        [$marked, $skipped, $total] = [[], [], Money::zero()];
+        foreach ($orders as $seen) {
+            $order = $found->get($seen['uuid']);
+            if ($order === null) {
+                $skipped[] = ['uuid' => $seen['uuid'], 'reason' => 'not_found'];
+
+                continue;
+            }
+            try {
+                $result = DB::transaction(function () use ($order, $member, $seen, $reason, $client): array {
+                    $result = $this->record($order, $member, Money::of($seen['amount']));
+                    if (!$result['replayed']) {
+                        app(AuditLogger::class)->record(self::SETTLED_EARLIER, $order, [], [], [
+                            'short_code' => $order->short_code,
+                            'payment_ids' => $result['payment_ids'],
+                            'refund_by' => $result['refund_by'],
+                            'amount' => $result['amount'],
+                            'customer_not_told' => true,
+                            'reason' => $reason,
+                        ], ['actor' => $member, 'device' => null, 'store_id' => (int) $order->store_id, 'branch_id' => null, ...$client]);
+                    }
+
+                    return $result;
+                });
+            } catch (AdminOrderException $e) {
+                $skipped[] = ['uuid' => $seen['uuid'], 'reason' => $e->reason];
+
+                continue;
+            }
+            if ($result['replayed']) {
+                $skipped[] = ['uuid' => $seen['uuid'], 'reason' => 'already'];
+
+                continue;
+            }
+            $marked[] = $seen['uuid'];
+            $total = $total->plus(Money::of($result['amount']));
+        }
+
+        return ['marked' => $marked, 'skipped' => $skipped, 'amount' => $total->toString()];
+    }
 
     /**
      * @return array{payment_ids: list<int>, refund_by: string|null, amount: string, replayed: bool} `amount`: what this mark recorded
@@ -33,7 +91,23 @@ final class StoreOwnRefundReturned
      */
     public function mark(Order $order, User $member): array
     {
-        $result = DB::transaction(function () use ($order, $member): array {
+        $result = $this->record($order, $member);
+        if (!$result['replayed']) {
+            $this->notices->returned($order, Money::of($result['amount']), $result['refund_by']);
+        }
+
+        return $result;
+    }
+
+    /**
+     * @param  Money|null  $expected  what the member saw as owed; another sum now is refused (`amount_changed`)
+     * @return array{payment_ids: list<int>, refund_by: string|null, amount: string, replayed: bool}
+     *
+     * @throws AdminOrderException
+     */
+    private function record(Order $order, User $member, ?Money $expected = null): array
+    {
+        return DB::transaction(function () use ($order, $member, $expected): array {
             $order = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
             $payments = Payment::where('order_id', $order->id)->orderBy('id')->lockForUpdate()->get();
             $markable = StoreOwnRefund::markable($order, $payments);
@@ -56,6 +130,11 @@ final class StoreOwnRefundReturned
                 );
             }
 
+            $left = Money::sum(...array_map(fn (Payment $payment) => StoreOwnRefund::leftByHand($payment), $markable['payments']));
+            if ($expected !== null && !$left->equals($expected)) {
+                throw new AdminOrderException("Bu buyurtma bo'yicha qaytariladigan summa o'zgargan: ro'yxatni yangilang.", 'amount_changed', 409);
+            }
+
             $amount = Money::sum(...array_map(fn (Payment $payment) => StoreOwnRefund::markReturned($payment, (int) $member->id, 'platform'), $markable['payments']));
 
             return [
@@ -65,10 +144,5 @@ final class StoreOwnRefundReturned
                 'replayed' => false,
             ];
         });
-        if (!$result['replayed']) {
-            $this->notices->returned($order, Money::of($result['amount']), $result['refund_by']);
-        }
-
-        return $result;
     }
 }

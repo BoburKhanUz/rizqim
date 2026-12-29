@@ -27,6 +27,7 @@ import { useT } from '../I18nProvider';
 import { RegionSelect, StorePicker } from '../stores/StorePicker';
 import { SlaSettingsDialog } from './OrderDialogs';
 import { clockSkew, exactMoney, GROUP_LABEL, money } from './ordersModel';
+import { RefundsOwedSection } from './RefundsOwedSection';
 import { SlaBadge } from './SlaBadge';
 import { StoreQualityPanel } from './StoreQualityPanel';
 import { useNow } from './useNow';
@@ -178,6 +179,8 @@ export function OrdersView({ initial }: { initial?: Partial<Pick<OrderFilters, '
           </Card>
         </Section>
       )}
+
+      {can('orders.refund_approve') && <RefundsOwedSection onDone={setNotice} />}
 
       <section aria-label={t('orders_filters')} className="mb-4 flex max-w-5xl flex-col gap-3">
         <div role="group" aria-label={t('orders_statusFilter')} className="flex flex-wrap gap-2">

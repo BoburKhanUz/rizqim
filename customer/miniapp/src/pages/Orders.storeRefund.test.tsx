@@ -124,4 +124,33 @@ describe('Orders: the money of a paid order that was closed or given back in par
     useLanguageStore.setState({ language: 'en' });
     expect(await screen.findByText(/Refund approved/)).toBeInTheDocument();
   });
+
+  // L review, D7: once the money was given back (by the restaurant or by RIZQIM) the page stops saying it is to come
+  it('says a part is back once it was given back, and what is still to come of a later one', async () => {
+    await showOrders([
+      orderAt(12, { status: 'delivered', payment_method: 'click', payment_status: 'paid', refund_amount: '20000.00', refund_due: '0.00', refund_returned: '20000.00', refund: { refund_by: 'store_own_account', returned: true } }),
+      orderAt(13, { status: 'delivered', payment_method: 'click', payment_status: 'paid', refund_amount: '25000.00', refund_due: '5000.00', refund_returned: '20000.00' }),
+    ]);
+
+    const [back, both] = screen.getAllByTestId('order-money').map((line) => line.textContent);
+    expect(back).toMatch(/^Pul qaytarildi: 20.000/);
+    expect(back).not.toContain('tasdiqlandi');
+    expect(both).toMatch(/^Pul qaytarish tasdiqlandi: 5.000.*Pul qaytarildi: 20.000/);
+    useLanguageStore.setState({ language: 'ru' });
+    expect(await screen.findAllByText(/Деньги вернули/)).toHaveLength(2);
+    useLanguageStore.setState({ language: 'en' });
+    expect(await screen.findAllByText(/Money returned/)).toHaveLength(2);
+  });
+
+  it('follows RIZQIM’s own refund of a closed or refunded order, which no provider confirms', async () => {
+    await showOrders([
+      orderAt(14, { status: 'refunded', payment_method: 'click', payment_status: 'paid', refund: null, refund_due: '50000.00', refund_returned: '0.00' }),
+      orderAt(15, { status: 'canceled', payment_method: 'click', payment_status: 'paid', refund: null, refund_due: '0.00', refund_returned: '50000.00' }),
+      orderAt(16, { status: 'canceled', payment_method: 'cash', payment_status: 'paid', refund: { refund_by: 'store_cash', returned: true }, refund_due: '0.00', refund_returned: '50000.00' }),
+    ]);
+
+    expect(screen.getByText('Qaytarilmoqda')).toBeInTheDocument();
+    expect(screen.queryByText('Qaytarildi')).not.toBeInTheDocument();
+    expect(screen.getAllByTestId('order-money').map((line) => line.textContent)).toEqual(["To'lovingiz qaytariladi", "To'lovingiz qaytarildi", "To'lovingiz qaytarildi"]);
+  });
 });

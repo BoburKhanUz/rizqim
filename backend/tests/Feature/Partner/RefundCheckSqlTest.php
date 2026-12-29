@@ -33,6 +33,7 @@ class RefundCheckSqlTest extends TestCase
     {
         $text = (string) file_get_contents(base_path('../docs/OPERATIONS.md'));
         $section = substr($text, (int) strpos($text, "\n## 50. "));
+        $section = substr($section, 0, (int) strpos($section, "\n## ", 1)); // section 50.1 has its own query
         self::assertSame(1, preg_match_all('/```sql\n(.*?)```/s', $section, $found), 'one query, one run');
 
         return $found[1][0];

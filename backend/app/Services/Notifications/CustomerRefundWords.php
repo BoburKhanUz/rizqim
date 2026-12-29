@@ -6,6 +6,8 @@ use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Models\Order;
 use App\Models\OrderRefundRequest;
+use App\Models\Payment;
+use App\Services\Payment\Paylov\PaylovPayments;
 use App\Services\Payment\StoreOwnRefund;
 use App\Support\Money;
 use Illuminate\Support\Collection;
@@ -19,9 +21,15 @@ final class CustomerRefundWords
 {
     public const WILL_BE = "To'lovingiz qaytariladi.";
 
+    /** L review: Paylov gives it back by itself, from the restaurant's own account */
+    public const FROM_STORES_PAYLOV = "To'lovingiz ovqatxonaning Paylov hisobidan qaytariladi.";
+
     public const IS_BACK = "To'lovingiz qaytarildi.";
 
     public const TO_BALANCE = "Mablag' keshbek balansingizga qaytarildi.";
+
+    /** What the reads below need of a payment */
+    private const PAYMENT = ['id', 'order_id', 'provider', 'provider_transaction_id', 'amount', 'status', 'payload', 'shift_id'];
 
     /**
      * The line of a cancelled or rejected order; null when nobody paid it (cash is paid at the door or the counter;
@@ -39,6 +47,7 @@ final class CustomerRefundWords
 
         return match (true) {
             self::storeGivesBack($order) => StoreOwnRefund::label(self::storeRefundBy($order)) . '.',
+            self::fromStoresPaylov($order) => self::FROM_STORES_PAYLOV,
             !self::isBack($order) => self::WILL_BE,
             $order->payment_method === 'keshbek' => self::TO_BALANCE,
             default => self::IS_BACK,
@@ -48,13 +57,29 @@ final class CustomerRefundWords
     /** Whether the money of a closed order is with the customer again. */
     public static function isBack(Order $order): bool
     {
-        return ($order->payment_method !== 'cash' && $order->payment_status === PaymentStatus::REFUNDED) || (self::ofStore($order)['returned'] ?? false);
+        return ($order->payment_method !== 'cash' && $order->payment_status === PaymentStatus::REFUNDED) || (self::ofStore($order)['returned'] ?? false)
+            // Given back by hand from RIZQIM's cabinet: no provider confirms it, only the member's mark
+            || ($order->payment_status === PaymentStatus::PAID && StoreOwnRefund::allReturned($order->payments()->get(self::PAYMENT)));
     }
 
     /** Owner decision 4: money paid into the restaurant's own account goes back from there, its till's cash in cash; not seen back yet. */
     public static function storeGivesBack(Order $order): bool
     {
         return self::storeRefundBy($order) !== null;
+    }
+
+    /** What the customer does for cash the restaurant gives back: only they are told this, with the restaurant's own phone. */
+    public static function askForCash(Order $order): string
+    {
+        $phone = trim((string) ($order->store->phone ?? ''));
+
+        return 'buyurtma raqamini ayting.' . ($phone !== '' ? " Telefon: {$phone}." : '');
+    }
+
+    /** L review: the money is on the restaurant's own Paylov account and Paylov gives it back by itself; not seen back yet. */
+    public static function fromStoresPaylov(Order $order): bool
+    {
+        return $order->payment_method === 'paylov' && StoreOwnRefund::isStoreOwned($order) && !self::storeGivesBack($order) && !self::isBack($order);
     }
 
     /** StoreOwnRefund's code of how the restaurant gives it back; null: not the restaurant's to give, or done. */
@@ -75,8 +100,9 @@ final class CustomerRefundWords
     }
 
     /**
-     * Sets `refund_approved` (the sum of the approved parts) on each of a customer's own orders as a serialized
-     * relation, nothing written back: CustomerOrderResource's `refund_amount`.
+     * Sets `refund_approved` (the sum of the approved parts) and `refund_sums` (sums()) on each of a customer's own orders
+     * as serialized relations, nothing written back: CustomerOrderResource's `refund_amount`, `refund_due` and
+     * `refund_returned`.
      *
      * @param  Collection<int, Order>  $orders
      */
@@ -88,7 +114,12 @@ final class CustomerRefundWords
                 ->map(fn (Order $order) => (int) $order->id)->values()->all();
             $parts = $ids === [] ? collect() : OrderRefundRequest::query()->whereIn('order_id', $ids)->where('status', OrderRefundRequest::APPROVED)
                 ->get(['id', 'order_id', 'amount', 'status', 'execution'])->filter(fn (OrderRefundRequest $refund) => self::isTold($refund))->groupBy('order_id');
+            // L review, D7: only an order whose money was decided to go back has sums to read
+            $decided = $chunk->filter(fn (Order $order) => in_array($order->id, $ids, true) && ($parts->has($order->id) || self::isClosed($order)))->map(fn (Order $order) => (int) $order->id)->values()->all();
+            $payments = $decided === [] ? collect() : Payment::query()->whereIn('order_id', $decided)->get(self::PAYMENT)->groupBy('order_id');
             foreach ($chunk as $order) {
+                $sums = self::sums($order, $payments->get($order->id, collect()));
+                $order->setRelation('refund_sums', $sums === null ? null : collect($sums));
                 $own = $parts->get($order->id);
                 $order->setRelation('refund_approved', $own === null ? null
                     : collect(['amount' => Money::sum(...$own->map(fn (OrderRefundRequest $refund) => Money::of($refund->amount))->values()->all())->toString()]));
@@ -96,11 +127,42 @@ final class CustomerRefundWords
         }
     }
 
+    /**
+     * L review, D7: how much of the order's money is still on its way back (by hand, or by Paylov while it tries) and how much
+     * the customer has again (the provider's cancel, the keshbek balance, a mark of the store or of RIZQIM). Null when no
+     * refund was decided. A payment of an order that goes on, given back without a refund request, is not a refund of it.
+     *
+     * @param  iterable<Payment>  $payments  the order's payments
+     * @return array{due: string, returned: string}|null
+     */
+    private static function sums(Order $order, iterable $payments): ?array
+    {
+        $due = $returned = Money::zero();
+        foreach ($payments as $payment) {
+            $amount = Money::of($payment->amount);
+            if ($payment->status === PaymentStatus::REFUNDED) {
+                $returned = $returned->plus(self::isClosed($order) || !empty($payment->payload['refund_request_ids']) ? $amount : Money::zero());
+            } elseif ($payment->status === PaymentStatus::PAID && $payment->provider === 'keshbek') {
+                $returned = $returned->plus(Money::sum(...array_map(fn ($part) => Money::of((string) ($part['amount'] ?? '0')), array_values((array) ($payment->payload['refunded_to_balance_parts'] ?? [])))));
+            } elseif ($payment->status === PaymentStatus::PAID) {
+                $due = $due->plus(PaylovPayments::isBeingRefunded($payment) ? $amount : StoreOwnRefund::leftByHand($payment));
+                $returned = $returned->plus(StoreOwnRefund::returnedByHand($payment));
+            }
+        }
+
+        return $due->isPositive() || $returned->isPositive() ? ['due' => $due->toString(), 'returned' => $returned->toString()] : null;
+    }
+
+    private static function isClosed(Order $order): bool
+    {
+        return in_array($order->status, [OrderStatus::CANCELED, OrderStatus::REJECTED, OrderStatus::REFUNDED], true);
+    }
+
     /** @return array{refund_by: string, returned: bool}|null */
     private static function ofStore(Order $order): ?array
     {
         return StoreOwnRefund::isStoreOwned($order) || $order->payment_method === 'cash'
-            ? StoreOwnRefund::forCustomer($order, $order->payments()->get(['id', 'order_id', 'provider', 'provider_transaction_id', 'amount', 'status', 'payload', 'shift_id']))
+            ? StoreOwnRefund::forCustomer($order, $order->payments()->get(self::PAYMENT))
             : null;
     }
 }

@@ -8,11 +8,13 @@ use App\Enums\ComplaintSupportStatus;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Enums\UserRole;
+use App\Models\OrderRefundRequest;
 use App\Models\Payment;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Auth\PhoneOtpService;
 use App\Services\Auth\TokenService;
+use App\Services\Payment\Paylov\PaylovPayments;
 use App\Services\Payment\StoreOwnRefund;
 use App\Support\Money;
 use App\Support\Tenancy\TenantRls;
@@ -30,7 +32,7 @@ use Laravel\Sanctum\PersonalAccessToken;
  * - Who may ask: a customer account only. A staff account (any other role, a store on the row, a RIZQIM team member)
  *   is refused (`staff_account`): the store's records name it. A person's own customer row is another users row and
  *   may go; their staff row is not touched by it. An order of the account's own (the Mini App's or the mobile app's)
- *   that is not finished refuses the request too (`active_orders`), at whichever store it is.
+ *   that is not finished, or still owes the customer money, refuses the request too (`active_orders`), at whichever store it is.
  * - Proof: the SMS code sent to the phone the account PROVED (POST /me/deletion/code); an account without a proved
  *   phone (a Telegram account) confirms with a Mini App sign-in of the last 5 minutes. A positive keshbek balance
  *   needs `forfeit_keshbek: true`: it is lost on the day of the erasure, not now.
@@ -237,7 +239,7 @@ final class AccountDeletion
             $cash['credit'] !== [] => self::HELD_COURIER_CREDIT,
             self::hasUnfinishedOrders($userId) => self::HELD_OPEN_ORDER,
             // Through the customer's orders at every store (the eraser reads it the same way)
-            TenantRls::asApp(fn () => DB::table('order_refund_requests')->where('status', \App\Models\OrderRefundRequest::PENDING)
+            TenantRls::asApp(fn () => DB::table('order_refund_requests')->where('status', OrderRefundRequest::PENDING)
                 ->whereIn('order_id', self::ownOrders($userId)->select('id'))->exists()) => self::HELD_REFUND_DUE,
             self::hasOpenComplaint($userId) => self::HELD_OPEN_COMPLAINT,
             $cash['debt'] !== [] => self::HELD_COURIER_DEBT,
@@ -430,11 +432,16 @@ final class AccountDeletion
     }
 
     /**
-     * Review M1 and the second review: the oldest own order that still owes the customer money — cancelled or
-     * rejected and still `paid` (a provider refund that failed and waits for support,
-     * OrderStatusService::flagManualRefund), or waiting for the store's manager (orders.store_refund_review_at).
-     * Somebody must be able to reach this person and pay them back: while one stands the account is NEVER erased,
-     * however long it takes (owner decision), and operations are told (HeldDeletionsSource). Its id and uuid, or null.
+     * Review M1 and the second review: the oldest own order that still owes the customer money. Somebody must be able to
+     * reach this person and pay them back: while one stands the account is NEVER erased, however long it takes (owner
+     * decision), and operations are told (HeldDeletionsSource). Its id and uuid, or null. Money is owed by:
+     *
+     * - an order cancelled or rejected and still `paid`, or one waiting for the store's manager
+     *   (orders.store_refund_review_at);
+     * - L review, an order in ANY status with a refund by hand that was decided and is not given back in full
+     *   (StoreOwnRefund::openByHand: a delivered order keeps its status when a part goes back), whoever owes it;
+     * - L review, a payment Paylov is still asked to give back, or one of a finished order Paylov has not confirmed yet
+     *   (it is given back once confirmed).
      *
      * L wave: a refund made by hand never changes the payment's status (Click, Uzum and Paynet confirm none), so an order
      * whose whole money was recorded as given back (StoreOwnRefund::allReturned) owes nothing and is left out.
@@ -448,17 +455,79 @@ final class AccountDeletion
     public static function owedOrder(int $userId): ?object
     {
         return TenantRls::asApp(function () use ($userId): ?object {
+            $closed = [OrderStatus::CANCELED->value, OrderStatus::REJECTED->value];
+            $finished = array_map(fn (OrderStatus $status) => $status->value, self::FINISHED);
             $orders = self::ownOrders($userId)->where(fn (Builder $query) => $query
-                ->where(fn (Builder $owed) => $owed->whereIn('status', [OrderStatus::CANCELED->value, OrderStatus::REJECTED->value])->where('payment_status', PaymentStatus::PAID->value))
-                ->orWhereNotNull('store_refund_review_at'))->orderBy('id')->get(['id', 'uuid', 'short_code', 'store_id', 'store_refund_review_at']);
+                ->where(fn (Builder $owed) => $owed->whereIn('status', $closed)->where('payment_status', PaymentStatus::PAID->value))
+                ->orWhereNotNull('store_refund_review_at')
+                ->orWhereExists(fn (Builder $payments) => $payments->selectRaw('1')->from('payments')->whereColumn('payments.order_id', 'orders.id')
+                    ->where('payments.provider', '<>', 'keshbek')->where(fn (Builder $open) => $open
+                        ->where(fn (Builder $byHand) => $byHand->where('payments.status', PaymentStatus::PAID->value)->whereRaw(StoreOwnRefund::OPEN_BY_HAND))
+                        ->orWhere(fn (Builder $paylov) => $paylov->where('payments.provider', 'paylov')
+                            ->whereIn('payments.status', [PaymentStatus::PAID->value, PaymentStatus::PENDING->value])))))
+                ->orderBy('id')->get(['id', 'uuid', 'short_code', 'store_id', 'status', 'payment_status', 'store_refund_review_at']);
             if ($orders->isEmpty()) {
                 return null;
             }
-            $payments = Payment::query()->whereIn('order_id', $orders->pluck('id'))->get(['id', 'order_id', 'amount', 'status', 'payload'])->groupBy('order_id');
+            $payments = Payment::query()->whereIn('order_id', $orders->pluck('id'))
+                ->get(['id', 'order_id', 'provider', 'provider_transaction_id', 'amount', 'status', 'payload'])->groupBy('order_id');
             /** @var object{id: int, uuid: string, short_code: string|null, store_id: int}|null $owed */
-            $owed = $orders->first(fn (object $order) => $order->store_refund_review_at !== null || !StoreOwnRefund::allReturned($payments->get($order->id, [])));
+            $owed = $orders->first(function (object $order) use ($payments, $closed, $finished): bool {
+                $own = $payments->get($order->id, collect());
+
+                return $order->store_refund_review_at !== null
+                    || (in_array($order->status, $closed, true) && $order->payment_status === PaymentStatus::PAID->value && !StoreOwnRefund::allReturned($own))
+                    || $own->contains(fn (Payment $payment) => $payment->provider !== 'keshbek' && (StoreOwnRefund::leftByHand($payment)->isPositive()
+                        || PaylovPayments::isBeingRefunded($payment) || (in_array($order->status, $finished, true) && PaylovPayments::isUnconfirmed($payment))));
+            });
 
             return $owed;
+        });
+    }
+
+    /** `why` of moneyHold(): money is owed (owedOrder) */
+    public const MONEY_OWED = 'owed';
+
+    /** `why` of moneyHold(): a refund request nobody decided */
+    public const MONEY_UNDECIDED = 'undecided';
+
+    /** `why` of moneyHold(): a paid order nobody finished */
+    public const MONEY_UNFINISHED = 'unfinished';
+
+    /**
+     * L review: the own order whose real money (not keshbek, which goes with the account) holds the erasure without a limit:
+     * one that owes it (owedOrder), one whose refund was asked for and nobody decided, or one paid (or with a payment Paylov
+     * has not confirmed) that nobody finished: each can still end in money to give back, and nobody could be paid once the
+     * account is erased. A person of RIZQIM ends the last two (HeldDeletionsSource lists them).
+     *
+     * @phpstan-impure
+     *
+     * @return array{order: object{id: int, uuid: string, short_code: string|null, store_id: int}, why: string}|null
+     */
+    public static function moneyHold(int $userId): ?array
+    {
+        $owed = self::owedOrder($userId);
+        if ($owed !== null) {
+            return ['order' => $owed, 'why' => self::MONEY_OWED];
+        }
+
+        return TenantRls::asApp(function () use ($userId): ?array {
+            $columns = ['id', 'uuid', 'short_code', 'store_id'];
+            /** @var object{id: int, uuid: string, short_code: string|null, store_id: int}|null $undecided */
+            $undecided = self::ownOrders($userId)->whereIn('id', DB::table('order_refund_requests')->where('status', OrderRefundRequest::PENDING)->select('order_id'))
+                ->where('payment_method', '<>', 'keshbek')->orderBy('id')->first($columns);
+            if ($undecided !== null) {
+                return ['order' => $undecided, 'why' => self::MONEY_UNDECIDED];
+            }
+
+            $unfinished = self::ownOrders($userId)->whereNotIn('status', array_map(fn (OrderStatus $status) => $status->value, self::FINISHED))->orderBy('id')->get($columns);
+            $paid = $unfinished->isEmpty() ? collect() : Payment::query()->whereIn('order_id', $unfinished->pluck('id'))->where('provider', '<>', 'keshbek')
+                ->whereIn('status', [PaymentStatus::PAID->value, PaymentStatus::PENDING->value])->get(['id', 'order_id', 'provider', 'provider_transaction_id', 'status', 'payload'])
+                ->filter(fn (Payment $payment) => $payment->status === PaymentStatus::PAID || PaylovPayments::isUnconfirmed($payment))->pluck('order_id')->all();
+            /** @var object{id: int, uuid: string, short_code: string|null, store_id: int}|null $order */
+            $order = $unfinished->first(fn (object $order) => in_array((int) $order->id, array_map('intval', $paid), true));
+
+            return $order === null ? null : ['order' => $order, 'why' => self::MONEY_UNFINISHED];
         });
     }
 
@@ -502,11 +571,17 @@ final class AccountDeletion
         return self::isStaffAccount($user) ? null : $this->pending((int) $user->getKey());
     }
 
+    /** The refusal in words that are true: an unfinished order, or money that is still to come back */
+    public static function activeOrders(int $userId): AccountDeletionException
+    {
+        return self::hasUnfinishedOrders($userId) ? AccountDeletionException::activeOrders() : AccountDeletionException::moneyOwed();
+    }
+
     private function refuseBlocked(User $user): void
     {
         match ($this->blocker($user)) {
             AccountDeletionException::STAFF_ACCOUNT => throw AccountDeletionException::staffAccount(),
-            AccountDeletionException::ACTIVE_ORDERS => throw AccountDeletionException::activeOrders(),
+            AccountDeletionException::ACTIVE_ORDERS => throw self::activeOrders((int) $user->getKey()),
             default => null,
         };
     }

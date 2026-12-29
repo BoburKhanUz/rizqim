@@ -28,7 +28,7 @@ use Illuminate\Support\Collection;
  * rather than CourierOrderPresenter's plain array, so the API spec has a schema of its own for it (`CustomerOrderResource`)
  * instead of the 100-field `Order`.
  *
- * `seller`, `receipts`, `refund` and `refund_amount` are what CustomerOrderReceipts, StoreOwnRefund and CustomerRefundWords attached
+ * `seller`, `receipts`, `refund` and `refund_*` are what CustomerOrderReceipts, StoreOwnRefund and CustomerRefundWords attached
  * (null, [] and null when they were not).
  *
  * @property Order $resource
@@ -98,6 +98,8 @@ class CustomerOrderResource extends JsonResource
      *     receipts: list<array{uuid: string|null, type: string, status: string, provider: string|null, url: string|null, issued_at: string|null}>,
      *     refund: array{refund_by: string, returned: bool}|null,
      *     refund_amount: string|null,
+     *     refund_due: string|null,
+     *     refund_returned: string|null,
      *     delivery_code: string|null,
      * }
      */
@@ -180,6 +182,20 @@ class CustomerOrderResource extends JsonResource
              * @var string|null
              */
             'refund_amount' => self::attached($order, 'refund_approved')['amount'] ?? null,
+            /**
+             * What is still on its way back to the customer of a cancelled, rejected, refunded or partly refunded order;
+             * null when no refund was decided
+             *
+             * @var string|null
+             */
+            'refund_due' => self::attached($order, 'refund_sums')['due'] ?? null,
+            /**
+             * What the customer has again: seen back at the provider, on the keshbek balance, or written down as given back
+             * by the restaurant or RIZQIM; null when no refund was decided
+             *
+             * @var string|null
+             */
+            'refund_returned' => self::attached($order, 'refund_sums')['returned'] ?? null,
             /**
              * Phase 7 (K1): the 4 digits the customer tells the courier at the door; null unless the order is on its way
              * and the store hands over by code

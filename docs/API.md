@@ -1671,8 +1671,10 @@ demaydi.
 «To'lovingiz qaytariladi», keshbekda «Mablag' keshbek balansingizga qaytarildi», ovqatxona hisobidagi pulda «Pulni ovqatxona
 o'z hisobidan qaytaradi». Muddat va'da qilinmaydi; «qaytarildi» faqat pul qaytgach aytiladi. Naqd va to'lanmagan buyurtmada pul
 haqida gap yo'q. Qaytarish so'rovi **qisman** (yoki yetkazilmagan buyurtma bo'yicha) tasdiqlansa, mijozga summasi bilan bitta
-xabar boradi (`RefundNotices`: kim, qancha va qanday qaytaradi; lentada `refund_promised`), `GET /orders` esa `refund_amount: string|null` — shunday tasdiqlangan
+xabar boradi (`RefundNotices`: kim, qancha va qanday qaytaradi; lentada `refund_promised`, keshbek balansiga qaytgan qismda `refund_to_balance`; butun qaytarish ham lentada bitta qator qoldiradi), `GET /orders` esa `refund_amount: string|null` — shunday tasdiqlangan
 summalar jami — qaytaradi. Yetkazilgan buyurtmaning to'liq qaytarilishi `refunded` holatining o'zi, `refund_amount` unda `null`.
+`refund_due` (hali yo'lda) va `refund_returned` (mijozga qaytgan: provayder, keshbek balansi, ovqatxona yoki RIZQIM belgisi) —
+qaytarish hal qilingan har bir buyurtmada, aks holda `null`: Mini App «qaytarildi»ni faqat `refund_due` 0 bo'lib, `refund_returned` bor bo'lganda aytadi.
 
 **Buyurtma cheklari (`receipts`).** `GET /orders` (barcha scope'lar) mijozning **o'z** buyurtmalarida `seller` va
 `receipts` qaytaradi (`App\Domain\Receipts\CustomerOrderReceipts`), faqat `customer` roli uchun; xodim ro'yxatlarida
@@ -3920,7 +3922,7 @@ Bugun bo'limining manbalari (`App\Services\Admin\Today\Attention`, `App\Provider
 | `payout_pending` | tasdiq kutayotgan pul yechish so'rovlari (karta raqami ko'rsatilmaydi) | `finance.view` | `warning` | `/finance?payout={id}` |
 | `topup_pending` | 30 daqiqadan beri to'lanmagan balans to'ldirishlari (Click/Payme), oxirgi 3 kun | `finance.view` | `info` | `/finance?topup={uuid}` |
 | `store_refund_review` | Wave P: ovqatxonaning o'z kassasi orqali qaytarilgan yetkazilgan buyurtmalar — komissiya menejer qaroriga qadar saqlanmoqda (`store_refund_review_at`; quyida «Ovqatxona kassasidan qaytarish») | `finance.view` | `critical` | `/orders/{uuid}` |
-| `refund_owed` | L to'lqini: to'langan, lekin bekor qilingan yoki rad etilgan marketplace buyurtmalari, puli qo'lda qaytarilishi kerak (`StoreOwnRefund::openByHand`) — qaytarilgani yozilmaguncha; `subtitle` da summa va kim qaytarishi | `orders.view` | `critical` | `/orders/{uuid}` |
+| `refund_owed` | L to'lqini: puli qo'lda qaytarilishi kerak marketplace buyurtmalari (`StoreOwnRefund::openByHand`): to'langan, lekin bekor qilingan yoki rad etilgan, va yetkazilgandan keyin butun yoki qisman qaytarish tasdiqlangan — qaytarilgani yozilmaguncha; `subtitle` da hali qaytarilmagan summa va kim qaytarishi | `orders.view` | `critical` | `/orders/{uuid}` |
 
 Boshqa bo'limlarniki: buyurtmalar (P4-14 — qabul qilinmagan, kechikkan, kuryersiz), monitoring (P4-15 — ochiq
 ogohlantirishlar). `/pos?…` va `/finance?…` havolalari shu bo'limlar o'z kartalarini qo'shguncha bo'lim sahifasini ochadi.
@@ -4096,7 +4098,18 @@ to'lov `status` i o'zgarmaydi (provayder tasdig'i emas). Ledger va komissiyaga t
 `no_approved_refund`, 404 `not_found`. Jurnal: `admin.orders.store_own_refund.returned` (xodim, vaqt, `payment_ids`,
 `refund_by`, `amount`, `reason`). RIZQIM yig'gan pul (`refund_by: null`) ham shu yo'l bilan belgilanadi: «RIZQIM pulni
 qaytardi». Belgilangan summa qayta so'ralmaydi va mijoz hisobini o'chirishni ushlab turmaydi. Ovqatxona tomonida faqat naqd pulniki bor (kassa va `cash-refunded`, yuqorida).
-Boshqa hollarda `null`. **Yetkazilgan shunday buyurtmaning komissiyasi faqat ikki kishilik tekshiruvdan keyin
+
+**`GET /admin/orders/refunds-owed`** (`orders.view`; `per_page` 1–100, `cursor`) — «Bugun»dagi `refund_owed` buyurtmalari, eng
+eskisi birinchi: `data[]` (`uuid`, `short_code`, `status`, `status_label`, `payment_method`, `store`, `amount` — hali
+qaytarilmagan summa, `refund_by`, `since`, `created_at`), `count` (hammasi), `next_cursor`. Mijoz ma'lumoti yo'q.
+
+**`POST /admin/orders/refunds-owed/settled-earlier`** (`orders.refund_approve`, step-up, `Idempotency-Key`) — puli ancha avval
+qaytarilgan buyurtmalarni birdan belgilash: `reason`, `orders[]` (1–100 ta: `uuid`, `amount` — xodim ko'rgan qoldiq). Belgi
+yuqoridagining o'zi, lekin **mijozga xabar bormaydi**. Javob: `marked[]`, `skipped[]` (`uuid`, `reason`: `already`,
+`amount_changed`, `no_approved_refund`, `not_store_own_refund`, `not_found`), `amount`. Jurnal: har bir belgilangan buyurtmaga bitta
+`admin.orders.store_own_refund.settled_earlier` (`payment_ids`, `refund_by`, `amount`, `reason`, `customer_not_told`).
+
+Boshqa hollarda `refund_by` `null`. **Yetkazilgan shunday buyurtmaning komissiyasi faqat ikki kishilik tekshiruvdan keyin
 qaytariladi**: shu so'rov (biri so'raydi, boshqasi tasdiqlaydi) yoki «Ovqatxona kassasidan qaytarish» (taklif + boshqa
 xodim tasdig'i). `OrderStatusService::refund` ni bitta xodim (superadmin ham) to'g'ridan-to'g'ri chaqirsa — 422
 `two_person_check` («… Boshqaruv markazida pulni qaytarish so'rovini yarating — uni boshqa xodim tasdiqlaydi.»); nomlangan
@@ -4206,6 +4219,9 @@ rad etsa (`transaction_not_available_for_cancel` va tranzaksiya Paylov'da bekor 
 javobi yo'qolgan); holatni o'qib bo'lmasa — belgi qo'yilmaydi, `retrying` qoladi va yana so'raladi (12-urinishdan keyin
 bir marta `critical`); faqat Paylov `payed` (pul hali unda) desa — to'lovga `manual_refund_required`
 (`manual_refund_reason: paylov_cancel_failed`), Paylov biznes panelidan qaytariladi. Pul ikki marta qaytarilmaydi.
+Belgi qo'yilganda bir marta xabar boradi (`RefundNotices::paylovFailed`): mijozga (endi kim qaytaradi), pul ovqatxonaning o'z
+Paylov hisobida bo'lsa ovqatxonaga ham; buyurtma «Bugun»da `refund_owed` ga tushadi. Paylov o'zi qaytarayotganda ovqatxona
+va mijozga pul kimning hisobidan qaytishi aytiladi.
 
 **Qaytariladigan summa** (`RefundRequestService::balanceOf`): to'langan = `paid`/`refunded` to'lovlar yig'indisi;
 qaytarilgan = har bir `refunded` to'lovning **to'liq** summasi (bekor qilishda keshbek, Payme bekor qilishi — oldin uning
@@ -7573,7 +7589,10 @@ javob namunalari: `packages/api-spec/fixtures/customer/deletion.*.json`, `write.
   ishlaydi.
 - O'chirilgan hisobning tokeni hech narsani ochmaydi: 401 (token tekshiruvi, `AccessServiceProvider`).
 - Foydalanuvchi JSON'ida `deletion_requested_at` va `erased_at` ustunlari ko'rinmaydi (`User::$hidden`).
-- Diqqat ro'yxati (`GET /admin/attention`): `account_deletion_held` — pul qaytarilmagani uchun 30 kundan ortiq
+- 409 `active_orders`: tugamagan buyurtma yoki mijozga qaytarilishi kerak pul bor (buyurtma holati va kim qaytarishidan
+  qat'i nazar); `message` qaysi biri ekanini aytadi.
+- Diqqat ro'yxati (`GET /admin/attention`): `account_deletion_held` — pul sababli (qaytarilmagan, qaytarish so'rovi hal
+  qilinmagan, to'langan buyurtma yakunlanmagan) 30 kundan ortiq
   to'xtab turgan o'chirish (yorlig'i serverdan keladi, havola buyurtmaga; do'kon sobiq kuryerga qarz bo'lsa do'kon sahifasiga).
 
 ## Mijoz ilovasi (9-bosqich)

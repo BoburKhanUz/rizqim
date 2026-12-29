@@ -10,7 +10,7 @@ use App\Services\Admin\Today\Attention\TodayAttentionSource;
 /**
  * Phase 9, C0-S3 (second review, owner decision): "Bugun → Diqqat talab qiladi" — account deletions held back for
  * more than account_deletion.postpone_days past the day they were due. Only money owed to the person holds an
- * erasure that long: a customer's (a cancelled order still paid, a refund waiting for the store's manager), or, since K2, a
+ * erasure that long: a customer's (AccountDeletion::moneyHold: a refund not given back, not decided, or a paid order nobody finished), or, since K2, a
  * former courier's (a store owes them: AccountDeletion::HELD_COURIER_CREDIT); every other reason ends at that limit. The
  * person asked to be forgotten and is still owed: somebody has to pay. The row opens that order, or the page of that
  * store; it names the request, the order or the store and the sum, nothing of the person.
@@ -33,7 +33,7 @@ class HeldDeletionsSource extends TodayAttentionSource
 
     public function label(): string
     {
-        return "Hisobni o'chirish to'xtab turibdi: pul qaytarilmagan";
+        return "Hisobni o'chirish to'xtab turibdi: pul masalasi hal bo'lmagan";
     }
 
     public function severity(): string
@@ -50,7 +50,8 @@ class HeldDeletionsSource extends TodayAttentionSource
 
         $items = [];
         foreach ((clone $query)->orderBy('postponed_from')->orderBy('id')->limit($limit)->get() as $request) {
-            $order = AccountDeletion::owedOrder((int) $request->user_id);
+            $hold = AccountDeletion::moneyHold((int) $request->user_id);
+            $order = $hold['order'] ?? null;
             // The largest one first: the store to call
             $credit = $order === null ? collect(AccountDeletion::courierCash((int) $request->user_id)['credit'])->sortBy(fn (array $cash) => OpenCash::net($cash)->toFloat())->first() : null;
             $days = (int) $request->postponed_from->diffInDays($now);
@@ -59,7 +60,11 @@ class HeldDeletionsSource extends TodayAttentionSource
                 severity: $this->severity(),
                 title: $this->join(["O'chirish so'rovi №{$request->id}", $order !== null ? '#' . ($order->short_code ?? substr($order->uuid, 0, 8)) : null]) ?? '',
                 subtitle: match (true) {
-                    $order !== null => "Buyurtma puli mijozga qaytarilmagan · o'chirish {$days} kun kechikdi",
+                    $hold !== null => match ($hold['why']) {
+                        AccountDeletion::MONEY_UNDECIDED => "Pul qaytarish so'rovi hal qilinmagan",
+                        AccountDeletion::MONEY_UNFINISHED => "To'langan buyurtma yakunlanmagan",
+                        default => 'Buyurtma puli mijozga qaytarilmagan',
+                    } . " · o'chirish {$days} kun kechikdi",
                     $credit !== null => "Do'kon sobiq kuryerga " . $this->money(OpenCash::net($credit)->abs()) . " qarz, to'lanmagan · o'chirish {$days} kun kechikdi",
                     default => "O'chirish {$days} kun kechikdi, sababi topilmadi: keyingi tungi ishda hal bo'ladi",
                 },

@@ -179,6 +179,7 @@ final class ErasureInventory
         'order_items.combo_parts' => "what was bought: the receipt's lines",
         'order_items.brand' => 'the kitchen brand of the line',
         'order_items.note' => "a kitchen note on a line ('piyozsiz'): typed at a till; the online checkout has no such field",
+        'order_items.moved_from' => 'the table or the order number a dish was moved from in the hall: no word of the customer',
         'order_items.void_reason' => 'staff text about a voided line',
         'order_items.unavailable_reason' => "the store's text about a missing dish",
         'order_status_histories.user_id' => "who moved the order, an id: a customer's own step points at the nameless row",

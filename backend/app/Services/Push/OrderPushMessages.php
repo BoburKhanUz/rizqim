@@ -38,6 +38,7 @@ class OrderPushMessages
             // before it is seen back
             'refunded' => match (true) {
                 CustomerRefundWords::storeGivesBack($order) => ['Pulni ovqatxona qaytaradi', "{$code} buyurtmangiz bo'yicha pulni ovqatxona " . (CustomerRefundWords::storeRefundBy($order) === StoreOwnRefund::REFUND_BY_CASH ? 'naqd' : "o'z hisobidan") . ' qaytaradi.'],
+                CustomerRefundWords::fromStoresPaylov($order) => ['Pul qaytariladi', "{$code} buyurtmangiz bo'yicha pul ovqatxonaning Paylov hisobidan qaytariladi."],
                 CustomerRefundWords::isBack($order) => ['Pul qaytarildi', "{$code} buyurtmangiz bo'yicha pul qaytarildi."],
                 default => ['Pul qaytariladi', "{$code} buyurtmangiz bo'yicha pul qaytariladi."],
             },

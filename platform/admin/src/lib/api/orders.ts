@@ -133,6 +133,26 @@ export interface QueuedRefundRequest extends RefundRequest {
   store: Named | null;
 }
 
+// Money to be returned by hand and not written down as returned; `refund_by` null: RIZQIM returns it
+export interface OwedRefund {
+  uuid: string;
+  short_code: string | null;
+  status: string;
+  status_label: string;
+  payment_method: string | null;
+  store: Named | null;
+  amount: string;
+  refund_by: 'store_own_account' | 'store_cash' | null;
+  since: string | null;
+  created_at: string | null;
+}
+
+export interface OwedRefundPage {
+  data: OwedRefund[];
+  count: number;
+  next_cursor: string | null;
+}
+
 export interface SlaTimelineStage {
   stage: SlaStage;
   stage_label: string;
@@ -306,6 +326,17 @@ export const decideStoreRefund = (uuid: string, decision: StoreRefundDecision, r
 export const markStoreRefunded = (uuid: string, reason: string, key: string) =>
   data<OrderCard>(call('POST', `/orders/${encodeURIComponent(uuid)}/store-own-refund/returned`, { body: { reason }, headers: { 'Idempotency-Key': key } }));
 
+// L review, D4: at most this many orders in one mark (AdminRefundsOwedController)
+export const SETTLE_EARLIER_MAX = 100;
+
+export const listRefundsOwed = (cursor: string | null, signal?: AbortSignal) =>
+  data<OwedRefundPage>(call('GET', '/orders/refunds-owed', { query: { per_page: 100, cursor: cursor ?? undefined }, signal }));
+
+// Answers the server's sentence too: it counts what was marked and what was left as it is
+export const settleEarlier = async (orders: { uuid: string; amount: string }[], reason: string, key: string): Promise<{ message: string }> => ({
+  message: (await call('POST', '/orders/refunds-owed/settled-earlier', { body: { orders, reason }, headers: { 'Idempotency-Key': key } })).message,
+});
+
 export const listRefundRequests = (status: 'pending' | 'all', signal?: AbortSignal) =>
   data<{ data: QueuedRefundRequest[]; next_cursor: string | null }>(call('GET', '/refund-requests', { query: { status, per_page: 50 }, signal }));
 
@@ -321,6 +352,7 @@ export const ORDER_KEYS = {
   card: (uuid: string) => ['admin-orders', 'card', uuid] as const,
   sla: ['admin-orders', 'sla'] as const,
   refunds: (status: string) => ['admin-orders', 'refund-requests', status] as const,
+  owed: ['admin-orders', 'refunds-owed'] as const,
   quality: (storeId: number | null) => ['admin-orders', 'quality', storeId] as const,
 };
 
@@ -345,6 +377,18 @@ export const useSla = (enabled = true) => useQuery({ queryKey: ORDER_KEYS.sla, q
 
 export const useRefundQueue = (enabled = true) =>
   useQuery({ queryKey: ORDER_KEYS.refunds('pending'), queryFn: ({ signal }) => listRefundRequests('pending', signal), enabled, refetchInterval: ORDERS_LIVE_POLL_MS });
+
+export const useRefundsOwed = () =>
+  useInfiniteQuery({
+    queryKey: ORDER_KEYS.owed,
+    queryFn: ({ pageParam, signal }) => listRefundsOwed(pageParam, signal),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.next_cursor,
+    refetchInterval: ORDERS_LIVE_POLL_MS,
+  });
+
+export const useSettleEarlier = () =>
+  useOrderWrite(({ orders, reason, key }: { orders: { uuid: string; amount: string }[]; reason: string; key: string }) => settleEarlier(orders, reason, key), () => null);
 
 export const useStoreQuality = (storeId: number | null, enabled = true) =>
   useQuery({ queryKey: ORDER_KEYS.quality(storeId), queryFn: ({ signal }) => getStoreQuality(storeId, signal), enabled });

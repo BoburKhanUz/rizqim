@@ -162,6 +162,11 @@ class TelegramNotificationService
             ));
         }
 
+        // L review: a whole refund is money: its row stays in the feed whichever way (or none) the message went, as a part's
+        if ($tellCustomer && $statusValue === 'refunded') {
+            RefundNotices::keepWhole($order);
+        }
+
         // 2. If the order is sent for delivery, notify courier (or fallback to managers/owners if no courier is assigned).
         //    An assignment (courier_assigned) is announced to the courier by the SendCourierAssignedAlert listener.
         //    An app-only courier (P1-36, no Telegram) works the order in the courier app: nobody else is told "no courier"
@@ -646,7 +651,16 @@ class TelegramNotificationService
             $message->say("\n👛 Mablag' keshbek balansingizga qaytarildi.");
         }
 
-        return CustomerRefundWords::storeGivesBack($order) ? $message->say("\n🏪 {label}.", ['label' => StoreOwnRefund::label(CustomerRefundWords::storeRefundBy($order))]) : $message;
+        if (CustomerRefundWords::fromStoresPaylov($order)) {
+            return $message->say("\n🏪 {words}", ['words' => CustomerRefundWords::FROM_STORES_PAYLOV]);
+        }
+
+        $by = CustomerRefundWords::storeRefundBy($order);
+
+        return $by === null ? $message : $message->say("\n🏪 {label}{how}", [
+            'label' => StoreOwnRefund::label($by),
+            'how' => $by === StoreOwnRefund::REFUND_BY_CASH ? ': ' . CustomerRefundWords::askForCash($order) : '.',
+        ]);
     }
 
     private function sum(mixed $amount): string

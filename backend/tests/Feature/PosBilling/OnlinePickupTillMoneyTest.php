@@ -225,7 +225,7 @@ class OnlinePickupTillMoneyTest extends TestCase
         $this->to($order, OrderStatus::DELIVERED);
         app(OrderStatusService::class)->transition($order->refresh(), OrderStatus::REFUNDED, null, ['notes' => 'Taom sovuq']);
 
-        $this->assertStringContainsString('Pulni ovqatxona naqd qaytaradi.', (string) last($this->told()));
+        $this->assertStringContainsString('Pulni ovqatxona naqd qaytaradi: buyurtma raqamini ayting.', (string) last($this->told()));
         $this->assertStringNotContainsString('qaytarildi', (string) last($this->told()));
         $this->assertSame('226000.00', $this->row($order, 'closed')['till_refund_due']);
         $this->giveBack($payment);

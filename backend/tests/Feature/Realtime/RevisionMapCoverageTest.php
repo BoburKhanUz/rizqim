@@ -142,6 +142,9 @@ class RevisionMapCoverageTest extends TestCase
             // message ids. None is in a polled or live body: the courier's answers move with `deliveries` and
             // `courier_shifts` (USER), the staff's dispatch pages read live
             'delivery_events', 'delivery_declines', 'courier_ops', 'courier_sync_issues', 'telegram_order_messages',
+            // L review B: who left or changed role, and when. Read when a staff pay statement or the tip pool is counted; the
+            // `users` row it is written with is tracked itself
+            'staff_departures',
             // Phase 7, K2: always written with `courier_cash_accounts` (USER) or with the delivery and the shift; the pages
             // that list them (/courier/cash, /courier/earnings, /dispatch/cash, /pos/courier-cash) read live
             'courier_cash_entries', 'courier_cash_handovers', 'courier_earnings',

@@ -3261,7 +3261,7 @@ migratsiyani qayta yurgizing (DEPLOY.md, 7-bo'lim).
 | `ACCOUNT_DELETION_MARKER_KEY` | bo'sh | O'chirilgan hisob belgilarining HMAC kaliti, kamida 32 belgi: `openssl rand -base64 48` |
 | `ACCOUNT_DELETION_WAIT_DAYS` | 14 | So'rovdan o'chirishgacha kutish |
 | `ACCOUNT_DELETION_MARKER_MONTHS` | 12 | Qarz yoki ishlatilgan promokod yozilgan belgi necha oy saqlanadi (faqat naqd taqiqi bo'lsa — taqiq tugaguncha) |
-| `ACCOUNT_DELETION_POSTPONE_DAYS` | 30 | Tugamagan buyurtma, qaytarish so'rovi yoki shikoyat o'chirishni ko'pi bilan necha kun ushlab turadi (mijozga qaytarilmagan pul — cheksiz) |
+| `ACCOUNT_DELETION_POSTPONE_DAYS` | 30 | Tugamagan (to'lanmagan) buyurtma yoki shikoyat o'chirishni ko'pi bilan necha kun ushlab turadi. Pul — cheksiz: mijozga qaytarilmagan pul (buyurtma qaysi holatda bo'lmasin, kim qaytarishi kerak bo'lmasin), hal qilinmagan qaytarish so'rovi, to'langan, lekin yakunlanmagan buyurtma. Keshbek pul hisoblanmaydi |
 | `CUSTOMER_APP_ENABLED` va boshqa `CUSTOMER_APP_*` | `false` | Mijoz ilovasining yo'llari (`config/customer_app.php`; `backend/.env.example` da izohlari bilan) |
 
 Muhitdan o'qilmaydigan, kodda turgan qiymatlar: `account_deletion.run_seconds` (100: kunlik ishning vaqt byudjeti;
@@ -3305,8 +3305,9 @@ Kalit (`MARKER_KEY`) yo'q bo'lsa hisoblar o'chirilmaydi va so'rovlar kutib turad
 docker compose exec -u www-data scheduler php artisan tinker --execute='dispatch_sync(new App\Domain\Account\Deletion\ErasePendingAccounts);'
 ```
 
-Pul qaytarilmagani uchun 30 kundan ortiq to'xtab turgan o'chirish boshqaruv markazining «Diqqat talab qiladi»
-ro'yxatida chiqadi (`account_deletion_held`, buyurtmaga havola bilan): pulni qaytaring, shundan keyin tungi ish yangi
+Pul sababli 30 kundan ortiq to'xtab turgan o'chirish boshqaruv markazining «Diqqat talab qiladi»
+ro'yxatida chiqadi (`account_deletion_held`, buyurtmaga havola bilan; qatorda sababi yozilgan): pulni qaytaring va qaytarilganini
+belgilang, so'rovni hal qiling yoki buyurtmani yakunlang, shundan keyin tungi ish yangi
 kunni belgilaydi (2 kun keyin, mijozga Telegram'da xabar bilan). Do'kon sobiq kuryerga qarz bo'lsa ham shu yerda chiqadi
 (havola do'kon sahifasiga): do'kon pulni bersin va kuryerlar hisobida belgilasin. Kuryer do'konga qarz bo'lsa ro'yxatga chiqmaydi:
 do'kon egasiga xabar boradi va o'sha kundan 30 kun o'tgach hisob o'chadi, qarz va ism do'kon yozuvida qoladi. Har do'konga
@@ -3911,6 +3912,61 @@ kartasidagi tarixda) pul haqiqatan qaytmaganini tekshiring. Keyin:
 
 Kassa buyurtmalari kirmaydi. Bugungi kodda bekor qilinayotgan keshbek buyurtmada boshqa to'langan to'lov uchrasa, `critical`
 log yoziladi: `Keshbek order … has other paid money`. So'rov matnini `RefundCheckSqlTest` shu fayldan o'qib tekshiradi.
+
+## 50.1. Joylashdan oldin: eski «qo'lda qaytarish» belgilarini sanash
+
+Oldingi kodda RIZQIM hisobiga tushgan pulni «qaytarildi» deb belgilab bo'lmasdi. Shuning uchun joylangandan keyingi birinchi
+kuni «Bugun»dagi **Mijozga qaytarilmagan pul** ro'yxatiga puli kabinetda ancha avval qaytarilgan buyurtmalar ham tushadi. So'rov
+**faqat o'qiydi** va ularni kim qaytarishi va to'lov turi bo'yicha sanaydi (rol, kirish buyrug'i va chegaralar 50-bo'limdagidek):
+
+```sql
+BEGIN READ ONLY;
+SET LOCAL statement_timeout = '60s';
+SET LOCAL row_security = off;
+WITH shares AS (  -- tasdiqlangan ulushlar; belgi qaysilarini qoplagani bilan
+    SELECT p.id, sum((s.row->>'amount')::numeric) AS decided,
+           sum((s.row->>'amount')::numeric) FILTER (WHERE s.n <= coalesce((p.payload->>'refunded_manually_covers')::int, 0)) AS covered,
+           min((s.row->>'approved_at')::timestamptz) AS approved_at
+    FROM payments p CROSS JOIN LATERAL jsonb_array_elements(p.payload->'manual_refund_approved') WITH ORDINALITY AS s(row, n)
+    WHERE p.status = 'paid' AND jsonb_typeof(p.payload->'manual_refund_approved') = 'array'
+    GROUP BY p.id
+), owed AS (
+    SELECT o.id AS order_id, p.provider,
+           CASE WHEN p.provider = 'cash' THEN 'ovqatxona, naqd' WHEN o.payment_owner = 'STORE' THEN 'ovqatxona, o''z hisobidan' ELSE 'RIZQIM' END AS kim,
+           CASE WHEN p.payload->>'manual_refund_required' = 'true' THEN p.amount ELSE least(p.amount, coalesce(s.decided, 0)) END
+             - CASE WHEN p.payload->>'refunded_manually_by' IS NULL THEN 0
+                    WHEN p.payload->>'refunded_manually_amount' IS NOT NULL THEN least(p.amount, (p.payload->>'refunded_manually_amount')::numeric)
+                    WHEN coalesce((p.payload->>'refunded_manually_covers')::int, 0) = 0 THEN p.amount
+                    ELSE least(p.amount, coalesce(s.covered, 0)) END AS qolgan,
+           coalesce((p.payload->>'manual_refund_flagged_at')::timestamptz, s.approved_at, o.updated_at AT TIME ZONE 'UTC') AS qachondan
+    FROM payments p JOIN orders o ON o.id = p.order_id LEFT JOIN shares s ON s.id = p.id
+    WHERE p.status = 'paid' AND p.provider <> 'keshbek' AND o.deleted_at IS NULL AND o.channel IN ('telegram', 'mobile')
+      AND (p.payload->>'manual_refund_required' = 'true' OR p.payload->>'manual_refund_approved' IS NOT NULL)
+      AND p.payload->>'manual_refund_settled' IS NULL
+      AND (o.status IN ('canceled', 'rejected', 'refunded') OR p.payload->>'manual_refund_approved' IS NOT NULL
+           OR p.payload->>'manual_refund_reason' = 'paylov_cancel_failed')
+)
+SELECT kim, provider, count(DISTINCT order_id) AS buyurtma, sum(qolgan) AS jami,
+       to_char(min(qachondan) AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM-DD') AS eng_eski,
+       to_char(max(qachondan) AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM-DD') AS eng_yangi
+FROM owed WHERE qolgan > 0
+GROUP BY kim, provider ORDER BY kim, provider;
+COMMIT;
+```
+
+Bo'sh natija — hech narsa qilinmaydi. Qatorlar chiqsa:
+
+1. **Joylashdan oldin** moliya xodimiga sonini va summasini ayting: birinchi kuni «Bugun»da shuncha qizil qator bo'ladi, bu
+   yangi nosozlik emas. Payme qaytargan pul odatda chiqmaydi (uning o'zi xabar beradi); Click hech qachon xabar bermaydi.
+2. **Joylangandan keyin** boshqaruv markazida **Buyurtmalar → «Qaytarilgani belgilanmagan pul»** ro'yxatini oching va har birini
+   to'lov kabinetidan (ovqatxona qaytaradiganini — ovqatxonadan) tekshiring.
+3. Puli avval qaytganlarini tanlab, **Avval qaytarilgan deb belgilash** ni bosing (bir martada 100 tagacha, sabab va 2FA kodi
+   bilan). Mijozlarga xabar **bormaydi**; har bir buyurtma uchun jurnalga alohida `admin.orders.store_own_refund.settled_earlier`
+   yozuvi tushadi. Belgini qaytarib bo'lmaydi, shuning uchun tekshirilmaganini belgilamang.
+4. Puli hali qaytmagani haqiqiy qarz: qaytaring va buyurtma **kartasida** belgilang (bu mijozga xabar yuboradi).
+
+Bazaga qo'lda yozmang: belgilanmagan pul mijoz hisobini o'chirishni ham ushlab turadi, noto'g'ri yozuv esa bu qarzni yo'qotadi.
+So'rov matnini `RefundsSettledEarlierTest` shu fayldan o'qib, panel ro'yxati bilan solishtiradi.
 
 ## 51. `APP_KEY` almashtirilsa: telefon bog'lanishlari
 

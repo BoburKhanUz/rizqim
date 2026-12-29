@@ -127,6 +127,45 @@ class RefundOwedTest extends TestCase
         $this->assertNull($this->owedToday($member));
     }
 
+    /** L review, D2: a delivered order keeps its status when a part goes back, and the whole of it makes it `refunded` */
+    #[TestWith(['click', 'PLATFORM', '20000', 'Pulni RIZQIM qaytaradi'])]
+    #[TestWith(['click', 'PLATFORM', '50000', 'Pulni RIZQIM qaytaradi'])]
+    #[TestWith(['click', 'STORE', '20000', "Pulni ovqatxona o'z hisobidan qaytaradi"])]
+    #[TestWith(['cash', 'PLATFORM', '20000', 'Pulni ovqatxona naqd qaytaradi'])]
+    #[TestWith(['cash', 'PLATFORM', '50000', 'Pulni ovqatxona naqd qaytaradi'])]
+    public function test_a_refund_approved_after_delivery_is_work_for_today_with_the_sum_still_owed(string $provider, string $owner, string $amount, string $who): void
+    {
+        $member = $this->makeMember();
+        $order = $this->makeOrder(OrderStatus::ON_THE_WAY, ['user_id' => $this->customer->id, 'payment_method' => $provider, 'payment_owner' => $owner, 'courier_id' => $this->courier->id]);
+        $this->paidPayment($order, $provider);
+        app(OrderStatusService::class)->transition($order->refresh(), OrderStatus::DELIVERED, $this->courier);
+        $this->travel(5)->days();
+        $asked = $this->adminJson('POST', "/orders/{$order->uuid}/refund-requests", $this->confirmedSession($this->makeMember(PlatformRole::SUPPORT)), ['amount' => $amount, 'reason' => 'Somsa kelmadi'])->assertCreated()->json('data');
+        $this->assertNull($this->owedToday($member)); // asked for, not decided
+        $boss = $this->confirmedSession($member);
+        $this->adminJson('POST', "/refund-requests/{$asked['id']}/approve", $boss, ['reason' => "To'g'ri"])->assertOk();
+        $approved = now();
+        $this->travel(10)->days();
+
+        $group = $this->owedToday($member);
+        $this->assertSame([1, "/orders/{$order->uuid}"], [$group['count'] ?? 0, $group['items'][0]['href'] ?? null]);
+        $this->assertStringContainsString(number_format((int) $amount, 0, '', ' ') . " so'm", $group['items'][0]['subtitle']);
+        $this->assertStringContainsString($who, $group['items'][0]['subtitle']);
+        // Since the approval, not since the order
+        $this->assertTrue($approved->isSameDay(\Illuminate\Support\Carbon::parse($group['items'][0]['since'])));
+
+        $this->mark($order, $this->confirmedSession($member))->assertOk();
+        $this->assertNull($this->owedToday($member));
+    }
+
+    /** Paylov's cancel failed for good after delivery: a part of it was approved, all of the payment is flagged */
+    public function test_a_payment_paylov_could_not_give_back_after_delivery_is_work_for_today(): void
+    {
+        $order = $this->makeOrder(OrderStatus::DELIVERED, ['user_id' => $this->customer->id, 'payment_method' => 'paylov', 'payment_owner' => 'STORE']);
+        $this->paidPayment($order, 'paylov', '50000.00', ['manual_refund_required' => true, 'manual_refund_reason' => 'paylov_cancel_failed', 'manual_refund_flagged_at' => now()->toIso8601String()]);
+        $this->assertSame(1, $this->owedToday($this->makeMember())['count'] ?? 0);
+    }
+
     /** @return array<string, mixed>|null */
     private function owedToday(User $member): ?array
     {

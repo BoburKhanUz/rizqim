@@ -3,19 +3,18 @@
 namespace App\Services\Admin\Today\Attention;
 
 use App\Enums\AdminPermission;
-use App\Enums\OrderChannel;
-use App\Enums\OrderStatus;
-use App\Enums\PaymentStatus;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Services\Admin\Attention\AttentionItem;
+use App\Services\Admin\Orders\OwedRefunds;
 use App\Services\Payment\StoreOwnRefund;
 use App\Support\Money;
 
 /**
- * L wave: paid orders that were cancelled or rejected and whose money has to go back by hand (Click, Payme, Uzum and
- * Paynet have no automatic refund; Paylov once its cancel failed; the cash of the store's till), until somebody recorded
- * that it went back (StoreOwnRefund::markReturned) or the provider's cancel arrived. The oldest first, with who gives it.
+ * L wave: orders whose money has to go back by hand (Click, Payme, Uzum and Paynet have no automatic refund; Paylov once
+ * its cancel failed; the cash of the store's till), until somebody recorded that it went back
+ * (StoreOwnRefund::markReturned) or the provider's cancel arrived: paid ones that were cancelled or rejected, and (L
+ * review) delivered ones a part or the whole of which was approved. The oldest first, with the sum left and who gives it.
  * What goes back by itself (keshbek, Paylov while it tries) is not here, nor is a refund waiting for a manager's decision
  * (StoreRefundReviewsSource).
  *
@@ -23,7 +22,7 @@ use App\Support\Money;
  */
 class RefundsOwedSource extends TodayAttentionSource
 {
-    /** Most open payments read; past it the count is what was read. */
+    /** Most open payments read; past it the count is the database's own (with the few marks made before the settled flag). */
     private const SCAN = 500;
 
     public function permission(): AdminPermission
@@ -48,16 +47,9 @@ class RefundsOwedSource extends TodayAttentionSource
 
     public function collect(int $limit): array
     {
-        $payments = StoreOwnRefund::openByHand(Payment::query())
-            ->whereIn('payments.order_id', Order::query()->whereIn('status', [OrderStatus::CANCELED->value, OrderStatus::REJECTED->value])
-                ->where('payment_status', PaymentStatus::PAID->value)
-                // A till's own bills are refunded at the till, an aggregator's by the aggregator
-                ->whereIn('channel', [OrderChannel::TELEGRAM->value, OrderChannel::MOBILE->value])->select('id'))
-            ->orderBy('payments.id')->limit(self::SCAN)
-            ->get(['id', 'order_id', 'provider', 'provider_transaction_id', 'amount', 'status', 'payload'])
-            // A mark made before the settled flag was kept is still in the index
-            ->filter(fn (Payment $payment) => StoreOwnRefund::leftByHand($payment)->isPositive())
-            ->groupBy('order_id');
+        $read = OwedRefunds::payments()->orderBy('payments.id')->limit(self::SCAN)
+            ->get(['id', 'order_id', 'provider', 'provider_transaction_id', 'amount', 'status', 'payload']);
+        $payments = OwedRefunds::left($read);
         $orders = Order::query()->whereKey($payments->keys()->take($limit)->all())
             ->with(['store' => fn ($store) => $store->withTrashed()->select(['id', 'name'])])
             ->orderBy('id')
@@ -67,7 +59,7 @@ class RefundsOwedSource extends TodayAttentionSource
         foreach ($orders as $order) {
             $own = $payments->get($order->id, collect());
             $by = $own->map(fn (Payment $payment) => StoreOwnRefund::refundBy($order, $payment))->first();
-            $since = $own->map(fn (Payment $payment) => $payment->payload['manual_refund_flagged_at'] ?? null)->filter()->min();
+            $since = OwedRefunds::since($own);
             $items[] = new AttentionItem(
                 kind: $this->kind(),
                 severity: $this->severity(),
@@ -78,11 +70,11 @@ class RefundsOwedSource extends TodayAttentionSource
                     StoreOwnRefund::label($by) ?? 'Pulni RIZQIM qaytaradi',
                 ]),
                 href: '/orders/' . $order->uuid,
-                since: is_string($since) ? $since : $this->iso($order->created_at),
+                since: $since ?? $this->iso($order->created_at),
                 storeId: (int) $order->store_id,
             );
         }
 
-        return ['count' => $payments->count(), 'items' => $items];
+        return ['count' => $read->count() < self::SCAN ? $payments->count() : (int) OwedRefunds::payments()->distinct()->count('payments.order_id'), 'items' => $items];
     }
 }

@@ -28,6 +28,7 @@ function setup(routes: Parameters<typeof mockFetch>[0] = {}, { permissions = PER
     'GET /orders': () => ok(page([row(), row({ uuid: 'u-2', short_code: 'ORD-ZZ99', status: 'preparing', status_label: 'Tayyorlanmoqda', status_group: 'kitchen', sla: { stage: 'prepare', stage_label: 'Tayyorlash', state: 'warning', limit_minutes: 30, started_at: new Date(NOW - 25 * 60_000).toISOString(), warning_at: new Date(NOW - 60_000).toISOString(), due_at: new Date(NOW + 5 * 60_000).toISOString(), late_by_minutes: 0, minutes_left: 5 }, refund_pending: true })])),
     'GET /orders/sla': () => ok(SLA),
     'GET /refund-requests': () => ok({ data: [{ ...refundRequest(), order: { uuid: 'u-9', short_code: 'ORD-RF01', status: 'delivered', status_label: 'Yetkazildi', total: '50000.00', payment_method: 'payme' }, store: { id: 3, name: 'Lazzat Oshxona' } }], next_cursor: null }),
+    'GET /orders/refunds-owed': () => ok({ data: [], count: 0, next_cursor: null }),
     ...routes,
   });
   renderPage(<OrdersView />);
@@ -84,6 +85,33 @@ describe('OrdersView', () => {
     expect(await screen.findByText('SLA chegaralari saqlandi.')).toBeInTheDocument();
   });
 
+  // L review, D4
+  it('marks several refunds given back long ago at once, says that no customer is told, and sends the sums on screen', async () => {
+    const owed = (uuid: string, code: string, refund_by: string | null) => ({ uuid, short_code: code, status: 'canceled', status_label: 'Bekor qilingan', payment_method: 'click', store: { id: 3, name: 'Lazzat Oshxona' }, amount: '50000.00', refund_by, since: '2026-03-01T09:00:00Z', created_at: '2026-03-01T08:00:00Z' });
+    let left = [owed('o-1', 'ORD-A1', null), owed('o-2', 'ORD-A2', 'store_own_account'), owed('o-3', 'ORD-A3', null)];
+    const { user, callsTo } = setup({
+      'GET /orders/refunds-owed': () => ok({ data: left, count: left.length, next_cursor: null }),
+      'POST /orders/refunds-owed/settled-earlier': () => {
+        left = left.slice(2);
+        return json({ success: true, message: 'Belgilandi: 2 ta buyurtma puli avval qaytarilgan. Mijozlarga xabar yuborilmadi.', data: { marked: ['o-1', 'o-2'], skipped: [], amount: '100000.00' } });
+      },
+    });
+    const section = await screen.findByRole('region', { name: 'Qaytarilgani belgilanmagan pul: 3 ta buyurtma' });
+    await user.click(within(section).getByRole('button', { name: "Ro'yxatni ochish" }));
+    expect(within(section).getByRole('button', { name: 'Avval qaytarilgan deb belgilash (0)' })).toBeDisabled();
+    await user.click(within(section).getByRole('checkbox', { name: /ORD-A1 · Lazzat Oshxona · 50.000.so'm · RIZQIM qaytaradi · 1-mar/ }));
+    await user.click(within(section).getByRole('checkbox', { name: /ORD-A2 .*ovqatxona o'z hisobidan qaytaradi/ }));
+    await user.click(within(section).getByRole('button', { name: 'Avval qaytarilgan deb belgilash (2)' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Avval qaytarilgan: 2 ta buyurtma' });
+    expect(within(dialog).getByText(/Jami 100 000.so'm.*Mijozlarga xabar YUBORILMAYDI/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Belgilash' })).toBeDisabled(); // no reason yet
+    await user.type(within(dialog).getByLabelText('Sabab'), 'Mart oyida qaytarilgan');
+    await user.click(within(dialog).getByRole('button', { name: 'Belgilash' }));
+    expect(await screen.findByText(/Mijozlarga xabar yuborilmadi/)).toBeInTheDocument();
+    expect(callsTo('POST', '/orders/refunds-owed/settled-earlier')[0]?.body).toEqual({ orders: [{ uuid: 'o-1', amount: '50000.00' }, { uuid: 'o-2', amount: '50000.00' }], reason: 'Mart oyida qaytarilgan' });
+    expect(await screen.findByRole('region', { name: 'Qaytarilgani belgilanmagan pul: 1 ta buyurtma' })).toBeInTheDocument();
+  });
+
   it('exports the list to Excel with the filters on screen, for a member with admin.export only', async () => {
     const saved = stubFileSaving();
     const { user, calls } = setup({ 'GET /exports/orders': () => xlsx(2) }, { permissions: [...PERMS, 'admin.export'] });
@@ -104,10 +132,11 @@ describe('OrdersView', () => {
   });
 
   it('hides what the member may not do', async () => {
-    setup({}, { permissions: ['admin.orders.view'] });
+    const { callsTo } = setup({}, { permissions: ['admin.orders.view'] });
     await screen.findByRole('list', { name: "Buyurtmalar ro'yxati" });
     expect(screen.queryByRole('button', { name: 'SLA chegaralari' })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Tasdiq kutayotgan qaytarishlar' })).not.toBeInTheDocument();
+    expect(callsTo('GET', '/orders/refunds-owed')).toHaveLength(0);
   });
 
   it('refuses a member without orders.view', async () => {

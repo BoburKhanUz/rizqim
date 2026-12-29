@@ -128,9 +128,22 @@ class NotificationFeedService
         } elseif ($normalizedType === RefundNotices::STORE_INFO) {
             $title = 'Mijozga pul qaytariladi 💸';
             $message = "{$about}pulni mijozga RIZQIM qaytaradi, sizdan hech narsa kerak emas.";
-        } elseif ($normalizedType === RefundNotices::PROMISED) {
+        } elseif ($normalizedType === RefundNotices::STORE_PAYLOV) {
+            $title = 'Mijozga pul qaytariladi 💸';
+            $message = "{$about}pul mijozga o'z Paylov hisobingizdan avtomatik qaytariladi, sizdan hech narsa kerak emas.";
+        } elseif ($normalizedType === RefundNotices::STORE_PAYLOV_FAILED) {
+            $title = 'Mijozga pul qaytaring 💸';
+            $message = "{$about}Paylov pulni avtomatik qaytara olmadi, uni o'z Paylov kabinetingizdan qaytarasiz.";
+        } elseif ($normalizedType === RefundNotices::STORE_BALANCE) {
+            $title = 'Mijozga pul qaytarildi ✅';
+            $message = "{$about}pul mijozning keshbek balansiga qaytarildi, sizdan hech narsa kerak emas.";
+        } elseif ($normalizedType === RefundNotices::TO_BALANCE) {
+            $title = 'Pul qaytarildi ✅';
+            $message = "{$about}pul keshbek balansingizga qaytarildi.";
+        } elseif ($normalizedType === RefundNotices::PROMISED || $log->type === 'telegram_customer_refund_approved') {
+            // The second is how the first version of these notices wrote it (27d84264)
             $title = 'Pul qaytarish tasdiqlandi 💸';
-            $message = "{$about}pulingiz qaytariladi. Kim qaytarishi «Buyurtmalar» bo'limida yozilgan.";
+            $message = "{$about}pulingiz qaytariladi. Batafsil: «Buyurtmalar» bo'limi.";
         } elseif ($normalizedType === RefundNotices::RETURNED) {
             $title = 'Pul qaytarildi ✅';
             $message = "{$about}pulingiz qaytarildi. Olmagan bo'lsangiz, shikoyat yuboring.";

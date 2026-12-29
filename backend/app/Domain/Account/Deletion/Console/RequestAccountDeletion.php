@@ -68,7 +68,7 @@ class RequestAccountDeletion extends Command
             return self::SUCCESS;
         }
         if ($deletion->blocker($user) !== null) {
-            return $this->refuse(AccountDeletionException::activeOrders()->getMessage());
+            return $this->refuse(AccountDeletion::activeOrders((int) $user->id)->getMessage());
         }
 
         $balance = (string) DB::table('users')->where('id', $user->id)->value('balance');

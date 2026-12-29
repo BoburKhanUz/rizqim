@@ -43,6 +43,12 @@ class AccountDeletionException extends \RuntimeException
         return new self(self::ACTIVE_ORDERS, 409, "Yakunlanmagan buyurtmangiz bor. U tugagach hisobni o'chirishingiz mumkin.");
     }
 
+    /** `active_orders` too (the apps know that reason): nothing is unfinished, but money is still to come back */
+    public static function moneyOwed(): self
+    {
+        return new self(self::ACTIVE_ORDERS, 409, "Sizga qaytarilishi kerak bo'lgan pul bor. Pul qaytgach hisobni o'chirishingiz mumkin.");
+    }
+
     public static function staffAccount(): self
     {
         return new self(self::STAFF_ACCOUNT, 409, "Bu xodim hisobi: uni ilovadan o'chirib bo'lmaydi. Do'kon egasiga murojaat qiling.");

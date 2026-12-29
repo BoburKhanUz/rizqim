@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { Button, Dialog, Field, fieldClass, FormError } from '@rizqim/ui';
+import { Button, Dialog, Field, fieldClass, FormError, sumAmounts } from '@rizqim/ui';
 import {
   idempotencyKey,
   useCancelOrder,
@@ -11,8 +11,10 @@ import {
   useMarkStoreRefunded,
   useMessageOrder,
   useRequestRefund,
+  useSettleEarlier,
   useUpdateSla,
   type OrderCard,
+  type OwedRefund,
   type RefundRequest,
   type SlaSettings,
 } from '@/lib/api/orders';
@@ -305,6 +307,27 @@ export function MarkStoreRefundedDialog({ order, onDone, onClose }: { order: Ord
       reasonError={fieldError(mark.error, 'reason')}
       onClose={onClose}
       onSubmit={(reason) => mark.mutate({ uuid: order.uuid, reason, key }, { onSuccess: () => onDone(t(words.done)) })}
+    />
+  );
+}
+
+// L review, D4: refunds given back before RIZQIM could write them down. No customer is told
+export function SettledEarlierDialog({ orders, onDone, onClose }: { orders: OwedRefund[]; onDone: (message: string) => void; onClose: () => void }) {
+  const t = useT();
+  const settle = useSettleEarlier();
+  const [key] = useState(idempotencyKey);
+  // What the member saw when the dialog opened, also when the list refetches behind it
+  const [seen] = useState(() => orders.map(({ uuid, amount }) => ({ uuid, amount })));
+  return (
+    <ReasonForm
+      title={t('orders_settleEarlierTitle', { count: seen.length })}
+      text={t('orders_settleEarlierText', { amount: exactMoney(sumAmounts(seen.map((order) => order.amount))) })}
+      submitLabel={t('orders_markStoreRefundedSubmit')}
+      busy={settle.isPending}
+      error={settle.error ? errorText(settle.error, t) : null}
+      reasonError={fieldError(settle.error, 'reason')}
+      onClose={onClose}
+      onSubmit={(reason) => settle.mutate({ orders: seen, reason, key }, { onSuccess: (answer) => onDone(answer.message) })}
     />
   );
 }

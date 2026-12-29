@@ -207,4 +207,21 @@ class ComplaintNoticesTest extends TestCase
         $write()->assertOk();
         Queue::assertPushed(SendPushNotification::class, fn ($job) => $job->deviceId === $phone->id && $job->content->body === 'Kuryer 10 daqiqada boradi');
     }
+
+    /** L review, D9: RIZQIM's closing words belong to a closed complaint: a reopened one is not "resolved" any more */
+    public function test_a_reopened_complaint_does_not_show_its_old_resolution(): void
+    {
+        $complaint = $this->file();
+        $boss = $this->confirmedSession($this->makeMember());
+        $said = fn () => $this->as($this->customer)->getJson('/api/v1/complaints')->assertOk()->json('data.0');
+        $this->adminJson('POST', "/complaints/{$complaint->uuid}/resolve", $boss, ['note' => 'Pul qaytarildi'])->assertOk();
+        $this->assertSame(['closed', 'Pul qaytarildi'], [$said()['status'], $said()['resolution_comment']]);
+
+        $this->adminJson('PATCH', "/complaints/{$complaint->uuid}", $boss, ['support_status' => 'in_progress'])->assertOk();
+        $this->assertSame(['in_review', null], [$said()['status'], $said()['resolution_comment']]);
+        // The team still reads what was said, and closing it again says it anew
+        $this->assertSame('Pul qaytarildi', $complaint->fresh()->resolution_comment);
+        $this->adminJson('POST', "/complaints/{$complaint->uuid}/resolve", $boss, ['note' => 'Keshbek berildi'])->assertOk();
+        $this->assertSame('Keshbek berildi', $said()['resolution_comment']);
+    }
 }

@@ -64,9 +64,13 @@ class ComplaintController extends Controller
                 ->where('user_id', $user->id);
         }
 
-        return $this->success($query
+        $complaints = $query
             ->when($request->string('status')->toString(), fn ($query, string $status) => $query->where('status', $status))
-            ->latest()->get());
+            ->latest()->get();
+        // L review: RIZQIM's closing words are of a closed complaint; a reopened one keeps them for the team only
+        $complaints->where('status', '!=', 'closed')->each(fn (Complaint $complaint) => $complaint->setAttribute('resolution_comment', null));
+
+        return $this->success($complaints);
     }
 
     /**

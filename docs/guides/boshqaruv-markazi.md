@@ -319,6 +319,11 @@ o'tkazilgan pul qaytariladi, keshbek mijozga o'zi qaytadi. Qolgan pulni kim qayt
 Ovqatxona va mijozga summasi bilan xabar o'zi boradi, mijozga u "Buyurtmalarim"da ham ko'rinadi; muddat aytilmaydi. Ovqatxona naqdni kassadan bersa yoki panelda belgilasa, kartada "Kassadan berildi" yoki
 "Ovqatxona belgiladi" ko'rinadi. Belgilamagan bo'lsa, qaytarganini tekshirib, **Ovqatxona pulni qaytardi** ni o'zingiz bosing.
 
+**Pul ancha avval qaytarilgan, lekin belgilanmagan.** Buyurtmalar sahifasining tepasidagi **Qaytarilgani belgilanmagan pul**
+ro'yxatini oching, puli haqiqatan qaytganini tekshirgan buyurtmalarni tanlang (bir martada 100 tagacha) va **Avval qaytarilgan
+deb belgilash** ni bosing, sababini yozing. Bu yo'l bilan belgilanganda mijozga xabar **bormaydi**. Bugun qaytargan pulingizni esa
+doim buyurtma kartasida belgilang: mijoz xabar oladi.
+
 **Ovqatxona sifati (30 kun)** — sahifa pastidagi tugma: har bir ovqatxona uchun buyurtmalar soni, qabul qilish ulushi,
 o'rtacha qabul qilish va tayyorlash vaqti, bekor qilish ulushi va reyting. Eng zaifi birinchi.
 

@@ -66,7 +66,7 @@ final class AccountingExport
         'bazaar' => 'Bozorlik', 'meat' => "Go'sht", 'bread' => 'Non', 'supplies' => "Ta'minot", 'other' => 'Boshqa',
         'collection' => 'Inkassatsiya', 'owner' => 'Ega', 'utilities' => 'Kommunal', 'daily_wage' => 'Kunlik ish haqi',
         'advance' => 'Avans', 'bonus' => 'Mukofot', 'payroll' => 'Ish haqi qaydnomasi', 'tips' => 'Choy puli',
-        'courier' => 'Kuryer puli',
+        'courier' => 'Kuryer puli', 'order_refund' => 'Mijozga pul qaytarildi',
     ];
 
     /**

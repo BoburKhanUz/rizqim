@@ -10,6 +10,7 @@ use App\Jobs\RefundPaylovPayment;
 use App\Jobs\RegisterPaylovFiscalReceipt;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Services\Notifications\RefundNotices;
 use App\Services\Order\OrderStatusService;
 use App\Services\Payment\Fiscal\OnlineFiscalReceiptBuilder;
 use App\Services\Payment\Fiscal\OnlineFiscalRecorder;
@@ -93,6 +94,15 @@ class PaylovPayments
             && $payment->status === PaymentStatus::PENDING
             && $payment->provider_transaction_id !== null
             && (self::state($payment)['state'] ?? null) === self::STATE_UNCONFIRMED;
+    }
+
+    /** A paid payment Paylov was asked to give back and has not yet, nor refused for good */
+    public static function isBeingRefunded(Payment $payment): bool
+    {
+        $refund = self::state($payment)['refund'] ?? null;
+
+        return $payment->provider === 'paylov' && $payment->status === PaymentStatus::PAID && is_array($refund)
+            && in_array($refund['status'] ?? null, [self::REFUND_REQUESTED, self::REFUND_RETRYING], true);
     }
 
     /**
@@ -412,12 +422,14 @@ class PaylovPayments
             return 'retry';
         }
 
-        DB::transaction(function () use ($payment, $refund, $attempts, $result) {
+        $flagged = DB::transaction(function () use ($payment, $refund, $attempts, $result): ?Payment {
             $locked = Payment::whereKey($payment->id)->lockForUpdate()->first();
-            if (!$locked || $locked->status !== PaymentStatus::PAID) {
-                return;
+            if (!$locked || $locked->status !== PaymentStatus::PAID || !self::isBeingRefunded($locked)) {
+                // Given back, or another run came to the same answer first
+                return null;
             }
             $payload = $locked->payload ?? [];
+            $already = !empty($payload['manual_refund_required']);
             $payload['paylov']['refund'] = array_merge($refund, [
                 'status' => self::REFUND_FAILED,
                 'attempts' => $attempts,
@@ -426,9 +438,15 @@ class PaylovPayments
             ]);
             $payload['manual_refund_required'] = true;
             $payload['manual_refund_reason'] = 'paylov_cancel_failed';
-            $payload['manual_refund_flagged_at'] = now()->toIso8601String();
+            $payload['manual_refund_flagged_at'] = $already && isset($payload['manual_refund_flagged_at']) ? $payload['manual_refund_flagged_at'] : now()->toIso8601String();
             $locked->forceFill(['payload' => $payload])->save();
+
+            return $already ? null : $locked;
         });
+        if ($flagged !== null) {
+            // L review, D3: whoever has to give it back now, and the customer, once
+            $flagged->getConnection()->afterCommit(fn () => app(RefundNotices::class)->paylovFailed($flagged));
+        }
         Log::error('Paylov refund failed: flagged for a manual refund in the Paylov business panel', [
             'payment_id' => $payment->id,
             'order_id' => $payment->order_id,

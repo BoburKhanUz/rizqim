@@ -164,6 +164,9 @@ export interface Order {
   refund?: OrderStoreRefund | null;
   // What was approved to go back of a paid order in parts, in all; null when there is none (older servers send nothing)
   refund_amount?: string | null;
+  // What is still on its way back and what the customer has again; null when no refund was decided (older servers send nothing)
+  refund_due?: string | null;
+  refund_returned?: string | null;
 }
 
 export interface OrderStoreRefund {
