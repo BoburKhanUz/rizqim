@@ -559,7 +559,8 @@ class ContractRoutesTest extends TestCase
     private function call_(string $key, ?\App\Models\User $user, array $body, bool $withKey, bool $wellFormed = false): TestResponse
     {
         [$method, $uri] = explode(' ', $key);
-        $uri = '/api/v1/' . str_replace(['{uuid}', '{id}', '{courier_id}'], [self::UUID, '41', '41'], $uri);
+        // Ids no test run reaches: 41 may be a member of this very store
+        $uri = '/api/v1/' . str_replace(['{uuid}', '{id}', '{courier_id}'], [self::UUID, '2000000041', '2000000041'], $uri);
         if ($wellFormed) {
             $sample = self::ROUTES[$key][1];
             $body = is_string($sample) ? CourierContract::fixture($sample)['request']['body'] : $sample;
