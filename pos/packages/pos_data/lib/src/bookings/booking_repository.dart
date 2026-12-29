@@ -208,11 +208,13 @@ class BookingRepository {
     },
   );
 
-  /// Avansni qaytarish (`pos.refund` yoki tasdiq).
+  /// Avansni qaytarish (`pos.refund` yoki tasdiq). [cashShortOk] `false`: a cash one the drawer should not have is told
+  /// first (409 `not_enough_cash`, `expected_cash`), nothing written; `null`: not asked.
   Future<PosDepositResult> refundDeposit(
     String uuid,
     String paymentUuid, {
     required String reason,
+    bool? cashShortOk,
     String? approvalToken,
     String? idempotencyKey,
   }) => _settle(
@@ -222,6 +224,7 @@ class BookingRepository {
     reason,
     approvalToken,
     idempotencyKey,
+    cashShortOk: cashShortOk,
   );
 
   /// Avansni ushlab qolish (`orders.cancel` yoki tasdiq).
@@ -246,13 +249,18 @@ class BookingRepository {
     String action,
     String reason,
     String? approvalToken,
-    String? idempotencyKey,
-  ) => _http.mutate(
+    String? idempotencyKey, {
+    bool? cashShortOk,
+  }) => _http.mutate(
     'POST',
     '/v1/pos/bookings/$uuid/deposits/$paymentUuid/$action',
     (Object? data) => PosDepositResult.fromJson(dataObject(data)),
     idempotencyKey: idempotencyKey,
-    body: <String, Object?>{'reason': reason, 'approval_token': ?approvalToken},
+    body: <String, Object?>{
+      'reason': reason,
+      'approval_token': ?approvalToken,
+      'cash_short_ok': ?cashShortOk,
+    },
   );
 
   /// P3-38: `GET /pos/bookings/{uuid}/confirmation` — mehmonga yuboriladigan tasdiq matni (xona puli qatori bilan) va

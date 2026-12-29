@@ -4,10 +4,14 @@ namespace Tests\Feature\PosBooking;
 
 use App\Domain\Fiscal\FiscalPaymentForm;
 use App\Domain\Fiscal\FiscalReceiptType;
+use App\Models\AuditLog;
 use App\Models\BookingPayment;
+use App\Models\User;
 use App\Rules\WholeSom;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 /**
@@ -231,5 +235,60 @@ class PosBookingDepositTest extends TestCase
         $this->api($this->manager, 'POST', "/api/v1/pos/bookings/{$uuid}/deposits/{$payment}/refund", ['reason' => 'x'])->assertStatus(422)
             ->assertJsonPath('data.reason', 'invalid_deposit_state');
         $this->api($this->manager, 'POST', "/api/v1/pos/bookings/{$uuid}/deposits/" . '00000000-0000-0000-0000-000000000000' . '/refund', ['reason' => 'x'])->assertNotFound();
+    }
+
+    /**
+     * N2: the drawer should hold less than the deposit handed back. The till that asks (`cash_short_ok: false`) is told
+     * so, once, with nothing written; pressed again it goes through. A till of before sends no flag and is not held up.
+     */
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function test_a_cash_deposit_given_back_from_a_short_drawer_is_a_warning_never_a_block(bool $asks): void
+    {
+        $uuid = $this->booked();
+        $cash = $this->paidAtTheTill($uuid, '1000000', 'cash');
+        $this->api($this->cashier, 'POST', "/api/v1/pos/bookings/{$uuid}/cancel", ['reason' => 'Mijoz kasal'])->assertOk();
+        $till = $this->tillWith($this->manager, '200000');
+        $give = fn (string $payment, array $data) => $this->apiToken($till, 'POST', "/api/v1/pos/bookings/{$uuid}/deposits/{$payment}/refund", ['reason' => 'Mijoz kasal'] + $data);
+
+        if ($asks) {
+            $give($cash, ['cash_short_ok' => false])->assertStatus(409)
+                ->assertJsonPath('data.reason', 'not_enough_cash')
+                ->assertJsonPath('data.expected_cash', '200000.00');
+            $this->assertSame('taken', BookingPayment::sole()->status->value);
+            $this->assertDatabaseMissing('audit_logs', ['action' => 'booking.deposit_refunded']);
+        }
+        $give($cash, $asks ? ['cash_short_ok' => true] : [])->assertOk()->assertJsonPath('data.payment.status', 'refunded');
+        $log = AuditLog::where('action', 'booking.deposit_refunded')->sole();
+        $this->assertTrue($log->payload_json['cash_short'] ?? null);
+        $this->assertSame('200000.00', $log->payload_json['expected_cash'] ?? null);
+    }
+
+    /** By card or QR nothing leaves the drawer, and a sum the drawer has needs no question. */
+    #[TestWith(['1000000', 'qr'])]
+    #[TestWith(['200000', 'cash'])]
+    public function test_nothing_is_asked_when_the_drawer_has_it_or_does_not_pay_it(string $amount, string $tender): void
+    {
+        $uuid = $this->booked();
+        $payment = $this->paidAtTheTill($uuid, $amount, $tender);
+        $till = $this->tillWith($this->manager, '200000');
+
+        $this->apiToken($till, 'POST', "/api/v1/pos/bookings/{$uuid}/deposits/{$payment}/refund", ['reason' => 'x', 'cash_short_ok' => false])->assertOk();
+        $this->assertArrayNotHasKey('cash_short', AuditLog::where('action', 'booking.deposit_refunded')->sole()->payload_json);
+    }
+
+    /** A terminal of its own with its shift open; the session's token. */
+    private function tillWith(User $user, string $opening): string
+    {
+        $token = $this->terminalSession($user, $this->branch)['token'];
+        $this->apiToken($token, 'POST', '/api/v1/pos/shifts', ['opening_cash' => $opening], ['Idempotency-Key' => (string) Str::uuid()])->assertCreated();
+
+        return $token;
+    }
+
+    private function paidAtTheTill(string $uuid, string $amount, string $tender): string
+    {
+        return (string) $this->apiToken($this->tillWith($this->cashier, '0'), 'POST', "/api/v1/pos/bookings/{$uuid}/deposits", ['amount' => $amount, 'tender' => $tender], ['Idempotency-Key' => (string) Str::uuid()])
+            ->assertCreated()->json('data.payment.uuid');
     }
 }

@@ -94,7 +94,8 @@ class _IngredientStopDialogState extends State<_IngredientStopDialog> {
   Future<void> _stop(PosIngredient i) async {
     final _Choice? choice = await showDialog<_Choice>(
       context: context,
-      builder: (BuildContext context) => _ReasonDialog(name: i.name),
+      builder: (BuildContext context) =>
+          _ReasonDialog(name: i.name, now: _scope.services.now),
     );
     if (choice == null || !mounted) return;
     await _run(
@@ -258,9 +259,12 @@ class _Choice {
 
 /// Sabab (ixtiyoriy) va muddat: qo'lda ochilguncha, 1 yoki 3 soat, bugun oxirigacha.
 class _ReasonDialog extends StatefulWidget {
-  const _ReasonDialog({required this.name});
+  const _ReasonDialog({required this.name, required this.now});
 
   final String name;
+
+  /// The till's clock (it knows the server's time), not the tablet's.
+  final DateTime Function() now;
 
   @override
   State<_ReasonDialog> createState() => _ReasonDialogState();
@@ -278,7 +282,7 @@ class _ReasonDialogState extends State<_ReasonDialog> {
   ];
 
   DateTime? _untilValue() {
-    final DateTime now = DateTime.now();
+    final DateTime now = widget.now();
     return switch (_until) {
       1 => now.add(const Duration(hours: 1)),
       2 => now.add(const Duration(hours: 3)),

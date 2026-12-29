@@ -89,7 +89,6 @@ class _BanquetFormPageState extends State<BanquetFormPage> {
         }
       }
     } else {
-      _day = widget.day ?? DateTime.now().toStoreDay();
       if (widget.hallId != null) _halls.add(widget.hallId!);
     }
   }
@@ -99,6 +98,9 @@ class _BanquetFormPageState extends State<BanquetFormPage> {
     super.didChangeDependencies();
     if (!_started) {
       _started = true;
+      if (widget.event == null) {
+        _day = widget.day ?? _scope.services.now().toStoreDay();
+      }
       unawaited(_load());
     }
   }

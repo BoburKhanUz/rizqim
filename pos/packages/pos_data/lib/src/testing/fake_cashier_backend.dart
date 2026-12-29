@@ -4503,6 +4503,22 @@ class FakeCashierBackend {
       if (left <= 0) {
         return _fail(422, 'deposit_settled', 'Avans qoldig\'i yo\'q.');
       }
+      if (op == 'refund' &&
+          p['tender'] == 'cash' &&
+          state.shift != null &&
+          r.data['cash_short_ok'] == false &&
+          left > expectedCash) {
+        // The server rolls the approval back with the refused refund
+        state.releaseApproval(r.data['approval_token']);
+        return FakeResponse(409, <String, Object?>{
+          'success': false,
+          'message': "Kassada buncha naqd pul yo'q.",
+          'data': <String, Object?>{
+            'reason': 'not_enough_cash',
+            'expected_cash': _m(expectedCash),
+          },
+        });
+      }
       p
         ..['remaining'] = '0.00'
         ..[op == 'refund' ? 'refunded_amount' : 'retained_amount'] = _m(left)

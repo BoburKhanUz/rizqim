@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pos_data/testing.dart';
 import 'package:rizqim_waiter/src/shell/update_notice.dart';
@@ -38,6 +39,52 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Anvar'), findsOneWidget);
     expect(find.text('20:00'), findsOneWidget);
+  });
+
+  // NR2 3: the hour typed by hand on a phone left on UTC: five hours ahead of the server
+  testWidgets('a booking "now" from a phone whose clock is wrong starts now', (
+    WidgetTester tester,
+  ) async {
+    final WaiterHarness h = WaiterHarness();
+    final RestaurantFake fake = RestaurantFake(h);
+    h.state
+      ..now = (() => h.now.subtract(const Duration(hours: 5)))
+      ..tables.add(<String, Object?>{
+        'id': 21,
+        'hall_id': 1,
+        'name': 'Stol 5',
+        'kind': 'table',
+        'seats': 4,
+        'layout': <String, Object?>{'x': null, 'y': null, 'w': null, 'h': null},
+        'sort_order': 9,
+        'min_spend': null,
+        'min_spend_mode': 'per_table',
+      });
+    await pumpHome(tester, h, name: 'Malika Rahimova');
+    await tester.tap(find.text('Hostes'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bronlar'));
+    await tester.pumpAndSettle();
+    await tapButton(tester, "Bron qo'shish");
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Mehmon ismi'),
+      'Sardor',
+    );
+    await tester.tap(find.byType(DropdownButtonFormField<int>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Stol 5').last);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Hozir'));
+    await tester.tap(find.text('Hozir'));
+    await tester.pump();
+    await tester.ensureVisible(find.text("Yo'lda kelayotgan mehmon"));
+    await tester.tap(find.text("Yo'lda kelayotgan mehmon"));
+    await tester.pump();
+    await tapButton(tester, 'Bron qilish');
+    expect(
+      DateTime.parse('${fake.bookingBodies.single['starts_at']}').toUtc(),
+      DateTime.utc(2026, 10, 22, 8, 1),
+    );
   });
 
   testWidgets('"opened at" of an order is on the store clock', (

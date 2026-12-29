@@ -3,6 +3,7 @@
 namespace Tests\Feature\PosSync;
 
 use App\Domain\Pos\Orders\PosOrderService;
+use App\Models\AuditLog;
 use App\Models\DiningTable;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -156,10 +157,12 @@ class PosSyncSendMovedLineTest extends TestCase
     }
 
     /** Back at this table through a second move, as another device does it. */
-    private function back(OrderItem $item): void
+    private function back(OrderItem $item, ?string $part = null): OrderItem
     {
-        app(PosOrderService::class)->moveItem($this->other->refresh(), (int) $this->other->version, $this->owner, (int) $item->id, null, $this->order, null);
-        $this->assertSame((int) $this->order->id, (int) $item->refresh()->order_id);
+        $moved = app(PosOrderService::class)->moveItem($this->other->refresh(), (int) $this->other->version, $this->owner, (int) $item->id, $part === null ? null : Quantity::of($part), $this->order, null)['item'];
+        $this->assertSame((int) $this->order->id, (int) $moved->refresh()->order_id);
+
+        return $moved;
     }
 
     /** Review of N, finding 1: it was sent here and still called "not sent": the cashier would have ordered it again. */
@@ -293,5 +296,152 @@ class PosSyncSendMovedLineTest extends TestCase
         $this->move(0, '1');
 
         $this->sync([$this->op('order.void', ['order' => $this->order->uuid, 'line' => $this->lines[0]['line_id'], 'base_version' => (int) $this->order->refresh()->version])])->assertOk()->assertJsonPath('data.results.0.status', 'applied');
+    }
+
+    /** @return array<string, mixed> */
+    private function void(?int $knows, int|string|null $line = null): array
+    {
+        return $this->sync([$this->op('order.void', ['order' => $this->order->uuid, 'line' => $line ?? $this->lines[0]['line_id']] + ($knows === null ? [] : ['base_version' => $knows]))])->assertOk()->json('data.results.0');
+    }
+
+    /** NR2 finding 4: "2 shashlik" is voided; the one that went away and came back as a row of its own is one of the two. */
+    public function test_a_void_takes_the_part_that_came_back_too(): void
+    {
+        $this->shashlik->forceFill(['stock' => 10])->save();
+        $this->lines = [$this->line($this->shashlik, '2'), $this->line($this->tea, '1')];
+        $free = DiningTable::create(['store_id' => $this->store->id, 'branch_id' => $this->branch->id, 'hall_id' => $this->hall->id, 'name' => 'Stol 6', 'kind' => 'table', 'seats' => 4]);
+        $this->order = $this->opened((int) $free->id, $this->lines);
+        $this->assertEquals(8, (float) $this->shashlik->refresh()->stock);
+        $knew = (int) $this->order->version;
+        $part = $this->move(0, '1');
+        $this->back($part);
+
+        $result = $this->void($knew);
+
+        $this->assertSame('applied', $result['status'], (string) json_encode($result));
+        $line = OrderItem::where('client_line_id', $this->lines[0]['line_id'])->sole();
+        $this->assertTrue($line->isVoid());
+        $this->assertTrue($part->refresh()->isVoid());
+        $this->assertEquals(10, (float) $this->shashlik->refresh()->stock);
+
+        // Asked again (another action of the queue): the stock moves once; the send that follows cooks the tea only
+        $version = (int) $this->order->refresh()->version;
+        $this->assertSame('applied', $this->void($knew)['status']);
+        $this->assertSame($version, (int) $this->order->refresh()->version);
+        $this->assertEquals(10, (float) $this->shashlik->refresh()->stock);
+        $this->assertSame([(int) OrderItem::where('client_line_id', $this->lines[1]['line_id'])->sole()->id], $this->send(null, $knew)['refs']['sent']);
+        $this->assertNull($part->refresh()->sent_at);
+    }
+
+    /** What the device knew as a row of its own stays; a device that does not say what it knew is told, nothing more is voided. */
+    public function test_a_void_leaves_the_part_the_device_saw_come_back(): void
+    {
+        $part = $this->move(0, '1');
+        $this->back($part);
+
+        $told = $this->void(null, (int) OrderItem::where('client_line_id', $this->lines[0]['line_id'])->sole()->id);
+        $this->assertSame(['conflict', 'line_moved'], [$told['status'], $told['reason']], (string) json_encode($told));
+        $this->assertStringContainsString("'Shashlik'ning bir qismi (1 ta) shu buyurtmada alohida qatorda turibdi", $told['message']);
+        $this->assertFalse($part->refresh()->isVoid());
+
+        $this->assertSame('applied', $this->void((int) $this->order->refresh()->version)['status']);
+        $this->assertFalse($part->refresh()->isVoid());
+    }
+
+    /** The part that came back is with the kitchen already: only a manager voids it, so it is told of. */
+    public function test_a_void_tells_of_the_part_that_came_back_and_was_sent(): void
+    {
+        $knew = (int) $this->order->version;
+        $part = $this->move(0, '1');
+        $this->back($part);
+        app(PosOrderService::class)->send($this->order->refresh(), (int) $this->order->version, $this->owner, [(int) $part->id]);
+
+        $result = $this->void($knew);
+
+        $this->assertSame(['conflict', 'line_moved'], [$result['status'], $result['reason']], (string) json_encode($result));
+        $this->assertStringContainsString('oshxonaga yuborilgan', $result['message']);
+        $this->assertTrue(OrderItem::where('client_line_id', $this->lines[0]['line_id'])->sole()->isVoid());
+        $this->assertFalse($part->refresh()->isVoid());
+    }
+
+    /** The whole line went away, one of its two came back: that one is voided here, the other is told of. */
+    public function test_a_void_of_a_moved_line_takes_the_part_that_came_back(): void
+    {
+        $knew = (int) $this->order->version;
+        $item = $this->move(0);
+        $part = $this->back($item, '1');
+
+        $result = $this->void($knew);
+
+        $this->assertSame(['conflict', 'line_moved'], [$result['status'], $result['reason']], (string) json_encode($result));
+        $this->assertStringContainsString($this->room->name, $result['message']);
+        $this->assertTrue($part->refresh()->isVoid());
+        $this->assertFalse($item->refresh()->isVoid());
+        $version = (int) $this->order->refresh()->version;
+        $this->assertSame(['rejected', 'line_moved'], [($again = $this->void($knew))['status'], $again['reason']]);
+        $this->assertSame($version, (int) $this->order->refresh()->version);
+    }
+
+    /** NR2 finding 5: the whole line went away and a part of it came back: named, it goes to the kitchen; the rest is told of. */
+    public function test_a_line_named_reaches_the_part_of_it_that_came_back(): void
+    {
+        $knew = (int) $this->order->version;
+        $item = $this->move(0);
+        $part = $this->back($item, '1');
+        $tickets = $this->tickets();
+
+        $result = $this->send([$this->lines[0]['line_id']], $knew);
+
+        $this->assertSame(['conflict', 'line_moved'], [$result['status'], $result['reason']], (string) json_encode($result));
+        $this->assertSame([(int) $part->id], $result['refs']['sent']);
+        $this->assertStringContainsString($this->room->name, $result['message']);
+        $this->assertNotNull($part->refresh()->sent_at);
+        $this->assertNull($item->refresh()->sent_at);
+        $this->assertSame($tickets + 1, $this->tickets());
+
+        // Again: one ticket, one send; the rest still waits at the other table
+        $this->assertSame(['rejected', 'line_moved'], [($again = $this->send([$this->lines[0]['line_id']], $knew))['status'], $again['reason']]);
+        $this->assertSame($tickets + 1, $this->tickets());
+
+        // The rest was sent there: nothing is left to tell
+        app(PosOrderService::class)->send($this->other->refresh(), (int) $this->other->version, $this->owner, [(int) $item->id]);
+        $this->assertSame('applied', $this->send([$this->lines[0]['line_id']], $knew)['status']);
+    }
+
+    /** The rest was sent at the other table, a piece waits here: "done" was not true. */
+    public function test_a_line_named_whose_rest_was_sent_there_still_sends_the_part_here(): void
+    {
+        $knew = (int) $this->order->version;
+        $item = $this->move(0);
+        $part = $this->back($item, '1');
+        app(PosOrderService::class)->send($this->other->refresh(), (int) $this->other->version, $this->owner, [(int) $item->id]);
+
+        $result = $this->send([$this->lines[0]['line_id']], $knew);
+
+        $this->assertSame(['applied', [(int) $part->id]], [$result['status'], $result['refs']['sent']], (string) json_encode($result));
+        $this->assertNotNull($part->refresh()->sent_at);
+    }
+
+    /** A part of the part: 3 pieces, 2 went away, 1 of them came back. */
+    public function test_a_part_of_a_part_that_came_back_belongs_to_the_line(): void
+    {
+        $free = DiningTable::create(['store_id' => $this->store->id, 'branch_id' => $this->branch->id, 'hall_id' => $this->hall->id, 'name' => 'Stol 6', 'kind' => 'table', 'seats' => 4]);
+        $this->lines = [$this->line($this->shashlik, '3'), $this->line($this->tea, '1')];
+        $this->order = $this->opened((int) $free->id, $this->lines);
+        $knew = (int) $this->order->version;
+        $away = $this->move(0, '2');
+        $part = $this->back($away, '1');
+
+        $result = $this->void($knew);
+
+        $this->assertSame(['conflict', 'line_moved'], [$result['status'], $result['reason']], (string) json_encode($result));
+        $this->assertTrue($part->refresh()->isVoid());
+        $this->assertFalse($away->refresh()->isVoid());
+    }
+
+    /** How many times something of this order went to the kitchen. */
+    private function tickets(): int
+    {
+        return AuditLog::where('action', 'pos.items_sent')->where('model_id', $this->order->id)->count();
     }
 }

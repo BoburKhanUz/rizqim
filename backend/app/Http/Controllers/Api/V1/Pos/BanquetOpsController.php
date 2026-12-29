@@ -10,10 +10,12 @@ use App\Domain\Pos\Banquet\Ops\BanquetProduction;
 use App\Domain\Pos\Banquet\Ops\BanquetSettlementService;
 use App\Domain\Pos\Banquet\Ops\BanquetWarnings;
 use App\Domain\Pos\Banquet\Ops\OshCalculator;
+use App\Domain\Pos\Banquet\Payments\BanquetPaymentPresenter;
 use App\Domain\Pos\Billing\BillPresenter;
 use App\Enums\Permission;
 use App\Http\Controllers\Api\V1\Menu\MenuStaffController;
 use App\Models\BanquetEvent;
+use App\Models\BanquetPaymentEntry;
 use App\Models\Branch;
 use App\Models\Store;
 use App\Services\Audit\AuditLogger;
@@ -41,6 +43,8 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 class BanquetOpsController extends MenuStaffController
 {
     public const MAX_SHOPPING_DAYS = 62;
+
+    private const REFUNDED = 'array{' . BanquetSettlementService::PREVIEW_FIELDS . ', refund_entries: list<' . BanquetPaymentPresenter::ENTRY . '>}';
 
     /**
      * Production sheet of an event
@@ -280,9 +284,10 @@ class BanquetOpsController extends MenuStaffController
      * With `cash_short_ok: false` advances over the total are not given back from a drawer that should hold less: the
      * event is settled, `excess_status` stays `pending` and `excess_short` says what the drawer should hold: ask the
      * cashier, then POST .../settlement/refund-excess with `cash_short_ok: true`. Without the field it is not asked.
+     * `refund_entries`: the money entries this very request wrote for that return (its receipts, cash from this drawer).
      */
     #[HeaderParameter('Idempotency-Key', description: 'Required: a new UUID per settlement, the same one when retrying it (428 without).', type: 'string')]
-    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{settlement: ' . BanquetSettlementService::PREVIEW . ', bill: ' . BillPresenter::BILL . ', excess_short: array{expected_cash: string}|null}}')]
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{settlement: ' . BanquetSettlementService::PREVIEW . ', bill: ' . BillPresenter::BILL . ', excess_short: array{expected_cash: string}|null, refund_entries: list<' . BanquetPaymentPresenter::ENTRY . '>}}')]
     public function settle(Request $request, string $uuid): JsonResponse
     {
         $this->requireKey($request);
@@ -301,6 +306,7 @@ class BanquetOpsController extends MenuStaffController
             'settlement' => $service->preview($event),
             'bill' => app(BillPresenter::class)->bill($result['bill']),
             'excess_short' => isset($result['short']) ? ['expected_cash' => $result['short']] : null,
+            'refund_entries' => self::entries($result['refunds'] ?? []),
         ], 'Yakuniy hisob tayyor.');
     }
 
@@ -311,9 +317,11 @@ class BanquetOpsController extends MenuStaffController
      * newest first (cash from the open shift's drawer: pos.refund or a manager's `approval_token`). pos.take_payment.
      * With `cash_short_ok: false` a drawer that should hold less than the cash given back answers 409 `not_enough_cash`
      * (`expected_cash`), nothing written: ask the cashier, then send it with `true`. Without the field it is not asked.
+     * `refund_entries`: the money entries this very request wrote; empty when another till gave the money back meanwhile
+     * (nothing to print, no cash to hand over here).
      */
     #[HeaderParameter('Idempotency-Key', description: 'Required: a new UUID per refund, the same one when retrying it (428 without).', type: 'string')]
-    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . BanquetSettlementService::PREVIEW . '}')]
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . self::REFUNDED . '}')]
     public function refundExcess(Request $request, string $uuid): JsonResponse
     {
         $this->requireKey($request);
@@ -321,9 +329,18 @@ class BanquetOpsController extends MenuStaffController
         $event = $this->event($request, $uuid, [Permission::POS_TAKE_PAYMENT]);
         $user = $request->user();
         $service = app(BanquetSettlementService::class);
-        $service->refundExcess($event, $user, $data['approval_token'] ?? null, $this->permissions->terminalOf($user)?->id, isset($data['cash_short_ok']) ? (bool) $data['cash_short_ok'] : null);
+        $entries = $service->refundExcess($event, $user, $data['approval_token'] ?? null, $this->permissions->terminalOf($user)?->id, isset($data['cash_short_ok']) ? (bool) $data['cash_short_ok'] : null);
 
-        return $this->success($service->preview($event), 'Ortiqcha zaklad qaytarildi.');
+        return $this->success($service->preview($event) + ['refund_entries' => self::entries($entries)], 'Ortiqcha zaklad qaytarildi.');
+    }
+
+    /**
+     * @param  list<BanquetPaymentEntry>  $entries
+     * @return list<array<string, mixed>>
+     */
+    private static function entries(array $entries): array
+    {
+        return array_map(fn (BanquetPaymentEntry $entry) => app(BanquetPaymentPresenter::class)->entry($entry), $entries);
     }
 
     /**

@@ -35,6 +35,13 @@ class _BanquetSettlementPageState extends State<BanquetSettlementPage> {
   bool _started = false;
   final LostRequest _lost = LostRequest();
 
+  /// The payout of the advances over the total, apart from the settlement: a lost answer to it is still to be asked
+  /// for after the settlement was sent again.
+  final LostRequest _lostPayout = LostRequest();
+
+  /// The event's money entries before the payout was sent (for an older server, whose answer does not name its own).
+  Set<String>? _before;
+
   PosScope get _scope => PosScope.of(context);
 
   /// Yakunlangandan keyin yakuniy schyot puli qaytarilgan: zaklad bo'shagan va mijozga berilishi kerak (tadbir
@@ -89,9 +96,16 @@ class _BanquetSettlementPageState extends State<BanquetSettlementPage> {
       );
       if (!mounted) return;
       setState(() => _s = r.settlement);
-      if (r.excessShort != null) {
+      bool told = false;
+      if (r.refundEntries.isNotEmpty) {
+        // The settlement gave the advances over the total back by itself: the guest gets them from this drawer now
+        await _printGiven(r.refundEntries);
+        if (!mounted) return;
+        showPosMessage(context, 'Ortiqcha zaklad qaytarildi.');
+        told = true;
+      } else if (r.excessShort != null) {
         // Settled; only the return of the advances over the total waits for the answer
-        await _payExcess(scope, held: r.excessShort);
+        told = await _payExcess(scope, held: r.excessShort);
         if (!mounted) return;
       }
       final String? order = r.settlement.orderUuid;
@@ -104,10 +118,12 @@ class _BanquetSettlementPageState extends State<BanquetSettlementPage> {
           PaymentPage(bill: r.bill, order: o),
         );
       } else if (order != null) {
-        showPosMessage(
-          context,
-          "Schyot zakladlardan to'liq yopildi: sotuv cheki — schyot sahifasida.",
-        );
+        if (!told) {
+          showPosMessage(
+            context,
+            "Schyot zakladlardan to'liq yopildi: sotuv cheki — schyot sahifasida.",
+          );
+        }
         await CashierRoutes.openBilling<void>(context, orderUuid: order);
       }
       if (mounted) await _load();
@@ -126,43 +142,57 @@ class _BanquetSettlementPageState extends State<BanquetSettlementPage> {
   }
 
   /// The payout with its receipts. [held]: the settlement told that the drawer should hold only this much.
-  Future<void> _payExcess(PosScope scope, {PosMoney? held}) async {
+  /// True: the cashier was told how it ended (nothing else may take the place of these words).
+  Future<bool> _payExcess(PosScope scope, {PosMoney? held}) async {
     final bool released = _s != null && _released(_s!);
+    Future<List<PosBanquetPaymentEntry>> entries() async =>
+        (await scope.data.banquetPayments.schedule(widget.event.uuid)).entries;
     try {
-      final PosBanquetSchedule before = await scope.data.banquetPayments
-          .schedule(widget.event.uuid);
-      if (!mounted) return;
       final PosBanquetSettlement? s =
           await withShortDrawerWarning<PosBanquetSettlement>(
             context,
-            _lost,
+            _lostPayout,
             'excess|${widget.event.uuid}',
             confirmLabel: 'Baribir qaytarish',
             held: held,
-            send: (bool shortOk, String? token, String? key) =>
-                scope.data.banquetOps.refundExcess(
-                  widget.event.uuid,
-                  cashShortOk: shortOk,
-                  approvalToken: token,
-                  idempotencyKey: key,
-                ),
+            send: (bool shortOk, String? token, String? key) async {
+              // Right before the request (not before the question: another till may pay out meanwhile); a request sent
+              // again is still told from what was there before it went first
+              if (key == null) {
+                _before = <String>{
+                  for (final PosBanquetPaymentEntry e in await entries())
+                    e.uuid,
+                };
+              }
+              return scope.data.banquetOps.refundExcess(
+                widget.event.uuid,
+                cashShortOk: shortOk,
+                approvalToken: token,
+                idempotencyKey: key,
+              );
+            },
           );
-      if (s == null || !mounted) return;
+      if (s == null || !mounted) return false;
       setState(() => _s = s);
-      final Set<String> seen = <String>{
-        for (final PosBanquetPaymentEntry e in before.entries) e.uuid,
-      };
-      final PosBanquetSchedule after = await scope.data.banquetPayments
-          .schedule(widget.event.uuid);
-      for (final PosBanquetPaymentEntry e in after.entries) {
-        if (seen.contains(e.uuid) || e.type != 'refund' || !mounted) continue;
-        await printBanquetEntry(
+      // What this very request wrote; an older server does not say: what is new in the list
+      final List<PosBanquetPaymentEntry> given =
+          s.refundEntries ??
+          <PosBanquetPaymentEntry>[
+            for (final PosBanquetPaymentEntry e in await entries())
+              if (e.type == 'refund' && !(_before?.contains(e.uuid) ?? false))
+                e,
+          ];
+      if (!mounted) return false;
+      if (given.isEmpty) {
+        showPosMessage(
           context,
-          event: widget.event,
-          entry: e,
-          openDrawer: e.tender == 'cash',
+          s.excessStatus == 'refunded'
+              ? 'Pul boshqa kassada qaytarilgan. Bu kassadan pul bermang.'
+              : 'Pul qaytarilmadi.',
         );
+        return true;
       }
+      await _printGiven(given);
       if (mounted) {
         showPosMessage(
           context,
@@ -171,10 +201,28 @@ class _BanquetSettlementPageState extends State<BanquetSettlementPage> {
               : 'Ortiqcha zaklad qaytarildi.',
         );
       }
+      return true;
     } on PosApprovalCancelled {
-      // nothing
+      return false;
     } on Object catch (e) {
       if (mounted) showPosError(context, e);
+      return true;
+    }
+  }
+
+  /// The receipts of the money given back; the drawer opens once.
+  Future<void> _printGiven(List<PosBanquetPaymentEntry> given) async {
+    bool opened = false;
+    for (final PosBanquetPaymentEntry e in given) {
+      if (!mounted) return;
+      final bool cash = e.tender == 'cash';
+      await printBanquetEntry(
+        context,
+        event: widget.event,
+        entry: e,
+        openDrawer: cash && !opened,
+      );
+      opened = opened || cash;
     }
   }
 
@@ -182,13 +230,16 @@ class _BanquetSettlementPageState extends State<BanquetSettlementPage> {
     final PosScope scope = _scope;
     final PosMoney excess = _s?.excess ?? PosMoney.zero;
     final bool released = _s != null && _released(_s!);
-    final bool ok = await confirmAction(
-      context,
-      title: released ? 'Zakladni mijozga berish' : 'Ortiqcha zaklad',
-      message:
-          "${excess.format()} mijozga qaytariladi (naqd — shu kassadan). Menejer tasdig'i kerak bo'lishi mumkin.",
-      confirmLabel: 'Qaytarish',
-    );
+    // (an answer that was lost is asked for again, not a new payout)
+    final bool ok =
+        _lostPayout.pending ||
+        await confirmAction(
+          context,
+          title: released ? 'Zakladni mijozga berish' : 'Ortiqcha zaklad',
+          message:
+              "${excess.format()} mijozga qaytariladi (naqd — shu kassadan). Menejer tasdig'i kerak bo'lishi mumkin.",
+          confirmLabel: 'Qaytarish',
+        );
     if (!ok || !mounted) return;
     setState(() => _busy = true);
     await _payExcess(scope);
@@ -375,9 +426,10 @@ class _BanquetSettlementPageState extends State<BanquetSettlementPage> {
             size: RzButtonSize.lg,
             onPressed: _busy ? null : _settle,
           ),
-        if (s.excess.isPositive &&
-            s.excessStatus == 'pending' &&
-            canPay) ...<Widget>[
+        if (canPay &&
+            (_lostPayout.pending ||
+                (s.excess.isPositive &&
+                    s.excessStatus == 'pending'))) ...<Widget>[
           const SizedBox(height: 8),
           RzButton(
             key: const ValueKey<String>('banquet-refund-excess'),

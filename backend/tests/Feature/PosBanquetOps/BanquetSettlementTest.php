@@ -15,6 +15,7 @@ use App\Models\OrderBill;
 use App\Models\PosShift;
 use App\Support\Money;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
@@ -281,5 +282,57 @@ class BanquetSettlementTest extends TestCase
             $this->pos('POST', "/banquets/{$event->uuid}/settlement/refund-excess", ['cash_short_ok' => true], $manager)->assertOk()->assertJsonPath('data.settlement.excess_status', 'refunded');
         }
         $this->assertSame('3000000.00', BanquetPaymentEntry::where('type', 'refund')->sole()->amount);
+    }
+
+    /**
+     * NR2 2: every answer names the money entries this request wrote, and only those: the till prints them and opens its
+     * drawer for them. Another till's payout, or a payout already made, is an empty list, never a reason to hand over cash.
+     */
+    public function test_the_answer_names_what_this_request_gave_back_and_not_another_till(): void
+    {
+        $event = $this->pricedEvent(100, 100, '2027-01-20', [], null, false);
+        foreach ($this->rows($event) as $row) {
+            $this->payRow($event, $row, ['tender' => 'cash'])->assertCreated();
+        }
+        $event->refresh()->forceFill(['guests_guaranteed' => 80, 'guests_minimum' => 80])->save(); // 3 000 000 over
+        $this->pos('POST', "/banquets/{$event->uuid}/start")->assertOk();
+        $this->pos('POST', "/banquets/{$event->uuid}/settle", ['cash_short_ok' => false])->assertOk() // no pos.refund: it waits
+            ->assertJsonPath('data.refund_entries', []);
+
+        // The manager's till gives the money back; asked again with the same key it says the same
+        $this->openShift('9000000', $this->managerTill['device'], $this->manager);
+        $other = $this->pinSession($this->managerTill, $this->manager);
+        $give = fn (string $key, ?string $token = null) => $this->pos('POST', "/banquets/{$event->uuid}/settlement/refund-excess", ['cash_short_ok' => false], $token, $key)->assertOk()
+            ->assertJsonPath('data.settlement.excess_status', 'refunded')->json('data.refund_entries');
+        $key = (string) Str::uuid();
+        $given = $give($key, $other);
+        $entry = BanquetPaymentEntry::where('type', 'refund')->sole();
+        $this->assertSame([[$entry->uuid, 'refund', '3000000.00', 'cash', $entry->fiscal_receipt_uuid]], array_map(fn (array $e) => [$e['uuid'], $e['type'], $e['amount'], $e['tender'], $e['fiscal']['receipt_uuid']], $given));
+        $this->assertNotNull($entry->fiscal_receipt_uuid);
+        $this->assertSame($given, $give($key, $other));
+
+        // This till pressed "give back" at the same time: it gave nothing
+        $this->assertSame([], $give((string) Str::uuid(), $this->pinSession($this->till, $this->manager)));
+        $this->assertSame(1, BanquetPaymentEntry::where('type', 'refund')->count());
+    }
+
+    public function test_the_return_the_settlement_makes_by_itself_is_named_in_its_answer(): void
+    {
+        $event = $this->pricedEvent(100, 100, '2027-01-20', [], null, false);
+        foreach ($this->rows($event) as $row) {
+            $this->payRow($event, $row, ['tender' => 'cash'])->assertCreated();
+        }
+        $event->refresh()->forceFill(['guests_guaranteed' => 80, 'guests_minimum' => 80])->save();
+        $this->pos('POST', "/banquets/{$event->uuid}/start")->assertOk();
+        $manager = $this->pinSession($this->till, $this->manager);
+        $key = (string) Str::uuid();
+        $settle = fn (string $key) => $this->pos('POST', "/banquets/{$event->uuid}/settle", ['cash_short_ok' => false], $manager, $key)->assertOk()->json('data.refund_entries');
+
+        $given = $settle($key);
+        $this->assertSame([BanquetPaymentEntry::where('type', 'refund')->sole()->uuid], array_column($given, 'uuid'));
+        $this->assertSame('3000000.00', $given[0]['amount']);
+        $this->assertSame($given, $settle($key));
+        $this->assertSame([], $settle((string) Str::uuid())); // settled already
+        $this->assertSame(1, BanquetPaymentEntry::where('type', 'refund')->count());
     }
 }

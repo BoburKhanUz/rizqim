@@ -84,8 +84,10 @@ class _BookingFormPageState extends State<BookingFormPage> {
   String? _error;
   bool _slotApplied = false;
 
-  static DateTime _defaultStart() =>
-      _at(DateTime.now().toStoreDay(), const TimeOfDay(hour: 19, minute: 0));
+  DateTime _defaultStart() => _at(_today, const TimeOfDay(hour: 19, minute: 0));
+
+  /// The store's day by the till's clock.
+  DateTime get _today => PosScope.of(context).services.now().toStoreDay();
 
   /// [time] on the store's clock of [day].
   static DateTime _at(DateTime day, TimeOfDay time) => DateTime.utc(
@@ -133,8 +135,8 @@ class _BookingFormPageState extends State<BookingFormPage> {
     final DateTime? d = await showDatePicker(
       context: context,
       initialDate: _start.toStoreDay(),
-      firstDate: DateTime.now().toStoreDay().subtract(const Duration(days: 1)),
-      lastDate: DateTime.now().toStoreDay().add(const Duration(days: 365)),
+      firstDate: _today.subtract(const Duration(days: 1)),
+      lastDate: _today.add(const Duration(days: 365)),
     );
     if (d != null) setState(() => _start = _at(d, _startTime));
   }

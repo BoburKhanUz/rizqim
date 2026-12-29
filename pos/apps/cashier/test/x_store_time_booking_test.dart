@@ -15,6 +15,26 @@ import 'support/p22.dart';
 /// code before the change (which used the tablet's clock): on such a tablet nothing changed on screen or on the wire.
 /// On UTC, as the tests normally run, the machine is the tablet left in a wrong zone.
 void main() {
+  // NR2 3: the machine's own clock is not the till's (P22 stands in October 2026)
+  testWidgets("a booking's day is chosen from the till's today on", (
+    WidgetTester tester,
+  ) async {
+    final P22 p = P22();
+    await pumpHome(tester, p.h);
+    await openSection(tester, 'Bronlar');
+    await tapKey(tester, 'slot-3-15');
+    await tester.tap(find.text('Payshanba, 22-oktabr'));
+    await tester.pumpAndSettle();
+    final DatePickerDialog dialog = tester.widget(
+      find.byType(DatePickerDialog),
+    );
+    expect(dialog.firstDate, DateTime(2026, 10, 21));
+    await tester.tap(find.text('24'));
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.text('Shanba, 24-oktabr'), findsOneWidget);
+  });
+
   testWidgets(
     'a booking: the calendar, the slot, the form, the pre-order and the card tell and send the store time',
     (WidgetTester tester) async {

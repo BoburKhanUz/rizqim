@@ -832,8 +832,11 @@ final class PosSyncApplier
             $named = [];
             foreach ($payload['lines'] as $ref) {
                 $item = $this->item($order, $ref, false);
-                if ($item === null && ($away = $this->movedLine($order, $ref)) !== null && $this->waitsToBeSent($away)) {
-                    $moved[] = $away;
+                if ($item === null && ($away = $this->movedLine($order, $ref)) !== null) {
+                    $named[] = (int) $away->id; // a part of it may have come back (NR2 finding 5)
+                    if ($this->waitsToBeSent($away)) {
+                        $moved[] = $away;
+                    }
                 }
                 if ($item !== null) {
                     $named[] = (int) $item->id;
@@ -842,7 +845,7 @@ final class PosSyncApplier
                     }
                 }
             }
-            foreach ($this->movedPieces($order, $payload, fn (OrderItem $piece) => in_array((int) $piece->getAttribute('split_from_id'), $named, true)) as $piece) {
+            foreach (array_filter($this->partsOf($order, $payload, $named), $this->waitsToBeSent(...)) as $piece) {
                 // Moved away and back meanwhile: it goes with the line it was a part of
                 if ((int) $piece->order_id === (int) $order->id) {
                     $ids[] = (int) $piece->id;
@@ -900,25 +903,46 @@ final class PosSyncApplier
      * is refused before it (`line_sent`), never given back. An order it leaves with nothing but paid bills is not ended
      * here: the queue may hold another round for it (endVoided()).
      *
+     * NR2 finding 4: the device voided the line as it saw it. The parts taken off it that it did not know of go with it
+     * when they came back to this order and wait here (also when the line itself is away, or voided already); the others
+     * are told of: `line_moved` with `voided: true`. A device that does not say what it knew is told, no more is voided.
+     *
      * @param  array<string, mixed>  $payload
      * @return array<string, mixed>
      */
     private function void(Device $device, User $staff, array $payload): array
     {
         $order = $this->openOrder($device, $payload, readyCounter: true);
-        $item = $this->item($order, $payload['line'] ?? null);
-        if ($item->isVoid()) {
-            return $this->finish($order, [], $payload);
+        $ref = $payload['line'] ?? null;
+        $item = $this->item($order, $ref, false);
+        $away = $item === null ? $this->movedLine($order, $ref) : null;
+        $flags = $away !== null ? [$this->movedFlag($away) + ['voided' => true]] : [];
+        $gone = $item !== null && !$item->isVoid() ? [$item] : [];
+        $line = $item ?? $away;
+        foreach ($line === null ? [] : $this->partsOf($order, $payload, [(int) $line->id]) as $piece) {
+            if ((int) $piece->order_id !== (int) $order->id) {
+                if ($gone !== [] && $this->waitsToBeSent($piece)) {
+                    $flags[] = $this->movedFlag($piece) + ['voided' => true]; // named, not voided there
+                }
+            } elseif ($this->waitsToBeSent($piece) && is_numeric($payload['base_version'] ?? null)) {
+                $gone[] = $piece;
+            } elseif (!$piece->isVoid()) {
+                $flags[] = ['message' => $this->pieceName($piece) . ' shu buyurtmada alohida qatorda turibdi' . ($piece->sent_at !== null ? " va oshxonaga yuborilgan: uni menejer onlayn o'chirsin." : ": kerak bo'lmasa, uni ham o'chiring.")]
+                    + $this->movedFlag($piece) + ['voided' => true];
+            }
         }
-        if ($item->sent_at !== null) {
+        if ($item === null && $gone === []) {
+            $this->item($order, $ref); // refused: at another table, or unknown
+        }
+        if ($item !== null && !$item->isVoid() && $item->sent_at !== null) {
             throw new PosSyncException('line_sent', "Taom shu orada oshxonaga yuborilgan: uni o'chirishni menejer onlayn qilsin.", ['item_id' => (int) $item->id]);
         }
 
-        // The device voided the whole line: the part of it that waits at another table is named, not voided there
-        $moved = $this->movedPieces($order, $payload, fn (OrderItem $piece) => (int) $piece->getAttribute('split_from_id') === (int) $item->id && (int) $piece->order_id !== (int) $order->id);
-        $order = $this->orders->void($order, (int) $order->version, $staff, (int) $item->id, $this->text($payload['reason'] ?? null, 255), null, endPaid: false);
+        foreach ($gone as $voided) {
+            $order = $this->orders->void($order, (int) $order->version, $staff, (int) $voided->id, $this->text($payload['reason'] ?? null, 255), null, endPaid: false);
+        }
 
-        return $this->finish($order, array_map(fn (OrderItem $piece) => $this->movedFlag($piece) + ['voided' => true], $moved), $payload);
+        return $this->finish($order, $flags, $payload);
     }
 
     /**
@@ -1814,9 +1838,14 @@ final class PosSyncApplier
         $to = $item->order;
         $place = $to === null ? '' : ' (' . ($to->table_ref ?? '#' . $to->short_code) . ')';
 
-        $what = $this->isPiece($item) ? "'{$item->product_name}'ning bir qismi ({$item->quantityLabel()}" . ($item->unit->isMeasured() ? ')' : ' ta)') : 'Taom';
+        $what = $this->isPiece($item) ? $this->pieceName($item) : 'Taom';
 
         return new PosSyncException('line_moved', "{$what} shu orada boshqa hisobga ko'chirilgan{$place}: amalni o'sha hisobda bajaring.", ['item_id' => (int) $item->id, 'order_uuid' => $to?->uuid]);
+    }
+
+    private function pieceName(OrderItem $item): string
+    {
+        return "'{$item->product_name}'ning bir qismi ({$item->quantityLabel()}" . ($item->unit->isMeasured() ? ')' : ' ta)');
     }
 
     /** @return array<string, mixed> */
@@ -1872,6 +1901,49 @@ final class PosSyncApplier
 
         return $gone === [] ? [] : array_values(OrderItem::with('order')->whereKey($gone)->orderBy('id')->get()
             ->filter(fn (OrderItem $item) => $asked($item) && $this->waitsToBeSent($item))->all());
+    }
+
+    /**
+     * What was taken off the lines $lines by moves the device did not know of, wherever it is now and in any state: the
+     * line it names was still whole to it. A part of a part too, and one taken off while the line itself was away. A
+     * part that left $order at a version the device had seen is a row of its own to it, with all that came of it.
+     *
+     * @param  array<string, mixed>  $payload
+     * @param  list<int>  $lines
+     * @return list<OrderItem>
+     */
+    private function partsOf(Order $order, array $payload, array $lines): array
+    {
+        $seen = is_numeric($payload['base_version'] ?? null) ? (int) $payload['base_version'] : null;
+        // Whether the device missed it: a part by the move that took it off here, else as the line it was taken off
+        $missed = [];
+        foreach ($lines === [] ? [] : AuditLog::where('action', 'pos.item_moved_out')->where('model_type', $order->getMorphClass())->where('model_id', $order->id)->get() as $row) {
+            $meta = $row->payload_json;
+            $moved = (int) ($meta['moved_item_id'] ?? 0);
+            $news = $seen === null || !isset($meta['version']) || (int) $meta['version'] > $seen;
+            if ((int) ($meta['item_id'] ?? 0) !== $moved) {
+                $missed[$moved] = $news;
+            } elseif ($news && in_array($moved, $lines, true)) {
+                $missed[$moved] = true;
+            }
+        }
+
+        $parts = [];
+        $level = $missed === [] ? [] : $lines;
+        while ($level !== []) {
+            $next = [];
+            // (split_from_id has no index: only the orders of the device's own evening are looked at, as in movedLine())
+            foreach (OrderItem::with('order')->whereIn('split_from_id', $level)->whereIn('order_id', Order::where('branch_id', $order->branch_id)->where('created_at', '>=', now()->subDays(3))->select('id'))->orderBy('id')->get() as $item) {
+                $missed[(int) $item->id] ??= $missed[(int) $item->getAttribute('split_from_id')] ?? false;
+                if ($missed[(int) $item->id] && !isset($parts[(int) $item->id])) {
+                    $parts[(int) $item->id] = $item;
+                    $next[] = (int) $item->id;
+                }
+            }
+            $level = $next;
+        }
+
+        return array_values($parts);
     }
 
     /**

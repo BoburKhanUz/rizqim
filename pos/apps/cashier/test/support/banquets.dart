@@ -1,5 +1,7 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pos_core/pos_core.dart';
 import 'package:pos_data/pos_data.dart';
 import 'package:pos_data/testing.dart';
 import 'package:rizqim_cashier/src/features/banquets/banquet_event_page.dart';
@@ -39,6 +41,78 @@ class BanquetTill {
   List<String> get receipts => p.receipts;
 
   List<Map<String, Object?>> rows(String uuid) => b.rows[uuid]!;
+
+  /// The next POST to [path] whose body holds [body] is done by the server; its answer never reaches the till.
+  void loseAnswer(String path, String body) {
+    bool lose = true;
+    p.h.adapter.respond = (RequestOptions o) {
+      if (!lose ||
+          o.method != 'POST' ||
+          !o.uri.path.endsWith(path) ||
+          !'${o.data}'.contains(body)) {
+        return null;
+      }
+      lose = false;
+      p.state.handle(
+        o.method,
+        o.uri.path,
+        o.uri.queryParameters,
+        o.data,
+        (o.headers['Authorization'] as String?)?.replaceFirst('Bearer ', ''),
+        idempotencyKey: o.headers['Idempotency-Key'] as String?,
+      );
+      throw DioException.connectionError(requestOptions: o, reason: 'lost');
+    };
+  }
+
+  /// A server of before [field]: its answers to a POST to [path] do not carry it.
+  void withoutField(String path, String field) {
+    p.h.adapter.respond = (RequestOptions o) {
+      if (o.method != 'POST' || !o.uri.path.endsWith(path)) return null;
+      final FakeResponse r = p.state.handle(
+        o.method,
+        o.uri.path,
+        o.uri.queryParameters,
+        o.data,
+        (o.headers['Authorization'] as String?)?.replaceFirst('Bearer ', ''),
+        idempotencyKey: o.headers['Idempotency-Key'] as String?,
+      );
+      final Map<String, Object?> body = r.body! as Map<String, Object?>;
+      return FakeResponse(r.status, <String, Object?>{
+        ...body,
+        'data': <String, Object?>{...body['data']! as Map<String, Object?>}
+          ..remove(field),
+      });
+    };
+  }
+
+  /// The last two POSTs to [path] are one request: the same key and the same body.
+  void expectSentAgain(String path) {
+    final List<RequestOptions> sent = p.h.adapter.to('POST', path).toList();
+    final RequestOptions a = sent[sent.length - 2];
+    final RequestOptions b = sent.last;
+    expect(b.headers['Idempotency-Key'], a.headers['Idempotency-Key']);
+    expect('${b.data}', '${a.data}');
+  }
+
+  /// An event of today that 40 000 000 was paid for in cash and that costs 32 500 000: 7 500 000 to give back.
+  Future<String> seedOverpaid(WidgetTester tester) async {
+    final String a = b.seedEvent(date: '2026-10-22', status: 'confirmed');
+    for (final Map<String, Object?> r in rows(a).skip(1).toList()) {
+      await settle(
+        tester,
+        p.h.data.banquetPayments.pay(
+          a,
+          '${r['uuid']}',
+          const PosBanquetPayInput(tender: PosTender.cash),
+        ),
+      );
+    }
+    b.events[a]!
+      ..['guests_guaranteed'] = 150
+      ..['guests_minimum'] = 150;
+    return a;
+  }
 
   /// The day's cash was collected (or put in): the drawer should hold [som] now.
   void leaveInDrawer(int som) {

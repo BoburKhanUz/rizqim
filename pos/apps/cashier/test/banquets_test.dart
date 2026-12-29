@@ -558,7 +558,173 @@ void main() {
     },
   );
 
+  testWidgets(
+    'the return the settlement makes by itself: the refund receipt and the drawer once, also after a lost answer',
+    (WidgetTester tester) async {
+      for (final bool lost in <bool>[false, true]) {
+        final BanquetTill t = BanquetTill();
+        await pumpHome(tester, t.p.h, name: 'Malika Rahimova');
+        final String a = await t.seedOverpaid(tester);
+        await openBanquets(tester);
+        await openEvent(tester, a);
+        await tapKey(tester, 'banquet-settlement');
+        final int kicks = t.p.drawerKicks;
+        if (lost) {
+          t.loseAnswer('/settle', '');
+          await tapKey(tester, 'banquet-settle');
+          expect(t.p.drawerKicks, kicks);
+        }
+        await tapKey(tester, 'banquet-settle');
+        if (lost) t.expectSentAgain('/settle');
+        expect(t.b.settlements[a]!['excess_status'], 'refunded');
+        expect(t.p.drawerKicks, kicks + 1);
+        expect(
+          t.receipts.where((String r) => r.contains('QAYTARISH CHEKI')),
+          hasLength(1),
+        );
+        expect(t.receipts.last, contains('7 500 000'));
+        expect(find.text('Ortiqcha zaklad qaytarildi.'), findsOneWidget);
+        expect(find.byType(BillingPage), findsOneWidget);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey<String>('banquet-refund-excess')),
+          findsNothing,
+        );
+        expect(t.p.drawerKicks, kicks + 1);
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+      }
+    },
+  );
+
+  // NR2 1: a lost answer to the confirmed payout is asked again as it was, without the question
+  testWidgets(
+    'the answer to a confirmed payout is lost: pressed again it is the same request, one receipt and one drawer',
+    (WidgetTester tester) async {
+      final BanquetTill t = BanquetTill();
+      await pumpHome(tester, t.p.h, name: 'Malika Rahimova');
+      final String a = await t.seedOverpaid(tester);
+      t.leaveInDrawer(1000000);
+      await openBanquets(tester);
+      await openEvent(tester, a);
+      await tapKey(tester, 'banquet-settlement');
+      await tapKey(tester, 'banquet-settle');
+      t.loseAnswer('/settlement/refund-excess', 'cash_short_ok: true');
+      final int kicks = t.p.drawerKicks;
+      await tapButton(tester, 'Baribir qaytarish');
+      expect(t.b.settlements[a]!['excess_status'], 'refunded');
+      expect(t.p.drawerKicks, kicks);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      // The server says "refunded", this till has not handed the money over yet: the button is still there
+      await tapKey(tester, 'banquet-refund-excess');
+      expect(find.byType(AlertDialog), findsNothing);
+      t.expectSentAgain('/settlement/refund-excess');
+      expect(t.p.drawerKicks, kicks + 1);
+      expect(t.receipts.last, contains('QAYTARISH CHEKI'));
+      expect(t.receipts.last, contains('7 500 000'));
+      expect(find.text('Ortiqcha zaklad qaytarildi.'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('banquet-refund-excess')),
+        findsNothing,
+      );
+    },
+  );
+
+  // NR2 2: what this till gave back is what its request wrote, not what is new in the event's list
+  for (final bool older in <bool>[false, true]) {
+    testWidgets(
+      'another till gave the money back while this one was asking: no receipt, no drawer, and it is said (${older ? 'an older' : 'the'} server)',
+      (WidgetTester tester) async {
+        final BanquetTill t = BanquetTill();
+        await pumpHome(tester, t.p.h, name: 'Malika Rahimova');
+        final String a = await t.seedOverpaid(tester);
+        t.leaveInDrawer(1000000);
+        await openBanquets(tester);
+        await openEvent(tester, a);
+        await tapKey(tester, 'banquet-settlement');
+        await tapKey(tester, 'banquet-settle');
+        expect(find.text('Kassada pul kam'), findsOneWidget);
+
+        // The other till has the cash
+        await settle(
+          tester,
+          t.p.h.data.banquetOps.refundExcess(a, cashShortOk: true),
+        );
+        if (older) {
+          t.withoutField('/settlement/refund-excess', 'refund_entries');
+        }
+        final int kicks = t.p.drawerKicks;
+        final int receipts = t.receipts.length;
+        await tapButton(tester, 'Baribir qaytarish');
+        expect(t.p.drawerKicks, kicks);
+        expect(t.receipts, hasLength(receipts));
+        expect(find.text('Ortiqcha zaklad qaytarildi.'), findsNothing);
+        expect(
+          find.textContaining('boshqa kassada qaytarilgan'),
+          findsOneWidget,
+        );
+      },
+    );
+  }
+
+  testWidgets(
+    'an older server names no entries: the payout of this till is still printed and paid once',
+    (WidgetTester tester) async {
+      final BanquetTill t = BanquetTill();
+      await pumpHome(tester, t.p.h, name: 'Malika Rahimova');
+      final String a = await t.seedOverpaid(tester);
+      t.leaveInDrawer(1000000);
+      await openBanquets(tester);
+      await openEvent(tester, a);
+      await tapKey(tester, 'banquet-settlement');
+      await tapKey(tester, 'banquet-settle');
+      t.withoutField('/settlement/refund-excess', 'refund_entries');
+      final int kicks = t.p.drawerKicks;
+      await tapButton(tester, 'Baribir qaytarish');
+      expect(t.p.drawerKicks, kicks + 1);
+      expect(t.receipts.last, contains('7 500 000'));
+    },
+  );
+
   group('cancellation at the till', () {
+    // NR2 1
+    for (final bool short in <bool>[false, true]) {
+      testWidgets(
+        'short drawer: $short, the answer is lost: pressed again it is the same request, printed and paid once',
+        (WidgetTester tester) async {
+          final BanquetTill t = BanquetTill();
+          final String a = t.b.seedEvent(
+            date: '2026-11-11',
+            status: 'confirmed',
+          );
+          if (short) t.leaveInDrawer(1000000);
+          await pumpBanquets(tester, t, name: 'Malika Rahimova');
+          await openEvent(tester, a);
+          await tapKey(tester, 'banquet-cancel');
+          await tapText(tester, 'Mijoz voz kechdi');
+          t.loseAnswer('/cancellation', 'cash_short_ok: $short');
+          await tapKey(tester, 'banquet-cancel-submit');
+          if (short) await tapButton(tester, 'Baribir bekor qilish');
+          expect(find.textContaining("holat noma'lum"), findsOneWidget);
+          expect(t.b.events[a]!['status'], 'cancelled');
+          expect(t.p.drawerKicks, 0);
+
+          await tapKey(tester, 'banquet-cancel-submit');
+          expect(find.text('Kassada pul kam'), findsNothing);
+          t.expectSentAgain('/cancellation');
+          expect(t.p.drawerKicks, 1);
+          expect(
+            t.receipts.where((String r) => r.contains('QAYTARISH CHEKI')),
+            hasLength(1),
+          );
+          expect(find.text('Bekor qilingan'), findsWidgets);
+        },
+      );
+    }
+
     testWidgets(
       'the drawer should hold less than the cash given back: asked once, "no" changes nothing, "yes" cancels',
       (WidgetTester tester) async {

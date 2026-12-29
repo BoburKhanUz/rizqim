@@ -568,8 +568,9 @@ class KitchenBoardController extends ChangeNotifier {
         : null;
   }
 
-  /// [at] (qurilma soati) payti server soati bo'yicha; ofset noma'lum bo'lsa [fallback] yoki qurilma soati.
-  DateTime _serverNow(DateTime at, {DateTime? fallback}) {
+  /// [at] (qurilma soati) payti server soati bo'yicha; ofset noma'lum bo'lsa [fallback] yoki qurilma soati. Devorga
+  /// ko'rsatiladigan va serverga yuboriladigan vaqt shundan: planshet soati qo'lda noto'g'ri qo'yilgan bo'lishi mumkin.
+  DateTime serverNow(DateTime at, {DateTime? fallback}) {
     final Duration? offset = _serverOffset;
     return offset != null ? at.add(offset) : (fallback ?? at);
   }
@@ -597,10 +598,7 @@ class KitchenBoardController extends ChangeNotifier {
         // Server soati bo'yicha qachon o'chirilgan: eskisi (restartdan oldingi) qayta ko'rsatilmaydi
         final DateTime? voidedAt = l.voidedAt;
         final bool recent = voidedAt != null
-            ? _serverNow(
-                    at,
-                    fallback: serverNowAt(t, at),
-                  ).difference(voidedAt) <
+            ? serverNow(at, fallback: serverNowAt(t, at)).difference(voidedAt) <
                   voidWindow
             : wasLive.contains(l.id);
         if (!recent) {
@@ -633,7 +631,7 @@ class KitchenBoardController extends ChangeNotifier {
     for (final KitchenTicket t in canceled) {
       if (_voidedTickets.containsKey(t.uuid)) continue;
       final DateTime? when = t.canceledAt;
-      if (when != null && _serverNow(at).difference(when) >= voidWindow) {
+      if (when != null && serverNow(at).difference(when) >= voidWindow) {
         continue;
       }
       // Bekor qilingan buyurtmaning pishmagan qatorlari o'chirilgan sanaladi (server ularni `void` qiladi; onlayn

@@ -283,6 +283,49 @@ void main() {
     },
   );
 
+  testWidgets(
+    "the end of a stop is reckoned from the till's clock, on the store's day",
+    (WidgetTester tester) async {
+      final P22 p = P22();
+      _format(p, <String>['multi_brand', 'ingredient_stoplist']);
+      _brands(p);
+      p.state.rolePermissions['cashier']!.add('stoplist.manage');
+      final _Ingredients server = _Ingredients(p);
+      await _open(tester, p);
+      final DateTime now = p.h.now.toUtc();
+      for (final (String label, DateTime until) in <(String, DateTime)>[
+        ('Bugun oxirigacha', DateTime.utc(now.year, now.month, now.day, 19)),
+        ('1 soat', now.add(const Duration(hours: 1))),
+      ]) {
+        server.lastBody = null;
+        await tester.tap(
+          find.byKey(const ValueKey<String>('menu-ingredient-stop')),
+        );
+        await tester.pumpAndSettle();
+        if (server.stopped) {
+          await tester.tap(find.text('Qayta ochish'));
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(find.text('Tugadi'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(label));
+        await tester.pump();
+        await tester.tap(
+          find.byKey(const ValueKey<String>('ingredient-confirm')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          DateTime.parse(
+            '${(server.lastBody! as Map<Object?, Object?>)['until']}',
+          ).toUtc(),
+          until,
+        );
+        await tester.tap(find.byTooltip('Yopish'));
+        await tester.pumpAndSettle();
+      }
+    },
+  );
+
   testWidgets('no modules or no permission: nothing of it shows', (
     WidgetTester tester,
   ) async {

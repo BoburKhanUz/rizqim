@@ -161,7 +161,7 @@ class _HostessPageState extends State<HostessPage> {
             in session.bootstrap?.tables ?? const <PosTable>[])
           if (t.kind == FloorTableKind.table) t,
       ],
-      now: scope.services.now(),
+      now: _now(scope),
       mayOverride: mayOverrideLeadTime(session),
       rules: session.tableBookingOn ? session.bootstrap?.bookingRules : null,
     );
@@ -207,9 +207,14 @@ class _HostessPageState extends State<HostessPage> {
     );
   }
 
+  /// The time now by the server's clock: a booking's start goes to the server, and the phone's own clock may be wrong.
+  DateTime _now(WaiterScope scope) => scope.services.now().add(
+    scope.session.bootstrap?.clockSkew ?? Duration.zero,
+  );
+
   Widget _waitlist(BuildContext context, WaiterScope scope) => _WaitlistPane(
     controller: _ctl,
-    now: scope.services.now(),
+    now: _now(scope),
     onAdd: () => unawaited(_addGuest()),
     onNotify: (PosWaitlistEntry e) async =>
         _say(await _ctl.notifyGuest(e), '${e.guestName} chaqirildi.'),
