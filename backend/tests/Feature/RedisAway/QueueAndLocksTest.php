@@ -30,7 +30,7 @@ class QueueAndLocksTest extends TestCase
 
     private function work(string $connection = 'redis', string $queues = 'alerts,default'): void
     {
-        $this->artisan('queue:work', ['connection' => $connection, '--queue' => $queues, '--stop-when-empty' => true, '--tries' => 2, '--sleep' => 0])->assertSuccessful();
+        $this->artisan('queue:work', ['connection' => $connection, '--queue' => $queues, '--stop-when-empty' => true, '--tries' => 2, '--sleep' => 0, '--memory' => 4096])->assertSuccessful();
     }
 
     public function test_a_job_is_parked_and_the_same_worker_runs_it(): void

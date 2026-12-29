@@ -142,7 +142,7 @@ class RedisAwayRecoveryRedisTest extends RedisTestCase
 
         $this->assertSame([1, 0], [Queue::connection('redis')->pendingSize('alerts'), Queue::connection('redis')->pendingSize('default')]);
         $this->assertSame(1, Queue::connection('redis')->delayedSize('default'));
-        $this->artisan('queue:work', ['connection' => 'redis', '--queue' => 'alerts,default', '--stop-when-empty' => true]);
+        $this->artisan('queue:work', ['connection' => 'redis', '--queue' => 'alerts,default', '--stop-when-empty' => true, '--memory' => 4096]);
         $this->assertSame(['alarm@alerts#1'], NotedJob::$ran);
     }
 
@@ -172,7 +172,7 @@ class RedisAwayRecoveryRedisTest extends RedisTestCase
         $this->assertSame(1, Cache::store('redis_state')->increment('n'));
         $this->assertTrue(Recovery::catchUp(5)['away'], 'a full Redis answers PING and is still away');
 
-        $this->artisan('queue:work', ['connection' => 'redis', '--queue' => 'default', '--stop-when-empty' => true]);
+        $this->artisan('queue:work', ['connection' => 'redis', '--queue' => 'default', '--stop-when-empty' => true, '--memory' => 4096]);
         $this->assertSame(['old@default#1', 'new@default#1'], NotedJob::$ran);
 
         $this->full(false);
