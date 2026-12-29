@@ -395,6 +395,9 @@ Ro'yxatdagi belgilar: **SMS bilan kiradi** yoki **Kirish raqami yo'q**; **PIN bo
 
 Faqat ega qila oladi: qator ichidagi rol tugmasini (qalqon belgisi) bosing, yangi rol va filialni tanlang. Ega o'z rolini o'zgartira olmaydi.
 
+Ish haqi har kun o'sha kungi rol bo'yicha hisoblanadi, rol davr o'rtasida o'zgarsa ham:
+[Choy puli va ish haqi](choy-puli-va-ish-haqi.md#davr-ortasida-roli-ozgargan-xodim).
+
 Kuryerda yakunlanmagan yetkazish yoki qaytarilmagan taom bo'lsa, roli o'zgarmaydi: avval uni boshqa kuryerga bering yoki yakunlang. Rol
 o'zgarganda kuryer smenasi tugaydi. Kuryerning do'konga qarzi bo'lsa, u «Pul» sahifasida qoladi va o'sha yerda qabul qilinadi.
 

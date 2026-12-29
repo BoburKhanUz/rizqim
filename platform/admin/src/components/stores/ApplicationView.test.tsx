@@ -58,11 +58,15 @@ describe('ApplicationView', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Ovqatxonani yaratish' }));
     expect(await within(dialog).findByText('Bu raqam boshqa ovqatxona xodimining hisobida bor.')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('checkbox', { name: /shu odamning o'zi/ }));
+    // Told before the store is made, and again next to the link
+    const linkWaits = /Telegram havola u boshqa ovqatxonada xodim ekan ochilmaydi.*SMS kod bilan kirsin/;
+    expect(within(dialog).getByText(linkWaits)).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Ovqatxonani yaratish' }));
 
     const link = await screen.findByRole('dialog', { name: 'Havola tayyor' });
     expect(within(link).getByDisplayValue('https://t.me/rizqim_bot?start=invite_xyz')).toBeInTheDocument();
     expect(within(link).getByRole('link', { name: 'Ovqatxona kartasi' })).toHaveAttribute('href', '/stores/40');
+    expect(within(link).getByText(linkWaits)).toBeInTheDocument();
     expect(callsTo('POST', `/store-applications/${UUID}/convert`)[0]?.body).not.toHaveProperty('owner_is_employee');
     expect(callsTo('POST', `/store-applications/${UUID}/convert`)[1]?.body).toEqual({
       branch_region_id: 1,
@@ -76,6 +80,23 @@ describe('ApplicationView', () => {
       owner_is_employee: true,
       reason: 'Hujjatlar tekshirildi',
     });
+  });
+
+  it('says nothing about another store when the owner works in none', async () => {
+    const { user } = setup({
+      'GET /stores/lookup': () => ok({ stores: [], regions: [{ id: 1, name: 'Toshkent shahri' }], districts: [{ id: 3, name: 'Chilonzor tumani' }] }),
+      [`POST /store-applications/${UUID}/convert`]: () => ok({ application: applicationCard(), store_id: 40, invite_link: 'https://t.me/rizqim_bot?start=invite_xyz' }),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Ovqatxonani yaratish' }));
+    const dialog = screen.getByRole('dialog', { name: 'Arizadan ovqatxona yaratish' });
+    await user.selectOptions(await within(dialog).findByLabelText('Tuman'), 'Chilonzor tumani');
+    for (const [label, value] of [['Filial manzili', 'Chilonzor 9'], ['Kenglik (lat)', '41.28'], ['Uzunlik (lng)', '69.2'], ['Sabab', 'Hujjatlar tekshirildi'], ['Ochilish vaqti', '10:00'], ['Yopilish vaqti', '22:00']] as const) {
+      fireEvent.change(within(dialog).getByLabelText(label), { target: { value } });
+    }
+    await user.click(within(dialog).getByRole('button', { name: 'Ovqatxonani yaratish' }));
+    const link = await screen.findByRole('dialog', { name: 'Havola tayyor' });
+    expect(within(link).queryByText(/xodim ekan ochilmaydi/)).toBeNull();
+    expect(screen.getByText('Ovqatxona yaratildi. Telegram havolani egasiga yuboring.')).toBeInTheDocument();
   });
 
   it('rejects with a reason', async () => {

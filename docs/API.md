@@ -161,7 +161,7 @@ ga aylantiradi; boshqa klientlar (Dart) ham shunday qilishi kerak.
 | `platform_account` | 403 | `/auth/telegram`, `/auth/phone/verify` | Telegram id yoki raqam faqat superadmin/RIZQIM jamoasi hisobida: token berilmaydi, "Boshqaruv markazidan kiring" (P4-25) |
 | `outside_zone` | 422 | `/delivery/quote` | nuqta hech qaysi hududda emas |
 | `zones_not_configured` | 422 | `/delivery/quote` | do'konda faol hudud yo'q |
-| `branch_closed` | 422 | `/delivery/quote` | hududga xizmat qiladigan filial yopiq; faqat ish vaqti tufayli bo'lsa `data.hours` (`"09:00–18:00"`) |
+| `branch_closed` | 422 | `/delivery/quote` | hududga xizmat qiladigan filial yopiq; faqat ish vaqti tufayli bo'lsa `data.hours` (`"09:00–18:00"`). Do'konning birorta filiali ishlamasa `data.store_closed: true`: manzildan qat'i nazar, `POST /orders` va `/orders/preview` da ham |
 | `branch_in_use` | 422 | `DELETE /owner/branches/{id}` | filialda buyurtmalar bor yoki u do'konning yagona filiali (P2-12); P2-33: filialga xodim, faol qurilma yoki hudud bog'langan (`data.staff`, `data.devices`, `data.zones` — soni) |
 | `too_many_rows` | 422 | `/owner/reports/export` | davrda CSV uchun buyurtmalar juda ko'p (`data.limit`), qisqaroq davr tanlang (P2-12) |
 | `kitchen_status` | 422 | `/staff/orders/{uuid}/items/{id}/ready`, `.../recall` | buyurtma oshxonada emas (P2-11): yangi, yo'lda, topshirilgan yoki bekor qilingan (P2-33: kuryer biriktirilgan buyurtmada qatorlar bilan ishlash mumkin) |
@@ -1139,9 +1139,13 @@ PIN sessiyasidan emas (`not-staff-session`); filialga biriktirilgan menejer doim
   kunning daromadi; smena qabul qilguncha `unassigned_payments` da); `discounts.complimentary {count, amount}` — 100%
   chegirmali (bepul) schyotlar.
   L to'lqini (qo'shimcha maydonlar): `repayments {count, amount, cash}` — qaytarilgan qarzlar, `deposits {taken, refunded}` (har biri
-  `{count, amount, cash}`) — bron avanslari: olingan pul, tushum emas. `cash.drawer` — kun smenalari kassasi qatorma-qator:
-  `opening` + (`sales`, `repayments`, `deposits`, `vouchers`, `banquets`, `tips`, `couriers_in`, `cash_in`) − (`refunds`,
-  `deposit_refunds`, `banquet_refunds`, `tip_payouts`, `expenses`, `couriers_out`, `owner`, `collection`) = `expected`. `expenses` —
+  `{count, amount, cash}`) — bron avanslari: olingan pul, tushum emas. `cash.drawer` — kun kassalari qatorma-qator:
+  `opening` + (`sales`, `repayments`, `deposits`, `vouchers`, `banquets`, `tips`, `couriers_in`, `cash_in`, `count_over`, `between_in`) − (`refunds`,
+  `deposit_refunds`, `banquet_refunds`, `tip_payouts`, `expenses`, `couriers_out`, `owner`, `collection`,
+  `count_short`, `between_out`) = `expected`. Bitta kassada ketma-ket smenalar bir pulni bir-biriga topshiradi, u bir marta
+  sanaladi: `opening` — har kassaning kundagi birinchi smenasi, `expected` — oxirgisi; oradagi farq — `count_over`/`count_short`
+  (keyingi smena ochilgan yopilishdagi sanoq farqi) va `between_in`/`between_out` (yopilish va keyingi ochilish orasida qo'yilgan yoki
+  olingan pul). `cash.tills` — nechta kassa qo'shilgan. `expenses` —
   haqiqiy xarajat (egaga berilgan va inkassatsiya kirmaydi); `cash.cash_out`, `cash.total` avvalgidek hammasi.
   `compare.previous_day|previous_week.percent` — o'zgarish, o'sha kunda tushum bo'lmasa `null`. `top_products` — bekor qilingan
   qatorlarsiz. Javob 60 soniya keshlanadi.
@@ -6242,6 +6246,9 @@ Mavjud endpointlarga qo'shimchalar:
   ayriladi: `payable = gross − advances − tips_paid + adjustment` (qism yo'q bo'lsa 0). Migratsiya `2026_11_13_110100`.
 - Ishdan ketgan xodim: davrda ishlagan bo'lsa qatori bor (`user_name`, `role` — o'sha paytdagi, `staff_departures`, migratsiya
   `2027_01_15_171000`), `…/pay` kassadan ham ishlaydi; choy puli qozoni va `wage`/`tips` chiqimi ham shunday.
+- Davrda roli o'zgargan xodim: bitta qator, `components` da har rolning qismlari, `detail` "Ofitsiant, 01.11–09.11: 5% × …" ko'rinishida;
+  `role` — oxirgisi. Rollaridan birining qoidasi bo'lmasa, qatori bo'lsa ham `warnings` da `no_rule`. Migratsiya `2027_01_15_195100`
+  (`staff_departures.changed_to`). Maydonlar o'zgarmagan.
 - Ruxsatlar: `staff_pay.view` (ega, menejer), `staff_pay.manage` (ega; boshqa rolga berilishi mumkin).
 - Migratsiyalar: `2026_11_12_300100` (`staff_pay_settings`, `staff_pay_rules`), `300200` (`staff_work_sessions`, bitta ochiq
   ish vaqti uchun qisman unikal indeks), `300300` (`staff_pay_statements`, `staff_pay_statement_lines`).

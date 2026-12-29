@@ -52,7 +52,8 @@ DayReport::build(Store $store, list<Branch> $branches, string $businessDate): ar
   Yopiq smena — muzlatilgan `summary` (bitta satr o'qish); ochiq smena — `ShiftReport::build()` (X). Qo'shiladi:
   `sales.{bills, received, refunded, net, bills_total, discount, service_charge, ...}`, `by_tender`, `by_waiter`
   (`waiter_id` bo'yicha), `discounts` (jumladan `offline`), `voids`, `refunds`, `cash.{purchases, cash_out, wages}`,
-  `batch_writeoffs`. Eski Z da yo'q kalitlar nol deb olinadi (`ShiftReport.php:186,189` izohlari).
+  `batch_writeoffs`. Naqd pul hisobi (`cash.drawer`) — yig'indi emas: bitta kassada smenadan smenaga o'tgan pul bir marta sanaladi
+  (`DrawerLedger::ofDay`). Eski Z da yo'q kalitlar nol deb olinadi (`ShiftReport.php:186,189` izohlari).
   Natija: **kun tushumi = shu kun Z hisobotlari yig'indisi, ta'rif bo'yicha** (test buni tiyingacha tekshiradi).
 - **Cheklar va o'rtacha chek:** `bills` yig'indisi va `bills_total ÷ bills` (tiyinda butun bo'lish, `ShiftReport.php:173-175` kabi).
   Xabarda "chek" deyiladi, "buyurtma" emas — Z bilan bir xil sanaladi.

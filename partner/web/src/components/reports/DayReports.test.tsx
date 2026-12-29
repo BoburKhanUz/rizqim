@@ -87,6 +87,27 @@ describe('Kunlik', () => {
     expect(refunds).toHaveTextContent("#POSAB12CD-1 (19-okt)85 000 so'm");
   });
 
+  it('counts cash handed on between the shifts of one till once', async () => {
+    const zero = { sales: '0.00', repayments: '0.00', deposits: '0.00', vouchers: '0.00', banquets: '0.00', tips: '0.00', couriers_in: '0.00', cash_in: '0.00', refunds: '0.00', deposit_refunds: '0.00', banquet_refunds: '0.00', tip_payouts: '0.00', expenses: '0.00', couriers_out: '0.00', owner: '0.00', collection: '0.00' };
+    const drawer = { ...zero, opening: '100000.00', sales: '250000.00', count_over: '2000.00', between_in: '30000.00', count_short: '5000.00', between_out: '50000.00', expected: '327000.00' };
+    let tills = 1;
+    mockFetch(routes({ 'GET /api/v1/owner/reports/day': () => json(ok({ ...dayReport, cash: { ...dayReport.cash, tills, drawer } })) }));
+    const { unmount } = renderPage(<ReportsView />);
+    await openTab('Kunlik');
+    const block = await screen.findByRole('region', { name: 'Naqd pul hisobi' });
+    expect(block).toHaveTextContent("Smena boshida (kunning birinchi smenasi)100 000 so'm");
+    expect(block).toHaveTextContent("Smenalar orasida qo'yildi+ 30 000 so'm");
+    expect(block).toHaveTextContent("Smenalar orasida olindi− 50 000 so'm");
+    expect(block).toHaveTextContent("Sanoqda ortiqcha chiqdi+ 2 000 so'm");
+    expect(block).toHaveTextContent("Sanoqda kam chiqdi− 5 000 so'm");
+    unmount();
+
+    tills = 2;
+    renderPage(<ReportsView />);
+    await openTab('Kunlik');
+    expect(await screen.findByRole('region', { name: 'Naqd pul hisobi' })).toHaveTextContent('Smena boshida (2 kassa jami)');
+  });
+
   it('asks for yesterday\'s business day and shows the day report', async () => {
     const { calls } = mockFetch(routes());
     renderPage(<ReportsView />);

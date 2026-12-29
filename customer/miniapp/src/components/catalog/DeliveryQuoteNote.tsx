@@ -33,10 +33,11 @@ export function DeliveryQuoteNote({ quote, onChoosePickup }: DeliveryQuoteNotePr
         <div role="alert" className="flex items-start gap-3 rounded-card bg-danger-soft p-3 text-danger-soft-fg">
           <AlertTriangle aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
           <div className="flex min-w-0 flex-col items-start gap-2">
-            <p className="text-footnote font-bold">{t('quoteRefusedTitle')}</p>
+            {/* A closed store refuses every address, and pickup too: neither is blamed or offered */}
+            {!quote.storeClosed && <p className="text-footnote font-bold">{t('quoteRefusedTitle')}</p>}
             {/* The app's own words for the reason in the language it speaks now; else the server's sentence */}
-            <p className="text-footnote">{refusalMessage(quote.reason, null, quote.hours) ?? quote.message}</p>
-            {onChoosePickup && (
+            <p className="text-footnote">{refusalMessage(quote.reason, null, quote.hours, quote.storeClosed) ?? quote.message}</p>
+            {onChoosePickup && !quote.storeClosed && (
               <Button variant="secondary" onClick={onChoosePickup}>
                 {t('quoteChoosePickup')}
               </Button>

@@ -42,6 +42,7 @@ CustomerOrderResource _$CustomerOrderResourceFromJson(
   pickupStatus: json['pickup_status'] as String?,
   pickupAt: json['pickup_at'] as String?,
   paymentExpiresAt: json['payment_expires_at'] as String?,
+  canCancel: json['can_cancel'] as bool,
   createdAt: json['created_at'] as String?,
   updatedAt: json['updated_at'] as String?,
   items: (json['items'] as List<dynamic>)
@@ -96,6 +97,7 @@ Map<String, dynamic> _$CustomerOrderResourceToJson(
   'pickup_status': instance.pickupStatus,
   'pickup_at': instance.pickupAt,
   'payment_expires_at': instance.paymentExpiresAt,
+  'can_cancel': instance.canCancel,
   'created_at': instance.createdAt,
   'updated_at': instance.updatedAt,
   'items': instance.items,

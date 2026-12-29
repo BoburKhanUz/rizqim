@@ -2096,16 +2096,28 @@ soliq, ijtimoiy to'lov yo'q) — faqat ofitsiant va xodim pul hisobi. Modul `sta
 4. **Hisoblash.** Har biznes kunning qoidasi o'sha kun kuchdagi versiya; bir versiya ostidagi kunlar bir qism bo'ladi va har
    qismning komponentlari o'z kunlari bo'yicha hisoblanadi (davr ichida qoida o'zgarsa, eskisi o'zgarishgacha, yangisi
    undan keyin). Davr garantiyasi qism kunlari ulushida: garant × qism kunlari / davr kunlari; ishlagan smenalar soniga
-   bog'liq emas. Smena garantiyasi har ishlagan kun alohida taqqoslanadi. Har qism summasi bir marta so'mgacha
+   bog'liq emas, lekin xodim xodimlar ro'yxatida bo'lmagan kunlar (ketgandan keyin, qaytguncha) hisoblanmaydi: 30 kunlik davrning
+   birinchi kunida ketganga garantning 1/30 i. Shu kunlarda tushgani (keyin to'langan schyot, qaytarish) foizga kiradi. Smena garantiyasi har ishlagan kun alohida taqqoslanadi. Har qism summasi bir marta so'mgacha
    yaxlitlanadi (0,5 yuqoriga); foiz aniq hisoblanib to'g'ridan-to'g'ri so'mgacha yaxlitlanadi, avval tiyingacha emas
    (10 089,90 × 5% = 504,495 → 504; smena garantiyasida har smenaning foizi shunday). To'lanadigan = hisoblangan − avans −
    kassadan berilgan choy puli + tuzatish.
+   **Davr ichida rol o'zgarsa** (egasining qarori, 29.12.2026) har kun o'sha kungi rolning qoidasi bilan hisoblanadi
+   (`staff_departures.changed_to`, `StoreWorker::stintsOn`, `RoleParts`); qator bitta, `detail` rol va kunlar bilan boshlanadi. O'zgargan
+   kun daqiqasida bo'linadi: sotuv va xizmat haqi `paid_at`, soat ish vaqti, bron `starts_at` bo'yicha. Kunda bitta bo'ladigani bir marta,
+   qoidasi uni to'laydigan rolga: smena (o'sha kuni ishlaganlaridan; teng huquqlida ko'proq daqiqa, keyin schyot, keyin yangi rol), davr
+   garantiyasining kuni, choy puli, banket. Smenasi boshqa rolga o'tgan kunda smena garantiyasi faqat foizini beradi. Qaytarish — schyot
+   sotilgan paytdagi rol qoidasidan. Ikki o'zgarish orasida bir soatdan kam turgan rol xato hisoblanadi va sanalmaydi. Choy puli faqat
+   ayrim kunlar qoidasida bo'lsa, `tips_paid` = kassadan berilgani − ish haqiga kirmagan kunlarning choy puli (0 dan kam emas). Bu
+   relizdan oldingi o'zgarishlar yozilmagan: davr hozirgi rol bo'yicha.
 5. **Hisob-kitob holatlari.** `draft` (qoralama: istalgancha qayta hisoblanadi, qatorga sabab bilan tuzatish — jarima yoki
    mukofot — qayta hisoblashda saqlanadi) → `closed` (oxirgi marta hisoblanib muzlatiladi: qism va ko'rsatkichlar nusxasi
    saqlanadi, qoida keyin o'zgarsa ham yopilgan hisob o'zgarmaydi) → `paid` (pulli hamma qator to'langanda). Yopilgan
    hisob-kitob to'langan qatori yo'q ekan sabab bilan qayta ochiladi. Qoralama o'chiriladi.
    Ogohlantirishlar: qoidasiz ishlagan xodim (`no_rule`, hisoblanmaydi), yopilmagan ish vaqti (`open_sessions`, hisobga
-   kirmaydi). Hech ishlamagan, sotmagan xodim (davr garantiyasi bo'lsa ham) qatorga chiqmaydi.
+   kirmaydi). Bitta odamga bitta qator: chiqarilib,
+   qayta taklif qilingan xodimning yangi hisobi eskisi bilan birga sanaladi (`FormerStaff::returned`: shu do'konning xodimlari orasida, bir
+   xil Telegram hisobi yoki ikkala hisobda SMS kod bilan tasdiqlangan raqam; ism va birov yozgan raqam dalil emas; o'chirilgan hisob
+   tanilmaydi). Hech ishlamagan, sotmagan xodim (davr garantiyasi bo'lsa ham) qatorga chiqmaydi.
 6. **To'lash.** Yopilgan qator bir marta to'lanadi: kassadan — filialning ochiq smenasida `wage` chiqimi (kategoriya
    `payroll`, xodim, izoh "Ish haqi 01.11–30.11.2026"), kassadagi naqddan ko'p bo'lmaydi, X/Z dagi `wages` qatoriga kiradi,
    P3-37 bo'yicha katta chiqim egaga xabar; yoki boshqa yo'l bilan (karta, o'tkazma) — faqat belgilanadi. `Idempotency-Key`
@@ -2114,7 +2126,9 @@ soliq, ijtimoiy to'lov yo'q) — faqat ofitsiant va xodim pul hisobi. Modul `sta
    tugaydi va kim ishdaligini aytmaydi. Endi xodim o'z PIN sessiyasidan (kassa yoki ofitsiant terminali) "Ishga keldim" /
    "Ishdan ketdim" bosadi (`POST /pos/clock/in`, `/out`). Ish vaqti boshlangan biznes kunniki; bir xodimda bitta ochiq ish
    vaqti. Oldingi biznes kunda ochiq qolgani keyingi kelishda chetga olinadi (`abandoned`) va menejer oxirini kiritguncha
-   hisobga kirmaydi; 24 soatdan uzuni ham. Menejer panelda ish vaqtini qo'shadi, tuzatadi, o'chiradi — sabab bilan, jurnalga
+   hisobga kirmaydi; 24 soatdan uzuni ham. Xodim xodimlar ro'yxatidan chiqarilsa, uning shu kungi ochiq ish vaqti o'sha
+   daqiqada tugaydi (oldingi biznes kundan qolgani chetga olinadi); u ochgan, keyin boshqasi yopgan kassa smenasi ham u
+   ketgan vaqtgacha hisoblanadi (ish haqi soati va choy puli qozonida). Menejer panelda ish vaqtini qo'shadi, tuzatadi, o'chiradi — sabab bilan, jurnalga
    (ko'pi bilan 24 soat, boshqasi bilan ustma-ust emas, kelajakda emas). Bootstrap'da `staff_pay {clock, session}`.
    Internetsiz belgilash (sinxronlash amali) hozircha yo'q.
 8. **Ruxsatlar.** `staff_pay.view` (ega, menejer: qoidalar, ish vaqti, hisob-kitobni ko'rish) va `staff_pay.manage` (ega;
@@ -2185,7 +2199,7 @@ Mavjud xizmat haqi qatori (`service_fee_settings`: do'kon, filial yoki zal qator
    to'langan schyotlari), `role_weights` (rol ulushi, 0,01–100, standart 1); `pool_period` — `day` (biznes kun) yoki `shift`;
    `roles` — qozonda qatnashadigan rollar (ega emas; standart — ofitsiantlar). Har choy puli olingandagi rejimini saqlaydi.
 5. **Qozonni bo'lish** (`pos_tip_distributions` + qatorlar): davrdagi `pool` choy pullari (tuzatishlar bilan). Kimlar:
-   sozlamadagi rollardan davrda ishlaganlar, keyin ishdan ketganlar ham, o'sha kungi roli bilan (`staff_departures`) — P6-23 ish vaqtlari (ochig'i hozirgacha), ular ochgan kassa smenalari, ikkalasi
+   sozlamadagi rollardan davrda ishlaganlar, keyin ishdan ketganlar ham, o'sha kungi roli bilan (`staff_departures`; o'sha kuni roli o'zgargan bo'lsa bitta ulush, `roles` dagi rollarda ishlagan daqiqalari bilan) — P6-23 ish vaqtlari (ochig'i hozirgacha), ular ochgan kassa smenalari, ikkalasi
    ham bo'lmasa xizmat qilgan buyurtmalari yoki olgan to'lovlarining birinchi va oxirgisi oralig'i (davrga qirqilib, ustma-ust
    qismi bir marta); yoki menejerning o'z ro'yxati (`participants`, ixtiyoriy daqiqalar bilan): faqat shu filial (yoki butun
    do'kon) xodimlari va roli sozlamadagi `roles` dan bo'lganlar (aks holda 422 `staff_not_found` / `staff_not_in_pool`);

@@ -44,18 +44,19 @@ final class UnpaidWork
     public function of(User $employee): array
     {
         $storeId = (int) $employee->store_id;
-        $unpaid = StaffPayStatementLine::query()->where('user_id', $employee->id)->whereNull('paid_at')->where('payable', '>', 0)
+        $worker = FormerStaff::people($storeId, [(int) $employee->id])[(int) $employee->id] ?? null;
+        $accounts = $worker->accounts ?? [(int) $employee->id];
+        $unpaid = StaffPayStatementLine::query()->whereIn('user_id', $accounts)->whereNull('paid_at')->where('payable', '>', 0)
             ->whereHas('statement', fn ($query) => $query->where('store_id', $storeId)->where('status', '<>', StatementStatus::DRAFT->value))->pluck('payable')->all();
 
         $days = [];
-        $worker = FormerStaff::workers($storeId, [(int) $employee->id])[(int) $employee->id] ?? null;
         foreach ($worker !== null ? Branch::query()->where('store_id', $storeId)->orderBy('id')->get() : [] as $branch) {
             $days[] = $this->firstNotCounted($branch, $worker);
         }
         $days = array_filter($days);
 
         return ['statements' => Money::sum('0', ...$unpaid)->toString(), 'not_counted_from' => $days !== [] ? min($days) : null,
-            'courier_earnings' => $this->earnings->unpaid($storeId, (int) $employee->id)->toString()];
+            'courier_earnings' => Money::sum('0', ...array_map(fn (int $account) => $this->earnings->unpaid($storeId, $account), $accounts))->toString()];
     }
 
     private function firstNotCounted(Branch $branch, StoreWorker $worker): ?string
@@ -71,7 +72,7 @@ final class UnpaidWork
         $worked = array_keys($this->metrics->collect($branch, $from, $today)['days'][$worker->id] ?? []);
         sort($worked);
         foreach ($worked as $day) {
-            if (!$counted->contains(fn (array $period) => $period[0] <= $day && $day <= $period[1]) && StaffPayRules::effective($rules, $worker, $day) !== null) {
+            if (!$counted->contains(fn (array $period) => $period[0] <= $day && $day <= $period[1]) && StaffPayRules::anyEffective($rules, $worker, $day)) {
                 return $day;
             }
         }

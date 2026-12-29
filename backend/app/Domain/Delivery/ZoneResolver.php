@@ -97,6 +97,14 @@ class ZoneResolver
         return BranchHours::works($branch) && BranchHours::cover(BranchHours::own($branch), BranchHours::ofStore($store), StoreTimezone::of($store), $at);
     }
 
+    /** None of the store's branches works (switched off, "Faol emas", closed by hand, paused): BranchHours::works. */
+    public function isEveryBranchOff(Store $store): bool
+    {
+        $branches = Branch::query()->where('store_id', $store->id)->get();
+
+        return $branches->isNotEmpty() && $branches->every(fn (Branch $branch) => !BranchHours::works($branch));
+    }
+
     /**
      * The hours to tell a customer whom no branch of the store serves now: "09:00–18:00" when every working one has the
      * same ones, null when they differ or no branch works.

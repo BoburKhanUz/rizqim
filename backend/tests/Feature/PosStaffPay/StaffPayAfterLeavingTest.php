@@ -183,15 +183,16 @@ class StaffPayAfterLeavingTest extends TestCase
         $this->assertSame(['50000.00'], array_column($this->statement()['lines'], 'payable'));
     }
 
-    public function test_the_job_that_ends_is_written_down_once_and_a_change_within_the_store_is_not(): void
+    /** A change within the store is written too since the owner's decision of 29.12.2026: each day is paid by its role */
+    public function test_the_job_that_ends_is_written_down_once_and_a_change_within_the_store_with_the_role_it_led_to(): void
     {
         $this->waiter->update(['name' => 'Aziz K.']);
-        $this->waiter->update(['role' => UserRole::CASHIER]);
         $this->assertSame(0, StaffDeparture::count());
-
+        $this->waiter->update(['role' => UserRole::CASHIER]);
         $this->waiter->update(['role' => UserRole::WAITER]);
         $this->remove();
-        $this->assertSame([[$this->store->id, $this->waiter->id, 'waiter', 'Aziz K.']],
-            StaffDeparture::all()->map(fn (StaffDeparture $one) => [$one->store_id, $one->user_id, $one->role->value, $one->name])->all());
+        $this->assertSame([['waiter', 'Aziz K.', 'cashier'], ['cashier', 'Aziz K.', 'waiter'], ['waiter', 'Aziz K.', null]],
+            StaffDeparture::orderBy('id')->get()->map(fn (StaffDeparture $one) => [$one->role->value, $one->name, $one->changed_to?->value])->all());
+        $this->assertSame([[$this->store->id, $this->waiter->id]], StaffDeparture::all()->map(fn (StaffDeparture $one) => [$one->store_id, $one->user_id])->unique()->values()->all());
     }
 }

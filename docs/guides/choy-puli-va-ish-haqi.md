@@ -87,6 +87,8 @@ Qozonda **kimlar** ulush oladi: tanlangan rollardan davrda **ishlaganlar**. Ishl
 
 1. Xodimning ish vaqti (**Ishga keldim / Ishdan ketdim**, 6-bo'lim), ochiq bo'lsa hozirgacha.
 2. Aks holda u ochgan kassa smenalari.
+   Xodimlar ro'yxatidan chiqarilgan odamning vaqti chiqarilgan daqiqada tugaydi. Qayta taklif qilinib, qaytgan bo'lsa, u bitta odam:
+   bitta ulush, soati va savdosi qo'shilgan (qanday taniladi: [Ishdan ketgan xodim](#ishdan-ketgan-xodim)).
 3. Ikkalasi ham bo'lmasa — xodim xizmat qilgan buyurtmalari yoki olgan to'lovlarining birinchi va oxirgi vaqti oralig'i.
 
 Shuning uchun ofitsiantlar **Ishga keldim** ni bossa, **Ishlagan soatiga qarab** qoidasi aniq ishlaydi.
@@ -251,7 +253,8 @@ taqqoslanadi: yomon kun garantiga tushadi, yaxshi kun foizga qarab oshadi.
 **Garant, butun davr uchun.** Oylik davr (30 kun), garant 3 000 000, 4% sotuvdan, bitta qoida butun oy kuchda. Sotuv 60 000 000 →
 foiz 2 400 000. **Garant yoki foiz**: max(3 000 000; 2 400 000) = **3 000 000**; **Garant + foiz**: 3 000 000 + 2 400 000 = **5 400 000**. Garant
 **ishlagan smenalar soniga bog'liq emas**. Davr o'rtasida qoida o'zgarsa, garant qoida kuchda bo'lgan kunlar ulushida olinadi
-(masalan, yangi qoida 20 kun ishlasa: 3 000 000 × 20 / 30 = 2 000 000).
+(masalan, yangi qoida 20 kun ishlasa: 3 000 000 × 20 / 30 = 2 000 000); [rol o'zgarsa](#davr-ortasida-roli-ozgargan-xodim) ham shunday. Xodim davr ichida ishdan ketsa, garant ham u xodim bo'lgan
+kunlar ulushida: 10-kuni ketgan bo'lsa 3 000 000 × 10 / 30 = 1 000 000.
 
 **Choy pulini qo'shish.** Odatda choy puli xodimniki — kassadan alohida beriladi, ish haqiga kirmaydi. Agar siz choy pulini **ish haqi
 ichida** hisoblasangiz (ofitsiantga kassadan choy pulini alohida bermaysiz, hammasini davr oxirida to'laysiz), qoidaga **Choy pulini qo'shish**
@@ -331,7 +334,43 @@ hisoblanadi, ismi ham o'sha paytdagidek turadi. Qatorini odatdagidek **To'lash**
 o'sha kuni ishlagan bo'lsa, ulushi bor. Shaxsiy naqd choy pulini ham kassadan berish mumkin.
 
 Ketgan odam qaytib kelsa, hamma kunlari bitta qatorda turadi: ketishidan oldingi kunlar oldingi roli bo'yicha, keyingilari
-hozirgisi bo'yicha. Endi boshqa do'konda ishlasa ham sizning hisob-kitobingiz o'zgarmaydi; do'konlar bir-birining yozuvini ko'rmaydi.
+hozirgisi bo'yicha. Butun davr garanti ham bitta: u xodim bo'lmagan oradagi kunlarsiz. Tizim uni ismidan emas, taklif havolasini **o'sha
+Telegram hisobi** bilan ochganidan (yoki telefon raqamini ikkala safar ham SMS kod bilan tasdiqlaganidan) taniydi. Boshqa Telegram bilan
+kirsa yoki faqat PIN bilan ishlasa, u yangi xodim bo'lib alohida qatorda turadi: qoralamada garantini **Tuzatish** bilan to'g'rilang. Unga
+shaxsiy qoida qo'yilgan bo'lsa, qaytganda qaytadan qo'ying. Endi boshqa do'konda ishlasa ham sizning hisob-kitobingiz o'zgarmaydi; do'konlar bir-birining yozuvini ko'rmaydi.
+
+### Davr o'rtasida roli o'zgargan xodim
+
+Har kun **o'sha kungi rol** bo'yicha hisoblanadi. Xodim bitta qatorda turadi; qatorni ochsangiz har rolning qismlari kunlari bilan
+ko'rinadi.
+
+**Misol.** Aziz 9-noyabrgacha ofitsiant (sotuvdan 5%), 10-noyabrdan kassir (smenasi 100 000). Ofitsiantlikda sotuvi 10 000 000, kassada 12 smena:
+
+| Qism | Hisob | Summa |
+|---|---|---|
+| Sotuvdan foiz | Ofitsiant, 01.11–09.11: 5% × 10 000 000 | 500 000 |
+| Smena stavkasi | Kassir, 10.11–30.11: 12 smena × 100 000 | 1 200 000 |
+| **Hisoblangan** | | **1 700 000** |
+
+**Rol o'zgargan kunning o'zi** rol almashtirilgan daqiqada bo'linadi:
+
+- **Sotuv, xizmat haqi, soat** — o'sha paytda qaysi rolda bo'lsa, o'shaniki. Schyot **to'langan** vaqtiga qaraladi.
+- **Smena bitta.** U o'sha kuni ishlagan va qoidasi smena uchun to'laydigan rolga yoziladi. Ikkalasi ham smena uchun to'lasa — ko'proq
+  soat ishlaganiga; boshqa rolda qilgan sotuvining foizi baribir qo'shiladi.
+- **Butun davr garanti** kunlarga bo'linadi: 30 kunlik davrda 10 kun ofitsiant, 20 kun kassir bo'lsa, garantning 10/30 i va 20/30 i. Rol
+  o'zgargan kun bir marta sanaladi: garanti bor rolda, ikkalasida bo'lsa ko'proq ishlaganida, u kuni ishlamagan bo'lsa yangisida.
+- **Choy puli** (qoidada bo'lsa) va banketlar — qoidasi ular uchun to'laydigan rolga.
+
+Yana:
+
+- **Xato bilan almashtirib, bir soat ichida qaytarsangiz**, hech narsa o'zgarmaydi. Bir soatdan kam turgan rol hisobga olinmaydi.
+- Bir kunda bir necha marta, yoki borib-qaytib almashsa ham shu qoida; eski rolga qaytsa, uning kunlari bitta qismda qo'shiladi.
+- **Shaxsiy qoidasi** bor xodimga rol o'zgarishi ta'sir qilmaydi: hamma kunlari shaxsiy qoida bo'yicha.
+- Yangi rolning qoidasi bo'lmasa, o'sha kunlar hisoblanmaydi va "qoidasi yo'q" ogohlantirishi chiqadi.
+- Keyin qaytarilgan schyot uni **sotgan paytdagi** rolning foizidan ayriladi.
+- Umumiy qozonda u kuni bitta ulushi bor: qatnashadigan rollardagi soati bo'yicha.
+- Bu yangilanishdan **oldin** almashtirilgan rol yozib qo'yilmagan: butun davr hozirgi rol bo'yicha hisoblanadi, farqini **Tuzatish**
+  bilan qo'shing. Yopilgan va to'langan hisob-kitoblar o'zgarmaydi.
 
 ## 5. Kassadan to'lash va choy pulini berish
 
@@ -394,6 +433,8 @@ Soatbay stavka, **Ishlagan soatiga qarab** qozon va ish vaqtiga bog'liq hamma na
 - Ish vaqti **boshlangan biznes kunniki**. Xodimda bir vaqtda bitta ochiq ish vaqti bo'ladi.
 - Xodim ketishni unutsa, ish vaqti **ochiq qoladi**. Keyingi biznes kunda xodim yana kelsa, eskisi **Unutilgan** deb chetga olinadi va
   siz yoki menejer ketgan vaqtni kiritguncha hisobga kirmaydi. 24 soatdan uzun ish vaqti ham shunday.
+- Xodimni **Xodimlar** ro'yxatidan chiqarsangiz, uning shu kungi ochiq ish vaqti **o'sha daqiqada** o'zi yopiladi. Oldinroq ketgan bo'lsa,
+  vaqtini tuzating.
 - Kassa smenasining vaqti ham kassirning ish vaqtiga qo'shiladi (ustma-ust qismi **bir marta** sanaladi, har biri ko'pi bilan 24 soat).
 
 **Ish vaqtini tuzatish.** **Ish haqi → Ish vaqti**: ro'yxatda **Xodim**, **Biznes kun**, **Keldi**, **Ketdi**, **Davomiyligi**, **Manba**

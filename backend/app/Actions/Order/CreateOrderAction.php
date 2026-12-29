@@ -242,7 +242,8 @@ class CreateOrderAction
                     ->filter(fn (Branch $b) => BranchHours::works($b));
                     
                 if ($branches->isEmpty()) {
-                    throw new Exception("Ushbu restoranning faol filiallari mavjud emas.");
+                    // Nobody works: closed, in the words of a store closed at this hour (with zones: DeliveryQuoter)
+                    throw new Exception("Uzr, ushbu restoran hozir yopiq yoki ish vaqtidan tashqari.");
                 }
 
                 $closestBranch = null;

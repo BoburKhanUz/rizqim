@@ -49,6 +49,7 @@ class CustomerOrderResource {
     required this.pickupStatus,
     required this.pickupAt,
     required this.paymentExpiresAt,
+    required this.canCancel,
     required this.createdAt,
     required this.updatedAt,
     required this.items,
@@ -123,6 +124,10 @@ class CustomerOrderResource {
   /// Until when an online order waits for its payment; null when it does not
   @JsonKey(name: 'payment_expires_at')
   final String? paymentExpiresAt;
+
+  /// Whether POST /orders/{uuid}/cancel is open to them now
+  @JsonKey(name: 'can_cancel')
+  final bool canCancel;
   @JsonKey(name: 'created_at')
   final String? createdAt;
   @JsonKey(name: 'updated_at')

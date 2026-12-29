@@ -7284,8 +7284,9 @@ export interface paths {
         put?: never;
         /**
          * Cancel own order (customer)
-         * @description The customer cancels their own order: only while it is new and unpaid (Order::isCancellableByCustomer), always
-         *     with the reason customer_request. Stock, promo use and the like come back as with any cancellation; a payment
+         * @description The customer cancels their own order: while it is new and unpaid, or paid after the store's
+         *     closing and not decided yet (Order::isCancellableByCustomer, `can_cancel`), always with the reason customer_request.
+         *     Money that was paid goes back as of any cancelled paid order. Stock, promo use and the like come back as with any cancellation; a payment
          *     arriving afterwards is refused by the payment webhooks. Returns the order as GET /orders lists it for its
          *     customer (wave X round 2: the allowlist `CustomerOrderResource`, with `seller`, `receipts` and `refund`).
          */
@@ -18746,6 +18747,8 @@ export interface components {
             pickup_at: string | null;
             /** @description Until when an online order waits for its payment; null when it does not */
             payment_expires_at: string | null;
+            /** @description Whether POST /orders/{uuid}/cancel is open to them now */
+            can_cancel: boolean;
             created_at: string | null;
             updated_at: string | null;
             items: {
@@ -55284,6 +55287,7 @@ export interface operations {
                                     category: string | null;
                                     amount: string;
                                 }[];
+                                tills: number;
                                 drawer: {
                                     opening: string;
                                     sales: string;
@@ -55302,6 +55306,10 @@ export interface operations {
                                     couriers_out: string;
                                     owner: string;
                                     collection: string;
+                                    count_over: string;
+                                    between_in: string;
+                                    count_short: string;
+                                    between_out: string;
                                     expected: string;
                                 };
                             };

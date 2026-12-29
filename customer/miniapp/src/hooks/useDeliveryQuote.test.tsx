@@ -88,6 +88,15 @@ describe('useDeliveryQuote', () => {
     expect(result.current).toMatchObject({ status: 'refused', reason: 'branch_closed' });
   });
 
+  it('keeps that the whole store is closed', async () => {
+    get.mockRejectedValue(failedRequest(422, { success: false, message: 'x', data: { reason: 'branch_closed', store_closed: true } }, '/delivery/quote'));
+    const { result } = render();
+    await advance(0);
+
+    expect(result.current).toMatchObject({ status: 'refused', reason: 'branch_closed', storeClosed: true });
+    expect((result.current as { message: string }).message).toMatch(/^Restoran hozir yopiq/);
+  });
+
   it('a store without zones is not a refusal: it keeps its own fee', async () => {
     get.mockRejectedValue(failedRequest(422, { success: false, message: 'x', data: { reason: 'zones_not_configured' } }, '/delivery/quote'));
     const { result } = render();

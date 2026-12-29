@@ -64,7 +64,12 @@ sotuvsiz kunga bu xabar kelmaydi. Retsept va narxlar haqida: [tannarx.md](tannar
 - **Qarz qaytarildi** — mijozlar bugun qaytargan eski qarzlar (soni, summasi, shundan naqdi). **Bron avanslari** — bugun olingan va
   qaytarilgan bo'naklar. Ikkalasi ham olingan pul, lekin tushum emas.
 - **Naqd pul hisobi** — kassadagi naqdni qog'ozda qo'shib tekshirish uchun: **Smena boshida** + **Kirdi** qatorlari − **Chiqdi** qatorlari =
-  **Kassada bo'lishi kerak**. Nol qatorlar yozilmaydi. Kunda bir necha smena bo'lsa, ularning yig'indisi ("2 smena jami").
+  **Kassada bo'lishi kerak**. Nol qatorlar yozilmaydi.
+  - Bitta kassada kunda bir necha smena bo'lsa, qo'ldan-qo'lga o'tgan pul **bir marta** sanaladi: boshida — kunning birinchi smenasi
+    ochilgan summa, oxirida — oxirgi smenada bo'lishi kerak bo'lgan pul. Bir necha kassa bo'lsa, ular qo'shiladi ("2 kassa jami").
+  - **Smenalar orasida olindi / qo'yildi** — bir smena yopilib, keyingisi ochilguncha kassadagi pul o'zgargan.
+    **Sanoqda kam / ortiqcha chiqdi** — yopishda sanalgan naqd kutilganidan farq qilgan. Kunning oxirgi smenasidagi sanoq farqi bu
+    yerda yo'q, u o'sha smenaning Z xabarida.
   - **Kassadan chiqim** — haqiqiy xarajat: bozorlik, ish haqi, kommunal va boshqalar.
   - **Egasiga berildi, xarajat emas** va **Inkassatsiya, xarajat emas** — kassadan olingan, lekin sarflanmagan pul. Kuryerlarga
     qaytarilgan pul ham xarajat emas.

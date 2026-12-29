@@ -181,6 +181,7 @@ final class RevisionMap
         'staff_pay_settings' => [[self::BRANCH]],
         'staff_pay_statements' => [[self::BRANCH]],
         'staff_pay_statement_lines' => [[self::VIA, 'statement_id', 'staff_pay_statements']],
+        'staff_departures' => [[self::NONE, 'who left or changed role, and when: read by staff pay when a statement is counted; the user row it goes with is touched itself']],
         'vouchers' => [[self::BRANCH]],
         'voucher_entries' => [[self::BRANCH]],
         'customer_accounts' => [[self::BRANCH]],

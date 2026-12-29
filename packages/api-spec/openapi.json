@@ -62365,7 +62365,7 @@
         "/v1/orders/{uuid}/cancel": {
             "post": {
                 "operationId": "order.cancel",
-                "description": "The customer cancels their own order: only while it is new and unpaid (Order::isCancellableByCustomer), always\nwith the reason customer_request. Stock, promo use and the like come back as with any cancellation; a payment\narriving afterwards is refused by the payment webhooks. Returns the order as GET /orders lists it for its\ncustomer (wave X round 2: the allowlist `CustomerOrderResource`, with `seller`, `receipts` and `refund`).",
+                "description": "The customer cancels their own order: while it is new and unpaid, or paid after the store's\nclosing and not decided yet (Order::isCancellableByCustomer, `can_cancel`), always with the reason customer_request.\nMoney that was paid goes back as of any cancelled paid order. Stock, promo use and the like come back as with any cancellation; a payment\narriving afterwards is refused by the payment webhooks. Returns the order as GET /orders lists it for its\ncustomer (wave X round 2: the allowlist `CustomerOrderResource`, with `seller`, `receipts` and `refund`).",
                 "summary": "Cancel own order (customer)",
                 "tags": [
                     "Orders"
@@ -104648,6 +104648,9 @@
                                                                 ]
                                                             }
                                                         },
+                                                        "tills": {
+                                                            "type": "integer"
+                                                        },
                                                         "drawer": {
                                                             "type": "object",
                                                             "properties": {
@@ -104702,6 +104705,18 @@
                                                                 "collection": {
                                                                     "type": "string"
                                                                 },
+                                                                "count_over": {
+                                                                    "type": "string"
+                                                                },
+                                                                "between_in": {
+                                                                    "type": "string"
+                                                                },
+                                                                "count_short": {
+                                                                    "type": "string"
+                                                                },
+                                                                "between_out": {
+                                                                    "type": "string"
+                                                                },
                                                                 "expected": {
                                                                     "type": "string"
                                                                 }
@@ -104724,6 +104739,10 @@
                                                                 "couriers_out",
                                                                 "owner",
                                                                 "collection",
+                                                                "count_over",
+                                                                "between_in",
+                                                                "count_short",
+                                                                "between_out",
                                                                 "expected"
                                                             ]
                                                         }
@@ -104734,6 +104753,7 @@
                                                         "wages",
                                                         "total",
                                                         "by_category",
+                                                        "tills",
                                                         "drawer"
                                                     ]
                                                 },
@@ -226999,6 +227019,10 @@
                         ],
                         "description": "Until when an online order waits for its payment; null when it does not"
                     },
+                    "can_cancel": {
+                        "type": "boolean",
+                        "description": "Whether POST /orders/{uuid}/cancel is open to them now"
+                    },
                     "created_at": {
                         "type": [
                             "string",
@@ -227299,6 +227323,7 @@
                     "pickup_status",
                     "pickup_at",
                     "payment_expires_at",
+                    "can_cancel",
                     "created_at",
                     "updated_at",
                     "items",

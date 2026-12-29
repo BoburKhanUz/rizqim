@@ -59,6 +59,8 @@ const DRAWER_LINES = [
   ['tips', '+', 'shift_cashTips'],
   ['couriers_in', '+', 'shift_cashFromCouriers'],
   ['cash_in', '+', 'shift_cashIn'],
+  ['count_over', '+', 'dr_countOver'],
+  ['between_in', '+', 'dr_betweenIn'],
   ['refunds', '−', 'shift_cashRefunds'],
   ['deposit_refunds', '−', 'shift_cashDepositRefunds'],
   ['banquet_refunds', '−', 'shift_cashBanquetRefunds'],
@@ -67,6 +69,8 @@ const DRAWER_LINES = [
   ['couriers_out', '−', 'shift_cashToCouriers'],
   ['owner', '−', 'shift_cashToOwner'],
   ['collection', '−', 'shift_cashCollected'],
+  ['count_short', '−', 'dr_countShort'],
+  ['between_out', '−', 'dr_betweenOut'],
 ] as const satisfies readonly (readonly [keyof DayDrawer, '+' | '−', string])[];
 
 // The day as the server counted it (GET /owner/reports/day): the same figures the Telegram report carries
@@ -77,8 +81,14 @@ export function DayReportCard({ report, language }: { report: DayReport; languag
   const { sales, compare } = report;
   const openBranches = report.branches.filter((branch) => branch.open_shifts > 0);
   const hasTill = report.shifts.length > 0;
-  const { drawer, repayments, depositsTaken, depositsRefunded } = readDayExtras(report);
+  const { drawer, tills, repayments, depositsTaken, depositsRefunded } = readDayExtras(report);
   const apart = (line: DayApart) => `${t('dr_countAmount', { n: count(line.count), amount: money(line.amount) })} (${t('dr_ofWhichCash', { amount: money(line.cash) })})`;
+  const opening = (() => {
+    if (tills === null) return report.shifts.length > 1 ? t('dr_drawerOpening', { n: count(report.shifts.length) }) : t('shift_cashOpening');
+    const handedOn = report.shifts.length > tills;
+    if (tills > 1) return t(handedOn ? 'dr_drawerOpeningFirst' : 'dr_drawerOpeningTills', { n: count(tills) });
+    return t(handedOn ? 'dr_drawerOpeningDay' : 'shift_cashOpening');
+  })();
   // What the money was spent on: the owner's money, the collection and the couriers' are lines of their own
   const otherOut = drawer ? String(toAmount(drawer.expenses) - toAmount(report.cash.purchases) - toAmount(report.cash.wages)) : report.cash.cash_out;
   // Review L (LH 4): refunds of bills sold in an earlier, closed shift; absent on an older server
@@ -174,7 +184,7 @@ export function DayReportCard({ report, language }: { report: DayReport; languag
             {drawer ? (
               <Block title={t('dr_drawer')}>
                 <ul>
-                  <Row label={report.shifts.length > 1 ? t('dr_drawerOpening', { n: count(report.shifts.length) }) : t('shift_cashOpening')} value={money(drawer.opening)} />
+                  <Row label={opening} value={money(drawer.opening)} />
                   {DRAWER_LINES.filter(([key]) => positive(drawer[key])).map(([key, sign, label]) => (
                     <Row
                       key={key}

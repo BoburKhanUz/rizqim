@@ -215,6 +215,29 @@ class DeliveryZoneCheckoutTest extends TestCase
         $this->placeDelivery()->assertStatus(422)->assertJsonPath('data.reason', 'outside_zone');
     }
 
+    public function test_a_store_whose_every_branch_is_off_is_closed_wherever_the_customer_is(): void
+    {
+        $words = 'Uzr, ushbu restoran hozir yopiq yoki ish vaqtidan tashqari.';
+        $quote = fn (array $point, array $more = []) => $this->quote(['store' => $this->store->uuid, 'lat' => $point['latitude'], 'lng' => $point['longitude']] + $more);
+        $zone = $this->makeZone(['branch_id' => $this->branch->id]);
+
+        foreach ([['status' => BranchStatus::INACTIVE->value], ['status' => BranchStatus::ACTIVE->value, 'is_active' => false], ['status' => BranchStatus::TEMPORARILY_CLOSED->value, 'is_active' => true]] as $off) {
+            Branch::where('store_id', $this->store->id)->update($off);
+            foreach ([$quote(self::INSIDE), $quote(self::NOWHERE), $quote(self::INSIDE, ['branch' => $this->branch->id]), $this->placeDelivery(), $this->placeDelivery(self::NOWHERE)] as $answer) {
+                $answer->assertStatus(422)->assertJsonPath('message', $words)->assertJsonPath('data', ['reason' => 'branch_closed', 'store_closed' => true]);
+            }
+        }
+
+        // The same words without zones; one branch at work again, and the address is what is wrong
+        $zone->delete();
+        $this->placeDelivery()->assertStatus(400)->assertJsonPath('message', $words);
+        $this->makeZone(['branch_id' => $this->branch->id]);
+        Branch::whereKey($this->otherBranch->id)->update(['status' => BranchStatus::ACTIVE->value]);
+        $quote(self::NOWHERE)->assertStatus(422)->assertJsonPath('data', ['reason' => 'outside_zone']);
+        $this->placeDelivery(self::NOWHERE)->assertStatus(422)->assertJsonPath('data', ['reason' => 'outside_zone']);
+        $this->assertSame(0, Order::count());
+    }
+
     public function test_zone_delivery_needs_coordinates(): void
     {
         $this->makeZone();

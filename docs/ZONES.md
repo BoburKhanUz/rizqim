@@ -67,6 +67,10 @@ Hech qaysi hududga tushmasa — `null` (yetkazib berilmaydi).
 - Filial **Faol emas** qilingan yoki o'chirib qo'yilgan bo'lsa, uning hududi mijozni ushlamaydi: ostidagi boshqa hudud ishlaydi, u ham
   bo'lmasa `outside_zone`. Do'kon baribir hududli hisoblanadi (radius qoidasiga qaytmaydi). Mijoz aynan shu filialni tanlagan bo'lsa,
   javob `branch_closed`. Faol emas qilishdan oldin panel filialga nima bog'langanini aytadi (`GET /owner/branches/{id}/attached`).
+- Do'konning **birorta filiali ham ishlamayotgan** bo'lsa (hammasi faol emas, o'chirilgan, qo'lda yopilgan yoki tanaffusda), gap
+  manzilda emas: narx so'rovi ham, `POST /orders` va `/orders/preview` ham hududga qaramasdan 422 `branch_closed` va
+  `data.store_closed: true` qaytaradi, matni boshqa yopiq do'konniki bilan bir xil ("Uzr, ushbu restoran hozir yopiq yoki ish vaqtidan
+  tashqari."). Hududsiz do'kon yetkazishni shu matn bilan rad etadi (400, `data` siz, avvalgidek). Mini App bunda manzilni ayblamaydi va olib ketishni taklif qilmaydi.
 - P2-33: hudud bog'langan filialni o'chirib bo'lmaydi (API: 422 `branch_in_use`, `data.zones` — nechta hudud). Aks holda hudud filialsiz qolib, istalgan filialdan yetkazadigan bo'lardi. Avval hududni boshqa
   filialga biriktiring yoki o'chiring.
 - Bo'sh bo'lsa, `ZoneResolver::nearestOpenBranch($store, $lat, $lng, $at)`: manzilga eng yaqin **ochiq** filial.

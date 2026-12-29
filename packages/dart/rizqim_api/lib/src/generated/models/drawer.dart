@@ -26,6 +26,10 @@ class Drawer {
     required this.couriersOut,
     required this.owner,
     required this.collection,
+    required this.countOver,
+    required this.betweenIn,
+    required this.countShort,
+    required this.betweenOut,
     required this.expected,
   });
 
@@ -54,6 +58,14 @@ class Drawer {
   final String couriersOut;
   final String owner;
   final String collection;
+  @JsonKey(name: 'count_over')
+  final String countOver;
+  @JsonKey(name: 'between_in')
+  final String betweenIn;
+  @JsonKey(name: 'count_short')
+  final String countShort;
+  @JsonKey(name: 'between_out')
+  final String betweenOut;
   final String expected;
 
   Map<String, Object?> toJson() => _$DrawerToJson(this);

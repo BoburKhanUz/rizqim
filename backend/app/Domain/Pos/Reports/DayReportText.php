@@ -176,12 +176,14 @@ final class DayReportText
         // Wave L (finding 6): the drawers of the day, to be added up by hand. K2: cash given back to a courier is no
         // expense (the store owed it), nor is the money handed to the owner or collected
         if ($hasTill) {
-            $shifts = count($report['shifts']);
+            $tills = (int) $report['cash']['tills'];
+            $handedOn = count($report['shifts']) > $tills;
+            $start = $tills > 1 ? " ({$tills} kassa" . ($handedOn ? ', birinchi smenalari' : '') . ' jami)' : ($handedOn ? ' (kunning birinchi smenasi)' : '');
             array_push(
                 $lines,
                 '',
                 'Naqd pul hisobi',
-                'Smena boshida' . ($shifts > 1 ? " ({$shifts} smena jami)" : '') . ': ' . self::plain($report['cash']['drawer']['opening']),
+                'Smena boshida' . $start . ': ' . self::plain($report['cash']['drawer']['opening']),
             );
             // Wave L (finding 9): shifts opened with another sum than was counted at their drawer's last close
             $differing = array_values(array_filter($report['shifts'], fn (array $row) => OpeningCheck::differs($row['opening_check'] ?? null)));

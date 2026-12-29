@@ -35,6 +35,14 @@ use Illuminate\Support\Facades\DB;
  *    that shift, through ShiftService: the drawer must hold it; POST with an Idempotency-Key), or marked paid another
  *    way (bank transfer, card); when every line with money to pay is paid the statement is `paid`.
  *
+ * One person has one line, also with a second account after they left and came back (FormerStaff::people).
+ *
+ * One whose role changed in the period is paid each day by the role of that day (RoleParts): the line has the parts of
+ * each role, with its days in their text.
+ *
+ * Somebody who left (or was away before coming back) has no rule for the days they were not on the staff: a guarantee per
+ * period is owed for the others only.
+ *
  * payable = gross − advances (wage money given from the till in the period) − tips_paid + adjustment. Review P6 wave 2
  * (S1/C1): `tips_paid` is the tips given to the person from the till in the period (wage movements of category tips),
  * taken off only when the line pays the `tips` part (the tips are in its gross); on a line without it they were the
@@ -269,9 +277,9 @@ final class StaffPayStatements
         $metrics = $this->metrics->collect($branch, $from, $to);
 
         // The branch's staff, and whoever worked here in the period: bound to another branch now, or gone from the store
-        $workers = FormerStaff::workers((int) $branch->store_id, [
+        $workers = FormerStaff::people((int) $branch->store_id, [
             ...$this->rules->staff($branch)->pluck('id')->all(), ...array_keys($metrics['days']), ...array_keys($metrics['uncounted_sessions']),
-        ]);
+        ], $branch);
 
         $existing = $statement->lines()->get()->keyBy('user_id');
         $kept = [];
@@ -279,45 +287,49 @@ final class StaffPayStatements
         foreach ($workers as $user) {
             $personDays = $metrics['days'][$user->id] ?? [];
             $uncounted = (int) ($metrics['uncounted_sessions'][$user->id] ?? 0);
-            // The role of their last day of work in the period: the one of somebody who has left, or was somebody else since
-            $role = $user->roleOn($personDays !== [] ? (string) max(array_keys($personDays)) : $to);
-            if (($personDays === [] && $uncounted === 0) || !in_array($role, StaffPayRules::roles(), true)) {
+            // The last of their paid roles by the last day of work in the period (somebody who has left, or was somebody else
+            // since); none of them: an owner, say, who sells too
+            $role = null;
+            foreach ($personDays !== [] ? array_keys($personDays) : ($uncounted > 0 ? [$to] : []) as $date) {
+                foreach ($user->stintsOn((string) $date) as $job => $stint) {
+                    if (in_array($stint['role'], StaffPayRules::roles(), true) && ($role === null || [$date, $job] > $role[1])) {
+                        $role = [$stint['role'], [$date, $job]];
+                    }
+                }
+            }
+            if ($role === null) {
                 continue;
             }
+            [$role] = $role;
 
             $days = [];
-            $anyRule = false;
+            $employed = array_fill_keys($user->employedDays($dates, array_keys($personDays)), true);
             foreach ($dates as $date) {
-                $rule = StaffPayRules::effective($rules, $user, $date);
-                $anyRule = $anyRule || $rule !== null;
-                $metric = $personDays[$date] ?? null;
-                $days[] = [
-                    'date' => $date,
-                    'rule' => $rule !== null ? ['uuid' => (string) $rule->uuid, 'components' => $rule->components] : null,
-                    'worked' => $metric['worked'] ?? false,
-                    'minutes' => $metric['minutes'] ?? 0,
-                    'sales' => $metric['sales'] ?? Money::zero(),
-                    'service_charge' => $metric['service_charge'] ?? Money::zero(),
-                    'events' => $metric['events'] ?? [],
-                    'tips' => $metric['tips'] ?? Money::zero(),
-                ];
+                array_push($days, ...RoleParts::ofDay($user, $rules, $date, $personDays[$date] ?? null, $metrics['parts'][$user->id][$date] ?? [], isset($employed[$date])));
             }
+            $anyRule = array_filter($days, fn (array $day) => $day['rule'] !== null) !== [];
             if ($uncounted > 0) {
                 $warnings[] = ['type' => 'open_sessions', 'user_id' => (int) $user->id, 'name' => $user->name, 'count' => $uncounted];
             }
-            if (!$anyRule) {
+            // Also of somebody with a line: one of their roles in the period has none, and its days pay nothing
+            $unruled = count(array_unique(array_column($days, 'role'))) > 1 && array_filter($days, fn (array $day) => $day['rule'] === null && $day['worked']) !== [];
+            if (!$anyRule || $unruled) {
                 $warnings[] = ['type' => 'no_rule', 'user_id' => (int) $user->id, 'name' => $user->name];
-
+            }
+            if (!$anyRule) {
                 continue;
             }
 
             $result = $this->calculator->calculate($days, count($dates));
             $advances = $metrics['advances'][$user->id] ?? Money::zero();
-            $paysTips = in_array(PayComponentType::TIPS->value, array_column($result['components'], 'type'), true);
-            $tipsPaid = $paysTips ? ($metrics['tip_payouts'][$user->id] ?? Money::zero()) : Money::zero();
+            $tipsPaid = self::tipsPaid($days, $metrics['tip_payouts'][$user->id] ?? Money::zero());
             $line = $existing->get($user->id) ?? new StaffPayStatementLine(['statement_id' => $statement->id, 'user_id' => $user->id]);
-            $adjustment = Money::of($line->adjustment ?? 0);
+            // A correction a manager wrote on the line of the account they had before goes with them
+            $lines = array_filter(array_map(fn (int $account) => $existing->get($account), $user->accounts));
+            $adjustment = Money::sum('0', ...array_map(fn (StaffPayStatementLine $one) => $one->adjustment ?? '0', array_values($lines)));
+            $reasons = array_unique(array_filter(array_map(fn (StaffPayStatementLine $one) => $one->adjustment_reason, $lines)));
             $line->forceFill([
+                'adjustment_reason' => $reasons !== [] ? mb_substr(implode('; ', $reasons), 0, 500) : null,
                 'user_name' => $user->name,
                 'role' => $role->value,
                 'metrics' => self::summary($days, $personDays, $uncounted, $rules, $user),
@@ -334,6 +346,24 @@ final class StaffPayStatements
         $statement->lines()->whereNotIn('id', $kept)->delete();
         $statement->forceFill(['warnings' => $warnings, 'computed_at' => now(), 'version' => (int) $statement->version + 1]);
         $this->totals($statement);
+    }
+
+    /**
+     * The tips given to the person from the till that this line pays again, and so takes off: nothing when no day's rule
+     * pays tips, all of them when every day's does. When only some do (the role or the rule changed), the tips of the
+     * other days were the guests' and no wage: what was given is theirs first.
+     *
+     * @param  list<array{rule: array{uuid: string, components: list<array<string, mixed>>}|null, tips: Money}>  $days
+     */
+    private static function tipsPaid(array $days, Money $given): Money
+    {
+        $pays = fn (array $day) => $day['rule'] !== null && in_array(PayComponentType::TIPS->value, array_column($day['rule']['components'], 'type'), true);
+        if (array_filter($days, $pays) === []) {
+            return Money::zero();
+        }
+        $notInWage = Money::sum('0', ...array_map(fn (array $day) => $day['tips'], array_values(array_filter($days, fn (array $day) => !$pays($day)))));
+
+        return Money::max(Money::zero(), $given->minus($notInWage));
     }
 
     /**
@@ -360,7 +390,7 @@ final class StaffPayStatements
             'tips' => Money::sum(...array_column($days, 'tips'))->toString(),
             'uncounted_sessions' => $uncounted,
             'rules' => array_values(array_unique(array_filter(array_map(fn ($day) => $day['rule']['uuid'] ?? null, $days)))),
-            'own_rule' => $rules->contains(fn (StaffPayRule $rule) => $rule->subject === 'user:' . $user->id),
+            'own_rule' => $rules->contains(fn (StaffPayRule $rule) => in_array($rule->subject, array_map(fn (int $account) => 'user:' . $account, $user->accounts), true)),
         ];
     }
 

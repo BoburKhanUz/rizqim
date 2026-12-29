@@ -4,6 +4,7 @@ namespace App\Domain\Pos\StaffPay;
 
 use App\Domain\Pos\Billing\PosActionException;
 use App\Domain\Pos\Shifts\BusinessDay;
+use App\Domain\Staff\FormerStaff;
 use App\Models\Branch;
 use App\Models\Device;
 use App\Models\PosShift;
@@ -24,6 +25,8 @@ use Illuminate\Validation\ValidationException;
  *    /pos/clock/in, /pos/clock/out); the session belongs to the business day of its start; one open session per
  *    person; clocking in while a session of an earlier business day is still open sets that one aside
  *    (`abandoned_at`: not counted until a manager gives it an end);
+ *  - taken off the store's staff while clocked in: the session ends at that moment (leftStore), and a till shift of
+ *    theirs that somebody else closes later is their work until then;
  *  - a manager adds, corrects or removes sessions in the panel with a reason (audited); a session is at most 24 hours
  *    and never overlaps another of the same person;
  *  - the time a cashier's till shift was open (opened by them) counts as their work time too, merged with their
@@ -115,6 +118,20 @@ final class WorkTime
     }
 
     /**
+     * The person has just been taken off the store's staff (FormerStaff::remember) and cannot clock out any more: what is
+     * open there ends now. One of an earlier business day was forgotten, as clockIn() has it: set aside for a manager.
+     */
+    public function leftStore(User $user, int $storeId): void
+    {
+        foreach (StaffWorkSession::query()->where('store_id', $storeId)->where('user_id', $user->id)->whereNull('clock_out_at')->whereNull('abandoned_at')->lockForUpdate()->get() as $open) {
+            $branch = Branch::find($open->branch_id);
+            $forgotten = $branch === null || $open->business_date->toDateString() < BusinessDay::of($branch) || now()->getTimestamp() - $open->clock_in_at->getTimestamp() > self::MAX_MINUTES * 60;
+            $open->forceFill([$forgotten ? 'abandoned_at' : 'clock_out_at' => now()])->save();
+            $this->audit->record($forgotten ? 'staff_pay.session_abandoned' : 'staff_pay.clock_out', $open, [], [], ['staff_name' => (string) $user->getOriginal('name'), 'minutes' => $open->minutes(), 'reason' => 'left_store']);
+        }
+    }
+
+    /**
      * A manager's session for a person (source manual), with the reason.
      *
      * @throws ValidationException
@@ -180,9 +197,10 @@ final class WorkTime
      * opened, merged (an overlap counted once), each piece at most 24 hours. Also how many sessions were left open or
      * set aside (not counted).
      *
-     * @return array{minutes: array<int, array<string, int>>, days: array<int, array<string, true>>, uncounted: array<int, int>}
+     * @param  array<int, int>  $returned  FormerStaff::returned(): the work of an account of before is the person's
+     * @return array{minutes: array<int, array<string, int>>, days: array<int, array<string, true>>, uncounted: array<int, int>, intervals: array<int, array<string, list<array{0: int, 1: int}>>>}
      */
-    public function byDay(Branch $branch, string $from, string $to): array
+    public function byDay(Branch $branch, string $from, string $to, array $returned = []): array
     {
         $intervals = [];
         $days = [];
@@ -191,22 +209,26 @@ final class WorkTime
         $sessions = StaffWorkSession::query()->where('branch_id', $branch->id)->whereBetween('business_date', [$from, $to])->get();
         foreach ($sessions as $session) {
             $date = $session->business_date->toDateString();
-            $days[(int) $session->user_id][$date] = true;
+            $person = $returned[(int) $session->user_id] ?? (int) $session->user_id;
+            $days[$person][$date] = true;
             if ($session->clock_out_at === null) {
-                $uncounted[(int) $session->user_id] = ($uncounted[(int) $session->user_id] ?? 0) + 1;
+                $uncounted[$person] = ($uncounted[$person] ?? 0) + 1;
 
                 continue;
             }
-            $intervals[(int) $session->user_id][$date][] = [$session->clock_in_at->getTimestamp(), min($session->clock_out_at->getTimestamp(), $session->clock_in_at->getTimestamp() + self::MAX_MINUTES * 60)];
+            $intervals[$person][$date][] = [$session->clock_in_at->getTimestamp(), min($session->clock_out_at->getTimestamp(), $session->clock_in_at->getTimestamp() + self::MAX_MINUTES * 60)];
         }
 
         $shifts = PosShift::query()->where('branch_id', $branch->id)->whereBetween('business_date', [$from, $to])->whereNotNull('opened_by')->get(['opened_by', 'business_date', 'opened_at', 'closed_at']);
+        $leavings = FormerStaff::leavings((int) $branch->store_id, $from);
         foreach ($shifts as $shift) {
             $userId = (int) $shift->getAttribute('opened_by');
+            $person = $returned[$userId] ?? $userId;
             $date = $shift->business_date->toDateString();
-            $days[$userId][$date] = true;
+            $days[$person][$date] = true;
             if ($shift->closed_at !== null) {
-                $intervals[$userId][$date][] = [$shift->opened_at->getTimestamp(), min($shift->closed_at->getTimestamp(), $shift->opened_at->getTimestamp() + self::MAX_MINUTES * 60)];
+                $start = $shift->opened_at->getTimestamp();
+                $intervals[$person][$date][] = [$start, FormerStaff::until($leavings, $userId, $start, min($shift->closed_at->getTimestamp(), $start + self::MAX_MINUTES * 60))];
             }
         }
 
@@ -217,7 +239,17 @@ final class WorkTime
             }
         }
 
-        return ['minutes' => $minutes, 'days' => $days, 'uncounted' => $uncounted];
+        return ['minutes' => $minutes, 'days' => $days, 'uncounted' => $uncounted, 'intervals' => $intervals];
+    }
+
+    /**
+     * Minutes covered by the pieces of work that fall between two moments (null: without a bound), overlaps once.
+     *
+     * @param  list<array{0: int, 1: int}>  $intervals
+     */
+    public static function minutesBetween(array $intervals, ?int $from, ?int $to): int
+    {
+        return intdiv(self::merged(array_map(fn (array $one) => [max($one[0], $from ?? $one[0]), min($one[1], $to ?? $one[1])], $intervals)), 60);
     }
 
     /**

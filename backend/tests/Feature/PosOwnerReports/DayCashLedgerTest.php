@@ -27,6 +27,7 @@ use Tests\TestCase;
  */
 class DayCashLedgerTest extends TestCase
 {
+    use DrawerPencil;
     use PosBanquetPaymentsFixtures;
     use RefreshDatabase;
 
@@ -73,38 +74,6 @@ class DayCashLedgerTest extends TestCase
             'store_id' => $shift->store_id, 'branch_id' => $shift->branch_id, 'shift_id' => $shift->id, 'device_id' => $shift->device_id,
             'type' => $type, 'category' => $category, 'amount' => $amount, 'user_id' => $this->manager->id, 'employee_id' => $this->waiter->id,
         ]);
-    }
-
-    /**
-     * What a person with a pencil does with the message: the drawer's opening sum, plus every line under "Kirdi",
-     * less every line under "Chiqdi".
-     *
-     * @return array{0: string, 1: string} the sum by hand, the expected cash the message names
-     */
-    private function pencil(string $text, string $expectedLabel): array
-    {
-        $sum = null;
-        $sign = 0;
-        $expected = null;
-        foreach (explode("\n", $text) as $line) {
-            $line = trim($line);
-            // The first amount after the label's colon ("80 000 (bozorlik 60 000, ...)": 80 000)
-            $amount = preg_match('/^[^:]+: ([\d ]*\d)/u', $line, $m) === 1 ? Money::of(str_replace(' ', '', $m[1])) : null;
-            if (str_starts_with($line, 'Smena boshida')) {
-                $sum = $amount;
-            } elseif ($line === 'Kirdi:') {
-                $sign = 1;
-            } elseif ($line === 'Chiqdi:') {
-                $sign = -1;
-            } elseif (str_starts_with($line, $expectedLabel)) {
-                $expected = $amount?->toString();
-                break;
-            } elseif ($sum !== null && $sign !== 0 && $amount !== null) {
-                $sum = $sign > 0 ? $sum->plus($amount) : $sum->minus($amount);
-            }
-        }
-
-        return [(string) $sum?->toString(), (string) $expected];
     }
 
     public function test_a_day_with_everything_adds_up_to_the_expected_cash_by_hand(): void
@@ -172,7 +141,7 @@ class DayCashLedgerTest extends TestCase
         $this->assertStringContainsString("Bron avanslari: olindi 280 000 so'm (naqd 190 000; tushum emas), qaytarildi 40 000", $night);
         $this->assertStringContainsString('Kassadan chiqim: 88 000 (bozorlik 60 000, ish haqi 20 000, kommunal 8 000)', $night);
         $this->assertStringContainsString('Egasiga berildi, xarajat emas: 250 000', $night);
-        $this->assertStringContainsString('Smena boshida (2 smena jami): 150 000', $night);
+        $this->assertStringContainsString('Smena boshida (2 kassa jami): 150 000', $night);
 
         // The panel's figures: the same drawer, line by line
         $drawer = $day['cash']['drawer'];

@@ -15,16 +15,18 @@ export interface DayApart {
   cash: string;
 }
 
-const DRAWER_KEYS = ['opening', 'sales', 'repayments', 'deposits', 'vouchers', 'banquets', 'tips', 'couriers_in', 'cash_in', 'refunds', 'deposit_refunds', 'banquet_refunds', 'tip_payouts', 'expenses', 'couriers_out', 'owner', 'collection', 'expected'] as const;
+const DRAWER_KEYS = ['opening', 'sales', 'repayments', 'deposits', 'vouchers', 'banquets', 'tips', 'couriers_in', 'cash_in', 'refunds', 'deposit_refunds', 'banquet_refunds', 'tip_payouts', 'expenses', 'couriers_out', 'owner', 'collection', 'count_over', 'between_in', 'count_short', 'between_out', 'expected'] as const;
 export type DayDrawer = Record<(typeof DRAWER_KEYS)[number], string>;
 
 /** Wave L's lines of the day report (docs/API.md); null where the server is older and sends none. */
-export function readDayExtras(report: DayReport): { drawer: DayDrawer | null; repayments: DayApart | null; depositsTaken: DayApart | null; depositsRefunded: DayApart | null } {
-  const loose = report as unknown as { cash: { drawer?: Partial<DayDrawer> }; repayments?: DayApart; deposits?: { taken: DayApart; refunded: DayApart } };
+export function readDayExtras(report: DayReport): { drawer: DayDrawer | null; tills: number | null; repayments: DayApart | null; depositsTaken: DayApart | null; depositsRefunded: DayApart | null } {
+  const loose = report as unknown as { cash: { drawer?: Partial<DayDrawer>; tills?: number }; repayments?: DayApart; deposits?: { taken: DayApart; refunded: DayApart } };
   const some = (line: DayApart | undefined) => (line && line.count > 0 ? line : null);
   const drawer = loose.cash.drawer;
   return {
     drawer: drawer ? (Object.fromEntries(DRAWER_KEYS.map((key) => [key, drawer[key] ?? '0.00'])) as DayDrawer) : null,
+    // How many tills the drawer's lines add up; cash handed on between the shifts of one till is counted once
+    tills: loose.cash.tills ?? null,
     repayments: some(loose.repayments),
     depositsTaken: some(loose.deposits?.taken),
     depositsRefunded: some(loose.deposits?.refunded),

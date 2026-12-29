@@ -161,8 +161,9 @@ abstract class OrdersApi {
 
   /// Cancel own order (customer).
   ///
-  /// The customer cancels their own order: only while it is new and unpaid (Order::isCancellableByCustomer), always.
-  /// with the reason customer_request. Stock, promo use and the like come back as with any cancellation; a payment.
+  /// The customer cancels their own order: while it is new and unpaid, or paid after the store's.
+  /// closing and not decided yet (Order::isCancellableByCustomer, `can_cancel`), always with the reason customer_request.
+  /// Money that was paid goes back as of any cancelled paid order. Stock, promo use and the like come back as with any cancellation; a payment.
   /// arriving afterwards is refused by the payment webhooks. Returns the order as GET /orders lists it for its.
   /// customer (wave X round 2: the allowlist `CustomerOrderResource`, with `seller`, `receipts` and `refund`).
   @POST('/v1/orders/{uuid}/cancel')

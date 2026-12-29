@@ -17,6 +17,7 @@ class Cash2 {
     required this.wages,
     required this.total,
     required this.byCategory,
+    required this.tills,
     required this.drawer,
   });
 
@@ -29,6 +30,7 @@ class Cash2 {
   final String total;
   @JsonKey(name: 'by_category')
   final List<ByCategory> byCategory;
+  final int tills;
   final Drawer drawer;
 
   Map<String, Object?> toJson() => _$Cash2ToJson(this);

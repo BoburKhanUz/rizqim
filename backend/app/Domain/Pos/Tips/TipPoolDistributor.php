@@ -6,6 +6,7 @@ use App\Domain\Pos\Billing\BillStatus;
 use App\Domain\Pos\Billing\PosActionException;
 use App\Domain\Pos\StaffPay\SalesAttribution;
 use App\Domain\Pos\StaffPay\StaffPaySettings;
+use App\Domain\Pos\StaffPay\WorkTime;
 use App\Domain\Staff\FormerStaff;
 use App\Domain\Staff\StoreWorker;
 use App\Enums\UserRole;
@@ -18,6 +19,8 @@ use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Support\Money;
 use Brick\Math\BigInteger;
+use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
@@ -33,7 +36,7 @@ use Illuminate\Support\Facades\DB;
  * (tips_distribution_busy), never a 500.
  *
  * People: those of the settings' `roles` who worked in the period (TipWorkTime), by the role they had then and whether
- * they still work at the store or not (FormerStaff), or the manager's own list (`participants`: staff ids with optional
+ * they still work at the store or not (FormerStaff; a role changed that day: partIn), or the manager's own list (`participants`: staff ids with optional
  * minutes) — only people of the branch (or of the whole store), or who worked in the period and left the store since,
  * whose role is one of those `roles`, and never the one computing it unless that is the owner (a manager does not put himself in
  * the pool: 403 tips_pool_self). The audit row keeps the list and each share. Basis per person: `equal` 1; `hours` minutes worked; `sales` the
@@ -136,8 +139,7 @@ final class TipPoolDistributor
         }
 
         $work = $this->workTime->of($branch, $date, $shift);
-        $minutes = $work['minutes'];
-        $people = $this->people($branch, $date, $participants, $minutes, $roles, $actor, $this->membersFor($rule, $work));
+        $people = $this->people($branch, $date, $participants, $roles, $actor, $this->membersFor($rule, $work), self::partIn($roles, $date, TipWorkTime::window($branch, $date, $shift), $work));
 
         $bases = [];
         $used = $rule;
@@ -150,8 +152,12 @@ final class TipPoolDistributor
             };
         }
         if ($rule === TipPoolRule::SALES) {
-            foreach ($this->sales($branch, $date, $shift, array_keys($people)) as $id => $tiyin) {
-                $bases[$id] = BigInteger::of($tiyin);
+            $of = [];
+            foreach ($people as $id => $person) {
+                $of += array_fill_keys($person['accounts'], $id);
+            }
+            foreach ($this->sales($branch, $date, $shift, array_keys($of)) as $account => $tiyin) {
+                $bases[$of[$account]] = $bases[$of[$account]]->plus($tiyin);
             }
         }
         if ($people !== [] && array_reduce($bases, fn (bool $zero, BigInteger $basis) => $zero && $basis->isZero(), true)) {
@@ -309,20 +315,51 @@ final class TipPoolDistributor
     }
 
     /**
-     * The people of the split: id => {role, minutes}.
+     * What a person takes part with: their role and minutes; null: their role does not. One whose role changed that day
+     * takes part once, in the first of its roles that does, with the minutes worked in such roles (a manager's list may
+     * give others); of a shift, only the roles held in it.
+     *
+     * @param  list<string>  $roles
+     * @param  array{0: CarbonImmutable, 1: CarbonImmutable}  $window
+     * @param  array{minutes: array<int, int>, members: list<int>, intervals: array<int, list<array{0: int, 1: int}>>}  $work
+     * @return Closure(StoreWorker): (array{role: string, minutes: int}|null)
+     */
+    private static function partIn(array $roles, string $date, array $window, array $work): Closure
+    {
+        [$from, $to] = [$window[0]->getTimestamp(), $window[1]->getTimestamp()];
+
+        return function (StoreWorker $worker) use ($roles, $date, $from, $to, $work): ?array {
+            $all = $worker->stintsOn($date);
+            $stints = count($all) === 1 ? $all : array_filter($all, fn (array $stint) => ($stint['from'] ?? $from) < $to && ($stint['to'] ?? $to) > $from);
+            $in = array_filter($stints, fn (array $stint) => in_array($stint['role']->value, $roles, true));
+            if ($in === []) {
+                return null;
+            }
+            $minutes = count($in) === count($stints) ? ($work['minutes'][$worker->id] ?? 0)
+                : array_sum(array_map(fn (array $stint) => WorkTime::minutesBetween($work['intervals'][$worker->id] ?? [], $stint['from'], $stint['to']), $in));
+
+            return ['role' => reset($in)['role']->value, 'minutes' => $minutes];
+        };
+    }
+
+    /**
+     * The people of the split: id => {role, minutes, accounts}. Somebody who left and came back has one share, under the
+     * account they have now (FormerStaff::people), whichever of theirs a list names.
      *
      * @param  list<array{staff_id: int, minutes?: int|null}>|null  $participants
-     * @param  array<int, int>  $minutes
      * @param  list<string>  $roles
      * @param  list<int>  $members  who takes part without a list (membersFor)
-     * @return array<int, array{role: string|null, minutes: int}>
+     * @param  Closure(StoreWorker): (array{role: string, minutes: int}|null)  $part  partIn()
+     * @return array<int, array{role: string|null, minutes: int, accounts: list<int>}>
      *
      * @throws PosActionException 422 staff_not_found, staff_not_in_pool; 403 tips_pool_self
      */
-    private function people(Branch $branch, string $date, ?array $participants, array $minutes, array $roles, User $actor, array $members): array
+    private function people(Branch $branch, string $date, ?array $participants, array $roles, User $actor, array $members, Closure $part): array
     {
         if ($participants !== null) {
-            $ids = array_values(array_unique(array_map(fn (array $person) => (int) $person['staff_id'], $participants)));
+            $returned = FormerStaff::returned((int) $branch->store_id);
+            $of = fn (array $person): int => $returned[(int) $person['staff_id']] ?? (int) $person['staff_id'];
+            $ids = array_values(array_unique(array_map($of, $participants)));
             if (in_array((int) $actor->id, $ids, true) && $actor->role !== UserRole::OWNER) {
                 throw PosActionException::forbidden('tips_pool_self', "O'zingizni qozon ro'yxatiga qo'sha olmaysiz: buni do'kon egasi qiladi.");
             }
@@ -330,21 +367,27 @@ final class TipPoolDistributor
                 ->whereIn('role', array_map(fn (UserRole $role) => $role->value, UserRole::terminalRoles()))
                 ->where(fn ($query) => $query->whereNull('branch_id')->orWhere('branch_id', $branch->id))
                 ->pluck('id')->map(fn ($id) => (int) $id)->all();
-            $users = array_filter(FormerStaff::workers((int) $branch->store_id, $ids),
-                fn (StoreWorker $worker) => in_array($worker->id, $staff, true) || ($worker->current === null && in_array($worker->id, $members, true)));
+            $users = array_filter(FormerStaff::people((int) $branch->store_id, $ids, $branch),
+                fn (StoreWorker $worker) => in_array($worker->id, $staff, true) || (($worker->current === null || $worker->hasLeft()) && in_array($worker->id, $members, true)));
             if (count($users) !== count($ids)) {
                 throw PosActionException::invalid('staff_not_found', "Ro'yxatdagi xodim topilmadi.", ['staff_ids' => array_values(array_diff($ids, array_keys($users)))]);
             }
-            $outside = array_keys(array_filter($users, fn (StoreWorker $worker) => !in_array($worker->roleOn($date)->value, $roles, true)));
+            $outside = array_keys(array_filter($users, fn (StoreWorker $worker) => $part($worker) === null));
             if ($outside !== []) {
                 throw PosActionException::invalid('staff_not_in_pool', "Ro'yxatdagi xodimning roli qozonda qatnashmaydi (choy puli sozlamasidagi rollar).", ['staff_ids' => $outside]);
             }
             $people = [];
+            $given = [];
             foreach ($participants as $person) {
-                $id = (int) $person['staff_id'];
+                $id = $of($person);
+                if (isset($person['minutes'])) {
+                    $given[$id][(int) $person['staff_id']] = max(0, (int) $person['minutes']);
+                }
+                $own = $part($users[$id]);
                 $people[$id] = [
-                    'role' => $users[$id]->roleOn($date)->value,
-                    'minutes' => isset($person['minutes']) ? max(0, (int) $person['minutes']) : ($minutes[$id] ?? 0),
+                    'role' => $own['role'] ?? null,
+                    'minutes' => isset($given[$id]) ? array_sum($given[$id]) : ($own['minutes'] ?? 0),
+                    'accounts' => $users[$id]->accounts,
                 ];
             }
             ksort($people);
@@ -353,10 +396,10 @@ final class TipPoolDistributor
         }
 
         $people = [];
-        foreach (FormerStaff::workers((int) $branch->store_id, $members) as $id => $worker) {
-            $role = $worker->roleOn($date)->value;
-            if (in_array($role, $roles, true)) {
-                $people[$id] = ['role' => $role, 'minutes' => $minutes[$id] ?? 0];
+        foreach (FormerStaff::people((int) $branch->store_id, $members, $branch) as $id => $worker) {
+            $own = $part($worker);
+            if ($own !== null) {
+                $people[$id] = $own + ['accounts' => $worker->accounts];
             }
         }
 

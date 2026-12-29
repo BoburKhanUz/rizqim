@@ -409,7 +409,9 @@ Arizani bosing — kartasi ochiladi:
    yaratiladi; viloyat, tuman, manzil, koordinata, yetkazish radiusi va **ish vaqti**ni yozing (mijozlar shu vaqt ichida buyurtma beradi; kechayu
    kunduz ishlasa, ikkala vaqtni bir xil qiling). Ovqatxona "Faol" bosqichigacha marketpleysda ko'rinmaydi.
    Egasining raqami boshqa ovqatxona xodimida bo'lsa, oyna so'raydi: aynan shu odam bo'lsa belgilang. U SMS kod bilan kirganda qaysi
-   ovqatxonaga kirishni tanlaydi. Telegram havola esa u eski ovqatxonada xodim ekan ishlamaydi. Boshqa ovqatxona **egasining** raqami qabul qilinmaydi.
+   ovqatxonaga kirishni tanlaydi. Telegram havola esa u eski ovqatxonada xodim ekan ochilmaydi
+   (oyna ham shuni aytadi): hozircha telefon raqami va SMS kod bilan kirsin, eski ovqatxona uni xodimlardan chiqargach o'sha havolani ochadi,
+   shuning uchun havolani saqlab qo'ying. Boshqa ovqatxona **egasining** raqami qabul qilinmaydi.
    Chiqqan **Telegram havolani darhol egasiga yuboring** — u faqat shu oynada ko'rinadi.
 4. Menyu, qurilmalar va o'qitish tugagach bosqichlarni ketma-ket ko'chiring (har ko'chirishda izoh yozish mumkin); **Sinov** — ovqatxona tarifning sinov davrida ishlaydi.
    **Ish vaqti** va **Tarif** bandlari ovqatxonadan aniqlanadi (hamma ishlayotgan filialda ish vaqti yozilgan, obuna ochilgan).

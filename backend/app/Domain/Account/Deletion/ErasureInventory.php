@@ -149,6 +149,7 @@ final class ErasureInventory
         'users.updated_at' => 'set to the time of the erasure',
         'staff_departures.name' => "the name a store knew a former employee by: beside their work and pay it stays (as users.name does); an account without any goes with the row",
         'staff_departures.role' => 'the job that ended: a code',
+        'staff_departures.changed_to' => 'the role given instead, when they stayed at the store: a code',
         'users.deleted_at' => 'not used by the application (no soft delete of users)',
         'users.balance' => 'a positive balance is forfeited to 0 with a record; a debt stays here until the marker carries it to the account that proves the same phone',
         'users.courier_type' => 'a column default that says nothing about a customer',

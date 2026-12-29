@@ -25,6 +25,9 @@ final class DrawerLedger
         'tips' => 'Naqd choy puli',
         'couriers_in' => 'Kuryerlardan olindi',
         'cash_in' => "Kassaga qo'yildi",
+        // Between two shifts of one till (ofDay()): never on one shift's own report
+        'count_over' => 'Sanoqda ortiqcha chiqdi',
+        'between_in' => "Smenalar orasida qo'yildi",
     ];
 
     /** Lines out of it. */
@@ -37,10 +40,12 @@ final class DrawerLedger
         'couriers_out' => 'Kuryerlarga qaytarildi (xarajat emas)',
         'owner' => 'Egasiga berildi, xarajat emas',
         'collection' => 'Inkassatsiya, xarajat emas',
+        'count_short' => 'Sanoqda kam chiqdi',
+        'between_out' => 'Smenalar orasida olindi',
     ];
 
-    /** DayReport `cash.drawer`: the sum of the day's shifts. */
-    public const SHAPE = 'array{opening: string, sales: string, repayments: string, deposits: string, vouchers: string, banquets: string, tips: string, couriers_in: string, cash_in: string, refunds: string, deposit_refunds: string, banquet_refunds: string, tip_payouts: string, expenses: string, couriers_out: string, owner: string, collection: string, expected: string}';
+    /** DayReport `cash.drawer`: the day's drawers (ofDay()). */
+    public const SHAPE = 'array{opening: string, sales: string, repayments: string, deposits: string, vouchers: string, banquets: string, tips: string, couriers_in: string, cash_in: string, refunds: string, deposit_refunds: string, banquet_refunds: string, tip_payouts: string, expenses: string, couriers_out: string, owner: string, collection: string, count_over: string, between_in: string, count_short: string, between_out: string, expected: string}';
 
     /**
      * @param  array<string, mixed>  $report  ShiftReport::build(), or the summary a closed shift kept
@@ -84,6 +89,45 @@ final class DrawerLedger
             'collection' => $collection,
             'expected' => $of('expected'),
         ];
+    }
+
+    /**
+     * The drawers of a day. The shifts of one till hand the same cash on, so it is counted once: the opening sum of the
+     * till's first shift, the expected cash of its last, what came in and went out on all of them, and what changed from
+     * the end of one to the start of the next: the count that did not match (`count_over`, `count_short`; the last
+     * shift's own difference is its Z's) and the cash put in or taken out until the next one opened (`between_in`,
+     * `between_out`). Different tills are added up. Still opening + IN - OUT = expected.
+     *
+     * @param  array<array-key, list<array{drawer: array<string, Money>, counted: Money|null}>>  $tills  per till its shifts, the oldest
+     *         first: of() of each and what was counted at its close (null: open, or closed by force with nothing counted)
+     * @return array<string, Money> by the keys of SHAPE
+     */
+    public static function ofDay(array $tills): array
+    {
+        $day = self::of([]) + array_fill_keys(['count_over', 'between_in', 'count_short', 'between_out'], Money::zero());
+        $changed = function (Money $by, string $more, string $less) use (&$day): void {
+            $key = $by->isNegative() ? $less : $more;
+            $day[$key] = $day[$key]->plus($by->abs());
+        };
+        foreach ($tills as $shifts) {
+            $left = null; // what the shift before this one left in the drawer
+            foreach ($shifts as $index => $shift) {
+                foreach ($shift['drawer'] as $key => $amount) {
+                    if (($key !== 'opening' || $left === null) && ($key !== 'expected' || $index === count($shifts) - 1)) {
+                        $day[$key] = $day[$key]->plus($amount);
+                    }
+                }
+                if ($left !== null) {
+                    $changed($shift['drawer']['opening']->minus($left), 'between_in', 'between_out');
+                }
+                $left = $shift['counted'] ?? $shift['drawer']['expected'];
+                if ($index < count($shifts) - 1) {
+                    $changed($left->minus($shift['drawer']['expected']), 'count_over', 'count_short');
+                }
+            }
+        }
+
+        return $day;
     }
 
     /**
