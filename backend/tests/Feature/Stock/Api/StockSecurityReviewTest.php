@@ -103,8 +103,10 @@ class StockSecurityReviewTest extends TestCase
         foreach (['0.01', '1', '27972', '27973', '83917', '251752', '251753', '5000000', '999999999'] as $amount) {
             $response = $this->probe($amount);
             $this->assertSame(201, $response->getStatusCode(), "{$amount}: {$response->getContent()}");
+            // Without the uuids: their random digits may happen to hold a figure ("4629d2cb05f6")
+            $said = (string) preg_replace('/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/', '', (string) $response->getContent());
             foreach (['83917', '4629', 'price', 'jump'] as $secret) {
-                $this->assertStringNotContainsString($secret, (string) $response->getContent(), $amount);
+                $this->assertStringNotContainsString($secret, $said, $amount);
             }
         }
 
