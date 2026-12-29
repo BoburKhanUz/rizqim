@@ -10,6 +10,7 @@ use App\Services\Auth\DeviceService;
 use App\Services\Auth\PlatformAccountSignInException;
 use App\Services\Auth\TokenService;
 use App\Services\Sms\SmsDriver;
+use App\Support\RedisAway\StandIn;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -88,7 +89,7 @@ class CustomerSignIn
     {
         // Spent whatever the outcome: a wrong guess does not leave it usable
         $key = self::selectionKey($selectionToken);
-        $entry = Tokens::opened(Cache::lock($key . ':redeem', 10)->block(5, fn () => Cache::pull($key)));
+        $entry = Tokens::opened(Cache::lock($key . ':redeem', 10)->block(5, fn () => StandIn::memory()->pull($key)));
         $userId = $entry !== null ? ($entry['refs'][$ref] ?? null) : null;
 
         if ($entry === null || !is_int($userId)) {
@@ -223,7 +224,7 @@ class CustomerSignIn
             $accounts[] = ['ref' => $ref, 'opened_month' => AccountClaim::openedMonth($candidate)];
         }
 
-        Cache::put(self::selectionKey($token), Tokens::sealed(['phone' => $phone, 'device' => $device->toArray(), 'refs' => $refs]), $ttl);
+        StandIn::memory()->put(self::selectionKey($token), Tokens::sealed(['phone' => $phone, 'device' => $device->toArray(), 'refs' => $refs]), $ttl);
 
         return response()->json([
             'success' => false,

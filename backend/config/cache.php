@@ -76,6 +76,25 @@ return [
             'driver' => 'redis',
             'connection' => env('REDIS_CACHE_CONNECTION', 'cache'),
             'lock_connection' => env('REDIS_CACHE_LOCK_CONNECTION', 'default'),
+            // While Redis is away (App\Support\RedisAway\StandInStore): reads miss, counters and locks go to the database
+            'away' => 'miss',
+        ],
+
+        // The same keys. While Redis is away its values are kept in the database: the limits and what sign-in remembers
+        // (a lockout must not be forgotten). Read through config('cache.limiter')
+        'redis_state' => [
+            'driver' => 'redis',
+            'connection' => env('REDIS_CACHE_CONNECTION', 'cache'),
+            'lock_connection' => env('REDIS_CACHE_LOCK_CONNECTION', 'default'),
+            'away' => 'database',
+        ],
+
+        // The same keys, and an exception while Redis is away: for code with its own answer to that (change tokens, the
+        // marketplace read model)
+        'redis_strict' => [
+            'driver' => 'redis',
+            'connection' => env('REDIS_CACHE_CONNECTION', 'cache'),
+            'lock_connection' => env('REDIS_CACHE_LOCK_CONNECTION', 'default'),
         ],
 
         // Phase 7 (K3): the permission keys of the couriers' open shifts (App\Domain\Courier\Shifts\ShiftKey), used where the
@@ -109,6 +128,10 @@ return [
         ],
 
     ],
+
+    // The store of the rate limits and of what sign-in remembers (PIN and password lockouts, codes, tickets); null: the
+    // default store
+    'limiter' => env('CACHE_STORE', 'database') === 'redis' ? 'redis_state' : null,
 
     /*
     |--------------------------------------------------------------------------

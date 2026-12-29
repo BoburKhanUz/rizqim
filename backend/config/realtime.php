@@ -15,8 +15,8 @@ return [
 
     // The cache store that holds the tokens. It must not be the database store (a token lookup must not touch
     // Postgres): production uses Redis. When the store is unreachable, every read returns a fresh random token, so
-    // clients simply re-read (never a stale screen).
-    'revision_store' => env('REALTIME_REVISION_STORE', 'redis'),
+    // clients simply re-read (never a stale screen). So `redis` is read here as the store that says when it is away.
+    'revision_store' => env('REALTIME_REVISION_STORE', 'redis') === 'redis' ? 'redis_strict' : env('REALTIME_REVISION_STORE'),
 
     // A token that nobody touched for this long expires; the next read issues a new one (one extra full read).
     'revision_ttl_seconds' => (int) env('REALTIME_REVISION_TTL', 7 * 24 * 3600),

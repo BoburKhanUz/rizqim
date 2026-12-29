@@ -1,6 +1,8 @@
 <?php
 
 return [
+    // Selling goes on while Redis is away: before anything resolves the cache, the queue or the rate limiter
+    App\Support\RedisAway\RedisAwayServiceProvider::class,
     // M2: change revisions: the pgsql connection whose query builder touches them on every write (first: before any query)
     App\Domain\Realtime\RealtimeServiceProvider::class,
     // M2: marketplace read model: the area/global documents' write hooks (App\Domain\Marketplace)

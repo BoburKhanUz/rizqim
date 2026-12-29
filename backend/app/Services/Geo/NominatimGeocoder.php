@@ -2,6 +2,7 @@
 
 namespace App\Services\Geo;
 
+use App\Support\RedisAway\StandIn;
 use Closure;
 use Illuminate\Cache\Lock;
 use Illuminate\Contracts\Cache\LockTimeoutException;
@@ -150,11 +151,11 @@ class NominatimGeocoder implements GeocoderInterface
         }
 
         try {
-            $remaining = (float) Cache::get(self::LAST_REQUEST_KEY, 0.0) + $interval - $this->microtime();
+            $remaining = (float) StandIn::memory()->get(self::LAST_REQUEST_KEY, 0.0) + $interval - $this->microtime();
             if ($remaining > 0) {
                 Sleep::usleep((int) ceil($remaining * 1_000_000));
             }
-            Cache::put(self::LAST_REQUEST_KEY, $this->microtime(), 60);
+            StandIn::memory()->put(self::LAST_REQUEST_KEY, $this->microtime(), 60);
 
             return $request();
         } finally {

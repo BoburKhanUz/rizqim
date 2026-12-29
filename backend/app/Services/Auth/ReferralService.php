@@ -8,8 +8,8 @@ use App\Models\Payment;
 use App\Models\User;
 use App\Services\Payment\OrderMerchantAccount;
 use App\Services\Payment\Paylov\PaylovPayments;
+use App\Support\RedisAway\StandIn;
 use App\Support\Tenancy\StoreScope;
-use Illuminate\Support\Facades\Cache;
 
 class ReferralService
 {
@@ -39,7 +39,7 @@ class ReferralService
      */
     public function storePendingReferral(string $telegramId, int $referrerId): void
     {
-        Cache::put($this->pendingKey($telegramId), $referrerId, now()->addDays(self::PENDING_TTL_DAYS));
+        StandIn::memory()->put($this->pendingKey($telegramId), $referrerId, now()->addDays(self::PENDING_TTL_DAYS));
     }
 
     /**
@@ -47,7 +47,7 @@ class ReferralService
      */
     public function pullPendingReferrerId(string $telegramId): ?int
     {
-        return $this->validReferrerId(Cache::pull($this->pendingKey($telegramId)), $telegramId);
+        return $this->validReferrerId(StandIn::memory()->pull($this->pendingKey($telegramId)), $telegramId);
     }
 
     /**

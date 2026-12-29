@@ -8,9 +8,9 @@ use App\Models\AreaDemandRequest;
 use App\Models\Branch;
 use App\Models\DeliveryZone;
 use App\Models\Store;
+use App\Support\RedisAway\StandIn;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\ServiceProvider;
 use Throwable;
 
@@ -46,8 +46,8 @@ class AreaDemandServiceProvider extends ServiceProvider
     {
         try {
             $waiting
-                ? Cache::put(self::WAITING, 1, now()->addDays(self::WAITING_DAYS))
-                : Cache::forget(self::WAITING);
+                ? StandIn::memory()->put(self::WAITING, 1, now()->addDays(self::WAITING_DAYS))
+                : StandIn::memory()->forget(self::WAITING);
         } catch (Throwable $e) {
             report($e);
         }
@@ -93,7 +93,7 @@ class AreaDemandServiceProvider extends ServiceProvider
         }
 
         try {
-            if (!Cache::get(self::WAITING)) {
+            if (!StandIn::memory()->get(self::WAITING)) {
                 return; // nobody waits (or the flag is lost: the nightly sweep catches up)
             }
 

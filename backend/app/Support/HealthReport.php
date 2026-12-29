@@ -3,7 +3,7 @@
 namespace App\Support;
 
 use App\Features\Features;
-use Illuminate\Support\Facades\Cache;
+use App\Support\RedisAway\StandIn;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
@@ -23,14 +23,14 @@ class HealthReport
     /** Scheduled every minute (bootstrap/app.php): proves the scheduler process is alive. */
     public static function beat(): void
     {
-        Cache::put(self::HEARTBEAT_KEY, time(), 600);
+        StandIn::memory()->put(self::HEARTBEAT_KEY, time(), 600);
     }
 
     /** Seconds since the last heartbeat, null if there was none (never ran, or the cache was cleared). */
     public static function heartbeatAge(): ?int
     {
         try {
-            $beat = Cache::get(self::HEARTBEAT_KEY);
+            $beat = StandIn::memory()->get(self::HEARTBEAT_KEY);
         } catch (Throwable $e) {
             Log::warning('Health: heartbeat could not be read', ['exception' => $e::class]);
 

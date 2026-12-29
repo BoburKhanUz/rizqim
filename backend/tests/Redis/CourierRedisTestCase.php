@@ -27,7 +27,7 @@ abstract class CourierRedisTestCase extends RedisTestCase
         $database = (int) env('REDIS_TEST_GEO_DB', 13);
         $this->assertNotContains($database, [(int) config('database.redis.default.database'), (int) config('database.redis.cache.database'), 0, 1], 'a database of its own');
         config(['database.redis.geo' => ['database' => $database, 'timeout' => 0.25, 'read_timeout' => 0.25, 'max_retries' => 0]
-            + array_diff_key(config('database.redis.default'), ['url' => 1])]);
+            + array_diff_key(config('database.redis.default'), ['url' => 1, 'guard' => 1])]);
         $this->freshRedis();
         Redis::connection('geo')->flushdb();
         $this->setUpCourierApp();

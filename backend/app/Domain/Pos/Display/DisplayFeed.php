@@ -4,7 +4,7 @@ namespace App\Domain\Pos\Display;
 
 use App\Events\Broadcast\DisplayCartBroadcast;
 use App\Models\Device;
-use Illuminate\Support\Facades\Cache;
+use App\Support\RedisAway\StandIn;
 
 /**
  * P6-14 (A3, docs/POS_SPEC.md 2.14a): the cart a till shows on its customer display. The till publishes the cart it is
@@ -30,7 +30,7 @@ class DisplayFeed
     public function publish(Device $till, array $cart): ?array
     {
         $key = self::cartKey((int) $till->id);
-        $kept = Cache::get($key);
+        $kept = StandIn::memory()->get($key);
         $seq = (int) ($cart['seq'] ?? 0);
         if (is_array($kept) && $seq > 0 && $seq < (int) ($kept['seq'] ?? 0) && ($kept['session'] ?? null) === ($cart['session'] ?? null)) {
             return null;
@@ -39,8 +39,8 @@ class DisplayFeed
         $cart['terminal'] = (string) $till->uuid;
         $cart['updated_at'] = now()->toJSON();
         $ttl = now()->addMinutes(self::TTL_MINUTES);
-        Cache::put($key, $cart, $ttl);
-        Cache::put(self::latestKey((int) $till->branch_id), (int) $till->id, $ttl);
+        StandIn::memory()->put($key, $cart, $ttl);
+        StandIn::memory()->put(self::latestKey((int) $till->branch_id), (int) $till->id, $ttl);
         // M2: the cart lives in the cache, not in a table the revision hooks see, so its branch token moves here
         app(\App\Domain\Realtime\ChangeRevision::class)->touchBranch((int) $till->branch_id);
 
@@ -56,11 +56,11 @@ class DisplayFeed
      */
     public function cartFor(Device $display, int $branchId): ?array
     {
-        $tillId = $display->display_for_device_id !== null ? (int) $display->display_for_device_id : Cache::get(self::latestKey($branchId));
+        $tillId = $display->display_for_device_id !== null ? (int) $display->display_for_device_id : StandIn::memory()->get(self::latestKey($branchId));
         if ($tillId === null) {
             return null;
         }
-        $cart = Cache::get(self::cartKey((int) $tillId));
+        $cart = StandIn::memory()->get(self::cartKey((int) $tillId));
 
         return is_array($cart) ? $cart : null;
     }

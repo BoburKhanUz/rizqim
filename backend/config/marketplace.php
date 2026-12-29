@@ -18,9 +18,9 @@ return [
     // false: every browse read goes to the database as before wave M2 (the rollback switch)
     'read_model' => (bool) env('MARKETPLACE_READ_MODEL', true),
 
-    // The cache store of the documents; null: the application's default (Redis in production). If it is unreachable,
-    // each read is built from the database (slower, never wrong).
-    'cache_store' => env('MARKETPLACE_CACHE_STORE'),
+    // The cache store of the documents; null: the application's default (Redis in production, by the store that says when
+    // it is away). If it is unreachable, each read is built from the database (slower, never wrong).
+    'cache_store' => env('MARKETPLACE_CACHE_STORE') ?? (env('CACHE_STORE') === 'redis' ? 'redis_strict' : null),
 
     // Geo cell edge in degrees (0.05 = about 5.6 km north-south, 4.2 km east-west in Uzbekistan). A cell holds every
     // store with a branch that may reach some point of it; the exact radius check runs per request.

@@ -4,6 +4,7 @@ namespace App\Domain\CustomerApp\Identity;
 
 use App\Models\User;
 use App\Services\Auth\AccountLinkingService;
+use App\Support\RedisAway\StandIn;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
 
@@ -50,7 +51,7 @@ class SignInApproval
 
             if ($send) {
                 $this->supersede((int) $user->id);
-                Cache::put(self::openKey((int) $user->id), $id, $ttl);
+                StandIn::memory()->put(self::openKey((int) $user->id), $id, $ttl);
             }
 
             $this->store([
@@ -67,7 +68,7 @@ class SignInApproval
                 'message_id' => null,
                 'expires_at' => now()->getTimestamp() + $ttl,
             ]);
-            Cache::put('auth:approval:' . Tokens::hash($token), $id, $ttl);
+            StandIn::memory()->put('auth:approval:' . Tokens::hash($token), $id, $ttl);
 
             if ($send) {
                 $text = $purpose === self::PHONE_CHANGE ? BotMessages::phoneChangeRequest((string) $newPhone) : BotMessages::signInRequest($device, now());
@@ -103,7 +104,7 @@ class SignInApproval
 
             if ($entry['state'] === self::DENIED) {
                 // The install the holder refused cannot make the bot write to them again for a day
-                Cache::put(self::blockKey((int) $entry['user_id'], (string) $entry['device']['uuid_hash']), true,
+                StandIn::memory()->put(self::blockKey((int) $entry['user_id'], (string) $entry['device']['uuid_hash']), true,
                     max(1, (int) config('customer_app.approval.device_block_hours', 24)) * 3600);
             }
 
@@ -201,7 +202,7 @@ class SignInApproval
 
     private function maySend(User $user, DeviceInfo $device): bool
     {
-        if (Cache::has(self::blockKey((int) $user->id, $device->uuidHash))) {
+        if (StandIn::memory()->has(self::blockKey((int) $user->id, $device->uuidHash))) {
             return false;
         }
 
@@ -223,7 +224,7 @@ class SignInApproval
      */
     private function supersede(int $userId): void
     {
-        $previous = Cache::get(self::openKey($userId));
+        $previous = StandIn::memory()->get(self::openKey($userId));
         if (!is_string($previous)) {
             return;
         }
@@ -297,7 +298,7 @@ class SignInApproval
      */
     private function idOf(string $token): string
     {
-        $id = Cache::get('auth:approval:' . Tokens::hash($token));
+        $id = StandIn::memory()->get('auth:approval:' . Tokens::hash($token));
         if (!is_string($id)) {
             throw new IdentityRefusal('approval_expired', 410);
         }
@@ -310,7 +311,7 @@ class SignInApproval
      */
     private function entry(string $id): ?array
     {
-        $entry = Tokens::opened(Cache::get('auth:approval:id:' . $id), ['phone', 'new_phone']);
+        $entry = Tokens::opened(StandIn::memory()->get('auth:approval:id:' . $id), ['phone', 'new_phone']);
 
         return $entry !== null && ($entry['expires_at'] ?? 0) > now()->getTimestamp() ? $entry : null;
     }
@@ -320,7 +321,7 @@ class SignInApproval
      */
     private function store(array $entry): void
     {
-        Cache::put('auth:approval:id:' . $entry['id'], Tokens::sealed($entry, ['phone', 'new_phone']), max(1, (int) $entry['expires_at'] - now()->getTimestamp()));
+        StandIn::memory()->put('auth:approval:id:' . $entry['id'], Tokens::sealed($entry, ['phone', 'new_phone']), max(1, (int) $entry['expires_at'] - now()->getTimestamp()));
     }
 
     /**
@@ -328,8 +329,8 @@ class SignInApproval
      */
     private function closeOpen(array $entry): void
     {
-        if (Cache::get(self::openKey((int) $entry['user_id'])) === $entry['id']) {
-            Cache::forget(self::openKey((int) $entry['user_id']));
+        if (StandIn::memory()->get(self::openKey((int) $entry['user_id'])) === $entry['id']) {
+            StandIn::memory()->forget(self::openKey((int) $entry['user_id']));
         }
     }
 

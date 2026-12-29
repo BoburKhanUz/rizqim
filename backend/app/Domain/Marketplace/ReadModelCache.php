@@ -2,6 +2,7 @@
 
 namespace App\Domain\Marketplace;
 
+use App\Support\RedisAway\RedisAway;
 use Closure;
 use Illuminate\Cache\DatabaseStore;
 use Illuminate\Cache\Repository;
@@ -337,6 +338,8 @@ final class ReadModelCache
     private function markDown(Throwable $e): void
     {
         $this->downUntil = microtime(true) + self::DOWN_BACKOFF_SECONDS;
-        Log::warning('Marketplace read model: cache unavailable, reading from the database', ['error' => $e->getMessage()]);
+        if (!$e instanceof RedisAway) { // said once for everybody (Outage)
+            Log::warning('Marketplace read model: cache unavailable, reading from the database', ['error' => $e->getMessage()]);
+        }
     }
 }

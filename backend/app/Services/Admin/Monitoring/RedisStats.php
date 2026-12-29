@@ -74,6 +74,6 @@ class RedisStats
         return config("cache.stores.{$store}.driver") === 'redis'
             || config('queue.default') === 'redis'
             || config('session.driver') === 'redis'
-            || config('realtime.revision_store') === 'redis';
+            || config('cache.stores.' . config('realtime.revision_store') . '.driver') === 'redis';
     }
 }
