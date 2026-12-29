@@ -26,6 +26,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property array<string, mixed> $rule
  * @property \Illuminate\Support\Carbon $business_date
  * @property \Illuminate\Support\Carbon $created_at
+ * @property \Illuminate\Support\Carbon|null $paid_at  when the store said it had paid it (StoreEarnings); null: not paid, or kept from the cash
+ * @property int|null $paid_by
  */
 class CourierEarning extends Model
 {
@@ -35,7 +37,7 @@ class CourierEarning extends Model
     public const UPDATED_AT = null;
 
     protected $fillable = [
-        'uuid', 'store_id', 'branch_id', 'courier_id', 'courier_shift_id', 'kind', 'amount', 'delivery_id', 'rule', 'business_date', 'created_at',
+        'uuid', 'store_id', 'branch_id', 'courier_id', 'courier_shift_id', 'kind', 'amount', 'delivery_id', 'rule', 'business_date', 'created_at', 'paid_at', 'paid_by',
     ];
 
     protected $attributes = ['rule' => '{}'];
@@ -52,6 +54,8 @@ class CourierEarning extends Model
             'delivery_id' => 'integer',
             'rule' => 'array',
             'business_date' => 'date:Y-m-d',
+            'paid_at' => 'datetime',
+            'paid_by' => 'integer',
         ];
     }
 

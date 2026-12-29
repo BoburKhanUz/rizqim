@@ -25,6 +25,7 @@
 use App\Domain\Courier\Http\Controllers\DispatchCashController;
 use App\Domain\Courier\Http\Controllers\DispatchCourierController;
 use App\Domain\Courier\Http\Controllers\DispatchDeliveryController;
+use App\Domain\Courier\Http\Controllers\DispatchEarningsController;
 use App\Domain\Courier\Http\Controllers\DispatchIssueController;
 use App\Domain\Courier\Http\Controllers\DispatchSettingsController;
 use Illuminate\Support\Facades\Route;
@@ -60,6 +61,12 @@ Route::middleware(['courier.envelope', 'auth:sanctum', 'not-staff-session', 'sta
         Route::post('/{courier_id}/non-cash', [DispatchCashController::class, 'nonCash'])->where('courier_id', '[0-9]{1,18}')->middleware('idempotency.required:dispatch.cash_non_cash');
         Route::post('/{courier_id}/shortage', [DispatchCashController::class, 'shortage'])->where('courier_id', '[0-9]{1,18}')->middleware('idempotency.required:dispatch.cash_shortage');
         Route::post('/{courier_id}/charge', [DispatchCashController::class, 'charge'])->where('courier_id', '[0-9]{1,18}')->middleware('idempotency.required:dispatch.cash_charge');
+    });
+
+    // What the couriers earned, and that the store has paid it
+    Route::middleware('permission:courier_cash.manage')->prefix('earnings')->group(function () {
+        Route::get('/', [DispatchEarningsController::class, 'index']);
+        Route::post('/{courier_id}/paid', [DispatchEarningsController::class, 'paid'])->where('courier_id', '[0-9]{1,18}')->middleware('idempotency.required:dispatch.earnings_paid');
     });
 
     Route::middleware('permission:staff.manage')->group(function () {

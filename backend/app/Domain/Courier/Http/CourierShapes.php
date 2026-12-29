@@ -98,6 +98,13 @@ final class CourierShapes
     /** `days`: the days with a delivery only, oldest first, in the store's time zone. */
     public const EARNINGS = 'array{total: string, deliveries: int, cash_collected: string, days: list<array{date: string, deliveries: int, amount: string}>}';
 
+    /** One courier's earnings of the chosen days as the store reads them; `unpaid_all`: of any day. */
+    private const EARNER = 'array{courier: array{id: int, name: string, active: bool}, deliveries: int, total: string, in_cash_account: string, paid: string, unpaid: string, unpaid_all: string}';
+
+    public const STORE_EARNINGS = 'array{from: string, to: string, couriers: list<' . self::EARNER . '>}';
+
+    public const EARNINGS_PAID = 'array{paid: string}';
+
     /** `due`: what the courier still pays in for this order before the pickup. */
     public const CASH_DUE_ORDER = 'array{order_code: string, delivery_uuid: string, due: string}';
 

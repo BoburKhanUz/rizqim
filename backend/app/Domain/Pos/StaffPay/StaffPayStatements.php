@@ -5,6 +5,8 @@ namespace App\Domain\Pos\StaffPay;
 use App\Domain\Pos\Billing\PosActionException;
 use App\Domain\Pos\Shifts\CashMovementType;
 use App\Domain\Pos\Shifts\ShiftService;
+use App\Domain\Staff\FormerStaff;
+use App\Domain\Staff\StoreWorker;
 use App\Models\Branch;
 use App\Models\PosShift;
 use App\Models\StaffPayRule;
@@ -24,8 +26,8 @@ use Illuminate\Support\Facades\DB;
  * date); periods of a branch never overlap.
  *
  *  - draft: computed from the rules and the period's work and sales (StaffPayMetrics, StaffPayCalculator), and
- *    recomputed on demand; a line per staff member with a rule and any work, sales or events in the period (somebody
- *    who worked without a rule is a warning, as are sessions left open); a manual adjustment with a reason survives a
+ *    recomputed on demand; a line per person with a rule and any work, sales or events in the period, whoever has
+ *    left the store since too, by the role they had (FormerStaff; somebody who worked without a rule is a warning, as are sessions left open); a manual adjustment with a reason survives a
  *    recompute;
  *  - close: recomputed one last time and frozen (the components and metrics are kept as they were);
  *  - reopen (to a draft, with a reason) while no line is paid;
@@ -230,7 +232,7 @@ final class StaffPayStatements
                     $line->user_id !== null ? (int) $line->user_id : null,
                     null,
                     null,
-                    statementPayment: true,
+                    statementName: (string) $line->user_name,
                 );
                 $movementId = $movement->id;
             }
@@ -266,22 +268,20 @@ final class StaffPayStatements
         $rules = $this->rules->forBranch($branch, $to);
         $metrics = $this->metrics->collect($branch, $from, $to);
 
-        $staff = $this->rules->staff($branch)->get()->keyBy('id');
-        $extra = array_diff(array_keys($metrics['days']), $staff->keys()->all());
-        if ($extra !== []) {
-            // Somebody who worked here but is now bound to another branch: still paid for this branch's days
-            $staff = $staff->union(User::query()->where('store_id', $branch->store_id)->whereIn('id', $extra)
-                ->whereIn('role', array_map(fn ($role) => $role->value, StaffPayRules::roles()))->get()->keyBy('id'));
-        }
+        // The branch's staff, and whoever worked here in the period: bound to another branch now, or gone from the store
+        $workers = FormerStaff::workers((int) $branch->store_id, [
+            ...$this->rules->staff($branch)->pluck('id')->all(), ...array_keys($metrics['days']), ...array_keys($metrics['uncounted_sessions']),
+        ]);
 
         $existing = $statement->lines()->get()->keyBy('user_id');
         $kept = [];
         $warnings = [];
-        foreach ($staff as $user) {
-            /** @var User $user */
+        foreach ($workers as $user) {
             $personDays = $metrics['days'][$user->id] ?? [];
             $uncounted = (int) ($metrics['uncounted_sessions'][$user->id] ?? 0);
-            if ($personDays === [] && $uncounted === 0) {
+            // The role of their last day of work in the period: the one of somebody who has left, or was somebody else since
+            $role = $user->roleOn($personDays !== [] ? (string) max(array_keys($personDays)) : $to);
+            if (($personDays === [] && $uncounted === 0) || !in_array($role, StaffPayRules::roles(), true)) {
                 continue;
             }
 
@@ -319,7 +319,7 @@ final class StaffPayStatements
             $adjustment = Money::of($line->adjustment ?? 0);
             $line->forceFill([
                 'user_name' => $user->name,
-                'role' => $user->role->value,
+                'role' => $role->value,
                 'metrics' => self::summary($days, $personDays, $uncounted, $rules, $user),
                 'components' => $result['components'],
                 'gross' => $result['gross'],
@@ -342,7 +342,7 @@ final class StaffPayStatements
      * @param  Collection<int, StaffPayRule>  $rules
      * @return array<string, mixed>
      */
-    private static function summary(array $days, array $personDays, int $uncounted, Collection $rules, User $user): array
+    private static function summary(array $days, array $personDays, int $uncounted, Collection $rules, StoreWorker $user): array
     {
         $minutes = array_sum(array_column($days, 'minutes'));
         $events = 0;

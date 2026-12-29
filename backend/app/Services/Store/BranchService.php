@@ -15,6 +15,7 @@ use App\Models\Order;
 use App\Models\Store;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
+use App\Services\Order\OrderQueryService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
@@ -198,6 +199,19 @@ class BranchService
             'staff' => User::where('branch_id', $branch->id)->count(),
             'devices' => Device::where('branch_id', $branch->id)->whereNull('revoked_at')->count(),
             'zones' => DeliveryZone::where('branch_id', $branch->id)->count(),
+        ];
+    }
+
+    /**
+     * What stops with the branch when it is made inactive, asked before that: references() and its open orders (of the
+     * marketplace and of the till).
+     *
+     * @return array{staff: int, devices: int, zones: int, open_orders: int}
+     */
+    public function attached(Branch $branch): array
+    {
+        return $this->references($branch) + [
+            'open_orders' => Order::where('branch_id', $branch->id)->whereNotIn('status', array_map(fn ($status) => $status->value, OrderQueryService::TERMINAL_STATUSES))->count(),
         ];
     }
 

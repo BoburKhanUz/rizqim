@@ -58,6 +58,8 @@ class AccountErasureInventoryTest extends TestCase
         'order_alerts', 'order_alert_deliveries', 'order_alert_subscriptions',
         // H2: the numbers of people a store's alarm sends SMS to
         'partner_alert_settings',
+        // The name a store knew a former employee by
+        'staff_departures',
     ];
 
     private const FREE_TEXT_COLUMN = '(note|comment|reason|description|body|message|name|title|label|error|payload)';

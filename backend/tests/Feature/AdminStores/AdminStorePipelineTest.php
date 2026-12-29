@@ -196,7 +196,9 @@ class AdminStorePipelineTest extends TestCase
 
         $this->adminJson('POST', "/store-applications/{$uuid}/stage", $token, ['stage' => 'menu'])->assertOk();
         $this->adminJson('POST', "/store-applications/{$uuid}/stage", $token, ['stage' => 'devices'])
-            ->assertStatus(422)->assertJsonPath('data.missing', ['menu_entered', 'prices']);
+            ->assertStatus(422)->assertJsonPath('data.missing', ['menu_entered', 'prices', 'working_hours']);
+        // The hours of every branch in business, the owner's to write; nobody chose the store's 09:00-23:00
+        Branch::where('store_id', $storeId)->sole()->update(['open_time' => '10:00', 'close_time' => '22:00']);
 
         // A product makes "Menyu kiritildi" detected
         $category = \App\Models\Category::forceCreate(['name' => 'Taomlar', 'slug' => 'taomlar-' . uniqid()]);
@@ -211,11 +213,16 @@ class AdminStorePipelineTest extends TestCase
         $this->adminJson('POST', "/store-applications/{$uuid}/checklist", $token, ['item' => 'prices', 'done' => true])->assertOk();
         $this->adminJson('POST', "/store-applications/{$uuid}/stage", $token, ['stage' => 'devices'])->assertOk();
         Device::forceCreate(['store_id' => $storeId, 'type' => DeviceType::POS->value, 'name' => 'Kassa 1', 'last_seen_at' => now()]);
-        $this->adminJson('POST', "/store-applications/{$uuid}/stage", $token, ['stage' => 'training'])->assertOk();
+        // A store with a till has a tariff and tries the till out
+        $this->adminJson('POST', "/store-applications/{$uuid}/stage", $token, ['stage' => 'training'])
+            ->assertStatus(422)->assertJsonPath('data.missing', ['tariff']);
+        $required = collect($this->adminJson('GET', "/store-applications/{$uuid}", $token)->json('data.checklist'))->pluck('items')->flatten(1)->where('required', true)->pluck('key');
+        $this->assertContains('first_order', $required->all());
 
-        foreach (['staff_trained', 'owner_panel', 'first_order', 'owner_confirmed'] as $item) {
+        foreach (['tariff', 'staff_trained', 'owner_panel', 'first_order', 'owner_confirmed'] as $item) {
             $this->adminJson('POST', "/store-applications/{$uuid}/checklist", $token, ['item' => $item, 'done' => true])->assertOk();
         }
+        $this->adminJson('POST', "/store-applications/{$uuid}/stage", $token, ['stage' => 'training'])->assertOk();
         $this->adminJson('POST', "/store-applications/{$uuid}/stage", $token, ['stage' => 'trial'])->assertOk();
 
         // Activation: a reason and a fresh step-up
@@ -242,6 +249,66 @@ class AdminStorePipelineTest extends TestCase
             ->assertStatus(422)->assertJsonPath('code', 'already_active');
         $this->adminJson('POST', "/store-applications/{$uuid}/reject", $token, ['reason' => 'Kech qoldi'])
             ->assertStatus(422)->assertJsonPath('code', 'already_active');
+    }
+
+    public function test_a_store_without_a_till_becomes_active_without_one_and_without_a_first_order(): void
+    {
+        $region = $this->region();
+        $district = $this->district($region);
+        $sales = $this->makeMember(PlatformRole::SALES);
+        $done = ['done_at' => now()->toIso8601String(), 'by' => null];
+        $application = $this->makeApplication(['region_id' => $region->id, 'checklist' => array_fill_keys(
+            ['contacted', 'tin_checked', 'legal_name', 'bank_account', 'menu_entered', 'prices', 'staff_trained', 'owner_panel', 'owner_confirmed'],
+            $done,
+        )], \App\Enums\StoreApplicationStage::REVIEW);
+        $token = $this->confirmedSession($sales);
+        $this->adminJson('POST', "/store-applications/{$application->uuid}/convert", $token, $this->convertPayload($district->id, ['branch_open_time' => '10:00']))
+            ->assertStatus(422)->assertJsonValidationErrors('branch_close_time');
+        $storeId = $this->adminJson('POST', "/store-applications/{$application->uuid}/convert", $token, $this->convertPayload($district->id, ['branch_open_time' => '10:00', 'branch_close_time' => '22:00']))
+            ->assertCreated()->json('data.store_id');
+
+        $items = collect($this->adminJson('GET', "/store-applications/{$application->uuid}", $token)->json('data.checklist'))->pluck('items')->flatten(1)->keyBy('key');
+        $this->assertTrue($items['working_hours']['detected']);
+        foreach (['pos_paired', 'first_order', 'tariff'] as $item) {
+            $this->assertFalse($items[$item]['required'], $item);
+            $this->assertFalse($items[$item]['done'], $item);
+        }
+        $this->adminJson('POST', "/store-applications/{$application->uuid}/stage", $token, ['stage' => 'active', 'reason' => 'Faqat marketpleys'])
+            ->assertOk()->assertJsonPath('data.stage', 'active');
+        $this->assertSame(StoreStatus::ACTIVE, Store::findOrFail($storeId)->status);
+    }
+
+    public function test_an_employee_of_another_store_becomes_the_owner_of_a_new_one_and_each_account_sees_its_own_store(): void
+    {
+        $region = $this->region();
+        $district = $this->district($region);
+        $first = $this->makeStore();
+        $cashier = User::forceCreate(['role' => UserRole::CASHIER->value, 'store_id' => $first->id, 'name' => 'Birinchidagi hisob']);
+        app(StaffPhoneLoginService::class)->vouch($cashier, '+998901112233');
+        $application = $this->makeApplication(['region_id' => $region->id, 'phone' => '+998901112233'], \App\Enums\StoreApplicationStage::REVIEW);
+        $token = $this->confirmedSession($this->makeMember(PlatformRole::SALES));
+        $convert = fn (array $more = []) => $this->adminJson('POST', "/store-applications/{$application->uuid}/convert", $token, $this->convertPayload($district->id, $more));
+
+        // Asked first: a mistyped number would give the store to a stranger
+        $convert()->assertStatus(409)->assertJsonPath('code', 'owner_phone_employee');
+        $this->assertNull($application->fresh()->store_id);
+        $storeId = $convert(['owner_is_employee' => true])->assertCreated()->json('data.store_id');
+
+        // The old account is as it was; the phone now signs in to either, by choice
+        $this->assertSame([UserRole::CASHIER, $first->id], [$cashier->refresh()->role, (int) $cashier->store_id]);
+        $accounts = app(StaffPhoneLoginService::class)->accountsFor('+998901112233');
+        $this->assertSame([$first->id, $storeId], $accounts->map(fn (User $user) => (int) $user->store_id)->all());
+        $owner = $accounts->last();
+        $this->assertSame(UserRole::OWNER, $owner->role);
+        $this->app['auth']->forgetGuards();
+        $staff = $this->withoutToken()->actingAs($owner, 'sanctum')->getJson('/api/v1/owner/employees')->assertOk();
+        $this->assertStringNotContainsString('Birinchidagi hisob', $staff->getContent());
+
+        // An owner's phone stays theirs alone, whatever is ticked
+        $second = $this->makeApplication(['region_id' => $region->id, 'phone' => '+998901112233'], \App\Enums\StoreApplicationStage::REVIEW);
+        $this->app['auth']->forgetGuards();
+        $this->adminJson('POST', "/store-applications/{$second->uuid}/convert", $token, $this->convertPayload($district->id, ['owner_is_employee' => true]))
+            ->assertStatus(409)->assertJsonPath('code', 'owner_phone_taken');
     }
 
     public function test_reject_hides_a_converted_store_and_reopens_only_at_the_start(): void

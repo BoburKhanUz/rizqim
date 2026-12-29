@@ -154,8 +154,14 @@ Naqd buyurtmaning puli kuryer orqali keladi, shuning uchun har kuryerning do'kon
 
 O'zgarish keyingi olib ketishdan ishlaydi. Kuryer o'z pulini va daromadini ilovada ko'radi.
 
+**Haqini to'lash.** Panel → «Kuryerlar» → «Pul» → «Kuryerlar haqi» (Mini Appda «Kuryerlar puli» sahifasining oxirida). Kunlarni tanlang (ko'pi bilan 90 kun): har
+kuryerning yetkazishlari va haqi chiqadi, kuryer ilovasidagi raqamning o'zi. Pulni bering, keyin «To'landi deb belgilash» bosing. Bu faqat belgi: pul kassadan
+yozilmaydi. Bir yetkazish haqi ikki marta to'langan bo'lib qolmaydi; belgini qaytarib bo'lmaydi. «Mijoz to'lagan yetkazish puli» tanlangan bo'lsa, haq kuryerning
+pul hisobida hisoblashilgan bo'ladi va bu yerda qayta to'lanmaydi. Ishdan ketgan kuryer haqi to'languncha ro'yxatda turadi.
+
 **Smena oxiri va ketish.** Qarzi bor kuryer smenani tugatsa ogohlantiriladi; «Avval pulni topshiradi» tanlansa, pul olinmaguncha o'zi tugata olmaydi. Hisobi
-yopilmagan kuryer xodimlardan chiqarilmaydi va ilova o'chirilmaydi.
+yopilmagan kuryer xodimlardan chiqarilmaydi va ilova o'chirilmaydi. Boshqa rolga o'tkazish qo'lida taom bo'lsa rad etiladi (`courier_has_deliveries`), o'tganda
+smenasi tugaydi; qarzi pul sahifasida qoladi.
 
 ## Tekshiruvlar
 

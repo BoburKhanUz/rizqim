@@ -108,6 +108,23 @@ class EarningsConcurrencyTest extends TestCase
         $this->assertSame(1, CourierEarning::query()->where('delivery_id', $delivery->id)->count());
     }
 
+    /** Two managers press "paid" at the same moment, each with a key of their own. */
+    public function test_two_people_marking_the_days_paid_pay_once(): void
+    {
+        $delivery = $this->bring($this->phone, $this->assigned(), 'picked_up');
+        $this->act($this->phone, 'delivered', $delivery);
+        $day = now('Asia/Tashkent')->toDateString();
+        $results = $this->race(2, function (int $i) use ($day) {
+            $answer = $this->actingAs([$this->owner, $this->manager][$i], 'sanctum')->postJson("/api/v1/dispatch/earnings/{$this->courier->id}/paid", ['from' => $day, 'to' => $day, 'amount' => '15000'],
+                ['Idempotency-Key' => (string) \Illuminate\Support\Str::uuid()]);
+
+            return (string) ($answer->json('data.reason') ?? $answer->json('data.paid'));
+        }, fn () => CourierEarning::query()->where('delivery_id', $delivery->id)->lockForUpdate()->first());
+
+        sort($results);
+        $this->assertSame(['15000.00', 'already_paid'], $results);
+    }
+
     /**
      * As CourierConcurrencyTest::race(): $count children on connections of their own while the parent holds $hold's row.
      *

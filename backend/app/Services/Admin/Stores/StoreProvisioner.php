@@ -28,7 +28,9 @@ use Illuminate\Support\Str;
  *    active and visible; the pipeline: pending and hidden until the application reaches `faol`).
  *  - Owner: role owner, a one-time Telegram invite token (the owner opens the bot link and the account binds to their
  *    Telegram), an optional password, and the phone vouched as the SMS login phone of the
- *    partner panel (docs/AUTH.md). Another staff account may not hold that phone; the owner's own customer account may.
+ *    partner panel (docs/AUTH.md). The owner's own customer account may hold that phone; so may an account of theirs as an
+ *    employee of another store, when the member says it is the same person (`owner_is_employee`): the SMS sign-in then asks
+ *    which store, and each account sees its own alone. Another owner's or a platform account's phone is refused.
  *  - Branch "Asosiy filial": region, district, address, coordinates, delivery radius, opening hours. P6-11: its POS
  *    format profile from the application's `format` (FormatProfile::fromStoreFormat; none given: choyxona), with the
  *    profile's own till mode.
@@ -42,10 +44,10 @@ class StoreProvisioner
     ) {}
 
     /**
-     * @param  array{name: string, phone?: string|null, commission_rate?: numeric|null, payment_account_type?: string|null, payment_methods?: list<string>|null, status?: StoreStatus|string|null, is_active?: bool|null, tin?: string|null, legal_name?: string|null, owner_name: string, owner_phone: string, owner_password?: string|null, branch_region_id: int, branch_district_id: int, branch_address: string, branch_phone?: string|null, branch_lat: numeric, branch_lng: numeric, branch_radius?: numeric|null, branch_open_time?: string|null, branch_close_time?: string|null, format?: StoreFormat|string|null}  $data
+     * @param  array{name: string, phone?: string|null, commission_rate?: numeric|null, payment_account_type?: string|null, payment_methods?: list<string>|null, status?: StoreStatus|string|null, is_active?: bool|null, tin?: string|null, legal_name?: string|null, owner_name: string, owner_phone: string, owner_is_employee?: bool, owner_password?: string|null, branch_region_id: int, branch_district_id: int, branch_address: string, branch_phone?: string|null, branch_lat: numeric, branch_lng: numeric, branch_radius?: numeric|null, branch_open_time?: string|null, branch_close_time?: string|null, format?: StoreFormat|string|null}  $data
      * @return array{store: Store, owner: User, branch: Branch, invite_link: string}
      *
-     * @throws StoreAdminException owner_phone_invalid, owner_phone_taken
+     * @throws StoreAdminException owner_phone_invalid, owner_phone_taken, owner_phone_employee
      */
     public function create(array $data, ?string $channel = null): array
     {
@@ -53,8 +55,12 @@ class StoreProvisioner
         if (!preg_match(StaffPhoneLoginService::PHONE_PATTERN, $ownerPhone)) {
             throw new StoreAdminException("Egasining telefoni +998XXXXXXXXX ko'rinishida bo'lsin.", 'owner_phone_invalid');
         }
-        if (self::phoneTaken($ownerPhone)) {
-            throw new StoreAdminException("Bu telefon raqami boshqa xodim hisobida bor.", 'owner_phone_taken', 409);
+        if (self::phoneTaken($ownerPhone, employees: false)) {
+            throw new StoreAdminException("Bu telefon raqami boshqa ovqatxona egasining yoki RIZQIM jamoasi a'zosining hisobida bor.", 'owner_phone_taken', 409);
+        }
+        // Said first, so that a mistyped number does not hand the store to somebody else's cashier
+        if (!($data['owner_is_employee'] ?? false) && self::phoneTaken($ownerPhone)) {
+            throw new StoreAdminException("Bu raqam boshqa ovqatxona xodimining hisobida bor. Yangi ovqatxonaning egasi aynan shu odam bo'lsa, buni belgilang; bo'lmasa raqamni tekshiring.", 'owner_phone_employee', 409);
         }
 
         $status = $data['status'] ?? StoreStatus::ACTIVE;
@@ -138,13 +144,16 @@ class StoreProvisioner
     }
 
     /**
-     * A phone is taken when another staff account (not a customer) already has it.
+     * A phone is taken when another staff account (not a customer) already has it; without $employees, when an owner's or a
+     * platform account does.
      */
-    public static function phoneTaken(string $phone, ?int $exceptUserId = null): bool
+    public static function phoneTaken(string $phone, ?int $exceptUserId = null, bool $employees = true): bool
     {
         return User::query()
             ->where('phone', $phone)
             ->where('role', '!=', UserRole::CUSTOMER->value)
+            ->when(!$employees, fn ($query) => $query->where(fn ($query) => $query->whereNotNull('platform_role')
+                ->orWhereNotIn('role', array_map(fn (UserRole $role) => $role->value, UserRole::assignableStaffRoles()))))
             ->when($exceptUserId !== null, fn ($query) => $query->whereKeyNot($exceptUserId))
             ->exists();
     }

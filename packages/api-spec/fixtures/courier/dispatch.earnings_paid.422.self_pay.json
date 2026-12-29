@@ -1,0 +1,24 @@
+{
+  "name": "dispatch.earnings_paid.422.self_pay",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/dispatch/earnings/42/paid",
+    "query": null,
+    "headers": {
+      "Idempotency-Key": "0198c0de-0000-7000-8000-00000000a001"
+    },
+    "body": {
+      "from": "2027-01-01",
+      "to": "2027-01-14",
+      "amount": "105000.00"
+    }
+  },
+  "status": 422,
+  "response": {
+    "success": false,
+    "message": "O'z haqingizni o'zingiz to'langan deb belgilay olmaysiz.",
+    "data": {
+      "reason": "self_pay"
+    }
+  }
+}

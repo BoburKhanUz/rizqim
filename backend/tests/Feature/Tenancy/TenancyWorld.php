@@ -579,6 +579,9 @@ trait TenancyWorld
         $this->own($w['courier_token'], 'POST', "/orders/{$w['failed_order']->uuid}/status", ['status' => 'on_the_way']);
         $w['failed_delivery'] = \App\Domain\Courier\Models\Delivery::query()->where('order_id', $w['failed_order']->id)->firstOrFail();
         $w['failed_delivery']->update(['state' => 'failed', 'failed_at' => now(), 'fail_reason' => 'absent']);
+        // What that courier has earned and nobody has paid
+        \App\Domain\Courier\Models\CourierEarning::create(['store_id' => $w['store']->id, 'branch_id' => $w['branch']->id, 'courier_id' => $w['courier']->id,
+            'kind' => 'adjustment', 'amount' => '7000', 'rule' => ['pay_mode' => 'per_delivery'], 'business_date' => now('Asia/Tashkent')->toDateString()]);
         // K2-S3: a delivered cash order on the courier's account, and a second courier whom the store owes
         $w['cash_order'] = Order::create([
             'store_id' => $w['store']->id, 'branch_id' => $w['branch']->id, 'user_id' => $this->customer->id, 'status' => OrderStatus::READY,

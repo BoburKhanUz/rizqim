@@ -170,6 +170,7 @@ describe('BranchesView: delete', () => {
     const { calls } = base({
       'DELETE /api/v1/owner/branches/1': () => refusal("Filialda buyurtmalar bor, uni o'chirib bo'lmaydi.", 422, { data: { reason: 'branch_in_use' } }),
       'PATCH /api/v1/owner/branches/1': () => ok(makeBranch({ is_active: false, status: 'inactive' })),
+      'GET /api/v1/owner/branches/1/attached': () => ok({ staff: 3, devices: 0, zones: 1, open_orders: 2 }),
     });
     const typing = userEvent.setup();
     renderPage(<BranchesView />);
@@ -177,6 +178,12 @@ describe('BranchesView: delete', () => {
     const dialog = within(await screen.findByRole('alertdialog'));
     await typing.click(dialog.getByRole('button', { name: "O'chirish" }));
     expect(await dialog.findByRole('alert')).toHaveTextContent("Filialda buyurtmalar bor, uni o'chirib bo'lmaydi.");
+
+    // What hangs on the branch is said first; nothing is said of what there is none of
+    expect(await dialog.findByText('2 ta ochiq buyurtma: avval yakunlang')).toBeInTheDocument();
+    expect(dialog.getByText(/^1 ta yetkazish hududi/)).toBeInTheDocument();
+    expect(dialog.getByText('3 ta xodim')).toBeInTheDocument();
+    expect(dialog.queryByText(/kassa yoki terminal/)).not.toBeInTheDocument();
 
     await typing.click(dialog.getByRole('button', { name: 'Faol emas qilish' }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());

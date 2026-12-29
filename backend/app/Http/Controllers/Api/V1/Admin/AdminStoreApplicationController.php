@@ -269,11 +269,13 @@ class AdminStoreApplicationController extends AdminController
      * `branch_open_time`/`branch_close_time` (HH:MM), `name`, `owner_name`, `owner_phone` (+998XXXXXXXXX; default: the
      * application's), `phone`, `tin`, `legal_name`, `commission_rate` (a flat rate; none: the channel rates of Billing v2),
      * `payment_account_type`; `reason`. Step-up.
-     * 409 `already_converted`, 409 `owner_phone_taken` (another staff account has it), 422 `owner_phone_invalid`.
+     * 409 `already_converted`, 409 `owner_phone_taken` (another owner or a platform account has it), 409
+     * `owner_phone_employee` (an employee of another store has it: the same request with `owner_is_employee: true` says it is
+     * the same person), 422 `owner_phone_invalid`.
      * Answers the card and `invite_link` (only here).
      */
     #[ApiDocResponse(201, type: 'array{success: true, message: string, data: array{application: array<string, mixed>, store_id: int, invite_link: string}}')]
-    #[ApiDocResponse(409, 'Already converted or the phone is taken (already_converted, owner_phone_taken)', type: self::ERROR)]
+    #[ApiDocResponse(409, 'Already converted or the phone is taken (already_converted, owner_phone_taken, owner_phone_employee)', type: self::ERROR)]
     public function convert(Request $request, string $uuid): JsonResponse
     {
         $data = $request->validate([
@@ -285,6 +287,7 @@ class AdminStoreApplicationController extends AdminController
             'payment_account_type' => ['nullable', Rule::enum(\App\Enums\PaymentAccountType::class)],
             'owner_name' => 'nullable|string|max:255',
             'owner_phone' => 'nullable|string|max:20',
+            'owner_is_employee' => 'nullable|boolean',
             'branch_region_id' => 'nullable|integer|exists:regions,id',
             'branch_district_id' => 'required|integer|exists:districts,id',
             'branch_address' => 'required|string|max:255',
@@ -292,8 +295,8 @@ class AdminStoreApplicationController extends AdminController
             'branch_lat' => 'required|numeric|min:-90|max:90',
             'branch_lng' => 'required|numeric|min:-180|max:180',
             'branch_radius' => 'nullable|numeric|min:0.5|max:100',
-            'branch_open_time' => 'nullable|date_format:H:i',
-            'branch_close_time' => 'nullable|date_format:H:i',
+            'branch_open_time' => 'nullable|required_with:branch_close_time|date_format:H:i',
+            'branch_close_time' => 'nullable|required_with:branch_open_time|date_format:H:i',
             'reason' => AdminRules::reason(),
         ], UzValidation::messages());
 

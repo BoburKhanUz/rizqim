@@ -109,6 +109,9 @@ Sababsiz tasdiqlab bo'lmaydi. Yakunlangan buyurtmada sabab kartochkada ko'rinadi
 
 Ro'yxat bo'sh bo'lsa, kuryer qo'shilmagan: **Xodimlar** bo'limidan qo'shing.
 
+**Kuryerlar puli** sahifasining oxirida **Kuryerlar haqi** turadi: tanlangan kunlarda kim qancha yetkazgani va haqi. Pulni berib, **To'landi deb belgilash** ni
+bosing; bu belgi, kassadan pul yozilmaydi.
+
 ### Buyurtma tafsiloti
 
 Kartochkadagi **Batafsil** ni bosing. Ochiladi: mijoz (ism, telefon, **Qo'ng'iroq qilish**), yetkazish manzili (**Xaritada ochish**),
@@ -186,7 +189,8 @@ Pastga qaragan strelkani (**Boshqarish**) bossangiz, amallar ochiladi:
 - **Terminal PIN kodi**: **PIN o'rnatish** / **PIN almashtirish** — 4 dan 6 gacha raqam; oddiy kodlar (0000, 1234) qabul qilinmaydi.
   **Kod: 1234** (raqam har xodimda boshqa) — xodimning terminal kodi. **PIN ni o'chirish** — xodim yangi PIN qo'yilguncha terminalga kira olmaydi.
 - **Filialni o'zgartirish** — ro'yxatdan yangi filial.
-- **Xodimni o'chirish** — tasdiqlashdan keyin xodim ilovalarga kira olmaydi.
+- **Xodimni o'chirish** — tasdiqlashdan keyin xodim ilovalarga kira olmaydi. To'lanmagan ish haqi bo'lsa, savolda aytiladi; uni
+  o'chirgandan keyin ham hamkor panelida to'laysiz.
 
 "Bu xodimni faqat ko'rishingiz mumkin." yozuvi bo'lsa, bu xodim bilan ishlash huquqingiz yo'q.
 

@@ -6,6 +6,8 @@ use App\Domain\Pos\Billing\BillStatus;
 use App\Domain\Pos\Billing\PosActionException;
 use App\Domain\Pos\StaffPay\SalesAttribution;
 use App\Domain\Pos\StaffPay\StaffPaySettings;
+use App\Domain\Staff\FormerStaff;
+use App\Domain\Staff\StoreWorker;
 use App\Enums\UserRole;
 use App\Models\Branch;
 use App\Models\PosShift;
@@ -30,9 +32,10 @@ use Illuminate\Support\Facades\DB;
  * branch's date run one at a time; two first computes racing to the unique row give the loser a 409
  * (tips_distribution_busy), never a 500.
  *
- * People: those of the settings' `roles` who worked in the period (TipWorkTime), or the manager's own list
- * (`participants`: staff ids with optional minutes) — only people of the branch (or of the whole store) whose role is
- * one of those `roles`, and never the one computing it unless that is the owner (a manager does not put himself in
+ * People: those of the settings' `roles` who worked in the period (TipWorkTime), by the role they had then and whether
+ * they still work at the store or not (FormerStaff), or the manager's own list (`participants`: staff ids with optional
+ * minutes) — only people of the branch (or of the whole store), or who worked in the period and left the store since,
+ * whose role is one of those `roles`, and never the one computing it unless that is the owner (a manager does not put himself in
  * the pool: 403 tips_pool_self). The audit row keeps the list and each share. Basis per person: `equal` 1; `hours` minutes worked; `sales` the
  * paid bills of the orders they served (tiyin; whose a bill is follows the staff pay `sales_attribution`: the waiter at
  * payment time, order_bills.waiter_id, by default, else orders.waiter_id); `role_weights` their role's weight. When every
@@ -134,7 +137,7 @@ final class TipPoolDistributor
 
         $work = $this->workTime->of($branch, $date, $shift);
         $minutes = $work['minutes'];
-        $people = $this->people($branch, $participants, $minutes, $roles, $actor, $this->membersFor($rule, $work));
+        $people = $this->people($branch, $date, $participants, $minutes, $roles, $actor, $this->membersFor($rule, $work));
 
         $bases = [];
         $used = $rule;
@@ -316,29 +319,31 @@ final class TipPoolDistributor
      *
      * @throws PosActionException 422 staff_not_found, staff_not_in_pool; 403 tips_pool_self
      */
-    private function people(Branch $branch, ?array $participants, array $minutes, array $roles, User $actor, array $members): array
+    private function people(Branch $branch, string $date, ?array $participants, array $minutes, array $roles, User $actor, array $members): array
     {
         if ($participants !== null) {
             $ids = array_values(array_unique(array_map(fn (array $person) => (int) $person['staff_id'], $participants)));
             if (in_array((int) $actor->id, $ids, true) && $actor->role !== UserRole::OWNER) {
                 throw PosActionException::forbidden('tips_pool_self', "O'zingizni qozon ro'yxatiga qo'sha olmaysiz: buni do'kon egasi qiladi.");
             }
-            $users = User::whereIn('id', $ids)->where('store_id', $branch->store_id)
+            $staff = User::whereIn('id', $ids)->where('store_id', $branch->store_id)
                 ->whereIn('role', array_map(fn (UserRole $role) => $role->value, UserRole::terminalRoles()))
                 ->where(fn ($query) => $query->whereNull('branch_id')->orWhere('branch_id', $branch->id))
-                ->get(['id', 'role'])->keyBy('id');
-            if ($users->count() !== count($ids)) {
-                throw PosActionException::invalid('staff_not_found', "Ro'yxatdagi xodim topilmadi.", ['staff_ids' => array_values(array_diff($ids, $users->keys()->all()))]);
+                ->pluck('id')->map(fn ($id) => (int) $id)->all();
+            $users = array_filter(FormerStaff::workers((int) $branch->store_id, $ids),
+                fn (StoreWorker $worker) => in_array($worker->id, $staff, true) || ($worker->current === null && in_array($worker->id, $members, true)));
+            if (count($users) !== count($ids)) {
+                throw PosActionException::invalid('staff_not_found', "Ro'yxatdagi xodim topilmadi.", ['staff_ids' => array_values(array_diff($ids, array_keys($users)))]);
             }
-            $outside = $users->filter(fn (User $user) => !in_array($user->role->value, $roles, true))->keys()->sort()->values()->all();
+            $outside = array_keys(array_filter($users, fn (StoreWorker $worker) => !in_array($worker->roleOn($date)->value, $roles, true)));
             if ($outside !== []) {
-                throw PosActionException::invalid('staff_not_in_pool', "Ro'yxatdagi xodimning roli qozonda qatnashmaydi (choy puli sozlamasidagi rollar).", ['staff_ids' => array_map('intval', $outside)]);
+                throw PosActionException::invalid('staff_not_in_pool', "Ro'yxatdagi xodimning roli qozonda qatnashmaydi (choy puli sozlamasidagi rollar).", ['staff_ids' => $outside]);
             }
             $people = [];
             foreach ($participants as $person) {
                 $id = (int) $person['staff_id'];
                 $people[$id] = [
-                    'role' => $users[$id]->role->value,
+                    'role' => $users[$id]->roleOn($date)->value,
                     'minutes' => isset($person['minutes']) ? max(0, (int) $person['minutes']) : ($minutes[$id] ?? 0),
                 ];
             }
@@ -347,12 +352,13 @@ final class TipPoolDistributor
             return $people;
         }
 
-        $users = User::whereIn('id', $members)->where('store_id', $branch->store_id)->whereIn('role', $roles)->get(['id', 'role']);
         $people = [];
-        foreach ($users as $user) {
-            $people[(int) $user->id] = ['role' => $user->role->value, 'minutes' => $minutes[(int) $user->id] ?? 0];
+        foreach (FormerStaff::workers((int) $branch->store_id, $members) as $id => $worker) {
+            $role = $worker->roleOn($date)->value;
+            if (in_array($role, $roles, true)) {
+                $people[$id] = ['role' => $role, 'minutes' => $minutes[$id] ?? 0];
+            }
         }
-        ksort($people);
 
         return $people;
     }
@@ -392,7 +398,11 @@ final class TipPoolDistributor
     public function present(PosTipDistribution $distribution): array
     {
         $lines = PosTipDistributionLine::where('distribution_id', $distribution->id)->orderBy('staff_id')->get();
-        $names = User::whereIn('id', $lines->pluck('staff_id')->push($distribution->closed_by)->filter())->pluck('name', 'id');
+        $names = User::whereIn('id', $lines->pluck('staff_id')->push($distribution->closed_by)->filter())->pluck('name', 'id')->all();
+        // Somebody who has left is named as this store knew them, whatever another store calls them now
+        foreach (FormerStaff::workers((int) $distribution->store_id, $lines->pluck('staff_id')->filter()) as $id => $worker) {
+            $names[$id] = $worker->name;
+        }
 
         return [
             'uuid' => $distribution->uuid,

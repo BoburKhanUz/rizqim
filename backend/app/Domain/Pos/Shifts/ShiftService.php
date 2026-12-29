@@ -7,6 +7,7 @@ use App\Domain\Pos\Billing\BillFiscalizer;
 use App\Domain\Pos\Billing\BillStatus;
 use App\Domain\Pos\Billing\ManagerApprovalService;
 use App\Domain\Pos\Billing\PosActionException;
+use App\Domain\Staff\FormerStaff;
 use App\Enums\OrderStatus;
 use App\Enums\Permission;
 use App\Enums\UserRole;
@@ -212,7 +213,9 @@ final class ShiftService
      * A cash movement the cashier records: cash_in, cash_out, wage (to an employee) or purchase (bazaar).
      *
      * Review P6 wave 2 (S1): the `payroll` wage category is written only by paying a pay statement's line
-     * (StaffPayStatements::pay, `$statementPayment`); by hand it is refused (422 movement_category_reserved).
+     * (StaffPayStatements::pay: `$statementName`, the line's name); by hand it is refused (422 movement_category_reserved).
+     * The line is the proof of who is paid: the person may have left the store since, or work at another one now. Tips
+     * are paid to somebody who has left too (what they are owed bounds them); any other wage only to the staff.
      * Review P6 wave 2 (S2/S7): tips paid out (wage, category `tips`) need tips.manage, or a manager's approval token
      * for it (used once; it stands for pos.cash_in_out too), and stay within the shift's cash tips less what was
      * paid out of them (409 tip_payout_exceeds_tips, `available`) and what the person is owed in cash on the shift's
@@ -231,7 +234,7 @@ final class ShiftService
         ?string $approvalToken,
         ?Device $device,
         ?Closure $applied = null,
-        bool $statementPayment = false,
+        ?string $statementName = null,
     ): CashMovement {
         if (!in_array($type->value, CashMovementType::MANUAL, true)) {
             throw PosActionException::invalid('movement_type_invalid', "Kassa harakati turi noto'g'ri.");
@@ -239,7 +242,7 @@ final class ShiftService
         if (!in_array($category, $type->categories(), true)) {
             throw PosActionException::invalid('movement_category_invalid', "Kategoriya noto'g'ri.", ['categories' => $type->categories()]);
         }
-        if (($category === CashMovementType::PAYROLL_CATEGORY) !== $statementPayment) {
+        if (($category === CashMovementType::PAYROLL_CATEGORY) !== ($statementName !== null)) {
             throw PosActionException::invalid('movement_category_reserved', "Ish haqi hisob-kitobi kassadan faqat \"Ish haqi\" bo'limidagi hisob-kitob qatori orqali to'lanadi.", ['categories' => array_values(array_diff($type->categories(), [CashMovementType::PAYROLL_CATEGORY]))]);
         }
         if ($category === 'other' && blank($note)) {
@@ -250,17 +253,25 @@ final class ShiftService
         }
 
         $employee = null;
-        if ($type === CashMovementType::WAGE) {
+        $employeeName = $statementName;
+        if ($type === CashMovementType::WAGE && $statementName !== null) {
+            $employee = $employeeId !== null ? User::find($employeeId) : null;
+        } elseif ($type === CashMovementType::WAGE) {
             $employee = $employeeId !== null ? User::whereKey($employeeId)->where('store_id', $shift->store_id)
                 ->whereIn('role', array_map(fn (UserRole $role) => $role->value, UserRole::storeRoles()))
                 ->where(fn ($query) => $query->whereNull('branch_id')->orWhere('branch_id', $shift->branch_id))
                 ->first() : null;
-            if ($employee === null) {
-                throw PosActionException::invalid('employee_required', "Ish haqi qaysi xodimga berilganini tanlang.");
+            $employeeName = $employee?->name;
+            if ($employee === null && $employeeId !== null && $category === CashMovementType::TIPS_CATEGORY) {
+                $employeeName = FormerStaff::find((int) $shift->store_id, $employeeId)?->name;
+                $employee = $employeeName !== null ? User::find($employeeId) : null;
             }
         }
+        if ($type === CashMovementType::WAGE && $employee === null) {
+            throw PosActionException::invalid('employee_required', "Ish haqi qaysi xodimga berilganini tanlang.");
+        }
 
-        $movement = DB::transaction(function () use ($user, $shift, $type, $category, $amount, $note, $employee, $approvalToken, $device, $applied) {
+        $movement = DB::transaction(function () use ($user, $shift, $type, $category, $amount, $note, $employee, $employeeName, $approvalToken, $device, $applied) {
             $shift = PosShift::lockForMoney((int) $shift->id);
             if (!$shift->isOpen()) {
                 throw PosActionException::conflict('shift_closed', 'Smena yopilgan.');
@@ -270,7 +281,7 @@ final class ShiftService
                 $approvedBy = $this->permissions->allows($user, Permission::TIPS_MANAGE, $shift)
                     ? $this->approvals->authorize($user, Permission::POS_CASH_IN_OUT, $shift, $approvalToken, $device)
                     : $this->approvals->authorize($user, Permission::TIPS_MANAGE, $shift, $approvalToken, $device);
-                $this->assertTipPayout($shift, $employee, $amount);
+                $this->assertTipPayout($shift, $employee, (string) $employeeName, $amount);
             } else {
                 $approvedBy = $this->approvals->authorize($user, Permission::POS_CASH_IN_OUT, $shift, $approvalToken, $device);
             }
@@ -292,12 +303,12 @@ final class ShiftService
                 'amount' => $amount->toString(),
                 'note' => $note,
                 'employee_id' => $employee?->id,
-                'employee_name' => $employee?->name,
+                'employee_name' => $employeeName,
                 'approved_by' => $approvedBy,
             ], fn ($value) => $value !== null), ['actor' => $user, 'device' => $device]);
 
             if ($type->sign() < 0) {
-                $this->cashOutAlert($shift, $type, $category, $amount, $note, $employee, $user, $approvedBy);
+                $this->cashOutAlert($shift, $type, $category, $amount, $note, $employeeName, $user, $approvedBy);
             }
 
             if ($applied) {
@@ -318,7 +329,7 @@ final class ShiftService
      *
      * @throws PosActionException
      */
-    private function assertTipPayout(PosShift $shift, User $employee, Money $amount): void
+    private function assertTipPayout(PosShift $shift, User $employee, string $name, Money $amount): void
     {
         User::whereKey($employee->id)->lockForUpdate()->first();
         $available = $this->tips->payable($shift);
@@ -327,7 +338,7 @@ final class ShiftService
         }
         $owed = $this->tips->owed((int) $shift->branch_id, $shift->business_date->toDateString(), (int) $employee->id);
         if ($amount->isGreaterThan($owed)) {
-            throw PosActionException::conflict('tip_payout_exceeds_owed', "{$employee->name}ga bugun buncha naqd choy puli tegishli emas: berish mumkin — {$owed->toString()} so'm.", ['owed' => $owed->toString()]);
+            throw PosActionException::conflict('tip_payout_exceeds_owed', "{$name}ga bugun buncha naqd choy puli tegishli emas: berish mumkin — {$owed->toString()} so'm.", ['owed' => $owed->toString()]);
         }
     }
 
@@ -335,7 +346,7 @@ final class ShiftService
      * P3-37: the owner hears about one movement out of the drawer (cash out, wage, purchase) of at least the branch's
      * pos_settings.alerts.cash_out_amount (null: never). After the movement commits (PosOwnerAlerts).
      */
-    private function cashOutAlert(PosShift $shift, CashMovementType $type, string $category, Money $amount, ?string $note, ?User $employee, User $user, ?int $approvedBy): void
+    private function cashOutAlert(PosShift $shift, CashMovementType $type, string $category, Money $amount, ?string $note, ?string $employeeName, User $user, ?int $approvedBy): void
     {
         $branch = Branch::find($shift->branch_id);
         $stored = $branch?->getAttribute('pos_settings');
@@ -351,7 +362,7 @@ final class ShiftService
             '💸 ' . ($labels[$type->value] ?? 'Kassadan chiqim') . ': ' . \App\Domain\Pos\Accounts\PosOwnerAlerts::sum($amount),
             $branch?->name ? "Filial: {$branch->name}" : null,
             'Sabab: ' . (self::CATEGORY_LABELS[$category] ?? $category) . ($note !== null && $note !== '' ? " — {$note}" : ''),
-            $employee !== null ? "Xodim: {$employee->name}" : null,
+            $employeeName !== null ? "Xodim: {$employeeName}" : null,
             "Kim: {$user->name}" . ($approver !== null ? "\nTasdiqladi: {$approver}" : ''),
         ])));
     }
@@ -420,7 +431,7 @@ final class ShiftService
             'approved_by' => $approvedBy,
         ], fn ($value) => $value !== null), ['actor' => $user, 'device' => $device]);
         if ($type === CashMovementType::CASH_OUT) {
-            $this->cashOutAlert($shift, $type, CashMovementType::COURIER_CATEGORY, $amount, null, $courier, $user, $approvedBy);
+            $this->cashOutAlert($shift, $type, CashMovementType::COURIER_CATEGORY, $amount, null, $courier->name, $user, $approvedBy);
         }
         // After the hand-over commits (ShouldDispatchAfterCommit)
         event(new ShiftChangedBroadcast($shift, 'cash_movement'));

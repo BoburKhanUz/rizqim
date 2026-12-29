@@ -324,6 +324,15 @@ faqat **To'lash** (5-bo'lim) yozadi. Hisob-kitob qatoriga bog'lanmagan eski **pa
 
 Yopilgan hisob-kitobni, hech bir qatori to'lanmagan bo'lsa, **Qayta ochish** mumkin (sabab jurnalga yoziladi); qoralamaga qaytadi.
 
+### Ishdan ketgan xodim
+
+Davrda ishlagan odam siz uni o'chirganingizdan keyin ham hisob-kitobda qoladi: ishlagan kunlari o'sha paytdagi roli bo'yicha
+hisoblanadi, ismi ham o'sha paytdagidek turadi. Qatorini odatdagidek **To'lash** bilan yopasiz, kassadan ham. Umumiy qozon ham shunday:
+o'sha kuni ishlagan bo'lsa, ulushi bor. Shaxsiy naqd choy pulini ham kassadan berish mumkin.
+
+Ketgan odam qaytib kelsa, hamma kunlari bitta qatorda turadi: ketishidan oldingi kunlar oldingi roli bo'yicha, keyingilari
+hozirgisi bo'yicha. Endi boshqa do'konda ishlasa ham sizning hisob-kitobingiz o'zgarmaydi; do'konlar bir-birining yozuvini ko'rmaydi.
+
 ## 5. Kassadan to'lash va choy pulini berish
 
 ### Ish haqini kassadan to'lash

@@ -62,8 +62,11 @@ Hech qaysi hududga tushmasa — `null` (yetkazib berilmaydi).
 
 ### Filial
 
-- Hududda **Filial** tanlangan bo'lsa, buyurtmani faqat o'sha filial qabul qiladi. U yopiq (faol emas, vaqtincha
-  yopiq yoki ish vaqtidan tashqarida) bo'lsa, narx so'rovi `branch_closed` bilan rad etiladi.
+- Hududda **Filial** tanlangan bo'lsa, buyurtmani faqat o'sha filial qabul qiladi. U vaqtincha yopiq (tanaffusda) yoki ish
+  vaqtidan tashqarida bo'lsa, narx so'rovi `branch_closed` bilan rad etiladi.
+- Filial **Faol emas** qilingan yoki o'chirib qo'yilgan bo'lsa, uning hududi mijozni ushlamaydi: ostidagi boshqa hudud ishlaydi, u ham
+  bo'lmasa `outside_zone`. Do'kon baribir hududli hisoblanadi (radius qoidasiga qaytmaydi). Mijoz aynan shu filialni tanlagan bo'lsa,
+  javob `branch_closed`. Faol emas qilishdan oldin panel filialga nima bog'langanini aytadi (`GET /owner/branches/{id}/attached`).
 - P2-33: hudud bog'langan filialni o'chirib bo'lmaydi (API: 422 `branch_in_use`, `data.zones` — nechta hudud). Aks holda hudud filialsiz qolib, istalgan filialdan yetkazadigan bo'lardi. Avval hududni boshqa
   filialga biriktiring yoki o'chiring.
 - Bo'sh bo'lsa, `ZoneResolver::nearestOpenBranch($store, $lat, $lng, $at)`: manzilga eng yaqin **ochiq** filial.

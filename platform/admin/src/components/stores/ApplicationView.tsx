@@ -322,10 +322,16 @@ function ConvertDialog({ application, onClose, onDone }: { application: Applicat
   const convert = useConvert(application.uuid);
   const [region, setRegion] = useState(application.region ? String(application.region.id) : '');
   const districts = useDistricts(region ? Number(region) : null);
-  const [form, setForm] = useState({ district: '', address: '', lat: '', lng: '', radius: '5', owner_phone: '' });
-  const set = (name: keyof typeof form, value: string) => setForm((previous) => ({ ...previous, [name]: value }));
+  const [form, setForm] = useState({ district: '', address: '', lat: '', lng: '', radius: '5', open: '', close: '', owner_phone: '' });
+  // Ticked for the phone it was refused for; another number asks again
+  const [samePerson, setSamePerson] = useState(false);
+  const employee = (convert.error as ApiError | null)?.code === 'owner_phone_employee' || samePerson;
+  const set = (name: keyof typeof form, value: string) => {
+    if (name === 'owner_phone') setSamePerson(false);
+    setForm((previous) => ({ ...previous, [name]: value }));
+  };
   const coordinate = (value: string) => /^-?\d{1,3}(\.\d+)?$/.test(value.trim());
-  const ready = region !== '' && form.district !== '' && form.address.trim() !== '' && coordinate(form.lat) && coordinate(form.lng);
+  const ready = region !== '' && form.district !== '' && form.address.trim() !== '' && coordinate(form.lat) && coordinate(form.lng) && form.open !== '' && form.close !== '';
   const error = (field: string) => fieldError(convert.error, field);
   return (
     <ReasonForm
@@ -346,7 +352,10 @@ function ConvertDialog({ application, onClose, onDone }: { application: Applicat
             branch_lat: form.lat.trim(),
             branch_lng: form.lng.trim(),
             branch_radius: form.radius.trim() || '5',
+            branch_open_time: form.open,
+            branch_close_time: form.close,
             ...(form.owner_phone.trim() ? { owner_phone: form.owner_phone.trim() } : {}),
+            ...(samePerson ? { owner_is_employee: true } : {}),
             reason,
           },
           { onSuccess: (result) => onDone(result.invite_link, result.store_id) },
@@ -387,9 +396,24 @@ function ConvertDialog({ application, onClose, onDone }: { application: Applicat
       <Field label={t('stores_convertRadius')} error={error('branch_radius')}>
         {(control) => <input {...control} type="text" inputMode="decimal" className={fieldClass} value={form.radius} onChange={(event) => set('radius', event.target.value)} />}
       </Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label={t('stores_convertOpen')} error={error('branch_open_time')}>
+          {(control) => <input {...control} type="time" className={fieldClass} value={form.open} onChange={(event) => set('open', event.target.value)} />}
+        </Field>
+        <Field label={t('stores_convertClose')} error={error('branch_close_time')}>
+          {(control) => <input {...control} type="time" className={fieldClass} value={form.close} onChange={(event) => set('close', event.target.value)} />}
+        </Field>
+      </div>
+      <p className="text-caption text-fg-muted">{t('stores_convertHoursHint')}</p>
       <Field label={t('stores_convertOwnerPhone')} hint={application.phone ?? undefined} error={error('owner_phone')}>
         {(control) => <input {...control} type="tel" maxLength={20} className={fieldClass} value={form.owner_phone} placeholder={t('stores_fieldPhoneHint')} onChange={(event) => set('owner_phone', event.target.value)} />}
       </Field>
+      {employee && (
+        <label className="flex min-h-11 cursor-pointer items-center gap-3 text-footnote text-fg">
+          <input type="checkbox" className="size-5 accent-[var(--color-brand)]" checked={samePerson} onChange={(event) => setSamePerson(event.target.checked)} />
+          <span>{t('stores_convertSamePerson')}</span>
+        </label>
+      )}
     </ReasonForm>
   );
 }

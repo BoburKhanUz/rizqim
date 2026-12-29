@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { KeyRound, Pencil, Search, ShieldCheck, Trash2, UserCog, UserPlus, Users } from 'lucide-react';
 import { Button, Card, CardSkeletons, EmptyState, IconButton, InlineError, cx, fieldClass, PageHeader, Notice, Pill } from '@rizqim/ui';
-import { useMenuBranches, useManagedStaff, useRemoveManagedStaff, type CreatedStaff, type StaffMember } from '@rizqim/staff';
+import { unpaidWorkText, useMenuBranches, useManagedStaff, useRemoveManagedStaff, useUnpaidWork, type CreatedStaff, type StaffMember } from '@rizqim/staff';
 import { roleLabel } from '@/lib/labels';
 import { getSession } from '@/lib/session/client';
 import { useAccess, useOptionalAuth } from '../AuthProvider';
@@ -154,6 +154,7 @@ export function StaffView() {
           confirmLabel={t('staff_remove')}
           busy={remove.isPending}
           error={removeError}
+          extra={<StillOwed employeeId={dialog.member.id} />}
           onClose={close}
           onConfirm={() => {
             setRemoveError(null);
@@ -162,6 +163,19 @@ export function StaffView() {
         />
       )}
     </>
+  );
+}
+
+// What the store still owes the person: it is paid after the removal too, so it holds nothing back, nor does an answer that
+// does not come
+function StillOwed({ employeeId }: { employeeId: number }) {
+  const { language } = useI18n();
+  const work = useUnpaidWork(employeeId).data;
+  const text = work ? unpaidWorkText(work, language) : null;
+  return (
+    <div role="status">
+      {text && <p className="rounded-control bg-warning-soft px-3 py-2 text-footnote text-warning-soft-fg">{text}</p>}
+    </div>
   );
 }
 

@@ -396,9 +396,15 @@ Arizani bosing — kartasi ochiladi:
    kiritilgani). Majburiy bandlar bajarilmaguncha keyingi bosqichga o'tib bo'lmaydi; bosqichdan faqat oldinga yuriladi (orqaga —
    "Orqaga" tugmasi bilan).
 3. Tekshiruv tugagach **Ovqatxonani yaratish** (kod va sabab so'raydi; "Menyu" va undan keyingi bosqichlar uchun ovqatxona yaratilgan bo'lishi shart): ovqatxona, egasi (SMS bilan kirish telefoni) va asosiy filial
-   yaratiladi; viloyat, tuman, manzil, koordinata va yetkazish radiusini yozing. Ovqatxona "Faol" bosqichigacha marketpleysda ko'rinmaydi.
+   yaratiladi; viloyat, tuman, manzil, koordinata, yetkazish radiusi va **ish vaqti**ni yozing (mijozlar shu vaqt ichida buyurtma beradi; kechayu
+   kunduz ishlasa, ikkala vaqtni bir xil qiling). Ovqatxona "Faol" bosqichigacha marketpleysda ko'rinmaydi.
+   Egasining raqami boshqa ovqatxona xodimida bo'lsa, oyna so'raydi: aynan shu odam bo'lsa belgilang. U SMS kod bilan kirganda qaysi
+   ovqatxonaga kirishni tanlaydi. Telegram havola esa u eski ovqatxonada xodim ekan ishlamaydi. Boshqa ovqatxona **egasining** raqami qabul qilinmaydi.
    Chiqqan **Telegram havolani darhol egasiga yuboring** — u faqat shu oynada ko'rinadi.
 4. Menyu, qurilmalar va o'qitish tugagach bosqichlarni ketma-ket ko'chiring (har ko'chirishda izoh yozish mumkin); **Sinov** — ovqatxona tarifning sinov davrida ishlaydi.
+   **Ish vaqti** va **Tarif** bandlari ovqatxonadan aniqlanadi (hamma ishlayotgan filialda ish vaqti yozilgan, obuna ochilgan).
+   Kassasiz, faqat marketpleysdan buyurtma oladigan ovqatxonada **Kassa ulandi**, **Tarif** va **Birinchi buyurtma** shart emas; kassa ulangan bo'lsa,
+   tarif va birinchi buyurtma majburiy.
 5. **Faol** bosqichi ("Ovqatxonani ishga tushirish", kod so'raydi): ovqatxona faollashadi va marketpleysda ko'rinadi.
 
 **Rad etish** (sabab va kod bilan) arizani yopadi; ovqatxona yaratilgan bo'lsa, u ham "Rad etilgan" bo'ladi. **Qayta ochish** — rad etilgan

@@ -109,7 +109,7 @@ final class AccountEraser
      * - CANCELED: the person became staff or was blocked during the wait;
      * - SKIPPED: not pending any more, or not due.
      *
-     * The slow staff-history questions (unindexedStaffHistory: five whole-table reads) are asked between two
+     * The slow staff-history questions (unindexedStaffHistory: whole-table reads) are asked between two
      * transactions, never while the account's row is locked: the first pass decides everything else and stops at the
      * erasure itself; the second erases, checking again under the lock only what can have changed since.
      *
@@ -235,6 +235,7 @@ final class AccountEraser
             || DB::table('orders')->where('courier_id', $userId)->exists()
             || DB::table('staff_work_sessions')->where('user_id', $userId)->exists()
             || DB::table('pos_tips')->where('staff_id', $userId)->exists()
+            || DB::table('banquet_event_staff')->where('user_id', $userId)->exists()
             // Phase 7 (K1), the courier app: a shift without a delivery, a delivery that somebody else finished, the food
             // (and its money) in their hands, an assignment or a decision about money made for the store
             || DB::table('courier_shifts')->where('courier_id', $userId)->exists()
@@ -249,7 +250,7 @@ final class AccountEraser
     }
 
     /**
-     * The five questions that read their tables whole (no index on the actor column; they are the stores' hot till
+     * The questions that read their tables whole (no index on the actor column; they are the stores' hot till
      * tables and get none for this). Asked once per erasure, outside every transaction (erase()). A row can only
      * come to be named there by working as staff, which changes the row itself (role, store, updated_at:
      * staffStamp), so under the lock the answer stands while the stamp does.
@@ -260,7 +261,10 @@ final class AccountEraser
             || DB::table('pos_shifts')->where(fn ($query) => $query->where('opened_by', $userId)->orWhere('closed_by', $userId))->exists()
             || DB::table('cash_movements')->where('user_id', $userId)->exists()
             || DB::table('payments')->where('received_by', $userId)->exists()
-            || DB::table('pos_refunds')->where('user_id', $userId)->exists());
+            || DB::table('pos_refunds')->where('user_id', $userId)->exists()
+            // What they were paid by: a line of a pay statement, a share of the tip pool
+            || DB::table('staff_pay_statement_lines')->where('user_id', $userId)->exists()
+            || DB::table('pos_tip_distribution_lines')->where('staff_id', $userId)->exists());
     }
 
     /** What changes on a users row when it becomes (or stops being) staff */
@@ -385,6 +389,10 @@ final class AccountEraser
         $this->stripDeliveries($userId);
         $this->unlinkOthers($userId);
         $this->blankUser($userId, $keepName);
+        if (!$keepName) {
+            // The name a store knew them by stays with their work and its pay (as users.name does), or goes
+            DB::table('staff_departures')->where('user_id', $userId)->delete();
+        }
 
         $request->forceFill(['state' => AccountDeletionRequest::DONE, 'done_at' => $now, 'phone_hmac' => null, 'keshbek_forfeited' => $forfeited->toString()])->save();
         // open_at_erasure: what was still open when the limit ran out (ids only), for whoever handles it afterwards

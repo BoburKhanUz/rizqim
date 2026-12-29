@@ -2,6 +2,7 @@
 
 namespace App\Domain\Pos\Tips;
 
+use App\Domain\Staff\FormerStaff;
 use App\Models\Branch;
 use App\Models\PosTip;
 use App\Models\PosTipDistribution;
@@ -62,7 +63,7 @@ final class TipsReport
         $personal = $rows->filter(fn (PosTip $row) => $row->mode === TipMode::PERSONAL && $row->staff_id !== null)->groupBy('staff_id');
         $shares = $lines->filter(fn (PosTipDistributionLine $line) => $line->staff_id !== null)->groupBy('staff_id');
         $ids = $personal->keys()->merge($shares->keys())->map(fn ($id) => (int) $id)->unique()->sort()->values();
-        $users = User::whereIn('id', $ids)->get(['id', 'name', 'role'])->keyBy('id');
+        $workers = FormerStaff::workers((int) $branch->store_id, $ids);
 
         $byStaff = [];
         foreach ($ids as $id) {
@@ -74,8 +75,8 @@ final class TipsReport
             }
             $byStaff[] = [
                 'staff_id' => $id,
-                'name' => $users[$id]->name ?? null,
-                'role' => isset($users[$id]) ? $users[$id]->role->value : null,
+                'name' => $workers[$id]->name ?? null,
+                'role' => isset($workers[$id]) ? $workers[$id]->roleOn($to)->value : null,
                 'personal' => $own->toString(),
                 'pool_share' => $share->toString(),
                 'pool_share_closed' => $closed->toString(),

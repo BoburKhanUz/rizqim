@@ -145,6 +145,7 @@ export class FakeTeam {
       const bound = this.bound()
       return ok(this.branches.filter((branch) => bound === null || branch.id === bound).map((branch) => this.backend.partner.shownBranch(branch)))
     }
+    if (req.method === 'GET' && /^\/v1\/owner\/branches\/\d+\/attached$/.test(path)) return ok({ staff: 0, devices: 0, zones: 0, open_orders: 0 })
     if ((match = /^\/v1\/owner\/branches\/(\d+)$/.exec(path)) && req.method === 'PATCH') {
       const branch = this.branches.find((candidate) => candidate.id === Number(match![1]) && (this.bound() === null || candidate.id === this.bound()))
       if (!branch) return fail(404, 'Filial topilmadi.')
@@ -188,6 +189,7 @@ export class FakeTeam {
 
     // The owner's staff list as the older employees endpoint sends it (the stop-list shows who stopped what)
     if (req.method === 'GET' && path === '/v1/owner/employees') return ok(this.members.map((member) => ({ id: member.id, name: member.name, role: member.role, phone: member.phone, branch: member.branch })))
+    if (req.method === 'GET' && /^\/v1\/owner\/employees\/\d+\/unpaid$/.test(path)) return ok({ statements: '0.00', not_counted_from: null, courier_earnings: '0.00' })
     if (req.method === 'GET' && path === '/v1/owner/devices') return ok([])
     return null
   }

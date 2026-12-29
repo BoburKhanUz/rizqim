@@ -51,6 +51,8 @@ const PLAIN: Record<string, MessageKey> = {
   already_reversed: 'cour_cash_err_alreadyReversed',
   already_charged: 'cour_cash_err_alreadyCharged',
   not_implemented: 'cour_cash_err_notYet',
+  // Not about money, but refused in the same places: an employee removed or given another role
+  courier_has_deliveries: 'cour_err_hasDeliveries',
 };
 const TOO_MUCH: Record<string, MessageKey> = { exceeds_due: 'cour_cash_err_exceedsDue', exceeds_credit: 'cour_cash_err_exceedsCredit', exceeds_balance: 'cour_cash_err_exceedsBalance' };
 

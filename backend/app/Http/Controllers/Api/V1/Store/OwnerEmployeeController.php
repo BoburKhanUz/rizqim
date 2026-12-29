@@ -6,6 +6,7 @@ use App\Domain\Courier\Contracts\CourierCashBook;
 use App\Domain\Courier\Models\Delivery;
 use App\Domain\Courier\Staff\OpenCash;
 use App\Domain\Courier\Staff\StoreSwitchedOff;
+use App\Domain\Staff\UnpaidWork;
 use App\Features\Features;
 use App\Http\Controllers\Controller;
 use Dedoc\Scramble\Attributes\Group;
@@ -158,6 +159,29 @@ class OwnerEmployeeController extends Controller
         ]);
 
         return $this->success($employee, 'Xodim filialga muvaffaqiyatli o\'tkazildi.');
+    }
+
+    /**
+     * What the employee is still owed
+     *
+     * For the question before a removal, which it does not hold back: whoever leaves stays on the pay statements of the days
+     * they worked, with the role they had, and is paid from there. `statements`: the unpaid lines of closed pay statements.
+     * `not_counted_from`: the first day of paid work on no closed statement yet (null: none). `courier_earnings`: earned by
+     * delivering and not marked paid (GET /dispatch/earnings).
+     */
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . UnpaidWork::SHAPE . '}')]
+    public function unpaid(Request $request, string $id)
+    {
+        $user = $request->user();
+        if (!$this->isStoreOwner($user)) {
+            return $this->error('Ruxsat etilmagan', [], 403);
+        }
+        $employee = $this->storeEmployee($user, $id);
+        if (!$employee) {
+            return $this->error('Xodim topilmadi', [], 404);
+        }
+
+        return $this->success(app(UnpaidWork::class)->of($employee));
     }
 
     /**

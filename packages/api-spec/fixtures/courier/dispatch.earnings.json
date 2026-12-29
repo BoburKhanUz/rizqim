@@ -1,0 +1,63 @@
+{
+  "name": "dispatch.earnings",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/dispatch/earnings",
+    "query": {
+      "from": "2027-01-01",
+      "to": "2027-01-14"
+    },
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "from": "2027-01-01",
+      "to": "2027-01-14",
+      "couriers": [
+        {
+          "courier": {
+            "id": 42,
+            "name": "Jasur Tursunov",
+            "active": true
+          },
+          "deliveries": 15,
+          "total": "105000.00",
+          "in_cash_account": "0.00",
+          "paid": "0.00",
+          "unpaid": "105000.00",
+          "unpaid_all": "126000.00"
+        },
+        {
+          "courier": {
+            "id": 41,
+            "name": "Sardor Aliyev",
+            "active": true
+          },
+          "deliveries": 9,
+          "total": "75000.00",
+          "in_cash_account": "40000.00",
+          "paid": "35000.00",
+          "unpaid": "0.00",
+          "unpaid_all": "0.00"
+        },
+        {
+          "courier": {
+            "id": 43,
+            "name": "Bekzod Rahimov",
+            "active": false
+          },
+          "deliveries": 0,
+          "total": "0.00",
+          "in_cash_account": "0.00",
+          "paid": "0.00",
+          "unpaid": "0.00",
+          "unpaid_all": "14000.00"
+        }
+      ]
+    }
+  }
+}

@@ -179,6 +179,24 @@ class ManagementBranchesApiTest extends TestCase
         $this->assertSame('Foreign Branch', $this->foreignBranch->refresh()->name);
     }
 
+    public function test_what_hangs_on_a_branch_is_said_before_it_is_made_inactive(): void
+    {
+        $path = "/api/v1/owner/branches/{$this->branch->id}/attached";
+        $before = $this->as($this->owner, 'GET', $path)->assertOk()->json('data');
+        $this->assertSame(['staff', 'devices', 'zones', 'open_orders'], array_keys($before));
+
+        \App\Models\Device::create(['store_id' => $this->store->id, 'branch_id' => $this->branch->id, 'type' => 'pos', 'name' => 'Kassa']);
+        $order = fn (string $status) => \App\Models\Order::create(['store_id' => $this->store->id, 'branch_id' => $this->branch->id, 'user_id' => $this->owner->id, 'status' => $status,
+            'order_type' => 'pickup', 'payment_method' => 'cash', 'total_price' => 10000, 'commission_amount' => 0]);
+        $order('preparing');
+        $order('delivered');
+        $after = $this->as($this->manager, 'GET', $path)->assertOk()->json('data');
+        $this->assertSame([$before['devices'] + 1, $before['open_orders'] + 1, $before['staff']], [$after['devices'], $after['open_orders'], $after['staff']]);
+
+        $this->as($this->manager, 'GET', "/api/v1/owner/branches/{$this->otherBranch->id}/attached")->assertForbidden();
+        $this->as($this->owner, 'GET', "/api/v1/owner/branches/{$this->foreignBranch->id}/attached")->assertNotFound();
+    }
+
     public function test_a_branch_with_orders_or_the_last_branch_is_not_deleted(): void
     {
         $this->makeOrder(OrderStatus::DELIVERED, ['branch_id' => $this->otherBranch->id]);

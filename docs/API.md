@@ -873,12 +873,14 @@ satr (`"12000.00"`), sanalar do'kon vaqt mintaqasida (`stores.timezone`, standar
 | Stop-list | qo'shish, olib tashlash | `/owner/stop-list*` | `stoplist.manage` | bor |
 | Qozon qoldig'i | ochish, to'ldirish, yopish | `/owner/batches*` | `batches.manage` | bor |
 | Filiallar | ro'yxat | `GET /owner/branches`, `GET /owner/branches/{id}` | buyurtma, menyu, xodim yoki hisobot ruxsati | yangi |
+| Filiallar | faol emas qilishdan oldin: unga nima bog'langan `{staff, devices, zones, open_orders}` | `GET /owner/branches/{id}/attached` | `branches.manage` (ega, menejer — o'z filiali) | yangi |
 | Filiallar | yaratish, o'chirish | `POST /owner/branches`, `DELETE /owner/branches/{id}` | `settings.manage` (ega) | yangi |
 | Filiallar | manzil, joylashuv, radius, ish vaqti, ochiq/yopiq | `PATCH /owner/branches/{id}` | `branches.manage` (ega, menejer — o'z filiali) | yangi |
 | Yetkazib berish hududlari | ro'yxat, yaratish, tahrirlash, o'chirish | `GET/POST /owner/delivery-zones`, `GET/PATCH/DELETE /owner/delivery-zones/{id}` | `zones.manage` (faqat ega) | yangi |
 | Xodimlar / Mini App xodimlar | ro'yxat | `GET /owner/staff` (ega va menejer) ; `GET /owner/employees` (ega, eski shakl) | `staff.view` | yangi / bor |
 | Xodimlar | qo'shish (kirish telefoni bilan) | `POST /owner/staff`; taklif havolasi `POST /owner/employees/invite` | `staff.view` + rol darajasi | yangi / bor |
 | Xodimlar | ism, filial, kirish telefoni | `PATCH /owner/staff/{id}` | `staff.view` + rol darajasi | yangi |
+| Xodimlar | o'chirishdan oldin: to'lanmagan ish haqi `{statements, not_counted_from, courier_earnings}` | `GET /owner/employees/{id}/unpaid` | ega | yangi |
 | Xodimlar | filialga o'tkazish, o'chirish | `POST /owner/employees/{id}/transfer`, `DELETE /owner/employees/{id}` | ega | bor |
 | Xodimlar | rol, PIN, "Mening PIN kodim" | `PUT /owner/staff/{id}/role`, `PUT/DELETE /owner/staff/{id}/pin` | `staff.manage`, `staff.pin` | bor |
 | Ruxsatlar | jadval, o'zgartirish | `GET/PUT /owner/permissions` | `permissions.manage` | bor |
@@ -6140,6 +6142,8 @@ Mavjud endpointlarga qo'shimchalar:
   yoziladi; qo'lda — 422 `movement_category_reserved`. Hech bir qatorga bog'lanmagan eski `payroll` chiqimi avans.
 - Hisob-kitob qatori: `tips_paid` — davrda kassadan berilgan choy puli (`wage`/`tips`), qoidada `tips` qismi bo'lsa
   ayriladi: `payable = gross − advances − tips_paid + adjustment` (qism yo'q bo'lsa 0). Migratsiya `2026_11_13_110100`.
+- Ishdan ketgan xodim: davrda ishlagan bo'lsa qatori bor (`user_name`, `role` — o'sha paytdagi, `staff_departures`, migratsiya
+  `2027_01_15_171000`), `…/pay` kassadan ham ishlaydi; choy puli qozoni va `wage`/`tips` chiqimi ham shunday.
 - Ruxsatlar: `staff_pay.view` (ega, menejer), `staff_pay.manage` (ega; boshqa rolga berilishi mumkin).
 - Migratsiyalar: `2026_11_12_300100` (`staff_pay_settings`, `staff_pay_rules`), `300200` (`staff_work_sessions`, bitta ochiq
   ish vaqti uchun qisman unikal indeks), `300300` (`staff_pay_statements`, `staff_pay_statement_lines`).
@@ -7518,6 +7522,8 @@ Balans: musbat — kuryer do'konga qarz, manfiy — do'kon kuryerga qarz.
 | `GET /courier/earnings?from&to` | kuryer | daromad, kunlar bo'yicha (90 kungacha) |
 | `GET /dispatch/cash`, `/dispatch/cash/{courier_id}/entries` | `courier_cash.manage` | kuryerlar hisobi, bittasining tarixi |
 | `POST /dispatch/cash/{courier_id}/receive`, `/payout`, `/non-cash`, `/shortage`, `/charge` | `courier_cash.manage` | kassasiz qabul, qaytarish, "mijoz o'tkazma qilgan", kamomadni yopish, qo'lda qarz yozish (`{amount, reason, order_uuid?}`) |
+| `GET /dispatch/earnings?from&to` | `courier_cash.manage` | kuryerlar haqi: `total` (kuryer ko'radigan son) = `in_cash_account` + `paid` + `unpaid`; `unpaid_all` — barcha kunlar bo'yicha; ketgan kuryer ham |
+| `POST /dispatch/earnings/{courier_id}/paid` `{from, to, amount}` | `courier_cash.manage` | haq to'landi degan belgi (`Idempotency-Key`); kassaga hech narsa yozilmaydi. 409 `already_paid`, `earnings_changed` (`unpaid`), 422 `self_pay` |
 | `PUT /dispatch/cash/{courier_id}/limit` | `staff.manage` | kuryerning o'z limiti (`null` — do'konniki); hisob band bo'lsa 409 `busy` |
 | `GET /pos/courier-cash` | `pos.cash_in_out`, `pos.open_shift` yoki `pos.close_shift` | kassadagi ro'yxat |
 | `POST /pos/courier-cash/{courier_id}/receive`, `/payout` | `pos.cash_in_out` yoki menejer tasdig'i (`approval_token`) | kassada: ochiq smenaga `courier` toifali kirim yoki chiqim |

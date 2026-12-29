@@ -549,6 +549,29 @@ class AccountErasureTest extends TestCase
         $this->assertNull(DB::table('orders')->where('id', $own->id)->value('notes'));
     }
 
+    public function test_the_name_a_store_kept_of_a_former_employee_goes_unless_they_were_paid_there(): void
+    {
+        $departed = function (): User {
+            $user = $this->smsCustomer(0);
+            \App\Models\StaffDeparture::create(['store_id' => $this->store->id, 'user_id' => $user->id, 'role' => \App\Enums\UserRole::WAITER, 'name' => 'Aziz Karimov', 'left_at' => now()]);
+
+            return $user;
+        };
+        $idle = $departed();
+        $this->erase($idle);
+        $this->assertDatabaseMissing('staff_departures', ['user_id' => $idle->id]);
+
+        $paid = $departed();
+        $name = $paid->name;
+        $statement = \App\Models\StaffPayStatement::create(['store_id' => $this->store->id, 'branch_id' => $this->branch->id,
+            'period' => 'half_month', 'period_from' => '2026-11-01', 'period_to' => '2026-11-15', 'status' => 'closed', 'created_by' => null]);
+        $line = new \App\Models\StaffPayStatementLine();
+        $line->forceFill(['statement_id' => $statement->id, 'user_id' => $paid->id, 'user_name' => 'Aziz Karimov', 'role' => 'waiter', 'gross' => '50000', 'payable' => '50000', 'metrics' => [], 'components' => []])->save();
+        $this->erase($paid);
+        $this->assertDatabaseHas('staff_departures', ['user_id' => $paid->id, 'name' => 'Aziz Karimov']);
+        $this->assertSame($name, $paid->fresh()->name);
+    }
+
     public function test_a_device_that_a_journal_names_stays_as_an_empty_row(): void
     {
         $customer = $this->smsCustomer();

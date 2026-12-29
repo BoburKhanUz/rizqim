@@ -72,6 +72,8 @@ export class FakeCourierCash {
     const manages = person.permissions.includes(MANAGE)
     if (path === '/cash' && req.method === 'GET') return manages ? ok(this.accounts.map((one) => this.row(one))) : this.refusal('dispatch.issues.403.forbidden')
 
+    if (path === '/earnings' && req.method === 'GET') return manages ? ok({ from: req.query.from, to: req.query.to, couriers: [] }) : this.refusal('dispatch.issues.403.forbidden')
+
     const route = /^\/cash\/(\d+)\/(entries|receive|payout|shortage|charge|non-cash|limit)$/.exec(path)
     if (route) {
       if (!person.permissions.includes(route[2] === 'limit' ? 'staff.manage' : MANAGE)) return this.refusal('dispatch.issues.403.forbidden')

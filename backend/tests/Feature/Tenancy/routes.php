@@ -596,6 +596,7 @@ $owner = [
     'GET api/v1/owner/branches/{id}' => ['params' => $id('branch'), 'ok' => $o(200)],
     'PATCH api/v1/owner/branches/{id}' => ['params' => $id('branch'), 'body' => fn (array $s) => ['phone' => '+998901112233'], 'ok' => $o(200, 200, 403)],
     'DELETE api/v1/owner/branches/{id}' => ['params' => $id('spare_branch'), 'ok' => $o(200, 403, 403)],
+    'GET api/v1/owner/branches/{id}/attached' => ['params' => $id('branch'), 'ok' => $o(200, 200, 403)],
     'GET api/v1/owner/branches/{id}/booking-rules' => ['params' => $id('branch'), 'ok' => $o(200, 403, 403)],
     'PUT api/v1/owner/branches/{id}/booking-rules' => ['params' => $id('branch'), 'body' => fn (array $s) => ['table_slot_minutes' => 120], 'ok' => $o(200, 403, 403)],
     'GET api/v1/owner/branches/{id}/label-settings' => ['params' => $id('branch'), 'ok' => $o(200, 403, 403)],
@@ -650,6 +651,7 @@ $owner = [
     'DELETE api/v1/owner/dining-tables/{id}' => ['params' => $id('free_table'), 'ok' => $o(200, 200, 403)],
     'GET api/v1/owner/employees' => ['ok' => $o(200, 403, 403)],
     'POST api/v1/owner/employees/invite' => ['body' => fn (array $s) => ['role' => 'waiter', 'name' => 'Yangi ofitsiant', 'branch_id' => $s['branch']->id], 'ok' => $o(200, 403, 403)],
+    'GET api/v1/owner/employees/{id}/unpaid' => ['params' => $id('cook'), 'ok' => $o(200, 403, 403)],
     'DELETE api/v1/owner/employees/{id}' => ['params' => $id('cook'), 'ok' => $o(200, 403, 403)],
     'POST api/v1/owner/employees/{id}/transfer' => ['params' => $id('cook'), 'body' => fn (array $s) => ['branch_id' => $s['branch']->id], 'ok' => $o(200, 403, 403)],
     'GET api/v1/owner/finance' => ['ok' => $o(200, 403, 403)],
@@ -1128,6 +1130,8 @@ $paidOut = fn (array $s) => ['amount' => '1000', 'note' => 'Yetkazish haqi'];
 $owed = fn (array $s) => ['courier_id' => $s['owed_courier']->id];
 $courierCash = [
     'GET api/v1/courier/cash' => ['phone' => true, 'ok' => $o(200, 200, 403)],
+    'GET api/v1/dispatch/earnings' => ['ok' => $o(200, 200, 403)],
+    'POST api/v1/dispatch/earnings/{courier_id}/paid' => ['params' => $cashOf, 'body' => fn (array $s) => ['from' => now('Asia/Tashkent')->toDateString(), 'to' => now('Asia/Tashkent')->toDateString(), 'amount' => '7000'], 'ok' => $o(200, 200, 403)],
     'GET api/v1/dispatch/cash' => ['ok' => $o(200, 200, 403)],
     'GET api/v1/dispatch/cash/{courier_id}/entries' => ['params' => $cashOf, 'ok' => $o(200, 200, 403)],
     'PUT api/v1/dispatch/cash/{courier_id}/limit' => ['params' => $cashOf, 'body' => fn (array $s) => ['cash_limit' => '200000'], 'ok' => $o(200, 403, 403)],

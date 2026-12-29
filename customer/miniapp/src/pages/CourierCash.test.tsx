@@ -63,6 +63,46 @@ const press = (name: string | RegExp, inside: HTMLElement = document.body) => fi
 const writes = () => calls.filter((call) => call.method === 'POST');
 const type = (label: RegExp | string, value: string) => fireEvent.change(screen.getByRole('textbox', { name: label }), { target: { value } });
 
+describe('what the couriers earned', () => {
+  const earned = (unpaid: string, paid: string) => success({ from: '2027-01-01', to: '2027-01-14', couriers: [{ courier: { id: 41, name: NAME, active: true }, deliveries: 3, total: '21000.00', in_cash_account: '0.00', paid, unpaid, unpaid_all: unpaid }] });
+  const serve = (post: () => unknown) => {
+    let marked = false;
+    ({ calls } = stubStaffApi((call) => {
+      if (call.path === '/me/permissions') return success({ role: 'manager', store_id: 1, branch_id: 1, permissions });
+      if (call.path === '/dispatch/earnings') return marked ? earned('0.00', '21000.00') : earned('21000.00', '0.00');
+      if (call.path === '/dispatch/earnings/41/paid') {
+        const answer = post();
+        marked = true;
+        return answer;
+      }
+      return answerDispatch(dispatch, call, permissions) ?? reply(404);
+    }));
+  };
+  const card = () => screen.findByTestId('earned-41');
+
+  it('is shown beside their cash, and marked as paid with the sum that was seen', async () => {
+    serve(() => success({ paid: '21000.00' }));
+    show();
+    expect(await card()).toHaveTextContent(/3 ta yetkazish.*To'lanmagan: 21\s000 so'm/);
+    press(`${NAME}: to'landi deb belgilash`);
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent(/kassadan pul yozilmaydi/);
+    press("Ha, to'landi", dialog);
+    await waitFor(async () => expect(await card()).toHaveTextContent(/To'langan: 21\s000 so'm/));
+    expect(within(await card()).queryByRole('button')).not.toBeInTheDocument();
+    expect(writes().map((call) => call.body)).toEqual([{ from: '2027-01-01', to: '2027-01-14', amount: '21000.00' }]);
+  });
+
+  it('says that somebody has marked them already', async () => {
+    serve(() => reply(409, { success: false, message: 'x', data: { reason: 'already_paid' } }));
+    show();
+    await card();
+    press(`${NAME}: to'landi deb belgilash`);
+    press("Ha, to'landi", await screen.findByRole('alertdialog'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('allaqachon');
+  });
+});
+
 const finishedOrder = (over: object = {}) => ({ uuid: 'o-1', short_code: 'C1', status: 'delivered', type: 'delivery', payment_method: 'cash', courier: { id: 41, name: NAME, phone: null }, total_price: '85000.00', ...over }) as never;
 
 describe('the page', () => {
@@ -131,7 +171,7 @@ describe('the page', () => {
     expect(await screen.findByText(/^Yozildi\./)).toBeInTheDocument();
     expect(dispatch.account(41).balance).toBe(200_000_00);
     await waitFor(() => expect(within(card).queryByRole('button', { name: /o'tkazma ekan/ })).not.toBeInTheDocument());
-    expect(new Set(calls.map((call) => call.path))).toEqual(new Set(['/me/permissions', '/dispatch/cash', '/dispatch/cash/41/entries', '/dispatch/cash/41/non-cash']));
+    expect(new Set(calls.map((call) => call.path))).toEqual(new Set(['/me/permissions', '/dispatch/cash', '/dispatch/earnings', '/dispatch/cash/41/entries', '/dispatch/cash/41/non-cash']));
   });
 
   it('says who can be reached, and whose location is a fake', async () => {

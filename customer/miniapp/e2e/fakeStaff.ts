@@ -499,6 +499,7 @@ export class FakeStaff {
         return ok(null)
       }
     }
+    if (/^\/owner\/employees\/\d+\/unpaid$/.test(path) && method === 'GET') return ok({ statements: '0.00', not_counted_from: null, courier_earnings: '0.00' })
     if ((match = /^\/owner\/employees\/(\d+)$/.exec(path)) && method === 'DELETE') {
       this.staff = this.staff.filter((member) => member.id !== Number(match![1]))
       return ok(null)

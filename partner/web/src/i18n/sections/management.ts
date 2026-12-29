@@ -144,6 +144,12 @@ export const management = defineSection({
     branches_inUseHint: "Buyurtmalar va hisobotlar filialsiz qolmasligi uchun uni o'chirmasdan, faol emas qilib qo'yishingiz mumkin.",
     branches_deactivate: 'Faol emas qilish',
     branches_deactivated: '{{name}} faol emas qilindi.',
+    branches_att_text: "Faol emas filial mijozlardan buyurtma olmaydi va hududlariga yetkazilmaydi.",
+    branches_att_title: "Unga bog'langan (hammasi joyida qoladi):",
+    branches_att_orders: "{{count}} ta ochiq buyurtma: avval yakunlang",
+    branches_att_zones: "{{count}} ta yetkazish hududi: boshqa filialga biriktiring, bo'lmasa u yerga yetkazilmaydi",
+    branches_att_staff: "{{count}} ta xodim",
+    branches_att_devices: "{{count}} ta kassa yoki terminal",
 
     // Zonalar
     zones_subtitle: "Yetkazish hududlari: xaritada chizing, narx va shartlarini belgilang",
@@ -505,6 +511,12 @@ export const management = defineSection({
     branches_inUseHint: 'Чтобы заказы и отчёты не остались без филиала, его можно не удалять, а сделать неактивным.',
     branches_deactivate: 'Сделать неактивным',
     branches_deactivated: '{{name}} теперь неактивен.',
+    branches_att_text: "Неактивный филиал не принимает заказы клиентов, и в его зоны доставки нет.",
+    branches_att_title: "К нему привязано (всё останется на месте):",
+    branches_att_orders: "открытые заказы: {{count}}, сначала завершите их",
+    branches_att_zones: "зоны доставки: {{count}}, привяжите их к другому филиалу, иначе туда не доставляют",
+    branches_att_staff: "сотрудники: {{count}}",
+    branches_att_devices: "кассы и терминалы: {{count}}",
 
     zones_subtitle: 'Зоны доставки: рисуйте на карте, задавайте цену и условия',
     zones_new: 'Новая зона',
@@ -861,6 +873,12 @@ export const management = defineSection({
     branches_inUseHint: 'So that orders and reports are not left without a branch, you can make it inactive instead of deleting it.',
     branches_deactivate: 'Make inactive',
     branches_deactivated: '{{name}} is now inactive.',
+    branches_att_text: "An inactive branch takes no customer orders, and nothing is delivered to its zones.",
+    branches_att_title: "Tied to it (all of it stays):",
+    branches_att_orders: "open orders: {{count}}, finish them first",
+    branches_att_zones: "delivery zones: {{count}}, give them to another branch or nothing is delivered there",
+    branches_att_staff: "employees: {{count}}",
+    branches_att_devices: "tills and terminals: {{count}}",
 
     zones_subtitle: 'Delivery zones: draw them on the map, set the price and conditions',
     zones_new: 'New zone',

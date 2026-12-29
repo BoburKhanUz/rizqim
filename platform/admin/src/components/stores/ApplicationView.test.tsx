@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { json, meBody, mockFetch, ok, refusal, renderPage } from '@/test/helpers';
@@ -39,10 +39,11 @@ describe('ApplicationView', () => {
     expect(await screen.findByText("Ariza «Tekshiruv» bosqichiga o'tdi.")).toBeInTheDocument();
   });
 
-  it('converts to a store and shows the owner link once', async () => {
+  it('converts to a store with its hours, asks about an owner who works elsewhere, and shows the owner link once', async () => {
+    let attempt = 0;
     const { user, callsTo } = setup({
       'GET /stores/lookup': () => ok({ stores: [], regions: [{ id: 1, name: 'Toshkent shahri' }], districts: [{ id: 3, name: 'Chilonzor tumani' }] }),
-      [`POST /store-applications/${UUID}/convert`]: () => ok({ application: applicationCard({ store: { id: 40, name: "Choyxona Navro'z", status: 'pending' }, actions: { manage: true, convert: false, reject: true } }), store_id: 40, invite_link: 'https://t.me/rizqim_bot?start=invite_xyz' }),
+      [`POST /store-applications/${UUID}/convert`]: () => ++attempt === 1 ? refusal(409, 'Bu raqam boshqa ovqatxona xodimining hisobida bor.', { reason: 'owner_phone_employee' }) : ok({ application: applicationCard({ store: { id: 40, name: "Choyxona Navro'z", status: 'pending' }, actions: { manage: true, convert: false, reject: true } }), store_id: 40, invite_link: 'https://t.me/rizqim_bot?start=invite_xyz' }),
     });
     await user.click(await screen.findByRole('button', { name: 'Ovqatxonani yaratish' }));
     const dialog = screen.getByRole('dialog', { name: 'Arizadan ovqatxona yaratish' });
@@ -51,18 +52,28 @@ describe('ApplicationView', () => {
     await user.type(within(dialog).getByLabelText('Kenglik (lat)'), '41.28');
     await user.type(within(dialog).getByLabelText('Uzunlik (lng)'), '69.2');
     await user.type(within(dialog).getByLabelText('Sabab'), 'Hujjatlar tekshirildi');
+    expect(within(dialog).getByRole('button', { name: 'Ovqatxonani yaratish' })).toBeDisabled();
+    fireEvent.change(within(dialog).getByLabelText('Ochilish vaqti'), { target: { value: '10:00' } });
+    fireEvent.change(within(dialog).getByLabelText('Yopilish vaqti'), { target: { value: '22:00' } });
+    await user.click(within(dialog).getByRole('button', { name: 'Ovqatxonani yaratish' }));
+    expect(await within(dialog).findByText('Bu raqam boshqa ovqatxona xodimining hisobida bor.')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('checkbox', { name: /shu odamning o'zi/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Ovqatxonani yaratish' }));
 
     const link = await screen.findByRole('dialog', { name: 'Havola tayyor' });
     expect(within(link).getByDisplayValue('https://t.me/rizqim_bot?start=invite_xyz')).toBeInTheDocument();
     expect(within(link).getByRole('link', { name: 'Ovqatxona kartasi' })).toHaveAttribute('href', '/stores/40');
-    expect(callsTo('POST', `/store-applications/${UUID}/convert`)[0]?.body).toEqual({
+    expect(callsTo('POST', `/store-applications/${UUID}/convert`)[0]?.body).not.toHaveProperty('owner_is_employee');
+    expect(callsTo('POST', `/store-applications/${UUID}/convert`)[1]?.body).toEqual({
       branch_region_id: 1,
       branch_district_id: 3,
       branch_address: 'Chilonzor 9',
       branch_lat: '41.28',
       branch_lng: '69.2',
       branch_radius: '5',
+      branch_open_time: '10:00',
+      branch_close_time: '22:00',
+      owner_is_employee: true,
       reason: 'Hujjatlar tekshirildi',
     });
   });

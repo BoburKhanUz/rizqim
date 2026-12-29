@@ -332,6 +332,23 @@ class CourierShifts
         CourierShift::query()->where('courier_id', $courierId)->open()->get()->each(fn (CourierShift $shift) => $this->signOut($shift, null, $keepAccepted));
     }
 
+    /**
+     * The store ends whatever shift the courier has open there (another role): what they had not picked up goes back. With
+     * something on the way after all, the shift waits for the staff as that of a signed-out phone does.
+     */
+    public function endByStaff(int $courierId, int $storeId, User $staff): void
+    {
+        $shift = $this->open($courierId, $storeId);
+        if ($shift === null) {
+            return;
+        }
+        try {
+            $this->end($shift, CourierShiftEndReason::FORCED, $staff);
+        } catch (CourierRefusal) {
+            $this->signOut($shift);
+        }
+    }
+
     /** signOut() of the shift that is open on this device, if one is and nobody is signed in there any more. */
     public function signOutDevice(int $deviceId, bool $keepAccepted = false): void
     {

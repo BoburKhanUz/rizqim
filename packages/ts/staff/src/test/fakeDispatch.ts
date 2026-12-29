@@ -183,6 +183,8 @@ export class FakeDispatch {
     if (path === '/issues' && read) return may('orders.cancel') ? ok({ issues: this.issues.filter((issue) => (issue.resolved_at !== null) === (req.query.resolved === '1')), next_cursor: null }) : this.forbidden();
     if (path === '/settings' && read) return may('staff.manage') ? ok(this.settings) : this.forbidden();
     if (path === '/cash' || path.startsWith('/cash/')) return this.cashRoute(req, path, person, may);
+    // What the couriers earned for the store: nobody anything yet
+    if (path === '/earnings' && read) return !may(CASH) ? this.forbidden() : this.cash ? ok({ from: req.query.from, to: req.query.to, couriers: [] }) : this.notBuilt();
 
     const shift = /^\/couriers\/(\d+)\/shift\/end$/.exec(path);
     if (shift && req.method === 'POST') return may('orders.assign_courier') ? this.once(req, person, () => this.endShift(Number(shift[1]))) : this.forbidden();

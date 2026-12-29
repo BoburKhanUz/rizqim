@@ -2,6 +2,7 @@
 
 namespace App\Domain\Pos\StaffPay;
 
+use App\Domain\Staff\StoreWorker;
 use App\Enums\UserRole;
 use App\Models\Branch;
 use App\Models\StaffPayRule;
@@ -64,18 +65,18 @@ final class StaffPayRules
     }
 
     /**
-     * The version in force for a person on a business date: their own, else their role's; null: none.
+     * The version in force for a person on a business date: their own, else that of the role they had then; null: none.
      *
      * @param  Collection<int, StaffPayRule>  $rules  forBranch()
      */
-    public static function effective(Collection $rules, User $user, string $date): ?StaffPayRule
+    public static function effective(Collection $rules, StoreWorker $worker, string $date): ?StaffPayRule
     {
         $latest = fn (string $subject) => $rules
             ->filter(fn (StaffPayRule $rule) => $rule->subject === $subject && $rule->effective_from->toDateString() <= $date)
             ->sortBy(fn (StaffPayRule $rule) => $rule->effective_from->toDateString())
             ->last();
 
-        return $latest('user:' . $user->id) ?? $latest('role:' . $user->role->value);
+        return $latest('user:' . $worker->id) ?? $latest('role:' . $worker->roleOn($date)->value);
     }
 
     /**

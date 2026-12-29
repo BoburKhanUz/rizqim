@@ -272,6 +272,16 @@ describe('StaffView: role, PIN, remove', () => {
     expect(await dialog.findByRole('alert')).toHaveTextContent("Ega o'z rolini o'zgartira olmaydi.");
   });
 
+  it('says in the language of the panel that a courier with food in hand keeps the role', async () => {
+    routes({ 'PUT /api/v1/owner/staff/1/role': () => refusal('Kuryerda yakunlanmagan yetkazish bor.', 409, { data: { reason: 'courier_has_deliveries' } }) });
+    const typing = userEvent.setup();
+    renderPage(<StaffView />);
+    await typing.click(await (await ready()).findByRole('button', { name: "Ali Valiyev: rolni o'zgartirish" }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await typing.click(dialog.getByRole('button', { name: 'Saqlash' }));
+    expect(await dialog.findByRole('alert')).toHaveTextContent('Kuryerda yakunlanmagan yetkazish bor. Avval uni boshqa kuryerga bering yoki yakunlang.');
+  });
+
   it('sets a PIN and shows the staff code; a weak PIN is refused with the server message', async () => {
     let attempt = 0;
     const { calls } = routes({
@@ -336,6 +346,28 @@ describe('StaffView: role, PIN, remove', () => {
     await typing.click(dialog.getByRole('button', { name: "O'chirish" }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
     expect(screen.getByRole('status')).toHaveTextContent("Ali Valiyev o'chirildi.");
+  });
+
+  it('says before the removal what is still owed, and removes all the same', async () => {
+    routes({ 'GET /api/v1/owner/employees/1/unpaid': () => ok({ statements: '50000.00', not_counted_from: '2026-11-16' }), 'DELETE /api/v1/owner/employees/1': () => ok(null) });
+    const typing = userEvent.setup();
+    renderPage(<StaffView />);
+    await typing.click(await (await ready()).findByRole('button', { name: "Ali Valiyev: o'chirish" }));
+    const dialog = within(await screen.findByRole('alertdialog'));
+    await waitFor(() => expect(dialog.getByRole('status')).toHaveTextContent("Unga to'lanmagan ish haqi bor: 50 000 so'm. 16-noy"));
+    expect(dialog.getByRole('status')).toHaveTextContent("O'chirilgach ham hisob-kitobda qoladi");
+    await typing.click(dialog.getByRole('button', { name: "O'chirish" }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+  });
+
+  it('says nothing about pay when nothing is owed', async () => {
+    const { calls } = routes({ 'GET /api/v1/owner/employees/1/unpaid': () => ok({ statements: '0.00', not_counted_from: null }) });
+    const typing = userEvent.setup();
+    renderPage(<StaffView />);
+    await typing.click(await (await ready()).findByRole('button', { name: "Ali Valiyev: o'chirish" }));
+    const dialog = within(await screen.findByRole('alertdialog'));
+    await waitFor(() => expect(calls.some((call) => call.url.endsWith('/unpaid'))).toBe(true));
+    expect(dialog.getByRole('status')).toBeEmptyDOMElement();
   });
 
   // Phase 7 (K2): 409 `courier_has_cash`, in the panel's language and with what is open

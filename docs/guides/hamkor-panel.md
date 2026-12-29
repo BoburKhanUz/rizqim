@@ -182,6 +182,12 @@ Sababsiz rad etib bo'lmaydi: "Sababni tanlang." xabari chiqadi. Sabab buyurtma t
 "Bu filialda bo'sh kuryer yo'q" chiqsa, kuryer hali qo'shilmagan yoki boshqa filialda. [Xodimlar](#7-xodimlar) bo'limida kuryerni qo'shing.
 Buyurtma tafsilotida kuryer ismi ko'rinadi.
 
+### Kuryerlar haqi
+
+Kuryer ilovasi yoqilgan do'konda **Kuryerlar** → **Pul** sahifasining pastida **Kuryerlar haqi** bor. Kunlarni tanlang: har kuryer nechta buyurtma yetkazgani va
+qancha haq yig'gani chiqadi, kuryer o'z ilovasida ham shu raqamni ko'radi. Pulni berib, **To'landi deb belgilash** ni bosing. Bu faqat belgi: kassadan pul
+yozilmaydi. Belgi bir marta qo'yiladi va qaytarilmaydi.
+
 ### Buyurtma ma'lumoti (yon oyna)
 
 Kartochkani bossangiz: taomlar (har birining oshxonadagi holati: **Kutmoqda** / **Tayyor**), mijoz izohi, mijoz ismi va
@@ -336,7 +342,7 @@ Bo'lmasa server rad etadi.
 ### Xodim qo'shish
 
 1. **Xodimlar** → **Xodim qo'shish**.
-2. **Ismi**, **Roli**, **Filial** (yoki **Butun do'kon**) ni tanlang.
+2. **Ismi**, **Roli**, **Filial** ni tanlang. Yangi xodimga filial shart; **Butun do'kon** keyin, [rolni o'zgartirish](#rolni-ozgartirish) oynasida tanlanadi.
 3. **Kirish telefoni** — ixtiyoriy. Raqam yozsangiz, xodim shu raqamga kelgan SMS kod bilan panelga va ilovalarga kiradi.
    Bo'sh qoldirsangiz, xodim faqat taklif havolasi orqali ulanadi.
 4. Saqlang. **Taklif havolasi** oynasi chiqadi. **Nusxalash** ni bosib, havolani xodimga yuboring (Telegram'da bosganda ulanadi).
@@ -350,6 +356,9 @@ Ro'yxatdagi belgilar: **SMS bilan kiradi** yoki **Kirish raqami yo'q**; **PIN bo
 ### Rolni o'zgartirish
 
 Faqat ega qila oladi: qator ichidagi rol tugmasini (qalqon belgisi) bosing, yangi rol va filialni tanlang. Ega o'z rolini o'zgartira olmaydi.
+
+Kuryerda yakunlanmagan yetkazish yoki qaytarilmagan taom bo'lsa, roli o'zgarmaydi: avval uni boshqa kuryerga bering yoki yakunlang. Rol
+o'zgarganda kuryer smenasi tugaydi. Kuryerning do'konga qarzi bo'lsa, u «Pul» sahifasida qoladi va o'sha yerda qabul qilinadi.
 
 ### PIN kod (oshxona ekrani va kassa uchun)
 
@@ -390,6 +399,10 @@ Har bir o'zgarish harakatlar jurnaliga yoziladi.
 ### Xodimni o'chirish
 
 Qatordagi chiqindi savat belgisi → **O'chirish**. Xodim do'kondan olib tashlanadi va ilovalarga kira olmaydi. Buni faqat ega qiladi.
+
+Xodimga to'lanmagan ish haqi bo'lsa, oyna buni aytadi: yopilgan hisob-kitobdagi to'lanmagan summa va hali yopilgan hisob-kitobga
+kirmagan ishlagan kunlari, kuryerning to'lanmagan yetkazish haqi. O'chirishga bu xalaqit bermaydi: ishlagan kunlari hisob-kitobda va choy puli qozonida o'sha paytdagi
+ismi va roli bilan qoladi, pulini keyin ham to'laysiz (qarang: [Choy puli va ish haqi](choy-puli-va-ish-haqi.md)).
 
 ### Huquqlar: xodim nimani o'zi qiladi
 
@@ -531,6 +544,8 @@ Yangi buyurtmaga 3 daqiqa hech kim javob bermasa, SMS boradi: avval **egaga**, k
 - **Filial qo'shish** — yangi filial formasi.
 - Chiqindi savat belgisi — filialni o'chiradi. Buyurtmalari bor filial yoki do'konning yagona filialini o'chirib bo'lmaydi.
   Bunday holda **Faol emas qilish** tugmasi chiqadi: filial o'chmaydi, lekin buyurtma qabul qilmaydi.
+- **Faol emas** qilishdan oldin oyna filialga nima bog'langanini aytadi: ochiq buyurtmalar, yetkazish hududlari, xodimlar, kassalar. Faol emas
+  filialning hududi ishlamaydi: u yerga boshqa filial yetkazsin desangiz, hududni o'sha filialga biriktiring.
 
 Menejer faqat o'z filialining ma'lumotlarini va ish vaqtini o'zgartiradi.
 
