@@ -57044,7 +57044,7 @@
         "/v1/dispatch/deliveries": {
             "get": {
                 "operationId": "dispatchDelivery.index",
-                "description": "Left without `state`: every delivery that is not final (released ones included: they wait for a courier).\n`held=1`: those whose goods a courier still holds. `order_uuid`: the delivery of that order, final or not (at most\none; an empty list when it has none, or the order is another store's or branch's). `handover` while a hand-over on the way is not confirmed: the\nformer courier, who holds the food (`role` from). Newest first, 50 a page. Permission: orders.assign_courier.",
+                "description": "Left without `state`: every delivery that is not final (released ones included: they wait for a courier).\n`held=1`: those whose goods a courier still holds (final ones too: cancelled, or `delivered` with another food of the\norder still out). `order_uuid`: the delivery of that order, final or not (at most\none; an empty list when it has none, or the order is another store's or branch's). `handover` while a hand-over on the way is not confirmed: the\nformer courier, who holds the food (`role` from); of a final delivery, whoever still holds food if it is not its courier. Newest first, 50 a page. Permission: orders.assign_courier.",
                 "summary": "Yetkazishlar: the store's deliveries",
                 "tags": [
                     "Dispatch"
@@ -57820,7 +57820,7 @@
         "/v1/dispatch/deliveries/{uuid}/reassign": {
             "post": {
                 "operationId": "dispatchDelivery.reassign",
-                "description": "Hands the delivery to `courier_id`. Before the pickup it is a new offer (or assignment) to them; on the way\n(picked up, at the customer, failed) it is a hand-over: `flags.handover_pending` until the new courier confirms.\n422 `courier_unavailable`: not assignable staff of the store or branch, blocked, at the store's max_active, or\na courier who declined this order. 409 `final_state`, `version_conflict`. Permission: orders.assign_courier.",
+                "description": "Hands the delivery to `courier_id`. Before the pickup it is a new offer (or assignment) to them; on the way\n(picked up, at the customer, failed) it is a hand-over: `flags.handover_pending` until the new courier confirms.\nOnce the staff have said what became of the food (`returned`: received or lost), the next food is taken from the store,\nby the same courier too: `picked_up` with `flags.handover_pending` and no `handover`, and the limit is asked at that pickup.\n422 `courier_unavailable`: not assignable staff of the store or branch, blocked, at the store's max_active, or\na courier who declined this order. 409 `final_state`, `version_conflict`. Permission: orders.assign_courier.",
                 "summary": "Boshqa kuryerga berish: reassign",
                 "tags": [
                     "Dispatch"
@@ -58500,7 +58500,7 @@
         "/v1/dispatch/issues/{uuid}/resolve": {
             "post": {
                 "operationId": "dispatchIssue.resolve",
-                "description": "`decision` must be one of the issue's `decisions` (422 `decision_not_allowed` with them). mark_delivered\ndelivers the order (an ordinary move, with everything that follows); dismiss only closes the issue; cash_kept (the\ncourier has it for the store), cash_returned (to the customer) and cash_settled (with the store, outside the system)\nsay what became of the cash, and need courier_cash.manage once the server keeps the couriers' cash (403 without).\n409 `already_resolved`, `busy`; 404 `not_found`. Permission: orders.cancel.",
+                "description": "`decision` must be one of the issue's `decisions` (422 `decision_not_allowed` with them). mark_delivered\ndelivers the order (an ordinary move, with everything that follows); dismiss only closes the issue; cash_kept (the\ncourier has it for the store), cash_returned (to the customer) and cash_settled (with the store, outside the system)\nsay what became of the cash, and need courier_cash.manage once the server keeps the couriers' cash (403 without).\n`lost_then_delivered`: booked as the lost food, found. dismiss: so it was; cash_kept and cash_returned: it was another\nfood, and the loss is owed again.\n409 `already_resolved`, `busy`; 404 `not_found`. Permission: orders.cancel.",
                 "summary": "Muammoni hal qilish: resolve an issue",
                 "tags": [
                     "Dispatch"
@@ -213803,7 +213803,7 @@
             },
             "CashEntryType": {
                 "type": "string",
-                "description": "Phase 7, K2 (docs/PHASE7_PLAN.md 5.3, docs/PHASE7_K2_PLAN.md 2.1): what an entry of a courier's account is (`courier_cash_entries.type`). The sign is the account's: above zero the courier owes the store more.\n| |\n|---|\n| `collected` <br/> + the cash of a delivered order |\n| `handover` <br/> − cash the store received from the courier (a courier_cash_handovers row) |\n| `payout` <br/> + cash the store gave the courier back (a courier_cash_handovers row) |\n| `fee_kept` <br/> − the delivery fee, where the fee is the courier's pay |\n| `goods_lost` <br/> + food that did not come back |\n| `shortage` <br/> − a debt the store gives up (audited) |\n| `non_cash` <br/> − an order booked as cash whose customer paid by transfer |\n| `adjustment` <br/> ± a correction by hand; above zero a charge (POST /dispatch/cash/{courier_id}/charge). One per delivery, `non_cash` counted in |",
+                "description": "Phase 7, K2 (docs/PHASE7_PLAN.md 5.3, docs/PHASE7_K2_PLAN.md 2.1): what an entry of a courier's account is (`courier_cash_entries.type`). The sign is the account's: above zero the courier owes the store more.\n| |\n|---|\n| `collected` <br/> + the cash of a delivered order |\n| `handover` <br/> − cash the store received from the courier (a courier_cash_handovers row) |\n| `payout` <br/> + cash the store gave the courier back (a courier_cash_handovers row) |\n| `fee_kept` <br/> − the delivery fee, where the fee is the courier's pay |\n| `goods_lost` <br/> + food that did not come back |\n| `shortage` <br/> − a debt the store gives up (audited) |\n| `non_cash` <br/> − an order booked as cash whose customer paid by transfer |\n| `adjustment` <br/> ± a correction by hand; above zero a charge (POST /dispatch/cash/{courier_id}/charge). Or a line taken back: `reverses_id` names it, once each |",
                 "enum": [
                     "collected",
                     "handover",
@@ -215889,7 +215889,7 @@
                 "properties": {
                     "counted_amount": {
                         "type": "string",
-                        "description": "The cash that was counted, a decimal string in whole so'm."
+                        "description": "The cash that was counted, a decimal string in whole so'm; with tiyin only a sum that is due to the tiyin (an old price)."
                     },
                     "note": {
                         "type": [
@@ -219567,7 +219567,7 @@
                 "properties": {
                     "counted_amount": {
                         "type": "string",
-                        "description": "The cash that was counted, a decimal string in whole so'm."
+                        "description": "The cash that was counted, a decimal string in whole so'm; with tiyin only a sum that is due to the tiyin (an old price)."
                     },
                     "shift_uuid": {
                         "type": "string",

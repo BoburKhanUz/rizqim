@@ -86,7 +86,7 @@ class CancelPreviewEqualityTest extends TestCase
 
     /**
      * With the courier app too: an order whose delivery is offered, out with the food, or failed at the door is cancelled
-     * with the money the preview named. The delivery ends with it, and the food of a failed one is not put back.
+     * with the money the preview named. The delivery ends with it, and food that has left the store is not put back (K2-FM2).
      */
     #[DataProvider('deliveries')]
     public function test_a_delivery_under_way_changes_nothing_of_the_money(OrderStatus $from, DeliveryState $state): void
@@ -108,7 +108,7 @@ class CancelPreviewEqualityTest extends TestCase
             $this->assertSame($this->traces($order, OrderStatus::CANCELED, $case), $this->claims($preview, $case), $case);
             $this->assertSame(DeliveryState::CANCELED, $delivery->refresh()->state, $case);
             $this->assertSame($from === OrderStatus::ON_THE_WAY, $delivery->return_pending, $case);
-            $this->assertEquals($state === DeliveryState::FAILED ? $stock : $stock + 2, $this->variant->refresh()->stock, $case);
+            $this->assertEquals($from === OrderStatus::ON_THE_WAY ? $stock : $stock + 2, $this->variant->refresh()->stock, $case);
             DB::rollBack();
         }
     }

@@ -58,6 +58,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CashBooking|null $cash_booking null: nothing is to be booked (no cash order, or from before K2)
  * @property int|null $cash_held_by who holds the food (written at the pickup also when the amount is 0)
  * @property string|null $cash_held_amount
+ * @property int $food_no which food of the order left the store last (DeliveryFoods); 0: none yet
+ * @property \Illuminate\Support\Carbon|null $food_gone_at that food was written off then: what leaves the store next is another
  * @property CourierPayMode|null $pay_mode
  * @property ConfirmationMode $confirm_mode
  * @property ConfirmResult|null $confirm_result
@@ -87,7 +89,7 @@ class Delivery extends Model
     protected $fillable = [
         'uuid', 'store_id', 'branch_id', 'order_id', 'courier_id', 'courier_kind', 'state', 'offer_expires_at', 'offers_count',
         'assigned_by', 'sequence', 'assigned_at', 'accepted_at', 'picked_up_at', 'arrived_at', 'failed_at', 'completed_at', 'returned_at', 'ended_at',
-        'handover_pending', 'return_pending', 'cash_to_collect', 'cash_booked_at', 'cash_booking', 'cash_held_by', 'cash_held_amount', 'pay_mode',
+        'handover_pending', 'return_pending', 'cash_to_collect', 'cash_booked_at', 'cash_booking', 'cash_held_by', 'cash_held_amount', 'food_no', 'food_gone_at', 'pay_mode',
         'confirm_mode', 'confirm_result', 'code_attempts', 'disputed', 'unpaid_online', 'arrived_lat', 'arrived_lng', 'arrived_distance_m', 'arrived_far', 'done_lat',
         'done_lng', 'done_accuracy_m', 'dropoff_distance_m', 'fail_reason', 'fail_note', 'earning_amount', 'version', 'created_at',
         'updated_at',
@@ -121,6 +123,8 @@ class Delivery extends Model
             'cash_booking' => CashBooking::class,
             'cash_held_by' => 'integer',
             'cash_held_amount' => 'decimal:2',
+            'food_no' => 'integer',
+            'food_gone_at' => 'datetime',
             'pay_mode' => CourierPayMode::class,
             'confirm_mode' => ConfirmationMode::class,
             'confirm_result' => ConfirmResult::class,
@@ -181,8 +185,17 @@ class Delivery extends Model
             && self::query()->where('store_id', $staff->store_id)
                 ->where(fn (Builder $query) => $query
                     ->where(fn (Builder $own) => $own->where('courier_id', $staff->id)->whereIn('state', array_map(fn (DeliveryState $state) => $state->value, DeliveryState::active())))
-                    ->orWhere(fn (Builder $held) => $held->where('cash_held_by', $staff->id)->where('handover_pending', true)))
+                    ->orWhere(fn (Builder $held) => $held->where('cash_held_by', $staff->id)->whereIn('state', array_map(fn (DeliveryState $state) => $state->value, DeliveryState::active()))))
                 ->exists();
+    }
+
+    /**
+     * Whether $courierId is still out with food of an order that another courier's food was delivered for (K2, DeliveryFoods): they bring it
+     * back. Their app reads the row as a cancelled one with `return_pending` (DeliveryPresenter::forCourier).
+     */
+    public function isLeftWith(int $courierId): bool
+    {
+        return $this->state === DeliveryState::DELIVERED && $this->cash_held_by === $courierId && $this->returned_at === null;
     }
 
     /**
@@ -207,28 +220,30 @@ class Delivery extends Model
     /**
      * The active list of one courier: the active deliveries that are theirs, and those whose food they still hold
      * although the delivery is another courier's by now (`cash_held_by`): a delivery handed over on the way until
-     * the new courier confirms, and a cancelled one they must bring back. The second kind is read without the
+     * the new courier confirms, a cancelled one they must bring back, and one that was delivered with another courier's food
+     * (isLeftWith()). The second kind is read without the
      * customer and the address (CourierShapes::DELIVERY, `handover.role = to`).
      *
      * @param  Builder<self>  $query
      */
     public function scopeActiveFor(Builder $query, int $courierId): void
     {
-        $query->active()->where(fn (Builder $q) => $q
+        $query->where(fn (Builder $listed) => $listed->where(fn (Builder $any) => $any->active()->where(fn (Builder $q) => $q
             // Cancelled during a hand-over: the food is brought back by the one who holds it, not by the new courier
             ->where(fn (Builder $own) => $own->where('courier_id', $courierId)
                 ->where(fn (Builder $food) => $food->where('return_pending', false)->orWhereNull('cash_held_by')->orWhere('cash_held_by', $courierId)))
-            ->orWhere(fn (Builder $holder) => $holder->where('cash_held_by', $courierId)
-                ->where(fn (Builder $why) => $why->where('handover_pending', true)->orWhere('return_pending', true))));
+            ->orWhere('cash_held_by', $courierId)))
+            ->orWhere(fn (Builder $left) => $left->where('cash_held_by', $courierId)->where('state', DeliveryState::DELIVERED->value)->whereNull('returned_at')));
     }
 
     /**
      * The former courier of a hand-over on the way that the new courier has not confirmed yet: whoever still holds
-     * the food (`cash_held_by`, written at the pickup also when the amount is 0). Null when no hand-over is pending.
+     * the food (`cash_held_by`, written at the pickup also when the amount is 0). Also when the new one goes on with food that was written
+     * off as theirs (K2, DeliveryMoves::takeOver). Null when nobody else has food of the order.
      */
     public function handoverFromId(): ?int
     {
-        return $this->handover_pending && $this->cash_held_by !== null && $this->cash_held_by !== $this->courier_id ? $this->cash_held_by : null;
+        return !$this->state->isFinal() && $this->cash_held_by !== null && $this->cash_held_by !== $this->courier_id ? $this->cash_held_by : null;
     }
 
     /**

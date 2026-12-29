@@ -21,7 +21,7 @@ const own = <T>(map: Record<string, T>, key: string): T | undefined => (Object.h
 // --- Issues ---------------------------------------------------------------------------------------------------------
 
 // null: this page does not know what the decision does, so it is not offered
-export const decisionWords = (decision: CourierIssueDecision, language: Language) => (isKnownIssueDecision(decision) ? issueDecisionText(decision, language) : null);
+export const decisionWords = (decision: CourierIssueDecision, language: Language, reason?: CourierIssue['reason']) => (isKnownIssueDecision(decision) ? issueDecisionText(decision, language, reason) : null);
 
 const CASH_REASONS: readonly string[] = ['over_limit', 'cash_unsettled', 'lost_then_delivered'];
 

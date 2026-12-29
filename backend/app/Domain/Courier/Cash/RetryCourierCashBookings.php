@@ -74,12 +74,12 @@ class RetryCourierCashBookings
             if ($delivery === null || $delivery->cash_booking !== CashBooking::DUE) {
                 return false;
             }
-            $wrote = $this->accounts->quickly(fn () => $this->deliveries->book($order, $delivery, null, $this->deliveries->then($delivery)));
-            if ($wrote) {
-                $this->accounts->changed((int) $delivery->store_id, (int) $delivery->courier_id);
+            $changed = $this->accounts->quickly(fn () => $this->deliveries->book($order, $delivery, null, $this->deliveries->then($delivery)));
+            foreach ($changed as $courierId) {
+                $this->accounts->changed((int) $delivery->store_id, $courierId);
             }
 
-            return $wrote;
+            return $changed !== [];
         });
     }
 }

@@ -224,15 +224,19 @@ class WastedDeliverySweepTest extends TestCase
         $this->assertSame([[], $this->twoBurgers(), 0], [$this->moves($line), $this->waste($line), OrderItemCost::count()]);
     }
 
-    public function test_an_ordinary_cancellation_gives_the_stock_back_and_posts_nothing(): void
+    /** Whatever the reason: food that has left the store is not back on the shelf (K2-FM2), and food that has not is. */
+    public function test_an_ordinary_cancellation_gives_back_what_never_left(): void
     {
         $ready = $this->deliveryOrder(OrderStatus::READY);
         $this->statuses()->transition($ready, OrderStatus::CANCELED, $this->manager, ['cancel_reason' => 'customer_request']);
+        $this->sweep();
+        $this->assertSame([0, 10], [$this->ledgerRows(), (int) $this->variant->refresh()->stock]);
+
         $away = $this->failedDelivery('picked_up');
         $this->statuses()->transition($this->orderOf($away), OrderStatus::CANCELED, $this->manager, ['cancel_reason' => 'customer_request']);
 
         $this->sweep();
-        $this->assertSame(0, $this->ledgerRows());
+        $this->assertSame([[], $this->twoBurgers(), 8], [$this->moves($this->lineOf($away)), $this->waste($this->lineOf($away)), (int) $this->variant->refresh()->stock]);
     }
 
     /** The delivery row says "failed", but the cancellation did restock (the app was off by then): the order's own record decides. */

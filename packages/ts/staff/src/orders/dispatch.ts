@@ -19,15 +19,23 @@ export interface DeliveryRow extends Delivery {
   held: boolean;
 }
 
-// The food left the store, was not delivered, and nobody at the store has said it is back
+// The food left the store, was not delivered, and nobody at the store has said it is back. Of a delivered order too (K2): another
+// courier is out with food that was not the one the customer got (`handover` names them)
 export const foodToReturn = (row: DeliveryRow): boolean =>
-  row.state === 'canceled' ? row.held || row.flags.return_pending : row.state === 'failed' && (row.held || row.times.returned_at === null);
+  row.state === 'delivered' ? row.held : row.state === 'canceled' ? row.held || row.flags.return_pending : row.state === 'failed' && (row.held || row.times.returned_at === null);
 
 // The courier says the food is back (or the staff did): the server sends nobody out with it again
 export const foodIsBack = (delivery: Pick<Delivery, 'times'>): boolean => delivery.times.returned_at !== null;
 
-// A cancelled or failed delivery somebody has to see to before the rest
-const needsAttention = (row: DeliveryRow): boolean => row.state === 'canceled' || row.state === 'failed';
+// The order is still open, and its food is off the courier's hands (lost, or back at the store): the next one starts from the store
+export const foodIsNext = (row: DeliveryRow): boolean => row.state === 'failed' && foodIsBack(row) && !row.held;
+
+// Whom the list of couriers leaves out when somebody else is to take the order: the one who has it, unless they are sent for the
+// next food (K2: a store may have one courier)
+export const courierNotOffered = (row: DeliveryRow): number | null => (foodIsNext(row) ? null : (row.courier?.id ?? null));
+
+// A delivery that goes nowhere, and somebody has to see to before the rest if food of it is out
+const needsAttention = (row: DeliveryRow): boolean => row.state === 'canceled' || row.state === 'failed' || row.state === 'delivered';
 
 // GET /dispatch/deliveries?held=1 and the list on screen as one: held food first, each delivery once and as the newer of the
 // two answers has it. `held` answers every held delivery, on the way or not, so only the ones that go nowhere come first
@@ -63,16 +71,16 @@ const DECISION_PERMISSION: Record<DeliveryDecisionKind, string> = {
 };
 
 // `lost`: whether food that is out can also be called lost (the server refuses it while it keeps no courier's cash, and when
-// no courier holds the food)
-function decisionsIn(row: DeliveryRow, lost: boolean): DeliveryDecisionKind[] {
+// no courier holds the food). `again`: whether another food may be sent for an order whose first is off the courier's hands
+function decisionsIn(row: DeliveryRow, lost: boolean, again: boolean): DeliveryDecisionKind[] {
   const missing = lost && row.held ? (['lost'] as const) : [];
   if (BEFORE_PICKUP.includes(row.state)) return ['reassign', 'pickup', 'release'];
   if (ON_THE_WAY.includes(row.state)) return ['reassign', 'confirm'];
   if (row.state === 'released') return ['reassign'];
   if (row.state === 'failed') {
     const back = foodToReturn(row) ? (['returned', ...missing] as const) : [];
-    // Once the food is back nobody can be sent with it (409 already_returned): the order is cancelled
-    return foodIsBack(row) ? [...back, 'cancel'] : ['retry', 'reassign', ...back, 'confirm', 'cancel'];
+    // Once the food is back nobody can be sent with it (409 already_returned): another one is sent, or the order is cancelled
+    return foodIsBack(row) ? [...back, ...(again && foodIsNext(row) ? (['reassign'] as const) : []), 'cancel'] : ['retry', 'reassign', ...back, 'confirm', 'cancel'];
   }
   return foodToReturn(row) ? ['returned', ...missing] : [];
 }
@@ -80,17 +88,18 @@ function decisionsIn(row: DeliveryRow, lost: boolean): DeliveryDecisionKind[] {
 // The decisions a person with `permissions` may take on the delivery, the likeliest first, the way out last. `viewerId`: the
 // signed-in person; when the delivery is their own and the customer has a code, only the code closes it (409
 // `confirmation_required`), however much they may do otherwise. `cashKept` (K2, hooks useCashKept): offer `lost` too.
-export function getDeliveryDecisions(row: DeliveryRow, permissions: readonly string[], viewerId: number | null = null, { cashKept = false }: { cashKept?: boolean } = {}): DeliveryDecisionKind[] {
+// `sendAgain`: offer another courier, or the same one, for the next food of an order whose first was lost or came back.
+export function getDeliveryDecisions(row: DeliveryRow, permissions: readonly string[], viewerId: number | null = null, { cashKept = false, sendAgain = cashKept }: { cashKept?: boolean; sendAgain?: boolean } = {}): DeliveryDecisionKind[] {
   const needsCode = row.confirmation === 'code' && viewerId !== null && row.courier?.id === viewerId;
   const lost = cashKept && permissions.includes('orders.assign_courier');
-  return decisionsIn(row, lost).filter((kind) => permissions.includes(DECISION_PERMISSION[kind]) && !(kind === 'confirm' && needsCode));
+  return decisionsIn(row, lost, sendAgain).filter((kind) => permissions.includes(DECISION_PERMISSION[kind]) && !(kind === 'confirm' && needsCode));
 }
 
 // The decision a screen draws as the main one: only where the delivery waits for the staff. While a courier is at work
 // nothing has to be pressed, and closing an order without the code is never the thing to reach for.
 export const mainDecision = (row: DeliveryRow, decisions: readonly DeliveryDecisionKind[]): DeliveryDecisionKind | null => {
   const [first] = decisions;
-  return first && first !== 'cancel' && first !== 'confirm' && (row.state === 'failed' || row.state === 'released' || row.state === 'canceled') ? first : null;
+  return first && first !== 'cancel' && first !== 'confirm' && (row.state === 'failed' || row.state === 'released' || row.state === 'canceled' || row.state === 'delivered') ? first : null;
 };
 
 // What is worth a second look on a delivery, by the names of the words that say it (i18n/dispatch.ts)
@@ -98,7 +107,7 @@ export type DeliveryWarning = 'heldSaysBack' | 'heldFood' | 'foodBack' | 'handov
 
 export function deliveryWarnings(row: DeliveryRow): DeliveryWarning[] {
   const list: DeliveryWarning[] = [];
-  if (row.state === 'failed' || row.state === 'canceled') {
+  if (row.state === 'failed' || row.state === 'canceled' || row.state === 'delivered') {
     if (foodToReturn(row)) list.push(foodIsBack(row) ? 'heldSaysBack' : 'heldFood');
     else if (row.state === 'failed') list.push('foodBack');
   }

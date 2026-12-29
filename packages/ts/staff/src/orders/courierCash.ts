@@ -95,10 +95,12 @@ export function cashMost(kind: CashAccountAction, account: Pick<CourierCashAccou
 }
 
 // The entries of an account whose order may still be marked as paid by a transfer: cash was booked for it and is not taken off
-// again among the entries read so far, as a transfer or by a correction (the server knows better: 409 `already_reversed`)
+// again among the entries read so far (newest first), as a transfer or by a later correction of the same sum. A correction before
+// it is about something else: food that was lost and found (the server knows better: 409 `already_reversed`)
 export function nonCashEntries(entries: readonly CashEntry[]): (CashEntry & { order_uuid: string; order_code: string })[] {
-  const reversed = new Set(entries.filter(({ type }) => type === 'non_cash' || type === 'adjustment').map((entry) => entry.order_uuid));
-  return entries.filter((entry): entry is CashEntry & { order_uuid: string; order_code: string } => entry.type === 'collected' && !!entry.order_uuid && entry.order_code !== null && !reversed.has(entry.order_uuid));
+  const takenOff = (collected: CashEntry, at: number): boolean =>
+    entries.slice(0, at).some(({ type, order_uuid, amount }) => order_uuid === collected.order_uuid && (type === 'non_cash' || (type === 'adjustment' && toAmount(amount) === -toAmount(collected.amount))));
+  return entries.filter((entry, at): entry is CashEntry & { order_uuid: string; order_code: string } => entry.type === 'collected' && !!entry.order_uuid && entry.order_code !== null && !takenOff(entry, at));
 }
 
 export type CashAccountAction = 'receive' | 'payout' | 'shortage' | 'charge';

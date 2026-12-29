@@ -19,6 +19,7 @@ final class DeliveryOp
      * @param  Carbon  $occurredAt  when the courier pressed, on the server's clock (shifted and clamped)
      * @param  array<string, mixed>  $payload  the op's validated payload
      * @param  bool  $filled  the step is one the op skipped (a `delivered` that came before any `picked_up`)
+     * @param  Carbon|null  $pressedAt  $occurredAt before it was clamped to the assignment of now: it may be older than that
      */
     public function __construct(
         public readonly string $opId,
@@ -28,11 +29,18 @@ final class DeliveryOp
         public readonly array $payload = [],
         public readonly ?ConfirmResult $confirmResult = null,
         public readonly bool $filled = false,
+        public readonly ?Carbon $pressedAt = null,
     ) {}
+
+    /** When it was really said: what a late word is about is told by it (DeliveryFoods). */
+    public function saidAt(): Carbon
+    {
+        return $this->pressedAt ?? $this->occurredAt;
+    }
 
     public function confirmed(ConfirmResult $result): self
     {
-        return new self($this->opId, $this->occurredAt, $this->receivedAt, $this->offline, $this->payload, $result, $this->filled);
+        return new self($this->opId, $this->occurredAt, $this->receivedAt, $this->offline, $this->payload, $result, $this->filled, $this->pressedAt);
     }
 
     /** A step nobody told us of, in a move that has no op of its own: it happened, and is never refused. */
@@ -44,7 +52,7 @@ final class DeliveryOp
     /** The same moment for a step this op skipped. */
     public function filled(): self
     {
-        return new self($this->opId, $this->occurredAt, $this->receivedAt, $this->offline, [], null, true);
+        return new self($this->opId, $this->occurredAt, $this->receivedAt, $this->offline, [], null, true, $this->pressedAt);
     }
 
     /**

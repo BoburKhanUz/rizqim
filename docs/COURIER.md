@@ -89,8 +89,16 @@ Naqd buyurtmaning puli kuryer orqali keladi, shuning uchun har kuryerning do'kon
 - **Bekor qilingan yoki noaniq tugagan buyurtma pulini kuryer olgan**: «Muammolar»da qaror bering.
   - «Pul kuryerda: hisobiga yozish» — pul hali kuryerda: u do'konga qarz bo'ladi. Pulni olgan bo'lsangiz buni **bosmang**.
   - «Kuryer pulni bergan» — pul sizda: hisobiga hech narsa yozilmaydi.
-  - «Bu buyurtma uchun kuryer hisobiga allaqachon yozilgan» deb rad etilsa: puli hisobda bor, ikki marta yozilmaydi.
-- **Yo'qolgan ovqat qayta pishirildi**: birinchisi yo'qotgan kuryerning qarzi, ikkinchisining puli uni mijozga topshirgan kuryerda.
+  - «Pul mijozga qaytarildi» — hech kimning hisobida qolmaydi. Avval pulni qaytaring, keyin bosing.
+  - Oxirgi qaror amal qiladi: pul boshqa kuryerga yozilgan bo'lsa, undan olinadi.
+- **Yo'qolgan ovqat qayta pishirildi**: «Boshqa ovqat jo'natish», kuryerni tanlang (avvalgisi ham bo'ladi). U yangi ovqatni do'kondan oladi, limit yana so'raladi.
+  Birinchisi yo'qotgan kuryerning qarzi, ikkinchisining puli uni mijozga topshirgan kuryerda.
+- **Yo'qolgan ovqat topildi**:
+  - kuryer uni mijozga topshirsa, qarz o'zi olib tashlanadi, o'rniga mijozning puli yoziladi. «Muammolar»da savol chiqadi: «Yo'qolgan ovqat topilgan» yoki «Boshqa
+    ovqat olib borgan». Kuryerdan so'rang. Boshqasi bo'lsa yo'qolgani yana qarzga yoziladi;
+  - do'konga olib kelsa: «Qarzdan kechish», sababi «topildi»;
+  - o'rniga yangi ovqat boshqa kuryer bilan yo'lda bo'lsa, unga qo'ng'iroq qiling: ovqatini qaytarsin. Buyurtma ro'yxat boshida turadi, ovqat kelgach «Ovqat qaytdi»,
+    kelmasa «Yo'qoldi» bosing.
 - **Pul kam chiqdi va do'kon kechmoqchi**: «Qarzdan kechish», sababi bilan. Orqaga qaytmaydi.
 
 **Daromad.** «Sozlamalar» → «Kuryerning yetkazish haqi»:

@@ -75,7 +75,8 @@ class CourierDeliveries
         return $this->query($courier)->where('uuid', $uuid)
             ->where(fn (Builder $mine) => $mine->where('courier_id', $courier->id)
                 ->orWhere(fn (Builder $holder) => $holder->where('cash_held_by', $courier->id)
-                    ->where(fn (Builder $why) => $why->where('handover_pending', true)->orWhere('return_pending', true))))
+                    ->where(fn (Builder $why) => $why->whereIn('state', array_map(fn (DeliveryState $state) => $state->value, DeliveryState::active()))->orWhere('return_pending', true)
+                        ->orWhere(fn (Builder $left) => $left->where('state', DeliveryState::DELIVERED->value)->whereNull('returned_at')))))
             ->first() ?? throw CourierRefusal::notFound();
     }
 

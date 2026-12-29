@@ -90,9 +90,9 @@ const ISSUE_REASONS: Record<CourierIssue['reason'], { title: Text; text: Text }>
   lost_then_delivered: {
     title: { uz: "Yo'qolgan deb belgilangan buyurtma topshirilgan", ru: 'Заказ, отмеченный как потерянный, доставлен', en: 'An order marked as lost was delivered' },
     text: {
-      uz: "Ovqat puli kuryer hisobiga yozilgan edi, keyin buyurtma mijozga topshirilgan. Kuryer hisobini tekshiring.",
-      ru: 'Стоимость еды уже записана на счет курьера, а потом заказ доставили клиенту. Проверьте счет курьера.',
-      en: "The food was already charged to the courier's account, and then the order was delivered. Check the account.",
+      uz: "Ovqat yo'qolgan deb belgilangan edi, keyin kuryer buyurtmani topshirdi. Kuryerdan so'rang: yo'qolgan ovqat topildimi yoki u boshqasini olib bordimi?",
+      ru: 'Еду отметили как потерянную, а потом курьер доставил заказ. Спросите его: потерянная еда нашлась или он отвез другую?',
+      en: 'The food was marked as lost, and then the courier delivered the order. Ask them: was the lost food found, or did they take another one?',
     },
   },
 };
@@ -125,6 +125,37 @@ const ISSUE_DECISIONS: Record<CourierIssueDecision, { label: Text; text: Text }>
       uz: "Kuryer pulni do'konga bergan yoki mijozga qaytargan: hisobiga hech narsa yozilmaydi.",
       ru: 'Курьер уже отдал деньги заведению или вернул клиенту: на его счет ничего не запишется.',
       en: 'The courier gave the money to the store or back to the customer: nothing is written to their account.',
+    },
+  },
+};
+
+// The same decision answers another question there: which food did the customer get?
+const ANOTHER_FOOD: Text = { uz: 'Boshqa ovqat olib borgan', ru: 'Отвез другую еду', en: 'They took another food' };
+const REASON_DECISIONS: { [reason in CourierIssue['reason']]?: { [decision in CourierIssueDecision]?: { label: Text; text: Text } } } = {
+  lost_then_delivered: {
+    dismiss: {
+      label: { uz: "Yo'qolgan ovqat topilgan", ru: 'Потерянная еда нашлась', en: 'The lost food was found' },
+      text: {
+        uz: "Yo'qolgan ovqat uchun yozilgan qarz olib tashlangan: hisobda boshqa hech narsa o'zgarmaydi.",
+        ru: 'Долг за потерянную еду уже снят: на счете больше ничего не изменится.',
+        en: 'The debt for the lost food is already taken off: nothing else changes on the account.',
+      },
+    },
+    cash_kept: {
+      label: ANOTHER_FOOD,
+      text: {
+        uz: "Yo'qolgan ovqat puli uni yo'qotgan kuryerning qarziga qaytadi. Mijozning puli esa buyurtmani topshirgan kuryerda qoladi.",
+        ru: 'Стоимость потерянной еды снова станет долгом того, кто ее потерял. Деньги клиента остаются у курьера, который доставил заказ.',
+        en: "The worth of the lost food goes back to the debt of whoever lost it. The customer's money stays with the courier who delivered.",
+      },
+    },
+    cash_returned: {
+      label: ANOTHER_FOOD,
+      text: {
+        uz: "Yo'qolgan ovqat puli uni yo'qotgan kuryerning qarziga qaytadi. Mijozning puli qaytarilgan, u hech kimga yozilmaydi.",
+        ru: 'Стоимость потерянной еды снова станет долгом того, кто ее потерял. Деньги клиенту вернули, их ни на кого не запишут.',
+        en: "The worth of the lost food goes back to the debt of whoever lost it. The customer has their money back: it is on nobody's account.",
+      },
     },
   },
 };
@@ -198,6 +229,12 @@ const DECISIONS: Record<DeliveryDecisionKind, { label: Text; title: Text }> = {
 
 const WORDS = {
   pickCourier: { uz: 'Kuryer tanlash', ru: 'Выбрать курьера', en: 'Choose a courier' },
+  sendAgain: { uz: "Boshqa ovqat jo'natish", ru: 'Отправить другую еду', en: 'Send another food' },
+  sendAgainText: {
+    uz: "Ovqat qayta tayyorlanadi. Kuryerni tanlang, avvalgisi ham bo'ladi: u yangi ovqatni do'kondan oladi.",
+    ru: 'Еду готовят заново. Выберите курьера, можно и прежнего: он заберет новую еду в заведении.',
+    en: 'The food is cooked again. Choose a courier, the one before may go too: they take the new food at the store.',
+  },
   markDelivered: { uz: 'Topshirildi deb belgilash', ru: 'Отметить переданным', en: 'Mark as handed over' },
 
   reassignText: {
@@ -472,15 +509,20 @@ export function issueReasonText(reason: CourierIssue['reason'], language: Langua
   const { title, text } = lookUp(ISSUE_REASONS, reason, UNKNOWN_ISSUE);
   return { title: localize(title, language), text: localize(text, language) };
 }
-export function issueDecisionText(decision: CourierIssueDecision, language: Language | string) {
-  const { label, text } = lookUp(ISSUE_DECISIONS, decision, UNKNOWN_DECISION);
+// `reason`: the issue's, where the screen knows it (REASON_DECISIONS)
+export function issueDecisionText(decision: CourierIssueDecision, language: Language | string, reason?: CourierIssue['reason']) {
+  const { label, text } = lookUp({ ...ISSUE_DECISIONS, ...(reason && Object.hasOwn(REASON_DECISIONS, reason) ? REASON_DECISIONS[reason] : {}) }, decision, UNKNOWN_DECISION);
   return { label: localize(label, language), text: localize(text, language) };
 }
 export const cashEntryLabel = (type: CashEntryType, language: Language | string): string => localize(lookUp(CASH_ENTRY_TYPES, type, UNKNOWN_ENTRY), language);
 
 // --- A decision about a delivery ------------------------------------------------------------------------------------
 
-export function deliveryDecisionLabel(kind: DeliveryDecisionKind, delivery: Pick<Delivery, 'state' | 'confirmation'>, language: Language | string): string {
+// The first food was lost or came back (the staff can choose a courier then only for another one: getDeliveryDecisions)
+const nextFood = ({ state, times }: Pick<Delivery, 'state'> & Partial<Pick<Delivery, 'times'>>): boolean => state === 'failed' && !!times?.returned_at;
+
+export function deliveryDecisionLabel(kind: DeliveryDecisionKind, delivery: Pick<Delivery, 'state' | 'confirmation'> & Partial<Pick<Delivery, 'times'>>, language: Language | string): string {
+  if (kind === 'reassign' && nextFood(delivery)) return dispatchText('sendAgain', language);
   if (kind === 'reassign' && delivery.state === 'released') return dispatchText('pickCourier', language);
   if (kind === 'confirm' && delivery.confirmation !== 'code') return dispatchText('markDelivered', language);
   return localize(DECISIONS[kind].label, language);
@@ -535,7 +577,7 @@ export function deliveryDecisionWords(
   const atTheDoor = (cash: DispatchWord) => say(payment.paid ? PAID[how] : how === 'cash' ? cash : 'moneyUnpaidOnline', { amount });
   const away = state === 'picked_up' || state === 'at_customer' || state === 'failed';
   const words: Record<DeliveryDecisionKind, Pick<DecisionWords, 'text' | 'money'>> = {
-    reassign: { text: [away ? say('reassignAway', { name }) : say(state === 'released' ? 'assignText' : 'reassignText')], money: null },
+    reassign: { text: [nextFood(delivery) ? say('sendAgainText') : away ? say('reassignAway', { name }) : say(state === 'released' ? 'assignText' : 'reassignText')], money: null },
     pickup: { text: [say('pickupText')], money: null },
     release: { text: [say('releaseText')], money: null },
     confirm: { text: [say('confirmText')], money: atTheDoor('moneyCollected') },

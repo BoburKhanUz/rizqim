@@ -10,6 +10,7 @@ use App\Domain\Courier\Contracts\DeliveryConfirmation;
 use App\Domain\Courier\Models\CourierCashEntry;
 use App\Domain\Courier\Models\CourierSettings;
 use App\Domain\Courier\Models\Delivery;
+use App\Domain\Courier\Staff\StaffDeliveries;
 use App\Enums\BranchStatus;
 use App\Enums\DeviceType;
 use App\Enums\OrderStatus;
@@ -32,7 +33,6 @@ use App\Services\Admin\Customers\UserBlocking;
 use App\Services\Auth\DevicePairingService;
 use App\Services\Auth\DeviceService;
 use App\Services\Auth\StaffPinService;
-use App\Services\Order\OrderStatusService;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -140,13 +140,9 @@ $commands = [
         return ['uuid' => $order->refresh()->uuid];
     },
     'delivery_of' => fn (array $c) => ['uuid' => Delivery::query()->where('order_id', Order::where('uuid', $c['order'])->firstOrFail()->id)->firstOrFail()->uuid],
-    // What POST /dispatch/deliveries/{uuid}/reassign does, also with the food on its way
-    'reassign' => function (array $c) use ($delivery) {
-        $d = $delivery($c);
-        $away = $d->state->hasLeftStore();
-        app(OrderStatusService::class)->transition($d->order, $away ? $d->order->status : OrderStatus::COURIER_ASSIGNED,
-            User::query()->where('store_id', $d->store_id)->where('role', UserRole::MANAGER->value)->firstOrFail(),
-            ['courier_id' => $c['courier'], 'reassign_on_the_way' => $away]);
+    // POST /dispatch/deliveries/{uuid}/reassign, also with the food on its way
+    'reassign' => function (array $c) use ($delivery, $manager) {
+        app(StaffDeliveries::class)->reassign($manager(User::query()->findOrFail($c['courier'])), $delivery($c)->uuid, (int) $c['courier'], null);
 
         return [];
     },

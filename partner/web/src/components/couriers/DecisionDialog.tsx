@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Button, Dialog, Field, fieldClass, formatMoney, InlineError, Spinner } from '@rizqim/ui';
 import {
   cashLimitRefusal,
+  courierNotOffered,
   deliveryChangeTexts,
   DeliveryChangedError,
   deliveryDecisionWords,
@@ -137,7 +138,7 @@ export function DecisionDialog({ row, kind, manageCash, onClose, onDone }: { row
           ))}
         </fieldset>
       )}
-      {kind === 'reassign' && <CourierChoice except={row.courier?.id ?? null} value={courierId} missing={missing} onChange={setCourierId} />}
+      {kind === 'reassign' && <CourierChoice except={courierNotOffered(row)} value={courierId} missing={missing} onChange={setCourierId} />}
       {(kind === 'confirm' || kind === 'returned') && (
         <Field
           label={kind === 'confirm' ? t('cour_dec_reason') : isLost ? t('cour_cash_foodLostNote') : t('cour_dec_note')}

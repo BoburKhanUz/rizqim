@@ -55,6 +55,8 @@ class DispatchIssueController extends Controller
      * delivers the order (an ordinary move, with everything that follows); dismiss only closes the issue; cash_kept (the
      * courier has it for the store), cash_returned (to the customer) and cash_settled (with the store, outside the system)
      * say what became of the cash, and need courier_cash.manage once the server keeps the couriers' cash (403 without).
+     * `lost_then_delivered`: booked as the lost food, found. dismiss: so it was; cash_kept and cash_returned: it was another
+     * food, and the loss is owed again.
      * 409 `already_resolved`, `busy`; 404 `not_found`. Permission: orders.cancel.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . CourierShapes::ISSUE . '}')]

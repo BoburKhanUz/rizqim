@@ -62,6 +62,8 @@ Hodisa: `{name, channels[], event, data}`. Push: `{name, channel_id, ttl_s, data
 11. **`handover`** (`flags.handover_pending` paytida, aks holda `null`): topshirishdagi boshqa kuryer. `role: from` = ovqatni
     undan oling (`courier.delivery.handover_pending`, yangi kuryer), `role: to` = unga bering
     (`courier.delivery.handover_from`, eski kuryer: mijoz va manzil `null`, amallari `not_assigned`).
+    `handover_pending: true` va `handover: null` (holat `picked_up`): oldingi ovqat yo'qolgan yoki qaytgan, kuryer (o'shaning o'zi ham) keyingisini filialdan oladi: ilova `accepted` dagi
+    kabi "Filialdan oling" deydi, `picked_up` yuboriladi va limit yana so'raladi (rad etish yo'q).
 12. **Qurilma**: `shift.this_device: false` = smena boshqa telefonda (`courier.me.other_device`), `takeover: true` taklif
     qilinadi. Sync'da 403 `device_mismatch` (o'sha holat, `takeover: true`) va `device_invalid` (qayta kirish): ikkalasida
     ham hech narsa qo'llanmaydi, **navbat saqlanadi**. Sync uchun ochiq smena shart emas.
@@ -89,9 +91,14 @@ Hodisa: `{name, channels[], event, data}`. Push: `{name, channel_id, ttl_s, data
     bootstrap'ida `features.courier_app`: `false` bo'lsa ilova bu yo'llarni so'ramaydi.
 22. `/pos/shifts/{uuid}/courier-cash` X/Z hisobotidan **alohida**: hisobot uni kutmaydi, u yiqilsa smena baribir yopiladi.
 23. **`charge`** (qo'lda qarz): `order_uuid` ixtiyoriy; buyurtma bilan bir marta, keyin 409 `already_charged` (`non-cash` bo'lgan buyurtma ham).
-    Xato qarz `shortage` bilan yopiladi. `non-cash` va `charge` uchun buyurtma `entries[].order_uuid` da (`order_code` bilan birga `null`).
+    Xato qarz `shortage` bilan yopiladi. Yo'qolgan ovqat topilsa uning qarzi ham `adjustment` bilan (manfiy) qaytariladi. `non-cash` va `charge` uchun buyurtma `entries[].order_uuid` da (`order_code` bilan birga `null`).
 24. **Bitta hikoya**: K7M2QX namunalari `delivery_fee` rejimida, limit 0: naqd 85000, haqi 10000, olishdan oldin 75000. Jurnal, `due` va
     balanslar shu formuladan (`docs/PHASE7_PLAN.md` 5.4); yangi namuna ham shunga mos bo'lsin.
+
+25. **Buyurtmaning ikkinchi ovqati**: yo'qolgan ovqat o'rniga yangisi chiqqan, keyin birinchisi topshirilgan bo'lishi mumkin. Ikkinchisi turgan kuryerga yetkazish
+    `canceled` + `return_pending` bo'lib keladi (faol ro'yxatda, `returned` amali bilan); xodimga `delivered`, `held=1` ro'yxatida, `handover` = kimda turgani.
+26. **`lost_then_delivered`** qarorlari savolga javob: `dismiss` = yo'qolgani topilgan, `cash_kept` = boshqa ovqat edi. Mijozning puli qaytarilgan bo'lsa `cash_kept` o'rnida
+    `cash_returned` keladi. Matnni `reason` bilan birga tanlang.
 
 ## Shaklni solishtirish (testlar)
 

@@ -229,7 +229,8 @@ class CashDeskTest extends TestCase
         $this->applied($this->phone, 'delivered', $delivery);
         $this->assertSame('50000.50', $this->balance());
         $refused = fn (TestResponse $answer, string $field) => $this->assertSame([WholeSom::MESSAGE], $answer->assertStatus(422)->json("errors.{$field}"));
-        $refused($this->receive($this->courier, '50000.50'), 'counted_amount');
+        // The whole debt is a sum of its own; any other with tiyin is not
+        $refused($this->receive($this->courier, '49999.50'), 'counted_amount');
         $this->receive($this->courier, '50000')->assertOk()->assertJsonPath('data.balance', '0.50');
         $shortage = fn (string $amount) => $this->cash("{$this->courier->id}/shortage", ['amount' => $amount, 'reason' => 'Eski narxdan qolgan tiyin']);
         $refused($shortage('0.25'), 'amount');

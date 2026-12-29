@@ -19,6 +19,7 @@ String stateText(AppL10n tr, Delivery d) {
   if (d.handover != null && d.flags.handoverPending) {
     return tr.t('orders.state.takeOver');
   }
+  if (d.startsAgain) return tr.t('orders.state.accepted');
   return switch (d.state) {
     DeliveryState.offered => tr.t('orders.state.offered'),
     DeliveryState.accepted => tr.t('orders.state.accepted'),

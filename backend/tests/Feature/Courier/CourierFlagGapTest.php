@@ -142,7 +142,8 @@ class CourierFlagGapTest extends TestCase
         $results = $this->sync($this->phone, [$this->op('picked_up', $delivery, [], null, true), $this->op('delivered', $delivery, [], null, true)])->assertOk()->json('data.results');
         $this->assertSame([['rejected', 'not_assigned', null], ['rejected', 'not_assigned', null]], array_map(fn (array $result) => [$result['status'], $result['reason'], $result['delivery']], $results));
         $this->assertSame(['delivered', $this->colleague->id, null], $this->facts($delivery));
-        $this->assertSame([], $this->issues($delivery));
+        // Both say it, and only one of them has the customer's cash: a person says who (K2-FM2)
+        $this->assertSame(['not_assigned:delivered'], $this->issues($delivery));
         $this->assertSame([], $this->listed($this->phone));
         $history = fn (array $phone) => array_column($this->api($phone, 'GET', 'deliveries?scope=history')->assertOk()->json('data.deliveries'), 'uuid');
         $this->assertSame([[], [$delivery->uuid]], [$history($this->phone), $history($this->theirs)]);

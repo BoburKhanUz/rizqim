@@ -668,7 +668,7 @@ tayanchi. `courier_app` bayrog'i o'chiq do'konda (standart) hech bir javob va bu
   (`CancelReason`). Faqat **yo'ldagi yetkazish buyurtmasi** uchun va faqat bayroq yoqiq do'konda (aks holda 422
   `reason`). Xodim tanlaydigan ro'yxatlarda (`staffValues`, Telegram tugmalari, panel) **yo'q**, shuning uchun mavjud
   holat yo'llari ularni qabul qilmaydi (422); K1 ning `resolve-failure` yo'li beradi. Bunday bekor qilish **omborni
-  tiklamaydi** (`CancelReason::restocks()`): ovqat oshxonadan chiqib ketgan. Isrof yozuvi: holat tarixida "Ovqat omborga
+  tiklamaydi** (`CancelReason::restocks()`): ovqat oshxonadan chiqib ketgan. K2-FM2: ovqat kuryer bilan do'kondan chiqqan bo'lsa, **boshqa sabablarda ham** tiklanmaydi. Isrof yozuvi: holat tarixida "Ovqat omborga
   qaytarilmadi (isrof): …" va `order.cancelled` jurnal yozuvida `no_restock: true`, `wasted_items: [{product_variant_id,
   product_name, quantity}]`. Komissiya yozilmaydi (u faqat `delivered` da); keshbek va to'lov qaytarimi har qanday bekor
   qilishdagidek. Bekor qilingan (`void`) qator isrofga kirmaydi; qozon porsiyasi ham tiklanmaydi. **Masalliq daftari**
@@ -7462,9 +7462,13 @@ Balans: musbat — kuryer do'konga qarz, manfiy — do'kon kuryerga qarz.
   - `PUT /dispatch/settings`: `cash_limit`, `pay_mode` (`none`, `per_delivery`, `delivery_fee`), `pay_amount`, `end_shift_with_cash` (`warn`, `block`);
   - `POST /dispatch/deliveries/{uuid}/returned {result: lost, note}`: `courier_cash.manage`, izoh majburiy; naqd buyurtma puli kuryer qarziga yoziladi, onlayn
     to'langaniniki yozilmaydi;
-  - `POST /dispatch/issues/{uuid}/resolve`: `cash_kept` (pul kuryerda: qarziga yoziladi), `cash_returned`, `cash_settled` (yozuvsiz yopiladi); mumkin bo'lmagan
-    qaror 422 `decision_not_allowed` (`decisions`). `cash_kept` yozadigan narsa bo'lmasa hech qachon 200 emas: naqd hisobda allaqachon bor bo'lsa 409
-    `already_charged`, muammo ochiq qoladi. Qarorlarni doim muammoning `decisions` ro'yxatidan oling;
+  - `POST /dispatch/issues/{uuid}/resolve`: `cash_kept` (pul kuryerda: qarziga yoziladi), `cash_returned` (mijozga qaytarilgan: hech kimning hisobida qolmaydi),
+    `cash_settled` (yozuvsiz yopiladi). Oxirgi qaror amal qiladi: boshqa hisobdagi yozuv `adjustment` bilan qaytariladi. Mumkin bo'lmagan qaror 422
+    `decision_not_allowed` (`decisions`). Qarorlarni doim muammoning `decisions` ro'yxatidan oling;
+  - `lost_then_delivered` da `dismiss` = yo'qolgan ovqat topilgan, `cash_kept` yoki `cash_returned` = boshqa ovqat, yo'qolgani yana qarzga yoziladi;
+  - `POST /dispatch/deliveries/{uuid}/reassign`: ovqati yo'qolgan yoki qaytgan buyurtma **o'sha kuryerga** ham beriladi (yangi ovqat, limit yana so'raladi);
+  - `GET /dispatch/deliveries?held=1` da `delivered` ham bo'lishi mumkin: boshqa kuryerda shu buyurtmaning ikkinchi ovqati qolgan, `handover` uning ismi;
+    `returned` bilan yopiladi;
   - `POST /courier/shift/end`: `block` da qarzi bor kuryerga 409 `cash_in_hand`;
   - `GET /courier/me` da `cash {balance, held, limit}`, yetkazishda `payment.due_at_pickup` va `earning`.
 - Hisobi yopilmagan kuryerni xodimlardan chiqarish 409 `courier_has_cash`; bunday do'konda bayroqni o'chirish 409 `courier_cash_outstanding`
