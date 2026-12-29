@@ -87,6 +87,7 @@ const detailOf = (order: StaffOrder): StaffOrderDetail => ({
   refund_by: null,
   refund_returned: null,
   refund_due: null,
+  till_refund_due: null,
   can_mark_cash_refunded: false,
 });
 
