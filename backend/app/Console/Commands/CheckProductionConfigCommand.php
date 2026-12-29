@@ -98,6 +98,7 @@ class CheckProductionConfigCommand extends Command
         $problems = array_merge($problems, $this->reverbProblems(), $this->databaseRoleProblems(), $this->tenantRlsProblems(), $this->ofdMarketplaceProblems(), $this->courierCodeProblems(), $this->accountProblems(), $this->accountDeletionProblems());
         $this->warnPaymentProviders();
         $this->warnPaymentCredentials();
+        $this->warnCourierTracking();
 
         if ($problems !== []) {
             $this->error('XAVFLI SOZLAMALAR: production uchun ishga tushirish rad etildi.');
@@ -424,6 +425,33 @@ class CheckProductionConfigCommand extends Command
         }
 
         return [];
+    }
+
+    /**
+     * Phase 7, K3: where the couriers are. Warnings alone: whatever is wrong here, orders, tills and couriers work, and the
+     * application must start. Says nothing while tracking is switched off, and never a value.
+     */
+    private function warnCourierTracking(): void
+    {
+        if (config('courier.gps.enabled') !== true) {
+            return;
+        }
+        $key = (string) config('courier.gps.ingest_key');
+        if (strlen($key) < \App\Domain\Courier\Tracking\Gps::MIN_KEY_LENGTH) {
+            $this->warn("OGOHLANTIRISH: COURIER_GPS_ENABLED=true, lekin COURIER_INGEST_KEY yo'q yoki 32 belgidan qisqa: kuryer joylashuvi o'chiq turibdi. Kalit yarating (openssl rand -hex 32) va backend/.env ga yozing.");
+
+            return;
+        }
+        if (in_array($key, [(string) config('app.key'), (string) config('courier.confirmation.code_key')], true)) {
+            $this->warn("OGOHLANTIRISH: COURIER_INGEST_KEY boshqa kalit bilan bir xil (APP_KEY yoki COURIER_CODE_KEY): o'ziniki bo'lsin (openssl rand -hex 32).");
+        }
+        $place = fn (string $connection) => [config("database.redis.{$connection}.host"), (string) config("database.redis.{$connection}.port")];
+        if ($place((string) config('courier.gps.connection')) === $place('default')) {
+            $this->warn("OGOHLANTIRISH: REDIS_GEO_HOST umumiy Redis'ga qaragan: kuryer nuqtalari navbat va sessiyalar bilan bitta xotirada turadi. Alohida `redis-geo` xizmatini ko'rsating.");
+        }
+        if (app(\App\Domain\Courier\Tracking\GeoHealth::class)->snapshot()['status'] === 'fail') {
+            $this->warn("OGOHLANTIRISH: redis-geo javob bermayapti: kuryerlar xaritada ko'rinmaydi (buyurtma, kassa va smena ishlayveradi). docker compose up -d redis-geo (docs/OPERATIONS.md, 49.6).");
+        }
     }
 
     /**

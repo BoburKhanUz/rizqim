@@ -2,10 +2,14 @@
 
 namespace App\Domain\Courier\Http\Controllers;
 
+use App\Domain\Courier\Http\CourierRefusal;
 use App\Domain\Courier\Http\CourierShapes;
-use App\Domain\Courier\Http\NotImplemented;
 use App\Domain\Courier\Http\Requests\CourierLocationsRequest;
+use App\Domain\Courier\Tracking\GeoDown;
+use App\Domain\Courier\Tracking\IngestClaims;
+use App\Domain\Courier\Tracking\LocationIntake;
 use App\Http\Controllers\Controller;
+use App\Traits\ApiResponse;
 use Dedoc\Scramble\Attributes\Group;
 use Dedoc\Scramble\Attributes\Response as ApiDocResponse;
 use Illuminate\Http\JsonResponse;
@@ -17,6 +21,8 @@ use Illuminate\Http\JsonResponse;
 #[Group('Courier app', 'Kuryer ilovasi: smena, yetkazishlar, sinxronlash (Phase 7).')]
 class CourierLocationController extends Controller
 {
+    use ApiResponse;
+
     /**
      * Joylashuv: the phone's points and its signal
      *
@@ -39,9 +45,16 @@ class CourierLocationController extends Controller
     #[ApiDocResponse(401, 'ingest_invalid', type: CourierShapes::ERROR)]
     #[ApiDocResponse(413, 'payload_too_large', type: CourierShapes::ERROR)]
     #[ApiDocResponse(503, 'geo_unavailable', type: CourierShapes::ERROR)]
-    #[ApiDocResponse(501, 'not_implemented (until K3-S5)', type: CourierShapes::NOT_IMPLEMENTED)]
     public function store(CourierLocationsRequest $request): JsonResponse
     {
-        return NotImplemented::response();
+        /** @var IngestClaims $claims the guard put them there (EnsureIngest) */
+        $claims = $request->attributes->get(IngestClaims::class);
+        /** @var array{points: array<int, array<string, mixed>>, still?: mixed, sent_at: string} $batch */
+        $batch = $request->validated();
+        try {
+            return $this->success(app(LocationIntake::class)->take($claims, $batch), 'OK');
+        } catch (GeoDown) {
+            throw CourierRefusal::geoUnavailable();
+        }
     }
 }

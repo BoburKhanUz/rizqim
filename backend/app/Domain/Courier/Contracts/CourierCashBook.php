@@ -203,6 +203,7 @@ interface CourierCashBook
      *
      * Called from CourierShifts::end() (`end_shift_with_cash: block`), which looks at `balance` only. Also OwnerEmployeeController
      * (the owner's delete) and InviteSeats (409 `courier_has_cash`), and OpenCash: an account's deletion and the courier app switched off.
+     * SilentCouriers (K3): whether a silent courier has money of the store, for the staff's notice; it changes nothing.
      *
      * @return array{balance: string, held: string}|null
      */

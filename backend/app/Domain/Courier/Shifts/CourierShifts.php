@@ -15,6 +15,8 @@ use App\Domain\Courier\Http\Middleware\EnsureCourierAccess;
 use App\Domain\Courier\Models\CourierSettings;
 use App\Domain\Courier\Models\CourierShift;
 use App\Domain\Courier\Models\Delivery;
+use App\Domain\Courier\Tracking\CourierSignals;
+use App\Domain\Courier\Tracking\Gps;
 use App\Enums\OrderStatus;
 use App\Features\Features;
 use App\Http\Middleware\EnsureFeature;
@@ -41,6 +43,7 @@ class CourierShifts
     public function __construct(
         private readonly ShiftKey $keys,
         private readonly OrderStatusService $orders,
+        private readonly CourierSignals $signals,
     ) {}
 
     public function open(int $courierId, int $storeId): ?CourierShift
@@ -70,12 +73,13 @@ class CourierShifts
 
     /**
      * Opens the courier's shift on $device, or answers the one that is open there. On another device: refused, or
-     * moved here with $takeover (the other device loses the permission key).
+     * moved here with $takeover (the other device loses the permission key). $located (K3): what the app said of its
+     * permission to track; null: nothing.
      *
      * @throws CourierRefusal
      * @throws AuthenticationException
      */
-    public function start(User $courier, Device $device, bool $takeover = false): CourierShift
+    public function start(User $courier, Device $device, bool $takeover = false, ?bool $located = null): CourierShift
     {
         $storeId = (int) $courier->store_id;
         $changed = false;
@@ -124,6 +128,7 @@ class CourierShifts
             throw new CourierRefusal("Bu imkoniyat do'koningiz uchun yoqilmagan.", 403, EnsureFeature::reason(Features::COURIER_APP));
         }
         $this->keepKey($shift, (int) $device->id);
+        $this->signals->started($shift, $located, $changed);
         if ($changed) {
             event(new CourierShiftChanged($shift));
         }
@@ -162,17 +167,23 @@ class CourierShifts
     {
         DB::transaction(function () use ($shift, $deviceId) {
             $locked = CourierShift::query()->whereKey($shift->getKey())->lockForUpdate()->first();
-            if ($locked !== null && $locked->isOpen() && !$locked->needs_reassign && $locked->device_id === $deviceId) {
+            if ($locked !== null && $locked->isOpen() && !$locked->needs_reassign && $locked->device_id === $deviceId && !$this->untracked($locked)) {
                 $this->keys->put($locked);
             }
         });
+    }
+
+    /** K3: the server tracks couriers, but not this store's (`courier_gps` off): no key, so a phone that goes on sending is told 401. */
+    private function untracked(CourierShift $shift): bool
+    {
+        return Gps::serverEnabled() && !Gps::enabledFor((int) $shift->store_id);
     }
 
     /** keepKey() for a request that changes nothing else: only when Redis lost the key of the shift on this device. */
     public function restoreKey(int $courierId, int $storeId, int $deviceId): void
     {
         $shift = $this->open($courierId, $storeId);
-        if ($shift !== null && $shift->device_id === $deviceId && ($this->keys->get((int) $shift->id)['device_id'] ?? null) !== $deviceId) {
+        if ($shift !== null && $shift->device_id === $deviceId && ($this->keys->kept((int) $shift->id)['device_id'] ?? null) !== $deviceId) {
             $this->keepKey($shift, $deviceId);
         }
     }
@@ -316,6 +327,22 @@ class CourierShifts
         CourierShift::query()->where('store_id', $storeId)->open()->get()->each(fn (CourierShift $shift) => $this->signOutQuietly($shift));
     }
 
+    /**
+     * K3: the store's couriers are not tracked any more (`courier_gps` went off): their phones are told 401 at the next batch,
+     * and nothing of where they were is left. The shifts go on.
+     */
+    public function untrackStore(int $storeId): void
+    {
+        CourierShift::query()->where('store_id', $storeId)->open()->get()->each(fn (CourierShift $shift) => $this->forgetPhone($shift));
+    }
+
+    /** The phone of the shift sends no more, and nothing of where it was is left. */
+    private function forgetPhone(CourierShift $shift): void
+    {
+        $this->keys->forget((int) $shift->id);
+        $this->signals->forget($shift);
+    }
+
     private function signOutQuietly(CourierShift $shift): void
     {
         $this->keys->forget((int) $shift->id);
@@ -369,7 +396,7 @@ class CourierShifts
         }
         $locked->update(['needs_reassign' => true]);
         // Again: a request of the phone may have written the key since it was dropped (keepKey())
-        DB::afterCommit(fn () => $this->keys->forget((int) $locked->id));
+        DB::afterCommit(fn () => $this->forgetPhone($locked));
         DB::afterCommit(fn () => rescue(fn () => $this->passOnIfGone((int) $locked->courier_id, (int) $locked->store_id, $keepAccepted)));
         event(new CourierShiftChanged($locked));
 
@@ -380,7 +407,7 @@ class CourierShifts
     {
         $shift->update(['ended_at' => now(), 'end_reason' => $reason, 'needs_reassign' => false]);
         DB::afterCommit(function () use ($shift, $offersOnly) {
-            $this->keys->forget((int) $shift->id);
+            $this->forgetPhone($shift);
             rescue(fn () => $this->passOnIfGone((int) $shift->courier_id, (int) $shift->store_id, $offersOnly));
         });
         event(new CourierShiftChanged($shift));

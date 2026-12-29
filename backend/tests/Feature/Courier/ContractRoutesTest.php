@@ -39,7 +39,7 @@ class ContractRoutesTest extends TestCase
 
     // `courier.envelope` first: it also sees the refusals of everything after it. `not-staff-session`: a till's PIN
     // session is no courier's phone and no dispatcher's page (review M5, m21)
-    private const COURIER_GROUP = ['api', 'courier.envelope', 'auth:sanctum', 'not-staff-session', 'staff.store', 'tenant', 'feature:courier_app', 'courier.access', 'throttle:courier'];
+    private const COURIER_GROUP = ['api', 'courier.envelope', 'auth:sanctum', 'not-staff-session', 'staff.store', 'tenant', 'feature:courier_app', 'courier.access', 'throttle:courier', 'courier.heard'];
 
     private const DISPATCH_GROUP = ['api', 'courier.envelope', 'auth:sanctum', 'not-staff-session', 'staff.store', 'tenant', 'feature:courier_app', 'throttle:api'];
 
@@ -49,7 +49,7 @@ class ContractRoutesTest extends TestCase
      */
     private const ROUTES = [
         'GET courier/me' => [[RestoreShiftKey::class, 'etag:user'], [], null, 'courier.me'],
-        'POST courier/shift/start' => [['idempotency.required:courier.shift_start'], ['device_uuid' => self::UUID], ['device_uuid' => 'phone-1'], 'courier.shift_start'],
+        'POST courier/shift/start' => [['courier.ingest-token', 'idempotency.required:courier.shift_start'], ['device_uuid' => self::UUID], ['device_uuid' => 'phone-1'], 'courier.shift_start'],
         'POST courier/shift/end' => [['idempotency.required:courier.shift_end'], [], null, 'courier.shift_end'],
         'GET courier/deliveries' => [['etag:user'], [], ['scope' => 'everything'], 'courier.deliveries.active'],
         'GET courier/deliveries/{uuid}' => [[], [], null, 'courier.delivery'],
@@ -88,7 +88,7 @@ class ContractRoutesTest extends TestCase
     private const APART = ['POST courier/locations'];
 
     /**
-     * The routes that still answer 501: none here (K3's two: TrackingContractTest::NOT_BUILT). K1-S1 built courier/*, K1-S2 dispatch/*, K2-S3 the cash, K2-S4 the earnings. The
+     * The routes that still answer 501: none (K3's two are built too). K1-S1 built courier/*, K1-S2 dispatch/*, K2-S3 the cash, K2-S4 the earnings. The
      * document names a 501 for these alone (ContractSpecTest).
      *
      * @var list<string>

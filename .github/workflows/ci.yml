@@ -441,6 +441,7 @@ jobs:
           REDIS_PORT: 6379
           REDIS_TEST_DB: 14
           REDIS_TEST_CACHE_DB: 15
+          REDIS_TEST_GEO_DB: 13
         run: php artisan test --testsuite=Redis --fail-on-skipped
 
       # P1-11: packages/api-spec/openapi.json must be what the code generates (model schemas come from the migrated

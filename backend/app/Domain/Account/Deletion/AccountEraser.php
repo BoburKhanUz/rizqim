@@ -4,6 +4,7 @@ namespace App\Domain\Account\Deletion;
 
 use App\Domain\Analytics\AnalyticsErasure;
 use App\Domain\ClientErrors\ClientErrorErasure;
+use App\Domain\Courier\Tracking\CourierSignals;
 use App\Enums\OrderChannel;
 use App\Enums\OrderStatus;
 use App\Models\KeshbekTransfer;
@@ -139,6 +140,8 @@ final class AccountEraser
         }
         if ($outcome === self::ERASED) {
             $this->sweepTokens([$userId]);
+            // Phase 7, K3: where a former courier was last seen (a day at most, outside the database)
+            app(CourierSignals::class)->forgetCourier($userId);
         }
 
         return $outcome;

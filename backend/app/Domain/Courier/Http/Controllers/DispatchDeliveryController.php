@@ -17,6 +17,7 @@ use App\Domain\Courier\Http\Requests\DispatchReturnedRequest;
 use App\Domain\Courier\Models\Delivery;
 use App\Domain\Courier\Staff\PageCursor;
 use App\Domain\Courier\Staff\StaffDeliveries;
+use App\Domain\Courier\Tracking\CourierSignals;
 use App\Enums\CancelReason;
 use App\Http\Controllers\Controller;
 use App\Models\User;
@@ -31,7 +32,7 @@ use Illuminate\Http\JsonResponse;
  * `dispatch.resolve_failure*`, `dispatch.override_confirm*`, `dispatch.returned*`); behaviour: K1-S2.
  *
  * The list is the staff's delivery: the courier's Delivery plus `courier` (null when released) and `last_contact_s`
- * (K3; null until then); staff always read the customer and the address. Every write answers `{uuid, state, version}`
+ * (K3: seconds since the phone was last heard of; null: not known); staff always read the customer and the address. Every write answers `{uuid, state, version}`
  * only (its Idempotency-Key answer is stored for a day: nothing of the customer in it): the page reads the list again.
  *
  * Every write may send the `version` the page showed: when the delivery has moved since, 409 `version_conflict` with the
@@ -67,11 +68,14 @@ class DispatchDeliveryController extends Controller
             $request->filled('order_uuid') ? (string) $request->input('order_uuid') : null,
         );
         $presenter = app(DeliveryPresenter::class);
+        // Whose phone matters: a courier who has the delivery now
+        $current = $page['deliveries']->filter(fn (Delivery $delivery) => $delivery->courier_id !== null && $delivery->isActive());
+        $contacts = app(CourierSignals::class)->lastContacts((int) $user->store_id, array_values($current->map(fn (Delivery $delivery) => (int) $delivery->courier_id)->unique()->all()));
 
         return $this->success([
             'deliveries' => $page['deliveries']->map(fn (Delivery $delivery) => $presenter->shape($delivery, true, true, $presenter->handover($delivery)) + [
                 'courier' => $delivery->courier !== null ? ['id' => (int) $delivery->courier->id, 'name' => (string) $delivery->courier->name] : null,
-                'last_contact_s' => null,
+                'last_contact_s' => $delivery->isActive() ? $contacts[(int) $delivery->courier_id] ?? null : null,
             ])->values(),
             'next_cursor' => $page['next_cursor'],
         ], 'OK');

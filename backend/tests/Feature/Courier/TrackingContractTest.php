@@ -34,7 +34,7 @@ class TrackingContractTest extends TestCase
     use RefreshDatabase;
 
     /** The routes that still answer 501 behind their guards. The document names a 501 for these alone */
-    public const NOT_BUILT = ['POST courier/locations', 'GET orders/{uuid}/tracking'];
+    public const NOT_BUILT = [];
 
     private const LOCATIONS = '/api/v1/courier/locations';
 

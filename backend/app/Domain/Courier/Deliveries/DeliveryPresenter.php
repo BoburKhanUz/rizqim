@@ -155,7 +155,7 @@ class DeliveryPresenter
         ];
     }
 
-    private static function firstName(?string $name): ?string
+    public static function firstName(?string $name): ?string
     {
         $first = strtok(trim((string) $name), " \t");
 

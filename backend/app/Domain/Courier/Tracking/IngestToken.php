@@ -31,6 +31,22 @@ final class IngestToken
         return ['token' => $body . '.' . self::sign($body), 'expires_at' => $expires];
     }
 
+    /**
+     * `ingest` of GET /courier/me and POST /courier/shift/start: for the phone the shift is open on, in a tracked store, while
+     * nobody signed the courier out. Null: the app tracks nothing.
+     *
+     * @return array{token: string, expires_at: string|null, url: string}|null
+     */
+    public static function forPhone(CourierShift $shift, ?int $deviceId): ?array
+    {
+        if ($deviceId === null || $shift->device_id !== $deviceId || !$shift->isOpen() || $shift->needs_reassign || !Gps::enabledFor((int) $shift->store_id)) {
+            return null;
+        }
+        $token = self::issue($shift);
+
+        return ['token' => $token['token'], 'expires_at' => $token['expires_at']->toJSON(), 'url' => url('/api/v1/courier/locations')];
+    }
+
     /** Null: not a token of ours, changed, or past its time. */
     public static function read(string $token): ?IngestClaims
     {

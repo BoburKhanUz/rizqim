@@ -15,6 +15,8 @@ use App\Domain\Courier\Models\CourierSettings;
 use App\Domain\Courier\Models\CourierShift;
 use App\Domain\Courier\Shifts\CourierDevice;
 use App\Domain\Courier\Shifts\CourierShifts;
+use App\Domain\Courier\Tracking\Gps;
+use App\Domain\Courier\Tracking\IngestToken;
 use App\Domain\Pos\Releases\AppReleaseState;
 use App\Domain\Pos\Releases\AppVersion;
 use App\Domain\Pos\Releases\PosAppReleases;
@@ -100,7 +102,7 @@ class CourierController extends Controller
                 'permissions' => array_map(fn (Permission $permission) => $permission->value, app(PermissionService::class)->permissionsFor($user)),
             ],
             'shift' => $shift !== null ? $this->present($shift, $deviceId) : null,
-            'ingest' => null,
+            'ingest' => $shift !== null ? IngestToken::forPhone($shift, $deviceId) : null,
             'settings' => [
                 'offer_mode' => $settings->offer_mode->value,
                 'offer_timeout_s' => $settings->offer_timeout_s,
@@ -116,7 +118,7 @@ class CourierController extends Controller
                 'end_shift_with_cash' => $settings->end_shift_with_cash->value,
                 'pay_mode' => $settings->pay_mode->value,
             ],
-            'gps' => null,
+            'gps' => Gps::enabledFor($storeId) ? Gps::rules($settings) : null,
             'cash' => app(CourierCashBook::class)->summary($storeId, (int) $user->id),
             'release' => [
                 'state' => $release['state'] ?? AppReleaseState::OK->value,
@@ -138,7 +140,7 @@ class CourierController extends Controller
      *
      * Refusals (ShiftStartRefusal): 422 `notifications_required` (only when the app says `notifications_enabled: false`
      * and the store offers deliveries; left out = unknown, not refused); 422 `tracking_required` (only when the app says
-     * `location_enabled: false`, the store's couriers are tracked and it requires it; from K3-S5 on); 426
+     * `location_enabled: false`, the store's couriers are tracked and it requires it); 426
      * `app_outdated`. A blocked account is a 401 here as on every route.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . CourierShapes::SHIFT_START . '}')]
@@ -157,10 +159,21 @@ class CourierController extends Controller
             && CourierSettings::forStore((int) $user->store_id)->offer_mode === OfferMode::OFFER) {
             throw CourierRefusal::notificationsRequired();
         }
+        // Null: an app that does not say (before K3), never refused
+        $located = $request->input('location_enabled') !== null ? $request->boolean('location_enabled') : null;
+        $tracked = Gps::enabledFor((int) $user->store_id);
+        if ($located === false && $tracked && CourierSettings::forStore((int) $user->store_id)->tracking_required) {
+            throw CourierRefusal::trackingRequired();
+        }
 
-        $shift = app(CourierShifts::class)->start($user, $device, $request->boolean('takeover'));
+        $shift = app(CourierShifts::class)->start($user, $device, $request->boolean('takeover'), $located);
 
-        return $this->success(['shift' => $this->present($shift, (int) $device->id), 'ingest' => null, 'gps' => null], 'OK');
+        // `ingest` is put in by HandOutIngest: this answer is kept in PostgreSQL for a repeat, and a token is not
+        return $this->success([
+            'shift' => $this->present($shift, (int) $device->id),
+            'ingest' => null,
+            'gps' => $tracked ? Gps::rules(CourierSettings::forStore((int) $user->store_id)) : null,
+        ], 'OK');
     }
 
     /**

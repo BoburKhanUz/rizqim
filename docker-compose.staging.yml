@@ -70,6 +70,12 @@ services:
     mem_limit: 256m
     cpus: 0.5
 
+  # K3: kuryerlar joylashuvi (docker-compose.yml)
+  redis-geo:
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--requirepass", "${REDIS_PASSWORD:-}", "--maxmemory", "${REDIS_GEO_MAXMEMORY:-32mb}", "--maxmemory-policy", "allkeys-lru", "--maxclients", "500"]
+    mem_limit: ${REDIS_GEO_MEM_LIMIT:-64m}
+    cpus: 0.25
+
   backend:
     environment:
       <<: *staging-environment

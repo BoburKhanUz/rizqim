@@ -3,6 +3,7 @@
 namespace App\Domain\Courier\Notify;
 
 use App\Domain\Courier\Enums\CourierIssueReason;
+use App\Domain\Courier\Enums\CourierShiftEndReason;
 use App\Domain\Courier\Enums\DeliveryState;
 use App\Domain\Courier\Enums\FailReason;
 use App\Domain\Courier\Enums\FailureDecision;
@@ -10,6 +11,7 @@ use App\Domain\Courier\Enums\TelegramOrderMessageKind;
 use App\Domain\Courier\Models\CourierShift;
 use App\Domain\Courier\Models\CourierSyncIssue;
 use App\Domain\Courier\Models\Delivery;
+use App\Domain\Courier\Staff\SilentCouriers;
 use App\Enums\NotificationType;
 use App\Enums\Permission;
 use App\Enums\UserRole;
@@ -115,11 +117,24 @@ class StaffNotices
             ['type' => 'dispatch', 'event' => 'needs_reassign'], "dispatch-shift-{$shift->uuid}"));
     }
 
-    /** K3: no signal from the phone of a courier who is on the way. Silent about it when nothing is on the way any more. */
+    /**
+     * K3: no signal from the phone of a courier who is on the way, or who has the store's money and whose shift ended for it
+     * (`stale`). Silent about it when neither is so any more. That there is money is said, never how much: not everybody who hands
+     * out couriers may see the cash.
+     */
     public function courierSilent(int $shiftId): void
     {
         $shift = CourierShift::query()->with('courier:id,name')->find($shiftId);
-        if ($shift === null || !$shift->isOpen()) {
+        if ($shift === null) {
+            return;
+        }
+        $name = $shift->courier->name ?? 'Kuryer';
+        $money = SilentCouriers::holdsMoney($shift);
+        if (!$shift->isOpen()) {
+            if ($shift->end_reason === CourierShiftEndReason::STALE && $money) {
+                $this->silent($shift, "{$name} telefonidan signal kelmadi, smenasi yopildi. Unda do'kon puli bor. Kuryerga qo'ng'iroq qiling.");
+            }
+
             return;
         }
         $away = Delivery::query()->with('order:id,short_code')->where('store_id', $shift->store_id)->where('courier_id', $shift->courier_id)->taken()
@@ -127,9 +142,13 @@ class StaffNotices
         if ($away->isEmpty()) {
             return;
         }
-        $name = $shift->courier->name ?? 'Kuryer';
         $codes = $away->map(fn (Delivery $delivery) => $this->code($delivery))->implode(', ');
-        $text = "{$name} telefonidan signal kelmayapti. Yo'ldagi buyurtmalari: {$codes}. Kuryerga qo'ng'iroq qiling.";
+        $text = "{$name} telefonidan signal kelmayapti. Yo'ldagi buyurtmalari: {$codes}." . ($money ? " Unda do'kon puli bor." : '') . " Kuryerga qo'ng'iroq qiling.";
+        $this->silent($shift, $text);
+    }
+
+    private function silent(CourierShift $shift, string $text): void
+    {
         $this->send((int) $shift->store_id, $shift, "Kuryer bilan aloqa yo'q", $text, '📡', new PushContent("Kuryer bilan aloqa yo'q", $text,
             ['type' => 'dispatch', 'event' => 'courier_silent'], "dispatch-silent-{$shift->uuid}"));
     }

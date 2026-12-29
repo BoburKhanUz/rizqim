@@ -8,6 +8,7 @@ use App\Domain\Courier\Models\CourierShift;
 use App\Domain\Courier\Models\CourierSyncIssue;
 use App\Domain\Courier\Models\Delivery;
 use App\Domain\Courier\Models\DeliveryEvent;
+use App\Domain\Courier\Tracking\GeoStore;
 use App\Enums\DeviceApp;
 use App\Enums\DeviceType;
 use App\Enums\OrderStatus;
@@ -18,6 +19,7 @@ use App\Services\Auth\TokenService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use Tests\Support\ArrayGeo;
 
 /**
  * Phase 7, K1-S1: a store with the courier app on, couriers signed in on phones, and the calls of the app. Every
@@ -29,9 +31,13 @@ trait CourierAppFixtures
 
     private int $seq = 0;
 
+    /** Where the couriers are: the default suite has no Redis */
+    protected ArrayGeo $geo;
+
     protected function setUpCourierApp(array $settings = []): void
     {
         $this->setUpLifecycleStore();
+        $this->app->instance(GeoStore::class, $this->geo = new ArrayGeo());
         $this->courierApp(true);
         // Signed in with their phone: a customer who can read a delivery code (ConfirmationMode)
         $this->customer->forceFill(['phone_verified_at' => now()])->save();

@@ -8,6 +8,7 @@ use App\Domain\Courier\Http\CourierRefusal;
 use App\Domain\Courier\Models\CourierShift;
 use App\Domain\Courier\Models\Delivery;
 use App\Domain\Courier\Shifts\CourierShifts;
+use App\Domain\Courier\Tracking\CourierSignals;
 use App\Enums\Permission;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
@@ -25,6 +26,7 @@ class StaffCouriers
         private readonly OrderStatusService $orders,
         private readonly PermissionService $permissions,
         private readonly AuditLogger $audit,
+        private readonly CourierSignals $signals,
     ) {}
 
     /**
@@ -47,20 +49,28 @@ class StaffCouriers
         $balances = $cash->active() && $this->permissions->allows($staff, Permission::COURIER_CASH_MANAGE)
             ? $cash->balances($storeId, array_values($people->map(fn (User $courier) => (int) $courier->id)->all())) : null;
 
-        return array_values($people->map(function (User $courier) use ($open, $active, $balances) {
+        // K3: null: the store is not tracked, or nothing can be asked now; on shift is then all that is known
+        $onShift = array_values(array_map('intval', $open->keys()->all()));
+        $state = $onShift !== [] ? $this->signals->read($storeId, $onShift) : null;
+        $withOrder = $state !== null ? CourierSignals::withOrder($storeId, $onShift) : [];
+
+        return array_values($people->map(function (User $courier) use ($open, $active, $balances, $state, $withOrder) {
             $shift = $open->get($courier->id);
             $needsReassign = (bool) $shift?->needs_reassign;
+            $record = $shift !== null ? $state?->of((int) $courier->id, (int) $shift->id) : null;
+            $online = $state === null || CourierSignals::online($record, isset($withOrder[(int) $courier->id]), $state);
 
             return [
                 'courier' => ['id' => (int) $courier->id, 'name' => (string) $courier->name],
                 'on_shift' => $shift !== null,
-                // Without tracking (K3) on shift is all that is known; signed out, nothing comes from the phone
-                'online' => $shift !== null && !$needsReassign,
+                // Signed out, nothing comes from the phone
+                'online' => $shift !== null && !$needsReassign && $online,
                 'needs_reassign' => $needsReassign,
                 'active_deliveries' => (int) ($active[$courier->id] ?? 0),
-                'last_seen_s' => null,
-                'position' => null,
-            ] + ($balances !== null ? ['cash_balance' => $balances[$courier->id] ?? '0.00'] : []);
+                'last_seen_s' => CourierSignals::silence($record),
+                'position' => $record?->point !== null && !$record->mock && $online
+                    ? ['lat' => $record->point->lat, 'lng' => $record->point->lng, 'age_s' => $record->point->ageSeconds((int) now()->getTimestamp())] : null,
+            ] + ($record?->mock === true ? ['mock_location' => true] : []) + ($balances !== null ? ['cash_balance' => $balances[$courier->id] ?? '0.00'] : []);
         })->sortBy([['on_shift', 'desc'], ['courier.name', 'asc'], ['courier.id', 'asc']])->all());
     }
 

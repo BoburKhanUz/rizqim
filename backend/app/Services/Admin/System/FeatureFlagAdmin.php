@@ -127,6 +127,9 @@ final class FeatureFlagAdmin
         if ($flag !== Features::COURIER_APP) {
             $switch();
         }
+        if ($flag === Features::COURIER_GPS && !$active) {
+            app(CourierShifts::class)->untrackStore((int) $store->id);
+        }
 
         return ['before' => $before, 'cash' => $cash];
     }
@@ -149,6 +152,10 @@ final class FeatureFlagAdmin
                 $cash = $this->switchCourierApp($store, (bool) (Features::defaults()[Features::COURIER_APP] ?? false), $force, $forget);
             } else {
                 $forget();
+            }
+            // K3: the default is off: nobody of the store is tracked any more
+            if (in_array(Features::COURIER_GPS, $had, true)) {
+                app(CourierShifts::class)->untrackStore((int) $store->id);
             }
         }
 

@@ -8,6 +8,7 @@ use App\Domain\Courier\Tracking\IngestClaims;
 use App\Domain\Courier\Tracking\IngestToken;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
@@ -33,7 +34,8 @@ class EnsureIngest
         try {
             $key = $this->keys->get($claims->shiftId);
         } catch (Throwable $e) {
-            report($e);
+            // Its name alone: a trace and a request are no place for a token
+            Log::error('The keys of the couriers\' shifts cannot be read', ['exception' => $e::class]);
 
             throw CourierRefusal::geoUnavailable();
         }

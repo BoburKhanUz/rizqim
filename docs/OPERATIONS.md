@@ -519,7 +519,7 @@ qoidalarni bu pulga ham qo'llaydi (bitta mijoz/IP pulni to'ldira olmaydi; in-fli
 shuning uchun PgBouncer hisobiga kirmaydi. Chegaralar: tana 16 KB (**413**); bir vaqtda `NGINX_GEO_MAX_INFLIGHT` (ishchilar × 4 = 8; bir IP
 yarmi, bir telefon chorak qismi) — **503**; bir telefon (IP + tokendagi smena va kuryer raqami) daqiqasiga `NGINX_GEO_RATE` (6) + `NGINX_GEO_BURST` (6),
 bir IP daqiqasiga `NGINX_GEO_IP_RATE` (300) + `NGINX_GEO_IP_BURST` (60), hammasi **soniyasiga** `NGINX_GEO_ALL_RATE` (25) + `NGINX_GEO_ALL_BURST` (50) — **429**.
-Rad etilgan to'plam yo'qolmaydi: telefon nuqtalarni keyingisiga qo'shadi. Yoqish: `docs/PHASE7_PLAN.md`, «K3-S0 da aniqlangan».
+Rad etilgan to'plam yo'qolmaydi: telefon nuqtalarni keyingisiga qo'shadi. O'lchangan narxi: bir to'plam ~8 ms protsessor vaqti. Yoqish, kuzatish, o'chirish: 49.6.
 
 **Bozor cheklovlari** (faqat `market` puliga; `critical` va `default` ga hech qachon):
 - butun pul: bir vaqtda PHP'dagi bozor so'rovlari `NGINX_MARKET_MAX_INFLIGHT` dan (standart ishchilar × 4 = 16) oshsa, nginx darhol
@@ -555,7 +555,7 @@ hisobi (konteynerlar × 14 ishchi): 12-bo'lim. `analytics` ni oshirishga odatda 
 - nginx'da `limiting connections by zone "rizqim_market_all"` — bozor 503 berdi; `"rizqim_market_client"` / `"rizqim_market_ip"` —
   bitta mijoz / IP o'z ulushidan oshdi; `limiting requests ... "rizqim_market_rate"` (`"rizqim_market_ip_rate"`) — bir mijoz (IP)
   429 oldi. Bular ko'p va doimiy bo'lsa, `FPM_MARKET_CHILDREN`/`NGINX_MARKET_MAX_INFLIGHT` ni (protsessor yetsa) oshiring.
-- `"rizqim_geo_*"` zonalari — joylashuv to'plami rad etildi (telefon keyin yuboradi); `"rizqim_geo_all_rate"` doimiy bo'lsa kuryerlar bitta serverga ko'p;
+- `"rizqim_geo_*"` zonalari — joylashuv to'plami rad etildi (telefon keyin yuboradi); `"rizqim_geo_all_rate"` doimiy bo'lsa kuryerlar bitta serverga ko'p: 49.6 dagi `courier:geo-pressure`;
 - `"rizqim_analytics_*"` zonalari — statistika paketlari rad etildi (yo'qotilsa ham bo'ladi); `client intended to send too
   large body` — 32 KB dan katta statistika tanasi (413).
 O'zgartirish: `backend/.env` da qiymat, so'ng `docker compose up -d backend`. Qaytarish: qatorni o'chiring (standart qaytadi).
@@ -3551,7 +3551,7 @@ ombor qoldig'idan chiqadi va hisobotda «Pishgan taom bekor qilindi» bo'lib ko'
 Ishlar (`scheduler`): `courier:offers-expire` (har daqiqa), `courier:shifts-sweep` (har 5 daqiqa; 16 soatlik smena va
 telefonida birorta ham jonli sessiya qolmagan smena),
 `courier:cards-sweep` (har soat; Telegram kartalaridan mijoz ma'lumotini olish), `courier:prune` (kuniga 03:47: jurnal 180 kun,
-koordinata 30 kun). Takliflar o'tmay qolsa, avval `scheduler` ni tekshiring.
+koordinata 30 kun), `courier:signals-sweep` (har daqiqa; faqat joylashuv yoqilganda, 49.6). Takliflar o'tmay qolsa, avval `scheduler` ni tekshiring.
 
 **Smena telefondagi sessiya bilan tugaydi.** Javobsiz taklif har holda darhol keyingi kuryerga o'tadi
 (xodim qo'lda tanlagan bo'lsa do'konga qaytadi). Qolgani sessiyani kim tugatganiga bog'liq:
@@ -3668,6 +3668,67 @@ yaxlitlamang. Kuryer hisobida tiyin qolgan bo'lsa: butun qismini oddiy yo'l bila
 aynan o'sha summada «Qarzdan kechish» (kuryer qarzdor) yoki «Qarz yozish» (do'kon qarzdor) bilan yoping: tiyinli summa faqat shu ikki
 amalda va faqat hisobni nolga tushirsa qabul qilinadi. Eski narxdagi `,50` li naqd buyurtma limiti 0 bo'lgan kuryerga berilsa,
 olib ketishdan oldingi to'lov ham `,50` chiqadi va to'liq yig'ilmaydi; shuning uchun narxlarni pilotdan **oldin** tuzating.
+
+### 49.6. Kuryer joylashuvi (K3): yoqish, kuzatish, o'chirish
+
+Smenadagi kuryerning telefoni 30 soniyada bir marta qayerdaligini yuboradi; mijoz uni faqat o'z buyurtmasi yo'lda paytda, xodim esa «Hozir»
+ro'yxatida ko'radi. Marshrut saqlanmaydi: faqat **oxirgi nuqta**, 3 daqiqa, alohida `redis-geo` konteynerida (diskka yozmaydi). Bazaga, jurnalga va logga
+koordinata ham, token ham tushmaydi. Standart holatda **o'chiq**, hech kimdan joylashuv so'ralmaydi.
+
+**Yoqish** (har qadam alohida qaytariladi, tartibini buzmang):
+
+1. **Yangi relizni joylang.** `redis-geo` u bilan birga ko'tariladi va bo'sh turadi. Tekshirish: `docker compose ps redis-geo` — `healthy`. Ko'tarilmasa
+   deploy to'xtamaydi, faqat ogohlantiradi.
+2. **Kalit va umumiy tugma** (`backend/.env`; kalit `APP_KEY` ham, `COURIER_CODE_KEY` ham emas):
+
+   ```bash
+   openssl rand -hex 32        # chiqqanini COURIER_INGEST_KEY ga yozing
+   # COURIER_INGEST_KEY=...
+   # COURIER_GPS_ENABLED=true
+   docker compose up -d --force-recreate backend queue queue-reports queue-sweep scheduler
+   docker compose exec -u www-data backend php artisan app:check-production   # "OGOHLANTIRISH ... joylashuv/redis-geo" bo'lmasin
+   docker compose exec -u www-data backend php artisan courier:geo-status     # status: ok
+   ```
+3. **Do'konga yoqing**: boshqaruv markazi → Tizim → Funksiyalar → «Kuryer joylashuvi» (`courier_gps`), avval faqat sinov do'koni. Ilova buni 2 daqiqa ichida
+   biladi, smenani qayta boshlash shart emas.
+4. **Ruxsat bermagan telefon.** Do'kon sozlamasida joylashuv majburiy bo'lsa (standart), ruxsatsiz kuryer yangi smena boshlay olmaydi va ilova sababini aytadi.
+   Bayroqdan oldin boshlangan smenalarga tegilmaydi.
+
+**Nimani kuzatish kerak**
+
+| Qayerda | Me'yor | Bo'lmasa |
+|---|---|---|
+| Monitoring → Holat, `courier_geo.status` (yoki `courier:geo-status`) | `ok` (o'chiq serverda `off`) | `fail`: `docker compose logs redis-geo`, so'ng `docker compose up -d redis-geo`. Buyurtma, kassa, smena va pul ishlayveradi |
+| `batches_per_minute` | yo'ldagi kuryer × 2 atrofida | kuryer bor, son 0: telefonlar yetib kelmayapti (nginx, `geo` puli, ruxsat) |
+| `memory.percent`, `evicted_keys` | bir necha foiz, 0 | `evicted_keys` o'ssa ildiz `.env` da `REDIS_GEO_MAXMEMORY` va `REDIS_GEO_MEM_LIMIT` ni birga oshiring |
+| `docker compose logs backend`: `geo ... "POST /api/v1/courier/locations"` | 200, ~10–30 ms | 503 — `redis-geo`; 429 — chegara; 401 ko'p — smena tugagan yoki kalit almashgan (telefon o'zi to'xtaydi) |
+
+**Kuryerdan xabar kelmay qolsa** (`courier:signals-sweep`, har daqiqa). Telefonga bir marta «joylashuv kelmayapti» pushi, uzoq cho'zilsa xodimga bir marta xabar boradi.
+30 daqiqa jim turgan va qo'lida **hech narsasi yo'q** kuryerning smenasi o'zi yopiladi (sababi `stale`); yo'lda ovqati bori hech qachon yopilmaydi. Yopilish pul
+hisobiga tegmaydi: kuryerda do'kon puli bo'lsa xabarda shu yoziladi. Yangi takliflar jim kuryerga eng oxirida boradi. `redis-geo` yoki `scheduler` to'xtab turgan
+vaqt hech kimga jimlik deb yozilmaydi: sanash qayta boshlanadi.
+
+**Yuk ko'p bo'lsa** (`geo` 429/503 doimiy, protsessor band): telefonlardan siyrakroq yuborishni so'rang. Muddati tugagach o'zi avvalgi holiga qaytadi:
+
+```bash
+docker compose exec -u www-data backend php artisan courier:geo-pressure 120 --minutes=60   # 60, 120 yoki 300 soniyada bir
+docker compose exec -u www-data backend php artisan courier:geo-pressure off
+```
+
+**O'chirish** (istalgan paytda, buyurtma yo'lda bo'lsa ham; smena yopilmaydi, pul va yetkazishga ta'siri yo'q):
+
+- **Bitta do'kon**: `courier_gps` bayrog'ini o'chiring. Kuryerlarning nuqtalari shu zahoti o'chadi, tokenlari ishlamaydi.
+- **Hamma do'kon**: `backend/.env` da `COURIER_GPS_ENABLED=false`, so'ng 2-qadamdagi `up -d --force-recreate`. Telefonlar 401 olib o'zi to'xtaydi. Qolgan nuqtalar 3
+  daqiqada, signallar bir kunda o'zi yo'qoladi; darhol kerak bo'lsa `docker compose restart redis-geo`.
+- **Shoshilinch**: `docker compose stop redis-geo`. Mijoz va xodim nuqtani ko'rmaydi, telefon 503 oladi, boshqa hamma narsa ishlaydi.
+
+Eski kodga qaytish: avval bayroq, keyin kod. K3 dan oldingi kod `redis-geo` ni bilmaydi, konteyner qolsa zarari yo'q.
+
+**Kalitni almashtirish** (`COURIER_INGEST_KEY` oshkor bo'lsa): yangi qiymat va 2-qadamdagi `up -d --force-recreate`. Eski tokenlar shu zahoti 401 oladi; ilova keyingi
+`/courier/me` da yangisini oladi. Smena va sessiyalar uzilmaydi.
+
+**`php artisan cache:clear` / `optimize:clear`** kuryerlarni endi chiqarib yubormaydi: smena kaliti keshdan alohida, tozalanmaydigan joyda. Shu reliz
+joylanayotgan paytda ochiq smenalarning eski joydagi kaliti ham o'qiladi.
 
 ---
 

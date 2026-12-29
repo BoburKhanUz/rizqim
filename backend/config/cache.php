@@ -78,6 +78,15 @@ return [
             'lock_connection' => env('REDIS_CACHE_LOCK_CONNECTION', 'default'),
         ],
 
+        // Phase 7 (K3): the permission keys of the couriers' open shifts (App\Domain\Courier\Shifts\ShiftKey), used where the
+        // default store is Redis. In the queue's database, which nothing flushes: `cache:clear` and `optimize:clear` empty the
+        // cache's, and every tracked phone would be told that its shift is over
+        'courier_keys' => [
+            'driver' => 'redis',
+            'connection' => 'default',
+            'lock_connection' => 'default',
+        ],
+
         'dynamodb' => [
             'driver' => 'dynamodb',
             'key' => env('AWS_ACCESS_KEY_ID'),

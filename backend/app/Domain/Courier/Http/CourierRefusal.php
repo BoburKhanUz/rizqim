@@ -128,6 +128,11 @@ class CourierRefusal extends RuntimeException implements ShouldntReport
         return self::start(ShiftStartRefusal::SHIFT_ON_OTHER_DEVICE, "Smenangiz boshqa do'konda ochiq qolgan. O'sha do'kon uni tugatishi kerak.", ['takeover' => false]);
     }
 
+    public static function trackingRequired(): self
+    {
+        return self::start(ShiftStartRefusal::TRACKING_REQUIRED, "Do'kon joylashuvni kuzatishni talab qiladi. Joylashuv ruxsatini yoqing.");
+    }
+
     public static function notificationsRequired(): self
     {
         return self::start(ShiftStartRefusal::NOTIFICATIONS_REQUIRED, "Taklif rejimida bildirishnomalar yoqilgan bo'lishi shart.");

@@ -3,9 +3,10 @@
 namespace App\Domain\Courier\Http\Controllers;
 
 use App\Domain\Courier\Http\CourierShapes;
-use App\Domain\Courier\Http\NotImplemented;
+use App\Domain\Courier\Tracking\OrderTracking;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
+use App\Traits\ApiResponse;
 use Dedoc\Scramble\Attributes\Group;
 use Dedoc\Scramble\Attributes\HeaderParameter;
 use Dedoc\Scramble\Attributes\Response as ApiDocResponse;
@@ -19,6 +20,8 @@ use Illuminate\Http\Request;
 #[Group('Orders', 'Buyurtmalar: mijoz, ega, menejer va kuryer uchun.')]
 class OrderTrackingController extends Controller
 {
+    use ApiResponse;
+
     /**
      * Kuryer qayerda: follow the courier of an own order (customer)
      *
@@ -35,14 +38,21 @@ class OrderTrackingController extends Controller
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . CourierShapes::TRACKING . '}')]
     #[ApiDocResponse(304, 'Not Modified: the state and the point are the last ones. No body.', type: 'null')]
     #[ApiDocResponse(404, 'not_found', type: CourierShapes::ERROR)]
-    #[ApiDocResponse(501, 'not_implemented (until K3-S5)', type: CourierShapes::NOT_IMPLEMENTED)]
     public function show(Request $request, string $uuid): JsonResponse
     {
         // The caller's own order as a customer, whichever store it is at; anybody else's reads as not there
-        if (!Order::query()->where('uuid', $uuid)->where('user_id', $request->user()?->id)->exists()) {
+        $order = Order::query()->where('uuid', $uuid)->where('user_id', $request->user()?->id)->first();
+        if ($order === null) {
             return response()->json(['success' => false, 'message' => 'Buyurtma topilmadi.', 'data' => ['reason' => 'not_found']], 404);
         }
 
-        return NotImplemented::response();
+        $tracking = app(OrderTracking::class)->of($order);
+        $response = $this->success($tracking['data'], 'OK');
+        $response->setEtag($tracking['etag'], true);
+        $response->headers->set('Cache-Control', 'private, no-cache');
+        // The same state and the same point: 304 without a body
+        $response->isNotModified($request);
+
+        return $response;
     }
 }
