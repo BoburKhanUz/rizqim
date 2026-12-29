@@ -1934,8 +1934,10 @@ final class PosSyncApplier
             }
         }
         foreach ($missed === [] || $seen === null ? [] : AuditLog::where('action', 'pos.item_moved_in')->where('model_type', $order->getMorphClass())->where('model_id', $order->id)->get() as $row) {
-            if (isset($row->payload_json['version']) && (int) $row->payload_json['version'] <= $seen) {
-                $missed[(int) ($row->payload_json['item_id'] ?? 0)] = false;
+            // (a line asked about is judged by its moves off this order alone: it may have come from another table before)
+            $came = (int) ($row->payload_json['item_id'] ?? 0);
+            if (isset($row->payload_json['version']) && (int) $row->payload_json['version'] <= $seen && !in_array($came, $lines, true)) {
+                $missed[$came] = false;
             }
         }
 

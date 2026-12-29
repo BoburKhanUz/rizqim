@@ -16,7 +16,7 @@ import 'cash_payout.dart';
 /// P6-53: tadbirni kassada bekor qilish (`banquets.manage`): avval hisob (necha kun qoldi, qoida foizi, to'langan,
 /// ushlab qolinadigan va qaytariladigan qism, har to'lov qaysi yo'l bilan qaytadi), menejer o'z summasini sabab bilan
 /// berishi mumkin; tasdiqlanganda naqd qaytarish shu kassaning ochiq smenasidan (`pos.refund` yoki menejer PIN'i),
-/// qaytarish cheklari va "Bekor qilish haqi" cheki chop etiladi. Javobi kelmagan qaytarish bo'lsa, avval o'sha so'raladi ([payBanquetOut]).
+/// qaytarish cheklari va "Bekor qilish haqi" cheki chop etiladi. Javobi kelmagan qaytarish bo'lsa, avval o'sha aniqlanadi ([payBanquetOut]).
 Future<void> showBanquetCancelDialog(
   BuildContext context, {
   required PosBanquetEvent event,
@@ -122,6 +122,7 @@ class _BanquetCancelDialogState extends State<BanquetCancelDialog> {
         context,
         widget.event,
         cancelBody(
+          refund: q.refund,
           reason: reason,
           retained: _retainedValue,
           overrideReason: q.overridden ? _override.text.trim() : null,
@@ -134,7 +135,8 @@ class _BanquetCancelDialogState extends State<BanquetCancelDialog> {
       if (mounted) {
         setState(
           () => _error = switch (e) {
-            _ when CashPayout(scope, widget.event.uuid).unanswered != null => "Javob kelmadi: holat noma'lum. Qayta yuborish xavfsiz — ikki marta bajarilmaydi.",
+            _ when CashPayout(scope, widget.event.uuid).unanswered != null =>
+              "Javob kelmadi (${CashPayout(scope, widget.event.uuid).unanswered!['words']}): holat noma'lum. Qayta bosish xavfsiz — ikki marta bajarilmaydi.",
             final PosOfflineUnavailable _ => banquetsOfflineText,
             final PosValidationException v => v.firstError,
             _ => paymentRefusalText(e) ?? e.message,

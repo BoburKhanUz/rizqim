@@ -843,7 +843,10 @@ chiqadi, avans undagi "oldindan to'langan" qism bo'ladi — shuning uchun hech n
 bo'lib qoldi"), menejer tasdig'i. Naqd bo'lsa, kassa qutisi ochiladi va summa kassadan chiqqan hisoblanadi. Kassa hisobida
 naqd kam bo'lsa, kassa bir marta ogohlantiradi ("Kassada pul kam"): pul haqiqatan bo'lsa — **Baribir qaytarish** (menejer PIN'i
 qayta so'ralmaydi), bo'lmasa — **Yo'q** (avans o'zgarmaydi). Javob kelmasa, sahifada "Oxirgi so'rovning javobi kelmadi"
-turadi: mijozga pul berishdan oldin **Javobini so'rash** ni bosing. Avans ikki marta qaytarilmaydi, quti javob kelganda ochiladi.
+va so'rovning summasi turadi: mijozga pul berishdan oldin **Javobini so'rash** ni bosing. Kassa serverdan tekshiradi. Avans
+qaytarilgan bo'lsa, quti ochiladi (ikki marta qaytarilmaydi). Qaytarilmagan bo'lsa, kassa so'raydi: **Hozir bajarish** yoki
+**Kerak emas**. **Ushlab qolish** ni bossangiz ham avval shu aniqlanadi. Buni o'sha kassir ilovani yopmasdan qilsin: ilova
+yopilsa yoki boshqa xodim kirsa, eslatma o'chadi.
 
 **Avansni ushlab qolish** (mehmon kelmadi yoki kech bekor qildi) — **Ushlab qolish**: sabab ("Mehmon kelmadi", "Kech bekor
 qildi"), menejer tasdig'i. Bu faqat bron bekor, "Kelmadi" yoki yakunlangan bo'lsa mumkin. Avansni qaytarish yoki ushlab qolishni

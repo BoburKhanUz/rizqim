@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pos_data/testing.dart';
@@ -100,6 +101,26 @@ void main() {
       },
     );
   }
+
+  // NR4 3: the kept 200 has the time it was first given
+  testWidgets('a floor that did not change (304) does not set the clock back', (
+    WidgetTester tester,
+  ) async {
+    final WaiterHarness h = WaiterHarness();
+    await pumpHome(tester, h);
+    await settle(tester, h.services.data.floor.load());
+    final int before = h.client.etags.notModified;
+    h.adapter.respond = (RequestOptions o) {
+      final Object? tag = o.headers['If-None-Match'];
+      return o.uri.path.endsWith('/pos/floor') && tag != null
+          ? FakeResponse(304, null, headers: <String, String>{'ETag': '$tag'})
+          : null;
+    };
+    h.now = h.now.add(const Duration(seconds: 110));
+    await settle(tester, h.services.data.floor.load());
+    expect(h.client.etags.notModified, greaterThan(before));
+    expect(h.services.serverNow().difference(h.now), Duration.zero);
+  });
 
   testWidgets('"opened at" of an order is on the store clock', (
     WidgetTester tester,

@@ -180,6 +180,24 @@ void main() {
     expect(h.offline.status.canOpenOrders, isFalse);
   });
 
+  test('an answer kept from before (304) does not set the clock', () async {
+    await start(Duration.zero);
+    await h.pos.floor.load();
+    await settle();
+    final int before = h.client.etags.notModified;
+    h.adapter.respond = (RequestOptions o) {
+      final Object? tag = o.headers['If-None-Match'];
+      return o.uri.path.endsWith('/pos/floor') && tag != null
+          ? FakeResponse(304, null, headers: <String, String>{'ETag': '$tag'})
+          : null;
+    };
+    pass(const Duration(seconds: 110));
+    await h.pos.floor.load();
+    await settle();
+    expect(h.client.etags.notModified, greaterThan(before));
+    expect(h.offline.store.clock.offset, Duration.zero);
+  });
+
   test('an answer that took over 10 seconds does not set the clock', () async {
     await start(Duration.zero);
     expect(h.offline.store.clock.offset, Duration.zero);
@@ -191,6 +209,7 @@ void main() {
       device.now = device.now.add(const Duration(seconds: 40));
       return null;
     };
+    h.client.etags.clear(); // a full answer, not a 304
     await h.pos.floor.load();
     await settle();
     expect(h.offline.store.clock.offset, Duration.zero);
@@ -198,6 +217,7 @@ void main() {
 
     // A quick answer is believed (the server is 40 seconds behind the device now: under a minute, a real difference)
     h.adapter.respond = null;
+    h.client.etags.clear(); // a full answer, not a 304
     await h.pos.floor.load();
     await settle();
     expect(h.offline.store.clock.offset, const Duration(seconds: -40));

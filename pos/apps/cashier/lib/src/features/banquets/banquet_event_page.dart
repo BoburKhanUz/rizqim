@@ -340,8 +340,9 @@ class _BanquetEventPageState extends State<BanquetEventPage> {
   }
 
   List<Widget> _warnings(PosBanquetEvent e) => <Widget>[
-    if (CashPayout(_scope, e.uuid).unanswered != null)
+    if (CashPayout(_scope, e.uuid).unanswered case final PayoutBody kept)
       UnansweredPayoutNotice(
+        kept: kept,
         onAsk: _busy
             ? null
             : () => _run(() async {

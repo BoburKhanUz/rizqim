@@ -9,18 +9,24 @@ import 'cash_payout.dart';
 
 /// The three requests that give a banquet's money back ([PayoutBody] `op`): the settlement, the return of the advances
 /// over the total, the cancellation.
-PayoutBody settleBody(PosScope scope) => <String, Object?>{
-  'op': 'settle',
-  'shift_uuid': scope.session.shift?.uuid,
-};
+PayoutBody settleBody(PosScope scope, PosBanquetSettlement s) =>
+    <String, Object?>{
+      'op': 'settle',
+      'shift_uuid': scope.session.shift?.uuid,
+      'was': _state(s),
+      'words': _settleWords(s),
+    };
 
-/// [released]: the money of the final bill was given back, so the advances are the guest's (for the words).
-PayoutBody excessBody({required bool released}) => <String, Object?>{
+/// The advances over the total. After the money of the final bill was given back they are the guest's.
+PayoutBody excessBody(PosBanquetSettlement s) => <String, Object?>{
   'op': 'excess',
-  'released': released,
+  'released': releasedAdvances(s),
+  'words': _excessWords(s),
 };
 
+/// [refund]: what is given back, as the cashier saw it.
 PayoutBody cancelBody({
+  required PosMoney refund,
   required String reason,
   String? retained,
   String? overrideReason,
@@ -29,10 +35,69 @@ PayoutBody cancelBody({
   'reason': reason,
   'retained': retained,
   'override_reason': overrideReason,
+  'words': _cancelWords(refund),
 };
 
-/// Sends [body], or first the event's unanswered request ([CashPayout.send]; `null` body: only that), prints the receipts
-/// of what it gave back, opens the drawer once and tells the cashier. The server's answer: [PosSettleResult],
+/// Yakunlangandan keyin yakuniy schyot puli qaytarilgan: zaklad bo'shagan va mijozga berilishi kerak (tadbir
+/// summasidan ortig'i emas).
+bool releasedAdvances(PosBanquetSettlement s) =>
+    s.excess.isPositive && !(s.advances - s.total).isPositive;
+
+String _state(PosBanquetSettlement s) => '${s.status.wire}/${s.excessStatus}';
+
+String _settleWords(PosBanquetSettlement s) =>
+    s.excess.isPositive && s.excessStatus != 'refunded'
+    ? 'Yakuniy schyot, ortiqcha zakladni qaytarish, ${s.excess.format()}'
+    : 'Yakuniy schyot';
+
+String _excessWords(PosBanquetSettlement s) =>
+    '${releasedAdvances(s) ? 'Zakladni' : 'Ortiqcha zakladni'} qaytarish, ${s.excess.format()}';
+
+String _cancelWords(PosMoney refund) => refund.isPositive
+    ? 'Tadbirni bekor qilish, zakladni qaytarish, ${refund.format()}'
+    : 'Tadbirni bekor qilish, pul qaytarilmaydi';
+
+/// [CashPayout.clear]: `null` when the server shows [kept] done (sent again it gives the receipt), else what it would do
+/// now, with today's sum.
+Future<String?> _notDone(
+  PosScope scope,
+  String event,
+  PayoutBody kept,
+  Future<List<PosBanquetPaymentEntry>> Function() refunds,
+) async {
+  if (kept['op'] == 'cancel') {
+    final PosBanquetEvent now = await scope.data.banquets.show(event);
+    if (now.status == PosBanquetStatus.cancelled) return null;
+    try {
+      return _cancelWords(
+        (await scope.data.banquetPayments.cancellationQuote(
+          event,
+          retained: kept['retained'] as String?,
+        )).refund,
+      );
+    } on PosConflict {
+      return '${kept['words']}'; // it cannot be cancelled any more: sent, it is refused in words
+    }
+  }
+  if (kept['op'] == 'excess') {
+    final List<Object?> before = kept['before']! as List<Object?>;
+    if ((await refunds()).any(
+      (PosBanquetPaymentEntry e) => !before.contains(e.uuid),
+    )) {
+      return null;
+    }
+  }
+  final PosBanquetSettlement s = await scope.data.banquetOps.settlement(event);
+  if (kept['op'] == 'excess') return _excessWords(s);
+  // Settled, and sent again it moves no money that was not moved by it
+  final bool done =
+      s.status != PosSettlementStatus.none &&
+      (_state(s) != kept['was'] || s.excessStatus != 'pending');
+  return done ? null : _settleWords(s);
+}
+
+/// Sends [body], or the event's unanswered request when that one comes first ([CashPayout.clear]; `null` body: only that),
+/// prints the receipts of what it gave back, opens the drawer once and tells the cashier. The server's answer: [PosSettleResult],
 /// [PosBanquetSettlement] or [PosBanquetSchedule] by the request that was answered; `null`: the cashier did not go on.
 Future<Object?> payBanquetOut(
   BuildContext context,
@@ -42,14 +107,19 @@ Future<Object?> payBanquetOut(
 }) async {
   final PosScope scope = PosScope.of(context);
   final CashPayout payout = CashPayout(scope, event.uuid);
-  final PayoutBody? asked = payout.unanswered ?? body;
-  if (asked == null) return null;
   Future<List<PosBanquetPaymentEntry>> refunds() async =>
       <PosBanquetPaymentEntry>[
         for (final PosBanquetPaymentEntry e
             in (await scope.data.banquetPayments.schedule(event.uuid)).entries)
           if (e.type == 'refund') e,
       ];
+  final bool go = await payout.clear(
+    context,
+    body,
+    notDone: (PayoutBody kept) => _notDone(scope, event.uuid, kept, refunds),
+  );
+  final PayoutBody? asked = payout.unanswered ?? body;
+  if (!go || asked == null || !context.mounted) return null;
   PayoutBody sent = asked;
   final Object? answer = await payout.send<Object>(
     context,

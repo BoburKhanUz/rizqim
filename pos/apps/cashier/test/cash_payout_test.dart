@@ -9,8 +9,9 @@ import 'support/banquets.dart';
 import 'support/harness.dart';
 import 'support/p22.dart';
 
-/// NR3 2, 6, 7: a banquet's or a booking's cash payout whose answer did not come is the first thing that is asked again,
-/// whatever page, reason or sum comes next; its receipt and the drawer come with the answer, once.
+/// NR3 2, 6, 7: a banquet's or a booking's cash payout whose answer did not come is kept, whatever page, reason or sum
+/// comes next; its receipt and the drawer come with the answer, once. NR4 1: it may never have reached the server, so it
+/// is not carried out in place of what is pressed next.
 void main() {
   FakeResponse done(BanquetTill t, RequestOptions o) => t.p.state.handle(
     o.method,
@@ -38,6 +39,19 @@ void main() {
     };
   }
 
+  /// The next request of [method] to [path] never reaches the server.
+  void neverArrives(BanquetTill t, String path, {String method = 'POST'}) {
+    bool once = true;
+    t.p.h.adapter.respond = (RequestOptions o) {
+      if (!once || o.method != method || !o.uri.path.endsWith(path)) {
+        return null;
+      }
+      once = false;
+      throw DioException.connectionError(requestOptions: o, reason: 'gone');
+    };
+  }
+
+  final Finder question = find.byKey(const ValueKey<String>('payout-not-done'));
   final Finder notice = find.textContaining("Oxirgi so'rovning javobi kelmadi");
   int refundReceipts(BanquetTill t) =>
       t.receipts.where((String r) => r.contains('QAYTARISH CHEKI')).length;
@@ -253,4 +267,205 @@ void main() {
       expect(notice, findsNothing);
     },
   );
+
+  /// A cancellation by the rule (8 400 000 back) that never reached the server; its window is still open.
+  Future<(BanquetTill, String)> cancelNotArrived(WidgetTester tester) async {
+    final BanquetTill t = BanquetTill();
+    final String a = t.b.seedEvent(date: '2026-11-11', status: 'confirmed');
+    await pumpBanquets(tester, t, name: 'Malika Rahimova');
+    await openEvent(tester, a);
+    await tapKey(tester, 'banquet-cancel');
+    await tapText(tester, 'Mijoz voz kechdi');
+    neverArrives(t, '/cancellation');
+    await tapKey(tester, 'banquet-cancel-submit');
+    expect(t.b.events[a]!['status'], 'confirmed');
+    return (t, a);
+  }
+
+  int posts(BanquetTill t, String path) =>
+      t.p.h.adapter.to('POST', path).length;
+
+  testWidgets(
+    'never arrived, the very same pressed again: sent without a question',
+    (WidgetTester tester) async {
+      final (BanquetTill t, String a) = await cancelNotArrived(tester);
+      await tapKey(tester, 'banquet-cancel-submit');
+      expect(question, findsNothing);
+      t.expectSentAgain('/cancellation');
+      expect(t.b.events[a]!['status'], 'cancelled');
+      expect(t.p.drawerKicks, 1);
+      expect(refundReceipts(t), 1);
+    },
+  );
+
+  testWidgets(
+    'never arrived, another sum chosen: named and dropped, the cancellation is done with the sum on the screen',
+    (WidgetTester tester) async {
+      final (BanquetTill t, String a) = await cancelNotArrived(tester);
+      await tapKey(tester, 'banquet-cancel-own');
+      await enter(tester, 'banquet-cancel-amount', '12000000');
+      await enter(tester, 'banquet-cancel-override', 'Zal boshqaga berilmadi');
+      await tapKey(tester, 'banquet-cancel-submit');
+      expect(question, findsOneWidget);
+      expect(
+        find.descendant(
+          of: question,
+          matching: find.textContaining(
+            RegExp(r"zakladni\sqaytarish,\s8\s400\s000\sso'm"),
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(posts(t, '/cancellation'), 1);
+      await tapButton(tester, 'Kerak emas');
+      expect(t.b.events[a]!['status'], 'cancelled');
+      expect(t.b.cancellations[a]!['retained'], '12000000.00');
+      expect(t.p.drawerKicks, 0);
+      expect(notice, findsNothing);
+    },
+  );
+
+  testWidgets(
+    'never arrived, "Yakuniy schyot" pressed: the banquet is billed, not cancelled',
+    (WidgetTester tester) async {
+      final BanquetTill t = BanquetTill();
+      await pumpHome(tester, t.p.h, name: 'Malika Rahimova');
+      final String a = await t.seedOverpaid(tester);
+      await openBanquets(tester);
+      await openEvent(tester, a);
+      await tapKey(tester, 'banquet-cancel');
+      await tapText(tester, 'Mijoz voz kechdi');
+      neverArrives(t, '/cancellation');
+      await tapKey(tester, 'banquet-cancel-submit');
+      await tapButton(tester, 'Orqaga');
+      await tapKey(tester, 'banquet-settlement');
+      await tapKey(tester, 'banquet-settle');
+      expect(posts(t, '/settle'), 0);
+      await tapButton(tester, 'Kerak emas');
+      expect(posts(t, '/settle'), 1);
+      expect(posts(t, '/cancellation'), 1);
+      expect(t.b.events[a]!['status'], isNot('cancelled'));
+      expect(t.b.settlements[a]!['excess_status'], 'refunded');
+    },
+  );
+
+  testWidgets(
+    'never arrived, "Javobini so\'rash": it is a question; closed, nothing changes; sent, one receipt, one drawer',
+    (WidgetTester tester) async {
+      final (BanquetTill t, String a) = await toGiveBack(tester);
+      final int kicks = t.p.drawerKicks;
+      neverArrives(t, '/settlement/refund-excess');
+      await tapKey(tester, 'banquet-refund-excess');
+      await tapButton(tester, 'Qaytarish');
+      expect(
+        find.textContaining(
+          RegExp(r"Ortiqcha\szakladni\sqaytarish,\s7\s500\s000\sso'm"),
+        ),
+        findsOneWidget,
+      );
+      await tapKey(tester, 'payout-ask');
+      expect(question, findsOneWidget);
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+      expect(question, findsNothing);
+      expect(posts(t, '/refund-excess'), 1);
+      expect(notice, findsOneWidget);
+
+      await tapKey(tester, 'payout-ask');
+      await tapButton(tester, 'Hozir bajarish');
+      t.expectSentAgain('/settlement/refund-excess');
+      expect(t.b.settlements[a]!['excess_status'], 'refunded');
+      expect(t.p.drawerKicks, kicks + 1);
+      expect(refundReceipts(t), 1);
+      expect(notice, findsNothing);
+    },
+  );
+
+  testWidgets(
+    'never arrived, "Javobini so\'rash" and "Kerak emas": nothing is paid, the button is there for a new one',
+    (WidgetTester tester) async {
+      final (BanquetTill t, String a) = await toGiveBack(tester);
+      final int kicks = t.p.drawerKicks;
+      neverArrives(t, '/settlement/refund-excess');
+      await tapKey(tester, 'banquet-refund-excess');
+      await tapButton(tester, 'Qaytarish');
+      await tapKey(tester, 'payout-ask');
+      await tapButton(tester, 'Kerak emas');
+      expect(posts(t, '/refund-excess'), 1);
+      expect(t.b.settlements[a]!['excess_status'], 'pending');
+      expect(notice, findsNothing);
+
+      await tapKey(tester, 'banquet-refund-excess');
+      await tapButton(tester, 'Qaytarish');
+      expect(t.b.settlements[a]!['excess_status'], 'refunded');
+      expect(t.p.drawerKicks, kicks + 1);
+    },
+  );
+
+  testWidgets('the server cannot be read: nothing is sent, the request stays', (
+    WidgetTester tester,
+  ) async {
+    final (BanquetTill t, String a) = await cancelNotArrived(tester);
+    await tapButton(tester, 'Orqaga');
+    neverArrives(t, '/banquets/$a', method: 'GET');
+    await tapKey(tester, 'payout-ask');
+    expect(question, findsNothing);
+    expect(posts(t, '/cancellation'), 1);
+    expect(notice, findsOneWidget);
+  });
+
+  for (final bool arrived in <bool>[false, true]) {
+    testWidgets(
+      'a deposit asked back by mistake, no answer, then "Ushlab qolish": ${arrived ? 'it was given back, so the drawer opens' : 'it is kept, not paid out'}',
+      (WidgetTester tester) async {
+        final BanquetTill t = BanquetTill();
+        final P22 p = t.p;
+        final String uuid = p.backend.seedBooking(
+          tableId: 2,
+          start: DateTime.utc(2026, 10, 22, 14),
+          name: 'Jamshid aka',
+          deposit: '300000.00',
+        );
+        final Map<String, Object?> payment =
+            (p.backend.bookings[uuid]!['payments']! as List<Object?>).single!
+                as Map<String, Object?>;
+        payment['tender'] = 'cash';
+        await pumpHome(tester, p.h, name: 'Malika Rahimova');
+        t.leaveInDrawer(1000000);
+        await openSection(tester, 'Bronlar');
+        p.backend.bookings[uuid]!['status'] = 'no_show';
+        await tapKey(tester, 'booking-$uuid');
+        arrived ? t.loseAnswer('/refund', '') : neverArrives(t, '/refund');
+        await tapText(tester, 'Qaytarish');
+        await tester.tap(find.text('Mijoz bekor qildi'));
+        await tester.pumpAndSettle();
+        await tester.tap(buttonLabeled('Qaytarish').last);
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 10));
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining(RegExp(r"Avansni\sqaytarish,\s300\s000\sso'm")),
+          findsOneWidget,
+        );
+
+        await tapText(tester, 'Ushlab qolish');
+        if (arrived) {
+          expect(question, findsNothing);
+          t.expectSentAgain('/refund');
+          expect(p.drawerKicks, 1);
+        } else {
+          expect(question, findsOneWidget);
+          await tapButton(tester, 'Kerak emas');
+          await tester.tap(find.text('Mehmon kelmadi'));
+          await tester.pumpAndSettle();
+          await tester.tap(buttonLabeled('Ushlab qolish').last);
+          await tester.pumpAndSettle();
+          expect(payment['status'], 'retained');
+          expect(p.drawerKicks, 0);
+          expect(posts(t, '/refund'), 1);
+        }
+        expect(notice, findsNothing);
+      },
+    );
+  }
 }

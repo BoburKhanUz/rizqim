@@ -507,6 +507,39 @@ class PosSyncSendMovedLineTest extends TestCase
         }
     }
 
+    /**
+     * The device saw the line come to this table from another one (an ordinary "move the dish"). Offline: the line goes to the
+     * next table and one of its two pieces comes back. The device voids the line.
+     */
+    public function test_void_of_a_line_that_had_come_from_another_table_forgets_the_part_that_came_back(): void
+    {
+        $this->back($this->move(0));                       // the whole line went away and came back, before
+        $knew = (int) $this->order->refresh()->version;    // the device has seen that: one row of 2
+        $line = $this->move(0);                            // now the device is offline
+        $part = $this->back($line, '1');
+        $this->back($line);                                // both pieces are here again, as two rows
+
+        $result = $this->void($knew);
+
+        $this->assertTrue($line->refresh()->isVoid());
+        $this->assertTrue($part->refresh()->isVoid() || str_contains((string) json_encode($result), 'bir qismi'), (string) json_encode($result));
+    }
+
+    /** The same for "send" by name: one of the two dishes is neither cooked nor told of. */
+    public function test_send_of_a_line_that_had_come_from_another_table_forgets_the_part_that_came_back(): void
+    {
+        $this->back($this->move(0));
+        $knew = (int) $this->order->refresh()->version;
+        $line = $this->move(0);
+        $part = $this->back($line, '1');
+        $this->back($line);
+
+        $result = $this->send([$this->lines[0]['line_id']], $knew);
+
+        $this->assertNotNull($line->refresh()->sent_at);
+        $this->assertNotNull($part->refresh()->sent_at, (string) json_encode($result));
+    }
+
     /** How many times something of this order went to the kitchen. */
     private function tickets(): int
     {

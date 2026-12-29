@@ -251,8 +251,22 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
   CashPayout get _payout => CashPayout(_scope, _b.uuid);
 
   Future<void> _settle(PosBookingPayment p, {required bool refund}) async {
-    // A deposit given back whose answer did not come is the first thing asked for, whatever is pressed
-    if (_payout.unanswered != null) return _refund(null);
+    PayoutBody refundBody(String reason) => <String, Object?>{
+      'payment': p.uuid,
+      'reason': reason,
+      'cash': p.tender == 'cash',
+      'words': _refundWords(p.remaining),
+    };
+    // A deposit given back whose answer did not come: the same one again is asked for its answer, with its reason;
+    // before anything else it is found out what became of it
+    final PayoutBody? kept = _payout.unanswered;
+    if (kept != null) {
+      final bool go = await _clearPayout(
+        refund ? refundBody('${kept['reason']}') : const <String, Object?>{},
+      );
+      if (!go || !mounted) return;
+      if (_payout.unanswered != null) return _refund(null);
+    }
     final String? reason = await askReason(
       context,
       title: refund ? 'Avansni qaytarish' : 'Avansni ushlab qolish',
@@ -268,11 +282,7 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
     );
     if (reason == null || !mounted) return;
     if (refund) {
-      return _refund(<String, Object?>{
-        'payment': p.uuid,
-        'reason': reason,
-        'cash': p.tender == 'cash',
-      });
+      return _refund(refundBody(reason));
     }
     await _guarded(() async {
       final PosDepositResult r = await withApproval<PosDepositResult>(
@@ -290,7 +300,39 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
     });
   }
 
-  /// Gives a deposit back, or first asks for the answer that did not come ([CashPayout.send]; `null`: only that).
+  static String _refundWords(PosMoney amount) =>
+      'Avansni qaytarish, ${amount.format()}';
+
+  /// [CashPayout.clear] with the booking as the server has it now.
+  Future<bool> _clearPayout(PayoutBody? pressed) async {
+    bool go = false;
+    await _guarded(() async {
+      go = await _payout.clear(
+        context,
+        pressed,
+        notDone: (PayoutBody kept) async {
+          final PosBooking fresh = await _scope.data.bookings.get(_b.uuid);
+          if (mounted) setState(() => _b = fresh);
+          final PosBookingPayment? p = fresh.payments
+              .where((PosBookingPayment p) => p.uuid == kept['payment'])
+              .firstOrNull;
+          if (p == null) return '${kept['words']}';
+          return p.refundedAmount.isPositive || p.status == 'refunded'
+              ? null
+              : _refundWords(p.remaining);
+        },
+      );
+    });
+    return go;
+  }
+
+  /// "Javobini so'rash".
+  Future<void> _askPayout() async {
+    if (await _clearPayout(null) && mounted) await _refund(null);
+  }
+
+  /// Gives a deposit back, or asks for the answer that did not come ([CashPayout.send], after [_clearPayout]; `null`:
+  /// only that).
   Future<void> _refund(PayoutBody? body) => _guarded(() async {
     final CashPayout payout = _payout;
     final PayoutBody? asked = payout.unanswered ?? body;
@@ -591,8 +633,8 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
           bold: true,
           tone: StatusTone.success,
         ),
-        if (_payout.unanswered != null)
-          UnansweredPayoutNotice(onAsk: _busy ? null : () => _refund(null)),
+        if (_payout.unanswered case final PayoutBody kept)
+          UnansweredPayoutNotice(kept: kept, onAsk: _busy ? null : _askPayout),
         if (_b.depositUnsettled)
           const Padding(
             padding: EdgeInsets.only(top: 8),

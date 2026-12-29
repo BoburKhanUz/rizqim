@@ -33,13 +33,7 @@ class _BanquetSettlementPageState extends State<BanquetSettlementPage> {
   bool _busy = false;
   bool _started = false;
   PosScope get _scope => PosScope.of(context);
-  bool get _unanswered =>
-      CashPayout(_scope, widget.event.uuid).unanswered != null;
-
-  /// Yakunlangandan keyin yakuniy schyot puli qaytarilgan: zaklad bo'shagan va mijozga berilishi kerak (tadbir
-  /// summasidan ortig'i emas).
-  static bool _released(PosBanquetSettlement s) =>
-      s.excess.isPositive && !(s.advances - s.total).isPositive;
+  CashPayout get _payout => CashPayout(_scope, widget.event.uuid);
 
   @override
   void didChangeDependencies() {
@@ -72,7 +66,7 @@ class _BanquetSettlementPageState extends State<BanquetSettlementPage> {
     }
   }
 
-  /// Sends [body], or first the event's unanswered payout ([payBanquetOut]); `null` body: only that. The server's answer
+  /// Sends [body], or the event's unanswered payout when it comes first ([payBanquetOut]); `null` body: only that. The server's answer
   /// or the error the cashier was told; `null`: the cashier did not go on.
   Future<Object?> _pay(PayoutBody? body, {PosMoney? held}) async {
     try {
@@ -110,12 +104,7 @@ class _BanquetSettlementPageState extends State<BanquetSettlementPage> {
     bool told = r.refundEntries.isNotEmpty;
     if (r.excessShort != null) {
       // Settled; only the return of the advances over the total waits for the answer
-      told =
-          await _pay(
-            excessBody(released: _released(r.settlement)),
-            held: r.excessShort,
-          ) !=
-          null;
+      told = await _pay(excessBody(r.settlement), held: r.excessShort) != null;
       if (!mounted) return;
     }
     final String? order = r.settlement.orderUuid;
@@ -139,10 +128,11 @@ class _BanquetSettlementPageState extends State<BanquetSettlementPage> {
   }
 
   Future<void> _refundExcess(PosBanquetSettlement s) async {
-    final bool released = _released(s);
+    final PayoutBody body = excessBody(s);
+    final bool released = releasedAdvances(s);
     // (an answer that did not come is asked for again, not a new payout)
     final bool ok =
-        _unanswered ||
+        _payout.isKept(body) ||
         await confirmAction(
           context,
           title: released ? 'Zakladni mijozga berish' : 'Ortiqcha zaklad',
@@ -150,7 +140,7 @@ class _BanquetSettlementPageState extends State<BanquetSettlementPage> {
               "${s.excess.format()} mijozga qaytariladi (naqd — shu kassadan). Menejer tasdig'i kerak bo'lishi mumkin.",
           confirmLabel: 'Qaytarish',
         );
-    if (ok && mounted) await _send(excessBody(released: released));
+    if (ok && mounted) await _send(body);
   }
 
   @override
@@ -206,8 +196,11 @@ class _BanquetSettlementPageState extends State<BanquetSettlementPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        if (_unanswered)
-          UnansweredPayoutNotice(onAsk: _busy ? null : () => _send(null)),
+        if (_payout.unanswered case final PayoutBody kept)
+          UnansweredPayoutNotice(
+            kept: kept,
+            onAsk: _busy ? null : () => _send(null),
+          ),
         PosCard(
           title: 'Mehmonlar',
           child: Column(
@@ -277,7 +270,7 @@ class _BanquetSettlementPageState extends State<BanquetSettlementPage> {
                   key: const ValueKey<String>('banquet-settlement-excess'),
                   label: s.excessStatus == 'refunded'
                       ? 'Ortiqcha zaklad (qaytarildi)'
-                      : _released(s)
+                      : releasedAdvances(s)
                       ? 'Mijozga beriladigan zaklad'
                       : 'Ortiqcha zaklad (qaytariladi)',
                   amount: s.excess,
@@ -333,7 +326,7 @@ class _BanquetSettlementPageState extends State<BanquetSettlementPage> {
                 : 'Yakuniy schyot',
             icon: Icons.receipt_long_rounded,
             size: RzButtonSize.lg,
-            onPressed: _busy ? null : () => _send(settleBody(_scope)),
+            onPressed: _busy ? null : () => _send(settleBody(_scope, s)),
           ),
         if (canPay &&
             s.excess.isPositive &&
@@ -341,7 +334,7 @@ class _BanquetSettlementPageState extends State<BanquetSettlementPage> {
           const SizedBox(height: 8),
           RzButton(
             key: const ValueKey<String>('banquet-refund-excess'),
-            label: _released(s)
+            label: releasedAdvances(s)
                 ? 'Zakladni mijozga berish'
                 : 'Ortiqcha zakladni qaytarish',
             icon: Icons.undo_rounded,
