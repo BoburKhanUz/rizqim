@@ -240,6 +240,10 @@ class OrderTrackingTest extends TestCase
         $this->see($second, 'delivering', withheld: true);
         // A trip of before: over before this one was picked up
         $first->forceFill(['state' => 'delivered', 'cash_held_by' => null, 'cash_held_amount' => null, 'completed_at' => $second->picked_up_at?->copy()->subSecond(), 'ended_at' => $second->picked_up_at?->copy()->subSecond()])->save();
+        // Nobody knows where its door is, nor whether the courier has left it: a tap may come early, and this one's pickup late
+        $this->see($second, 'delivering', withheld: true);
+        $this->travel(1801)->seconds();
+        $this->here();
         $this->see($second, 'delivering');
     }
 

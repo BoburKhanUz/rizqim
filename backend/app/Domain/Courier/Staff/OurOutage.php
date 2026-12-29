@@ -18,23 +18,21 @@ use Laravel\Sanctum\PersonalAccessToken;
  * the same few minutes: ours. One or two may well, and in a small network they may be all there is: then the other clients
  * are asked (a till, a panel, a customer's page). If somebody got through lately the phone is silent by itself; if nobody did
  * either, nobody can tell, and it is held against us, though not for ever.
+ *
+ * An outage of a few minutes is over before that can be said: a phone that waits is asked for a sign every five minutes only, so
+ * nobody is overdue yet. unheardSince() names such a time from its second minute on, and SilentCouriers counts it against nobody.
  */
 class OurOutage
 {
+    /** A till that is on writes that it was seen once a minute */
+    private const THIS_MINUTE = 90;
+
     /**
      * @param  list<array{int, Collection<int, CourierShift>, GeoState}>  $stores  store id, its open shifts, what is known of their couriers
      */
     public function listening(array $stores, int $now): Listening
     {
-        $heard = [];
-        foreach ($stores as [, $shifts, $state]) {
-            foreach ($shifts as $shift) {
-                $last = $state->of((int) $shift->courier_id, (int) $shift->id)?->lastHeard();
-                if ($last !== null) {
-                    $heard[] = $last;
-                }
-            }
-        }
+        $heard = $this->heard($stores);
         $config = config('courier.gps.outage');
         $latest = $heard === [] ? $now : max($heard);
         $gone = $now - $latest;
@@ -45,12 +43,73 @@ class OurOutage
         if ($this->anyWithinPace($stores, $now)) {
             return Listening::UNSURE;
         }
-        // Those who were silent long before the last one was heard say nothing of an outage
-        if (count(array_filter($heard, fn (int $last) => $last >= $latest - $this->waitingPace())) >= (int) $config['couriers']) {
+        if ($this->together($heard)) {
             return Listening::SHUT;
         }
 
         return $gone > (int) $config['alone_max_s'] ? Listening::OPEN : $this->others($now, (int) $config['after_s']);
+    }
+
+    /**
+     * The last time any courier was heard, when nobody has been for two minutes and that may be our outage; else null. When many fell
+     * silent together, or no other client gets through this very minute. Asked at every run, before anybody can say more: what
+     * one run saw is still known when the outage is over.
+     *
+     * @param  list<array{int, Collection<int, CourierShift>, GeoState}>  $stores
+     */
+    public function unheardSince(array $stores, int $now): ?int
+    {
+        $heard = $this->heard($stores);
+        $config = config('courier.gps.outage');
+        $gone = $heard === [] ? 0 : $now - max($heard);
+        if ($gone < (int) $config['after_s'] - 60 || $gone > (int) $config['max_s']) {
+            return null;
+        }
+        $ours = $this->together($heard) || ($gone <= (int) $config['alone_max_s'] && $this->lastOfOthers($now - self::THIS_MINUTE) < $now - self::THIS_MINUTE);
+
+        return $ours ? max($heard) : null;
+    }
+
+    /**
+     * The last time any courier was heard, however long ago.
+     *
+     * @param  list<array{int, Collection<int, CourierShift>, GeoState}>  $stores
+     */
+    public function lastHeard(array $stores, int $now): int
+    {
+        $heard = $this->heard($stores);
+
+        return $heard === [] ? $now : max($heard);
+    }
+
+    /**
+     * @param  list<array{int, Collection<int, CourierShift>, GeoState}>  $stores
+     * @return list<int> when each phone that is known was last heard
+     */
+    private function heard(array $stores): array
+    {
+        $heard = [];
+        foreach ($stores as [, $shifts, $state]) {
+            foreach ($shifts as $shift) {
+                $last = $state->of((int) $shift->courier_id, (int) $shift->id)?->lastHeard();
+                if ($last !== null) {
+                    $heard[] = $last;
+                }
+            }
+        }
+
+        return $heard;
+    }
+
+    /**
+     * Whether so many fell silent together that it was not their phones. Those who were silent long before the last one was heard say
+     * nothing of an outage.
+     *
+     * @param  list<int>  $heard
+     */
+    private function together(array $heard): bool
+    {
+        return $heard !== [] && count(array_filter($heard, fn (int $last) => $last >= max($heard) - $this->waitingPace())) >= (int) config('courier.gps.outage.couriers');
     }
 
     /**
@@ -85,17 +144,22 @@ class OurOutage
     /** Whether any other client got through. A session's last use is written once in some minutes: until then nobody can say. */
     private function others(int $now, int $lately): Listening
     {
-        // The tills first: an index answers that
-        $last = $this->time(Device::query()->whereNull('revoked_at')->whereNotNull('store_id')->max('last_seen_at'));
-        if ($last < $now - $lately) {
-            $last = max($last, $this->time(PersonalAccessToken::query()->max('last_used_at')));
-        }
+        $last = $this->lastOfOthers($now - $lately);
 
         return match (true) {
             $last >= $now - $lately => Listening::OPEN,
             $last >= $now - max($lately, 60 * (int) config('sanctum.last_used_at_throttle_minutes', 5) + 60) => Listening::UNSURE,
             default => Listening::SHUT,
         };
+    }
+
+    /** When another client got through last. Not looked for any further once one did after $enough. */
+    private function lastOfOthers(int $enough): int
+    {
+        // The tills first: an index answers that
+        $last = $this->time(Device::query()->whereNull('revoked_at')->whereNotNull('store_id')->max('last_seen_at'));
+
+        return $last >= $enough ? $last : max($last, $this->time(PersonalAccessToken::query()->max('last_used_at')));
     }
 
     private function time(mixed $stamp): int

@@ -14,6 +14,8 @@ use App\Enums\OrderStatus;
 use App\Enums\OrderType;
 use App\Models\Order;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as Deliveries;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
@@ -26,6 +28,12 @@ use Illuminate\Support\Collection;
  */
 class OrderTracking
 {
+    /** The courier's, and not over */
+    private const OPEN = [DeliveryState::OFFERED->value, DeliveryState::ACCEPTED->value, DeliveryState::PICKED_UP->value, DeliveryState::AT_CUSTOMER->value];
+
+    /** The ways an order goes from a courier without their word that they do not have it (the index delivery_events_left_index) */
+    private const LEFT = [DeliveryEventType::REASSIGNED->value, DeliveryEventType::RELEASED->value, DeliveryEventType::OFFER_EXPIRED->value];
+
     public function __construct(private readonly CourierSignals $signals) {}
 
     /**
@@ -51,13 +59,13 @@ class OrderTracking
             return $this->waiting($order);
         }
 
-        $shift = CourierShift::query()->where('courier_id', $delivery->courier_id)->where('store_id', $storeId)->open()->first(['id', 'courier_id']);
+        $shift = CourierShift::query()->where('courier_id', $delivery->courier_id)->where('store_id', $storeId)->open()->first(['id', 'courier_id', 'started_at']);
         $state = $this->signals->read($storeId, $shift !== null ? [$delivery->courier_id] : []) ?? new GeoState();
         $record = $shift !== null ? $state->of($delivery->courier_id, (int) $shift->id) : null;
         // The pace the phone was told last, not the one asked for now: it hears of a change with its next batch
         $visible = Gps::visibleSeconds($record->pace ?? $state->uploadSeconds());
         $point = $this->shown($record, $delivery, $visible);
-        $trip = $this->trip($delivery);
+        $trip = $this->trip($delivery, $shift);
         $others = $trip->filter(fn (Delivery $other) => $other->courier_id === $delivery->courier_id && !$other->handover_pending
             && in_array($other->state, [DeliveryState::PICKED_UP, DeliveryState::AT_CUSTOMER], true));
         $hidden = $point !== null && $this->withheld($point, $order, $delivery, $trip);
@@ -105,55 +113,77 @@ class OrderTracking
     }
 
     /**
-     * What else the courier has carried since this order was picked up: on the way yet, their bag's by whatever name, over, or given to
-     * somebody else meanwhile (its food handed over, or written off). Not what had come back before, though it is theirs on paper until the
-     * staff have looked: it is in no bag.
+     * Every other order whose door the courier may be at, or have just left. "Picked up" is a tap and may come late, early or hours
+     * after the fact, so the taps do not say what is in the bag: whatever is the courier's and not over counts (an offer or an accepted order
+     * too: its food may be out already), and so does what was theirs in this shift and is over, or somebody else's by now. The last
+     * minutes before the shift count as well (`door_unknown_s`): a shift may end and start again on one doorstep.
      *
-     * @return Collection<int, Delivery>
+     * By index in every branch, whatever the store's history: what was given away is read first, for an OR with a subselect reads
+     * all deliveries of the store.
+     *
+     * @return Deliveries<int, Delivery> `left_at`: when it went to somebody else, if it did
      */
-    private function trip(Delivery $delivery): Collection
+    private function trip(Delivery $delivery, ?CourierShift $shift): Deliveries
     {
-        $from = $delivery->picked_up_at ?? $delivery->assigned_at;
-        $theirs = fn (Builder $query) => $query->where('courier_id', $delivery->courier_id);
+        $courierId = (int) $delivery->courier_id;
+        $from = collect([$delivery->picked_up_at, $delivery->assigned_at, $shift?->started_at])->filter()->min()?->copy()
+            ->subSeconds((int) config('courier.gps.tracking.door_unknown_s')) ?? now();
+        $theirs = fn (Builder $query) => $query->where('courier_id', $courierId);
+        $left = DeliveryEvent::query()->where('courier_id', $courierId)->whereIn('type', self::LEFT)->where('occurred_at', '>=', $from)
+            ->orderBy('occurred_at')->toBase()->pluck('occurred_at', 'delivery_id');
 
-        return Delivery::query()->with('order:id,user_id,shipping_address')->where('store_id', $delivery->store_id)->whereKeyNot($delivery->id)
+        return Delivery::query()->where('store_id', $delivery->store_id)->whereKeyNot($delivery->id)
             ->where(fn (Builder $query) => $query
-                ->where(fn (Builder $bag) => $bag->where('cash_held_by', $delivery->courier_id)->where(fn (Builder $out) => $out->whereNull('returned_at')->orWhere('returned_at', '>=', $from)))
-                ->orWhere(fn (Builder $out) => $theirs($out)->whereIn('state', [DeliveryState::PICKED_UP->value, DeliveryState::AT_CUSTOMER->value]))
+                ->where(fn (Builder $bag) => $bag->where('cash_held_by', $courierId)->where(fn (Builder $out) => $out->whereNull('returned_at')->orWhere('returned_at', '>=', $from)))
+                ->orWhere(fn (Builder $open) => $theirs($open)->whereIn('state', self::OPEN))
                 ->orWhere(fn (Builder $failed) => $theirs($failed)->where('state', DeliveryState::FAILED->value)->where(fn (Builder $since) => $since->where('failed_at', '>=', $from)->orWhere('returned_at', '>=', $from)))
                 ->orWhere(fn (Builder $over) => $theirs($over)->where('ended_at', '>=', $from))
-                ->orWhereIn('id', DeliveryEvent::query()->select('delivery_id')->where('courier_id', $delivery->courier_id)
-                    ->where('type', DeliveryEventType::REASSIGNED->value)->where('occurred_at', '>=', $from)))
-            ->get(['id', 'order_id', 'courier_id', 'state', 'sequence', 'handover_pending', 'arrived_at', 'arrived_lat', 'arrived_lng', 'done_lat', 'done_lng', 'failed_at', 'ended_at']);
+                ->when($left->isNotEmpty(), fn (Builder $given) => $given->orWhereIn('id', $left->keys()->all())))
+            ->get(['id', 'order_id', 'courier_id', 'state', 'sequence', 'handover_pending', 'arrived_at', 'arrived_lat', 'arrived_lng', 'done_lat', 'done_lng', 'failed_at', 'returned_at', 'ended_at', 'cash_held_by'])
+            ->each(fn (Delivery $other) => $other->setAttribute('left_at', $left->get($other->id)));
     }
 
     /**
-     * Whether the point would tell this customer where another one lives: it is near the door of another order of the trip, on the
-     * way or over (couriers go in any order, whatever the list says), or it was measured before this way began or before
-     * another order of it ended. A `still` makes an old place true anew, and gives it no new meaning. A door nobody knows
-     * the place of is everywhere.
+     * Whether the point would tell this customer where another one lives. It is near the door of another order of trip(), open or over
+     * (couriers go in any order, whatever the list says), or it was measured before this way began or before another order
+     * ended. A `still` makes an old place true anew, and gives it no new meaning. When in doubt no point is shown.
      *
-     * @param  Collection<int, Delivery>  $trip
+     * @param  Deliveries<int, Delivery>  $trip
      */
-    private function withheld(GeoPoint $point, Order $order, Delivery $delivery, Collection $trip): bool
+    private function withheld(GeoPoint $point, Order $order, Delivery $delivery, Deliveries $trip): bool
     {
         if ($point->measuredAt <= self::since($delivery)) {
             return true;
         }
+
+        return $trip->loadMissing('order:id,user_id,shipping_address')->contains(fn (Delivery $other) => $other->order?->user_id !== $order->user_id && $this->tells($point, $other, $delivery));
+    }
+
+    private function tells(GeoPoint $point, Delivery $other, Delivery $delivery): bool
+    {
+        $address = $other->order?->shipping_address;
+        $places = fn (array $of) => array_filter($of, fn (array $door) => is_numeric($door[0]) && is_numeric($door[1]));
+        $pin = $places([[$address['latitude'] ?? null, $address['longitude'] ?? null]]);
+        // Where it was tapped is the door as a rule, and no more than that: a tap may come before the door, or after it
+        $tapped = $places([[$other->arrived_lat, $other->arrived_lng], [$other->done_lat, $other->done_lng]]);
+        $ended = max($other->failed_at?->getTimestampMs() ?? 0, $other->ended_at?->getTimestampMs() ?? 0);
+        $theirs = $other->courier_id === $delivery->courier_id;
+        $left = $theirs || $other->getAttribute('left_at') === null ? $ended : Carbon::parse($other->getAttribute('left_at'))->getTimestampMs();
+
+        if ($pin === []) {
+            // A door nobody knows the place of is everywhere: until the order is over, and for as long as the courier may still be there
+            if (($theirs && in_array($other->state->value, self::OPEN, true)) || $point->measuredAt <= $left + 1000 * (int) config('courier.gps.tracking.door_unknown_s')) {
+                return true;
+            }
+            // Not even a tap says where: the whole way of whoever has its food, or had it on this way
+            if ($tapped === [] && ($left >= self::since($delivery) || ($other->cash_held_by === $delivery->courier_id && $other->returned_at === null))) {
+                return true;
+            }
+        }
         $radius = (int) config('courier.gps.tracking.door_radius_m');
 
-        return $trip->contains(function (Delivery $other) use ($point, $order, $radius) {
-            if ($other->order?->user_id === $order->user_id) {
-                return false;
-            }
-            $address = $other->order?->shipping_address;
-            $doors = array_filter([[$address['latitude'] ?? null, $address['longitude'] ?? null], [$other->arrived_lat, $other->arrived_lng], [$other->done_lat, $other->done_lng]],
-                fn (array $door) => is_numeric($door[0]) && is_numeric($door[1]));
-            $over = max($other->failed_at?->getTimestampMs() ?? 0, $other->ended_at?->getTimestampMs() ?? 0);
-
-            return $doors === [] || $point->measuredAt <= $over
-                || array_any($doors, fn (array $door) => $point->metresTo((float) $door[0], (float) $door[1]) <= $radius);
-        });
+        return $point->measuredAt <= max($left, $ended)
+            || array_any([...$pin, ...$tapped], fn (array $door) => $point->metresTo((float) $door[0], (float) $door[1]) <= $radius);
     }
 
     /**

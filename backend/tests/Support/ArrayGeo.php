@@ -42,6 +42,9 @@ final class ArrayGeo implements GeoStore
 
     private int $since = 0;
 
+    /** @var array{int, int}|null */
+    private ?array $missed = null;
+
     public function read(array $courierIds): GeoState
     {
         $now = $this->now();
@@ -152,6 +155,19 @@ final class ArrayGeo implements GeoStore
     {
         $this->now();
         $this->since = $now;
+    }
+
+    public function miss(int $from, int $until): void
+    {
+        $this->now();
+        $this->missed = [$from, $until];
+    }
+
+    public function missed(): ?array
+    {
+        $this->now();
+
+        return $this->missed;
     }
 
     public function press(?int $uploadSeconds, int $seconds): void

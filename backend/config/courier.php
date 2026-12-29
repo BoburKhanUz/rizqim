@@ -139,6 +139,9 @@ return [
             'visible_s' => 120,
             // No customer sees the courier within this of the door of another order of the same trip
             'door_radius_m' => 300,
+            // For so long after an order was over its courier may be at its door yet; where that is nobody knows (no pin in the
+            // address), no customer sees them at all until then
+            'door_unknown_s' => 1800,
             'poll_s' => 15,
             'poll_pressure_s' => 60,
             'rate_per_minute' => 20,

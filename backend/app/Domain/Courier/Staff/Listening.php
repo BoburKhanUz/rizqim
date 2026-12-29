@@ -8,7 +8,7 @@ enum Listening
     /** The phones can reach us: who is silent is silent by themselves. */
     case OPEN;
 
-    /** Too early to say: nothing is done this minute, and the count goes on. */
+    /** Too early to say: these minutes are held against nobody yet, and what was a silence before them is one. */
     case UNSURE;
 
     /** Nobody reaches us: our outage, and the count starts again when it is over. */

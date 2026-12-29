@@ -20,12 +20,13 @@ use Illuminate\Support\Facades\DB;
  */
 class ShiftSweep
 {
-    public function __construct(private readonly CourierShifts $shifts) {}
+    public function __construct(private readonly CourierShifts $shifts, private readonly ClosedReviewers $reviewers) {}
 
     /** @return int the shifts that ended */
     public function run(): int
     {
         $ended = 0;
+        rescue(fn () => $this->reviewers->signOut());
         CourierShift::query()->open()
             ->where(fn ($query) => $query->where('needs_reassign', true)->orWhere('started_at', '<=', now()->subHours((int) config('courier.shift.max_hours')))
                 ->orWhere(fn ($gone) => $gone->signedOut()))

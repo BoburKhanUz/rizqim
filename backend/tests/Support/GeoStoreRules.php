@@ -185,6 +185,11 @@ trait GeoStoreRules
         // Nobody got through: said by who runs the sweep
         $this->geo()->listenAnew($now - 440);
         $this->assertSame($now - 440, $this->geo()->listeningSince($now - 380, 180));
+        // And the minutes of which nobody can say whether it was: the last such time
+        $this->assertNull($this->geo()->missed());
+        $this->geo()->miss($now - 900, $now - 600);
+        $this->geo()->miss($now - 300, $now - 60);
+        $this->assertSame([$now - 300, $now - 60], $this->geo()->missed());
     }
 
     public function test_the_pressure_and_what_monitoring_reads(): void

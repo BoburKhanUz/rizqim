@@ -87,6 +87,21 @@ interface GeoStore
     public function listenAnew(int $now): void;
 
     /**
+     * From $from to $until nobody was heard, and nobody can say whether that was our outage: it is held against no courier
+     * (missed()). The last such time alone is kept.
+     *
+     * @throws GeoDown
+     */
+    public function miss(int $from, int $until): void;
+
+    /**
+     * @return array{int, int}|null what miss() was told last
+     *
+     * @throws GeoDown
+     */
+    public function missed(): ?array;
+
+    /**
      * `geo:pressure`: the pace the phones are asked for (upload_s) for $seconds; null takes it off.
      *
      * @throws GeoDown

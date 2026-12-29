@@ -1144,12 +1144,17 @@ Server eski nuqtalarni **qabul qilmaydi**: iz saqlanmaydi, faqat eng yangi nuqta
 - **Boshqa mijozning eshigi hech qachon ko'rinmaydi** (K3-F). Kuryer buyurtmalarni istalgan tartibda topshiradi (`sequence` faqat ko'rsatish uchun), shuning uchun navbatning o'zi yetmaydi: oldingi
   mijoznikidan chiqqan yoki keyingisinikiga oldin borgan kuryerning nuqtasi o'sha odamning uyi edi. Holat rost qoladi (`delivering`, `arrived`), lekin `position` va `pickup` `null`
   (`order.tracking.*.withheld`), sahifa so'zlarni xaritasiz yozadi. Nuqta quyidagilarning birida ushlab qolinadi:
-  - shu kuryerning **boshqa har bir buyurtmasi** (hozir yo'ldagi, sumkasidagi yoki shu buyurtma olib ketilgandan keyin tugagan: topshirilgan, topshirilmagan, bekor, boshqa kuryerga berilgan) eshigidan
-    `courier.gps.tracking.door_radius_m` (300 m) ichida. Eshik = buyurtma manzili, `arrived` va `delivered` bosilgan joy. Hech birining joyi yo'q bo'lsa butun yo'l davomida.
-    Boshqaga berilgani (K3-F2) jurnaldan topiladi (`reassigned`, qisman indeks): ovqati yo'qolgan bo'lsa ham o'sha eshik edi. Bu yo'ldan **oldin** qaytarilgan ovqat hisoblanmaydi, xodim hali
-    tasdiqlamagan (`cash_held_by` turibdi) bo'lsa ham: aks holda bitta unutilgan tasdiq keyingi hamma mijozdan xaritani yashirardi;
+  - shu kuryerning **boshqa har bir buyurtmasi** eshigidan `courier.gps.tracking.door_radius_m` (300 m) ichida. Eshik = buyurtma manzili, `arrived` va `delivered` bosilgan joy.
+    **Tugma sumkada nima borligini aytmaydi** (K3-FL): "Oldim" kech, erta yoki soatlab keyin (aloqasiz navbatdan) bosiladi. Shuning uchun hisobga kiradi: kuryerdagi tugamagan hammasi (`offered`,
+    `accepted`, `picked_up`, `at_customer`), qo'lidagi ovqat (`cash_held_by`) va **shu smenada** (hamda undan oldingi 30 daqiqada) tugagan yoki undan ketgan hammasi: topshirilgan, topshirilmagan,
+    qaytarilgan, bekor, boshqaga berilgan (`reassigned`), do'kon qaytarib olgan (`released`), javobsiz qolgan taklif (`offer_expired`). Undan ketganlari jurnaldan topiladi (qisman indeks
+    `delivery_events_left_index`). Kuryerning o'zi rad etgani (`declined`) kirmaydi: u ovqat menda yo'q degan. Smenadan oldin tugagan yoki qaytarilgan ovqat ham kirmaydi;
+  - **manzilida nuqta yo'q** buyurtmaning eshigi hamma joyda: u tugamaguncha va tugagach `door_unknown_s` (30 daqiqa) davomida nuqta ko'rsatilmaydi, keyin faqat bosilgan joylari hisoblanadi. Bosilgan
+    joyi ham bo'lmasa va ovqati hali qo'lda bo'lsa yoki shu yo'l davomida tugagan bo'lsa, butun yo'l davomida;
   - o'sha buyurtma tugashidan yoki shu buyurtma olib ketilishidan **oldin o'lchangan**: `still` eski joyni yangilaydi, lekin unga yangi ma'no bermaydi.
-  O'sha mijozning o'z ikkinchi buyurtmasi hisoblanmaydi. Bir uydagi ikki mijozda xarita uyga yaqinlashganda yo'qoladi: ataylab shunday.
+  O'sha mijozning o'z ikkinchi buyurtmasi hisoblanmaydi. Bir uydagi ikki mijozda xarita uyga yaqinlashganda yo'qoladi: ataylab shunday. Shubha bo'lsa nuqta ko'rsatilmaydi.
+  Server bila olmaydigan hol: ikki kuryer hech kimga aytmay sumkasini almashtirsa yoki manzildagi nuqta noto'g'ri bo'lsa. So'rov tarixni o'qimaydi: avval undan ketganlar, keyin har tarmoq o'z indeksidan
+  (bitta `OR` ichidagi subselect do'konning hamma yetkazishini o'qitardi).
 - `pickup {lat, lng}` (K3-I da qo'shildi): buyurtma chiqqan filialning joyi, **faqat nuqta bilan birga**, aks holda `null` (filialga joy kiritilmagan bo'lsa ham). Sahifa xaritadagi
   do'kon belgisini shundan oladi: bitta nuqta uchun butun menyu (`/catalog?store_id=`) o'qilmaydi. ETag ga kiradi.
 - Holat va kuryer hech qachon keshlanmaydi (faqat "bu buyurtma uniki" 60 s): topshirilgan yoki boshqaga berilgan soniyada eski kuryer yo'qoladi.
@@ -1196,12 +1201,19 @@ Rejadagi 180 s va 5 daqiqa buyurtmasiz kuryerga to'g'ri kelmaydi: u 5 daqiqada b
   (`food_gone_at`) hech kimning qo'lida emas. Chegara buyurtmasiz kuryerniki (900 s); xabarda «Ovqati unda qolgan buyurtmalar: #…» deyiladi.
 - **Bizning uzilish** (K3-F, `Staff/OurOutage`, `courier.gps.outage`). Edge, tarmoq yoki backend yopiq bo'lib, `scheduler` va `redis-geo` ishlab tursa, hamma kuryer jim. Shuning uchun **hech bir do'konning
   hech bir kuryeri** `after_s` (180 s) dan beri eshitilmagan bo'lsa, avval kimda gap ekani aniqlanadi:
-  - kimdir hali o'z sur'ati ichida (buyurtmasiz telefon 5 daqiqada bir gapiradi): shu daqiqada hech narsa qilinmaydi, sanash davom etadi;
+  - kimdir hali o'z sur'ati ichida (buyurtmasiz telefon 5 daqiqada bir gapiradi): hozircha aytib bo'lmaydi. Hech kim eshitilmagan shu daqiqalar hech kimning jimligiga qo'shilmaydi, undan oldingi
+    jimlik esa sanaladi;
   - hamma kechikkan va oxirgi eshitilgani bilan **bir paytda** (6 daqiqa ichida) `couriers` (3) yoki undan ko'pi jim bo'lgan: uzilish bizda. Oldinroq o'chgan telefonlar bu hisobga kirmaydi;
   - bir-ikkitasi bo'lsa (kichik tarmoq): **boshqa mijozlar** so'raladi — kassalar `devices.last_seen_at`, sessiyalar `personal_access_tokens.last_used_at`. Kimdir 3 daqiqa ichida o'ta olgan bo'lsa jimlik
     telefonning o'ziniki. Sessiya vaqti 5 daqiqada bir yoziladi, shuncha kutiladi; hech kim o'tolmagan bo'lsa uzilish deb olinadi.
   Uzilishda push ham, xabar ham, `stale` ham yo'q, sanash birinchi telefon eshitilganda noldan boshlanadi. Abadiy emas: birgalikda jim bo'lganlar uchun 6 soat (`max_s`), bir-ikkitasi uchun 1 soat
-  (`alone_max_s`), keyin odatdagi sanash. **Aytib bo'lmaydigan hol**: faqat joylashuv yo'li yopiq, kassalar ishlayapti va butun tarmoqda smenada bir-ikki kuryer — bu telefonning jimligi deb olinadi.
+  (`alone_max_s`), keyin odatdagi sanash.
+  **Bir necha daqiqalik uzilish** (K3-FL) buni aniqlashdan oldin tugaydi. Shuning uchun har daqiqada, 2 daqiqadan beri hech kim eshitilmagan bo'lsa va buni telefonlarning o'ziga yo'yib bo'lmasa (3 yoki
+  undan ko'pi birga jim, yoki boshqa mijoz ham o'tmayapti), shu oraliq yozib qo'yiladi (`geo:missed`, faqat oxirgisi) va har kimning jimligidan ayriladi: uzilish tugab, birinchi telefon eshitilganda
+  qolganlari "yo'qolgan" bo'lmaydi. Rostdan jim telefon bundan bir necha daqiqa kech topiladi, lekin topiladi. **Aytib bo'lmaydigan hol**: faqat joylashuv yo'li yopiq, kassalar ishlayapti va butun tarmoqda smenada bir-ikki kuryer — bu telefonning jimligi deb olinadi.
+- **Play tekshiruvchisi** (K3-FL, `Staff/ClosedReviewers`). Tekshiruv sozlamasi o'chirilsa hisob yopiladi (`StaffReview::isClosed`), lekin sessiyasi tugamaydi va smenasini hech kim yopmasdi: kalit turar,
+  telefoni kuzatilaverardi. Endi daqiqalik ish (kuzatuv o'chiq bo'lsa besh daqiqalik ish) uni bloklangan hisobdek chiqaradi: smena yopiladi, to'plam 401 oladi, joyi o'chadi, xodim ro'yxatida yo'q. Yo'lda
+  ovqati bo'lsa smena `needs_reassign` bo'lib turadi va xodim uni boshqaga beradi.
 - `courier:hb:{kuryer}` (`redis-geo`): `{shift, loc, seen, mock, pace}`; `loc` = joylashuv to'plami, `seen` = har kuryer so'rovi, `pace` = telefonga oxirgi aytilgan `upload_s`. Jimlik = `max(loc, seen)` dan beri. TTL 35 daqiqa emas, **24 soat**:
   35 da yo'qolgan yozuv "noma'lum" bilan "30 daqiqa jim" ni farqlab bo'lmas qilardi.
 - Yozuv yo'q, `redis-geo` jim yoki `loc` hech qachon bo'lmagan (eski ilova, ruxsat berilmagan) = **noma'lum**: onlayn, push yo'q, `stale` yo'q.

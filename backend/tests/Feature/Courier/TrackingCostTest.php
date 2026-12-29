@@ -2,10 +2,15 @@
 
 namespace Tests\Feature\Courier;
 
+use App\Domain\Courier\Models\Delivery;
 use App\Domain\Realtime\RevisionHooks;
+use App\Enums\UserRole;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use ReflectionProperty;
+use Tests\Concerns\AsSchemaOwner;
 use Tests\TestCase;
 
 /** Phase 7, K3-S5 (docs/PHASE7_PLAN.md 7.5): what tracking costs PostgreSQL on the requests everybody waits for: nothing. */
@@ -71,6 +76,66 @@ class TrackingCostTest extends TestCase
         $on = $poll();
         $this->assertSame([], array_filter($on, fn (string $query) => str_contains($query, 'for update')));
         $this->assertCount(count($off), $on);
+    }
+
+    /**
+     * The customer's page asks every 15 seconds: whatever the store and the courier have behind them, it reads the orders of today. As the
+     * owner of the tables: nobody else can ANALYZE them.
+     */
+    #[AsSchemaOwner]
+    public function test_a_poll_does_not_read_the_history(): void
+    {
+        $this->gps();
+        $phone = $this->onShift();
+        $given = $this->bring($phone, $this->assigned(), 'accepted');
+        $delivery = $this->bring($phone, $this->assigned(), 'picked_up');
+        $second = $this->makeStaff(UserRole::COURIER, $this->branch);
+        $this->travel(5)->seconds();
+        $this->actingAs($this->manager, 'sanctum')->postJson("/api/v1/dispatch/deliveries/{$given->uuid}/reassign", ['courier_id' => $second->id], ['Idempotency-Key' => (string) Str::uuid()])->assertOk();
+        $this->history($delivery, 1500);
+        $asked = [];
+        DB::listen(function ($query) use (&$asked) {
+            if (preg_match('/from "(deliveries|delivery_events)"/', $query->sql) === 1 && !str_starts_with($query->sql, 'EXPLAIN')) {
+                $asked[] = [$query->sql, $query->bindings];
+            }
+        });
+        $this->customerGet("orders/{$delivery->order->uuid}/tracking")->assertOk()->assertJsonPath('data.state', 'no_signal');
+        $this->assertCount(3, $asked, 'the delivery, what went to somebody else, and the rest of the way');
+        $read = 0;
+        $walk = function (array $node) use (&$walk, &$read): void {
+            if (isset($node['Relation Name'])) {
+                $read += ($node['Actual Rows'] + ($node['Rows Removed by Filter'] ?? 0) + ($node['Rows Removed by Index Recheck'] ?? 0)) * $node['Actual Loops'];
+            }
+            array_map($walk, $node['Plans'] ?? []);
+        };
+        foreach ($asked as [$sql, $bindings]) {
+            $walk(json_decode(DB::selectOne("EXPLAIN (ANALYZE, FORMAT JSON) {$sql}", $bindings)->{'QUERY PLAN'}, true)[0]['Plan']);
+        }
+        $this->assertLessThan(10, $read, json_encode($asked));
+    }
+
+    /** $count orders of the courier and of the store, delivered long ago; every tenth had gone from the courier to somebody else. */
+    private function history(Delivery $like, int $count): void
+    {
+        $order = (array) DB::table('orders')->find($like->order_id);
+        $row = (array) DB::table('deliveries')->find($like->id);
+        $event = (array) DB::table('delivery_events')->where('type', 'reassigned')->first();
+        unset($order['id'], $row['id'], $event['id']);
+        $at = fn (int $i) => now()->subDays(60)->addMinutes($i);
+        foreach (array_chunk(range(1, $count), 300) as $some) {
+            DB::table('orders')->insert(array_map(fn (int $i) => ['uuid' => (string) Str::uuid(), 'notes' => 'old', 'short_code' => null, 'local_number' => null, 'queue_number' => null, 'external_id' => null, 'status' => 'delivered', 'created_at' => $at($i)] + $order, $some));
+        }
+        $orders = DB::table('orders')->where('notes', 'old')->orderBy('id')->pluck('id')->all();
+        $others = User::factory()->count(5)->create(['role' => UserRole::COURIER, 'store_id' => $this->store->id])->modelKeys();
+        foreach (array_chunk($orders, 300, true) as $some) {
+            DB::table('deliveries')->insert(array_map(fn (int $i, int $id) => ['uuid' => (string) Str::uuid(), 'order_id' => $id, 'courier_id' => [$this->courier->id, ...$others][$i % 6], 'state' => 'delivered', 'cash_held_by' => null,
+                'cash_held_amount' => null, 'assigned_at' => $at($i), 'accepted_at' => $at($i), 'picked_up_at' => $at($i), 'ended_at' => $at($i), 'completed_at' => $at($i), 'created_at' => $at($i)] + $row, array_keys($some), $some));
+        }
+        $old = DB::table('deliveries')->whereIn('order_id', $orders)->pluck('id')->all();
+        foreach (array_chunk($old, 500, true) as $some) {
+            DB::table('delivery_events')->insert(array_map(fn (int $i, int $id) => ['delivery_id' => $id, 'courier_id' => $this->courier->id, 'type' => $i % 10 === 0 ? 'reassigned' : 'picked_up', 'occurred_at' => $at($i)] + $event, array_keys($some), $some));
+        }
+        DB::unprepared('ANALYZE orders; ANALYZE deliveries; ANALYZE delivery_events');
     }
 
     /** @return array<string, int> request => statements */

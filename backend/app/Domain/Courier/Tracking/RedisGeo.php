@@ -20,6 +20,7 @@ use Throwable;
  *                             one device that is heard
  *     geo:pressure            upload_s under pressure
  *     geo:swept, geo:since    GeoStore::listeningSince
+ *     geo:missed              GeoStore::miss: from:until
  *     geo:batches:{minute}    how many batches came
  *
  * What reads and writes at once is a script: two batches of a phone, and the end of its shift, may meet.
@@ -200,6 +201,19 @@ final class RedisGeo implements GeoStore
     public function listenAnew(int $now): void
     {
         $this->ask(fn (PhpRedisConnection $redis) => $redis->command('setex', ['geo:since', 172800, (string) $now]));
+    }
+
+    public function miss(int $from, int $until): void
+    {
+        $this->ask(fn (PhpRedisConnection $redis) => $redis->command('setex', ['geo:missed', 172800, "{$from}:{$until}"]));
+    }
+
+    public function missed(): ?array
+    {
+        $said = $this->ask(fn (PhpRedisConnection $redis) => $redis->command('get', ['geo:missed']));
+        [$from, $until] = array_pad(explode(':', is_string($said) ? $said : ''), 2, '');
+
+        return is_numeric($from) && is_numeric($until) ? [(int) $from, (int) $until] : null;
     }
 
     public function press(?int $uploadSeconds, int $seconds): void

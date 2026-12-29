@@ -167,11 +167,9 @@ class HeldFoodTrackingTest extends TestCase
         $this->take($this->theirs, $x);
         $this->assertSame($this->second->id, $x->refresh()->cash_held_by);
         $this->assertOnlyTheRoad($this->phone, $y, 'given on');
-        // The way after it is another one: X was somebody else's before it began
+        // And of the ways after it in this shift: "picked up" may be tapped late, at that very door
         $this->applied($this->phone, 'delivered', $y);
-        $next = $this->y($this->phone);
-        $this->here($this->phone, ...self::DOOR);
-        $this->assertSame(['delivering', true], $this->sees($next));
+        $this->assertOnlyTheRoad($this->phone, $this->y($this->phone), 'given on, and another way began');
     }
 
     public function test_an_order_whose_food_was_lost_on_the_way_and_that_went_to_somebody_else_stays_a_door_of_it(): void

@@ -27,7 +27,9 @@ use Illuminate\Support\Collection;
  * give it away.
  *
  * Only a silence that was listened to counts: not known is not silent, and an outage of ours (this command or
- * `redis-geo` not running, or nobody reaching the server: OurOutage) starts every silence anew. An end by `stale` touches
+ * `redis-geo` not running, or nobody reaching the server: OurOutage) starts every silence anew. A few minutes in which nobody was
+ * heard and nobody can say why are left out of every silence: the last such time only, so that a phone that is really silent beside one
+ * that seldom speaks is missed some minutes later, and not never. An end by `stale` touches
  * no balance and no debt, and the setting `end_shift_with_cash` does not stop it: the money is handed in as ever.
  */
 class SilentCouriers
@@ -35,11 +37,18 @@ class SilentCouriers
     /** Two runs further apart than this: nobody was listening */
     private const GAP_SECONDS = 180;
 
+    /** From one run to the next */
+    private const RUN_SECONDS = 60;
+
+    /** @var array{int, int}|null from when until when nobody was heard, by whoever's fault: no part of any silence */
+    private ?array $missed = null;
+
     public function __construct(
         private readonly GeoStore $geo,
         private readonly CourierShifts $shifts,
         private readonly ShiftKey $keys,
         private readonly OurOutage $outage,
+        private readonly ClosedReviewers $reviewers,
     ) {}
 
     /**
@@ -51,6 +60,7 @@ class SilentCouriers
             return null;
         }
         $done = ['told' => 0, 'staff' => 0, 'ended' => 0];
+        rescue(fn () => $this->reviewers->signOut());
         rescue(fn () => $this->dropLeftKeys());
         try {
             $stores = [];
@@ -66,11 +76,16 @@ class SilentCouriers
                     }
                 }
             });
+            if (($unheard = $this->outage->unheardSince($stores, $this->now())) !== null) {
+                // It may be over before the next run
+                $this->geo->miss($unheard, $this->now() + self::RUN_SECONDS);
+            }
             $listening = $this->outage->listening($stores, $this->now());
             if ($listening === Listening::SHUT) {
                 $this->geo->listenAnew($this->now());
-            }
-            if ($listening === Listening::OPEN) {
+            } else {
+                // Unsure of the last minutes: who was silent before them, while others were heard, is silent by themselves
+                $this->missed = $listening === Listening::UNSURE ? [$this->outage->lastHeard($stores, $this->now()), $this->now()] : $this->geo->missed();
                 foreach ($stores as [$storeId, $ofStore, $state]) {
                     $this->store($storeId, $ofStore, $state, $since, $done);
                 }
@@ -100,7 +115,7 @@ class SilentCouriers
         foreach ($silent as $shift) {
             $id = (int) $shift->courier_id;
             $silence = (int) $this->silence($shift, $state, $since);
-            $heard = $this->now() - $silence;
+            $heard = (int) $this->heard($shift, $state, $since);
             $limit = fn (string $which): int => CourierSignals::limit($which, $withOrder[$id] ?? null, $heard, $state, $state->of($id, (int) $shift->id)?->pace);
             if ($silence >= $limit('lost')
                 && $this->claim($shift, GeoClaim::COURIER, min($heard, $this->now() - (int) config('courier.gps.lost.push_every_s')))) {
@@ -169,9 +184,21 @@ class SilentCouriers
     /** Null: not known, which is never silent. */
     private function silence(CourierShift $shift, GeoState $state, int $since): ?int
     {
+        $heard = $this->heard($shift, $state, $since);
+        if ($heard === null) {
+            return null;
+        }
+        $missed = $this->missed !== null ? max(0, min($this->now(), $this->missed[1]) - max($heard, $this->missed[0])) : 0;
+
+        return $this->now() - $heard - $missed;
+    }
+
+    /** When the phone was last heard, or since when silence is counted at all; null: not known. */
+    private function heard(CourierShift $shift, GeoState $state, int $since): ?int
+    {
         $last = $state->of((int) $shift->courier_id, (int) $shift->id)?->lastHeard();
 
-        return $last === null ? null : $this->now() - max($last, $since);
+        return $last === null ? null : max($last, $since);
     }
 
     /** The shortest silence that means anything: most runs read nothing more. */
