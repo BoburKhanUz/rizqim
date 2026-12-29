@@ -29,6 +29,13 @@ fi
 export MAIL_MAILER=array SESSION_DRIVER=array
 export CACHE_STORE=redis REDIS_CLIENT=phpredis REDIS_HOST=127.0.0.1 REDIS_PORT=${SCALE_REDIS_PORT:-16379} REDIS_PASSWORD=null  # like prod (redis), the kit's own instance (server.sh starts it)
 export TELEGRAM_BOT_TOKEN='' TELEGRAM_OPS_CHAT_ID='' TELEGRAM_SUPERADMIN_CHAT_ID='' FCM_PROJECT_ID='' ESKIZ_EMAIL='' ESKIZ_PASSWORD=''
+# Phase 7, K3-L (GEO=1): the couriers' positions on, their Redis (redis-geo of docker-compose.yml: nothing on disk, may drop
+# its keys) on a port of its own, started and stopped by server.sh; the key of the phones' tokens is new per start.
+# Unset = off, as every run before.
+if [ "${GEO:-0}" = 1 ]; then
+  export COURIER_GPS_ENABLED=true COURIER_INGEST_KEY=${COURIER_INGEST_KEY:-$(od -An -tx1 -N32 /dev/urandom | tr -d ' \n')}
+  export REDIS_GEO_HOST=127.0.0.1 REDIS_GEO_PORT=${SCALE_GEO_REDIS_PORT:-16380} REDIS_GEO_PASSWORD=null REDIS_GEO_DB=0
+fi
 # Black-hole proxy: any outbound HTTP from PHP (curl/Guzzle honour these) fails fast instead of reaching Telegram/Click/Payme/fiscal
 export http_proxy=http://127.0.0.1:9 https_proxy=http://127.0.0.1:9 HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9 no_proxy='' NO_PROXY=''
 # RT=1: the app and the queue worker reach Reverb's HTTP API on 127.0.0.1 (everything else stays black-holed)

@@ -26,7 +26,7 @@ class OrderTracking
     public function __construct(private readonly CourierSignals $signals) {}
 
     /**
-     * @return array{data: array{state: string, courier: array{first_name: string}|null, position: array{lat: float, lng: float, age_s: int}|null, eta_minutes: int|null, next_poll_s: int}, etag: string}
+     * @return array{data: array{state: string, courier: array{first_name: string}|null, position: array{lat: float, lng: float, age_s: int}|null, pickup: array{lat: float, lng: float}|null, eta_minutes: int|null, next_poll_s: int}, etag: string}
      */
     public function of(Order $order): array
     {
@@ -110,23 +110,34 @@ class OrderTracking
      * The tag names all that is shown but the age and the pace, and the moment of the point: standing still the place stays the
      * same and is true anew, and a page told "nothing changed" would hide it after two minutes.
      *
-     * @return array{data: array{state: string, courier: array{first_name: string}|null, position: array{lat: float, lng: float, age_s: int}|null, eta_minutes: int|null, next_poll_s: int}, etag: string}
+     * @return array{data: array{state: string, courier: array{first_name: string}|null, position: array{lat: float, lng: float, age_s: int}|null, pickup: array{lat: float, lng: float}|null, eta_minutes: int|null, next_poll_s: int}, etag: string}
      */
     private function answer(Order $order, TrackingState $state, ?Delivery $delivery = null, ?GeoPoint $point = null, ?int $eta = null, ?GeoState $geo = null): array
     {
         $over = $state === TrackingState::FINISHED || $state === TrackingState::UNAVAILABLE;
         $name = $delivery !== null ? $this->name($delivery) : null;
+        // Beside a courier who is shown only: the page reads no other answer for its map
+        $pickup = $point !== null ? $this->pickup($order) : null;
 
         return [
             'data' => [
                 'state' => $state->value,
                 'courier' => $name !== null ? ['first_name' => $name] : null,
                 'position' => $point !== null ? ['lat' => $point->lat, 'lng' => $point->lng, 'age_s' => $point->ageSeconds((int) now()->getTimestamp())] : null,
+                'pickup' => $pickup,
                 'eta_minutes' => $eta,
                 'next_poll_s' => (int) config($over || $geo?->pressure !== null ? 'courier.gps.tracking.poll_pressure_s' : 'courier.gps.tracking.poll_s'),
             ],
-            'etag' => substr(hash_hmac('sha256', (string) json_encode([$order->uuid, $state->value, $name, $point?->lat, $point?->lng, $point?->at, $eta]), (string) config('app.key')), 0, 32),
+            'etag' => substr(hash_hmac('sha256', (string) json_encode([$order->uuid, $state->value, $name, $point?->lat, $point?->lng, $point?->at, $pickup, $eta]), (string) config('app.key')), 0, 32),
         ];
+    }
+
+    /** The branch the food left from. @return array{lat: float, lng: float}|null */
+    private function pickup(Order $order): ?array
+    {
+        $branch = $order->branch;
+
+        return is_numeric($branch?->latitude) && is_numeric($branch->longitude) ? ['lat' => (float) $branch->latitude, 'lng' => (float) $branch->longitude] : null;
     }
 
     /** The first name alone; a name that is a phone number is nobody's to see. */

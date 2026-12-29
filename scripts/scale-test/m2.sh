@@ -51,6 +51,9 @@ case $CFG in
   a-backlog) CFG="{$LUNCH,$LIVEPOLL,$PACED},\"sweep\":{\"every_s\":${SWEEP_EVERY:-30},\"first_s\":60,\"backlog_days\":${BACKLOG_DAYS:-2}}}";;
   a-catchup) CFG="{$LUNCH,$LIVEPOLL,$PACED},\"sweep\":{\"at_s\":[60],\"catch_up\":true}}";;
   a-owner) CFG="{$LUNCH,$LIVEPOLL,$PACED},\"owner\":{\"think_s\":[${THINK:-6,14}],\"days\":30}}";;
+  # Phase 7, K3-L (docs/PHASE7_PLAN.md): the couriers' positions at 2.4 times nginx's limit and 100 customers who watch, on and off
+  # in turns over a dense lunch and a steady checkout. A minute and a half; ROUNDS (4) pairs of ROUND_S (8) s, GEO_RPS (60)
+  k3-geo) export GEO=1; CFG="{\"lunch\":{\"gap_s\":[1,3],\"think_s\":[0.5,1.5]},\"geo\":{\"rps\":${GEO_RPS:-60},\"rounds\":${ROUNDS:-4},\"round_s\":${ROUND_S:-8},\"checkout_rps\":${CHECKOUT_RPS:-2}}}";;
   a-nightly) CFG='{"nightly":{"profit":true}}';;
 esac
 export SERVER=fpm DB_POOLER=pgbouncer DB_DATABASE=${DB_DATABASE:-scale_m2}

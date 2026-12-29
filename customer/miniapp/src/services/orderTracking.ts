@@ -1,7 +1,6 @@
 import { isAxiosError } from 'axios';
 import { isValidPoint } from '../components/map/geo';
 import type { LatLng } from '../components/map/types';
-import { toLatLng } from '../features/address/coordinates';
 import api from './api';
 
 // GET /orders/{uuid}/tracking (docs/PHASE7_PLAN.md, "Mijoz kuryerni qachon ko'radi"; packages/api-spec/fixtures/courier,
@@ -16,6 +15,8 @@ export interface OrderTracking {
   position: LatLng | null;
   /** When the point was measured, by this phone's clock (epoch ms): the server only sends its age. */
   measuredAt: number | null;
+  /** The branch the food left from; sent with a position only. */
+  pickup: LatLng | null;
   etaMinutes: number | null;
   nextPollMs: number;
   etag: string | null;
@@ -25,7 +26,7 @@ export interface OrderTracking {
 export const VISIBLE_MS = 120_000;
 const DEFAULT_POLL_S = 15;
 
-const NOTHING: OrderTracking = { state: 'unavailable', courierName: null, position: null, measuredAt: null, etaMinutes: null, nextPollMs: DEFAULT_POLL_S * 1000, etag: null };
+const NOTHING: OrderTracking = { state: 'unavailable', courierName: null, position: null, measuredAt: null, pickup: null, etaMinutes: null, nextPollMs: DEFAULT_POLL_S * 1000, etag: null };
 
 /** Nothing more will come: never asked again. */
 export const isOver = (tracking: OrderTracking): boolean => tracking.state === 'finished' || tracking.state === 'unavailable';
@@ -33,22 +34,26 @@ export const isOver = (tracking: OrderTracking): boolean => tracking.state === '
 type Loose = Record<string, unknown> | null | undefined;
 const number = (value: unknown): number | null => (typeof value === 'number' && Number.isFinite(value) ? value : null);
 
+function placeOf(value: unknown): LatLng | null {
+  const lat = number((value as Loose)?.lat);
+  const lng = number((value as Loose)?.lng);
+  return lat !== null && lng !== null && isValidPoint(lat, lng) ? { lat, lng } : null;
+}
+
 // Anything that is not an answer of this route (an older server, a state this app does not know) is "nothing to follow"
 function read(body: unknown, etag: string | null): OrderTracking {
   const data = (body as Loose)?.data as Loose;
   const state = STATES.find((one) => one === data?.state);
   if (!data || !state) return NOTHING;
   const name = (data.courier as Loose)?.first_name;
-  const point = data.position as Loose;
-  const lat = number(point?.lat);
-  const lng = number(point?.lng);
-  const age = number(point?.age_s);
-  const placed = lat !== null && lng !== null && age !== null && isValidPoint(lat, lng);
+  const age = number((data.position as Loose)?.age_s);
+  const position = age !== null ? placeOf(data.position) : null;
   return {
     state,
     courierName: typeof name === 'string' && name.trim() !== '' ? name.trim() : null,
-    position: placed ? { lat, lng } : null,
-    measuredAt: placed ? Date.now() - Math.max(0, age) * 1000 : null,
+    position,
+    measuredAt: position && age !== null ? Date.now() - Math.max(0, age) * 1000 : null,
+    pickup: position ? placeOf(data.pickup) : null,
     etaMinutes: number(data.eta_minutes),
     nextPollMs: Math.min(Math.max(number(data.next_poll_s) ?? DEFAULT_POLL_S, 5), 300) * 1000,
     etag,
@@ -83,12 +88,4 @@ export async function fetchOrderTracking(uuid: string, previous: OrderTracking |
     if (status !== undefined && (status === 501 || (status >= 400 && status < 500 && ![401, 408, 425, 429].includes(status)))) return NOTHING;
     throw error;
   }
-}
-
-// Where the food was picked up. The order names its branch only by id; the store's page has the places.
-export async function fetchBranchPlace(storeId: number, branchId: number): Promise<LatLng | null> {
-  const { data } = await api.get<unknown>('/catalog', { params: { store_id: storeId } });
-  const branches = (((data as Loose)?.data as Loose)?.store as Loose)?.branches;
-  const branch = Array.isArray(branches) ? (branches as Loose[]).find((one) => one?.id === branchId) : undefined;
-  return branch ? toLatLng(branch.latitude, branch.longitude) : null;
 }

@@ -7459,7 +7459,7 @@ Qoidalar: [PHASE7_PLAN.md](PHASE7_PLAN.md), «K3-S0 da aniqlangan». Server (`CO
 | Yo'l | Kim | Nima uchun |
 |---|---|---|
 | `POST /courier/locations` | telefon, `Authorization: Bearer <ingest.token>` (sessiya emas) | nuqtalar (≤ 50, tana ≤ 16 KB, gzip mumkin) va signal; 401 `ingest_invalid` = to'xta; 413, 422 = to'plamni tashla; 429, 503 = keyinroq |
-| `GET /orders/{uuid}/tracking` | mijoz, faqat o'z buyurtmasi (aks holda 404) | `state`, kuryer ismi, nuqta, taxminiy vaqt, `next_poll_s`; ETag; 20/daqiqa |
+| `GET /orders/{uuid}/tracking` | mijoz, faqat o'z buyurtmasi (aks holda 404) | `state`, kuryer ismi, nuqta, filialning joyi (`pickup`), taxminiy vaqt, `next_poll_s`; ETag; 20/daqiqa |
 
 ### Kuryer puli va daromadi (K2)
 

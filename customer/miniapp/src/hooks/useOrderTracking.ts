@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { LatLng } from '../components/map/types';
 import { platform } from '../platform';
 import { getBackoffInterval, getConsecutiveFailures } from '../lib/polling';
-import { fetchBranchPlace, fetchOrderTracking, isOver, VISIBLE_MS, type OrderTracking, type TrackingState } from '../services/orderTracking';
+import { fetchOrderTracking, isOver, VISIBLE_MS, type OrderTracking, type TrackingState } from '../services/orderTracking';
 import type { Order, OrderStatus } from '../types';
 import { useForeground } from './useForeground';
 import { ORDERS_KEY } from './useOrders';
@@ -19,6 +19,8 @@ export interface TrackingView {
   courierName: string | null;
   position: LatLng | null;
   positionAgeS: number | null;
+  /** The branch the food left from, beside a position only. */
+  pickup: LatLng | null;
   etaMinutes: number | null;
 }
 
@@ -26,12 +28,12 @@ export interface TrackingView {
 // everything else when the server has not confirmed it for as long.
 function viewAt(now: number, tracking: OrderTracking, confirmedAt: number, asking: boolean): TrackingView | null {
   if (tracking.state === 'unavailable') return null;
-  const words = (state: TrackingView['state'], courierName = tracking.courierName): TrackingView => ({ state, courierName, position: null, positionAgeS: null, etaMinutes: null });
+  const words = (state: TrackingView['state'], courierName = tracking.courierName): TrackingView => ({ state, courierName, position: null, positionAgeS: null, pickup: null, etaMinutes: null });
   if (tracking.state === 'finished') return words('finished');
   if (now - confirmedAt > VISIBLE_MS) return words(asking ? 'updating' : 'stale', null);
   const age = tracking.measuredAt === null ? null : Math.max(0, now - tracking.measuredAt);
   if (age !== null && age > VISIBLE_MS) return words(tracking.state === 'delivering' ? 'no_signal' : tracking.state);
-  return { ...words(tracking.state), position: tracking.position, positionAgeS: age === null ? null : Math.floor(age / 1000), etaMinutes: tracking.etaMinutes };
+  return { ...words(tracking.state), position: tracking.position, positionAgeS: age === null ? null : Math.floor(age / 1000), pickup: tracking.pickup, etaMinutes: tracking.etaMinutes };
 }
 
 /** What the customer may know of the courier of `order` now; null: nothing to show. */
@@ -78,19 +80,4 @@ export function useOrderTracking(order: Order): TrackingView | null {
 
   if (!followed || !data) return null;
   return viewAt(Math.max(now, dataUpdatedAt), data, dataUpdatedAt, isFetching && !error);
-}
-
-/** The place of the order's branch, read when there is a courier to show beside it. */
-export function useBranchPlace(order: Order, wanted: boolean): LatLng | null {
-  const { store_id: storeId, branch_id: branchId } = order;
-  const { data } = useQuery({
-    queryKey: ['branch-place', storeId, branchId],
-    queryFn: () => fetchBranchPlace(storeId, branchId!),
-    enabled: wanted && branchId !== null,
-    staleTime: Infinity,
-    retry: false,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-  });
-  return data ?? null;
 }

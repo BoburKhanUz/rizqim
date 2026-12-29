@@ -21,6 +21,10 @@
         "lng": 69.20518,
         "age_s": 14
       },
+      "pickup": {
+        "lat": 41.2756,
+        "lng": 69.2034
+      },
       "eta_minutes": 10,
       "next_poll_s": 60
     }

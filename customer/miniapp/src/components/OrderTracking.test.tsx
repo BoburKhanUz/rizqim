@@ -39,7 +39,6 @@ const ORDER = makeOrder({
   uuid: '5f0c7a52-8d1b-4a53-9a55-1c2f6f1a0001', status: 'on_the_way', type: 'delivery', order_type: 'delivery', store_id: 7, branch_id: 3,
   shipping_address: { address: 'Chilonzor 9', latitude: 41.29, longitude: 69.21 },
 });
-const BRANCHES = [{ id: 2, latitude: 41.1, longitude: 69.1 }, { id: 3, latitude: '41.2753', longitude: '69.2034' }];
 
 const asked = () => get.mock.calls.filter(([url]) => url === `/orders/${ORDER.uuid}/tracking`);
 const lastSent = () => asked().at(-1)?.[1] as Sent;
@@ -63,7 +62,7 @@ beforeEach(() => {
   client = new QueryClient();
   useLanguageStore.setState({ language: 'uz' });
   get.mockReset();
-  get.mockImplementation((url: string) => (url.endsWith('/tracking') ? answer() : Promise.resolve({ data: { success: true, data: { store: { branches: BRANCHES } } } })));
+  get.mockImplementation(() => answer());
 });
 afterEach(() => {
   client.clear();
@@ -116,26 +115,26 @@ describe('what the customer reads in each state', () => {
 });
 
 describe('the map', () => {
-  it("shows the courier, the address and the order's own branch, read once", async () => {
+  it('shows the courier, the address and the branch the order left from, and asks nobody else for a place', async () => {
     await show(reply(dataOf('delivering')));
     const map = screen.getByTestId('map');
     expect(map).toHaveAttribute('data-courier', '41.28433,69.20518');
     expect(map).toHaveAttribute('data-address', '41.29,69.21');
-    expect(map).toHaveAttribute('data-store', '41.2753,69.2034');
+    expect(map).toHaveAttribute('data-store', '41.2756,69.2034');
     await after(60);
-    expect(get.mock.calls.filter(([url]) => url === '/catalog')).toHaveLength(1);
+    expect(get.mock.calls).toHaveLength(asked().length);
   });
 
   it('does without the store and the address when they are not known', async () => {
-    await show(reply(dataOf('delivering')), { ...ORDER, branch_id: 99, shipping_address: null });
+    await show(reply({ ...dataOf('delivering'), pickup: null }), { ...ORDER, shipping_address: null });
     expect(screen.getByTestId('map')).toHaveAttribute('data-store', '');
     expect(screen.getByTestId('map')).toHaveAttribute('data-address', '');
     expect(words()).toContain("Xaritada kuryer ko'rsatilgan.");
   });
 
-  it('asks for the store only when there is a courier to show', async () => {
-    await show(reply(dataOf('delivering_other')));
-    expect(get.mock.calls.every(([url]) => url.endsWith('/tracking'))).toBe(true);
+  it('is drawn as before with a server that does not send the store yet', async () => {
+    await show(reply({ ...dataOf('delivering'), pickup: undefined }));
+    expect(screen.getByTestId('map')).toHaveAttribute('data-store', '');
   });
 });
 

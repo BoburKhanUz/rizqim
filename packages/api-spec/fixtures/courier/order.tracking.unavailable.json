@@ -15,6 +15,7 @@
       "state": "unavailable",
       "courier": null,
       "position": null,
+      "pickup": null,
       "eta_minutes": null,
       "next_poll_s": 60
     }

@@ -519,7 +519,9 @@ qoidalarni bu pulga ham qo'llaydi (bitta mijoz/IP pulni to'ldira olmaydi; in-fli
 shuning uchun PgBouncer hisobiga kirmaydi. Chegaralar: tana 16 KB (**413**); bir vaqtda `NGINX_GEO_MAX_INFLIGHT` (ishchilar × 4 = 8; bir IP
 yarmi, bir telefon chorak qismi) — **503**; bir telefon (IP + tokendagi smena va kuryer raqami) daqiqasiga `NGINX_GEO_RATE` (6) + `NGINX_GEO_BURST` (6),
 bir IP daqiqasiga `NGINX_GEO_IP_RATE` (300) + `NGINX_GEO_IP_BURST` (60), hammasi **soniyasiga** `NGINX_GEO_ALL_RATE` (25) + `NGINX_GEO_ALL_BURST` (50) — **429**.
-Rad etilgan to'plam yo'qolmaydi: telefon nuqtalarni keyingisiga qo'shadi. O'lchangan narxi: bir to'plam ~8 ms protsessor vaqti. Yoqish, kuzatish, o'chirish: 49.6.
+Rad etilgan to'plam yo'qolmaydi: telefon nuqtalarni keyingisiga qo'shadi. O'lchangan narxi: bir to'plam ~8–10 ms protsessor vaqti. Yoqish, kuzatish, o'chirish: 49.6.
+Ikki ishchi yetadi, to'plamning o'rtacha **umumiy** vaqti 80 ms dan kam ekan (2 ishchi ÷ 25 so'rov/s); logda shundan ko'p va 503 bo'lsa avval protsessorga qarang,
+ishchi qo'shish band serverga yordam bermaydi. O'lchov: `docs/PHASE7_PLAN.md`, «K3-L natijasi».
 
 **Bozor cheklovlari** (faqat `market` puliga; `critical` va `default` ga hech qachon):
 - butun pul: bir vaqtda PHP'dagi bozor so'rovlari `NGINX_MARKET_MAX_INFLIGHT` dan (standart ishchilar × 4 = 16) oshsa, nginx darhol
@@ -3575,11 +3577,12 @@ Eski telefondagi yuborilmagan amallar o'chmaydi: o'sha kuryer qayta kirsa ketadi
 ### 49.3. Joylashdan oldin tekshiruv
 
 Skriptlar **dasturchi kompyuterida** (yoki CI da) ishlaydi, serverda emas: PHP, Dart/Flutter va o'z PostgreSQL'i kerak, bazani
-bo'shatib oladi.
+bo'shatib oladi. `courier-e2e.sh` ga yana `redis-server` va Node kerak (`npm ci`: `packages/ts/api-client`, u yerda `npm run build` ham, va `customer/miniapp`).
 
 ```bash
 courier/tool/server-check.sh   # ilova ma'lumot qatlami haqiqiy Laravel va soxta serverda, javoblar bir xil
-scripts/courier-e2e.sh         # bitta kuryer kuni: mijoz, do'kon, ilova, Reverb, Mini App; kuryer puli kassa, panel va Telegram tugmasi bilan (Telegram soxta)
+scripts/courier-e2e.sh         # bitta kuryer kuni: mijoz, do'kon, ilova, Reverb, Mini App; kuryer puli kassa, panel va Telegram tugmasi bilan (Telegram soxta);
+                               # joylashuv: haqiqiy redis-geo, telefon yuboradigan to'plamlar, mijoz sahifasi, jim qolgan telefon
 ```
 
 Ikkalasi o'z bazasini (`rizqim_courier_e2e`) yaratadi va o'chiradi. CI: `courier-stack-e2e`; APK va hajmi: `courier-android`.
@@ -3708,12 +3711,33 @@ koordinata ham, token ham tushmaydi. Standart holatda **o'chiq**, hech kimdan jo
 hisobiga tegmaydi: kuryerda do'kon puli bo'lsa xabarda shu yoziladi. Yangi takliflar jim kuryerga eng oxirida boradi. `redis-geo` yoki `scheduler` to'xtab turgan
 vaqt hech kimga jimlik deb yozilmaydi: sanash qayta boshlanadi.
 
+| Kim | Nimani oladi | Qachon |
+|---|---|---|
+| Kuryer | «joylashuv kelmayapti» pushi | buyurtma bilan 5 daqiqa, buyurtmasiz 15 daqiqa jimlikdan keyin; bir jimlikda bir marta, 30 daqiqada ko'pi bilan bitta |
+| Menejer va ega (Telegram) | «… telefonidan signal kelmayapti» | qo'lida ovqat bor kuryer 10 daqiqa jim; bir jimlikda bir marta |
+| Menejer va ega (Telegram) | «… signal kelmadi, smenasi yopildi. Unda do'kon puli bor» | smena `stale` bilan yopildi va kuryerda pul bor. Puli yo'q bo'lsa xabar bormaydi |
+
+Kuryer aybdor degani emas: internet yo'q joy, batareya tejash yoki ilovani telefon o'zi yopgani. Avval qo'ng'iroq qiling. Shu xabarlar ko'paysa kuryerning telefoni
+sozlanmagan (ilovada «Telefonni sozlash»).
+
+**Shikoyat bo'lsa**
+
+| Nima deyishadi | Nima bo'lgan | Nima qilinadi |
+|---|---|---|
+| Mijoz: «xaritada kuryer yo'q» | Kuryer hali olib ketmagan; undan oldin boshqa mijoz bor; 2 daqiqadan beri nuqta yo'q; nuqta noaniq (100 m dan qo'pol) yoki soxta | Xodim «Hozir» ro'yxatida oxirgi aloqani ko'radi. Buyurtmaning o'ziga ta'siri yo'q |
+| Kuryer: «buyurtma berilishi bilan joylashuv yo'qoldi dedi» | Buyurtmasiz telefon 5 daqiqada bir xabar beradi, buyurtma bilan esa 3–5 daqiqalik jimlik ham «aloqa yo'q» sanaladi: xodim o'zi biriktirsa, chegara eski jimlikka darhol qo'llanadi | Hech narsa: keyingi to'plam bilan o'tadi |
+| Kuryer: «joylashuv qayta yoqilmayapti» | Bayroq o'chirilib bir daqiqa ichida qayta yoqilgan: server shu smenaga yana 60 soniya `ended` deydi, ilova ikki rad javobidan keyin 5 daqiqa kutadi | Smena kartasida «Qayta yoqish». Bayroqni o'chirsangiz, qayta yoqishdan oldin **2 daqiqa** kuting |
+
 **Yuk ko'p bo'lsa** (`geo` 429/503 doimiy, protsessor band): telefonlardan siyrakroq yuborishni so'rang. Muddati tugagach o'zi avvalgi holiga qaytadi:
 
 ```bash
 docker compose exec -u www-data backend php artisan courier:geo-pressure 120 --minutes=60   # 60, 120 yoki 300 soniyada bir
 docker compose exec -u www-data backend php artisan courier:geo-pressure off
 ```
+
+Narxi: mijoz faqat 2 daqiqadan yangi nuqtani ko'radi. 60 da farqi sezilmaydi; **120 va 300 da xaritadagi kuryer goh ko'rinib, goh «aloqa yo'q» bo'lib turadi**, shuning uchun
+ular faqat server ko'tarolmayotganda. Ochiq turgan mijoz sahifasi sekinlashishni o'z holati o'zgarganda biladi (kutayotgan sahifa 15 soniyada so'rashda davom etadi);
+mijoz sahifalari ko'p yuk bersa bu buyruq yetmaydi, `market` chegarasi ishlaydi (14-bo'lim).
 
 **O'chirish** (istalgan paytda, buyurtma yo'lda bo'lsa ham; smena yopilmaydi, pul va yetkazishga ta'siri yo'q):
 

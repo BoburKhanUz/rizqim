@@ -171,7 +171,7 @@ final class CourierShapes
 
     /** K3: GET /orders/{uuid}/tracking. `courier`: null until the food has left and after the end. */
     public const TRACKING = 'array{state: ' . self::E . '\TrackingState, courier: array{first_name: string}|null, position: array{lat: float, lng: float, age_s: int}|null, '
-        . 'eta_minutes: int|null, next_poll_s: int}';
+        . 'pickup: array{lat: float, lng: float}|null, eta_minutes: int|null, next_poll_s: int}';
 
     public const STAFF_DELIVERIES = 'array{deliveries: list<' . self::STAFF_DELIVERY . '>, next_cursor: string|null}';
 

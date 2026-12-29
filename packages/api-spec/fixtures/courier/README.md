@@ -55,7 +55,8 @@ Hodisa: `{name, channels[], event, data}`. Push: `{name, channel_id, ttl_s, data
    ilova oxirgisini saqlaydi, farqni doim `sync` javobidan oladi. Boshqa kuryer ishlatgan `op_id`: `not_assigned`, uning
    natijasi hech qachon qaytmaydi.
 9. `shift/start`: `notifications_enabled` ixtiyoriy; `notifications_required` faqat u aniq `false` va do'kon `offer`
-   rejimida bo'lganda. `tracking_required` muzlatilgan, K3 gacha qaytmaydi.
+   rejimida bo'lganda. `tracking_required` faqat `location_enabled` aniq `false`
+   bo'lsa, do'kon kuryerlarini kuzatsa va joylashuv majburiy bo'lsa.
 
 10. **Faol ro'yxat**: yakunlanmagan va bo'shatilmagan yetkazishlar, bekor qilingan-u ovqati qaytmagani
     (`return_pending`) va tasdiqlanmagan topshirishdagi eski kuryerniki. Tarix `times.ended_at` kunlari bo'yicha.
@@ -94,7 +95,8 @@ Hodisa: `{name, channels[], event, data}`. Push: `{name, channel_id, ttl_s, data
     balanslar shu formuladan (`docs/PHASE7_PLAN.md` 5.4); yangi namuna ham shunga mos bo'lsin.
 25. **Joylashuv** (`courier.locations*`): sessiya emas, `ingest.token`; `Idempotency-Key` yo'q. Yaroqsiz nuqta rad emas, `accepted` ga kirmaydi; ilova har 200 da to'plamni unutadi.
     nginx'ning 429 va 503 ida `data` yo'q, `error` bor: ilova bu yo'lda faqat holat kodiga qaraydi. `still: true` = oxirgi nuqta hozir ham to'g'ri.
-26. **Kuzatuv** (`order.tracking.*`): ekran `state` ga qarab chiziladi, har holatga bitta fayl. `position` faqat `delivering` va `arrived` da. Noma'lum `state` = `unavailable` dek.
+26. **Kuzatuv** (`order.tracking.*`): ekran `state` ga qarab chiziladi, har holatga bitta fayl. `position` faqat `delivering` va `arrived` da; `pickup` = buyurtma chiqqan filial joyi, faqat `position` bilan birga
+    (filialning joyi kiritilmagan bo'lsa u paytda ham `null`): sahifa xarita uchun `/catalog` ni o'qimaydi. Noma'lum `state` = `unavailable` dek.
 27. `couriers_live[].mock_location`: 1-qoidadan ikkinchi istisno, kalit faqat `true` bo'lganda bor (`dispatch.couriers_live.tracking`).
 
 ## Shaklni solishtirish (testlar)
@@ -121,4 +123,4 @@ K2: `/courier/cash`, `/courier/earnings`, `/dispatch/cash/*`, `/pos/courier-cash
 `result: lost` qiymati 422 `decision_not_allowed`, `override_limit` e'tiborga olinmaydi, `cash_limit` va `cash_in_hand` qaytmaydi.
 
 K3 (S0, shakl muzlatilgan): `/courier/locations`, `/orders/{uuid}/tracking`, `push.location_lost`, `mock_location`, `shift/start` da `location_enabled`. Ikkala
-yo'l K3-S5 gacha 501 (`TrackingContractTest::NOT_BUILT`), `ingest` va `gps` esa `null`.
+yo'l K3-S5 da qurildi. Kuzatuv o'chiq (server yoki do'kon) bo'lsa `ingest` va `gps` `null`, joylashuv 401 `ingest_invalid`, mijozga `unavailable`.

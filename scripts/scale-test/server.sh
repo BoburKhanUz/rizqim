@@ -142,6 +142,11 @@ start)
   # Redis another run or service uses
   pgrep -f "redis-server 127.0.0.1:$REDIS_PORT( |\$)" >/dev/null || (cd "$SCALE_WORK/logs" && redis-server --port "$REDIS_PORT" --bind 127.0.0.1 --save '' --appendonly no --daemonize yes --logfile "$SCALE_WORK/logs/redis.log")
   redis-cli -p "$REDIS_PORT" flushall >/dev/null
+  if [ "${GEO:-0}" = 1 ]; then
+    if pgrep -f "redis-server 127.0.0.1:$REDIS_GEO_PORT( |\$)" >/dev/null; then redis-cli -p "$REDIS_GEO_PORT" flushall >/dev/null
+    else (cd "$SCALE_WORK/logs" && redis-server --port "$REDIS_GEO_PORT" --bind 127.0.0.1 --save '' --appendonly no --maxmemory "${REDIS_GEO_MAXMEMORY:-256mb}" \
+      --maxmemory-policy allkeys-lru --daemonize yes --logfile "$SCALE_WORK/logs/redis-geo.log"); fi
+  fi
   if [ "$SERVER" = fpm ]; then
     stop_fpm; start_fpm
   else
@@ -157,5 +162,6 @@ stop)
   stop_rt; stop_fpm; stop_pid "$PIDS/server.pid" "artisan serve"
   # the kit's own Redis, by its own port (it is flushed at every start anyway)
   if pgrep -f "redis-server 127.0.0.1:$REDIS_PORT( |\$)" >/dev/null; then redis-cli -p "$REDIS_PORT" shutdown nosave >/dev/null 2>&1; fi
+  if [ "${GEO:-0}" = 1 ] && pgrep -f "redis-server 127.0.0.1:$REDIS_GEO_PORT( |\$)" >/dev/null; then redis-cli -p "$REDIS_GEO_PORT" shutdown nosave >/dev/null 2>&1; fi
   sleep 1; echo stopped;;
 esac

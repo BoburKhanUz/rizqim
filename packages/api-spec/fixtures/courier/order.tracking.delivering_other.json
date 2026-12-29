@@ -17,6 +17,7 @@
         "first_name": "Sardor"
       },
       "position": null,
+      "pickup": null,
       "eta_minutes": 25,
       "next_poll_s": 15
     }

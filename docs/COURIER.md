@@ -63,6 +63,22 @@ hech narsa so'ramaydi.
   Telefon ilovani o'ldirgan bo'lsa «Telefonni sozlash» sahifasi (`/onboarding/phone`: Xiaomi, Samsung, Tecno/Infinix, Huawei).
 - Smena paytida ruxsat olib qo'yilsa Android ilovani o'ldiradi. Servis ilova ochilib, ruxsat qaytarilgach tiklanadi.
 
+### Joylashuv: do'kon xodimi va ega uchun
+
+Joylashuvni boshqaruv markazi yoqadi (har do'kon alohida); do'konda alohida tugma yo'q. Standart: ruxsat bermagan
+kuryer smenani boshlay olmaydi (`tracking_required`), buyurtmasiz paytda joy olinmaydi (`track_idle` o'chiq). Bu ikkisi uchun panelda hali tugma yo'q, faqat `PUT /dispatch/settings`.
+
+| Kim | Nimani ko'radi |
+|---|---|
+| Xodim | «Hozir» ro'yxatida kuryer aloqadami va oxirgi aloqa qachon bo'lgani; panelda xarita. Joy smenadagi kuryerniki, oxirgi 3 daqiqadagisi. Yurgan yo'li saqlanmaydi, o'tgan kunni ko'rib bo'lmaydi |
+| Mijoz | Faqat o'z buyurtmasi yo'lda va navbat unikida: kuryer ismi, xaritadagi joyi, taxminiy vaqt. Kuryer avval boshqa mijozga borsa faqat shu aytiladi. Topshirilgach darhol yo'qoladi. Familiya va telefon raqami ko'rinmaydi |
+| Kuryer | O'z telefonida doimiy bildirishnoma: joylashuv hozir yuborilyapti. Smena tugasa to'xtaydi |
+
+- **«Aloqa yo'q»**: telefon jim (internet yo'q, batareya tugagan, ilova yopilgan). Qo'ng'iroq qiling. Buyurtma, pul va topshirish joylashuvsiz ham ishlayveradi.
+- **Smena o'zi yopilishi**: qo'lida ovqat yo'q kuryer 30 daqiqa jim tursa smenasi yopiladi, olib ketmagan buyurtmalari boshqasiga o'tadi. Yo'lda ovqati bori hech qachon yopilmaydi.
+  Do'kon puli kuryerda qolgan bo'lsa Telegram'da xabar keladi (summasiz); hisob o'zgarmaydi, pul odatdagidek topshiriladi.
+- **«Soxta joylashuv yoqilgan»**: telefonda joyni o'zgartiradigan ilova ishlayapti. Bunday nuqta hech kimga ko'rsatilmaydi. Tizim hech kimni jazolamaydi.
+
 Telefonda nimalar o'lchanishi: [COURIER_FIELD_TEST.md](COURIER_FIELD_TEST.md), «K3 o'lchovlari». Google Play talablari va manbalari:
 `courier/lib/src/platform/PLATFORM_NOTES.md`.
 
@@ -134,7 +150,8 @@ yopilmagan kuryer xodimlardan chiqarilmaydi va ilova o'chirilmaydi.
 | `php artisan test tests/Feature/Courier` | server |
 | `(cd courier && flutter test)`, `(cd courier/packages/courier_data && dart test)` | ilova va ma'lumot qatlami |
 | `courier/tool/server-check.sh` | har senariy haqiqiy va soxta serverda: javoblar bir xil bo'lishi shart |
-| `scripts/courier-e2e.sh` | `e2e/courier`: mijoz, do'kon, ilova, Reverb va Mini App bitta kunda; kuryer puli kassa (`pos_data`, X va Z), panel va Telegram tugmasi bilan (`courier_cash_test.dart`; Telegram soxta, `courier/tool/fake_telegram.php`) |
+| `scripts/courier-e2e.sh` | `e2e/courier`: mijoz, do'kon, ilova, Reverb va Mini App bitta kunda; kuryer puli kassa (`pos_data`, X va Z), panel va Telegram tugmasi bilan (`courier_cash_test.dart`; Telegram soxta, `courier/tool/fake_telegram.php`); joylashuv haqiqiy `redis-geo` bilan (`courier_location_test.dart`): telefon servisining to'plamlari (`test/support/location.dart`, `IngestCodec.kt` ning nusxasi: biri o'zgarsa ikkinchisi ham), mijoz sahifasining o'z kodi (`tool/order_page.mjs`), jim qolgan telefon |
+| `scripts/scale-test/m2.sh <nom> k3-geo` | yuk: chegaradan 2,4 barobar ko'p to'plam, 100 kuzatuvchi, kassa va buyurtma oqimi ([scale-test/README.md](../scripts/scale-test/README.md)) |
 | `scripts/partner-e2e.sh` | hamkor ilovasi `cash_limit` ni oladi, kassa pulni olgach davom etadi (`courier_pays_first_test.dart`) |
 
 Server javobi o'zgarsa: fikstura, `FakeCourierServer` va `server_scenarios.dart` birga o'zgaradi.

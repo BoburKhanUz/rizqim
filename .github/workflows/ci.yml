@@ -248,8 +248,15 @@ jobs:
             # fiscal and stock domains have their own tests
             courier_stack:
               - 'courier/packages/courier_data/**'
-              - 'courier/tool/server-check.sh'
+              - 'courier/tool/**'
               - 'e2e/courier/**'
+              # K3-I: the order page's own code reads the real answers about the courier's place
+              - 'customer/miniapp/src/services/api.ts'
+              - 'customer/miniapp/src/services/orderTracking.ts'
+              - 'customer/miniapp/src/store/authStore.ts'
+              - 'customer/miniapp/src/lib/session.ts'
+              - 'customer/miniapp/package-lock.json'
+              - 'customer/miniapp/vite.config.ts'
               - 'scripts/courier-e2e.sh'
               - 'packages/api-spec/fixtures/courier/**'
               - 'packages/dart/rizqim_api/**'
@@ -1533,9 +1540,10 @@ jobs:
   # alike. Then scripts/courier-e2e.sh with Reverb: the customer orders in the Mini App, the store cooks and assigns, the
   # courier delivers by the customer's code; a day offline, an order given away, a cancel, a revoked phone. And the
   # couriers' cash (K2-I): paid in at the till (pos_data, X and Z) and in the panel, debts, leaving, switching the app off.
+  # And where the couriers are (K3-I): redis-geo, batches as the phone sends them, the order page's own code (Node), silence.
   # The app itself: format, analyze and its tests in the flutter job, the APKs and their size in courier-android
   courier-stack-e2e:
-    name: Courier stack e2e (Laravel, Reverb, courier_data)
+    name: Courier stack e2e (Laravel, Reverb, redis-geo, courier_data)
     needs: changes
     if: needs.changes.outputs.courier_stack == 'true'
     runs-on: ubuntu-latest
@@ -1556,6 +1564,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
+      PUPPETEER_SKIP_DOWNLOAD: 'true'
       # Exact version, the same as in the flutter job
       FLUTTER_VERSION: 3.47.5
     steps:
@@ -1597,6 +1606,28 @@ jobs:
         run: |
           dart format --output=none --set-exit-if-changed e2e/courier
           flutter analyze e2e/courier
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            customer/miniapp/package-lock.json
+            packages/ts/api-client/package-lock.json
+
+      - name: Build the API client
+        working-directory: packages/ts/api-client
+        run: |
+          npm ci
+          npm run build
+
+      - name: Install the Mini App's dependencies
+        working-directory: customer/miniapp
+        run: npm ci
+
+      # The binaries alone: the script starts redis-geo itself, on a port and with a password of its own
+      - name: Install Redis
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends redis-server
 
       # The scripts create their own database (rizqim_courier_e2e) and drop it, and make their keys for the run
       - name: The data layer on the real server and on its fake

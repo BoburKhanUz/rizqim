@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { Bike, House, Store } from 'lucide-react';
 import { toLatLng } from '../features/address/coordinates';
-import { useBranchPlace, useOrderTracking, type TrackingView } from '../hooks/useOrderTracking';
+import { useOrderTracking, type TrackingView } from '../hooks/useOrderTracking';
 import { orderTrackingTexts } from '../i18n/extra/orderTracking';
 import { distanceKm } from '../lib/pickupBranch';
 import { useLanguageStore, type Language } from '../store/languageStore';
@@ -35,10 +35,9 @@ function distanceText(km: number, t: Text, language: Language): string {
   return t('kilometres', { n: kilometres });
 }
 
-function CourierOnMap({ order, courier, ageS }: { order: Order; courier: LatLng; ageS: number }) {
+function CourierOnMap({ order, courier, store, ageS }: { order: Order; courier: LatLng; store: LatLng | null; ageS: number }) {
   const t = orderTrackingTexts.use();
   const language = useLanguageStore((state) => state.language);
-  const store = useBranchPlace(order, true);
   const address = toLatLng(order.shipping_address?.latitude, order.shipping_address?.longitude);
   const shown = address && store ? 'onMapAll' : address ? 'onMapAddress' : store ? 'onMapStore' : 'onMapCourier';
   const seconds = Math.floor(ageS / 10) * 10;
@@ -101,7 +100,7 @@ export function OrderTracking({ order }: { order: Order }) {
             )}
           </div>
         </div>
-        {view.position && <CourierOnMap order={order} courier={view.position} ageS={view.positionAgeS ?? 0} />}
+        {view.position && <CourierOnMap order={order} courier={view.position} store={view.pickup} ageS={view.positionAgeS ?? 0} />}
       </div>
       <OrderCourier order={order} titled={false} />
     </>

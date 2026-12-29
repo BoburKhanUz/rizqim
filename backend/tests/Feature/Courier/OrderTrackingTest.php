@@ -53,6 +53,7 @@ class OrderTrackingTest extends TestCase
         foreach (['courier', 'position'] as $key) {
             $this->assertSame($fixture['data'][$key] === null, $answer->json("data.{$key}") === null, "{$state}: {$key}");
         }
+        $this->assertTrue($answer->json('data.pickup') === null || $answer->json('data.position') !== null, "{$state}: the store without a courier to show beside it");
         foreach (['Aliyev', '99890', 'phone', $this->courier->uuid ?? '-'] as $private) {
             $this->assertStringNotContainsString($private, (string) $answer->getContent());
         }
@@ -182,6 +183,28 @@ class OrderTrackingTest extends TestCase
             $this->see($delivery, 'unavailable');
         }
         $this->assertSame([Features::COURIER_GPS => false], array_intersect_key(Features::defaults(), [Features::COURIER_GPS => 1]));
+    }
+
+    /** The page draws the store beside the courier, and reads no other answer for it. */
+    public function test_the_store_the_order_left_from_comes_with_the_courier(): void
+    {
+        $this->branch->forceFill(['latitude' => 41.2756, 'longitude' => 69.2034])->save();
+        $delivery = $this->bring($this->phone, $this->assigned(), 'picked_up');
+        $this->assertNull($this->see($delivery, 'no_signal')['pickup']);
+        $this->here();
+        $this->assertSame(['lat' => 41.2756, 'lng' => 69.2034], $this->see($delivery, 'delivering')['pickup']);
+        $this->act($this->phone, 'arrived', $delivery);
+        $this->here(41.311, 69.2405);
+        $etag = (string) $this->ask($delivery->order)->headers->get('ETag');
+        $this->assertSame(['lat' => 41.2756, 'lng' => 69.2034], $this->see($delivery, 'arrived')['pickup']);
+
+        // The store corrects its place: a page that asks with its tag hears of it
+        $this->branch->forceFill(['longitude' => 69.2])->save();
+        $delivery->load('order');
+        $this->ask($delivery->order, headers: ['If-None-Match' => $etag])->assertOk()->assertJsonPath('data.pickup.lng', 69.2);
+        $this->branch->forceFill(['latitude' => null, 'longitude' => null])->save();
+        $delivery->load('order');
+        $this->assertNull($this->see($delivery, 'arrived')['pickup'], 'a branch without a place');
     }
 
     public function test_an_address_without_a_place_has_no_estimate(): void

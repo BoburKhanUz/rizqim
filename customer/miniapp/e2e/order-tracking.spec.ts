@@ -89,9 +89,8 @@ test('every state in plain words, the map only where the server gives a place', 
   await expect(block).toContainText('Taxminan 25 daqiqa')
   await expect(map).toHaveCount(0)
   await look(page, 'delivering_other')
-  // Until there is somebody to show, no map code is loaded and the store is not asked where it is
+  // Until there is somebody to show, no map code is loaded
   expect(scripts.filter((url) => /leaflet|TrackingMap/.test(url))).toEqual([])
-  expect(api.callsTo('GET', '/catalog')).toHaveLength(0)
 
   await next('delivering')
   await expect(title).toHaveText('Sardor sizga olib kelyapti')
@@ -99,7 +98,8 @@ test('every state in plain words, the map only where the server gives a place', 
   await expect(map).toBeVisible()
   await expect(map.locator('.rz-place')).toHaveCount(3)
   expect(scripts.filter((url) => /leaflet-[^/]*\.js/.test(url)).length).toBeGreaterThan(0)
-  expect(api.callsTo('GET', '/catalog')).toHaveLength(1)
+  // The store's place comes with the courier's: the whole menu is not read for one point
+  expect(api.callsTo('GET', '/catalog')).toHaveLength(0)
   // All three marks are inside the picture
   const frame = (await map.boundingBox())!
   for (const mark of await map.locator('.rz-place').all()) {

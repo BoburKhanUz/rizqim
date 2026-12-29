@@ -610,7 +610,7 @@ topshirishga aylanib qolmaydi. Smena yopish, muammo qarori va sozlamalarda `vers
 | `POST /pos/courier-cash/{courier_id}/payout` | o'sha | `{amount, shift_uuid, note?, approval_token?}` → `{handover_uuid, cash_movement_uuid, balance}` | 422 `exceeds_credit`, `shift_closed`; 409 `busy`, `not_enough_cash` (`data.expected_cash`) |
 | `POST /pos/courier-cash/{courier_id}/receive` | o'sha | `{counted_amount, shift_uuid, note?, approval_token?}` → `{handover_uuid, cash_movement_uuid, balance}` | 422 `exceeds_due`, `shift_closed`; 409 `busy` |
 | `GET /pos/shifts/{uuid}/courier-cash` | smena hisobotini ko'ruvchi | → `{received, paid_out, prepaid_undelivered, outstanding [{courier, balance}]}` | — |
-| `GET /orders/{uuid}/tracking` (K3) | mijozning o'z buyurtmasi | → `{state, courier {first_name}, position {lat, lng, age_s}?, eta_minutes?, next_poll_s}`; ETag | 404 |
+| `GET /orders/{uuid}/tracking` (K3) | mijozning o'z buyurtmasi | → `{state, courier {first_name}, position {lat, lng, age_s}?, pickup {lat, lng}?, eta_minutes?, next_poll_s}`; ETag | 404 |
 | `POST /orders/{uuid}/complete` (mavjud) | o'zgarmaydi | ixtiyoriy `{code}` | 422 `confirmation_required`, `code_invalid` (`data.attempts_left`), `code_locked` (faqat `code` rejimida, buyurtmaning o'z kuryeriga) |
 | `GET /orders` (mavjud, mijoz) | — | `on_the_way` va `code` rejimida `delivery_code` | — |
 | `GET /orders` (mavjud, kuryer) | — | faqat Mini App o'qiydigan maydonlar (K0; bugun butun `User` va `Order` modeli qaytadi) | — |
@@ -837,8 +837,8 @@ Bog'liqlik: K2 merge; K0-T natijasi. K3-S0 bajarildi: qarorlar oxirgi bo'limda (
 | K3-S5 | `ingest` tokeni va ruxsat kaliti tekshiruvi, joylashuv handleri, `redis-geo`, jonli nuqta, signal, `stale` va `location_lost`, kuzatuv (ko'p buyurtma qoidasi, `next_poll_s`, ETag), bosim bayrog'i, `geo` hovuzi, nginx `location` va chegaralar, `gps.enabled` | `app/Domain/Courier/Tracking`, `docker-compose*.yml`, `backend/docker/{nginx.conf,php-fpm.conf,pools.sh}`, `infra/edge`, `.github/workflows/deploy.yml`, `config/courier.php`, `docs/OPERATIONS.md` (hovuz jadvali) | soxta token; kalit o'chgach 401 (smena tugashi, blok, bekor qilish, bayroq); boshqa qurilma tokeni 401; yomon nuqtalar tashlanadi; `redis-geo` o'chiq: 503, buyurtma endpointlari ishlaydi, `stale` o'tkazib yuboriladi; 5 daqiqa jim → bitta push, 30 daqiqada ko'pi bilan bir; kuzatuv: ikki buyurtmada ikkinchi mijoz `position: null`; olib ketishdan oldin va yakundan keyin `null`; begona buyurtma 404; javobda telefon va familiya yo'q; jurnalda koordinata yo'q |
 | K3-A6 | Kotlin servisi smena bilan (boshlash, to'xtash, doimiy bildirishnoma, bufer, `rev` → umumiy bildirishnoma), `track_idle`, "joylashuv yo'qoldi" holati, Play talab qiladigan tushuntirish ekrani, **ishlab chiqaruvchi yo'riqnomalari (bir sahifa, ilova ichida)** | `courier/android/**` (servis), `courier/lib/src/{platform/location*,features/shift,features/onboarding}` | JVM: saqlash, siyraklash, to'plam; soxta platforma holatlari; **[TEL]** 3.1 jadvali haqiqiy server bilan |
 | K3-W | Mini App: buyurtma sahifasida kuryer xaritada (mavjud Leaflet). Panel va Mini App ro'yxatida "oxirgi aloqa". **Oxirgi, tashlab ketsa bo'ladigan band: paneldagi kuryerlar xaritasi** | `customer/miniapp/src/{pages/Orders*,components/map}`, `partner/web` | yetkazilgandan keyin kuryer yashirinadi; 120 s dan eski nuqta: "aloqa yo'q" |
-| K3-L | Sinov serverida yuk: GPS taklifi 60 so'rov/s (chegaradan 2,4 baravar) + 100 kuzatuvchi + kassa va checkout oqimi | `scripts/scale-test` | nginx 25 so'rov/s ga kesadi, ortig'i PHP'siz 429; kassa p95 va checkout p95 +10% dan oshmaydi; handler CPU ≤ 15 ms; bosim bayrog'i `upload_s` ni oshiradi |
-| K3-I | Hujjat, e2e (joylashuv qabul qilinadi, do'kon va mijoz ko'radi) | — | — |
+| K3-L | Sinov serverida yuk: GPS taklifi 60 so'rov/s (chegaradan 2,4 baravar) + 100 kuzatuvchi + kassa va checkout oqimi | `scripts/scale-test` | nginx 25 so'rov/s ga kesadi, ortig'i PHP'siz 429; kassa p95 va checkout p95 +10% dan oshmaydi; handler CPU ≤ 15 ms; bosim bayrog'i `upload_s` ni oshiradi. **Senariy tayyor (`k3-geo`); +10% sharti sinov serverida o'lchanadi**: oxirgi bo'lim, «K3-L natijasi» |
+| K3-I | **Bajarildi.** Hujjat, e2e (joylashuv qabul qilinadi, do'kon va mijoz ko'radi) | `e2e/courier`, `courier/tool/server-check.sh`, `docs/{OPERATIONS,COURIER}.md` | `courier_location_test.dart`: token, to'plamlar, ikki mijoz, qayta biriktirish, boshqa telefon, `redis-geo` yo'q va javobsiz, bayroq, bosim, jimlik |
 
 Sinov serveri hali bo'lmasa: K3-L pilotning birinchi do'koni (≤ 5 kuryer, 0,17 so'rov/s, nginx chegarasi yoqiq) uchun
 shart emas, **ikkinchi do'kondan oldin shart**.
@@ -1068,7 +1068,7 @@ MINOR (hammasi qabul, istisnolar belgilangan):
 
 Muzlatilgan shakl: `packages/api-spec/fixtures/courier` (`courier.locations*`, `order.tracking*`, `courier.me.tracking`, `courier.shift_start.tracking`,
 `dispatch.couriers_live.tracking`, `push.location_lost`). Hamma son `backend/config/courier.php`, `gps` da; quyidagi jadvallarda faqat sababi bilan.
-Ikki yangi yo'l qo'riqchilari ortida 501 qaytaradi (`TrackingContractTest::NOT_BUILT`). Hech narsa yoqilmagan: hamma do'konda bugungidek.
+Ikki yangi yo'l K3-S5 da qurildi (`TrackingContractTest::NOT_BUILT` bo'sh). Hech narsa yoqilmagan: hamma do'konda bugungidek.
 
 ### Kalitlar
 
@@ -1135,6 +1135,8 @@ Server eski nuqtalarni **qabul qilmaydi**: iz saqlanmaydi, faqat eng yangi nuqta
 | `finished` | buyurtma yetkazilgan yoki bekor | — | — | — |
 
 - Nuqta shu yetkazish olib ketilgandan (yoki shu kuryerga o'tgandan) **keyingi** bo'lsa ko'rsatiladi.
+- `pickup {lat, lng}` (K3-I da qo'shildi): buyurtma chiqqan filialning joyi, **faqat nuqta bilan birga**, aks holda `null` (filialga joy kiritilmagan bo'lsa ham). Sahifa xaritadagi
+  do'kon belgisini shundan oladi: bitta nuqta uchun butun menyu (`/catalog?store_id=`) o'qilmaydi. ETag ga kiradi.
 - Holat va kuryer hech qachon keshlanmaydi (faqat "bu buyurtma uniki" 60 s): topshirilgan yoki boshqaga berilgan soniyada eski kuryer yo'qoladi.
 - Telefon raqami va familiya yo'q. Begona buyurtma 404 `not_found` (do'kon xodimiga ham: unda dispetcher ekrani bor).
 - `finished` va `unavailable` da so'rash to'xtaydi. ETag (`If-None-Match`, 304) `age_s` va `next_poll_s` ga bog'liq emas: 304 da yoshni sahifa o'zi sanaydi, 120 s dan oshsa nuqtani o'zi yashiradi.
@@ -1208,6 +1210,33 @@ yangi token bilan davom etadi (Dart tirik bo'lsa).
 | Rejim tanlash qoidalari (`TrackRules`, sof Kotlin) | Batareya tejash rejimi, Android 12 dan eski telefon, faqat taxminiy ruxsat |
 
 Dala sinovi boshqa son ko'rsatsa faqat `config/courier.php` o'zgaradi (`gps` telefonga serverdan boradi); shartnoma emas.
+
+### K3-L natijasi
+
+`scripts/scale-test`, `k3-geo`: haqiqiy nginx, `pools.sh` hovuzlari, PgBouncer va ikkinchi Redis; 1 800 telefon 60 so'rov/s, 100 kuzatuvchi 15 soniyada bir, 9 kassa tinimsiz va
+sekundiga 2 ta buyurtma. Yuk bitta yurishda 8 soniyalik juftliklarda yoqib-o'chiriladi, juftliklar solishtiriladi. 2026-12-29, boshqa ishlar bilan band 4 yadroli mashina, 3 yurish (12 juftlik):
+
+| Va'da | Natija |
+|---|---|
+| nginx 25/s ga kesadi, ortig'i PHP'siz | **Ha.** 25,0/s o'tdi (12 juftlikning 11 tasida); 2 893 ta 429 ning birortasi php-fpm logida yo'q |
+| Handler CPU ≤ 15 ms | **Ha.** 9,5–10,2 ms |
+| `geo` 2 ishchi yetadimi | **Ha, chegara doirasida**: 26–57% band. Mashina to'liq band bo'lgan bitta juftlikda 93 ta 503 (o'tgani 18/s): o'rtacha vaqt 80 ms dan oshsa ikki ishchi 25/s ga ulgurmaydi |
+| Bosim `upload_s` ni oshiradi | **Ha**: 30 → 60 → 300 → 30. `next_poll_s` yangi ochilgan sahifaga 60, **304 olgan sahifaga yetmaydi** (ETag unga bog'liq emas): holati o'zgarmaguncha 15 soniyada so'raydi |
+| Kassa va checkout p95 +10% dan oshmaydi | **Bu yerda hukm qilib bo'lmaydi.** Yuksiz juftliklarning o'zi p95 da 42–103% farq qiladi. Juftliklar medianasi: kassa p95 −3, +33, +19%; checkout p95 +32, +69, +75%, p50 +15, +49, +23%. Checkout uchala yurishda sekinlashgan: ehtimol haqiqiy, sinov serverida birinchi shuni tekshiring |
+
+**Sinov serverida o'lchanadi** (mashina bo'sh, production bilan bir xil yadro soni; ikkinchi do'kondan oldin shart):
+
+```bash
+cd scripts/scale-test && export DB_DATABASE=scale_k3
+./run.sh S base gen mint
+for i in 1 2 3; do LOAD_MAX=0.5 LOAD_WAIT_S=600 ROUNDS=8 ROUND_S=15 ./m2.sh k3_$i k3-geo; done
+sed -n '/^geo:/,/^  pressure/p' results/k3_[123].txt
+```
+
+1. Kassa va checkout p95: «the quiet rounds differ by» 10% dan kichik bo'lsagina hukm qilinadi; uchala yurishda juftliklar medianasi ≤ +10%. Oshsa: `NGINX_GEO_ALL_RATE` va `FPM_GEO_PRIORITY`.
+2. 503 yo'qligi va `geo` ishchilari bandligi (≤ 60%).
+3. `courier:signals-sweep` ning vaqti yuzlab ochiq smenada: bu senariyda faqat 100 tasi haqiqiy, o'lchanmadi.
+4. Haqiqiy tashqi nginx (TLS) orqali va boshqa mashinadan yuborilganda: bu yerda yuk beruvchi ham shu protsessorda edi.
 
 ### Egasidan kerak
 

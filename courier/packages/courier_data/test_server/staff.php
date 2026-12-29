@@ -9,6 +9,7 @@
 use App\Domain\Courier\Contracts\DeliveryConfirmation;
 use App\Domain\Courier\Models\CourierCashEntry;
 use App\Domain\Courier\Models\CourierSettings;
+use App\Domain\Courier\Models\CourierShift;
 use App\Domain\Courier\Models\Delivery;
 use App\Enums\BranchStatus;
 use App\Enums\DeviceType;
@@ -33,10 +34,17 @@ use App\Services\Auth\DevicePairingService;
 use App\Services\Auth\DeviceService;
 use App\Services\Auth\StaffPinService;
 use App\Services\Order\OrderStatusService;
+use App\Services\Push\FcmClient;
+use App\Services\Push\PushContent;
+use App\Services\Push\PushOutcome;
+use App\Services\Push\PushStatus;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Str;
 use Laravel\Pennant\Feature;
 
@@ -54,6 +62,26 @@ if (!$app->environment('e2e') || preg_match('/e2e|testing/', $database) !== 1) {
     fwrite(STDERR, "refusing to work on APP_ENV={$app->environment()}, database {$database}\n");
     exit(1);
 }
+
+// The pushes of this process (the scheduler's commands run in it) as FCM would get them, and never sent
+$pushes = new class extends FcmClient
+{
+    /** @var list<array<string, mixed>> */
+    public array $sent = [];
+
+    public function isConfigured(): bool
+    {
+        return true;
+    }
+
+    public function send(PushContent $content, string $token): PushOutcome
+    {
+        $this->sent[] = $this->payload($content, $token)['message'];
+
+        return new PushOutcome(PushStatus::SENT);
+    }
+};
+$app->instance(FcmClient::class, $pushes);
 
 $serial = (int) DB::table('users')->max('id');
 $phone = function () use (&$serial): string {
@@ -249,6 +277,53 @@ $commands = [
             'shifts' => DB::table('pos_shifts')->where('store_id', $store)->count(),
             'lost' => DB::table('audit_logs')->where('store_id', $store)->where('action', 'courier_cash.goods_lost')->count(),
         ];
+    },
+    // K3 (e2e/courier): a command of the scheduler or of an operator, as the server's own process runs it
+    'artisan' => function (array $c) {
+        if (!str_starts_with($c['line'], 'courier:')) {
+            throw new InvalidArgumentException('a courier: command');
+        }
+
+        return ['exit' => Artisan::call($c['line']), 'said' => trim(Artisan::output())];
+    },
+    // The pushes to a phone, by its push token, the oldest first
+    'pushes' => fn (array $c) => ['pushes' => array_values(array_filter($pushes->sent, fn (array $message) => $message['token'] === $c['token']))],
+    // Time goes by for what redis-geo knows of a courier; the sweep went on every minute of it, as the scheduler runs it
+    'geo_pass' => function (array $c) {
+        $geo = Redis::connection('geo');
+        [$hb, $pos, $seconds] = ["courier:hb:{$c['courier']}", "courier:pos:{$c['courier']}", (int) $c['seconds']];
+        foreach (['loc', 'seen', 'pushed', 'told'] as $time) {
+            if ($geo->hexists($hb, $time)) {
+                $geo->hincrby($hb, $time, -$seconds);
+            }
+        }
+        if ($geo->exists($pos)) {
+            $left = $geo->ttl($pos) - $seconds;
+            $geo->hincrby($pos, 'at', -1000 * $seconds);
+            $left > 0 ? $geo->expire($pos, $left) : $geo->del($pos);
+        }
+        $over = 'courier:over:' . CourierShift::query()->where('courier_id', $c['courier'])->max('id');
+        if (($left = $geo->ttl($over)) > 0) {
+            $left > $seconds ? $geo->expire($over, $left - $seconds) : $geo->del($over);
+        }
+        $geo->set('geo:swept', time() - 60);
+        $geo->set('geo:since', ($geo->get('geo:since') ?: time()) - $seconds);
+
+        return [];
+    },
+    // redis-geo is back: the servers ask it at once and not in 10 seconds (RedisGeo::DOWN)
+    'geo_back' => function (array $c) {
+        Redis::purge('geo');
+        Cache::store('file')->forget('courier-geo-down');
+
+        return [];
+    },
+    // Whether anything of the courier is kept
+    'geo_has' => fn (array $c) => ['keys' => array_values(array_filter(["courier:hb:{$c['courier']}", "courier:pos:{$c['courier']}"], fn (string $key) => (bool) Redis::connection('geo')->exists($key)))],
+    'shift_of' => function (array $c) {
+        $shift = CourierShift::query()->where('courier_id', $c['courier'])->orderByDesc('id')->firstOrFail();
+
+        return ['open' => $shift->isOpen(), 'end_reason' => $shift->end_reason?->value, 'needs_reassign' => $shift->needs_reassign];
     },
     'minimum' => function (array $c) {
         PosAppRelease::query()->where('app', 'courier')->delete();

@@ -343,7 +343,7 @@ class TrackingContractTest extends TestCase
                 continue;
             }
             $data = CourierContract::response($name)['data'];
-            $this->assertSame(['state', 'courier', 'position', 'eta_minutes', 'next_poll_s'], array_keys($data), $name);
+            $this->assertSame(['state', 'courier', 'position', 'pickup', 'eta_minutes', 'next_poll_s'], array_keys($data), $name);
             $state = TrackingState::from($data['state']);
             $states[$state->value] = true;
             $this->assertSame(in_array($state, [TrackingState::DELIVERING, TrackingState::ARRIVED], true), $data['position'] !== null, $name);
@@ -355,6 +355,10 @@ class TrackingContractTest extends TestCase
             if ($data['position'] !== null) {
                 $this->assertSame(['lat', 'lng', 'age_s'], array_keys($data['position']), $name);
                 $this->assertLessThanOrEqual(config('courier.gps.tracking.visible_s'), $data['position']['age_s']);
+            }
+            $this->assertSame($data['position'] !== null, $data['pickup'] !== null, "{$name}: the store's place comes with the courier's");
+            if ($data['pickup'] !== null) {
+                $this->assertSame(['lat', 'lng'], array_keys($data['pickup']), $name);
             }
             if ($data['eta_minutes'] !== null) {
                 $this->assertSame(0, $data['eta_minutes'] % config('courier.eta.round_minutes'), $name);
