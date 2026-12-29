@@ -23,6 +23,11 @@ const L10nTable loginL10n = <String, L10nText>{
     ru: 'Получить код',
     en: 'Get a code',
   ),
+  'login.privacy': L10nText(
+    uz: 'Kirish orqali maxfiylik siyosatiga rozilik bildirasiz.',
+    ru: 'Входя в приложение, вы соглашаетесь с политикой конфиденциальности.',
+    en: 'By signing in you agree to the privacy policy.',
+  ),
   'login.phoneInvalid': L10nText(
     uz: "Raqam to'liq emas: +998 dan keyin 9 ta raqam yozing.",
     ru: 'Номер неполный: после +998 нужно 9 цифр.',

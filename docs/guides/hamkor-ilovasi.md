@@ -57,6 +57,9 @@ Signalni eshitadigan oxirgi odam bo'lsangiz, ilova o'chirishga ruxsat bermaydi: 
    «Tayyor» yozuvi chiqmaguncha bu telefonga ishonmang.
 5. Eski telefon: undan **Chiqish** ni bosing. U yo'qolgan bo'lsa, yangi telefonda ⚙ → **Telefonlarim** → **Chiqarib yuborish**.
 
+**Keyin ham tekshirsa bo'ladi:** ⚙ → **Signalni tekshirish** → **Qayta sinash**. Telefon yangilangandan, sozlamasi o'zgargandan yoki signal bir marta
+eshitilmagandan keyin shuni qiling.
+
 SIM karta ham yo'qolgan bo'lsa, avval operatordan raqamni tiklang: kirish faqat SMS kod bilan.
 
 ---
@@ -146,7 +149,8 @@ Taom tugadi: mijoz uni buyurtma qila olmasin.
    | Siz ishda emassiz | **Ishga qaytdim** |
 
 2. **Yozuv yo'q bo'lsa:** ⚙ → **Signal sozlamalari**. Shu filialda **Chalmaydi** yoki **Hech kim javob bermasa chaladi** turgan bo'lishi mumkin.
-3. **Sinab ko'ring:** ⚙ → **Signal sinovi** → **Serverdan sinov signali so'rash** → ekranni qulflang. 15 soniyada chaladi.
+3. **Tekshirib, sinab ko'ring:** ⚙ → **Signalni tekshirish**: qizil va sariq bandlarni tuzating, so'ng **Qayta sinash** → ekranni qulflang. 15 soniyada
+   chaladi.
 4. **Ilova ochiqda chaladi, yopiqda jim:** telefon ilovani uxlatyapti. Telefon sozlamalarida **Rizqim Hamkor** ni toping:
 
    | Telefon | Qayerda |

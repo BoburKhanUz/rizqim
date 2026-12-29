@@ -73,8 +73,8 @@ chatga, e-pochtaga hech qachon.
 6. Telefonda tekshiring: [PARTNER_DEVICE_TEST.md](PARTNER_DEVICE_TEST.md), kuryer: [COURIER_FIELD_TEST.md](COURIER_FIELD_TEST.md).
 7. [PLAY_CONSOLE.md](PLAY_CONSOLE.md) dagi javoblarni kiriting, keyin yopiq sinov, keyin production: avval foydalanuvchilarning kichik ulushiga.
 8. Boshqaruv markazi → POS va obunalar → **Versiyalar** → «Versiya qo'shish»: ilova, versiya, yig'ish raqami, manzil (Play'dagi sahifa yoki
-   `.apk` havolasi), SHA-256, hajmi. Eski ilovalar shundan keyin yangilanishni aytadi. (29.12.2026: ro'yxatda «courier» bor, «partner» hali yo'q;
-   dasturchi qo'shgach ishlaydi.)
+   `.apk` havolasi), SHA-256, hajmi. Ilova: «Hamkor ilovasi» yoki «Kuryer ilovasi». Eski
+   ilovalar shundan keyin yangilanishni aytadi (ilova ochilganda yoki ma'lumotni yangilaganda).
 
 Teg noto'g'ri qo'yilgan bo'lsa va reliz hali chiqmagan bo'lsa: `git push --delete origin partner-v0.2.1`, tuzatib qayta. Chiqqan versiya
 raqami qayta ishlatilmaydi: tuzatish kattaroq raqam bilan chiqadi.

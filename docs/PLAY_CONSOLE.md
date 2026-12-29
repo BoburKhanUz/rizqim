@@ -10,9 +10,9 @@ kirib tekshirilmagan**: konsoldagi savollar tartibi boshqacha bo'lishi mumkin. M
 
 | # | Nima | Nega | Kim |
 |---|---|---|---|
-| 1 | Tekshiruvchi ilovaga **SMS'siz** kira olishi kerak | Google: bir martalik kod so'raydigan ilova uchun uni chetlab o'tadigan, doim ishlaydigan kirish beriladi. Bizda bunday kirish faqat mijoz ilovasida bor, xodim va kuryer hisobida **yo'q** | dasturchi |
-| 2 | Ilova ichida maxfiylik siyosatiga havola | Google havolani konsolda **va** ilova ichida so'raydi. Hamkor va kuryer ilovasida **yo'q** | dasturchi |
-| 3 | `https://rizqim.uz/maxfiylik` matni | Unda bu ikki ilova, push tokeni va kuryer joylashuvi yo'q; «fonda kuzatmaymiz» degan gap esa kuryer ilovasiga to'g'ri kelmaydi | yurist, keyin dasturchi |
+| 1 | Tekshiruvchining SMS'siz kirishi: sinov do'konida hisob ochish va serverda yoqish (2-bo'lim, «App access») | Google: bir martalik kod so'raydigan ilova uchun uni chetlab o'tadigan, doim ishlaydigan kirish beriladi. Kodi tayyor, **o'chiq turadi** | egasi, server sozlamasi |
+| 2 | Yuqoridagi kirishni ikkala ilovada bir marta o'zingiz sinab ko'rish | Kirish ishlamasa ilova rad etiladi | egasi |
+| 3 | `https://rizqim.uz/maxfiylik` matni | Ilovalarda havola **bor** (kirish ekrani va sozlamalar), lekin matnda bu ikki ilova, push tokeni va kuryer joylashuvi yo'q; «fonda kuzatmaymiz» degan gap esa kuryer ilovasiga to'g'ri kelmaydi. Yuristga loyiha: [drafts/maxfiylik-xodim-ilovalari.md](drafts/maxfiylik-xodim-ilovalari.md) | yurist, keyin dasturchi |
 | 4 | Kuryer: joylashuv haqidagi tushuntirish ekrani («Joylashuvingiz», «Roziman» / «Hozir emas») | Ruxsat so'ralishidan oldin shart. K3 to'lqinida yozilgan, u asosiy kodga qo'shilmaguncha kuryer ilovasi Play'ga **yuborilmaydi** | dasturchi |
 | 5 | Video (3 va 4-bo'limlar) | Fon servisi e'loni uchun | egasi, sinov do'koni bilan |
 
@@ -42,13 +42,31 @@ shaklidagi savolga: ilovada hisob ochilmaydi, kirish do'kon (ish beruvchi) ochga
 - Izoh: *"Accounts are created by the store owner for their staff, not in the app. A staff member asks the store owner to remove the
   account, or writes to us using the contacts on this page."*
 
-Sahifa hozir mijoz hisobi haqida yozilgan va xodim hisobini tizim o'zi o'chirmaydi (do'kon yozuvlari unga bog'langan). Sahifaga xodim va kuryer
-uchun bir xatboshi qo'shilsin (yurist). Google bizni istisno deb hisoblashini faqat ko'rik ko'rsatadi.
+Sahifada «Restoran xodimi, menejeri yoki kuryeri bo'lsangiz» bo'limi bor (`#xodim`): xodim egasidan uni ro'yxatdan o'chirishni so'raydi, chunki
+tizim xodim hisobini o'zi o'chirmaydi (do'kon yozuvlari unga bog'langan). Ikki bandini yurist tasdiqlaydi. Google bizni istisno deb hisoblashini faqat
+ko'rik ko'rsatadi.
 
 ### App access: tekshiruvchining kirishi
 
-1-jadvaldagi 1-ish bitgach, konsolda **All or some functionality is restricted** tanlanadi. Raqam va kod serverdagi sozlamadan olinadi, bu
-hujjatga yozilmaydi. Hisob **sinov do'koniniki** bo'lsin: ichida haqiqiy mijoz ma'lumoti bo'lmaydi.
+Konsolda **All or some functionality is restricted** tanlanadi. Raqam va kod serverdagi sozlamadan olinadi, bu hujjatga ham, chatga ham **yozilmaydi**.
+
+**Tayyorlash** (ikki ilova uchun alohida, xohlasangiz bittasini):
+
+1. **Sinov do'koni** oching: ichida haqiqiy mijoz, haqiqiy xodim va haqiqiy pul bo'lmasin. Unda `partner_app` (kuryer uchun `courier_app` ham) yoqilsin.
+2. Jamoaniki bo'lgan ikki SIM raqam oling. Ular RIZQIM'da **hech qayerda** ishlatilmagan bo'lsin: na mijoz, na xodim, na boshqa do'konda.
+3. Sinov do'koni egasi hamkor paneli → **Xodimlar** da **yangi menejer** (hamkor ilovasi) va **yangi kuryer** (kuryer ilovasi) qo'shadi, kirish raqami
+   sifatida shu raqamlarni yozadi. Bu hisoblarga SMS yoki Telegram orqali **kirilmasin**: kirilgan hisob tekshiruvchiga ochilmaydi.
+4. Serverda: `STAFF_APP_REVIEW_STORE_ID`, `PARTNER_APP_REVIEW_ENABLED=true`, `_PHONE`, `_CODE`, kuryerga `COURIER_APP_REVIEW_*`. Kod 6 raqam, tartibsiz
+   (111111, 123456 kabisi rad etiladi), ikki ilovada har xil.
+5. `php artisan app:check-production`: yoqilgani haqida **ogohlantirish** chiqadi, bu normal. **Xato** chiqsa, sababi yozilgan bo'ladi va kirish ishlamaydi.
+6. Telefonda sinang, keyin raqam va kodni konsolga yozing.
+
+**Tekshiruvdan keyin** `_ENABLED=false`: kirish yopiladi, tekshiruvchining ochiq sessiyalari ham tugaydi. Har tekshiruvda yangi kod. Google ilovani har
+yangilanishda qayta tekshirishi mumkin: yangilanish yuborishdan **oldin** yana yoqing. Serverga kirib bo'lmasa, darhol yopish: sinov do'koni egasi
+Xodimlar ro'yxatida shu odamning raqamini o'chiradi.
+
+Bu hisob faqat buyurtma, stop-list, «Band», kunlik son va yetkazishni ko'radi: moliya, xodimlar va PIN'lar unga yopiq. Unga SMS yuborilmaydi.
+Qoidalari: [AUTH.md](AUTH.md), «Do'kon tekshiruvchisi».
 
 Hamkor:
 

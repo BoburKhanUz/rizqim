@@ -189,6 +189,11 @@ for (const [p, src] of Object.entries(html)) {
     for (const c of ['data-cfg-mailto="legal.email"', 'data-cfg-href="telegramUrl"', 'data-cfg-href="phoneHref"']) if (!src.includes(c)) err(`${p}: support contact ${c} missing`);
     if (!/href="\/maxfiylik"/.test(src)) err(`${p}: link to the privacy policy missing`);
     if (!/hreflang="ru" href="https:\/\/rizqim\.uz\/hisobni-ochirish\?lang=ru"/.test(src)) err(`${p}: Russian alternate link missing`);
+    // Play asks the same of the two staff apps: the server refuses to delete a staff account (AccountDeletion::isStaffAccount),
+    // so the page says what the staff of a store do instead, in both languages, under an address of its own
+    if (!/<section class="legal-sec" id="xodim">/.test(src)) err(`${p}: section #xodim for the staff of a store missing`);
+    for (const [d, words] of [[uz, ['Rizqim Hamkor', 'Rizqim Kuryer', 'Xodimlar', 'egasi']], [ru, ['Rizqim Партнёр', 'Rizqim Курьер', 'Сотрудники', 'владел']]])
+      for (const w of words) if (!(d['del.staff.b'] || '').includes(w)) err(`${p}: del.staff.b does not name "${w}"`);
     // The numbers on the page are the server's defaults (backend/app/Domain/Account/Deletion/config.php): change both
     const conf = readFileSync(join(SITE, '..', '..', '..', 'backend', 'app', 'Domain', 'Account', 'Deletion', 'config.php'), 'utf8');
     const num = (name) => (conf.match(new RegExp(`'${name}' => (\\d+),`)) || [])[1];

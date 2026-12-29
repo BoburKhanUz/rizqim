@@ -14,6 +14,7 @@ use App\Models\Device;
 use App\Models\Order;
 use App\Models\User;
 use App\Services\Auth\StaffPhoneLoginService;
+use App\Services\Auth\StaffReview;
 use App\Services\Order\StaffOrderScope;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -262,7 +263,8 @@ class AlertAudience
         if (!$settings->sms_enabled) {
             return new Collection();
         }
-        $people = $this->staff($storeId, $branchId);
+        $review = app(StaffReview::class);
+        $people = $this->staff($storeId, $branchId)->reject(fn (User $user) => $review->isTextless($user));
         $of = fn (UserRole $role) => $people->filter(fn (User $user) => $user->role === $role)->toBase()
             ->map(fn (User $user) => ($phone = StaffPhoneLoginService::loginPhone($user)) !== null ? new SmsRecipient($phone, userId: (int) $user->id) : null)
             ->filter()->values();

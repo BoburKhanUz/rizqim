@@ -680,6 +680,12 @@ void main() {
     expect(find.text('Настройки'), findsOneWidget);
     expect(w.services.language.language, AppLanguage.ru);
 
+    await tapKey(tester, 'settings-privacy');
+    expect(
+      w.links.opened.single.toString(),
+      'https://rizqim.uz/maxfiylik?lang=ru',
+    );
+
     await tapKey(tester, 'settings-permissions');
     expect(find.byType(OnboardingPage), findsOneWidget);
     await closeApp(tester, w);

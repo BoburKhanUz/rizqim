@@ -70,6 +70,24 @@ class AlertSmsRecipientsTest extends TestCase
         $this->assertSame([$this->owner->phone, $this->manager->phone], $this->told());
     }
 
+    /** H3-F: the Play reviewers' account in the demo store: nobody reads an SMS at its number, whether they signed in yet or not. */
+    public function test_the_store_reviewers_account_gets_no_sms(): void
+    {
+        config(['staff_review.store_id' => (string) $this->store->id,
+            'staff_review.apps.partner' => ['enabled' => true, 'phone' => $this->manager->phone, 'code' => '580317']]);
+        $this->placed();
+        $this->runTo(300);
+        $this->assertSame([$this->owner->phone], $this->told());
+
+        $this->sms = [];
+        config(['staff_review.apps.partner.enabled' => false]);
+        $this->manager->forceFill(['is_app_review' => true])->save();
+        $this->start = now()->toMutable();
+        $this->placed();
+        $this->runTo(300);
+        $this->assertSame([$this->owner->phone], $this->told());
+    }
+
     public function test_without_anybody_with_a_proven_phone_the_stores_numbers_are_told(): void
     {
         User::query()->whereKey([$this->owner->id, $this->manager->id])->update(['phone_verified_at' => null]);

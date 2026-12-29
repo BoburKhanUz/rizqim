@@ -182,6 +182,22 @@ Kod cheklovlari (5 urinish, sutkasiga 30 ta, kod bir martalik) xuddi yuqoridagid
   ro'yxatda bo'lmagan hisob — **422** `selection_invalid` (token baribir sarflanadi; qaytadan kod so'raladi).
 - Hamkor paneli tokenni brauzerga bermaydi: u httpOnly cookie'da (`partner/web/README.md`).
 
+**Do'kon tekshiruvchisi: Google Play uchun SMS'siz kirish (`StaffReview`, `config/staff_review.php`).** Standart o'chiq. Yoqish tartibi:
+[PLAY_CONSOLE.md](PLAY_CONSOLE.md), «App access». Shu `POST /auth/phone/verify` (`account = staff`) orqali, alohida yo'l yo'q.
+
+- Har ilovaning o'z raqami va kodi bor: hamkor ilovasi — **menejer**, kuryer ilovasi — **kuryer**. Kod faqat o'z ilovasida (`device.type`) o'tadi;
+  panel, mijoz ilovasi va ikkinchi ilovada o'tmaydi.
+- Hisobni dastur ochmaydi: sozlamadagi bitta do'kon (`STAFF_APP_REVIEW_STORE_ID`) egasi xodim qilib qo'shadi. Kirish faqat raqam bazada **bitta**
+  qatorda bo'lsa ishlaydi va u qator shu do'konning shu roldagi xodimi, SMS yoki Telegram bilan hech qachon kirilmagan, bloklanmagan bo'lsa. Raqam
+  yana birovda (mijoz, boshqa do'kon xodimi, RIZQIM jamoasi) chiqsa, kirish o'zi yopiladi.
+- Kod doimiy bo'lgani uchun har urinish oddiy koddagi kundalik chegaraga (`max_attempts_per_day`, 30) sanaladi, solishtirish doimiy vaqtda. Rad
+  javobi noto'g'ri SMS kodniki bilan bir xil. Bu raqamga SMS yuborilmaydi.
+- Birinchi kirishda `users.is_app_review = true`: ruxsatlar qisqa ro'yxatga torayadi (rolda ko'proq bo'lsa ham), raqamini ichkaridan
+  almashtirib bo'lmaydi. Sozlama o'chirilsa access tokenlari 401 oladi, refresh oilasi yopiladi.
+- Raqam va kod jurnalga, logga va `app:check-production` chiqishiga yozilmaydi. Tekshiruv buyrug'i yoqilganini har safar ogohlantiradi, oson kodni,
+  ikki ilovada bir xil raqam yoki kodni va do'konsiz sozlamani rad etadi.
+- Faqat kod almashtirilsa, eski kod bilan ochilgan sessiyalar qoladi: ularni yopish uchun sozlamani o'chiring yoki raqamni xodimdan oling.
+
 **Telefonni tasdiqlash (kirgan foydalanuvchi uchun).** `POST /phone/send-code` va `POST /phone/verify-code` avvalgidek
 ishlaydi; tasdiqlangan raqam `users.phone_verified_at` bilan belgilanadi. Profilda kodsiz o'zgartirilgan raqam
 tasdiqlanmagan hisoblanadi.
@@ -496,7 +512,7 @@ yoziladi (mijozning manzili saqlanmaydi) va faqat ega hamda superadminga ko'rsat
 | `staff.session_started` | xodim terminalga PIN bilan kirsa |
 | `pos.approval_granted`, `pos.approval_used` | P3-18: menejer terminalda PIN bilan bir martalik tasdiq bersa (kim tasdiqladi, kim so'radi, qaysi ruxsat) va tasdiq ishlatilsa (`POST /pos/approvals`, 60 soniya, bitta ruxsat va bitta terminal; PIN bloklash qoidasi kirish bilan bir xil) |
 | `pos.bills_created`, `pos.bill_printed`, `pos.bill_reprinted`, `pos.payment`, `pos.order_closed`, `pos.refund`, `pos.shift_opened`, `pos.cash_movement`, `pos.shift_closed` | P3-18: schyot tuzish/bo'lish, chiqarish va nusxa, to'lov, buyurtmani yopish, qaytarish, smena ochish, kassaga kirim/chiqim, Z (majburan yopish sababi bilan) |
-| `staff.signed_in` | xodim hamkor paneli yoki xodim ilovasiga SMS kod bilan kirsa (`account = staff`; qurilma bilan) |
+| `staff.signed_in` | xodim hamkor paneli yoki xodim ilovasiga SMS kod bilan kirsa (`account = staff`; qurilma bilan); `via: review` bo'lsa — do'kon tekshiruvchisi doimiy kod bilan kirgan |
 | `staff.login_phone_set`, `staff.login_phone_changed`, `staff.login_phone_cleared` | xodimning kirish raqami qo'yilsa, o'zgartirilsa yoki o'chirilsa (raqam niqoblangan; `via`: `sms`/`vouched`) |
 | `permissions.changed` | do'kon ruxsatlari o'zgarsa |
 | `device.pairing_code_created`, `device.paired`, `device.renamed`, `device.revoked` | terminal va qurilmalar |

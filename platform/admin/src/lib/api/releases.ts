@@ -3,10 +3,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { call } from './client';
 
-// M5 S5-d: the registry of POS and courier app versions (docs/API.md "Boshqaruv markazi", /api/v1/admin/pos/releases). Reads need
+// M5 S5-d: the registry of POS, courier and partner app versions (docs/API.md "Boshqaruv markazi", /api/v1/admin/pos/releases). Reads need
 // admin.devices.view; writes admin.stores.manage, a step-up (the caller handles it) and a `reason`. Typed by hand like pos.ts.
 
-export const RELEASE_APPS = ['cashier', 'waiter', 'kds', 'customer_display', 'courier'] as const;
+export const RELEASE_APPS = ['cashier', 'waiter', 'kds', 'customer_display', 'courier', 'partner'] as const;
 export type ReleaseApp = (typeof RELEASE_APPS)[number];
 export const RELEASE_PLATFORMS = ['android', 'windows'] as const;
 export type ReleasePlatform = (typeof RELEASE_PLATFORMS)[number];

@@ -60,7 +60,7 @@ class NotificationRouter
         $this->keepInTheFeed($recipient, $message);
 
         // The last resort for something that must not be missed (nothing sends one yet)
-        if ($used === [] && $message->critical && $message->sms !== null && filled($recipient->phone)) {
+        if ($used === [] && $message->critical && $message->sms !== null && filled($recipient->phone) && !$recipient->is_app_review) {
             try {
                 $this->sms->send((string) $recipient->phone, $message->sms);
                 $used[] = NotificationChannel::SMS;

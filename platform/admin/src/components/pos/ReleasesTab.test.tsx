@@ -66,15 +66,22 @@ describe('ReleasesTab', () => {
     await waitFor(() => expect(callsTo('GET', '/pos/releases').at(-1)?.query.get('withdrawn')).toBe('1'));
   });
 
-  it('knows the courier app: filters by it and names its versions', async () => {
-    const { callsTo } = mockFetch({ ...ME(MANAGE), 'GET /pos/releases': () => ok({ data: [release({ app: 'courier' })] }) });
+  it.each([
+    ['courier', 'Kuryer ilovasi'],
+    ['partner', 'Hamkor ilovasi'],
+  ] as const)('knows the %s app: filters by it, names its versions and adds one', async (app, name) => {
+    const { callsTo } = mockFetch({ ...ME(MANAGE), 'GET /pos/releases': () => ok({ data: [release({ app })] }) });
     const user = userEvent.setup();
     renderPage(<ReleasesTab />);
 
     const list = await screen.findByRole('list', { name: "Versiyalar ro'yxati" });
-    expect(within(list).getByRole('heading', { name: 'Kuryer ilovasi' })).toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText('Ilova'), 'Kuryer ilovasi');
-    await waitFor(() => expect(callsTo('GET', '/pos/releases').at(-1)?.query.get('app')).toBe('courier'));
+    expect(within(list).getByRole('heading', { name })).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Ilova'), name);
+    await waitFor(() => expect(callsTo('GET', '/pos/releases').at(-1)?.query.get('app')).toBe(app));
+    await user.click(screen.getByRole('button', { name: "Versiya qo'shish" }));
+    const dialog = await screen.findByRole('dialog', { name: "Yangi versiya qo'shish" });
+    await user.selectOptions(within(dialog).getByLabelText('Ilova'), name);
+    expect(within(dialog).getByLabelText('Ilova')).toHaveValue(app);
   });
 
   it('says so when there is no version yet', async () => {

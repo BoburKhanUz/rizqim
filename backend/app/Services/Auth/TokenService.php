@@ -144,7 +144,7 @@ class TokenService
         // The answer to a refresh got lost on the way (network drop) and the app retries with the token it just
         // spent: rotate once more, ending the pair the app never received, instead of logging it out
         if ($current->used_at !== null && $current->revoked_at === null && $device && $rightDevice && $user
-            && !$user->isPlatformAccount()
+            && !$this->holdsNoAppSession($user)
             && ($successor = $this->unclaimedSuccessor($current, $device)) !== null) {
             $this->revokeToken($successor);
             $current->forceFill(['grace_used_at' => now(), 'grace_uses' => $current->grace_uses + 1])->save();
@@ -174,8 +174,8 @@ class TokenService
             return 'expired';
         }
 
-        // P4-25: a superadmin / platform account holds no app session; a refresh token it got earlier mints nothing
-        if ($user->isPlatformAccount()) {
+        // A refresh token such an account got earlier mints nothing
+        if ($this->holdsNoAppSession($user)) {
             $this->endFamily($current->family_id, $device);
 
             return 'invalid';
@@ -192,6 +192,12 @@ class TokenService
         $current->forceFill(['replaced_by_id' => $next->refreshTokenId])->save();
 
         return $next;
+    }
+
+    /** P4-25: a superadmin / platform account; and the store reviewers' once the review is over (StaffReview). */
+    private function holdsNoAppSession(User $user): bool
+    {
+        return $user->isPlatformAccount() || app(StaffReview::class)->isClosed($user);
     }
 
     /**

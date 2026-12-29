@@ -22,6 +22,26 @@ abstract final class AppConfig {
     return uri != null && uri.scheme == 'https' && uri.host.isNotEmpty;
   }
 
+  /// Ommaviy sayt (infra/landing): maxfiylik siyosati shu yerda. Bo'sh berilsa ham asosiy manzil.
+  static const String siteUrl = String.fromEnvironment('RIZQIM_SITE_URL');
+
+  /// Maxfiylik siyosati sahifasi; `null`: sozlangan manzil `https://` emas, hech narsa ochilmaydi.
+  static Uri? privacyPage({required bool russian}) =>
+      privacyPageOf(siteUrl, russian: russian);
+
+  /// [privacyPage] ning sof shakli (testlar uchun). Sayt o'zbekcha va ruscha.
+  static Uri? privacyPageOf(String site, {bool russian = false}) {
+    final String base = site.trim().isEmpty
+        ? 'https://rizqim.uz'
+        : site.trim().replaceFirst(RegExp(r'/+$'), '');
+    final Uri? uri = Uri.tryParse(
+      '$base/maxfiylik${russian ? '?lang=ru' : ''}',
+    );
+    return uri != null && uri.scheme == 'https' && uri.host.isNotEmpty
+        ? uri
+        : null;
+  }
+
   /// Firebase: `google-services.json` dagi `mobilesdk_app_id` (`1:1234567890:android:abc...`).
   static const String firebaseAppId = String.fromEnvironment('FIREBASE_APP_ID');
 

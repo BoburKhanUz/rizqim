@@ -44,7 +44,8 @@ class PermissionService
             return [];
         }
 
-        return $this->forRole($role, $user->store_id !== null ? (int) $user->store_id : null);
+        // The store reviewers' account has what the app needs, whatever the store let its managers do
+        return StaffReview::narrow($user, $this->forRole($role, $user->store_id !== null ? (int) $user->store_id : null));
     }
 
     /**
