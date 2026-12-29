@@ -108,7 +108,7 @@ describe('readShiftExtras', () => {
     } as unknown as ShiftReport;
     expect(readShiftExtras(report)).toEqual({
       complimentary: { count: 1, amount: '30000.00' },
-      lateRefunds: { count: 1, amount: '20000.00' },
+      lateRefunds: { count: 1, amount: '20000.00', items: [] },
       pendingQrRefunds: null,
       latePayments: { count: 2, amount: '90000.00', cash: '40000.00', tips: '4000.00' },
       onlineOrders: { count: 1, amount: '48000.00', cash: '20000.00' },
