@@ -120,8 +120,17 @@ void main() {
         await day.handOver(s);
       }
       final PosQueueBoard board = await display.pos.display.queue();
-      expect(board.preparing, isEmpty);
-      expect(board.ready, isEmpty);
+      // Another file sells in this café too: its numbers may still stand there
+      final Iterable<int> standing = <PosQueueEntry>[
+        ...board.preparing,
+        ...board.ready,
+      ].map((PosQueueEntry e) => e.number);
+      expect(
+        standing.toSet().intersection(
+          sales.map((CounterSale s) => s.number).toSet(),
+        ),
+        isEmpty,
+      );
     });
 
     test('"stolga olib kelish": paid at the till with a table plate, 5 % service by the rules', () async {
