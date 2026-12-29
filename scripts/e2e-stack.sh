@@ -160,7 +160,7 @@ BACKEND_ENV=(
   BROADCAST_CONNECTION=reverb REVERB_APP_ID=e2e REVERB_APP_KEY="$REVERB_KEY" REVERB_APP_SECRET=e2e-reverb-secret
   REVERB_HOST=127.0.0.1 REVERB_PORT="$REVERB_PORT" REVERB_SCHEME=http
   # localhost: the customer app's page (as on a server: docs/OPERATIONS.md 48.1); the web apps are on 127.0.0.1
-  REVERB_SERVER_HOST=127.0.0.1 REVERB_SERVER_PORT="$REVERB_PORT" REVERB_ALLOWED_ORIGINS=127.0.0.1,localhost
+  REVERB_SERVER_HOST=127.0.0.1 REVERB_SERVER_PORT="$REVERB_PORT" REVERB_ALLOWED_ORIGINS="127.0.0.1,localhost"
   TELEGRAM_BOT_TOKEN="$BOT_TOKEN" TELEGRAM_BOT_USERNAME="$BOT_USERNAME" TELEGRAM_ALLOW_MOCK_AUTH=false
   # The partner web and the customer app call the API straight from the browser: their origins must be allowed
   CORS_ALLOWED_ORIGINS="http://127.0.0.1:$PARTNER_PORT,http://127.0.0.1:$MINIAPP_PORT,https://localhost"

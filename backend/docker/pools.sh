@@ -209,6 +209,7 @@ limit_conn_zone \$rizqim_geo_all zone=rizqim_geo_all:1m;
 map \$host \$rizqim_retry_after { default ${NGINX_RETRY_AFTER}; }
 EOF
     {
+        # shellcheck disable=SC2016 # nginx variables, not the shell's
         echo 'map $http_origin $rizqim_cors_origin {'
         echo '    default "";'
         cors_origins | sed 's/.*/    "&" "&";/'
