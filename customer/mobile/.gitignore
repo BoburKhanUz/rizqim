@@ -7,3 +7,6 @@ android/app/google-services.json
 *.keystore
 *.jks
 keystore.properties
+
+# The pictures of the Play listing: node store/pictures.mjs makes them again
+/store/pictures/

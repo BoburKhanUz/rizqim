@@ -99,6 +99,7 @@ class CheckProductionConfigCommand extends Command
         $this->warnPaymentProviders();
         $this->warnPaymentCredentials();
         $this->warnCourierTracking();
+        $this->warnCustomerAppAddresses();
 
         if ($problems !== []) {
             $this->error('XAVFLI SOZLAMALAR: production uchun ishga tushirish rad etildi.');
@@ -384,6 +385,42 @@ class CheckProductionConfigCommand extends Command
         return \App\Domain\Account\Deletion\Http\EnsureAccountDeletionEnabled::enabled() || $markers->keyConfigured()
             ? $markers->productionProblems()
             : [];
+    }
+
+    /**
+     * Phase 9, C1-I: the page of the customer app is https://localhost inside the phone (Capacitor), so the server must
+     * name that address itself. Without it the phone's own browser refuses every answer (or the socket, or the pictures)
+     * and no log of the server shows it. Said, never refused: Telegram and the other apps do not depend on it.
+     */
+    private function warnCustomerAppAddresses(): void
+    {
+        if (config('customer_app.enabled') !== true) {
+            return;
+        }
+
+        if (array_intersect(['*', 'https://localhost'], (array) config('cors.allowed_origins', [])) === []) {
+            $this->warn("OGOHLANTIRISH: CUSTOMER_APP_ENABLED=true, lekin CORS_ALLOWED_ORIGINS da https://localhost yo'q: mijoz ilovasi serverdan hech qanday javob ololmaydi (kira olmaydi, katalog ochilmaydi). backend/.env dagi ro'yxatga vergul bilan aynan https://localhost ni qo'shing: portsiz, http emas (docs/OPERATIONS.md, 48-bo'lim).");
+        }
+
+        // The socket compares the host of the page alone
+        if (config('broadcasting.default') === 'reverb'
+            && array_intersect(['*', 'localhost'], (array) config('reverb.apps.apps.0.allowed_origins', [])) === []) {
+            $this->warn("OGOHLANTIRISH: CUSTOMER_APP_ENABLED=true, lekin REVERB_ALLOWED_ORIGINS da localhost yo'q: ilovada buyurtma holati darhol emas, faqat so'rov bilan yangilanadi. Ro'yxatga vergul bilan localhost ni qo'shing: https:// siz (Docker'da ildizdagi .env; docs/OPERATIONS.md, 48-bo'lim).");
+        }
+
+        // The app shows pictures of the API's host only, and of those its build was told
+        $originOf = static function (mixed $url): ?string {
+            $parts = is_string($url) ? parse_url($url) : false;
+
+            return empty($parts['scheme']) || empty($parts['host'])
+                ? null
+                : strtolower($parts['scheme'] . '://' . $parts['host']) . (isset($parts['port']) ? ':' . $parts['port'] : '');
+        };
+        $disk = app(\App\Services\Catalog\MenuImageService::class)->disk();
+        $pictures = $originOf(config("filesystems.disks.{$disk}.url")) ?? $originOf(config("filesystems.disks.{$disk}.endpoint"));
+        if ($pictures !== null && $pictures !== $originOf(config('app.url'))) {
+            $this->warn("OGOHLANTIRISH: CUSTOMER_APP_ENABLED=true, rasmlar esa boshqa manzilda ({$pictures}): ilova ularni faqat yig'ish paytida shu manzil berilgan bo'lsa ko'rsatadi. GitHub'dagi CUSTOMER_APP_IMAGE_ORIGINS shu manzil ekanini tekshiring (docs/CUSTOMER_APP.md, 4-bo'lim).");
+        }
     }
 
     /**

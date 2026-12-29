@@ -1025,6 +1025,11 @@ jobs:
           docker run --rm --entrypoint sh rizqim-backend:ci -c 'rizqim-pools check && grep -q "rizqim_analytics_all 8;" /etc/nginx/rizqim-pools-analytics.conf'
           docker run --rm --entrypoint sh -e FPM_MARKET_CHILDREN=2 rizqim-backend:ci -c 'rizqim-pools check && grep -q "rizqim_market_all 8;" /etc/nginx/rizqim-pools-limits.conf && grep -q "rizqim_market_client 2;" /etc/nginx/rizqim-pools-limits.conf'
           docker run --rm --entrypoint sh rizqim-backend:ci -c 'rizqim-pools check && grep -q "zone=rizqim_geo_all_rate burst=50" /etc/nginx/rizqim-pools-geo.conf'
+          # C2-R: the customer app's preflight is answered by nginx itself (no php-fpm runs here); a stranger's is passed on
+          docker run --rm --entrypoint sh -e CORS_ALLOWED_ORIGINS=https://panel.example.uz,https://localhost rizqim-backend:ci -c '
+            rizqim-pools check && nginx
+            ask() { printf "OPTIONS /api/v1/orders HTTP/1.0\r\nOrigin: %s\r\nAccess-Control-Request-Method: POST\r\n\r\n" "$1" | nc -w 5 127.0.0.1 80; }
+            ask https://localhost | tee /dev/stderr | grep -qi "^Access-Control-Allow-Origin: https://localhost" && ask https://evil.example | grep -q " 502 "'
           # 4 + 4 + 4 + 2 workers (critical, market, default, analytics; the geo pool opens no PostgreSQL connection)
           docker run --rm --entrypoint rizqim-pools -e DB_POOLER=pgbouncer -e PGBOUNCER_POOL_SIZE=14 rizqim-backend:ci check
           # Fail closed (M1 review R2-6): a bad value, one client able to fill the market pool, more workers than
@@ -1345,7 +1350,8 @@ jobs:
   # order appears on the partner web board over the socket, the kitchen bumps its lines through the staff API with a PIN
   # session, the board and the manager's Mini App follow; and (P4-12) the first superadmin made by `rizqim:admin:create`
   # accepts the invite, sets up 2FA with TOTP codes the test computes, invites and re-roles a member behind step-up, and
-  # finds it in the audit log and the search.
+  # finds it in the audit log and the search; and (C1-I) the installed customer app's page signs a new number in, orders and
+  # deletes the account.
   # scripts/e2e-stack.sh does all of it (it is the same command to run locally).
   e2e-stack:
     name: Cross-app e2e (Laravel, Reverb, partner web, Mini App)

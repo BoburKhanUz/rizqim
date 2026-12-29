@@ -13,6 +13,7 @@ import { useMainButton } from '../hooks/useMainButton';
 import { Button, Card, EmptyState, IconButton, PageHeader, ProductImage, Section, buttonClasses, cx, fieldClass } from '../components/ui';
 import { AttemptNotice, type AttemptState } from '../components/catalog/AttemptNotice';
 import { OrderPlaced, type AwaitedPayment } from '../components/catalog/OrderPlaced';
+import { Money } from '../components/catalog/Money';
 import { QuantityStepper } from '../components/catalog/QuantityStepper';
 import api from '../services/api';
 import { AlertTriangle, Banknote, Bike, ChevronDown, CreditCard, MapPin, MessageSquare, Phone, Pencil, Plus, PlusCircle, RefreshCw, ShoppingBag, Smartphone, Store, Ticket, Trash2, Wallet } from 'lucide-react';
@@ -1037,8 +1038,9 @@ export default function Cart() {
         </div>
       )}
 
-      {/* Delivery or pickup: a way the store switched off stays in sight, but can't be picked */}
-      <div role="group" aria-label={t('cartOrderTypeLabel')} className="grid grid-cols-2 gap-1 rounded-card border border-line bg-surface p-1">
+      {/* Delivery or pickup: a way the store switched off stays in sight, but can't be picked. Two halves, or one above the
+          other when the largest text of the phone leaves no room for both */}
+      <div role="group" aria-label={t('cartOrderTypeLabel')} className="flex flex-wrap gap-1 rounded-card border border-line bg-surface p-1">
         {ORDER_TYPE_TABS.map(({ type, labelKey, icon: Icon }) => {
           const isOffered = availableOrderTypes.includes(type);
           const isActive = deliveryMethod === type;
@@ -1053,7 +1055,7 @@ export default function Cart() {
                 setChosenOrderType(type);
               }}
               className={cx(
-                'flex min-h-11 flex-col items-center justify-center rounded-control px-2 py-1 transition-colors',
+                'flex min-h-11 flex-[1_1_calc(50%-4px)] flex-col items-center justify-center rounded-control px-2 py-1 transition-colors',
                 !isOffered
                   ? 'cursor-not-allowed text-fg-subtle'
                   : isActive
@@ -1062,7 +1064,7 @@ export default function Cart() {
               )}
             >
               <span className="flex items-center gap-2 text-body font-bold">
-                <Icon aria-hidden="true" className="size-[18px]" />
+                <Icon aria-hidden="true" className="size-[18px] shrink-0" />
                 {t(labelKey)}
               </span>
               {!isOffered && <span className="text-caption">{t(isOutOfArea && type === 'delivery' ? 'cartDeliveryOutOfArea' : 'cartUnavailableNow')}</span>}
@@ -1111,7 +1113,7 @@ export default function Cart() {
                     className={fieldClass}
                   />
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Button variant="secondary" onClick={closeAddressForm} className="flex-1">
                     {t('cartCancel')}
                   </Button>
@@ -1373,13 +1375,14 @@ export default function Cart() {
         <Section title={t('cartUpsellTitle')}>
           <div className="scrollbar-hide -mx-4 flex gap-3 overflow-x-auto px-4">
             {upsellRecommendations.map((product) => (
-              <div key={product.id} className="flex w-36 shrink-0 flex-col gap-2 rounded-card border border-line bg-surface p-2">
+              <div key={product.id} className="flex w-min min-w-36 shrink-0 flex-col gap-2 rounded-card border border-line bg-surface p-2">
                 <ProductImage src={product.image_url} className="aspect-square w-full rounded-control" />
-                <div className="min-w-0 flex-1">
+                {/* The button's word may make the card wider (the largest text of the phone), the dish's name never does */}
+                <div className="w-0 min-w-full flex-1">
                   <h3 className="line-clamp-2 text-footnote font-bold text-fg">{product.name}</h3>
                   <p className="mt-0.5 text-footnote text-fg-muted">{formatMoney(getProductBasePrice(product))}{product.variants?.some((variant) => isMeasuredUnit(variant.unit)) ? ` / ${unitLabel('kg')}` : ''}</p>
                 </div>
-                <Button variant="secondary" icon={Plus} fullWidth className="[&>svg]:shrink-0" onClick={() => upsell.start(product)}>
+                <Button variant="secondary" icon={Plus} fullWidth className="px-2! [&>svg]:shrink-0" onClick={() => upsell.start(product)}>
                   {t('cartAdd')}
                 </Button>
               </div>
@@ -1533,29 +1536,30 @@ export default function Cart() {
             <p role="status" className="text-footnote text-fg-muted">{t('cartMenuLoading')}</p>
           )
         )}
+        {/* The label takes its words on as many lines as it needs; the amount goes below only when not even its longest word fits beside it */}
         <dl className="flex flex-col gap-2 text-body">
-          <div className="flex justify-between gap-3">
-            <dt className="text-fg-muted">{t('cartItemsValue')}</dt>
-            <dd className="font-bold text-fg">{formatMoney(shownSubtotal)}</dd>
+          <div className="flex flex-wrap justify-between gap-x-3">
+            <dt className="flex-1 text-fg-muted">{t('cartItemsValue')}</dt>
+            <dd className="ml-auto text-right font-bold text-fg">{formatMoney(shownSubtotal)}</dd>
           </div>
           {activePromo && (
-            <div className="flex justify-between gap-3 text-success-soft-fg" data-testid="checkout-discount">
-              <dt>{t('cartPromoDiscount')} ({activePromo.amount}{activePromo.type === 'percentage' ? '%' : ` ${t('cartSum')}`})</dt>
+            <div className="flex flex-wrap justify-between gap-x-3 text-success-soft-fg" data-testid="checkout-discount">
+              <dt className="flex-1">{t('cartPromoDiscount')} ({activePromo.amount}{activePromo.type === 'percentage' ? '%' : ` ${t('cartSum')}`})</dt>
               {/* The server's figure (its cap applied); nothing is shown until it has answered for this cart */}
-              <dd className="shrink-0 font-bold">{discountAmount !== null ? `- ${formatMoney(discountAmount)}` : preview.status === 'loading' ? t('cartCalculating') : '—'}</dd>
+              <dd className="ml-auto shrink-0 font-bold">{discountAmount !== null ? `- ${formatMoney(discountAmount)}` : preview.status === 'loading' ? t('cartCalculating') : '—'}</dd>
             </div>
           )}
           {/* P6-34: the time the customer picked, in the summary he checks before ordering */}
           {deliveryMethod === 'pickup' && pickupAt && pickupLabel && (
-            <div className="flex justify-between gap-3" data-testid="checkout-pickup-time">
-              <dt className="text-fg-muted">{t('pickupAtLabel')}</dt>
-              <dd className="shrink-0 font-bold text-fg">{pickupLabel}</dd>
+            <div className="flex flex-wrap justify-between gap-x-3" data-testid="checkout-pickup-time">
+              <dt className="flex-1 text-fg-muted">{t('pickupAtLabel')}</dt>
+              <dd className="ml-auto shrink-0 font-bold text-fg">{pickupLabel}</dd>
             </div>
           )}
           {deliveryMethod === 'delivery' && (
-            <div className="flex justify-between gap-3">
-              <dt className="text-fg-muted">{t('cartCourier')}</dt>
-              <dd className="font-bold text-fg">
+            <div className="flex flex-wrap justify-between gap-x-3">
+              <dt className="flex-1 text-fg-muted">{t('cartCourier')}</dt>
+              <dd className="ml-auto text-right font-bold text-fg">
                 {priced !== null || quote.status === 'ready' || quote.status === 'unconfigured'
                   ? deliveryFee > 0 ? formatMoney(deliveryFee) : t('cartFree')
                   : quote.status === 'loading' ? t('cartCalculating') : '—'}
@@ -1565,17 +1569,17 @@ export default function Cart() {
           {/* Audit au4 F1: the branch's packaging lines (a bag, a bowl per soup), part of what the order is charged */}
           {packagingLines.map((line, index) => (
             <div key={`${line.name}-${index}`} className="flex justify-between gap-3" data-testid="checkout-packaging-line">
-              <dt className="min-w-0 text-fg-muted">
+              <dt className="max-w-full flex-1 break-words text-fg-muted">
                 {t('packagingLabel')}: {line.name}{line.quantity > 1 ? ` × ${line.quantity}` : ''}
               </dt>
-              <dd className="shrink-0 font-bold text-fg">{formatMoney(toAmount(line.amount))}</dd>
+              <dd className="ml-auto shrink-0 font-bold text-fg">{formatMoney(toAmount(line.amount))}</dd>
             </div>
           ))}
         </dl>
-        <div className="flex items-baseline justify-between gap-3 border-t border-line pt-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 border-t border-line pt-3">
           <span className="text-headline font-bold text-fg">{t('total')}</span>
-          <span className="text-title font-extrabold text-fg" data-testid="checkout-total">
-            {total !== null ? formatMoney(total) : preview.status === 'loading' ? t('cartCalculating') : '—'}
+          <span className="ml-auto text-right text-title font-extrabold text-fg" data-testid="checkout-total">
+            {total !== null ? <Money amount={total} /> : preview.status === 'loading' ? t('cartCalculating') : '—'}
           </span>
         </div>
         {/* The total could not be asked for, or the server would refuse this order: no order until it is put right */}

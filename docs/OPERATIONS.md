@@ -3376,6 +3376,9 @@ Qo'llash (konteynerlar qayta yaratiladi, `reverb` 3-qadam uchun):
 docker compose up -d --force-recreate backend queue queue-reports queue-sweep scheduler reverb
 ```
 
+`php artisan app:check-production` ilova yoqilgan-u, 2 yoki 3-qatordagi manzil yozilmagan bo'lsa ogohlantiradi. 2-qatordagi ro'yxatni konteyner ishga tushishda o'qiydi:
+ilovaning dastlabki so'rovlariga (`OPTIONS`) nginx'ning o'zi javob beradi, PHP ishchisi band bo'lmaydi. Shuning uchun `.env` o'zgarsa, konteyner qayta **yaratiladi** (`restart` yetmaydi).
+
 Tekshirish: birinchisi `"enabled":true` ni, ikkinchisi `access-control-allow-origin: https://localhost` ni ko'rsatsin.
 
 ```bash
@@ -3387,7 +3390,7 @@ curl -si -X OPTIONS https://api.<domen>/api/v1/orders -H 'Origin: https://localh
 APK: `VITE_API_URL=https://api.<domen>/api/v1 customer/mobile/scripts/build.sh release` (manzil APK ichida qotib qoladi: `stg` va
 production uchun alohida yig'iladi). `android/key.properties` bo'lmasa debug kaliti bilan imzolanadi: keyin haqiqiy
 kalitli versiya uning ustiga o'rnatilmaydi, sinovchi eskisini o'chiradi. Birinchi kirgan odam bilan telefon ro'yxatidan
-o'ting: `customer/mobile/NOTES.md`, "What only a phone can show". Haqiqiy kalitli fayllar GitHub'da yig'iladi: [CUSTOMER_APP.md](CUSTOMER_APP.md).
+o'ting: [CUSTOMER_DEVICE_TEST.md](CUSTOMER_DEVICE_TEST.md). Haqiqiy kalitli fayllar GitHub'da yig'iladi: [CUSTOMER_APP.md](CUSTOMER_APP.md).
 
 **10-qadamdan oldin: ilova uchun alohida yozilgan narx va yashirishlar.** Ilova Telegram menyusi bilan sotadi: `mobile`
 kanaliga yozilgan narx, yashirilgan taom va brend qoidasi **o'qilmaydi**, hamkor paneli ularni endi ko'rsatmaydi (qatorlar

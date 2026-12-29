@@ -173,6 +173,17 @@ VARS="FPM_CRITICAL_CHILDREN FPM_MARKET_CHILDREN FPM_DEFAULT_CHILDREN FPM_ANALYTI
     NGINX_GEO_CONN_PER_IP NGINX_RETRY_AFTER"
 for v in $VARS; do export "${v?}"; done
 
+# The origins of CORS_ALLOWED_ORIGINS that nginx answers a browser's preflight (OPTIONS) for itself, one a line
+# (config/cors.php is the other reader of the list). Nothing at all when the list is empty or has "*": Laravel has its own
+# rule there. An entry that is not a plain origin as a browser writes it is left to Laravel too, so no value gets into
+# nginx's own language
+cors_origins() {
+    case "${CORS_ALLOWED_ORIGINS:-}" in *'*'*) return 0 ;; esac
+    printf '%s\n' "${CORS_ALLOWED_ORIGINS:-}" | tr ',' '\n' \
+        | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's#/*$##' \
+        | { grep -E '^https?://[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?$' || true; } | LC_ALL=C sort -u
+}
+
 render() { # dir
     # http context: the zones (keys and maps in nginx.conf; an empty key, i.e. any request outside the zone's own
     # location, is not counted)
@@ -197,6 +208,12 @@ limit_conn_zone \$rizqim_geo_ip zone=rizqim_geo_ip:10m;
 limit_conn_zone \$rizqim_geo_all zone=rizqim_geo_all:1m;
 map \$host \$rizqim_retry_after { default ${NGINX_RETRY_AFTER}; }
 EOF
+    {
+        echo 'map $http_origin $rizqim_cors_origin {'
+        echo '    default "";'
+        cors_origins | sed 's/.*/    "&" "&";/'
+        echo '}'
+    } >> "$1/rizqim-pools-http.conf"
     # location context (location @rizqim_market of nginx.conf)
     cat > "$1/rizqim-pools-limits.conf" <<EOF
 # Rendered by backend/docker/pools.sh from the environment; do not edit.

@@ -42,6 +42,15 @@ test('a release build of the app needs an absolute https API address', () => {
   assert.equal(appBuildProblems('app', { ...release, VITE_IMAGE_ORIGINS: 'http://cdn.example.uz' }).length, 1)
 })
 
+test("a socket key without its host would send the app to the phone's own localhost", () => {
+  const problems = appBuildProblems('app', { ...release, VITE_REVERB_APP_KEY: 'any' })
+  assert.equal(problems.length, 1)
+  assert.match(problems[0], /VITE_REVERB_HOST/)
+  assert.deepEqual(appBuildProblems('app', { ...release, VITE_REVERB_APP_KEY: 'any', VITE_REVERB_HOST: 'api.example.uz' }), [])
+  // In Telegram an empty host is the page's own domain, which is right there
+  assert.deepEqual(appBuildProblems('production', { VITE_API_URL: '/api/v1', VITE_REVERB_APP_KEY: 'any' }), [])
+})
+
 test('the Telegram build is never stopped by the app rules, but never takes the fake native side', () => {
   assert.deepEqual(appBuildProblems('production', { VITE_API_URL: '/api/v1' }), [])
   assert.equal(appBuildProblems('production', { VITE_API_URL: '/api/v1', VITE_FAKE_NATIVE: 'true' }).length, 1)

@@ -1194,6 +1194,13 @@ bo'lsa (K1-W, K3-W), ular C1-W1 merge bo'lgandan keyin `platform` chegarasi qoid
 
 ## 20. O'zgarishlar tarixi
 
+- **29.12.2026, C1-I oxiri, C2-T va C2-R (telefon va egasisiz qismi).** Butun yo'l bitta testda: soxta serverda `customer/miniapp/e2e/app/journey.spec.ts` (to'lov sahifasi va
+  qaytish bilan), haqiqiy serverda `e2e/stack/tests/phone-app.spec.ts` (to'lovsiz). `OPTIONS` ga nginx javob beradi. `app:check-production` ilova yoqilib, `https://localhost`,
+  `localhost` yoki rasm manzili unutilgan bo'lsa aytadi. `docs/CUSTOMER_DEVICE_TEST.md`; do'kon matnlari va rasm skripti `customer/mobile/store/`; reliz hujjati
+  alohida `CUSTOMER_APP_RELEASE.md` emas, bor `docs/CUSTOMER_APP.md` ichida. Play hisobi: egasining bor hisobi (2-bo'limdagi tashkilot hisobi talabi o'rniga). Google
+  Play'da o'zbekcha sahifa tili yo'q. **Ochiq**: `throttle:otp-send` kirmagan odamni IP bo'yicha ham cheklaydi (1/daqiqa, 5/soat): bitta operator NAT'i yoki Wi-Fi ortidagi
+  mijozlar bir-birining SMS kodini to'xtatadi. `verify` da bu hal qilingan (6/m10), `send-code` da yo'q.
+
 - **27.12.2026, C1-I (ulash).** Ikkala yig'ilish: do'kon, menyu va olib ketish stsenariylari `app` loyihasida ham yuradi, axe
   (`axe-core`, faqat ishlab chiqish uchun) hamma tekshirilgan sahifada doim yoqiq. `Platform` ga `device.version()` va
   `account.leave()` qo'shildi: profilda ilova versiyasi, o'zi chiqqan odamga o'z xayrlashuvi. CI: `customer-app-web` (faqat

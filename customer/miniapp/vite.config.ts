@@ -36,6 +36,8 @@ const listed = (value: string | undefined): string[] => (value ?? '').split(/[\s
 //     to dist-app-e2e, never to dist-app (the folder customer/mobile wraps), and never into the Telegram build
 //   - the app is not on the API's origin: a release needs VITE_API_URL as an absolute https address, or every request
 //     and the Content-Security-Policy would point at the package itself
+//   - a socket key without VITE_REVERB_HOST: an empty host means the page's own (src/lib/realtime.ts), which in the app is
+//     the phone. Without the key the app asks the server (GET /realtime) for both
 //   - the sample build (VITE_DEMO) is the app's only, goes to dist-app-demo, and names no server
 export function appBuildProblems(mode: string, env: Record<string, string | undefined>): string[] {
   if (!isAppMode(mode)) {
@@ -54,6 +56,9 @@ export function appBuildProblems(mode: string, env: Record<string, string | unde
     problems.push(`the app build needs VITE_API_URL as an absolute https address (now: ${env.VITE_API_URL?.trim() || 'empty'})`)
   }
   const plain = listed(env.VITE_IMAGE_ORIGINS).filter((origin) => !/^https:\/\//i.test(origin))
+  if (env.VITE_REVERB_APP_KEY?.trim() && !env.VITE_REVERB_HOST?.trim()) {
+    problems.push('the app build with VITE_REVERB_APP_KEY needs VITE_REVERB_HOST too: set it, or unset the key (the app then asks the server)')
+  }
   if (plain.length > 0) problems.push(`VITE_IMAGE_ORIGINS takes https addresses only (now: ${plain.join(', ')})`)
   return problems
 }

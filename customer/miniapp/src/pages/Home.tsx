@@ -194,6 +194,8 @@ export default function Home() {
       {/* Restaurants */}
       {shownStores.length > 0 && (
         <Section
+          // The link goes under the heading where a large text leaves no room beside it
+          className="[&>div:first-child]:flex-wrap"
           title={t('restaurants')}
           action={
             <Link

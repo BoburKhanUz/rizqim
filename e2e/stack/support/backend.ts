@@ -150,3 +150,19 @@ export function logSize(): number {
     return 0
   }
 }
+
+// The store's side of an order, as the manager's own screen does it: signed in through Telegram, one status after another
+export async function moveOrder(seed: Seed, uuid: string, ...statuses: string[]): Promise<void> {
+  const auth = await call<{ token: string }>('POST', '/auth/telegram', null, {
+    initData: signedInitData({ id: seed.manager.telegram_id, first_name: 'Malika' }),
+    bot_username: stack.botUsername,
+  })
+  for (const status of statuses) await call('POST', `/staff/orders/${uuid}/status`, auth.token, { status })
+}
+
+// Who an access token belongs to on the server: the HTTP status and the person's phone
+export async function accountOf(token: string): Promise<{ status: number; phone: string | null }> {
+  const response = await fetch(`${stack.backend}/api/v1/user`, { headers: { Accept: 'application/json', Authorization: `Bearer ${token}` } })
+  const body = (await response.json().catch(() => null)) as { data?: { user?: { phone?: string }; phone?: string } } | null
+  return { status: response.status, phone: body?.data?.user?.phone ?? body?.data?.phone ?? null }
+}

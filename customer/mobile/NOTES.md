@@ -79,6 +79,8 @@ access). The sample build therefore keeps the permission; that it sends nothing 
 
 ## What only a phone can show
 
+As steps for a person with a phone, in Uzbek: docs/CUSTOMER_DEVICE_TEST.md.
+
 1. Sign in, close the app from the recents, open it: still signed in. The same after a restart of the phone.
 2. The payment tab: paid, cancelled, closed by hand. Each ends in the app, with the order's true state.
 3. The keyboard on Android 8–10 and on 15+: the field and the button above it stay visible.
