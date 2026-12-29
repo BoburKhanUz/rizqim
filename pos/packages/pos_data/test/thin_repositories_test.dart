@@ -181,6 +181,33 @@ void main() {
       expectChange(r, 'POST', '/v1/pos/shifts');
       expect(Harness.bodyOf(r), <String, Object?>{'opening_cash': '100000.00'});
 
+      // Wave L: why the opening sum differs from the last count, and a mistyped one put right
+      r = await call(
+        'shift_open',
+        () => h.pos.shifts.open(
+          openingCash: const PosMoney.som(100000),
+          openingReason: PosOpeningReason.owner,
+        ),
+        status: 201,
+      );
+      expect(Harness.bodyOf(r), <String, Object?>{
+        'opening_cash': '100000.00',
+        'opening_reason': 'owner',
+      });
+      r = await call(
+        'shift_open',
+        () => h.pos.shifts.correctOpening(
+          's1',
+          openingCash: const PosMoney.som(90000),
+          approvalToken: 't',
+        ),
+      );
+      expectChange(r, 'PUT', '/v1/pos/shifts/s1/opening');
+      expect(Harness.bodyOf(r), <String, Object?>{
+        'opening_cash': '90000.00',
+        'approval_token': 't',
+      });
+
       r = await call('xreport', () => h.pos.shifts.xReport('s1'));
       expect(r.uri.path, '/api/v1/pos/shifts/s1/x-report');
 

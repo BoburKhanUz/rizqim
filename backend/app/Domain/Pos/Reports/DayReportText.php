@@ -3,6 +3,9 @@
 namespace App\Domain\Pos\Reports;
 
 use App\Domain\Pos\Shifts\CashMovementType;
+use App\Domain\Pos\Shifts\DrawerLedger;
+use App\Domain\Pos\Shifts\OpeningCheck;
+use App\Domain\Pos\Shifts\ShiftOwnerSummary;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
 
@@ -28,7 +31,7 @@ final class DayReportText
 
     private const CATEGORIES = [
         'purchase|bazaar' => 'bozorlik', 'purchase|meat' => "go'sht", 'purchase|bread' => 'non', 'purchase|supplies' => "xo'jalik mollari", 'purchase|other' => 'boshqa xarid',
-        'cash_out|collection' => 'inkassatsiya', 'cash_out|owner' => 'egasiga', 'cash_out|supplies' => "xo'jalik mollari", 'cash_out|utilities' => 'kommunal', 'cash_out|other' => 'boshqa',
+        'cash_out|supplies' => "xo'jalik mollari", 'cash_out|utilities' => 'kommunal', 'cash_out|other' => 'boshqa',
     ];
 
     /**
@@ -156,18 +159,35 @@ final class DayReportText
         if ((int) $report['voids']['count'] > 0) {
             $lines[] = "O'chirilgan taomlar: " . (int) $report['voids']['count'] . ' ta, ' . self::plain($report['voids']['amount']);
         }
-        // K2: cash given back to a courier is no expense: the store owed it (they had paid in for food that came back)
-        $toCouriers = array_filter($report['cash']['by_category'], self::isToCourier(...));
-        $returned = Money::sum(...array_column($toCouriers, 'amount'));
-        $spent = Money::of($report['cash']['total'])->minus($returned);
-        if ($spent->isPositive()) {
-            $lines[] = 'Kassadan chiqim: ' . self::plain($spent->toString()) . $this->categories(array_values(array_diff_key($report['cash']['by_category'], $toCouriers)));
-        }
-        if ($returned->isPositive()) {
-            $lines[] = 'Kuryerlarga qaytarildi (xarajat emas): ' . self::plain($returned->toString());
-        }
+        // Wave L (finding 6): debts returned and booking advances: money of the day outside "Tushum"
+        array_push($lines, ...ShiftOwnerSummary::advances($report['repayments'], $report['deposits'], self::som(...), self::plain(...)));
         if ((int) $report['unassigned_payments']['count'] > 0) {
             $lines[] = "Smenaga tushmagan to'lovlar: " . (int) $report['unassigned_payments']['count'] . ' ta, ' . self::som($report['unassigned_payments']['amount']) . ' (menejer tekshirsin)';
+        }
+
+        // Wave L (finding 6): the drawers of the day, to be added up by hand. K2: cash given back to a courier is no
+        // expense (the store owed it), nor is the money handed to the owner or collected
+        if ($hasTill) {
+            $shifts = count($report['shifts']);
+            array_push(
+                $lines,
+                '',
+                'Naqd pul hisobi',
+                'Smena boshida' . ($shifts > 1 ? " ({$shifts} smena jami)" : '') . ': ' . self::plain($report['cash']['drawer']['opening']),
+            );
+            // Wave L (finding 9): shifts opened with another sum than was counted at their drawer's last close
+            $differing = array_values(array_filter($report['shifts'], fn (array $row) => OpeningCheck::differs($row['opening_check'] ?? null)));
+            foreach (array_slice($differing, 0, 5) as $row) {
+                $lines[] = '  ⚠️ Smena boshidagi farq (' . self::clip((string) ($row['device_name'] ?? 'kassa'), 30) . '): ' . OpeningCheck::difference($row['opening_check']) . ', ' . self::clip(OpeningCheck::why($row['opening_check']), 120);
+            }
+            if (count($differing) > 5) {
+                $lines[] = '  va yana ' . (count($differing) - 5) . ' ta smenada farq bor';
+            }
+            array_push(
+                $lines,
+                ...DrawerLedger::lines($report['cash']['drawer'], self::plain(...), ['expenses' => $this->categories(array_values(array_filter($report['cash']['by_category'], fn (array $row) => !self::isHandedOver($row))))]),
+            );
+            $lines[] = "Kassada bo'lishi kerak: " . self::som($report['cash']['drawer']['expected']);
         }
 
         $products = array_slice($report['top_products'], 0, $productLimit);
@@ -249,9 +269,10 @@ final class DayReportText
     /**
      * @param  array{type: string, category: string|null, amount: string}  $row
      */
-    private static function isToCourier(array $row): bool
+    private static function isHandedOver(array $row): bool
     {
-        return $row['type'] === CashMovementType::CASH_OUT->value && $row['category'] === CashMovementType::COURIER_CATEGORY;
+        return $row['type'] === CashMovementType::CASH_OUT->value
+            && in_array($row['category'], [CashMovementType::COURIER_CATEGORY, CashMovementType::OWNER_CATEGORY, CashMovementType::COLLECTION_CATEGORY], true);
     }
 
     /**

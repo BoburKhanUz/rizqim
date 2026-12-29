@@ -79,6 +79,34 @@ class PosBillsTest extends TestCase
         $this->assertSame([1, 1, 1], array_map(fn ($bill) => $bill['items'][1]['quantity'], $bills));
     }
 
+    /** Wave L, finding 10: a share is a sum a guest can pay in banknotes, the rest is on the first bill */
+    public function test_an_equal_split_goes_in_steps_of_100_som_with_the_rest_on_the_first_bill(): void
+    {
+        $this->openShift('100000');
+        $bills = $this->bill($this->posOrder([['Osh', '2', '100000']]), 'equal', ['parts' => 3])->assertCreated()->json('data.bills');
+        $this->assertSame(['33400.00', '33300.00', '33300.00'], array_column($bills, 'total'));
+        $this->pay($bills[1]['uuid'], [['tender' => 'cash', 'amount' => '33300']])->assertOk()->assertJsonPath('data.bill.status', 'paid');
+
+        // A bill of fewer than 100 so'm a guest goes by the so'm, and never leaves a guest an empty bill
+        $bills = $this->bill($this->posOrder([['Non', '1', '250']]), 'equal', ['parts' => 3])->assertCreated()->json('data.bills');
+        $this->assertSame(['84.00', '83.00', '83.00'], array_column($bills, 'total'));
+        $bills = $this->bill($this->posOrder([['Tuz', '1', '2']]), 'equal', ['parts' => 3])->assertCreated()->json('data.bills');
+        $this->assertSame(['0.68', '0.66', '0.66'], array_column($bills, 'total'));
+
+        // Many guests: whatever the step leaves over is on the first bill, and the bills add up
+        $bills = $this->bill($this->posOrder([['Osh', '30', '1002950.5']]), 'equal', ['parts' => 30])->assertCreated()->json('data.bills');
+        $this->assertSame('1002950.50', $this->sumOf(array_column($bills, 'total')));
+        $this->assertSame(['33400.00'], array_values(array_unique(array_column(array_slice($bills, 1), 'total'))));
+    }
+
+    public function test_the_branch_sets_the_step_of_an_equal_split(): void
+    {
+        $this->branch->forceFill(['pos_settings' => ['split_step' => 1000]])->save();
+        $this->assertSame(['34000.00', '33000.00', '33000.00'], array_column($this->bill($this->posOrder([['Osh', '2', '100000']]), 'equal', ['parts' => 3])->json('data.bills'), 'total'));
+        $this->branch->forceFill(['pos_settings' => ['split_step' => 1]])->save();
+        $this->assertSame(['33334.00', '33333.00', '33333.00'], array_column($this->bill($this->posOrder([['Osh', '2', '100000']]), 'equal', ['parts' => 3])->json('data.bills'), 'total'));
+    }
+
     public function test_a_split_by_items_shares_a_kilogram_dish_and_the_charges_in_proportion(): void
     {
         $order = $this->posOrder([['Osh', '1.5', '120000'], ['Choy', '2', '10000']], [

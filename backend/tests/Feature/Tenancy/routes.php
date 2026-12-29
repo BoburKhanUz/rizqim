@@ -362,6 +362,11 @@ $pos = [
         'body' => fn (array $s) => ['version' => $v($s['order']), 'quantity' => '1.2'],
         'ok' => $o(200),
     ],
+    'GET api/v1/pos/orders/{uuid}/merge-preview' => [
+        'params' => fn (array $s) => ['uuid' => $s['order']->uuid],
+        'body' => fn (array $s) => ['source_uuid' => $s['order2']->uuid],
+        'ok' => $o(200),
+    ],
     'POST api/v1/pos/orders/{uuid}/merge' => [
         'params' => fn (array $s) => ['uuid' => $s['order']->uuid],
         'body' => fn (array $s) => ['version' => $v($s['order']), 'source_uuid' => $s['order2']->uuid, 'source_version' => $v($s['order2'])],
@@ -442,6 +447,11 @@ $pos = [
     'GET api/v1/pos/shifts' => ['body' => $branch, 'filter' => true, 'ok' => $o(200)],
     'GET api/v1/pos/shifts/current' => ['body' => $branch, 'filter' => true, 'ok' => $o(200)],
     'GET api/v1/pos/shifts/{uuid}' => ['params' => fn (array $s) => ['uuid' => $s['shift']->uuid], 'ok' => $o(200)],
+    'PUT api/v1/pos/shifts/{uuid}/opening' => [
+        'params' => fn (array $s) => ['uuid' => $s['shift']->uuid],
+        'body' => fn (array $s) => ['opening_cash' => '1000', 'approval_token' => $s['approval']['orders.cancel']],
+        'ok' => $o(200),
+    ],
     'PUT api/v1/pos/shifts/{uuid}/bank-report' => [
         'params' => fn (array $s) => ['uuid' => $s['shift']->uuid],
         'body' => fn (array $s) => ['source' => 'manual', 'bank_total' => '0', 'bank_count' => 0],

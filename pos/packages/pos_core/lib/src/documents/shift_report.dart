@@ -120,7 +120,7 @@ final class ShiftReport {
   final PosMoney creditRepayments;
   final PosMoney openingCash;
 
-  /// Naqd tushum (sotuv, avans, nasiya to'lovi naqd qismi).
+  /// Naqd savdo. Avans va nasiya to'lovining naqd qismi [cashIn] da, o'z qatorida (L to'lqini).
   final PosMoney cashSales;
   final PosMoney cashRefunds;
 

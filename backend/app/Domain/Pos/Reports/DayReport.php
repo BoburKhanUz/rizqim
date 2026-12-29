@@ -6,6 +6,8 @@ use App\Domain\Pos\Billing\BillStatus;
 use App\Domain\Pos\Contracts\PosTender;
 use App\Domain\Pos\Setup\PosSettings;
 use App\Domain\Pos\Shifts\CashMovementType;
+use App\Domain\Pos\Shifts\DrawerLedger;
+use App\Domain\Pos\Shifts\OpeningCheck;
 use App\Enums\OrderChannel;
 use App\Enums\OrderStatus;
 use App\Models\Branch;
@@ -47,6 +49,8 @@ use Illuminate\Support\Facades\DB;
  * - `top_products`: the best sellers among the orders with a bill paid on the day's shifts and the online orders
  *   (OwnerAnalyticsService::topProductRows; voided lines left out). An order split between two days' shifts counts
  *   whole on both;
+ * - `repayments`, `deposits` (wave L): debts returned and booking advances taken on the day's shifts: money that is
+ *   not takings; `cash.drawer`: the drawers of the day line by line (DrawerLedger), opening + in - out = expected;
  * - `compare`: sales.received against the day before and the same weekday a week before, always recomputed.
  *
  * The day is the branch's business day (branches.business_day_starts_at) in the store's time zone; a moment is
@@ -60,8 +64,10 @@ final class DayReport
 
     private const COUNT_AMOUNT = 'array{count: int, amount: string}';
 
+    private const COUNT_AMOUNT_CASH = 'array{count: int, amount: string, cash: string}';
+
     /** The till and online figures of the day (DayReport::summary()). */
-    public const SUMMARY_FIELDS = 'business_date: string, timezone: string, generated_at: string, basis: string, final: bool, store: array{id: int, name: string}, sales: array{bills: int, received: string, refunded: string, net: string, bills_total: string, subtotal: string, discount: string, room_fee: string, min_spend_topup: string, service_charge: string, place_fee: string, packaging: string, average_bill: string}, by_tender: list<array{tender: string, count: int, amount: string}>, by_waiter: list<array{waiter_id: int|null, name: string|null, orders: int, bills: int, amount: string, service_charge: string}>, discounts: array{count: int, amount: string, offline: ' . self::COUNT_AMOUNT . ', complimentary: ' . self::COUNT_AMOUNT . '}, voids: ' . self::COUNT_AMOUNT . ', refunds: array{count: int, amount: string, by_method: list<array{method: string, count: int, amount: string}>}, cash: array{purchases: string, cash_out: string, wages: string, total: string, by_category: list<array{type: string, category: string|null, amount: string}>}, batch_writeoffs: array{count: int, items: list<array{product_id: int, product_name: string|null, unit: string, reason: string, reason_label: string, quantity: int|float}>}, shifts: list<array{uuid: string, branch_id: int, branch_name: string|null, device_name: string|null, z_number: int|null, status: string, opened_by: string|null, opened_at: string|null, closed_at: string|null, bills: int, received: string, refunded: string, net: string}>, branches: list<array{branch_id: int, name: string, bills: int, received: string, refunded: string, net: string, open_shifts: int, online_orders: int, online_revenue: string}>, online: array{orders: int, revenue: string}, late_payments: ' . \App\Domain\Pos\Shifts\ShiftReport::LATE_PAYMENTS . ', grand_total: string';
+    public const SUMMARY_FIELDS = 'business_date: string, timezone: string, generated_at: string, basis: string, final: bool, store: array{id: int, name: string}, sales: array{bills: int, received: string, refunded: string, net: string, bills_total: string, subtotal: string, discount: string, room_fee: string, min_spend_topup: string, service_charge: string, place_fee: string, packaging: string, average_bill: string}, by_tender: list<array{tender: string, count: int, amount: string}>, by_waiter: list<array{waiter_id: int|null, name: string|null, orders: int, bills: int, amount: string, service_charge: string}>, discounts: array{count: int, amount: string, offline: ' . self::COUNT_AMOUNT . ', complimentary: ' . self::COUNT_AMOUNT . '}, voids: ' . self::COUNT_AMOUNT . ', refunds: array{count: int, amount: string, by_method: list<array{method: string, count: int, amount: string}>}, cash: array{purchases: string, cash_out: string, wages: string, total: string, by_category: list<array{type: string, category: string|null, amount: string}>, drawer: ' . DrawerLedger::SHAPE . '}, repayments: ' . self::COUNT_AMOUNT_CASH . ', deposits: array{taken: ' . self::COUNT_AMOUNT_CASH . ', refunded: ' . self::COUNT_AMOUNT_CASH . '}, batch_writeoffs: array{count: int, items: list<array{product_id: int, product_name: string|null, unit: string, reason: string, reason_label: string, quantity: int|float}>}, shifts: list<array{uuid: string, branch_id: int, branch_name: string|null, device_name: string|null, z_number: int|null, status: string, opened_by: string|null, opened_at: string|null, closed_at: string|null, bills: int, received: string, refunded: string, net: string, opening_check: ' . OpeningCheck::SHAPE . '}>, branches: list<array{branch_id: int, name: string, bills: int, received: string, refunded: string, net: string, open_shifts: int, online_orders: int, online_revenue: string}>, online: array{orders: int, revenue: string}, late_payments: ' . \App\Domain\Pos\Shifts\ShiftReport::LATE_PAYMENTS . ', grand_total: string';
 
     /** GET /owner/reports/day and the Telegram report (DayReport::build()). */
     public const REPORT = 'array{' . self::SUMMARY_FIELDS . ', unassigned_payments: ' . self::COUNT_AMOUNT . ', top_products: list<array{name: string, quantity: int|float, revenue: string, orders: int}>, compare: array{previous_day: array{date: string, received: string, percent: int|null}, previous_week: array{date: string, received: string, percent: int|null}}}';
@@ -138,7 +144,7 @@ final class DayReport
      * dayBounds() puts it in.
      *
      * @param  list<Branch>  $branches
-     * @return list<array{business_date: string, branch_id: int|null, sales: array<string, mixed>, by_tender: list<array{tender: string, count: int, amount: string}>, discounts: array<string, mixed>, late_payments: array{count: int, amount: string, cash: string}, online: array{orders: int, revenue: string}}>
+     * @return list<array{business_date: string, branch_id: int|null, sales: array<string, mixed>, by_tender: list<array{tender: string, count: int, amount: string}>, discounts: array<string, mixed>, late_payments: array{count: int, amount: string, cash: string, tips?: string}, online: array{orders: int, revenue: string}}>
      */
     public function days(Store $store, array $branches, string $from, string $to, bool $wholeStore = false): array
     {
@@ -300,12 +306,16 @@ final class DayReport
             'voids' => $this->voids($store, $shifts),
             'refunds' => $till['refunds'],
             'cash' => $till['cash'],
+            // Wave L: money of the day that is not its takings (its cash part is in `cash.drawer`)
+            'repayments' => $till['repayments'],
+            'deposits' => $till['deposits'],
             'batch_writeoffs' => $till['batch_writeoffs'],
             'shifts' => $till['shifts']->map(fn (array $row) => ['branch_name' => $names[$row['branch_id']] ?? null] + $row)
                 ->map(fn (array $row) => [
                     'uuid' => $row['uuid'], 'branch_id' => $row['branch_id'], 'branch_name' => $row['branch_name'], 'device_name' => $row['device_name'],
                     'z_number' => $row['z_number'], 'status' => $row['status'], 'opened_by' => $row['opened_by'], 'opened_at' => $row['opened_at'],
                     'closed_at' => $row['closed_at'], 'bills' => $row['bills'], 'received' => $row['received'], 'refunded' => $row['refunded'], 'net' => $row['net'],
+                    'opening_check' => $row['opening_check'],
                 ])->values()->all(),
             'branches' => $rows,
             'online' => ['orders' => array_sum(array_column($online, 'orders')), 'revenue' => $onlineRevenue->toString()],
@@ -322,7 +332,7 @@ final class DayReport
      * @param  \Illuminate\Support\Collection<int, PosShift>  $shifts
      * @param  \Illuminate\Support\Collection<int, string>|null  $openers  names by user id, when the caller read them already (days())
      * @param  \Illuminate\Support\Collection<int, string>|null  $devices  names by device id, likewise
-     * @return array{sales: array<string, mixed>, by_tender: list<array{tender: string, count: int, amount: string}>, by_waiter: list<array<string, mixed>>, discounts: array<string, mixed>, late_payments: array{count: int, amount: string, cash: string}, refunds: array<string, mixed>, cash: array<string, mixed>, batch_writeoffs: array<string, mixed>, shifts: \Illuminate\Support\Collection<int, array{uuid: string, branch_id: int, device_name: string|null, z_number: int|null, status: string, opened_by: string|null, opened_at: string, closed_at: string|null, bills: int, received: string, refunded: string, net: string}>}
+     * @return array{sales: array<string, mixed>, by_tender: list<array{tender: string, count: int, amount: string}>, by_waiter: list<array<string, mixed>>, discounts: array<string, mixed>, late_payments: array{count: int, amount: string, cash: string, tips?: string}, refunds: array<string, mixed>, cash: array<string, mixed>, repayments: array{count: int, amount: string, cash: string}, deposits: array<string, array{count: int, amount: string, cash: string}>, batch_writeoffs: array<string, mixed>, shifts: \Illuminate\Support\Collection<int, array{uuid: string, branch_id: int, device_name: string|null, z_number: int|null, status: string, opened_by: string|null, opened_at: string, closed_at: string|null, bills: int, received: string, refunded: string, net: string, opening_check: array{previous_close: string, difference: string, reason: string|null, note: string|null}|null}>}
      */
     private function till(\Illuminate\Support\Collection $shifts, ?\Illuminate\Support\Collection $openers = null, ?\Illuminate\Support\Collection $devices = null): array
     {
@@ -334,11 +344,13 @@ final class DayReport
         }
         $waiters = [];
         $discounts = ['count' => 0, 'amount' => Money::zero(), 'offline' => ['count' => 0, 'amount' => Money::zero()], 'complimentary' => ['count' => 0, 'amount' => Money::zero()]];
-        $late = ['count' => 0, 'amount' => Money::zero(), 'cash' => Money::zero()];
+        $late = ['count' => 0, 'amount' => Money::zero(), 'cash' => Money::zero(), 'tips' => Money::zero()];
         $refunds = ['count' => 0, 'amount' => Money::zero()];
         $methods = [];
         $cash = ['purchases' => Money::zero(), 'cash_out' => Money::zero(), 'wages' => Money::zero()];
         $categories = [];
+        $drawer = array_map(fn () => Money::zero(), DrawerLedger::of([]));
+        $apart = array_fill_keys(['repayments', 'taken', 'refunded'], ['count' => 0, 'amount' => Money::zero(), 'cash' => Money::zero()]);
         $writeOffs = ['count' => 0, 'items' => []];
         $rows = [];
 
@@ -384,6 +396,7 @@ final class DayReport
             $late['count'] += (int) ($report['late_payments']['count'] ?? 0);
             $late['amount'] = $late['amount']->plus(self::amount($report['late_payments']['amount'] ?? null));
             $late['cash'] = $late['cash']->plus(self::amount($report['late_payments']['cash'] ?? null));
+            $late['tips'] = $late['tips']->plus(self::amount($report['late_payments']['tips'] ?? null));
 
             $refunds['count'] += (int) ($report['refunds']['count'] ?? 0);
             $refunds['amount'] = $refunds['amount']->plus(self::amount($report['refunds']['amount'] ?? null));
@@ -396,6 +409,17 @@ final class DayReport
 
             foreach (array_keys($cash) as $key) {
                 $cash[$key] = $cash[$key]->plus(self::amount($report['cash'][$key] ?? null));
+            }
+            // Wave L: the drawer line by line, and the debts returned and booking advances of the day
+            foreach (DrawerLedger::of($report) as $key => $amount) {
+                $drawer[$key] = $drawer[$key]->plus($amount);
+            }
+            foreach (['repayments' => $report['credit']['repayments'] ?? [], 'taken' => $report['deposits']['taken'] ?? [], 'refunded' => $report['deposits']['refunded'] ?? []] as $key => $row) {
+                $apart[$key] = [
+                    'count' => $apart[$key]['count'] + (int) ($row['count'] ?? 0),
+                    'amount' => $apart[$key]['amount']->plus(self::amount($row['amount'] ?? null)),
+                    'cash' => $apart[$key]['cash']->plus(self::amount($row['cash'] ?? null)),
+                ];
             }
             // What the money left the drawer for, by category (for reading only: the totals above are the report's
             // own). Tips paid out are a wage movement of their own (cash.tip_payouts), not a wage
@@ -440,10 +464,13 @@ final class DayReport
                 'received' => $received->toString(),
                 'refunded' => $refunded->toString(),
                 'net' => $received->minus($refunded)->toString(),
+                // Wave L (finding 9): the opening cash against the last count of the drawer
+                'opening_check' => OpeningCheck::of($shift),
             ];
         }
 
         $text = fn (Money $amount) => $amount->toString();
+        $line = fn (array $row) => ['count' => $row['count'], 'amount' => $text($row['amount']), 'cash' => $text($row['cash'])];
         usort($waiters, fn (array $a, array $b) => $b['amount']->compareTo($a['amount']) ?: [$a['waiter_id'] === null, $a['waiter_id']] <=> [$b['waiter_id'] === null, $b['waiter_id']]);
         usort($categories, fn (array $a, array $b) => $b['amount']->compareTo($a['amount']) ?: strcmp($a['type'] . '|' . $a['category'], $b['type'] . '|' . $b['category']));
         ksort($methods);
@@ -474,7 +501,8 @@ final class DayReport
                 'offline' => ['count' => $discounts['offline']['count'], 'amount' => $text($discounts['offline']['amount'])],
                 'complimentary' => ['count' => $discounts['complimentary']['count'], 'amount' => $text($discounts['complimentary']['amount'])],
             ],
-            'late_payments' => ['count' => $late['count'], 'amount' => $text($late['amount']), 'cash' => $text($late['cash'])],
+            'late_payments' => ['count' => $late['count'], 'amount' => $text($late['amount']), 'cash' => $text($late['cash'])]
+                + ($late['tips']->isPositive() ? ['tips' => $text($late['tips'])] : []),
             'refunds' => [
                 'count' => $refunds['count'],
                 'amount' => $text($refunds['amount']),
@@ -486,7 +514,10 @@ final class DayReport
                 'wages' => $text($cash['wages']),
                 'total' => $text(Money::sum($cash['purchases'], $cash['cash_out'], $cash['wages'])),
                 'by_category' => array_map(fn (array $row) => ['amount' => $text($row['amount'])] + $row, $categories),
+                'drawer' => array_map($text, $drawer),
             ],
+            'repayments' => $line($apart['repayments']),
+            'deposits' => ['taken' => $line($apart['taken']), 'refunded' => $line($apart['refunded'])],
             'batch_writeoffs' => [
                 'count' => $writeOffs['count'],
                 'items' => array_values(array_map(fn (array $row) => ['quantity' => $row['quantity']->toNumber()] + $row, $writeOffs['items'])),

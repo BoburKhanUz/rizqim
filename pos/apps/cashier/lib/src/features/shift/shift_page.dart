@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:pos_core/pos_core.dart';
 import 'package:pos_data/pos_data.dart';
+import 'package:rizqim_api/rizqim_api.dart' show PairedTerminal;
 import 'package:rizqim_core/rizqim_core.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
 
@@ -16,7 +17,9 @@ import '../../terminal/bank_terminal_view.dart';
 import '../billing/cashier_ui.dart';
 import '../courier_cash/courier_cash_attempt.dart';
 import '../courier_cash/courier_cash_page.dart';
+import '../settings/cashier_prefs.dart';
 import 'cash_movement_dialog.dart';
+import 'opening_check.dart';
 import '../../counter/counter_format.dart';
 import 'shift_report_mapping.dart';
 import '../vouchers/voucher_sell_dialog.dart';
@@ -44,6 +47,11 @@ class _ShiftPageState extends State<ShiftPage> with RefreshingState {
   final TextEditingController _opening = TextEditingController();
   final TextEditingController _note = TextEditingController();
 
+  /// Wave L: why the opening cash differs from the last count, and whether the till has asked for it already (it asks
+  /// once and never refuses).
+  PosOpeningReason? _reason;
+  bool _reasonAsked = false;
+
   PosScope get _scope => PosScope.of(context);
 
   @override
@@ -51,6 +59,9 @@ class _ShiftPageState extends State<ShiftPage> with RefreshingState {
     super.didChangeDependencies();
     if (!_started) {
       _started = true;
+      _opening.addListener(_changed);
+      CashierPrefs.instance.addListener(_changed);
+      unawaited(CashierPrefs.instance.load());
       startRefreshing(
         _scope.realtime,
         filter: (PosEvent e) =>
@@ -66,9 +77,47 @@ class _ShiftPageState extends State<ShiftPage> with RefreshingState {
 
   @override
   void dispose() {
+    CashierPrefs.instance.removeListener(_changed);
     _opening.dispose();
     _note.dispose();
     super.dispose();
+  }
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  /// The drawer whose last count this till remembers: this terminal in this branch.
+  String? get _drawer {
+    final PairedTerminal? t = _scope.session.terminal;
+    return t == null ? null : '${t.device.uuid}.${t.branch?.id ?? 0}';
+  }
+
+  /// The last count of the drawer: the server's word, else (no internet, an older server) what the till remembers.
+  ({PosLastClose close, bool remembered})? get _lastCount {
+    final PosShiftWithReport? cur = _current;
+    final bool told = cur != null && cur.lastCloseKnown;
+    final PosLastClose? close = told
+        ? cur.lastClose
+        : _drawer == null
+        ? null
+        : CashierPrefs.instance.lastCountOf(_drawer!);
+    return close == null
+        ? null
+        : (close: close, remembered: !told || _error != null);
+  }
+
+  void _remember(PosLastClose? close) {
+    if (close == null || _drawer == null) return;
+    unawaited(CashierPrefs.instance.setLastCount(_drawer!, close));
+  }
+
+  /// What is typed less the last count; `null`: nothing to compare with.
+  PosMoney? get _openingDifference {
+    final PosLastClose? last = _lastCount?.close;
+    return last == null
+        ? null
+        : (parseMoney(_opening.text) ?? PosMoney.zero) - last.countedCash;
   }
 
   @override
@@ -82,6 +131,7 @@ class _ShiftPageState extends State<ShiftPage> with RefreshingState {
         _current = current;
         _error = null;
       });
+      _remember(current.lastClose);
       // M5 S5: the shift-open screen shows the full `update_required` notice once per visit
       if (current.shift != null) {
         _openNoticeShown = false;
@@ -104,12 +154,18 @@ class _ShiftPageState extends State<ShiftPage> with RefreshingState {
 
   Future<void> _open() async {
     final PosMoney opening = parseMoney(_opening.text) ?? PosMoney.zero;
+    final bool differs = !(_openingDifference?.isZero ?? true);
+    if (differs && !_reasonAsked && !openingExplained(_reason, _note.text)) {
+      setState(() => _reasonAsked = true);
+      return;
+    }
     setState(() => _busy = true);
     final bool ok = await runGuarded(context, () async {
       final PosShift shift = await withApproval<PosShift>(
         context,
         (String? token) => _scope.data.shifts.open(
           openingCash: opening,
+          openingReason: differs ? _reason : null,
           note: _note.text.trim().isEmpty ? null : _note.text.trim(),
         ),
       );
@@ -120,10 +176,17 @@ class _ShiftPageState extends State<ShiftPage> with RefreshingState {
     if (ok) {
       _opening.clear();
       _note.clear();
+      _reason = null;
+      _reasonAsked = false;
       _lastClosed = null;
       showPosMessage(context, 'Smena ochildi.');
       await refresh();
     }
+  }
+
+  Future<void> _fixOpening(PosShift shift) async {
+    final PosShift? fixed = await showOpeningCorrection(context, shift);
+    if (fixed != null && mounted) await refresh();
   }
 
   Future<void> _movement({required bool incoming}) async {
@@ -342,6 +405,7 @@ class _ShiftPageState extends State<ShiftPage> with RefreshingState {
       // M5 S5: the notice comes once for this close (the shift-open view below does not repeat it)
       _openNoticeShown = true;
       setState(() => _lastClosed = closed);
+      _remember(PosLastClose.ofShift(closed));
       showPosMessage(context, 'Smena yopildi. Z-hisobot chop etildi.');
       unawaited(showUpdateRequiredNotice(context, _scope.services));
       await refresh();
@@ -358,11 +422,20 @@ class _ShiftPageState extends State<ShiftPage> with RefreshingState {
           ? const LoadingBox()
           : Padding(
               padding: const EdgeInsets.all(24),
-              child: InlineError(
-                message: _error!.isNetworkError
-                    ? "Aloqa yo'q: smenani yuklab bo'lmadi."
-                    : _error!.message,
-                onRetry: () => unawaited(refresh()),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  // Wave L: a shift opens only with internet; the last count can be told and compared meanwhile
+                  if (_scope.session.shift == null) ?_lastCountBanner(),
+                  Expanded(
+                    child: InlineError(
+                      message: _error!.isNetworkError
+                          ? "Aloqa yo'q: smenani yuklab bo'lmadi."
+                          : _error!.message,
+                      onRetry: () => unawaited(refresh()),
+                    ),
+                  ),
+                ],
               ),
             );
     } else if (cur.shift == null || !cur.shift!.isOpen) {
@@ -380,7 +453,24 @@ class _ShiftPageState extends State<ShiftPage> with RefreshingState {
     return Material(color: c.page, child: body);
   }
 
+  Widget? _lastCountBanner() {
+    final ({PosLastClose close, bool remembered})? last = _lastCount;
+    return last == null
+        ? null
+        : NoticeBanner(
+            key: const ValueKey<String>('last-count'),
+            icon: Icons.payments_outlined,
+            tone: last.remembered ? StatusTone.warning : StatusTone.neutral,
+            message: lastCountText(last.close, remembered: last.remembered),
+          );
+  }
+
   Widget _closedView(RzColors c) {
+    final PosMoney? difference = _openingDifference;
+    final bool differs =
+        difference != null &&
+        !difference.isZero &&
+        (_opening.text.trim().isNotEmpty || _reasonAsked);
     final PosSession session = _scope.session;
     final bool can =
         session.can(PosPermissions.openShift) ||
@@ -445,6 +535,11 @@ class _ShiftPageState extends State<ShiftPage> with RefreshingState {
                           style: RzType.body.copyWith(color: c.fgMuted),
                         ),
                       const SizedBox(height: 16),
+                      if (_lastCountBanner()
+                          case final Widget last) ...<Widget>[
+                        last,
+                        const SizedBox(height: 12),
+                      ],
                       MoneyField(
                         fieldKey: const ValueKey<String>('opening-cash'),
                         controller: _opening,
@@ -452,11 +547,25 @@ class _ShiftPageState extends State<ShiftPage> with RefreshingState {
                         helperText:
                             "Maydalash puli: kassada hozir qancha naqd bor",
                       ),
+                      if (differs) ...<Widget>[
+                        const SizedBox(height: 12),
+                        OpeningDifference(
+                          difference: difference,
+                          reason: _reason,
+                          asked: _reasonAsked,
+                          onReason: (PosOpeningReason r) =>
+                              setState(() => _reason = r),
+                        ),
+                      ],
                       const SizedBox(height: 12),
                       TextField(
+                        key: const ValueKey<String>('opening-note'),
                         controller: _note,
-                        decoration: const InputDecoration(
-                          labelText: 'Izoh (ixtiyoriy)',
+                        decoration: InputDecoration(
+                          labelText:
+                              differs && _reason == PosOpeningReason.other
+                              ? 'Izoh: sababi nima?'
+                              : 'Izoh (ixtiyoriy)',
                         ),
                       ),
                       const SizedBox(height: 16),
@@ -521,6 +630,13 @@ class _ShiftPageState extends State<ShiftPage> with RefreshingState {
           ),
         ),
         const SizedBox(height: 16),
+        if (shift.openingCheck?.differs ?? false) ...<Widget>[
+          NoticeBanner(
+            key: const ValueKey<String>('opening-check'),
+            message: openingDifferenceText(shift.openingCheck!),
+          ),
+          const SizedBox(height: 16),
+        ],
         if (v != null)
           Wrap(
             spacing: 12,
@@ -663,9 +779,40 @@ class _ShiftPageState extends State<ShiftPage> with RefreshingState {
                 title: "To'lov turlari",
                 child: _tenders(c, v),
               );
-              final Widget moves = PosCard(
-                title: 'Kassa harakatlari',
-                child: _movements(c, report!),
+              final Widget moves = Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  // Wave L (finding 6): the expected cash, line by line
+                  PosCard(
+                    key: const ValueKey<String>('shift-drawer'),
+                    title: 'Naqd pul hisobi',
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        DrawerLedger(view: v, keyPrefix: 'shift'),
+                        // A mistyped opening sum; an older server cannot correct it
+                        if (shift.openingCorrectable)
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: RzButton(
+                              key: const ValueKey<String>('opening-fix'),
+                              label: "Boshlang'ich naqdni tuzatish",
+                              icon: Icons.edit_outlined,
+                              variant: RzButtonVariant.ghost,
+                              onPressed: limited
+                                  ? null
+                                  : () => unawaited(_fixOpening(shift)),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  PosCard(
+                    title: 'Kassa harakatlari',
+                    child: _movements(c, report!),
+                  ),
+                ],
               );
               if (box.maxWidth < 900) {
                 return Column(
@@ -712,18 +859,26 @@ class _ShiftPageState extends State<ShiftPage> with RefreshingState {
             amount: t.amount,
             muted: true,
           ),
-      if (v.depositsTaken.isPositive)
-        AmountRow(
-          label: 'Olingan avanslar',
-          amount: v.depositsTaken,
-          muted: true,
+      // Wave L (finding 6): money of the day that is no sale: debts returned, booking advances taken and given back
+      if (v.creditRepayments.isPositive ||
+          v.depositsTaken.isPositive ||
+          v.depositsRefunded.isPositive) ...<Widget>[
+        const Divider(height: 20),
+        Text(
+          'Olingan pul, lekin tushum emas',
+          style: RzType.footnote.copyWith(color: c.fgMuted),
         ),
-      if (v.creditRepayments.isPositive)
-        AmountRow(
-          label: "Qarz to'lovlari",
-          amount: v.creditRepayments,
-          muted: true,
-        ),
+        if (v.creditRepayments.isPositive)
+          AmountRow(label: "Qarz to'lovlari", amount: v.creditRepayments),
+        if (v.depositsTaken.isPositive)
+          AmountRow(label: 'Olingan avanslar', amount: v.depositsTaken),
+        if (v.depositsRefunded.isPositive)
+          AmountRow(
+            label: 'Qaytarilgan avans',
+            amount: v.depositsRefunded,
+            negative: true,
+          ),
+      ],
     ],
   );
 

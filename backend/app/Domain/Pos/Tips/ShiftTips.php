@@ -38,10 +38,29 @@ final class ShiftTips
 
     /**
      * The cash tips the shift took (in its drawer until paid out): the tips as taken, a correction never moves cash.
+     * Wave L: not those given with late money (late()): that cash was in the closed shift's drawer, as the payment's was.
      */
     public function cash(PosShift $shift): Money
     {
-        return Money::sum('0', ...PosTip::where('shift_id', $shift->id)->where('kind', TipKind::TIP->value)->where('method', TipMethod::CASH->value)->pluck('amount')->all());
+        return $this->taken($shift, false);
+    }
+
+    /**
+     * The cash tips given with the shift's late payments (UnallocatedPayments::LATE): counted at the closed shift's
+     * close, or inside this shift's opening cash. Shown beside those payments (ShiftReport `late_payments.tips`).
+     */
+    public function late(PosShift $shift): Money
+    {
+        return $this->taken($shift, true);
+    }
+
+    private function taken(PosShift $shift, bool $late): Money
+    {
+        $tips = PosTip::where('shift_id', $shift->id)->where('kind', TipKind::TIP->value)->where('method', TipMethod::CASH->value)->get(['amount', 'payment_id']);
+        $lateIds = \App\Models\Payment::whereIn('id', $tips->pluck('payment_id')->filter()->unique())
+            ->whereRaw('not (' . \App\Domain\Pos\Sync\UnallocatedPayments::NOT_LATE_SQL . ')')->pluck('id')->all();
+
+        return Money::sum('0', ...$tips->filter(fn (PosTip $tip) => in_array((int) $tip->payment_id, $lateIds, true) === $late)->pluck('amount')->all());
     }
 
     /**
@@ -54,11 +73,12 @@ final class ShiftTips
     }
 
     /**
-     * What may still be paid out of the shift's drawer as tips: its cash tips less the tips paid out of it.
+     * What may still be paid out of the shift's drawer as tips: its cash tips (with those of its late payments: the
+     * people are owed them, and the cash came into this drawer with the opening sum) less the tips paid out of it.
      */
     public function payable(PosShift $shift): Money
     {
-        return Money::max(Money::zero(), $this->cash($shift)->minus($this->paidOut($shift)));
+        return Money::max(Money::zero(), $this->cash($shift)->plus($this->late($shift))->minus($this->paidOut($shift)));
     }
 
     /**

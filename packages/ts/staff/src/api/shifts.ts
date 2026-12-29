@@ -45,6 +45,8 @@ export interface ShiftCountAmount {
 export interface ShiftLatePayments extends ShiftCountAmount {
   // The cash part of it (counted at the earlier close, or inside this shift's opening cash)
   cash: string;
+  // Wave L: the cash tips given with it (absent: none, or an older server), outside this shift's drawer the same way
+  tips?: string;
 }
 
 export interface ShiftExtras {
@@ -65,13 +67,67 @@ function countAmount(raw: unknown): ShiftCountAmount | null {
 export function readShiftExtras(report: ShiftReport): ShiftExtras {
   const loose = report as unknown as { discounts?: { complimentary?: unknown }; refunds?: { late?: unknown; pending_qr?: unknown }; late_payments?: unknown };
   const late = countAmount(loose.late_payments);
-  const cash = (loose.late_payments as { cash?: unknown } | null | undefined)?.cash;
+  const { cash, tips } = (loose.late_payments ?? {}) as { cash?: unknown; tips?: unknown };
   return {
     complimentary: countAmount(loose.discounts?.complimentary),
     lateRefunds: countAmount(loose.refunds?.late),
     pendingQrRefunds: countAmount(loose.refunds?.pending_qr),
-    latePayments: late ? { ...late, cash: typeof cash === 'string' ? cash : '0.00' } : null,
+    latePayments: late ? { ...late, cash: typeof cash === 'string' ? cash : '0.00', ...(typeof tips === 'string' && Number(tips) > 0 ? { tips } : {}) } : null,
   };
+}
+
+export type OpeningReason = 'owner' | 'change' | 'other';
+
+export interface OpeningCheck {
+  /** What was counted at the last close of the same drawer. */
+  previousClose: string;
+  /** The opening cash less it, never zero here. */
+  difference: string;
+  /** null: the cashier gave none (or an older till did not ask). */
+  reason: OpeningReason | null;
+  note: string | null;
+}
+
+const OPENING_REASONS: readonly string[] = ['owner', 'change', 'other'] satisfies OpeningReason[];
+
+/**
+ * Wave L: `opening_check` of a shift (or of a row of the day report) when it opened with another sum than was counted at
+ * the last close of its drawer; null: the same sum, the drawer's first shift, or an older server.
+ */
+export function readOpeningCheck(shift: unknown): OpeningCheck | null {
+  const check = (shift as { opening_check?: { previous_close?: unknown; difference?: unknown; reason?: unknown; note?: unknown } | null }).opening_check;
+  if (!check || typeof check.previous_close !== 'string' || typeof check.difference !== 'string' || !(Number(check.difference) !== 0)) return null;
+  return {
+    previousClose: check.previous_close,
+    difference: check.difference,
+    reason: typeof check.reason === 'string' ? ((OPENING_REASONS.includes(check.reason) ? check.reason : 'other') as OpeningReason) : null,
+    note: typeof check.note === 'string' && check.note !== '' ? check.note : null,
+  };
+}
+
+export interface DrawerMoves {
+  /** Cash out that is no expense: handed to the owner, collected, given back to a courier. */
+  toOwner: number;
+  collected: number;
+  toCouriers: number;
+  /** Cash in brought by the couriers. */
+  fromCouriers: number;
+  /** What is left of the report's cash in and cash out without them. */
+  cashIn: number;
+  cashOut: number;
+}
+
+/**
+ * Wave L: whose the money put into and taken out of the drawer was, read from the report's movements (so every kept Z
+ * has it): money handed to the owner or collected is no expense, and is shown apart from them.
+ */
+export function readDrawerMoves(report: ShiftReport): DrawerMoves {
+  const moved = (type: string, category: string) => report.movements.filter((row) => row.type === type && row.category === category).reduce((sum, row) => sum + Number(row.amount), 0);
+  const toOwner = moved('cash_out', 'owner');
+  const collected = moved('cash_out', 'collection');
+  const toCouriers = moved('cash_out', 'courier');
+  const fromCouriers = moved('cash_in', 'courier');
+  return { toOwner, collected, toCouriers, fromCouriers, cashIn: Number(report.cash.cash_in) - fromCouriers, cashOut: Number(report.cash.cash_out) - toOwner - collected - toCouriers };
 }
 
 // GET /pos/shifts/{uuid}: the shift, and once it is closed its Z report (`summary`, frozen at closing; null while open)

@@ -431,6 +431,7 @@ LAN printerga marka chiqadi.
 | **Schyot printeri** | Schyot qaysi **Chek** printeridan chiqadi. Bo'sh: chop etuvchi kassaning printeridan. Chop etuvchi kassa ham tanlanmagan bo'lsa, schyot hamma kassada chiqishi mumkin: bittasini tanlang |
 | **Ekran qulfi** | Necha daqiqa tegilmasa, PIN so'raladi (0 — qulflanmaydi; standart 5) |
 | **Bron ushlab turish vaqti** | Tugash vaqti yozilmagan bron xonani necha daqiqa ushlaydi (30–1440; standart 300, ya'ni 5 soat) |
+| **Schyotni teng bo'lish qadami** | Schyot teng bo'linganda har ulush shu summaning butun soni bo'ladi (standart 100 so'm: naqd to'lash oson), qoldig'i birinchi schyotga qo'shiladi. 1, 100, 500 yoki 1000 so'm |
 | **Navbat raqamlari** | Har biznes kunda buyurtmalarga 1 dan boshlab raqam beriladi |
 | **Kassir menejersiz beradigan eng katta chegirma, %** | Kassir shu foizgacha chegirmani **o'zi** beradi (standart 10). Undan katta chegirma uchun menejer o'z PIN'ini kiritadi. Maydonni **bo'sh** qoldirsangiz (yoki 0 yozsangiz), kassir **har safar** menejerdan so'raydi. Ko'proq: [Chegirma](#chegirma-kim-qancha-beradi) |
 | **Bron tasdig'i** | Bron tasdiqlanganda mehmonga qanday xabar boradi: avtomatik yuborish, SMS va bekor qilish qoidasi. Pastda: [Bron tasdig'i](#bron-tasdigi-mehmon-nima-oladi) |

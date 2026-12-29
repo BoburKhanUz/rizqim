@@ -48,6 +48,34 @@ function routes(over: Record<string, (request: Request) => Response | Promise<Re
 const openTab = (name: string) => userEvent.click(screen.getByRole('tab', { name }));
 
 describe('Kunlik', () => {
+  it("tells debts returned, advances and the owner's money apart, and the drawer's lines add up", async () => {
+    const drawer = {
+      opening: '150000.00', sales: '200000.00', repayments: '300000.00', deposits: '190000.00', vouchers: '120000.00', banquets: '300000.00', tips: '10000.00', couriers_in: '45000.00', cash_in: '470000.00',
+      refunds: '30000.00', deposit_refunds: '40000.00', banquet_refunds: '300000.00', tip_payouts: '6000.00', expenses: '88000.00', couriers_out: '15000.00', owner: '250000.00', collection: '100000.00', expected: '956000.00',
+    };
+    const cash = { purchases: '60000.00', cash_out: '373000.00', wages: '20000.00', total: '453000.00', by_category: [], drawer };
+    const extras = { cash, repayments: { count: 2, amount: '360000.00', cash: '300000.00' }, deposits: { taken: { count: 3, amount: '280000.00', cash: '190000.00' }, refunded: { count: 1, amount: '40000.00', cash: '40000.00' } } };
+    const shifts = dayReport.shifts.map((shift, index) => (index === 0 ? { ...shift, opening_check: { previous_close: '200000.00', difference: '-50000.00', reason: 'owner', note: null } } : shift));
+    mockFetch(routes({ 'GET /api/v1/owner/reports/day': () => json(ok({ ...dayReport, ...extras, shifts })) }));
+    renderPage(<ReportsView />);
+    await openTab('Kunlik');
+
+    const report = within(await screen.findByTestId('day-report'));
+    const apart = report.getByRole('region', { name: 'Olingan pul, lekin tushum emas' });
+    expect(apart).toHaveTextContent("Qarz qaytarildi2 ta · 360 000 so'm (shundan naqd: 300 000 so'm)");
+    expect(apart).toHaveTextContent("Bron avanslari olindi3 ta · 280 000 so'm (shundan naqd: 190 000 so'm)");
+    const block = report.getByRole('region', { name: 'Naqd pul hisobi' });
+    expect(block).toHaveTextContent("Egasiga berildi, xarajat emas− 250 000 so'm");
+    expect(block).toHaveTextContent("Boshqa chiqim: 8 000 so'm");
+    expect(block).toHaveTextContent("smena boshida farq −50 000 so'm. Sababi: egasiga berilgan");
+    // By hand: every line of the block, as it is written
+    const rows = within(block).getAllByRole('listitem').map((row) => row.lastElementChild?.textContent ?? '');
+    const values = rows.map((text) => (text.startsWith('−') ? -1 : 1) * Number(text.replace(/\D/g, '')));
+    expect(values.slice(0, -1).reduce((sum, value) => sum + value, 0)).toBe(956000);
+    expect(values.at(-1)).toBe(956000);
+    expect(report.queryByRole('region', { name: 'Kassadan chiqim' })).not.toBeInTheDocument();
+  });
+
   it('asks for yesterday\'s business day and shows the day report', async () => {
     const { calls } = mockFetch(routes());
     renderPage(<ReportsView />);

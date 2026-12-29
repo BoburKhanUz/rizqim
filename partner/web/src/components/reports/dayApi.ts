@@ -7,6 +7,30 @@ import { ReportDownloadError, unwrap, useStaffApi, type JsonRequest, type OkData
 // (docs/H_DESIGN.md, 4-6). Every figure is the server's; nothing here counts. Money arrives as a decimal string.
 
 export type DayReport = OkData<'report.day'>;
+
+/** One line of the day beside the takings: how many, the sum, its cash part. */
+export interface DayApart {
+  count: number;
+  amount: string;
+  cash: string;
+}
+
+const DRAWER_KEYS = ['opening', 'sales', 'repayments', 'deposits', 'vouchers', 'banquets', 'tips', 'couriers_in', 'cash_in', 'refunds', 'deposit_refunds', 'banquet_refunds', 'tip_payouts', 'expenses', 'couriers_out', 'owner', 'collection', 'expected'] as const;
+export type DayDrawer = Record<(typeof DRAWER_KEYS)[number], string>;
+
+/** Wave L's lines of the day report (docs/API.md); null where the server is older and sends none. */
+export function readDayExtras(report: DayReport): { drawer: DayDrawer | null; repayments: DayApart | null; depositsTaken: DayApart | null; depositsRefunded: DayApart | null } {
+  const loose = report as unknown as { cash: { drawer?: Partial<DayDrawer> }; repayments?: DayApart; deposits?: { taken: DayApart; refunded: DayApart } };
+  const some = (line: DayApart | undefined) => (line && line.count > 0 ? line : null);
+  const drawer = loose.cash.drawer;
+  return {
+    drawer: drawer ? (Object.fromEntries(DRAWER_KEYS.map((key) => [key, drawer[key] ?? '0.00'])) as DayDrawer) : null,
+    repayments: some(loose.repayments),
+    depositsTaken: some(loose.deposits?.taken),
+    depositsRefunded: some(loose.deposits?.refunded),
+  };
+}
+
 export type HourlyReport = OkData<'report.hourly'>;
 export type HourRow = HourlyReport['hours'][number];
 export type DailySettings = OkData<'dailyReportSettings.show'>;

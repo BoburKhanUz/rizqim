@@ -1,7 +1,8 @@
 import 'dart:convert';
 import 'dart:math';
 
-import 'package:pos_core/pos_core.dart' show divideHalfUp, percentHundredths;
+import 'package:pos_core/pos_core.dart'
+    show PosMoney, divideHalfUp, percentHundredths;
 import 'package:rizqim_api/rizqim_api.dart' show isConditionalGetPath;
 
 /// Soxta javob.
@@ -661,6 +662,32 @@ class FakePosState {
   }
 
   /// Yangi smena ochadi.
+  /// Wave L: the last close of this till's drawer (`last_close`), set by a close.
+  Map<String, Object?>? lastClose;
+
+  /// `false`: a server from before wave L (no `last_close`, no `opening_check`).
+  bool tellsLastClose = true;
+
+  /// `opening_check` of [shift] for its opening cash: the reason and the note only explain a difference.
+  void checkOpening({Object? reason, Object? note}) {
+    final Map<String, Object?>? s = shift;
+    if (s == null || !tellsLastClose) return;
+    final Object? counted = lastClose?['counted_cash'];
+    if (counted == null) {
+      s['opening_check'] = null;
+      return;
+    }
+    final PosMoney previous = PosMoney.parse('$counted');
+    final PosMoney difference =
+        PosMoney.parse('${s['opening_cash']}') - previous;
+    s['opening_check'] = <String, Object?>{
+      'previous_close': previous.toApiString(),
+      'difference': difference.toApiString(),
+      'reason': difference.isZero ? null : reason,
+      'note': difference.isZero ? null : note,
+    };
+  }
+
   void openShift({String openingCash = '100000.00'}) {
     shift = <String, Object?>{
       'uuid': '33333333-3333-4333-8333-333333333333',
@@ -681,6 +708,7 @@ class FakePosState {
       'force_closed': false,
       'close_note': null,
     };
+    checkOpening();
   }
 
   /// M2: the branch's change token, as the server's `ChangeRevision` (a base far above 2^32): +1 per mutating request
@@ -1001,6 +1029,7 @@ class FakePosState {
       return _ok(<String, Object?>{
         'shift': shift,
         'report': shift == null ? null : _xReport(),
+        if (tellsLastClose) 'last_close': lastClose,
       });
     }
     if (method == 'POST' && p == '/v1/pos/shifts') {
@@ -1012,6 +1041,7 @@ class FakePosState {
         );
       }
       openShift(openingCash: '${data['opening_cash'] ?? '0.00'}');
+      checkOpening(reason: data['opening_reason'], note: data['note']);
       emit('shift.changed', <String, Object?>{
         'shift': <String, Object?>{
           'uuid': shift!['uuid'],
@@ -1033,6 +1063,9 @@ class FakePosState {
       ]);
     }
     if (method == 'POST' && p == '/v1/pos/orders') return _open(data, member);
+    if (method == 'GET' && p.endsWith('/merge-preview') && tellsMergeLoss) {
+      return _mergePreview(p.split('/')[4], '${query['source_uuid']}');
+    }
     final RegExpMatch? m = RegExp(r'^/v1/pos/orders/([^/]+)(?:/(.+))?$')
         .firstMatch(p);
     if (m != null) {
@@ -1304,6 +1337,7 @@ class FakePosState {
             'cashier_discount_max_percent': cashierDiscountMaxPercent,
             'auto_print_bill': autoPrintBill,
             'bill_printer': billPrinter,
+            'split_step': 100,
             'booking_confirmation': <String, Object?>{...bookingConfirmation},
             'debt_reminders': <String, Object?>{
               'enabled': debtReminders,
@@ -1814,6 +1848,63 @@ class FakePosState {
     _recompute(order);
     _itemsChanged(order, 'voided', ids);
     return ids;
+  }
+
+  /// Wave L (finding 5): `false` — an older server without `merge-preview`.
+  bool tellsMergeLoss = true;
+
+  FakeResponse _mergePreview(String uuid, String sourceUuid) {
+    final Map<String, Object?>? order = orders[uuid];
+    final Map<String, Object?>? source = orders[sourceUuid];
+    if (order == null || source == null) return _notFound();
+    // The charges are taken on copies: asking changes nothing
+    Map<String, Object?> copy(
+      Map<String, Object?> o, {
+      List<Map<String, Object?>> also = const <Map<String, Object?>>[],
+      bool full = false,
+    }) {
+      final Map<String, Object?> c = <String, Object?>{
+        ...o,
+        'items': <Map<String, Object?>>[..._items(o), ...also],
+        if (full) ...<String, Object?>{
+          'discount_kind': null,
+          'charges': <String, Object?>{},
+        },
+      };
+      _recompute(c);
+      return c;
+    }
+
+    final Map<String, Object?> after = copy(order, also: _items(source));
+    final Map<String, Object?> full = copy(source, full: true);
+    List<Object?> waived(Map<String, Object?> o) =>
+        (((o['charges'] as Map<String, Object?>?) ??
+                const <String, Object?>{})['waived']
+            as List<Object?>?) ??
+        const <Object?>[];
+    return _ok(<String, Object?>{
+      'total_before': _money(
+        _tiyin(order['total_price']) + _tiyin(source['total_price']),
+      ),
+      'total_after': after['total_price'],
+      'lost': <String, Object?>{
+        'discount': source['discount'] ?? '0.00',
+        'discount_reason': source['discount_reason'],
+        'waived': <Object?>[
+          if (waived(source).contains('service_charge') &&
+              !waived(order).contains('service_charge'))
+            <String, Object?>{
+              'charge': 'service_charge',
+              'label': 'Xizmat haqi',
+              'amount': full['service_charge_amount'],
+            },
+        ],
+      },
+      'discount': <String, Object?>{
+        'before': order['discount'] ?? '0.00',
+        'after': after['discount'],
+      },
+    });
   }
 
   void _recompute(Map<String, Object?> order) {

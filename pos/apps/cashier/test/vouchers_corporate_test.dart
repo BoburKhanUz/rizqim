@@ -202,7 +202,7 @@ void main() {
       );
       await tapButton(tester, 'Chop etish');
       expect(p.receipts.last, contains('SERTIFIKATLAR'));
-      expect(p.receipts.last, contains('Sertifikat (naqd)'));
+      expect(p.receipts.last, contains('Sertifikat sotuvi (naqd)'));
     },
   );
 

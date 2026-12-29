@@ -2,8 +2,8 @@
 
 import { useState, type FormEvent } from 'react';
 import { Save, X } from 'lucide-react';
-import { Button, Card, Field, fieldClass, formatDate, FormError, Notice } from '@rizqim/ui';
-import { ALERT_KEYS, CANCEL_POLICY_MAX, POS_MODES, useBranchPosSettings, usePrinters, useSaveBranchPosSettings, useStoreDevices, type AlertKey, type BranchPosSettings, type BranchPosSettingsPatch, type PosMode } from '@rizqim/staff';
+import { Button, Card, Field, fieldClass, formatDate, formatMoney, FormError, Notice } from '@rizqim/ui';
+import { ALERT_KEYS, CANCEL_POLICY_MAX, POS_MODES, SPLIT_STEP_DEFAULT, SPLIT_STEPS, useBranchPosSettings, usePrinters, useSaveBranchPosSettings, useStoreDevices, type AlertKey, type BranchPosSettings, type BranchPosSettingsPatch, type PosMode, type SplitStep } from '@rizqim/staff';
 import { useI18n } from '../I18nProvider';
 import { Check, NumberField, parseDecimal } from '../management/fields';
 import { Gate } from '../pos/Gate';
@@ -34,6 +34,8 @@ interface Draft {
   cashierDiscount: string;
   alerts: Record<AlertKey, { on: boolean; value: string }>;
   slot: string;
+  // The step (so'm) each bill of an equal split goes in
+  splitStep: string;
   holidays: string[];
   // Booking confirmation (P3-38): sent by itself when a booking is confirmed, over SMS too (paid), the cancellation rule shown to the guest
   confirmAuto: boolean;
@@ -61,6 +63,7 @@ function draftOf(settings: BranchPosSettings): Draft {
     cashierDiscount: textOf(pos.cashier_discount_max_percent, ''),
     alerts,
     slot: pos.booking_slot_minutes === null ? '' : String(pos.booking_slot_minutes),
+    splitStep: String(pos.split_step ?? SPLIT_STEP_DEFAULT),
     holidays: [...pos.holidays].sort(),
     // A server that does not know the block yet: it sends automatically and never by SMS (the defaults)
     confirmAuto: pos.booking_confirmation?.auto_send ?? true,
@@ -81,6 +84,7 @@ const SERVER_FIELDS = [
   'pos_settings.queue_numbers',
   'pos_settings.cashier_discount_max_percent',
   'pos_settings.booking_slot_minutes',
+  'pos_settings.split_step',
   'pos_settings.holidays',
   'pos_settings.booking_confirmation.auto_send',
   'pos_settings.booking_confirmation.sms',
@@ -160,6 +164,7 @@ function SettingsForm({ branchId, data }: { branchId: number; data: BranchPosSet
     if (changed.has('queue')) settings.queue_numbers = draft.queue;
     if (changed.has('cashierDiscount')) settings.cashier_discount_max_percent = discount ?? null;
     if (changed.has('slot')) settings.booking_slot_minutes = slot;
+    if (changed.has('splitStep')) settings.split_step = Number(draft.splitStep) as SplitStep;
     if (changed.has('holidays')) settings.holidays = draft.holidays;
     const confirmation: NonNullable<typeof settings.booking_confirmation> = {};
     if (changed.has('confirmAuto')) confirmation.auto_send = draft.confirmAuto;
@@ -223,6 +228,14 @@ function SettingsForm({ branchId, data }: { branchId: number; data: BranchPosSet
             error={local.cashierDiscount ?? serverError('pos_settings.cashier_discount_max_percent')}
           />
           <NumberField label={t('pos_set_slot')} hint={t('pos_set_slotHint')} value={draft.slot} onChange={(slot) => patch({ slot })} inputMode="numeric" suffix="daq" error={local.slot ?? serverError('pos_settings.booking_slot_minutes')} />
+          <SelectField
+            label={t('pos_set_splitStep')}
+            hint={t('pos_set_splitStepHint')}
+            value={draft.splitStep}
+            onChange={(splitStep) => patch({ splitStep })}
+            options={SPLIT_STEPS.map((step) => ({ value: String(step), label: formatMoney(step, language) }))}
+            error={serverError('pos_settings.split_step')}
+          />
         </div>
         <Check checked={draft.queue} onChange={(queue) => patch({ queue })} label={t('pos_set_queue')} hint={t('pos_set_queueHint')} />
         <Check checked={draft.autoPrintBill} onChange={(autoPrintBill) => patch({ autoPrintBill })} label={t('pos_set_autoBill')} hint={serverError('pos_settings.auto_print_bill') ?? t('pos_set_autoBillHint')} />

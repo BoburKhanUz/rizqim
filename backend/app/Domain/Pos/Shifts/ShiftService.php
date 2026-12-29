@@ -102,9 +102,12 @@ final class ShiftService
     }
 
     /**
+     * Opens a shift. Wave L (finding 9): the last count of the drawer is kept beside the opening cash; a difference is
+     * told with its reason (OpeningCheck) and never refused.
+     *
      * @throws PosActionException
      */
-    public function open(User $user, Device $device, Money $openingCash, ?string $note = null, ?Closure $applied = null): PosShift
+    public function open(User $user, Device $device, Money $openingCash, ?string $note = null, ?Closure $applied = null, ?OpeningReason $reason = null): PosShift
     {
         if ($device->branch_id === null) {
             throw PosActionException::invalid('terminal_without_branch', "Smena filialga ulangan kassa terminalida ochiladi.");
@@ -112,11 +115,12 @@ final class ShiftService
         $branch = Branch::findOrFail($device->branch_id);
 
         try {
-            $shift = DB::transaction(function () use ($user, $device, $branch, $openingCash, $note, $applied) {
+            $shift = DB::transaction(function () use ($user, $device, $branch, $openingCash, $note, $applied, $reason) {
                 if ($existing = $this->current($device)) {
                     throw PosActionException::conflict('shift_already_open', 'Bu terminalda smena allaqachon ochiq.', ['shift_uuid' => $existing->uuid]);
                 }
 
+                $previous = OpeningCheck::lastClosed((int) $device->id, (int) $branch->id)?->counted_cash;
                 $shift = PosShift::create([
                     'store_id' => $device->store_id,
                     'branch_id' => $branch->id,
@@ -125,8 +129,9 @@ final class ShiftService
                     'status' => ShiftStatus::OPEN->value,
                     'opened_by' => $user->id,
                     'opened_at' => now(),
-                    'opening_cash' => $openingCash->toString(),
-                ]);
+                    'previous_counted_cash' => $previous,
+                ] + OpeningCheck::columns($openingCash, $previous, $reason, $note));
+                $check = OpeningCheck::of($shift);
 
                 $this->movement($shift, CashMovementType::OPENING, $openingCash, $user, $device, ['note' => $note]);
 
@@ -143,7 +148,7 @@ final class ShiftService
                 $this->audit->record('pos.shift_opened', $shift, [], [], [
                     'opening_cash' => $openingCash->toString(),
                     'business_date' => $shift->business_date->toDateString(),
-                ] + ($late > 0 ? ['late_refunds' => $late] : []), ['actor' => $user, 'device' => $device]);
+                ] + (OpeningCheck::differs($check) ? ['opening_check' => $check] : []) + ($late > 0 ? ['late_refunds' => $late] : []), ['actor' => $user, 'device' => $device]);
 
                 if ($applied) {
                     $applied();
@@ -157,6 +162,48 @@ final class ShiftService
         }
 
         event(new ShiftChangedBroadcast($shift, 'opened'));
+
+        return $shift;
+    }
+
+    /**
+     * Wave L (finding 9): corrects the opening cash typed wrong, while the shift is open: by someone with orders.cancel
+     * or with a manager's approval for it (as a forced close: a cashier's own pos.* permissions are not enough). The
+     * shift, its opening movement and so the expected cash follow; the audit log keeps the old and the new sum.
+     *
+     * @throws PosActionException
+     */
+    public function correctOpening(User $user, PosShift $shift, Money $openingCash, ?OpeningReason $reason, ?string $note, ?string $approvalToken, ?Device $device, ?Closure $applied = null): PosShift
+    {
+        $shift = DB::transaction(function () use ($user, $shift, $openingCash, $reason, $note, $approvalToken, $device, $applied) {
+            $shift = PosShift::lockForMoney((int) $shift->id);
+            if (!$shift->isOpen()) {
+                throw PosActionException::conflict('shift_closed', 'Smena yopilgan.');
+            }
+            $approvedBy = $this->approvals->authorize($user, Permission::ORDERS_CANCEL, $shift, $approvalToken, $device);
+
+            $from = Money::of($shift->opening_cash)->toString();
+            $shift->forceFill(OpeningCheck::columns($openingCash, $shift->previous_counted_cash, $reason, $note))->save();
+            CashMovement::where('shift_id', $shift->id)->where('type', CashMovementType::OPENING->value)
+                ->update(['amount' => $openingCash->toString(), 'approved_by' => $approvedBy]);
+
+            $check = OpeningCheck::of($shift);
+            $this->audit->record('pos.shift_opening_corrected', $shift, [], [], array_filter([
+                'from' => $from,
+                'to' => $openingCash->toString(),
+                'opening_check' => OpeningCheck::differs($check) ? $check : null,
+                'approved_by' => $approvedBy,
+            ], fn ($value) => $value !== null), ['actor' => $user, 'device' => $device]);
+
+            if ($applied) {
+                $applied();
+            }
+
+            return $shift;
+        });
+
+        // The drawer changed: the tills and the panel read the shift again
+        event(new ShiftChangedBroadcast($shift, 'cash_movement'));
 
         return $shift;
     }

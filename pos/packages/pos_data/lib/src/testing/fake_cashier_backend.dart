@@ -2030,6 +2030,7 @@ class FakeCashierBackend {
   FakeResponse _current() => _ok(<String, Object?>{
     'shift': state.shift,
     'report': state.shift == null ? null : _report(state.shift!),
+    if (state.tellsLastClose) 'last_close': state.lastClose,
   });
 
   List<Map<String, Object?>> _shiftPayments(
@@ -2434,6 +2435,7 @@ class FakeCashierBackend {
     }
     if (m == 'POST' && action == 'cash-movements') return _movement(open, r);
     if (m == 'POST' && action == 'close') return _closeShift(open, r);
+    if (m == 'PUT' && action == 'opening') return _correctOpening(open, r);
     if (m == 'PUT' && action == 'bank-report') return _bankReportPut(open, r);
     return _fail(404, null, 'Topilmadi.');
   }
@@ -2806,6 +2808,20 @@ class FakeCashierBackend {
     }, message: 'OK');
   }
 
+  /// `PUT /pos/shifts/{uuid}/opening` (wave L).
+  FakeResponse _correctOpening(Map<String, Object?> shift, FakeRequest r) {
+    final FakeResponse? needs = state.authorize(
+      r.member,
+      'orders.cancel',
+      r.data['approval_token'],
+    );
+    if (needs != null) return needs;
+    shift['opening_cash'] = _m(_t(r.data['opening_cash']));
+    state.checkOpening(reason: r.data['opening_reason'], note: r.data['note']);
+    _shiftEvent(shift, 'cash_movement');
+    return _ok(shift, message: "Boshlang'ich naqd tuzatildi.");
+  }
+
   FakeResponse _closeShift(Map<String, Object?> shift, FakeRequest r) {
     final FakeResponse? denied = state.authorize(
       r.member,
@@ -2888,6 +2904,13 @@ class FakeCashierBackend {
     };
     shift['summary'] = summary;
     closedShifts['${shift['uuid']}'] = shift;
+    state.lastClose = <String, Object?>{
+      'shift_uuid': shift['uuid'],
+      'z_number': shift['z_number'],
+      'counted_cash': shift['counted_cash'],
+      'closed_at': shift['closed_at'],
+      'closed_by': shift['closed_by'],
+    };
     state.shift = null;
     // P6-16: the bank terminal's day total, compared after the Z is written; it never keeps the shift from closing
     final Object? bank = r.data['bank_terminal'];

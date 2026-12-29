@@ -650,6 +650,7 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
             busy: _busy,
             // P6-24: one bill per guest (seat) where the format has it
             byGuest: _scope.session.hasModule(PosModule.guestSplit),
+            stepSom: _scope.session.bootstrap?.branch.settings.splitStep,
             // P6-25: the server refuses a bill while a dish waits for its weight
             blocked: _order!.weightPending > 0
                 ? "${_order!.weightPending} ta taomning og'irligi kiritilmagan: buyurtma ekranida taomni bosib "

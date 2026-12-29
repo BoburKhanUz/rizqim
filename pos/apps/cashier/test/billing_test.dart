@@ -27,6 +27,29 @@ void main() {
     },
   );
 
+  test("split math: the branch's step gives shares payable in banknotes, the rest on the first bill", () {
+    expect(equalShares(const PosMoney.som(100000), 3, stepSom: 100), <PosMoney>[
+      const PosMoney.som(33400),
+      const PosMoney.som(33300),
+      const PosMoney.som(33300),
+    ]);
+    expect(
+      equalShares(const PosMoney.som(100000), 3, stepSom: 1000).first,
+      const PosMoney.som(34000),
+    );
+    // Too small for the step: by the so'm, then by the tiyin (BillSplitter::shares)
+    expect(equalShares(const PosMoney.som(250), 3, stepSom: 100), <PosMoney>[
+      const PosMoney.som(84),
+      const PosMoney.som(83),
+      const PosMoney.som(83),
+    ]);
+    expect(equalShares(const PosMoney.som(2), 3, stepSom: 100), <PosMoney>[
+      PosMoney.parse('0.68'),
+      PosMoney.parse('0.66'),
+      PosMoney.parse('0.66'),
+    ]);
+  });
+
   test('a bill being paid is told by its payments, as the server keeps it open/printed (no "paying")', () {
     PosBill bill(String status, {int paid = 0, int total = 200000}) => PosBill(
       uuid: 'b',
@@ -95,8 +118,9 @@ void main() {
       await tester.tap(find.text("Teng bo'lish"));
       await tester.pumpAndSettle();
       expect(find.text('1-schyot'), findsOneWidget);
-      expect(find.text(uzs(169666.68)), findsOneWidget);
-      expect(find.text(uzs(169666.66)), findsNWidgets(2));
+      // The branch's step is 100 so'm: the rest is on the first bill
+      expect(find.text(uzs(169800)), findsOneWidget);
+      expect(find.text(uzs(169600)), findsNWidgets(2));
       expect(find.text(uzs(509000)), findsWidgets);
 
       await tapButton(tester, 'Schyot tuzish');

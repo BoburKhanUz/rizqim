@@ -40,6 +40,7 @@ void main() {
           'count': 3,
           'amount': '120000.00',
           'cash': '90000.00',
+          'tips': '4000.00',
         };
       await pumpHome(tester, p.h);
       await openSection(tester, 'Smena');
@@ -52,6 +53,9 @@ void main() {
       expect(find.text(uzs(40000)), findsWidgets);
       expect(find.text(uzs(75000)), findsWidgets);
       expect(find.text(uzs(120000)), findsWidgets);
+      // Wave L: the cash tips given with late money stand beside it
+      expect(find.textContaining('naqd choy puli'), findsOneWidget);
+      expect(find.text(uzs(4000)), findsOneWidget);
       expect(
         find.textContaining('kassadagi naqd hisobiga kirmaydi'),
         findsOneWidget,

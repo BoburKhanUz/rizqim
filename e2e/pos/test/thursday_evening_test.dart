@@ -687,8 +687,9 @@ void main() {
                 .reduce((a, b) => a > b ? a : b);
             expect(
               high - low,
-              lessThan(plan.tenders.length),
-              reason: '${run.table}: an equal split differs by tiyin only',
+              // The branch's step (100 so'm): what it leaves over is on the first bill
+              lessThan(plan.tenders.length * 100 * 100),
+              reason: '${run.table}: an equal split differs by its step only',
             );
           }
           if (plan.split == 'items') {

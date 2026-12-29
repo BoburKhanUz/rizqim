@@ -4,7 +4,8 @@ import type { ReactNode } from 'react';
 import { Card, formatMoney, formatNumber, toAmount, type Language } from '@rizqim/ui';
 import { isMessageKey, type Translate } from '@/i18n';
 import { useI18n } from '../I18nProvider';
-import type { DayReport } from './dayApi';
+import { OpeningCheckLine } from '../shifts/OpeningCheckLine';
+import { readDayExtras, type DayApart, type DayDrawer, type DayReport } from './dayApi';
 import { formatDay } from './format';
 import { DataTable, Td, Th } from './ui';
 
@@ -47,6 +48,26 @@ function Row({ label, value }: { label: ReactNode; value: ReactNode }) {
   );
 }
 
+// The drawer's lines (wave L): opening + in − out = the expected cash, for a person with a pencil
+const DRAWER_LINES = [
+  ['sales', '+', 'shift_cashSales'],
+  ['repayments', '+', 'shift_cashRepayments'],
+  ['deposits', '+', 'shift_cashDeposits'],
+  ['vouchers', '+', 'shift_cashVouchers'],
+  ['banquets', '+', 'shift_cashBanquets'],
+  ['tips', '+', 'shift_cashTips'],
+  ['couriers_in', '+', 'shift_cashFromCouriers'],
+  ['cash_in', '+', 'shift_cashIn'],
+  ['refunds', '−', 'shift_cashRefunds'],
+  ['deposit_refunds', '−', 'shift_cashDepositRefunds'],
+  ['banquet_refunds', '−', 'shift_cashBanquetRefunds'],
+  ['tip_payouts', '−', 'shift_cashTipPayouts'],
+  ['expenses', '−', 'shift_cashExpenses'],
+  ['couriers_out', '−', 'shift_cashToCouriers'],
+  ['owner', '−', 'shift_cashToOwner'],
+  ['collection', '−', 'shift_cashCollected'],
+] as const satisfies readonly (readonly [keyof DayDrawer, '+' | '−', string])[];
+
 // The day as the server counted it (GET /owner/reports/day): the same figures the Telegram report carries
 export function DayReportCard({ report, language }: { report: DayReport; language: Language }) {
   const { t } = useI18n();
@@ -55,9 +76,13 @@ export function DayReportCard({ report, language }: { report: DayReport; languag
   const { sales, compare } = report;
   const openBranches = report.branches.filter((branch) => branch.open_shifts > 0);
   const hasTill = report.shifts.length > 0;
+  const { drawer, repayments, depositsTaken, depositsRefunded } = readDayExtras(report);
+  const apart = (line: DayApart) => `${t('dr_countAmount', { n: count(line.count), amount: money(line.amount) })} (${t('dr_ofWhichCash', { amount: money(line.cash) })})`;
+  // What the money was spent on: the owner's money, the collection and the couriers' are lines of their own
+  const otherOut = drawer ? String(toAmount(drawer.expenses) - toAmount(report.cash.purchases) - toAmount(report.cash.wages)) : report.cash.cash_out;
   const cashParts = [
     positive(report.cash.purchases) && t('dr_cashPurchases', { amount: money(report.cash.purchases) }),
-    positive(report.cash.cash_out) && t('dr_cashOutOther', { amount: money(report.cash.cash_out) }),
+    positive(otherOut) && t('dr_cashOutOther', { amount: money(otherOut) }),
     positive(report.cash.wages) && t('dr_cashWages', { amount: money(report.cash.wages) }),
   ].filter(Boolean);
 
@@ -127,14 +152,49 @@ export function DayReportCard({ report, language }: { report: DayReport; languag
               </ul>
             </Block>
 
-            <Block title={t('dr_cashOut')}>
-              <ul>
-                <Row label={t('dr_cashOut')} value={money(report.cash.total)} />
-                {cashParts.map((part, index) => (
-                  <Row key={index} label={<span className="text-fg-muted">{part}</span>} value="" />
+            {(repayments || depositsTaken || depositsRefunded) && (
+              <Block title={t('dr_apart')}>
+                <ul>
+                  {repayments && <Row label={t('dr_repaid')} value={apart(repayments)} />}
+                  {depositsTaken && <Row label={t('dr_depTaken')} value={apart(depositsTaken)} />}
+                  {depositsRefunded && <Row label={t('dr_depRefunded')} value={apart(depositsRefunded)} />}
+                </ul>
+              </Block>
+            )}
+
+            {/* An older server sends no drawer: the cash out alone, as before */}
+            {drawer ? (
+              <Block title={t('dr_drawer')}>
+                <ul>
+                  <Row label={report.shifts.length > 1 ? t('dr_drawerOpening', { n: count(report.shifts.length) }) : t('shift_cashOpening')} value={money(drawer.opening)} />
+                  {DRAWER_LINES.filter(([key]) => positive(drawer[key])).map(([key, sign, label]) => (
+                    <Row
+                      key={key}
+                      label={
+                        <>
+                          {t(label)}
+                          {key === 'expenses' && cashParts.length > 0 && <span className="block text-caption text-fg-muted">{cashParts.join(' · ')}</span>}
+                        </>
+                      }
+                      value={`${sign} ${money(drawer[key])}`}
+                    />
+                  ))}
+                  <Row label={<b>{t('shift_cashExpected')}</b>} value={<b>{money(drawer.expected)}</b>} />
+                </ul>
+                {report.shifts.map((shift) => (
+                  <OpeningCheckLine key={shift.uuid} shift={shift} till={report.shifts.length > 1 ? (shift.device_name ?? shift.branch_name ?? undefined) : undefined} />
                 ))}
-              </ul>
-            </Block>
+              </Block>
+            ) : (
+              <Block title={t('dr_cashOut')}>
+                <ul>
+                  <Row label={t('dr_cashOut')} value={money(report.cash.total)} />
+                  {cashParts.map((part, index) => (
+                    <Row key={index} label={<span className="text-fg-muted">{part}</span>} value="" />
+                  ))}
+                </ul>
+              </Block>
+            )}
           </div>
 
           {report.top_products.length > 0 && (

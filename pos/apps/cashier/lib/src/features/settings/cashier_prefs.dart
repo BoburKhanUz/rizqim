@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:pos_core/pos_core.dart';
+import 'package:pos_data/pos_data.dart';
 import 'package:pos_hardware/pos_hardware.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -16,11 +19,13 @@ class CashierPrefs extends ChangeNotifier {
   static const String _updateKey = 'cashier.update_dismissed_on';
   static const String _paperKey = 'cashier.printer_paper.';
   static const String _imageKey = 'cashier.printer_image.';
+  static const String _countKey = 'cashier.last_count.';
 
   bool _sound = true;
   String? _updateDismissedOn;
   final Map<String, int> _paper = <String, int>{};
   final Map<String, bool> _image = <String, bool>{};
+  final Map<String, PosLastClose> _count = <String, PosLastClose>{};
   Future<void>? _loading;
 
   /// Yangi onlayn buyurtma kelganda ovoz.
@@ -34,6 +39,10 @@ class CashierPrefs extends ChangeNotifier {
 
   /// Printer uchun qurilmada tanlangan "matnni rasm sifatida"; `null` — server sozlamasi.
   bool? imageOf(String printerId) => _image[printerId];
+
+  /// Wave L: what this till remembers of the last close of its drawer ([drawer]: device and branch), for when the server
+  /// cannot tell (no internet, or an older one); `null`: nothing.
+  PosLastClose? lastCountOf(String drawer) => _count[drawer];
 
   /// Saqlangan qiymatlarni o'qiydi (bir marta).
   Future<void> load() => _loading ??= _load();
@@ -50,6 +59,11 @@ class CashierPrefs extends ChangeNotifier {
         } else if (key.startsWith(_imageKey)) {
           final bool? v = p.getBool(key);
           if (v != null) _image[key.substring(_imageKey.length)] = v;
+        } else if (key.startsWith(_countKey)) {
+          final PosLastClose? v = _readCount(p.getString(key));
+          if (v != null) {
+            _count.putIfAbsent(key.substring(_countKey.length), () => v);
+          }
         }
       }
       notifyListeners();
@@ -85,6 +99,25 @@ class CashierPrefs extends ChangeNotifier {
     );
   }
 
+  Future<void> setLastCount(String drawer, PosLastClose close) async {
+    _count[drawer] = close;
+    notifyListeners();
+    await _write(
+      (SharedPreferences p) =>
+          p.setString('$_countKey$drawer', jsonEncode(close.toJson())),
+    );
+  }
+
+  static PosLastClose? _readCount(String? kept) {
+    try {
+      return kept == null
+          ? null
+          : PosLastClose.fromJson(PosJson.of(jsonDecode(kept)));
+    } on Object {
+      return null;
+    }
+  }
+
   Future<void> _write(Future<bool> Function(SharedPreferences p) write) async {
     try {
       await write(await SharedPreferences.getInstance());
@@ -113,6 +146,7 @@ class CashierPrefs extends ChangeNotifier {
     _updateDismissedOn = null;
     _paper.clear();
     _image.clear();
+    _count.clear();
     _loading = null;
   }
 }

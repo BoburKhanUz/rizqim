@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Card, cx, formatDateTime, formatMoney, Pill } from '@rizqim/ui';
-import { readShiftExtras, type Shift, type ShiftReport } from '@rizqim/staff';
+import { readDrawerMoves, readShiftExtras, type Shift, type ShiftReport } from '@rizqim/staff';
 import { inZone } from '@/lib/storeTime';
 import { useAccess } from '../AuthProvider';
 import { useI18n } from '../I18nProvider';
@@ -11,6 +11,7 @@ import { useCan } from '../management/access';
 import { DEFAULT_TIMEZONE } from '../reports/period';
 import { labelFor } from '../reports/format';
 import { DataTable, Td, Th } from '../reports/ui';
+import { OpeningCheckLine } from './OpeningCheckLine';
 import { readShiftWriteOffs, ShiftWriteOffs } from '../dailymenu/ShiftWriteOffs';
 
 type Language = 'uz' | 'ru' | 'en';
@@ -55,6 +56,11 @@ export function ShiftReportView({ shift, report, branchName }: { shift: Shift; r
   const continued = report.continued;
   // Wave X round 2: the optional lines (complimentary bills, late and waiting refunds, late payments); null: not shown
   const extras = readShiftExtras(report);
+  // Wave L: the drawer line by line, so that the lines add up to the expected cash; the owner's money is no expense
+  const moves = readDrawerMoves(report);
+  const cash = report.cash as Record<string, string | undefined>;
+  const drawerLine = (key: 'tips' | 'vouchers' | 'banquets' | 'tip_payouts' | 'banquet_refunds', label: string, sign: '+' | '−') =>
+    Number(cash[key] ?? 0) > 0 ? <Figure label={label} value={`${sign} ${money(cash[key] as string)}`} /> : null;
   const countLine = (line: { count: number; amount: string }) => `${money(line.amount)} (${line.count})`;
   // A2: a bozorlik expense can be written into the stock from here
   const canReceive = useCan().can('stock.manage');
@@ -105,14 +111,23 @@ export function ShiftReportView({ shift, report, branchName }: { shift: Shift; r
           <dl>
             <Figure label={t('shift_cashOpening')} value={money(report.cash.opening)} />
             <Figure label={t('shift_cashSales')} value={`+ ${money(report.cash.sales)}`} />
-            <Figure label={t('shift_cashIn')} value={`+ ${money(report.cash.cash_in)}`} />
+            <Figure label={t('shift_cashIn')} value={`+ ${money(moves.cashIn)}`} />
+            {moves.fromCouriers > 0 && <Figure label={t('shift_cashFromCouriers')} value={`+ ${money(moves.fromCouriers)}`} />}
             <Figure label={t('shift_cashDeposits')} value={`+ ${money(report.cash.deposits)}`} />
             <Figure label={t('shift_cashRepayments')} value={`+ ${money(report.cash.repayments)}`} />
+            {drawerLine('tips', t('shift_cashTips'), '+')}
+            {drawerLine('vouchers', t('shift_cashVouchers'), '+')}
+            {drawerLine('banquets', t('shift_cashBanquets'), '+')}
             <Figure label={t('shift_cashRefunds')} value={`− ${money(report.cash.refunds)}`} />
             <Figure label={t('shift_cashDepositRefunds')} value={`− ${money(report.cash.deposit_refunds)}`} />
-            <Figure label={t('shift_cashOut')} value={`− ${money(report.cash.cash_out)}`} />
+            {drawerLine('banquet_refunds', t('shift_cashBanquetRefunds'), '−')}
+            {drawerLine('tip_payouts', t('shift_cashTipPayouts'), '−')}
+            <Figure label={t('shift_cashOut')} value={`− ${money(moves.cashOut)}`} />
             <Figure label={t('shift_cashWages')} value={`− ${money(report.cash.wages)}`} />
             <Figure label={t('shift_cashPurchases')} value={`− ${money(report.cash.purchases)}`} />
+            {moves.toCouriers > 0 && <Figure label={t('shift_cashToCouriers')} value={`− ${money(moves.toCouriers)}`} />}
+            {moves.toOwner > 0 && <Figure label={t('shift_cashToOwner')} value={`− ${money(moves.toOwner)}`} />}
+            {moves.collected > 0 && <Figure label={t('shift_cashCollected')} value={`− ${money(moves.collected)}`} />}
             <Figure label={t('shift_cashExpected')} value={money(report.cash.expected)} strong />
             {closed && (
               <>
@@ -121,6 +136,7 @@ export function ShiftReportView({ shift, report, branchName }: { shift: Shift; r
               </>
             )}
           </dl>
+          <OpeningCheckLine shift={shift} />
           {closed && denominations.length > 0 && (
             <p className="text-footnote text-fg-muted">
               {t('shift_banknotes')}: {denominations.map(([note, count]) => `${new Intl.NumberFormat('en').format(Number(note)).replace(/,/g, ' ')} × ${count}`).join(', ')}
@@ -264,6 +280,7 @@ export function ShiftReportView({ shift, report, branchName }: { shift: Shift; r
           <dl>
             <Figure label={t('shift_latePayments')} value={countLine(extras.latePayments)} strong />
             <Figure label={t('shift_latePaymentsCash')} value={money(extras.latePayments.cash)} />
+            {extras.latePayments.tips && <Figure label={t('shift_latePaymentsTips')} value={money(extras.latePayments.tips)} />}
           </dl>
           <p className="text-footnote text-fg-muted print:text-fg">{t('shift_latePaymentsNote')}</p>
         </div>

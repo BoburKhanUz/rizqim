@@ -19,6 +19,7 @@ import 'frequent_items.dart';
 import 'kitchen_tickets.dart';
 import 'line_dialogs.dart';
 import 'menu_panel.dart';
+import 'merge_dialog.dart';
 import 'order_controller.dart';
 import 'order_dialogs.dart';
 import 'order_draft.dart';
@@ -625,13 +626,10 @@ class _OrderPageState extends State<OrderPage> {
       now: _scope.services.now(),
     );
     if (src == null || !mounted) return;
-    final bool ok = await confirmDialog(
+    final bool ok = await confirmMerge(
       context,
-      title: 'Birlashtirilsinmi?',
-      message:
-          "${src.shortCode ?? 'Buyurtma'} (${src.totalPrice.format()}) shu buyurtmaga qo'shiladi va yopiladi.",
-      confirmLabel: 'Birlashtirish',
-      cancelLabel: 'Bekor qilish',
+      source: src,
+      preview: _scope.data.orders.mergePreview(ctl.uuid!, sourceUuid: src.uuid),
     );
     if (!ok || !mounted) return;
     await ctl.merge(src, approve: _approve);

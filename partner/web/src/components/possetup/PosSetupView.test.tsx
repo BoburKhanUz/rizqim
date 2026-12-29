@@ -281,6 +281,16 @@ describe('Kassa sozlamalari (filial)', () => {
     });
   });
 
+  it('shows the step of an equal split (100 when the server does not say) and sends the chosen one', async () => {
+    const { calls, typing } = await open('Kassa sozlamalari', { 'PUT /api/v1/owner/branches/1/pos-settings': () => ok(posSettings()) });
+    const step = await screen.findByLabelText("Schyotni teng bo'lish qadami");
+    expect(step).toHaveValue('100');
+    await typing.selectOptions(step, '1000');
+    await typing.click(screen.getByRole('button', { name: 'Saqlash' }));
+    await waitFor(() => expect(calls.some((call) => call.method === 'PUT')).toBe(true));
+    expect(await last(calls, 'PUT').json()).toEqual({ pos_settings: { split_step: 1000 } });
+  });
+
   it('can only be saved once something changed, and then sends only that', async () => {
     const { calls, typing } = await open('Kassa sozlamalari', { 'PUT /api/v1/owner/branches/1/pos-settings': () => ok(posSettings()) });
     const save = await screen.findByRole('button', { name: 'Saqlash' });

@@ -119,7 +119,7 @@ PrintLayout layoutShiftReport(ShiftReport r, PaperWidth paper) {
 
   section('KASSA (NAQD)');
   amount("Boshlang'ich qoldiq", r.openingCash);
-  amount('Naqd tushum', r.cashSales);
+  amount('Naqd savdo', r.cashSales);
   if (!r.cashRefunds.isZero) amount('Naqd qaytarish', -r.cashRefunds);
   for (final ReportAmount a in r.cashIn) {
     amount('Kirim: ${a.label}', a.amount);

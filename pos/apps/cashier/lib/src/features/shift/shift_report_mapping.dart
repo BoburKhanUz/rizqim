@@ -81,6 +81,50 @@ class ShiftReportView {
   PosMoney get cashRepayments => _cash.repayments;
   PosMoney get expectedCash => report.expectedCash;
 
+  PosMoney _moved(String type, String category) => <PosMoney>[
+    for (final PosCashMovement m in report.movements)
+      if (m.type == type && m.category == category) m.amount,
+  ].fold(PosMoney.zero, (PosMoney a, PosMoney b) => a + b);
+
+  /// Wave L (finding 6): cash out that is no expense, told apart (read from the movements, so every server and every
+  /// kept Z has it): handed to the owner, collected, given back to a courier.
+  PosMoney get toOwner => _moved('cash_out', 'owner');
+  PosMoney get collected => _moved('cash_out', 'collection');
+  PosMoney get toCouriers => _moved('cash_out', 'courier');
+  PosMoney get fromCouriers => _moved('cash_in', 'courier');
+
+  /// The drawer line by line (screen, and the Z and X in print): opening + [drawerIn] − [drawerOut] = expected cash,
+  /// added up by a person with a pencil. Zero lines are left out.
+  List<ReportAmount> get drawerIn => _lines(<(String, PosMoney)>[
+    ('Naqd sotuv', cashSales),
+    ("Naqd qarz to'lovi", cashRepayments),
+    ('Naqd bron avansi', cashDeposits),
+    ('Sertifikat sotuvi (naqd)', cashVouchers),
+    ('Tadbir avansi (naqd)', cashBanquets),
+    ('Choy puli (naqd)', cashTips),
+    ('Kuryer puli olindi', fromCouriers),
+    ('Kirim', cashIn - fromCouriers),
+  ]);
+
+  List<ReportAmount> get drawerOut => _lines(<(String, PosMoney)>[
+    ('Naqd qaytarish', cashRefunds),
+    ('Bron avansi qaytarildi', cashDepositRefunds),
+    ('Tadbir qaytarish (naqd)', cashBanquetRefunds),
+    ('Bozorlik', purchases),
+    ('Ish haqi', wages),
+    ('Choy puli berildi', tipPayouts),
+    ('Boshqa chiqim', cashOut - toOwner - collected - toCouriers),
+    ('Kuryer puli qaytarildi, xarajat emas', toCouriers),
+    ('Egasiga berildi, xarajat emas', toOwner),
+    ('Inkassatsiya, xarajat emas', collected),
+  ]);
+
+  static List<ReportAmount> _lines(List<(String, PosMoney)> rows) =>
+      <ReportAmount>[
+        for (final (String label, PosMoney amount) in rows)
+          if (!amount.isZero) ReportAmount(label, amount),
+      ];
+
   /// P6-22: smenaning choy puli (tushum emas: savdodan alohida).
   PosTipsSummary get tips => report.tips;
 
@@ -136,6 +180,7 @@ class ShiftReportView {
       if (late.count > 0) ...<ReportAmount>[
         ReportAmount("Kechikkan to'lovlar", late.amount, count: late.count),
         if (late.cash.isPositive) ReportAmount('  naqd', late.cash),
+        if (late.tips.isPositive) ReportAmount('  naqd choy puli', late.tips),
       ],
     ];
   }
@@ -271,29 +316,14 @@ class ShiftReportView {
       creditSales: creditSales,
       creditRepayments: creditRepayments,
       openingCash: openingCash,
-      // pos_core: naqd tushum — sotuv, avans va qarz to'lovining naqd qismi
-      cashSales: cashSales + cashDeposits + cashRepayments,
-      cashRefunds: cashRefunds + cashDepositRefunds,
+      cashSales: cashSales,
+      cashRefunds: PosMoney.zero,
+      // Wave L (finding 6): every other line of the drawer on its own (debts returned, advances, tips, the owner's money)
       cashIn: <ReportAmount>[
-        if (cashIn.isPositive) ReportAmount('Kirim', cashIn),
-        // P6-22: the cash tips stay in the drawer (in the expected cash), apart from the sales
-        if (cashTips.isPositive) ReportAmount('Choy puli (naqd)', cashTips),
-        // P6-43: certificates sold for cash (an advance, not a sale) are in the drawer too
-        if (cashVouchers.isPositive)
-          ReportAmount('Sertifikat (naqd)', cashVouchers),
-        // P6-53: banquet advances taken in cash (not a sale) are in the drawer
-        if (cashBanquets.isPositive)
-          ReportAmount('Tadbir avansi (naqd)', cashBanquets),
+        for (final ReportAmount a in drawerIn)
+          if (a.label != 'Naqd sotuv') a,
       ],
-      cashOut: <ReportAmount>[
-        if (purchases.isPositive) ReportAmount('Bozorlik', purchases),
-        if (wages.isPositive) ReportAmount('Ish haqi', wages),
-        if (tipPayouts.isPositive)
-          ReportAmount('Choy puli berildi', tipPayouts),
-        if (cashOut.isPositive) ReportAmount('Chiqim', cashOut),
-        if (cashBanquetRefunds.isPositive)
-          ReportAmount('Tadbir qaytarish (naqd)', cashBanquetRefunds),
-      ],
+      cashOut: drawerOut,
       tips: tipLines,
       vouchers: voucherLines,
       banquets: banquetLines,

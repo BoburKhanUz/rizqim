@@ -34,6 +34,11 @@ enum CashMovementType: string
      */
     public const COURIER_CATEGORY = 'courier';
 
+    /** Cash out that is no expense (wave L): the day's money handed to the owner, or collected (inkassatsiya). */
+    public const OWNER_CATEGORY = 'owner';
+
+    public const COLLECTION_CATEGORY = 'collection';
+
     /**
      * Categories per manual type; `other` needs a note.
      *

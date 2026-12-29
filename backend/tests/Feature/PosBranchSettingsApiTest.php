@@ -90,6 +90,10 @@ class PosBranchSettingsApiTest extends TestCase
         $this->assertSame(240, \App\Domain\Pos\Booking\PosSettingsReader::slotMinutes($this->branch->fresh()));
         $this->as($this->owner, 'PUT', $this->url(), ['pos_settings' => ['booking_slot_minutes' => null]])->assertOk()->assertJsonPath('data.pos_settings.booking_slot_minutes', null);
 
+        // Wave L: the step an equal split goes in (so'm)
+        $this->assertSame(100, $this->as($this->owner, 'GET', $this->url())->json('data.pos_settings.split_step'));
+        $this->as($this->owner, 'PUT', $this->url(), ['pos_settings' => ['split_step' => 500]])->assertOk()->assertJsonPath('data.pos_settings.split_step', 500);
+
         // An empty request changes nothing; the stored document holds only known keys
         $this->as($this->owner, 'PUT', $this->url(), [])->assertOk()->assertJsonPath('data.pos_settings.mode', 'counter');
         $keys = array_keys($this->branch->fresh()->pos_settings);
@@ -97,7 +101,7 @@ class PosBranchSettingsApiTest extends TestCase
         $expected = PosSettings::KEYS;
         sort($expected);
         $this->assertSame($expected, $keys);
-        $this->assertSame(6, AuditLog::where('action', 'settings.pos_settings_changed')->count());
+        $this->assertSame(7, AuditLog::where('action', 'settings.pos_settings_changed')->count());
     }
 
     public function test_values_are_validated(): void
@@ -114,6 +118,7 @@ class PosBranchSettingsApiTest extends TestCase
         $put(['pos_settings' => ['mode' => 'kiosk']])->assertStatus(422)->assertJsonValidationErrors('pos_settings.mode');
         $put(['pos_settings' => ['screen_lock_minutes' => 241]])->assertStatus(422)->assertJsonValidationErrors('pos_settings.screen_lock_minutes');
         $put(['pos_settings' => ['screen_lock_minutes' => -1]])->assertStatus(422)->assertJsonValidationErrors('pos_settings.screen_lock_minutes');
+        $put(['pos_settings' => ['split_step' => 50]])->assertStatus(422)->assertJsonValidationErrors('pos_settings.split_step');
         $put(['pos_settings' => ['queue_numbers' => 'maybe']])->assertStatus(422)->assertJsonValidationErrors('pos_settings.queue_numbers');
         $put(['pos_settings' => ['alerts' => ['open_room_hours' => 0]]])->assertStatus(422)->assertJsonValidationErrors('pos_settings.alerts.open_room_hours');
         $put(['pos_settings' => ['alerts' => ['open_room_hours' => 73]]])->assertStatus(422)->assertJsonValidationErrors('pos_settings.alerts.open_room_hours');

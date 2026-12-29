@@ -158,6 +158,8 @@ export type BranchPosSettings = Omit<GeneratedPosSettings, 'pos_settings'> & {
     // `bill_printer`: id of a receipt printer of the branch it comes out on (null: the printing till's receipt printer)
     auto_print_bill?: boolean;
     bill_printer?: number | null;
+    // Wave L: each bill of an equal split goes in whole steps of this many so'm (default 100), the rest on the first bill
+    split_step?: number;
   };
 };
 type GeneratedPosSettingsPatch = NonNullable<JsonRequest<'branchPosSettings.update'>>;
@@ -170,8 +172,14 @@ export type BranchPosSettingsPatch = Omit<GeneratedPosSettingsPatch, 'pos_settin
     booking_confirmation?: Partial<BookingConfirmationSettings>;
     auto_print_bill?: boolean;
     bill_printer?: number | null;
+    split_step?: number;
   };
 };
+
+// The steps the server takes for `split_step`, in so'm; 1 is "to the so'm"
+export const SPLIT_STEPS = [1, 100, 500, 1000] as const;
+export type SplitStep = (typeof SPLIT_STEPS)[number];
+export const SPLIT_STEP_DEFAULT: SplitStep = 100;
 
 export const POS_MODES = ['counter', 'table', 'hybrid'] as const;
 export type PosMode = (typeof POS_MODES)[number];

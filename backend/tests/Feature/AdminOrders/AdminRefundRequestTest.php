@@ -343,6 +343,36 @@ class AdminRefundRequestTest extends TestCase
         $this->assertSame('100000.00', $wholeCustomer->fresh()->balance);
     }
 
+    public function test_the_history_note_of_a_refund_after_a_part_names_only_what_is_still_owed(): void
+    {
+        $order = $this->orderWithHistory(100, ['accepted' => 90, 'preparing' => 80, 'ready' => 60, 'delivered' => 30], ['order_type' => 'pickup', 'payment_method' => 'cash']);
+        $this->paidPayment($order, 'cash', '50000.00');
+        [$requester, $approver] = $this->requesterAndApprover();
+        $this->askAndApprove($order, '20000', $requester, $approver);
+
+        app(OrderStatusService::class)->refund($order->fresh(), null, 'Tizim');
+
+        $note = (string) \App\Models\OrderStatusHistory::where('order_id', $order->id)->where('status', 'refunded')->sole()->notes;
+        $this->assertStringContainsString("30 000 UZS (cash) mijozga qo'lda qaytarilishi kerak", $note);
+        $this->assertStringContainsString('Avval 20 000 UZS qaytarilgan', $note);
+        $this->assertStringNotContainsString('50 000', $note);
+    }
+
+    public function test_a_refund_after_parts_that_gave_everything_back_asks_for_no_more_money(): void
+    {
+        $order = $this->orderWithHistory(100, ['accepted' => 90, 'preparing' => 80, 'ready' => 60, 'delivered' => 30], ['order_type' => 'pickup', 'payment_method' => 'cash']);
+        $payment = $this->paidPayment($order, 'cash', '50000.00');
+        [$requester, $approver] = $this->requesterAndApprover();
+        $this->askAndApprove($order, '20000', $requester, $approver);
+        $this->askAndApprove($order, '30000', $requester, $approver);
+
+        app(OrderStatusService::class)->refund($order->fresh(), null, 'Tizim');
+
+        $note = (string) \App\Models\OrderStatusHistory::where('order_id', $order->id)->where('status', 'refunded')->sole()->notes;
+        $this->assertStringNotContainsString("qaytarilishi kerak", $note);
+        $this->assertArrayNotHasKey('manual_refund_required', $payment->fresh()->payload ?? []);
+    }
+
     public function test_a_provider_refund_after_a_partial_approval_leaves_nothing_to_refund(): void
     {
         $order = $this->orderWithHistory(100, ['canceled' => 50], ['cancel_reason' => 'store_closed']);

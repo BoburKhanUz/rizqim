@@ -105,6 +105,8 @@ Route::middleware(['auth:sanctum', 'staff.store', 'tenant', 'throttle:api'])->gr
 
         Route::middleware('permission:tables.manage')->group(function () use ($idempotent) {
             Route::post('/orders/{uuid}/move', [PosOrderController::class, 'move'])->whereUuid('uuid')->middleware($idempotent('pos.orders.move'));
+            // Wave L: what the merge takes away (a discount, a waived charge) and the new total, asked before it
+            Route::get('/orders/{uuid}/merge-preview', [PosOrderController::class, 'mergePreview'])->whereUuid('uuid');
             Route::post('/orders/{uuid}/merge', [PosOrderController::class, 'merge'])->whereUuid('uuid')->middleware($idempotent('pos.orders.merge'));
         });
     });

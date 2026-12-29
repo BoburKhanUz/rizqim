@@ -779,3 +779,66 @@ class PosModifierChoice {
     'quantity': quantity,
   };
 }
+
+/// Wave L (finding 5): birlashtirishdan oldingi savol uchun: qo'shiladigan buyurtma nimani yo'qotadi va yangi jami.
+class PosMergePreview {
+  const PosMergePreview({
+    this.totalBefore,
+    this.totalAfter,
+    this.lostDiscount = PosMoney.zero,
+    this.lostDiscountReason,
+    this.lostWaivers = const <({String label, PosMoney? amount})>[],
+    this.discountBefore = PosMoney.zero,
+    this.discountAfter = PosMoney.zero,
+  });
+
+  factory PosMergePreview.fromJson(PosJson j) {
+    final PosJson? lost = j.objOrNull('lost');
+    final PosJson? own = j.objOrNull('discount');
+    return PosMergePreview(
+      totalBefore: j.moneyOrNull('total_before'),
+      totalAfter: j.moneyOrNull('total_after'),
+      lostDiscount: lost?.money('discount') ?? PosMoney.zero,
+      lostDiscountReason: lost?.strOrNull('discount_reason'),
+      lostWaivers:
+          lost?.objects(
+            'waived',
+            (PosJson w) =>
+                (label: w.str('label'), amount: w.moneyOrNull('amount')),
+          ) ??
+          const <({String label, PosMoney? amount})>[],
+      discountBefore: own?.money('before') ?? PosMoney.zero,
+      discountAfter: own?.money('after') ?? PosMoney.zero,
+    );
+  }
+
+  /// Eski server: faqat manbaning chegirmasi va olib tashlangan qatorlari ma'lum.
+  factory PosMergePreview.ofSource(PosOrder source) => PosMergePreview(
+    lostDiscount: source.charges.discount,
+    lostDiscountReason: source.discountReason,
+    lostWaivers: <({String label, PosMoney? amount})>[
+      for (final PosChargeKind k in const <PosChargeKind>[
+        PosChargeKind.serviceCharge,
+        PosChargeKind.placeFee,
+      ])
+        if (source.charges.waived.contains(k)) (label: k.label, amount: null),
+    ],
+  );
+
+  /// Ikkala buyurtma hozirgi holida; `null` — eski server.
+  final PosMoney? totalBefore;
+
+  /// Birlashtirilgan buyurtmaning jamisi; `null` — eski server.
+  final PosMoney? totalAfter;
+  final PosMoney lostDiscount;
+  final String? lostDiscountReason;
+
+  /// Olib tashlangan, birlashgach yana hisoblanadigan qatorlar.
+  final List<({String label, PosMoney? amount})> lostWaivers;
+
+  /// Qabul qiluvchi buyurtmaning o'z chegirmasi (foiz qo'shilgan taomlarga ham tegishli).
+  final PosMoney discountBefore;
+  final PosMoney discountAfter;
+
+  bool get losesSomething => lostDiscount.isPositive || lostWaivers.isNotEmpty;
+}

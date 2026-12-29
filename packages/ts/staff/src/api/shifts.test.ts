@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { json, mockFetch, ok, testApi } from '../test/helpers';
-import { fetchBranchShiftSummary, fetchCurrentShifts, fetchShift, fetchShifts, fetchXReport, readShiftExtras, type ShiftReport } from './shifts';
+import { fetchBranchShiftSummary, fetchCurrentShifts, fetchShift, fetchShifts, fetchXReport, readDrawerMoves, readOpeningCheck, readShiftExtras, type ShiftReport } from './shifts';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -103,18 +103,39 @@ describe('readShiftExtras', () => {
     const report = {
       discounts: { count: 2, amount: '50000.00', complimentary: { count: 1, amount: '30000.00' } },
       refunds: { count: 1, amount: '20000.00', by_method: [], late: { count: 1, amount: '20000.00' }, pending_qr: { count: 0, amount: '0.00' } },
-      late_payments: { count: 2, amount: '90000.00', cash: '40000.00' },
+      late_payments: { count: 2, amount: '90000.00', cash: '40000.00', tips: '4000.00' },
     } as unknown as ShiftReport;
     expect(readShiftExtras(report)).toEqual({
       complimentary: { count: 1, amount: '30000.00' },
       lateRefunds: { count: 1, amount: '20000.00' },
       pendingQrRefunds: null,
-      latePayments: { count: 2, amount: '90000.00', cash: '40000.00' },
+      latePayments: { count: 2, amount: '90000.00', cash: '40000.00', tips: '4000.00' },
     });
   });
 
   it('drops a malformed line instead of showing a broken figure', () => {
     const report = { discounts: { count: 0, amount: '0.00', complimentary: 'x' }, refunds: { count: 0, amount: '0.00', by_method: [], late: { count: '3' } }, late_payments: { count: 1, amount: '5000.00' } } as unknown as ShiftReport;
     expect(readShiftExtras(report)).toEqual({ complimentary: null, lateRefunds: null, pendingQrRefunds: null, latePayments: { count: 1, amount: '5000.00', cash: '0.00' } });
+  });
+});
+
+describe('readDrawerMoves', () => {
+  it("takes the owner's money, the collection and the couriers' cash apart from the expenses", () => {
+    const move = (type: string, category: string, amount: string) => ({ type, category, amount });
+    const report = {
+      cash: { cash_in: '100000.00', cash_out: '470000.00' },
+      movements: [move('cash_in', 'courier', '40000.00'), move('cash_out', 'owner', '300000.00'), move('cash_out', 'collection', '100000.00'), move('cash_out', 'courier', '20000.00'), move('cash_out', 'utilities', '50000.00')],
+    } as unknown as ShiftReport;
+    expect(readDrawerMoves(report)).toEqual({ toOwner: 300000, collected: 100000, toCouriers: 20000, fromCouriers: 40000, cashIn: 60000, cashOut: 50000 });
+  });
+});
+
+describe('readOpeningCheck', () => {
+  it('reads a difference with its reason, and nothing where there is none', () => {
+    expect(readOpeningCheck({ opening_check: { previous_close: '200000.00', difference: '-50000.00', reason: 'owner', note: null } })).toEqual({ previousClose: '200000.00', difference: '-50000.00', reason: 'owner', note: null });
+    expect(readOpeningCheck({ opening_check: { previous_close: '200000.00', difference: '1000.00', reason: 'moved', note: 'x' } })?.reason).toBe('other');
+    expect(readOpeningCheck({ opening_check: { previous_close: '200000.00', difference: '0.00', reason: null, note: null } })).toBeNull();
+    expect(readOpeningCheck({ opening_check: null })).toBeNull();
+    expect(readOpeningCheck({})).toBeNull();
   });
 });

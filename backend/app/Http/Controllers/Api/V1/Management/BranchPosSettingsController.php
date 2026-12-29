@@ -16,6 +16,7 @@ use Dedoc\Scramble\Attributes\Group;
 use Dedoc\Scramble\Attributes\Response as ApiDocResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -26,7 +27,7 @@ use Illuminate\Validation\ValidationException;
 #[Group('Owner: POS settings', "Filialning POS sozlamalari: rejim, biznes kun boshlanishi, chop etuvchi kassa, ekran qulfi, ogohlantirish chegaralari (P3-13).")]
 class BranchPosSettingsController extends ManagementController
 {
-    private const SETTINGS = 'array{branch_id: int, timezone: string, business_day_starts_at: string, pos_settings: array{mode: string, printing_device_id: string|null, screen_lock_minutes: int, queue_numbers: bool, cashier_discount_max_percent: string|null, alerts: array{open_room_hours: int|null, void_amount: string|null, discount_percent: string|null, unaccepted_online_minutes: int|null, cash_out_amount: string|null}, holidays: list<string>, booking_slot_minutes: int|null, booking_confirmation: array{auto_send: bool, sms: bool, cancel_policy: string|null}, auto_print_bill: bool, bill_printer: int|null, debt_reminders: array{enabled: bool, cooldown_days: int}}}';
+    private const SETTINGS = 'array{branch_id: int, timezone: string, business_day_starts_at: string, pos_settings: array{mode: string, printing_device_id: string|null, screen_lock_minutes: int, queue_numbers: bool, cashier_discount_max_percent: string|null, alerts: array{open_room_hours: int|null, void_amount: string|null, discount_percent: string|null, unaccepted_online_minutes: int|null, cash_out_amount: string|null}, holidays: list<string>, booking_slot_minutes: int|null, booking_confirmation: array{auto_send: bool, sms: bool, cancel_policy: string|null}, auto_print_bill: bool, bill_printer: int|null, debt_reminders: array{enabled: bool, cooldown_days: int}, split_step: int}}';
 
     /**
      * The branch's POS settings
@@ -43,7 +44,8 @@ class BranchPosSettingsController extends ManagementController
      * `auto_print_bill` (true by default — the waiter's "Schyot so'rash" makes the bill and the till prints the pre-check
      * by itself), `bill_printer` (id of a receipt printer of the branch it is printed on; null: the receipt printer of the
      * printing till), `debt_reminders` (wave U-1: `enabled` false by default — a manager may send a debtor the nasiya
-     * reminder on Telegram; `cooldown_days` 3 by default — one reminder per account in this many days).
+     * reminder on Telegram; `cooldown_days` 3 by default — one reminder per account in this many days), `split_step` (100
+     * by default: each bill of an equal split goes in whole steps of this many so'm, the rest on the first bill).
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . self::SETTINGS . '}')]
     public function show(Request $request, int $id): JsonResponse
@@ -64,7 +66,7 @@ class BranchPosSettingsController extends ManagementController
      * time holds its room; null: the server default); `booking_confirmation` merges key by key (`auto_send`, `sms`
      * booleans, `cancel_policy` text up to 300 characters or null); `auto_print_bill` boolean; `bill_printer` (id of an
      * active receipt printer of this branch, or null); `debt_reminders` merges key by key (`enabled` boolean,
-     * `cooldown_days` 1-30). An unknown key is 422.
+     * `cooldown_days` 1-30); `split_step` 1, 100, 500 or 1000. An unknown key is 422.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . self::SETTINGS . '}')]
     public function update(Request $request, int $id, AuditLogger $audit): JsonResponse
@@ -97,7 +99,9 @@ class BranchPosSettingsController extends ManagementController
             'pos_settings.debt_reminders' => ['sometimes', 'array'],
             'pos_settings.debt_reminders.enabled' => ['sometimes', 'boolean'],
             'pos_settings.debt_reminders.cooldown_days' => ['sometimes', 'integer', 'min:' . PosSettings::DEBT_REMINDER_COOLDOWN_MIN, 'max:' . PosSettings::DEBT_REMINDER_COOLDOWN_MAX],
+            'pos_settings.split_step' => ['sometimes', 'integer', Rule::in(PosSettings::SPLIT_STEPS)],
         ], UzValidation::messages([
+            'pos_settings.split_step.in' => "Teng bo'lish qadami 1, 100, 500 yoki 1000 so'm bo'lishi kerak.",
             'business_day_starts_at.regex' => "Biznes kun boshlanishi SS:DD ko'rinishida, 00:00 dan 11:59 gacha bo'lishi kerak (masalan 05:00).",
             'pos_settings.mode.in' => "Rejim counter, table yoki hybrid bo'lishi kerak.",
             'pos_settings.holidays.*.date_format' => "Bayram sanasi YYYY-MM-DD ko'rinishida bo'lishi kerak.",
@@ -120,6 +124,7 @@ class BranchPosSettingsController extends ManagementController
             'pos_settings.booking_confirmation.auto_send' => 'Bron tasdig\'ini avtomatik yuborish',
             'pos_settings.booking_confirmation.sms' => 'Bron tasdig\'ini SMS bilan yuborish',
             'pos_settings.booking_confirmation.cancel_policy' => 'Bekor qilish qoidasi',
+            'pos_settings.split_step' => "Teng bo'lish qadami",
             'pos_settings.debt_reminders.enabled' => 'Nasiya eslatmasi',
             'pos_settings.debt_reminders.cooldown_days' => 'Nasiya eslatmasi oralig\'i (kun)',
         ]);

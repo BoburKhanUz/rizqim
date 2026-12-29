@@ -350,12 +350,34 @@ class PosOrderController extends PosHallController
     }
 
     /**
+     * What a merge takes away
+     *
+     * Wave L: before merging `source_uuid` into this order: `lost` — the source's discount (not carried over) and its
+     * waived charges that are charged again; `discount` — this order's own, before and after (a percent covers the
+     * added dishes too); `total_before` — both orders as they stand, `total_after` — the merged order. Changes nothing.
+     * Needs tables.manage.
+     */
+    #[QueryParameter('source_uuid', description: 'The order to merge into this one.', type: 'string', required: true)]
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . \App\Domain\Pos\Orders\MergePreview::SHAPE . '}')]
+    public function mergePreview(Request $request, string $uuid): JsonResponse
+    {
+        $user = $this->staff($request);
+        $data = $request->validate(['source_uuid' => 'required|uuid']);
+
+        $order = $this->order($user, $uuid, Permission::TABLES_MANAGE);
+        $source = $this->order($user, (string) $data['source_uuid'], Permission::TABLES_MANAGE);
+
+        return $this->success(app(\App\Domain\Pos\Orders\MergePreview::class)->of($order, $source));
+    }
+
+    /**
      * Merge another order into this one
      *
      * `source_uuid`'s lines move to this order (after its rounds), its guests are added and it is closed as merged.
      * Both open hall orders of one branch, no printed bill, no payment; both versions are checked. Needs tables.manage.
      * P3-35: a booking's order hands its booking and deposits to this order; orders of two different bookings are 422
-     * `merge_bookings_conflict`.
+     * `merge_bookings_conflict`. The source's discount and waived charges are not carried over: `merge-preview` tells
+     * what is lost and the new total.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . self::ORDER . '}')]
     #[HeaderParameter('Idempotency-Key', description: 'Required: a new UUID per action, the same one when retrying it (428 without).', type: 'string')]

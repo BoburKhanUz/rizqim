@@ -200,73 +200,56 @@ class ShiftReportBody extends StatelessWidget {
           ShiftWriteOffsList(writeOffs: v.report.batchWriteoffs),
         ],
         title('Kassa (naqd)'),
-        AmountRow(label: "Boshlang'ich", amount: v.openingCash),
-        AmountRow(label: 'Naqd sotuv', amount: v.cashSales),
-        if (v.cashDeposits.isPositive)
-          AmountRow(label: 'Naqd avans', amount: v.cashDeposits),
-        if (v.cashRepayments.isPositive)
-          AmountRow(label: "Naqd qarz to'lovi", amount: v.cashRepayments),
-        if (v.cashIn.isPositive) AmountRow(label: 'Kirim', amount: v.cashIn),
-        if (v.cashVouchers.isPositive)
-          AmountRow(
-            key: const ValueKey<String>('x-cash-vouchers'),
-            label: 'Sertifikat sotuvi (naqd)',
-            amount: v.cashVouchers,
-          ),
-        if (v.cashBanquets.isPositive)
-          AmountRow(
-            key: const ValueKey<String>('x-cash-banquets'),
-            label: 'Tadbir avansi (naqd)',
-            amount: v.cashBanquets,
-          ),
-        if (v.cashTips.isPositive)
-          AmountRow(
-            key: const ValueKey<String>('x-cash-tips'),
-            label: 'Choy puli (naqd)',
-            amount: v.cashTips,
-          ),
-        if (v.cashRefunds.isPositive)
-          AmountRow(
-            label: 'Naqd qaytarish',
-            amount: v.cashRefunds,
-            negative: true,
-          ),
-        if (v.cashDepositRefunds.isPositive)
-          AmountRow(
-            label: 'Avans qaytarish',
-            amount: v.cashDepositRefunds,
-            negative: true,
-          ),
-        if (v.cashBanquetRefunds.isPositive)
-          AmountRow(
-            key: const ValueKey<String>('x-cash-banquet-refunds'),
-            label: 'Tadbir qaytarish (naqd)',
-            amount: v.cashBanquetRefunds,
-            negative: true,
-          ),
-        if (v.purchases.isPositive)
-          AmountRow(label: 'Bozorlik', amount: v.purchases, negative: true),
-        if (v.wages.isPositive)
-          AmountRow(label: 'Ish haqi', amount: v.wages, negative: true),
-        if (v.tipPayouts.isPositive)
-          AmountRow(
-            key: const ValueKey<String>('x-tip-payouts'),
-            label: 'Choy puli berildi',
-            amount: v.tipPayouts,
-            negative: true,
-          ),
-        if (v.cashOut.isPositive)
-          AmountRow(label: 'Chiqim', amount: v.cashOut, negative: true),
-        const Divider(height: 20),
-        AmountRow(
-          label: 'Kassada bo\'lishi kerak',
-          amount: v.expectedCash,
-          bold: true,
-          large: true,
-        ),
+        DrawerLedger(view: v, keyPrefix: 'x'),
       ],
     );
   }
+}
+
+/// Wave L (finding 6): the drawer line by line, on the X and on the shift page: a person with a pencil adds the lines
+/// up to the cash the drawer should hold.
+class DrawerLedger extends StatelessWidget {
+  const DrawerLedger({super.key, required this.view, required this.keyPrefix});
+
+  final ShiftReportView view;
+
+  /// The rows' keys start with it: `x` (the X), `shift` (the shift page under it).
+  final String keyPrefix;
+
+  static const Map<String, String> _keys = <String, String>{
+    'Choy puli (naqd)': 'cash-tips',
+    'Sertifikat sotuvi (naqd)': 'cash-vouchers',
+    'Tadbir avansi (naqd)': 'cash-banquets',
+    'Tadbir qaytarish (naqd)': 'cash-banquet-refunds',
+    'Choy puli berildi': 'tip-payouts',
+  };
+
+  ValueKey<String> _key(String label) =>
+      ValueKey<String>('$keyPrefix-${_keys[label] ?? label}');
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: <Widget>[
+      AmountRow(label: "Boshlang'ich", amount: view.openingCash),
+      for (final ReportAmount a in view.drawerIn)
+        AmountRow(key: _key(a.label), label: a.label, amount: a.amount),
+      for (final ReportAmount a in view.drawerOut)
+        AmountRow(
+          key: _key(a.label),
+          label: a.label,
+          amount: a.amount,
+          negative: true,
+        ),
+      const Divider(height: 20),
+      AmountRow(
+        label: keyPrefix == 'x' ? 'Kassada bo\'lishi kerak' : 'Kutilgan naqd',
+        amount: view.expectedCash,
+        bold: true,
+        large: true,
+      ),
+    ],
+  );
 }
 
 /// X hisobot oynasi: ko'rish va chop etish.

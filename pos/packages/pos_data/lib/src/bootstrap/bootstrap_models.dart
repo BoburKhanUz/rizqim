@@ -245,6 +245,7 @@ class PosSettings {
     this.autoPrintBill = true,
     this.billPrinter,
     this.debtReminders = false,
+    this.splitStep,
   });
 
   factory PosSettings.fromJson(PosJson j) => PosSettings(
@@ -265,6 +266,7 @@ class PosSettings {
     billPrinter: j.intOrNull('bill_printer'),
     debtReminders:
         j.has('debt_reminders') && j.obj('debt_reminders').boolean('enabled'),
+    splitStep: j.intOrNull('split_step'),
   );
 
   final PosMode mode;
@@ -291,6 +293,9 @@ class PosSettings {
 
   /// U-1: `pos_settings.debt_reminders.enabled` — qarzdorga qo'lda nasiya eslatmasi yuborish (standart: o'chiq).
   final bool debtReminders;
+
+  /// Schyotni teng bo'lish qadami, so'm (`split_step`, standart 100); `null` — uni bilmaydigan eski server.
+  final int? splitStep;
 
   /// Schyot chiqadigan printerning serverdagi id'si; `null` — chop etuvchi kassaning chek printeri.
   final int? billPrinter;

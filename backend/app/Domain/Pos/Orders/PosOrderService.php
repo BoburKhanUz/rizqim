@@ -499,7 +499,7 @@ class PosOrderService implements PosOrderOpener
 
     /**
      * Merges $source into $target (R26: two tables become one bill): the source's lines move over (their rounds after
-     * the target's), its guests are added, its charge waivers are dropped, and the source is cancelled quietly ("merged
+     * the target's), its guests are added, its charge waivers and its discount are dropped (MergePreview), and the source is cancelled quietly ("merged
      * into #…", no customer alert, no stock movement: the lines live on in the target). Both must be open POS hall
      * orders of the same branch with no printed bill and no payment.
      */
@@ -564,6 +564,11 @@ class PosOrderService implements PosOrderOpener
                 ])->save();
                 $this->charges->recalculate($target);
 
+                // Wave L: the journal keeps what the merge dropped (the till named it first: MergePreview)
+                $dropped = [
+                    'source_discount' => Money::of($source->discount)->isPositive() ? Money::of($source->discount)->toString() : null,
+                    'source_waived' => OrderChargeWaiver::where('order_id', $source->id)->pluck('charge')->all() ?: null,
+                ];
                 OrderChargeWaiver::where('order_id', $source->id)->delete();
                 $from = $source->status;
                 $source->forceFill([
@@ -587,7 +592,7 @@ class PosOrderService implements PosOrderOpener
                     'source_table' => $source->table_ref,
                     'items' => count($sourceItems),
                     'booking_id' => $movedBooking?->id,
-                ], fn ($value) => $value !== null), ['actor' => $actor]);
+                ] + $dropped, fn ($value) => $value !== null), ['actor' => $actor]);
 
                 event(new OrderStatusChangedBroadcast($source->refresh()));
 

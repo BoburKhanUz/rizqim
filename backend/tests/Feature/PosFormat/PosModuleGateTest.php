@@ -129,7 +129,7 @@ class PosModuleGateTest extends TestCase
             'POST api/v1/pos/orders/{uuid}/bills', 'POST api/v1/pos/bills/{uuid}/payments', 'POST api/v1/pos/bills/{uuid}/print',
             'POST api/v1/pos/bills/{uuid}/fiscal-retry', 'GET api/v1/pos/fiscal-receipts/{uuid}', 'POST api/v1/pos/orders/{uuid}/close',
             'POST api/v1/pos/refunds', 'POST api/v1/pos/shifts', 'POST api/v1/pos/shifts/{uuid}/close',
-            'POST api/v1/pos/shifts/{uuid}/cash-movements', 'POST api/v1/pos/bookings/{uuid}/deposits',
+            'POST api/v1/pos/shifts/{uuid}/cash-movements', 'PUT api/v1/pos/shifts/{uuid}/opening', 'POST api/v1/pos/bookings/{uuid}/deposits',
             'POST api/v1/pos/customer-accounts/{uuid}/repayments', 'POST api/v1/pos/sync',
         ];
         $found = [];

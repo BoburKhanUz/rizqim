@@ -180,11 +180,24 @@ uchun siz hech narsa qilmaysiz: ishlashda davom eting va egaga ayting.
 Smena ochiq bo'lmasa, to'lov qabul qilib bo'lmaydi. Smenani ish boshlashdan oldin oching.
 
 1. **Smena** bo'limini oching (yoki tepadagi **Smena yopiq** belgisini bosing).
-2. **Kassadagi boshlang'ich naqd** maydoniga kassadagi pulni yozing. Odatda bu — maydalash puli: kassada hozir qancha naqd bor.
-3. Kerak bo'lsa **Izoh** yozing.
-4. **Smenani ochish** ni bosing. "Smena ochildi." chiqadi.
+2. Tepada **Oxirgi yopishda sanalgan** summa turadi: shu kassa oxirgi marta yopilganda qancha sanalgan. Kassadagi pulni o'zingiz sanang
+   va **Kassadagi boshlang'ich naqd** maydoniga yozing.
+3. Summa oxirgi sanoqdan farq qilsa, sababini tanlang: **Egasiga berildi**, **Maydalash puli keltirildi** yoki **Boshqa** (izohga nima
+   bo'lganini yozing). Sababini bilmasangiz, tugmani yana bir marta bosing: smena baribir ochiladi, hisobotda "sababi ko'rsatilmagan" bo'ladi.
+4. Kerak bo'lsa **Izoh** yozing.
+5. **Smenani ochish** ni bosing. "Smena ochildi." chiqadi.
+
+Farq smenani ochishga hech qachon to'sqinlik qilmaydi. Egasi uni sababi bilan Z xabarida, kechki hisobotda va panelda ko'radi. Kutilgan
+naqd siz yozgan summadan boshlanadi: oldingi farq bugungi kamomadga qo'shilmaydi.
 
 Bitta kassada bir vaqtda bitta smena ochiq bo'ladi. Boshlang'ich naqdni to'g'ri yozing: kun oxirida Z hisobot shu summaga tayanadi.
+
+**Summani xato yozdingizmi?** Smena ochiq ekan, **Smena** sahifasida, **Naqd pul hisobi** ostida
+**Boshlang'ich naqdni tuzatish** ni bosing, to'g'ri summani yozing,
+menejer PIN'i bilan tasdiqlaydi. Eski va yangi summa, kim tasdiqlagani jurnalda qoladi. Smena yopilgach tuzatib bo'lmaydi.
+
+**Internet yo'q bo'lsa** smena ochilmaydi va boshlang'ich naqd tuzatilmaydi (internet tiklangach). Lekin kassa oxirgi sanoqni eslab qoladi
+va uni "Serverdan olinmadi: bu kassa eslab qolgan oxirgi sanoq" deb ko'rsatadi: pulni solishtirib turishingiz mumkin.
 
 ## 5. Zal xaritasi va holatlar
 
@@ -443,8 +456,13 @@ Band xonaga ko'chirib bo'lmaydi: u holda buyurtmalarni birlashtiring.
 **Birlashtirish** — ikki guruh bitta hisobga o'tsa:
 
 1. Qoladigan buyurtmani oching → **Birlashtirish**.
-2. Qo'shiladigan buyurtmani tanlang. **Birlashtirilsinmi?** — "… shu buyurtmaga qo'shiladi va yopiladi".
-3. **Birlashtirish**.
+2. Qo'shiladigan buyurtmani tanlang. **Birlashtirilsinmi?** oynasi nima yo'qolishini va **Yangi jami** ni aytadi.
+3. Mehmonga yangi jamini ayting, keyin **Birlashtirish**.
+
+**Qo'shilgan buyurtmaning chegirmasi o'tmaydi**, olib tashlangan xizmat haqi esa yana hisoblanadi: oyna ikkalasini summasi bilan
+yozadi. Va'da qilingan chegirma qolsin desangiz, birlashtirgandan keyin uni **Chegirma** tugmasi bilan qaytadan bering yoki chegirmasi
+bor buyurtmani qoldirib, ikkinchisini unga qo'shing: foizli chegirma unda qo'shilgan taomlarga ham tegishli bo'ladi (oyna buni ham
+aytadi).
 
 Shartlar: ikkala buyurtma ochiq, bitta filialniki, **schyot chiqarilmagan** va **to'lov olinmagan** bo'lsin. Taomlar bosqichlari bilan
 ko'chadi, mehmonlar soni qo'shiladi.
@@ -508,7 +526,7 @@ Telegram'ga xabar boradi.
 | Usul | Qachon | Qanday |
 |---|---|---|
 | **Bitta schyot** | Bitta odam to'laydi | Shunchaki **Schyot tuzish** |
-| **Teng bo'lish** | Hamma teng to'laydi | **Necha kishiga?** ni yozing. Har ulush ko'rinadi. Qoldiq tiyin birinchi schyotga qo'shiladi |
+| **Teng bo'lish** | Hamma teng to'laydi | **Necha kishiga?** ni yozing. Har ulush ko'rinadi. Ulushlar 100 so'mlik butun qadamda chiqadi, qoldig'i birinchi schyotga qo'shiladi: 100 000 so'm uch kishiga 33 400, 33 300 va 33 300 bo'ladi. Qadamni ega panelda o'zgartiradi |
 | **Taom bo'yicha** | Har kim o'ziniki uchun | Schyotni tanlang, so'ng taomni bosing — u shu schyotga o'tadi. Kg taomni bo'lish uchun **Ulush** (masalan, 1.5 kg oshdan 0.5 va 1) |
 | **Mehmonlar bo'yicha** | Har mehmon o'z taomi uchun (restoran) | Ofitsiant qatorlarga mehmon raqamini qo'ygan bo'lishi kerak. Har mehmonga bitta schyot; mehmonsiz (umumiy) qatorlar hammaga teng bo'linadi. Faqat internet bor paytda. Batafsil — [restoran.md](restoran.md#3-mehmon-raqami-va-hisobni-mehmon-boyicha-bolish) |
 
@@ -638,8 +656,8 @@ Qoidalar:
 - Chek chiqmagan ("Fiskal kutmoqda") schyotni qaytarib bo'lmaydi: avval chek chiqishini kuting.
 - Naqd qaytarish kassadagi naqddan ko'p bo'lmaydi.
 - Avansdan schyotga ayirilganidan, nasiyadan schyotga yozilganidan ko'p qaytarib bo'lmaydi.
-- Mijoz nasiyani qisman to'lab bo'lgan bo'lsa, qolgan qarzdan ko'pini qaytarib bo'lmaydi ("Mijoz qarzining bir qismini
-  to'lagan: qolgan qarz … so'm"). Kamroq summani qaytaring yoki farqni menejer qo'lda hal qilsin.
+- Mijoz nasiyani to'lab bo'lgan bo'lsa ham qaytarish rad etilmaydi: summa uning qarzidan ayriladi, qarzdan ortgani hisobida
+  **mijoz foydasiga** turadi ("Ortiqcha to'lov") va keyingi nasiyasida ishlatiladi. Kassadan naqd berilmaydi.
 - Smena shu orada yopilgan bo'lsa ("Smena shu orada yopildi: pul olinmadi va qaytarilmadi"), hech narsa yozilmaydi. Yopilgan
   smenadagi to'lovni qaytarishni menejer hal qiladi.
 
@@ -841,7 +859,9 @@ KDS va boshqaruv panelida."
 ## 18. Kirim-chiqim, X va Z hisobot
 
 **Smena** bo'limi smena ochiq bo'lganda: **Smena ochiq** (biznes kun, ochilgan vaqt), **Sof tushum**, **Cheklar** soni, **Kassadagi
-naqd**, to'lov turlari bo'yicha summalar, olingan avanslar.
+naqd**, to'lov turlari bo'yicha summalar. **Olingan pul, lekin tushum emas** ostida qarz to'lovlari va avanslar. **Naqd pul hisobi**
+kartochkasi kassadagi naqdni qatorma-qator ko'rsatadi: boshlang'ich + kirganlari − chiqqanlari = **Kutilgan naqd**. Qog'oz va
+qalam bilan qo'shsangiz ham shu chiqadi.
 
 ### Kassaga kirim va chiqim
 
@@ -852,7 +872,8 @@ Kassadan pul chiqsa yoki kirsa — **albatta yozing**, aks holda kunlik hisob tu
   - **Bozorlik** — **Bozorlik**, **Go'sht**, **Non**, **Xo'jalik mollari**, **Boshqa**.
   - **Ish haqi** — **Kunlik ish haqi**, **Avans (xodimga)**, **Mukofot**. **Kimga** — xodimni tanlang (majburiy), shunda kassa
     kamomadi "ish haqi" deb adashib ketmaydi.
-  - **Boshqa chiqim** — **Inkassatsiya**, **Egaga berildi**, **Xo'jalik**, **Kommunal**, **Boshqa**.
+  - **Boshqa chiqim** — **Inkassatsiya**, **Egaga berildi**, **Xo'jalik**, **Kommunal**, **Boshqa**. **Egaga berildi** va **Inkassatsiya**
+    hisobotlarda xarajatga qo'shilmaydi: o'z qatorida, "xarajat emas" deb turadi. Shuning uchun egaga bergan pulni **Boshqa** deb yozmang.
 
 Naqd **choy pulini** ofitsiantga berish esa **Chiqim** dan emas, **Smena** ekranidagi alohida **Choy pulini berish** tugmasidan (u **Kirim** va
 **Chiqim** yonida turadi; **Choy puli** moduli yoqilgan va kassada naqd choy puli bor bo'lsa ko'rinadi). Buning uchun menejer huquqi
@@ -875,7 +896,7 @@ Egasi kirim-chiqim huquqini kassirdan olib qo'ygan bo'lsa, oldingidek menejer PI
 
 X — smenani yopmasdan oraliq hisobot. **X hisobot** tugmasi: savdo (cheklar, qaytarilgan, sof tushum), to'lov turlari va karta
 turlari, **Chegirmalar**, **Pul emas (bugun kassaga tushmagan)** — avans ofseti va nasiya, **Avans va nasiya**, kanallar, ofitsiantlar,
-**Kassa (naqd)** va oxirida **Kassada bo'lishi kerak**. **Chop etish** ni bosing. Istalgan vaqt olish mumkin.
+**Kassa (naqd)** — har kirim va chiqim o'z qatorida (naqd sotuv, qarz to'lovi, bron avansi, xarajatlar, egasiga berilgani) — va oxirida **Kassada bo'lishi kerak**. **Chop etish** ni bosing. Istalgan vaqt olish mumkin.
 
 Choy puli yoqilgan filialda X va Z da **Choy puli (tushum emas)** alohida bo'lim bor, **Ofitsiantlar** dan keyin: **Jami (N)**, to'lov usullari,
 **Shaxsiy**, **Umumiy qozon**, **Biriktirilmagan**, xodimlar, **Tuzatishlar**, **Xodimlarga berildi**. U savdo jamiga **kirmaydi**.
@@ -1143,7 +1164,7 @@ qayta bosing** — u ikki marta yozilmaydi va menejer PIN'i qayta so'ralmaydi.
 | To'lov yoki qaytarish: "Smena shu orada yopildi" | Boshqa kassa yoki menejer Z bilan smenani yopdi, pul olinmadi. Yangi smena oching va qayta bajaring |
 | "Schyotning bir qismi to'langan: … Avval o'sha to'lovni qaytaring" | O'zgarish to'langan taom yoki xizmat haqiga tegadi. Avval to'lovni qaytaring ([14-bo'lim](#14-pulni-qaytarish)) |
 | Birlashtirishda "Ikkala buyurtma ham boshqa-boshqa bronga tegishli" | Ikki bronning buyurtmasini birlashtirib bo'lmaydi. Alohida to'lang |
-| Nasiyani qaytarishda "Mijoz qarzining bir qismini to'lagan" yoki "hisobi topilmadi" | Kamroq summani qaytaring yoki menejerga ayting: u qarzni qo'lda tuzatadi |
+| Nasiyani qaytarishda "Nasiya hisobi topilmadi" | Menejerga ayting: u mijoz hisobini tekshiradi. Mijoz qarzini to'lab bo'lgani qaytarishga to'siq emas: ortgani uning hisobida qoladi |
 | Schyot tuzilmayapti: "Avval yangi bosqichni yuboring yoki saqlang" | Buyurtmadagi yangi taomlarni **Saqlash** yoki **Yuborish** |
 | Buyurtmani birlashtirib/ko'chirib bo'lmayapti | Schyot chiqarilgan yoki to'lov olingan bo'lishi mumkin; xonaga ko'chirishda xona band bo'lmasin |
 | Taomni tanlab bo'lmayapti (**Tugadi**, **Stop-listda**) | Taom tugagan. Menejer stop-listdan chiqarishi yoki qozon ochishi mumkin |

@@ -473,6 +473,24 @@ class PosOrderRepository {
     });
   }
 
+  /// Wave L: `GET /pos/orders/{uuid}/merge-preview`: birlashtirishda nima yo'qoladi va yangi jami. Eski serverda bu
+  /// yo'l yo'q: qo'shiladigan buyurtmaning o'zidan olinadi, yangi jamisiz ([PosMergePreview.totalAfter] `null`).
+  Future<PosMergePreview> mergePreview(
+    String uuid, {
+    required String sourceUuid,
+  }) async {
+    _onlineOnly("birlashtirish");
+    try {
+      return await _http.get(
+        '/v1/pos/orders/${_id(uuid)}/merge-preview',
+        (Object? data) => PosMergePreview.fromJson(dataObject(data)),
+        query: <String, Object?>{'source_uuid': sourceUuid},
+      );
+    } on PosNotFound {
+      return PosMergePreview.ofSource(await get(sourceUuid));
+    }
+  }
+
   /// `POST /pos/orders/{uuid}/merge`: [sourceUuid] buyurtmasini shu buyurtmaga qo'shish (manba bekor bo'ladi).
   Future<PosOrder> merge(
     String uuid, {

@@ -39,7 +39,7 @@ B    |AVANS VA NASIYA                                 |
      |------------------------------------------------|
 B    |KASSA (NAQD)                                    |
      |Boshlang'ich qoldiq:                     500 000|
-     |Naqd tushum:                          12 850 000|
+     |Naqd savdo:                           12 850 000|
      |Naqd qaytarish:                         -350 000|
      |Chiqim: Bozorlik (go'sht):            -2 400 000|
      |Chiqim: Ish haqi: Bekzod:               -250 000|

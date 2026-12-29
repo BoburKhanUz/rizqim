@@ -33,6 +33,7 @@ use Illuminate\Support\Facades\DB;
  * THIS shift's business day (the closed shift's Z is frozen; DayReport adds the line into `grand_total`). A bill it
  * pays is a bill of this shift (`sales.bills`, `sales.bills_total`: what was sold), and a refund of it is a refund of
  * the shift it is given on (`refunds`, `sales.refunded`; cash: a `refund` drawer row, so the expected cash goes down).
+ * Wave L: a cash tip given with it is late the same way: in `tips`, in `late_payments.tips`, never in `cash.tips`.
  *
  * What belongs to the shift: payments, refunds, cash movements and bills paid with its id; voided lines of its branch
  * during its time; deposits and repayments (P3-17 tables) taken on its terminal during its time (a cash
@@ -62,14 +63,17 @@ final class ShiftReport
 {
     private const COUNT_AMOUNT = 'array{count: int, amount: string}';
 
-    /** Money that reached the server after its shift was closed, adopted by this one (a Z kept before round 2 of wave X has no such key). */
-    public const LATE_PAYMENTS = 'array{count: int, amount: string, cash: string}';
+    /**
+     * Money that reached the server after its shift was closed, adopted by this one (a Z kept before round 2 of wave X
+     * has no such key). `tips` (wave L): the cash tips given with it, only when there are any.
+     */
+    public const LATE_PAYMENTS = 'array{count: int, amount: string, cash: string, tips?: string}';
 
     /** One drawer movement, as the X/Z report and POST /pos/shifts/{uuid}/cash-movements show it. */
     public const MOVEMENT = 'array{uuid: string, type: string, category: string|null, amount: string, note: string|null, employee: array{id: int, name: string|null}|null, user: array{id: int, name: string|null}|null, approved_by: int|null, approver?: array{id: int, name: string|null}|null, created_at: string|null}';
 
     /** The fields of the X report (ShiftPresenter::SUMMARY adds the Z report's own). */
-    public const REPORT_FIELDS = 'shift_uuid: string, generated_at: string, period: array{from: string, to: string|null}, sales: array{bills: int, received: string, refunded: string, net: string, bills_total: string, subtotal: string, discount: string, room_fee: string, min_spend_topup: string, service_charge: string, place_fee: string, packaging: string, average_bill: string}, by_tender: list<array{tender: string, count: int, amount: string}>, cards: list<array{card_type: string, count: int, amount: string}>, qr_providers: ' . \App\Domain\Pos\QrPayments\ShiftQrPayments::SHAPE . ', by_channel: list<array{channel: string, orders: int, amount: string}>, by_waiter: list<array{waiter_id: int|null, name: string|null, orders: int, bills: int, amount: string, service_charge: string}>, discounts: array{count: int, amount: string, offline?: ' . self::COUNT_AMOUNT . ', complimentary?: ' . self::COUNT_AMOUNT . '}, continued?: ' . self::COUNT_AMOUNT . ', late_payments?: ' . self::LATE_PAYMENTS . ', voids: ' . self::COUNT_AMOUNT . ', batch_writeoffs: ' . \App\Domain\Pos\Menu\ShiftWriteOffs::SHAPE . ', refunds: array{count: int, amount: string, by_method: list<array{method: string, count: int, amount: string}>, late?: ' . self::COUNT_AMOUNT . ', pending_qr?: ' . self::COUNT_AMOUNT . '}, deposits: array{taken: array{count: int, amount: string, cash: string}, applied: ' . self::COUNT_AMOUNT . ', refunded: array{count: int, amount: string, cash: string}}, credit: array{sales: ' . self::COUNT_AMOUNT . ', repayments: array{count: int, amount: string, cash: string}}, tips: ' . \App\Domain\Pos\Tips\ShiftTips::SHAPE . ', vouchers: ' . \App\Domain\Pos\Vouchers\ShiftVouchers::SHAPE . ', banquets: ' . \App\Domain\Pos\Banquet\Payments\ShiftBanquets::SHAPE . ', cash: array{opening: string, sales: string, refunds: string, cash_in: string, cash_out: string, wages: string, purchases: string, deposits: string, deposit_refunds: string, repayments: string, tips: string, tip_payouts: string, vouchers: string, banquets: string, banquet_refunds: string, expected: string}, movements: list<' . self::MOVEMENT . '>';
+    public const REPORT_FIELDS = 'shift_uuid: string, generated_at: string, period: array{from: string, to: string|null}, sales: array{bills: int, received: string, refunded: string, net: string, bills_total: string, subtotal: string, discount: string, room_fee: string, min_spend_topup: string, service_charge: string, place_fee: string, packaging: string, average_bill: string}, by_tender: list<array{tender: string, count: int, amount: string}>, cards: list<array{card_type: string, count: int, amount: string}>, qr_providers: ' . \App\Domain\Pos\QrPayments\ShiftQrPayments::SHAPE . ', by_channel: list<array{channel: string, orders: int, amount: string}>, by_waiter: list<array{waiter_id: int|null, name: string|null, orders: int, bills: int, amount: string, service_charge: string}>, discounts: array{count: int, amount: string, offline?: ' . self::COUNT_AMOUNT . ', complimentary?: ' . self::COUNT_AMOUNT . '}, continued?: ' . self::COUNT_AMOUNT . ', late_payments?: ' . self::LATE_PAYMENTS . ', voids: ' . self::COUNT_AMOUNT . ', batch_writeoffs: ' . \App\Domain\Pos\Menu\ShiftWriteOffs::SHAPE . ', refunds: array{count: int, amount: string, by_method: list<array{method: string, count: int, amount: string}>, late?: ' . self::COUNT_AMOUNT . ', pending_qr?: ' . self::COUNT_AMOUNT . '}, deposits: array{taken: array{count: int, amount: string, cash: string}, applied: ' . self::COUNT_AMOUNT . ', refunded: array{count: int, amount: string, cash: string}}, credit: array{sales: ' . self::COUNT_AMOUNT . ', repayments: array{count: int, amount: string, cash: string}}, tips: ' . \App\Domain\Pos\Tips\ShiftTips::SHAPE . ', vouchers: ' . \App\Domain\Pos\Vouchers\ShiftVouchers::SHAPE . ', banquets: ' . \App\Domain\Pos\Banquet\Payments\ShiftBanquets::SHAPE . ', cash: array{opening: string, sales: string, refunds: string, cash_in: string, cash_out: string, wages: string, purchases: string, deposits: string, deposit_refunds: string, repayments: string, tips: string, tip_payouts: string, vouchers: string, banquets: string, banquet_refunds: string, expected: string, opening_check?: ' . OpeningCheck::SHAPE . '}, movements: list<' . self::MOVEMENT . '>';
 
     /** The X report (and, as kept at closing, the Z report's body: ShiftPresenter::SUMMARY). */
     public const REPORT = 'array{' . self::REPORT_FIELDS . '}';
@@ -192,6 +196,7 @@ final class ShiftReport
         }
         $tips = app(\App\Domain\Pos\Tips\ShiftTips::class);
         $cashTips = $tips->cash($shift);
+        $lateTips = $latePayments->isEmpty() ? Money::zero() : $tips->late($shift);
         $expected = $expected->plus($deposits['taken_cash'])->plus($repayments['cash'])->minus($deposits['refunded_cash'])->plus($cashTips);
         // P6-43: cash gift certificates sold on the shift (an advance, not a sale)
         $vouchers = app(\App\Domain\Pos\Vouchers\ShiftVouchers::class);
@@ -256,7 +261,7 @@ final class ShiftReport
                 'count' => $latePayments->count(),
                 'amount' => $this->sum($latePayments->pluck('amount')),
                 'cash' => $this->sum($latePayments->where('provider', PosTender::CASH->value)->pluck('amount')),
-            ],
+            ] + ($lateTips->isPositive() ? ['tips' => $lateTips->toString()] : []),
             'voids' => ['count' => (int) ($voids->count ?? 0), 'amount' => Money::of($voids->amount ?? 0)->toString()],
             // P6-15: portions of a batch written off at this terminal during the shift (BatchService::writeOff)
             'batch_writeoffs' => app(\App\Domain\Pos\Menu\ShiftWriteOffs::class)->forShift($shift),
@@ -307,6 +312,8 @@ final class ShiftReport
                 'banquets' => $banquetCash['taken']->toString(),
                 'banquet_refunds' => $banquetCash['refunded']->toString(),
                 'expected' => $expected->toString(),
+                // Wave L (finding 9): `opening` against the last count of the drawer (told, in no sum)
+                'opening_check' => OpeningCheck::of($shift),
             ],
             'movements' => $movements->map(fn (CashMovement $movement) => [
                 'uuid' => $movement->uuid,

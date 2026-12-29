@@ -984,8 +984,21 @@ class OrderStatusService
         return "To'lov Paylov orqali mijozga avtomatik qaytarilmoqda: " . number_format($plan->providerAmount()->toFloat(), 0, '.', ' ') . ' UZS.';
     }
 
-    protected function flagPaymentsForManualRefund(Order $order, OrderStatus $to, RefundPlan $plan): string
+    /**
+     * What approved refund requests already gave back of a delivered order is not owed again: the note names the rest,
+     * and null when nothing is left. RefundPlan's amount is the whole of what was paid; a cancellation keeps to it, as
+     * its preview does (CancelPreview): a request is refused while the order is active, so no part came before one.
+     */
+    protected function flagPaymentsForManualRefund(Order $order, OrderStatus $to, RefundPlan $plan): ?string
     {
+        $allocated = $to !== OrderStatus::REFUNDED ? [] : \App\Services\Admin\Orders\RefundRequestService::balanceOf($plan->manual ?? [],
+            \App\Services\Admin\Orders\RefundRequestService::approvedRequests([(int) $order->id])->get())['allocated'];
+        $returned = Money::min($plan->manualAmount, Money::sum(...array_values($allocated)));
+        $amount = $plan->manualAmount->minus($returned);
+        if ($returned->isPositive() && !$amount->isPositive()) {
+            return null;
+        }
+
         foreach ($plan->manual ?? [] as $payment) {
             $payment->update(['payload' => array_merge($payment->payload ?? [], [
                 'manual_refund_required' => true,
@@ -994,7 +1007,6 @@ class OrderStatusService
             ])]);
         }
 
-        $amount = $plan->manualAmount;
         $stores = $plan->byStore;
 
         Log::warning("Manual refund required for {$to->value} order {$order->uuid}", [
@@ -1006,6 +1018,7 @@ class OrderStatusService
 
         return "To'lov avtomatik qaytarilmadi: " . number_format($amount->toFloat(), 0, '.', ' ')
             . " UZS ({$order->payment_method}) mijozga qo'lda qaytarilishi kerak."
+            . ($returned->isPositive() ? ' Avval ' . number_format($returned->toFloat(), 0, '.', ' ') . ' UZS qaytarilgan.' : '')
             . ($stores ? ' ' . \App\Services\Payment\StoreOwnRefund::LABEL . " (pul ovqatxonaning o'z to'lov hisobida, RIZQIM'da emas)." : '');
     }
 

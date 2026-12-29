@@ -1073,10 +1073,15 @@ PIN sessiyasidan emas (`not-staff-session`); filialga biriktirilgan menejer doim
   `YYYY-MM-DD`, 2020-01-01 dan keyin, standart: bugungi kun. `sales` = kunning smenalari yig'indisi (Z bilan tiyingacha teng),
   `basis: "shifts"`, `final: false` — ochiq smena bor. `online` — kassada to'lanmagan, yetkazilgan onlayn buyurtmalar;
   `grand_total` = `sales.received` + `online.revenue` + `late_payments.amount`. `unassigned_payments` — smenaga tushmagan
-  to'lovlar (tushumga kirmaydi). X to'lqini 2-bosqich (R1): `late_payments {count, amount, cash}` — kassa internetsiz olgan,
+  to'lovlar (tushumga kirmaydi). X to'lqini 2-bosqich (R1): `late_payments {count, amount, cash, tips?}` — kassa internetsiz olgan,
   serverga smenasi yopilgandan keyin kelgan va shu kunning smenasi qabul qilgan pul (`sales` va `by_tender` ga kirmaydi, shu
   kunning daromadi; smena qabul qilguncha `unassigned_payments` da); `discounts.complimentary {count, amount}` — 100%
   chegirmali (bepul) schyotlar.
+  L to'lqini (qo'shimcha maydonlar): `repayments {count, amount, cash}` — qaytarilgan qarzlar, `deposits {taken, refunded}` (har biri
+  `{count, amount, cash}`) — bron avanslari: olingan pul, tushum emas. `cash.drawer` — kun smenalari kassasi qatorma-qator:
+  `opening` + (`sales`, `repayments`, `deposits`, `vouchers`, `banquets`, `tips`, `couriers_in`, `cash_in`) − (`refunds`,
+  `deposit_refunds`, `banquet_refunds`, `tip_payouts`, `expenses`, `couriers_out`, `owner`, `collection`) = `expected`. `expenses` —
+  haqiqiy xarajat (egaga berilgan va inkassatsiya kirmaydi); `cash.cash_out`, `cash.total` avvalgidek hammasi.
   `compare.previous_day|previous_week.percent` — o'zgarish, o'sha kunda tushum bo'lmasa `null`. `top_products` — bekor qilingan
   qatorlarsiz. Javob 60 soniya keshlanadi.
 - `GET /owner/reports/hourly?from&to&branch_id` (`reports.view`) — soatlar bo'yicha savdo; `from`, `to` biznes kunlar, ko'pi
@@ -1301,6 +1306,8 @@ Chop etishni server emas, terminalning o'zi bajaradi ([POS_SPEC.md](POS_SPEC.md)
 - `pos_settings.debt_reminders` (U-1) — qarzdorga Telegram orqali nasiya eslatmasi ("Nasiya eslatmasi" bo'limi), kalit
   bo'yicha qo'shiladi: `enabled` (standart `false`: ega yoqadi), `cooldown_days` (bitta hisobga necha kunda bir marta,
   1–30, standart 3). Boshqa kalit — 422. `GET /pos/bootstrap` da ham shu blok.
+- `pos_settings.split_step` — schyotni teng bo'lish qadami, so'm: `1`, `100` (standart), `500` yoki `1000`. Har schyot shu
+  qadamning butun soni, qoldiq birinchi schyotda. `GET /pos/bootstrap` da ham shu kalit.
 Noma'lum kalit — 422 (saqlanmaydi). Javob: `branch_id`, `timezone`, `business_day_starts_at`, to'liq `pos_settings`
 (saqlanmaganlari standart qiymat bilan).
 
@@ -2094,8 +2101,9 @@ kim so'radi), `pos.approval_used`.
 | `GET /pos/bill-print-requests` | kassaning **o'z tokeni** (`auth:device`, POS terminal; boshqa terminal — 403 `till_required`) | Review P6 C2: shu kassa hali chiqarmagan `bill.print_requested` so'rovlari (shu kassaga yoki hech kimga nomlangan, oxirgi 60 daqiqa, ochiq buyurtma, bekor qilinmagan va to'lanmagan schyot; eng eskisidan, ko'pi bilan 20): `{requests: [{request_id, reprint, printer_id, target_device, requested_by, requested_at, bill: {uuid}, order (GET /pos/orders/{uuid} shakli), billing (GET /pos/orders/{uuid}/bills shakli)}]}` — ekrani qulflangan (xodim sessiyasi yo'q) kassa ham chiqaradi. Kassa ishga tushganda, real-time qayta ulanganda, qulfdan ochilganda, har daqiqada va qulflangan paytda hodisa kelganda o'qiydi. Filialsiz terminal — bo'sh ro'yxat |
 | `POST /pos/bill-print-requests/{request_id}/printed` | kassaning o'z tokeni | Review P6 C2: kassa so'rovni chiqarishdan **oldin** oladi: `{request_id, claimed}` — `true`: shu kassa chiqaradi (birinchi bo'lib oldi yoki oldin o'zi olgan), `false`: boshqa kassa oldi (chiqarmaydi). Olingan so'rov hech kimning ro'yxatida qolmaydi. Filialda yo'q so'rov — 404 `request_not_found` (kassa baribir chiqaradi). Aloqa bo'lmasa kassa baribir chiqaradi — schyot jim yo'qolmaydi |
 
-- `mode`: `single` — bitta schyot; `equal` + `parts` (2–30) — teng summali schyotlar, **qoldiq tiyin birinchi
-  schyotga**; `items` + `bills: [{items: [{order_item_id, quantity}], guests?}]` — taom bo'yicha, kasr miqdor ham
+- `mode`: `single` — bitta schyot; `equal` + `parts` (2–30) — filial qadamining (`split_step`, standart 100 so'm)
+  butun sonidagi teng schyotlar, **qoldiq birinchi schyotda** (ulush qadamdan kichik bo'lsa so'mgacha, juda kichik summada
+  tiyingacha); `items` + `bills: [{items: [{order_item_id, quantity}], guests?}]` — taom bo'yicha, kasr miqdor ham
   (1,5 kg oshdan 0,5 va 1). Qolgan har bir qator to'liq taqsimlanishi kerak (422 `items_not_covered`).
 - Chegirma va xizmatlar (xona puli, minimal summaga qo'shimcha, xizmat haqi, joy puli) schyotlar orasida summasiga
   proporsional bo'linadi; hammasi tiyingacha aniq: schyotlar yig'indisi buyurtmaga, har qator va xizmat ulushlari o'ziga
@@ -2168,8 +2176,9 @@ P3-35: **avans va nasiya qismlari ham qaytariladi** (`method`: `prepayment`, `ac
 
 | Endpoint | Ruxsat | Nima qiladi |
 |---|---|---|
-| `POST /pos/shifts {opening_cash, note?}` | `pos.open_shift` | shu terminalda smena ochish (faqat PIN sessiyasi; terminalda bitta ochiq smena — 409 `shift_already_open`) |
-| `GET /pos/shifts/current?branch_id` | `pos.open_shift`, `pos.close_shift`, `pos.take_payment` yoki (P3-35, faqat o'qish) `reports.view` | terminal: o'z ochiq smenasi va X hisobot. P3-26: oddiy kirish (ega, menejer — web panel, Mini App) — filialning ochiq smenalari: `branch_id` (standart — o'z filiali; filialsiz ega bermasa — ko'radigan hamma filial). Javob `{shift, report, shifts: [{shift, report}]}`: `shift`/`report` — eng oxirgi ochilgani, `shifts` — hammasi (terminalda — faqat o'ziniki). Boshqa do'kon filiali — 404, o'zi ishlamaydigan filial — 403 |
+| `POST /pos/shifts {opening_cash, note?, opening_reason?}` | `pos.open_shift` | shu terminalda smena ochish (faqat PIN sessiyasi; terminalda bitta ochiq smena — 409 `shift_already_open`). L to'lqini: `opening_reason` (`owner`, `change`, `other`; noma'lumi — `other`) — oxirgi yopishdagi sanoqdan farqning sababi; farq rad etilmaydi. Smena javoblarida `opening_check: {previous_close, difference, reason, note}` (`null` — kassaning birinchi smenasi), X/Z da `cash.opening_check`, kun hisobotida `shifts[].opening_check` |
+| `PUT /pos/shifts/{uuid}/opening {opening_cash, opening_reason?, note?, approval_token?}` | `pos.open_shift` va `orders.cancel` yoki tasdiq | L to'lqini: xato yozilgan boshlang'ich naqdni tuzatish, smena ochiq ekan (409 `shift_closed`); audit `pos.shift_opening_corrected` (`from`, `to`, `approved_by`) |
+| `GET /pos/shifts/current?branch_id` | `pos.open_shift`, `pos.close_shift`, `pos.take_payment` yoki (P3-35, faqat o'qish) `reports.view` | terminal: o'z ochiq smenasi va X hisobot, L to'lqini: `last_close: {shift_uuid, z_number, counted_cash, closed_at, closed_by}` — shu kassa oxirgi yopilgandagi sanoq (`null` — hali yo'q). P3-26: oddiy kirish (ega, menejer — web panel, Mini App) — filialning ochiq smenalari: `branch_id` (standart — o'z filiali; filialsiz ega bermasa — ko'radigan hamma filial). Javob `{shift, report, shifts: [{shift, report}]}`: `shift`/`report` — eng oxirgi ochilgani, `shifts` — hammasi (terminalda — faqat o'ziniki). Boshqa do'kon filiali — 404, o'zi ishlamaydigan filial — 403 |
 | `GET /pos/shifts?branch_id&status&from&to&limit` | `pos.close_shift` yoki `reports.view` | smenalar ro'yxati (web panel uchun ham) |
 | `GET /pos/shifts/{uuid}` | xuddi shu | smena va Z hisobot (`summary`) |
 | `POST /pos/refunds` (X to'lqini 2-bosqich, R1) | `pos.refund` yoki tasdiq | to'lanmagan schyotdagi to'lovning smenasi yopilgan bo'lsa, u **ochiq smenada to'liq qaytariladi** (`reversal_must_be_full`, `fiscal.status: not_required`, `refunds.late`); to'langan schyot to'lovi boshqa smenada — 409 `refund_outside_shift`. `POST /pos/sync/payments/{uuid}/refund` qaytarishi ham `not_required` (Z ni to'smaydi). `POST /pos/orders/{uuid}/bills`: "Keldi"da belgilangan (`unavailable_reason`), yuborilmagan qator buyurtma jamiga kirmaydi va schyot tuzilganda tizim tomonidan o'chiriladi (`voided_by: null`). `POST /orders/{uuid}/payment-link`: do'kon hisobiga berilgan (`payment_owner: STORE`) buyurtma, do'kon endi o'zi qabul qilmasa — 422 `payment_unavailable` |
@@ -2182,7 +2191,7 @@ P3-35: **avans va nasiya qismlari ham qaytariladi** (`method`: `prepayment`, `ac
 | To'lov obyekti (`unallocated_payments[]`, `attach` / sync `refund` javobidagi `payment`, `remainder`) — yangi kalit `remainder` (bool) | — | `true`: bu to'lov kattaroq to'lovdan `attach` ajratgan qoldiq (`split_from` doim amal yozgan birinchi to'lov). Eski server kalitni bermaydi — `false` deb o'qiladi |
 | `POST /pos/sync/payments/{uuid}/attach` — schyot smenasi (2-bosqich tekshiruvi) | menejer, `orders.cancel` | to'lovning smenasi yopilgan bo'lsa, to'langan schyot pul olingan kassaning **ochiq** smenasiga yoziladi; ochiq smena yo'q — schyot smenasiz qoladi va shu kassaning keyingi smenasiga bir marta o'tadi (`pos.late_bills_adopted`) |
 | sync `bill.pay` — `shift_uuid` yopiq smena, kassada keyingi smena ochiq (2-bosqich tekshiruvi) | — | to'lov ochiq smenaga **kechikkan** bo'lib yoziladi (`late_sync.pending: false`, `closed_shift`), `sale` kassa qatori yo'q, X/Z `late_payments`; javob shakli o'zgarmaydi |
-| `GET /pos/shifts/{uuid}/x-report` | xuddi shu | X hisobot. X to'lqini 2-bosqich (R1): X/Z da ixtiyoriy `late_payments: {count: int, amount: string, cash: string}` — kassa internetsiz olgan, serverga smenasi yopilgandan keyin yetib kelgan pul; kassaning keyingi smenasi uni qabul qiladi, lekin u `sales`, `by_tender`, `cards`, `by_channel`, `by_waiter` va `cash.expected` ga **kirmaydi** (kassa harakati yozilmaydi; eski Z da bu kalit yo'q). `refunds.late` endi ochiq smena yo'qligida berilgan (taqsimlanmagan karta) qaytarishlarni ham o'z ichiga oladi. `by_channel[].orders` va `by_waiter[]` bepul (100% chegirmali) buyurtmalarni ham sanaydi (summasi 0) |
+| `GET /pos/shifts/{uuid}/x-report` | xuddi shu | X hisobot. X to'lqini 2-bosqich (R1): X/Z da ixtiyoriy `late_payments: {count: int, amount: string, cash: string, tips?: string}` (`tips` — L to'lqini: ular bilan berilgan naqd choy puli, faqat bor bo'lsa; `cash.tips` va `cash.expected` ga kirmaydi) — kassa internetsiz olgan, serverga smenasi yopilgandan keyin yetib kelgan pul; kassaning keyingi smenasi uni qabul qiladi, lekin u `sales`, `by_tender`, `cards`, `by_channel`, `by_waiter` va `cash.expected` ga **kirmaydi** (kassa harakati yozilmaydi; eski Z da bu kalit yo'q). `refunds.late` endi ochiq smena yo'qligida berilgan (taqsimlanmagan karta) qaytarishlarni ham o'z ichiga oladi. `by_channel[].orders` va `by_waiter[]` bepul (100% chegirmali) buyurtmalarni ham sanaydi (summasi 0) |
 | `POST /pos/shifts/{uuid}/cash-movements {type, category, amount, note?, employee_id?, approval_token?}` | `pos.cash_in_out` yoki tasdiq | kassaga kirim/chiqim |
 | `POST /pos/shifts/{uuid}/close {counted_breakdown, force?, reason?, approval_token?}` | `pos.close_shift` | Z: smenani yopish |
 
@@ -2220,7 +2229,7 @@ device_uuid, business_date, z_number}, change, changed_at}`). Faqat id va holat:
 ### Jurnal
 
 `pos.approval_granted`, `pos.approval_used`, `pos.bills_created`, `pos.bill_printed`, `pos.bill_reprinted`,
-`pos.payment`, `pos.order_closed`, `pos.refund`, `pos.shift_opened`, `pos.cash_movement`, `pos.shift_closed`.
+`pos.payment`, `pos.order_closed`, `pos.refund`, `pos.shift_opened`, `pos.shift_opening_corrected`, `pos.cash_movement`, `pos.shift_closed`.
 
 Testlar: `tests/Feature/PosBilling/*` (bo'lish matematikasi, to'lov turlari, chek chiqdi / kutilmoqda, yopish,
 qaytarish, smena va Z, biznes kun, navbat raqami, tasdiqlar, izolyatsiya, idempotentlik, versiya; P3-11 sandbox bilan
@@ -2360,7 +2369,8 @@ yoki filial buyurtmasi — 404, boshqa filialda ochish — 403. Har o'zgartiruvc
 | `POST /pos/orders/{uuid}/items/{id}/void {version, reason?, approval_token?, restock?}` | `orders.manage` (+ pastdagi qoida) | qatorni o'chirish ("O'CHIRILDI") |
 | `POST /pos/orders/{uuid}/guests {version, guests_count}` | `orders.manage` | mehmonlar soni |
 | `POST /pos/orders/{uuid}/move {version, table_id}` | `tables.manage` | boshqa stol yoki xonaga ko'chirish |
-| `POST /pos/orders/{uuid}/merge {version, source_uuid, source_version}` | `tables.manage` | ikkinchi buyurtmani shu buyurtmaga qo'shish |
+| `GET /pos/orders/{uuid}/merge-preview?source_uuid=` | `tables.manage` | L to'lqini: birlashtirishda nima yo'qoladi: `lost: {discount, discount_reason, waived[]: {charge, label, amount}}`, qabul qiluvchining o'z chegirmasi `discount: {before, after}`, `total_before`, `total_after`. Hech narsani o'zgartirmaydi |
+| `POST /pos/orders/{uuid}/merge {version, source_uuid, source_version}` | `tables.manage` | ikkinchi buyurtmani shu buyurtmaga qo'shish; uning chegirmasi va olib tashlangan qatorlari o'tmaydi |
 | `POST /pos/orders/{uuid}/charges/{charge}/waive {version, reason, approval_token?}` | `orders.manage` + `orders.discount` yoki tasdiq | `service_charge`, `place_fee`, `room_fee` yoki `min_spend_topup` ni sabab bilan olib tashlash |
 | `POST /pos/orders/{uuid}/charges/{charge}/restore {version}` | `orders.manage` | olib tashlangan qatorni qaytarish |
 | `POST /pos/orders/{uuid}/items/{id}/served {version}` | `orders.manage` | taom mehmonga berildi (`ready` → `served`) |
@@ -2422,7 +2432,8 @@ qaytmaydi — qatorlar yashashda davom etadi). Ikkalasi bitta filialning ochiq z
 (422 `bill_locked`), to'lovsiz (422 `has_payments`); boshqa filial — 422 `merge_not_allowed`. P3-35: manba bronning
 buyurtmasi bo'lsa **bron va avans targetga o'tadi** (`orders.booking_id`, `bookings.order_id`,
 `booking_payments.order_id`; audit `booking.order_merged`, `booking.changed`): targetning schyoti avansni oladi, bron
-target yopilganda yakunlanadi. Ikkalasi boshqa-boshqa bronniki — 422 `merge_bookings_conflict`.
+target yopilganda yakunlanadi. Ikkalasi boshqa-boshqa bronniki — 422 `merge_bookings_conflict`. L to'lqini: manbaning
+chegirmasi va olib tashlangan qatorlari o'tmaydi (audit `pos.orders_merged`: `source_discount`, `source_waived`).
 
 Yopilgan yoki bekor qilingan buyurtma — 422 `order_closed`; Telegram yoki mobil buyurtma — 422 `not_pos_order`.
 

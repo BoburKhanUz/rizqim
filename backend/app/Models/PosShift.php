@@ -22,6 +22,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property array<string, int>|null $counted_breakdown
  * @property array<string, mixed>|null $summary
  * @property bool $force_closed
+ * @property numeric-string|null $previous_counted_cash
+ * @property string|null $opening_reason
+ * @property string|null $opening_note
  */
 class PosShift extends Model
 {
@@ -33,7 +36,7 @@ class PosShift extends Model
     protected $fillable = [
         'uuid', 'store_id', 'branch_id', 'device_id', 'business_date', 'status', 'opened_by', 'opened_at',
         'opening_cash', 'closed_by', 'closed_at', 'expected_cash', 'counted_cash', 'counted_breakdown', 'difference',
-        'z_number', 'force_closed', 'close_note', 'forced_by', 'summary', 'created_at', 'updated_at',
+        'z_number', 'force_closed', 'close_note', 'forced_by', 'summary', 'previous_counted_cash', 'opening_reason', 'opening_note', 'created_at', 'updated_at',
     ];
 
     protected function casts(): array
@@ -47,6 +50,7 @@ class PosShift extends Model
             'expected_cash' => 'decimal:2',
             'counted_cash' => 'decimal:2',
             'difference' => 'decimal:2',
+            'previous_counted_cash' => 'decimal:2',
             'counted_breakdown' => 'array',
             'summary' => 'array',
             'force_closed' => 'boolean',
