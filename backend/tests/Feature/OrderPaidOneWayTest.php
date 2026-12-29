@@ -11,6 +11,8 @@ use App\Models\OrderBill;
 use App\Models\Payment;
 use App\Models\User;
 use App\Services\Admin\Today\Attention\RefundsOwedSource;
+use App\Services\Order\OrderStatusService;
+use App\Services\Payment\StoreOwnRefund;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Log;
@@ -196,6 +198,31 @@ class OrderPaidOneWayTest extends TestCase
         $this->assertSame(1, $owed()['count']);
         $this->adminJson('POST', "/orders/{$mixed->uuid}/store-own-refund/returned", $finance, ['reason' => 'Kabinetda qaytarildi'])->assertOk();
         $this->assertSame(['count' => 0, 'items' => []], $owed());
+    }
+
+    /** A part of the stranded card money was given back and marked before the order was refunded: the rest is owed */
+    public function test_the_rest_is_owed_after_a_part_was_returned(): void
+    {
+        Bus::fake([RefundPaylovPayment::class]);
+        $customer = $this->makeCustomer(200000);
+        $order = $this->order($customer, 'keshbek');
+        $total = (string) $order->total_price;
+        $card = Payment::create([
+            'order_id' => $order->id, 'store_id' => $order->store_id, 'merchant_scope' => Payment::merchantScopeOf($order),
+            'provider' => 'click', 'provider_transaction_id' => (string) Str::uuid(), 'amount' => '25000', 'status' => PaymentStatus::PAID, 'payload' => [],
+        ]);
+        foreach (['accepted', 'preparing', 'ready', 'delivered'] as $status) {
+            $this->setStatus($order, $this->owner, $status)->assertOk();
+        }
+        $operator = $this->confirmedSession($this->makeMember(PlatformRole::OPERATOR));
+        $finance = $this->confirmedSession($this->makeMember(PlatformRole::FINANCE));
+        $sum = bcadd($total, '10000', 0);
+        $request = $this->adminJson('POST', "/orders/{$order->uuid}/refund-requests", $operator, ['amount' => $sum, 'reason' => 'Karta puli'])->json();
+        $this->adminJson('POST', "/refund-requests/{$request['data']['id']}/approve", $finance, ['reason' => 'Tasdiqlandi'])->assertOk();
+        $this->adminJson('POST', "/orders/{$order->uuid}/store-own-refund/returned", $finance, ['reason' => 'Kabinetda qaytarildi'])->assertOk();
+        app(OrderStatusService::class)->refund($order->refresh(), null, 'Tizim');
+        $this->assertSame('15000.00', StoreOwnRefund::leftByHand($card->fresh())->toString());
+        $this->assertSame(1, app(RefundsOwedSource::class)->collect(5)['count'], 'the rest is owed, but no list says so');
     }
 
     private function as(User $user): static

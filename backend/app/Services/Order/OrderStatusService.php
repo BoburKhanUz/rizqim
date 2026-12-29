@@ -929,7 +929,7 @@ class OrderStatusService
             // Cannot happen today (RefundPlan); should it, a person has to look: a refund request gives this money back. The
             // flag moves nothing; it keeps the payment in the admin panel's list of money owed (RefundsOwedSource) until then
             foreach ($plan->stranded as $payment) {
-                $payment->update(['payload' => array_merge($payment->payload ?? [], [
+                $payment->update(['payload' => array_merge(\Illuminate\Support\Arr::except($payment->payload ?? [], [\App\Services\Payment\StoreOwnRefund::SETTLED]), [
                     'manual_refund_required' => true,
                     'manual_refund_reason' => 'other_money_on_keshbek_order',
                     'manual_refund_flagged_at' => now()->toIso8601String(),
