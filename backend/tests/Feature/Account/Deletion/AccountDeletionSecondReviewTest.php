@@ -185,7 +185,8 @@ class AccountDeletionSecondReviewTest extends TestCase
 
         $seen = [];
         DB::listen(function (QueryExecuted $query) use (&$seen) {
-            foreach (['cash_movements', 'pos_refunds', 'pos_shifts', 'waiter_id', 'received_by'] as $mark) {
+            // pos_refunds by the member who made them: what the till owes the customer (TillMoney) goes by the indexed payment_id
+            foreach (['cash_movements', 'from "pos_refunds" where "user_id"', 'pos_shifts', 'waiter_id', 'received_by'] as $mark) {
                 if (str_contains($query->sql, $mark)) {
                     $seen[$mark][] = DB::transactionLevel();
                 }

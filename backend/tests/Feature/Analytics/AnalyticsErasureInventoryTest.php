@@ -93,6 +93,7 @@ class AnalyticsErasureInventoryTest extends TestCase
         'banquet_event_staff' => 'staff assigned to a banquet: operations',
         'staff_pay_rules' => 'wage rules of a staff member: payroll',
         'staff_pay_statement_lines' => 'wage statement lines of a staff member: payroll',
+        'staff_departures' => 'who left a store or changed role, and when: payroll (whose rate counts for which day)',
         'staff_work_sessions' => 'clock-in and clock-out of a staff member: payroll',
         'pos_tips' => 'tips and the waiter they are for: payroll',
         'pos_tip_distribution_lines' => 'the split of tips between staff members: payroll',
