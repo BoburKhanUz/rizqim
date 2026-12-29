@@ -125,11 +125,15 @@ describe('the partner app server of the browser tests', () => {
       expect(branch.pause).toEqual({ until: '2027-01-15T22:00:00.000Z' });
     });
 
-    it('ends with a status changed by hand, stands when the same one is sent, and ends by itself', () => {
+    it('ends with any status sent, which stands, not with another field, and ends by itself', () => {
       const { fake, branch } = branches();
       press(fake, 'pause.start');
-      fake.changeBranch(branch, { status: 'temporarily_closed', name: 'Markaz' });
+      fake.changeBranch(branch, { name: 'Markaz' });
       expect(fake.shownBranch(branch).pause).not.toBeNull();
+      fake.changeBranch(branch, { status: 'temporarily_closed' });
+      expect(fake.shownBranch(branch)).toMatchObject({ status: 'temporarily_closed', pause: null });
+      branch.status = 'active';
+      press(fake, 'pause.start');
       fake.changeBranch(branch, { status: 'inactive' });
       expect(fake.shownBranch(branch)).toMatchObject({ status: 'inactive', pause: null });
       branch.status = 'active';

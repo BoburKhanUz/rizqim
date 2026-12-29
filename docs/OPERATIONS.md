@@ -3805,3 +3805,47 @@ docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -
 | `end_reason` = `expired` yoki `resumed`, `status` = `active`, lekin buyurtma yo'q | filial o'chirilgan (`is_active` = `f`), hozir ish vaqti emas (`open_time`/`close_time`, Toshkent vaqti), yoki do'konning o'zi yopiq/qarz sababli qulflangan | filial ish vaqti, do'kon sozlamasi va balansni tekshiring |
 
 Bazada `status` ni qo'lda `UPDATE` qilmang: ochiq pauza qatori qoladi, jurnal va Mini App keshi esa o'zgarishni bilmaydi.
+
+### 52.1. Deploydan oldin: filial ish vaqtini tekshirish (bir marta, H2-F)
+
+Shu relizdan mijoz buyurtmasi (Mini App, mijoz ilovasi) filialning **o'z ish vaqtida** olinadi. Avval olib ketish va radius bo'yicha
+yetkazishda faqat do'kon vaqti tekshirilardi, filialga yozilgan vaqt esa hech narsani to'xtatmasdi: noto'g'ri yozilgan vaqt sezilmay
+yotgan bo'lishi mumkin. Vaqti yozilmagan filial avvalgidek do'kon vaqtida ishlaydi. Kassa va zal soatga qaramaydi.
+
+Deploydan oldin ishlating (faqat o'qiydi). Ro'yxatda vaqti do'konnikidan boshqa yoki shubhali filiallar, eng shubhalisi tepada:
+
+```bash
+docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
+BEGIN READ ONLY;
+WITH hours AS (
+  SELECT s.id AS store_id, s.name AS store, b.id AS branch_id, b.name AS branch, b.status, b.is_active,
+         s.open_time AS s_open, s.close_time AS s_close, b.open_time AS b_open, b.close_time AS b_close,
+         (EXTRACT(EPOCH FROM (b.close_time - b.open_time))::int / 60 + 1440) % 1440 AS minutes
+  FROM branches b JOIN stores s ON s.id = b.store_id
+  WHERE b.open_time IS NOT NULL OR b.close_time IS NOT NULL
+), judged AS (
+  SELECT *, CASE
+    WHEN b_open IS NULL OR b_close IS NULL THEN '1. faqat bitta vaqt yozilgan: hisobga olinmaydi, do''kon vaqti ishlaydi'
+    WHEN minutes BETWEEN 1 AND 239 THEN '2. juda qisqa kun (4 soatdan kam)'
+    WHEN b_close < b_open AND NOT (s_close < s_open) THEN '3. yopilish ochilishdan oldin: tungi filialmi yoki xato?'
+    WHEN minutes = 0 AND s_open <> s_close THEN '4. sutka bo''yi: do''kon yopiq paytda ham buyurtma tushadi'
+    ELSE '5. do''kon vaqtidan boshqa'
+  END AS note
+  FROM hours
+  WHERE (b_open, b_close) IS DISTINCT FROM (s_open, s_close) OR minutes BETWEEN 1 AND 239
+)
+SELECT note, store_id, store, branch_id, branch, status, is_active,
+       to_char(s_open, 'HH24:MI') || '-' || to_char(s_close, 'HH24:MI') AS store_hours,
+       to_char(b_open, 'HH24:MI') || '-' || to_char(b_close, 'HH24:MI') AS branch_hours
+FROM judged ORDER BY note, store_id, branch_id;
+ROLLBACK;
+SQL
+```
+
+Har qatordagi do'konga qo'ng'iroq qiling, o'zingiz `UPDATE` qilmang:
+
+> «{Filial} filialingizga {branch_hours} ish vaqti yozilgan, do'koningiz vaqti {store_hours}. Yangilanishdan keyin mijozlar bu filialga
+> faqat {branch_hours} oralig'ida buyurtma bera oladi. To'g'ri bo'lsa, hech narsa qilmang. Noto'g'ri bo'lsa: panel → **Filiallar** →
+> qalam → **Ish vaqti** ni to'g'rilang; sutka bo'yi ochiq bo'lsa **24 soat** ni belgilang; do'kon vaqti bo'yicha ishlasa ikkala vaqtni bo'sh qoldiring.»
+
+Deploydan keyin «buyurtma tushmay qoldi» desa: panelda filial **Hozir yopiq** deb turibdimi va ish vaqti to'g'rimi, avval shuni qarang.

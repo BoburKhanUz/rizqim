@@ -8,6 +8,11 @@ class FakeDish {
   final String name;
   final List<FakeVariant> variants;
   bool batchTracked = false;
+
+  /// The ingredients it cannot be made without, the extras of which one must be chosen, and the dishes a set is made of.
+  final Set<int> needs = <int>{};
+  final Set<int> oneOf = <int>{};
+  final Set<int> parts = <int>{};
 }
 
 /// A size of a dish. The switches are those of the one branch the tests look at.
@@ -296,6 +301,38 @@ extension FakePartnerBranches on FakePartnerServer {
     });
   }
 
+  /// The dishes that cannot be sold because of [s] (`StopCloses`), without the one it is about.
+  List<int> _closes(FakeStop s) {
+    final int storeId = branches[s.branchId]!.storeId;
+    final List<FakeDish> menu = <FakeDish>[
+      for (final FakeDish d in dishes.values)
+        if (d.storeId == storeId) d,
+    ];
+    bool stopped(int modifier) => stops.values.any(
+      (FakeStop x) =>
+          x.branchId == s.branchId &&
+          x.type == StopSubject.modifier &&
+          x.subjectId == modifier,
+    );
+    final Set<int> gone = <int>{
+      if (s.type == StopSubject.product) s.subjectId,
+      for (final FakeDish d in menu)
+        if (s.type == StopSubject.ingredient && d.needs.contains(s.subjectId) ||
+            s.type == StopSubject.variant &&
+                d.variants.any((FakeVariant v) => v.id == s.subjectId))
+          d.id,
+    };
+    return <int>[
+      for (final FakeDish d in menu)
+        if (s.type == StopSubject.ingredient && gone.contains(d.id) ||
+            s.type == StopSubject.modifier &&
+                d.oneOf.contains(s.subjectId) &&
+                d.oneOf.every(stopped) ||
+            d.parts.any(gone.contains) && d.id != s.subjectId)
+          d.id,
+    ];
+  }
+
   Json _stopJson(FakeStop s, {required bool names}) => <String, Object?>{
     'id': s.id,
     'branch_id': s.branchId,
@@ -309,6 +346,11 @@ extension FakePartnerBranches on FakePartnerServer {
     'created_by': s.by,
     'created_by_name': names ? staff[s.by]?.name : null,
     'created_at': isoUtc(s.createdAt),
+    if (stores[branches[s.branchId]!.storeId]!.appOn)
+      'closes': <String, Object?>{
+        'products': _closes(s),
+        'variants': const <int>[],
+      },
   };
 
   /// The branch a request is about, or why not.

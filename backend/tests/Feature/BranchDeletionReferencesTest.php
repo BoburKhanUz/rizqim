@@ -163,7 +163,7 @@ class BranchDeletionReferencesTest extends TestCase
     {
         $id = $this->journalRow($table);
         $this->makeStaff(UserRole::COOK, $this->doomed);
-        $this->app->bind(BranchService::class, fn ($app) => new class ($app->make(\App\Services\Audit\AuditLogger::class), $app->make(\App\Domain\Delivery\ZoneResolver::class)) extends BranchService {
+        $this->app->bind(BranchService::class, fn ($app) => new class ($app->make(\App\Services\Audit\AuditLogger::class), $app->make(\App\Domain\Delivery\ZoneResolver::class), $app->make(\App\Domain\Partner\Pause\BranchPauses::class)) extends BranchService {
             public function deletionRefusal(Branch $branch): ?string
             {
                 return null;
@@ -183,7 +183,7 @@ class BranchDeletionReferencesTest extends TestCase
     /** The check is taken out for its first call only (the moment before the row was written); later calls are real. */
     private function skipTheFirstCheck(): void
     {
-        $this->app->bind(BranchService::class, fn ($app) => new class ($app->make(\App\Services\Audit\AuditLogger::class), $app->make(\App\Domain\Delivery\ZoneResolver::class)) extends BranchService {
+        $this->app->bind(BranchService::class, fn ($app) => new class ($app->make(\App\Services\Audit\AuditLogger::class), $app->make(\App\Domain\Delivery\ZoneResolver::class), $app->make(\App\Domain\Partner\Pause\BranchPauses::class)) extends BranchService {
             private bool $asked = false;
 
             public function deletionRefusal(Branch $branch): ?string

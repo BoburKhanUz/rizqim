@@ -28,7 +28,7 @@ final class MarketplaceWrites
     /** Columns of a branches row an area document shows or filters by */
     private const BRANCH_COLUMNS = [
         'store_id', 'name', 'latitude', 'longitude', 'radius_km', 'address', 'phone', 'region_id', 'district_id',
-        'deleted_at', 'status',
+        'deleted_at', 'status', 'is_active', 'open_time', 'close_time',
     ];
 
     private const GLOBAL_TABLES = ['categories', 'promos', 'payment_providers', 'settings'];

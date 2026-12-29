@@ -161,7 +161,7 @@ ga aylantiradi; boshqa klientlar (Dart) ham shunday qilishi kerak.
 | `platform_account` | 403 | `/auth/telegram`, `/auth/phone/verify` | Telegram id yoki raqam faqat superadmin/RIZQIM jamoasi hisobida: token berilmaydi, "Boshqaruv markazidan kiring" (P4-25) |
 | `outside_zone` | 422 | `/delivery/quote` | nuqta hech qaysi hududda emas |
 | `zones_not_configured` | 422 | `/delivery/quote` | do'konda faol hudud yo'q |
-| `branch_closed` | 422 | `/delivery/quote` | hududga xizmat qiladigan filial yopiq |
+| `branch_closed` | 422 | `/delivery/quote` | hududga xizmat qiladigan filial yopiq; faqat ish vaqti tufayli bo'lsa `data.hours` (`"09:00–18:00"`) |
 | `branch_in_use` | 422 | `DELETE /owner/branches/{id}` | filialda buyurtmalar bor yoki u do'konning yagona filiali (P2-12); P2-33: filialga xodim, faol qurilma yoki hudud bog'langan (`data.staff`, `data.devices`, `data.zones` — soni) |
 | `too_many_rows` | 422 | `/owner/reports/export` | davrda CSV uchun buyurtmalar juda ko'p (`data.limit`), qisqaroq davr tanlang (P2-12) |
 | `kitchen_status` | 422 | `/staff/orders/{uuid}/items/{id}/ready`, `.../recall` | buyurtma oshxonada emas (P2-11): yangi, yo'lda, topshirilgan yoki bekor qilingan (P2-33: kuryer biriktirilgan buyurtmada qatorlar bilan ishlash mumkin) |
@@ -903,8 +903,9 @@ o'zgarish jurnalga (`delivery_zone.created/updated/deleted`; shakl o'zgarsa `pol
 **Filiallar.** Maydonlar: `name`, `phone`, `address`, `region_id`, `district_id` (shu viloyatniki), `latitude`,
 `longitude`, `radius_km` (0–100), `open_time`/`close_time` (`"HH:MM"`, ikkalasi birga yoki ikkalasi ham bo'sh),
 `status` (`active`, `inactive`, `temporarily_closed`), `is_active`. Ish vaqti — kunda bitta oraliq (panel va
-`ZoneResolver` kabi): vaqt yo'q yoki teng — sutka bo'yi; yopilish ochilishdan oldin — tungi. Javobda `working_hours
-{open, close, all_day, overnight, timezone}` va `is_open_now` (yetkazib berish hozir shu filialni ochiq deb biladimi).
+`ZoneResolver` kabi): vaqt yo'q — do'kon ish vaqti; teng — sutka bo'yi; yopilish ochilishdan oldin — tungi. Mijoz buyurtmasi
+faqat shu vaqtda olinadi (H2-F). Javobda `working_hours {open, close, all_day, overnight, timezone}` — filial amalda ishlaydigan
+vaqt (o'ziniki, bo'lmasa do'konniki) va `is_open_now` (checkout hozir shu filialni ochiq deb biladimi).
 `partner_app` yoqiq do'konda yana `pause`: `{until}` (pauzada, `status` shunda `temporarily_closed`) yoki `null` (9.3-bo'lim).
 O'chirish rad etiladi (422, `branch_in_use`): filialda buyurtma bo'lsa yoki do'konning yagona filiali bo'lsa. P2-33:
 filialga xodim, bekor qilinmagan qurilma (terminal) yoki yetkazib berish hududi bog'langan bo'lsa ham (aks holda ular
@@ -6732,6 +6733,10 @@ ochiq/pauza/qarz holati jonli jadvallardan tekshiriladi (`MarketplaceCheckoutTes
 **Qo'shimcha maydonlar (additive).**
 - Do'kon kartasi (`/stores` har elementi, `/catalog?store_id=` dagi `store`): `accepting_orders` (bool) = hozir ochiq
   (`is_open`, ish soati) va `is_order_locked` emas va (yoqilgan bo'lsa) terminal bilan aloqa bor.
+- H2-F: `is_open` = do'kon qo'lda yopilmagan va kamida bitta filiali hozir buyurtma oladi (filialning o'z ish vaqti, bo'lmasa
+  do'konniki). `opens_at` (`"09:00"` yoki `null`): yopiq do'konning eng yaqin ochilishi, do'kon vaqt mintaqasida. `branches[].is_open` va
+  `/catalog/availability` (`branch_id` siz) dagi `branches[].is_open`: shu filial hozir oladimi. Olib ketish ro'yxatida
+  `pickup_branch_id` — eng yaqin **ochiq** filial.
 - `GET /stores?page=1&per_page=20`: `page` yoki `per_page` yuborilsa bitta sahifa (standart 20, ko'pi bilan 50, eng
   yaqini birinchi) va `meta: {page, per_page, total, last_page}`. Ularsiz — avvalgidek hamma do'kon, `meta` siz.
   `for=checkout` (savat) avvalgidek jonli bazadan; savat manzil nuqtasi bo'lsa `lat` va `lng` ni ham yuboradi.

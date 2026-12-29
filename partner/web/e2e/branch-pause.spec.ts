@@ -120,6 +120,20 @@ test('a status changed by hand ends the pause: neither the page nor the board sh
   expect(api.partner.branch(1)).toMatchObject({ status: 'inactive' })
 })
 
+test('closed by hand during a pause: the pause ends and the branch stays closed', async ({ page, api, signIn, reverb }) => {
+  void reverb
+  api.partner.pauseBranch(1, 60)
+  await openSignedIn(page, signIn, '/branches')
+  await branchCard(page).getByRole('button', { name: 'Chilonzor: tahrirlash' }).click()
+  const form = page.getByRole('dialog')
+  await form.getByLabel('Holati').selectOption({ label: 'Vaqtincha yopiq' })
+  await form.getByRole('button', { name: 'Saqlash' }).click()
+  await expect(form).toHaveCount(0)
+  await expect(branchCard(page)).toContainText('Vaqtincha yopiq')
+  await expect(branchCard(page)).not.toContainText('gacha pauza')
+  expect(api.partner.branch(1)).toMatchObject({ status: 'temporarily_closed' })
+})
+
 test('refused until the closing outside the working hours, in plain words', async ({ page, api, signIn, reverb }) => {
   void reverb
   api.partner.branch(1).working_hours = { open: '18:00', close: '03:00', all_day: false, overnight: true, timezone: 'Asia/Tashkent' }

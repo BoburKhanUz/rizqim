@@ -64,13 +64,15 @@ class SendAlertSms extends AlertJob
             }
             // Still one of those to tell: SMS not switched off, the number not removed meanwhile
             $to = $audience->smsRecipients((int) $alert->store_id, $alert->branch_id)->first(fn (SmsRecipient $one) => $one->is($this->userId, $this->extraPhoneNo));
-            if ($to === null) {
+            // Told already: not again; another number in the place of one that was told is told too (SmsRecipient)
+            $rows = OrderAlertDelivery::query()->where('alert_id', $alert->id)->where('channel', OrderAlertChannel::SMS->value)->get(['user_id', 'extra_phone_no', 'created_at'])->toBase();
+            if ($to === null || $to->told($rows)) {
                 return null;
             }
             $platformFull = $this->sentSince(now()->startOfHour()) >= (int) config('partner.alerts.sms.platform_hourly_limit');
             $allowed = !$platformFull && $this->sentSince($this->startOfDay($order->store), (int) $alert->store_id) < (int) config('partner.alerts.sms.store_daily_limit');
             $row = OrderAlertDelivery::query()->createOrFirst(
-                ['alert_id' => $alert->id, 'channel' => OrderAlertChannel::SMS, 'tier' => self::TIER, 'user_id' => $this->userId, 'extra_phone_no' => $this->extraPhoneNo],
+                ['alert_id' => $alert->id, 'channel' => OrderAlertChannel::SMS, 'tier' => self::TIER, 'user_id' => $this->userId, 'extra_phone_no' => $to->rowNo($rows)],
                 [
                     'store_id' => $alert->store_id,
                     'sent_at' => $allowed ? now() : null,

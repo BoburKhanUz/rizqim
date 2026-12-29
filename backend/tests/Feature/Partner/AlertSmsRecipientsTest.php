@@ -132,6 +132,63 @@ class AlertSmsRecipientsTest extends TestCase
         $this->assertSame([self::SECOND], $this->told(), 'once');
     }
 
+    public function test_a_number_put_in_the_place_of_another_is_told_of_the_running_alarm_too(): void
+    {
+        User::query()->whereKey($this->manager->id)->update(['phone_verified_at' => null]);
+        $settings = $this->smsPhones($this->branch, self::FIRST);
+        $this->placed();
+        $this->runTo(210);
+        $this->assertSame([$this->owner->phone, self::FIRST], $this->told());
+
+        // The first one is removed and another confirmed: it takes the same place
+        $put = fn (string $phone) => $settings->refresh()->update(['sms_extra_phones' => [['n' => 1, 'phone' => $phone, 'verified_at' => now()->toIso8601String()]]]);
+        $put(self::SECOND);
+        $this->runTo(300);
+        $this->assertSame([$this->owner->phone, self::FIRST, self::SECOND], $this->told(), 'once, and the others not again');
+        $rows = OrderAlertDelivery::query()->where('channel', 'sms')->whereNotNull('extra_phone_no')->orderBy('id')->pluck('extra_phone_no')->all();
+        $this->assertSame([1, 3], $rows, 'a row of its own, without the number');
+
+        // Three SMS of an alarm at most, whoever is put there
+        $put('+998930000003');
+        $this->runTo(390);
+        $this->assertCount(3, $this->sms);
+    }
+
+    public function test_a_job_that_waited_tells_the_number_that_is_there_now_once(): void
+    {
+        $settings = $this->smsPhones($this->branch, self::FIRST);
+        $alert = $this->alertOf($this->placed());
+        SendAlertSms::dispatchSync($alert->id, null, 1);
+        SendAlertSms::dispatchSync($alert->id, null, 1);
+        $this->assertSame([self::FIRST], $this->told());
+        $this->travel(5)->seconds();
+        $settings->update(['sms_extra_phones' => [['n' => 1, 'phone' => self::SECOND, 'verified_at' => now()->toIso8601String()]]]);
+        SendAlertSms::dispatchSync($alert->id, null, 1);
+        SendAlertSms::dispatchSync($alert->id, null, 1);
+        $this->assertSame([self::FIRST, self::SECOND], $this->told());
+    }
+
+    public function test_a_managers_number_added_to_the_branch_during_the_alarm_is_not_told_twice(): void
+    {
+        $this->placed();
+        $this->runTo(200);
+        $this->assertSame([$this->owner->phone, $this->manager->phone], $this->told());
+        $this->smsPhones($this->branch, $this->manager->phone);
+        $this->runTo(400);
+        $this->assertSame([$this->owner->phone, $this->manager->phone], $this->told(), 'each number once');
+    }
+
+    public function test_a_managers_number_removed_from_the_branch_during_the_alarm_is_not_told_twice(): void
+    {
+        $settings = $this->smsPhones($this->branch, $this->manager->phone);
+        $this->placed();
+        $this->runTo(200);
+        $settings->update(['sms_extra_phones' => []]);
+        $this->runTo(400);
+        $this->assertSame([$this->owner->phone, $this->manager->phone], $this->told(), 'each number once');
+        $this->assertSame([$this->owner->id, $this->manager->id], OrderAlertDelivery::query()->where('channel', 'sms')->orderBy('id')->pluck('user_id')->all(), 'a number that is a person\'s is that person');
+    }
+
     public function test_the_stores_day_counts_these_too(): void
     {
         config(['partner.alerts.sms.store_daily_limit' => 2]);

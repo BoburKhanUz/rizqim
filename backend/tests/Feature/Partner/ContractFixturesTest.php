@@ -70,11 +70,14 @@ class ContractFixturesTest extends TestCase
         'orders.cancel_preview.none', 'orders.cancel_preview.not_allowed', 'orders.cancel_preview.store_own',
         // H2
         'branches.list', 'pause.start', 'pause.start.until_close', 'pause.start.replaced', 'pause.end', 'pause.end.not_paused', 'today', 'today.all_branches', 'today.empty',
-        'alert_settings.show', 'alert_settings.show.default', 'alert_settings.update', 'sms_phones.send', 'sms_phones.confirm', 'sms_phones.remove',
+        'alert_settings.show', 'alert_settings.show.default', 'alert_settings.update', 'sms_phones.send', 'sms_phones.confirm', 'sms_phones.remove', 'stop_list.list',
     ];
 
     /** An older route's answer, whose `data` is a list */
     private const LISTS = ['branches.list'];
+
+    /** Older routes, which say no "OK" */
+    private const OLDER = [...self::LISTS, 'stop_list.list'];
 
     public function test_there_is_a_fixture_for_every_answer_refusal_event_and_push_and_nothing_else(): void
     {
@@ -90,7 +93,7 @@ class ContractFixturesTest extends TestCase
     {
         foreach (self::ANSWERS as $name) {
             $fixture = PartnerContract::fixture($name);
-            $this->assertSame([200, true, in_array($name, self::LISTS, true) ? '' : 'OK'], [$fixture['status'], $fixture['response']['success'], $fixture['response']['message']], $name);
+            $this->assertSame([200, true, in_array($name, self::OLDER, true) ? '' : 'OK'], [$fixture['status'], $fixture['response']['success'], $fixture['response']['message']], $name);
             if (in_array($name, self::LISTS, true)) {
                 continue;
             }
@@ -294,9 +297,11 @@ class ContractFixturesTest extends TestCase
                     $times[$key][] = $value;
                 }
             });
+            // The stop-list is older: its times have microseconds
+            $digits = $name === 'stop_list.list' ? 6 : 3;
             foreach ($times as $key => $values) {
                 foreach ($values as $value) {
-                    $this->assertMatchesRegularExpression('/^2027-01-\d\dT\d\d:\d\d:\d\d\.\d{3}(Z|[+-]\d\d:\d\d)$/', $value, "{$name}: {$key}");
+                    $this->assertMatchesRegularExpression('/^2027-01-\d\dT\d\d:\d\d:\d\d\.\d{' . $digits . '}(Z|[+-]\d\d:\d\d)$/', $value, "{$name}: {$key}");
                 }
             }
             // H2: the numbers a store adds are the point of these (test_a_number_is_whole_in_a_request_only); a branch has an address

@@ -29,6 +29,7 @@ class StopEntry {
     required this.until,
     required this.by,
     required this.createdAt,
+    this.closes = const <int>[],
   });
 
   static StopEntry? tryParse(Object? raw) {
@@ -45,6 +46,10 @@ class StopEntry {
       until: timeOf(j['until']),
       by: stringOf(j['created_by_name']),
       createdAt: timeOf(j['created_at']),
+      closes: List<int>.unmodifiable(switch (jsonOf(j['closes'])?['products']) {
+        final List<Object?> ids => ids.map(intOf).nonNulls,
+        _ => const <int>[],
+      }),
     );
   }
 
@@ -63,6 +68,10 @@ class StopEntry {
   /// Who put it there; `null`: the system, or somebody of Rizqim.
   final String? by;
   final DateTime? createdAt;
+
+  /// The dishes that cannot be sold because of it, in every size, besides the one it is about: those that need the
+  /// stopped ingredient, those left without a required choice, the sets made of them. They have no entry of their own.
+  final List<int> closes;
 }
 
 /// A size of a dish as the branch has it.

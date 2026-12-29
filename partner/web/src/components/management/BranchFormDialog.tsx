@@ -22,10 +22,14 @@ type Status = 'active' | 'inactive' | 'temporarily_closed';
 const STATUSES: readonly Status[] = ['active', 'inactive', 'temporarily_closed'];
 const FIELDS = ['name', 'phone', 'address', 'region_id', 'district_id', 'latitude', 'longitude', 'radius_km', 'open_time', 'close_time', 'status', 'is_active'];
 
+// A paused branch is `temporarily_closed` by itself: it is shown as paused, so that the word can still be chosen by a person,
+// which ends the pause and closes the branch with no end
+type Shown = Status | 'paused';
+
 const asStatus = (value: string): Status => (STATUSES.includes(value as Status) ? (value as Status) : 'active');
 
 // Create a branch or change one: name, phone, address, place, delivery radius, ONE daily working window (overnight allowed,
-// "24 soat" for none) and whether it takes orders. A change sends only what was edited. The server judges every value
+// "24 soat" for round the clock, none for the store's hours) and whether it takes orders. A change sends only what was edited. The server judges every value
 // (422 with a message per field, shown under it).
 export function BranchFormDialog({ branch, onClose, onSaved }: { branch: ManagedBranch | null; onClose: () => void; onSaved: (branch: ManagedBranch, created: boolean) => void }) {
   const { t, language } = useI18n();
@@ -39,10 +43,12 @@ export function BranchFormDialog({ branch, onClose, onSaved }: { branch: Managed
   const [latitude, setLatitude] = useState(branch?.latitude != null ? String(branch.latitude) : '');
   const [longitude, setLongitude] = useState(branch?.longitude != null ? String(branch.longitude) : '');
   const [radius, setRadius] = useState(branch ? String(branch.radius_km) : '');
-  const [allDay, setAllDay] = useState(branch ? branch.working_hours.all_day : true);
-  const [openTime, setOpenTime] = useState(clock(branch?.working_hours.open) || '09:00');
-  const [closeTime, setCloseTime] = useState(clock(branch?.working_hours.close) || '22:00');
-  const [status, setStatus] = useState<Status>(asStatus(branch?.status ?? 'active'));
+  const [allDay, setAllDay] = useState(branch?.working_hours.all_day ?? false);
+  // A branch without hours of its own shows the store's: it works by them. A new one starts so, with both times empty
+  const [openTime, setOpenTime] = useState(clock(branch?.working_hours.open) || (branch ? '09:00' : ''));
+  const [closeTime, setCloseTime] = useState(clock(branch?.working_hours.close) || (branch ? '22:00' : ''));
+  const [shown] = useState<Shown>(branch?.pause ? 'paused' : asStatus(branch?.status ?? 'active'));
+  const [status, setStatus] = useState<Shown>(shown);
   const [isActive, setIsActive] = useState(branch?.is_active ?? true);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -78,12 +84,12 @@ export function BranchFormDialog({ branch, onClose, onSaved }: { branch: Managed
     if (lat === undefined || (!editing && lat === null)) local.latitude = t('branches_coordinateInvalid');
     if (lng === undefined || (!editing && lng === null)) local.longitude = t('branches_coordinateInvalid');
     if (radiusValue === undefined) local.radius_km = t('mgmt_numberInvalid');
-    if (!allDay && (openTime === '' || closeTime === '')) local.open_time = t('branches_hoursRequired');
+    if (!allDay && (openTime === '') !== (closeTime === '')) local.open_time = t('branches_hoursRequired');
     setErrors(local);
     setFormError(null);
     if (Object.keys(local).length > 0) return;
 
-    const hours = allDay ? { open_time: null, close_time: null } : { open_time: openTime, close_time: closeTime };
+    const hours = allDay ? { open_time: '00:00', close_time: '00:00' } : { open_time: openTime || null, close_time: closeTime || null };
     if (!editing) {
       const input: BranchCreateInput = {
         name: name.trim(),
@@ -92,7 +98,7 @@ export function BranchFormDialog({ branch, onClose, onSaved }: { branch: Managed
         district_id: Number(districtId),
         latitude: lat as number,
         longitude: lng as number,
-        status,
+        status: asStatus(status),
         is_active: isActive,
         ...hours,
         ...(phone.trim() ? { phone: phone.trim() } : {}),
@@ -113,7 +119,7 @@ export function BranchFormDialog({ branch, onClose, onSaved }: { branch: Managed
     if (radiusValue !== null && radiusValue !== undefined && radiusValue !== branch.radius_km) patch.radius_km = radiusValue;
     const hoursChanged = allDay ? !branch.working_hours.all_day : branch.working_hours.all_day || openTime !== clock(branch.working_hours.open) || closeTime !== clock(branch.working_hours.close);
     if (hoursChanged) Object.assign(patch, hours);
-    if (status !== branch.status) patch.status = status;
+    if (status !== shown && status !== 'paused') patch.status = status;
     if (isActive !== branch.is_active) patch.is_active = isActive;
     if (Object.keys(patch).length === 0) {
       onClose();
@@ -186,6 +192,7 @@ export function BranchFormDialog({ branch, onClose, onSaved }: { branch: Managed
               <Field label={t('branches_closes')} error={errors.close_time}>
                 {(props) => <input {...props} type="time" value={closeTime} onChange={(event) => setCloseTime(event.target.value)} className={fieldClass} />}
               </Field>
+              <p className="text-footnote text-fg-muted sm:col-span-2">{t('branches_hoursHint')}</p>
               {closeTime !== '' && openTime !== '' && closeTime < openTime && <p className="text-footnote text-fg-muted sm:col-span-2">{t('branches_overnightHint')}</p>}
             </div>
           )}
@@ -197,7 +204,8 @@ export function BranchFormDialog({ branch, onClose, onSaved }: { branch: Managed
           hint={branch?.pause ? pauseText('formHint', language, { time: branchTime(branch.pause.until, branch.working_hours) }) : undefined}
         >
           {(props) => (
-            <select {...props} value={status} onChange={(event) => setStatus(asStatus(event.target.value))} className={fieldClass}>
+            <select {...props} value={status} onChange={(event) => setStatus(event.target.value === 'paused' ? 'paused' : asStatus(event.target.value))} className={fieldClass}>
+              {shown === 'paused' && <option value="paused">{pauseText('badge', language)}</option>}
               {STATUSES.map((value) => (
                 <option key={value} value={value}>
                   {t(`branches_status_${value}`)}

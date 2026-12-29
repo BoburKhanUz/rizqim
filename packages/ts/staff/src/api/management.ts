@@ -47,7 +47,7 @@ export async function createBranch(api: StaffApi, input: BranchCreateInput): Pro
   return body.data as ManagedBranch;
 }
 
-// open_time and close_time go together; both null = open all day. 422 on a bad value.
+// open_time and close_time go together; both null = the store's hours, equal = round the clock. 422 on a bad value.
 export async function updateBranch(api: StaffApi, id: number, input: BranchPatchInput): Promise<ManagedBranch> {
   const body = unwrap(await api.client.PATCH('/v1/owner/branches/{id}', { params: { path: { id } }, body: input }));
   return body.data as ManagedBranch;

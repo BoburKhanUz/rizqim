@@ -37,9 +37,9 @@ export const PAUSE_TEXTS = {
 
   // In the branch form, next to its status
   formHint: {
-    uz: "Filial {{time}} gacha pauzada. Holatni o'zgartirsangiz, pauza tugaydi va siz tanlagan holat qoladi. Muddatsiz yopish uchun «Faol emas»ni tanlang.",
-    ru: 'Филиал на паузе до {{time}}. Если изменить состояние, пауза закончится и останется то, что вы выбрали. Чтобы закрыть без срока, выберите «Не активен».',
-    en: 'The branch is paused until {{time}}. If you change the status, the pause ends and your choice stays. To close it with no end, choose "Inactive".',
+    uz: "Filial {{time}} gacha pauzada. Holatni o'zgartirsangiz, pauza tugaydi va siz tanlagan holat qoladi: «Vaqtincha yopiq» filialni muddatsiz yopadi.",
+    ru: 'Филиал на паузе до {{time}}. Если изменить состояние, пауза закончится и останется то, что вы выбрали: «Временно закрыт» закрывает филиал без срока.',
+    en: 'The branch is paused until {{time}}. If you change the status, the pause ends and your choice stays: "Temporarily closed" closes the branch with no end.',
   },
 
   paused: { uz: '{{name}}: {{time}} gacha pauza.', ru: '{{name}}: пауза до {{time}}.', en: '{{name}} is paused until {{time}}.' },

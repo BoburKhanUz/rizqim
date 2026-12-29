@@ -64,7 +64,8 @@ class DeliveryZoneController extends Controller
      *
      * Which zone and branch would serve `lat`/`lng`, what delivery costs (the free-delivery rule applied when `subtotal`
      * is given) and the minimum order. 422 with `data.reason` when the point cannot be served:
-     * `outside_zone` (hududdan tashqarida), `zones_not_configured` (the store has not drawn zones) or `branch_closed`.
+     * `outside_zone` (hududdan tashqarida), `zones_not_configured` (the store has not drawn zones) or `branch_closed`
+     * (with `data.hours`, "09:00–18:00", when the branch is closed only at this hour).
      * Money is a string with two decimals. Optional `branch`: price as checkout would with that `branch_id` (the best
      * zone that branch serves); `branch_outside_zone` when it serves none covering the point.
      */
@@ -74,7 +75,7 @@ class DeliveryZoneController extends Controller
     #[QueryParameter('subtotal', description: "Cart total before delivery; enables the free-delivery and minimum-order checks.", type: 'string', required: false)]
     #[QueryParameter('branch', description: "Filial id: the branch the customer chose at checkout (P1-32).", type: 'int', required: false)]
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{zone: array{id: int, name: string, delivery_price: string, min_order_amount: string, free_delivery_from: string|null, eta_minutes: int|null}, branch: array{id: int, name: string, distance_km: float}, delivery_price: string, min_order_amount: string, free_delivery_applies: bool, meets_min_order: bool|null, eta: array{minutes: int}|null}}')]
-    #[ApiDocResponse(422, type: 'array{success: false, message: string, data: array{reason: string}}', description: "Manzilga yetkazib berib bo'lmaydi")]
+    #[ApiDocResponse(422, type: 'array{success: false, message: string, data: array{reason: string, hours?: string}}', description: "Manzilga yetkazib berib bo'lmaydi")]
     public function quote(Request $request, DeliveryQuoter $quoter): JsonResponse
     {
         $input = $request->validate([
@@ -99,7 +100,7 @@ class DeliveryZoneController extends Controller
             }
             $quote = $quoter->quote($store, (float) $input['lat'], (float) $input['lng'], $input['subtotal'] ?? null, null, $branch);
         } catch (DeliveryUnavailableException $e) {
-            return $this->error($e->getMessage(), ['reason' => $e->reason], 422);
+            return $this->error($e->getMessage(), $e->data(), 422);
         }
 
         return $this->success($quote->toArray());

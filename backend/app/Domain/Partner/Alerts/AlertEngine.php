@@ -185,14 +185,14 @@ class AlertEngine
      */
     private function sms(OrderAlert $alert): array
     {
-        $done = OrderAlertDelivery::query()->where('alert_id', $alert->id)->where('channel', OrderAlertChannel::SMS->value)->get(['user_id', 'extra_phone_no']);
+        $done = OrderAlertDelivery::query()->where('alert_id', $alert->id)->where('channel', OrderAlertChannel::SMS->value)->get(['user_id', 'extra_phone_no', 'created_at'])->toBase();
         $left = (int) config('partner.alerts.sms.max_recipients') - $done->count();
         if ($left <= 0) {
             return [];
         }
 
         return $this->audience->smsRecipients((int) $alert->store_id, $alert->branch_id)
-            ->reject(fn (SmsRecipient $one) => $done->contains(fn (OrderAlertDelivery $row) => $one->is($row->user_id, $row->extra_phone_no)))
+            ->reject(fn (SmsRecipient $one) => $one->told($done))
             ->take($left)
             ->map(fn (SmsRecipient $one) => new SendAlertSms((int) $alert->id, $one->userId, $one->extraPhoneNo))
             ->values()->all();

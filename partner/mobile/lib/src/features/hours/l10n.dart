@@ -71,6 +71,16 @@ const L10nTable hoursL10n = <String, L10nText>{
     ru: 'Проверили: пауза не поставлена. Если нужно, нажмите ещё раз.',
     en: 'Checked: the pause was not set. Press again if you need it.',
   ),
+  'hours.pause.notChanged': L10nText(
+    uz: "Tekshirildi: pauza vaqti o'zgarmadi. Kerak bo'lsa, qayta bosing.",
+    ru: 'Проверили: время паузы не изменилось. Если нужно, нажмите ещё раз.',
+    en: 'Checked: the time of the pause did not change. Press again if you need it.',
+  ),
+  'hours.pause.offHours': L10nText(
+    uz: "Pauza olib tashlandi, lekin filialning hozir ish vaqti emas.",
+    ru: 'Пауза снята, но сейчас у филиала нерабочее время.',
+    en: 'The pause is over, but the branch is outside its working hours now.',
+  ),
   'hours.pause.notOpened': L10nText(
     uz: "Tekshirildi: filial hali ham band. Kerak bo'lsa, qayta bosing.",
     ru: 'Проверили: филиал всё ещё на паузе. Если нужно, нажмите ещё раз.',

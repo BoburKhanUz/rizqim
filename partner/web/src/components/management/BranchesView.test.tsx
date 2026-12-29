@@ -85,10 +85,12 @@ describe('BranchesView: create and edit', () => {
     await typing.type(dialog.getByLabelText('Uzunlik'), '69.28');
     await typing.type(dialog.getByLabelText('Yetkazish radiusi'), '6,5');
 
-    await typing.click(dialog.getByRole('checkbox', { name: /24 soat/ }));
-    await typing.clear(dialog.getByLabelText('Ochilish'));
+    // Empty: the store's hours. One time alone is not hours
+    expect(dialog.getByLabelText('Ochilish')).toHaveValue('');
+    expect(dialog.getByText(/filial do'kon ish vaqti bo'yicha ishlaydi/)).toBeInTheDocument();
     await typing.type(dialog.getByLabelText('Ochilish'), '18:00');
-    await typing.clear(dialog.getByLabelText('Yopilish'));
+    await typing.click(dialog.getByRole('button', { name: "Filial qo'shish" }));
+    expect(dialog.getByText(/vaqtini birga kiriting/)).toBeInTheDocument();
     await typing.type(dialog.getByLabelText('Yopilish'), '02:00');
     expect(dialog.getByText(/ertasi kuni shu vaqtgacha ishlaydi/)).toBeInTheDocument();
     await typing.click(dialog.getByRole('button', { name: "Filial qo'shish" }));
@@ -110,7 +112,21 @@ describe('BranchesView: create and edit', () => {
     expect(screen.getByRole('status')).toHaveTextContent("Yangi filiali qo'shildi.");
   });
 
-  it('sends only the hours when only the hours changed, and null times for 24 hours', async () => {
+  it('gives a branch back to the hours of the store when both times are cleared', async () => {
+    const { calls } = base({ 'PATCH /api/v1/owner/branches/1': () => ok(makeBranch()) });
+    const typing = userEvent.setup();
+    renderPage(<BranchesView />);
+    await typing.click(await (await card('Markaz')).findByRole('button', { name: 'Markaz: tahrirlash' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await typing.clear(dialog.getByLabelText('Ochilish'));
+    await typing.clear(dialog.getByLabelText('Yopilish'));
+    await typing.click(dialog.getByRole('button', { name: 'Saqlash' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(await calls.find((call) => call.method === 'PATCH')!.json()).toEqual({ open_time: null, close_time: null });
+  });
+
+  it('sends only the hours when only the hours changed, and the same time twice for 24 hours', async () => {
     const { calls } = base({ 'PATCH /api/v1/owner/branches/1': () => ok(makeBranch()) });
     const typing = userEvent.setup();
     renderPage(<BranchesView />);
@@ -122,7 +138,7 @@ describe('BranchesView: create and edit', () => {
     await typing.click(dialog.getByRole('button', { name: 'Saqlash' }));
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(await calls.find((call) => call.method === 'PATCH')!.json()).toEqual({ open_time: null, close_time: null });
+    expect(await calls.find((call) => call.method === 'PATCH')!.json()).toEqual({ open_time: '00:00', close_time: '00:00' });
   });
 
   it('shows the server reason next to the field it belongs to', async () => {

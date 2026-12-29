@@ -18,6 +18,14 @@ String changeErrorText(AppL10n tr, PartnerException e) => switch (e) {
   _ => errorText(tr, e),
 };
 
+/// What to say when the pause was taken off and the branch is not open all the same: somebody closed it by hand
+/// meanwhile, or its hours are over. `null`: it is open.
+String? notOpenText(AppL10n tr, StoreBranch? b) => switch (b?.state) {
+  BranchState.closedByHand => tr.t('hours.pause.closed'),
+  BranchState.offHours => tr.t('hours.pause.offHours'),
+  BranchState.open || BranchState.paused || null => null,
+};
+
 /// "09:00 – 23:00", "18:00 – 03:00 (ertasi kuni)", "Kecha-yu kunduz".
 String hoursWord(AppL10n tr, BranchHours h) => h.isAllDay
     ? tr.t('hours.allDay')

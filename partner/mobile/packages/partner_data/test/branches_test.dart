@@ -296,7 +296,10 @@ void main() {
         const BranchHours.allDay(),
       );
       expect(b.hours.isAllDay, isTrue);
-      expect(server.branches[12]!.open, isNull);
+      expect(
+        server.requestsTo('/owner/branches/12', method: 'PATCH').single.data,
+        <String, Object?>{'open_time': '00:00', 'close_time': '00:00'},
+      );
     });
 
     test('changed while paused: the pause goes on', () async {

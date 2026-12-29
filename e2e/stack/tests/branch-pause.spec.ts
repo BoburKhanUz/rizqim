@@ -122,12 +122,13 @@ test('the Mini App of the staff shows the pause; its form, opened before the end
   await expect(owner.getByText('Pauzada', { exact: true })).toBeVisible()
   await expect(owner.getByText(/^\d\d:\d\d gacha pauza$/)).toBeVisible()
   await owner.getByRole('button', { name: `${seed.branch.name}: ish vaqtini tahrirlash` }).click()
-  await expect(owner.getByRole('switch', { name: 'Vaqtincha yopiq' })).toBeChecked()
+  // The form names the state as it is: only another one, chosen by the person, would end the pause
+  await expect(owner.getByRole('button', { name: 'Pauzada', exact: true })).toHaveAttribute('aria-pressed', 'true')
 
   partner('passes', seed.branch.id)
   artisan('branches:end-pauses')
   await owner.getByRole('button', { name: 'Saqlash' }).click()
-  await expect(owner.getByRole('switch', { name: 'Vaqtincha yopiq' })).toHaveCount(0)
+  await expect(owner.getByRole('button', { name: 'Saqlash' })).toHaveCount(0)
   await expect(owner.getByText('Hozir ochiq')).toBeVisible()
 
   await customerSees(true)

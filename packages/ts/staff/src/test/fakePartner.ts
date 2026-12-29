@@ -110,9 +110,9 @@ export class FakePartner {
     return structuredClone(this.on ? { ...rest, pause } : rest) as T;
   }
 
-  // PATCH /owner/branches/{id}: another status ends the pause and stands; the same one again is no change
+  // PATCH /owner/branches/{id}: a status that is sent is one a person chose: it ends the pause and stands
   changeBranch(branch: FakePausable, change: Partial<FakePausable>): void {
-    if (change.status !== undefined && change.status !== branch.status) delete branch.pause;
+    if (change.status !== undefined) delete branch.pause;
     Object.assign(branch, change);
     this.judge(branch);
   }

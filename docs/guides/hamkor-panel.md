@@ -292,7 +292,8 @@ Faqat bitta variant yoki qo'shimcha tugagan bo'lsa ham shu yerdan belgilanadi. R
 Vaqtincha to'xtatish: taom qatoridagi soat belgisini bosing (**Sabab va vaqt bilan to'xtatish**), **Sabab (ixtiyoriy)** va
 **Qachongacha (ixtiyoriy)** ni yozing. Vaqt o'tgach taom o'zi sotuvga qaytadi.
 
-Tepada **Hozir stop-listda: 3** deb nechta taom to'xtatilgani yoziladi.
+Tepada **Hozir stop-listda: 3** deb nechta taom to'xtatilgani yoziladi. Hamkor ilovasi yoqilgan do'konda masalliq to'xtatilsa, usiz
+qilinmaydigan taomlar ro'yxatda **Sotilmaydi, stopda: Go'sht** deb turadi: masalliqni qaytarsangiz ular ham qaytadi.
 
 ### Qozon
 
@@ -481,7 +482,8 @@ o'zi o'chirishi mumkin.
 1. Filial kartochkasidagi qalam belgisini bosing.
 2. **Ish vaqti** bo'limida **Ochilish** va **Yopilish** vaqtini yozing.
 3. Kechasi ishlaydigan filial uchun yopilish vaqtini ochilishdan oldingi vaqt qiling (masalan, 18:00 – 02:00). Panel **tungi** deb belgilaydi.
-4. Sutkasiga ochiq filial uchun **24 soat** ni belgilang.
+4. Sutkasiga ochiq filial uchun **24 soat** ni belgilang. Ikkala vaqt bo'sh bo'lsa, filial do'kon ish vaqti bo'yicha ishlaydi.
+   **Mijoz faqat shu vaqtda buyurtma bera oladi** (do'kon vaqti boshqacha bo'lsa ham); kassa va zal soatga qaramaydi.
 5. **Holati**: **Faol**, **Faol emas**, **Vaqtincha yopiq**. Vaqtincha yopiq yoki faol bo'lmagan filialga buyurtma tushmaydi.
    Bu holatlar **o'zi tugamaydi**: ochish uchun yana **Faol** ni tanlaysiz. Bir-ikki soatga kerak bo'lsa pauza qo'ying (pastda).
 6. **Saqlash**.
@@ -502,7 +504,8 @@ Vaqtni tanlaysiz: 15 daqiqa, 30 daqiqa, 1 soat, 2 soat yoki **Filial yopilguncha
 - Mijozga pauza sababi va vaqti aytilmaydi. Xodimlarga alohida xabar bormaydi: boshqa telefon yoki panel pauzani bir
   daqiqa ichida ko'radi. Panelda **Buyurtmalar** tepasida **filial pauzada** degan yozuv turadi.
 - Yana pauza qo'ysangiz, yangi vaqt **hozirdan** sanaladi va eskisining o'rniga o'tadi.
-- Pauza paytida **Holati** ni o'zgartirib saqlasangiz, pauza tugaydi va siz tanlagan holat qoladi. Boshqa maydonlarni (ish vaqti,
+- Pauza paytida **Holati** «Pauzada» deb turadi. Boshqasini tanlab saqlasangiz, pauza tugaydi va siz tanlagan holat qoladi:
+  **Vaqtincha yopiq** filialni siz ochguningizcha yopadi. Boshqa maydonlarni (ish vaqti,
   telefon) o'zgartirish pauzaga tegmaydi.
 - Qo'lda yopilgan filialga pauza qo'yib bo'lmaydi: avval **Faol** qiling.
 - Filial vaqtida ochilmasa: **Hozir ochish** ni bosing. Ochilgan-u buyurtma kelmasa, ish vaqtini va **Holati** ni tekshiring.

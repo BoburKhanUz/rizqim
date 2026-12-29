@@ -143,6 +143,33 @@ void main() {
     );
   });
 
+  test('a dish that cannot be made is told with what it lacks', () async {
+    lagman.needs.add(900);
+    pizza.oneOf.addAll(<int>[701, 702]);
+    final FakeDish set = server.addDish('Kompleks')..parts.add(lagman.id);
+    server
+      ..stop(StopSubject.ingredient, 900, name: "Go'sht")
+      ..stop(StopSubject.modifier, 701, name: 'Pishloq');
+    await show();
+    Iterable<String> causes(FakeDish d) =>
+        list().causesOf(d.id).map((StopEntry e) => e.name);
+    expect(causes(lagman), <String>["Go'sht"]);
+    expect(causes(set), <String>["Go'sht"]);
+    expect(causes(pizza), isEmpty);
+    expect(list().stopOf(StopSubject.product, lagman.id), isNull);
+    server.stop(StopSubject.modifier, 702, name: 'Zaytun');
+    await data.refresh();
+    expect(causes(pizza), <String>['Zaytun', 'Pishloq']);
+    await list().resume(
+      list().entries.singleWhere((StopEntry e) => e.name == "Go'sht"),
+    );
+    await settled(server);
+    expect(causes(set), isEmpty);
+    // The dish of the entry is not among what it closes
+    final StopEntry own = await list().stop(StopSubject.product, lagman.id);
+    expect(own.closes, <int>[set.id]);
+  });
+
   test('live: a change of the till is read at once', () async {
     final FakePartnerLive live = server.live();
     final PartnerData phone = server.data(live: live);

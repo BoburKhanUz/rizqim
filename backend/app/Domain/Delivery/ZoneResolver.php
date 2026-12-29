@@ -2,10 +2,11 @@
 
 namespace App\Domain\Delivery;
 
-use App\Enums\BranchStatus;
+use App\Domain\Marketplace\BranchHours;
 use App\Models\Branch;
 use App\Models\DeliveryZone;
 use App\Models\Store;
+use App\Support\StoreTimezone;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 
@@ -81,36 +82,25 @@ class ZoneResolver
     }
 
     /**
-     * Active branch whose opening hours cover $at (in the store's timezone). No hours = always open; equal opening and
-     * closing time = round the clock; closing before opening = open overnight. Opening time is inclusive, closing exclusive.
+     * Active branch whose opening hours cover $at (in the store's timezone): BranchHours. Without hours of its own it
+     * works by those of its $store (Phase 8, H2-F).
      */
     public function isBranchOpen(Branch $branch, CarbonInterface $at, ?Store $store = null): bool
     {
-        if (!($branch->is_active ?? true) || $branch->status !== BranchStatus::ACTIVE) {
-            return false;
-        }
-
-        $open = $this->time($branch->open_time);
-        $close = $this->time($branch->close_time);
-        if ($open === null || $close === null || $open === $close) {
-            return true;
-        }
-
-        $now = CarbonImmutable::instance($at)->setTimezone(\App\Support\StoreTimezone::of($store))->format('H:i:s');
-
-        return $open < $close
-            ? ($now >= $open && $now < $close)
-            : ($now >= $open || $now < $close);
+        return BranchHours::works($branch) && BranchHours::cover(BranchHours::own($branch), BranchHours::ofStore($store), StoreTimezone::of($store), $at);
     }
 
-    private function time(mixed $value): ?string
+    /**
+     * The hours to tell a customer whom no branch of the store serves now: "09:00–18:00" when every working one has the
+     * same ones, null when they differ or no branch works.
+     */
+    public function hoursOfClosed(Store $store, CarbonInterface $at): ?string
     {
-        if ($value === null || $value === '') {
-            return null;
-        }
+        $hours = Branch::query()->where('store_id', $store->id)->get()
+            ->filter(fn (Branch $branch) => BranchHours::works($branch))
+            ->map(fn (Branch $branch) => BranchHours::whenClosed($branch, $store, $at))
+            ->unique();
 
-        $value = (string) $value;
-
-        return strlen($value) === 5 ? $value . ':00' : substr($value, 0, 8);
+        return $hours->count() === 1 ? $hours->first() : null;
     }
 }

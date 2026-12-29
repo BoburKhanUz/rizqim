@@ -1,0 +1,57 @@
+{
+  "name": "stop_list.list",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/owner/stop-list",
+    "query": {
+      "branch_id": 12
+    },
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "",
+    "data": {
+      "branch_id": 12,
+      "entries": [
+        {
+          "id": 903,
+          "branch_id": 12,
+          "type": "modifier",
+          "subject_id": 71,
+          "subject_uuid": "7d3c9a52-1f0e-4f6b-8c1d-2b5a90e6c471",
+          "name": "Pishloq",
+          "reason": "Tugadi",
+          "until": "2027-01-15T12:00:00.000000Z",
+          "created_by": 31,
+          "created_by_name": "Ali",
+          "created_at": "2027-01-15T07:40:00.000000Z",
+          "closes": {
+            "products": [],
+            "variants": []
+          }
+        },
+        {
+          "id": 902,
+          "branch_id": 12,
+          "type": "ingredient",
+          "subject_id": 8,
+          "subject_uuid": null,
+          "name": "Go'sht",
+          "reason": null,
+          "until": null,
+          "created_by": 31,
+          "created_by_name": "Ali",
+          "created_at": "2027-01-15T07:30:00.000000Z",
+          "closes": {
+            "products": [501, 504],
+            "variants": []
+          }
+        }
+      ]
+    }
+  },
+  "note": "An older route: `closes` is new, and only there in a store with `partner_app`. The dishes that cannot be sold because of the entry, as the till and checkout have it, in every size: the meat is a must for 501, and 504 is a kompleks with 501 in it. Neither has an entry of its own: without `closes` the menu would show both as on sale. An extra closes a dish only when it was the last way to make a required choice. The same key in the answer to POST."
+}

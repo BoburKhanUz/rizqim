@@ -142,8 +142,9 @@ class BranchPauses
     }
 
     /**
-     * Branch::updated: somebody set another status. An open pause is over then and the new status stands. Whatever writes
-     * the status here has either ended its pause already or not begun it yet, so it finds none.
+     * Branch::updated: somebody set another status; BranchService::update: or chose `temporarily_closed` while the branch
+     * said so because of its pause. An open pause is over then and the status stands. Whatever writes the status here has
+     * either ended its pause already or not begun it yet, so it finds none.
      */
     public function statusChanged(Branch $branch): void
     {

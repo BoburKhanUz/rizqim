@@ -119,6 +119,16 @@ export async function removeStopListEntry(api: StaffApi, id: number): Promise<vo
   unwrap(await api.client.DELETE('/v1/owner/stop-list/{id}', { params: { path: { id } } }));
 }
 
+// Phase 8 (H2-F): what a dish cannot be sold for although it has no entry of its own (`closes`): the names of its stopped
+// ingredient, of its last required extra, of a part of the set, by product id. Every size of the dish is closed with it.
+export function stopCauses(entries: ReadonlyArray<{ name?: unknown; closes?: { products: readonly number[] } }>): Map<number, string> {
+  const names = new Map<number, Set<string>>();
+  for (const { name, closes } of entries) {
+    for (const id of closes?.products ?? []) names.set(id, (names.get(id) ?? new Set()).add(String(name ?? '—')));
+  }
+  return new Map([...names].map(([id, causes]) => [id, [...causes].join(', ')]));
+}
+
 // --- Batches ("qozon") -----------------------------------------------------------------------------------------------
 
 export type Batch = OkData<'batch.index'>['batches'][number];

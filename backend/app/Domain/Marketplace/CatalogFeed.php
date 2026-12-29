@@ -2,7 +2,6 @@
 
 namespace App\Domain\Marketplace;
 
-use App\Domain\Partner\Pause\PausedStores;
 use App\Enums\OrderChannel;
 use App\Models\Category;
 use App\Models\Product;
@@ -174,7 +173,7 @@ final class CatalogFeed
 
     /**
      * @param  array{entries: list<array<string, mixed>>, tokens: array<int, string>}  $snapshot
-     * @return array<int, array{card: array<string, mixed>, schedule: array{flag: bool, open: string|null, close: string|null, tz: string, paused: bool}, offline_minutes: int|null}> the directory entries of the stores that serve the request's point (or area), by id
+     * @return array<int, array{card: array<string, mixed>, schedule: array{flag: bool, hours: array{0: string, 1: string}|null, tz: string, branches: array<int, array{0: string, 1: string}|null>|null}, offline_minutes: int|null}> the directory entries of the stores that serve the request's point (or area), by id
      */
     private function servedStores(Area $area, array $snapshot): array
     {
@@ -191,7 +190,7 @@ final class CatalogFeed
      * built (its recorded token differs from the snapshot's, which was read this request) makes it rebuild now.
      *
      * @param  array{entries: list<array<string, mixed>>, tokens: array<int, string>}  $snapshot
-     * @return array{products: list<array<string, mixed>>, stores: array<int, array{card: array<string, mixed>, schedule: array{flag: bool, open: string|null, close: string|null, tz: string, paused: bool}, token: string}>}
+     * @return array{products: list<array<string, mixed>>, stores: array<int, array{card: array<string, mixed>, schedule: array{flag: bool, hours: array{0: string, 1: string}|null, tz: string, branches: array<int, array{0: string, 1: string}|null>|null}, token: string}>}
      */
     private function pool(Area $area, ?int $categoryId, OrderChannel $channel, array $snapshot): array
     {
@@ -220,7 +219,7 @@ final class CatalogFeed
      * store of the pool records the revision $snapshot read for it, before this query ran.
      *
      * @param  array{entries: list<array<string, mixed>>, tokens: array<int, string>}  $snapshot
-     * @return array{products: list<array<string, mixed>>, stores: array<int, array{card: array<string, mixed>, schedule: array{flag: bool, open: string|null, close: string|null, tz: string, paused: bool}, token: string}>}
+     * @return array{products: list<array<string, mixed>>, stores: array<int, array{card: array<string, mixed>, schedule: array{flag: bool, hours: array{0: string, 1: string}|null, tz: string, branches: array<int, array{0: string, 1: string}|null>|null}, token: string}>}
      */
     private function buildPool(Area $area, ?int $categoryId, OrderChannel $channel, array $snapshot): array
     {
@@ -245,7 +244,7 @@ final class CatalogFeed
         $products = app(CatalogPresenter::class)->present($products, $channel);
 
         $stores = [];
-        foreach (PausedStores::mark(Store::query())->whereIn('id', $products->pluck('store_id')->unique()->values()->all())->get() as $store) {
+        foreach (WorkingBranches::mark(Store::query())->whereIn('id', $products->pluck('store_id')->unique()->values()->all())->get() as $store) {
             $stores[(int) $store->id] = ['card' => $store->toArray(), 'schedule' => StoreSchedule::of($store), 'token' => (string) ($snapshot['tokens'][(int) $store->id] ?? '')];
         }
 

@@ -321,13 +321,16 @@ o'qish (`features`) qiladi; `FlagOffCostTest` shuni sanaydi.
 Hammasi shu `partner_app` bayrog'i bilan ochiladi, alohida yoqish yo'q. Ega uchun matn:
 [guides/hamkor-panel.md](guides/hamkor-panel.md) 9-bo'lim va [guides/hamkor-ilovasi.md](guides/hamkor-ilovasi.md).
 
+**Ish vaqti.** Mijoz filialga faqat filialning ish vaqtida buyurtma bera oladi (o'z vaqti yo'q bo'lsa, do'konnikida). Deploydan oldin
+vaqtlarni tekshiring: [OPERATIONS.md](OPERATIONS.md) 52.1.
+
 **«Band» (pauza).** Filial 15 daqiqadan 2 soatgacha yoki ish vaqti oxirigacha yangi **onlayn** buyurtma olmaydi. Ilova va
 panelda qo'yiladi va tugatiladi (`branches.manage`; filialga bog'langan menejer o'z filialida).
 
 | To'xtaydi | Davom etadi |
 |---|---|
 | Mini App va mijoz ilovasida shu filialga yangi buyurtma: olib ketish ro'yxatida yo'q, checkout rad etadi | kassa, zal, smena, to'lov, chek, qaytarish; kassa menyusi va stop-list ikki tomonga ham |
-| do'konning boshqa ishlayotgan filiali qolmagan bo'lsa: kartasi, menyusi va lentasi ham «yopiq» | qabul qilingan buyurtmalar; pauzadan oldin tushgan buyurtma signali ham chalaveradi |
+| do'konning boshqa ishlayotgan filiali qolmagan bo'lsa (pauzada yoki qo'lda yopilgan): kartasi, menyusi va lentasi ham «yopiq» | qabul qilingan buyurtmalar; pauzadan oldin tushgan buyurtma signali ham chalaveradi |
 
 Boshqa filial ishlayotgan bo'lsa do'kon ochiq ko'rinadi, yetkazish unga ketadi. Mijozga sabab va vaqt aytilmaydi, xodimlarga push
 yoki SMS bormaydi. Qo'yilgani **boshqa** telefon va ochiq turgan panelda bir daqiqagacha kechikib ko'rinadi (jonli hodisa yo'q, holat

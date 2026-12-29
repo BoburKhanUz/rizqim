@@ -191,12 +191,14 @@ Kg bo'yicha sotiladigan taom (**Vaznli** yorlig'i bor), modifikatorlar va kanal 
 
 1. Filial kartochkasida **Tahrirlash** ni bosing.
 2. **Ochilish vaqti** va **Yopilish vaqti** ni yozing. Kechasi ishlasa, yopilish vaqti ochilishdan oldin bo'ladi (**Tungi smena**).
-3. Sutkasiga ochiq bo'lsa, **Sutka bo'yi ochiq** ni yoqing.
+3. Sutkasiga ochiq bo'lsa, **Sutka bo'yi ochiq** ni yoqing. Ikkala vaqtni bo'sh qoldirsangiz, filial do'kon ish vaqti bo'yicha ishlaydi.
+   **Mijoz faqat shu vaqtda buyurtma bera oladi**; kassa soatga qaramaydi.
 4. Kerak bo'lsa **Vaqtincha yopiq** ni yoqing: yopiq filialga buyurtma tushmaydi. U **o'zi ochilmaydi**, keyin shu yerda o'chirasiz.
 5. **Saqlash**.
 
 Hamkor ilovasi yoki panelda pauza («Band») qo'yilgan filial **Pauzada** deb turadi va soat nechagacha ekani yoziladi, masalan
-**14:00 gacha pauza**: u vaqtida o'zi ochiladi. Hozir ochish uchun **Tahrirlash** da **Vaqtincha yopiq** ni o'chirib saqlang. Boshqa
+**14:00 gacha pauza**: u vaqtida o'zi ochiladi. **Tahrirlash** da **Ochiq** ni tanlasangiz hozir ochiladi,
+**Vaqtincha yopiq** ni tanlasangiz siz ochguningizcha yopiq turadi: ikkalasi ham pauzani tugatadi. Boshqa
 narsani o'zgartirib saqlash pauzaga tegmaydi. Batafsil: [hamkor-panel.md, 9-bo'lim](hamkor-panel.md#9-filiallar-va-ish-vaqti).
 
 Kartochkada **Hozir ochiq** yoki **Hozir yopiq** ko'rinadi. Manzil, hudud va radiusni o'zgartirish uchun hamkor panelidan foydalaning.

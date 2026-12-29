@@ -641,34 +641,64 @@ Qurilmagan yo'l 501 `not_implemented`: `ContractRoutesTest::NOT_BUILT` va `Tenan
 
 - **Qo'lda yopilgan filial** (`status` `active` emas yoki `is_active` false, ochiq pauza yo'q): 409 `branch_not_open`, hech narsa
   yozilmaydi. Shuning uchun `previous_status` doim `active` (bazada ham shart): pauza tugashi yopiq filialni ocholmaydi.
-- **Pauza paytida qo'lda o'zgartirish** (`PATCH /owner/branches/{id}`): `status` boshqa qiymatga o'zgarsa, shu tranzaksiyada pauza
-  tugaydi (`status_changed`, `ended_by` shu odam) va qo'lda qo'yilgan holat qoladi. O'sha `temporarily_closed` ning o'zi yuborilsa
-  o'zgarish emas, pauza davom etadi (panel shakli hamma maydonni yuboradi). Pauzadagi filialni muddatsiz yopish: `inactive`,
-  yoki avval pauzani tugatib, keyin `temporarily_closed`. `is_active` pauzaga tegmaydi: ochilish uchun ikkalasi ham kerak.
+- **Pauza paytida qo'lda o'zgartirish** (`PATCH /owner/branches/{id}`): yuborilgan `status` ni odam tanlagan: shu
+  tranzaksiyada pauza tugaydi (`status_changed`, `ended_by` shu odam) va tanlangan holat qoladi, `temporarily_closed` ham (u pauza tufayli
+  allaqachon yozilgan bo'lsa ham). Shuning uchun panel va Mini App shakli **faqat odam o'zgartirgan maydonni** yuboradi (H2-F; ish vaqtini ham)
+  va pauzadagi filialda holatni "Pauzada" deb ko'rsatadi: undan "Vaqtincha yopiq" ga o'tish ham tanlov. Holat filial qulfi ostida o'qilgan
+  qator bilan solishtiriladi. `is_active` pauzaga tegmaydi: ochilish uchun ikkalasi ham kerak.
 - `branches:end-pauses` qatorni filial qulfi ostida qayta o'qiydi: qator ochiq, muddati o'tgan **va** filial hali
   `temporarily_closed` bo'lsagina `active` qaytaradi; holat boshqa bo'lsa faqat qator yopiladi (`status_changed`). Bayroqqa bog'liq emas.
 - **Ikki pauza bir vaqtda = bitta**: filial qatori qulflanadi; ikkinchi `POST` ochiq qatorning `until` va `reason` ini almashtiradi
   (uzaytirish ham, qisqartirish ham), `started_at`, `created_by`, `previous_status` qoladi. Qisman unikal indeks oxirgi to'siq.
   `minutes` server soati bilan so'rov paytidan sanaladi: takror so'rov muddatni bir necha soniya suradi, zararsiz.
-- **`until_close`**: filial hozir ichida turgan ish vaqtining oxiri, do'kon vaqt mintaqasida (`working_hours`, `ZoneResolver` qoidasi).
+- **`until_close`**: filial hozir ichida turgan ish vaqtining oxiri, do'kon vaqt mintaqasida (`working_hours`, `BranchHours` qoidasi; o'z vaqti
+  yo'q filialda do'konniki). Pauza **yopilishda** tugaydi, keyingi ochilishda emas: ilovadagi "23:00 gacha" so'zi rost qoladi, undan keyin
+  mijozga filialni ish vaqtining o'zi yopib turadi.
   Tungi filialda (18:00–03:00) soat 20:00 da ertangi 03:00, 01:00 da shu kunning 03:00 i. Kecha-yu kunduz ishlasa 422
   `no_closing_time`, ish vaqtidan tashqarida 422 `outside_hours`. `minutes` istalgan paytda, ish vaqti oxiridan o'tsa ham.
   Ish vaqti pauza paytida o'zgarsa `until` qayta hisoblanmaydi.
+- **Ish vaqti** (H2-F, egasining qarori): mijoz buyurtmasini filial **o'z ish vaqtida** oladi, do'konniki undan qisqa yoki uzun bo'lsa ham;
+  o'z vaqti yo'q filial do'kon vaqtida ishlaydi. Bitta qoida, `App\Domain\Marketplace\BranchHours`: ikkala vaqt bor va har xil bo'lsa
+  ochilish kiradi, yopilish kirmaydi, yopilish oldin bo'lsa tungi; teng bo'lsa sutka bo'yi; do'kon vaqt mintaqasida.
+  - Uni so'raydi: checkout va oldindan hisob (olib ketish, radius, hududlar), `/delivery/quote`, do'kon kartasi, menyu, lenta, do'konlar va
+    olib ketish ro'yxati (eng yaqin **hozir ochiq** filial), `GET /catalog/availability`, `working_hours` va `is_open_now`, `until_close`.
+  - Undan ustun: do'konning qo'lda yopilishi (`stores.is_open`), blok, qarz limiti, kassa jimligi (o'zgarmadi). Kassa, zal, agregator va POS
+    buyurtmasi filial soatini so'ramaydi (o'zgarmadi).
+  - Karta: birorta filial hozir ola olsa ochiq; yopiq bo'lsa `opens_at` eng yaqin ochilish ("09:00"), qo'lda yopilgan yoki ishlaydigan filialsiz
+    do'konda `null`. `branches[].is_open` har filialda. Hujjatda javob emas, filiallar soatining o'zi turadi (`WorkingBranches`, `StoreSchedule`):
+    keshlangan karta daqiqasida yozuvsiz almashadi. Sxema `m2.6`, qo'shimcha so'rov yo'q.
+  - `pickup_at` li buyurtma o'z vaqti bilan baholanadi. Hozirgi payt bugungidan ortiq ahamiyat olmaydi: do'kon soati **yoki** filial soati hozirni
+    qamrasa yetadi.
+  - Rad matni soat bilan: "Uzr, filial hozir yopiq. Filial 09:00–18:00 ishlaydi."; hududda `branch_closed` va `data.hours`. Pauza yoki qo'lda
+    yopilgan filialda soat aytilmaydi.
+  - Shakllarda "24 soat" endi `00:00`–`00:00` yuboradi: bo'sh vaqt "do'kon bo'yicha" degani. Deploydan oldingi tekshiruv: OPERATIONS 52.1.
 - **`DELETE`**: ochiq pauza bo'lmasa 200, `pause: null`, hech narsa o'zgarmaydi. Muddati o'tgan, lekin buyruq hali yopmagan pauzani ham
   tugatadi. `until` dan keyin bir daqiqagacha `pause` ko'rinib turishi mumkin: ilova "hozir ochiladi" deydi.
 - **Filial o'chirilsa** pauza va SMS sozlamasi u bilan o'chadi, o'chirishga to'sqinlik qilmaydi.
 - **Kassa**: `GET /catalog/availability?branch_id=` javobi pauza bilan o'zgarmaydi (6.2 izohi, H2-S3 ning bitta sharti); `branch_id`
   siz bugungidek. Zal, kassa, ochiq smena va qabul qilingan buyurtmalar davom etadi; pauzagacha tushgan buyurtma signali chaladi.
-- **Mijoz**: bugungi `temporarily_closed` dagidek: olib ketish ro'yxatida, hududda va checkout'da filial yo'q. Do'kon kartasi va menyusi
-  hozir filial holatiga emas, do'kon ish vaqtiga qaraydi (`StoreSchedule`): hamma filial yopiq bo'lsa ham "ochiq" ko'rinadi va
-  mijoz radni faqat checkout'da ko'radi. H2-S3: ochiq pauzasi bor va birorta ishlayotgan filiali qolmagan do'kon kartada, menyuda va
-  lentada yopiq ko'rinadi (bitta so'rov, ro'yxat uchun; pauzasi yo'q do'konlarning javobi o'zgarmaydi). Mijozga sabab va vaqt aytilmaydi.
+- **Mijoz**: bugungi `temporarily_closed` dagidek: olib ketish ro'yxatida, hududda va checkout'da filial yo'q. **Birorta ishlayotgan
+  filiali yo'q do'kon** (`status` `active` va `is_active`) kartada, menyuda, lentada va olib ketish ro'yxatida yopiq, pauza bo'lsa ham,
+  filial qo'lda yopilgan bo'lsa ham (H2-F; avval faqat pauzada). Sabab: checkout bunday do'konni baribir rad etadi, "ochiq" karta mijozni
+  savat to'lguncha aldar edi. Belgi hujjatning o'zida (`WorkingBranches`, qo'shimcha so'rov yo'q), filial holati, `is_active` yoki ish vaqti
+  o'zgarsa hujjat yangilanadi; `Store::is_open`, kassa va panel o'zgarmaydi. Mijozga sabab va vaqt aytilmaydi.
 - **Kimga aytiladi**: push, SMS, Telegram yo'q. Kim qachon qo'ygani: jurnal (`branch.paused`, `branch.pause_ended`),
   `AvailabilityJournal` (Eloquent orqali yozilsin: u `Branch` ning `updated` hodisasida) va filial javobidagi `pause`.
 - `pause` kaliti filial javoblarida (ro'yxat, bitta, yaratish, o'zgartirish) **faqat `partner_app` yoqiq do'konda** (tayyor);
   `bootstrap` ga qo'shilmadi. `branch_pauses` do'kon reviziyasini suradi (`RevisionMap`).
 - **Oxirgi eshituvchi** (`AlertPreferences::guarded`) faqat `active` filialni sanaydi: pauzadagi filialning oxirgi eshituvchisi "ishda
   emasman" deya oladi va filial eshituvchisiz ochiladi. H2-S3: ochiq pauzasi bor filial u yerda `active` deb olinadi (test bilan).
+
+**Stop-list** (H2-F)
+
+- `GET` va `POST /owner/stop-list` yozuvida `closes: {products, variants}`: shu yozuv sababli sotib bo'lmaydigan taomlarning `id` lari,
+  faqat `partner_app` yoqiq do'konda. Avval to'xtatilgan masalliqning taomi "Menyu" da yoqiq tugma bilan turardi, kassa va checkout esa rad etardi.
+- Qoida kassa va checkout'niki (`StopCloses`): masalliq unga majburiy bog'langan taomni yopadi (`IngredientStops`); qo'shimcha majburiy
+  tanlovi bor taomni, guruhda qolgani yetmasa (`OrderLineBuilder::resolveModifiers`; to'xtatilganlarning hammasi aytiladi); shular va to'xtatilgan
+  taomning o'zi uni ichiga olgan kompleksni (`MealSets`) va majburiy tanlovi qolmagan komboni (`Combos`) yopadi. Yozuv o'z taomini aytmaydi.
+  Qo'shimcha tufayli yopilgan taom kompleksni yopmaydi: kassa ham shunday. Bugungi menyuda yo'qlik va qozon qoldig'i bu yerda emas.
+- Taom hamma o'lchami bilan yopiladi, `variants` bugun doim bo'sh. So'rovlar soni yozuvlar soniga bog'liq emas (test bilan).
+- Ilova, panel va Mini App bunday taomni "sotilmaydi" deb, sababining nomi bilan ko'rsatadi va yoqadigan tugma bermaydi.
 
 **"Bugun"**
 
@@ -685,6 +715,9 @@ Qurilmagan yo'l 501 `not_implemented`: `ContractRoutesTest::NOT_BUILT` va `Tenan
 
 - Sozlama har filialniki, `branch_id` doim yoziladi. Qator yo'q = SMS yoqiq, raqam yo'q. `sms_enabled: false`: shu filial signalida hech kimga SMS yo'q (egaga ham).
 - **Kimga**: ega(lar), keyin qo'shimcha 1 va 2, keyin menejerlar; bir raqam bir marta, jami ko'pi bilan 3 ta (`max_recipients`).
+- **Oluvchi = raqam** (H2-F): signal davomida almashtirilgan qo'shimcha raqam yangi oluvchi, unga ham SMS boradi; ega yoki menejerning raqami
+  qo'shimcha qilib yozilsa yoki o'chirilsa u o'sha odam bo'lib qoladi, ikkinchi SMS bormaydi. Raqamning o'zi `order_alert_deliveries` ga
+  yozilmaydi: qaysi raqam ekani tasdiqlangan vaqtidan bilinadi, shuning uchun signal ketayotganda o'chirilib qayta tasdiqlangan **o'sha** raqamga yana bir SMS boradi.
 - **Tasdiqlash**: `POST …/sms-phones` kod yuboradi va **hech narsa saqlamaydi**; `confirm` raqam va kodni birga oladi, raqam shundan keyin birinchi
   bo'sh `n` ga yoziladi. Allaqachon bor raqamning `confirm` i kodsiz ham 200 (yo'qolgan javob); `phone_limit` bo'lsa kod sarflanmaydi.
   Ro'yxat to'la va raqam shu ro'yxatda bo'lsa `POST …/sms-phones` avval **`phone_exists`** deydi (`phone_limit` emas): raqam allaqachon SMS oladi, hech narsani o'chirish

@@ -347,7 +347,7 @@ class _BranchListState extends State<_BranchList> {
             what: (StopSubject.variant, v.id),
             title: v.name,
             name: '${d.name} · ${v.name}',
-            state: SaleState.ofSize(_list, v),
+            state: SaleState.ofSize(_list, d, v),
             dish: d,
             unsureOf: <(StopSubject, int)>[(StopSubject.variant, v.id)],
             under: true,
@@ -377,16 +377,24 @@ class _BranchListState extends State<_BranchList> {
       ((StopSubject, int) x) => _list.isUnsure(x.$1, x.$2),
     );
     final bool busy = _busy.contains(what);
-    final String? off = blocked
-        ? tr.t('stoplist.dishOff')
-        : state.stops.isNotEmpty
-        ? _until(tr, state.stops.first)
-        : state.hidden != null
-        ? <String>[
-            tr.t('stoplist.hidden'),
-            ?state.hidden!.hiddenReason,
-          ].join(': ')
-        : null;
+    final List<String> off = <String>[
+      if (blocked)
+        tr.t('stoplist.dishOff')
+      else if (state.stops.isNotEmpty)
+        _until(tr, state.stops.first)
+      else if (state.hidden != null)
+        <String>[
+          tr.t('stoplist.hidden'),
+          ?state.hidden!.hiddenReason,
+        ].join(': '),
+      if (state.causes.isNotEmpty)
+        tr.t('stoplist.without', <String, Object?>{
+          'names': state.causes
+              .map((StopEntry e) => stopName(e, _list.menu))
+              .toSet()
+              .join(', '),
+        }),
+    ];
     return SwitchListTile(
       key: Key(key),
       contentPadding: EdgeInsets.only(left: under ? 36 : 16, right: 12),
@@ -402,13 +410,16 @@ class _BranchListState extends State<_BranchList> {
               key: Key('unsure-${what.$2}'),
               style: RzType.footnote.copyWith(color: c.danger),
             )
-          : off != null
-          ? Text(off, style: RzType.footnote.copyWith(color: c.danger))
+          : off.isNotEmpty
+          ? Text(
+              off.join('\n'),
+              style: RzType.footnote.copyWith(color: c.danger),
+            )
           : note != null
           ? Text(note, style: RzType.footnote.copyWith(color: c.fgMuted))
           : null,
       value: state.isOn && !blocked,
-      onChanged: busy || blocked
+      onChanged: busy || blocked || state.isStuck
           ? null
           : (bool on) => unawaited(
               on

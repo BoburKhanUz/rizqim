@@ -17,7 +17,7 @@ export type DeliveryQuoteState =
   | { status: 'loading' }
   | { status: 'ready'; quote: DeliveryQuote }
   // The server will not deliver there ("bu manzilga yetkazib berilmaydi"), with the sentence to show
-  | { status: 'refused'; reason: DeliveryRefusalReason; message: string }
+  | { status: 'refused'; reason: DeliveryRefusalReason; message: string; hours?: string | null }
   // The store has drawn no zones yet: it keeps its own delivery fee and the radius rule of its branches
   | { status: 'unconfigured' }
   // The quote could not be asked for (offline, a server error, too many requests)
@@ -25,7 +25,7 @@ export type DeliveryQuoteState =
 
 type QuoteResult =
   | { kind: 'ready'; quote: DeliveryQuote }
-  | { kind: 'refused'; reason: DeliveryRefusalReason; message: string }
+  | { kind: 'refused'; reason: DeliveryRefusalReason; message: string; hours?: string | null }
   | { kind: 'unconfigured' };
 
 // A change of the cart is asked after it settled: tapping "+" five times is one request, not five (the quote is rate limited).
@@ -70,7 +70,9 @@ export async function fetchDeliveryQuote(store: string, point: LatLng, subtotal:
     const reason = response?.status === 422 ? refusalReasonOf(response.data) : undefined;
     if (reason === 'zones_not_configured') return { kind: 'unconfigured' };
     if (isDeliveryRefusalReason(reason)) {
-      return { kind: 'refused', reason, message: refusalMessage(reason, null) ?? response?.data?.message ?? useLanguageStore.getState().t('quoteRefusedFallback') };
+      const data = response?.data?.data;
+      const hours = data && !Array.isArray(data) ? data.hours ?? null : null;
+      return { kind: 'refused', reason, hours, message: refusalMessage(reason, null, hours) ?? response?.data?.message ?? useLanguageStore.getState().t('quoteRefusedFallback') };
     }
     throw error;
   }
@@ -106,7 +108,7 @@ export function useDeliveryQuote({ storeId, point, subtotal, enabled }: Options)
 
   const result = query.data;
   if (result?.kind === 'ready') return { status: 'ready', quote: result.quote, retry };
-  if (result?.kind === 'refused') return { status: 'refused', reason: result.reason, message: result.message, retry };
+  if (result?.kind === 'refused') return { status: 'refused', reason: result.reason, message: result.message, hours: result.hours, retry };
   if (result?.kind === 'unconfigured') return { status: 'unconfigured', retry };
   return { status: 'loading', retry };
 }

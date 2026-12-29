@@ -32,8 +32,8 @@ class PickupSlotsController extends Controller
      * Pickup times of a branch
      *
      * `enabled: false` (and no slots) when the branch does not take orders for later. Otherwise every `slot_minutes`
-     * from the earliest allowed time (`min_lead_minutes` from now) to the end of the window, inside the opening hours
-     * (24/7: all day): `at` (UTC, send it back as `pickup_at`), `time` ("HH:MM", the store's), `business_date`. 404 for a
+     * from the earliest allowed time (`min_lead_minutes` from now) to the end of the window, inside the hours of
+     * the branch, else the store's (24/7: all day): `at` (UTC, send it back as `pickup_at`), `time` ("HH:MM", the store's), `business_date`. 404 for a
      * branch that is not the store's or not active, or a store that does not sell (not active: finance hold, payment
      * required, suspended...). The answer is kept for the current minute per branch (a settings change shows from the
      * next minute); 30 requests a minute per address.
@@ -45,7 +45,7 @@ class PickupSlotsController extends Controller
         $branchId = RowId::parse($branch);
         // Review P6W3 S2: one query for the branch of a selling store; the answer is cached per branch and minute
         $model = $storeId !== null && $branchId !== null
-            ? Branch::where('store_id', $storeId)->where('status', BranchStatus::ACTIVE->value)
+            ? Branch::where('store_id', $storeId)->where('status', BranchStatus::ACTIVE->value)->where('is_active', true)
                 ->whereHas('store', fn ($query) => $query->where('status', StoreStatus::ACTIVE->value))
                 ->find($branchId)
             : null;
@@ -63,7 +63,7 @@ class PickupSlotsController extends Controller
                 'enabled' => app(PosModules::class)->enabled($model, PosModule::SCHEDULED_PICKUP),
                 'min_lead_minutes' => $settings['pickup_min_lead_minutes'],
                 'slot_minutes' => $settings['pickup_slot_minutes'],
-                'slots' => $pickup->slots($model),
+                'slots' => $pickup->slots($model, online: true),
             ];
         });
 

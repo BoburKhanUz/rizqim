@@ -25,9 +25,9 @@ class BranchController extends ManagementController
     /**
      * The store's branches
      *
-     * Oldest first. A branch-bound caller gets their own branch only. `working_hours` is one daily window in the
-     * store's timezone (`all_day`: no hours set; `overnight`: closes after midnight); `is_open_now` is what delivery
-     * checkout sees now (status, active flag and hours). Phase 8: `pause`, only in a store with the partner app: paused
+     * Oldest first. A branch-bound caller gets their own branch only. `working_hours` is the daily window the branch
+     * works by, in the store's timezone: its own, or the store's while it has none (`all_day`: round the clock, `open` and
+     * `close` are null; `overnight`: closes after midnight). Customers order only in it; `is_open_now` is what checkout sees now (status, active flag and hours). Phase 8: `pause`, only in a store with the partner app: paused
      * (POST /owner/branches/{id}/pause; `status` is `temporarily_closed` meanwhile) until that moment, or null.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: list<' . self::BRANCH . '>}')]
@@ -63,7 +63,7 @@ class BranchController extends ManagementController
      *
      * Owner only (settings.manage). Required as in the panel: `name`, `address`, `region_id`, `district_id` (of that
      * region), `latitude`, `longitude`. `open_time` and `close_time` ("HH:MM", both or neither): one daily window;
-     * equal times or none = round the clock, closing before opening = overnight (e.g. 18:00–02:00).
+     * none = the store's hours, equal times = round the clock, closing before opening = overnight (e.g. 18:00–02:00).
      */
     #[ApiDocResponse(201, type: 'array{success: true, message: string, data: ' . self::BRANCH . '}')]
     public function store(Request $request, BranchService $branches): JsonResponse
@@ -96,6 +96,8 @@ class BranchController extends ManagementController
      *
      * Any subset of the create fields, plus `status` (active, inactive, temporarily_closed) and `is_active`.
      * branches.manage: a branch-bound manager edits their own branch only (403 for another one).
+     * Phase 8: a `status` that is sent is one a person chose: it ends the branch's pause and stands, also
+     * `temporarily_closed`, which a paused branch says already. Send it only when it was chosen.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . self::BRANCH . '}')]
     public function update(Request $request, int $id, BranchService $branches): JsonResponse

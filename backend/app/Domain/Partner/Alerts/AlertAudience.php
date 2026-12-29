@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Services\Auth\StaffPhoneLoginService;
 use App\Services\Auth\StaffReview;
 use App\Services\Order\StaffOrderScope;
+use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -268,9 +269,14 @@ class AlertAudience
         $of = fn (UserRole $role) => $people->filter(fn (User $user) => $user->role === $role)->toBase()
             ->map(fn (User $user) => ($phone = StaffPhoneLoginService::loginPhone($user)) !== null ? new SmsRecipient($phone, userId: (int) $user->id) : null)
             ->filter()->values();
-        $extra = array_map(fn (array $row) => new SmsRecipient($row['phone'], extraPhoneNo: $row['n']), $settings->sms_extra_phones);
+        $owners = $of(UserRole::OWNER);
+        $managers = $of(UserRole::MANAGER);
+        // A number that is also a person's is that person: told once, whether it is added or removed while the alarm rings
+        $persons = $owners->concat($managers)->keyBy('phone');
+        $extra = array_map(fn (array $row) => $persons->get($row['phone'])
+            ?? new SmsRecipient($row['phone'], extraPhoneNo: $row['n'], since: CarbonImmutable::parse($row['verified_at'])), $settings->sms_extra_phones);
 
-        return $of(UserRole::OWNER)->concat($extra)->concat($of(UserRole::MANAGER))
+        return $owners->concat($extra)->concat($managers)
             ->unique(fn (SmsRecipient $one) => $one->phone)
             ->take((int) config('partner.alerts.sms.max_recipients'))
             ->values();
