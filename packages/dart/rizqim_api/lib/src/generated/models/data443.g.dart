@@ -57,7 +57,7 @@ Data443 _$Data443FromJson(Map<String, dynamic> json) => Data443(
   packagingAmount: json['packaging_amount'] as String,
   pickup: json['pickup'] == null
       ? null
-      : Pickup13.fromJson(json['pickup'] as Map<String, dynamic>),
+      : Pickup14.fromJson(json['pickup'] as Map<String, dynamic>),
   totalPrice: json['total_price'] as String,
   charges: Charges11.fromJson(json['charges'] as Map<String, dynamic>),
   offline: json['offline'] == null

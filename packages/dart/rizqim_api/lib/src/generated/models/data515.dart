@@ -7,7 +7,7 @@ import 'package:json_annotation/json_annotation.dart';
 import 'items80.dart';
 import 'pickup_status.dart';
 import 'assembly4.dart';
-import 'pickup37.dart';
+import 'pickup38.dart';
 
 part 'data515.g.dart';
 
@@ -82,7 +82,7 @@ class Data515 {
   @JsonKey(name: 'pickup_status')
   final PickupStatus? pickupStatus;
   final Assembly4? assembly;
-  final Pickup37? pickup;
+  final Pickup38? pickup;
 
   Map<String, Object?> toJson() => _$Data515ToJson(this);
 }

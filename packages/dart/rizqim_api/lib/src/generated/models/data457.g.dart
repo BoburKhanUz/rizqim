@@ -57,7 +57,7 @@ Data457 _$Data457FromJson(Map<String, dynamic> json) => Data457(
   packagingAmount: json['packaging_amount'] as String,
   pickup: json['pickup'] == null
       ? null
-      : Pickup25.fromJson(json['pickup'] as Map<String, dynamic>),
+      : Pickup26.fromJson(json['pickup'] as Map<String, dynamic>),
   totalPrice: json['total_price'] as String,
   charges: Charges23.fromJson(json['charges'] as Map<String, dynamic>),
   offline: json['offline'] == null

@@ -62397,7 +62397,7 @@
         "/v1/orders/{uuid}/tracking": {
             "get": {
                 "operationId": "orderTracking.show",
-                "description": "`position` only while the courier is on the way to this customer next (`delivering`, `arrived`) and was heard of in\nthe last two minutes; else null, and `state` says why. `delivering_other`: another customer comes first, `eta_minutes` counts that stop. No surname and no phone number.\n`eta_minutes`: a rough one, in steps of five; null when unknown.\n\nAsk again after `next_poll_s`; stop at `finished` and `unavailable`. The ETag is weak and covers everything but\n`age_s` and `next_poll_s`: after a 304 the page goes on counting the age itself.\n\n404 `not_found` for an order that is not the caller's.",
+                "description": "`position` only while the courier is on the way to this customer next (`delivering`, `arrived`) and was heard of in\nthe last two minutes; else null, and `state` says why. `delivering_other`: another customer comes first, `eta_minutes` counts that stop. No surname and no phone number.\n`pickup`: the branch the order left from, beside `position` only; null as well when the branch has no place.\n`eta_minutes`: a rough one, in steps of five; null when unknown.\n\nAsk again after `next_poll_s`; stop at `finished` and `unavailable`. The ETag is weak and covers everything but\n`age_s` and `next_poll_s`: after a 304 the page goes on counting the age itself.\n\n404 `not_found` for an order that is not the caller's.",
                 "summary": "Kuryer qayerda: follow the courier of an own order (customer)",
                 "tags": [
                     "Orders"
@@ -62476,6 +62476,24 @@
                                                         "age_s"
                                                     ]
                                                 },
+                                                "pickup": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "lat": {
+                                                            "type": "number"
+                                                        },
+                                                        "lng": {
+                                                            "type": "number"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "lat",
+                                                        "lng"
+                                                    ]
+                                                },
                                                 "eta_minutes": {
                                                     "type": [
                                                         "integer",
@@ -62490,6 +62508,7 @@
                                                 "state",
                                                 "courier",
                                                 "position",
+                                                "pickup",
                                                 "eta_minutes",
                                                 "next_poll_s"
                                             ]

@@ -38,7 +38,7 @@ Data515 _$Data515FromJson(Map<String, dynamic> json) => Data515(
       : Assembly4.fromJson(json['assembly'] as Map<String, dynamic>),
   pickup: json['pickup'] == null
       ? null
-      : Pickup37.fromJson(json['pickup'] as Map<String, dynamic>),
+      : Pickup38.fromJson(json['pickup'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data515ToJson(Data515 instance) => <String, dynamic>{

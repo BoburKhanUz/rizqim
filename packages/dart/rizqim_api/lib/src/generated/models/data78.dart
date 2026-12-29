@@ -7,6 +7,7 @@ import 'package:json_annotation/json_annotation.dart';
 import 'tracking_state.dart';
 import 'courier7.dart';
 import 'position2.dart';
+import 'pickup5.dart';
 
 part 'data78.g.dart';
 
@@ -16,6 +17,7 @@ class Data78 {
     required this.state,
     required this.courier,
     required this.position,
+    required this.pickup,
     required this.etaMinutes,
     required this.nextPollS,
   });
@@ -25,6 +27,7 @@ class Data78 {
   final TrackingState state;
   final Courier7? courier;
   final Position2? position;
+  final Pickup5? pickup;
   @JsonKey(name: 'eta_minutes')
   final int? etaMinutes;
   @JsonKey(name: 'next_poll_s')

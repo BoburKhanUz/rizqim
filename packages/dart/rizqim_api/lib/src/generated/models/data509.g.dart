@@ -38,7 +38,7 @@ Data509 _$Data509FromJson(Map<String, dynamic> json) => Data509(
       : Assembly.fromJson(json['assembly'] as Map<String, dynamic>),
   pickup: json['pickup'] == null
       ? null
-      : Pickup34.fromJson(json['pickup'] as Map<String, dynamic>),
+      : Pickup35.fromJson(json['pickup'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data509ToJson(Data509 instance) => <String, dynamic>{

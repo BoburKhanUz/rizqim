@@ -8,7 +8,7 @@ import 'hall13.dart';
 import 'table11.dart';
 import 'waiter14.dart';
 import 'discount_kind.dart';
-import 'pickup16.dart';
+import 'pickup17.dart';
 import 'charges14.dart';
 import 'offline11.dart';
 import 'queue12.dart';
@@ -137,7 +137,7 @@ class Data447 {
   final String minSpendTopupAmount;
   @JsonKey(name: 'packaging_amount')
   final String packagingAmount;
-  final Pickup16? pickup;
+  final Pickup17? pickup;
   @JsonKey(name: 'total_price')
   final String totalPrice;
   final Charges14 charges;

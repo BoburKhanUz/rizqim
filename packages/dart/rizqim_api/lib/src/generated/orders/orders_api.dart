@@ -215,6 +215,7 @@ abstract class OrdersApi {
   ///
   /// `position` only while the courier is on the way to this customer next (`delivering`, `arrived`) and was heard of in.
   /// the last two minutes; else null, and `state` says why. `delivering_other`: another customer comes first, `eta_minutes` counts that stop. No surname and no phone number.
+  /// `pickup`: the branch the order left from, beside `position` only; null as well when the branch has no place.
   /// `eta_minutes`: a rough one, in steps of five; null when unknown.
   ///
   /// Ask again after `next_poll_s`; stop at `finished` and `unavailable`. The ETag is weak and covers everything but.

@@ -8,7 +8,7 @@ import 'hall7.dart';
 import 'table5.dart';
 import 'waiter8.dart';
 import 'queue6.dart';
-import 'pickup10.dart';
+import 'pickup11.dart';
 import 'online3.dart';
 
 part 'data437.g.dart';
@@ -89,7 +89,7 @@ class Data437 {
   @JsonKey(name: 'business_date')
   final String? businessDate;
   final Queue6? queue;
-  final Pickup10? pickup;
+  final Pickup11? pickup;
   @JsonKey(name: 'opened_at')
   final String? openedAt;
   @JsonKey(name: 'closed_at')

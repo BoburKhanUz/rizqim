@@ -41,7 +41,7 @@ Data461 _$Data461FromJson(Map<String, dynamic> json) => Data461(
       : Queue24.fromJson(json['queue'] as Map<String, dynamic>),
   pickup: json['pickup'] == null
       ? null
-      : Pickup28.fromJson(json['pickup'] as Map<String, dynamic>),
+      : Pickup29.fromJson(json['pickup'] as Map<String, dynamic>),
   openedAt: json['opened_at'] as String?,
   closedAt: json['closed_at'] as String?,
   updatedAt: json['updated_at'] as String?,

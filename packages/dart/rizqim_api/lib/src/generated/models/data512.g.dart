@@ -38,7 +38,7 @@ Data512 _$Data512FromJson(Map<String, dynamic> json) => Data512(
       : Assembly2.fromJson(json['assembly'] as Map<String, dynamic>),
   pickup: json['pickup'] == null
       ? null
-      : Pickup35.fromJson(json['pickup'] as Map<String, dynamic>),
+      : Pickup36.fromJson(json['pickup'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data512ToJson(Data512 instance) => <String, dynamic>{
