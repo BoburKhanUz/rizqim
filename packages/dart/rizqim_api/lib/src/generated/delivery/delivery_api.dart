@@ -19,6 +19,7 @@ abstract class DeliveryApi {
   /// Which zone and branch would serve `lat`/`lng`, what delivery costs (the free-delivery rule applied when `subtotal`.
   /// is given) and the minimum order. 422 with `data.reason` when the point cannot be served:.
   /// `outside_zone` (hududdan tashqarida), `zones_not_configured` (the store has not drawn zones) or `branch_closed`.
+  /// (with `data.hours`, "09:00–18:00", when the branch is closed only at this hour).
   /// Money is a string with two decimals. Optional `branch`: price as checkout would with that `branch_id` (the best.
   /// zone that branch serves); `branch_outside_zone` when it serves none covering the point.
   ///

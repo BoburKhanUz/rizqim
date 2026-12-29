@@ -19,8 +19,10 @@
 # accepts the invite link, sets up 2FA with TOTP codes the test computes itself, invites and re-roles a second member
 # behind step-up, and finds it in the audit log and the search; then, in a second test, the new sections: block and unblock a
 # customer with a reason behind step-up, resolve a complaint, create and switch off a promo code, toggle a feature flag, load
-# Ko'rsatkichlar, download an .xlsx export); and the customer app's whole way, tests/phone-app.spec.ts: sign in with the SMS
-# code, order, see it accepted, sign out and in again, delete the account).
+# Ko'rsatkichlar, download an .xlsx export); the customer app's whole way, tests/phone-app.spec.ts: sign in with the SMS
+# code, order, see it accepted, sign out and in again, delete the account);
+# and tests/branch-pause.spec.ts: a branch paused in the partner web is closed in the
+# customer's Mini App, opens at its time by the scheduler's command, and the branch form of the Mini App does not disturb it).
 #
 # Needs: PHP 8.3 with pdo_pgsql and `composer install` done in backend/, Node 22 with `npm ci` done in partner/web,
 # platform/admin, customer/miniapp, e2e/stack and packages/ts/api-client (built: npm run build), a reachable Postgres, and a Chromium for
@@ -175,6 +177,9 @@ BACKEND_ENV=(
   APP_CONFIG_CACHE="$RUN/cache-config.php" APP_ROUTES_CACHE="$RUN/cache-routes.php" APP_EVENTS_CACHE="$RUN/cache-events.php"
 )
 artisan() { (cd "$ROOT/backend" && env "${BACKEND_ENV[@]}" php artisan "$@"); }
+# The same php for a test that needs what no app does: move a pause's time back, run one command of the scheduler
+{ printf '#!/usr/bin/env bash\ncd %q || exit 1\nexec env' "$ROOT/backend"; printf ' %q' "${BACKEND_ENV[@]}"; printf ' php "$@"\n'; } > "$RUN/php"
+chmod +x "$RUN/php"
 
 if command -v psql > /dev/null && command -v pg_isready > /dev/null; then
   pg_isready -q -h "$DB_HOST" -p "$DB_PORT" || die "Postgres is not reachable at $DB_HOST:$DB_PORT"
@@ -289,7 +294,7 @@ log "running the tests"
 status=0
 (cd "$ROOT/e2e/stack" && env \
   E2E_BACKEND_URL="http://127.0.0.1:$BACKEND_PORT" E2E_PARTNER_URL="http://127.0.0.1:$PARTNER_PORT" \
-  E2E_MINIAPP_URL="http://127.0.0.1:$MINIAPP_PORT" E2E_ADMIN_URL="http://127.0.0.1:$ADMIN_PORT" E2E_ADMIN_INVITE_FILE="$RUN/admin-invite.url" E2E_LOG_FILE="$RUN/backend.log" E2E_SEED_FILE="$RUN/seed.json" \
+  E2E_MINIAPP_URL="http://127.0.0.1:$MINIAPP_PORT" E2E_ADMIN_URL="http://127.0.0.1:$ADMIN_PORT" E2E_ADMIN_INVITE_FILE="$RUN/admin-invite.url" E2E_LOG_FILE="$RUN/backend.log" E2E_SEED_FILE="$RUN/seed.json" E2E_PHP="$RUN/php" \
   E2E_BOT_TOKEN="$BOT_TOKEN" E2E_BOT_USERNAME="$BOT_USERNAME" E2E_CUSTOMER_APP_DIST="$RUN/customer-app-dist" E2E_REVERB_PORT="$REVERB_PORT" E2E_REVERB_TLS_PORT="$REVERB_TLS_PORT" E2E_TLS_DIR="$RUN" \
   npx playwright test ${PLAYWRIGHT_ARGS[@]+"${PLAYWRIGHT_ARGS[@]}"}) || status=$?
 

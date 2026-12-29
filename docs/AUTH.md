@@ -182,6 +182,27 @@ Kod cheklovlari (5 urinish, sutkasiga 30 ta, kod bir martalik) xuddi yuqoridagid
   ro'yxatda bo'lmagan hisob — **422** `selection_invalid` (token baribir sarflanadi; qaytadan kod so'raladi).
 - Hamkor paneli tokenni brauzerga bermaydi: u httpOnly cookie'da (`partner/web/README.md`).
 
+**Do'kon tekshiruvchisi: Google Play uchun SMS'siz kirish (`StaffReview`, `config/staff_review.php`).** Standart o'chiq. Yoqish tartibi:
+[PLAY_CONSOLE.md](PLAY_CONSOLE.md), «App access». Shu `POST /auth/phone/verify` (`account = staff`) orqali, alohida yo'l yo'q.
+
+- Har ilovaning o'z raqami va kodi bor: hamkor ilovasi — **menejer**, kuryer ilovasi — **kuryer**. Kod faqat o'z ilovasida (`device.type`) o'tadi;
+  panel, mijoz ilovasi va ikkinchi ilovada o'tmaydi.
+- Hisobni dastur ochmaydi: sozlamadagi bitta do'kon (`STAFF_APP_REVIEW_STORE_ID`) egasi xodim qilib qo'shadi. Kirish faqat raqam bazada **bitta**
+  qatorda bo'lsa ishlaydi va u qator shu do'konning shu roldagi xodimi, SMS yoki Telegram bilan hech qachon kirilmagan, bloklanmagan bo'lsa. Raqam
+  yana birovda (mijoz, boshqa do'kon xodimi, RIZQIM jamoasi) chiqsa, kirish o'zi yopiladi.
+- Kod doimiy bo'lgani uchun har urinish oddiy koddagi kundalik chegaraga (`max_attempts_per_day`, 30) sanaladi, solishtirish doimiy vaqtda. Rad
+  javobi noto'g'ri SMS kodniki bilan bir xil. Bu raqamga SMS yuborilmaydi.
+- Birinchi kirishda `users.is_app_review = true`: ruxsatlar qisqa ro'yxatga torayadi (rolda ko'proq bo'lsa ham), raqamini ichkaridan
+  almashtirib bo'lmaydi. Sozlama o'chirilsa access tokenlari 401 oladi, refresh oilasi yopiladi.
+- Yopilgan hisobga (`isClosed`: sozlama o'chirilgan yoki raqam xodimdan olingan) yangi buyurtma signali ham, push ham, Telegram ham bormaydi, telefoni
+  «javob bera oladigan» deb sanalmaydi. **Ochiq soket:** yangi obuna rad etiladi (kanal keshi ham bu hisobni eslamaydi), `courier.{id}` ga unga oid
+  hodisa yuborilmaydi. `store.{id}` / `branch.{id}` umumiy kanal: Reverb soket ortida kim turganini bilmaydi, bitta odamnikini uzib bo'lmaydi, shuning
+  uchun raqam olingan menejerning ochiq soketi uzilguncha hodisalarni (faqat id va holat) eshitadi. Sozlama o'chirilib `docker compose up -d` qilinsa
+  `reverb` ham qayta yaratiladi va hamma soket uziladi.
+- Raqam va kod jurnalga, logga va `app:check-production` chiqishiga yozilmaydi. Tekshiruv buyrug'i yoqilganini har safar ogohlantiradi, oson kodni,
+  ikki ilovada bir xil raqam yoki kodni va do'konsiz sozlamani rad etadi.
+- Faqat kod almashtirilsa, eski kod bilan ochilgan sessiyalar qoladi: ularni yopish uchun sozlamani o'chiring yoki raqamni xodimdan oling.
+
 **Telefonni tasdiqlash (kirgan foydalanuvchi uchun).** `POST /phone/send-code` va `POST /phone/verify-code` avvalgidek
 ishlaydi; tasdiqlangan raqam `users.phone_verified_at` bilan belgilanadi. Profilda kodsiz o'zgartirilgan raqam
 tasdiqlanmagan hisoblanadi.
@@ -496,12 +517,16 @@ yoziladi (mijozning manzili saqlanmaydi) va faqat ega hamda superadminga ko'rsat
 | `staff.session_started` | xodim terminalga PIN bilan kirsa |
 | `pos.approval_granted`, `pos.approval_used` | P3-18: menejer terminalda PIN bilan bir martalik tasdiq bersa (kim tasdiqladi, kim so'radi, qaysi ruxsat) va tasdiq ishlatilsa (`POST /pos/approvals`, 60 soniya, bitta ruxsat va bitta terminal; PIN bloklash qoidasi kirish bilan bir xil) |
 | `pos.bills_created`, `pos.bill_printed`, `pos.bill_reprinted`, `pos.payment`, `pos.order_closed`, `pos.refund`, `pos.shift_opened`, `pos.cash_movement`, `pos.shift_closed` | P3-18: schyot tuzish/bo'lish, chiqarish va nusxa, to'lov, buyurtmani yopish, qaytarish, smena ochish, kassaga kirim/chiqim, Z (majburan yopish sababi bilan) |
-| `staff.signed_in` | xodim hamkor paneli yoki xodim ilovasiga SMS kod bilan kirsa (`account = staff`; qurilma bilan) |
+| `staff.signed_in` | xodim hamkor paneli yoki xodim ilovasiga SMS kod bilan kirsa (`account = staff`; qurilma bilan); `via: review` bo'lsa — do'kon tekshiruvchisi doimiy kod bilan kirgan |
 | `staff.login_phone_set`, `staff.login_phone_changed`, `staff.login_phone_cleared` | xodimning kirish raqami qo'yilsa, o'zgartirilsa yoki o'chirilsa (raqam niqoblangan; `via`: `sms`/`vouched`) |
 | `permissions.changed` | do'kon ruxsatlari o'zgarsa |
 | `device.pairing_code_created`, `device.paired`, `device.renamed`, `device.revoked` | terminal va qurilmalar |
 | `delivery_zone.created`, `delivery_zone.updated`, `delivery_zone.deleted` | yetkazib berish hududi (panel yoki API; narx, filial, faollik; shakl o'zgarsa `polygon_changed`) (P2-12) |
 | `branch.created`, `branch.updated`, `branch.deleted` | filial API orqali yaratilsa, o'zgarsa yoki o'chirilsa (P2-12) |
+| `branch.paused` | filialga pauza («Band») qo'yilsa yoki uning vaqti almashtirilsa: `until`, `reason` (`minutes`/`until_close`) (8-bosqich, H2) |
+| `branch.pause_ended` | pauza tugasa: `end_reason` — `expired` (vaqti keldi, odam yozilmaydi), `resumed` (qo'lda ochildi), `status_changed` (filial holati qo'lda o'zgartirildi); `status` — filialda qolgan holat |
+| `branch.alert_sms_changed` | filialning javobsiz buyurtma SMS'i yoqilsa yoki o'chirilsa (`sms_enabled`) |
+| `branch.alert_phone_added`, `branch.alert_phone_removed` | SMS oladigan qo'shimcha raqam kod bilan tasdiqlanib qo'shilsa yoki o'chirilsa (`n` — nechanchi raqam, telefon niqoblangan) |
 | `account.linked` | Telegram hisobi telefon bo'yicha boshqa hisobga birlashtirilsa |
 
 Xodim PIN sessiyasi orqali qilingan har bir amalda terminal ham yoziladi. Jurnalga **hech qachon** PIN, parol, token,

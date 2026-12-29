@@ -66,6 +66,9 @@ abstract class CheckServer {
   /// Somebody sets the status of a branch by hand (the panel).
   Future<void> setBranchStatus(int branch, String status);
 
+  /// The till stops an ingredient the store's dish cannot be made without; the id of the entry.
+  Future<int> stopIngredient(CheckStore store, int branch, String name);
+
   /// The time of the branch's pause is over, and the server has had its minute to open the branch.
   Future<void> passPause(int branch);
 
@@ -441,6 +444,17 @@ class FakeCheckServer implements CheckServer {
   @override
   Future<void> setBranchStatus(int branch, String status) async =>
       fake.branches[branch]!.status = status;
+  @override
+  Future<int> stopIngredient(CheckStore store, int branch, String name) async {
+    fake.dishes.values
+        .firstWhere((FakeDish d) => d.storeId == store.id)
+        .needs
+        .add(900);
+    return fake
+        .stop(StopSubject.ingredient, 900, branchId: branch, name: name)
+        .id;
+  }
+
   @override
   Future<void> passPause(int branch) async {
     fake.branches[branch]!.pausedUntil = fake.now;

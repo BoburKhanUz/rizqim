@@ -142,6 +142,14 @@ class RealCheckServer implements CheckServer {
     <String, Object?>{'branch': branch, 'status': status},
   );
   @override
+  Future<int> stopIngredient(CheckStore store, int branch, String name) async =>
+      (await _do('stop_ingredient', <String, Object?>{
+            'store': store.id,
+            'branch': branch,
+            'name': name,
+          }))['id']!
+          as int;
+  @override
   Future<void> passPause(int branch) =>
       _do('pass_pause', <String, Object?>{'branch': branch});
 

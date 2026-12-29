@@ -7,13 +7,13 @@ part of 'data424.dart';
 // **************************************************************************
 
 Data424 _$Data424FromJson(Map<String, dynamic> json) => Data424(
-  channel: json['channel'] as String,
-  lastRemindedAt: json['last_reminded_at'] as String,
-  nextAllowedAt: json['next_allowed_at'] as String,
+  account: Account5.fromJson(json['account'] as Map<String, dynamic>),
+  entry: Entry4.fromJson(json['entry'] as Map<String, dynamic>),
+  fiscal: Fiscal32.fromJson(json['fiscal'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data424ToJson(Data424 instance) => <String, dynamic>{
-  'channel': instance.channel,
-  'last_reminded_at': instance.lastRemindedAt,
-  'next_allowed_at': instance.nextAllowedAt,
+  'account': instance.account,
+  'entry': instance.entry,
+  'fiscal': instance.fiscal,
 };

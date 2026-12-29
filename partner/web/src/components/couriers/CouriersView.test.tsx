@@ -192,14 +192,15 @@ describe('deliveries', () => {
     expect(within(card).getByRole('button', { name: 'Boshqa kuryerga berish' })).toBeInTheDocument();
   });
 
-  it('sends another food with the same courier once the first is lost', async () => {
+  it('sends the order again with the same courier once the food is off their hands', async () => {
     const lost: Delivery = { ...CASH_FAILED, times: { ...CASH_FAILED.times, returned_at: CASH_FAILED.fail!.failed_at } };
     const { calls } = serve({ deliveries: [lost], extra: { [`POST ${D}/deliveries/${lost.uuid}/reassign`]: () => ok({ uuid: lost.uuid, state: 'picked_up', version: lost.version + 1 }) } });
     renderPage(<CouriersView />);
-    await userEvent.click(within(await cardOf(lost.order_code)).getByRole('button', { name: "Boshqa ovqat jo'natish" }));
+    await userEvent.click(within(await cardOf(lost.order_code)).getByRole('button', { name: "Yana jo'natish" }));
     const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent("o'shaning o'zi yana jo'natiladi");
     await userEvent.click(await within(dialog).findByRole('radio', { name: new RegExp(lost.courier!.name!) }));
-    await userEvent.click(within(dialog).getByRole('button', { name: "Boshqa ovqat jo'natish" }));
+    await userEvent.click(within(dialog).getByRole('button', { name: "Yana jo'natish" }));
     await waitFor(() => expect(writes(calls)).toHaveLength(1));
     expect(await writes(calls)[0]!.json()).toEqual({ courier_id: lost.courier!.id, version: lost.version });
   });

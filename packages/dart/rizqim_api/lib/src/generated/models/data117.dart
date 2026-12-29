@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'rates.dart';
+import 'rates2.dart';
 
 part 'data117.g.dart';
 
@@ -15,7 +15,7 @@ class Data117 {
   factory Data117.fromJson(Map<String, Object?> json) =>
       _$Data117FromJson(json);
 
-  final List<Rates> rates;
+  final List<Rates2> rates;
   final List<dynamic> channels;
 
   Map<String, Object?> toJson() => _$Data117ToJson(this);

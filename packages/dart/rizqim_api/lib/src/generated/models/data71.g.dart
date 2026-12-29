@@ -7,8 +7,8 @@ part of 'data71.dart';
 // **************************************************************************
 
 Data71 _$Data71FromJson(Map<String, dynamic> json) =>
-    Data71(user: User.fromJson(json['user'] as Map<String, dynamic>));
+    Data71(state: json['state'] as String);
 
 Map<String, dynamic> _$Data71ToJson(Data71 instance) => <String, dynamic>{
-  'user': instance.user,
+  'state': instance.state,
 };

@@ -303,16 +303,64 @@ class BranchPauseTest extends TestCase
         $this->assertSame(2, AuditLog::query()->where('action', 'branch.pause_ended')->whereJsonContains('after->end_reason', 'status_changed')->count());
     }
 
-    public function test_the_panels_form_which_sends_every_field_does_not_end_the_pause(): void
+    public function test_a_form_that_changes_other_fields_does_not_end_the_pause(): void
     {
         $this->pause(['minutes' => 30])->assertOk();
-        $this->change(['name' => 'Chilonzor', 'status' => 'temporarily_closed', 'is_active' => true])->assertOk()->assertJsonPath('data.pause.until', '2027-01-15T08:30:00.000Z');
+        $this->change(['name' => 'Chilonzor', 'is_active' => true])->assertOk()->assertJsonPath('data.pause.until', '2027-01-15T08:30:00.000Z');
         $this->change(['is_active' => false])->assertOk()->assertJsonPath('data.pause.until', '2027-01-15T08:30:00.000Z');
         $this->travel(31)->minutes();
         $this->minute();
         $this->assertEnded(BranchPauseEndReason::EXPIRED, null, BranchStatus::ACTIVE);
         $this->assertFalse((bool) $this->branch->is_active, 'switched off by hand: it stays off');
         $this->assertSame(['paused'], array_column($this->journal(), 0), 'and it has not resumed');
+    }
+
+    public function test_temporarily_closed_chosen_during_a_pause_ends_it_and_the_branch_stays_closed(): void
+    {
+        $this->pause(['minutes' => 30])->assertOk();
+        // The word the branch already says: whoever sends it has chosen it
+        $this->change(['status' => 'temporarily_closed'], $this->manager)->assertOk()->assertJsonPath('data.status', 'temporarily_closed')->assertJsonPath('data.pause', null);
+        $this->assertEnded(BranchPauseEndReason::STATUS_CHANGED, $this->manager->id, BranchStatus::TEMPORARILY_CLOSED);
+        $line = AuditLog::query()->where('action', 'branch.pause_ended')->sole();
+        $this->assertSame(['temporarily_closed', 'status_changed'], [$line->after['status'], $line->after['end_reason']]);
+        $this->travel(1)->hours();
+        $this->minute();
+        $this->resume()->assertOk()->assertJsonPath('data.status', 'temporarily_closed');
+        $this->assertSame(BranchStatus::TEMPORARILY_CLOSED, $this->branch->refresh()->status);
+        $this->assertSame(['paused'], array_column($this->journal(), 0), 'closed once, all the while');
+
+        // Once more: there is nothing left to end
+        $this->change(['status' => 'temporarily_closed'])->assertOk()->assertJsonPath('data.pause', null);
+        $this->assertSame(1, AuditLog::query()->where('action', 'branch.pause_ended')->count());
+    }
+
+    public function test_a_status_is_compared_with_the_branch_as_it_is_and_not_as_it_was_read(): void
+    {
+        // Read while the pause ran; the pause ended before the change was written
+        $this->pause(['minutes' => 30])->assertOk();
+        $read = \App\Models\Branch::query()->findOrFail($this->branch->id);
+        $this->resume()->assertOk();
+        $this->assertSame(BranchStatus::TEMPORARILY_CLOSED, app(BranchService::class)->update($read, ['status' => 'temporarily_closed'])->status);
+        $this->assertSame(BranchStatus::TEMPORARILY_CLOSED, $this->branch->refresh()->status, 'closed by a person: it stands');
+
+        // Read while it was open; a pause began before the change was written
+        $this->branch->update(['status' => BranchStatus::ACTIVE]);
+        $read = \App\Models\Branch::query()->findOrFail($this->branch->id);
+        $this->pause(['minutes' => 30])->assertOk();
+        app(BranchService::class)->update($read, ['status' => 'active', 'name' => 'Chilonzor']);
+        $this->assertEnded(BranchPauseEndReason::STATUS_CHANGED, $this->owner->id, BranchStatus::ACTIVE);
+        $line = AuditLog::query()->where('action', 'branch.updated')->orderByDesc('id')->firstOrFail();
+        $this->assertSame(['temporarily_closed', 'active'], [$line->before['status'], $line->after['status']], 'the journal tells what was changed');
+        $this->assertSame('Chilonzor', $read->name, 'the branch handed in is the one that is answered');
+    }
+
+    public function test_a_branch_deleted_before_the_change_was_written_is_not_found(): void
+    {
+        $doomed = $this->makeBranch($this->store, 'Doomed');
+        $read = \App\Models\Branch::query()->findOrFail($doomed->id);
+        $doomed->delete();
+        $this->expectException(\Illuminate\Database\Eloquent\ModelNotFoundException::class);
+        app(BranchService::class)->update($read, ['name' => 'X']);
     }
 
     public function test_closed_by_hand_after_the_pause_it_stays_closed(): void

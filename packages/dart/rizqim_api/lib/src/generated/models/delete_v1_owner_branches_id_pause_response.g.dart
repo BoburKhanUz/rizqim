@@ -11,7 +11,7 @@ _$DeleteV1OwnerBranchesIdPauseResponseFromJson(Map<String, dynamic> json) =>
     DeleteV1OwnerBranchesIdPauseResponse(
       success: json['success'] as bool,
       message: json['message'] as String,
-      data: Data113.fromJson(json['data'] as Map<String, dynamic>),
+      data: Data112.fromJson(json['data'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$DeleteV1OwnerBranchesIdPauseResponseToJson(

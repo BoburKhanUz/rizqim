@@ -7,15 +7,17 @@ part of 'data314.dart';
 // **************************************************************************
 
 Data314 _$Data314FromJson(Map<String, dynamic> json) => Data314(
-  id: (json['id'] as num).toInt(),
-  name: json['name'] as String,
-  role: UserRole.fromJson(json['role'] as String),
-  branchId: (json['branch_id'] as num?)?.toInt(),
+  branchId: (json['branch_id'] as num).toInt(),
+  seesMoney: json['sees_money'] as bool,
+  balances: (json['balances'] as List<dynamic>)
+      .map((e) => Balances.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  summary: Summary9.fromJson(json['summary'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data314ToJson(Data314 instance) => <String, dynamic>{
-  'id': instance.id,
-  'name': instance.name,
-  'role': instance.role,
   'branch_id': instance.branchId,
+  'sees_money': instance.seesMoney,
+  'balances': instance.balances,
+  'summary': instance.summary,
 };

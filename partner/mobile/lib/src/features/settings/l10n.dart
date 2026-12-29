@@ -45,6 +45,11 @@ const L10nTable settingsL10n = <String, L10nText>{
     ru: 'Вы не на работе, до {time} сигнала не будет',
     en: 'You are not at work, it will not ring until {time}',
   ),
+  'settings.checks.hint': L10nText(
+    uz: 'Bu telefon chaladimi, sinov signali',
+    ru: 'Зазвонит ли этот телефон, пробный сигнал',
+    en: 'Will this phone ring, a test alarm',
+  ),
   'settings.pushOff': L10nText(
     uz: "Bu ilovada signal o'chiq",
     ru: 'В этой сборке сигнал выключен',

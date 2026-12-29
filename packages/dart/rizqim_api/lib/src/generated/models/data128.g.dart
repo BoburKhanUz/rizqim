@@ -7,11 +7,13 @@ part of 'data128.dart';
 // **************************************************************************
 
 Data128 _$Data128FromJson(Map<String, dynamic> json) => Data128(
-  changed: json['changed'] as bool,
-  ingredient: Ingredient.fromJson(json['ingredient'] as Map<String, dynamic>),
+  ingredient: Ingredient2.fromJson(json['ingredient'] as Map<String, dynamic>),
+  prices: (json['prices'] as List<dynamic>)
+      .map((e) => Prices2.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data128ToJson(Data128 instance) => <String, dynamic>{
-  'changed': instance.changed,
   'ingredient': instance.ingredient,
+  'prices': instance.prices,
 };

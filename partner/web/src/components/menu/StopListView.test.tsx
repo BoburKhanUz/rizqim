@@ -79,6 +79,21 @@ describe('the stop-list', () => {
     expect(within(menu).getByRole('button', { name: /Tugadi.*Lag'mon/ })).toBeInTheDocument();
   });
 
+  it('shows a dish without its ingredient as not on sale, by what, with nothing to press', async () => {
+    mockFetch(routes({}, [
+      entry({ id: 94, type: 'ingredient', subject_id: 5, name: "Go'sht", closes: { products: [8], variants: [] } }),
+      entry({ id: 95, closes: { products: [], variants: [] } }),
+    ]));
+    renderPage(<StopListView />);
+    const menu = await screen.findByRole('region', { name: 'Menyu' });
+    // The dish and its two sizes
+    expect(await within(menu).findAllByText("Sotilmaydi, stopda: Go'sht")).toHaveLength(3);
+    expect(within(menu).queryByRole('button', { name: /Lag'mon|Kichik|Katta/ })).not.toBeInTheDocument();
+    expect(within(menu).getByRole('button', { name: /Sotuvga qaytarish.*Osh/ })).toBeInTheDocument();
+    const stopped = screen.getByRole('region', { name: 'Hozir stop-listda: 2' });
+    expect(within(stopped).getByText('Masalliq')).toBeInTheDocument();
+  });
+
   it('stops with a reason and a time', async () => {
     const { calls } = mockFetch(routes({ 'POST /api/v1/owner/stop-list': () => json({ success: true, message: 'ok', data: entry({ id: 93, subject_id: 8 }) }, 201) }, []));
     renderPage(<StopListView />);

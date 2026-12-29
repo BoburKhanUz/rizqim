@@ -175,8 +175,7 @@ class DeliveryMoves
             // Taken before the holder had theirs: two foods are out, and the row has room for one
             $goods['food_no'] = DeliveryFoods::last($delivery) + 1;
         } elseif ($delivery->cash_held_by === null && !$word->writtenOff) {
-            // Told late, it may be another one than what left the store last
-            $goods['food_no'] = $word->food;
+            $goods['food_no'] = $this->foods->taken($delivery, (int) $courier->id, $word);
         }
         $this->writer->save($delivery, ['handover_pending' => false, 'picked_up_at' => $op->occurredAt] + $goods);
         $this->writer->journal($delivery, DeliveryEventType::PICKED_UP, DeliveryEventSource::APP, (int) $courier->id, $op, ['handover' => true]);
@@ -207,7 +206,7 @@ class DeliveryMoves
         // The food is out whatever the limit says
         app(CourierCashBook::class)->beforePickup($order, $delivery, (int) $courier->id, $op->filled(), false);
         $this->writer->save($delivery, ['return_pending' => true, 'picked_up_at' => $op->occurredAt]
-            + ($former === null && !$word->writtenOff ? ['food_no' => $word->food] : []) + $this->writer->goodsWith($order, $delivery, (int) $courier->id));
+            + ($former === null ? ['food_no' => $this->foods->taken($delivery, (int) $courier->id, $word)] : []) + $this->writer->goodsWith($order, $delivery, (int) $courier->id));
         $this->writer->journal($delivery, DeliveryEventType::PICKED_UP, DeliveryEventSource::APP, (int) $courier->id, $op, ['late' => true], (int) $courier->id);
         event(new DeliveryUpdated($delivery));
         if ($former !== null) {

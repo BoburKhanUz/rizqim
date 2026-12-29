@@ -7,23 +7,21 @@ part of 'data131.dart';
 // **************************************************************************
 
 Data131 _$Data131FromJson(Map<String, dynamic> json) => Data131(
+  prices: (json['prices'] as List<dynamic>)
+      .map((e) => Prices3.fromJson(e as Map<String, dynamic>))
+      .toList(),
   rows: (json['rows'] as List<dynamic>)
-      .map((e) => Rows.fromJson(e as Map<String, dynamic>))
+      .map((e) => Rows2.fromJson(e as Map<String, dynamic>))
       .toList(),
   modifiers: (json['modifiers'] as List<dynamic>)
-      .map((e) => Modifiers4.fromJson(e as Map<String, dynamic>))
+      .map((e) => Modifiers5.fromJson(e as Map<String, dynamic>))
       .toList(),
-  summary: Summary2.fromJson(json['summary'] as Map<String, dynamic>),
-  missingIngredients: (json['missing_ingredients'] as List<dynamic>)
-      .map((e) => MissingIngredients.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  generatedAt: json['generated_at'] as String,
+  summary: Summary3.fromJson(json['summary'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data131ToJson(Data131 instance) => <String, dynamic>{
+  'prices': instance.prices,
   'rows': instance.rows,
   'modifiers': instance.modifiers,
   'summary': instance.summary,
-  'missing_ingredients': instance.missingIngredients,
-  'generated_at': instance.generatedAt,
 };

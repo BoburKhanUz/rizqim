@@ -11,6 +11,7 @@ import {
   useRemoveStopListEntry,
   useStopList,
   type StopListEntry,
+  stopCauses,
   type StopListInput,
 } from '@rizqim/staff';
 import { useI18n } from '../I18nProvider';
@@ -28,6 +29,8 @@ interface Row {
   name: string;
   // Under which product or group
   context?: string;
+  // The dish it is, or is a size of
+  productId?: number;
 }
 
 const entryKey = (type: string, id: number) => `${type}:${id}`;
@@ -75,12 +78,15 @@ function StopListBranch({ branchId, canManage, canSeeStaff }: { branchId: number
 
   const stopped = useMemo(() => new Map((entries.data ?? []).map((entry) => [entryKey(entry.type, entry.subject_id), entry])), [entries.data]);
 
+  // Dishes that cannot be sold because of something else on the list: their ingredient, a required extra, a part of the set
+  const causes = useMemo(() => stopCauses(entries.data ?? []), [entries.data]);
+
   const rows = useMemo<Row[]>(() => {
     const list: Row[] = [];
     for (const product of products.data ?? []) {
-      list.push({ type: 'product', id: product.id, name: product.name });
+      list.push({ type: 'product', id: product.id, name: product.name, productId: product.id });
       const variants = product.variants ?? [];
-      if (variants.length > 1) for (const variant of variants) list.push({ type: 'variant', id: variant.id, name: variant.name ?? '', context: product.name });
+      if (variants.length > 1) for (const variant of variants) list.push({ type: 'variant', id: variant.id, name: variant.name ?? '', context: product.name, productId: product.id });
     }
     for (const group of groups.data ?? []) for (const modifier of group.modifiers) list.push({ type: 'modifier', id: modifier.id, name: modifier.name, context: group.name });
     return list;
@@ -88,7 +94,7 @@ function StopListBranch({ branchId, canManage, canSeeStaff }: { branchId: number
 
   const needle = search.trim().toLowerCase();
   const shown = rows.filter((row) => needle === '' || row.name.toLowerCase().includes(needle) || (row.context ?? '').toLowerCase().includes(needle));
-  const typeLabel = (type: string) => (type === 'product' ? t('menu_stop_type_product') : type === 'variant' ? t('menu_stop_type_variant') : t('menu_stop_type_modifier'));
+  const typeLabel = (type: string) => (type === 'product' ? t('menu_stop_type_product') : type === 'variant' ? t('menu_stop_type_variant') : type === 'ingredient' ? t('menu_stop_type_ingredient') : t('menu_stop_type_modifier'));
   const whoName = (entry: StopListEntry): string | null => {
     if (entry.created_by === null) return null;
     return employees.data?.find((employee) => employee.id === entry.created_by)?.name ?? null;
@@ -179,12 +185,14 @@ function StopListBranch({ branchId, canManage, canSeeStaff }: { branchId: number
             {shown.map((row) => {
               const entry = stopped.get(entryKey(row.type, row.id));
               const key = entryKey(row.type, row.id);
+              const lacks = row.productId === undefined ? undefined : causes.get(row.productId);
               return (
                 <li key={key}>
                   <Card className={`flex flex-wrap items-center gap-3 ${row.type !== 'product' ? 'sm:ml-6' : ''}`}>
                     <div className="min-w-0 flex-1">
                       <p className="text-body font-bold text-fg">{row.name}</p>
                       <p className="text-footnote text-fg-muted">{[typeLabel(row.type), row.context].filter(Boolean).join(' · ')}</p>
+                      {lacks && <p className="text-footnote font-bold text-danger-soft-fg">{t('menu_stop_without', { names: lacks })}</p>}
                     </div>
                     {entry ? (
                       <>
@@ -197,7 +205,8 @@ function StopListBranch({ branchId, canManage, canSeeStaff }: { branchId: number
                         )}
                       </>
                     ) : (
-                      canManage && (
+                      // Nothing to press: it comes back with what it lacks
+                      canManage && !lacks && (
                         <>
                           <IconButton icon={Clock} label={`${t('menu_stop_with_reason')}: ${row.name}`} onClick={() => { setReason(''); setUntil(''); setDetail(row); }} />
                           <Button variant="danger" icon={Ban} loading={pendingKey === key} onClick={() => stop(row)}>

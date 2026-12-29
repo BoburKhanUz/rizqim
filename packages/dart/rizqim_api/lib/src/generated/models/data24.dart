@@ -4,17 +4,21 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'shift2.dart';
+import 'shift3.dart';
+import 'ingest2.dart';
+import 'gps2.dart';
 
 part 'data24.g.dart';
 
 @JsonSerializable()
 class Data24 {
-  const Data24({required this.shift});
+  const Data24({required this.shift, required this.ingest, required this.gps});
 
   factory Data24.fromJson(Map<String, Object?> json) => _$Data24FromJson(json);
 
-  final Shift2 shift;
+  final Shift3 shift;
+  final Ingest2? ingest;
+  final Gps2? gps;
 
   Map<String, Object?> toJson() => _$Data24ToJson(this);
 }

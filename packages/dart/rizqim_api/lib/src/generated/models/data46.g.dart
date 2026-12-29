@@ -7,13 +7,13 @@ part of 'data46.dart';
 // **************************************************************************
 
 Data46 _$Data46FromJson(Map<String, dynamic> json) => Data46(
-  deliveries: (json['deliveries'] as List<dynamic>)
-      .map((e) => Deliveries2.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  nextCursor: json['next_cursor'] as String?,
+  uuid: json['uuid'] as String,
+  state: DeliveryState.fromJson(json['state'] as String),
+  version: (json['version'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data46ToJson(Data46 instance) => <String, dynamic>{
-  'deliveries': instance.deliveries,
-  'next_cursor': instance.nextCursor,
+  'uuid': instance.uuid,
+  'state': instance.state,
+  'version': instance.version,
 };

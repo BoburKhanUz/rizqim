@@ -4,27 +4,18 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'count7.dart';
-import 'lines26.dart';
-import 'after_count.dart';
+import 'count8.dart';
 
 part 'data323.g.dart';
 
 @JsonSerializable()
 class Data323 {
-  const Data323({
-    required this.count,
-    required this.lines,
-    required this.afterCount,
-  });
+  const Data323({required this.count});
 
   factory Data323.fromJson(Map<String, Object?> json) =>
       _$Data323FromJson(json);
 
-  final Count7 count;
-  final List<Lines26> lines;
-  @JsonKey(name: 'after_count')
-  final AfterCount afterCount;
+  final Count8 count;
 
   Map<String, Object?> toJson() => _$Data323ToJson(this);
 }

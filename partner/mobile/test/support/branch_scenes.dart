@@ -36,7 +36,8 @@ Future<void> _tapRow(WidgetTester t, String key) async {
   await tapKey(t, key);
 }
 
-void _menu(ShellWorld w) {
+/// With [causes]: also dishes not on sale because of another entry of the stop-list.
+void _menu(ShellWorld w, {bool causes = false}) {
   final FakePartnerServer s = w.server;
   final FakeDish pizza = s.addDish(
     'Pitsa Margarita, katta oilaviy, pishlog\'i ikki hissa',
@@ -46,6 +47,11 @@ void _menu(ShellWorld w) {
   s
     ..addDish('Osh', batchTracked: true)
     ..addDish('Choy');
+  if (causes) {
+    s
+      ..addDish('Lazanya').needs.add(900)
+      ..addDish('Kompleks 1').parts.add(lagman.id);
+  }
   pizza.variants.last
     ..isActive = false
     ..hiddenReason = 'mavsumiy';
@@ -106,6 +112,24 @@ final Map<String, SceneOpener> branchScenes = <String, SceneOpener>{
     await _open(t, w, l);
     await tapKey(t, 'pause-button');
   },
+  'pause_not_changed': (WidgetTester t, ShellWorld w, SceneLook l) async {
+    _pause(w, 12, const Duration(minutes: 24, seconds: 10));
+    await _open(t, w, l);
+    await tapKey(t, 'pause-button');
+    w.server.offline = true;
+    await tapKey(t, 'pause-120');
+    w.server.offline = false;
+    await read(t, w);
+  },
+  'pause_opened_still_closed':
+      (WidgetTester t, ShellWorld w, SceneLook l) async {
+        _pause(w, 12, const Duration(minutes: 24, seconds: 10));
+        await _open(t, w, l);
+        w.server.branches[12]!
+          ..status = 'inactive'
+          ..pausedUntil = null;
+        await tapKey(t, 'pause-open');
+      },
   'pause_unsure': (WidgetTester t, ShellWorld w, SceneLook l) async {
     _pause(w, 12, const Duration(minutes: 24, seconds: 10));
     await _open(t, w, l);
@@ -135,7 +159,7 @@ final Map<String, SceneOpener> branchScenes = <String, SceneOpener>{
     await tapKey(t, 'settings-hours');
   },
   'stoplist_menu': (WidgetTester t, ShellWorld w, SceneLook l) async {
-    _menu(w);
+    _menu(w, causes: true);
     await _open(t, w, l);
     await tapKey(t, 'nav-/stoplist');
   },

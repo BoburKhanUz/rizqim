@@ -138,7 +138,7 @@ Where the documentation is silent it says so, and the point is in the phone list
   does not ring" holds as before. A store that cannot be written is journalled once a process
   (`seen_unwritable`) and keeps answering from memory; files are fsynced, and so is their directory.
 * **Permissions.** `WAKE_LOCK` is declared by the app (the push library brings it anyway), `FOREGROUND_SERVICE`
-  for V2. The exact list CI allows (`.github/workflows/ci.yml`) is kept by the coordinator, not by this row:
+  for V2. The exact list CI allows (`android/release-manifest.txt`) is kept by the coordinator, not by this row:
   the merged release manifest must match it, and a new permission is a line there first.
 
 ## Times: the phone's clock is never trusted

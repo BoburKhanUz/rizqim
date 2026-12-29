@@ -229,11 +229,23 @@ const DECISIONS: Record<DeliveryDecisionKind, { label: Text; title: Text }> = {
 
 const WORDS = {
   pickCourier: { uz: 'Kuryer tanlash', ru: 'Выбрать курьера', en: 'Choose a courier' },
-  sendAgain: { uz: "Boshqa ovqat jo'natish", ru: 'Отправить другую еду', en: 'Send another food' },
-  sendAgainText: {
-    uz: "Ovqat qayta tayyorlanadi. Kuryerni tanlang, avvalgisi ham bo'ladi: u yangi ovqatni do'kondan oladi.",
-    ru: 'Еду готовят заново. Выберите курьера, можно и прежнего: он заберет новую еду в заведении.',
-    en: 'The food is cooked again. Choose a courier, the one before may go too: they take the new food at the store.',
+  // Food that came back goes out again itself, and stock does not change by itself; only one that was lost is cooked again. The
+  // server's answer does not say which of the two it was (`returned_at` is set by both), so both are said
+  sendAgain: { uz: "Yana jo'natish", ru: 'Отправить снова', en: 'Send it out again' },
+  sendAgainBack: {
+    uz: "Ovqat do'konga qaytgan bo'lsa, o'shaning o'zi yana jo'natiladi. O'rniga yangisi pishirilgan bo'lsa, eskisini ombor sahifasida qo'lda hisobdan chiqaring.",
+    ru: 'Если еда вернулась в заведение, снова поедет она же. Если вместо нее приготовили новую, старую спишите вручную на странице склада.',
+    en: 'If the food came back to the store, the same food goes out again. If a new one was cooked instead, write the old one off by hand on the stock page.',
+  },
+  sendAgainLost: {
+    uz: "Ovqat yo'qolgan bo'lsa, u qayta tayyorlanadi: kuryer yangi ovqatni do'kondan oladi.",
+    ru: 'Если еда пропала, ее готовят заново: курьер заберет новую еду в заведении.',
+    en: 'If the food was lost, it is cooked again: the courier takes the new food at the store.',
+  },
+  sendAgainWho: {
+    uz: "Kuryerni tanlang, avvalgisi ham bo'ladi.",
+    ru: 'Выберите курьера, можно и прежнего.',
+    en: 'Choose a courier, the one before may go too.',
   },
   markDelivered: { uz: 'Topshirildi deb belgilash', ru: 'Отметить переданным', en: 'Mark as handed over' },
 
@@ -269,6 +281,11 @@ const WORDS = {
     en: 'Press once you have the food in hand: the courier no longer answers for it.',
   },
   returnedStillOpen: {
+    uz: "Buyurtma ochiq qoladi: uni yana jo'natish yoki bekor qilish mumkin.",
+    ru: 'Заказ останется открытым: его можно отправить снова или отменить.',
+    en: 'The order stays open: it can go out again or be cancelled.',
+  },
+  lostStillOpen: {
     uz: 'Buyurtma ochiq qoladi: keyin uni bekor qiling.',
     ru: 'Заказ останется открытым: потом отмените его.',
     en: 'The order stays open: cancel it afterwards.',
@@ -558,7 +575,7 @@ export const cashEntryLabel = (type: CashEntryType, language: Language | string)
 
 // --- A decision about a delivery ------------------------------------------------------------------------------------
 
-// The first food was lost or came back (the staff can choose a courier then only for another one: getDeliveryDecisions)
+// The food was lost or came back: the order goes out again from the store (getDeliveryDecisions)
 const nextFood = ({ state, times }: Pick<Delivery, 'state'> & Partial<Pick<Delivery, 'times'>>): boolean => state === 'failed' && !!times?.returned_at;
 
 export function deliveryDecisionLabel(kind: DeliveryDecisionKind, delivery: Pick<Delivery, 'state' | 'confirmation'> & Partial<Pick<Delivery, 'times'>>, language: Language | string): string {
@@ -617,12 +634,12 @@ export function deliveryDecisionWords(
   const atTheDoor = (cash: DispatchWord) => say(payment.paid ? PAID[how] : how === 'cash' ? cash : 'moneyUnpaidOnline', { amount });
   const away = state === 'picked_up' || state === 'at_customer' || state === 'failed';
   const words: Record<DeliveryDecisionKind, Pick<DecisionWords, 'text' | 'money'>> = {
-    reassign: { text: [nextFood(delivery) ? say('sendAgainText') : away ? say('reassignAway', { name }) : say(state === 'released' ? 'assignText' : 'reassignText')], money: null },
+    reassign: { text: nextFood(delivery) ? [say('sendAgainBack'), say('sendAgainLost'), say('sendAgainWho')] : [away ? say('reassignAway', { name }) : say(state === 'released' ? 'assignText' : 'reassignText')], money: null },
     pickup: { text: [say('pickupText')], money: null },
     release: { text: [say('releaseText')], money: null },
     confirm: { text: [say('confirmText')], money: atTheDoor('moneyCollected') },
     returned: { text: [say('returnedText'), ...(state === 'failed' ? [say('returnedStillOpen')] : [])], money: null },
-    lost: { text: [say('lostText'), ...(state === 'failed' ? [say('returnedStillOpen')] : [])], money: say(!payment.paid && how === 'cash' ? 'lostCash' : 'lostPaid') },
+    lost: { text: [say('lostText'), ...(state === 'failed' ? [say('lostStillOpen')] : [])], money: say(!payment.paid && how === 'cash' ? 'lostCash' : 'lostPaid') },
     retry: { text: [say('retryText')], money: atTheDoor('moneyCollect') },
     cancel: { text: [say('cancelText'), ...(options.foodOut ? [say('foodOut')] : [])], money: moneyOnCancelText(options.money, language, options.format) },
   };

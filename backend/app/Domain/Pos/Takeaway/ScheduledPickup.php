@@ -2,6 +2,7 @@
 
 namespace App\Domain\Pos\Takeaway;
 
+use App\Domain\Marketplace\BranchHours;
 use App\Domain\Pos\Contracts\KitchenStationResolver;
 use App\Domain\Pos\Orders\PickupQueue;
 use App\Domain\Pos\Orders\PickupStatus;
@@ -146,13 +147,13 @@ final class ScheduledPickup
 
     /**
      * Whether the store takes pickups at $at: the `round_the_clock` module, no hours set or equal open and close times:
-     * always; else open_time ≤ local time ≤ close_time (a close before the open runs past midnight).
+     * always; else open_time ≤ local time ≤ close_time (a close before the open runs past midnight). $online: takes().
      */
-    public function isOpenAt(Branch $branch, CarbonInterface $at): bool
+    public function isOpenAt(Branch $branch, CarbonInterface $at, bool $online = false): bool
     {
         $store = Store::find($branch->store_id);
 
-        return self::inWindow($this->window($branch, $store), $at, new DateTimeZone(StoreTimezone::of($store)));
+        return self::takes($online ? BranchHours::own($branch) : null, $this->window($branch, $store), $at, new DateTimeZone(StoreTimezone::of($store)));
     }
 
     /**
@@ -170,6 +171,18 @@ final class ScheduledPickup
         $close = self::hhmm($store?->getAttribute('close_time'));
 
         return $open === null || $close === null || $open === $close ? null : [$open, $close];
+    }
+
+    /**
+     * Phase 8 (H2-F): an online pickup is taken in the branch's own hours when it has some (BranchHours); without them,
+     * and for the till always, in the window above.
+     *
+     * @param  array{0: string, 1: string}|null  $own
+     * @param  array{0: string, 1: string}|null  $window
+     */
+    private static function takes(?array $own, ?array $window, CarbonInterface $at, DateTimeZone $timezone): bool
+    {
+        return $own !== null ? BranchHours::cover($own, null, $timezone->getName(), $at) : self::inWindow($window, $at, $timezone);
     }
 
     /**
@@ -193,7 +206,7 @@ final class ScheduledPickup
      *
      * @return array{0: string, 1: string, 2: array<string, mixed>}|null
      */
-    public function refusal(Branch $branch, CarbonInterface $pickupAt, ?CarbonInterface $now = null): ?array
+    public function refusal(Branch $branch, CarbonInterface $pickupAt, ?CarbonInterface $now = null, bool $online = false): ?array
     {
         $now = CarbonImmutable::instance($now ?? now());
         $settings = $this->settings($branch);
@@ -217,7 +230,7 @@ final class ScheduledPickup
                 'latest_at' => $latest->utc()->toJSON(),
             ]];
         }
-        if (!$this->isOpenAt($branch, $pickupAt)) {
+        if (!$this->isOpenAt($branch, $pickupAt, $online)) {
             return ['pickup_closed', "Bu vaqtda filial yopiq: ish vaqti ichidagi vaqtni tanlang.", []];
         }
 
@@ -248,7 +261,7 @@ final class ScheduledPickup
         if (!$this->modules->enabled($branch, PosModule::SCHEDULED_PICKUP)) {
             throw ValidationException::withMessages(['pickup_at' => "Bu filialda olib ketish vaqtini oldindan tanlab bo'lmaydi."]);
         }
-        $refusal = $this->refusal($branch, $pickupAt);
+        $refusal = $this->refusal($branch, $pickupAt, online: true);
         if ($refusal !== null) {
             throw ValidationException::withMessages(['pickup_at' => $refusal[1]]);
         }
@@ -323,11 +336,11 @@ final class ScheduledPickup
      * The pickup times offered from now: every slot from the earliest allowed one (rounded up to the step) to the end
      * of the window, inside the opening hours; empty while the module is off. Review P6W3 S2: the branch's settings,
      * store, time zone, hours and modules are read once (a fixed handful of queries, the public Mini App endpoint calls
-     * it), the business dates are worked out from the day start, and the walk stops after MAX_STEPS steps.
+     * it), the business dates are worked out from the day start, and the walk stops after MAX_STEPS steps. $online: takes().
      *
      * @return list<array{at: string, time: string, business_date: string}>
      */
-    public function slots(Branch $branch, ?CarbonInterface $now = null): array
+    public function slots(Branch $branch, ?CarbonInterface $now = null, bool $online = false): array
     {
         if (!$this->modules->enabled($branch, PosModule::SCHEDULED_PICKUP)) {
             return [];
@@ -338,6 +351,7 @@ final class ScheduledPickup
         $timezone = new DateTimeZone(StoreTimezone::of($store));
         $dayStart = PosSettings::timeOf($branch->getAttribute('business_day_starts_at'));
         $window = $this->window($branch, $store);
+        $own = $online ? BranchHours::own($branch) : null;
         $step = max(5, $settings['pickup_slot_minutes']);
 
         $earliest = $now->addMinutes($settings['pickup_min_lead_minutes'])->setTimezone($timezone)->setSecond(0)->setMicrosecond(0);
@@ -348,7 +362,7 @@ final class ScheduledPickup
 
         $slots = [];
         for ($steps = 0; $at->lessThan($latest) && count($slots) < self::MAX_SLOTS && $steps < self::MAX_STEPS; $steps++) {
-            if (self::inWindow($window, $at, $timezone)) {
+            if (self::takes($own, $window, $at, $timezone)) {
                 $slots[] = [
                     'at' => $at->utc()->toJSON(),
                     'time' => $at->format('H:i'),

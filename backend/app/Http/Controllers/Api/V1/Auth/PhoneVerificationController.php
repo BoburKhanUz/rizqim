@@ -14,6 +14,7 @@ use Dedoc\Scramble\Attributes\Response as ApiDocResponse;
 use App\Services\Auth\AccountLinkConflictException;
 use App\Services\Auth\AccountLinkingService;
 use App\Services\Auth\PhoneOtpService;
+use App\Services\Auth\StaffReview;
 use App\Services\Auth\TokenService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -77,6 +78,12 @@ class PhoneVerificationController extends Controller
         $appDevice = CustomerAppServiceProvider::enabled() && $request->user() ? AppSessions::device($request) : null;
         if ($appDevice !== null && $request->user()->phone !== $phone) {
             throw new IdentityRefusal('use_phone_change', 403);
+        }
+
+        // The store reviewers' staff account keeps the phone the store gave it: with another one (a code its holder got for
+        // themselves would do) it would open by SMS long after the review
+        if ($request->user() instanceof \App\Models\User && StaffReview::isMarked($request->user())) {
+            return response()->json(['success' => false, 'message' => PhoneOtpService::WRONG_CODE], 422);
         }
 
         if ($error = $this->otp->verify($phone, $request->code)) {

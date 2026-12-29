@@ -4,36 +4,43 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'blocks2.dart';
+import 'fiscal39.dart';
 
 part 'data472.g.dart';
 
 @JsonSerializable()
 class Data472 {
   const Data472({
-    required this.numbers,
-    required this.calling,
-    required this.businessDate,
-    required this.blockSize,
-    required this.lowWater,
-    required this.blocks,
-    required this.nextNumber,
+    required this.uuid,
+    required this.orderUuid,
+    required this.billUuid,
+    required this.paymentUuid,
+    required this.amount,
+    required this.method,
+    required this.reason,
+    required this.approvedBy,
+    required this.fiscal,
+    required this.createdAt,
   });
 
   factory Data472.fromJson(Map<String, Object?> json) =>
       _$Data472FromJson(json);
 
-  final bool numbers;
-  final bool calling;
-  @JsonKey(name: 'business_date')
-  final String businessDate;
-  @JsonKey(name: 'block_size')
-  final int blockSize;
-  @JsonKey(name: 'low_water')
-  final int lowWater;
-  final List<Blocks2> blocks;
-  @JsonKey(name: 'next_number')
-  final int? nextNumber;
+  final String uuid;
+  @JsonKey(name: 'order_uuid')
+  final String? orderUuid;
+  @JsonKey(name: 'bill_uuid')
+  final String? billUuid;
+  @JsonKey(name: 'payment_uuid')
+  final String? paymentUuid;
+  final String amount;
+  final String method;
+  final String reason;
+  @JsonKey(name: 'approved_by')
+  final int? approvedBy;
+  final Fiscal39 fiscal;
+  @JsonKey(name: 'created_at')
+  final String? createdAt;
 
   Map<String, Object?> toJson() => _$Data472ToJson(this);
 }

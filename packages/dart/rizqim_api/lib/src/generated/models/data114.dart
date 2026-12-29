@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'pos_settings.dart';
+import 'pos_settings2.dart';
 
 part 'data114.g.dart';
 
@@ -26,7 +26,7 @@ class Data114 {
   @JsonKey(name: 'business_day_starts_at')
   final String businessDayStartsAt;
   @JsonKey(name: 'pos_settings')
-  final PosSettings posSettings;
+  final PosSettings2 posSettings;
 
   Map<String, Object?> toJson() => _$Data114ToJson(this);
 }

@@ -9,6 +9,7 @@
 
 use App\Domain\ClientErrors\ClientErrorLimits;
 use App\Domain\Courier\Models\CourierSettings;
+use App\Domain\Partner\Models\BranchPause;
 use App\Domain\Partner\Models\OrderAlert;
 use App\Domain\Partner\Models\OrderAlertDelivery;
 use App\Enums\BranchStatus;
@@ -31,6 +32,7 @@ use App\Services\Auth\DevicePairingService;
 use App\Services\Auth\StaffPinService;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -92,7 +94,7 @@ $commands = [
         Feature::for($store)->activate(Features::PARTNER_APP);
         $customer = User::create(['name' => 'Malika Karimova', 'phone' => $phone(), 'password' => bcrypt(Str::random(20))]);
 
-        return ['id' => $store->id, 'branches' => $branches, 'variant' => $variant->uuid, 'customer' => $customer->createToken('mobile-api')->plainTextToken];
+        return ['id' => $store->id, 'uuid' => $store->refresh()->uuid, 'branches' => $branches, 'product' => $product->id, 'variant' => $variant->uuid, 'customer' => $customer->createToken('mobile-api')->plainTextToken];
     },
     // The couriers have the courier app, and at most this much of the store's cash
     'couriers_on' => function (array $c) {
@@ -112,6 +114,8 @@ $commands = [
 
         return ['id' => $user->id, 'phone' => $user->phone];
     },
+    // A number that is nobody's in RIZQIM
+    'number' => fn () => ['phone' => $phone()],
     // Staff in the Mini App: a sign-in without a device
     'miniapp' => fn (array $c) => ['token' => User::findOrFail($c['person'])->createToken('mobile-api')->plainTextToken],
     // A till that is on, and a cashier with a PIN
@@ -173,6 +177,22 @@ $commands = [
 
         return [];
     },
+    // The branch's open pause goes $seconds back: the same as waiting that long. Nothing opens the branch by itself
+    'pause_passes' => function (array $c) {
+        $pause = BranchPause::query()->open()->where('branch_id', $c['branch'])->firstOrFail();
+        $pause->update(['started_at' => $pause->started_at->subSeconds($c['seconds']), 'until' => $pause->until->subSeconds($c['seconds'])]);
+
+        return [];
+    },
+    // The minute's run of the command, as the scheduler has it (routes/console.php)
+    'scheduler' => function (array $c) {
+        $exit = Artisan::call('schedule:test', ['--name' => $c['command'], '--no-interaction' => true]);
+        if ($exit !== 0 || !str_contains($said = Artisan::output(), 'DONE')) {
+            throw new RuntimeException("schedule:test --name={$c['command']}: " . ($said ?? $exit));
+        }
+
+        return [];
+    },
     'settle' => function (array $c) use ($alert, $settle) {
         $a = $alert($c);
         $a === null ?: $settle((int) $a->id);
@@ -192,13 +212,13 @@ $commands = [
                 'id' => $a->id, 'kind' => $a->kind->value, 'state' => $a->state->value, 'tier' => $a->tier, 'rings' => $a->rings_sent, 'ack_via' => $a->ack_via?->value,
                 'ack_reason' => $a->ack_reason?->value, 'acked_by' => $a->acked_by, 'phones_after' => (int) $a->started_at->diffInSeconds($a->phone_ring_at),
                 'deliveries' => OrderAlertDelivery::query()->where('alert_id', $a->id)->orderBy('id')->get()
-                    ->map(fn (OrderAlertDelivery $d) => ['channel' => $d->channel->value, 'tier' => $d->tier, 'seq' => $d->seq, 'user' => $d->user_id, 'status' => $d->provider_status?->value])->all(),
+                    ->map(fn (OrderAlertDelivery $d) => ['channel' => $d->channel->value, 'tier' => $d->tier, 'seq' => $d->seq, 'user' => $d->user_id, 'extra' => $d->extra_phone_no, 'status' => $d->provider_status?->value])->all(),
             ],
         ];
     },
-    // The limits of the sign-in codes, by number and by address
+    // The limits of the codes in SMS: of a sign-in by number and by address, of a person in the app
     'forget_codes' => function (array $c) {
-        foreach (['phone:' . $c['phone'], ClientErrorLimits::ipKey($c['address'])] as $who) {
+        foreach (isset($c['person']) ? ['user:' . $c['person']] : ['phone:' . $c['phone'], ClientErrorLimits::ipKey($c['address'])] as $who) {
             RateLimiter::clear(md5('otp-send' . 'cooldown:' . $who));
             RateLimiter::clear(md5('otp-send' . 'hourly:' . $who));
         }

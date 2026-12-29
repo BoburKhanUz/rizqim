@@ -4,45 +4,35 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'locks2.dart';
-import 'module_rows2.dart';
-import 'profiles2.dart';
-import 'template2.dart';
+import 'format.dart';
 
 part 'data235.g.dart';
 
 @JsonSerializable()
 class Data235 {
   const Data235({
-    required this.branchId,
-    required this.profile,
-    required this.profileLabel,
-    required this.mode,
-    required this.firstScreen,
-    required this.modules,
-    required this.locks,
-    required this.moduleRows,
-    required this.profiles,
-    required this.template,
+    required this.stationsCreated,
+    required this.stationsSkipped,
+    required this.categoriesCreated,
+    required this.dishesCreated,
+    required this.dishesSkipped,
+    required this.format,
   });
 
   factory Data235.fromJson(Map<String, Object?> json) =>
       _$Data235FromJson(json);
 
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  final String profile;
-  @JsonKey(name: 'profile_label')
-  final String profileLabel;
-  final String mode;
-  @JsonKey(name: 'first_screen')
-  final String firstScreen;
-  final List<String> modules;
-  final Locks2 locks;
-  @JsonKey(name: 'module_rows')
-  final List<ModuleRows2> moduleRows;
-  final List<Profiles2> profiles;
-  final Template2 template;
+  @JsonKey(name: 'stations_created')
+  final List<String> stationsCreated;
+  @JsonKey(name: 'stations_skipped')
+  final List<String> stationsSkipped;
+  @JsonKey(name: 'categories_created')
+  final List<String> categoriesCreated;
+  @JsonKey(name: 'dishes_created')
+  final List<String> dishesCreated;
+  @JsonKey(name: 'dishes_skipped')
+  final List<String> dishesSkipped;
+  final Format format;
 
   Map<String, Object?> toJson() => _$Data235ToJson(this);
 }

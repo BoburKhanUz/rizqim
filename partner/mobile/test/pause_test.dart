@@ -190,6 +190,102 @@ void main() {
     await closeApp(t, w);
   });
 
+  testWidgets('another length without an answer, and the server never got it: '
+      'it says that the time is the old one', (WidgetTester t) async {
+    final ShellWorld w = ShellWorld();
+    await openApp(t, w, signedIn: 31);
+    await tapKey(t, 'pause-button');
+    await tapKey(t, 'pause-15');
+    final DateTime before = chilonzor(w).pausedUntil!;
+    await tapKey(t, 'pause-button');
+    w.server.offline = true;
+    await tapKey(t, 'pause-120');
+    w.server.offline = false;
+    await read(t, w);
+    expect(chilonzor(w).pausedUntil, before, reason: 'not made');
+    expect(
+      find.descendant(
+        of: key('pause-problem'),
+        matching: find.textContaining("vaqti o'zgarmadi"),
+      ),
+      findsOneWidget,
+    );
+    expect(key('pause-120'), findsOneWidget);
+    await closeApp(t, w);
+  });
+
+  testWidgets('another length whose answer alone was lost: the sheet closes', (
+    WidgetTester t,
+  ) async {
+    final ShellWorld w = ShellWorld();
+    await openApp(t, w, signedIn: 31);
+    await tapKey(t, 'pause-button');
+    await tapKey(t, 'pause-15');
+    await tapKey(t, 'pause-button');
+    w.server.fault('/pause', kind: FaultKind.lostAnswer);
+    await tapKey(t, 'pause-120');
+    await read(t, w);
+    expect(key('pause-120'), findsNothing);
+    expect(find.textContaining('15:00'), findsOneWidget);
+    // Until closing twice is the same moment: that is what was asked for
+    await tapKey(t, 'pause-button');
+    await tapKey(t, 'pause-close');
+    await tapKey(t, 'pause-button');
+    w.server.offline = true;
+    await tapKey(t, 'pause-close');
+    w.server.offline = false;
+    await read(t, w);
+    expect(key('pause-close'), findsNothing);
+    await closeApp(t, w);
+  });
+
+  testWidgets('"Ochish" on a branch that somebody closed by hand a moment ago: '
+      'it says that the branch is still closed', (WidgetTester t) async {
+    final ShellWorld w = ShellWorld();
+    await openApp(t, w, signedIn: 31);
+    Future<void> closedByHand() async {
+      await tapKey(t, 'pause-button');
+      await tapKey(t, 'pause-15');
+      chilonzor(w)
+        ..status = 'inactive'
+        ..pausedUntil = null;
+    }
+
+    await closedByHand();
+    await tapKey(t, 'pause-open');
+    expect(chilonzor(w).status, 'inactive');
+    expect(key('pause-strip'), findsNothing);
+    expect(find.textContaining("yopib qo'yilgan"), findsOneWidget);
+    // The same from the sheet
+    chilonzor(w).status = 'active';
+    await read(t, w);
+    await t.pump(const Duration(seconds: 7));
+    await settle(t);
+    expect(find.textContaining("yopib qo'yilgan"), findsNothing);
+    await closedByHand();
+    await tapKey(t, 'pause-button');
+    await tapKey(t, 'pause-sheet-open');
+    expect(key('pause-sheet-open'), findsNothing);
+    expect(find.textContaining("yopib qo'yilgan"), findsOneWidget);
+    await closeApp(t, w);
+  });
+
+  testWidgets('"Ochish" outside the working hours says so', (
+    WidgetTester t,
+  ) async {
+    final ShellWorld w = ShellWorld();
+    await openApp(t, w, signedIn: 31);
+    await tapKey(t, 'pause-button');
+    await tapKey(t, 'pause-15');
+    chilonzor(w)
+      ..open = '18:00'
+      ..close = '03:00';
+    await tapKey(t, 'pause-open');
+    expect(chilonzor(w).status, 'active');
+    expect(find.textContaining('ish vaqti emas'), findsOneWidget);
+    await closeApp(t, w);
+  });
+
   group('refused, in the person\'s language', () {
     testWidgets('closed by hand meanwhile', (WidgetTester t) async {
       final ShellWorld w = ShellWorld(language: AppLanguage.ru);

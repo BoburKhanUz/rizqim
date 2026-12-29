@@ -7,25 +7,21 @@ part of 'data277.dart';
 // **************************************************************************
 
 Data277 _$Data277FromJson(Map<String, dynamic> json) => Data277(
-  period: Period7.fromJson(json['period'] as Map<String, dynamic>),
-  collecting: json['collecting'] as bool,
-  dataSince: json['data_since'] as String?,
-  minGroup: (json['min_group'] as num).toInt(),
-  suppressedWeeks: (json['suppressed_weeks'] as num).toInt(),
-  steps: (json['steps'] as List<dynamic>)
-      .map((e) => Steps.fromJson(e as Map<String, dynamic>))
+  period: Period8.fromJson(json['period'] as Map<String, dynamic>),
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  hours: (json['hours'] as List<dynamic>)
+      .map((e) => Hours.fromJson(e as Map<String, dynamic>))
       .toList(),
-  weeks: (json['weeks'] as List<dynamic>)
-      .map((e) => Weeks.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  peak: json['peak'] == null
+      ? null
+      : Peak.fromJson(json['peak'] as Map<String, dynamic>),
+  totals: Totals6.fromJson(json['totals'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data277ToJson(Data277 instance) => <String, dynamic>{
   'period': instance.period,
-  'collecting': instance.collecting,
-  'data_since': instance.dataSince,
-  'min_group': instance.minGroup,
-  'suppressed_weeks': instance.suppressedWeeks,
-  'steps': instance.steps,
-  'weeks': instance.weeks,
+  'branch_id': instance.branchId,
+  'hours': instance.hours,
+  'peak': instance.peak,
+  'totals': instance.totals,
 };

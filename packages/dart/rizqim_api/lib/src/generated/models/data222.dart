@@ -4,32 +4,41 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'rates5.dart';
+import 'osh.dart';
+import 'portion_weights.dart';
+import 'mxik2.dart';
 
 part 'data222.g.dart';
 
 @JsonSerializable()
 class Data222 {
   const Data222({
-    required this.hallId,
-    required this.hallName,
-    required this.branchId,
-    required this.isActive,
-    required this.rates,
+    required this.reservePercent,
+    required this.osh,
+    required this.portionWeights,
+    required this.mxik,
+    required this.contractTemplate,
+    required this.contractTemplateIsDefault,
+    required this.contractPlaceholders,
+    required this.version,
   });
 
   factory Data222.fromJson(Map<String, Object?> json) =>
       _$Data222FromJson(json);
 
-  @JsonKey(name: 'hall_id')
-  final int hallId;
-  @JsonKey(name: 'hall_name')
-  final String hallName;
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  @JsonKey(name: 'is_active')
-  final bool isActive;
-  final Rates5 rates;
+  @JsonKey(name: 'reserve_percent')
+  final String reservePercent;
+  final Osh osh;
+  @JsonKey(name: 'portion_weights')
+  final List<PortionWeights> portionWeights;
+  final Mxik2 mxik;
+  @JsonKey(name: 'contract_template')
+  final String contractTemplate;
+  @JsonKey(name: 'contract_template_is_default')
+  final bool contractTemplateIsDefault;
+  @JsonKey(name: 'contract_placeholders')
+  final List<String> contractPlaceholders;
+  final int version;
 
   Map<String, Object?> toJson() => _$Data222ToJson(this);
 }

@@ -53,8 +53,9 @@ Route::prefix('v1')->group(function () {
             ]);
 
             // With SMS verification on, a new phone may only be set via /phone/send-code + /phone/verify-code
+            // (never by the store reviewers' account: StaffReview)
             if (array_key_exists('phone', $data)
-                && \App\Services\Sms\SmsDriver::verificationRequired()
+                && (\App\Services\Sms\SmsDriver::verificationRequired() || \App\Services\Auth\StaffReview::isMarked($user))
                 && (string) $data['phone'] !== (string) $user->phone) {
                 throw \Illuminate\Validation\ValidationException::withMessages([
                     'phone' => "Telefon raqamini o'zgartirish uchun uni SMS kod orqali tasdiqlang.",

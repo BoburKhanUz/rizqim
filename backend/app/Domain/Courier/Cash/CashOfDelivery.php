@@ -185,28 +185,37 @@ class CashOfDelivery
      * Takes $line back, or, where it was taken back before, puts it back: the same sum, the other way round. $account, the line's
      * courier's, is locked.
      */
-    public function takeBack(CourierCashAccount $account, CashLines $lines, CourierCashEntry $line, int $performedBy, ?int $issueId = null): void
+    public function takeBack(CourierCashAccount $account, CashLines $lines, CourierCashEntry $line, int $performedBy, ?int $issueId = null, ?string $note = null): CourierCashEntry
     {
         $last = $lines->lastOf($line);
-        $lines->add($this->accounts->write($account, CashEntryType::ADJUSTMENT, Money::of($last->amount)->negated(), $performedBy, [
+        $entry = $this->accounts->write($account, CashEntryType::ADJUSTMENT, Money::of($last->amount)->negated(), $performedBy, [
             'branch_id' => $line->branch_id, 'order_id' => $line->order_id, 'delivery_id' => $line->delivery_id,
-            'food_no' => $line->food_no, 'reverses_id' => $last->id, 'issue_id' => $issueId,
-        ]));
+            'food_no' => $line->food_no, 'reverses_id' => $last->id, 'issue_id' => $issueId, 'note' => $note,
+        ]);
+        $lines->add($entry);
+
+        return $entry;
     }
 
     /**
-     * A line of this courier's that a delivery has once: written, put back where it was taken back, left alone where it holds.
+     * A line of this courier's that a delivery has once (a loss: once for each food, `food_no`): written, put back where it was taken back
+     * (with the sum it had), left alone where it holds. The unique indexes of the journal count the lines that were taken back too.
      *
-     * @param  array{branch_id?: int|null, order_id?: int|null, delivery_id?: int|null, handover_id?: int|null, issue_id?: int|null, food_no?: int|null}  $about
+     * @param  array{branch_id?: int|null, order_id?: int|null, delivery_id?: int|null, handover_id?: int|null, issue_id?: int|null, food_no?: int|null, note?: string|null}  $about
+     * @return CourierCashEntry|null what was written; null: it holds already
      */
-    private function put(CourierCashAccount $account, CashLines $lines, CashEntryType $type, Money $amount, int $performedBy, array $about): void
+    public function put(CourierCashAccount $account, CashLines $lines, CashEntryType $type, Money $amount, int $performedBy, array $about): ?CourierCashEntry
     {
-        $line = $lines->written([$type], $account->courier_id)->first();
+        $line = $lines->written([$type], $account->courier_id)
+            ->first(fn (CourierCashEntry $line) => $type !== CashEntryType::GOODS_LOST || $line->food_no === ($about['food_no'] ?? null));
         if ($line === null) {
-            $lines->add($this->accounts->write($account, $type, $amount, $performedBy, $about));
-        } elseif (!$lines->holds($line)) {
-            $this->takeBack($account, $lines, $line, $performedBy, $about['issue_id'] ?? null);
+            $entry = $this->accounts->write($account, $type, $amount, $performedBy, $about);
+            $lines->add($entry);
+
+            return $entry;
         }
+
+        return $lines->holds($line) ? null : $this->takeBack($account, $lines, $line, $performedBy, $about['issue_id'] ?? null, $about['note'] ?? null);
     }
 
     /**

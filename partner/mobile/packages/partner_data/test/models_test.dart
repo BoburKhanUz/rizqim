@@ -227,6 +227,19 @@ void main() {
             expect(b.hours.toString(), '09:00-23:00');
           }
         },
+        'stop_list.list' => (d) {
+          final List<StopEntry> all = <StopEntry>[
+            for (final Object? e in d['entries']! as List<Object?>)
+              StopEntry.tryParse(e)!,
+          ];
+          expect(all.map((StopEntry e) => (e.type, e.name, e.by)), const [
+            (StopSubject.modifier, 'Pishloq', 'Ali'),
+            (StopSubject.ingredient, "Go'sht", 'Ali'),
+          ]);
+          expect(all.first.until, DateTime.utc(2027, 1, 15, 12));
+          expect(all.first.closes, isEmpty);
+          expect(all.last.closes, <int>[501, 504]);
+        },
         _ => null,
       };
       if (check == null) {

@@ -359,9 +359,11 @@ export class FakeStaff {
       return fail(422, 'The given data was invalid.', { close_time: ["Ochilish va yopilish vaqti birga kiritiladi."] })
     }
     if (hasOpen) {
-      const open = (body.open_time as string | null) ?? null
-      const close = (body.close_time as string | null) ?? null
-      branch.working_hours = { open, close, all_day: open === null, overnight: open !== null && close !== null && close < open, timezone: 'Asia/Tashkent' }
+      // None: the hours of the store; the same time twice: round the clock
+      const open = (body.open_time as string | null) ?? '09:00'
+      const close = (body.close_time as string | null) ?? '23:00'
+      const allDay = open === close
+      branch.working_hours = { open: allDay ? null : open, close: allDay ? null : close, all_day: allDay, overnight: close < open, timezone: 'Asia/Tashkent' }
     }
     if (typeof body.status === 'string') branch.status = body.status as FakeBranch['status']
     branch.is_open_now = branch.status === 'active'

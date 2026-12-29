@@ -4,53 +4,46 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'period.dart';
-import 'summary.dart';
-import 'by_payment_method.dart';
-import 'by_order_type.dart';
-import 'by_channel.dart';
-import 'top_products.dart';
-import 'couriers.dart';
-import 'times5.dart';
-import 'daily.dart';
+import 'actor.dart';
+import 'device11.dart';
 
 part 'data79.g.dart';
 
 @JsonSerializable()
 class Data79 {
   const Data79({
-    required this.period,
-    required this.summary,
-    required this.byStatus,
-    required this.byPaymentMethod,
-    required this.byOrderType,
-    required this.byChannel,
-    required this.topProducts,
-    required this.couriers,
-    required this.times,
-    required this.daily,
-    required this.generatedAt,
+    required this.id,
+    required this.action,
+    required this.actor,
+    required this.device,
+    required this.subjectType,
+    required this.subjectId,
+    required this.branchId,
+    required this.before,
+    required this.after,
+    required this.meta,
+    required this.ip,
+    required this.createdAt,
   });
 
   factory Data79.fromJson(Map<String, Object?> json) => _$Data79FromJson(json);
 
-  final Period period;
-  final Summary summary;
-  @JsonKey(name: 'by_status')
-  final Map<String, int> byStatus;
-  @JsonKey(name: 'by_payment_method')
-  final List<ByPaymentMethod> byPaymentMethod;
-  @JsonKey(name: 'by_order_type')
-  final List<ByOrderType> byOrderType;
-  @JsonKey(name: 'by_channel')
-  final List<ByChannel> byChannel;
-  @JsonKey(name: 'top_products')
-  final List<TopProducts> topProducts;
-  final List<Couriers> couriers;
-  final Times5 times;
-  final List<Daily> daily;
-  @JsonKey(name: 'generated_at')
-  final String generatedAt;
+  final int id;
+  final String action;
+  final Actor? actor;
+  final Device11? device;
+  @JsonKey(name: 'subject_type')
+  final String? subjectType;
+  @JsonKey(name: 'subject_id')
+  final int? subjectId;
+  @JsonKey(name: 'branch_id')
+  final int? branchId;
+  final Map<String, dynamic>? before;
+  final Map<String, dynamic>? after;
+  final Map<String, dynamic>? meta;
+  final String? ip;
+  @JsonKey(name: 'created_at')
+  final String createdAt;
 
   Map<String, Object?> toJson() => _$Data79ToJson(this);
 }

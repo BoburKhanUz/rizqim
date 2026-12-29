@@ -6,18 +6,9 @@ part of 'data318.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data318 _$Data318FromJson(Map<String, dynamic> json) => Data318(
-  count: Count2.fromJson(json['count'] as Map<String, dynamic>),
-  lines: (json['lines'] as List<dynamic>)
-      .map((e) => Lines23.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  ingredients: (json['ingredients'] as List<dynamic>)
-      .map((e) => Ingredients5.fromJson(e as Map<String, dynamic>))
-      .toList(),
-);
+Data318 _$Data318FromJson(Map<String, dynamic> json) =>
+    Data318(count: Count3.fromJson(json['count'] as Map<String, dynamic>));
 
 Map<String, dynamic> _$Data318ToJson(Data318 instance) => <String, dynamic>{
   'count': instance.count,
-  'lines': instance.lines,
-  'ingredients': instance.ingredients,
 };

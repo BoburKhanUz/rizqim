@@ -8,18 +8,16 @@ part of 'data341.dart';
 
 Data341 _$Data341FromJson(Map<String, dynamic> json) => Data341(
   branchId: (json['branch_id'] as num).toInt(),
-  from: json['from'] as String,
-  to: json['to'] as String,
-  entries: (json['entries'] as List<dynamic>)
-      .map((e) => Entries5.fromJson(e as Map<String, dynamic>))
+  smsEnabled: json['sms_enabled'] as bool,
+  smsPhones: (json['sms_phones'] as List<dynamic>)
+      .map((e) => SmsPhones.fromJson(e as Map<String, dynamic>))
       .toList(),
-  summary: Summary10.fromJson(json['summary'] as Map<String, dynamic>),
+  maxSmsPhones: (json['max_sms_phones'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data341ToJson(Data341 instance) => <String, dynamic>{
   'branch_id': instance.branchId,
-  'from': instance.from,
-  'to': instance.to,
-  'entries': instance.entries,
-  'summary': instance.summary,
+  'sms_enabled': instance.smsEnabled,
+  'sms_phones': instance.smsPhones,
+  'max_sms_phones': instance.maxSmsPhones,
 };

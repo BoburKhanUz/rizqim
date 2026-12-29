@@ -65,6 +65,11 @@ const L10nTable stoplistL10n = <String, L10nText>{
     ru: 'Блюдо целиком на стопе',
     en: 'The whole dish is stopped',
   ),
+  'stoplist.without': L10nText(
+    uz: 'Sotilmaydi, stopda: {names}',
+    ru: 'Не продаётся, на стопе: {names}',
+    en: 'Not sold, stopped: {names}',
+  ),
   'stoplist.hidden': L10nText(
     uz: "Menyu sozlamasida o'chirilgan",
     ru: 'Выключено в настройках меню',

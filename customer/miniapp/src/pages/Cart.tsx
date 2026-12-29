@@ -46,7 +46,7 @@ import type { CartOrderType, CartPaymentMethod } from '../lib/checkout';
 import { formatMoney } from '../lib/format';
 import { isAcceptingOrders } from '../lib/marketplace';
 import { getPaymentMethodLabel } from '../lib/paymentMethod';
-import { nearestBranchId, pickupBranchHint } from '../lib/pickupBranch';
+import { nearestBranchId, openBranches, pickupBranchHint } from '../lib/pickupBranch';
 import { useBackLayer, useOffline } from '../platform/hooks';
 import { useLanguageStore, type TranslationKey } from '../store/languageStore';
 import { parseAmount, toAmount } from '../lib/money';
@@ -223,9 +223,9 @@ export default function Cart() {
             setListedStore(matchedStore);
             if (matchedStore.branches) {
               setListedBranches(matchedStore.branches);
-              // Keep the branch the customer picked for pickup; only fall back to the first one
+              // Keep the branch the customer picked for pickup; only fall back to the first one that is open
               setSelectedBranchId(current =>
-                matchedStore.branches.some(b => b.id === current) ? current : (matchedStore.branches[0]?.id ?? null)
+                matchedStore.branches.some(b => b.id === current) ? current : (openBranches(matchedStore.branches)[0]?.id ?? null)
               );
             }
             const rawFee = matchedStore.delivery_fee !== undefined && matchedStore.delivery_fee !== null
@@ -247,12 +247,12 @@ export default function Cart() {
   const unlistedStore = isUnlisted && catalog !== null && catalog.storeId === cartStoreId ? catalog.store : null;
   const storeDetail: Pick<StoreListItem, 'payment_settings' | 'is_order_locked' | 'min_order'> | null = unlistedStore ?? listedStore;
   const storeBranches = useMemo(() => (unlistedStore ? unlistedStore.branches ?? [] : listedBranches), [unlistedStore, listedBranches]);
-  // Where such a pickup starts: the branch the pickup list named for the store (its nearest one that works), else the
-  // branch nearest to the pin
+  // Where such a pickup starts: the branch the pickup list named for the store (its nearest one that is open), else the
+  // open branch nearest to the pin
   const pickupStartBranchId = useMemo(() => {
     if (unlistedStore === null || cartStoreId === undefined) return null;
     const hinted = pickupBranchHint(cartStoreId);
-    if (hinted !== null && storeBranches.some(b => b.id === hinted)) return hinted;
+    if (hinted !== null && openBranches(storeBranches).some(b => b.id === hinted)) return hinted;
     return nearestBranchId(storeBranches, pinLat !== null && pinLng !== null ? { lat: pinLat, lng: pinLng } : null);
   }, [unlistedStore, cartStoreId, storeBranches, pinLat, pinLng]);
 
@@ -418,7 +418,7 @@ export default function Cart() {
   const isStoreLocked = storeDetail?.is_order_locked === true;
   // Wave M2: the store is closed or cannot be reached now (`accepting_orders` false on its menu): no order until it is
   const isNotAccepting = !isStoreLocked && catalog !== null && catalog.storeId === cartStoreId && !catalog.accepting;
-  const selectedBranch = storeBranches.find(b => b.id === selectedBranchId) || storeBranches.find(b => b.id === pickupStartBranchId) || storeBranches[0];
+  const selectedBranch = storeBranches.find(b => b.id === selectedBranchId) || storeBranches.find(b => b.id === pickupStartBranchId) || openBranches(storeBranches)[0];
   // The map opens at the restaurant until the customer has dropped a pin (a view only, never saved as an address)
   const mapFallbackCenter = toLatLng(selectedBranch?.latitude, selectedBranch?.longitude);
 
@@ -1230,7 +1230,7 @@ export default function Cart() {
                 >
                   {storeBranches.map((branch) => (
                     <option key={branch.id} value={branch.id}>
-                      {branch.name}
+                      {branch.is_open === false ? `${branch.name} (${t('cartBranchClosedNow')})` : branch.name}
                     </option>
                   ))}
                 </select>
@@ -1241,7 +1241,7 @@ export default function Cart() {
               <div className="flex items-start gap-3 rounded-card bg-surface-2 p-3">
                 <Store aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-brand" />
                 <div className="min-w-0">
-                  <p className="text-body font-bold text-fg">{selectedBranch.name || storeName || t('cartYourKitchen')}</p>
+                  <p className="text-body font-bold text-fg">{selectedBranch.name || storeName || t('cartYourKitchen')}{selectedBranch.is_open === false && <span className="font-medium text-warning-soft-fg"> · {t('cartBranchClosedNow')}</span>}</p>
                   <p className="text-footnote text-fg-muted"><AddressText>{selectedBranch.address || (storeAddress === DEFAULT_STORE_ADDRESS ? tx('mainBranch') : storeAddress) || t('cartBranchNoAddress')}</AddressText></p>
                   {selectedBranch.phone && (
                     <p className="mt-1 flex items-center gap-1 text-footnote text-fg-muted">

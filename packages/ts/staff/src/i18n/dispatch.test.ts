@@ -61,6 +61,22 @@ describe('the dispatch texts', () => {
     expect(words('cancel', failed, false).text.join(' ')).not.toContain("do'konga qaytarishi kerak");
   });
 
+  // The model (docs/PHASE7_K2_PLAN.md, the last section): food that came back goes out again itself; stock does not change by itself
+  it('promise a new food only for one that was lost', () => {
+    const back: Delivery = { ...failed, times: { ...failed.times, returned_at: '2027-01-15T10:00:00Z' } };
+    expect(words('returned', failed).text.join(' ')).toContain("uni yana jo'natish yoki bekor qilish mumkin");
+    expect(words('lost', failed).text.join(' ')).toContain('Buyurtma ochiq qoladi: keyin uni bekor qiling.');
+    const again = words('reassign', back);
+    expect(again.label).toBe("Yana jo'natish");
+    // The answer of the server does not say which of the two it was: each has its own sentence
+    expect(again.text).toEqual([
+      "Ovqat do'konga qaytgan bo'lsa, o'shaning o'zi yana jo'natiladi. O'rniga yangisi pishirilgan bo'lsa, eskisini ombor sahifasida qo'lda hisobdan chiqaring.",
+      "Ovqat yo'qolgan bo'lsa, u qayta tayyorlanadi: kuryer yangi ovqatni do'kondan oladi.",
+      "Kuryerni tanlang, avvalgisi ham bo'ladi.",
+    ]);
+    for (const language of ['uz', 'ru', 'en'] as const) expect(deliveryDecisionLabel('reassign', back, language)).not.toMatch(/boshqa|другую|another/i);
+  });
+
   it('name the code only in a store that uses it', () => {
     expect(deliveryDecisionLabel('confirm', { state: 'picked_up', confirmation: 'code' }, 'uz')).toBe('Kodsiz tasdiqlash');
     expect(deliveryDecisionLabel('confirm', { state: 'picked_up', confirmation: 'none' }, 'uz')).toBe('Topshirildi deb belgilash');

@@ -7,29 +7,23 @@ part of 'data357.dart';
 // **************************************************************************
 
 Data357 _$Data357FromJson(Map<String, dynamic> json) => Data357(
-  daysBefore: (json['days_before'] as num).toInt(),
-  rulePercent: json['rule_percent'] as String,
-  paid: json['paid'] as String,
-  computedRetained: json['computed_retained'] as String,
-  retained: json['retained'] as String,
-  refund: json['refund'] as String,
-  overridden: json['overridden'] as bool,
-  cashRefund: json['cash_refund'] as String,
-  transferRefund: json['transfer_refund'] as String,
+  event: Event.fromJson(json['event'] as Map<String, dynamic>),
+  summary: Summary11.fromJson(json['summary'] as Map<String, dynamic>),
   rows: (json['rows'] as List<dynamic>)
-      .map((e) => Rows10.fromJson(e as Map<String, dynamic>))
+      .map((e) => Rows11.fromJson(e as Map<String, dynamic>))
       .toList(),
+  entries: (json['entries'] as List<dynamic>)
+      .map((e) => Entries6.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  cancellation: json['cancellation'] == null
+      ? null
+      : Cancellation.fromJson(json['cancellation'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data357ToJson(Data357 instance) => <String, dynamic>{
-  'days_before': instance.daysBefore,
-  'rule_percent': instance.rulePercent,
-  'paid': instance.paid,
-  'computed_retained': instance.computedRetained,
-  'retained': instance.retained,
-  'refund': instance.refund,
-  'overridden': instance.overridden,
-  'cash_refund': instance.cashRefund,
-  'transfer_refund': instance.transferRefund,
+  'event': instance.event,
+  'summary': instance.summary,
   'rows': instance.rows,
+  'entries': instance.entries,
+  'cancellation': instance.cancellation,
 };

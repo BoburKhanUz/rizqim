@@ -13,7 +13,11 @@ bool matches(String typed, Iterable<String> names) {
 
 /// How a dish or a size stands on the branch, from the stop-list and the menu's settings.
 class SaleState {
-  const SaleState({this.stops = const <StopEntry>[], this.hidden});
+  const SaleState({
+    this.stops = const <StopEntry>[],
+    this.hidden,
+    this.causes = const <StopEntry>[],
+  });
 
   /// A dish of one size may be stopped as the dish or as its size: both are the same to the person.
   factory SaleState.ofDish(StopListRepository list, MenuDish dish) {
@@ -26,21 +30,33 @@ class SaleState {
         if (only != null) ?list.stopOf(StopSubject.variant, only.id),
       ],
       hidden: only != null && !only.isActive ? only : null,
+      causes: list.causesOf(dish.id),
     );
   }
 
-  factory SaleState.ofSize(StopListRepository list, MenuVariant size) =>
-      SaleState(
-        stops: <StopEntry>[?list.stopOf(StopSubject.variant, size.id)],
-        hidden: size.isActive ? null : size,
-      );
+  factory SaleState.ofSize(
+    StopListRepository list,
+    MenuDish dish,
+    MenuVariant size,
+  ) => SaleState(
+    stops: <StopEntry>[?list.stopOf(StopSubject.variant, size.id)],
+    hidden: size.isActive ? null : size,
+    causes: list.causesOf(dish.id),
+  );
 
+  /// Its own entries: these can be taken off here.
   final List<StopEntry> stops;
+
+  /// What else is stopped that it cannot be sold without: an ingredient, a required extra, a part of the set.
+  final List<StopEntry> causes;
 
   /// Switched off in the menu's settings.
   final MenuVariant? hidden;
 
-  bool get isOn => stops.isEmpty && hidden == null;
+  bool get isOn => stops.isEmpty && hidden == null && causes.isEmpty;
+
+  /// Off, and nothing about it can be switched on here.
+  bool get isStuck => stops.isEmpty && hidden == null && causes.isNotEmpty;
 }
 
 /// The name of what an entry is about, a size with its dish.

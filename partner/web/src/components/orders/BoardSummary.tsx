@@ -37,7 +37,7 @@ export function BoardSummary() {
         <InlineError title={t('loadErrorTitle')} message={t('loadErrorText')} retryLabel={t('retry')} retrying={active.isFetching} onRetry={() => void active.refetch()} />
       ) : (
         <div className="flex flex-col gap-3">
-          <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-4 max-sm:grid-cols-[repeat(auto-fit,minmax(max(8rem,40%),1fr))] xl:grid-cols-4">
             {OPEN_COLUMNS.map((column) => {
               const count = groups[column.id].length;
               return (

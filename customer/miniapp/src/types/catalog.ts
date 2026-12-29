@@ -194,6 +194,7 @@ export interface FeedCards {
 // What cannot be ordered on one branch right now (GET /catalog/availability, MenuAvailability::forStore).
 export interface BranchAvailability {
   branch_id: number;
+  is_open?: boolean; // Phase 8 (H2-F): whether the branch takes an order now; absent: not said
   stopped: { products: number[]; variants: number[]; modifiers: number[] };
   sold_out: { variants: number[] }; // batch stock ("tugadi")
   stop_list?: Array<{ id: number | null; type: string; subject_id: number; reason: string | null; until: string | null }>;

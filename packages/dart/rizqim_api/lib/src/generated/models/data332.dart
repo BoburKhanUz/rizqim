@@ -4,19 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'receipt2.dart';
+import 'changed.dart';
 
 part 'data332.g.dart';
 
 @JsonSerializable()
 class Data332 {
-  const Data332({required this.already, required this.receipt});
+  const Data332({required this.branchId, required this.changed});
 
   factory Data332.fromJson(Map<String, Object?> json) =>
       _$Data332FromJson(json);
 
-  final bool already;
-  final Receipt2 receipt;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  final List<Changed> changed;
 
   Map<String, Object?> toJson() => _$Data332ToJson(this);
 }

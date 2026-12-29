@@ -241,6 +241,29 @@ describe('a status changed by hand', () => {
     expect(branch.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('says "Vaqtincha yopiq" of a paused branch: the pause ends and the branch stays closed; untouched, nothing is sent', async () => {
+    const { calls, markaz } = open();
+    await pauseFor('30 daqiqa');
+    await userEvent.click(await (await card()).findByRole('button', { name: 'Markaz: tahrirlash' }));
+    let form = await dialog();
+    expect(form.getByLabelText('Holati')).toHaveDisplayValue('Pauzada');
+    await userEvent.type(form.getByLabelText('Nomi'), ' 2');
+    await userEvent.click(form.getByRole('button', { name: 'Saqlash' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(markaz.pause).toBeDefined();
+    await userEvent.click(await (await card('Markaz 2')).findByRole('button', { name: 'Markaz 2: tahrirlash' }));
+    form = await dialog();
+    await userEvent.selectOptions(form.getByLabelText('Holati'), 'Vaqtincha yopiq');
+    await userEvent.click(form.getByRole('button', { name: 'Saqlash' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    const sent = await Promise.all(calls.filter((call) => call.method === 'PATCH').map((call) => call.json()));
+    expect(sent).toEqual([{ name: 'Markaz 2' }, { status: 'temporarily_closed' }]);
+    const branch = await card('Markaz 2');
+    expect(branch.getByText('Vaqtincha yopiq')).toBeInTheDocument();
+    expect(branch.queryByText(/gacha pauza/)).not.toBeInTheDocument();
+    expect(markaz).toMatchObject({ status: 'temporarily_closed' });
+  });
+
   it('ends the pause: the form says so before, and the page does not show the old one after', async () => {
     const server = open();
     await pauseFor('30 daqiqa');

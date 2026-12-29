@@ -11,7 +11,7 @@ _$PostV1PosWaitlistUuidNoShowResponseFromJson(Map<String, dynamic> json) =>
     PostV1PosWaitlistUuidNoShowResponse(
       success: json['success'] as bool,
       message: json['message'] as String,
-      data: Data498.fromJson(json['data'] as Map<String, dynamic>),
+      data: Data497.fromJson(json['data'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$PostV1PosWaitlistUuidNoShowResponseToJson(

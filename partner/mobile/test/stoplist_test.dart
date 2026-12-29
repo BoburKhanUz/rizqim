@@ -135,6 +135,68 @@ void main() {
     await closeApp(t, w);
   });
 
+  testWidgets('a dish without its ingredient is not on sale: it says of what, '
+      'and there is nothing to switch', (WidgetTester t) async {
+    final FakePartnerServer server = FakePartnerServer();
+    final ShellWorld w = world(server: server, live: server.live());
+    pizza.needs.add(900);
+    await openList(t, w);
+    final FakeStop cheese = server.stop(
+      StopSubject.ingredient,
+      900,
+      name: 'Pishloq',
+      by: 32,
+    );
+    await settle(t);
+    for (final String k in <String>[
+      'dish-${pizza.id}',
+      for (final FakeVariant v in pizza.variants) 'size-${v.id}',
+    ]) {
+      final SwitchListTile row = t.widget(key(k));
+      expect((row.value, row.onChanged), (false, null), reason: k);
+      expect(
+        find.descendant(of: key(k), matching: find.textContaining('Pishloq')),
+        findsOneWidget,
+        reason: k,
+      );
+    }
+    expect(on(t, 'dish-${lagman.id}'), isTrue);
+    await tapKey(t, 'stoplist-tab-stopped');
+    await tapKey(t, 'stop-on-${cheese.id}');
+    await tapKey(t, 'stoplist-tab-menu');
+    expect(on(t, 'dish-${pizza.id}'), isTrue);
+    expect(on(t, 'size-${pizza.variants.first.id}'), isTrue);
+    await closeApp(t, w);
+  });
+
+  testWidgets('a set without one of its dishes is off with the name of the '
+      'dish; its own stop can be taken off and it stays off', (
+    WidgetTester t,
+  ) async {
+    final ShellWorld w = world();
+    final FakeDish set = w.server.addDish('Kompleks')..parts.add(lagman.id);
+    w.server
+      ..stop(StopSubject.product, set.id, by: 32)
+      ..stop(StopSubject.product, lagman.id, by: 32);
+    await openList(t, w);
+    Finder says(String text) => find.descendant(
+      of: key('dish-${set.id}'),
+      matching: find.textContaining(text),
+    );
+    expect(on(t, 'dish-${set.id}'), isFalse);
+    expect(says('Stopda'), findsOneWidget);
+    expect(says("Lag'mon"), findsOneWidget);
+    await tapKey(t, 'dish-${set.id}');
+    expect(w.server.stops.values.single.subjectId, lagman.id);
+    expect(says("Lag'mon"), findsOneWidget);
+    final SwitchListTile row = t.widget(key('dish-${set.id}'));
+    expect((row.value, row.onChanged), (false, null));
+    // The dish itself is switched on, and the set with it
+    await tapKey(t, 'dish-${lagman.id}');
+    expect(on(t, 'dish-${set.id}'), isTrue);
+    await closeApp(t, w);
+  });
+
   testWidgets('a dish of one size that the till stopped by its size is off', (
     WidgetTester t,
   ) async {

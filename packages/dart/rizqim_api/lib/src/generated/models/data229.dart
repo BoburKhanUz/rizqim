@@ -4,8 +4,8 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'schedule_template.dart';
-import 'cancellation_rules.dart';
+import 'schedule_template2.dart';
+import 'cancellation_rules2.dart';
 
 part 'data229.g.dart';
 
@@ -23,9 +23,9 @@ class Data229 {
       _$Data229FromJson(json);
 
   @JsonKey(name: 'schedule_template')
-  final List<ScheduleTemplate> scheduleTemplate;
+  final List<ScheduleTemplate2> scheduleTemplate;
   @JsonKey(name: 'cancellation_rules')
-  final List<CancellationRules> cancellationRules;
+  final List<CancellationRules2> cancellationRules;
   @JsonKey(name: 'reminder_days')
   final List<int> reminderDays;
   @JsonKey(name: 'overdue_reminders')

@@ -81,19 +81,21 @@ class ManagementConcurrencyTest extends TestCase
     public function test_a_branch_closed_by_hand_while_its_pause_ends_stays_closed(): void
     {
         for ($round = 0; $round < 6; $round++) {
+            // `temporarily_closed` too: the word the branch says already, because of the pause
+            $status = $round % 2 === 0 ? BranchStatus::INACTIVE : BranchStatus::TEMPORARILY_CLOSED;
             $this->branch->refresh()->update(['status' => BranchStatus::ACTIVE]);
             $this->pauseOf($this->branch, ['started_at' => now()->subHour(), 'until' => now()->subMinute()]);
-            $results = $this->race(3, $this->branch, function (int $i) {
-                usleep(($i * 7 % 3) * 40_000); // who waits first differs
+            $results = $this->race(3, $this->branch, function (int $i) use ($status, $round) {
+                $read = Branch::query()->findOrFail($this->branch->id);
+                usleep((($i * 7 + intdiv($round, 2)) % 3) * 40_000); // who waits first differs
                 if ($i < 2) {
                     return $i === 0 ? Artisan::call('branches:end-pauses') : $this->ask('DELETE', $this->owner);
                 }
-                $branch = app(BranchService::class)->update(Branch::query()->findOrFail($this->branch->id), ['status' => 'inactive']);
 
-                return $branch->status->value;
+                return app(BranchService::class)->update($read, ['status' => $status->value])->status->value;
             });
-            $this->assertSame(['0', '200', 'inactive'], $results);
-            $this->assertSame(BranchStatus::INACTIVE, $this->branch->refresh()->status, 'whoever came first');
+            $this->assertSame(['0', '200', $status->value], $results);
+            $this->assertSame($status, $this->branch->refresh()->status, 'whoever came first');
             $this->assertSame(0, BranchPause::query()->open()->where('branch_id', $this->branch->id)->count());
         }
     }

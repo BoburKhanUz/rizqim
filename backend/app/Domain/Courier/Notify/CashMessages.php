@@ -119,7 +119,11 @@ class CashMessages
         return $this->params($this->settled($action, $ask, $ask->end), [], $ask->end->isFinal());
     }
 
-    /** The hand-over a button made; null: it made none. */
+    /**
+     * The hand-over a button made; null: it made none (yet: another press may be making it).
+     *
+     * @phpstan-impure
+     */
     public function handover(TelegramAction $button): ?CourierCashHandover
     {
         return CourierCashHandover::query()->where('store_id', $button->order?->store_id)->where('request_key', self::key($button))->first();

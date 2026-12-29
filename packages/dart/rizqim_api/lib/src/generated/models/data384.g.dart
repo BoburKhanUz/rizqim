@@ -6,9 +6,12 @@ part of 'data384.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data384 _$Data384FromJson(Map<String, dynamic> json) =>
-    Data384(qr: Qr.fromJson(json['qr'] as Map<String, dynamic>));
+Data384 _$Data384FromJson(Map<String, dynamic> json) => Data384(
+  bookings: (json['bookings'] as List<dynamic>)
+      .map((e) => Bookings.fromJson(e as Map<String, dynamic>))
+      .toList(),
+);
 
 Map<String, dynamic> _$Data384ToJson(Data384 instance) => <String, dynamic>{
-  'qr': instance.qr,
+  'bookings': instance.bookings,
 };

@@ -34,7 +34,9 @@ class ReviewAccount
 
         // A row that proved the phone (an SMS code, a Telegram contact, a store's word). One that only typed it into
         // a profile proves nothing and switches nothing off: anybody could type the review phone
-        if (User::where('phone', $phone)->where('is_app_review', false)->whereNotNull('phone_verified_at')->exists()) {
+        // (the staff apps' reviewers have a staff account: not this one either)
+        if (User::where('phone', $phone)->whereNotNull('phone_verified_at')
+            ->where(fn ($query) => $query->where('is_app_review', false)->orWhere('role', '!=', UserRole::CUSTOMER->value))->exists()) {
             // No phone in the log
             Log::warning('customer_app.review: the review phone belongs to a real account; the review sign-in is ignored');
 
@@ -58,7 +60,7 @@ class ReviewAccount
             return null;
         }
 
-        $user = User::where('phone', $phone)->where('is_app_review', true)->orderBy('id')->first();
+        $user = User::where('phone', $phone)->where('is_app_review', true)->where('role', UserRole::CUSTOMER->value)->orderBy('id')->first();
         if ($user) {
             $user->forceFill(['phone_verified_at' => now(), 'phone_verified_via' => User::PHONE_VIA_SMS])->save();
 

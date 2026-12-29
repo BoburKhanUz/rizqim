@@ -6,9 +6,12 @@ part of 'data517.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data517 _$Data517FromJson(Map<String, dynamic> json) =>
-    Data517(received: json['received'] as bool);
+Data517 _$Data517FromJson(Map<String, dynamic> json) => Data517(
+  rating: json['rating'] as String,
+  reviewCount: (json['review_count'] as num).toInt(),
+);
 
 Map<String, dynamic> _$Data517ToJson(Data517 instance) => <String, dynamic>{
-  'received': instance.received,
+  'rating': instance.rating,
+  'review_count': instance.reviewCount,
 };

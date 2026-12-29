@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers\Api\V1\Store;
 
+use App\Domain\Marketplace\StoreCards;
+use App\Domain\Marketplace\WorkingBranches;
 use App\Http\Controllers\Controller;
 use Dedoc\Scramble\Attributes\Group;
 use Dedoc\Scramble\Attributes\QueryParameter;
+use Dedoc\Scramble\Attributes\Response as ApiDocResponse;
 use Illuminate\Http\Request;
 
 use App\Models\Store;
@@ -20,7 +23,8 @@ class StoreController extends Controller
      * the customer may not pay cash.
      *
      * Wave M2: answered from the marketplace read model (App\Domain\Marketplace\MarketplaceBrowse, docs/API.md "Market
-     * o'qish modeli"): the same cards plus `accepting_orders` (open now, not order-locked, reachable). With `page` or
+     * o'qish modeli"): the same cards plus `accepting_orders` (open now, not order-locked, reachable). Open now: one
+     * of its branches (`branches[].is_open`) takes orders at this hour; `opens_at` ("09:00" or null): when a closed one opens. With `page` or
      * `per_page` one page is answered, with `meta` {page, per_page, total, last_page}; without them every store, as
      * before. `for=checkout` (the cart) reads the database, as before. This method is the read model's fallback.
      *
@@ -37,6 +41,7 @@ class StoreController extends Controller
     #[QueryParameter('fulfilment', description: 'Wave X7: `pickup` lists the nearest open stores that take pickup orders instead (no delivery-area filter; `lat` and `lng` required): the same cards, nearest first, each with `min_distance` (km) and `pickup_branch_id`. For a pin nobody delivers to.', type: 'string', required: false)]
     #[QueryParameter('radius_km', description: 'With `fulfilment=pickup`: how far to look (default 50, at most 100).', type: 'float', required: false)]
     #[QueryParameter('limit', description: 'With `fulfilment=pickup`: how many stores (default 5, at most 20).', type: 'int', required: false)]
+    #[ApiDocResponse(200, type: 'array{success: bool, data: list<object>}')]
     public function index(Request $request)
     {
         $user = $request->user('sanctum') ?: $request->user();
@@ -58,7 +63,7 @@ class StoreController extends Controller
         }
 
         $query = Store::query()
-            ->select('id', 'uuid', 'name', 'phone', 'address', 'logo', 'banner', 'description', 'is_open', 'is_premium', 'review_count', 'payment_settings', 'status', 'debt_balance', 'subscription_debt', 'credit_limit', 'open_time', 'close_time', 'min_order_amount', 'payment_account_type') // P4-21: subscription_debt, so is_order_locked counts only the commission debt; wave P: payment_account_type (Store::paylovConfigured), never in the JSON (Store::INTERNAL_ATTRIBUTES)
+            ->select('id', 'uuid', 'name', 'phone', 'address', 'logo', 'banner', 'description', 'is_open', 'is_premium', 'review_count', 'payment_settings', 'status', 'debt_balance', 'subscription_debt', 'credit_limit', 'open_time', 'close_time', 'min_order_amount', 'payment_account_type', 'timezone') // P4-21: subscription_debt, so is_order_locked counts only the commission debt; wave P: payment_account_type (Store::paylovConfigured), never in the JSON (Store::INTERNAL_ATTRIBUTES)
             ->where('is_active', true)
             ->where('status', '!=', \App\Enums\StoreStatus::PAYMENT_REQUIRED->value)
             ->with(['branches' => function ($q) {
@@ -109,8 +114,8 @@ class StoreController extends Controller
         // read model (App\Domain\Marketplace\StoreDirectory) answers in the same order
         $query->orderBy('id');
 
-        // Phase 8 (H2): closed while its only working branch is paused, as the read model says it
-        $stores = \App\Domain\Partner\Pause\PausedStores::mark($query)->get();
+        // Phase 8 (H2): closed while not one of its branches would take an order, as the read model says it
+        $stores = WorkingBranches::mark($query)->get();
 
         $user = $request->user('sanctum') ?: $request->user();
         if ($user) {
@@ -134,7 +139,7 @@ class StoreController extends Controller
             
         return response()->json([
             'success' => true,
-            'data' => $stores
+            'data' => $stores->map(fn (Store $store) => (object) array_diff_key(StoreCards::ofStore($store), ['timezone' => true])),
         ]);
     }
 }

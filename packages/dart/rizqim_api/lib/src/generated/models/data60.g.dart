@@ -7,15 +7,15 @@ part of 'data60.dart';
 // **************************************************************************
 
 Data60 _$Data60FromJson(Map<String, dynamic> json) => Data60(
-  regions: (json['regions'] as List<dynamic>)
-      .map((e) => Regions.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  districts: (json['districts'] as List<dynamic>)
-      .map((e) => Districts.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  state: json['state'] as String,
+  executeAfter: json['execute_after'] as String?,
+  heldReason: json['held_reason'] as String?,
+  keshbekAtStake: json['keshbek_at_stake'] as String?,
 );
 
 Map<String, dynamic> _$Data60ToJson(Data60 instance) => <String, dynamic>{
-  'regions': instance.regions,
-  'districts': instance.districts,
+  'state': instance.state,
+  'execute_after': instance.executeAfter,
+  'held_reason': instance.heldReason,
+  'keshbek_at_stake': instance.keshbekAtStake,
 };

@@ -6,28 +6,9 @@ part of 'data426.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data426 _$Data426FromJson(Map<String, dynamic> json) => Data426(
-  account: Account6.fromJson(json['account'] as Map<String, dynamic>),
-  from: json['from'] as String,
-  to: json['to'] as String,
-  openingBalance: json['opening_balance'] as String,
-  closingBalance: json['closing_balance'] as String,
-  chargesTotal: json['charges_total'] as String,
-  repaymentsTotal: json['repayments_total'] as String,
-  adjustmentsTotal: json['adjustments_total'] as String,
-  entries: (json['entries'] as List<dynamic>)
-      .map((e) => Entries13.fromJson(e as Map<String, dynamic>))
-      .toList(),
-);
+Data426 _$Data426FromJson(Map<String, dynamic> json) =>
+    Data426(stored: json['stored'] as bool);
 
 Map<String, dynamic> _$Data426ToJson(Data426 instance) => <String, dynamic>{
-  'account': instance.account,
-  'from': instance.from,
-  'to': instance.to,
-  'opening_balance': instance.openingBalance,
-  'closing_balance': instance.closingBalance,
-  'charges_total': instance.chargesTotal,
-  'repayments_total': instance.repaymentsTotal,
-  'adjustments_total': instance.adjustmentsTotal,
-  'entries': instance.entries,
+  'stored': instance.stored,
 };

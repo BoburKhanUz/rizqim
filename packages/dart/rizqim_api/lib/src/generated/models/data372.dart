@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'staff10.dart';
+import 'staff11.dart';
 
 part 'data372.g.dart';
 
@@ -15,7 +15,7 @@ class Data372 {
   factory Data372.fromJson(Map<String, Object?> json) =>
       _$Data372FromJson(json);
 
-  final List<Staff10> staff;
+  final List<Staff11> staff;
 
   Map<String, Object?> toJson() => _$Data372ToJson(this);
 }

@@ -10,6 +10,7 @@ import '../../l10n/l10n.dart';
 import '../../services.dart';
 import '../../shell/language_choice.dart';
 import '../../shell/notice.dart';
+import '../../shell/privacy.dart';
 import '../../shell/session_controller.dart';
 import '../../shell/update_page.dart';
 import '../../shell/wait.dart';
@@ -200,6 +201,8 @@ class _LoginPageState extends State<LoginPage> {
           onPressed: _send,
         ),
       ),
+      const SizedBox(height: 16),
+      const PrivacyConsent(),
     ];
   }
 

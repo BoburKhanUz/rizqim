@@ -21,6 +21,9 @@ use App\Services\Telegram\TelegramMessenger;
  */
 class FailureButtons
 {
+    /** Also after a loss: the refusal is the same */
+    private const GO_AGAIN_TEXT = "Ovqat endi kuryerda emas. Panel yoki Mini App'da buyurtmani yana jo'nating yoki bekor qiling.";
+
     public function __construct(
         private readonly TelegramMessenger $telegram,
         private readonly StaffDeliveries $deliveries,
@@ -49,7 +52,8 @@ class FailureButtons
             if (in_array($e->status, [403, 404], true)) {
                 return $this->refuse($callbackId);
             }
-            $this->telegram->answerCallbackQuery($callbackId, $e->getMessage(), true);
+            // The refusal's own sentence offers a new order only, but this one can go out again (StaffDeliveries::reassign)
+            $this->telegram->answerCallbackQuery($callbackId, $e->reason === 'already_returned' ? self::GO_AGAIN_TEXT : $e->getMessage(), true);
 
             return 'invalid_transition';
         }

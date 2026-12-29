@@ -7,23 +7,21 @@ part of 'data191.dart';
 // **************************************************************************
 
 Data191 _$Data191FromJson(Map<String, dynamic> json) => Data191(
+  id: (json['id'] as num).toInt(),
   branchId: (json['branch_id'] as num).toInt(),
-  enabled: json['enabled'] as bool,
-  expoScope: json['expo_scope'] as String,
-  limits: Limits3.fromJson(json['limits'] as Map<String, dynamic>),
-  stations: (json['stations'] as List<dynamic>)
-      .map((e) => Stations3.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  products: (json['products'] as List<dynamic>)
-      .map((e) => Products7.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  stationId: (json['station_id'] as num).toInt(),
+  categoryId: (json['category_id'] as num?)?.toInt(),
+  categoryName: json['category_name'] as String?,
+  productId: (json['product_id'] as num?)?.toInt(),
+  productName: json['product_name'] as String?,
 );
 
 Map<String, dynamic> _$Data191ToJson(Data191 instance) => <String, dynamic>{
+  'id': instance.id,
   'branch_id': instance.branchId,
-  'enabled': instance.enabled,
-  'expo_scope': instance.expoScope,
-  'limits': instance.limits,
-  'stations': instance.stations,
-  'products': instance.products,
+  'station_id': instance.stationId,
+  'category_id': instance.categoryId,
+  'category_name': instance.categoryName,
+  'product_id': instance.productId,
+  'product_name': instance.productName,
 };

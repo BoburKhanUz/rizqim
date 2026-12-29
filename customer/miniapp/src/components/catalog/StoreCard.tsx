@@ -33,7 +33,7 @@ export function StoreCard({ store, isFavorite, onToggleFavorite, variant }: Stor
             <h3 className="truncate text-body font-bold text-fg">{store.name}</h3>
             <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-caption text-fg-muted">
               {!store.is_open ? (
-                <span className="rounded-control bg-surface-2 px-1.5 py-0.5 font-bold text-fg-muted">{t('closed')}</span>
+                <span className="rounded-control bg-surface-2 px-1.5 py-0.5 font-bold text-fg-muted">{store.opens_at ? `${t('closed')} · ${t('opensAt', { time: store.opens_at })}` : t('closed')}</span>
               ) : (
                 !isAcceptingOrders(store) && (
                   <span className="rounded-control bg-warning-soft px-1.5 py-0.5 font-bold text-warning-soft-fg">

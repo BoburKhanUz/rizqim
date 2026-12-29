@@ -53,6 +53,16 @@ describe('the next batch', () => {
 });
 
 describe('availabilityView', () => {
+  it('a branch closed at this hour cooks for nobody while another is open (Phase 8, H2-F)', () => {
+    const [open, closed] = [{ ...branch(1, { products: [1] }), is_open: true }, { ...branch(2), is_open: false }];
+    expect(availabilityView([open, closed]).isProductStopped(1)).toBe(true);
+    // Every one closed, or nothing said of the hours: as before
+    expect(availabilityView([{ ...open, is_open: false }, closed]).isProductStopped(1)).toBe(false);
+    expect(availabilityView([branch(1, { products: [1] }), branch(2)]).isProductStopped(1)).toBe(false);
+    // The branch the customer is served by is asked alone, open or not
+    expect(availabilityView([open, closed], 2).isProductStopped(1)).toBe(false);
+  });
+
   it('flags nothing without data: the server decides at checkout', () => {
     const view = availabilityView(undefined);
     expect(view.known).toBe(false);

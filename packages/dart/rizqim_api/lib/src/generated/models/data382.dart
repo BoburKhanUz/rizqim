@@ -4,25 +4,18 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'qrs.dart';
+
 part 'data382.g.dart';
 
 @JsonSerializable()
 class Data382 {
-  const Data382({
-    required this.requestId,
-    required this.printerId,
-    required this.targetDevice,
-  });
+  const Data382({required this.qrs});
 
   factory Data382.fromJson(Map<String, Object?> json) =>
       _$Data382FromJson(json);
 
-  @JsonKey(name: 'request_id')
-  final String requestId;
-  @JsonKey(name: 'printer_id')
-  final int? printerId;
-  @JsonKey(name: 'target_device')
-  final String? targetDevice;
+  final List<Qrs> qrs;
 
   Map<String, Object?> toJson() => _$Data382ToJson(this);
 }

@@ -115,9 +115,11 @@ jobs:
               - 'packages/ts/**'
               - '.dockerignore'
               - '.github/workflows/ci.yml'
-              # Deploy workflow (actionlint in the infra job) and the edge/deploy files it ships
+              # The deploy and release workflows (actionlint in the infra job)
               - '.github/workflows/deploy.yml'
-              - '.github/workflows/release-customer.yml'
+              - '.github/workflows/release-*.yml'
+              # its write-key-properties.sh writes the key of every Android release
+              - 'customer/mobile/scripts/**'
             # P1-25: the partner web (partner/web) and the TypeScript packages it links (packages/ts: ui, api-client)
             partnerweb:
               - 'partner/web/**'
@@ -241,6 +243,8 @@ jobs:
               - 'packages/dart/**'
               - 'pos/packages/pos_sync/**'
               - 'pubspec*'
+              # its release-manifest.txt is checked by the release's own script
+              - 'scripts/app-release/**'
               - 'scripts/check-app-versions*'
               - '.github/workflows/ci.yml'
             # K1-I: the courier's data layer against the real backend (courier-stack-e2e job): the data layer and what it is
@@ -316,6 +320,8 @@ jobs:
               - 'packages/dart/**'
               - 'courier/tool/check-apk-size*'
               - 'pubspec*'
+              # its release-manifest.txt is checked by the release's own script
+              - 'scripts/app-release/**'
               - 'scripts/check-app-versions*'
               - '.github/workflows/ci.yml'
             # P3-33: the POS stack end-to-end test against the real backend (pos-stack-e2e job): the backend, the POS packages
@@ -891,12 +897,15 @@ jobs:
 
       - name: Shellcheck
         run: |
-          shellcheck scripts/*.sh backend/docker/entrypoint.sh backend/docker/pools.sh infra/staging/*.sh infra/pgbouncer/*.sh infra/postgres/*.sh infra/deploy/*.sh scripts/scale-test/pgbouncer.sh scripts/scale-test/server.sh scripts/scale-test/env.sh
+          shellcheck -x scripts/*.sh scripts/app-release/*.sh customer/mobile/scripts/*.sh backend/docker/entrypoint.sh backend/docker/pools.sh infra/staging/*.sh infra/pgbouncer/*.sh infra/postgres/*.sh infra/deploy/*.sh scripts/scale-test/pgbouncer.sh scripts/scale-test/server.sh scripts/scale-test/env.sh
 
-      # This job runs when ci.yml, deploy.yml or release-customer.yml change (the `infra` filter): those must have zero findings,
-      # shellcheck included (release-pos.yml is linted on its own when it is reworked: it still has an SC2012 note)
+      # This job runs when one of these workflows changes (the `infra` filter): zero findings, shellcheck included
       - name: actionlint (workflows)
-        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color .github/workflows/ci.yml .github/workflows/deploy.yml .github/workflows/release-customer.yml
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color .github/workflows/ci.yml .github/workflows/deploy.yml .github/workflows/release-customer.yml .github/workflows/release-pos.yml .github/workflows/release-flutter-app.yml .github/workflows/release-partner.yml .github/workflows/release-courier.yml
+
+      # The release of the partner and courier apps (docs/MOBILE_RELEASE.md): the tag, the finished files' manifest and signature
+      - name: App release scripts
+        run: bash scripts/app-release/test.sh
 
       # The edge proxy's Caddyfile loads in the real Caddy image: both profiles, and with the optional admin IP list
       # (infra/edge/admin/, outside the top-level conf.d/*.caddy glob) and the alias redirects switched on (the .example files
@@ -2154,51 +2163,10 @@ jobs:
       - name: APK size (at most 25 MB each)
         run: bash courier/tool/check-apk-size.sh courier/build/app/outputs/flutter-apk
 
-      # The merged manifest is what ships: a plugin may add permissions the app's own manifest does not have
-      - name: Permissions of the built APK
-        run: |
-          set -euo pipefail
-          aapt2="$(printf '%s\n' "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -n 1)"
-          apk=courier/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
-          permissions="$("$aapt2" dump permissions "$apk")"
-          echo "$permissions"
-          status=0
-          for forbidden in \
-            android.permission.ACCESS_BACKGROUND_LOCATION \
-            android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS \
-            android.permission.SCHEDULE_EXACT_ALARM \
-            android.permission.USE_EXACT_ALARM \
-            android.permission.USE_FULL_SCREEN_INTENT \
-            android.permission.SYSTEM_ALERT_WINDOW \
-            android.permission.RECEIVE_BOOT_COMPLETED \
-            com.google.android.gms.permission.AD_ID; do
-            if grep -qF "'$forbidden'" <<<"$permissions"; then
-              echo "::error::Reliz APK'da taqiqlangan ruxsat bor: $forbidden"
-              status=1
-            fi
-          done
-          for required in ACCESS_FINE_LOCATION FOREGROUND_SERVICE FOREGROUND_SERVICE_LOCATION POST_NOTIFICATIONS INTERNET; do
-            if ! grep -q "android.permission.$required'" <<<"$permissions"; then
-              echo "::error::Reliz APK'da kerakli ruxsat yo'q: $required"
-              status=1
-            fi
-          done
-          # A library update must not add a permission unseen: the whole list, for both ABIs
-          expected="$(printf '%s\n' android.permission.ACCESS_COARSE_LOCATION android.permission.ACCESS_FINE_LOCATION \
-            android.permission.ACCESS_NETWORK_STATE android.permission.FOREGROUND_SERVICE \
-            android.permission.FOREGROUND_SERVICE_LOCATION android.permission.INTERNET \
-            android.permission.POST_NOTIFICATIONS android.permission.VIBRATE android.permission.WAKE_LOCK \
-            com.google.android.c2dm.permission.RECEIVE \
-            uz.rizqim.courier.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION | LC_ALL=C sort)"
-          for abi in arm64-v8a armeabi-v7a; do
-            actual="$("$aapt2" dump permissions "courier/build/app/outputs/flutter-apk/app-$abi-release.apk" \
-              | sed -n "s/^uses-permission[^:]*: name='\([^']*\)'.*/\1/p" | LC_ALL=C sort -u)"
-            if ! diff <(echo "$expected") <(echo "$actual"); then
-              echo "::error::Reliz APK ($abi) ruxsatlari kutilgan ro'yxatdan farq qiladi"
-              status=1
-            fi
-          done
-          exit "$status"
+      # The merged manifest is what ships: a plugin may add permissions the app's own manifest does not have. The exact list:
+      # courier/android/release-manifest.txt
+      - name: Permissions and services of the built APKs
+        run: scripts/app-release/check-package.sh courier courier/build/app/outputs/flutter-apk/app-{arm64-v8a,armeabi-v7a}-release.apk
 
       # Push is off without the FIREBASE_* defines: the APK built above must hold no Firebase setting. With them, the
       # Gradle bridge (app/build.gradle.kts) must produce the four string resources. The values are made up here
@@ -2382,26 +2350,10 @@ jobs:
       - name: APK size (at most 25 MB each)
         run: bash courier/tool/check-apk-size.sh partner/mobile/build/app/outputs/flutter-apk
 
-      # The merged manifest is what ships: a plugin may add permissions the app's own manifest does not have, so the
-      # list is exact. A new permission fails here and is added on purpose (docs/PHASE8_PLAN.md section 3, "Ruxsatlar")
-      - name: Permissions of the built APK
-        run: |
-          set -euo pipefail
-          aapt2="$(printf '%s\n' "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -n 1)"
-          expected="$(printf '%s\n' android.permission.ACCESS_NETWORK_STATE android.permission.FOREGROUND_SERVICE \
-            android.permission.INTERNET android.permission.POST_NOTIFICATIONS android.permission.VIBRATE \
-            android.permission.WAKE_LOCK com.google.android.c2dm.permission.RECEIVE \
-            uz.rizqim.partner.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION | LC_ALL=C sort)"
-          status=0
-          for abi in arm64-v8a armeabi-v7a; do
-            apk="partner/mobile/build/app/outputs/flutter-apk/app-$abi-release.apk"
-            actual="$("$aapt2" dump permissions "$apk" | sed -n "s/^uses-permission[^:]*: name='\([^']*\)'.*/\1/p" | LC_ALL=C sort -u)"
-            if ! diff <(echo "$expected") <(echo "$actual"); then
-              echo "::error::Reliz APK ($abi) ruxsatlari kutilgan ro'yxatdan farq qiladi ('<' yetishmaydi, '>' ortiqcha)"
-              status=1
-            fi
-          done
-          exit "$status"
+      # The merged manifest is what ships: a plugin may add permissions the app's own manifest does not have. The exact list:
+      # partner/mobile/android/release-manifest.txt. A new permission fails here and is added there on purpose
+      - name: Permissions and services of the built APKs
+        run: scripts/app-release/check-package.sh partner partner/mobile/build/app/outputs/flutter-apk/app-{arm64-v8a,armeabi-v7a}-release.apk
 
       # Firebase without google-services.json: the APK above was built without defines and must hold no Firebase
       # resource; with the four defines Gradle must generate all four

@@ -103,14 +103,14 @@ export function BranchSwitcher({ className }: { className?: string }) {
   if (branches.length === 0) return null;
 
   return (
-    <div className={`flex items-center gap-2 ${className ?? ''}`}>
+    <div className={`flex w-full flex-wrap items-center gap-2 sm:w-auto sm:flex-nowrap ${className ?? ''}`}>
       <label htmlFor={id} className="inline-flex items-center gap-2 text-footnote font-medium text-fg-muted">
         <Store aria-hidden="true" className="size-5" />
         {t('branchLabel')}
       </label>
       <select
         id={id}
-        className={`${fieldClass} min-w-48 text-body`}
+        className={`${fieldClass} flex-[1_1_12rem] text-body sm:min-w-48 sm:flex-initial`}
         value={branchId === null ? 'all' : String(branchId)}
         onChange={(event) => setBranchId(parseStored(event.target.value))}
       >

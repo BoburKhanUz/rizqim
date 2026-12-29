@@ -7,17 +7,11 @@ part of 'data115.dart';
 // **************************************************************************
 
 Data115 _$Data115FromJson(Map<String, dynamic> json) => Data115(
-  branchId: (json['branch_id'] as num).toInt(),
-  timezone: json['timezone'] as String,
-  businessDayStartsAt: json['business_day_starts_at'] as String,
-  posSettings: PosSettings2.fromJson(
-    json['pos_settings'] as Map<String, dynamic>,
-  ),
+  brands: (json['brands'] as List<dynamic>).map((e) => e as String).toList(),
+  channelsAvailable: json['channels_available'] as List<dynamic>,
 );
 
 Map<String, dynamic> _$Data115ToJson(Data115 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'timezone': instance.timezone,
-  'business_day_starts_at': instance.businessDayStartsAt,
-  'pos_settings': instance.posSettings,
+  'brands': instance.brands,
+  'channels_available': instance.channelsAvailable,
 };

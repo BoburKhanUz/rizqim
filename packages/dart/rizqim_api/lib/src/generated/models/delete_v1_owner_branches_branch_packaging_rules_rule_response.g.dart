@@ -12,7 +12,7 @@ _$DeleteV1OwnerBranchesBranchPackagingRulesRuleResponseFromJson(
 ) => DeleteV1OwnerBranchesBranchPackagingRulesRuleResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data102.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data101.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic>

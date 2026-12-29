@@ -4,40 +4,51 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'links3.dart';
+import 'counts.dart';
+
 part 'data196.g.dart';
 
 @JsonSerializable()
 class Data196 {
   const Data196({
     required this.id,
-    required this.branchId,
+    required this.code,
     required this.name,
-    required this.kind,
-    required this.kindLabel,
-    required this.sortOrder,
+    required this.channel,
+    required this.channelLabel,
+    required this.startsAt,
+    required this.endsAt,
     required this.isActive,
-    required this.showOnKds,
-    required this.targetSeconds,
+    required this.status,
+    required this.statusLabel,
+    required this.links,
+    required this.counts,
+    required this.createdAt,
   });
 
   factory Data196.fromJson(Map<String, Object?> json) =>
       _$Data196FromJson(json);
 
   final int id;
-  @JsonKey(name: 'branch_id')
-  final int branchId;
+  final String code;
   final String name;
-  final String kind;
-  @JsonKey(name: 'kind_label')
-  final String kindLabel;
-  @JsonKey(name: 'sort_order')
-  final int sortOrder;
+  final dynamic channel;
+  @JsonKey(name: 'channel_label')
+  final String channelLabel;
+  @JsonKey(name: 'starts_at')
+  final String? startsAt;
+  @JsonKey(name: 'ends_at')
+  final String? endsAt;
   @JsonKey(name: 'is_active')
   final bool isActive;
-  @JsonKey(name: 'show_on_kds')
-  final bool showOnKds;
-  @JsonKey(name: 'target_seconds')
-  final int? targetSeconds;
+  final String status;
+  @JsonKey(name: 'status_label')
+  final String statusLabel;
+  final Links3 links;
+  final Counts counts;
+  @JsonKey(name: 'created_at')
+  final String? createdAt;
 
   Map<String, Object?> toJson() => _$Data196ToJson(this);
 }

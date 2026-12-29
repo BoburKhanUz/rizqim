@@ -11,12 +11,12 @@ Data175 _$Data175FromJson(Map<String, dynamic> json) => Data175(
   taxRegime: json['tax_regime'] == null
       ? null
       : TaxRegime.fromJson(json['tax_regime'] as String?),
-  fiscalSettings: FiscalSettings.fromJson(
+  fiscalSettings: FiscalSettings2.fromJson(
     json['fiscal_settings'] as Map<String, dynamic>,
   ),
   drivers: (json['drivers'] as List<dynamic>).map((e) => e as String).toList(),
   taxRegimes: (json['tax_regimes'] as List<dynamic>)
-      .map((e) => TaxRegimes.fromJson(e as Map<String, dynamic>))
+      .map((e) => TaxRegimes2.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 

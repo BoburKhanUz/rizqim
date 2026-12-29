@@ -7,15 +7,13 @@ part of 'data410.dart';
 // **************************************************************************
 
 Data410 _$Data410FromJson(Map<String, dynamic> json) => Data410(
-  handoverUuid: json['handover_uuid'] as String,
-  cashMovementUuid: json['cash_movement_uuid'] as String,
-  balance: json['balance'] as String,
-  held: json['held'] as String,
+  accounts: (json['accounts'] as List<dynamic>)
+      .map((e) => Accounts2.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  meta: Meta7.fromJson(json['meta'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data410ToJson(Data410 instance) => <String, dynamic>{
-  'handover_uuid': instance.handoverUuid,
-  'cash_movement_uuid': instance.cashMovementUuid,
-  'balance': instance.balance,
-  'held': instance.held,
+  'accounts': instance.accounts,
+  'meta': instance.meta,
 };

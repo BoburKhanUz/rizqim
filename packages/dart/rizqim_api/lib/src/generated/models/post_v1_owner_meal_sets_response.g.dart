@@ -11,7 +11,7 @@ PostV1OwnerMealSetsResponse _$PostV1OwnerMealSetsResponseFromJson(
 ) => PostV1OwnerMealSetsResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data205.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data204.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1OwnerMealSetsResponseToJson(

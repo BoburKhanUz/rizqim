@@ -37,6 +37,9 @@ class PhoneOtpService
      */
     public const SIGN_IN_REFUSAL = "Tasdiqlash kodi noto'g'ri yoki muddati tugagan. Tekshirib qayta kiriting yoki yangi kod so'rang.";
 
+    /** The same while every phone is texted: a code that was sent and does not fit */
+    public const WRONG_CODE = 'Tasdiqlash kodi noto\'g\'ri.';
+
     /** The customer app's `data.reason` of a refused code (refusalReason): try again, or ask for a new code */
     public const CODE_INVALID = 'code_invalid';
 
@@ -352,7 +355,7 @@ class PhoneOtpService
         }
 
         return $claimedAny
-            ? 'Tasdiqlash kodi noto\'g\'ri.'
+            ? self::WRONG_CODE
             : 'Urinishlar soni tugadi. Iltimos, kodni qaytadan so\'rang.';
     }
 

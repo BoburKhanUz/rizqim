@@ -110,6 +110,10 @@ class AccessServiceProvider extends ServiceProvider
             if ($tokenable instanceof User && ($tokenable->isPlatformAccount() || $tokenable->platform_disabled_at !== null || $tokenable->blocked_at !== null || $tokenable->getAttribute('erased_at') !== null)) {
                 return false;
             }
+            // Nor one of the store reviewers' staff account once the review is switched off
+            if ($tokenable instanceof User && app(\App\Services\Auth\StaffReview::class)->isClosed($tokenable)) {
+                return false;
+            }
 
             $deviceId = $accessToken->getAttribute('device_id');
             if ($deviceId === null) {

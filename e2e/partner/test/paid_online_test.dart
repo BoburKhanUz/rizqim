@@ -42,6 +42,60 @@ void main() {
     },
   );
 
+  test('"Ko\'rdim" at the till silences the phones', () async {
+    final Shop shop = await stack.shop();
+    final Person cashier = await stack.person(
+      shop,
+      'Nodira',
+      role: 'cashier',
+      branch: shop.branches.first,
+    );
+    final AppPhone a = await stack.phone(await stack.person(shop, 'Ali'));
+    final AppPhone o = await stack.phone(
+      await stack.person(shop, 'Karim', role: 'owner'),
+    );
+    final String till = await stack.till(shop.branches.first, cashier);
+    Future<Json> atTheTill(String order) async {
+      final ({int status, Json body}) r = await stack.send(
+        'GET',
+        'pos/orders?scope=open',
+        token: till,
+      );
+      return (r.body['data']! as List<Object?>).cast<Json>().singleWhere(
+        (Json o) => o['uuid'] == order,
+      );
+    }
+
+    final String order = await stack.order(shop, pay: 'click');
+    await stack.payByClick(order);
+    // Nobody at the till looks for a minute and a half: the owner's phone rings as well
+    await a.push('ring', order);
+    await stack.pass(order, const Duration(seconds: 90));
+    await o.push('ring', order);
+    expect(await atTheTill(order), containsPair('awaits_seen', true));
+
+    await stack.call(
+      'POST',
+      'pos/order-alerts/$order/ack',
+      token: till,
+      headers: <String, String>{'Idempotency-Key': random()},
+    );
+    for (final AppPhone p in <AppPhone>[a, o]) {
+      await p.quiet(order);
+      final Json stop = await p.push('stop', order);
+      expect(stop, containsPair('reason', 'seen'));
+    }
+    expect(await atTheTill(order), isNot(contains('awaits_seen')));
+    final Books books = await stack.books(order);
+    expect(
+      (books.state, books.ackVia, books.ackReason, books.ackedBy),
+      ('acked', 'pos', 'seen', cashier.id),
+    );
+    final int rings = books.rings;
+    await stack.pass(order, const Duration(minutes: 5));
+    expect((await stack.books(order)).rings, rings);
+  });
+
   test('paid and seen by nobody: in the control centre after five minutes, until somebody sees it', () async {
     final Shop shop = await stack.shop();
     final AppPhone a = await stack.phone(await stack.person(shop, 'Ali'));

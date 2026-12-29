@@ -11,7 +11,7 @@ PostV1MePhoneChangeProveResponse _$PostV1MePhoneChangeProveResponseFromJson(
 ) => PostV1MePhoneChangeProveResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data72.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data71.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1MePhoneChangeProveResponseToJson(

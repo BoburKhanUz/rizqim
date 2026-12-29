@@ -113,14 +113,13 @@ class MealSets
         }
 
         $closed = [];
-        $sets = DailySet::query()->where('store_id', $storeId)->where('is_active', true)->with(['items.variant' => fn ($query) => $query->withTrashed()->with(['product' => fn ($q) => $q->withTrashed()])])->get();
-        foreach ($sets as $set) {
+        foreach ($this->activeSets($storeId) as $set) {
             foreach ($set->items as $item) {
                 $variant = $item->variant;
                 if ($variant === null) {
                     continue;
                 }
-                if (array_key_exists((int) $variant->product_id, $stoppedProducts) || array_key_exists((int) $variant->id, $stoppedVariants)) {
+                if (self::isStopped($variant, $stoppedProducts, $stoppedVariants)) {
                     $closed[(int) $set->product_id] = 'Tarkibdagi "' . $variant->product->name . '" hozir mavjud emas';
                     break;
                 }
@@ -128,6 +127,43 @@ class MealSets
         }
 
         return $closed;
+    }
+
+    /**
+     * closedByParts() of each cause by itself (StopCloses).
+     *
+     * @param  array<int, array{products: array<int, null>, variants: array<int, null>, modifiers: array<int, null>}>  $causes  what each takes out of the menu, as keys
+     * @return array<int, list<int>> set product ids by the causes' keys
+     */
+    public function closedByEach(int $storeId, array $causes): array
+    {
+        $closed = [];
+        foreach ($this->activeSets($storeId) as $set) {
+            foreach ($causes as $key => $cause) {
+                if ($set->items->contains(fn (DailySetItem $item) => $item->variant !== null && self::isStopped($item->variant, $cause['products'], $cause['variants']))) {
+                    $closed[$key][] = (int) $set->product_id;
+                }
+            }
+        }
+
+        return $closed;
+    }
+
+    /**
+     * @return \Illuminate\Database\Eloquent\Collection<int, DailySet>
+     */
+    private function activeSets(int $storeId): \Illuminate\Database\Eloquent\Collection
+    {
+        return DailySet::query()->where('store_id', $storeId)->where('is_active', true)->with(['items.variant' => fn ($query) => $query->withTrashed()->with(['product' => fn ($q) => $q->withTrashed()])])->get();
+    }
+
+    /**
+     * @param  array<int, ?string>  $stoppedProducts
+     * @param  array<int, ?string>  $stoppedVariants
+     */
+    private static function isStopped(ProductVariant $part, array $stoppedProducts, array $stoppedVariants): bool
+    {
+        return array_key_exists((int) $part->product_id, $stoppedProducts) || array_key_exists((int) $part->id, $stoppedVariants);
     }
 
     /**

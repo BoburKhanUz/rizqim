@@ -3,7 +3,8 @@
 Hamkor ilovasi (`partner/mobile`, Android) ega va menejer telefonida ishlaydi: yangi buyurtma kelganda telefon chaladi,
 odam qabul qiladi yoki rad etadi. Bu hujjat serverni yurituvchi uchun: nimani qaysi tartibda yoqish, signal eshitilmasa
 nima qilish, pilotni qanday o'lchash. Reja va sabablari: [PHASE8_PLAN.md](PHASE8_PLAN.md) (4-bo'lim), API:
-[API.md](API.md) 9.3-bo'lim, ilovani yig'ish: `partner/mobile/README.md`.
+[API.md](API.md) 9.3-bo'lim, ilovani chiqarish: [MOBILE_RELEASE.md](MOBILE_RELEASE.md), telefonda sinash:
+[PARTNER_DEVICE_TEST.md](PARTNER_DEVICE_TEST.md), odamlar uchun qo'llanma: [guides/hamkor-ilovasi.md](guides/hamkor-ilovasi.md).
 
 ## 1. Signal qanday ishlaydi
 
@@ -14,7 +15,7 @@ Vaqtlar buyurtma signali boshlanganidan (`backend/config/partner.php`):
 |---|---|
 | darhol; filialning kassasi oxirgi 3 daqiqada ishlagan bo'lsa naqd buyurtmada 15 s keyin | filial uchun «Darhol chaladi» tanlangan (menejerning odatdagisi) hamma telefon chaladi, har 30 soniyada qayta. Telegram xabari bugungidek darhol ketadi |
 | 90 s | «Hech kim javob bermasa chaladi» tanlaganlar (menejeri bor do'konda egasining odatdagisi) ham chaladi, do'konning Telegram guruhiga eslatma |
-| 3 daqiqa | SMS: ega va menejerlar, ko'pi 3 raqam |
+| 3 daqiqa | SMS: ega, filialning qo'shimcha raqamlari, menejerlar, ko'pi 3 raqam (8-bo'lim). Filialda SMS o'chirilgan bo'lsa hech kimga |
 | 5 daqiqa | to'langan, lekin hech kim ko'rmagan buyurtma boshqaruv markazining «Diqqat talab qiladi» ro'yxatiga chiqadi |
 | 10 daqiqa | signal tugaydi (`expired`); buyurtmaning o'zi qoladi |
 
@@ -293,15 +294,8 @@ Ilovada zaxira yo'l bor (V2): dala sinovidan oddiy yo'l bilan o'tmagan telefon m
 servisi (`foregroundServiceType="shortService"`, ko'pi 40 soniya) bilan chaladi. Google Play Android 14+ ga mo'ljallangan
 ilovadan ishlatgan old fon servisi turlarini **e'lon qilishni** so'raydi
 ([13392821](https://support.google.com/googleplay/android-developer/answer/13392821)); `shortService` ozod degan gap
-u sahifada yo'q. Shuning uchun Play'ga **birinchi yuklashdan oldin**:
-
-1. Play Console → ilova → App content → Foreground service permissions.
-2. Tavsif (inglizcha), masalan: *"When a restaurant receives a new order, the app plays an order alarm for up to 40 seconds
-   so that staff accept it in time. It starts only from a high-priority push about a real new order, shows a notification with a
-   Stop action, and stops when the order is answered on any device."*
-3. Video havolasi: ekran qulflangan telefonga yangi buyurtma keladi → signal chaladi, bildirishnoma ko'rinadi → odam qabul
-   qiladi → signal to'xtaydi. Haqiqiy mijoz ma'lumoti ko'rinmasin (sinov do'koni).
-4. Konsolda `shortService` uchun alohida band bo'lmasa, o'sha tavsifni ko'rik izohiga (App access / review notes) yozing.
+u sahifada yo'q. Shuning uchun u e'lon qilinadi:
+tavsif, video ssenariysi va qolgan javoblar tayyor: [PLAY_CONSOLE.md](PLAY_CONSOLE.md), 3-bo'lim.
 
 Dala sinovi hech qaysi modelga V2 kerak emasligini ko'rsatsa, servis manifestdan olib tashlanadi va e'lon kerak bo'lmaydi.
 To'liq ekranli intent (`USE_FULL_SCREEN_INTENT`) so'ralmaydi. APK'ni to'g'ridan-to'g'ri tarqatishga bu bo'lim tegmaydi.
@@ -316,7 +310,42 @@ Bayroq o'chiq do'konda ham, joylangan zahoti (boshqa hech narsa o'zgarmaydi, jav
 - **Kassani yangilash talabi:** kuchga kirgan minimumdan past kassa keyinga yangi, balandroq minimum e'lon qilinsa ham
   `update_required` (qizil xabar) holatida qoladi. Avval yangi e'lon eskisini muddati kelguncha bekor qilar edi.
 - **`alerts:sweep`** hamma serverda har daqiqada, `alerts:prune` har kecha (03:27) ishlaydi. Ilova yoqilmagan bo'lsa hech
-  narsa ochmaydi va yubormaydi; `scheduler` logida har daqiqa bitta qator ko'rinadi.
+  narsa ochmaydi va yubormaydi; `scheduler` logida har daqiqa bitta qator ko'rinadi. `branches:end-pauses` ham har
+  daqiqada: bayroqqa qaramaydi, chunki pauza paytida bayroq o'chirilsa ham filial vaqtida ochilishi kerak.
 
 Bayroq o'chiq do'konning buyurtmasi (yaratish, qabul, bekor qilish, tafsilot) har so'rovda ko'pi bilan bitta qo'shimcha
 o'qish (`features`) qiladi; `FlagOffCostTest` shuni sanaydi.
+
+## 8. Boshqaruv ekranlari: «Band», «Bugun», SMS sozlamasi (H2)
+
+Hammasi shu `partner_app` bayrog'i bilan ochiladi, alohida yoqish yo'q. Ega uchun matn:
+[guides/hamkor-panel.md](guides/hamkor-panel.md) 9-bo'lim va [guides/hamkor-ilovasi.md](guides/hamkor-ilovasi.md).
+
+**Ish vaqti.** Mijoz filialga faqat filialning ish vaqtida buyurtma bera oladi (o'z vaqti yo'q bo'lsa, do'konnikida). Deploydan oldin
+vaqtlarni tekshiring: [OPERATIONS.md](OPERATIONS.md) 52.1.
+
+**«Band» (pauza).** Filial 15 daqiqadan 2 soatgacha yoki ish vaqti oxirigacha yangi **onlayn** buyurtma olmaydi. Ilova va
+panelda qo'yiladi va tugatiladi (`branches.manage`; filialga bog'langan menejer o'z filialida).
+
+| To'xtaydi | Davom etadi |
+|---|---|
+| Mini App va mijoz ilovasida shu filialga yangi buyurtma: olib ketish ro'yxatida yo'q, checkout rad etadi | kassa, zal, smena, to'lov, chek, qaytarish; kassa menyusi va stop-list ikki tomonga ham |
+| do'konning boshqa ishlayotgan filiali qolmagan bo'lsa (pauzada yoki qo'lda yopilgan): kartasi, menyusi va lentasi ham «yopiq» | qabul qilingan buyurtmalar; pauzadan oldin tushgan buyurtma signali ham chalaveradi |
+
+Boshqa filial ishlayotgan bo'lsa do'kon ochiq ko'rinadi, yetkazish unga ketadi. Mijozga sabab va vaqt aytilmaydi, xodimlarga push
+yoki SMS bormaydi. Qo'yilgani **boshqa** telefon va ochiq turgan panelda bir daqiqagacha kechikib ko'rinadi (jonli hodisa yo'q, holat
+taxminan 50 soniyada bir o'qiladi); ekranni tortib yangilasa darhol. Pauza `branches:end-pauses` bilan tugaydi: vaqti kelgach bir
+daqiqagacha. Filial ochilmasa: [OPERATIONS.md](OPERATIONS.md) 52-bo'lim.
+
+**SMS kimga boradi.** 3-daqiqada (hech kimda tayyor telefon bo'lmasa 30 soniyada): ega(lar), keyin filialning 1 va 2-qo'shimcha raqami,
+keyin menejerlar; bir raqam bir marta, jami ko'pi 3 ta. Qo'shimcha raqam faqat unga kelgan kod bilan qo'shiladi (kod 5 daqiqa, 5 urinish;
+do'konga kuniga 10 ta kod). Filialda SMS o'chirilsa **hech kimga** bormaydi, egaga ham: telefonda internet yo'q bo'lsa javobsiz
+buyurtmani hech kim bilmay qoladi. «SMS kelmadi» shikoyatida tartib: filialning sozlamasi yoqiqmi, raqam birinchi uchtaga
+kiradimi, do'konning kunlik 20 ta chegarasi tugamaganmi, keyin 5.6-bo'limdagi so'rov.
+
+**«Bugun».** Raqamlar panelning bugungi sotuv hisoboti bilan bir xil (`GET /owner/reports/sales`, faqat onlayn emas, hamma
+buyurtma; tushum — topshirilganlar, qaytarilgani kirmaydi), kesh 60 soniya: yangi buyurtma bir daqiqagacha ko'rinmasligi mumkin.
+
+**Ilova versiyasi.** Bu ekranlar bor APK — `0.2.0+2` (`0.1.0+1` da faqat signal va buyurtmalar bor edi). Raqam
+`partner/mobile/pubspec.yaml` va `lib/src/app_config.dart` da birga o'zgaradi (`scripts/check-app-versions.sh`). Eski ilova yangi
+serverda ishlayveradi, faqat bu ekranlar ko'rinmaydi.

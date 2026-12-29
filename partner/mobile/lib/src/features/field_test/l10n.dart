@@ -4,7 +4,7 @@ import '../../l10n/l10n.dart';
 const L10nTable fieldTestL10n = <String, L10nText>{
   'fieldTest.title': L10nText(
     uz: 'Signal sinovi',
-    ru: 'Проверка сигнала',
+    ru: 'Полевая проверка сигнала',
     en: 'Alarm field test',
   ),
   'fieldTest.homeHint': L10nText(

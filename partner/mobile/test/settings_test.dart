@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:partner_data/testing.dart';
+import 'package:rizqim_partner/src/features/onboarding/alarm_test_page.dart';
+import 'package:rizqim_partner/src/features/onboarding/checks_page.dart';
 import 'package:rizqim_partner/src/l10n/l10n.dart';
 import 'package:rizqim_partner/src/shell/store_time.dart';
 
@@ -36,6 +38,8 @@ void main() {
       await tester.tap(find.text('Русский'));
       await settle(tester);
       expect(find.text('Настройки'), findsOneWidget);
+      // Two pages with "signal" in their names: never the same one
+      expect(find.text('Проверка сигнала'), findsOneWidget);
       expect(w.services.language.language, AppLanguage.ru);
       await closeApp(tester, w);
     });
@@ -64,6 +68,50 @@ void main() {
       await tapKey(tester, 'settings-version');
       expect(w.opened, isEmpty);
       expect(find.textContaining('sahifasi ochilmadi'), findsOneWidget);
+      await closeApp(tester, w);
+    });
+  });
+
+  testWidgets('the privacy policy opens in the browser', (
+    WidgetTester tester,
+  ) async {
+    final ShellWorld w = ShellWorld();
+    await openApp(tester, w, signedIn: 31);
+    await tapKey(tester, 'shell-settings');
+    await tapKey(tester, 'settings-privacy');
+    expect(w.opened, <Uri>[Uri.parse('https://rizqim.uz/maxfiylik')]);
+    await closeApp(tester, w);
+  });
+
+  group('the check of the alarm', () {
+    testWidgets('is there after a passed test, and starts another one', (
+      WidgetTester tester,
+    ) async {
+      final ShellWorld w = ShellWorld();
+      await openApp(tester, w, signedIn: 31);
+      w.device(31).readyAt = w.server.now;
+      w.server.markChanged();
+      await read(tester, w);
+      expect(w.session.bootstrap!.alertReady, isTrue);
+      expect(find.byKey(const Key('notice-not-tested')), findsNothing);
+      await tapKey(tester, 'shell-settings');
+      await tapKey(tester, 'settings-checks');
+      expect(find.byType(ChecksPage), findsOneWidget);
+      await tester.tap(find.text('Qayta sinash'));
+      await settle(tester);
+      expect(find.byType(AlarmTestPage), findsOneWidget);
+      await closeApp(tester, w);
+    });
+
+    testWidgets('is not offered to who gets no alarm', (
+      WidgetTester tester,
+    ) async {
+      final ShellWorld w = ShellWorld();
+      w.server.staff[31]!.permissions = <String>{'orders.view'};
+      await openApp(tester, w, signedIn: 31);
+      await tapKey(tester, 'shell-settings');
+      expect(find.byKey(const Key('settings-alarm')), findsOneWidget);
+      expect(find.byKey(const Key('settings-checks')), findsNothing);
       await closeApp(tester, w);
     });
   });

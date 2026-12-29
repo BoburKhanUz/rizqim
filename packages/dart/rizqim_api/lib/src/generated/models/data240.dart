@@ -4,9 +4,9 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'settings2.dart';
-import 'merchants.dart';
-import 'options4.dart';
+import 'settings3.dart';
+import 'merchants2.dart';
+import 'options5.dart';
 
 part 'data240.g.dart';
 
@@ -21,9 +21,9 @@ class Data240 {
   factory Data240.fromJson(Map<String, Object?> json) =>
       _$Data240FromJson(json);
 
-  final Settings2 settings;
-  final List<Merchants> merchants;
-  final Options4 options;
+  final Settings3 settings;
+  final List<Merchants2> merchants;
+  final Options5 options;
 
   Map<String, Object?> toJson() => _$Data240ToJson(this);
 }

@@ -58,6 +58,13 @@ class StopListRepository {
     return null;
   }
 
+  /// What the dish cannot be sold for although it is not stopped itself: its ingredient, its last required extra, a
+  /// part of the set. The newest first.
+  List<StopEntry> causesOf(int dishId) => <StopEntry>[
+    for (final StopEntry e in _entries)
+      if (e.closes.contains(dishId)) e,
+  ];
+
   /// The screen shows this branch now.
   void show(int branchId) {
     if (branchId == _branch && _seen) return;

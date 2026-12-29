@@ -7,17 +7,23 @@ part of 'data471.dart';
 // **************************************************************************
 
 Data471 _$Data471FromJson(Map<String, dynamic> json) => Data471(
+  numbers: json['numbers'] as bool,
+  calling: json['calling'] as bool,
   businessDate: json['business_date'] as String,
-  preparing: (json['preparing'] as List<dynamic>)
-      .map((e) => Preparing2.fromJson(e as Map<String, dynamic>))
+  blockSize: (json['block_size'] as num).toInt(),
+  lowWater: (json['low_water'] as num).toInt(),
+  blocks: (json['blocks'] as List<dynamic>)
+      .map((e) => Blocks2.fromJson(e as Map<String, dynamic>))
       .toList(),
-  ready: (json['ready'] as List<dynamic>)
-      .map((e) => Ready2.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  nextNumber: (json['next_number'] as num?)?.toInt(),
 );
 
 Map<String, dynamic> _$Data471ToJson(Data471 instance) => <String, dynamic>{
+  'numbers': instance.numbers,
+  'calling': instance.calling,
   'business_date': instance.businessDate,
-  'preparing': instance.preparing,
-  'ready': instance.ready,
+  'block_size': instance.blockSize,
+  'low_water': instance.lowWater,
+  'blocks': instance.blocks,
+  'next_number': instance.nextNumber,
 };

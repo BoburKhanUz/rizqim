@@ -2,6 +2,7 @@ import { quantityOfVariant, type CartItem } from '../store/cartStore';
 import type { BranchAvailability, Modifier, Product, ProductVariant } from '../types';
 import { currentLine, lineChange, missingModifier } from './cartPricing';
 import { formatMoney } from './format';
+import { openBranches } from './pickupBranch';
 import { formatQuantity } from './quantity';
 import { getVariantStock, isVariantActive, isVariantOutOfStock } from './stock';
 
@@ -10,7 +11,8 @@ import { getVariantStock, isVariantActive, isVariantOutOfStock } from './stock';
 //
 // The customer does not choose the branch (delivery is routed to one by the address, pickup is picked in the cart), so
 // before the branch is known something counts as unavailable only when EVERY active branch is out of it: otherwise some
-// branch still cooks it and the order can go through. Once the branch is known (the delivery quote's, or the pickup
+// branch still cooks it and the order can go through. A branch that is closed at this hour (`is_open` false) cooks for
+// nobody: while another one is open it does not count. Once the branch is known (the delivery quote's, or the pickup
 // branch) the view is that branch's alone. The server checks again at checkout, whatever this says.
 
 export interface AvailabilityView {
@@ -35,7 +37,7 @@ const NOTHING_STOPPED: AvailabilityView = {
 export function availabilityView(branches: readonly BranchAvailability[] | null | undefined, branchId?: number | null): AvailabilityView {
   if (!branches || branches.length === 0) return NOTHING_STOPPED;
   const own = branchId != null ? branches.filter((branch) => branch.branch_id === branchId) : [];
-  const scope = own.length > 0 ? own : branches;
+  const scope = own.length > 0 ? own : openBranches(branches);
 
   const everyBranch = (stoppedOn: (branch: BranchAvailability) => boolean) => scope.every(stoppedOn);
   return {

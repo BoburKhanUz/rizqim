@@ -7,13 +7,15 @@ part of 'data26.dart';
 // **************************************************************************
 
 Data26 _$Data26FromJson(Map<String, dynamic> json) => Data26(
-  due: json['due'] as String?,
-  attemptsLeft: (json['attempts_left'] as num?)?.toInt(),
-  waitS: (json['wait_s'] as num?)?.toInt(),
+  results: (json['results'] as List<dynamic>)
+      .map((e) => Results.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  rev: json['rev'] as String,
+  serverTime: json['server_time'] as String,
 );
 
 Map<String, dynamic> _$Data26ToJson(Data26 instance) => <String, dynamic>{
-  'due': instance.due,
-  'attempts_left': instance.attemptsLeft,
-  'wait_s': instance.waitS,
+  'results': instance.results,
+  'rev': instance.rev,
+  'server_time': instance.serverTime,
 };

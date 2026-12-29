@@ -226,7 +226,10 @@ class _PausedLineState extends State<_PausedLine> {
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     final AppL10n tr = context.tr;
     try {
-      await PartnerScope.of(context).data.branches.resume(widget.branch.id);
+      final StoreBranch now = await PartnerScope.of(context).data.branches
+          .resume(widget.branch.id);
+      final String? closed = notOpenText(tr, now);
+      if (closed != null) tellUnderScreen(messenger, closed);
     } on PartnerException catch (e) {
       if (e.failure != ApiFailure.sessionEnded) {
         tellUnderScreen(messenger, changeErrorText(tr, e));

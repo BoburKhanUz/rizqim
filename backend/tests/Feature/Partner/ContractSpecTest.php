@@ -44,10 +44,16 @@ class ContractSpecTest extends TestCase
                 $this->assertSame(['pause'], array_values(array_diff(array_keys($row['properties']), $row['required'])));
                 $schema['properties']['data']['items']['required'][] = 'pause';
             }
+            if ($name === 'stop_list.list') {
+                // The same with `closes`
+                $row = $schema['properties']['data']['properties']['entries']['items'];
+                $this->assertSame(['closes'], array_values(array_diff(array_keys($row['properties']), $row['required'])));
+                $schema['properties']['data']['properties']['entries']['items']['required'][] = 'closes';
+            }
             $this->assertSame([], $this->problems($schema, $fixture['response'], '$'), "{$name} does not fit the 200 schema of {$fixture['request']['method']} {$path}");
             $checked[$fixture['request']['method'] . ' ' . $path] = true;
         }
-        $this->assertCount(21, $checked, 'Every H0, H1 and H2 operation (and GET /owner/branches) has a 200 fixture that was held to the document');
+        $this->assertCount(22, $checked, 'Every H0, H1 and H2 operation (and GET /owner/branches and /owner/stop-list) has a 200 fixture that was held to the document');
     }
 
     public function test_every_request_fixture_fits_the_request_schema(): void

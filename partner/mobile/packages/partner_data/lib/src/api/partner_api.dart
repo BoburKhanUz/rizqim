@@ -171,7 +171,7 @@ class PartnerApi {
   Future<StoreBranch> branch(int id) async =>
       _branch(await _get('/v1/owner/branches/$id'));
 
-  /// The hours of every day; round the clock: both `null`.
+  /// The hours of every day; round the clock: the same time twice (both `null` would be "as the store").
   Future<StoreBranch> setBranchHours(int id, BranchHours hours) async =>
       _branch(
         _data(
@@ -179,8 +179,8 @@ class PartnerApi {
             () => dio.patch<Object?>(
               '/v1/owner/branches/$id',
               data: <String, Object?>{
-                'open_time': hours.open,
-                'close_time': hours.close,
+                'open_time': hours.isAllDay ? '00:00' : hours.open,
+                'close_time': hours.isAllDay ? '00:00' : hours.close,
               },
               options: _options(),
             ),

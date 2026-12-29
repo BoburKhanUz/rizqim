@@ -10,7 +10,7 @@ Data114 _$Data114FromJson(Map<String, dynamic> json) => Data114(
   branchId: (json['branch_id'] as num).toInt(),
   timezone: json['timezone'] as String,
   businessDayStartsAt: json['business_day_starts_at'] as String,
-  posSettings: PosSettings.fromJson(
+  posSettings: PosSettings2.fromJson(
     json['pos_settings'] as Map<String, dynamic>,
   ),
 );

@@ -125,6 +125,8 @@ Naqd buyurtmaning puli kuryer orqali keladi, shuning uchun har kuryerning do'kon
 **Buyurtma yetib bormasa**
 
 - **Ovqat qaytdi**: «Do'konga qaytdi». Kuryer pulini oldindan to'lagan bo'lsa, qaytarib bering («Pul berish», kassada «Qaytarish»).
+  Buyurtma ochiq qoladi: «Yana jo'natish» bilan o'sha ovqatning o'zi yana chiqadi (kuryer avvalgisi ham bo'ladi) yoki buyurtmani bekor qiling. Ombor o'zi
+  o'zgarmaydi: o'rniga yangi ovqat pishirilgan bo'lsa, eskisini «Ombor» → «Chiqit»da qo'lda hisobdan chiqaring.
 - **Yo'qoldi yoki buzildi**: naqd buyurtma puli kuryerning qarziga yoziladi, nima bo'lgani yoziladi. Onlayn to'langan bo'lsa undan hech narsa undirilmaydi, zararni
   do'kon ko'taradi; undirmoqchi bo'lsangiz «Qarz yozish», sababi bilan.
 - **Mijoz naqd emas, o'tkazma qilgan**: «Pul» → kuryer → «Tarix» → «Naqd emas, o'tkazma ekan». Avval pul kelganini tekshiring; buyurtmaga bir marta.
@@ -133,7 +135,7 @@ Naqd buyurtmaning puli kuryer orqali keladi, shuning uchun har kuryerning do'kon
   - «Kuryer pulni bergan» — pul sizda: hisobiga hech narsa yozilmaydi.
   - «Pul mijozga qaytarildi» — hech kimning hisobida qolmaydi. Avval pulni qaytaring, keyin bosing.
   - Oxirgi qaror amal qiladi: pul boshqa kuryerga yozilgan bo'lsa, undan olinadi.
-- **Yo'qolgan ovqat qayta pishirildi**: «Boshqa ovqat jo'natish», kuryerni tanlang (avvalgisi ham bo'ladi). U yangi ovqatni do'kondan oladi, limit yana so'raladi.
+- **Yo'qolgan ovqat qayta pishirildi**: «Yana jo'natish», kuryerni tanlang (avvalgisi ham bo'ladi). U yangi ovqatni do'kondan oladi, limit yana so'raladi.
   Birinchisi yo'qotgan kuryerning qarzi, ikkinchisining puli uni mijozga topshirgan kuryerda.
 - **Yo'qolgan ovqat topildi**:
   - kuryer uni mijozga topshirsa, qarz o'zi olib tashlanadi, o'rniga mijozning puli yoziladi. «Muammolar»da savol chiqadi: «Yo'qolgan ovqat topilgan» yoki «Boshqa

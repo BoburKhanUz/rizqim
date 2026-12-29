@@ -4,8 +4,8 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'settings4.dart';
-import 'options6.dart';
+import 'settings5.dart';
+import 'options7.dart';
 
 part 'data253.g.dart';
 
@@ -16,8 +16,8 @@ class Data253 {
   factory Data253.fromJson(Map<String, Object?> json) =>
       _$Data253FromJson(json);
 
-  final Settings4 settings;
-  final Options6 options;
+  final Settings5 settings;
+  final Options7 options;
 
   Map<String, Object?> toJson() => _$Data253ToJson(this);
 }

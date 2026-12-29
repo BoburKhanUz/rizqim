@@ -469,6 +469,8 @@ foods as were cooked leave the store room, each once:
   transaction. The courier's journal is not read, and it does not matter which of the foods the customer got.
 - Lost and not cooked again: only the order's end. Lost, found and delivered: one food, one `sale`.
 - Not known, so no row: food nobody ever told of (taken offline, the order cancelled, the issue dismissed).
+- Food that came BACK to the store goes out again as the same food: one food, one `sale`. When another was cooked in its place,
+  nobody tells the server: the store writes the old one off by hand (§9).
 - The stock check and the floor are the same as above. Only seq 0 competes with the `sale`.
 
 ## 11. Low stock and the nightly stock message

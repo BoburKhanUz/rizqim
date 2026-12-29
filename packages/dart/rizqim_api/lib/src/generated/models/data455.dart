@@ -4,16 +4,16 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'hall20.dart';
-import 'table18.dart';
-import 'waiter21.dart';
+import 'hall21.dart';
+import 'table19.dart';
+import 'waiter22.dart';
 import 'discount_kind.dart';
-import 'pickup24.dart';
-import 'charges21.dart';
-import 'offline18.dart';
-import 'queue19.dart';
-import 'courses16.dart';
-import 'items58.dart';
+import 'pickup25.dart';
+import 'charges22.dart';
+import 'offline19.dart';
+import 'queue20.dart';
+import 'courses17.dart';
+import 'items59.dart';
 
 part 'data455.g.dart';
 
@@ -83,8 +83,8 @@ class Data455 {
   @JsonKey(name: 'branch_id')
   final int? branchId;
   final int version;
-  final Hall20? hall;
-  final Table18? table;
+  final Hall21? hall;
+  final Table19? table;
   @JsonKey(name: 'hall_ref')
   final String? hallRef;
   @JsonKey(name: 'table_ref')
@@ -93,7 +93,7 @@ class Data455 {
   final String? tableLabel;
   @JsonKey(name: 'guests_count')
   final int? guestsCount;
-  final Waiter21? waiter;
+  final Waiter22? waiter;
   @JsonKey(name: 'opened_by')
   final int openedBy;
   @JsonKey(name: 'device_id')
@@ -137,17 +137,17 @@ class Data455 {
   final String minSpendTopupAmount;
   @JsonKey(name: 'packaging_amount')
   final String packagingAmount;
-  final Pickup24? pickup;
+  final Pickup25? pickup;
   @JsonKey(name: 'total_price')
   final String totalPrice;
-  final Charges21 charges;
-  final Offline18? offline;
-  final Queue19? queue;
+  final Charges22 charges;
+  final Offline19? offline;
+  final Queue20? queue;
   final int rounds;
-  final List<Courses16> courses;
+  final List<Courses17> courses;
   @JsonKey(name: 'weight_pending')
   final int weightPending;
-  final List<Items58> items;
+  final List<Items59> items;
 
   Map<String, Object?> toJson() => _$Data455ToJson(this);
 }

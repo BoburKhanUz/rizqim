@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'purchases.dart';
+import 'receipts2.dart';
 
 part 'data328.g.dart';
 
@@ -13,9 +13,8 @@ class Data328 {
   const Data328({
     required this.branchId,
     required this.seesMoney,
-    required this.from,
-    required this.to,
-    required this.purchases,
+    required this.receipts,
+    required this.nextCursor,
   });
 
   factory Data328.fromJson(Map<String, Object?> json) =>
@@ -25,9 +24,9 @@ class Data328 {
   final int branchId;
   @JsonKey(name: 'sees_money')
   final bool seesMoney;
-  final String from;
-  final String to;
-  final List<Purchases> purchases;
+  final List<Receipts2> receipts;
+  @JsonKey(name: 'next_cursor')
+  final String? nextCursor;
 
   Map<String, Object?> toJson() => _$Data328ToJson(this);
 }

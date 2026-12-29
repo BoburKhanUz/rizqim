@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'slots4.dart';
+import 'slots5.dart';
 
 part 'data232.g.dart';
 
@@ -27,7 +27,7 @@ class Data232 {
   factory Data232.fromJson(Map<String, Object?> json) =>
       _$Data232FromJson(json);
 
-  final Slots4 slots;
+  final Slots5 slots;
   @JsonKey(name: 'hold_hours')
   final int holdHours;
   @JsonKey(name: 'guest_warning_thresholds')

@@ -33,7 +33,14 @@ void main() {
     expect(
       books.deliveries.where((Delivery d) => d.channel == 'telegram').single,
       // Without a bot the reminder is written down and not sent
-      (channel: 'telegram', tier: 2, seq: null, user: null, status: 'disabled'),
+      (
+        channel: 'telegram',
+        tier: 2,
+        seq: null,
+        user: null,
+        extra: null,
+        status: 'disabled',
+      ),
     );
     final int codes = (await stack.sms(owner.phone)).length;
 

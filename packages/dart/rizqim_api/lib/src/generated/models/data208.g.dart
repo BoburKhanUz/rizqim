@@ -20,12 +20,12 @@ Data208 _$Data208FromJson(Map<String, dynamic> json) => Data208(
   sortOrder: (json['sort_order'] as num).toInt(),
   isActive: json['is_active'] as bool,
   modifiers: (json['modifiers'] as List<dynamic>)
-      .map((e) => Modifiers7.fromJson(e as Map<String, dynamic>))
+      .map((e) => Modifiers8.fromJson(e as Map<String, dynamic>))
       .toList(),
   productIds: (json['product_ids'] as List<dynamic>)
       .map((e) => (e as num).toInt())
       .toList(),
-  productRules: ProductRules2.fromJson(
+  productRules: ProductRules3.fromJson(
     json['product_rules'] as Map<String, dynamic>,
   ),
 );

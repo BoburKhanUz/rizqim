@@ -145,6 +145,21 @@ describe('Cart: a store that does not deliver to the address (pickup only)', () 
     await waitFor(() => expect(lastPreview()).toMatchObject({ type: 'pickup', branch_id: 5 }));
   });
 
+  // Phase 8 (H2-F)
+  it('shows a branch closed at this hour as closed, still to be picked for a later time, and starts at an open one', async () => {
+    menuStore = { ...menuStore, branches: [{ ...FAR, is_open: true }, { ...NEAR, is_open: false }] };
+    await renderCart();
+
+    const options = within(screen.getByRole('combobox', { name: /filial/i })).getAllByRole('option');
+    expect(options.map((option) => option.textContent)).toEqual([FAR.name, `${NEAR.name} (hozir yopiq)`]);
+    await waitFor(() => expect(lastPreview()).toMatchObject({ type: 'pickup', branch_id: 5 }));
+    expect(screen.queryByText(/· hozir yopiq/)).toBeNull();
+
+    fireEvent.change(screen.getByRole('combobox', { name: /filial/i }), { target: { value: '6' } });
+    await flush();
+    expect(screen.getByText(/· hozir yopiq/)).toBeInTheDocument();
+  });
+
   it('offers only the payment methods of the menu\'s store', async () => {
     menuStore = { ...menuStore, payment_settings: { ...SETTINGS, cash: { enabled: false }, click: { enabled: true } } };
     await renderCart();

@@ -4,15 +4,42 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'courier3.dart';
+import 'position.dart';
+
 part 'data43.g.dart';
 
 @JsonSerializable()
 class Data43 {
-  const Data43({required this.balance});
+  const Data43({
+    required this.courier,
+    required this.onShift,
+    required this.online,
+    required this.needsReassign,
+    required this.activeDeliveries,
+    required this.lastSeenS,
+    required this.position,
+    this.mockLocation,
+    this.cashBalance,
+  });
 
   factory Data43.fromJson(Map<String, Object?> json) => _$Data43FromJson(json);
 
-  final String balance;
+  final Courier3 courier;
+  @JsonKey(name: 'on_shift')
+  final bool onShift;
+  final bool online;
+  @JsonKey(name: 'needs_reassign')
+  final bool needsReassign;
+  @JsonKey(name: 'active_deliveries')
+  final int activeDeliveries;
+  @JsonKey(name: 'last_seen_s')
+  final int? lastSeenS;
+  final Position? position;
+  @JsonKey(name: 'mock_location')
+  final bool? mockLocation;
+  @JsonKey(name: 'cash_balance')
+  final String? cashBalance;
 
   Map<String, Object?> toJson() => _$Data43ToJson(this);
 }

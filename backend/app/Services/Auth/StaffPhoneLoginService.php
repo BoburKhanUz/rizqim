@@ -55,6 +55,8 @@ class StaffPhoneLoginService
             ->where(fn ($query) => $query->whereNull('phone_verified_via')->orWhere('phone_verified_via', '!=', User::PHONE_VIA_TELEGRAM))
             ->whereIn('role', array_map(fn (UserRole $role) => $role->value, UserRole::storeRoles()))
             ->whereNotNull('store_id')
+            // The store reviewers' account: its own code opens it, an SMS never (StaffReview)
+            ->where('is_app_review', false)
             ->whereHas('store')
             ->with(['store:id,name', 'branch:id,name'])
             ->orderBy('id')

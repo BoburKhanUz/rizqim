@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'last_run.dart';
+import 'last_run2.dart';
 
 part 'data273.g.dart';
 
@@ -56,7 +56,7 @@ class Data273 {
   @JsonKey(name: 'last_error')
   final String? lastError;
   @JsonKey(name: 'last_run')
-  final LastRun? lastRun;
+  final LastRun2? lastRun;
 
   Map<String, Object?> toJson() => _$Data273ToJson(this);
 }

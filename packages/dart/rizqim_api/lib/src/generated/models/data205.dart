@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'parts3.dart';
+import 'parts4.dart';
 
 part 'data205.g.dart';
 
@@ -32,7 +32,7 @@ class Data205 {
   final List<String> prices;
   @JsonKey(name: 'is_active')
   final bool isActive;
-  final List<Parts3> parts;
+  final List<Parts4> parts;
 
   Map<String, Object?> toJson() => _$Data205ToJson(this);
 }

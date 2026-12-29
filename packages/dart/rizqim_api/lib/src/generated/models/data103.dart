@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'opening_hours.dart';
+import 'opening_hours2.dart';
 
 part 'data103.g.dart';
 
@@ -39,7 +39,7 @@ class Data103 {
   @JsonKey(name: 'round_the_clock')
   final bool roundTheClock;
   @JsonKey(name: 'opening_hours')
-  final OpeningHours openingHours;
+  final OpeningHours2 openingHours;
   @JsonKey(name: 'updated_at')
   final String? updatedAt;
 

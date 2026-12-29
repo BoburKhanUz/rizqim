@@ -42,6 +42,9 @@ class _PauseSheetState extends State<_PauseSheet> {
   /// The answer to this was lost: `true`: to be paused, `false`: to be open. Until the branch has been read.
   bool? _wanted;
 
+  /// The pause that was there before the press, unless the same end was asked for: found again, nothing was done.
+  DateTime? _before;
+
   /// It turned out that a change whose answer was lost was not made.
   bool _notDone = false;
   bool _lastPaused = true;
@@ -68,8 +71,9 @@ class _PauseSheetState extends State<_PauseSheet> {
     if (!mounted || _busy || wanted == null || id == null) return;
     if (_branches.isUnsure(id)) return;
     _wanted = null;
-    if (_branches.find(id)?.isPaused == wanted) {
-      _close();
+    final StoreBranch? b = _branches.find(id);
+    if (b?.isPaused == wanted && (!wanted || b?.pausedUntil != _before)) {
+      _done(b);
     } else {
       setState(() {
         _problem = null;
@@ -78,7 +82,9 @@ class _PauseSheetState extends State<_PauseSheet> {
     }
   }
 
-  void _close() {
+  void _done(StoreBranch? now) {
+    final String? closed = _lastPaused ? null : notOpenText(context.tr, now);
+    if (closed != null) tellUnderScreen(ScaffoldMessenger.of(context), closed);
     final ModalRoute<Object?>? route = ModalRoute.of(context);
     if (route?.isCurrent ?? false) Navigator.of(context).pop();
   }
@@ -86,6 +92,7 @@ class _PauseSheetState extends State<_PauseSheet> {
   Future<void> _send(
     Future<StoreBranch> Function() change, {
     required bool paused,
+    DateTime? before,
   }) async {
     if (_busy) return;
     setState(() {
@@ -94,11 +101,12 @@ class _PauseSheetState extends State<_PauseSheet> {
       _notDone = false;
       _wanted = null;
       _lastPaused = paused;
+      _before = before;
     });
     final BranchesRepository branches = _branches;
     try {
-      await change();
-      if (mounted) _close();
+      final StoreBranch now = await change();
+      if (mounted) _done(now);
     } on PartnerException catch (e) {
       if (!mounted) return;
       _problem = e.failure == ApiFailure.sessionEnded ? null : e;
@@ -189,7 +197,11 @@ class _PauseSheetState extends State<_PauseSheet> {
           tone: NoticeTone.danger,
           text: _problem == null
               ? tr.t(
-                  _lastPaused ? 'hours.pause.notDone' : 'hours.pause.notOpened',
+                  !_lastPaused
+                      ? 'hours.pause.notOpened'
+                      : b.isPaused
+                      ? 'hours.pause.notChanged'
+                      : 'hours.pause.notDone',
                 )
               : changeErrorText(tr, _problem!),
           actionLabel: unsure ? tr.t('hours.check') : null,
@@ -232,6 +244,11 @@ class _PauseSheetState extends State<_PauseSheet> {
               _send(
                 () => _branches.pause(b.id, minutes: minutes),
                 paused: true,
+                // Until closing again is the same moment
+                before:
+                    minutes == null && b.pausedUntil == b.hours.closesAfter(now)
+                    ? null
+                    : b.pausedUntil,
               ),
             ),
       child: Text(text, textAlign: TextAlign.center),

@@ -3,6 +3,7 @@
 namespace App\Services\Store;
 
 use App\Domain\Delivery\ZoneResolver;
+use App\Domain\Marketplace\BranchHours;
 use App\Domain\Partner\Pause\BranchPauses;
 use App\Domain\Pos\Setup\PosSettings;
 use App\Enums\BranchStatus;
@@ -15,6 +16,7 @@ use App\Models\Store;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -23,8 +25,8 @@ use Illuminate\Validation\Rule;
 /**
  * P2-12: a store's branches as the partner web panel edits them (the fields of the panel's branch form, plus the
  * open/closed status ZoneResolver reads). One daily window of working hours per branch, in the store's timezone,
- * read by ZoneResolver::isBranchOpen (docs/ZONES.md, "Filial"): no hours or equal hours = round the clock, closing
- * before opening = overnight. Changes are audited (branch.*).
+ * read by ZoneResolver::isBranchOpen (docs/ZONES.md, "Filial"): no hours = the store's, equal hours = round the clock,
+ * closing before opening = overnight. Changes are audited (branch.*).
  */
 class BranchService
 {
@@ -60,6 +62,7 @@ class BranchService
     public function __construct(
         private readonly AuditLogger $audit,
         private readonly ZoneResolver $zones,
+        private readonly BranchPauses $pauses,
     ) {}
 
     /**
@@ -123,16 +126,23 @@ class BranchService
     }
 
     /**
-     * One transaction: another status ends the branch's pause (Phase 8: Branch::updated, BranchPauses::statusChanged), and
-     * the two must not come apart.
+     * One transaction under the branch's row lock, and the branch as it is then: a pause that began or ended since the
+     * caller read it (Phase 8) must neither swallow the status a person sets nor be left out of the audit line. Another
+     * status ends the branch's pause (Branch::updated, BranchPauses::statusChanged); so does `temporarily_closed`, the
+     * word a paused branch already says: a caller that sends the status has chosen it, and it stands.
      *
      * @param  array<string, mixed>  $data  validated
      */
     public function update(Branch $branch, array $data): Branch
     {
         return DB::transaction(function () use ($branch, $data) {
+            $now = BranchPauses::lock((int) $branch->store_id, (int) $branch->id) ?? throw (new ModelNotFoundException())->setModel(Branch::class, [$branch->id]);
+            $branch->setRawAttributes($now->getAttributes(), true);
             $before = $this->snapshot($branch);
             $branch->fill($this->attributes($data))->save();
+            if (($data['status'] ?? null) === BranchStatus::TEMPORARILY_CLOSED->value && $before['status'] === $data['status']) {
+                $this->pauses->statusChanged($branch);
+            }
             $after = $this->snapshot($branch->refresh());
 
             if ($before != $after) {
@@ -256,9 +266,9 @@ class BranchService
      */
     public function present(Branch $branch, ?Store $store = null, ?CarbonImmutable $now = null): array
     {
-        $open = $this->hhmm($branch->open_time);
-        $close = $this->hhmm($branch->close_time);
-        $allDay = $open === null || $close === null || $open === $close;
+        // Phase 8 (H2-F): the hours the branch works by: without its own, the store's
+        $hours = BranchHours::of($branch, $store);
+        [$open, $close] = $hours === null ? [null, null] : [$this->hhmm($hours[0]), $this->hhmm($hours[1])];
 
         return [
             'id' => (int) $branch->id,
@@ -273,13 +283,13 @@ class BranchService
             'status' => $branch->status->value,
             'is_active' => (bool) ($branch->is_active ?? true),
             'working_hours' => [
-                'open' => $allDay ? null : $open,
-                'close' => $allDay ? null : $close,
-                'all_day' => $allDay,
-                'overnight' => !$allDay && $close < $open,
+                'open' => $open,
+                'close' => $close,
+                'all_day' => $hours === null,
+                'overnight' => $hours !== null && $close < $open,
                 'timezone' => \App\Support\StoreTimezone::of($store),
             ],
-            // What delivery checkout sees right now (ZoneResolver: status, is_active and the hours)
+            // What checkout sees right now (ZoneResolver: status, is_active and the hours)
             'is_open_now' => $this->zones->isBranchOpen($branch, $now ?? CarbonImmutable::now(), $store),
             'created_at' => $branch->created_at?->toIso8601String(),
             'updated_at' => $branch->updated_at?->toIso8601String(),
@@ -298,7 +308,7 @@ class BranchService
         $branches = collect($branches)->values();
         $answers = $branches->map(fn (Branch $branch) => $this->present($branch, $store));
         if (Features::enabledInRequest(Features::PARTNER_APP, (int) $store->id)) {
-            $pauses = app(BranchPauses::class)->open($branches->map(fn (Branch $branch) => (int) $branch->id)->all());
+            $pauses = $this->pauses->open($branches->map(fn (Branch $branch) => (int) $branch->id)->all());
             $answers = $answers->map(fn (array $answer) => $answer + ['pause' => BranchPauses::shown($pauses[$answer['id']] ?? null)]);
         }
 

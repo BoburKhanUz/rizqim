@@ -11,7 +11,7 @@ GetV1CheckoutAttemptsKeyResponse _$GetV1CheckoutAttemptsKeyResponseFromJson(
 ) => GetV1CheckoutAttemptsKeyResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data15.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data14.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1CheckoutAttemptsKeyResponseToJson(

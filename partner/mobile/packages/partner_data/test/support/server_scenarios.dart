@@ -1012,6 +1012,25 @@ serverScenarios = <String, Future<void> Function(CheckRun)>{
         }
         await list.read();
         expect(list.entries, isEmpty);
+        // Out of cheese: the dish has no entry of its own, and cannot be sold
+        final int cheese = await run.server.stopIngredient(
+          store,
+          id,
+          'Pishloq',
+        );
+        await list.read();
+        expect(list.stopOf(StopSubject.product, dish.id), isNull);
+        expect(list.causesOf(dish.id).map((StopEntry x) => x.name), <String>[
+          'Pishloq',
+        ]);
+        final StopEntry own = await list.stop(StopSubject.product, dish.id);
+        expect(own.closes, isEmpty);
+        await list.resume(own);
+        await list.resume(
+          list.entries.singleWhere((StopEntry x) => x.id == cheese),
+        );
+        await list.read();
+        expect(list.causesOf(dish.id), isEmpty);
         // Not a time to come
         expect(
           (await phone.raw(

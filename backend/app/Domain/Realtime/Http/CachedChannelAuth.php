@@ -33,7 +33,7 @@ use Throwable;
  * - an epoch moved while the full check ran does not let its answer be remembered (the bump carries its time).
  * Nothing outside AUTH_TABLES decides a channel (routes/channels.php reads the token, the user, the terminal, the
  * branch and the store's permission overrides; no plan module, store status or subscription), so nothing else needs
- * to drop a grant; PermissionService's own override cache is the full path's, not this one's. The TTL bounds the rest
+ * to drop a grant (the one exception, the store reviewers' account, is never remembered: subjectsOf); PermissionService's own override cache is the full path's, not this one's. The TTL bounds the rest
  * (a socket that is already open keeps its channel until it closes either way: Reverb never re-checks).
  */
 final class CachedChannelAuth
@@ -232,6 +232,10 @@ final class CachedChannelAuth
     {
         $actor = $request->user(); // the guard that signed the request in (Authenticate::shouldUse)
         if (!$actor instanceof \App\Models\User && !$actor instanceof \App\Models\Device) {
+            return null;
+        }
+        // The store reviewers' account closes by a setting, which moves no epoch: asked in full every time
+        if ($actor instanceof \App\Models\User && \App\Services\Auth\StaffReview::isMarked($actor)) {
             return null;
         }
         // A personal access token (a session sign-in has none: the caller's try/catch then remembers nothing)

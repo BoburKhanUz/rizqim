@@ -2,7 +2,6 @@
 
 namespace App\Domain\Marketplace;
 
-use App\Domain\Partner\Pause\PausedStores;
 use App\Domain\Pos\Brands\BrandMenu;
 use App\Enums\OrderChannel;
 use App\Enums\StoreStatus;
@@ -48,7 +47,7 @@ final class StoreMenu
     }
 
     /**
-     * @return array{found: bool, available: bool, active: bool, store: array<string, mixed>|null, schedule: array{flag: bool, open: string|null, close: string|null, tz: string, paused: bool}|null, offline_minutes: int|null}
+     * @return array{found: bool, available: bool, active: bool, store: array<string, mixed>|null, schedule: array{flag: bool, hours: array{0: string, 1: string}|null, tz: string, branches: array<int, array{0: string, 1: string}|null>|null}|null, offline_minutes: int|null}
      */
     public function store(int $storeId): array
     {
@@ -114,11 +113,11 @@ final class StoreMenu
     }
 
     /**
-     * @return array{found: bool, available: bool, active: bool, store: array<string, mixed>|null, schedule: array{flag: bool, open: string|null, close: string|null, tz: string, paused: bool}|null, offline_minutes: int|null}
+     * @return array{found: bool, available: bool, active: bool, store: array<string, mixed>|null, schedule: array{flag: bool, hours: array{0: string, 1: string}|null, tz: string, branches: array<int, array{0: string, 1: string}|null>|null}|null, offline_minutes: int|null}
      */
     private function buildStore(int $storeId): array
     {
-        $store = PausedStores::mark(Store::with([
+        $store = WorkingBranches::mark(Store::with([
             'branches' => fn ($q) => $q->select('id', 'store_id', 'name', 'latitude', 'longitude', 'radius_km', 'address', 'phone'),
             // Wave Q1: without the reviews hidden on legal grounds; a deleted author shows as StoreRating::DELETED_AUTHOR
             'ratings' => fn ($q) => $q->visible()->with('user:id,name')->orderBy('created_at', 'desc'),

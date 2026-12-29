@@ -248,6 +248,30 @@ describe('StopListBatches: the stop-list', () => {
     expect(screen.getByText('Hech narsa topilmadi')).toBeInTheDocument();
   });
 
+  it('shows a dish without its ingredient as not on sale, by what, with nothing to switch', async () => {
+    stopList = [
+      entry({ id: 80, type: 'ingredient', subject_id: 5, name: 'Pishloq', closes: { products: [2], variants: [] } }),
+      entry({ id: 81, type: 'product', subject_id: 1, name: 'Lavash', closes: { products: [9], variants: [] } }),
+      entry({ id: 82, type: 'product', subject_id: 9, name: 'Osh', closes: { products: [], variants: [] } }),
+    ];
+    owner();
+    renderPage();
+    await flush();
+
+    expect(sellSwitch('Burger')).toHaveAttribute('aria-checked', 'false');
+    expect(sellSwitch('Burger')).toBeDisabled();
+    expect(sellSwitch('Kichik')).toHaveAttribute('aria-checked', 'false');
+    expect(sellSwitch('Kichik')).toBeDisabled();
+    expect(screen.getAllByText("Stopda: Pishloq").length).toBeGreaterThan(0);
+    // Its own stop can be taken off
+    expect(screen.getByText('Stopda: Lavash')).toBeInTheDocument();
+    expect(sellSwitch('Osh')).toBeEnabled();
+
+    fireEvent.click(screen.getByRole('button', { name: /To'xtatilgan/ }));
+    await flush();
+    expect(screen.getByText('Burger')).toBeInTheDocument();
+  });
+
   it('shows only what is stopped when asked, and says so when nothing is', async () => {
     stopList = [entry({ id: 70, type: 'product', subject_id: 1 })];
     renderPage();

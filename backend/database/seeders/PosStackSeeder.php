@@ -131,6 +131,9 @@ use RuntimeException;
  * starts with the owner choosing it over the owner API, as a pilot owner does on the first day. In the seed file
  * under `kafe`, `qahvaxona`, `lagmonxona`, `tamaddixona`, `somsaxona`, `kabobxona`, `baliqxona` and `stockday`.
  *
+ * Phase 8, H2: one more of these, `pauza` ("Rizqim Pauza"), whose branch is paused from the partner app while its till
+ * sells (e2e/pos/test/branch_pause_test.dart).
+ *
  * Test-only: it refuses to run in any environment but local, testing and e2e, so it can never put known PINs and
  * tokens into a staging or production database. Everything the test needs (ids, PINs, the terminals as
  * `POST /devices/pair` answers them, the customer's and the owner's tokens) is written as JSON to E2E_POS_SEED_FILE (default
@@ -442,6 +445,25 @@ class PosStackSeeder extends Seeder
             'tables' => 6,
             'devices' => ['till' => ['pos', 'Kassa'], 'waiter1' => ['pos', 'Ofitsiant telefoni'], 'kds' => ['kds', 'Oshxona ekrani']],
             'service' => ['10', null],
+        ],
+        'pauza' => [
+            'name' => 'Rizqim Pauza', 'slug' => 'rizqim-pauza', 'tin' => '301234583', 'branch' => 'Pauza filiali', 'phones' => 190,
+            'staff' => [
+                'owner' => ['owner', 'Akrom Pauzayev', null],
+                'manager' => ['manager', 'Lola Menejer', '2617'],
+                'cashier' => ['cashier', 'Hilola Kassir', '3728'],
+                'cook' => ['cook', 'Nodir Oshpaz', '4839'],
+            ],
+            'stations' => ['hot' => ['Oshxona', 'kitchen', true]],
+            'categories' => ['Taomlar' => 'hot'],
+            'menu' => [
+                'Shashlik' => ['Taomlar', 'Six', '25000'],
+                'Achichuk' => ['Taomlar', 'Porsiya', '12000'],
+                'Osh' => ['Taomlar', 'Porsiya', '40000'],
+            ],
+            'tables' => 0,
+            'devices' => ['till' => ['pos', 'Kassa'], 'kds' => ['kds', 'Oshxona ekrani']],
+            'service' => null,
         ],
     ];
 

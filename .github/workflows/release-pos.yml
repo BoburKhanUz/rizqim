@@ -81,17 +81,14 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        working-directory: pos/apps/${{ matrix.app }}/android
+          APP: ${{ matrix.app }}
+        # release.keystore and key.properties are git-ignored (android/.gitignore). The script escapes what Java's Properties
+        # would change in a password (a backslash)
         run: |
           set -euo pipefail
-          # release.keystore and key.properties are git-ignored (android/.gitignore)
-          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > release.keystore
-          {
-            echo "storeFile=release.keystore"
-            echo "storePassword=$KEYSTORE_PASSWORD"
-            echo "keyAlias=$KEY_ALIAS"
-            echo "keyPassword=$KEY_PASSWORD"
-          } > key.properties
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "pos/apps/$APP/android/release.keystore"
+          customer/mobile/scripts/write-key-properties.sh "pos/apps/$APP/android/key.properties"
 
       # The apps use ndkVersion = flutter.ndkVersion; same resolution and install as the android-build job of ci.yml
       - name: Resolve NDK version
@@ -140,7 +137,7 @@ jobs:
         run: |
           set -euo pipefail
           line="$(sed -n -E 's/^version:[[:space:]]*([^[:space:]#]+).*/\1/p' "pos/apps/$APP/pubspec.yaml" | head -n 1)"
-          apksigner="$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)"
+          apksigner="$(printf '%s\n' "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)"
           out="dist/$APP"
           mkdir -p "$out"
           found=0

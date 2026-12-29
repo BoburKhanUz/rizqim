@@ -4,20 +4,41 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'copied.dart';
-import 'skipped.dart';
+import 'recipe.dart';
+import 'inherited.dart';
+import 'versions.dart';
 
 part 'data133.g.dart';
 
 @JsonSerializable()
 class Data133 {
-  const Data133({required this.copied, required this.skipped});
+  const Data133({
+    required this.saved,
+    required this.target,
+    required this.targetId,
+    required this.name,
+    required this.yieldUnit,
+    required this.yieldInBatchUnits,
+    required this.recipe,
+    required this.inherited,
+    required this.versions,
+  });
 
   factory Data133.fromJson(Map<String, Object?> json) =>
       _$Data133FromJson(json);
 
-  final List<Copied> copied;
-  final List<Skipped> skipped;
+  final bool saved;
+  final String target;
+  @JsonKey(name: 'target_id')
+  final int targetId;
+  final String name;
+  @JsonKey(name: 'yield_unit')
+  final String yieldUnit;
+  @JsonKey(name: 'yield_in_batch_units')
+  final bool yieldInBatchUnits;
+  final Recipe? recipe;
+  final Inherited? inherited;
+  final List<Versions> versions;
 
   Map<String, Object?> toJson() => _$Data133ToJson(this);
 }

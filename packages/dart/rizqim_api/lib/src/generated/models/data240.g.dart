@@ -7,11 +7,11 @@ part of 'data240.dart';
 // **************************************************************************
 
 Data240 _$Data240FromJson(Map<String, dynamic> json) => Data240(
-  settings: Settings2.fromJson(json['settings'] as Map<String, dynamic>),
+  settings: Settings3.fromJson(json['settings'] as Map<String, dynamic>),
   merchants: (json['merchants'] as List<dynamic>)
-      .map((e) => Merchants.fromJson(e as Map<String, dynamic>))
+      .map((e) => Merchants2.fromJson(e as Map<String, dynamic>))
       .toList(),
-  options: Options4.fromJson(json['options'] as Map<String, dynamic>),
+  options: Options5.fromJson(json['options'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data240ToJson(Data240 instance) => <String, dynamic>{

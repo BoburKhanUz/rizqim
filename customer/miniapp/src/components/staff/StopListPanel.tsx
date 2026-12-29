@@ -6,6 +6,7 @@ import {
   useModifierGroups,
   useRemoveStopListEntry,
   useStopList,
+  stopCauses,
   type Localized,
   type StopListEntry,
 } from '@rizqim/staff';
@@ -34,6 +35,7 @@ const TEXT = {
   onSale: { uz: 'Sotuvda: {{name}}', ru: 'В продаже: {{name}}' },
   stoppedBadge: { uz: 'Tugadi', ru: 'Закончилось' },
   parentStopped: { uz: "Taom to'xtatilgan", ru: 'Блюдо остановлено' },
+  without: { uz: 'Stopda: {{names}}', ru: 'На стопе: {{names}}' },
   until: { uz: '{{time}} gacha', ru: 'До {{time}}' },
   noProducts: { uz: "Menyuda taom yo'q", ru: 'В меню нет блюд' },
   noProductsText: { uz: "Avval taom qo'shing: stop-list shu yerda ishlaydi.", ru: 'Сначала добавьте блюда: стоп-лист работает здесь.' },
@@ -47,11 +49,13 @@ const TEXT = {
 type SubjectType = 'product' | 'variant' | 'modifier';
 const keyOf = (type: SubjectType, id: number) => `${type}:${id}`;
 
-// The switch of one thing on the stop-list: on = on sale, off = "tugadi"
+// The switch of one thing on the stop-list: on = on sale, off = "tugadi". `lacks`: what else is stopped that it cannot be sold
+// without: then it is off, and only its own stop can be taken off here
 function StopRow({
   name,
   caption,
   entry,
+  lacks,
   disabled,
   indent = false,
   onToggle,
@@ -59,17 +63,20 @@ function StopRow({
   name: string;
   caption?: string;
   entry: StopListEntry | undefined;
+  lacks?: string;
   disabled: boolean;
   indent?: boolean;
   onToggle: (onSale: boolean) => void;
 }) {
   const language = useLanguageStore((state) => state.language);
   const tx = useStaffText(TEXT);
+  const off = entry !== undefined || lacks !== undefined;
   return (
     <div className={cx('flex items-center gap-2 py-0.5 pl-4 pr-2', indent && 'pl-8')}>
       <div className="min-w-0 flex-1 py-2">
-        <p className={cx('truncate text-body', indent ? 'font-medium' : 'font-bold', entry ? 'text-fg-muted line-through' : 'text-fg')}>{name}</p>
+        <p className={cx('truncate text-body', indent ? 'font-medium' : 'font-bold', off ? 'text-fg-muted line-through' : 'text-fg')}>{name}</p>
         {caption && <p className="truncate text-footnote text-fg-muted">{caption}</p>}
+        {lacks && <p className="text-footnote text-danger-soft-fg">{tx('without', { names: lacks })}</p>}
         {entry && (
           <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-footnote text-danger-soft-fg">
             <Pill tone="danger">{tx('stoppedBadge')}</Pill>
@@ -78,7 +85,7 @@ function StopRow({
           </p>
         )}
       </div>
-      <Switch checked={!entry} onChange={onToggle} label={tx('onSale', { name })} disabled={disabled} />
+      <Switch checked={!off} onChange={onToggle} label={tx('onSale', { name })} disabled={disabled || (!entry && off)} />
     </div>
   );
 }
@@ -121,6 +128,8 @@ export function StopListPanel({ branchId, ready }: { branchId: number | undefine
     return map;
   }, [stopList.data]);
 
+  const causes = useMemo(() => stopCauses(stopList.data ?? []), [stopList.data]);
+
   const toggle = (type: SubjectType, id: number, onSale: boolean) => {
     hapticFeedback('light');
     const key = keyOf(type, id);
@@ -147,11 +156,12 @@ export function StopListPanel({ branchId, ready }: { branchId: number | undefine
   const dishRows = (products.data ?? [])
     .map((product) => {
       const productEntry = entries.get(keyOf('product', product.product_id));
+      const lacks = causes.get(product.product_id);
       const variants = product.variants;
       const anyVariantStopped = variants.some((variant) => entries.has(keyOf('variant', variant.variant_id)));
       const visible =
-        matches(product.name, ...variants.map((variant) => variant.name)) && (!stoppedOnly || productEntry !== undefined || anyVariantStopped);
-      return { product, productEntry, variants, visible };
+        matches(product.name, ...variants.map((variant) => variant.name)) && (!stoppedOnly || productEntry !== undefined || lacks !== undefined || anyVariantStopped);
+      return { product, productEntry, lacks, variants, visible };
     })
     .filter((row) => row.visible);
 
@@ -203,12 +213,13 @@ export function StopListPanel({ branchId, ready }: { branchId: number | undefine
           {dishRows.length > 0 && (
             <Section title={tx('dishes')}>
               <ul className="flex flex-col gap-3">
-                {dishRows.map(({ product, productEntry, variants }) => (
+                {dishRows.map(({ product, productEntry, lacks, variants }) => (
                   <li key={product.product_id}>
                     <Card padded={false} className="divide-y divide-line overflow-hidden">
                       <StopRow
                         name={product.name}
                         entry={productEntry}
+                        lacks={lacks}
                         disabled={pending === keyOf('product', product.product_id)}
                         onToggle={(onSale) => toggle('product', product.product_id, onSale)}
                       />
@@ -222,6 +233,7 @@ export function StopListPanel({ branchId, ready }: { branchId: number | undefine
                               name={variant.name ?? product.name}
                               caption={productEntry ? tx('parentStopped') : undefined}
                               entry={entry}
+                              lacks={lacks}
                               disabled={productEntry !== undefined || pending === keyOf('variant', variant.variant_id)}
                               onToggle={(onSale) => toggle('variant', variant.variant_id, onSale)}
                             />

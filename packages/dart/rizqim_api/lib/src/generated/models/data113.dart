@@ -4,8 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'branch_status.dart';
-import 'pause6.dart';
+import 'pos_settings.dart';
 
 part 'data113.g.dart';
 
@@ -13,10 +12,9 @@ part 'data113.g.dart';
 class Data113 {
   const Data113({
     required this.branchId,
-    required this.status,
-    required this.isOpenNow,
-    required this.pause,
-    required this.serverTime,
+    required this.timezone,
+    required this.businessDayStartsAt,
+    required this.posSettings,
   });
 
   factory Data113.fromJson(Map<String, Object?> json) =>
@@ -24,12 +22,11 @@ class Data113 {
 
   @JsonKey(name: 'branch_id')
   final int branchId;
-  final BranchStatus status;
-  @JsonKey(name: 'is_open_now')
-  final bool isOpenNow;
-  final Pause6? pause;
-  @JsonKey(name: 'server_time')
-  final String serverTime;
+  final String timezone;
+  @JsonKey(name: 'business_day_starts_at')
+  final String businessDayStartsAt;
+  @JsonKey(name: 'pos_settings')
+  final PosSettings posSettings;
 
   Map<String, Object?> toJson() => _$Data113ToJson(this);
 }

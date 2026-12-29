@@ -4,16 +4,26 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'preparing.dart';
+import 'ready.dart';
+
 part 'data427.g.dart';
 
 @JsonSerializable()
 class Data427 {
-  const Data427({required this.stored});
+  const Data427({
+    required this.businessDate,
+    required this.preparing,
+    required this.ready,
+  });
 
   factory Data427.fromJson(Map<String, Object?> json) =>
       _$Data427FromJson(json);
 
-  final bool stored;
+  @JsonKey(name: 'business_date')
+  final String businessDate;
+  final List<Preparing> preparing;
+  final List<Ready> ready;
 
   Map<String, Object?> toJson() => _$Data427ToJson(this);
 }

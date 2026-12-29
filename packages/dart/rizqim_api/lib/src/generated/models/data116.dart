@@ -4,18 +4,19 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'rates.dart';
+
 part 'data116.g.dart';
 
 @JsonSerializable()
 class Data116 {
-  const Data116({required this.brands, required this.channelsAvailable});
+  const Data116({required this.rates, required this.channels});
 
   factory Data116.fromJson(Map<String, Object?> json) =>
       _$Data116FromJson(json);
 
-  final List<String> brands;
-  @JsonKey(name: 'channels_available')
-  final List<dynamic> channelsAvailable;
+  final List<Rates> rates;
+  final List<dynamic> channels;
 
   Map<String, Object?> toJson() => _$Data116ToJson(this);
 }

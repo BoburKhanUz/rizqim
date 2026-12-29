@@ -21,6 +21,11 @@ abstract class OwnerStopListApi {
   /// The entries in force (expired ones are not listed). Branch-bound staff always get their own branch. P2-30:.
   /// `created_by_name` (who put it there) for staff with stoplist.manage; null for a menu.view reader.
   ///
+  /// Phase 8: `closes`, only in a store with the partner app: the dishes (`products`) that cannot be sold because of this.
+  /// entry, as the till and checkout have it: those that need the stopped ingredient, those whose required choice the.
+  /// stopped extra was the last of, and the kompleks and kombo made of them. A dish named there is closed in every size.
+  /// whatever its own entries say; `variants`: sizes closed alone (none today).
+  ///
   /// [branchId] - Required unless the caller is bound to a branch.
   @GET('/v1/owner/stop-list')
   Future<GetV1OwnerStopListResponse> stopListIndex({

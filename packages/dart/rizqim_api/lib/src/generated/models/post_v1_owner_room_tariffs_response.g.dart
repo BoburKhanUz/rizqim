@@ -11,7 +11,7 @@ PostV1OwnerRoomTariffsResponse _$PostV1OwnerRoomTariffsResponseFromJson(
 ) => PostV1OwnerRoomTariffsResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data286.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data285.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1OwnerRoomTariffsResponseToJson(

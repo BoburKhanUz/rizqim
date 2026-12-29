@@ -4,34 +4,53 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'tracking_state.dart';
-import 'courier7.dart';
-import 'position2.dart';
-import 'pickup5.dart';
+import 'period.dart';
+import 'summary.dart';
+import 'by_payment_method.dart';
+import 'by_order_type.dart';
+import 'by_channel.dart';
+import 'top_products.dart';
+import 'couriers.dart';
+import 'times5.dart';
+import 'daily.dart';
 
 part 'data78.g.dart';
 
 @JsonSerializable()
 class Data78 {
   const Data78({
-    required this.state,
-    required this.courier,
-    required this.position,
-    required this.pickup,
-    required this.etaMinutes,
-    required this.nextPollS,
+    required this.period,
+    required this.summary,
+    required this.byStatus,
+    required this.byPaymentMethod,
+    required this.byOrderType,
+    required this.byChannel,
+    required this.topProducts,
+    required this.couriers,
+    required this.times,
+    required this.daily,
+    required this.generatedAt,
   });
 
   factory Data78.fromJson(Map<String, Object?> json) => _$Data78FromJson(json);
 
-  final TrackingState state;
-  final Courier7? courier;
-  final Position2? position;
-  final Pickup5? pickup;
-  @JsonKey(name: 'eta_minutes')
-  final int? etaMinutes;
-  @JsonKey(name: 'next_poll_s')
-  final int nextPollS;
+  final Period period;
+  final Summary summary;
+  @JsonKey(name: 'by_status')
+  final Map<String, int> byStatus;
+  @JsonKey(name: 'by_payment_method')
+  final List<ByPaymentMethod> byPaymentMethod;
+  @JsonKey(name: 'by_order_type')
+  final List<ByOrderType> byOrderType;
+  @JsonKey(name: 'by_channel')
+  final List<ByChannel> byChannel;
+  @JsonKey(name: 'top_products')
+  final List<TopProducts> topProducts;
+  final List<Couriers> couriers;
+  final Times5 times;
+  final List<Daily> daily;
+  @JsonKey(name: 'generated_at')
+  final String generatedAt;
 
   Map<String, Object?> toJson() => _$Data78ToJson(this);
 }

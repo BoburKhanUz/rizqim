@@ -28,6 +28,11 @@ describe('pickupBranch', () => {
     ];
     expect(nearestBranchId(branches, { lat: 40.8, lng: 72.3 })).toBe(6);
     expect(nearestBranchId(branches, { lat: 40.6, lng: 72.2 })).toBe(5);
+    // One closed at this hour is passed over while another is open (Phase 8, H2-F)
+    const closed = (...ids: number[]) => branches.map((branch) => ({ ...branch, is_open: !ids.includes(branch.id) }));
+    expect(nearestBranchId(closed(6), { lat: 40.8, lng: 72.3 })).toBe(5);
+    // None is open: the nearest one, for a later time
+    expect(nearestBranchId(closed(4, 5, 6), { lat: 40.8, lng: 72.3 })).toBe(6);
     expect(nearestBranchId(branches, null)).toBeNull();
     expect(nearestBranchId([branches[0]], { lat: 40.8, lng: 72.3 })).toBeNull();
   });

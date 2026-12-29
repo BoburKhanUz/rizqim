@@ -236,8 +236,8 @@ abstract class OrdersApi {
   /// Pickup times of a branch.
   ///
   /// `enabled: false` (and no slots) when the branch does not take orders for later. Otherwise every `slot_minutes`.
-  /// from the earliest allowed time (`min_lead_minutes` from now) to the end of the window, inside the opening hours.
-  /// (24/7: all day): `at` (UTC, send it back as `pickup_at`), `time` ("HH:MM", the store's), `business_date`. 404 for a.
+  /// from the earliest allowed time (`min_lead_minutes` from now) to the end of the window, inside the hours of.
+  /// the branch, else the store's (24/7: all day): `at` (UTC, send it back as `pickup_at`), `time` ("HH:MM", the store's), `business_date`. 404 for a.
   /// branch that is not the store's or not active, or a store that does not sell (not active: finance hold, payment.
   /// required, suspended...). The answer is kept for the current minute per branch (a settings change shows from the.
   /// next minute); 30 requests a minute per address.

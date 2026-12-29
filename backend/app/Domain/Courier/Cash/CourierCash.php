@@ -200,16 +200,18 @@ class CourierCash implements CourierCashBook
         $this->accounts->quicklyOrBusy(function () use ($delivery, $staff, $note, $goods) {
             // Paid online: nothing to charge, but who lost it is written down all the same (below)
             $account = $goods->isPositive() ? $this->accounts->lock((int) $delivery->store_id, [$delivery->cash_held_by])[$delivery->cash_held_by] : null;
-            // Every food that was lost, also the second one of an order: once, for the caller takes it out of their hands in this transaction
+            $charged = null;
+            // Every food that was lost, also the second one of an order: once, for the caller takes it out of their hands in this transaction.
+            // Lost before, found by a decision, and in their hands again: the debt of then is put back
             if ($account !== null) {
-                $this->accounts->write($account, CashEntryType::GOODS_LOST, $goods, (int) $staff->id, ['note' => $note, 'food_no' => DeliveryFoods::last($delivery)] + $this->cash->about($delivery));
+                $charged = $this->cash->put($account, CashLines::of($delivery), CashEntryType::GOODS_LOST, $goods, (int) $staff->id, ['note' => $note, 'food_no' => DeliveryFoods::last($delivery)] + $this->cash->about($delivery));
             }
             // Not the note: it may name the customer
             $this->audit->record('courier_cash.goods_lost', $delivery->order, [], [], [
                 'short_code' => $delivery->order?->short_code,
                 'delivery_uuid' => $delivery->uuid,
                 'courier_id' => $delivery->cash_held_by,
-                'amount' => $goods->toString(),
+                'amount' => Money::of($charged !== null ? $charged->amount : 0)->toString(),
             ], ['actor' => $staff]);
         });
         if ($goods->isPositive()) {

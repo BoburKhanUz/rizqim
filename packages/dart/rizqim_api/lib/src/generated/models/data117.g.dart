@@ -8,7 +8,7 @@ part of 'data117.dart';
 
 Data117 _$Data117FromJson(Map<String, dynamic> json) => Data117(
   rates: (json['rates'] as List<dynamic>)
-      .map((e) => Rates.fromJson(e as Map<String, dynamic>))
+      .map((e) => Rates2.fromJson(e as Map<String, dynamic>))
       .toList(),
   channels: json['channels'] as List<dynamic>,
 );

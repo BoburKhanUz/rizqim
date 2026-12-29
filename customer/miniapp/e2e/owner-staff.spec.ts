@@ -78,7 +78,8 @@ test('the owner changes the working hours of a branch', async ({ page, api }) =>
   await page.getByRole('button', { name: 'Saqlash' }).click()
 
   await expect(page.getByText('08:00 – 23:30')).toBeVisible()
-  expect(api.callsTo('PATCH', '/owner/branches/2')[0].body).toEqual({ open_time: '08:00', close_time: '23:30', status: 'active' })
+  // No `status`: nobody touched it (a status ends the branch's pause)
+  expect(api.callsTo('PATCH', '/owner/branches/2')[0].body).toEqual({ open_time: '08:00', close_time: '23:30' })
 })
 
 test('a dish shows its unit, weight and modifiers read only, with a pointer to the web panel', async ({ page, api }) => {

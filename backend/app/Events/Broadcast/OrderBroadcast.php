@@ -3,6 +3,7 @@
 namespace App\Events\Broadcast;
 
 use App\Models\Order;
+use App\Services\Auth\StaffReview;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Contracts\Broadcasting\ShouldRescue;
@@ -101,8 +102,13 @@ abstract class OrderBroadcast implements ShouldBroadcast, ShouldDispatchAfterCom
         return $channels;
     }
 
-    protected function courierChannel(int $courierId): PrivateChannel
+    /**
+     * courier.{id}, or none for the store reviewers' account that is closed
+     *
+     * @return array<int, PrivateChannel>
+     */
+    protected function courierChannels(int $courierId): array
     {
-        return new PrivateChannel("courier.{$courierId}");
+        return app(StaffReview::class)->hearsOwnChannel($courierId, $this->storeId) ? [new PrivateChannel("courier.{$courierId}")] : [];
     }
 }

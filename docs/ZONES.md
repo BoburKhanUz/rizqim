@@ -71,7 +71,8 @@ Hech qaysi hududga tushmasa — `null` (yetkazib berilmaydi).
   (km). Teng masofada `id` kichigi. Hech bir filial ochiq bo'lmasa, `null`.
 - Ish vaqti (`open_time`–`close_time`) do'konning vaqt mintaqasida (standart `Asia/Tashkent`; P2-33: noma'lum
   mintaqa yozilgan bo'lsa ham `Asia/Tashkent`, `App\Support\StoreTimezone`) o'qiladi. Ochilish
-  vaqti kiradi, yopilish vaqti kirmaydi. Vaqtlar yo'q yoki teng (`00:00`–`00:00`) bo'lsa — sutka bo'yi ochiq.
+  vaqti kiradi, yopilish vaqti kirmaydi. Vaqtlar teng (`00:00`–`00:00`) bo'lsa — sutka bo'yi ochiq. Vaqtlar yo'q bo'lsa —
+  do'konning ish vaqti (H2-F). Filialning o'z vaqti do'konnikidan ustun, ikki tomonga ham. Qoida bitta: `BranchHours`.
   Yopilish ochilishdan oldin bo'lsa (`18:00`–`02:00`) — tungi ish vaqti.
 
 ## Narx, minimal buyurtma, bepul yetkazib berish
@@ -147,7 +148,7 @@ buyurtmadagidek shu filial bo'yicha hisoblanadi. Cheklov: IP bo'yicha daqiqasiga
 |---|---|
 | `outside_zone` | do'konning hududlari bor, nuqta birortasiga ham tushmadi ("... hududdan tashqarida") |
 | `zones_not_configured` | do'konda faol hudud yo'q (ega hali chizmagan) |
-| `branch_closed` | hudud topildi, lekin unga xizmat qiladigan filial hozir yopiq |
+| `branch_closed` | hudud topildi, lekin unga xizmat qiladigan filial hozir yopiq (faqat ish vaqti tufayli bo'lsa `data.hours`: `"09:00–18:00"`) |
 | `branch_outside_zone` | `branch` berilgan, lekin u nuqtani qamraydigan birorta hududga xizmat qilmaydi (yoki boshqa do'konniki) |
 
 Boshqa xatolar: noto'g'ri `lat`/`lng`/`subtotal` — 422 (Laravel `errors` bilan), noma'lum yoki ko'rinmaydigan

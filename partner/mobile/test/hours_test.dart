@@ -77,7 +77,7 @@ void main() {
     await tapKey(t, 'hours-all-day');
     expect(key('hours-open'), findsNothing);
     await tapKey(t, 'hours-save');
-    expect(sent(w), '{open_time: null, close_time: null}');
+    expect(sent(w), '{open_time: 00:00, close_time: 00:00}');
     await tapKey(t, 'hours-all-day');
     await tapKey(t, 'hours-save');
     expect(chilonzor(w).open, '09:00');

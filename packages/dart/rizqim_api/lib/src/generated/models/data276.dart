@@ -4,89 +4,37 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'store4.dart';
-import 'sales.dart';
-import 'by_tender2.dart';
-import 'by_waiter.dart';
-import 'discounts.dart';
-import 'voids.dart';
-import 'refunds2.dart';
-import 'cash2.dart';
-import 'batch_writeoffs.dart';
-import 'shifts4.dart';
-import 'branches5.dart';
-import 'online.dart';
-import 'late_payments.dart';
-import 'unassigned_payments.dart';
-import 'top_products2.dart';
-import 'compare.dart';
+import 'period7.dart';
+import 'steps.dart';
+import 'weeks.dart';
 
 part 'data276.g.dart';
 
 @JsonSerializable()
 class Data276 {
   const Data276({
-    required this.businessDate,
-    required this.timezone,
-    required this.generatedAt,
-    required this.basis,
-    required this.finalValue,
-    required this.store,
-    required this.sales,
-    required this.byTender,
-    required this.byWaiter,
-    required this.discounts,
-    required this.voids,
-    required this.refunds,
-    required this.cash,
-    required this.batchWriteoffs,
-    required this.shifts,
-    required this.branches,
-    required this.online,
-    required this.latePayments,
-    required this.grandTotal,
-    required this.unassignedPayments,
-    required this.topProducts,
-    required this.compare,
+    required this.period,
+    required this.collecting,
+    required this.dataSince,
+    required this.minGroup,
+    required this.suppressedWeeks,
+    required this.steps,
+    required this.weeks,
   });
 
   factory Data276.fromJson(Map<String, Object?> json) =>
       _$Data276FromJson(json);
 
-  @JsonKey(name: 'business_date')
-  final String businessDate;
-  final String timezone;
-  @JsonKey(name: 'generated_at')
-  final String generatedAt;
-  final String basis;
-
-  /// The name has been replaced because it contains a keyword. Original name: `final`.
-  @JsonKey(name: 'final')
-  final bool finalValue;
-  final Store4 store;
-  final Sales sales;
-  @JsonKey(name: 'by_tender')
-  final List<ByTender2> byTender;
-  @JsonKey(name: 'by_waiter')
-  final List<ByWaiter> byWaiter;
-  final Discounts discounts;
-  final Voids voids;
-  final Refunds2 refunds;
-  final Cash2 cash;
-  @JsonKey(name: 'batch_writeoffs')
-  final BatchWriteoffs batchWriteoffs;
-  final List<Shifts4> shifts;
-  final List<Branches5> branches;
-  final Online online;
-  @JsonKey(name: 'late_payments')
-  final LatePayments latePayments;
-  @JsonKey(name: 'grand_total')
-  final String grandTotal;
-  @JsonKey(name: 'unassigned_payments')
-  final UnassignedPayments unassignedPayments;
-  @JsonKey(name: 'top_products')
-  final List<TopProducts2> topProducts;
-  final Compare compare;
+  final Period7 period;
+  final bool collecting;
+  @JsonKey(name: 'data_since')
+  final String? dataSince;
+  @JsonKey(name: 'min_group')
+  final int minGroup;
+  @JsonKey(name: 'suppressed_weeks')
+  final int suppressedWeeks;
+  final List<Steps> steps;
+  final List<Weeks> weeks;
 
   Map<String, Object?> toJson() => _$Data276ToJson(this);
 }

@@ -9,7 +9,6 @@ import '../models/get_v1_me_permissions_response.dart';
 import '../models/post_v1_auth_logout_all_response.dart';
 import '../models/post_v1_auth_logout_response.dart';
 import '../models/post_v1_auth_phone_select_account_response.dart';
-import '../models/post_v1_auth_phone_send_code_response.dart';
 import '../models/post_v1_auth_phone_verify_response.dart';
 import '../models/post_v1_auth_refresh_response.dart';
 import '../models/post_v1_auth_telegram_response.dart';
@@ -55,7 +54,7 @@ abstract class AuthApi {
   /// yet is texted too, out of a budget of its own, and past that budget it is answered the same 200 without an SMS:.
   /// the answer never says whether the phone holds an account. Without `client` nothing changes.
   @POST('/v1/auth/phone/send-code')
-  Future<PostV1AuthPhoneSendCodeResponse> phoneLoginSendCode({
+  Future<dynamic> phoneLoginSendCode({
     @Body() required V1AuthPhoneSendCodeRequestBody body,
   });
 
