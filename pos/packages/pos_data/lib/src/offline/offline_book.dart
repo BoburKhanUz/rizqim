@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:pos_core/pos_core.dart';
 import 'package:pos_sync/pos_sync.dart';
 
+import '../catalog/catalog_models.dart';
 import '../json.dart';
 import '../takeaway/takeaway_models.dart';
 import 'offline_packaging.dart';
@@ -168,7 +169,15 @@ class OfflineOrderBook {
     // Review L: paid here after the list was read - its kept bills know it
     base.removeWhere((Map<String, Object?> o) {
       final Object? paid = store.doc(billingKey('${o['uuid']}'))?.map?['order'];
-      return paid is Map && paid['closed_at'] != null;
+      if (paid is! Map || paid['closed_at'] == null) return false;
+      if (PosChannel.fromWire('${o['channel']}') != null) return true;
+      // Review LR, E7: `closed_at` of an online order says only that its money is taken: it stays here until it is
+      // handed over, and nobody is asked for the money again
+      o
+        ..['closed_at'] = paid['closed_at']
+        ..['payment_status'] = paid['payment_status'] ?? o['payment_status']
+        ..remove('till_payable');
+      return false;
     });
     for (final OfflineOrderState s in states.values) {
       if (s.isOpen) base.add(s.queueRow());

@@ -50,6 +50,7 @@ Data446 _$Data446FromJson(Map<String, dynamic> json) => Data446(
       : Online3.fromJson(json['online'] as Map<String, dynamic>),
   awaitsSeen: json['awaits_seen'] as bool?,
   tillPayable: json['till_payable'] as bool?,
+  tillRefundDue: json['till_refund_due'] as String?,
   localNumber: json['local_number'] as String?,
 );
 
@@ -85,5 +86,6 @@ Map<String, dynamic> _$Data446ToJson(Data446 instance) => <String, dynamic>{
   'online': instance.online,
   'awaits_seen': instance.awaitsSeen,
   'till_payable': instance.tillPayable,
+  'till_refund_due': instance.tillRefundDue,
   'local_number': instance.localNumber,
 };

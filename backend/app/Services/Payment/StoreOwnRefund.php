@@ -2,6 +2,7 @@
 
 namespace App\Services\Payment;
 
+use App\Domain\Pos\Billing\OnlineTillPayment;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Models\Order;
@@ -354,13 +355,18 @@ final class StoreOwnRefund
 
     /**
      * What the customer sees of such a refund (GET /orders, their own orders): `returned` once every such payment is
-     * seen back (returned()), until then false ("the restaurant refunds it"). Null when there is no such refund.
+     * seen back (returned()), until then false ("the restaurant refunds it"). Null when there is no such refund. Money a
+     * till took for the order is the till's to give back, whatever it was paid with (OnlineTillPayment).
      *
      * @param  iterable<Payment>  $payments  the order's payments
      * @return array{refund_by: string, returned: bool}|null
      */
     public static function forCustomer(Order $order, iterable $payments): ?array
     {
+        $till = OnlineTillPayment::refundForCustomer($order, $payments);
+        if ($till !== null) {
+            return $till;
+        }
         $returned = self::returnedOf($order, $payments);
 
         return $returned === null ? null : ['refund_by' => (string) self::of($order, $payments), 'returned' => $returned];
@@ -404,7 +410,7 @@ final class StoreOwnRefund
         foreach ($orders->values()->chunk(1000) as $chunk) {
             $ids = $chunk->filter(fn (Order $order) => OrderMerchantAccount::isStore($order) || $order->payment_method === 'cash')->map(fn (Order $order) => (int) $order->id)->values()->all();
             $payments = $ids === [] ? collect() : Payment::query()->whereIn('order_id', $ids)
-                ->get(['id', 'order_id', 'provider', 'provider_transaction_id', 'amount', 'status', 'payload'])->groupBy('order_id');
+                ->get(['id', 'order_id', 'provider', 'provider_transaction_id', 'amount', 'status', 'payload', 'shift_id'])->groupBy('order_id');
             foreach ($chunk as $order) {
                 $refund = self::forCustomer($order, $payments->get($order->id, collect()));
                 $order->setRelation('refund', $refund !== null ? collect($refund) : null);

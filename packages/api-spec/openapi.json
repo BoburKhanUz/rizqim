@@ -164271,7 +164271,7 @@
         "/v1/pos/orders": {
             "get": {
                 "operationId": "posOrder.index",
-                "description": "`scope`:\n\n - `open` (the default): one queue for the till (POS_SPEC 2.5): every POS order still open (accepted, preparing,\n   ready, not closed — paid ones still waiting for their receipt included, `fiscal_pending`) and every accepted\n   online order (Telegram, mobile, aggregator: accepted, preparing, ready), oldest first, at most 300;\n - `incoming` (P3-26): the online orders waiting to be accepted (`new`; one paid online only once it is paid), oldest first: accept or reject them with\n   POST /pos/orders/{uuid}/accept|reject;\n - `closed` (P3-26): the POS orders closed (paid) on one business day (`business_date`, YYYY-MM-DD; default: the\n   branch's business day now), newest first, at most 300: the till's list to refund from. With them the online\n   pickup orders whose cash the till took that day (cancelled since or not: its receipt and refund), and first of\n   all those handed over that day without the money (`till_payable`). `q`: the number on the guest's paper — the\n   order's code (with or without `#`, any part of it), its queue number, or the number an offline till printed\n   (`local_number`) — is looked up in the whole day, not in the 300; exact ones first;\n - `by_number` (review L): the paid orders of any day a guest's receipt names (`q`): the order's number or the start\n   of it (`POSAB12CD`, with or without `#` and the bill's `-1`), the fiscal receipt's number, or the queue number of\n   the last 60 days; newest first, at most 50. Nothing in this branch, but the whole number is another branch's:\n   an empty list, `message` names that branch (its money goes back there).\n\n`till_payable`: an online order whose cash is still to be taken at the till (a pickup of the Mini App or the\ncustomer app, paid in cash): bill and pay it like the till's own (POST /pos/orders/{uuid}/bills); no key otherwise.\n`bill_requested`: a waiter asked for the bill. `online`: an online order's board card (customer, address, lines,\npayment; contact details for orders.manage), null for a POS order. `awaits_seen` (`open` only): true while the partner\napp's alarm of an order paid online waits for somebody's \"Ko'rdim\" (POST /pos/order-alerts/{order_uuid}/ack); no key\notherwise. `local_number`: the number an offline till printed for the order; no key otherwise. `branch_id`: the caller's branch by default (a terminal PIN\nsession: its terminal's). Needs orders.view in the branch.",
+                "description": "`scope`:\n\n - `open` (the default): one queue for the till (POS_SPEC 2.5): every POS order still open (accepted, preparing,\n   ready, not closed — paid ones still waiting for their receipt included, `fiscal_pending`) and every accepted\n   online order (Telegram, mobile, aggregator: accepted, preparing, ready), oldest first, at most 300;\n - `incoming` (P3-26): the online orders waiting to be accepted (`new`; one paid online only once it is paid), oldest first: accept or reject them with\n   POST /pos/orders/{uuid}/accept|reject;\n - `closed` (P3-26): the POS orders closed (paid) on one business day (`business_date`, YYYY-MM-DD; default: the\n   branch's business day now), newest first, at most 300: the till's list to refund from. With them the online\n   pickup orders whose cash the till took that day (cancelled since or not: its receipt and refund), and first of\n   all those handed over that day without the money (`till_payable`). `q`: the number on the guest's paper — the\n   order's code (with or without `#`, any part of it), its queue number, or the number an offline till printed\n   (`local_number`) — is looked up in the whole day, not in the 300; exact ones first;\n - `by_number` (review L): the paid orders of any day a guest's receipt names (`q`): the order's number or the start\n   of it (`POSAB12CD`, with or without `#` and the bill's `-1`), the fiscal receipt's number, or the queue number of\n   the last 60 days; newest first, at most 50. Nothing in this branch, but the whole number is another branch's:\n   an empty list, `message` names that branch (its money goes back there).\n\n`till_payable`: an online order whose cash is still to be taken at the till (a pickup of the Mini App or the\ncustomer app, paid in cash): bill and pay it like the till's own (POST /pos/orders/{uuid}/bills); no key otherwise.\n`till_refund_due`: money the till took for an online order that was cancelled, rejected or refunded since, and has not\ngiven back yet (a decimal string: what is left of it); no key otherwise.\n`bill_requested`: a waiter asked for the bill. `online`: an online order's board card (customer, address, lines,\npayment; contact details for orders.manage), null for a POS order. `awaits_seen` (`open` only): true while the partner\napp's alarm of an order paid online waits for somebody's \"Ko'rdim\" (POST /pos/order-alerts/{order_uuid}/ack); no key\notherwise. `local_number`: the number an offline till printed for the order; no key otherwise. `branch_id`: the caller's branch by default (a terminal PIN\nsession: its terminal's). Needs orders.view in the branch.",
                 "summary": "Orders of the branch for the till",
                 "tags": [
                     "POS: orders"
@@ -165113,6 +165113,9 @@
                                                     },
                                                     "till_payable": {
                                                         "type": "boolean"
+                                                    },
+                                                    "till_refund_due": {
+                                                        "type": "string"
                                                     },
                                                     "local_number": {
                                                         "type": "string"
@@ -168282,6 +168285,9 @@
                                                 },
                                                 "till_payable": {
                                                     "type": "boolean"
+                                                },
+                                                "till_refund_due": {
+                                                    "type": "string"
                                                 },
                                                 "local_number": {
                                                     "type": "string"
@@ -194298,6 +194304,9 @@
                                                 },
                                                 "till_payable": {
                                                     "type": "boolean"
+                                                },
+                                                "till_refund_due": {
+                                                    "type": "string"
                                                 },
                                                 "local_number": {
                                                     "type": "string"

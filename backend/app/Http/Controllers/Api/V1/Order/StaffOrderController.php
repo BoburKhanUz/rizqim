@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Order;
 
+use App\Domain\Pos\Billing\OnlineTillPayment;
 use App\Enums\CancelReason;
 use App\Enums\OrderChannel;
 use App\Enums\OrderStatus;
@@ -186,7 +187,7 @@ class StaffOrderController extends Controller
         }
 
         $left = $perPage - ($exact !== null ? 1 : 0);
-        $rows = $query->with($this->presenter->relationsFor($user))
+        $rows = $query->tap(OnlineTillPayment::withHeld(...))->with($this->presenter->relationsFor($user))
             ->orderByDesc('orders.created_at')
             ->orderByDesc('orders.id')
             ->limit($left + 1)

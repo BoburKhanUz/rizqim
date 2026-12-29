@@ -47,6 +47,7 @@ class Data472 {
     required this.online,
     this.awaitsSeen,
     this.tillPayable,
+    this.tillRefundDue,
     this.localNumber,
   });
 
@@ -103,6 +104,8 @@ class Data472 {
   final bool? awaitsSeen;
   @JsonKey(name: 'till_payable')
   final bool? tillPayable;
+  @JsonKey(name: 'till_refund_due')
+  final String? tillRefundDue;
   @JsonKey(name: 'local_number')
   final String? localNumber;
 

@@ -94,7 +94,8 @@ class NotificationFeedService
                     : "Buyurtmangiz #{$short} topshirildi. Yoqimli ishtaha!";
             } elseif ($normalizedType === 'canceled' || $normalizedType === 'rejected') {
                 $title = 'Bekor qilindi ❌';
-                $message = "Buyurtmangiz #{$short} bekor qilindi.";
+                // The customer's row says of the money what Telegram and the push said (as it stands now)
+                $message = rtrim("Buyurtmangiz #{$short} bekor qilindi. " . (str_starts_with($log->type, 'telegram_customer_') ? CustomerRefundWords::closed($log->order) : ''));
             } elseif ($normalizedType === 'courier_delay_warning') {
                 $title = 'Kuryer kechikmoqda ⚠️';
                 $message = "Buyurtma #{$short}: kuryer hali yo'lga chiqmadi.";

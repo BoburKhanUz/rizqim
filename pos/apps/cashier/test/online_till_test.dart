@@ -80,6 +80,79 @@ void main() {
     expect(find.text('Puli olinmagan'), findsNothing);
   });
 
+  Future<PosBill> paid(WidgetTester tester, P22 p, String uuid) async {
+    final PosOrder order = await settle(tester, p.h.data.orders.get(uuid));
+    final PosBill bill = (await settle(
+      tester,
+      p.h.data.billing.createBills(uuid, version: order.version),
+    )).bills.single;
+    await settle(
+      tester,
+      p.h.data.billing.pay(
+        bill.uuid,
+        tenders: <PosTenderInput>[PosTenderInput.cash(bill.total)],
+      ),
+    );
+    return bill;
+  }
+
+  Future<void> giveBack(WidgetTester tester, PosBill bill) async {
+    await tapKey(tester, 'refund-${bill.uuid}');
+    await tester.tap(find.text("Xato to'lov"));
+    await tester.pumpAndSettle();
+    await tapButton(tester, 'Qaytarish');
+    await typePin(tester, '5926');
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets(
+    'cancelled after its money was taken: the row says to give it back',
+    (WidgetTester tester) async {
+      final P22 p = P22();
+      p.state.openShift();
+      final String uuid = p.backend.seedTillPickup();
+      await pumpHome(tester, p.h);
+      final PosBill bill = await paid(tester, p, uuid);
+      p.state.orders[uuid]!['status'] = 'canceled';
+
+      await openSection(tester, 'Navbat');
+      expect(find.text('Pul qaytarilmagan'), findsOneWidget);
+      expect(find.text('Bekor qilingan'), findsNothing);
+      expect(
+        find.textContaining('mijozga ${bill.total.format()} qaytaring'),
+        findsOneWidget,
+      );
+
+      await tapKey(tester, 'finished-$uuid');
+      await giveBack(tester, bill);
+      expect(p.backend.refunds, hasLength(1));
+      tester.state<NavigatorState>(find.byType(Navigator).last).pop();
+      await tester.pumpAndSettle();
+      expect(find.text('Pul qaytarilmagan'), findsNothing);
+      expect(find.text('Bekor qilingan'), findsOneWidget);
+    },
+  );
+
+  testWidgets('a wrong tender given back: the money is taken again', (
+    WidgetTester tester,
+  ) async {
+    final P22 p = P22();
+    p.state.openShift();
+    final String uuid = p.backend.seedTillPickup();
+    await pumpHome(tester, p.h);
+    final PosBill bill = await paid(tester, p, uuid);
+
+    await openSection(tester, 'Navbat');
+    await tapKey(tester, 'finished-$uuid');
+    await giveBack(tester, bill);
+    // The same screen offers the money again
+    expect(key('take-online-money'), findsOneWidget);
+    await tapKey(tester, 'take-online-money');
+    await tapKey(tester, 'payment-submit');
+    expect(p.state.orders[uuid]!['closed_at'], isNotNull);
+    expect(p.backend.bills[uuid], hasLength(2));
+  });
+
   testWidgets('without internet it says so and queues nothing', (
     WidgetTester tester,
   ) async {

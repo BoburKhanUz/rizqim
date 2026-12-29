@@ -3,6 +3,7 @@
 namespace App\Domain\Pos\Reports;
 
 use App\Domain\Pos\Billing\BillStatus;
+use App\Domain\Pos\Billing\HandOver;
 use App\Domain\Pos\Contracts\PosTender;
 use App\Domain\Pos\Setup\PosSettings;
 use App\Domain\Pos\Shifts\CashMovementType;
@@ -35,7 +36,7 @@ use Illuminate\Support\Facades\DB;
  * voided line once: the lines voided in a branch within the union of the times of its shifts of the day.
  *
  * Beside the till:
- * - `online`: delivered orders of a non-POS channel placed within the business day that have no payment on any shift
+ * - `online`: delivered orders of a non-POS channel placed (a cash pickup: handed over, HandOver) within the business day that have no payment on any shift
  *   (money that did not pass the till). An online order paid at the till is in the shift already and is not counted
  *   again. `grand_total` = sales.received + online.revenue + late_payments.amount;
  * - `late_payments`: the sum of the shift reports' `late_payments` — money a till took offline that reached the
@@ -166,7 +167,7 @@ final class DayReport
         $online = [];
         foreach ($this->onlineScopes($store, $branches, $from, $to, $wholeStore) as $branchId => $scope) {
             $rows = $scope(DB::table('orders'))
-                ->selectRaw("((((orders.created_at at time zone 'UTC') at time zone ?) - ?::interval)::date)::text as day, count(*) as orders, coalesce(sum(orders.total_price), 0) as revenue", [$zone, $starts[$branchId] . ':00'])
+                ->selectRaw('((((' . HandOver::AT . " at time zone 'UTC') at time zone ?) - ?::interval)::date)::text as day, count(*) as orders, coalesce(sum(orders.total_price), 0) as revenue", [$zone, $starts[$branchId] . ':00'])
                 ->groupByRaw('1')
                 ->get();
             foreach ($rows as $row) {
@@ -620,7 +621,7 @@ final class DayReport
     /**
      * Per branch (0: no branch, in a whole-store report), the WHERE of its online orders of the business days
      * $from..$to: a non-POS channel, delivered, placed within those days (from the branch's day start of $from to its
-     * day start after $to), without a payment on any shift. The one definition of the online part: the day report,
+     * day start after $to; a cash pickup: handed over within them, HandOver), without a payment on any shift. The one definition of the online part: the day report,
      * the hourly sales (HourlySales) and the accounting export all use it. Indexes: orders (branch_id, created_at,
      * id) and (store_id, created_at, id); payments (store_id, order_id) of the payments on a shift (paidOnAShift()).
      *
@@ -641,8 +642,7 @@ final class DayReport
                 ->where('orders.store_id', $store->id)
                 ->when($branchId !== null, fn (Builder $query) => $query->where('orders.branch_id', $branchId), fn (Builder $query) => $query->whereNull('orders.branch_id'))
                 ->whereNull('orders.deleted_at')
-                ->where('orders.created_at', '>=', $start->format('Y-m-d H:i:s'))
-                ->where('orders.created_at', '<', $end->format('Y-m-d H:i:s'))
+                ->tap(fn (Builder $query) => HandOver::within($query, $start, $end))
                 ->whereNotIn('orders.channel', $pos)
                 ->where('orders.status', OrderStatus::DELIVERED->value)
                 ->whereNotExists(self::paidOnAShift((int) $store->id));
@@ -668,7 +668,9 @@ final class DayReport
     }
 
     /**
-     * EXISTS: the order has a payment (paid or refunded) on a shift, so its money is in a shift report.
+     * EXISTS: the order has a payment (paid or refunded) on a shift, so its money is in a shift report. Not when the till
+     * gave it all back and voided its bill, so the order is to be paid again (OnlineTillPayment::givenBack): handed over
+     * unpaid, it is an online sale.
      *
      * The store is named on `payments` too. It changes no answer: a payment of an order carries that order's store
      * (payments.store_id, kept equal to orders.store_id by the application and by the table's triggers), and every
@@ -685,7 +687,8 @@ final class DayReport
             ->where('payments.store_id', $storeId)
             // Written into the statement, not bound: the planner must see that this is the partial index's own
             // condition whatever the mode of the prepared statement
-            ->whereRaw("payments.shift_id is not null and payments.status in ('paid', 'refunded')");
+            ->whereRaw("payments.shift_id is not null and payments.status in ('paid', 'refunded')")
+            ->whereRaw("(payments.status = 'paid' or not exists (select 1 from order_bills as vb where vb.id = payments.bill_id and vb.status = 'void'))");
     }
 
     /**

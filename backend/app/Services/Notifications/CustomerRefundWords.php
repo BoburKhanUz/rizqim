@@ -29,8 +29,11 @@ final class CustomerRefundWords
      */
     public static function closed(Order $order): ?string
     {
-        if (!in_array($order->status, [OrderStatus::CANCELED, OrderStatus::REJECTED], true) || ($order->payment_method === 'cash' && self::ofStore($order) === null)
-            || !in_array($order->payment_status, [PaymentStatus::PAID, PaymentStatus::REFUNDED], true)) {
+        if (!in_array($order->status, [OrderStatus::CANCELED, OrderStatus::REJECTED], true)) {
+            return null;
+        }
+        // Cash: what the till took of it, a part too (the order is `pending` then)
+        if ($order->payment_method === 'cash' ? self::ofStore($order) === null : !in_array($order->payment_status, [PaymentStatus::PAID, PaymentStatus::REFUNDED], true)) {
             return null;
         }
 
@@ -97,7 +100,7 @@ final class CustomerRefundWords
     private static function ofStore(Order $order): ?array
     {
         return StoreOwnRefund::isStoreOwned($order) || $order->payment_method === 'cash'
-            ? StoreOwnRefund::forCustomer($order, $order->payments()->get(['id', 'order_id', 'provider', 'provider_transaction_id', 'amount', 'status', 'payload']))
+            ? StoreOwnRefund::forCustomer($order, $order->payments()->get(['id', 'order_id', 'provider', 'provider_transaction_id', 'amount', 'status', 'payload', 'shift_id']))
             : null;
     }
 }

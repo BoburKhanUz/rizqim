@@ -102,12 +102,14 @@ final class StaffPayMetrics
             unset($day);
         }
 
-        // Refunds of those bills, on the refund's business day, in the refunded bill's proportions
+        // Refunds of those bills, on the refund's business day, in the refunded bill's proportions; not of a voided bill
+        // (its payments all went back and it is billed again): its sales are in nobody's either
         $refunds = DB::table('pos_refunds')
             ->join('orders', 'orders.id', '=', 'pos_refunds.order_id')
             ->leftJoin('order_bills', 'order_bills.id', '=', 'pos_refunds.bill_id')
             ->join('pos_shifts', 'pos_shifts.id', '=', 'pos_refunds.shift_id')
             ->where('pos_refunds.branch_id', $branch->id)
+            ->where(fn ($query) => $query->whereNull('order_bills.status')->orWhere('order_bills.status', '!=', BillStatus::VOID->value))
             ->whereBetween('pos_shifts.business_date', [$from, $to])
             ->get(['pos_refunds.amount', 'orders.waiter_id', 'order_bills.waiter_id as bill_waiter_id', 'order_bills.created_by', 'order_bills.subtotal', 'order_bills.discount', 'order_bills.service_charge_amount', 'order_bills.total', 'pos_shifts.business_date']);
         foreach ($refunds as $refund) {

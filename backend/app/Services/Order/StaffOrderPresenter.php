@@ -163,8 +163,10 @@ class StaffOrderPresenter
 
     private function tillUnpaid(Order $order): bool
     {
-        return $order->branch_id !== null && OnlineTillPayment::due($order)
-            && ($this->openTills[(int) $order->branch_id] ??= OnlineTillPayment::tillOpen((int) $order->branch_id));
+        // The till first: a store without one asks nothing more of its orders
+        return $order->branch_id !== null && OnlineTillPayment::concerns($order)
+            && ($this->openTills[(int) $order->branch_id] ??= OnlineTillPayment::tillOpen((int) $order->branch_id))
+            && OnlineTillPayment::due($order);
     }
 
     /**

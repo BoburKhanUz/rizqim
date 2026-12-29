@@ -2,6 +2,7 @@
 
 namespace App\Domain\Pos\Reports;
 
+use App\Domain\Pos\Billing\HandOver;
 use App\Domain\Pos\Setup\PosSettings;
 use App\Models\Branch;
 use App\Models\Store;
@@ -20,7 +21,7 @@ use Illuminate\Support\Facades\DB;
  * `sales.received`. The hour is the moment the money was taken, in the store's time zone: the till's own offline
  * moment (`offline_paid_at`) when the payment came in later. Money that reached the server after its shift was closed
  * (the shift report's `late_payments`) is in no hour, as it is not in `sales.received`. Refunds are not taken off the hours: `totals.refunded`
- * has them. The online part is its own pair of columns, by the hour the order was placed: the day report's online
+ * has them. The online part is its own pair of columns, by the hour the order was placed (a cash pickup: handed over, HandOver): the day report's online
  * orders (DayReport::onlineScopes: another channel, delivered, no paid or refunded payment on a shift; a whole-store
  * report also has the orders without a branch), so the hours' online columns add up to the days' `online`.
  *
@@ -136,7 +137,7 @@ final class HourlySales
 
     /**
      * The day report's online orders of the business days (DayReport::onlineScopes(), the one definition of the
-     * online part), by the local hour they were placed.
+     * online part), by the local hour they were placed (a cash pickup: handed over, HandOver).
      *
      * @param  list<Branch>  $branches
      * @return array<int, array{orders: int, revenue: Money}>
@@ -146,7 +147,7 @@ final class HourlySales
         $hours = [];
         foreach (app(DayReport::class)->onlineScopes($store, $branches, $from, $to, $wholeStore) as $scope) {
             $rows = $scope(DB::table('orders'))
-                ->selectRaw("extract(hour from ((orders.created_at at time zone 'UTC') at time zone ?))::int as hour, count(*) as orders, coalesce(sum(orders.total_price), 0) as revenue", [$zone])
+                ->selectRaw('extract(hour from ((' . HandOver::AT . " at time zone 'UTC') at time zone ?))::int as hour, count(*) as orders, coalesce(sum(orders.total_price), 0) as revenue", [$zone])
                 ->groupByRaw('1')
                 ->get();
 

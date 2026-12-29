@@ -104,6 +104,17 @@ describe('Orders: the money of a paid order that was closed or given back in par
     expect(screen.getByTestId('order-refund-by-store')).toBeInTheDocument();
   });
 
+  it('says that the cash of a cancelled order is back once the till gave it, in the three languages', async () => {
+    await showOrders([orderAt(12, { status: 'canceled', payment_method: 'cash', payment_status: 'refunded', refund: { refund_by: 'store_cash', returned: true } })]);
+
+    expect(screen.queryByTestId('order-refund-by-store')).not.toBeInTheDocument();
+    expect(screen.getByTestId('order-money')).toHaveTextContent("To'lovingiz qaytarildi");
+    useLanguageStore.setState({ language: 'ru' });
+    expect(await screen.findByText('Деньги вам вернули')).toBeInTheDocument();
+    useLanguageStore.setState({ language: 'en' });
+    expect(await screen.findByText('Your money was returned')).toBeInTheDocument();
+  });
+
   it('shows the part that was approved to go back, in the three languages', async () => {
     await showOrders([orderAt(11, { status: 'delivered', payment_method: 'click', payment_status: 'paid', refund_amount: '20000.00' })]);
 

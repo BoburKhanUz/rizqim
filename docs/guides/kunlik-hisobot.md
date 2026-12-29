@@ -73,6 +73,7 @@ sotuvsiz kunga bu xabar kelmaydi. Retsept va narxlar haqida: [tannarx.md](tannar
   - Smena yopilganda egaga boradigan Z xabarida ham xuddi shu hisob bor, oxirida sanalgan naqd va farq.
 - **Onlayn (RIZQIM)** — kassadan o'tmagan yetkazilgan buyurtmalar; «Jami (kassa + onlayn)» ikkalasining yig'indisi. Puli **kassada olingan**
   onlayn olib ketish buyurtmasi **Tushum** da turadi, bu yerda ikkinchi marta sanalmaydi. Smena xabarida u "Onlayn buyurtma puli" qatorida.
+  Naqd olib ketish buyurtmasi **mijozga berilgan kun**ga yoziladi (kecha bugunga buyurtma qilingan bo'lsa, bugunga); boshqalari buyurtma berilgan kunga.
 - **Smenaga tushmagan to'lovlar** — kassada olingan, lekin hech bir smenaga yozilmagan to'lov: tushumga kirmaydi, menejer tekshirsin.
 - **Tuzatish xabari.** Internetsiz olingan savdolar hisobotdan keyin kelishi mumkin. Keyingi kun ertalab tizim yana tekshiradi va farq bo'lsa
   **bitta** "Tuzatish: ... hisoboti yuborilgandan keyin N ta chek qo'shildi" xabarini yuboradi.

@@ -61,7 +61,7 @@ class PosOrderController extends PosHallController
 
     public const CHARGES = 'array{items_subtotal: string, discount: string, service_charge_percent: string, service_charge_amount: string, place_fee_amount: string, room_fee_amount: string, room_tariff_id: int|null, business_date: string|null, day_type: string|null, min_spend: string, min_spend_topup_amount: string, waived: list<string>, total: string, service_charge_rule: string, place_fee_kind: string, service_charge_notice: string|null, packaging_amount: string, packaging_lines: list<' . \App\Domain\Pos\Takeaway\PackagingRules::LINE . '>, waivers: list<array{charge: string, reason: string, waived_by: int|null, approved_by: int|null, waived_at: string|null}>}';
 
-    public const LIST_ITEM = 'array{uuid: string, short_code: string|null, status: string, channel: string, type: string, branch_id: int, version: int, hall: array{id: int, name: string|null}|null, table: array{id: int, name: string, kind: string}|null, hall_ref: string|null, table_ref: string|null, table_label: string|null, guests_count: int|null, waiter: array{id: int, name: string|null}|null, items_count: int, subtotal: string, total_price: string, payment_status: string, bill_locked: bool, bill_requested: bool, fiscal_pending: bool, booking_id: int|null, business_date: string|null, queue: ' . PickupQueue::QUEUE . '|null, pickup: ' . \App\Domain\Pos\Takeaway\ScheduledPickup::PICKUP . '|null, opened_at: string|null, closed_at: string|null, updated_at: string|null, online: ' . StaffOrderController::ORDER . '|null, awaits_seen?: true, till_payable?: true, local_number?: string}';
+    public const LIST_ITEM = 'array{uuid: string, short_code: string|null, status: string, channel: string, type: string, branch_id: int, version: int, hall: array{id: int, name: string|null}|null, table: array{id: int, name: string, kind: string}|null, hall_ref: string|null, table_ref: string|null, table_label: string|null, guests_count: int|null, waiter: array{id: int, name: string|null}|null, items_count: int, subtotal: string, total_price: string, payment_status: string, bill_locked: bool, bill_requested: bool, fiscal_pending: bool, booking_id: int|null, business_date: string|null, queue: ' . PickupQueue::QUEUE . '|null, pickup: ' . \App\Domain\Pos\Takeaway\ScheduledPickup::PICKUP . '|null, opened_at: string|null, closed_at: string|null, updated_at: string|null, online: ' . StaffOrderController::ORDER . '|null, awaits_seen?: true, till_payable?: true, till_refund_due?: string, local_number?: string}';
 
     public const ORDER = 'array{uuid: string, short_code: string|null, status: string, channel: string, type: string, store_id: int, branch_id: int|null, version: int, hall: array{id: int, name: string|null}|null, table: array{id: int, name: string, kind: string}|null, hall_ref: string|null, table_ref: string|null, table_label: string|null, guests_count: int|null, waiter: array{id: int, name: string|null}|null, opened_by: int, device_id: int|null, booking_id: int|null, booking_uuid: string|null, deposit_available: string, bill_locked: bool, bill_requested_at: string|null, notes: string|null, opened_at: string|null, updated_at: string|null, subtotal: string, discount: string, discount_kind: \'percent\'|\'amount\'|null, discount_value: string|null, discount_reason: string|null, discount_by: int|null, discount_promo: bool, promo_note: string|null, service_charge_amount: string, place_fee_amount: string, room_fee_amount: string, min_spend_topup_amount: string, packaging_amount: string, pickup: ' . \App\Domain\Pos\Takeaway\ScheduledPickup::PICKUP . '|null, total_price: string, charges: ' . self::CHARGES . ', offline: array{local_number: string|null, created_at: string|null, synced_at: string|null, flags: list<array{flag: string, op_id: string|null, amount: string|null, name: string|null}>}|null, queue: ' . PickupQueue::QUEUE . '|null, rounds: int, courses: list<array{course_no: int, status: string, items: int, sent: int, ready: int, served: int}>, weight_pending: int, items: list<' . self::ITEM . '>}';
 
@@ -582,6 +582,8 @@ class PosOrderController extends PosHallController
      *
      * `till_payable`: an online order whose cash is still to be taken at the till (a pickup of the Mini App or the
      * customer app, paid in cash): bill and pay it like the till's own (POST /pos/orders/{uuid}/bills); no key otherwise.
+     * `till_refund_due`: money the till took for an online order that was cancelled, rejected or refunded since, and has not
+     * given back yet (a decimal string: what is left of it); no key otherwise.
      * `bill_requested`: a waiter asked for the bill. `online`: an online order's board card (customer, address, lines,
      * payment; contact details for orders.manage), null for a POS order. `awaits_seen` (`open` only): true while the partner
      * app's alarm of an order paid online waits for somebody's "Ko'rdim" (POST /pos/order-alerts/{order_uuid}/ack); no key
@@ -622,7 +624,8 @@ class PosOrderController extends PosHallController
             ->addSelect(['fiscal_pending' => OrderBill::selectRaw('count(*)')
                 ->whereColumn('order_bills.order_id', 'orders.id')
                 ->whereNotIn('order_bills.status', [BillStatus::PAID->value, BillStatus::VOID->value])
-                ->whereIn('order_bills.fiscal_status', ['pending', 'failed'])]);
+                ->whereIn('order_bills.fiscal_status', ['pending', 'failed'])])
+            ->tap(OnlineTillPayment::withHeld(...));
 
         match ($scope) {
             'incoming' => $query->whereNotIn('channel', $pos)
@@ -790,6 +793,8 @@ class PosOrderController extends PosHallController
             $order->loadCount(['items as items_count' => fn ($query) => $query->where('kitchen_status', '!=', KitchenItemStatus::VOID->value)]);
         }
 
+        $refundDue = OnlineTillPayment::refundDue($order);
+
         return [
             'uuid' => (string) $order->uuid,
             'short_code' => $order->short_code,
@@ -827,6 +832,7 @@ class PosOrderController extends PosHallController
             'online' => $order->channel->isPos() ? null : app(StaffOrderPresenter::class)->order($order, $viewer),
         ] + ((int) $order->getAttribute('awaits_seen') > 0 ? ['awaits_seen' => true] : [])
             + (OnlineTillPayment::due($order) ? ['till_payable' => true] : [])
+            + ($refundDue->isPositive() ? ['till_refund_due' => $refundDue->toString()] : [])
             + ($order->local_number !== null ? ['local_number' => (string) $order->local_number] : []);
     }
 

@@ -929,11 +929,19 @@ Mijoz Mini App yoki ilovada **olib ketish** va **naqd** ni tanlagan bo'lsa, puln
 
 - Summa buyurtma berilgandagi summa: promokod va keshbek allaqachon ayirilgan. Kassada chegirma berilmaydi va hisob bo'linmaydi.
 - Pul smenangizga tushadi; X va Z da alohida qatorda ham ko'rinadi: **Onlayn buyurtma puli** ([18-bo'lim](#18-kirim-chiqim-x-va-z-hisobot)).
-- Pul olinmasdan topshirib yuborilsa, topshirish to'xtamaydi, faqat aytiladi. Bunday buyurtma shu kuni **Bugun yopilgan** da
-  **Puli olinmagan** belgisi bilan turadi: bosib, pulini olish mumkin.
+- Pul olinmasdan topshirib yuborilsa, topshirish to'xtamaydi, faqat aytiladi. Bunday buyurtma topshirilgan kuni **Bugun yopilgan** da
+  **Puli olinmagan** belgisi bilan turadi (kecha bugunga buyurtma qilingan bo'lsa ham): bosib, pulini olish mumkin. Smena tungi kun almashganda ham
+  yopilmagan bo'lsa, u yopilguncha olinadi. Keyingi kuni olib bo'lmaydi: o'sha kunning hisoboti chiqib bo'lgan.
+- Pul olingan, lekin fiskal chek hali kutilayotgan bo'lsa, qatorda **Fiskal kutmoqda** turadi, **Pulni olish** esa yo'q: mijozdan ikkinchi marta
+  so'ramang.
+- To'lov turini adashib tanlasangiz (naqd o'rniga karta), **Pulni qaytarish** bilan hammasini qaytaring: buyurtma hali topshirilmagan bo'lsa, unda
+  yana **Pulni olish** chiqadi. Aralash to'lovda hamma qismi qaytarilgach chiqadi.
 - Bir mijozning bir nechta buyurtmasi bo'lsa, har birining puli alohida olinadi (har birining o'z cheki bor).
 - Ilovada to'langan (Click, Payme) buyurtmadan pul olinmaydi. **Yetkazish** buyurtmasining naqd pulini kuryer oladi.
-- Buyurtma keyin bekor qilinsa yoki mijoz pulini so'rasa: pul kassadan qaytariladi ([14-bo'lim](#14-pulni-qaytarish)).
+- Puli olingan buyurtma keyin bekor qilinsa (kassada, panelda, Telegram'da), **Bugun yopilgan** da qizil **Pul qaytarilmagan** belgisi va
+  qaytariladigan summa turadi. Bosing va smena yopilguncha **Pulni qaytarish** bilan qaytaring ([14-bo'lim](#14-pulni-qaytarish)). Mijozga pulni
+  ovqatxona qaytarishi aytilgan; siz qaytargach, unga "pulingizni qaytardi" xabari boradi. Mijoz shikoyat bilan pulini so'rasa ham shunday qaytariladi.
+- Puli olingan, hali topshirilmagan buyurtma **Navbat** da **Puli olingan** belgisi bilan turadi, internet bo'lmasa ham.
 - **Internet bo'lmasa** bu pul olinmaydi: buyurtma boshqa joyda to'langan yoki bekor qilingan bo'lishi mumkin. Internet qaytishini kuting.
 
 **Navbat** bo'limidagi boshqa ro'yxatlar:
@@ -942,7 +950,7 @@ Mijoz Mini App yoki ilovada **olib ketish** va **naqd** ni tanlagan bo'lsa, puln
 - **Ochiq buyurtmalar (N)** — hamma kanallar, filtr: **Hammasi**, **Zal**, **Olib ketish**, **Onlayn**. Tepada jami summa. POS
   buyurtmasini bosing — u ochiladi.
 - **Bugun yopilgan (N)** — chek nusxasi, pulni qaytarish va to'liq qaytarilgan buyurtmani bekor qilish uchun. Belgilar:
-  **Pul qaytarilgan**, **Bekor qilingan**.
+  **Pul qaytarilgan**, **Bekor qilingan**, **Pul qaytarilmagan** (bekor qilingan onlayn buyurtma, puli hali kassada).
 
 ### Bugun yopilgan buyurtmani topish
 

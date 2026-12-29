@@ -230,6 +230,9 @@ final class PickupQueue implements PickupTracker
             $this->move($order, PickupStatus::READY);
         } elseif ($to === OrderStatus::DELIVERED && $status !== null && $status !== PickupStatus::HANDED) {
             $this->move($order, PickupStatus::HANDED);
+        } elseif ($to === OrderStatus::DELIVERED && $order->pickup_handed_at === null) {
+            // No number is called here: the moment is kept all the same, the money and the reports go by it (HandOver)
+            $order->forceFill(['pickup_handed_at' => now()])->save();
         }
     }
 

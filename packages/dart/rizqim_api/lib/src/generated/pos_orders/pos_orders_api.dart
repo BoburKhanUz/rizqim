@@ -112,6 +112,8 @@ abstract class PosOrdersApi {
   ///
   /// `till_payable`: an online order whose cash is still to be taken at the till (a pickup of the Mini App or the.
   /// customer app, paid in cash): bill and pay it like the till's own (POST /pos/orders/{uuid}/bills); no key otherwise.
+  /// `till_refund_due`: money the till took for an online order that was cancelled, rejected or refunded since, and has not.
+  /// given back yet (a decimal string: what is left of it); no key otherwise.
   /// `bill_requested`: a waiter asked for the bill. `online`: an online order's board card (customer, address, lines,.
   /// payment; contact details for orders.manage), null for a POS order. `awaits_seen` (`open` only): true while the partner.
   /// app's alarm of an order paid online waits for somebody's "Ko'rdim" (POST /pos/order-alerts/{order_uuid}/ack); no key.

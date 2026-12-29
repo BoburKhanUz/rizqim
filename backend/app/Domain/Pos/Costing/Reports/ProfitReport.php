@@ -3,6 +3,7 @@
 namespace App\Domain\Pos\Costing\Reports;
 
 use App\Domain\Pos\Billing\BillStatus;
+use App\Domain\Pos\Billing\HandOver;
 use App\Domain\Pos\Costing\CostBook;
 use App\Domain\Pos\Costing\CostBooks;
 use App\Domain\Pos\Costing\CostCalculator;
@@ -436,10 +437,10 @@ final class ProfitReport
                 ->selectRaw('oi.product_variant_id, oi.product_name, oi.variant_name, oi.unit, oi.composite, '
                     . self::sums('oi.quantity', 'oi.total_price', $discount, $pending));
             if ($byDay) {
-                // The business day an order was placed on: its local moment minus the branch's day start. The zone
+                // The business day an order counts on: its local moment (HandOver) minus the branch's day start. The zone
                 // is one PHP knows (StoreTimezone) and the start is HH:MM (PosSettings::timeOf): written into the
                 // statement, because SELECT and GROUP BY must hold the very same expression
-                $day = sprintf("((((orders.created_at at time zone 'UTC') at time zone '%s') - interval '%s:00')::date)::text", str_replace("'", "''", $zone), preg_replace('/[^0-9:]/', '', $starts[$branchId]));
+                $day = sprintf("((((%s at time zone 'UTC') at time zone '%s') - interval '%s:00')::date)::text", HandOver::AT, str_replace("'", "''", $zone), preg_replace('/[^0-9:]/', '', $starts[$branchId]));
                 $query->selectRaw("{$day} as day")->groupByRaw($day);
             }
             $rows = $daySums

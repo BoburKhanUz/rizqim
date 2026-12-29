@@ -88,6 +88,63 @@ void main() {
     );
   });
 
+  test('money to give back of a cancelled online order: the server says it, an older one only that it was paid', () {
+    PosOpenOrder row(Map<String, Object?> more) => PosOpenOrder.fromJson(
+      PosJson(<String, Object?>{
+        'uuid': 'a',
+        'status': 'canceled',
+        'channel': 'telegram',
+        'total_price': '226000.00',
+        'payment_status': 'paid',
+        'closed_at': '2026-12-14T12:05:00Z',
+        ...more,
+      }),
+    );
+    PosMoney? due(Map<String, Object?> more) => row(more).tillRefundDue;
+    expect(
+      due(<String, Object?>{'till_refund_due': '126000.00'}),
+      const PosMoney.som(126000),
+    );
+    // A part payment: the order was never paid
+    expect(
+      due(<String, Object?>{
+        'till_refund_due': '26000.00',
+        'payment_status': 'pending',
+        'closed_at': null,
+      }),
+      const PosMoney.som(26000),
+    );
+    expect(due(<String, Object?>{}), const PosMoney.som(226000));
+    expect(due(<String, Object?>{'payment_status': 'refunded'}), isNull);
+    expect(due(<String, Object?>{'status': 'delivered'}), isNull);
+    expect(due(<String, Object?>{'channel': 'pos_takeaway'}), isNull);
+  });
+
+  test('without internet: an online pickup paid here stays in the queue until it is handed over', () async {
+    final String pickup = cashier.seedTillPickup();
+    final String own = h.state.seedOrder();
+    await h.warmUp();
+    await h.pos.orders.openOrders();
+    for (final String uuid in <String>[pickup, own]) {
+      await pay(uuid, (await h.pos.orders.get(uuid)).version);
+    }
+    await h.goOffline();
+
+    final Map<String, PosOpenOrder> open = <String, PosOpenOrder>{
+      for (final PosOpenOrder o in await h.pos.orders.openOrders()) o.uuid: o,
+    };
+    expect(open.keys, contains(pickup));
+    expect(open.keys, isNot(contains(own)));
+    // Paid, and nobody is asked for the money again
+    expect(open[pickup]!.paidAtTill, isTrue);
+    expect(open[pickup]!.tillPayable, isFalse);
+    // Its receipt is where every receipt of today is
+    expect(
+      (await h.pos.orders.closedToday()).orders.map((PosOpenOrder o) => o.uuid),
+      containsAll(<String>[pickup, own]),
+    );
+  });
+
   test('without internet: the list as last read, what was paid here since, and what is closed offline', () async {
     final String before = h.state.seedOrder();
     final String after = h.state.seedOrder();

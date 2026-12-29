@@ -394,6 +394,7 @@ final class RefundService
             }
             Order::whereKey($order->id)->increment('version');
         }
+        OnlineTillPayment::givenBack($order, $bill, $refund);
 
         $this->audit->record($reversal ? 'pos.payment_reversed' : 'pos.refund', $order, [], [], array_filter([
             'refund' => $refund->uuid,

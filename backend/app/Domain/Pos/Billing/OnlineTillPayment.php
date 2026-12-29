@@ -2,6 +2,7 @@
 
 namespace App\Domain\Pos\Billing;
 
+use App\Domain\Pos\Contracts\PosTender;
 use App\Domain\Pos\Shifts\BusinessDay;
 use App\Domain\Pos\Shifts\ShiftStatus;
 use App\Enums\KitchenItemStatus;
@@ -17,7 +18,11 @@ use App\Models\Payment;
 use App\Models\PosRefund;
 use App\Models\PosShift;
 use App\Models\User;
+use App\Services\Notifications\RefundNotices;
+use App\Services\Payment\StoreOwnRefund;
 use App\Support\Money;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Review L, finding 2: the one kind of online order whose money the till takes — a pickup of the Mini App or the
@@ -33,11 +38,15 @@ use App\Support\Money;
  *    (DayReport::onlineScopes), so the sale is in them once.
  *
  * Every other online order has nothing for the till: paid online or with keshbek, a delivery (the courier's cash), an
- * aggregator's. An order handed over before the money was taken may still be paid on the same business day.
+ * aggregator's. An order handed over before the money was taken may still be paid on the business day of the hand-over
+ * (HandOver, review LR), whenever it was ordered.
  */
 final class OnlineTillPayment
 {
     private const ACTIVE = [OrderStatus::ACCEPTED, OrderStatus::PREPARING, OrderStatus::READY];
+
+    /** Money of such an order goes back to the customer. */
+    private const CLOSED = [OrderStatus::CANCELED, OrderStatus::REJECTED, OrderStatus::REFUNDED];
 
     /** A pickup of the Mini App or the customer app paid in cash. */
     public static function concerns(Order $order): bool
@@ -47,10 +56,25 @@ final class OnlineTillPayment
             && $order->payment_method === 'cash';
     }
 
-    /** Whether its money is still to be taken at the till. */
+    /** Whether its money is still to be taken at the till (not once it is in the drawer and only the receipt is awaited). */
     public static function due(Order $order): bool
     {
-        return self::unpaid($order) && (in_array($order->status, self::ACTIVE, true) || ($order->status === OrderStatus::DELIVERED && self::placedToday($order)));
+        return self::takeable($order) && !self::inTheDrawer($order);
+    }
+
+    /**
+     * The order's rows with the till's money on them (held()) as `till_held`: a list then asks nothing per row.
+     *
+     * @param  Builder<Order>  $orders
+     * @return Builder<Order>
+     */
+    public static function withHeld(Builder $orders): Builder
+    {
+        return $orders->addSelect(['till_held' => Payment::query()
+            ->selectRaw('coalesce(sum(payments.amount - coalesce((select sum(r.amount) from pos_refunds as r where r.payment_id = payments.id), 0)), 0)')
+            ->whereColumn('payments.order_id', 'orders.id')
+            ->whereNotNull('payments.shift_id')
+            ->where('payments.status', PaymentStatus::PAID->value)]);
     }
 
     /** Whether the till has something to do with the order: money to take, or money it took (its receipt, its refund). */
@@ -98,7 +122,8 @@ final class OnlineTillPayment
         if (!self::unpaid($order)) {
             throw PosActionException::conflict('order_closed', 'Bu buyurtmaning puli kassada olingan.');
         }
-        if (!self::due($order)) {
+        // Not due(): a bill whose money is in the drawer and whose receipt is awaited has its own answer (PaymentService)
+        if (!self::takeable($order)) {
             throw PosActionException::conflict('order_closed', 'Buyurtma oldingi kunda topshirilgan: puli kassada olinmaydi.');
         }
     }
@@ -120,32 +145,122 @@ final class OnlineTillPayment
     }
 
     /**
-     * The branch's online orders among the closed ones of a business day: with a payment on a shift of that day, and
-     * those placed and handed over that day whose cash nobody took yet.
+     * The branch's online orders among the closed ones of a business day: with a payment on a shift of that day (today's
+     * list: on one still open too, whatever day it was opened on), and those handed over whose cash can still be taken.
      *
      * @return list<int>
      */
     public static function ofDay(Branch $branch, string $businessDate): array
     {
+        $today = $businessDate === BusinessDay::of($branch);
         $taken = Payment::query()
             ->join('pos_shifts', 'pos_shifts.id', '=', 'payments.shift_id')
             ->join('orders', 'orders.id', '=', 'payments.order_id')
             ->where('pos_shifts.branch_id', $branch->id)
-            ->where('pos_shifts.business_date', $businessDate)
+            ->where(fn ($query) => $query->where('pos_shifts.business_date', $businessDate)
+                ->when($today, fn ($query) => $query->orWhere('pos_shifts.status', ShiftStatus::OPEN->value)))
+            ->whereIn('payments.status', [PaymentStatus::PAID->value, PaymentStatus::REFUNDED->value])
             ->whereIn('orders.channel', OrderChannel::customerValues())
+            // Given back and to be paid again (givenBack): not taken
+            ->whereRaw("(payments.status = 'paid' or not exists (select 1 from order_bills as vb where vb.id = payments.bill_id and vb.status = 'void'))")
             ->distinct()->pluck('orders.id');
-        $unpaid = $businessDate !== BusinessDay::of($branch) ? collect() : Order::query()
+        if (!$today) {
+            return $taken->map(fn ($id) => (int) $id)->values()->all();
+        }
+
+        $days = array_filter([$businessDate, self::dayStillOpen($branch)]);
+        $since = BusinessDay::nextStart($branch)->subDays(1 + (int) CarbonImmutable::parse(min($days))->diffInDays(CarbonImmutable::parse($businessDate)))->utc();
+        $unpaid = Order::query()
             ->where('branch_id', $branch->id)
             ->where('status', OrderStatus::DELIVERED->value)
-            ->where('created_at', '>=', BusinessDay::nextStart($branch)->subDay()->utc())
+            ->where('created_at', '>=', $since->subDays(HandOver::DAYS))
+            ->where(fn ($query) => $query->where('created_at', '>=', $since)->orWhere('pickup_handed_at', '>=', $since))
             ->whereIn('channel', OrderChannel::customerValues())
             ->where('order_type', OrderType::PICKUP->value)
             ->where('payment_method', 'cash')
             ->whereNull('closed_at')
             ->whereNotIn('payment_status', [PaymentStatus::PAID->value, PaymentStatus::REFUNDED->value])
+            ->get(['id', 'created_at', 'pickup_handed_at'])
+            ->filter(fn (Order $order) => ($at = HandOver::at($order)) !== null && in_array(BusinessDay::of($branch, $at), $days, true))
             ->pluck('id');
 
         return $taken->merge($unpaid)->map(fn ($id) => (int) $id)->unique()->values()->all();
+    }
+
+    /**
+     * The till gave money of the order back (RefundService, in its transaction). An order still to be handed over is paid
+     * again, a wrong tender most often: once a bill's payments are all back the bill is voided, whatever receipts it had,
+     * so its lines are billed, sold and costed once, and the money is due. One handed over stays as it is. Of one cancelled
+     * or refunded the customer was promised the money: they hear that it is back (queued, once the refund is committed).
+     */
+    public static function givenBack(Order $order, OrderBill $bill, PosRefund $refund): void
+    {
+        if (!self::concerns($order)) {
+            return;
+        }
+        $order = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+        if (in_array($order->status, self::CLOSED, true)) {
+            if ($order->payment_status === PaymentStatus::PENDING && !self::held($order)->isPositive()) {
+                // A part payment: the order was never `paid`
+                $order->forceFill(['payment_status' => PaymentStatus::REFUNDED->value])->save();
+            }
+            [$id, $amount, $by] = [(int) $order->id, (string) $refund->amount, self::refundBy([(string) $refund->method])];
+            dispatch(function () use ($id, $amount, $by) {
+                $order = Order::find($id);
+                if ($order !== null) {
+                    app(RefundNotices::class)->returned($order, Money::of($amount), $by);
+                }
+            })->afterCommit();
+
+            return;
+        }
+        if (!in_array($order->status, self::ACTIVE, true) || Payment::where('bill_id', $bill->id)->where('status', PaymentStatus::PAID->value)->exists()) {
+            return;
+        }
+        OrderBill::whereKey($bill->id)->where('status', BillStatus::PAID->value)
+            ->update(['status' => BillStatus::VOID->value, 'voided_at' => now(), 'updated_at' => now()]);
+        if ($order->closed_at !== null) {
+            // The payment the checkout wrote for it waits again, as before OrderCloser::settleOnline
+            Payment::where('order_id', $order->id)->whereNull('bill_id')->where('provider', 'cash')->where('status', PaymentStatus::CANCELLED->value)
+                ->update(['status' => PaymentStatus::PENDING->value, 'cancelled_at' => null, 'updated_at' => now()]);
+        }
+        $order->forceFill(['closed_at' => null, 'payment_status' => PaymentStatus::PENDING->value]);
+        OrderCloser::bumpVersion($order);
+        $order->save();
+    }
+
+    /** Money the till still has to give back: the order was cancelled, rejected or refunded with it in the till. */
+    public static function refundDue(Order $order): Money
+    {
+        return in_array($order->status, self::CLOSED, true) ? self::held($order) : Money::zero();
+    }
+
+    /**
+     * What the customer sees of that money (StoreOwnRefund::forCustomer's shape): `returned` once all of it is back. Null
+     * for an order that stands, and for one whose payment is not the till's.
+     *
+     * @param  iterable<Payment>  $payments  the order's payments, with shift_id
+     * @return array{refund_by: string, returned: bool}|null
+     */
+    public static function refundForCustomer(Order $order, iterable $payments): ?array
+    {
+        if (!self::concerns($order) || !in_array($order->status, self::CLOSED, true)) {
+            return null;
+        }
+        $taken = collect($payments)->filter(fn (Payment $payment) => $payment->getAttribute('shift_id') !== null && in_array($payment->status, [PaymentStatus::PAID, PaymentStatus::REFUNDED], true));
+        $held = $taken->filter(fn (Payment $payment) => !StoreOwnRefund::returned($payment));
+        // Given back before it was cancelled, and not paid again (givenBack): nothing was promised
+        if ($taken->isEmpty() || ($held->isEmpty() && $order->payment_status === PaymentStatus::PENDING)) {
+            return null;
+        }
+
+        return ['refund_by' => self::refundBy(($held->isEmpty() ? $taken : $held)->pluck('provider')->all()), 'returned' => $held->isEmpty()];
+    }
+
+    /** @param array<int|string, mixed> $tenders */
+    private static function refundBy(array $tenders): string
+    {
+        return array_unique($tenders) === [PosTender::CASH->value] ? StoreOwnRefund::REFUND_BY_CASH : StoreOwnRefund::REFUND_BY;
     }
 
     /** The till's money still on an online order: its payments less what the till gave back. */
@@ -153,6 +268,9 @@ final class OnlineTillPayment
     {
         if (!self::concerns($order)) {
             return Money::zero();
+        }
+        if (array_key_exists('till_held', $order->getAttributes())) {
+            return Money::of($order->getAttribute('till_held') ?? 0);
         }
         $payments = Payment::where('order_id', $order->id)->whereNotNull('shift_id')->where('status', PaymentStatus::PAID->value)->get(['id', 'amount']);
         if ($payments->isEmpty()) {
@@ -184,17 +302,48 @@ final class OnlineTillPayment
         }
     }
 
+    /** Unpaid, and of a status and a day the till may still take money for. */
+    private static function takeable(Order $order): bool
+    {
+        return self::unpaid($order) && (in_array($order->status, self::ACTIVE, true) || ($order->status === OrderStatus::DELIVERED && self::handedOverToday($order)));
+    }
+
+    /** All of it was taken already and only the receipt is awaited ("fiskal kutmoqda"): the order stays unpaid until it comes. */
+    private static function inTheDrawer(Order $order): bool
+    {
+        $held = self::held($order);
+
+        return $held->isPositive() && $held->isGreaterThanOrEqualTo(Money::of($order->total_price));
+    }
+
     private static function unpaid(Order $order): bool
     {
         return self::concerns($order) && $order->closed_at === null
             && !in_array($order->payment_status, [PaymentStatus::PAID, PaymentStatus::REFUNDED], true);
     }
 
-    /** Placed on the branch's business day now: an earlier day's report already counted the sale as handed over. */
-    private static function placedToday(Order $order): bool
+    /** Handed over on a day whose money is still being taken: an earlier day's report already counted the sale. */
+    private static function handedOverToday(Order $order): bool
     {
+        $at = HandOver::at($order);
         $branch = $order->relationLoaded('branch') && $order->branch?->getAttribute('store_id') !== null ? $order->branch : Branch::find($order->branch_id);
+        if ($branch === null || $at === null) {
+            return false;
+        }
+        $day = BusinessDay::of($branch, $at);
 
-        return $branch !== null && $order->created_at !== null && BusinessDay::of($branch, $order->created_at) === BusinessDay::of($branch);
+        return $day === BusinessDay::of($branch) || $day === self::dayStillOpen($branch);
+    }
+
+    /**
+     * The earlier business day every open shift of the branch belongs to (a night that went on past the day's start): a sale
+     * of that day paid now stays in its report. Null when a shift of today is open too: the money could go into that one.
+     */
+    private static function dayStillOpen(Branch $branch): ?string
+    {
+        $days = PosShift::where('branch_id', $branch->id)->where('status', ShiftStatus::OPEN->value)->get(['id', 'business_date'])
+            ->map(fn (PosShift $shift) => $shift->business_date->toDateString())->unique()->values();
+
+        return $days->count() === 1 && $days[0] !== BusinessDay::of($branch) ? $days[0] : null;
     }
 }

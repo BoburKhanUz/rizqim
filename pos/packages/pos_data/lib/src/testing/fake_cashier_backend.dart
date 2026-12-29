@@ -344,6 +344,9 @@ class FakeCashierBackend {
     'online': null,
     if (isTillPickup(o) && !_isClosed(o) && o['status'] != 'canceled')
       'till_payable': true,
+    // Review LR, E3: cancelled after its money was taken: what the till still has to give back
+    if (isTillPickup(o) && o['status'] == 'canceled' && _heldOf(o) > 0)
+      'till_refund_due': _m(_heldOf(o)),
     'queue': ?o['queue'],
     'local_number': ?o['local_number'],
   };
@@ -1986,6 +1989,17 @@ class FakeCashierBackend {
               ],
             };
           }
+          // Review LR, E5 (OnlineTillPayment::givenBack): an online order not handed over yet is to be paid again
+          if (isTillPickup(order) &&
+              order['status'] != 'delivered' &&
+              order['status'] != 'canceled' &&
+              _paymentsOf(b)
+                  .every((Map<String, Object?> x) => x['status'] != 'paid')) {
+            b['status'] = 'void';
+            order
+              ..['closed_at'] = null
+              ..['version'] = (order['version']! as int) + 1;
+          }
           return _ok(refund, status: 201, message: 'Pul qaytarildi.');
         }
       }
@@ -2073,6 +2087,15 @@ class FakeCashierBackend {
   }
 
   /// P3-35: the order's every payment is refunded (`payment_status = refunded`; it may be cancelled then).
+  int _heldOf(Map<String, Object?> order) =>
+      <Map<String, Object?>>[
+        for (final Map<String, Object?> b in _live(order)) ..._paymentsOf(b),
+      ].fold(
+        0,
+        (int s, Map<String, Object?> p) =>
+            s + _t(p['amount']) - _t(p['refunded_amount']),
+      );
+
   bool _allRefunded(Map<String, Object?> order) {
     final List<Map<String, Object?>> pays = <Map<String, Object?>>[
       for (final Map<String, Object?> b in _live(order))

@@ -224,8 +224,12 @@ birida kanal belgisi, turi (zal, olib ketish, yetkazish), holati va vaqti.
   qator "Onlayn buyurtma puli" (`online_orders`, tushum **ichida**). Sotuv cheki va fiskal chek kassadan (do'kon sotdi, pulni do'kon oldi;
   **buxgalter shuni tasdiqlasin**). Buyurtma `payment_status = paid`, `closed_at` bo'ladi, holati o'zgarmaydi: topshirish alohida qadam.
   Marketplace komissiyasi (10%) o'zgarmaydi. Savdo bir marta sanaladi (kun hisoboti, foyda, ko'chirma, ombor). Keyin bekor qilinsa pul kassadan
-  qaytariladi. Pul olinmasdan topshirish **to'xtatilmaydi**: smenasi ochiq filialda kassa, panel, Mini App, hamkor ilovasi va Telegram buni aytadi, buyurtma
-  shu biznes kuni "Bugun yopilgan" da pulini olish uchun turadi. Yetkazish buyurtmasining naqdi kuryer yo'li (PHASE7 K2). **Offlayn olinmaydi**:
+  qaytariladi: mijozga Telegram, push, bildirishnomalar va "Buyurtmalarim" da pulni ovqatxona qaytarishi (naqd yoki o'z hisobidan) aytiladi, "qaytardi"
+  faqat kassa qaytargach; kassa ro'yxatida "Pul qaytarilmagan". Hali topshirilmagan buyurtmaning puli to'liq qaytarilsa (xato to'lov turi), schyot bekor bo'ladi va pul qaytadan olinadi (`payment_status =
+  pending`, `closed_at` yo'q). Pul olinmasdan topshirish **to'xtatilmaydi**: smenasi ochiq filialda kassa, panel, Mini App, hamkor ilovasi va Telegram buni aytadi, buyurtma
+  topshirilgan biznes kuni "Bugun yopilgan" da pulini olish uchun turadi (qachon buyurtma qilingani farqsiz; kun almashganda filialning hamma ochiq
+  smenasi o'sha kunniki bo'lsa, ular yopilguncha). Hisobotning onlayn qismi ham naqd olib ketishni topshirilgan kunga yozadi (`HandOver`), boshqasini
+  buyurtma berilgan kunga: yuborilgan kun hisoboti keyin o'zgarmaydi. Yetkazish buyurtmasining naqdi kuryer yo'li (PHASE7 K2). **Offlayn olinmaydi**:
   server buyurtmani shu orada bekor qilgan yoki boshqa kassa pulini olgan bo'lishi mumkin; kassa buni aytadi va navbatga hech narsa yozmaydi.
 - **Bugun yopilgan buyurtmalar** (L ko'rigi, 8-topilma). Navbatda va Tez kassa ekranida (tepadagi tugma) bir xil ro'yxat: hammasi aylantirib
   ko'riladi, tepada raqam maydoni (talon raqami, buyurtma kodi, offlayn raqam; aynan mos kelgani birinchi). Shu yerdan chek nusxasi, qaytarish,

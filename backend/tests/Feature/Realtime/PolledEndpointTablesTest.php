@@ -40,28 +40,31 @@ class PolledEndpointTablesTest extends TestCase
         // (GET /pos/waitlist needs the hostess module, off in the fast-food fixture: its list is checked for tracking only)
         'GET /pos/floor' => ['branches', 'stores', 'halls', 'dining_tables', 'orders', 'order_items', 'order_bills', 'bookings', 'booking_tables', 'pos_waitlist_entries', 'pos_shifts', 'room_tariffs', 'room_tariff_calendars', 'service_fee_settings', 'store_subscriptions', 'tariff_plans', 'features', 'settings'],
         // Phase 8 (H2): `awaits_seen` reads the order's alarm (order_alerts, tracked by its branch)
-        'GET /pos/orders' => ['order_alerts', 'branches', 'stores', 'orders', 'order_items', 'order_bills', 'dining_tables', 'halls', 'store_subscriptions', 'tariff_plans', 'features', 'settings'],
+        // Review L, LR: the till's money of an online cash pickup (OnlineTillPayment: payments through their order, the
+        // refunds and the open shift through the branch), here, in the queue and in the staff lists
+        'GET /pos/orders' => ['payments', 'pos_refunds', 'pos_shifts', 'order_alerts', 'branches', 'stores', 'orders', 'order_items', 'order_bills', 'dining_tables', 'halls', 'store_subscriptions', 'tariff_plans', 'features', 'settings'],
         'GET /pos/orders/{uuid}' => ['service_fee_settings', 'branch_packaging_rules', 'branches', 'stores', 'orders', 'order_items', 'order_bills', 'order_bill_items', 'payments', 'dining_tables', 'halls', 'product_variants', 'products', 'kitchen_stations', 'order_charge_waivers', 'order_packaging_removals', 'pos_tips', 'store_subscriptions', 'tariff_plans', 'features', 'settings', 'bookings', 'banquet_events', 'customer_accounts', 'fiscal_receipts', 'pos_refunds'],
-        'GET /pos/queue' => ['branches', 'stores', 'orders', 'order_items', 'store_subscriptions', 'tariff_plans', 'features', 'settings', 'branch_takeaway_settings'],
+        'GET /pos/queue' => ['payments', 'pos_refunds', 'pos_shifts', 'branches', 'stores', 'orders', 'order_items', 'store_subscriptions', 'tariff_plans', 'features', 'settings', 'branch_takeaway_settings'],
         'GET /pos/display/state' => ['branches', 'stores', 'orders', 'order_items', 'store_subscriptions', 'tariff_plans', 'features', 'settings', 'branch_takeaway_settings', 'pos_qr_payments'],
         'GET /pos/display/queue' => ['branches', 'stores', 'orders', 'order_items', 'store_subscriptions', 'tariff_plans', 'features', 'settings', 'branch_takeaway_settings'],
         'GET /pos/sync/status' => ['branches', 'stores', 'pos_sync_operations', 'store_subscriptions', 'tariff_plans', 'features', 'settings'],
         // Wave X (review M2): a paid table order's window counts from its payment's own time (payments.offline_paid_at,
         // written with the payment; tracked through its order: RevisionMap VIA orders)
         'GET /staff/kitchen/tickets' => ['payments', 'order_status_histories', 'branches', 'stores', 'orders', 'order_items', 'kitchen_stations', 'kitchen_station_routes', 'product_variants', 'products', 'dining_tables', 'halls', 'store_subscriptions', 'tariff_plans', 'features', 'settings', 'role_permission_overrides', 'branch_brands', 'brands'],
-        'GET /staff/orders' => ['order_status_histories', 'product_variants', 'products', 'branches', 'stores', 'orders', 'order_items', 'order_assignments', 'store_subscriptions', 'tariff_plans', 'features', 'settings', 'role_permission_overrides', 'dining_tables', 'halls'],
+        'GET /staff/orders' => ['payments', 'pos_refunds', 'pos_shifts', 'order_status_histories', 'product_variants', 'products', 'branches', 'stores', 'orders', 'order_items', 'order_assignments', 'store_subscriptions', 'tariff_plans', 'features', 'settings', 'role_permission_overrides', 'dining_tables', 'halls'],
         'GET /pos/orders/{uuid}/bills' => ['branches', 'stores', 'orders', 'order_items', 'order_bills', 'order_bill_items', 'payments', 'fiscal_receipts', 'pos_refunds', 'pos_tips', 'store_subscriptions', 'tariff_plans', 'features', 'settings'],
         'GET /pos/waitlist' => ['branches', 'stores', 'pos_waitlist_entries', 'dining_tables', 'halls', 'store_subscriptions', 'tariff_plans', 'features', 'settings'],
         'GET /pos/bill-print-requests' => ['branches', 'stores', 'pos_bill_print_requests', 'orders', 'order_bills', 'store_subscriptions', 'tariff_plans', 'features', 'settings'],
         'GET /pos/kitchen-tickets' => ['branches', 'stores', 'pos_kitchen_ticket_requests', 'orders', 'order_items', 'store_subscriptions', 'tariff_plans', 'features', 'settings'],
         // Owner decision 4: `refund_by` reads the order's payments (tracked through their order: RevisionMap VIA orders)
-        'GET /staff/orders/{uuid}' => ['payments', 'order_status_histories', 'product_variants', 'products', 'branches', 'stores', 'orders', 'order_items', 'order_assignments', 'store_subscriptions', 'tariff_plans', 'features', 'settings', 'role_permission_overrides', 'dining_tables', 'halls', 'users'],
+        'GET /staff/orders/{uuid}' => ['payments', 'pos_refunds', 'pos_shifts', 'order_status_histories', 'product_variants', 'products', 'branches', 'stores', 'orders', 'order_items', 'order_assignments', 'store_subscriptions', 'tariff_plans', 'features', 'settings', 'role_permission_overrides', 'dining_tables', 'halls', 'users'],
         // Wave P (receipts): a customer's orders carry `receipts` (fiscal_receipts, through its bills: order_bills, and the
         // payment's fiscal state: payments). payments and order_bills move the customer's token through their order;
         // a receipt that becomes issued moves it in SendCustomerReceiptNotice (fiscal_receipts' own rule is the branch),
         // and a pending or failed one is written with its bill (BillFiscalizer) or its payment (OnlineFiscalRecorder)
         'GET /orders' => ['orders', 'order_items', 'stores', 'branches', 'store_ratings', 'complaints', 'order_refund_requests', 'fiscal_receipts', 'order_bills', 'payments'],
-        'GET /notifications' => ['notification_logs', 'orders', 'stores'],
+        // Review LR: a cancelled order's row says what happens to the money (CustomerRefundWords: payments, through their order)
+        'GET /notifications' => ['notification_logs', 'orders', 'stores', 'payments'],
         // M2-2: the KDS ingredient stop panel (polled every 60 s)
         'GET /owner/ingredients' => ['ingredients', 'stop_list_entries', 'branches', 'stores', 'store_subscriptions', 'tariff_plans', 'features', 'settings'],
     ];

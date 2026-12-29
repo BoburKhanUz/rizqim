@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:pos_core/pos_core.dart';
 import 'package:pos_data/pos_data.dart';
 import 'package:rizqim_core/rizqim_core.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
@@ -257,6 +258,8 @@ class _ClosedOrdersCardState extends State<ClosedOrdersCard> {
         if (o.localNumber != null && o.localNumber != o.shortCode)
           '#${o.localNumber}',
         if (o.closedAt != null) 'yopildi ${hm(o.closedAt!)}',
+        if (o.tillRefundDue case final PosMoney due)
+          'bekor qilingan, mijozga ${due.format()} qaytaring',
       ].join(' · '),
       style: RzType.footnote.copyWith(color: c.fgMuted),
     ),
@@ -264,7 +267,13 @@ class _ClosedOrdersCardState extends State<ClosedOrdersCard> {
     trailing: Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        if (o.status == 'canceled')
+        if (o.tillRefundDue != null)
+          const TonePill(
+            label: 'Pul qaytarilmagan',
+            tone: StatusTone.danger,
+            icon: Icons.undo_rounded,
+          )
+        else if (o.status == 'canceled')
           const TonePill(label: 'Bekor qilingan', tone: StatusTone.neutral)
         else if (o.tillPayable)
           const TonePill(

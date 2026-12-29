@@ -76,6 +76,7 @@ class PosQueueController extends PosHallController
         $date = BusinessDay::of($branch);
 
         $list = fn (PickupStatus $status, string $order) => Order::query()
+            ->when($tillOpen, OnlineTillPayment::withHeld(...))
             ->where('store_id', $branch->store_id)
             ->where('branch_id', $branch->id)
             ->where('business_date', $date)

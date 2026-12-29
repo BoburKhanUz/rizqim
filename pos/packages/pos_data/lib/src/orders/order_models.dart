@@ -788,6 +788,16 @@ class PosOpenOrder {
 
   /// Review L: an online pickup the till took the money of (`closed_at` of an online order says only that).
   bool get paidAtTill => !isPos && closedAt != null;
+
+  /// Review LR, E3: what the till still has to give back of an online order cancelled after its money was taken
+  /// (`till_refund_due`). An older server sends no key: a cancelled order it calls paid is due whole.
+  PosMoney? get tillRefundDue {
+    final Object? due = raw['till_refund_due'];
+    if (due != null) return PosMoney.parse('$due');
+    return paidAtTill && status == 'canceled' && paymentStatus == 'paid'
+        ? totalPrice
+        : null;
+  }
 }
 
 /// Bosqichdagi yangi qator (`items[]`).

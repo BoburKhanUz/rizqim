@@ -228,8 +228,8 @@ export default function Orders() {
     const payBy = order.payment_expires_at ? formatTime(order.payment_expires_at) : '';
     // Owner decision 4: money the restaurant holds (its own account, or its till) comes back from there: never "refunded" before it is
     const refundByStore = order.refund != null && !order.refund.returned;
-    // A paid order that was cancelled or rejected: what happens to the money (cash was never taken)
-    const closedPaid = (order.status === 'canceled' || order.status === 'rejected') && order.payment_method !== 'cash' && !refundByStore;
+    // A paid order that was cancelled or rejected: what happens to the money (cash: only what the restaurant had taken and gave back)
+    const closedPaid = (order.status === 'canceled' || order.status === 'rejected') && (order.payment_method !== 'cash' || order.refund?.returned) && !refundByStore;
     const moneyKey = !closedPaid ? undefined : order.payment_status === 'refunded' || order.refund?.returned ? 'orderMoneyIsBack' : order.payment_status === 'paid' ? 'orderMoneyComesBack' : undefined;
     const refundAmount = order.status !== 'refunded' && order.refund_amount ? order.refund_amount : null;
     // What the status alone would say wrongly: a refund still to come, and a pickup nobody "delivered"

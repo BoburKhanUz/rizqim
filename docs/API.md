@@ -2553,7 +2553,10 @@ to'langan, lekin cheki kutilayotgani ham) va qabul qilingan onlayn buyurtmalar (
 (`kind: seen`, holati `ringing` yoki `expired`, javobsiz): kassa "Ko'rdim" tugmasini shu paytda ko'rsatadi
 (`POST /pos/order-alerts/{order_uuid}/ack`). Boshqa hamma holatda bu kalit **yo'q**.
 `till_payable: true` (L ko'rigi) — onlayn naqd olib ketish buyurtmasi, puli kassada olinadi: kassa "Pulni olish" ni ko'rsatadi. Boshqa holatda
-kalit yo'q. `GET /pos/queue`, `.../ready`, `.../handed` da va `GET /staff/orders*` da `till_unpaid: true` — shunday buyurtmaning puli hali
+kalit yo'q. Topshirilgan buyurtmada kalit topshirilgan biznes kuni (`orders.pickup_handed_at`) turadi. Puli olingan, faqat fiskal cheki kutilayotgan buyurtmada ham kalit yo'q (`fiscal_pending: true`).
+`till_refund_due: "226000.00"` (faqat onlayn naqd olib ketish) — kassa pulini olgan buyurtma bekor qilingan, rad etilgan yoki qaytarilgan, shuncha puli
+hali mijozga qaytarilmagan; boshqa holatda kalit yo'q. Mijozning `GET /orders` ida shu payt `refund: {refund_by, returned}`: `store_cash` (naqd olingan)
+yoki `store_own_account` (karta, QR, aralash), `returned` hammasi qaytgach `true`. `GET /pos/queue`, `.../ready`, `.../handed` da va `GET /staff/orders*` da `till_unpaid: true` — shunday buyurtmaning puli hali
 olinmagan **va** filialda ochiq smena bor (faqat aytiladi, hech bir amalni to'smaydi; mijoz ekranida yo'q). Kim, qayerdan ko'rmasin, ro'yxatning `ETag` i o'zgaradi.
 
 **Berildi.** `POST /pos/orders/{uuid}/items/{id}/served` — oshxona "tayyor" degan qator (`ready`) yoki ekransiz sexga
