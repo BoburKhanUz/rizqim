@@ -4,18 +4,27 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'receipt21.dart';
+
 part 'fiscal42.g.dart';
 
 @JsonSerializable()
 class Fiscal42 {
-  const Fiscal42({required this.receiptUuid, required this.status});
+  const Fiscal42({
+    required this.status,
+    required this.receiptUuid,
+    required this.error,
+    required this.receipt,
+  });
 
   factory Fiscal42.fromJson(Map<String, Object?> json) =>
       _$Fiscal42FromJson(json);
 
+  final String? status;
   @JsonKey(name: 'receipt_uuid')
   final String? receiptUuid;
-  final String? status;
+  final String? error;
+  final Receipt21? receipt;
 
   Map<String, Object?> toJson() => _$Fiscal42ToJson(this);
 }

@@ -9,7 +9,7 @@ part of 'data401.dart';
 Data401 _$Data401FromJson(Map<String, dynamic> json) => Data401(
   booking: Booking4.fromJson(json['booking'] as Map<String, dynamic>),
   payment: Payment7.fromJson(json['payment'] as Map<String, dynamic>),
-  fiscal: Fiscal31.fromJson(json['fiscal'] as Map<String, dynamic>),
+  fiscal: Fiscal33.fromJson(json['fiscal'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data401ToJson(Data401 instance) => <String, dynamic>{

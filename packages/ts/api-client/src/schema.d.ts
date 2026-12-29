@@ -13859,6 +13859,7 @@ export interface paths {
          *     With `cash_short_ok: false` advances over the total are not given back from a drawer that should hold less: the
          *     event is settled, `excess_status` stays `pending` and `excess_short` says what the drawer should hold: ask the
          *     cashier, then POST .../settlement/refund-excess with `cash_short_ok: true`. Without the field it is not asked.
+         *     `refund_entries`: the money entries this very request wrote for that return (its receipts, cash from this drawer).
          */
         post: operations["banquetOps.settle"];
         delete?: never;
@@ -13904,6 +13905,8 @@ export interface paths {
          *     newest first (cash from the open shift's drawer: pos.refund or a manager's `approval_token`). pos.take_payment.
          *     With `cash_short_ok: false` a drawer that should hold less than the cash given back answers 409 `not_enough_cash`
          *     (`expected_cash`), nothing written: ask the cashier, then send it with `true`. Without the field it is not asked.
+         *     `refund_entries`: the money entries this very request wrote; empty when another till gave the money back meanwhile
+         *     (nothing to print, no cash to hand over here).
          */
         post: operations["banquetOps.refundExcess"];
         delete?: never;
@@ -14430,6 +14433,10 @@ export interface paths {
          * @description What is left of it goes back to the guest. `reason` required. Needs pos.refund: a cashier sends a manager's
          *     one-time `approval_token` (POST /pos/approvals). By default no receipt is issued (the refund is documented with
          *     a refund act; a store may switch on a REFUND receipt). Not while the guests are seated (arrived).
+         *
+         *     `cash_short_ok: false` (a cash deposit, a till with an open shift): when the drawer should hold less than the sum,
+         *     409 `not_enough_cash` (`expected_cash`) and nothing is written: ask the cashier, then send it with `true`. Without
+         *     the field it is not asked.
          */
         post: operations["booking.refundDeposit"];
         delete?: never;
@@ -63771,6 +63778,31 @@ export interface operations {
                             excess_short: {
                                 expected_cash: string;
                             } | null;
+                            refund_entries: {
+                                uuid: string;
+                                type: string;
+                                type_label: string;
+                                payment_uuid: string | null;
+                                amount: string;
+                                tender: string;
+                                card_type: string | null;
+                                reference: string | null;
+                                business_date: string | null;
+                                shift_id: number | null;
+                                user: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                approved_by: number | null;
+                                reason: string | null;
+                                transfer_pending: boolean;
+                                fiscal: {
+                                    receipt_uuid: string | null;
+                                    status: string | null;
+                                };
+                                original_receipt_uuid: string | null;
+                                created_at: string | null;
+                            }[];
                         };
                     };
                 };
@@ -63963,6 +63995,31 @@ export interface operations {
                             warnings: {
                                 code: string;
                                 message: string;
+                            }[];
+                            refund_entries: {
+                                uuid: string;
+                                type: string;
+                                type_label: string;
+                                payment_uuid: string | null;
+                                amount: string;
+                                tender: string;
+                                card_type: string | null;
+                                reference: string | null;
+                                business_date: string | null;
+                                shift_id: number | null;
+                                user: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                approved_by: number | null;
+                                reason: string | null;
+                                transfer_pending: boolean;
+                                fiscal: {
+                                    receipt_uuid: string | null;
+                                    status: string | null;
+                                };
+                                original_receipt_uuid: string | null;
+                                created_at: string | null;
                             }[];
                         };
                     };
@@ -66823,6 +66880,7 @@ export interface operations {
                 "application/json": {
                     reason: string;
                     approval_token?: string | null;
+                    cash_short_ok?: boolean | null;
                 };
             };
         };

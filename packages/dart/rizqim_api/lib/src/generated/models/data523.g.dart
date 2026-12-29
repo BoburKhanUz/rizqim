@@ -7,7 +7,7 @@ part of 'data523.dart';
 // **************************************************************************
 
 Data523 _$Data523FromJson(Map<String, dynamic> json) => Data523(
-  user: User35.fromJson(json['user'] as Map<String, dynamic>),
+  user: User37.fromJson(json['user'] as Map<String, dynamic>),
   store: Store7.fromJson(json['store'] as Map<String, dynamic>),
   branches: (json['branches'] as List<dynamic>)
       .map((e) => Branches7.fromJson(e as Map<String, dynamic>))

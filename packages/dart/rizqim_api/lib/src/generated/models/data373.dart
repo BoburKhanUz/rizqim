@@ -7,6 +7,7 @@ import 'package:json_annotation/json_annotation.dart';
 import 'settlement4.dart';
 import 'bill.dart';
 import 'excess_short.dart';
+import 'refund_entries.dart';
 
 part 'data373.g.dart';
 
@@ -16,6 +17,7 @@ class Data373 {
     required this.settlement,
     required this.bill,
     required this.excessShort,
+    required this.refundEntries,
   });
 
   factory Data373.fromJson(Map<String, Object?> json) =>
@@ -25,6 +27,8 @@ class Data373 {
   final Bill bill;
   @JsonKey(name: 'excess_short')
   final ExcessShort? excessShort;
+  @JsonKey(name: 'refund_entries')
+  final List<RefundEntries> refundEntries;
 
   Map<String, Object?> toJson() => _$Data373ToJson(this);
 }

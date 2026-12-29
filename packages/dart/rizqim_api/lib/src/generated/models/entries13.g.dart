@@ -21,7 +21,7 @@ Entries13 _$Entries13FromJson(Map<String, dynamic> json) => Entries13(
   branchId: (json['branch_id'] as num?)?.toInt(),
   user: json['user'] == null
       ? null
-      : User27.fromJson(json['user'] as Map<String, dynamic>),
+      : User29.fromJson(json['user'] as Map<String, dynamic>),
   approvedBy: json['approved_by'] == null
       ? null
       : ApprovedBy5.fromJson(json['approved_by'] as Map<String, dynamic>),

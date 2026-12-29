@@ -11,6 +11,7 @@ class V1PosBookingsUuidDepositsPaymentRefundRequestBody {
   const V1PosBookingsUuidDepositsPaymentRefundRequestBody({
     required this.reason,
     this.approvalToken,
+    this.cashShortOk,
   });
 
   factory V1PosBookingsUuidDepositsPaymentRefundRequestBody.fromJson(
@@ -20,6 +21,8 @@ class V1PosBookingsUuidDepositsPaymentRefundRequestBody {
   final String reason;
   @JsonKey(name: 'approval_token')
   final String? approvalToken;
+  @JsonKey(name: 'cash_short_ok')
+  final bool? cashShortOk;
 
   Map<String, Object?> toJson() =>
       _$V1PosBookingsUuidDepositsPaymentRefundRequestBodyToJson(this);

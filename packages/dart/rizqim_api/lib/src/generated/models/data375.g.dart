@@ -26,6 +26,9 @@ Data375 _$Data375FromJson(Map<String, dynamic> json) => Data375(
   warnings: (json['warnings'] as List<dynamic>)
       .map((e) => Warnings20.fromJson(e as Map<String, dynamic>))
       .toList(),
+  refundEntries: (json['refund_entries'] as List<dynamic>)
+      .map((e) => RefundEntries2.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data375ToJson(Data375 instance) => <String, dynamic>{
@@ -42,4 +45,5 @@ Map<String, dynamic> _$Data375ToJson(Data375 instance) => <String, dynamic>{
   'excess': instance.excess,
   'settlement': instance.settlement,
   'warnings': instance.warnings,
+  'refund_entries': instance.refundEntries,
 };

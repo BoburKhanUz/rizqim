@@ -133569,7 +133569,7 @@
         "/v1/pos/banquets/{uuid}/settle": {
             "post": {
                 "operationId": "banquetOps.settle",
-                "description": "At the till: the package, hall rent and extras join the event's order as its `banquet` charge, the order is billed\nas one bill and the paid advances are offset on it (prepayment, in the open shift: `shift_uuid` or the\nterminal's). The answer carries the `bill`: pay what is left on POST /pos/bills/{uuid}/payments with any tender;\nonce it is covered ONE sale receipt is issued for the full total (the advances as its prepayment part), the order\ncloses and the event becomes `settled`. Advances over the total are refunded against their advance receipts (cash\nfrom the drawer needs pos.refund or a manager's `approval_token`; else `excess_status` stays `pending` — POST\n.../settlement/refund-excess). Retrying before money is on the bill recomputes it; lines added after only the\nadvances were offset are billed again onto the same settlement; once its receipt exists, lines added since are\nbilled apart and `bill` is that bill (its own receipt; `settlement.settlement.extra_bills`). An order closed by\na direct payment before the settlement is opened again for it (the banquet charge on a bill of its own). 409\n`invalid_transition`, `order_closed`, `shift_not_open`, `stale_version`; 422 `mxik_missing`. pos.take_payment.\nWith `cash_short_ok: false` advances over the total are not given back from a drawer that should hold less: the\nevent is settled, `excess_status` stays `pending` and `excess_short` says what the drawer should hold: ask the\ncashier, then POST .../settlement/refund-excess with `cash_short_ok: true`. Without the field it is not asked.",
+                "description": "At the till: the package, hall rent and extras join the event's order as its `banquet` charge, the order is billed\nas one bill and the paid advances are offset on it (prepayment, in the open shift: `shift_uuid` or the\nterminal's). The answer carries the `bill`: pay what is left on POST /pos/bills/{uuid}/payments with any tender;\nonce it is covered ONE sale receipt is issued for the full total (the advances as its prepayment part), the order\ncloses and the event becomes `settled`. Advances over the total are refunded against their advance receipts (cash\nfrom the drawer needs pos.refund or a manager's `approval_token`; else `excess_status` stays `pending` — POST\n.../settlement/refund-excess). Retrying before money is on the bill recomputes it; lines added after only the\nadvances were offset are billed again onto the same settlement; once its receipt exists, lines added since are\nbilled apart and `bill` is that bill (its own receipt; `settlement.settlement.extra_bills`). An order closed by\na direct payment before the settlement is opened again for it (the banquet charge on a bill of its own). 409\n`invalid_transition`, `order_closed`, `shift_not_open`, `stale_version`; 422 `mxik_missing`. pos.take_payment.\nWith `cash_short_ok: false` advances over the total are not given back from a drawer that should hold less: the\nevent is settled, `excess_status` stays `pending` and `excess_short` says what the drawer should hold: ask the\ncashier, then POST .../settlement/refund-excess with `cash_short_ok: true`. Without the field it is not asked.\n`refund_entries`: the money entries this very request wrote for that return (its receipts, cash from this drawer).",
                 "summary": "Settle the event",
                 "tags": [
                     "POS: banquet operations"
@@ -134850,12 +134850,154 @@
                                                     "required": [
                                                         "expected_cash"
                                                     ]
+                                                },
+                                                "refund_entries": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "uuid": {
+                                                                "type": "string"
+                                                            },
+                                                            "type": {
+                                                                "type": "string"
+                                                            },
+                                                            "type_label": {
+                                                                "type": "string"
+                                                            },
+                                                            "payment_uuid": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "amount": {
+                                                                "type": "string"
+                                                            },
+                                                            "tender": {
+                                                                "type": "string"
+                                                            },
+                                                            "card_type": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "reference": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "business_date": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "shift_id": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "user": {
+                                                                "type": [
+                                                                    "object",
+                                                                    "null"
+                                                                ],
+                                                                "properties": {
+                                                                    "id": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "name": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "id",
+                                                                    "name"
+                                                                ]
+                                                            },
+                                                            "approved_by": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "reason": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "transfer_pending": {
+                                                                "type": "boolean"
+                                                            },
+                                                            "fiscal": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "receipt_uuid": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "status": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "receipt_uuid",
+                                                                    "status"
+                                                                ]
+                                                            },
+                                                            "original_receipt_uuid": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "created_at": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "uuid",
+                                                            "type",
+                                                            "type_label",
+                                                            "payment_uuid",
+                                                            "amount",
+                                                            "tender",
+                                                            "card_type",
+                                                            "reference",
+                                                            "business_date",
+                                                            "shift_id",
+                                                            "user",
+                                                            "approved_by",
+                                                            "reason",
+                                                            "transfer_pending",
+                                                            "fiscal",
+                                                            "original_receipt_uuid",
+                                                            "created_at"
+                                                        ]
+                                                    }
                                                 }
                                             },
                                             "required": [
                                                 "settlement",
                                                 "bill",
-                                                "excess_short"
+                                                "excess_short",
+                                                "refund_entries"
                                             ]
                                         }
                                     },
@@ -135227,7 +135369,7 @@
         "/v1/pos/banquets/{uuid}/settlement/refund-excess": {
             "post": {
                 "operationId": "banquetOps.refundExcess",
-                "description": "After the final bill is covered: what the advances hold beyond it goes back against their advance receipts,\nnewest first (cash from the open shift's drawer: pos.refund or a manager's `approval_token`). pos.take_payment.\nWith `cash_short_ok: false` a drawer that should hold less than the cash given back answers 409 `not_enough_cash`\n(`expected_cash`), nothing written: ask the cashier, then send it with `true`. Without the field it is not asked.",
+                "description": "After the final bill is covered: what the advances hold beyond it goes back against their advance receipts,\nnewest first (cash from the open shift's drawer: pos.refund or a manager's `approval_token`). pos.take_payment.\nWith `cash_short_ok: false` a drawer that should hold less than the cash given back answers 409 `not_enough_cash`\n(`expected_cash`), nothing written: ask the cashier, then send it with `true`. Without the field it is not asked.\n`refund_entries`: the money entries this very request wrote; empty when another till gave the money back meanwhile\n(nothing to print, no cash to hand over here).",
                 "summary": "Refund the advances over the total",
                 "tags": [
                     "POS: banquet operations"
@@ -135570,6 +135712,147 @@
                                                             "message"
                                                         ]
                                                     }
+                                                },
+                                                "refund_entries": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "uuid": {
+                                                                "type": "string"
+                                                            },
+                                                            "type": {
+                                                                "type": "string"
+                                                            },
+                                                            "type_label": {
+                                                                "type": "string"
+                                                            },
+                                                            "payment_uuid": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "amount": {
+                                                                "type": "string"
+                                                            },
+                                                            "tender": {
+                                                                "type": "string"
+                                                            },
+                                                            "card_type": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "reference": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "business_date": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "shift_id": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "user": {
+                                                                "type": [
+                                                                    "object",
+                                                                    "null"
+                                                                ],
+                                                                "properties": {
+                                                                    "id": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "name": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "id",
+                                                                    "name"
+                                                                ]
+                                                            },
+                                                            "approved_by": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "reason": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "transfer_pending": {
+                                                                "type": "boolean"
+                                                            },
+                                                            "fiscal": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "receipt_uuid": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "status": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "receipt_uuid",
+                                                                    "status"
+                                                                ]
+                                                            },
+                                                            "original_receipt_uuid": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "created_at": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "uuid",
+                                                            "type",
+                                                            "type_label",
+                                                            "payment_uuid",
+                                                            "amount",
+                                                            "tender",
+                                                            "card_type",
+                                                            "reference",
+                                                            "business_date",
+                                                            "shift_id",
+                                                            "user",
+                                                            "approved_by",
+                                                            "reason",
+                                                            "transfer_pending",
+                                                            "fiscal",
+                                                            "original_receipt_uuid",
+                                                            "created_at"
+                                                        ]
+                                                    }
                                                 }
                                             },
                                             "required": [
@@ -135585,7 +135868,8 @@
                                                 "due",
                                                 "excess",
                                                 "settlement",
-                                                "warnings"
+                                                "warnings",
+                                                "refund_entries"
                                             ]
                                         }
                                     },
@@ -147984,7 +148268,7 @@
         "/v1/pos/bookings/{uuid}/deposits/{payment}/refund": {
             "post": {
                 "operationId": "booking.refundDeposit",
-                "description": "What is left of it goes back to the guest. `reason` required. Needs pos.refund: a cashier sends a manager's\none-time `approval_token` (POST /pos/approvals). By default no receipt is issued (the refund is documented with\na refund act; a store may switch on a REFUND receipt). Not while the guests are seated (arrived).",
+                "description": "What is left of it goes back to the guest. `reason` required. Needs pos.refund: a cashier sends a manager's\none-time `approval_token` (POST /pos/approvals). By default no receipt is issued (the refund is documented with\na refund act; a store may switch on a REFUND receipt). Not while the guests are seated (arrived).\n\n`cash_short_ok: false` (a cash deposit, a till with an open shift): when the drawer should hold less than the sum,\n409 `not_enough_cash` (`expected_cash`) and nothing is written: ask the cashier, then send it with `true`. Without\nthe field it is not asked.",
                 "summary": "Refund a deposit",
                 "tags": [
                     "POS: bookings"
@@ -148032,6 +148316,12 @@
                                             "null"
                                         ],
                                         "maxLength": 255
+                                    },
+                                    "cash_short_ok": {
+                                        "type": [
+                                            "boolean",
+                                            "null"
+                                        ]
                                     }
                                 },
                                 "required": [

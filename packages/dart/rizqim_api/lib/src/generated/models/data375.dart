@@ -11,6 +11,7 @@ import 'orders5.dart';
 import 'advances4.dart';
 import 'settlement6.dart';
 import 'warnings20.dart';
+import 'refund_entries2.dart';
 
 part 'data375.g.dart';
 
@@ -30,6 +31,7 @@ class Data375 {
     required this.excess,
     required this.settlement,
     required this.warnings,
+    required this.refundEntries,
   });
 
   factory Data375.fromJson(Map<String, Object?> json) =>
@@ -51,6 +53,8 @@ class Data375 {
   final String excess;
   final Settlement6? settlement;
   final List<Warnings20> warnings;
+  @JsonKey(name: 'refund_entries')
+  final List<RefundEntries2> refundEntries;
 
   Map<String, Object?> toJson() => _$Data375ToJson(this);
 }

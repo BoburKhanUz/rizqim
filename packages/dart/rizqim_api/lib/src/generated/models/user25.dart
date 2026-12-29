@@ -8,12 +8,19 @@ part 'user25.g.dart';
 
 @JsonSerializable()
 class User25 {
-  const User25({required this.id, required this.name});
+  const User25({
+    required this.id,
+    required this.name,
+    required this.role,
+    required this.permissions,
+  });
 
   factory User25.fromJson(Map<String, Object?> json) => _$User25FromJson(json);
 
   final int id;
-  final String? name;
+  final String name;
+  final String role;
+  final List<String> permissions;
 
   Map<String, Object?> toJson() => _$User25ToJson(this);
 }

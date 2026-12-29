@@ -215,6 +215,10 @@ abstract class PosBookingsApi {
   /// one-time `approval_token` (POST /pos/approvals). By default no receipt is issued (the refund is documented with.
   /// a refund act; a store may switch on a REFUND receipt). Not while the guests are seated (arrived).
   ///
+  /// `cash_short_ok: false` (a cash deposit, a till with an open shift): when the drawer should hold less than the sum,.
+  /// 409 `not_enough_cash` (`expected_cash`) and nothing is written: ask the cashier, then send it with `true`. Without.
+  /// the field it is not asked.
+  ///
   /// [idempotencyKey] - Optional: a new UUID per action, the same one when retrying it; a repeat returns the first answer.
   @POST('/v1/pos/bookings/{uuid}/deposits/{payment}/refund')
   Future<PostV1PosBookingsUuidDepositsPaymentRefundResponse>

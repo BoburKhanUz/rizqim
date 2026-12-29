@@ -20,7 +20,7 @@ Entries14 _$Entries14FromJson(Map<String, dynamic> json) => Entries14(
   shiftId: (json['shift_id'] as num?)?.toInt(),
   user: json['user'] == null
       ? null
-      : User34.fromJson(json['user'] as Map<String, dynamic>),
+      : User36.fromJson(json['user'] as Map<String, dynamic>),
   note: json['note'] as String?,
   createdAt: json['created_at'] as String?,
 );
