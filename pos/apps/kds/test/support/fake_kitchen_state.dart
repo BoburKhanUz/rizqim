@@ -139,6 +139,9 @@ class FakeKitchenState {
   /// P4-21: `GET /owner/billing/entitlements` javobi (`data`); `null` — eski server (404).
   Map<String, Object?>? entitlements;
 
+  /// The store's zone in `GET /pos/bootstrap` (`branch.timezone`).
+  String? timezone = 'Asia/Tashkent';
+
   /// `GET /pos/bootstrap` dagi sexlar. `null` — endpoint yo'q (fazа 2 serveri): 404.
   List<Map<String, Object?>>? stations;
 
@@ -871,6 +874,7 @@ class FakeKitchenState {
       if (list == null) return _notFound('Topilmadi.');
       return _ok(<String, Object?>{
         'server_time': now().toUtc().toIso8601String(),
+        'branch': <String, Object?>{'id': 1, 'timezone': timezone},
         'stations': list,
         'station_routes': <String, Object?>{
           'categories': <Object?>[

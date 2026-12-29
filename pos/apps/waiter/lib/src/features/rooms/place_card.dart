@@ -206,7 +206,7 @@ class PlaceCard extends StatelessWidget {
           if (r != null && r.startsAt != null)
             Flexible(
               child: Text(
-                'Bron: ${formatReceiptTime(r.startsAt!.toLocal())}'
+                'Bron: ${storeHm(r.startsAt!)}'
                 '${r.guests == null ? '' : ', ${r.guests} kishi'}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,

@@ -1467,8 +1467,13 @@ qaytarish (2.3) kabi: bir marta, o'sha smenaning `refunds` va `refunds.late` ida
     planshet mintaqasida emas: UTC'da qoldirilib vaqti qo'lda terilgan planshet ham to'g'ri soatni chop etadi.
     Kassada mintaqa bazasi yo'q: yozgi vaqti bo'lmagan mintaqalar uchun doimiy farq jadvali (`storeWallTime`).
     Kassa ekranidagi soatlar ham do'kon mintaqasida (smena, X, zal, navbat, yopilgan buyurtmalar, aloqa, zaxira).
-    Istisno — shu ekranda **tanlanadigan** vaqt: bronlar taqvimi, bron shakli va kartasi planshet soatida qoladi,
-    chunki tanlangan vaqt qanday tanlangan bo'lsa, shunday yuboriladi.
+    Ofitsiant ilovasi va oshxona ekranida ham shunday (bron, chaqirilgan vaqt, choy puli, buyurtma ochilgan vaqt;
+    doska soati, qabul qilingan vaqt, muddat, qozon), telefon yoki ekran mintaqasidan qat'i nazar (`storeHm`);
+    "Ingredient tugadi — Bugun oxirigacha" do'kon soati bo'yicha yarim tunda ochiladi (kassada ham).
+    Kassada **tanlanadigan** kun va vaqt ham do'kon vaqti: bronlar va tadbirlar taqvimi (kun 05:00 dan 05:00 gacha),
+    bron shakli, bron kartasi, oldindan buyurtmaning tayyor bo'lish vaqti va tadbir kuni. Kassa tanlangan vaqtni
+    do'kon mintaqasidan aniq lahzaga aylantirib yuboradi (`storeInstant`); Asia/Tashkent'ga sozlangan planshetda
+    ekran ham, yuboriladigan qiymat ham o'zgarmagan.
   - **Eski versiyaga qaytish.** Oldingi versiya `_clock` yozuvini o'qimaydi va yana planshet soati bilan ishlaydi:
     yangi amallar planshet vaqti bilan sanalanadi, server ularni avvalgidek paket farqi bo'yicha tuzatadi; navbatda
     qolgan (server vaqti bilan sanalangan) amallar shu paketga tushsa, ular ham farq miqdoriga suriladi (48 soat

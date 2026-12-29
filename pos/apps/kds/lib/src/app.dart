@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:pos_core/pos_core.dart' show receiptZone;
 import 'package:pos_data/pos_data.dart'
     show PosAppRelease, PosReleaseRepository;
 import 'package:pos_hardware/pos_hardware.dart' show openLink;
@@ -44,7 +45,11 @@ class KdsServices {
     this.releases,
     this.linkOpener = _openLink,
   }) : sound = sound ?? SilentTicketSound(),
-       stations = stations ?? StationSelectionController(MemorySettingsStore());
+       stations =
+           stations ?? StationSelectionController(MemorySettingsStore()) {
+    // Every clock on the screen is the store's, as at the till, whatever zone the tablet is set to
+    receiptZone = () => setup.storeZone;
+  }
 
   final RizqimClient client;
   final KdsSettingsController settings;

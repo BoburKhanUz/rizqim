@@ -10,10 +10,10 @@ import '../../shell/approval_dialog.dart';
 import '../../shell/pos_scope.dart';
 import '../../shell/routes.dart';
 import '../billing/cashier_ui.dart';
-import '../billing/payment_messages.dart';
 import '../billing/payment_page.dart';
 import 'banquet_format.dart';
 import 'banquet_printing.dart';
+import 'short_drawer.dart';
 
 /// P6-54 (E5): "Yakuniy hisob" kassada: hisobdagi mehmonlar (kelgan, kafolatlangan, minimal — eng kattasi; hech
 /// qachon kafolatlangandan kam emas), paket, zal, qo'shimchalar va tadbir kuni buyurtmasi, to'langan zakladlar,
@@ -89,6 +89,11 @@ class _BanquetSettlementPageState extends State<BanquetSettlementPage> {
       );
       if (!mounted) return;
       setState(() => _s = r.settlement);
+      if (r.excessShort != null) {
+        // Settled; only the return of the advances over the total waits for the answer
+        await _payExcess(scope, held: r.excessShort);
+        if (!mounted) return;
+      }
       final String? order = r.settlement.orderUuid;
       if (r.bill.dueAmount.isPositive && order != null) {
         // The remainder on the normal payment page: one sale receipt at the full total
@@ -120,63 +125,28 @@ class _BanquetSettlementPageState extends State<BanquetSettlementPage> {
     }
   }
 
-  /// The payout; a drawer that should hold less than the sum is a question, once (as at a refund), and the manager's
-  /// approval of the asked try still stands. `null`: the cashier chose not to go on, nothing is written.
-  Future<PosBanquetSettlement?> _giveExcess(PosScope scope) async {
-    String? used;
-    Future<PosBanquetSettlement> give({
-      required bool shortOk,
-      String? approval,
-    }) => _lost.run<PosBanquetSettlement>(
-      context,
-      'excess|${widget.event.uuid}|$shortOk',
-      (String? token, String? key) {
-        used = token;
-        return scope.data.banquetOps.refundExcess(
-          widget.event.uuid,
-          cashShortOk: shortOk,
-          approvalToken: token,
-          idempotencyKey: key,
-        );
-      },
-      approvalToken: approval,
-    );
-    try {
-      return await give(shortOk: false);
-    } on PosConflict catch (e) {
-      if (e.reason != 'not_enough_cash' || !mounted) rethrow;
-      final PosMoney? held = PosMoney.tryParse(e.data['expected_cash']);
-      if (held == null) rethrow;
-      final bool go = await confirmAction(
-        context,
-        title: 'Kassada pul kam',
-        message: shortDrawerText(held),
-        confirmLabel: 'Baribir qaytarish',
-        confirmVariant: RzButtonVariant.danger,
-      );
-      if (!go || !mounted) return null;
-      return give(shortOk: true, approval: used);
-    }
-  }
-
-  Future<void> _refundExcess() async {
-    final PosScope scope = _scope;
-    final PosMoney excess = _s?.excess ?? PosMoney.zero;
+  /// The payout with its receipts. [held]: the settlement told that the drawer should hold only this much.
+  Future<void> _payExcess(PosScope scope, {PosMoney? held}) async {
     final bool released = _s != null && _released(_s!);
-    final bool ok = await confirmAction(
-      context,
-      title: released ? 'Zakladni mijozga berish' : 'Ortiqcha zaklad',
-      message:
-          "${excess.format()} mijozga qaytariladi (naqd — shu kassadan). Menejer tasdig'i kerak bo'lishi mumkin.",
-      confirmLabel: 'Qaytarish',
-    );
-    if (!ok || !mounted) return;
-    setState(() => _busy = true);
     try {
       final PosBanquetSchedule before = await scope.data.banquetPayments
           .schedule(widget.event.uuid);
       if (!mounted) return;
-      final PosBanquetSettlement? s = await _giveExcess(scope);
+      final PosBanquetSettlement? s =
+          await withShortDrawerWarning<PosBanquetSettlement>(
+            context,
+            _lost,
+            'excess|${widget.event.uuid}',
+            confirmLabel: 'Baribir qaytarish',
+            held: held,
+            send: (bool shortOk, String? token, String? key) =>
+                scope.data.banquetOps.refundExcess(
+                  widget.event.uuid,
+                  cashShortOk: shortOk,
+                  approvalToken: token,
+                  idempotencyKey: key,
+                ),
+          );
       if (s == null || !mounted) return;
       setState(() => _s = s);
       final Set<String> seen = <String>{
@@ -205,9 +175,24 @@ class _BanquetSettlementPageState extends State<BanquetSettlementPage> {
       // nothing
     } on Object catch (e) {
       if (mounted) showPosError(context, e);
-    } finally {
-      if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _refundExcess() async {
+    final PosScope scope = _scope;
+    final PosMoney excess = _s?.excess ?? PosMoney.zero;
+    final bool released = _s != null && _released(_s!);
+    final bool ok = await confirmAction(
+      context,
+      title: released ? 'Zakladni mijozga berish' : 'Ortiqcha zaklad',
+      message:
+          "${excess.format()} mijozga qaytariladi (naqd — shu kassadan). Menejer tasdig'i kerak bo'lishi mumkin.",
+      confirmLabel: 'Qaytarish',
+    );
+    if (!ok || !mounted) return;
+    setState(() => _busy = true);
+    await _payExcess(scope);
+    if (mounted) setState(() => _busy = false);
   }
 
   @override

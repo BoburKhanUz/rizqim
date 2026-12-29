@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:pos_core/pos_core.dart';
 import 'package:rizqim_api/rizqim_api.dart';
-import 'package:rizqim_core/rizqim_core.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
 
 import 'kds_type.dart';
@@ -449,7 +449,7 @@ class _BatchCard extends StatelessWidget {
                 if (batch.startedAt != null) ...<Widget>[
                   const SizedBox(height: 6),
                   Text(
-                    'Ochilgan: ${formatTime(batch.startedAt)}',
+                    'Ochilgan: ${storeHm(batch.startedAt)}',
                     style: RzType.footnote.copyWith(color: c.fgMuted),
                   ),
                 ],
@@ -508,7 +508,7 @@ class _ClosedRow extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              '${batch.title} · yopilgan ${formatTime(batch.closedAt)} · qolgan ${_qty(batch.quantityLeft)} ${_unitLabel(batch.unit)}',
+              '${batch.title} · yopilgan ${storeHm(batch.closedAt)} · qolgan ${_qty(batch.quantityLeft)} ${_unitLabel(batch.unit)}',
               style: KdsType.meta.copyWith(color: c.fgMuted),
             ),
           ),

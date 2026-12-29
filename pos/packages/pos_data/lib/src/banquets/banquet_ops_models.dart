@@ -356,13 +356,24 @@ class PosSettlementExtraBill {
 
 /// `POST /pos/banquets/{uuid}/settle` javobi: yakuniy hisob va schyot (qoldiq `POST /pos/bills/{uuid}/payments`).
 class PosSettleResult {
-  const PosSettleResult({required this.settlement, required this.bill});
+  const PosSettleResult({
+    required this.settlement,
+    required this.bill,
+    this.excessShort,
+  });
 
   factory PosSettleResult.fromJson(PosJson j) => PosSettleResult(
     settlement: PosBanquetSettlement.fromJson(j.obj('settlement')),
     bill: PosBill.fromJson(j.obj('bill')),
+    excessShort: PosMoney.tryParse(
+      j.objOrNull('excess_short')?.str('expected_cash'),
+    ),
   );
 
   final PosBanquetSettlement settlement;
   final PosBill bill;
+
+  /// The advances over the total were not given back: the drawer should hold only this much, and the cashier decides.
+  /// `null`: nothing to ask (an older server too).
+  final PosMoney? excessShort;
 }

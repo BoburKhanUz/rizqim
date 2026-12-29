@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pos_core/pos_core.dart' show storeHm;
 import 'package:rizqim_kds/src/widgets/line_marks.dart';
 import 'package:rizqim_kds/src/widgets/mangal_card.dart';
 import 'package:rizqim_kds/src/widgets/ticket_card.dart';
@@ -384,7 +385,9 @@ void main() {
         // when each one moves to the board: due minus the lead of its station kind
         final DateTime base = h.now;
         expect(
-          find.text('Doskada: ${_hm(base.add(const Duration(minutes: 30)))}'),
+          find.text(
+            'Doskada: ${storeHm(base.add(const Duration(minutes: 30)))}',
+          ),
           findsOneWidget,
         );
 
@@ -920,6 +923,3 @@ void main() {
     expect(formatCount(2.0), '2');
   });
 }
-
-String _hm(DateTime t) =>
-    '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';

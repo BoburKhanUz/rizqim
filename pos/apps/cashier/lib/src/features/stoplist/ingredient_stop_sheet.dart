@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:pos_core/pos_core.dart' show StoreWallTime;
 import 'package:pos_data/pos_data.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
 
@@ -281,7 +282,8 @@ class _ReasonDialogState extends State<_ReasonDialog> {
     return switch (_until) {
       1 => now.add(const Duration(hours: 1)),
       2 => now.add(const Duration(hours: 3)),
-      3 => DateTime(now.year, now.month, now.day + 1),
+      // Midnight on the store's clock, not the tablet's
+      3 => now.toStoreDay().add(const Duration(days: 1)).fromStoreTime(),
       _ => null,
     };
   }

@@ -274,7 +274,7 @@ Mehmon norozi bo'lib, zakladdan yopilgan yakuniy schyotning puli (hammasi yoki b
 2. **Tadbirlar** → tadbir → **Yakuniy hisob**: **Mijozga beriladigan zaklad** summasi turadi. **Zakladni mijozga berish** → menejer PIN'i:
    naqd zaklad bugungi ochiq smenadan chiqadi, karta va QR o'z yo'li bilan, bank o'tkazmasi "o'tkazma bilan qaytariladi" deb belgilanadi.
 
-Kassa hisobida naqd shu summadan kam bo'lsa (masalan, kun davomida inkassatsiya qilingan), kassa bir marta **ogohlantiradi**: "Hisob bo'yicha kassada … naqd bor". Pul haqiqatan bo'lsa — **Baribir qaytarish** (menejer PIN'i qayta so'ralmaydi), farq smena hisobotida ko'rinadi; bo'lmasa — **Yo'q** va avval **Kirim**. Ortiqcha zakladni qaytarishda ham shunday.
+Kassa hisobida naqd shu summadan kam bo'lsa (masalan, kun davomida inkassatsiya qilingan), kassa bir marta **ogohlantiradi**: "Hisob bo'yicha kassada … naqd bor". Pul haqiqatan bo'lsa — **Baribir qaytarish** (menejer PIN'i qayta so'ralmaydi), farq smena hisobotida ko'rinadi; bo'lmasa — **Yo'q** va avval **Kirim**. Ortiqcha zakladni qaytarishda ham shunday. Yakuniy hisobda ortiqcha zaklad o'zi qaytadigan bo'lsa, hisob baribir yopiladi, savol faqat qaytarish haqida: **Yo'q** desangiz, pul **Ortiqcha zakladni qaytarish** tugmasida kutib turadi. Naqd qaytariladigan tadbirni bekor qilishda ham kassa bir marta so'raydi: **Baribir bekor qilish** yoki **Yo'q** (tadbir o'zgarmaydi).
 
 Pul bir marta beriladi: berilgach tugma yo'qoladi. Kassadagi kutilgan naqd va Z shu payt kamayadi.
 

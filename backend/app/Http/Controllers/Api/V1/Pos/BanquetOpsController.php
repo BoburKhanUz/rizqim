@@ -277,9 +277,12 @@ class BanquetOpsController extends MenuStaffController
      * billed apart and `bill` is that bill (its own receipt; `settlement.settlement.extra_bills`). An order closed by
      * a direct payment before the settlement is opened again for it (the banquet charge on a bill of its own). 409
      * `invalid_transition`, `order_closed`, `shift_not_open`, `stale_version`; 422 `mxik_missing`. pos.take_payment.
+     * With `cash_short_ok: false` advances over the total are not given back from a drawer that should hold less: the
+     * event is settled, `excess_status` stays `pending` and `excess_short` says what the drawer should hold: ask the
+     * cashier, then POST .../settlement/refund-excess with `cash_short_ok: true`. Without the field it is not asked.
      */
     #[HeaderParameter('Idempotency-Key', description: 'Required: a new UUID per settlement, the same one when retrying it (428 without).', type: 'string')]
-    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{settlement: ' . BanquetSettlementService::PREVIEW . ', bill: ' . BillPresenter::BILL . '}}')]
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{settlement: ' . BanquetSettlementService::PREVIEW . ', bill: ' . BillPresenter::BILL . ', excess_short: array{expected_cash: string}|null}}')]
     public function settle(Request $request, string $uuid): JsonResponse
     {
         $this->requireKey($request);
@@ -287,15 +290,17 @@ class BanquetOpsController extends MenuStaffController
             'shift_uuid' => 'nullable|uuid',
             'version' => 'nullable|integer|min:1',
             'approval_token' => 'nullable|string|max:255',
+            'cash_short_ok' => 'nullable|boolean',
         ]);
         $event = $this->event($request, $uuid, [Permission::POS_TAKE_PAYMENT]);
         $user = $request->user();
         $service = app(BanquetSettlementService::class);
-        $result = $service->settle($event, $user, $data['shift_uuid'] ?? null, $this->permissions->terminalOf($user), isset($data['version']) ? (int) $data['version'] : null, $data['approval_token'] ?? null);
+        $result = $service->settle($event, $user, $data['shift_uuid'] ?? null, $this->permissions->terminalOf($user), isset($data['version']) ? (int) $data['version'] : null, $data['approval_token'] ?? null, isset($data['cash_short_ok']) ? (bool) $data['cash_short_ok'] : null);
 
         return $this->success([
             'settlement' => $service->preview($event),
             'bill' => app(BillPresenter::class)->bill($result['bill']),
+            'excess_short' => isset($result['short']) ? ['expected_cash' => $result['short']] : null,
         ], 'Yakuniy hisob tayyor.');
     }
 

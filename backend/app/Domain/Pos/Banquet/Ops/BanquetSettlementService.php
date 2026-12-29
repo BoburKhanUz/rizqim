@@ -198,9 +198,12 @@ final class BanquetSettlementService
     }
 
     /**
-     * @return array{settlement: BanquetSettlement, bill: OrderBill}
+     * @param  bool|null  $cashShortOk  for the return of the advances over the total, as in refundExcess(). The settlement is
+     *                                  never held up: with false a short drawer leaves the return pending and `short` says
+     *                                  what the drawer should hold
+     * @return array{settlement: BanquetSettlement, bill: OrderBill, short?: string}
      */
-    public function settle(BanquetEvent $event, User $actor, ?string $shiftUuid, ?Device $device, ?int $version = null, ?string $approvalToken = null): array
+    public function settle(BanquetEvent $event, User $actor, ?string $shiftUuid, ?Device $device, ?int $version = null, ?string $approvalToken = null, ?bool $cashShortOk = null): array
     {
         $event = BanquetEvent::whereKey($event->id)->firstOrFail();
         if ($event->status === BanquetEventStatus::CONFIRMED) {
@@ -364,18 +367,21 @@ final class BanquetSettlementService
         }
 
         $settlement->refresh();
+        $short = [];
         if ($settlement->excess_status === 'pending') {
             try {
-                $this->refundExcess($event, $actor, $approvalToken, $device?->id);
+                $this->refundExcess($event, $actor, $approvalToken, $device?->id, $cashShortOk);
             } catch (BookingException $e) {
-                // No refund right now (no approval, no open shift): it stays pending for the manager
-                if (!in_array($e->reason, ['approval_required', 'approval_invalid', 'refund_needs_shift'], true)) {
+                // No refund right now (no approval, no open shift, a short drawer the cashier is asked about): it stays
+                // pending for the manager
+                if (!in_array($e->reason, ['approval_required', 'approval_invalid', 'refund_needs_shift', 'not_enough_cash'], true)) {
                     throw $e;
                 }
+                $short = $e->reason === 'not_enough_cash' ? ['short' => (string) ($e->context['expected_cash'] ?? '0.00')] : [];
             }
         }
 
-        return ['settlement' => $settlement->refresh(), 'bill' => $bill->refresh()];
+        return ['settlement' => $settlement->refresh(), 'bill' => $bill->refresh()] + $short;
     }
 
     /**

@@ -154,4 +154,144 @@ class PosSyncSendMovedLineTest extends TestCase
         $this->assertSame('applied', $this->send([$this->lines[0]['line_id']], $knows)['status']);
         $this->assertSame('applied', $this->send(null, $knows)['status']);
     }
+
+    /** Back at this table through a second move, as another device does it. */
+    private function back(OrderItem $item): void
+    {
+        app(PosOrderService::class)->moveItem($this->other->refresh(), (int) $this->other->version, $this->owner, (int) $item->id, null, $this->order, null);
+        $this->assertSame((int) $this->order->id, (int) $item->refresh()->order_id);
+    }
+
+    /** Review of N, finding 1: it was sent here and still called "not sent": the cashier would have ordered it again. */
+    public function test_a_dish_that_came_back_is_sent_and_not_told_of(): void
+    {
+        $knew = (int) $this->order->version;
+        $item = $this->move(0);
+        $this->back($item);
+
+        $result = $this->send(null, $knew);
+
+        $this->assertSame(['applied', null], [$result['status'], $result['reason'] ?? null], (string) json_encode($result));
+        $this->assertNotNull($item->refresh()->sent_at);
+    }
+
+    public function test_a_part_that_came_back_is_sent_and_not_told_of(): void
+    {
+        $knew = (int) $this->order->version;
+        $part = $this->move(0, '1');
+        $this->back($part);
+
+        $result = $this->send(null, $knew);
+
+        $this->assertSame('applied', $result['status'], (string) json_encode($result));
+        $this->assertNotNull($part->refresh()->sent_at);
+        $this->assertNotNull(OrderItem::where('client_line_id', $this->lines[0]['line_id'])->sole()->sent_at);
+    }
+
+    /** The device named the whole line, two pieces: the one that came back as a row of its own goes with it, once. */
+    public function test_a_part_that_came_back_goes_with_the_line_named(): void
+    {
+        $knew = (int) $this->order->version;
+        $part = $this->move(0, '1');
+        $this->back($part);
+        $line = OrderItem::where('client_line_id', $this->lines[0]['line_id'])->sole();
+
+        $result = $this->send([$this->lines[0]['line_id']], $knew);
+
+        $this->assertSame('applied', $result['status'], (string) json_encode($result));
+        $this->assertEqualsCanonicalizing([(int) $line->id, (int) $part->id], $result['refs']['sent']);
+        $this->assertNotNull($part->refresh()->sent_at);
+        $this->assertNull(OrderItem::where('client_line_id', $this->lines[1]['line_id'])->sole()->sent_at);
+        $again = $this->send([$this->lines[0]['line_id']], $knew);
+        $this->assertSame(['applied', []], [$again['status'], $again['refs']['sent']]);
+    }
+
+    /** @return array<string, mixed> */
+    private function sendCourse(int $knows): array
+    {
+        return $this->sync([$this->op('order.course_send', ['order' => $this->order->uuid, 'course_no' => 2, 'base_version' => $knows])])->assertOk()->json('data.results.0');
+    }
+
+    private function holdForCourseTwo(int ...$lines): void
+    {
+        OrderItem::whereIn('client_line_id', array_map(fn (int $i) => $this->lines[$i]['line_id'], $lines))->update(['fire_mode' => 'hold', 'course_no' => 2]);
+    }
+
+    /** Review of N, finding 2: the offline "N-kursni yuborish" answered "done" while a held dish of it waits at another table. */
+    public function test_a_course_sends_the_rest_and_names_the_dish_that_moved(): void
+    {
+        $this->holdForCourseTwo(0, 1);
+        $knew = (int) $this->order->refresh()->version;
+        $item = $this->move(0);
+
+        $result = $this->sendCourse($knew);
+
+        $this->assertSame(['conflict', 'line_moved'], [$result['status'], $result['reason']], (string) json_encode($result));
+        $this->assertStringContainsString("'Shashlik' oshxonaga yuborilmadi", $result['message']);
+        $this->assertStringContainsString($this->room->name, $result['message']);
+        $this->assertNotNull(OrderItem::where('client_line_id', $this->lines[1]['line_id'])->sole()->sent_at);
+        $this->assertNull($item->refresh()->sent_at);
+
+        // Asked again: nothing is held here any more, and the moved dish is still not called done
+        $this->assertSame(['rejected', 'line_moved'], [($again = $this->sendCourse($knew))['status'], $again['reason']]);
+
+        // Its course sent at the new table: nothing is left to tell
+        app(PosOrderService::class)->sendCourse($this->other->refresh(), (int) $this->other->version, $this->owner, 2);
+        $this->assertSame('applied', $this->sendCourse($knew)['status']);
+    }
+
+    public function test_a_course_names_the_part_that_moved(): void
+    {
+        $this->holdForCourseTwo(0);
+        $knew = (int) $this->order->refresh()->version;
+        $part = $this->move(0, '1');
+
+        $result = $this->sendCourse($knew);
+
+        $this->assertSame(['conflict', 'line_moved'], [$result['status'], $result['reason']], (string) json_encode($result));
+        $this->assertStringContainsString('bir qismi (1 ta)', $result['message']);
+        $this->assertNotNull(OrderItem::where('client_line_id', $this->lines[0]['line_id'])->sole()->sent_at);
+        $this->assertNull($part->refresh()->sent_at);
+    }
+
+    /** A dish of another course, one the device knew of, and one that came back are no news. */
+    public function test_a_course_tells_only_of_its_own_dishes(): void
+    {
+        $this->holdForCourseTwo(0);
+        $knew = (int) $this->order->refresh()->version;
+        $this->move(1);
+        $this->assertSame('applied', $this->sendCourse($knew)['status']);
+
+        $this->sync([$this->op('order.round', ['order' => $this->order->uuid, 'items' => [$this->lines[] = $this->line($this->tea, '1') + ['course_no' => 2]], 'send' => false])])->assertOk()->assertJsonPath('data.results.0.status', 'applied');
+        $this->holdForCourseTwo(2);
+        $knew = (int) $this->order->refresh()->version;
+        $item = $this->move(2);
+        $this->assertSame('applied', $this->sendCourse((int) $this->order->refresh()->version)['status']);
+        $this->back($item);
+        $this->assertSame('applied', $this->sendCourse($knew)['status']);
+        $this->assertNotNull($item->refresh()->sent_at);
+    }
+
+    /** The void of a line whose part went to another table takes off what is here and says where the part is. */
+    public function test_a_void_names_the_part_that_moved(): void
+    {
+        $knew = (int) $this->order->version;
+        $part = $this->move(0, '1');
+        $void = fn (int $knows): array => $this->sync([$this->op('order.void', ['order' => $this->order->uuid, 'line' => $this->lines[0]['line_id'], 'base_version' => $knows])])->assertOk()->json('data.results.0');
+
+        $result = $void($knew);
+
+        $this->assertSame(['conflict', 'line_moved'], [$result['status'], $result['reason']], (string) json_encode($result));
+        $this->assertStringContainsString("To'liq o'chirilmadi: 'Shashlik'ning bir qismi (1 ta)", $result['message']);
+        $this->assertStringContainsString($this->room->name, $result['message']);
+        $this->assertTrue(OrderItem::where('client_line_id', $this->lines[0]['line_id'])->sole()->isVoid());
+        $this->assertFalse($part->refresh()->isVoid());
+    }
+
+    public function test_a_void_of_a_part_the_device_knew_of_is_no_news(): void
+    {
+        $this->move(0, '1');
+
+        $this->sync([$this->op('order.void', ['order' => $this->order->uuid, 'line' => $this->lines[0]['line_id'], 'base_version' => (int) $this->order->refresh()->version])])->assertOk()->assertJsonPath('data.results.0.status', 'applied');
+    }
 }

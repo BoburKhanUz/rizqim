@@ -43,7 +43,7 @@ void main() {
       expect(created['dining_table_id'], 3);
       expect(created['event_type'], 'tugilgan_kun');
       expect(created['status'], 'confirmed');
-      expect(DateTime.parse('${created['starts_at']}').toLocal().hour, 15);
+      expect(created['starts_at'], startsWith('2026-10-22T10:00'));
       // Standart davomiylik — 5 soat
       expect(
         DateTime.parse('${created['ends_at']}')
@@ -54,8 +54,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Shu kungi bronlar (2)'), findsOneWidget);
 
-      // 2-xona 12:00 (5 soat) — Jamshid akaning broni (14:00) bilan to'qnashadi
-      await tapKey(tester, 'slot-2-12');
+      // 2-xona 16:00 (5 soat) — Jamshid akaning broni (19:00) bilan to'qnashadi
+      await tapKey(tester, 'slot-2-16');
       await enter(tester, 'booking-name', 'Olim');
       await tapKey(tester, 'booking-save');
       expect(find.byType(BookingFormPage), findsOneWidget);
@@ -96,7 +96,7 @@ void main() {
         (b['items']! as List<Object?>).single! as Map<String, Object?>;
     expect(item['product_name'], 'Osh');
     expect(item['quantity'], 2.0);
-    expect(DateTime.parse('${item['due_at']}').toLocal().hour, 20);
+    expect(item['due_at'], startsWith('2026-10-22T15:00'));
     expect(find.byType(BookingDetailPage), findsOneWidget);
     expect(find.text('Osh (Choyxona oshi)'), findsOneWidget);
   });

@@ -13,6 +13,7 @@ use App\Models\FiscalReceipt;
 use App\Models\PosShift;
 use App\Support\Money;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 /**
@@ -187,5 +188,45 @@ class BanquetCancellationTest extends TestCase
         // Not twice
         $this->panel($this->manager, 'POST', "/pos/banquets/{$event->uuid}/cancellation", ['reason' => 'Yana'])
             ->assertConflict()->assertJsonPath('data.reason', 'event_not_cancellable');
+    }
+
+    /**
+     * N2, second round: the cash given back is more than the drawer should hold. The till that asks (`cash_short_ok: false`)
+     * is told, with nothing written; pressed again the event is cancelled. A till of before and the panel send no flag and
+     * are never held up.
+     */
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function test_a_drawer_with_less_than_the_cash_given_back_is_a_warning_never_a_block(bool $asks): void
+    {
+        $event = $this->paidEvent('2027-01-20'); // 3 000 000 in cash, 1 000 000 by card; the manager's drawer is empty
+
+        if ($asks) {
+            $this->cancel($event, ['cash_short_ok' => false])->assertStatus(409)
+                ->assertJsonPath('data.reason', 'not_enough_cash')
+                ->assertJsonPath('data.expected_cash', '0.00');
+            $this->assertNotSame(BanquetEventStatus::CANCELLED, $event->refresh()->status);
+            $this->assertSame(0, BanquetPaymentEntry::where('type', '!=', 'payment')->count() + BanquetCancellation::count());
+            $this->assertSame([], $this->alerts->sent);
+        }
+        $this->cancel($event, $asks ? ['cash_short_ok' => true] : [])->assertOk()->assertJsonPath('data.event.status', 'cancelled');
+        $this->assertSame('3000000.00', BanquetPaymentEntry::where('type', 'refund')->where('tender', 'cash')->sole()->amount);
+        $log = AuditLog::where('action', 'banquet.cancelled')->sole();
+        $this->assertTrue($log->payload_json['cash_short'] ?? null);
+        $this->assertSame('0.00', $log->payload_json['expected_cash'] ?? null);
+    }
+
+    public function test_a_drawer_that_holds_the_cash_is_not_asked_about(): void
+    {
+        $event = $this->paidEvent('2027-01-20');
+        $this->managerShift->forceFill(['opening_cash' => '3000000'])->save();
+
+        $this->cancel($event, ['cash_short_ok' => false])->assertOk();
+        $this->assertArrayNotHasKey('cash_short', AuditLog::where('action', 'banquet.cancelled')->sole()->payload_json);
+
+        // Nothing given back in cash: nothing to ask, though this drawer is empty now
+        $near = $this->event('10000000', '2026-11-24');
+        $this->payRow($near, $this->rows($near)->first())->assertCreated();
+        $this->cancel($near, ['cash_short_ok' => false])->assertOk()->assertJsonPath('data.cancellation.refund', '0.00');
     }
 }

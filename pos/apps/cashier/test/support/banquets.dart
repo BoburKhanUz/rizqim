@@ -39,6 +39,18 @@ class BanquetTill {
   List<String> get receipts => p.receipts;
 
   List<Map<String, Object?>> rows(String uuid) => b.rows[uuid]!;
+
+  /// The day's cash was collected (or put in): the drawer should hold [som] now.
+  void leaveInDrawer(int som) {
+    final int more = som - p.backend.expectedCash ~/ 100;
+    p.backend.movements.add(<String, Object?>{
+      'shift_uuid': p.state.shift!['uuid'],
+      'type': more < 0 ? 'cash_out' : 'cash_in',
+      'category': more < 0 ? 'collection' : 'other',
+      'amount': '${more.abs()}.00',
+    });
+    expect(p.backend.expectedCash, som * 100);
+  }
 }
 
 /// "Tadbirlar" bo'limini ochadi (planshet: chap panel, telefon: pastki panel).

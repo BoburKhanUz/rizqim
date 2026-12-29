@@ -231,7 +231,12 @@ void main() {
       expect(r.method, 'POST');
       expect(r.uri.path, '/api/v1/pos/banquets/e1/settle');
       expect(r.headers['Idempotency-Key'], matches(uuidV4));
-      expect(Harness.bodyOf(r), <String, Object?>{'shift_uuid': 'sh1'});
+      // A short drawer is asked about, not paid from (the server's `excess_short`; an older one says nothing)
+      expect(Harness.bodyOf(r), <String, Object?>{
+        'shift_uuid': 'sh1',
+        'cash_short_ok': false,
+      });
+      expect(result.excessShort, isNull);
       expect(result.settlement.status, PosSettlementStatus.open);
       expect(result.settlement.billUuid, 'b1');
       expect(result.settlement.guestsBilled, 200);

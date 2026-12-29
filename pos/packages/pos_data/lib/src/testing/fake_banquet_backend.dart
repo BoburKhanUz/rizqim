@@ -1459,6 +1459,10 @@ class FakeBanquetBackend {
       );
       if (denied != null) return denied;
     }
+    final int expected = cashier.expectedCash;
+    if (r.data['cash_short_ok'] == false && _t(q['cash_refund']) > expected) {
+      return _notEnoughCash(r, expected);
+    }
     final String uuid = '${e['uuid']}';
     for (final Map<String, Object?> part
         in (q['rows']! as List<Object?>).cast<Map<String, Object?>>()) {
@@ -1840,10 +1844,32 @@ class FakeBanquetBackend {
     cashier.prepayBill(bill, order, applied);
     e['version'] = (e['version']! as int) + 1;
     _sync(e);
+    // The server gives the money over the total back by itself when who settles may refund (not mirrored); a drawer that
+    // should hold less leaves it pending and says so
+    final bool short =
+        r.data['cash_short_ok'] == false &&
+        _can(r, 'pos.refund') &&
+        _excessCash(uuid, excess) > cashier.expectedCash;
     return _ok(<String, Object?>{
       'settlement': _settlement(e),
       'bill': bill,
+      'excess_short': short
+          ? <String, Object?>{'expected_cash': _m(cashier.expectedCash)}
+          : null,
     }, message: 'Yakuniy hisob tayyor.');
+  }
+
+  /// The server rolls the approval back with the refused payout.
+  FakeResponse _notEnoughCash(FakeRequest r, int expected) {
+    state.releaseApproval(r.data['approval_token']);
+    return FakeResponse(409, <String, Object?>{
+      'success': false,
+      'message': "Kassada buncha naqd pul yo'q.",
+      'data': <String, Object?>{
+        'reason': 'not_enough_cash',
+        'expected_cash': _m(expected),
+      },
+    });
   }
 
   /// The part of the payout that leaves the drawer (newest row first, as [_refundExcess] gives it).
@@ -1894,16 +1920,7 @@ class FakeBanquetBackend {
     final int cash = _excessCash(uuid, s['excess']! as int);
     final int expected = cashier.expectedCash;
     if (r.data['cash_short_ok'] == false && cash > expected) {
-      // The server rolls the approval back with the refused payout
-      state.releaseApproval(r.data['approval_token']);
-      return FakeResponse(409, <String, Object?>{
-        'success': false,
-        'message': "Kassada buncha naqd pul yo'q.",
-        'data': <String, Object?>{
-          'reason': 'not_enough_cash',
-          'expected_cash': _m(expected),
-        },
-      });
+      return _notEnoughCash(r, expected);
     }
     int left = s['excess']! as int;
     for (final Map<String, Object?> row in _rowsOf(uuid).reversed) {

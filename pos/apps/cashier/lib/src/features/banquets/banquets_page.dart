@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:pos_core/pos_core.dart';
 import 'package:pos_data/pos_data.dart';
 import 'package:rizqim_core/rizqim_core.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
@@ -28,6 +29,7 @@ class BanquetsPage extends StatefulWidget {
 class _BanquetsPageState extends State<BanquetsPage> with RefreshingState {
   static const int _days = 14;
 
+  /// The first of the store's calendar days shown (a date only).
   late DateTime _from;
   PosBanquetCalendar? _calendar;
   String? _error;
@@ -43,8 +45,7 @@ class _BanquetsPageState extends State<BanquetsPage> with RefreshingState {
     super.didChangeDependencies();
     if (!_started) {
       _started = true;
-      final DateTime now = _scope.services.now().toLocal();
-      _from = DateTime(now.year, now.month, now.day);
+      _from = _scope.services.now().toStoreDay();
       startRefreshing(
         _scope.realtime,
         pollInterval: const Duration(seconds: 60),
@@ -95,9 +96,8 @@ class _BanquetsPageState extends State<BanquetsPage> with RefreshingState {
   }
 
   void _today() {
-    final DateTime now = _scope.services.now().toLocal();
     setState(() {
-      _from = DateTime(now.year, now.month, now.day);
+      _from = _scope.services.now().toStoreDay();
       _calendar = null;
       _found = null;
     });
@@ -211,7 +211,7 @@ class _BanquetsPageState extends State<BanquetsPage> with RefreshingState {
             onPressed: () => _move(-_days),
           ),
           Text(
-            '${tabletDm(_from)} – ${tabletDm(_to, year: true)}',
+            '${dayDm(_from)} – ${dayDm(_to, year: true)}',
             key: const ValueKey<String>('banquets-range'),
             style: RzType.headline.copyWith(color: c.fg),
           ),

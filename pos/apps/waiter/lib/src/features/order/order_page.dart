@@ -776,7 +776,7 @@ class _HeaderCard extends StatelessWidget {
                       Icon(Icons.schedule, size: 20, color: c.fgMuted),
                       const SizedBox(width: 6),
                       Text(
-                        '${formatReceiptTime(opened.toLocal())} dan, '
+                        '${storeHm(opened)} dan, '
                         '${formatOpenDuration(now.difference(opened))}',
                         style: RzType.body.copyWith(color: c.fg),
                       ),

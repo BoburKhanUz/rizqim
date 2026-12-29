@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pos_core/pos_core.dart';
 import 'package:pos_data/pos_data.dart';
+import 'package:pos_data/testing.dart';
 import 'package:rizqim_cashier/src/features/billing/cashier_ui.dart';
 import 'package:rizqim_cashier/src/printing/offline_summary.dart';
 
@@ -84,15 +85,32 @@ void main() {
   });
 
   // N2 6: what the screen shows is the store's time too, so it never differs from the paper beside it
-  test('a time on the screen is the store wall time; only a picked one is the tablet time', () {
+  test('a time on the screen is the store wall time; a picked one is turned back into the instant', () {
     expect(hm(at), '18:30');
     expect(dm(at), '22.10');
     expect(dm(DateTime.utc(2026, 10, 22, 20, 15), year: true), '23.10.2026');
     receiptZone = () => 'Asia/Bishkek';
     expect(hm(at), '19:30');
-    // Picked on this screen and sent as picked
-    expect(tabletHm(DateTime(2026, 10, 22, 19)), '19:00');
-    expect(tabletDm(DateTime(2026, 10, 22)), '22.10');
+    // Picked on the screen: the instant at which the store's clock shows it, whatever zone the picked value carries
+    expect(
+      DateTime(2026, 10, 22, 19).fromStoreTime(),
+      DateTime.utc(2026, 10, 22, 13),
+    );
+    receiptZone = null;
+    expect(
+      DateTime(2026, 10, 22, 19).fromStoreTime(),
+      DateTime.utc(2026, 10, 22, 14),
+    );
+    // Before 05:00 the instant is on the day before in UTC, and back
+    final DateTime night = DateTime.utc(2026, 10, 23, 1, 30).fromStoreTime();
+    expect(night, DateTime.utc(2026, 10, 22, 20, 30));
+    expect(night.toStoreTime(), DateTime.utc(2026, 10, 23, 1, 30));
+    expect(night.toStoreDay(), DateTime.utc(2026, 10, 23));
+    // A calendar day is written as it is
+    final DateTime day = night.toStoreDay();
+    expect(isoDay(day), '2026-10-23');
+    expect(dayDm(day), '23.10');
+    expect(longDay(day), 'Juma, 23-oktabr');
   });
 
   testWidgets('the shift page and the X tell the store time', (
@@ -112,29 +130,6 @@ void main() {
   });
 
   test('no screen takes a time in the tablet zone', () {
-    // A day or a time picked here and sent as picked, and the key of a notice dismissed today
-    const Set<String> picked = <String>{
-      'lib/src/features/billing/cashier_ui.dart',
-      'lib/src/features/banquets/banquet_form_page.dart',
-      'lib/src/features/banquets/banquets_page.dart',
-      'lib/src/features/bookings/bookings_page.dart',
-      'lib/src/features/bookings/booking_form_page.dart',
-      'lib/src/features/bookings/booking_detail_page.dart',
-      'lib/src/shell/update_notice.dart',
-    };
-    final List<String> offenders = <String>[
-      for (final FileSystemEntity f in Directory(
-        'lib',
-      ).listSync(recursive: true))
-        if (f is File &&
-            f.path.endsWith('.dart') &&
-            !picked.contains(f.path) &&
-            // (`formatTime` of the shared package: the device's zone)
-            f.readAsStringSync().contains(
-              RegExp(r'\.toLocal\(\)|\bformatTime\('),
-            ))
-          f.path,
-    ];
-    expect(offenders, isEmpty);
+    expect(deviceTimeOffenders(), isEmpty);
   });
 }

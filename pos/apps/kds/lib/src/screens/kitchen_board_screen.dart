@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:pos_core/pos_core.dart';
 import 'package:rizqim_api/rizqim_api.dart';
-import 'package:rizqim_core/rizqim_core.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
 
 import '../ingredients/kds_ingredients.dart';
@@ -205,7 +205,7 @@ class _KitchenBoardScreenState extends State<KitchenBoardScreen> {
                 title: "Aloqa yo'q",
                 message: last == null
                     ? 'Server bilan bog\'lanib bo\'lmadi. Qayta urinilmoqda.'
-                    : 'Oxirgi yangilanish ${formatTime(last)}. Ekrandagi chiptalar eskirgan bo\'lishi mumkin.',
+                    : 'Oxirgi yangilanish ${storeHm(last)}. Ekrandagi chiptalar eskirgan bo\'lishi mumkin.',
                 actionLabel: 'Qayta urinish',
                 onAction: () => unawaited(board.refresh()),
               ),
@@ -847,7 +847,7 @@ class _TopBar extends StatelessWidget {
               ValueListenableBuilder<DateTime>(
                 valueListenable: clock,
                 builder: (BuildContext context, DateTime now, _) => Text(
-                  formatTime(now),
+                  storeHm(now),
                   style: RzType.title.copyWith(color: c.fg),
                 ),
               ),

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:pos_core/pos_core.dart';
 import 'package:rizqim_api/rizqim_api.dart';
 import 'package:rizqim_core/rizqim_core.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
@@ -112,7 +113,7 @@ class _QueuedTile extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      formatTime(item.dueAt),
+                      storeHm(item.dueAt),
                       style: KdsType.code.copyWith(color: c.fg),
                     ),
                     ValueListenableBuilder<DateTime>(
@@ -143,7 +144,7 @@ class _QueuedTile extends StatelessWidget {
                       },
                     ),
                     Text(
-                      'Doskada: ${formatTime(onBoardAt)}',
+                      'Doskada: ${storeHm(onBoardAt)}',
                       style: RzType.footnote.copyWith(color: c.fgMuted),
                     ),
                   ],

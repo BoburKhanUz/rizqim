@@ -523,7 +523,7 @@ class _EntryCard extends StatelessWidget {
                   _fact(
                     context,
                     Icons.notifications_active_outlined,
-                    'Chaqirildi ${formatReceiptTime(e.notifiedAt!.toLocal())}',
+                    'Chaqirildi ${storeHm(e.notifiedAt!)}',
                     c.infoSoftFg,
                   ),
               ],
@@ -783,7 +783,7 @@ class _TableTile extends StatelessWidget {
       bg = c.infoSoft;
       fg = c.infoSoftFg;
     } else if (t.reservation?.startsAt != null) {
-      state = 'Bron: ${formatReceiptTime(t.reservation!.startsAt!.toLocal())}';
+      state = 'Bron: ${storeHm(t.reservation!.startsAt!)}';
       bg = c.brandSoft;
       fg = c.brandSoftFg;
     } else {
@@ -1006,7 +1006,7 @@ class _BookingTile extends StatelessWidget {
             SizedBox(
               width: 56,
               child: Text(
-                formatReceiptTime(b.startsAt.toLocal()),
+                storeHm(b.startsAt),
                 style: RzType.title.copyWith(color: c.fg),
               ),
             ),

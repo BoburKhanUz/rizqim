@@ -411,7 +411,7 @@ class _SeatSheetState extends State<_SeatSheet> {
   }
 }
 
-String _time(DateTime? at) => at == null ? '' : formatReceiptTime(at.toLocal());
+String _time(DateTime? at) => at == null ? '' : storeHm(at);
 
 /// P6-26: hostes stolidan bron (ega va menejer "yo'lda kelayotgan" mehmonni oldindan vaqt qoidasisiz yozadi —
 /// `skip_lead_time`).
@@ -583,7 +583,7 @@ class _BookingSheetState extends State<_BookingSheet> {
                           label: Text(
                             m == 0
                                 ? 'Hozir'
-                                : '${formatReceiptTime(widget.now.add(Duration(minutes: m)).toLocal())} ($m daq)',
+                                : '${storeHm(widget.now.add(Duration(minutes: m)))} ($m daq)',
                           ),
                           selected: _inMinutes == m,
                           materialTapTargetSize: MaterialTapTargetSize.padded,

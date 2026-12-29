@@ -12,6 +12,7 @@ import '../billing/cashier_ui.dart';
 import '../billing/payment_messages.dart';
 import 'banquet_format.dart';
 import 'banquet_printing.dart';
+import 'short_drawer.dart';
 
 /// P6-53: tadbirni kassada bekor qilish (`banquets.manage`): avval hisob (necha kun qoldi, qoida foizi, to'langan,
 /// ushlab qolinadigan va qaytariladigan qism, har to'lov qaysi yo'l bilan qaytadi), menejer o'z summasini sabab bilan
@@ -119,19 +120,24 @@ class _BanquetCancelDialogState extends State<BanquetCancelDialog> {
       _error = null;
     });
     try {
-      final PosBanquetSchedule s = await _lost.run<PosBanquetSchedule>(
-        context,
-        '$reason|$_retainedValue|${_override.text}',
-        (String? token, String? key) => scope.data.banquetPayments.cancel(
-          widget.event.uuid,
-          reason: reason,
-          retained: _retainedValue,
-          overrideReason: q.overridden ? _override.text.trim() : null,
-          approvalToken: token,
-          idempotencyKey: key,
-        ),
-      );
-      if (!mounted) return;
+      final PosBanquetSchedule? s =
+          await withShortDrawerWarning<PosBanquetSchedule>(
+            context,
+            _lost,
+            '$reason|$_retainedValue|${_override.text}',
+            confirmLabel: 'Baribir bekor qilish',
+            send: (bool shortOk, String? token, String? key) =>
+                scope.data.banquetPayments.cancel(
+                  widget.event.uuid,
+                  reason: reason,
+                  retained: _retainedValue,
+                  overrideReason: q.overridden ? _override.text.trim() : null,
+                  cashShortOk: shortOk,
+                  approvalToken: token,
+                  idempotencyKey: key,
+                ),
+          );
+      if (s == null || !mounted) return;
       // The refund receipts (cash from the drawer) and the retained part's sale receipt
       bool cash = false;
       for (final PosBanquetPaymentEntry e in s.entries) {

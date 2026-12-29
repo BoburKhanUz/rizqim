@@ -125,6 +125,9 @@ class PosBanquetOpsRepository {
 
   /// `POST /pos/banquets/{uuid}/settle`: yakuniy schyot (zakladlar ayirilgan); `approval_token` — ortiqcha zakladni
   /// naqd qaytarish uchun menejer tasdig'i (ixtiyoriy).
+  ///
+  /// A drawer that should hold less than the advances over the total never holds the settlement up: the return stays
+  /// pending and [PosSettleResult.excessShort] says what the drawer should hold (then [refundExcess]).
   Future<PosSettleResult> settle(
     String uuid, {
     String? shiftUuid,
@@ -142,6 +145,7 @@ class PosBanquetOpsRepository {
         'shift_uuid': ?shiftUuid,
         'version': ?version,
         'approval_token': ?approvalToken,
+        'cash_short_ok': false,
       },
     );
   }

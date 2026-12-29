@@ -86,11 +86,11 @@ class BanquetOverduePill extends StatelessWidget {
   };
 }
 
-/// `YYYY-MM-DD` → mahalliy kun (soat 00:00).
+/// `YYYY-MM-DD` → kalendar kuni (soat 00:00).
 DateTime banquetDay(String iso) {
   final DateTime? d = DateTime.tryParse(iso);
-  if (d == null) return DateTime(2000);
-  return DateTime(d.year, d.month, d.day);
+  if (d == null) return DateTime.utc(2000);
+  return DateTime.utc(d.year, d.month, d.day);
 }
 
 /// `YYYY-MM-DD` → "20.12.2026".

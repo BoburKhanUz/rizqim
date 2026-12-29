@@ -233,7 +233,7 @@ class _HomeShellState extends State<HomeShell> {
                                   subtitle: _clock.since == null
                                       ? null
                                       : Text(
-                                          '${formatReceiptTime(_clock.since!.toLocal())} dan ishdasiz',
+                                          '${storeHm(_clock.since!)} dan ishdasiz',
                                         ),
                                 ),
                               )

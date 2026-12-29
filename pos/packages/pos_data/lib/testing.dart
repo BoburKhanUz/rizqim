@@ -4,6 +4,7 @@
 library;
 
 export 'src/testing/courier_fixtures.dart';
+export 'src/testing/device_time_guard.dart';
 export 'src/testing/fake_banquet_backend.dart';
 export 'src/testing/fake_cashier_backend.dart';
 export 'src/testing/fake_entitlements.dart';

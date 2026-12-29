@@ -233,6 +233,8 @@ class BanquetPaymentController extends MenuStaffController
      * against the advance receipts), a bank transfer marked "to be returned by transfer"; the retained part is a SALE
      * receipt of the cancellation service paid by the advance (prepayment). The unpaid rows go and the halls are free.
      * Nothing paid: the event is just released. 409 `event_not_cancellable`. Needs banquets.manage.
+     * With `cash_short_ok: false` a drawer that should hold less than the cash given back answers 409 `not_enough_cash`
+     * (`expected_cash`), nothing written: ask the cashier, then send it with `true`. Without the field it is not asked.
      */
     #[HeaderParameter('Idempotency-Key', description: 'Required: a new UUID per cancellation, the same one when retrying it (400 without).', type: 'string')]
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . BanquetPaymentPresenter::SCHEDULE . '}')]
@@ -244,6 +246,7 @@ class BanquetPaymentController extends MenuStaffController
             'retained' => 'nullable|numeric|min:0|max:9999999999|decimal:0,2',
             'override_reason' => 'nullable|string|max:500',
             'approval_token' => 'nullable|string|max:255',
+            'cash_short_ok' => 'nullable|boolean',
         ], UzValidation::messages());
         $user = $request->user();
         $event = $this->event($request, $uuid, true);
@@ -257,6 +260,7 @@ class BanquetPaymentController extends MenuStaffController
             $user,
             $this->permissions->terminalOf($user)?->id,
             fn () => app(IdempotencyService::class)->markApplied($request),
+            isset($data['cash_short_ok']) ? (bool) $data['cash_short_ok'] : null,
         );
 
         return $this->success(app(BanquetPaymentPresenter::class)->schedule($event->refresh()), 'Tadbir bekor qilindi.');

@@ -269,7 +269,7 @@ class _PreorderPickerState extends State<_PreorderPicker> {
           ),
           const SizedBox(height: 6),
           Text(
-            '${tabletDm(_due)} ${tabletHm(_due)}',
+            '${dm(_due)} ${hm(_due)}',
             style: RzType.body.copyWith(color: c.fg),
           ),
         ],

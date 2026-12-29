@@ -15,6 +15,7 @@ use App\Models\OrderBill;
 use App\Models\PosShift;
 use App\Support\Money;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 /**
@@ -248,5 +249,37 @@ class BanquetSettlementTest extends TestCase
         $component = \App\Domain\Pos\StaffPay\PayComponents::normalize([['type' => 'event_rate', 'amount' => '200000', 'event_types' => ['banquet']]]);
         $this->assertSame(['banquet'], $component[0]['event_types']);
         $this->assertContains('banquet', \App\Domain\Pos\StaffPay\PayComponents::countedEventTypes(['type' => 'event_rate']));
+    }
+
+    /**
+     * N2, second round: the return the settlement makes by itself (whoever settles may refund) from a drawer that should hold
+     * less. The till that asks gets its settlement, the money stays `pending` and it is told how much the drawer should
+     * hold; the payout then goes as its own. A till of before is not asked. The settlement itself is never held up.
+     */
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function test_the_return_at_the_settlement_warns_of_a_short_drawer_and_never_stops_the_settlement(bool $asks): void
+    {
+        $event = $this->pricedEvent(100, 100, '2027-01-20', [], null, false);
+        foreach ($this->rows($event) as $row) {
+            $this->payRow($event, $row, ['tender' => 'cash'])->assertCreated();
+        }
+        $event->refresh()->forceFill(['guests_guaranteed' => 80, 'guests_minimum' => 80])->save(); // 3 000 000 over
+        $this->pos('POST', "/banquets/{$event->uuid}/start")->assertOk();
+        // The day's cash was collected: 100 000 is left
+        $this->posAs($this->manager, 'POST', "/shifts/{$this->shift->uuid}/cash-movements", ['type' => 'cash_out', 'category' => 'collection', 'amount' => '20000000'])->assertCreated();
+        $manager = $this->pinSession($this->till, $this->manager);
+
+        $settled = $this->pos('POST', "/banquets/{$event->uuid}/settle", $asks ? ['cash_short_ok' => false] : [], $manager)->assertOk()->json('data');
+
+        $this->assertSame('paid', $settled['bill']['status']);
+        $this->assertSame(BanquetEventStatus::SETTLED, $event->refresh()->status);
+        $this->assertSame($asks ? 'pending' : 'refunded', $settled['settlement']['settlement']['excess_status']);
+        $this->assertSame($asks ? ['expected_cash' => '100000.00'] : null, $settled['excess_short']);
+        $this->assertSame($asks ? 0 : 1, BanquetPaymentEntry::where('type', 'refund')->count());
+        if ($asks) {
+            $this->pos('POST', "/banquets/{$event->uuid}/settlement/refund-excess", ['cash_short_ok' => true], $manager)->assertOk()->assertJsonPath('data.settlement.excess_status', 'refunded');
+        }
+        $this->assertSame('3000000.00', BanquetPaymentEntry::where('type', 'refund')->sole()->amount);
     }
 }

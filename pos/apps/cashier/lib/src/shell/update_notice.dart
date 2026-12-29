@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:pos_core/pos_core.dart';
 import 'package:pos_data/pos_data.dart';
 import 'package:pos_ui/pos_ui.dart' show PosUpdateBanner, PosUpdateTexts;
 import 'package:rizqim_ui/rizqim_ui.dart';
@@ -11,9 +12,9 @@ import '../services.dart';
 // M5 S5: update notices of the cashier till (docs/scale/M5_DESIGN.md 6). Only notices: nothing here is on the path of
 // an order, a payment, a shift, a receipt, a refund or the offline queue, and every notice can be closed.
 
-/// `yyyy-MM-dd` of the till's local day: the key of "dismissed today".
+/// `yyyy-MM-dd` of the store's day: the key of "dismissed today".
 String updateDayKey(DateTime time) {
-  final DateTime t = time.toLocal();
+  final DateTime t = time.toStoreTime();
   String two(int v) => v.toString().padLeft(2, '0');
   return '${t.year}-${two(t.month)}-${two(t.day)}';
 }

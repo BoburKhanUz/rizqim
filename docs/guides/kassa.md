@@ -1282,7 +1282,8 @@ Ro'yxatda uchraydigan sabablar:
 | "Offlayn sotilgan narx menyuda bo'lmagan: server narxi qo'yildi" | Kassadagi menyu nusxasidagi narx serverda o'sha paytda bo'lmagan. Taom **server narxida** yozildi, buyurtma jami kassada ko'ringanidan boshqacha bo'lishi mumkin |
 | "Amal ma'lumotlari serverda saqlanmadi" | Amalda noto'g'ri yoki juda katta qiymat bor. Menejer qo'lda tekshiradi; navbat to'xtamaydi |
 | "Taom shu orada boshqa hisobga ko'chirilgan (Stol 7)" | Internetsiz turgan qurilma eski stoldan yuborgan, o'chirgan yoki berildi degan taom boshqa stolda. Oshxonaga **yuborilmagan** bo'lsa, o'sha stolning hisobini ochib yuboring |
-| "'Shashlik'ning bir qismi (1 ta) shu orada boshqa hisobga ko'chirilgan (Stol 7)" | Eski stolda qolgani oshxonaga ketgan, ko'chgan qismi ketmagan: Stol 7 ning hisobini ochib yuboring |
+| "'Shashlik'ning bir qismi (1 ta) shu orada boshqa hisobga ko'chirilgan (Stol 7)" | Eski stolda qolgani oshxonaga ketgan, ko'chgan qismi ketmagan: Stol 7 ning hisobini ochib yuboring. Kurs yuborilganda ham shunday |
+| "To'liq o'chirilmadi: 'Shashlik'ning bir qismi (1 ta) … (Stol 7)" | Eski stolda qolgani o'chirildi, ko'chgan qismi Stol 7 da turibdi: u ham kerak bo'lmasa, o'sha hisobda o'chiring |
 | "Qo'shimcha menyuda topilmadi" | Taomning qo'shimchasi menyudan o'chirilgan. Amal qo'llanmadi |
 
 **Narx serverda boshqacha bo'lsa.** Internet qaytgach tepada sariq lenta chiqadi: "Narx serverda boshqacha: offlayn sotuv server

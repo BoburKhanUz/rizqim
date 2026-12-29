@@ -842,10 +842,18 @@ final class PosSyncApplier
                     }
                 }
             }
-            $moved = [...$moved, ...$this->movedPieces($order, $payload, fn (OrderItem $piece) => in_array((int) $piece->getAttribute('split_from_id'), $named, true))];
+            foreach ($this->movedPieces($order, $payload, fn (OrderItem $piece) => in_array((int) $piece->getAttribute('split_from_id'), $named, true)) as $piece) {
+                // Moved away and back meanwhile: it goes with the line it was a part of
+                if ((int) $piece->order_id === (int) $order->id) {
+                    $ids[] = (int) $piece->id;
+                } else {
+                    $moved[] = $piece;
+                }
+            }
+            $ids = array_values(array_unique($ids));
         } else {
             // The device saw an unsent dish here: it may be at another table now
-            $moved = $this->movedPieces($order, $payload, fn (OrderItem $piece) => $piece->fire_mode === FireMode::NOW);
+            $moved = $this->movedPieces($order, $payload, fn (OrderItem $piece) => $piece->fire_mode === FireMode::NOW && (int) $piece->order_id !== (int) $order->id);
         }
         $waiting = $ids !== null ? $ids !== []
             : OrderItem::where('order_id', $order->id)->where('kitchen_status', KitchenItemStatus::PENDING->value)->whereNull('sent_at')->where('fire_mode', FireMode::NOW->value)->exists();
@@ -877,7 +885,7 @@ final class PosSyncApplier
             $sent = [];
         }
         foreach ($moved as $item) {
-            $flags[] = ['flag' => 'line_moved', 'item_id' => (int) $item->id, 'line' => $item->getAttribute('client_line_id'), 'name' => (string) $item->product_name, 'part' => $this->isPiece($item), 'message' => $this->lineMoved($item)->getMessage()];
+            $flags[] = $this->movedFlag($item);
         }
 
         return $this->finish($order, $flags, $payload, ['sent' => $sent]);
@@ -906,9 +914,11 @@ final class PosSyncApplier
             throw new PosSyncException('line_sent', "Taom shu orada oshxonaga yuborilgan: uni o'chirishni menejer onlayn qilsin.", ['item_id' => (int) $item->id]);
         }
 
+        // The device voided the whole line: the part of it that waits at another table is named, not voided there
+        $moved = $this->movedPieces($order, $payload, fn (OrderItem $piece) => (int) $piece->getAttribute('split_from_id') === (int) $item->id && (int) $piece->order_id !== (int) $order->id);
         $order = $this->orders->void($order, (int) $order->version, $staff, (int) $item->id, $this->text($payload['reason'] ?? null, 255), null, endPaid: false);
 
-        return $this->finish($order, [], $payload);
+        return $this->finish($order, array_map(fn (OrderItem $piece) => $this->movedFlag($piece) + ['voided' => true], $moved), $payload);
     }
 
     /**
@@ -959,7 +969,8 @@ final class PosSyncApplier
 
     /**
      * P6-21 order.course_send: {order, course_no} — the held lines of the course still waiting; nothing left (sent from
-     * another device meanwhile, voided): applied, nothing to do.
+     * another device meanwhile, voided): applied, nothing to do. A dish of the course (or a part of it) that went to
+     * another table meanwhile and still waits there is told of, as order.send does.
      *
      * @param  array<string, mixed>  $payload
      * @return array<string, mixed>
@@ -971,13 +982,19 @@ final class PosSyncApplier
         if ($course < 1 || $course > \App\Domain\Pos\Orders\PosCourses::MAX_COURSE) {
             throw new PosSyncException('course_invalid', 'Kurs raqami noto\'g\'ri.');
         }
+        // (the lines PosCourses::heldLines() counts, at the table they are at now)
+        $moved = $this->movedPieces($order, $payload, fn (OrderItem $piece) => (int) $piece->course_no === $course && $piece->fire_mode !== null && (int) $piece->order_id !== (int) $order->id);
         if (app(\App\Domain\Pos\Orders\PosCourses::class)->heldLines($order, $course) === []) {
+            if ($moved !== []) {
+                throw $this->lineMoved($moved[0]);
+            }
+
             return $this->finish($order, [], $payload, ['sent' => []]);
         }
 
         $order = $this->orders->sendCourse($order, (int) $order->version, $staff, $course);
 
-        return $this->finish($order, [], $payload);
+        return $this->finish($order, array_map(fn (OrderItem $item) => $this->movedFlag($item), $moved), $payload);
     }
 
     /**
@@ -1604,8 +1621,11 @@ final class PosSyncApplier
             'stock_short' => "Qoldiqdan ko'p sotilgan: '{$flag['name']}' — {$flag['quantity']}.",
             'sold_while_unavailable' => "'{$flag['name']}' offlayn sotilgan, lekin serverda u hozir sotilmaydi (stop-list yoki yashirilgan).",
             'item_unavailable' => "'{$flag['name']}' oshxonaga yuborilmadi: {$flag['message']} Qolgan taomlar yuborildi; bu qatorni menejer hal qilsin (almashtirish yoki o'chirish).",
-            'line_moved' => ($flag['part'] ?? false) ? "Oshxonaga to'liq yuborilmadi: {$flag['message']} Qolgani yuborildi."
-                : "'{$flag['name']}' oshxonaga yuborilmadi: {$flag['message']} Qolgan taomlar yuborildi.",
+            'line_moved' => match (true) {
+                $flag['voided'] ?? false => "To'liq o'chirilmadi: {$flag['message']} Qolgani o'chirildi.",
+                $flag['part'] ?? false => "Oshxonaga to'liq yuborilmadi: {$flag['message']} Qolgani yuborildi.",
+                default => "'{$flag['name']}' oshxonaga yuborilmadi: {$flag['message']} Qolgan taomlar yuborildi.",
+            },
             'stale_menu' => "Narxlar 24 soatdan eski menyu nusxasidan olingan: menejer ko'rib chiqsin.",
             'table_occupied', 'table_inactive' => "Joy ({$flag['table']}) serverda band yoki yopilgan edi: buyurtma joysiz ochildi, menejer joyini tanlasin.",
             'table_missing' => 'Stol yoki xona serverda topilmadi: buyurtma joysiz ochildi.',
@@ -1799,6 +1819,12 @@ final class PosSyncApplier
         return new PosSyncException('line_moved', "{$what} shu orada boshqa hisobga ko'chirilgan{$place}: amalni o'sha hisobda bajaring.", ['item_id' => (int) $item->id, 'order_uuid' => $to?->uuid]);
     }
 
+    /** @return array<string, mixed> */
+    private function movedFlag(OrderItem $item): array
+    {
+        return ['flag' => 'line_moved', 'item_id' => (int) $item->id, 'line' => $item->getAttribute('client_line_id'), 'name' => (string) $item->product_name, 'part' => $this->isPiece($item), 'message' => $this->lineMoved($item)->getMessage()];
+    }
+
     private function waitsToBeSent(OrderItem $item): bool
     {
         return $item->kitchen_status === KitchenItemStatus::PENDING && $item->sent_at === null
@@ -1830,7 +1856,8 @@ final class PosSyncApplier
 
     /**
      * What was moved off $order, whole lines and parts, that still waits to be sent where it is now, and that the device
-     * did not know of: its `base_version` is older than the move (a device or a move that says none: told).
+     * did not know of: its `base_version` is older than the move (a device or a move that says none: told). What came
+     * back to $order since is among them: it is sent here, not told of.
      *
      * @param  array<string, mixed>  $payload
      * @param  \Closure(OrderItem): bool  $asked
