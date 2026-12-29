@@ -52,13 +52,15 @@ trait CashRaces
     }
 
     /**
-     * Runs $work in $count processes that start at the same moment, while this one holds what $hold locked for $holdUs.
+     * Runs $work in $count processes that start at the same moment, while this one holds what $hold locked for $holdUs;
+     * $untilAllWait: only until each of them waits for a lock (a wait longer than CashAccounts::WAIT is given up by design, and
+     * what a slow machine needs afterwards counts too).
      *
      * @param  callable(int): string  $work
      * @param  (callable(): mixed)|null  $hold
      * @return list<string> what each returned; `error: …` for one that threw
      */
-    protected function race(int $count, callable $work, ?callable $hold = null, int $holdUs = 0): array
+    protected function race(int $count, callable $work, ?callable $hold = null, int $holdUs = 0, bool $untilAllWait = false): array
     {
         $at = microtime(true) + 0.15;
         $pids = [];
@@ -90,7 +92,10 @@ trait CashRaces
             $pids[] = $pid;
         }
         if ($hold !== null) {
-            usleep($holdUs);
+            $until = microtime(true) + $holdUs / 1_000_000;
+            while (($left = $until - microtime(true)) > 0 && !($untilAllWait && $this->waiting() >= $count)) {
+                usleep($untilAllWait ? 5_000 : (int) ($left * 1_000_000));
+            }
             DB::commit();
         }
         foreach ($pids as $pid) {
@@ -98,6 +103,14 @@ trait CashRaces
         }
 
         return array_map(fn (int $i) => (string) @file_get_contents("{$this->dir}/result-{$i}"), range(0, $count - 1));
+    }
+
+    /** Connections that wait for a lock now (inside a transaction the view is a snapshot, hence the clearing) */
+    private function waiting(): int
+    {
+        DB::select('SELECT pg_stat_clear_snapshot()');
+
+        return (int) DB::scalar("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'");
     }
 
     /** Deadlocks the database has counted: none may be the way two moves of the couriers' cash meet. */
