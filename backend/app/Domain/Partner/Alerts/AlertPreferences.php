@@ -3,6 +3,7 @@
 namespace App\Domain\Partner\Alerts;
 
 use App\Domain\Partner\Models\OrderAlertSubscription;
+use App\Domain\Partner\Pause\BranchPauses;
 use App\Enums\BranchStatus;
 use App\Models\Branch;
 use App\Models\User;
@@ -25,6 +26,7 @@ class AlertPreferences
     public function __construct(
         private readonly AlertAudience $audience,
         private readonly StaffOrderScope $scope,
+        private readonly BranchPauses $pauses,
     ) {}
 
     /**
@@ -109,8 +111,11 @@ class AlertPreferences
                 DB::selectOne('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ['order-alert-listeners:' . $user->store_id]);
             }
             $storeId = (int) $user->store_id;
+            $branches = $this->branches($user);
+            // A paused branch opens by itself: somebody must be there to hear it then
+            $paused = $this->pauses->open($branches->filter(fn (Branch $branch) => $branch->status !== BranchStatus::ACTIVE)->map(fn (Branch $branch) => (int) $branch->id)->values()->all());
             // Where the person hears the alarm now: only there can they be the last one
-            $heard = $this->branches($user)->filter(fn (Branch $branch) => $branch->status === BranchStatus::ACTIVE
+            $heard = $branches->filter(fn (Branch $branch) => ($branch->status === BranchStatus::ACTIVE || isset($paused[(int) $branch->id]))
                 && in_array((int) $user->id, $this->audience->listeners($storeId, (int) $branch->id), true));
 
             $change();

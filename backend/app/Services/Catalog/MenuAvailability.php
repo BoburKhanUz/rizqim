@@ -27,7 +27,8 @@ use Illuminate\Support\Collection;
 class MenuAvailability
 {
     /**
-     * The availability of every active branch of the store (or just the one given), for the catalog API.
+     * The availability of every active branch of the store (or just the one given), for the catalog API. The one given may
+     * also be closed for a while (Phase 8, 6.8): its hall goes on selling during a pause, and the till reads its stop-list here.
      *
      * @return list<array<string, mixed>>
      */
@@ -35,7 +36,7 @@ class MenuAvailability
     {
         $models = Branch::query()
             ->where('store_id', $storeId)
-            ->where('status', BranchStatus::ACTIVE->value)
+            ->whereIn('status', $branchId !== null ? [BranchStatus::ACTIVE->value, BranchStatus::TEMPORARILY_CLOSED->value] : [BranchStatus::ACTIVE->value])
             ->when($branchId !== null, fn ($query) => $query->whereKey($branchId))
             ->orderBy('id')
             ->get(['id', 'store_id', 'business_day_starts_at', 'pos_settings'])

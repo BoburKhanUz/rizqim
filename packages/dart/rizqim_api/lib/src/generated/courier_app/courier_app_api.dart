@@ -197,7 +197,7 @@ abstract class CourierAppApi {
   ///
   /// Refusals (ShiftStartRefusal): 422 `notifications_required` (only when the app says `notifications_enabled: false`.
   /// and the store offers deliveries; left out = unknown, not refused); 422 `tracking_required` (only when the app says.
-  /// `location_enabled: false`, the store's couriers are tracked and it requires it; from K3-S5 on); 426.
+  /// `location_enabled: false`, the store's couriers are tracked and it requires it); 426.
   /// `app_outdated`. A blocked account is a 401 here as on every route.
   ///
   /// [idempotencyKey] - Required: a new UUID per action, the same one when retrying it (428 or 400 without).

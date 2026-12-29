@@ -685,7 +685,7 @@ trait TenancyWorld
             ],
             'partner_alert_settings' => fn (array $w, string $p) => [
                 'branch_id' => $w['branch']->id, 'sms_enabled' => true,
-                'sms_extra_phones' => json_encode([['n' => 1, 'phone' => $p === 'A' ? '+998900000067' : '+998930000009', 'verified_at' => now()->toIso8601String()]]),
+                'sms_extra_phones' => json_encode([['n' => 1, 'phone' => $p === 'A-' ? '+998900000067' : '+998930000009', 'verified_at' => now()->toIso8601String()]]),
             ],
         ];
     }

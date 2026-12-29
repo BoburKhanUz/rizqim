@@ -59,8 +59,15 @@ abstract class CheckServer {
   /// The code of the last SMS to the number.
   Future<String> smsCode(String phone);
 
-  /// The minute between two codes is over (and the hour that has five), for the number and for the phones' addresses.
-  Future<void> passCodeMinute(String phone);
+  /// The minute between two codes is over (and the hour that has five), for the number, for the phones' addresses and
+  /// for [by], who asks for a code to somebody else's number.
+  Future<void> passCodeMinute(String phone, {CheckPerson? by});
+
+  /// Somebody sets the status of a branch by hand (the panel).
+  Future<void> setBranchStatus(int branch, String status);
+
+  /// The time of the branch's pause is over, and the server has had its minute to open the branch.
+  Future<void> passPause(int branch);
 
   /// A customer's order; its uuid.
   Future<String> order(
@@ -395,8 +402,13 @@ class FakeCheckServer implements CheckServer {
   @override
   Future<CheckStore> store({int branches = 1}) async {
     final int id = fake.addStore().id;
+    fake.addDish('Cheeseburger', storeId: id, variants: <String>['Regular']);
     return CheckStore(id, <int>[
-      for (int i = 0; i < branches; i++) fake.addBranch(storeId: id).id,
+      for (int i = 0; i < branches; i++)
+        (fake.addBranch(storeId: id)
+              ..open = null
+              ..close = null)
+            .id,
     ]);
   }
 
@@ -421,7 +433,19 @@ class FakeCheckServer implements CheckServer {
   @override
   Future<String> smsCode(String phone) async => fake.code;
   @override
-  Future<void> passCodeMinute(String phone) async => fake.passCodeMinute(phone);
+  Future<void> passCodeMinute(String phone, {CheckPerson? by}) async {
+    fake.passCodeMinute(phone);
+    if (by != null) fake.smsSettings.passCodeMinute(by.id, phone);
+  }
+
+  @override
+  Future<void> setBranchStatus(int branch, String status) async =>
+      fake.branches[branch]!.status = status;
+  @override
+  Future<void> passPause(int branch) async {
+    fake.branches[branch]!.pausedUntil = fake.now;
+    fake.advance(Duration.zero);
+  }
 
   @override
   Future<String> order(

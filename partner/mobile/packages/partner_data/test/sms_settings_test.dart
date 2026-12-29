@@ -143,7 +143,8 @@ void main() {
     for (int i = 0; i < 5; i++) {
       expect(
         (await failure(data.smsSettings.confirm(12, phone, '000000'))).reason,
-        PartnerRefusal.codeInvalid,
+        // The fifth one says that the tries are used up
+        i < 4 ? PartnerRefusal.codeInvalid : PartnerRefusal.codeExpired,
       );
     }
     expect(

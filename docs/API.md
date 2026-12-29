@@ -2434,6 +2434,9 @@ to'langan, lekin cheki kutilayotgani ham) va qabul qilingan onlayn buyurtmalar (
 `items_count` (o'chirilmagan qatorlar), `subtotal`, `total_price`, `payment_status`, `bill_locked`,
 `fiscal_pending` (schyot to'langan, cheki `pending`/`failed` — "fiskal kutmoqda"), `booking_id`, `opened_at`,
 `updated_at`. `scope` hozircha faqat `open` (boshqasi 422).
+`awaits_seen: true` (Phase 8, faqat `open` da) — onlayn to'langan buyurtmaning hamkor ilovasidagi signalini hali hech kim ko'rmagan
+(`kind: seen`, holati `ringing` yoki `expired`, javobsiz): kassa "Ko'rdim" tugmasini shu paytda ko'rsatadi
+(`POST /pos/order-alerts/{order_uuid}/ack`). Boshqa hamma holatda bu kalit **yo'q**. Kim, qayerdan ko'rmasin, ro'yxatning `ETag` i o'zgaradi.
 
 **Berildi.** `POST /pos/orders/{uuid}/items/{id}/served` — oshxona "tayyor" degan qator (`ready`) yoki ekransiz sexga
 yuborilgan qator (`sent`, masalan choy) `served` bo'ladi; `kitchen.item_status_changed` yuboriladi. Yuborilmagan yoki

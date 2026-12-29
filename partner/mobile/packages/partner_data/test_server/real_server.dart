@@ -127,13 +127,23 @@ class RealCheckServer implements CheckServer {
   }
 
   @override
-  Future<void> passCodeMinute(String phone) =>
+  Future<void> passCodeMinute(String phone, {CheckPerson? by}) =>
       _do('pass_code_minute', <String, Object?>{
         'phone': phone,
+        'person': by?.id,
         'addresses': <String>[
           for (int n = max(1, _phones - 5); n <= _phones; n++) _address(n),
         ],
       });
+
+  @override
+  Future<void> setBranchStatus(int branch, String status) => _do(
+    'branch_status',
+    <String, Object?>{'branch': branch, 'status': status},
+  );
+  @override
+  Future<void> passPause(int branch) =>
+      _do('pass_pause', <String, Object?>{'branch': branch});
 
   @override
   Future<String> order(

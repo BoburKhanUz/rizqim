@@ -72,6 +72,7 @@ class Store extends Model
         // through GET /owner/settings
         'legal_address', 'complaint_contact',
         'return_policy', // wave Q1: inside `seller` too (SellerDetails::forStorePage, with the platform default)
+        \App\Domain\Partner\Pause\PausedStores::COLUMN, // Phase 8 (H2): no column of the table; says is_open false
     ];
 
     /**
@@ -514,7 +515,8 @@ class Store extends Model
 
     public function getIsOpenAttribute($value): bool
     {
-        if (!$value) {
+        // Phase 8 (H2): only where the customer's lists ask for it (PausedStores::mark)
+        if (!$value || \App\Domain\Partner\Pause\PausedStores::is($this)) {
             return false;
         }
 

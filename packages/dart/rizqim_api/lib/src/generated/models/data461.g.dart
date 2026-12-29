@@ -48,6 +48,7 @@ Data461 _$Data461FromJson(Map<String, dynamic> json) => Data461(
   online: json['online'] == null
       ? null
       : Online4.fromJson(json['online'] as Map<String, dynamic>),
+  awaitsSeen: json['awaits_seen'] as bool?,
 );
 
 Map<String, dynamic> _$Data461ToJson(Data461 instance) => <String, dynamic>{
@@ -80,4 +81,5 @@ Map<String, dynamic> _$Data461ToJson(Data461 instance) => <String, dynamic>{
   'closed_at': instance.closedAt,
   'updated_at': instance.updatedAt,
   'online': instance.online,
+  'awaits_seen': instance.awaitsSeen,
 };

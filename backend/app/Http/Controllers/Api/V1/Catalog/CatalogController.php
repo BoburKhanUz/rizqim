@@ -85,6 +85,7 @@ class CatalogController extends Controller
                 $sq->where('is_active', true)
                    ->where('status', '!=', \App\Enums\StoreStatus::PAYMENT_REQUIRED->value)
                    ->where('is_open', true)
+                   ->whereRaw('NOT (' . \App\Domain\Partner\Pause\PausedStores::sql() . ')') // Phase 8 (H2)
                    ->where(function ($q) use ($now) {
                        $q->whereNull('open_time')
                          ->orWhereNull('close_time')
@@ -169,14 +170,15 @@ class CatalogController extends Controller
             return $this->error('Store not found.', [], 404);
         }
 
-        $store = \App\Models\Store::with([
+        // Phase 8 (H2): PausedStores: closed while its only working branch is paused, as the read model says it
+        $store = \App\Domain\Partner\Pause\PausedStores::mark(\App\Models\Store::with([
             'branches' => function ($q) {
                 $q->select('id', 'store_id', 'name', 'latitude', 'longitude', 'radius_km', 'address', 'phone');
             },
             'ratings' => function ($q) {
                 $q->visible()->with('user:id,name')->orderBy('created_at', 'desc'); // wave Q1: as the read model
             }
-        ])->where($queryField, $storeUuid)->first();
+        ]))->where($queryField, $storeUuid)->first();
             
         if (!$store || !$store->is_active || ($store->status->value ?? $store->status) === \App\Enums\StoreStatus::PAYMENT_REQUIRED->value) {
             return $this->error('Store is currently unavailable.', [], 403);

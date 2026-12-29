@@ -45,6 +45,7 @@ class Data461 {
     required this.closedAt,
     required this.updatedAt,
     required this.online,
+    this.awaitsSeen,
   });
 
   factory Data461.fromJson(Map<String, Object?> json) =>
@@ -96,6 +97,8 @@ class Data461 {
   @JsonKey(name: 'updated_at')
   final String? updatedAt;
   final Online4? online;
+  @JsonKey(name: 'awaits_seen')
+  final bool? awaitsSeen;
 
   Map<String, Object?> toJson() => _$Data461ToJson(this);
 }

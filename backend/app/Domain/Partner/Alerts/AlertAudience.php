@@ -5,6 +5,8 @@ namespace App\Domain\Partner\Alerts;
 use App\Domain\Partner\App\AppBootstrap;
 use App\Domain\Partner\Enums\OrderAlertMode;
 use App\Domain\Partner\Models\OrderAlertSubscription;
+use App\Domain\Partner\Models\PartnerAlertSettings;
+use App\Domain\Partner\Settings\AlertSettings;
 use App\Enums\DeviceType;
 use App\Enums\Permission;
 use App\Enums\UserRole;
@@ -247,18 +249,27 @@ class AlertAudience
     }
 
     /**
-     * Up to the cap: the owners, then the managers of the branch and of the whole store, by their verified sign-in
-     * phones (one the store itself vouched for is enough: the order is its own), each number once. Neither a mode nor
-     * "not at work" keeps an SMS away: it is the last resort (5.3).
+     * Up to the cap: the owners, then the numbers the branch wrote down itself (6.8), then the managers of the branch and
+     * of the whole store; people by their verified sign-in phones (one the store itself vouched for is enough: the order
+     * is its own), each number once. Neither a mode nor "not at work" keeps an SMS away: it is the last resort (5.3).
+     * Only the branch's own switch does, and then from everybody.
      *
-     * @return Collection<int, User>
+     * @return Collection<int, SmsRecipient>
      */
     public function smsRecipients(int $storeId, ?int $branchId): Collection
     {
-        return $this->staff($storeId, $branchId)
-            ->filter(fn (User $user) => in_array($user->role, [UserRole::OWNER, UserRole::MANAGER], true) && StaffPhoneLoginService::loginPhone($user) !== null)
-            ->sortBy(fn (User $user) => $user->role === UserRole::OWNER ? 0 : 1)
-            ->unique(fn (User $user) => StaffPhoneLoginService::loginPhone($user))
+        $settings = $branchId !== null ? AlertSettings::of($storeId, $branchId) : new PartnerAlertSettings();
+        if (!$settings->sms_enabled) {
+            return new Collection();
+        }
+        $people = $this->staff($storeId, $branchId);
+        $of = fn (UserRole $role) => $people->filter(fn (User $user) => $user->role === $role)->toBase()
+            ->map(fn (User $user) => ($phone = StaffPhoneLoginService::loginPhone($user)) !== null ? new SmsRecipient($phone, userId: (int) $user->id) : null)
+            ->filter()->values();
+        $extra = array_map(fn (array $row) => new SmsRecipient($row['phone'], extraPhoneNo: $row['n']), $settings->sms_extra_phones);
+
+        return $of(UserRole::OWNER)->concat($extra)->concat($of(UserRole::MANAGER))
+            ->unique(fn (SmsRecipient $one) => $one->phone)
             ->take((int) config('partner.alerts.sms.max_recipients'))
             ->values();
     }

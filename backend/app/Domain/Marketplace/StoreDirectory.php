@@ -2,6 +2,7 @@
 
 namespace App\Domain\Marketplace;
 
+use App\Domain\Partner\Pause\PausedStores;
 use App\Enums\StoreStatus;
 use App\Models\Store;
 use Illuminate\Database\Eloquent\Builder;
@@ -67,7 +68,7 @@ final class StoreDirectory
      * The area's entries, each checked against its store's current revision (stale ones re-queried), with the
      * revision each entry is valid for: id => token, read before the entry's data.
      *
-     * @return array{entries: list<array{id: int, card: array<string, mixed>, schedule: array{flag: bool, open: string|null, close: string|null, tz: string}, circles: list<array{0: float, 1: float, 2: float|null}>, offline_minutes: int|null}>, tokens: array<int, string>}
+     * @return array{entries: list<array{id: int, card: array<string, mixed>, schedule: array{flag: bool, open: string|null, close: string|null, tz: string, paused: bool}, circles: list<array{0: float, 1: float, 2: float|null}>, offline_minutes: int|null}>, tokens: array<int, string>}
      */
     public function snapshot(Area $area): array
     {
@@ -118,7 +119,7 @@ final class StoreDirectory
      * `min_distance`; otherwise in id order. Each entry: card (the old JSON), schedule, circles, offline_minutes.
      *
      * @param  array{entries: list<array<string, mixed>>, tokens: array<int, string>}|null  $snapshot  snapshot() of this request
-     * @return list<array{id: int, card: array<string, mixed>, schedule: array{flag: bool, open: string|null, close: string|null, tz: string}, circles: list<array{0: float, 1: float, 2: float|null}>, offline_minutes: int|null, min_distance?: float}>
+     * @return list<array{id: int, card: array<string, mixed>, schedule: array{flag: bool, open: string|null, close: string|null, tz: string, paused: bool}, circles: list<array{0: float, 1: float, 2: float|null}>, offline_minutes: int|null, min_distance?: float}>
      */
     public function stores(Area $area, ?array $snapshot = null): array
     {
@@ -175,7 +176,7 @@ final class StoreDirectory
      * The listed stores, each with its store revision read before its row (a store that appeared between the two
      * reads gets no token: the next read re-queries it).
      *
-     * @return array{entries: list<array{id: int, card: array<string, mixed>, schedule: array{flag: bool, open: string|null, close: string|null, tz: string}, circles: list<array{0: float, 1: float, 2: float|null}>, offline_minutes: int|null}>, tokens: array<int, string>}
+     * @return array{entries: list<array{id: int, card: array<string, mixed>, schedule: array{flag: bool, open: string|null, close: string|null, tz: string, paused: bool}, circles: list<array{0: float, 1: float, 2: float|null}>, offline_minutes: int|null}>, tokens: array<int, string>}
      */
     private function build(Area $area): array
     {
@@ -209,11 +210,11 @@ final class StoreDirectory
 
         $this->whereArea($query, $area);
 
-        return $query;
+        return PausedStores::mark($query);
     }
 
     /**
-     * @return array{id: int, card: array<string, mixed>, schedule: array{flag: bool, open: string|null, close: string|null, tz: string}, circles: list<array{0: float, 1: float, 2: float|null}>, offline_minutes: int|null}
+     * @return array{id: int, card: array<string, mixed>, schedule: array{flag: bool, open: string|null, close: string|null, tz: string, paused: bool}, circles: list<array{0: float, 1: float, 2: float|null}>, offline_minutes: int|null}
      */
     private static function entry(Store $store): array
     {

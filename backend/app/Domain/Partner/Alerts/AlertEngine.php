@@ -14,7 +14,6 @@ use App\Domain\Partner\Models\OrderAlert;
 use App\Domain\Partner\Models\OrderAlertDelivery;
 use App\Models\Device;
 use App\Models\Order;
-use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -26,7 +25,7 @@ use Illuminate\Support\Facades\DB;
  *   tier 0  the till alone, its first 15 seconds (4.6)
  *   tier 1  the phones of the people on `ring`
  *   tier 2  90 s: and of those on `escalation`; one reminder in the store's Telegram group
- *   tier 3  180 s: SMS to the owner and the managers of the branch
+ *   tier 3  180 s: SMS to the owner, the branch's own numbers and its managers (AlertAudience::smsRecipients)
  *   tier 4  300 s: the control centre's list (UnseenPaidOrdersSource reads the clock itself)
  *           600 s: expired
  *
@@ -186,16 +185,16 @@ class AlertEngine
      */
     private function sms(OrderAlert $alert): array
     {
-        $done = OrderAlertDelivery::query()->where('alert_id', $alert->id)->where('channel', OrderAlertChannel::SMS->value)->pluck('user_id')->all();
-        $left = (int) config('partner.alerts.sms.max_recipients') - count($done);
+        $done = OrderAlertDelivery::query()->where('alert_id', $alert->id)->where('channel', OrderAlertChannel::SMS->value)->get(['user_id', 'extra_phone_no']);
+        $left = (int) config('partner.alerts.sms.max_recipients') - $done->count();
         if ($left <= 0) {
             return [];
         }
 
         return $this->audience->smsRecipients((int) $alert->store_id, $alert->branch_id)
-            ->reject(fn (User $user) => in_array((int) $user->id, $done, true))
+            ->reject(fn (SmsRecipient $one) => $done->contains(fn (OrderAlertDelivery $row) => $one->is($row->user_id, $row->extra_phone_no)))
             ->take($left)
-            ->map(fn (User $user) => new SendAlertSms((int) $alert->id, (int) $user->id))
+            ->map(fn (SmsRecipient $one) => new SendAlertSms((int) $alert->id, $one->userId, $one->extraPhoneNo))
             ->values()->all();
     }
 }

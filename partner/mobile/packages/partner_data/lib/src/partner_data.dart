@@ -24,9 +24,11 @@ import 'models/json.dart';
 import 'refresh/partner_refresher.dart';
 import 'repository/alarm_store.dart';
 import 'repository/alarms_repository.dart';
+import 'repository/branches_repository.dart';
 import 'repository/orders_repository.dart';
 import 'repository/session_repository.dart';
 import 'repository/settings_repositories.dart';
+import 'repository/stop_list_repository.dart';
 import 'repository/sms_settings_repository.dart';
 import 'repository/today_repository.dart';
 
@@ -53,7 +55,6 @@ class PartnerData {
         unawaited(client.auth.signOutUser(reason: 'unauthorized'));
       };
     _alarmStore = AlarmStore(clock: clock, timers: timers);
-    clock.onJump = _alarmStore.look;
     _refresher = PartnerRefresher(
       read: _read,
       isLive: () => this.live.isLive,
@@ -85,12 +86,29 @@ class PartnerData {
     );
     alertSettings = AlertSettingsRepository(api, onChanged: _bootstrapChanged);
     devices = DevicesRepository(api);
+    branches = BranchesRepository(
+      api,
+      clock,
+      onChanged: () => _bootstrapDue = true,
+      timers: timers,
+    );
+    stopList = StopListRepository(api, clock, timers: timers);
+    clock.onJump = () {
+      _alarmStore.look();
+      branches.lane.schedule();
+      stopList.lane.schedule();
+    };
     _subs
       ..add(client.auth.events.listen(_onAuth))
       ..add(this.live.events.listen(_onEvent))
       ..add(this.live.heartbeats.listen(_onHeartbeat))
       ..add(this.live.changes.listen((_) => _refresher.liveChanged()))
-      ..add(this.live.resubscribed.listen((_) => _refresher.request()));
+      ..add(
+        this.live.resubscribed.listen((_) {
+          _aroundDue();
+          _refresher.request();
+        }),
+      );
   }
 
   factory PartnerData.connect({
@@ -142,6 +160,8 @@ class PartnerData {
   late final AlarmsRepository alarms;
   late final AlertSettingsRepository alertSettings;
   late final DevicesRepository devices;
+  late final BranchesRepository branches;
+  late final StopListRepository stopList;
   late final TodayRepository today = TodayRepository(api);
   late final SmsSettingsRepository smsSettings = SmsSettingsRepository(api);
 
@@ -205,17 +225,23 @@ class PartnerData {
       unawaited(live.close());
       _revision?.forget();
     }
+    branches.lane.setForeground(value);
+    stopList.lane.setForeground(value);
     _refresher.setForeground(value);
     session.signOuts.setForeground(value);
   }
 
-  /// "Pull to refresh": completes when the read is done, the orders too. It never throws: `session.problem`,
+  /// "Pull to refresh": completes when the read is done, the orders, the branches and the stop-list on the screen too. It never throws: `session.problem`,
   /// `orders.problem`.
   Future<void> refresh() async {
     if (_session == null) return;
+    final int? mine = _session;
     _bootstrapDue = true;
+    _aroundDue();
     await _refresher.refreshNow(unconditional: true);
     await _ordersRunning;
+    if (_session != mine || session.stage == SessionStage.refused) return;
+    await (branches.lane.settled, stopList.lane.settled).wait;
   }
 
   /// A push of an alarm (or a tap on it), also in the background: read now; completes with the alarms, the orders follow.
@@ -274,6 +300,8 @@ class PartnerData {
     orders.clear();
     alarms.clear();
     alertSettings.clear();
+    branches.clear();
+    stopList.clear();
   }
 
   // --- reading ----------------------------------------------------------------------------------------------------
@@ -310,7 +338,12 @@ class PartnerData {
         );
       }
     }
-    if (_ordersDue) unawaited(_readOrders(mine, unconditional: unconditional));
+    if (_ordersDue) {
+      unawaited(_readOrders(mine, unconditional: unconditional));
+      // Lanes of their own as well
+      branches.lane.look();
+      stopList.look();
+    }
     return well && _ordersProblem != null
         ? const RefreshResult.ok(soon: true)
         : read.value;
@@ -459,6 +492,8 @@ class PartnerData {
         // Another role now, or the app is switched off for the store: what it showed is not theirs to see
         orders.clear();
         alarms.clear();
+        branches.clear();
+        stopList.clear();
         unawaited(live.close());
         _revision = null;
         _ordersProblem = null;
@@ -482,6 +517,12 @@ class PartnerData {
     live.open(channel);
   }
 
+  /// The branches and the stop-list are read with the next read of the alarms.
+  void _aroundDue() {
+    branches.lane.due();
+    stopList.lane.due();
+  }
+
   void _onEvent(PartnerLiveEvent e) {
     if (_session == null) return;
     final RevisionVerdict verdict =
@@ -493,13 +534,17 @@ class PartnerData {
         AlertState.parse(e.data['state']),
       );
     }
+    // An order changes neither the branches nor the menu
+    if (!e.isAlert && !e.name.startsWith('order.')) _aroundDue();
     // An alarm is read whatever its `rev` says: a small request against a missed order
     if (e.isAlert || verdict == RevisionVerdict.read) _refresher.request();
   }
 
   void _onHeartbeat(PartnerLiveEvent e) {
     final HeartbeatVerdict? v = _revision?.heartbeat(e.data);
-    if (v != null && v != HeartbeatVerdict.fine) _refresher.request();
+    if (v == null || v == HeartbeatVerdict.fine) return;
+    _aroundDue();
+    _refresher.request();
   }
 
   Future<void> dispose() async {
@@ -514,6 +559,8 @@ class PartnerData {
     await live.close();
     await orders.dispose();
     await alarmsDisposed;
+    await branches.lane.dispose();
+    await stopList.lane.dispose();
     await session.dispose();
   }
 }

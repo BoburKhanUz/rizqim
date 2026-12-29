@@ -48,6 +48,7 @@ Data437 _$Data437FromJson(Map<String, dynamic> json) => Data437(
   online: json['online'] == null
       ? null
       : Online3.fromJson(json['online'] as Map<String, dynamic>),
+  awaitsSeen: json['awaits_seen'] as bool?,
 );
 
 Map<String, dynamic> _$Data437ToJson(Data437 instance) => <String, dynamic>{
@@ -80,4 +81,5 @@ Map<String, dynamic> _$Data437ToJson(Data437 instance) => <String, dynamic>{
   'closed_at': instance.closedAt,
   'updated_at': instance.updatedAt,
   'online': instance.online,
+  'awaits_seen': instance.awaitsSeen,
 };

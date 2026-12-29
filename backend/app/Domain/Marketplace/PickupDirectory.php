@@ -108,7 +108,7 @@ final class PickupDirectory
      * The nearest listed stores with an active branch within the radius that take pickup orders, each with its card,
      * raw schedule and active branch points.
      *
-     * @return list<array{id: int, card: array<string, mixed>, schedule: array{flag: bool, open: string|null, close: string|null, tz: string}, offline_minutes: int|null, points: list<array{0: int, 1: float, 2: float}>}>
+     * @return list<array{id: int, card: array<string, mixed>, schedule: array{flag: bool, open: string|null, close: string|null, tz: string, paused: bool}, offline_minutes: int|null, points: list<array{0: int, 1: float, 2: float}>}>
      */
     private function build(float $lat, float $lng, float $radiusKm, int $take): array
     {
