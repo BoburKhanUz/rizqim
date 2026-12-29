@@ -10,7 +10,7 @@ Data346 _$Data346FromJson(Map<String, dynamic> json) => Data346(
   branchId: (json['branch_id'] as num).toInt(),
   smsEnabled: json['sms_enabled'] as bool,
   smsPhones: (json['sms_phones'] as List<dynamic>)
-      .map((e) => SmsPhones2.fromJson(e as Map<String, dynamic>))
+      .map((e) => SmsPhones.fromJson(e as Map<String, dynamic>))
       .toList(),
   maxSmsPhones: (json['max_sms_phones'] as num).toInt(),
 );

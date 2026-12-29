@@ -8,13 +8,13 @@ part 'data128.g.dart';
 
 @JsonSerializable()
 class Data128 {
-  const Data128({required this.deleted, required this.archived});
+  const Data128({required this.changed, required this.unchanged});
 
   factory Data128.fromJson(Map<String, Object?> json) =>
       _$Data128FromJson(json);
 
-  final bool deleted;
-  final bool archived;
+  final List<int> changed;
+  final List<int> unchanged;
 
   Map<String, Object?> toJson() => _$Data128ToJson(this);
 }

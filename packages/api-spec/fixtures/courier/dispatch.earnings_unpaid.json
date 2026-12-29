@@ -1,0 +1,24 @@
+{
+  "name": "dispatch.earnings_unpaid",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/dispatch/earnings/41/unpaid",
+    "query": null,
+    "headers": {
+      "Idempotency-Key": "0198c0de-0000-7000-8000-00000000a002"
+    },
+    "body": {
+      "paid_at": "2027-01-14T06:30:00.000000Z",
+      "amount": "35000.00",
+      "reason": "Boshqa kuryer o'rniga belgilangan"
+    }
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "unpaid": "35000.00"
+    }
+  }
+}

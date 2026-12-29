@@ -14,6 +14,7 @@ use App\Services\Admin\AdminSessionService;
 use App\Services\Admin\Stores\ApplicationPipeline;
 use App\Services\Admin\Stores\StoreAdminException;
 use App\Services\Admin\Stores\StorePresenter;
+use App\Services\Admin\Stores\StoreProvisioner;
 use App\Services\Admin\Today\PlatformStats;
 use App\Support\UzValidation;
 use Dedoc\Scramble\Attributes\Group;
@@ -264,9 +265,9 @@ class AdminStoreApplicationController extends AdminController
      *
      * The store, its owner (a vouched SMS login phone and a Telegram invite) and the main branch, through the same
      * path as every other store creation (StoreProvisioner). Store `pending` and hidden from the marketplace until the application
-     * reaches `faol`. Fields: `branch_district_id`, `branch_address`, `branch_lat`, `branch_lng` (required);
-     * `branch_region_id` (default: the application's region), `branch_radius` (5), `branch_phone`,
-     * `branch_open_time`/`branch_close_time` (HH:MM), `name`, `owner_name`, `owner_phone` (+998XXXXXXXXX; default: the
+     * reaches `faol`. Fields: `branch_district_id`, `branch_address`, `branch_lat`, `branch_lng`,
+     * `branch_open_time`/`branch_close_time` (HH:MM; the same time twice: round the clock) (required);
+     * `branch_region_id` (default: the application's region), `branch_radius` (5), `branch_phone`, `name`, `owner_name`, `owner_phone` (+998XXXXXXXXX; default: the
      * application's), `phone`, `tin`, `legal_name`, `commission_rate` (a flat rate; none: the channel rates of Billing v2),
      * `payment_account_type`; `reason`. Step-up.
      * 409 `already_converted`, 409 `owner_phone_taken` (another owner or a platform account has it), 409
@@ -295,10 +296,10 @@ class AdminStoreApplicationController extends AdminController
             'branch_lat' => 'required|numeric|min:-90|max:90',
             'branch_lng' => 'required|numeric|min:-180|max:180',
             'branch_radius' => 'nullable|numeric|min:0.5|max:100',
-            'branch_open_time' => 'nullable|required_with:branch_close_time|date_format:H:i',
-            'branch_close_time' => 'nullable|required_with:branch_open_time|date_format:H:i',
+            'branch_open_time' => 'required|date_format:H:i',
+            'branch_close_time' => 'required|date_format:H:i',
             'reason' => AdminRules::reason(),
-        ], UzValidation::messages());
+        ], UzValidation::messages(['branch_open_time.required' => StoreProvisioner::HOURS_REQUIRED, 'branch_close_time.required' => StoreProvisioner::HOURS_REQUIRED]));
 
         $application = $this->find($uuid);
         if ($application === null) {

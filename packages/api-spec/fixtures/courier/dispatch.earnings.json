@@ -17,6 +17,7 @@
     "data": {
       "from": "2027-01-01",
       "to": "2027-01-14",
+      "pay_mode": "per_delivery",
       "couriers": [
         {
           "courier": {
@@ -29,7 +30,10 @@
           "in_cash_account": "0.00",
           "paid": "0.00",
           "unpaid": "105000.00",
-          "unpaid_all": "126000.00"
+          "unpaid_all": "126000.00",
+          "without_pay": 0,
+          "app_off": 0,
+          "payments": []
         },
         {
           "courier": {
@@ -42,7 +46,19 @@
           "in_cash_account": "40000.00",
           "paid": "35000.00",
           "unpaid": "0.00",
-          "unpaid_all": "0.00"
+          "unpaid_all": "0.00",
+          "without_pay": 0,
+          "app_off": 0,
+          "payments": [
+            {
+              "paid_at": "2027-01-14T06:30:00.000000Z",
+              "paid_by": "Dilnoza Karimova",
+              "amount": "35000.00",
+              "deliveries": 5,
+              "from": "2027-01-01",
+              "to": "2027-01-13"
+            }
+          ]
         },
         {
           "courier": {
@@ -55,7 +71,26 @@
           "in_cash_account": "0.00",
           "paid": "0.00",
           "unpaid": "0.00",
-          "unpaid_all": "14000.00"
+          "unpaid_all": "14000.00",
+          "without_pay": 0,
+          "app_off": 0,
+          "payments": []
+        },
+        {
+          "courier": {
+            "id": 44,
+            "name": "Otabek Nazarov",
+            "active": true
+          },
+          "deliveries": 2,
+          "total": "0.00",
+          "in_cash_account": "0.00",
+          "paid": "0.00",
+          "unpaid": "0.00",
+          "unpaid_all": "0.00",
+          "without_pay": 2,
+          "app_off": 6,
+          "payments": []
         }
       ]
     }

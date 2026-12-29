@@ -2,6 +2,7 @@
 
 namespace App\Services\Admin\Stores;
 
+use App\Domain\Marketplace\BranchHours;
 use App\Domain\Pos\Setup\FormatProfile;
 use App\Enums\PaymentAccountType;
 use App\Enums\StoreFormat;
@@ -31,13 +32,16 @@ use Illuminate\Support\Str;
  *    partner panel (docs/AUTH.md). The owner's own customer account may hold that phone; so may an account of theirs as an
  *    employee of another store, when the member says it is the same person (`owner_is_employee`): the SMS sign-in then asks
  *    which store, and each account sees its own alone. Another owner's or a platform account's phone is refused.
- *  - Branch "Asosiy filial": region, district, address, coordinates, delivery radius, opening hours. P6-11: its POS
+ *  - Branch "Asosiy filial": region, district, address, coordinates, delivery radius, opening hours (asked for: without them customers
+ *    could order by hours nobody chose, 09:00-23:00; stores created before stay as they are). P6-11: its POS
  *    format profile from the application's `format` (FormatProfile::fromStoreFormat; none given: choyxona), with the
  *    profile's own till mode.
  * The superadmins with Telegram hear about it, with the owner's invite link (as before).
  */
 class StoreProvisioner
 {
+    public const HOURS_REQUIRED = "Ish vaqtini kiriting: filial nechada ochiladi va nechada yopiladi (masalan 09:00 va 23:00). Kechayu kunduz ishlasa, ikkalasiga ham 00:00 yozing.";
+
     public function __construct(
         private readonly StaffPhoneLoginService $phones,
         private readonly TelegramMessenger $telegram,
@@ -47,10 +51,13 @@ class StoreProvisioner
      * @param  array{name: string, phone?: string|null, commission_rate?: numeric|null, payment_account_type?: string|null, payment_methods?: list<string>|null, status?: StoreStatus|string|null, is_active?: bool|null, tin?: string|null, legal_name?: string|null, owner_name: string, owner_phone: string, owner_is_employee?: bool, owner_password?: string|null, branch_region_id: int, branch_district_id: int, branch_address: string, branch_phone?: string|null, branch_lat: numeric, branch_lng: numeric, branch_radius?: numeric|null, branch_open_time?: string|null, branch_close_time?: string|null, format?: StoreFormat|string|null}  $data
      * @return array{store: Store, owner: User, branch: Branch, invite_link: string}
      *
-     * @throws StoreAdminException owner_phone_invalid, owner_phone_taken, owner_phone_employee
+     * @throws StoreAdminException hours_required, owner_phone_invalid, owner_phone_taken, owner_phone_employee
      */
     public function create(array $data, ?string $channel = null): array
     {
+        if (BranchHours::window($data['branch_open_time'] ?? null, $data['branch_close_time'] ?? null) === null) {
+            throw new StoreAdminException(self::HOURS_REQUIRED, 'hours_required');
+        }
         $ownerPhone = trim((string) $data['owner_phone']);
         if (!preg_match(StaffPhoneLoginService::PHONE_PATTERN, $ownerPhone)) {
             throw new StoreAdminException("Egasining telefoni +998XXXXXXXXX ko'rinishida bo'lsin.", 'owner_phone_invalid');

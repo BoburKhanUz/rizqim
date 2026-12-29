@@ -293,7 +293,10 @@ class UzQrLatePaymentsTest extends TestCase
         $this->assertLessThan($runs / 2, $asked, 'no backoff');
         $this->assertCount(1, $alerts);
         $this->assertStringContainsString('UzQR', $alerts[0]);
-        $this->assertNotNull($qr->refresh()->next_check_at);
+        // The owner reads their own clock, not the server's
+        $ended = ($qr->refresh()->cancelled_at ?? $qr->expires_at)->copy()->setTimezone('Asia/Tashkent');
+        $this->assertStringContainsString("QR {$ended->format('d.m.Y H:i')} da yopilgan", $alerts[0]);
+        $this->assertNotNull($qr->next_check_at);
 
         $this->fakeOperator([Api::PATH_STATUS => $this->paidAnswer()]);
         for ($minute = 0; $minute < 31; $minute++) {

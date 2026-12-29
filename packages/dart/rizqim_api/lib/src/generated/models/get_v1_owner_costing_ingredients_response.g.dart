@@ -11,7 +11,7 @@ _$GetV1OwnerCostingIngredientsResponseFromJson(Map<String, dynamic> json) =>
     GetV1OwnerCostingIngredientsResponse(
       success: json['success'] as bool,
       message: json['message'] as String,
-      data: Data125.fromJson(json['data'] as Map<String, dynamic>),
+      data: Data126.fromJson(json['data'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$GetV1OwnerCostingIngredientsResponseToJson(

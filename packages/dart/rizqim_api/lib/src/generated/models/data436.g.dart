@@ -7,13 +7,15 @@ part of 'data436.dart';
 // **************************************************************************
 
 Data436 _$Data436FromJson(Map<String, dynamic> json) => Data436(
-  silent: json['silent'] as bool,
-  branches: (json['branches'] as List<dynamic>)
-      .map((e) => Branches6.fromJson(e as Map<String, dynamic>))
+  requests: (json['requests'] as List<dynamic>)
+      .map((e) => Requests2.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  missed: (json['missed'] as List<dynamic>)
+      .map((e) => Missed.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data436ToJson(Data436 instance) => <String, dynamic>{
-  'silent': instance.silent,
-  'branches': instance.branches,
+  'requests': instance.requests,
+  'missed': instance.missed,
 };

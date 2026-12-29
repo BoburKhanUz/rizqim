@@ -7,15 +7,19 @@ part of 'data206.dart';
 // **************************************************************************
 
 Data206 _$Data206FromJson(Map<String, dynamic> json) => Data206(
-  links: Links7.fromJson(json['links'] as Map<String, dynamic>),
-  counts: Counts5.fromJson(json['counts'] as Map<String, dynamic>),
-  totals: Totals2.fromJson(json['totals'] as Map<String, dynamic>),
+  campaign: Campaign.fromJson(json['campaign'] as Map<String, dynamic>),
+  period: Period3.fromJson(json['period'] as Map<String, dynamic>),
   collecting: json['collecting'] as bool,
+  totals: Totals.fromJson(json['totals'] as Map<String, dynamic>),
+  series: (json['series'] as List<dynamic>)
+      .map((e) => Series.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data206ToJson(Data206 instance) => <String, dynamic>{
-  'links': instance.links,
-  'counts': instance.counts,
-  'totals': instance.totals,
+  'campaign': instance.campaign,
+  'period': instance.period,
   'collecting': instance.collecting,
+  'totals': instance.totals,
+  'series': instance.series,
 };

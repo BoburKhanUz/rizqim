@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'subscriptions2.dart';
+import 'subscriptions.dart';
 
 part 'data69.g.dart';
 
@@ -14,7 +14,7 @@ class Data69 {
 
   factory Data69.fromJson(Map<String, Object?> json) => _$Data69FromJson(json);
 
-  final List<Subscriptions2> subscriptions;
+  final List<Subscriptions> subscriptions;
   @JsonKey(name: 'away_until')
   final String? awayUntil;
 

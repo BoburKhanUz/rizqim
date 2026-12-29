@@ -7,9 +7,9 @@ part of 'data400.dart';
 // **************************************************************************
 
 Data400 _$Data400FromJson(Map<String, dynamic> json) => Data400(
-  booking: Booking4.fromJson(json['booking'] as Map<String, dynamic>),
-  payment: Payment7.fromJson(json['payment'] as Map<String, dynamic>),
-  fiscal: Fiscal31.fromJson(json['fiscal'] as Map<String, dynamic>),
+  booking: Booking3.fromJson(json['booking'] as Map<String, dynamic>),
+  payment: Payment6.fromJson(json['payment'] as Map<String, dynamic>),
+  fiscal: Fiscal30.fromJson(json['fiscal'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data400ToJson(Data400 instance) => <String, dynamic>{

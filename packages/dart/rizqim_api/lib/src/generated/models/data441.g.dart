@@ -7,29 +7,33 @@ part of 'data441.dart';
 // **************************************************************************
 
 Data441 _$Data441FromJson(Map<String, dynamic> json) => Data441(
-  id: (json['id'] as num).toInt(),
-  orderUuid: json['order_uuid'] as String,
-  state: OrderAlertState.fromJson(json['state'] as String),
-  ackedAt: json['acked_at'] as String?,
-  ackedBy: json['acked_by'] == null
-      ? null
-      : AckedBy.fromJson(json['acked_by'] as Map<String, dynamic>),
-  ackVia: json['ack_via'] == null
-      ? null
-      : OrderAlertAckVia.fromJson(json['ack_via'] as String),
-  ackReason: json['ack_reason'] == null
-      ? null
-      : OrderAlertAckReason.fromJson(json['ack_reason'] as String),
-  version: (json['version'] as num).toInt(),
+  v: (json['v'] as num).toInt(),
+  branchId: (json['branch_id'] as num).toInt(),
+  keyId: (json['key_id'] as num).toInt(),
+  role: LanRole.fromJson(json['role'] as String),
+  device: json['device'] as String,
+  deviceKey: json['device_key'] as String,
+  beaconKey: json['beacon_key'] as String,
+  hub: Hub5.fromJson(json['hub'] as Map<String, dynamic>),
+  hubSecret: json['hub_secret'] as String?,
+  devices: (json['devices'] as List<dynamic>?)
+      ?.map((e) => Devices4.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  grant: json['grant'] as String?,
+  clockWindowSeconds: (json['clock_window_seconds'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data441ToJson(Data441 instance) => <String, dynamic>{
-  'id': instance.id,
-  'order_uuid': instance.orderUuid,
-  'state': instance.state,
-  'acked_at': instance.ackedAt,
-  'acked_by': instance.ackedBy,
-  'ack_via': instance.ackVia,
-  'ack_reason': instance.ackReason,
-  'version': instance.version,
+  'v': instance.v,
+  'branch_id': instance.branchId,
+  'key_id': instance.keyId,
+  'role': instance.role,
+  'device': instance.device,
+  'device_key': instance.deviceKey,
+  'beacon_key': instance.beaconKey,
+  'hub': instance.hub,
+  'hub_secret': instance.hubSecret,
+  'devices': instance.devices,
+  'grant': instance.grant,
+  'clock_window_seconds': instance.clockWindowSeconds,
 };

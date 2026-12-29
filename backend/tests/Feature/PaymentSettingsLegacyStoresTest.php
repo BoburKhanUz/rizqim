@@ -140,6 +140,7 @@ class PaymentSettingsLegacyStoresTest extends TestCase
             'branch_radius' => 5,
             'branch_lat' => 41.3,
             'branch_lng' => 69.2,
+            'branch_open_time' => '09:00', 'branch_close_time' => '23:00',
         ]);
 
         $wizardStore = Store::where('name', 'Wizard Two')->sole();

@@ -7,13 +7,11 @@ part of 'data384.dart';
 // **************************************************************************
 
 Data384 _$Data384FromJson(Map<String, dynamic> json) => Data384(
-  bill: Bill5.fromJson(json['bill'] as Map<String, dynamic>),
-  copy: json['copy'] as bool,
-  order: Order8.fromJson(json['order'] as Map<String, dynamic>),
+  bill: Bill4.fromJson(json['bill'] as Map<String, dynamic>),
+  order: Order7.fromJson(json['order'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data384ToJson(Data384 instance) => <String, dynamic>{
   'bill': instance.bill,
-  'copy': instance.copy,
   'order': instance.order,
 };

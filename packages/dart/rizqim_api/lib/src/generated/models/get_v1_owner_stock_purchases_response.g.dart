@@ -11,7 +11,7 @@ GetV1OwnerStockPurchasesResponse _$GetV1OwnerStockPurchasesResponseFromJson(
 ) => GetV1OwnerStockPurchasesResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data331.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data332.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1OwnerStockPurchasesResponseToJson(

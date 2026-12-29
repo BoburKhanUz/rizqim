@@ -50,6 +50,7 @@ class StoreProvisionerCommissionTest extends TestCase
             'branch_radius' => 5,
             'branch_lat' => 41.3,
             'branch_lng' => 69.2,
+            'branch_open_time' => '09:00', 'branch_close_time' => '23:00',
         ], $overrides))['store']->fresh();
     }
 
@@ -85,6 +86,7 @@ class StoreProvisionerCommissionTest extends TestCase
             'branch_address' => 'Chilonzor 9',
             'branch_lat' => 41.28,
             'branch_lng' => 69.2,
+            'branch_open_time' => '09:00', 'branch_close_time' => '23:00',
             'reason' => 'Hujjatlar tekshirildi',
         ])->assertCreated()->json('data.store_id');
 

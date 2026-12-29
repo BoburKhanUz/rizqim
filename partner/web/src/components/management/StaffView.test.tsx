@@ -282,6 +282,18 @@ describe('StaffView: role, PIN, remove', () => {
     expect(await dialog.findByRole('alert')).toHaveTextContent('Kuryerda yakunlanmagan yetkazish bor. Avval uni boshqa kuryerga bering yoki yakunlang.');
   });
 
+  it('says who has yet to confirm the food when the order was given to another courier already', async () => {
+    routes({ 'PUT /api/v1/owner/staff/1/role': () => refusal('x', 409, { data: { reason: 'courier_has_deliveries', cause: 'handover_pending', courier: 'Sardor' } }) });
+    const typing = userEvent.setup();
+    renderPage(<StaffView />);
+    await typing.click(await (await ready()).findByRole('button', { name: "Ali Valiyev: rolni o'zgartirish" }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await typing.click(dialog.getByRole('button', { name: 'Saqlash' }));
+    const alert = await dialog.findByRole('alert');
+    expect(alert).toHaveTextContent('buyurtma Sardorga berilgan, lekin u ovqatni olganini hali tasdiqlamagan');
+    expect(alert).not.toHaveTextContent('boshqa kuryerga bering');
+  });
+
   it('sets a PIN and shows the staff code; a weak PIN is refused with the server message', async () => {
     let attempt = 0;
     const { calls } = routes({

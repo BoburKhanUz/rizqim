@@ -129,7 +129,7 @@ K1: `me`, smena, ro'yxat, tafsilot, `accept`, `decline`, `sync`; `/dispatch/*` n
 yetkazishlar, qayta biriktirish, olib ketish, bo'shatish, muvaffaqiyatsiz yetkazish, kodsiz topshirish, qaytish,
 muammolar, sozlamalar. `courier.me.tracking` K2 (`cash`) va K3 (`ingest`, `gps`) maydonlarining to'ldirilgan shakli.
 
-K2: `/courier/cash`, `/courier/earnings`, `/dispatch/cash/*`, `/dispatch/earnings` (kuryerlar haqi va "to'landi" belgisi), `/pos/courier-cash/*`, `/pos/shifts/{uuid}/courier-cash`, `courier.cash_changed`,
+K2: `/courier/cash`, `/courier/earnings`, `/dispatch/cash/*`, `/dispatch/earnings` (kuryerlar haqi, "to'landi" belgisi va uni bekor qilish), `/pos/courier-cash/*`, `/pos/shifts/{uuid}/courier-cash`, `courier.cash_changed`,
 `cash_received` va `cash_paid_out` pushlari, uch muammo sababi (`over_limit`, `cash_unsettled`, `lost_then_delivered`) va `cash_settled` qarori.
 **Qurilmagan yo'l 501 `not_implemented` qaytaradi** (`error.501.not_implemented`; ro'yxati `ContractRoutesTest::NOT_BUILT` va
 `CashTillContractTest::NOT_BUILT`). K2-S3 gacha K1 yo'llarida hech narsa o'zgarmaydi: `me.cash` `null`, `due_at_pickup` 0, `returned` ning

@@ -7,17 +7,13 @@ part of 'data503.dart';
 // **************************************************************************
 
 Data503 _$Data503FromJson(Map<String, dynamic> json) => Data503(
-  serverTime: json['server_time'] as String,
-  device: Device27.fromJson(json['device'] as Map<String, dynamic>),
-  errors: (json['errors'] as List<dynamic>)
-      .map((e) => Errors2.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  errorsCount: (json['errors_count'] as num).toInt(),
+  payment: Payment11.fromJson(json['payment'] as Map<String, dynamic>),
+  refund: Refund.fromJson(json['refund'] as String?),
+  order: Order19.fromJson(json['order'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data503ToJson(Data503 instance) => <String, dynamic>{
-  'server_time': instance.serverTime,
-  'device': instance.device,
-  'errors': instance.errors,
-  'errors_count': instance.errorsCount,
+  'payment': instance.payment,
+  'refund': instance.refund,
+  'order': instance.order,
 };

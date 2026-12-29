@@ -7,13 +7,11 @@ part of 'data161.dart';
 // **************************************************************************
 
 Data161 _$Data161FromJson(Map<String, dynamic> json) => Data161(
-  statements: json['statements'] as String,
-  notCountedFrom: json['not_counted_from'] as String?,
-  courierEarnings: json['courier_earnings'] as String,
+  employee: User.fromJson(json['employee'] as Map<String, dynamic>),
+  inviteLink: json['invite_link'] as String,
 );
 
 Map<String, dynamic> _$Data161ToJson(Data161 instance) => <String, dynamic>{
-  'statements': instance.statements,
-  'not_counted_from': instance.notCountedFrom,
-  'courier_earnings': instance.courierEarnings,
+  'employee': instance.employee,
+  'invite_link': instance.inviteLink,
 };

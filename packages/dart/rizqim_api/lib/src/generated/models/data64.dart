@@ -8,11 +8,15 @@ part 'data64.g.dart';
 
 @JsonSerializable()
 class Data64 {
-  const Data64({required this.state});
+  const Data64({required this.state, this.executeAfter, this.heldReason});
 
   factory Data64.fromJson(Map<String, Object?> json) => _$Data64FromJson(json);
 
   final String state;
+  @JsonKey(name: 'execute_after')
+  final String? executeAfter;
+  @JsonKey(name: 'held_reason')
+  final String? heldReason;
 
   Map<String, Object?> toJson() => _$Data64ToJson(this);
 }

@@ -383,7 +383,7 @@ class TelegramNotificationService
         }
 
         if ($actorName) {
-            $message->say("\n\n👤 *Last Action by:* {actor}", ['actor' => $actorName]);
+            $message->say("\n\n👤 *Oxirgi amal:* {actor}", ['actor' => $actorName]);
         }
 
         // Inline Keyboard builder with one-time tokens

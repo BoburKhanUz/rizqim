@@ -13,6 +13,7 @@ import '../models/dispatch_cash_payout_request.dart';
 import '../models/dispatch_cash_receive_request.dart';
 import '../models/dispatch_cash_shortage_request.dart';
 import '../models/dispatch_earnings_paid_request.dart';
+import '../models/dispatch_earnings_unpaid_request.dart';
 import '../models/dispatch_issue_resolve_request.dart';
 import '../models/dispatch_override_confirm_request.dart';
 import '../models/dispatch_pickup_request.dart';
@@ -41,6 +42,7 @@ import '../models/post_v1_dispatch_deliveries_uuid_release_response.dart';
 import '../models/post_v1_dispatch_deliveries_uuid_resolve_failure_response.dart';
 import '../models/post_v1_dispatch_deliveries_uuid_returned_response.dart';
 import '../models/post_v1_dispatch_earnings_courier_id_paid_response.dart';
+import '../models/post_v1_dispatch_earnings_courier_id_unpaid_response.dart';
 import '../models/post_v1_dispatch_issues_uuid_resolve_response.dart';
 import '../models/put_v1_dispatch_cash_courier_id_limit_response.dart';
 import '../models/put_v1_dispatch_settings_response.dart';
@@ -302,10 +304,13 @@ abstract class DispatchApi {
 
   /// Kuryerlar haqi: what each courier earned.
   ///
-  /// For the days `from`..`to` of the store's time zone (left out: the last 30; 90 at most: 422): whoever earned something then,.
-  /// or has anything not paid from any day; former couriers too (`active: false`). `total`: the very sum the courier reads.
+  /// For the days `from`..`to` of the store's time zone (left out: the last 30; 90 at most: 422): the store's couriers, with nothing earned.
+  /// too, whoever else delivered or earned something then, and whoever has anything not paid from any day; former couriers too.
+  /// (`active: false`). `total`: the very sum the courier reads.
   /// (GET /courier/earnings) = `in_cash_account` (delivery fees the courier keeps, settled in their cash account) + `paid`.
-  /// + `unpaid`. `unpaid_all`: not paid, of any day. Permission: courier_cash.manage.
+  /// + `unpaid`. `unpaid_all`: not paid, of any day. `payments`: the "paid" marks of these days, each of which can be undone.
+  /// (POST /dispatch/earnings/{courier_id}/unpaid). `without_pay`: how many of `deliveries` brought no pay; `app_off`: how many more were.
+  /// delivered while the store had no courier app, where no pay is written. `pay_mode`: what the store pays by now. Permission: courier_cash.manage.
   ///
   /// [from] - The first day (YYYY-MM-DD, the store's time zone). Left out: 30 days up to `to`.
   ///
@@ -329,6 +334,22 @@ abstract class DispatchApi {
     @Path('courier_id') required String courierId,
     @Header('Idempotency-Key') required String idempotencyKey,
     @Body() required DispatchEarningsPaidRequest body,
+  });
+
+  /// Belgini bekor qilish: a "paid" mark put by mistake.
+  ///
+  /// Takes one mark off (`paid_at` and `amount` of one of the courier's `payments`): what it named is owed again and can be marked.
+  /// paid once more. No money moves and no till shift changes, open or closed: cash that came back goes into the open shift as a.
+  /// `cash_in`. 409 `not_paid`: the mark is gone already; 409 `earnings_changed` (`paid`: what it is) when the sum is another one.
+  /// 422 `self_pay`: nobody undoes their own. 404 `not_found`: nobody who ever earned here. Audited with the reason. Permission:.
+  /// courier_cash.manage.
+  ///
+  /// [idempotencyKey] - Required: a new UUID per action, the same one when retrying it (428 or 400 without).
+  @POST('/v1/dispatch/earnings/{courier_id}/unpaid')
+  Future<PostV1DispatchEarningsCourierIdUnpaidResponse> dispatchEarningsUnpaid({
+    @Path('courier_id') required String courierId,
+    @Header('Idempotency-Key') required String idempotencyKey,
+    @Body() required DispatchEarningsUnpaidRequest body,
   });
 
   /// Muammolar: sync issues.

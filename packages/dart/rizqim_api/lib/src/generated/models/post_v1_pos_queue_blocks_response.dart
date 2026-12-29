@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data485.dart';
+import 'data486.dart';
 
 part 'post_v1_pos_queue_blocks_response.g.dart';
 
@@ -21,7 +21,7 @@ class PostV1PosQueueBlocksResponse {
 
   final bool success;
   final String message;
-  final Data485 data;
+  final Data486 data;
 
   Map<String, Object?> toJson() => _$PostV1PosQueueBlocksResponseToJson(this);
 }

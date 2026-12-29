@@ -123,6 +123,20 @@ class EarningsConcurrencyTest extends TestCase
 
         sort($results);
         $this->assertSame(['15000.00', 'already_paid'], $results);
+        $this->travel(1)->minutes();
+
+        // And the mark is undone once, by whoever of them is first
+        $mark = CourierEarning::query()->where('delivery_id', $delivery->id)->firstOrFail()->paid_at->toJSON();
+        $results = $this->race(2, function (int $i) use ($mark) {
+            $answer = $this->actingAs([$this->owner, $this->manager][$i], 'sanctum')->postJson("/api/v1/dispatch/earnings/{$this->courier->id}/unpaid", ['paid_at' => $mark, 'amount' => '15000', 'reason' => 'Adashib'],
+                ['Idempotency-Key' => (string) \Illuminate\Support\Str::uuid()]);
+
+            return (string) ($answer->json('data.reason') ?? $answer->json('data.unpaid'));
+        }, fn () => CourierEarning::query()->where('delivery_id', $delivery->id)->lockForUpdate()->first());
+
+        sort($results);
+        $this->assertSame(['15000.00', 'not_paid'], $results);
+        $this->assertSame(1, \App\Models\AuditLog::query()->where('action', 'courier_earnings.paid_undone')->count());
     }
 
     /**

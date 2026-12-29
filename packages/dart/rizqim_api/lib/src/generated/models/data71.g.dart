@@ -7,15 +7,23 @@ part of 'data71.dart';
 // **************************************************************************
 
 Data71 _$Data71FromJson(Map<String, dynamic> json) => Data71(
-  changeToken: json['change_token'] as String,
-  method: json['method'] as String,
-  expiresIn: (json['expires_in'] as num).toInt(),
-  matchCode: json['match_code'] as String?,
+  role: json['role'] as String,
+  storeId: (json['store_id'] as num?)?.toInt(),
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  branchScoped: json['branch_scoped'] as bool,
+  permissions: (json['permissions'] as List<dynamic>)
+      .map((e) => e as String)
+      .toList(),
+  deviceUuid: json['device_uuid'] as String?,
+  timezone: json['timezone'] as String?,
 );
 
 Map<String, dynamic> _$Data71ToJson(Data71 instance) => <String, dynamic>{
-  'change_token': instance.changeToken,
-  'method': instance.method,
-  'match_code': instance.matchCode,
-  'expires_in': instance.expiresIn,
+  'role': instance.role,
+  'store_id': instance.storeId,
+  'branch_id': instance.branchId,
+  'branch_scoped': instance.branchScoped,
+  'permissions': instance.permissions,
+  'device_uuid': instance.deviceUuid,
+  'timezone': instance.timezone,
 };

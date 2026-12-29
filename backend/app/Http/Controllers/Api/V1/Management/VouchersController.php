@@ -10,9 +10,11 @@ use App\Domain\Pos\Vouchers\VoucherService;
 use App\Domain\Pos\Vouchers\VoucherStatus;
 use App\Enums\Permission;
 use App\Models\Branch;
+use App\Models\Store;
 use App\Models\Voucher;
 use App\Models\VoucherEntry;
 use App\Services\Audit\AuditLogger;
+use App\Support\StoreTimezone;
 use Carbon\CarbonImmutable;
 use Dedoc\Scramble\Attributes\Group;
 use Dedoc\Scramble\Attributes\QueryParameter;
@@ -115,7 +117,7 @@ class VouchersController extends ManagementController
             abort(500, "Faylni tayyorlab bo'lmadi.");
         }
         $mask = !$this->permissions->allows($request->user(), Permission::VOUCHERS_MANAGE);
-        app(VoucherExport::class)->write($vouchers, $report, Branch::where('store_id', $storeId)->pluck('name', 'id')->all(), $path, $mask);
+        app(VoucherExport::class)->write($vouchers, $report, Branch::where('store_id', $storeId)->pluck('name', 'id')->all(), $path, StoreTimezone::of(Store::find($storeId)), $mask);
 
         app(AuditLogger::class)->record('voucher.exported', null, [], [], array_filter([
             'rows' => $vouchers->count(),

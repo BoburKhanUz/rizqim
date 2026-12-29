@@ -11,7 +11,7 @@ GetV1OrdersUuidTrackingResponse _$GetV1OrdersUuidTrackingResponseFromJson(
 ) => GetV1OrdersUuidTrackingResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data79.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data80.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1OrdersUuidTrackingResponseToJson(

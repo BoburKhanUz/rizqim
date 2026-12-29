@@ -208,7 +208,10 @@ class DispatchHousekeepingTest extends TestCase
         $this->dispatch($this->manager, 'POST', "deliveries/{$delivery->uuid}/reassign", ['courier_id' => $other->id])->assertOk();
         $this->app['auth']->forgetGuards();
         $this->assertTrue($delivery->refresh()->handover_pending);
-        $this->assertSame(['reason' => 'courier_has_deliveries'], $remove()->assertStatus(409)->json('data'));
+        // Given already: what is missing is that the other one says they have it
+        $refused = $remove()->assertStatus(409)->assertJsonPath('data', ['reason' => 'courier_has_deliveries', 'cause' => 'handover_pending', 'courier' => $other->name]);
+        $this->assertStringContainsString("buyurtma {$other->name}ga berilgan, lekin u ovqatni olganini hali tasdiqlamagan", $refused->json('message'));
+        $this->assertStringNotContainsString('boshqa kuryerga bering', $refused->json('message'));
         $this->assertSame(UserRole::COURIER, $this->courier->refresh()->role);
 
         $this->setStatus($delivery->order->refresh(), $this->owner, 'canceled')->assertOk();

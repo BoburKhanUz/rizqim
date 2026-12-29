@@ -146,6 +146,27 @@ class DispatchNoticesTest extends TestCase
         $this->assertStringContainsString('+998901112233', $told[0]['text']);
     }
 
+    public function test_a_shift_that_ended_with_the_job_does_not_ask_to_start_another(): void
+    {
+        $told = function (): string {
+            $push = $this->assertPush(self::TOKEN, CourierPushEvent::SHIFT_ENDED, null);
+
+            return $push['notification']['body'];
+        };
+        $end = fn () => app(\App\Domain\Courier\Shifts\CourierShifts::class)->endByStaff((int) $this->courier->id, (int) $this->store->id, $this->owner);
+        $end();
+        $this->assertStringContainsString('smenani qayta boshlang', $told());
+
+        foreach ([UserRole::COOK, UserRole::MANAGER] as $role) {
+            $this->courier->update(['role' => UserRole::COURIER]);
+            $this->startShift($this->phone)->assertOk();
+            $this->forgetMessages();
+            $this->courier->update(['role' => $role]);
+            $end();
+            $this->assertSame('Smenangiz yakunlandi. Yangi buyurtma endi sizga kelmaydi.', $told(), $role->value);
+        }
+    }
+
     public function test_a_shift_ended_by_somebody_else_and_a_revoked_phone_are_pushed(): void
     {
         app(\App\Domain\Courier\Shifts\CourierShifts::class)->end($this->shiftOf($this->courier), \App\Domain\Courier\Enums\CourierShiftEndReason::FORCED, $this->manager);

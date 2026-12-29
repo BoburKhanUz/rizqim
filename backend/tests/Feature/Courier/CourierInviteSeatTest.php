@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Courier;
 
+use App\Domain\Courier\Enums\CourierShiftEndReason;
+use App\Domain\Courier\Models\CourierShift;
 use App\Domain\Courier\Models\Delivery;
 use App\Enums\UserRole;
 use App\Models\AuditLog;
@@ -44,7 +46,7 @@ class CourierInviteSeatTest extends TestCase
         $this->courier->forceFill(['telegram_id' => (string) self::TELEGRAM_ID])->save();
     }
 
-    private function accept(string $way): ?TestResponse
+    private function accept(string $way, string $refusal = 'invite_account_in_another_store'): ?TestResponse
     {
         $this->app['auth']->forgetGuards();
         $this->withoutToken();
@@ -61,7 +63,7 @@ class CourierInviteSeatTest extends TestCase
         $answer = $this->postJson('/api/v1/auth/telegram', ['initData' => http_build_query($fields), 'bot_username' => self::BOT_USERNAME]);
         $this->assertContains($answer->status(), [200, 409]);
         if ($answer->status() === 409) {
-            $answer->assertJsonPath('data.reason', 'invite_account_in_another_store');
+            $answer->assertJsonPath('data.reason', $refusal);
         }
 
         return $answer;
@@ -208,5 +210,47 @@ class CourierInviteSeatTest extends TestCase
         $this->accept('mini app');
         $this->assertReleased();
         $this->assertDatabaseHas('courier_cash_accounts', ['store_id' => $this->store->id, 'courier_id' => $this->courier->id, 'balance' => '70000.00']);
+    }
+
+    /** An invite of their own store to another role is a change of the role as the owner makes it (CourierRoleChangeTest). */
+    #[DataProvider('ways')]
+    public function test_an_invite_of_their_own_store_changes_no_role_while_food_is_in_hand_and_ends_the_shift(string $way): void
+    {
+        $this->invite->update(['store_id' => $this->store->id, 'branch_id' => $this->branch->id, 'role' => UserRole::COOK]);
+        $phone = $this->phone($this->courier);
+        $this->startShift($phone)->assertOk();
+        $delivery = $this->bring($phone, $this->assigned(), 'picked_up');
+
+        $words = "Qo'lingizda yakunlanmagan yetkazish bor, shuning uchun bu taklif qabul qilinmadi.";
+        $answer = $this->accept($way, 'invite_courier_has_deliveries');
+        $answer !== null ? $this->assertStringContainsString($words, $answer->assertStatus(409)->json('message'))
+            : Http::assertSent(fn ($request) => str_contains((string) json_encode($request->data(), JSON_UNESCAPED_UNICODE), $words));
+        $this->assertStays();
+        $this->assertNull($this->shiftOf($this->courier)->ended_at);
+
+        $this->applied($phone, $delivery);
+        $this->accept($way);
+        $this->assertSame([UserRole::COOK, (int) $this->store->id], [$this->courier->refresh()->role, (int) $this->courier->store_id]);
+        $shift = CourierShift::query()->where('courier_id', $this->courier->id)->sole();
+        $this->assertSame([true, CourierShiftEndReason::FORCED], [$shift->ended_at !== null, $shift->end_reason]);
+    }
+
+    /** The same role, another branch: nothing of their work is asked. */
+    public function test_an_invite_as_a_courier_again_leaves_the_shift(): void
+    {
+        $this->invite->update(['store_id' => $this->store->id, 'branch_id' => $this->branch->id]);
+        $phone = $this->phone($this->courier);
+        $this->startShift($phone)->assertOk();
+        $this->bring($phone, $this->assigned(), 'picked_up');
+        $this->accept('bot');
+        $this->assertNull($this->invite->refresh()->store_id, 'accepted');
+        $this->assertSame(UserRole::COURIER, $this->courier->refresh()->role);
+        $this->assertNull($this->shiftOf($this->courier)->ended_at);
+    }
+
+    private function applied(array $phone, Delivery $delivery): void
+    {
+        $this->travel(2)->seconds();
+        $this->assertSame('applied', $this->act($phone, 'delivered', $delivery)['status']);
     }
 }

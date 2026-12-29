@@ -47,7 +47,7 @@ Data403 _$Data403FromJson(Map<String, dynamic> json) => Data403(
   depositRequired: json['deposit_required'] as String,
   depositMissing: json['deposit_missing'] as String,
   items: (json['items'] as List<dynamic>)
-      .map((e) => Items37.fromJson(e as Map<String, dynamic>))
+      .map((e) => Items36.fromJson(e as Map<String, dynamic>))
       .toList(),
   createdBy: (json['created_by'] as num?)?.toInt(),
 );

@@ -18,7 +18,7 @@ Data98 _$Data98FromJson(Map<String, dynamic> json) => Data98(
   radiusKm: json['radius_km'] as num,
   status: json['status'] as String,
   isActive: json['is_active'] as bool,
-  workingHours: WorkingHours2.fromJson(
+  workingHours: WorkingHours.fromJson(
     json['working_hours'] as Map<String, dynamic>,
   ),
   isOpenNow: json['is_open_now'] as bool,
@@ -26,7 +26,7 @@ Data98 _$Data98FromJson(Map<String, dynamic> json) => Data98(
   updatedAt: json['updated_at'] as String?,
   pause: json['pause'] == null
       ? null
-      : Pause2.fromJson(json['pause'] as Map<String, dynamic>),
+      : Pause.fromJson(json['pause'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data98ToJson(Data98 instance) => <String, dynamic>{

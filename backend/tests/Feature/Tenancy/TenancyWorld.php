@@ -582,6 +582,9 @@ trait TenancyWorld
         // What that courier has earned and nobody has paid
         \App\Domain\Courier\Models\CourierEarning::create(['store_id' => $w['store']->id, 'branch_id' => $w['branch']->id, 'courier_id' => $w['courier']->id,
             'kind' => 'adjustment', 'amount' => '7000', 'rule' => ['pay_mode' => 'per_delivery'], 'business_date' => now('Asia/Tashkent')->toDateString()]);
+        // and what the manager marked as paid
+        \App\Domain\Courier\Models\CourierEarning::create(['store_id' => $w['store']->id, 'branch_id' => $w['branch']->id, 'courier_id' => $w['courier']->id,
+            'kind' => 'adjustment', 'amount' => '3000', 'rule' => ['pay_mode' => 'per_delivery'], 'business_date' => now('Asia/Tashkent')->toDateString(), 'paid_at' => '2026-06-01 07:00:00', 'paid_by' => $w['manager']->id]);
         // K2-S3: a delivered cash order on the courier's account, and a second courier whom the store owes
         $w['cash_order'] = Order::create([
             'store_id' => $w['store']->id, 'branch_id' => $w['branch']->id, 'user_id' => $this->customer->id, 'status' => OrderStatus::READY,

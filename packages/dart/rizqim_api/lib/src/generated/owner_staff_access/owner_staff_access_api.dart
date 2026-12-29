@@ -66,7 +66,8 @@ abstract class OwnerStaffAccessApi {
   /// PUT /owner/staff/{id}/role {role, branch_id?}: owner only (staff.manage); never the owner's own account.
   ///
   /// 409 `data.reason` = `courier_has_deliveries` in a store with `courier_app`, as for a removal: a delivery of theirs is not over,.
-  /// or the food of a cancelled order is still with them. Another role ends the courier's shift; what they owe the store stays on.
+  /// or the food of a cancelled order is still with them (`cause` `food_not_returned`); `cause` `handover_pending`: the order is another.
+  /// courier's already (`courier`), who has not said yet that they have the food. Another role ends the courier's shift; what they owe the store stays on.
   /// their cash account.
   @PUT('/v1/owner/staff/{id}/role')
   Future<PutV1OwnerStaffIdRoleResponse> staffAccessUpdateRole({

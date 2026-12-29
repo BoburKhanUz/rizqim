@@ -62,7 +62,8 @@ class CourierRoleChangeTest extends TestCase
         $this->dispatch($this->manager, 'GET', 'cash')->assertOk();
         $this->actingAs($this->owner, 'sanctum')->postJson("/api/v1/orders/{$delivery->order->uuid}/status", ['status' => OrderStatus::CANCELED->value, 'reason' => 'customer_request'])->assertOk();
         $this->assertNotSame('0.00', $this->held());
-        $this->role('cook')->assertStatus(409)->assertJsonPath('data.reason', 'courier_has_deliveries');
+        $refused = $this->role('cook')->assertStatus(409)->assertJsonPath('data', ['reason' => 'courier_has_deliveries', 'cause' => 'food_not_returned']);
+        $this->assertStringContainsString("bekor qilingan buyurtma ovqati", $refused->json('message'));
 
         $this->dispatch($this->manager, 'POST', "deliveries/{$delivery->uuid}/returned", ['result' => 'received'])->assertOk();
         $this->role('cook')->assertOk();

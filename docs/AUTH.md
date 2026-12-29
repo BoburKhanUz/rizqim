@@ -43,6 +43,9 @@ begona havolaga bir marta bosgan ega o'z do'konidan chiqib qolardi. Endi:
   (`App\Services\Auth\InviteSeats`).
 - Shu do'konning **egasi** o'z do'koni taklifini ochsa, roli o'zgarmaydi: 409 `invite_owner_account` (egalik
   `POST /owner/employees/transfer` bilan o'tadi).
+- Shu do'konning **kuryeri** boshqa rolga taklifni ochsa, bu ega rolni o'zgartirgani bilan bir xil: yakunlanmagan yetkazishi yoki
+  qaytarilmagan taomi bo'lsa 409 `invite_courier_has_deliveries` (hech narsa o'zgarmaydi, taklif kuchda qoladi), bo'lmasa rol o'zgaradi va
+  kuryer smenasi yopiladi (`App\Domain\Courier\Staff\CourierWork`).
 - Mijoz hisobi (do'konsiz) bo'lgan odam taklifni avvalgidek qabul qiladi; mijoz hisobi o'ziniki bo'lib qoladi.
 - Havola shu ishga tushirishning imzolangan ma'lumotida qoladi, shuning uchun Mini App 409 dan keyin so'rovni
   `skip_invite: true` bilan takrorlaydi: odam bor hisobi bilan kiradi va serverning xabarini ko'radi. `skip_invite`

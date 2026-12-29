@@ -2711,7 +2711,7 @@ export interface paths {
          *     A refund made today is marked on its order's card, which tells the customer. Up to 100 orders, each with the `amount`
          *     the member saw as owed: an order that owes another sum now is left as it is. `reason` is required; every marked order
          *     has its own line in the audit log. `skipped` names the orders left as they are: `already`, `amount_changed`,
-         *     `no_approved_refund`, `not_store_own_refund` or `not_found`. Send an Idempotency-Key; marking again changes nothing.
+         *     `no_approved_refund`, `not_store_own_refund`, `till_money` (a till took it and gives it back) or `not_found`. Send an Idempotency-Key; marking again changes nothing.
          */
         post: operations["admin.orders.refunds_owed.settled_earlier"];
         delete?: never;
@@ -3959,9 +3959,9 @@ export interface paths {
          * Create the store from the application
          * @description The store, its owner (a vouched SMS login phone and a Telegram invite) and the main branch, through the same
          *     path as every other store creation (StoreProvisioner). Store `pending` and hidden from the marketplace until the application
-         *     reaches `faol`. Fields: `branch_district_id`, `branch_address`, `branch_lat`, `branch_lng` (required);
-         *     `branch_region_id` (default: the application's region), `branch_radius` (5), `branch_phone`,
-         *     `branch_open_time`/`branch_close_time` (HH:MM), `name`, `owner_name`, `owner_phone` (+998XXXXXXXXX; default: the
+         *     reaches `faol`. Fields: `branch_district_id`, `branch_address`, `branch_lat`, `branch_lng`,
+         *     `branch_open_time`/`branch_close_time` (HH:MM; the same time twice: round the clock) (required);
+         *     `branch_region_id` (default: the application's region), `branch_radius` (5), `branch_phone`, `name`, `owner_name`, `owner_phone` (+998XXXXXXXXX; default: the
          *     application's), `phone`, `tin`, `legal_name`, `commission_rate` (a flat rate; none: the channel rates of Billing v2),
          *     `payment_account_type`; `reason`. Step-up.
          *     409 `already_converted`, 409 `owner_phone_taken` (another owner or a platform account has it), 409
@@ -5560,7 +5560,8 @@ export interface paths {
          *     (`c_<code>`, `s_<uuid>`) never reads it: only the `start_param` Telegram signed inside `initData` counts.
          *
          *     A staff invite is never applied to somebody who is the owner or staff of another store, or the owner of the
-         *     inviting store: 409 with `data.reason` `invite_account_in_another_store` / `invite_owner_account`, nothing is
+         *     inviting store, nor to a courier of it whose food is not delivered or brought back yet, when it gives another role: 409
+         *     with `data.reason` `invite_account_in_another_store` / `invite_owner_account` / `invite_courier_has_deliveries`, nothing is
          *     changed. The client then repeats the call with `skip_invite: true` to sign in as the account the person has.
          */
         post: operations["telegramAuth.authenticate"];
@@ -6616,10 +6617,13 @@ export interface paths {
         };
         /**
          * Kuryerlar haqi: what each courier earned
-         * @description For the days `from`..`to` of the store's time zone (left out: the last 30; 90 at most: 422): whoever earned something then,
-         *     or has anything not paid from any day; former couriers too (`active: false`). `total`: the very sum the courier reads
+         * @description For the days `from`..`to` of the store's time zone (left out: the last 30; 90 at most: 422): the store's couriers, with nothing earned
+         *     too, whoever else delivered or earned something then, and whoever has anything not paid from any day; former couriers too
+         *     (`active: false`). `total`: the very sum the courier reads
          *     (GET /courier/earnings) = `in_cash_account` (delivery fees the courier keeps, settled in their cash account) + `paid`
-         *     + `unpaid`. `unpaid_all`: not paid, of any day. Permission: courier_cash.manage.
+         *     + `unpaid`. `unpaid_all`: not paid, of any day. `payments`: the "paid" marks of these days, each of which can be undone
+         *     (POST /dispatch/earnings/{courier_id}/unpaid). `without_pay`: how many of `deliveries` brought no pay; `app_off`: how many more were
+         *     delivered while the store had no courier app, where no pay is written. `pay_mode`: what the store pays by now. Permission: courier_cash.manage.
          */
         get: operations["dispatchEarnings.index"];
         put?: never;
@@ -6647,6 +6651,30 @@ export interface paths {
          *     Permission: courier_cash.manage.
          */
         post: operations["dispatchEarnings.paid"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dispatch/earnings/{courier_id}/unpaid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Belgini bekor qilish: a "paid" mark put by mistake
+         * @description Takes one mark off (`paid_at` and `amount` of one of the courier's `payments`): what it named is owed again and can be marked
+         *     paid once more. No money moves and no till shift changes, open or closed: cash that came back goes into the open shift as a
+         *     `cash_in`. 409 `not_paid`: the mark is gone already; 409 `earnings_changed` (`paid`: what it is) when the sum is another one.
+         *     422 `self_pay`: nobody undoes their own. 404 `not_found`: nobody who ever earned here. Audited with the reason. Permission:
+         *     courier_cash.manage.
+         */
+        post: operations["dispatchEarnings.unpaid"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9046,7 +9074,8 @@ export interface paths {
         /**
          * Delete an employee
          * @description 409 `data.reason` = `courier_has_deliveries` in a store with `courier_app`: a delivery of theirs is not over, or
-         *     they still hold the food of one that went to somebody else.
+         *     they still hold the food of one that went to somebody else (`data.cause` `handover_pending`, and `data.courier`: who has not
+         *     said yet that they have it).
          *     409 `data.reason` = `courier_has_cash`, whether the store has `courier_app` or not: the courier and the store still owe
          *     each other. `data.balance` (what the courier owes, the cash of a delivered order that is not booked yet included; below
          *     zero: the store owes them) and `data.held` (goods in their hands: the store says first what became of them). Blocking
@@ -12433,7 +12462,8 @@ export interface paths {
         /**
          * PUT /owner/staff/{id}/role {role, branch_id?}: owner only (staff.manage); never the owner's own account
          * @description 409 `data.reason` = `courier_has_deliveries` in a store with `courier_app`, as for a removal: a delivery of theirs is not over,
-         *     or the food of a cancelled order is still with them. Another role ends the courier's shift; what they owe the store stays on
+         *     or the food of a cancelled order is still with them (`cause` `food_not_returned`); `cause` `handover_pending`: the order is another
+         *     courier's already (`courier`), who has not said yet that they have the food. Another role ends the courier's shift; what they owe the store stays on
          *     their cash account.
          */
         put: operations["staffAccess.updateRole"];
@@ -15345,7 +15375,9 @@ export interface paths {
          * Cash to give back to customers
          * @description The marketplace orders of the caller's branches paid in cash whose refund was decided and whose money was not given
          *     back yet, the longest waiting first (at most 100). `amount`: what the customer gets now. `customer_name` only for
-         *     orders.manage. Needs pos.cash_in_out, pos.open_shift or pos.close_shift.
+         *     orders.manage. `bill_refund: true`: a till took the order's money (an online pickup paid at the till, cancelled since):
+         *     it is given back on the order's bill (POST /pos/refunds, today's shift), `pay` answers 409 `till_money` for it; no key
+         *     otherwise. Needs pos.cash_in_out, pos.open_shift or pos.close_shift.
          */
         get: operations["posOrderRefund.index"];
         put?: never;
@@ -15370,7 +15402,7 @@ export interface paths {
          * @description `amount` (the sum the list showed) leaves the drawer of the open shift `shift_uuid` as one `cash_out` movement of the
          *     category `order_refund` with the order's number, and the refund is recorded as given back; the customer is told. 409
          *     `amount_changed` (`amount`: the sum now), `already_returned`, `nothing_to_return`, `not_enough_cash` (`expected_cash`),
-         *     `shift_closed`; 404 for another store's or branch's order or shift. Needs pos.cash_in_out, or a manager's
+         *     `shift_closed`, `till_money` (the money is given back on the order's bill); 404 for another store's or branch's order or shift. Needs pos.cash_in_out, or a manager's
          *     `approval_token` for it (403 `approval_required`).
          */
         post: operations["posOrderRefund.pay"];
@@ -17412,7 +17444,9 @@ export interface paths {
          *     own cabinet: RIZQIM holds none of it), `store_cash` for the cash of its till (L wave; `refund_due`: how much is
          *     still to be given back, `can_mark_cash_refunded`: this person may record it here), else null; `refund_returned` whether that refund is done (the provider's
          *     cancel arrived, or a RIZQIM team member recorded the store's refund: show "refunded", never "refund it" again),
-         *     null when there is no such refund. Phase 8: `accepted_by`: the member of the store's staff who accepted the order
+         *     null when there is no such refund. `till_refund_due`: money a till took for the order (an online pickup paid at the till,
+         *     cancelled since) goes back at the till, on its bill: what is left of it ("0.00": all of it went back); null: no such
+         *     money. Phase 8: `accepted_by`: the member of the store's staff who accepted the order
          *     (null: nobody yet, or not one of them), and `next_statuses`: what this person may set now (draw a button
          *     for each; empty: none) with POST /staff/orders/{uuid}/status, `courier_assigned` with POST
          *     /orders/{uuid}/assign-courier; both only in a store with the partner app.
@@ -17490,7 +17524,7 @@ export interface paths {
          * @description L wave: records that the store handed the customer the cash of this marketplace order (`refund_by: store_cash`,
          *     `refund_due` above zero; shown when `can_mark_cash_refunded`), once and for the whole sum; the customer is told. A
          *     branch with a till pays from its open shift instead (POST /pos/order-refunds/{uuid}/pay): 409 `use_till`. 409
-         *     `already_returned`, `nothing_to_return`. Needs pos.refund; not for a staff PIN session. Answers the order's detail.
+         *     `already_returned`, `nothing_to_return`, `till_money` (a till took it: it goes back on its bill). Needs pos.refund; not for a staff PIN session. Answers the order's detail.
          */
         post: operations["staffOrder.cashRefunded"];
         delete?: never;
@@ -19140,6 +19174,21 @@ export interface components {
             amount: string;
         };
         /**
+         * DispatchEarningsUnpaidRequest
+         * @description POST /dispatch/earnings/{courier_id}/unpaid: a "paid" mark was a mistake.
+         */
+        DispatchEarningsUnpaidRequest: {
+            /**
+             * Format: date-time
+             * @description Which mark: the `paid_at` of one of the courier's `payments` (GET /dispatch/earnings), as it was read
+             */
+            paid_at: string;
+            /** @description The sum of that mark as the page showed it, a decimal string. */
+            amount: string;
+            /** @description Why; kept in the audit log */
+            reason: string;
+        };
+        /**
          * DispatchIssueResolveRequest
          * @description POST /dispatch/issues/{uuid}/resolve (7.3).
          */
@@ -19957,6 +20006,8 @@ export interface components {
             waiter_id: number | null;
             packaging_amount: string;
             banquet_amount: string;
+            /** Format: date-time */
+            reopened_at: string | null;
             order?: components["schemas"]["Order"];
             items?: components["schemas"]["OrderBillItem"][];
             payments?: components["schemas"]["Payment"][];
@@ -32668,8 +32719,8 @@ export interface operations {
                     branch_lat: number;
                     branch_lng: number;
                     branch_radius?: number | null;
-                    branch_open_time?: string | null;
-                    branch_close_time?: string | null;
+                    branch_open_time: string;
+                    branch_close_time: string;
                     reason: string;
                 };
             };
@@ -37449,7 +37500,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Xodim taklifi (`invite_…`) qabul qilinmadi, hech narsa o'zgarmadi: bu Telegram hisobi boshqa do'konda ega yoki xodim (`reason: invite_account_in_another_store`), yoki shu do'konning egasi (`reason: invite_owner_account`) */
+            /** @description Xodim taklifi (`invite_…`) qabul qilinmadi, hech narsa o'zgarmadi: bu Telegram hisobi boshqa do'konda ega yoki xodim (`reason: invite_account_in_another_store`), shu do'konning egasi (`reason: invite_owner_account`), yoki shu do'konning qo'lida yakunlanmagan yetkazishi bor kuryeri, taklif esa boshqa rolga (`reason: invite_courier_has_deliveries`) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -40495,6 +40546,7 @@ export interface operations {
                         data: {
                             from: string;
                             to: string;
+                            pay_mode: components["schemas"]["CourierPayMode"];
                             couriers: {
                                 courier: {
                                     id: number;
@@ -40507,6 +40559,16 @@ export interface operations {
                                 paid: string;
                                 unpaid: string;
                                 unpaid_all: string;
+                                without_pay: number;
+                                app_off: number;
+                                payments: {
+                                    paid_at: string;
+                                    paid_by: string | null;
+                                    amount: string;
+                                    deliveries: number;
+                                    from: string;
+                                    to: string;
+                                }[];
                             }[];
                         };
                     };
@@ -40577,6 +40639,69 @@ export interface operations {
                 };
             };
             /** @description already_paid, earnings_changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "dispatchEarnings.unpaid": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required: a new UUID per action, the same one when retrying it (428 or 400 without). */
+                "Idempotency-Key": string;
+            };
+            path: {
+                courier_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DispatchEarningsUnpaidRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            unpaid: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description courier_app_off (data.reason), or the permission is missing (no reason) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_paid, earnings_changed */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -47449,14 +47574,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
+            404: components["responses"]["ModelNotFoundException"];
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -58602,14 +58720,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
+            404: components["responses"]["ModelNotFoundException"];
             /** @description courier_has_deliveries */
             409: {
                 headers: {
@@ -70858,6 +70969,7 @@ export interface operations {
                             order_type: string;
                             customer_name: string | null;
                             decided_at: string | null;
+                            bill_refund?: boolean;
                         }[];
                     };
                 };
@@ -70904,7 +71016,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            /** @description amount_changed, already_returned, nothing_to_return, not_enough_cash, shift_closed (data.reason) */
+            /** @description amount_changed, already_returned, nothing_to_return, not_enough_cash, shift_closed, till_money (data.reason) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -83674,6 +83786,7 @@ export interface operations {
                             refund_returned: boolean | null;
                             refund_due: string | null;
                             can_mark_cash_refunded: boolean;
+                            till_refund_due: string | null;
                             accepted_by?: {
                                 id: number;
                                 name: string;
@@ -83999,6 +84112,7 @@ export interface operations {
                             refund_returned: boolean | null;
                             refund_due: string | null;
                             can_mark_cash_refunded: boolean;
+                            till_refund_due: string | null;
                             accepted_by?: {
                                 id: number;
                                 name: string;
@@ -84009,7 +84123,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            /** @description use_till, already_returned, nothing_to_return (data.reason) */
+            /** @description use_till, already_returned, nothing_to_return, till_money (data.reason) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -84388,6 +84502,7 @@ export interface operations {
                             refund_returned: boolean | null;
                             refund_due: string | null;
                             can_mark_cash_refunded: boolean;
+                            till_refund_due: string | null;
                             accepted_by?: {
                                 id: number;
                                 name: string;

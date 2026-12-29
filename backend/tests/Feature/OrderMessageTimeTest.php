@@ -37,6 +37,13 @@ class OrderMessageTimeTest extends TestCase
         $this->assertStringContainsString('⏰ 30.12.2026 00:05', (string) $done);
     }
 
+    public function test_the_card_names_who_did_the_last_thing_in_uzbek(): void
+    {
+        [$text] = app(TelegramNotificationService::class)->buildMessageAndKeyboard($this->makeOrder(OrderStatus::ACCEPTED)->fresh(), 'Dilnoza Karimova');
+        $this->assertStringContainsString('👤 *Oxirgi amal:* Dilnoza Karimova', $text);
+        $this->assertStringNotContainsString('Last Action', $text);
+    }
+
     public function test_the_late_courier_warning_shows_the_stores_time_and_day(): void
     {
         $order = $this->makeOrder(OrderStatus::COURIER_ASSIGNED, ['courier_id' => $this->courier->id]);

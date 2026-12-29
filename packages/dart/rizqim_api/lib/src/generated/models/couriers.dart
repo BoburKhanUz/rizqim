@@ -5,6 +5,7 @@
 import 'package:json_annotation/json_annotation.dart';
 
 import 'courier5.dart';
+import 'payments.dart';
 
 part 'couriers.g.dart';
 
@@ -18,6 +19,9 @@ class Couriers {
     required this.paid,
     required this.unpaid,
     required this.unpaidAll,
+    required this.withoutPay,
+    required this.appOff,
+    required this.payments,
   });
 
   factory Couriers.fromJson(Map<String, Object?> json) =>
@@ -32,6 +36,11 @@ class Couriers {
   final String unpaid;
   @JsonKey(name: 'unpaid_all')
   final String unpaidAll;
+  @JsonKey(name: 'without_pay')
+  final int withoutPay;
+  @JsonKey(name: 'app_off')
+  final int appOff;
+  final List<Payments> payments;
 
   Map<String, Object?> toJson() => _$CouriersToJson(this);
 }

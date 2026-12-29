@@ -46,6 +46,7 @@ class StorePhoneTest extends TestCase
             'branch_address' => 'Bunyodkor 1',
             'branch_lat' => 41.3,
             'branch_lng' => 69.2,
+            'branch_open_time' => '09:00', 'branch_close_time' => '23:00',
         ])['store'];
 
         $this->assertSame('+998712003344', $store->fresh()->phone);

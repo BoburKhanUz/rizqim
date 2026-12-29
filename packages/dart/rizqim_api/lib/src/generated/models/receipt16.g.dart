@@ -27,7 +27,7 @@ Receipt16 _$Receipt16FromJson(Map<String, dynamic> json) => Receipt16(
       .map((e) => Lines65.fromJson(e as Map<String, dynamic>))
       .toList(),
   payments: (json['payments'] as List<dynamic>)
-      .map((e) => Payments42.fromJson(e as Map<String, dynamic>))
+      .map((e) => Payments43.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 

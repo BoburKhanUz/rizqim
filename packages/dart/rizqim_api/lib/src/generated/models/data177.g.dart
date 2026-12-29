@@ -32,13 +32,13 @@ Data177 _$Data177FromJson(Map<String, dynamic> json) => Data177(
   subjectId: (json['subject_id'] as num?)?.toInt(),
   originalReceiptUuid: json['original_receipt_uuid'] as String?,
   lines: (json['lines'] as List<dynamic>)
-      .map((e) => Lines11.fromJson(e as Map<String, dynamic>))
+      .map((e) => Lines10.fromJson(e as Map<String, dynamic>))
       .toList(),
   payments: (json['payments'] as List<dynamic>)
       .map((e) => Payments3.fromJson(e as Map<String, dynamic>))
       .toList(),
   tenderMarks: (json['tender_marks'] as List<dynamic>)
-      .map((e) => TenderMarks3.fromJson(e as Map<String, dynamic>))
+      .map((e) => TenderMarks2.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 

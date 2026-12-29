@@ -156,8 +156,14 @@ O'zgarish keyingi olib ketishdan ishlaydi. Kuryer o'z pulini va daromadini ilova
 
 **Haqini to'lash.** Panel → «Kuryerlar» → «Pul» → «Kuryerlar haqi» (Mini Appda «Kuryerlar puli» sahifasining oxirida). Kunlarni tanlang (ko'pi bilan 90 kun): har
 kuryerning yetkazishlari va haqi chiqadi, kuryer ilovasidagi raqamning o'zi. Pulni bering, keyin «To'landi deb belgilash» bosing. Bu faqat belgi: pul kassadan
-yozilmaydi. Bir yetkazish haqi ikki marta to'langan bo'lib qolmaydi; belgini qaytarib bo'lmaydi. «Mijoz to'lagan yetkazish puli» tanlangan bo'lsa, haq kuryerning
+yozilmaydi. Bir yetkazish haqi ikki marta to'langan bo'lib qolmaydi. **Adashib belgilansa**, shu kuryer kartasidagi «Belgini bekor
+qilish»ni bosib, sababini yozing: haq yana «to'lanmagan» bo'ladi va bir marta qayta belgilanadi; kim, qachon va nega bekor qilgani jurnalda qoladi (o'z haqining belgisini
+hech kim o'zi bekor qilmaydi). Kassa bunda o'zgarmaydi. Pul kassadan «Chiqim» (ish haqi) qilib berilgan va qaytib olingan bo'lsa, uni hozir ochiq smenaga «Kirim»
+qiling; yopilgan smenaning Z hisoboti o'zgarmaydi. «Mijoz to'lagan yetkazish puli» tanlangan bo'lsa, haq kuryerning
 pul hisobida hisoblashilgan bo'ladi va bu yerda qayta to'lanmaydi. Ishdan ketgan kuryer haqi to'languncha ro'yxatda turadi.
+Haqi 0 bo'lgan kuryer ham ro'yxatda turadi va sababi yoziladi: shu kunlardagi yetkazishlardan nechtasiga haq yozilmagani (haq belgilanmagan, yetkazish bepul yoki uni ega yoki
+menejer yetkazgan) va nechta buyurtma kuryer ilovasi o'chiq paytda yetkazilgani. **Ilova o'chiq paytdagi yetkazishlarga haq yozilmaydi**, keyin yoqilsa ham: ular uchun kuryer bilan
+o'zingiz hisoblashing. Hozir haq belgilanmagan bo'lsa, ro'yxat tepasida shu aytiladi.
 
 **Smena oxiri va ketish.** Qarzi bor kuryer smenani tugatsa ogohlantiriladi; «Avval pulni topshiradi» tanlansa, pul olinmaguncha o'zi tugata olmaydi. Hisobi
 yopilmagan kuryer xodimlardan chiqarilmaydi va ilova o'chirilmaydi. Boshqa rolga o'tkazish qo'lida taom bo'lsa rad etiladi (`courier_has_deliveries`), o'tganda

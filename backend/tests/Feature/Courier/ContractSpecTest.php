@@ -48,7 +48,7 @@ class ContractSpecTest extends TestCase
             $this->assertSame([], $problems, "{$name} does not fit the 200 schema of {$fixture['request']['method']} {$path}");
             $checked[$fixture['request']['method'] . ' ' . $path] = true;
         }
-        $this->assertCount(39, $checked, 'Every operation of the courier app (21 of K1, 14 of K2 with the till\'s four, 2 of K3, 2 of the couriers\' earnings) has a 200 fixture that was held to the document');
+        $this->assertCount(40, $checked, 'Every operation of the courier app (21 of K1, 14 of K2 with the till\'s four, 2 of K3, 3 of the couriers\' earnings) has a 200 fixture that was held to the document');
     }
 
     public function test_every_request_fixture_fits_the_request_schema(): void

@@ -14,7 +14,7 @@ part 'order_bill.g.dart';
 @JsonSerializable()
 class OrderBill {
   const OrderBill({
-    required this.serviceChargeAmount,
+    required this.minSpendTopupAmount,
     required this.uuid,
     required this.storeId,
     required this.branchId,
@@ -25,8 +25,8 @@ class OrderBill {
     required this.subtotal,
     required this.discount,
     required this.roomFeeAmount,
-    required this.minSpendTopupAmount,
     required this.id,
+    required this.serviceChargeAmount,
     required this.placeFeeAmount,
     required this.total,
     required this.guestsShare,
@@ -36,8 +36,8 @@ class OrderBill {
     required this.paidAt,
     required this.shiftId,
     required this.fiscalReceiptUuid,
-    required this.banquetAmount,
-    required this.fiscalError,
+    required this.fiscalStatus,
+    required this.reopenedAt,
     required this.createdBy,
     required this.voidedAt,
     required this.createdAt,
@@ -45,7 +45,8 @@ class OrderBill {
     required this.seatNo,
     required this.waiterId,
     required this.packagingAmount,
-    required this.fiscalStatus,
+    required this.banquetAmount,
+    required this.fiscalError,
     this.order,
     this.items,
     this.payments,
@@ -110,6 +111,8 @@ class OrderBill {
   final String packagingAmount;
   @JsonKey(name: 'banquet_amount')
   final String banquetAmount;
+  @JsonKey(name: 'reopened_at')
+  final DateTime? reopenedAt;
   final Order? order;
   final List<OrderBillItem>? items;
   final List<Payment>? payments;

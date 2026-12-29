@@ -40,7 +40,7 @@ Bill _$BillFromJson(Map<String, dynamic> json) => Bill(
       .map((e) => Items20.fromJson(e as Map<String, dynamic>))
       .toList(),
   payments: (json['payments'] as List<dynamic>)
-      .map((e) => Payments10.fromJson(e as Map<String, dynamic>))
+      .map((e) => Payments11.fromJson(e as Map<String, dynamic>))
       .toList(),
   tipsAmount: json['tips_amount'] as String,
   tips: (json['tips'] as List<dynamic>)

@@ -7,7 +7,7 @@ part of 'data525.dart';
 // **************************************************************************
 
 Data525 _$Data525FromJson(Map<String, dynamic> json) => Data525(
-  serviceChargeAmount: json['service_charge_amount'] as String,
+  subtotal: json['subtotal'] as String,
   shortCode: json['short_code'] as String?,
   status: json['status'] as String,
   statusLabel: json['status_label'] as String,
@@ -21,11 +21,11 @@ Data525 _$Data525FromJson(Map<String, dynamic> json) => Data525(
   awaitsPayment: json['awaits_payment'] as bool,
   pickup: json['pickup'] == null
       ? null
-      : Pickup45.fromJson(json['pickup'] as Map<String, dynamic>),
-  subtotal: json['subtotal'] as String,
+      : Pickup44.fromJson(json['pickup'] as Map<String, dynamic>),
+  uuid: json['uuid'] as String,
   discount: json['discount'] as String,
   deliveryPrice: json['delivery_price'] as String,
-  uuid: json['uuid'] as String,
+  serviceChargeAmount: json['service_charge_amount'] as String,
   placeFeeAmount: json['place_fee_amount'] as String,
   packagingAmount: json['packaging_amount'] as String,
   totalPrice: json['total_price'] as String,
@@ -34,20 +34,20 @@ Data525 _$Data525FromJson(Map<String, dynamic> json) => Data525(
   hallRef: json['hall_ref'] as String?,
   tableRef: json['table_ref'] as String?,
   cancelReason: json['cancel_reason'] as String?,
-  cancelNote: json['cancel_note'] as String?,
+  waitingSeconds: (json['waiting_seconds'] as num).toInt(),
   customer: json['customer'] == null
       ? null
-      : Customer9.fromJson(json['customer'] as Map<String, dynamic>),
+      : Customer8.fromJson(json['customer'] as Map<String, dynamic>),
   delivery: json['delivery'] == null
       ? null
-      : Delivery9.fromJson(json['delivery'] as Map<String, dynamic>),
+      : Delivery8.fromJson(json['delivery'] as Map<String, dynamic>),
   courier: json['courier'] == null
       ? null
-      : Courier15.fromJson(json['courier'] as Map<String, dynamic>),
+      : Courier14.fromJson(json['courier'] as Map<String, dynamic>),
   itemsTotal: (json['items_total'] as num).toInt(),
-  canMarkCashRefunded: json['can_mark_cash_refunded'] as bool,
+  itemsReady: (json['items_ready'] as num).toInt(),
   items: (json['items'] as List<dynamic>)
-      .map((e) => Items90.fromJson(e as Map<String, dynamic>))
+      .map((e) => Items89.fromJson(e as Map<String, dynamic>))
       .toList(),
   createdAt: json['created_at'] as String?,
   updatedAt: json['updated_at'] as String?,
@@ -55,20 +55,7 @@ Data525 _$Data525FromJson(Map<String, dynamic> json) => Data525(
   preparingAt: json['preparing_at'] as String?,
   readyAt: json['ready_at'] as String?,
   closedAt: json['closed_at'] as String?,
-  waitingSeconds: (json['waiting_seconds'] as num).toInt(),
-  refundDue: json['refund_due'] as String?,
-  statusHistory: (json['status_history'] as List<dynamic>)
-      .map((e) => StatusHistory.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  refundBy: json['refund_by'] as String?,
-  refundReturned: json['refund_returned'] as bool?,
-  itemsReady: (json['items_ready'] as num).toInt(),
-  nextStatuses: (json['next_statuses'] as List<dynamic>?)
-      ?.map((e) => e as String)
-      .toList(),
-  acceptedBy: json['accepted_by'] == null
-      ? null
-      : AcceptedBy.fromJson(json['accepted_by'] as Map<String, dynamic>),
+  cancelNote: json['cancel_note'] as String?,
   tillUnpaid: json['till_unpaid'] as bool?,
 );
 
@@ -113,11 +100,4 @@ Map<String, dynamic> _$Data525ToJson(Data525 instance) => <String, dynamic>{
   'closed_at': instance.closedAt,
   'waiting_seconds': instance.waitingSeconds,
   'till_unpaid': instance.tillUnpaid,
-  'status_history': instance.statusHistory,
-  'refund_by': instance.refundBy,
-  'refund_returned': instance.refundReturned,
-  'refund_due': instance.refundDue,
-  'can_mark_cash_refunded': instance.canMarkCashRefunded,
-  'accepted_by': instance.acceptedBy,
-  'next_statuses': instance.nextStatuses,
 };

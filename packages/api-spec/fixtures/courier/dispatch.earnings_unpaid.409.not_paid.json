@@ -1,0 +1,24 @@
+{
+  "name": "dispatch.earnings_unpaid.409.not_paid",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/dispatch/earnings/41/unpaid",
+    "query": null,
+    "headers": {
+      "Idempotency-Key": "0198c0de-0000-7000-8000-00000000a002"
+    },
+    "body": {
+      "paid_at": "2027-01-14T06:30:00.000000Z",
+      "amount": "35000.00",
+      "reason": "Boshqa kuryer o'rniga belgilangan"
+    }
+  },
+  "status": 409,
+  "response": {
+    "success": false,
+    "message": "Bu belgi bekor qilib bo'lingan.",
+    "data": {
+      "reason": "not_paid"
+    }
+  }
+}

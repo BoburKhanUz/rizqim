@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Store;
 
 use App\Domain\Courier\Contracts\CourierCashBook;
 use App\Domain\Courier\Models\Delivery;
+use App\Domain\Courier\Staff\CourierWork;
 use App\Domain\Courier\Staff\OpenCash;
 use App\Domain\Courier\Staff\StoreSwitchedOff;
 use App\Domain\Staff\UnpaidWork;
@@ -188,7 +189,8 @@ class OwnerEmployeeController extends Controller
      * Delete an employee.
      *
      * 409 `data.reason` = `courier_has_deliveries` in a store with `courier_app`: a delivery of theirs is not over, or
-     * they still hold the food of one that went to somebody else.
+     * they still hold the food of one that went to somebody else (`data.cause` `handover_pending`, and `data.courier`: who has not
+     * said yet that they have it).
      * 409 `data.reason` = `courier_has_cash`, whether the store has `courier_app` or not: the courier and the store still owe
      * each other. `data.balance` (what the courier owes, the cash of a delivered order that is not booked yet included; below
      * zero: the store owes them) and `data.held` (goods in their hands: the store says first what became of them). Blocking
@@ -258,7 +260,9 @@ class OwnerEmployeeController extends Controller
             return $this->error("Kuryer bilan hisob-kitob yopilmagan: " . OpenCash::words($cash) . '. ' . OpenCash::whatToDo($cash, $appOn), ['reason' => 'courier_has_cash', 'balance' => $cash['balance'], 'held' => $cash['held']], 409);
         }
         if ($found === null) {
-            return $this->error("Kuryerda yakunlanmagan yetkazish bor. Avval uni boshqa kuryerga bering yoki yakunlang.", ['reason' => 'courier_has_deliveries'], 409);
+            ['message' => $message, 'data' => $why] = CourierWork::refusal(User::query()->findOrFail((int) $id));
+
+            return $this->error($message, $why, 409);
         }
         if (!$found) {
             return $this->error('Xodim topilmadi', [], 404);

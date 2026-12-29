@@ -4572,8 +4572,8 @@ Bosqichlar (`App\Enums\StoreApplicationStage`): `application` (Ariza) → `revie
 - `POST .../convert` (step-up, `reason`): ovqatxona yagona yaratish yo'lidan yaratiladi
   (`App\Services\Admin\Stores\StoreProvisioner`; eski superadmin ustasi ham shuni chaqirardi): do'kon, egasi (SMS bilan kirish
   telefoni tasdiqlangan, bir martalik Telegram taklif tokeni), "Asosiy Filial". Maydonlar: `branch_district_id`,
-  `branch_address`, `branch_lat`, `branch_lng` (majburiy), `branch_region_id` (standart — arizaniki), `branch_radius` (5),
-  `branch_phone`, `branch_open_time`/`branch_close_time`, `name`, `owner_name`, `owner_phone` (standart — arizaniki), `phone`,
+  `branch_address`, `branch_lat`, `branch_lng`, `branch_open_time`/`branch_close_time` (HH:MM; kechayu kunduz — ikkalasi bir xil vaqt) (majburiy), `branch_region_id` (standart — arizaniki), `branch_radius` (5),
+  `branch_phone`, `name`, `owner_name`, `owner_phone` (standart — arizaniki), `phone`,
   `tin`, `legal_name`, `commission_rate` (berilmasa `null` yoziladi — Billing v2 kanal stavkalari 15/10/10/0%; qiymat —
   barcha onlayn kanallar uchun yagona foiz), `payment_account_type`. Ovqatxona
   `pending` va **marketpleysda ko'rinmaydi** (`is_active = false`), ariza `faol` bo'lguncha; kassa ishlayveradi.
@@ -7679,8 +7679,9 @@ Balans: musbat — kuryer do'konga qarz, manfiy — do'kon kuryerga qarz.
 | `GET /courier/earnings?from&to` | kuryer | daromad, kunlar bo'yicha (90 kungacha) |
 | `GET /dispatch/cash`, `/dispatch/cash/{courier_id}/entries` | `courier_cash.manage` | kuryerlar hisobi, bittasining tarixi |
 | `POST /dispatch/cash/{courier_id}/receive`, `/payout`, `/non-cash`, `/shortage`, `/charge` | `courier_cash.manage` | kassasiz qabul, qaytarish, "mijoz o'tkazma qilgan", kamomadni yopish, qo'lda qarz yozish (`{amount, reason, order_uuid?}`) |
-| `GET /dispatch/earnings?from&to` | `courier_cash.manage` | kuryerlar haqi: `total` (kuryer ko'radigan son) = `in_cash_account` + `paid` + `unpaid`; `unpaid_all` — barcha kunlar bo'yicha; ketgan kuryer ham |
+| `GET /dispatch/earnings?from&to` | `courier_cash.manage` | kuryerlar haqi: `total` (kuryer ko'radigan son) = `in_cash_account` + `paid` + `unpaid`; `unpaid_all` — barcha kunlar bo'yicha; ketgan kuryer ham. `payments[]`: shu kunlarga tegishli "to'landi" belgilari (`paid_at, paid_by, amount, deliveries, from, to`). Do'konning barcha kuryerlari, haqi 0 bo'lgani ham: `without_pay` — `deliveries`dan nechtasiga haq yozilmagan, `app_off` — `courier_app` o'chiq paytda yana nechta buyurtma yetkazilgan (ularga haq yozilmaydi). `pay_mode` — hozirgi haq qoidasi |
 | `POST /dispatch/earnings/{courier_id}/paid` `{from, to, amount}` | `courier_cash.manage` | haq to'landi degan belgi (`Idempotency-Key`); kassaga hech narsa yozilmaydi. 409 `already_paid`, `earnings_changed` (`unpaid`), 422 `self_pay` |
+| `POST /dispatch/earnings/{courier_id}/unpaid` `{paid_at, amount, reason}` | `courier_cash.manage` | adashib qo'yilgan bitta belgini bekor qilish (`Idempotency-Key`, audit `courier_earnings.paid_undone`): haq yana to'lanmagan. Hech bir smena o'zgarmaydi. 409 `not_paid`, `earnings_changed` (`paid`), 422 `self_pay` |
 | `PUT /dispatch/cash/{courier_id}/limit` | `staff.manage` | kuryerning o'z limiti (`null` — do'konniki); hisob band bo'lsa 409 `busy` |
 | `GET /pos/courier-cash` | `pos.cash_in_out`, `pos.open_shift` yoki `pos.close_shift` | kassadagi ro'yxat |
 | `POST /pos/courier-cash/{courier_id}/receive`, `/payout` | `pos.cash_in_out` yoki menejer tasdig'i (`approval_token`) | kassada: ochiq smenaga `courier` toifali kirim yoki chiqim |

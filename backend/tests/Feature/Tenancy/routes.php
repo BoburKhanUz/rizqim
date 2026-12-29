@@ -1150,6 +1150,7 @@ $courierCash = [
     'GET api/v1/courier/cash' => ['phone' => true, 'ok' => $o(200, 200, 403)],
     'GET api/v1/dispatch/earnings' => ['ok' => $o(200, 200, 403)],
     'POST api/v1/dispatch/earnings/{courier_id}/paid' => ['params' => $cashOf, 'body' => fn (array $s) => ['from' => now('Asia/Tashkent')->toDateString(), 'to' => now('Asia/Tashkent')->toDateString(), 'amount' => '7000'], 'ok' => $o(200, 200, 403)],
+    'POST api/v1/dispatch/earnings/{courier_id}/unpaid' => ['params' => $cashOf, 'body' => fn (array $s) => ['paid_at' => '2026-06-01T07:00:00Z', 'amount' => '3000', 'reason' => "Boshqa kuryer o'rniga"], 'ok' => $o(200, 200, 403)],
     'GET api/v1/dispatch/cash' => ['ok' => $o(200, 200, 403)],
     'GET api/v1/dispatch/cash/{courier_id}/entries' => ['params' => $cashOf, 'ok' => $o(200, 200, 403)],
     'PUT api/v1/dispatch/cash/{courier_id}/limit' => ['params' => $cashOf, 'body' => fn (array $s) => ['cash_limit' => '200000'], 'ok' => $o(200, 403, 403)],

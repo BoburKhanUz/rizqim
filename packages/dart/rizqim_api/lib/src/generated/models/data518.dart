@@ -4,15 +4,18 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'alerts5.dart';
+
 part 'data518.g.dart';
 
 @JsonSerializable()
 class Data518 {
-  const Data518({required this.serverTime});
+  const Data518({required this.alerts, required this.serverTime});
 
   factory Data518.fromJson(Map<String, Object?> json) =>
       _$Data518FromJson(json);
 
+  final List<Alerts5> alerts;
   @JsonKey(name: 'server_time')
   final String serverTime;
 

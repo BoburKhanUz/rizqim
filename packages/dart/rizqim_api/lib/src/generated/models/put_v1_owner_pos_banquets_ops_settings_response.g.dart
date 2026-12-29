@@ -11,7 +11,7 @@ _$PutV1OwnerPosBanquetsOpsSettingsResponseFromJson(Map<String, dynamic> json) =>
     PutV1OwnerPosBanquetsOpsSettingsResponse(
       success: json['success'] as bool,
       message: json['message'] as String,
-      data: Data227.fromJson(json['data'] as Map<String, dynamic>),
+      data: Data228.fromJson(json['data'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$PutV1OwnerPosBanquetsOpsSettingsResponseToJson(

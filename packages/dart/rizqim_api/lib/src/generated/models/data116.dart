@@ -4,8 +4,8 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'pos_settings.dart';
-import 'kitchen_output.dart';
+import 'branch_status.dart';
+import 'pause6.dart';
 
 part 'data116.g.dart';
 
@@ -13,10 +13,10 @@ part 'data116.g.dart';
 class Data116 {
   const Data116({
     required this.branchId,
-    required this.timezone,
-    required this.businessDayStartsAt,
-    required this.posSettings,
-    required this.kitchenOutput,
+    required this.status,
+    required this.isOpenNow,
+    required this.pause,
+    required this.serverTime,
   });
 
   factory Data116.fromJson(Map<String, Object?> json) =>
@@ -24,13 +24,12 @@ class Data116 {
 
   @JsonKey(name: 'branch_id')
   final int branchId;
-  final String timezone;
-  @JsonKey(name: 'business_day_starts_at')
-  final String businessDayStartsAt;
-  @JsonKey(name: 'pos_settings')
-  final PosSettings posSettings;
-  @JsonKey(name: 'kitchen_output')
-  final KitchenOutput kitchenOutput;
+  final BranchStatus status;
+  @JsonKey(name: 'is_open_now')
+  final bool isOpenNow;
+  final Pause6? pause;
+  @JsonKey(name: 'server_time')
+  final String serverTime;
 
   Map<String, Object?> toJson() => _$Data116ToJson(this);
 }

@@ -77,7 +77,9 @@ abstract class StaffOrdersApi {
   /// own cabinet: RIZQIM holds none of it), `store_cash` for the cash of its till (L wave; `refund_due`: how much is.
   /// still to be given back, `can_mark_cash_refunded`: this person may record it here), else null; `refund_returned` whether that refund is done (the provider's.
   /// cancel arrived, or a RIZQIM team member recorded the store's refund: show "refunded", never "refund it" again),.
-  /// null when there is no such refund. Phase 8: `accepted_by`: the member of the store's staff who accepted the order.
+  /// null when there is no such refund. `till_refund_due`: money a till took for the order (an online pickup paid at the till,.
+  /// cancelled since) goes back at the till, on its bill: what is left of it ("0.00": all of it went back); null: no such.
+  /// money. Phase 8: `accepted_by`: the member of the store's staff who accepted the order.
   /// (null: nobody yet, or not one of them), and `next_statuses`: what this person may set now (draw a button.
   /// for each; empty: none) with POST /staff/orders/{uuid}/status, `courier_assigned` with POST.
   /// /orders/{uuid}/assign-courier; both only in a store with the partner app.
@@ -94,7 +96,7 @@ abstract class StaffOrdersApi {
   /// L wave: records that the store handed the customer the cash of this marketplace order (`refund_by: store_cash`,.
   /// `refund_due` above zero; shown when `can_mark_cash_refunded`), once and for the whole sum; the customer is told. A.
   /// branch with a till pays from its open shift instead (POST /pos/order-refunds/{uuid}/pay): 409 `use_till`. 409.
-  /// `already_returned`, `nothing_to_return`. Needs pos.refund; not for a staff PIN session. Answers the order's detail.
+  /// `already_returned`, `nothing_to_return`, `till_money` (a till took it: it goes back on its bill). Needs pos.refund; not for a staff PIN session. Answers the order's detail.
   @POST('/v1/staff/orders/{uuid}/cash-refunded')
   Future<PostV1StaffOrdersUuidCashRefundedResponse> staffOrderCashRefunded({
     @Path('uuid') required String uuid,

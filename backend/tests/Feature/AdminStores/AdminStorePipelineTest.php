@@ -14,6 +14,8 @@ use App\Models\Store;
 use App\Models\StoreApplication;
 use App\Models\StoreStatusLog;
 use App\Models\User;
+use App\Services\Admin\Stores\StoreAdminException;
+use App\Services\Admin\Stores\StoreProvisioner;
 use App\Services\Admin\Today\PlatformStats;
 use App\Services\Auth\StaffPhoneLoginService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -43,6 +45,8 @@ class AdminStorePipelineTest extends TestCase
             'branch_address' => 'Chilonzor 9-kvartal',
             'branch_lat' => 41.285,
             'branch_lng' => 69.204,
+            'branch_open_time' => '09:00',
+            'branch_close_time' => '23:00',
             'reason' => 'Hujjatlar tekshirildi',
         ], $overrides);
     }
@@ -179,6 +183,34 @@ class AdminStorePipelineTest extends TestCase
         $this->assertSame(1, Store::count());
     }
 
+    public function test_a_store_without_working_hours_is_not_created(): void
+    {
+        $region = $this->region();
+        $district = $this->district($region);
+        $application = $this->makeApplication(['region_id' => $region->id], \App\Enums\StoreApplicationStage::REVIEW);
+        $token = $this->confirmedSession($this->makeMember(PlatformRole::SALES));
+        $before = [Store::count(), User::count(), Branch::count()];
+        foreach ([[null, null], ['', ''], [null, '22:00']] as [$open, $close]) {
+            $refused = $this->adminJson('POST', "/store-applications/{$application->uuid}/convert", $token, $this->convertPayload($district->id, ['branch_open_time' => $open, 'branch_close_time' => $close]))
+                ->assertStatus(422)->assertJsonValidationErrors('branch_open_time');
+            $this->assertStringContainsString('Ish vaqtini kiriting', $refused->json('errors.branch_open_time.0'));
+        }
+        // Whoever else creates a store some day: the same
+        try {
+            app(StoreProvisioner::class)->create(['name' => 'Soatsiz', 'owner_name' => 'Ega', 'owner_phone' => '+998901112299', 'branch_region_id' => $region->id,
+                'branch_district_id' => $district->id, 'branch_address' => 'Chilonzor', 'branch_lat' => 41.285, 'branch_lng' => 69.204]);
+            $this->fail('created without hours');
+        } catch (StoreAdminException $e) {
+            $this->assertSame(['hours_required', 422], [$e->reason, $e->status]);
+            $this->assertStringContainsString('Ish vaqtini kiriting', $e->getMessage());
+        }
+        $this->assertSame($before, [Store::count(), User::count(), Branch::count()]);
+        $this->assertNull($application->refresh()->store_id);
+
+        // Round the clock is said by the same time twice
+        $this->adminJson('POST', "/store-applications/{$application->uuid}/convert", $token, $this->convertPayload($district->id, ['branch_open_time' => '00:00', 'branch_close_time' => '00:00']))->assertCreated();
+    }
+
     public function test_detected_items_and_the_move_to_active_which_activates_the_store(): void
     {
         $region = $this->region();
@@ -193,6 +225,8 @@ class AdminStorePipelineTest extends TestCase
         $uuid = $application->uuid;
         $token = $this->confirmedSession($sales);
         $storeId = $this->adminJson('POST', "/store-applications/{$uuid}/convert", $token, $this->convertPayload($district->id))->json('data.store_id');
+        // A store created before the hours were asked for
+        Branch::where('store_id', $storeId)->sole()->update(['open_time' => null, 'close_time' => null]);
 
         $this->adminJson('POST', "/store-applications/{$uuid}/stage", $token, ['stage' => 'menu'])->assertOk();
         $this->adminJson('POST', "/store-applications/{$uuid}/stage", $token, ['stage' => 'devices'])
@@ -262,7 +296,7 @@ class AdminStorePipelineTest extends TestCase
             $done,
         )], \App\Enums\StoreApplicationStage::REVIEW);
         $token = $this->confirmedSession($sales);
-        $this->adminJson('POST', "/store-applications/{$application->uuid}/convert", $token, $this->convertPayload($district->id, ['branch_open_time' => '10:00']))
+        $this->adminJson('POST', "/store-applications/{$application->uuid}/convert", $token, $this->convertPayload($district->id, ['branch_open_time' => '10:00', 'branch_close_time' => null]))
             ->assertStatus(422)->assertJsonValidationErrors('branch_close_time');
         $storeId = $this->adminJson('POST', "/store-applications/{$application->uuid}/convert", $token, $this->convertPayload($district->id, ['branch_open_time' => '10:00', 'branch_close_time' => '22:00']))
             ->assertCreated()->json('data.store_id');

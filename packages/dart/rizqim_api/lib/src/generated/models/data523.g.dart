@@ -7,63 +7,31 @@ part of 'data523.dart';
 // **************************************************************************
 
 Data523 _$Data523FromJson(Map<String, dynamic> json) => Data523(
-  uuid: json['uuid'] as String,
-  shortCode: json['short_code'] as String?,
-  status: json['status'] as String,
-  type: json['type'] as String,
-  channel: json['channel'] as String,
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  hallRef: json['hall_ref'] as String?,
-  tableRef: json['table_ref'] as String?,
-  tableLabel: json['table_label'] as String?,
-  guestsCount: (json['guests_count'] as num?)?.toInt(),
-  notes: json['notes'] as String?,
-  itemsTotal: (json['items_total'] as num).toInt(),
-  itemsReady: (json['items_ready'] as num).toInt(),
-  items: (json['items'] as List<dynamic>)
-      .map((e) => Items88.fromJson(e as Map<String, dynamic>))
+  user: User35.fromJson(json['user'] as Map<String, dynamic>),
+  store: Store7.fromJson(json['store'] as Map<String, dynamic>),
+  branches: (json['branches'] as List<dynamic>)
+      .map((e) => Branches7.fromJson(e as Map<String, dynamic>))
       .toList(),
-  createdAt: json['created_at'] as String?,
-  acceptedAt: json['accepted_at'] as String?,
-  preparingAt: json['preparing_at'] as String?,
-  readyAt: json['ready_at'] as String?,
-  canceledAt: json['canceled_at'] as String?,
-  waitingSeconds: (json['waiting_seconds'] as num).toInt(),
-  queueNumber: (json['queue_number'] as num?)?.toInt(),
-  pickupStatus: json['pickup_status'] == null
-      ? null
-      : PickupStatus.fromJson(json['pickup_status'] as String),
-  assembly: json['assembly'] == null
-      ? null
-      : Assembly.fromJson(json['assembly'] as Map<String, dynamic>),
-  pickup: json['pickup'] == null
-      ? null
-      : Pickup43.fromJson(json['pickup'] as Map<String, dynamic>),
+  linkedStores: (json['linked_stores'] as List<dynamic>)
+      .map((e) => LinkedStores.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  permissions: (json['permissions'] as List<dynamic>)
+      .map((e) => e as String)
+      .toList(),
+  features: Features.fromJson(json['features'] as Map<String, dynamic>),
+  alert: Alert.fromJson(json['alert'] as Map<String, dynamic>),
+  app: App.fromJson(json['app'] as Map<String, dynamic>),
+  serverTime: json['server_time'] as String,
 );
 
 Map<String, dynamic> _$Data523ToJson(Data523 instance) => <String, dynamic>{
-  'uuid': instance.uuid,
-  'short_code': instance.shortCode,
-  'status': instance.status,
-  'type': instance.type,
-  'channel': instance.channel,
-  'branch_id': instance.branchId,
-  'hall_ref': instance.hallRef,
-  'table_ref': instance.tableRef,
-  'table_label': instance.tableLabel,
-  'guests_count': instance.guestsCount,
-  'notes': instance.notes,
-  'items_total': instance.itemsTotal,
-  'items_ready': instance.itemsReady,
-  'items': instance.items,
-  'created_at': instance.createdAt,
-  'accepted_at': instance.acceptedAt,
-  'preparing_at': instance.preparingAt,
-  'ready_at': instance.readyAt,
-  'canceled_at': instance.canceledAt,
-  'waiting_seconds': instance.waitingSeconds,
-  'queue_number': instance.queueNumber,
-  'pickup_status': instance.pickupStatus,
-  'assembly': instance.assembly,
-  'pickup': instance.pickup,
+  'user': instance.user,
+  'store': instance.store,
+  'branches': instance.branches,
+  'linked_stores': instance.linkedStores,
+  'permissions': instance.permissions,
+  'features': instance.features,
+  'alert': instance.alert,
+  'app': instance.app,
+  'server_time': instance.serverTime,
 };

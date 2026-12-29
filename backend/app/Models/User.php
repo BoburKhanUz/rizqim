@@ -457,6 +457,11 @@ class User extends Authenticatable
      * nothing (a later order of the friend earns it for the new referrer). Review (merge lock order): a bonus that
      * committed between the read of the stores and the users locks is seen under them, and the merge starts over
      * (mergeInviteAttempt, at most MERGE_ATTEMPTS times), so no store is locked after the users rows.
+     *
+     * An invite to another role is a change of the role as the owner makes it (CourierWork): not while a courier has food in
+     * hand, and their shift ends with it.
+     *
+     * @throws \App\Services\Auth\InviteRefusedException invite_courier_has_deliveries; nothing is changed
      */
     public function mergeInviteInto(self $account, array $attributes): void
     {
@@ -497,7 +502,14 @@ class User extends Authenticatable
             if ((int) $account->referred_by === (int) $this->getKey() && array_diff($ownBonusStores(), $stores) !== []) {
                 return false;
             }
+            $newRole = isset($attributes['role']) && $attributes['role'] !== $account->role;
+            if ($newRole && \App\Domain\Courier\Staff\CourierWork::foodInHand($account)) {
+                throw new \App\Services\Auth\InviteRefusedException(\App\Services\Auth\InviteRefusedException::COURIER_HAS_DELIVERIES);
+            }
             $account->update($attributes);
+            if ($newRole) {
+                \Illuminate\Support\Facades\DB::afterCommit(fn () => rescue(fn () => \App\Domain\Courier\Staff\CourierWork::roleChanged($account, $account)));
+            }
 
             $this->takeBackOwnBonus($account);
             $this->handKeshbekTo($account);

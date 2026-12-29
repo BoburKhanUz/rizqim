@@ -25,8 +25,9 @@ final class VoucherExport
      * @param  Collection<int, Voucher>  $vouchers
      * @param  array<string, mixed>  $report  VoucherReport::build()
      * @param  array<int, string>  $branches  id => name
+     * @param  string  $timezone  the store's (StoreTimezone): the time of a sale is its own clock's
      */
-    public function write(Collection $vouchers, array $report, array $branches, string $path, bool $maskCodes = false): void
+    public function write(Collection $vouchers, array $report, array $branches, string $path, string $timezone, bool $maskCodes = false): void
     {
         $bold = (new Style())->setFontBold();
         $number = fn (mixed $amount) => Money::of((string) $amount)->toFloat();
@@ -41,7 +42,7 @@ final class VoucherExport
                 VoucherState::of($voucher)->label(),
                 $number($voucher->face_value),
                 $number($voucher->balance),
-                $voucher->sold_at?->format('d.m.Y H:i') ?? '',
+                $voucher->sold_at?->copy()->setTimezone($timezone)->format('d.m.Y H:i') ?? '',
                 $voucher->branch_id !== null ? ($branches[(int) $voucher->branch_id] ?? '') : '',
                 (string) $voucher->sale_tender,
                 $voucher->valid_until?->format('d.m.Y') ?? '',

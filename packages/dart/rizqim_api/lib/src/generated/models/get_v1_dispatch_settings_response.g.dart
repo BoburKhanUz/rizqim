@@ -11,7 +11,7 @@ GetV1DispatchSettingsResponse _$GetV1DispatchSettingsResponseFromJson(
 ) => GetV1DispatchSettingsResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data56.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data57.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1DispatchSettingsResponseToJson(

@@ -7,13 +7,11 @@ part of 'data341.dart';
 // **************************************************************************
 
 Data341 _$Data341FromJson(Map<String, dynamic> json) => Data341(
-  branchId: (json['branch_id'] as num).toInt(),
-  entries: (json['entries'] as List<dynamic>)
-      .map((e) => Entries4.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  already: json['already'] as bool,
+  writeoff: Writeoff2.fromJson(json['writeoff'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data341ToJson(Data341 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'entries': instance.entries,
+  'already': instance.already,
+  'writeoff': instance.writeoff,
 };

@@ -8,7 +8,7 @@ import 'packaging_lines18.dart';
 import 'banquet_lines8.dart';
 import 'fiscal37.dart';
 import 'items53.dart';
-import 'payments46.dart';
+import 'payments47.dart';
 import 'tips10.dart';
 import 'ticket16.dart';
 
@@ -97,7 +97,7 @@ class Bills5 {
   final String? paidAt;
   final Fiscal37 fiscal;
   final List<Items53> items;
-  final List<Payments46> payments;
+  final List<Payments47> payments;
   @JsonKey(name: 'tips_amount')
   final String tipsAmount;
   final List<Tips10> tips;

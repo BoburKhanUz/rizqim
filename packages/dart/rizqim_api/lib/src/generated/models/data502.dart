@@ -4,9 +4,10 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'payment11.dart';
-import 'refund.dart';
-import 'order19.dart';
+import 'payment10.dart';
+import 'bill7.dart';
+import 'order18.dart';
+import 'remainder.dart';
 
 part 'data502.g.dart';
 
@@ -14,16 +15,18 @@ part 'data502.g.dart';
 class Data502 {
   const Data502({
     required this.payment,
-    required this.refund,
+    required this.bill,
     required this.order,
+    required this.remainder,
   });
 
   factory Data502.fromJson(Map<String, Object?> json) =>
       _$Data502FromJson(json);
 
-  final Payment11 payment;
-  final Refund refund;
-  final Order19 order;
+  final Payment10 payment;
+  final Bill7 bill;
+  final Order18 order;
+  final Remainder? remainder;
 
   Map<String, Object?> toJson() => _$Data502ToJson(this);
 }

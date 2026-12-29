@@ -14,6 +14,11 @@ Couriers _$CouriersFromJson(Map<String, dynamic> json) => Couriers(
   paid: json['paid'] as String,
   unpaid: json['unpaid'] as String,
   unpaidAll: json['unpaid_all'] as String,
+  withoutPay: (json['without_pay'] as num).toInt(),
+  appOff: (json['app_off'] as num).toInt(),
+  payments: (json['payments'] as List<dynamic>)
+      .map((e) => Payments.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$CouriersToJson(Couriers instance) => <String, dynamic>{
@@ -24,4 +29,7 @@ Map<String, dynamic> _$CouriersToJson(Couriers instance) => <String, dynamic>{
   'paid': instance.paid,
   'unpaid': instance.unpaid,
   'unpaid_all': instance.unpaidAll,
+  'without_pay': instance.withoutPay,
+  'app_off': instance.appOff,
+  'payments': instance.payments,
 };

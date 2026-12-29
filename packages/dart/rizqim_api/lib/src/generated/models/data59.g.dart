@@ -6,18 +6,9 @@ part of 'data59.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data59 _$Data59FromJson(Map<String, dynamic> json) => Data59(
-  address: json['address'] as String,
-  lat: json['lat'] as num,
-  lng: json['lng'] as num,
-  district: json['district'] as String?,
-  region: json['region'] as String?,
-);
+Data59 _$Data59FromJson(Map<String, dynamic> json) =>
+    Data59(features: Map<String, bool>.from(json['features'] as Map));
 
 Map<String, dynamic> _$Data59ToJson(Data59 instance) => <String, dynamic>{
-  'address': instance.address,
-  'lat': instance.lat,
-  'lng': instance.lng,
-  'district': instance.district,
-  'region': instance.region,
+  'features': instance.features,
 };

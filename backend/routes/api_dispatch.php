@@ -63,10 +63,11 @@ Route::middleware(['courier.envelope', 'auth:sanctum', 'not-staff-session', 'sta
         Route::post('/{courier_id}/charge', [DispatchCashController::class, 'charge'])->where('courier_id', '[0-9]{1,18}')->middleware('idempotency.required:dispatch.cash_charge');
     });
 
-    // What the couriers earned, and that the store has paid it
+    // What the couriers earned, that the store has paid it, and that it has not after all
     Route::middleware('permission:courier_cash.manage')->prefix('earnings')->group(function () {
         Route::get('/', [DispatchEarningsController::class, 'index']);
         Route::post('/{courier_id}/paid', [DispatchEarningsController::class, 'paid'])->where('courier_id', '[0-9]{1,18}')->middleware('idempotency.required:dispatch.earnings_paid');
+        Route::post('/{courier_id}/unpaid', [DispatchEarningsController::class, 'unpaid'])->where('courier_id', '[0-9]{1,18}')->middleware('idempotency.required:dispatch.earnings_unpaid');
     });
 
     Route::middleware('permission:staff.manage')->group(function () {

@@ -76,6 +76,7 @@ class ContractRoutesTest extends TestCase
 
         'GET dispatch/earnings' => [['permission:courier_cash.manage'], [], ['from' => 'yesterday'], 'dispatch.earnings'],
         'POST dispatch/earnings/{courier_id}/paid' => [['permission:courier_cash.manage', 'idempotency.required:dispatch.earnings_paid'], ['from' => '2027-01-01', 'to' => '2027-01-14', 'amount' => '105000.00'], ['from' => '2027-01-01', 'to' => '2027-01-14'], 'dispatch.earnings_paid'],
+        'POST dispatch/earnings/{courier_id}/unpaid' => [['permission:courier_cash.manage', 'idempotency.required:dispatch.earnings_unpaid'], ['paid_at' => '2027-01-14T07:00:00.000000Z', 'amount' => '105000.00', 'reason' => 'Boshqa kuryerniki'], ['paid_at' => '2027-01-14T07:00:00.000000Z', 'amount' => '105000.00'], 'dispatch.earnings_unpaid'],
 
         'GET dispatch/cash' => [['permission:courier_cash.manage'], [], null, 'dispatch.cash'],
         'GET dispatch/cash/{courier_id}/entries' => [['permission:courier_cash.manage'], [], ['cursor' => ['x']], 'dispatch.cash_entries'],

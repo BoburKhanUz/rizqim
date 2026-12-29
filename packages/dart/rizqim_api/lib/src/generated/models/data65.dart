@@ -4,17 +4,15 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'preferences.dart';
-
 part 'data65.g.dart';
 
 @JsonSerializable()
 class Data65 {
-  const Data65({required this.preferences});
+  const Data65({required this.state});
 
   factory Data65.fromJson(Map<String, Object?> json) => _$Data65FromJson(json);
 
-  final List<Preferences> preferences;
+  final String state;
 
   Map<String, Object?> toJson() => _$Data65ToJson(this);
 }

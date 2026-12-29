@@ -61,6 +61,7 @@ class ContractFixturesTest extends TestCase
         'dispatch.cash_receive.409.busy' => 409, 'dispatch.cash_receive.422.exceeds_due' => 422,
         'dispatch.cash_receive.422.nothing_to_hand_over' => 422, 'dispatch.cash_receive.422.self_receive' => 422,
         'dispatch.earnings_paid.409.already_paid' => 409, 'dispatch.earnings_paid.409.earnings_changed' => 409, 'dispatch.earnings_paid.422.self_pay' => 422,
+        'dispatch.earnings_unpaid.409.earnings_changed' => 409, 'dispatch.earnings_unpaid.409.not_paid' => 409, 'dispatch.earnings_unpaid.422.self_pay' => 422,
         'dispatch.cash_shortage.422.exceeds_balance' => 422, 'order.status.409.cash_limit' => 409,
         'pos.courier_cash_payout.409.not_enough_cash' => 409, 'pos.courier_cash_payout.422.exceeds_credit' => 422,
         'pos.courier_cash_receive.403.approval_required' => 403, 'pos.courier_cash_receive.409.busy' => 409,

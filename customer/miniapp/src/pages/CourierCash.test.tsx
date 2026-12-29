@@ -64,6 +64,18 @@ const writes = () => calls.filter((call) => call.method === 'POST');
 const type = (label: RegExp | string, value: string) => fireEvent.change(screen.getByRole('textbox', { name: label }), { target: { value } });
 
 describe('what the couriers earned', () => {
+  it('lists a courier without pay and says why', async () => {
+    const row = { courier: { id: 41, name: NAME, active: true }, deliveries: 2, total: '0.00', in_cash_account: '0.00', paid: '0.00', unpaid: '0.00', unpaid_all: '0.00', without_pay: 2, app_off: 6 };
+    ({ calls } = stubStaffApi((call) => {
+      if (call.path === '/me/permissions') return success({ role: 'manager', store_id: 1, branch_id: 1, permissions });
+      if (call.path === '/dispatch/earnings') return success({ from: '2027-01-01', to: '2027-01-14', pay_mode: 'none', couriers: [row] });
+      return answerDispatch(dispatch, call, permissions) ?? reply(404);
+    }));
+    show();
+    expect(await screen.findByTestId('earned-41')).toHaveTextContent(/2 ta yetkazishga haq yozilmagan.*Yana 6 ta buyurtma kuryer ilovasi o'chiq paytda/);
+    expect(screen.getByText(/Hozir yetkazish uchun haq belgilanmagan/)).toBeInTheDocument();
+  });
+
   const earned = (unpaid: string, paid: string) => success({ from: '2027-01-01', to: '2027-01-14', couriers: [{ courier: { id: 41, name: NAME, active: true }, deliveries: 3, total: '21000.00', in_cash_account: '0.00', paid, unpaid, unpaid_all: unpaid }] });
   const serve = (post: () => unknown) => {
     let marked = false;
@@ -91,6 +103,29 @@ describe('what the couriers earned', () => {
     await waitFor(async () => expect(await card()).toHaveTextContent(/To'langan: 21\s000 so'm/));
     expect(within(await card()).queryByRole('button')).not.toBeInTheDocument();
     expect(writes().map((call) => call.body)).toEqual([{ from: '2027-01-01', to: '2027-01-14', amount: '21000.00' }]);
+  });
+
+  it('undoes a mistaken mark with a reason', async () => {
+    const payments = [{ paid_at: '2027-01-14T06:30:00.000000Z', paid_by: 'Dilnoza', amount: '21000.00', deliveries: 3, from: '2027-01-12', to: '2027-01-14' }];
+    ({ calls } = stubStaffApi((call) => {
+      if (call.path === '/me/permissions') return success({ role: 'manager', store_id: 1, branch_id: 1, permissions });
+      if (call.path === '/dispatch/earnings')
+        return success({ from: '2027-01-01', to: '2027-01-14', couriers: [{ courier: { id: 41, name: NAME, active: true }, deliveries: 3, total: '21000.00', in_cash_account: '0.00', paid: '21000.00', unpaid: '0.00', unpaid_all: '0.00', payments }] });
+      if (call.path === '/dispatch/earnings/41/unpaid') return success({ unpaid: '21000.00' });
+      return answerDispatch(dispatch, call, permissions) ?? reply(404);
+    }));
+    show();
+    expect(await card()).toHaveTextContent(/To'landi belgisi: 21\s000 so'm.*Dilnoza/);
+    press(/belgini bekor qilish/, await card());
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent(/kassa o'zgarmaydi/);
+    press('Ha, bekor qilish', dialog);
+    expect(dialog).toHaveTextContent('Sababni yozing');
+    expect(writes()).toHaveLength(0);
+    type('Sabab', 'Adashib');
+    press('Ha, bekor qilish', dialog);
+    await screen.findByText(/belgi bekor qilindi/);
+    expect(writes().map((call) => call.body)).toEqual([{ paid_at: '2027-01-14T06:30:00.000000Z', amount: '21000.00', reason: 'Adashib' }]);
   });
 
   it('says that somebody has marked them already', async () => {

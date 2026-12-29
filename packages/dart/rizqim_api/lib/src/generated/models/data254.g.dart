@@ -22,10 +22,10 @@ Data254 _$Data254FromJson(Map<String, dynamic> json) => Data254(
   closedAt: json['closed_at'] as String?,
   closedBy: json['closed_by'] == null
       ? null
-      : ClosedBy3.fromJson(json['closed_by'] as Map<String, dynamic>),
+      : ClosedBy2.fromJson(json['closed_by'] as Map<String, dynamic>),
   manualParticipants: json['manual_participants'] as bool,
   lines: (json['lines'] as List<dynamic>)
-      .map((e) => Lines15.fromJson(e as Map<String, dynamic>))
+      .map((e) => Lines14.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 

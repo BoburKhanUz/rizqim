@@ -11,7 +11,7 @@ _$PostV1PosOrderRefundsUuidPayResponseFromJson(Map<String, dynamic> json) =>
     PostV1PosOrderRefundsUuidPayResponse(
       success: json['success'] as bool,
       message: json['message'] as String,
-      data: Data443.fromJson(json['data'] as Map<String, dynamic>),
+      data: Data444.fromJson(json['data'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$PostV1PosOrderRefundsUuidPayResponseToJson(

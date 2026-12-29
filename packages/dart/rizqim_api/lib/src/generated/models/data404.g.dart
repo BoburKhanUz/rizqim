@@ -47,7 +47,7 @@ Data404 _$Data404FromJson(Map<String, dynamic> json) => Data404(
   depositRequired: json['deposit_required'] as String,
   depositMissing: json['deposit_missing'] as String,
   items: (json['items'] as List<dynamic>)
-      .map((e) => Items38.fromJson(e as Map<String, dynamic>))
+      .map((e) => Items37.fromJson(e as Map<String, dynamic>))
       .toList(),
   createdBy: (json['created_by'] as num?)?.toInt(),
 );

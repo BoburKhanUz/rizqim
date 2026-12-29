@@ -402,7 +402,9 @@ Faqat ega qila oladi: qator ichidagi rol tugmasini (qalqon belgisi) bosing, yang
 Ish haqi har kun o'sha kungi rol bo'yicha hisoblanadi, rol davr o'rtasida o'zgarsa ham:
 [Choy puli va ish haqi](choy-puli-va-ish-haqi.md#davr-ortasida-roli-ozgargan-xodim).
 
-Kuryerda yakunlanmagan yetkazish yoki qaytarilmagan taom bo'lsa, roli o'zgarmaydi: avval uni boshqa kuryerga bering yoki yakunlang. Rol
+Kuryerda yakunlanmagan yetkazish yoki qaytarilmagan taom bo'lsa, roli o'zgarmaydi: avval uni boshqa kuryerga bering yoki yakunlang (bekor qilingan
+buyurtma taomini esa «Kuryerlar» sahifasida "qaytdi" yoki "yo'qoldi" deb belgilang). Buyurtma allaqachon boshqa kuryerga berilgan bo'lsa, o'sha kuryer
+taomni olib, ilovada «Ovqatni oldim»ni bosguncha ham kutiladi. Rol
 o'zgarganda kuryer smenasi tugaydi. Kuryerning do'konga qarzi bo'lsa, u «Pul» sahifasida qoladi va o'sha yerda qabul qilinadi.
 
 ### PIN kod (oshxona ekrani va kassa uchun)

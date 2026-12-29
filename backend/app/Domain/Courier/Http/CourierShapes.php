@@ -98,12 +98,18 @@ final class CourierShapes
     /** `days`: the days with a delivery only, oldest first, in the store's time zone. */
     public const EARNINGS = 'array{total: string, deliveries: int, cash_collected: string, days: list<array{date: string, deliveries: int, amount: string}>}';
 
-    /** One courier's earnings of the chosen days as the store reads them; `unpaid_all`: of any day. */
-    private const EARNER = 'array{courier: array{id: int, name: string, active: bool}, deliveries: int, total: string, in_cash_account: string, paid: string, unpaid: string, unpaid_all: string}';
+    /** One press of "paid": `paid_at` names it when it is undone. `from`, `to`: the days it paid. `paid_by`: null when nobody knows the person any more. */
+    private const EARNINGS_MARK = 'array{paid_at: string, paid_by: string|null, amount: string, deliveries: int, from: string, to: string}';
 
-    public const STORE_EARNINGS = 'array{from: string, to: string, couriers: list<' . self::EARNER . '>}';
+    /** One courier's earnings of the chosen days as the store reads them; `unpaid_all`: of any day. `without_pay`: of `deliveries`, those that brought no pay; `app_off`: delivered besides them while the store had no courier app, where none is written. `payments`: the marks that paid any of these days, each whole, the newest first. */
+    private const EARNER = 'array{courier: array{id: int, name: string, active: bool}, deliveries: int, total: string, in_cash_account: string, paid: string, unpaid: string, unpaid_all: string, without_pay: int, app_off: int, payments: list<' . self::EARNINGS_MARK . '>}';
+
+    /** `pay_mode`: what a delivery pays now */
+    public const STORE_EARNINGS = 'array{from: string, to: string, pay_mode: \App\Domain\Courier\Enums\CourierPayMode, couriers: list<' . self::EARNER . '>}';
 
     public const EARNINGS_PAID = 'array{paid: string}';
+
+    public const EARNINGS_UNPAID = 'array{unpaid: string}';
 
     /** `due`: what the courier still pays in for this order before the pickup. */
     public const CASH_DUE_ORDER = 'array{order_code: string, delivery_uuid: string, due: string}';
