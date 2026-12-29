@@ -138,7 +138,7 @@ class CashConcurrencyTest extends TestCase
             $ops = [$this->op('picked_up', $mine), $this->op('picked_up', $yours)];
             // The account that both lock last is kept until both are at it: locked in two orders they would wait in a circle
             $results = $this->race(2, fn (int $i) => (string) $this->sync([$this->theirs, $this->phone][$i], [$ops[$i]])->json('data.results.0.status'),
-                fn () => app(CashAccounts::class)->lock($this->store->id, [max($this->courier->id, $this->second->id)]), 400_000);
+                fn () => app(CashAccounts::class)->lock($this->store->id, [max($this->courier->id, $this->second->id)]), 2_000_000, untilAllWait: true);
             $this->assertSame(['applied', 'applied'], $results, "round {$round}");
             $this->assertSame([$this->second->id, $this->courier->id], [$mine->refresh()->cash_held_by, $yours->refresh()->cash_held_by]);
             $this->setStatus($mine->order, $this->second, 'delivered')->assertOk();
