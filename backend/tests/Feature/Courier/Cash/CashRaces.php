@@ -76,9 +76,8 @@ trait CashRaces
                     DB::purge();
                     $this->app['auth']->forgetGuards();
                     DB::connection()->getPdo();
-                    if (microtime(true) < $at) {
-                        time_sleep_until($at);
-                    }
+                    // A busy machine may pass the moment between a check and the call: the target is always ahead.
+                    time_sleep_until(max($at, microtime(true) + 0.001));
                     $result = $work($i);
                 } catch (\Throwable $e) {
                     $result = 'error: ' . $e->getMessage() . ' at ' . $e->getFile() . ':' . $e->getLine();
