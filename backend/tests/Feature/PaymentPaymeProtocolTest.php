@@ -10,6 +10,7 @@ use App\Models\Payment;
 use App\Models\Store;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\AsSchemaOwner;
 use Tests\TestCase;
 
 /**
@@ -173,6 +174,7 @@ class PaymentPaymeProtocolTest extends TestCase
      * so a `time` too long for a bigint is never a statement's (it was a -32400 for the whole statement) and never stops
      * a payment from being recorded (the index computes it on insert).
      */
+    #[AsSchemaOwner] // only the owner of a table can ANALYZE it: for another role PostgreSQL skips it with a warning
     public function test_the_statement_is_read_through_its_index_and_an_oversized_time_breaks_nothing(): void
     {
         $this->create('trx-normal', $this->order, 1760000000000)->assertJsonPath('result.state', 1);
