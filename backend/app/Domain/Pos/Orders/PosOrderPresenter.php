@@ -157,6 +157,8 @@ class PosOrderPresenter
             'weight_basis' => $item->weight_basis?->value,
             'weighed_by' => $item->weighedBy ? ['id' => (int) $item->weighedBy->id, 'name' => $item->weighedBy->name] : null,
             'weighed_at' => $item->weighed_at?->toJSON(),
+            // Review L (LH 7): the place the dish was moved from; null: it was ordered here
+            'moved_from' => $item->moved_from,
         ];
 
         // P6-15: the parts of a kompleks line (the kitchen prepares these), only on such lines

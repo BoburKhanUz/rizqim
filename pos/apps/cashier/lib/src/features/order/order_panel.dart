@@ -419,6 +419,14 @@ class _RoundSection extends StatelessWidget {
             status: restaurantStatusChip(i),
             onTap: () => onItemTap(i),
           ),
+          if (i.movedFrom != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 12, 6),
+              child: Text(
+                "${i.movedFrom} dan ko'chirildi",
+                style: RzType.footnote.copyWith(color: c.fgMuted),
+              ),
+            ),
           // Wave X: a pre-ordered dish that cannot be cooked now (stop-list, removed from the menu): the kitchen
           // will not get it and it is not in the total (the server counts it 0 and voids it when the bill is
           // created, so a payment is never held up); the cashier may remove or replace it at once

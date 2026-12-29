@@ -495,6 +495,7 @@ Rollar va nimalar qila oladi:
 |---|:-:|:-:|:-:|:-:|:-:|
 | Buyurtma ochish, taom qo'shish, oshxonaga yuborish | ha | ha | ha | ha (o'z buyurtmasi) | |
 | Stol tanlash, ko'chirish, birlashtirish | ha | ha | ha | ha | |
+| Bitta taomni boshqa stolga ko'chirish (schyot chop etilgach — menejer tasdig'i bilan) | ha | ha | ha | ha | |
 | To'lov qabul qilish, schyotni bo'lish | ha | ha | ha | | |
 | Smenani ochish va yopish (Z) | ha | ha | ha | | |
 | Bron yaratish, avans olish, "Keldi" | ha | ha | ha | | |

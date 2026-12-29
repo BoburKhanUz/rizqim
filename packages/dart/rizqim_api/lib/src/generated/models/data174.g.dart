@@ -37,6 +37,9 @@ Data174 _$Data174FromJson(Map<String, dynamic> json) => Data174(
   payments: (json['payments'] as List<dynamic>)
       .map((e) => Payments.fromJson(e as Map<String, dynamic>))
       .toList(),
+  tenderMarks: (json['tender_marks'] as List<dynamic>)
+      .map((e) => TenderMarks.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data174ToJson(Data174 instance) => <String, dynamic>{
@@ -66,4 +69,5 @@ Map<String, dynamic> _$Data174ToJson(Data174 instance) => <String, dynamic>{
   'original_receipt_uuid': instance.originalReceiptUuid,
   'lines': instance.lines,
   'payments': instance.payments,
+  'tender_marks': instance.tenderMarks,
 };

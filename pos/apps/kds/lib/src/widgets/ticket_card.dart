@@ -603,6 +603,14 @@ class _LineRow extends StatelessWidget {
                           decoration: strike,
                         ),
                       ),
+                    if (line.movedFrom != null && !voided)
+                      Text(
+                        movedFromLabel(line),
+                        style: KdsType.modifier.copyWith(
+                          color: c.brandSoftFg,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     if (note != null && note.isNotEmpty && !voided)
                       Text(
                         note,

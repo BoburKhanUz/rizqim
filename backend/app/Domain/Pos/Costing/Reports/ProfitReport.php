@@ -97,7 +97,13 @@ final class ProfitReport
 
     public const COST_SOURCE = 'array{cost: string, share: string|null}';
 
-    public const SHAPE = 'array{period: array{from: string, to: string, days: int, timezone: string, basis: string}, branch_id: int|null, group_by: string, basis: string, basis_label: string, estimate: bool, has_recipes: bool, totals: array{' . self::FIGURES . ', uncosted: array{no_recipe: string, price_missing: string, pending: string}, cost_sources: array{ledger_average: ' . self::COST_SOURCE . ', mixed: ' . self::COST_SOURCE . ', recipe_price: ' . self::COST_SOURCE . '}, discount: string, costed_discount: string, profit_after_discount: string}, rows: list<' . self::ROW . '>, limits: list<string>, generated_at: string}';
+    /** The money the till gave back in the period (LIMITS: not taken off the profit); `earlier`: of it, for bills sold on an earlier day. */
+    public const REFUNDS = 'array{count: int, amount: string, earlier: array{count: int, amount: string, items: list<' . \App\Domain\Pos\Billing\LateRefundLines::LINE . '>}}';
+
+    /** The bills `refunds.earlier` names at most (the newest; its count and amount are of them all). */
+    private const EARLIER_REFUNDS = 50;
+
+    public const SHAPE = 'array{period: array{from: string, to: string, days: int, timezone: string, basis: string}, branch_id: int|null, group_by: string, basis: string, basis_label: string, estimate: bool, has_recipes: bool, totals: array{' . self::FIGURES . ', uncosted: array{no_recipe: string, price_missing: string, pending: string}, cost_sources: array{ledger_average: ' . self::COST_SOURCE . ', mixed: ' . self::COST_SOURCE . ', recipe_price: ' . self::COST_SOURCE . '}, discount: string, costed_discount: string, profit_after_discount: string}, refunds: ' . self::REFUNDS . ', rows: list<' . self::ROW . '>, limits: list<string>, generated_at: string}';
 
     public const LIMITS = [
         "Foyda faqat tannarxi ma'lum sotuvlar bo'yicha hisoblanadi: retseptsiz yoki narxi kiritilmagan sotuvlarning tushumi alohida ko'rsatiladi va foydaga qo'shilmaydi. Qamrov % — tushumning tannarxi ma'lum qismi.",
@@ -105,7 +111,7 @@ final class ProfitReport
         "\"Bugungi narxda\" (taxminiy): sotilgan miqdor × bugungi retsept va bugungi narxdagi tannarx; qo'shimchalar (modifikator) hisobga olinmaydi, kombo va komplekslar qamrovga kirmaydi.",
         "Chegirma taomlar bo'yicha ko'rsatilmaydi: qatordagi foyda — chegirmadan oldin. Jami blokida foydadan faqat tannarxi ma'lum sotuvlarga to'g'ri kelgan chegirma bir marta ayiriladi; tannarxi noma'lum sotuvlarning chegirmasi foydaga ta'sir qilmaydi.",
         "Kanal (agregator) komissiyasi, ish haqi, ijara va boshqa xarajatlar ayirilmagan: bu taom tannarxidan keyingi foyda.",
-        "Qaytarilgan to'lovlar (vozvrat) ayirilmagan: to'langan schyot sotuv bo'lib qoladi, chunki taom berilgan. Qaytarilgan summani kunlik hisobot va buxgalteriya faylidan ko'ring. To'lovdan keyin bekor qilinib o'chirilgan taomlar bu hisobotga kirmaydi.",
+        "Qaytarilgan to'lovlar (vozvrat) ayirilmagan: to'langan schyot sotuv bo'lib qoladi, chunki taom berilgan. Qaytarilgan summa alohida qatorda ko'rsatiladi; oldingi kunda sotilgan schyot uchun qaytarilgan pul qaytarilgan kunga yoziladi, sotuv kuni o'zgarmaydi. To'lovdan keyin bekor qilinib o'chirilgan taomlar bu hisobotga kirmaydi.",
         "Xizmat haqi, xona va joy haqi, qadoq hamda banket paketlari tushumga kirmaydi: bu yerda faqat taom qatorlari.",
         "Kun — biznes kun (filialning kun boshi bo'yicha): kassadagi sotuv to'langan smena kuniga, onlayn buyurtma berilgan kuniga yoziladi.",
         "Masalliq narxi: omborga kirim qilingan masalliqlar sotuv paytidagi filialning o'rtacha xarid narxida, kirim qilinmaganlari qo'lda yozilgan narxda hisoblanadi. \"Haqiqiy xarid narxida\" ulushi — tannarxning to'liq o'rtacha xarid narxidan chiqqan qismi.",
@@ -207,9 +213,45 @@ final class ProfitReport
                 'costed_discount' => $total['costed_discount']->toString(),
                 'profit_after_discount' => Money::of($figures['profit'])->minus($total['costed_discount'])->toString(),
             ],
+            'refunds' => $this->refunds($store, $branches->pluck('id')->all(), $from, $to),
             'rows' => $rows,
             'limits' => self::LIMITS,
             'generated_at' => CarbonImmutable::now($zone)->format('Y-m-d H:i'),
+        ];
+    }
+
+    /**
+     * Review L (LH 4): the refunds of the period's shifts, and of them those of bills sold on an earlier business day:
+     * they belong to the day the money went back, never to the day of the sale.
+     *
+     * @param  array<int, mixed>  $branchIds
+     * @return array{count: int, amount: string, earlier: array{count: int, amount: string, items: list<array{number: string|null, sale_date: string|null, amount: string, method: string}>}}
+     */
+    private function refunds(Store $store, array $branchIds, string $from, string $to): array
+    {
+        $rows = DB::table('pos_refunds as r')
+            ->join('pos_shifts as s', 's.id', '=', 'r.shift_id')
+            ->leftJoin('payments as p', 'p.id', '=', 'r.payment_id')
+            ->leftJoin('pos_shifts as sold', 'sold.id', '=', 'p.shift_id')
+            ->where('r.store_id', $store->id)
+            ->where('s.store_id', $store->id)
+            ->whereIn('s.branch_id', $branchIds)
+            ->whereBetween('s.business_date', [$from, $to])
+            ->orderByDesc('r.id')
+            ->selectRaw('r.id, r.amount, (sold.business_date < s.business_date) as earlier')
+            ->get();
+        $earlier = $rows->filter(fn (object $row) => (bool) $row->earlier);
+        $sum = fn (\Illuminate\Support\Collection $of) => Money::sum('0', ...$of->pluck('amount')->map(fn ($amount) => (string) $amount)->all())->toString();
+        $named = $earlier->take(self::EARLIER_REFUNDS)->pluck('id')->all();
+
+        return [
+            'count' => $rows->count(),
+            'amount' => $sum($rows),
+            'earlier' => [
+                'count' => $earlier->count(),
+                'amount' => $sum($earlier),
+                'items' => $named === [] ? [] : \App\Domain\Pos\Billing\LateRefundLines::of(\App\Models\PosRefund::where('store_id', $store->id)->whereIn('id', $named)->get(['id', 'store_id'])),
+            ],
         ];
     }
 

@@ -2083,7 +2083,7 @@ xonali satr.
 | `GET /owner/fiscal/settings` | `settings.manage`, terminal sessiyasidan emas | STIR, soliq rejimi, fiskal sozlamalar (standart qiymatlar bilan), drayverlar va rejimlar ro'yxati |
 | `PUT /owner/fiscal/settings` | `settings.manage`, terminal sessiyasidan emas | `tin` (9 raqam), `tax_regime` (`vat`, `vat_simplified`, `turnover`), `fiscal_settings` (qisman; yuborilmagani o'zgarmaydi) |
 | `GET /owner/fiscal/readiness` | `menu.view` yoki `settings.manage` | MXIK'siz taomlar va xizmatlar ro'yxati, STIR bormi |
-| `GET /owner/fiscal/receipts` | `finance.view` yoki `reports.view` | cheklar ro'yxati (yangisi birinchi, sahifalab): `status`, `type`, `payment_form`, `branch_id`, `subject_type` + `subject_id`, `from`/`to` (do'kon vaqti), `per_page` 1–100 |
+| `GET /owner/fiscal/receipts` | `finance.view` yoki `reports.view` | cheklar ro'yxati (yangisi birinchi, sahifalab): `status`, `type`, `payment_form`, `branch_id`, `subject_type` + `subject_id`, `from`/`to` (do'kon vaqti), `tender_changed` (to'lov turi keyin o'zgartirilganlari), `per_page` 1–100 |
 | `GET /owner/fiscal/receipts/{uuid}` | `finance.view` yoki `reports.view` | bitta chek: qatorlar, to'lovlar, fiskal belgi, QR, xato, urinishlar |
 | `POST /owner/fiscal/receipts/{uuid}/retry` | `settings.manage`, terminal sessiyasidan emas | `pending` yoki `failed` chekni darhol qayta yuborish (`issued` yoki Payme/Click cheki — 422 `already_issued`) |
 | `GET /pos/fiscal-receipts/{uuid}` | `pos.take_payment` (chek filialida; terminal sessiyasi — terminal filiali) | P3-26: kassada chop etish uchun chek: `fiscal_sign`, `receipt_number`, `qr_url`, `terminal_id` (fiskal modul), `non_fiscal`, `issued_at`, `type`, `payment_form`, `total`, `vat_total`, `lines`, `payments`, `original_receipt_uuid`. Boshqa do'kon yoki filial cheki — 404 |
@@ -2144,7 +2144,7 @@ bo'yicha, MXIK tayyorligi), `FiscalApiTest.php` (ruxsatlar va izolyatsiya).
 
 ## Schyot, to'lov va smena (P3-18)
 
-Kassa uchun: schyot (pre-check), hisobni bo'lish, to'lov, fiskal sotuv cheki, smena ichida pul qaytarish, smena, X va
+Kassa uchun: schyot (pre-check), hisobni bo'lish, to'lov, fiskal sotuv cheki, pul qaytarish, smena, X va
 Z, menejer PIN tasdig'i ([POS_SPEC.md](POS_SPEC.md) 2.2, 2.3, 2.9, 2.10). Oddiy xodim kirishi yoki terminaldagi PIN
 sessiyasi; filial — xodimniki (PIN sessiyasida terminalniki), boshqa filial yoki do'kon buyurtmasi, schyoti, smenasi
 — 404. Har o'zgartiruvchi so'rovda `Idempotency-Key` majburiy (yo'q bo'lsa 428 `idempotency_key_required`), takror
@@ -2239,11 +2239,14 @@ Nasiya qismining to'lov shakli provayder aniqlaguncha `cash` (tadqiqotdagi T4).
 
 ### Qaytarish
 
-`POST /pos/refunds {payment_uuid, amount, reason, approval_token?, shift_uuid?}` — `pos.refund` (yangi ruxsat: ega,
-menejer) yoki menejer tasdig'i. Faqat **shu smenada** olingan, schyotga tegishli to'lov (409 `refund_outside_shift`,
-422 `refund_tender_invalid`), to'lovdan qolganidan ko'p emas (422 `refund_exceeds_payment`), schyotning sotuv cheki
-chiqqan bo'lsa (409 `bill_not_fiscalized`), smena shu orada yopilmagan (409 `shift_closed`, P3-35), naqd —
-kassadagidan ko'p emas (409 `not_enough_cash`; smena qulfi ostida tekshiriladi). Naqd kassadan chiqadi, karta va QR
+`POST /pos/refunds {payment_uuid, amount, reason, approval_token?, shift_uuid?, method?: "cash", cash_short_ok?}` — `pos.refund` (yangi ruxsat: ega,
+menejer) yoki menejer tasdig'i. Schyotga tegishli to'lov (422 `refund_tender_invalid`); uni olgan smena yopilgan bo'lsa,
+pul ochiq smenadan chiqadi (`origin_shift_id`, X/Z/kun hisobotida `refunds.late.items`), hali boshqa kassada ochiq
+bo'lsa — 409 `refund_outside_shift`. `method: "cash"` — karta yoki qo'lda tasdiqlangan QR to'lovini naqd qaytarish
+(boshqasi 422 `refund_method_invalid`), to'lovdan qolganidan ko'p emas (422 `refund_exceeds_payment`), schyotning sotuv cheki
+chiqqan bo'lsa (409 `bill_not_fiscalized`), smena shu orada yopilmagan (409 `shift_closed`, P3-35), naqd
+kassadagidan ko'p bo'lsa — 409 `not_enough_cash` + `data.expected_cash` (smena qulfi ostida), `cash_short_ok: true`
+bilan qayta yuborilsa yoziladi (tasdiq tokeni kuymaydi). Naqd kassadan chiqadi, karta va QR
 o'z yo'li bilan qaytadi, asl sotuv chekiga bog'langan **qaytarish cheki** so'raladi, egaga Telegram xabari boradi.
 To'lov to'liq qaytsa `refunded`, buyurtmaning hamma to'lovi qaytsa buyurtma `payment_status = refunded` (va uni
 `POST /pos/orders/{uuid}/cancel` bilan bekor qilish mumkin).
@@ -2255,6 +2258,21 @@ P3-35: **avans va nasiya qismlari ham qaytariladi** (`method`: `prepayment`, `ac
 | `prepayment` | summa bron avansiga qaytadi (`booking_payments.applied_amount` kamayadi, `applications` ga manfiy yozuv, avans yana `taken`): keyin boshqa schyotga ayiriladi, qaytariladi yoki ushlab qolinadi (bron bo'limi); schyot olgandan ko'pi — 409 `reverse_exceeds_applied` | avans olingan shaklda, `prepayment: true` |
 | `account` | mijoz qarzidan ayiriladi: `adjustment` yozuvi (manfiy, izoh "Kassada qaytarildi", `idempotency_key` = `bill-reversal:{bill}:{refund}`), egaga xabar; schyot nasiyaga yozilgandan ko'pi — 409 `reverse_exceeds_charge`; mijoz qarzni to'lab bo'lgan bo'lsa ham rad etilmaydi — qoldiq manfiy (ortiqcha to'lov, keyingi nasiyadan ayiriladi) | `credit: true` (`cash` shaklida, sotuv chekidagidek) |
 
+### To'lov turini o'zgartirish (L ko'rigi)
+
+`POST /pos/payments/{uuid}/tender {from, to: cash|card|qr, card_type?, transaction_id?, card_last4?, reference?, reason, approval_token?, shift_uuid?}`
+(`Idempotency-Key` bilan) — `pos.refund` yoki menejer tasdig'i. To'langan schyotdagi to'lov xato turda kiritilgan bo'lsa,
+uni olgan smena shu terminalda ochiq ekan to'g'ri turga o'tkazadi; javob — `{bill}`. `from` — kassa ko'rib turgan tur
+(boshqa odam o'zgartirgan bo'lsa 409 `tender_already_changed`, `data.tender` — hozirgisi). Kartada `card_type` va
+`transaction_id` majburiy. Rad etish sabablari: 409 `tender_change_shift_closed`, `tender_change_other_till`,
+`bill_not_fiscalized`, `payment_refunded`, `payment_partly_refunded`, `tips_paid_out`, `tips_period_closed`; 422
+`tender_change_unsupported`, `tender_change_provider`, `tender_same`. Yangi maydonlar (faqat qo'shimcha):
+
+- schyot to'lovida `registered_tender` — sotuv cheki boshqa tur bilan yuborilgan bo'lsa o'sha tur, aks holda `null`;
+- X/Z da `tender_changes: {count, amount}` — turi chekdagidan farq qiladigan to'lovlar (`by_tender` da ular yangi turda);
+- `GET /owner/fiscal/receipts` da `tender_marks: [{payment_uuid, registered, paid, amount}]` va `tender_changed=1` filtri:
+  hisobchi ko'rishi kerak bo'lgan cheklar. Yuborilgan chek o'zi o'zgarmaydi.
+
 ### Smena, kassa, X va Z
 
 | Endpoint | Ruxsat | Nima qiladi |
@@ -2264,7 +2282,7 @@ P3-35: **avans va nasiya qismlari ham qaytariladi** (`method`: `prepayment`, `ac
 | `GET /pos/shifts/current?branch_id` | `pos.open_shift`, `pos.close_shift`, `pos.take_payment` yoki (P3-35, faqat o'qish) `reports.view` | terminal: o'z ochiq smenasi va X hisobot, L to'lqini: `last_close: {shift_uuid, z_number, counted_cash, closed_at, closed_by}` — shu kassa oxirgi yopilgandagi sanoq (`null` — hali yo'q). P3-26: oddiy kirish (ega, menejer — web panel, Mini App) — filialning ochiq smenalari: `branch_id` (standart — o'z filiali; filialsiz ega bermasa — ko'radigan hamma filial). Javob `{shift, report, shifts: [{shift, report}]}`: `shift`/`report` — eng oxirgi ochilgani, `shifts` — hammasi (terminalda — faqat o'ziniki). Boshqa do'kon filiali — 404, o'zi ishlamaydigan filial — 403 |
 | `GET /pos/shifts?branch_id&status&from&to&limit` | `pos.close_shift` yoki `reports.view` | smenalar ro'yxati (web panel uchun ham) |
 | `GET /pos/shifts/{uuid}` | xuddi shu | smena va Z hisobot (`summary`) |
-| `POST /pos/refunds` (X to'lqini 2-bosqich, R1) | `pos.refund` yoki tasdiq | to'lanmagan schyotdagi to'lovning smenasi yopilgan bo'lsa, u **ochiq smenada to'liq qaytariladi** (`reversal_must_be_full`, `fiscal.status: not_required`, `refunds.late`); to'langan schyot to'lovi boshqa smenada — 409 `refund_outside_shift`. `POST /pos/sync/payments/{uuid}/refund` qaytarishi ham `not_required` (Z ni to'smaydi). `POST /pos/orders/{uuid}/bills`: "Keldi"da belgilangan (`unavailable_reason`), yuborilmagan qator buyurtma jamiga kirmaydi va schyot tuzilganda tizim tomonidan o'chiriladi (`voided_by: null`). `POST /orders/{uuid}/payment-link`: do'kon hisobiga berilgan (`payment_owner: STORE`) buyurtma, do'kon endi o'zi qabul qilmasa — 422 `payment_unavailable` |
+| `POST /pos/refunds` (X to'lqini 2-bosqich, R1) | `pos.refund` yoki tasdiq | to'lanmagan schyotdagi to'lovning smenasi yopilgan bo'lsa, u **ochiq smenada to'liq qaytariladi** (`reversal_must_be_full`, `fiscal.status: not_required`, `refunds.late`); to'langan schyot to'lovi yopilgan smenaniki bo'lsa ham ochiq smenada qaytariladi (L ko'rigi). `POST /pos/sync/payments/{uuid}/refund` qaytarishi ham `not_required` (Z ni to'smaydi). `POST /pos/orders/{uuid}/bills`: "Keldi"da belgilangan (`unavailable_reason`), yuborilmagan qator buyurtma jamiga kirmaydi va schyot tuzilganda tizim tomonidan o'chiriladi (`voided_by: null`). `POST /orders/{uuid}/payment-link`: do'kon hisobiga berilgan (`payment_owner: STORE`) buyurtma, do'kon endi o'zi qabul qilmasa — 422 `payment_unavailable` |
 | `POST /pos/bills/{uuid}/payments` — 422 `nothing_to_pay` | `pos.take_payment` | schyotda to'lanadigan summa yo'q (100% chegirma) va so'rovda tender bor: schyot to'lovsiz yopiladi (`tenders: []`); to'lanadigan summasi bor schyotda bo'sh `tenders` — `tenders_required` |
 | `POST /pos/refunds` — 422 `reversal_must_be_full` | `pos.refund` yoki tasdiq | to'lanmagan (hali to'liq yopilmagan) schyotdagi to'lov faqat to'liq qaytariladi; `data.left` — qaytarilishi kerak bo'lgan summa (satr) |
 | `POST /pos/sync/payments/{uuid}/attach` — 422 `bill_required` | menejer, `orders.cancel` | buyurtmada bir nechta ochiq schyot bor: `bill_uuid` bilan biri tanlanadi; `data.bills[]` — ochiq schyotlar |
@@ -2441,6 +2459,7 @@ yoki filial buyurtmasi — 404, boshqa filialda ochish — 403. Har o'zgartiruvc
 | `GET /pos/floor?branch_id` | `orders.view` | zal xaritasi: zallar → joylar, har birida `status` va ochiq buyurtmalar; `untabled_orders` — stolsiz va olib ketish |
 | `GET /pos/orders?scope=open&branch_id` | `orders.view` | ochiq buyurtmalar navbati — barcha kanallar (pastda) |
 | `GET /pos/orders?scope=incoming&branch_id` | `orders.view` | P3-26: qabul qilinishini kutayotgan onlayn buyurtmalar (`new`; Telegram, ilova, agregator), eskisi birinchi. To'lovi hali kelmagan onlayn buyurtma bu yerda yo'q |
+| `GET /pos/orders?scope=by_number&q&branch_id` | `orders.view` | L ko'rigi: istalgan kunda kassada to'langan (schyoti `paid`) buyurtma chekdagi raqami bo'yicha, kanali va holatidan qat'i nazar: buyurtma raqami yoki boshi (`#`, `-1` bo'lsa ham), fiskal chek raqami, oxirgi 60 kun navbat raqami; ko'pi bilan 50. Topilmasa va chek boshqa filialniki bo'lsa — bo'sh ro'yxat va `message` |
 | `GET /pos/orders?scope=closed&business_date&branch_id&q` | `orders.view` | P3-26: bir biznes kunda yopilgan (to'langan) POS buyurtmalari, yangisi birinchi, ko'pi bilan 300 — qaytarish uchun ro'yxat (standart — filialning hozirgi biznes kuni). `q` (L ko'rigi, ko'pi bilan 32 belgi): qog'ozdagi raqam — `short_code` ning qismi (`#` bilan yoki usiz), `queue_number` (aynan) yoki `local_number` ning qismi — 300 tadan emas, butun kundan qidiriladi, aynan mos kelgani birinchi. Element `local_number` ni faqat offlayn raqam olgan buyurtmada beradi |
 | `POST /pos/orders/{uuid}/accept {version?}` | `orders.manage` | P3-26: onlayn buyurtmani qabul qilish (`new` → `accepted`; mijozga xabar, oshxonaga tushadi). Qabul qilingan — 200 o'zgarishsiz; POS buyurtmasi — 422 `not_online_order` |
 | `POST /pos/orders/{uuid}/reject {reason, cancel_reason?, approval_token?, version?}` | `orders.cancel` yoki `orders.manage` + menejer tasdig'i | P3-26: onlayn buyurtmani rad etish (`new` → `rejected`). `reason` — mijoz va ega o'qiydigan matn; `cancel_reason`: `customer_request`, `out_of_stock`, `store_closed`, `courier_unavailable`, `other` (standart). Tasdiqsiz — 403 `approval_required` |
@@ -2454,6 +2473,7 @@ yoki filial buyurtmasi — 404, boshqa filialda ochish — 403. Har o'zgartiruvc
 | `POST /pos/orders/{uuid}/move {version, table_id}` | `tables.manage` | boshqa stol yoki xonaga ko'chirish |
 | `GET /pos/orders/{uuid}/merge-preview?source_uuid=` | `tables.manage` | L to'lqini: birlashtirishda nima yo'qoladi: `lost: {discount, discount_reason, waived[]: {charge, label, amount}}`, qabul qiluvchining o'z chegirmasi `discount: {before, after}`, `total_before`, `total_after`. Hech narsani o'zgartirmaydi |
 | `POST /pos/orders/{uuid}/merge {version, source_uuid, source_version}` | `tables.manage` | ikkinchi buyurtmani shu buyurtmaga qo'shish; uning chegirmasi va olib tashlangan qatorlari o'tmaydi |
+| `POST /pos/orders/{uuid}/items/{item}/move {version, quantity?, to_order_uuid \| to_table_id, guests_count?, approval_token?}` | `tables.manage`; schyot chop etilgach + `orders.void_item` yoki tasdiq | L ko'rigi: bitta qator (yoki `quantity` qismi) boshqa ochiq zal buyurtmasiga yoki bo'sh stoldagi yangi hisobga; oshxonaga qayta yuborilmaydi. `data`: `{source, target, item_id, source_closed, lost_discount}`. Qatorda `moved_from` (oshxona chiptasida `split_from_id` ham). 409: `version_conflict`, `table_has_order`, `target_closed`, `paid_bill_affected`; 422: `quantity_invalid` (`available`), `weight_pending`, `not_divisible`, `same_order`, `same_table`, `table_occupied`, `table_inactive`, `already_void`, `banquet_order`, `move_not_allowed` |
 | `POST /pos/orders/{uuid}/charges/{charge}/waive {version, reason, approval_token?}` | `orders.manage` + `orders.discount` yoki tasdiq | `service_charge`, `place_fee`, `room_fee` yoki `min_spend_topup` ni sabab bilan olib tashlash |
 | `POST /pos/orders/{uuid}/charges/{charge}/restore {version}` | `orders.manage` | olib tashlangan qatorni qaytarish |
 | `POST /pos/orders/{uuid}/items/{id}/served {version}` | `orders.manage` | taom mehmonga berildi (`ready` → `served`) |
@@ -2636,7 +2656,7 @@ so'ragan va schyoti hali chiqarilmagan — holat qiymatlari o'zgarmagan, bu aloh
 `private-pos-branch.{branchId}` (va `branch`, `store`): **`order.items_changed`** — bosqich qo'shildi, yuborildi,
 o'chirildi, mehmonlar, ko'chirish, birlashtirish, xizmat qatori o'zgardi:
 `{order: {...}, version, table_id, change, item_ids}` (`change`: `round_added`, `sent`, `voided`, `guests_changed`,
-`moved`, `merged`, `charges_changed`, `served`, `cancelled`). P3-35: `send: true` bilan qo'shilgan bosqich ikki xabar
+`moved`, `merged`, `item_moved` (ikkala buyurtmada), `charges_changed`, `served`, `cancelled`). P3-35: `send: true` bilan qo'shilgan bosqich ikki xabar
 beradi: avval `round_added` (bosqichning hamma qatorlari), keyin `sent` (yuborilganlari), ikkalasi bitta `version` bilan
 (oflayn sinxronlangan bosqich ham). P3-26: **`order.bill_requested`** — ofitsiant schyot
 so'radi (`{order, version, table_id, bill_requested_at, requested_by}`). Ochishda `order.created`, birinchi yuborishda va birlashtirilgan manba
@@ -2646,7 +2666,7 @@ holat: ilova buyurtmani (`GET /pos/orders/{uuid}`) yoki xaritani qayta so'raydi.
 ### Jurnal
 
 `pos.order_opened`, `pos.round_added`, `pos.items_sent`, `pos.item_voided` (sabab, summa, kim tasdiqladi),
-`pos.guests_changed`, `pos.order_moved`, `pos.orders_merged`, `pos.charge_waived`, `pos.charge_restored`,
+`pos.guests_changed`, `pos.order_moved`, `pos.orders_merged`, `pos.item_moved_out`, `pos.item_moved_in`, `pos.charge_waived`, `pos.charge_restored`,
 `pos.item_served`, `pos.order_cancelled`, `pos.bill_requested` (P3-26);
 boshqaruv: `pos.hall_*`, `pos.table_*`, `pos.layout_saved`, `pos.room_tariff_*`, `pos.room_calendar_changed`,
 `pos.auto_guest_item_*`. Terminal (qurilma) har yozuvda.
@@ -2778,7 +2798,8 @@ Javob (200):
 - 409: `sync_in_progress` (shu kassaning boshqa so'rovi ketyapti), `op_id_conflict` (amal raqami boshqa qurilmaniki),
   `seq_reused` (shu `seq` boshqa amalga berilgan).
 
-Rad etish sabablari (`reason`): `order_not_found`, `order_closed`, `line_not_found`, `line_sent` (o'chirilayotgan qator
+Rad etish sabablari (`reason`): `order_not_found`, `order_closed`, `line_not_found`, `line_moved` (taom shu orada boshqa
+hisobga ko'chirilgan: xabarda stoli; oshxonaning "tayyor"i esa taom ortidan boradi), `line_sent` (o'chirilayotgan qator
 shu orada oshxonaga ketgan), `bill_not_found`, `bill_paid`, `bill_void`, `items_required`, `tenders_required`,
 `tender_not_offline` (oflayn faqat naqd va karta), `amount_invalid`, `channel_invalid`, `type_unknown`,
 `terminal_without_branch`, `variant_not_found`, `modifier_not_found` (P3-35: qo'shimcha bu do'konniki emas),

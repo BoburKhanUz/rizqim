@@ -6,6 +6,7 @@ import { Button, Card, Dialog, EmptyState, InlineError, Skeleton, formatDateTime
 import {
   FISCAL_RECEIPT_STATUSES,
   FISCAL_RECEIPT_TYPES,
+  readTenderMarks,
   useFiscalReceipt,
   useFiscalReceipts,
   useRetryFiscalReceipt,
@@ -23,12 +24,13 @@ const PER_PAGE = 25;
 const STATUS_TONE: Record<string, Tone> = { pending: 'warning', issued: 'success', failed: 'danger' };
 
 // A receipt's status in words, with "not fiscal" next to it while the driver is a test or demo one
-function StatusPills({ receipt }: { receipt: Pick<FiscalReceipt, 'status' | 'non_fiscal'> }) {
+function StatusPills({ receipt }: { receipt: Pick<FiscalReceipt, 'status' | 'non_fiscal'> & object }) {
   const { t } = useI18n();
   return (
     <span className="flex flex-wrap items-center gap-1.5">
       <Pill tone={STATUS_TONE[receipt.status] ?? 'neutral'}>{labelFor(t, 'fiscal_rc_st_', receipt.status)}</Pill>
       {receipt.non_fiscal && <Pill tone="neutral">{t('fiscal_rc_nonFiscal')}</Pill>}
+      {readTenderMarks(receipt).length > 0 && <Pill tone="warning">{t('fiscal_rc_mark')}</Pill>}
     </span>
   );
 }
@@ -39,6 +41,7 @@ export function ReceiptsPanel({ canRetry }: { canRetry: boolean }) {
   const { branchId } = useBranchScope();
   const [status, setStatus] = useState('');
   const [type, setType] = useState('');
+  const [marked, setMarked] = useState('');
   const [dates, setDates] = useState<DateFilter>({ from: '', to: '' });
   const [page, setPage] = useState(1);
   const [openUuid, setOpenUuid] = useState<string | null>(null);
@@ -47,6 +50,7 @@ export function ReceiptsPanel({ canRetry }: { canRetry: boolean }) {
     ...(branchId ? { branch_id: branchId } : {}),
     ...(status ? { status: status as (typeof FISCAL_RECEIPT_STATUSES)[number] } : {}),
     ...(type ? { type: type as (typeof FISCAL_RECEIPT_TYPES)[number] } : {}),
+    ...(marked ? { tender_changed: true } : {}),
     ...(usable.from ? { from: usable.from } : {}),
     ...(usable.to ? { to: usable.to } : {}),
     page,
@@ -64,6 +68,7 @@ export function ReceiptsPanel({ canRetry }: { canRetry: boolean }) {
       <HistoryFilters value={dates} reversed={usable.reversed} onChange={reset(setDates)}>
         <SelectFilter label={t('fiscal_rc_status')} allLabel={t('fiscal_rc_all')} value={status} onChange={reset(setStatus)} options={FISCAL_RECEIPT_STATUSES.map((value) => ({ value, label: labelFor(t, 'fiscal_rc_st_', value) }))} />
         <SelectFilter label={t('fiscal_rc_type')} allLabel={t('fiscal_rc_all')} value={type} onChange={reset(setType)} options={FISCAL_RECEIPT_TYPES.map((value) => ({ value, label: labelFor(t, 'fiscal_rc_ty_', value) }))} />
+        <SelectFilter label={t('fiscal_rc_markFilter')} allLabel={t('fiscal_rc_all')} value={marked} onChange={reset(setMarked)} options={[{ value: '1', label: t('fiscal_rc_mark') }]} />
       </HistoryFilters>
 
       {receipts.isError && !receipts.data ? (
@@ -187,6 +192,11 @@ function ReceiptDialog({ uuid, canRetry, onClose }: { uuid: string; canRetry: bo
               {data.error}
             </p>
           )}
+          {readTenderMarks(data).map((mark) => (
+            <p key={mark.payment_uuid} role="note" className="rounded-control bg-warning-soft px-3 py-2.5 text-footnote text-warning-soft-fg">
+              {t('fiscal_rc_markText', { amount: formatMoney(mark.amount, language), registered: labelFor(t, 'fiscal_rc_form_', mark.registered), paid: labelFor(t, 'fiscal_rc_form_', mark.paid) })}
+            </p>
+          ))}
           {retryable && <p className="text-footnote text-fg-muted">{canRetry ? t('fiscal_rc_retryHint') : t('fiscal_rc_retryOwnerOnly')}</p>}
 
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-footnote">

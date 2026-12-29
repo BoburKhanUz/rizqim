@@ -13,6 +13,7 @@ export 'src/error_capture.dart';
 export 'src/floor_map.dart';
 export 'src/keypad.dart';
 export 'src/modifier_picker.dart';
+export 'src/move_item_picker.dart';
 export 'src/order_line.dart';
 export 'src/plan_lock.dart';
 export 'src/quantity.dart';

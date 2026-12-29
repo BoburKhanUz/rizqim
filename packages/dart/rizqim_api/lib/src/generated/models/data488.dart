@@ -4,12 +4,10 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'device19.dart';
-import 'opened_by5.dart';
-import 'closed_by9.dart';
-import 'opening_check8.dart';
-import 'summary17.dart';
-import 'bank_terminal.dart';
+import 'device16.dart';
+import 'opened_by2.dart';
+import 'closed_by5.dart';
+import 'opening_check3.dart';
 
 part 'data488.g.dart';
 
@@ -34,8 +32,6 @@ class Data488 {
     required this.forceClosed,
     required this.closeNote,
     required this.openingCheck,
-    required this.summary,
-    required this.bankTerminal,
   });
 
   factory Data488.fromJson(Map<String, Object?> json) =>
@@ -45,19 +41,19 @@ class Data488 {
   final String status;
   @JsonKey(name: 'branch_id')
   final int branchId;
-  final Device19? device;
+  final Device16? device;
   @JsonKey(name: 'business_date')
   final String businessDate;
   @JsonKey(name: 'opened_at')
   final String openedAt;
   @JsonKey(name: 'opened_by')
-  final OpenedBy5? openedBy;
+  final OpenedBy2? openedBy;
   @JsonKey(name: 'opening_cash')
   final String openingCash;
   @JsonKey(name: 'closed_at')
   final String? closedAt;
   @JsonKey(name: 'closed_by')
-  final ClosedBy9? closedBy;
+  final ClosedBy5? closedBy;
   @JsonKey(name: 'expected_cash')
   final String? expectedCash;
   @JsonKey(name: 'counted_cash')
@@ -72,10 +68,7 @@ class Data488 {
   @JsonKey(name: 'close_note')
   final String? closeNote;
   @JsonKey(name: 'opening_check')
-  final OpeningCheck8? openingCheck;
-  final Summary17? summary;
-  @JsonKey(name: 'bank_terminal')
-  final BankTerminal? bankTerminal;
+  final OpeningCheck3? openingCheck;
 
   Map<String, Object?> toJson() => _$Data488ToJson(this);
 }

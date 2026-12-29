@@ -1,6 +1,6 @@
 import { formatDate, type Language } from '@rizqim/ui';
 import { isMessageKey, type Translate } from '@/i18n';
-import type { ReportGroupBy } from '@rizqim/staff';
+import type { LateRefundItem, ReportGroupBy } from '@rizqim/staff';
 
 // Display helpers of the reports and finance screens. Nothing here changes a number: the server's figures go through
 // the shared formatters (@rizqim/ui, via @rizqim/staff) exactly as they arrived.
@@ -14,6 +14,10 @@ export function localDate(day: string): Date {
 
 // "21-okt" (the year too when it is not this year), from a day of the store's calendar
 export const formatDay = (day: string, language: Language): string => formatDate(localDate(day), language);
+
+// Review L (LH 4): the bill a refund of an earlier sale belongs to, "#POSAB12CD-1 (14-dek)"
+export const lateRefundLabel = (item: LateRefundItem, language: Language): string =>
+  `${item.number ? `#${item.number}` : '—'}${item.sale_date ? ` (${formatDay(item.sale_date, language)})` : ''}`;
 
 const UZ_MONTHS = ['yan', 'fev', 'mar', 'apr', 'may', 'iyn', 'iyl', 'avg', 'sen', 'okt', 'noy', 'dek'];
 

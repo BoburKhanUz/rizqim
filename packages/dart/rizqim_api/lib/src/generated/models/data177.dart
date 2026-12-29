@@ -9,6 +9,7 @@ import 'status6.dart';
 import 'payment_form.dart';
 import 'lines11.dart';
 import 'payments3.dart';
+import 'tender_marks3.dart';
 
 part 'data177.g.dart';
 
@@ -41,6 +42,7 @@ class Data177 {
     required this.originalReceiptUuid,
     required this.lines,
     required this.payments,
+    required this.tenderMarks,
   });
 
   factory Data177.fromJson(Map<String, Object?> json) =>
@@ -88,6 +90,8 @@ class Data177 {
   final String? originalReceiptUuid;
   final List<Lines11> lines;
   final List<Payments3> payments;
+  @JsonKey(name: 'tender_marks')
+  final List<TenderMarks3> tenderMarks;
 
   Map<String, Object?> toJson() => _$Data177ToJson(this);
 }

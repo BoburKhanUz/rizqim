@@ -12,7 +12,7 @@ Data453 _$Data453FromJson(Map<String, dynamic> json) => Data453(
       .map((e) => Bills5.fromJson(e as Map<String, dynamic>))
       .toList(),
   refunds: (json['refunds'] as List<dynamic>)
-      .map((e) => Refunds6.fromJson(e as Map<String, dynamic>))
+      .map((e) => Refunds7.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 

@@ -24,7 +24,7 @@ final class BillPresenter
 {
     public const BILL = 'array{uuid: string, order_uuid: string, number: int, status: string, split_mode: string, subtotal: string, discount: string, room_fee_amount: string, min_spend_topup_amount: string, service_charge_amount: string, place_fee_amount: string, packaging_amount: string, packaging_lines: list<array{rule_id: int, name: string, quantity: int, unit: string, amount: string}>, banquet_amount: string, banquet_lines: list<array{kind: string, name: string, quantity: string, unit: string, amount: string}>, total: string, paid_amount: string, due_amount: string, guests_share: int|null, seat_no: int|null, per_guest_amount: string|null, printed_count: int, printed_at: string|null, paid_at: string|null, fiscal: ' . PosFiscalReceipt::FISCAL . ', items: list<array{order_item_id: int, product_name: string, variant_name: string|null, unit: string, quantity: int|float, amount: string, discount_amount: string, combo_parts: list<array{slot_name: string, name: string, variant_name: string|null, quantity: int, label: string}>|null}>, payments: list<' . self::PAYMENT . '>, tips_amount: string, tips: list<' . TipPresenter::TIP . '>, service_charge_notice: string|null, ticket: ' . PickupQueue::TICKET . '|null, created_at: string|null}';
 
-    public const PAYMENT = 'array{uuid: string, tender: string, amount: string, tendered_amount: string|null, change_amount: string|null, card_type: string|null, transaction_id: string|null, card_last4: string|null, reference: string|null, status: string, paid_at: string|null, tip_amount: string}';
+    public const PAYMENT = 'array{uuid: string, tender: string, amount: string, tendered_amount: string|null, change_amount: string|null, card_type: string|null, transaction_id: string|null, card_last4: string|null, reference: string|null, status: string, paid_at: string|null, tip_amount: string, registered_tender: string|null}';
 
     public const REFUND = 'array{uuid: string, order_uuid: string|null, bill_uuid: string|null, payment_uuid: string|null, amount: string, method: string, reason: string, approved_by: int|null, fiscal: ' . PosFiscalReceipt::FISCAL . ', created_at: string|null}';
 
@@ -134,6 +134,8 @@ final class BillPresenter
             'paid_at' => $payment->paid_at?->toIso8601String(),
             // P6-22: the tip taken with this payment, as taken (not part of `amount`)
             'tip_amount' => TipPresenter::paymentTip((int) $payment->id)->toString(),
+            // Review L (LH 3): the type the registered sale receipt says, when the payment's was put right since
+            'registered_tender' => PaymentTenderService::registeredAs($payment),
         ];
     }
 

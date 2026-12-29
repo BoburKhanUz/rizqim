@@ -7,17 +7,11 @@ part of 'data492.dart';
 // **************************************************************************
 
 Data492 _$Data492FromJson(Map<String, dynamic> json) => Data492(
-  received: json['received'] as String,
-  paidOut: json['paid_out'] as String,
-  prepaidUndelivered: json['prepaid_undelivered'] as String,
-  outstanding: (json['outstanding'] as List<dynamic>)
-      .map((e) => Outstanding2.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  movement: Movement.fromJson(json['movement'] as Map<String, dynamic>),
+  shift: Shift8.fromJson(json['shift'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data492ToJson(Data492 instance) => <String, dynamic>{
-  'received': instance.received,
-  'paid_out': instance.paidOut,
-  'prepaid_undelivered': instance.prepaidUndelivered,
-  'outstanding': instance.outstanding,
+  'movement': instance.movement,
+  'shift': instance.shift,
 };

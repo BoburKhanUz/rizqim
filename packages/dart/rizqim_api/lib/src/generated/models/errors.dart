@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'staff27.dart';
+import 'staff29.dart';
 import 'device25.dart';
 import 'origin_device.dart';
 import 'order16.dart';
@@ -57,7 +57,7 @@ class Errors {
   final String? sigStatus;
   @JsonKey(name: 'staff_continued')
   final bool staffContinued;
-  final Staff27? staff;
+  final Staff29? staff;
   final Device25? device;
   @JsonKey(name: 'origin_device')
   final OriginDevice? originDevice;

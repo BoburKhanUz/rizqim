@@ -46,7 +46,7 @@ Order10 _$Order10FromJson(Map<String, dynamic> json) => Order10(
   discountValue: json['discount_value'] as String?,
   discountReason: json['discount_reason'] as String?,
   items: (json['items'] as List<dynamic>)
-      .map((e) => Items37.fromJson(e as Map<String, dynamic>))
+      .map((e) => Items39.fromJson(e as Map<String, dynamic>))
       .toList(),
   discountPromo: json['discount_promo'] as bool,
   promoNote: json['promo_note'] as String?,

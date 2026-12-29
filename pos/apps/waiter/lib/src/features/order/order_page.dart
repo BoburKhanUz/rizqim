@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:pos_core/pos_core.dart';
 import 'package:pos_data/pos_data.dart';
+import 'package:pos_ui/pos_ui.dart' show MoveItemChoice;
 import 'package:rizqim_ui/rizqim_ui.dart';
 
 import '../../common/connection_banner.dart';
@@ -186,6 +187,20 @@ class _OrderPageState extends State<OrderPage> {
   Future<void> _weigh(PosOrderItem item) async {
     final PosQuantity? q = await showWeightSheet(context, item: item);
     if (q != null) await _ctl.setWeight(_approving, item.id, q);
+  }
+
+  /// Review L (LH 7): bitta taomni boshqa stolga.
+  Future<void> _moveItem(PosOrderItem item) async {
+    final PosOrder? o = _ctl.order;
+    if (o == null || _ctl.refuseMoveOffline()) return;
+    final MoveItemChoice? to = await showMoveItemSheet(
+      context,
+      item: item,
+      orderUuid: o.uuid,
+      currentTableId: o.table?.id,
+      loadFloor: () => _ctl.data.floor.load(),
+    );
+    if (to != null) await _ctl.moveItem(_approving, item, to);
   }
 
   /// P6-24: qatorning mehmoni.
@@ -498,6 +513,9 @@ class _OrderPageState extends State<OrderPage> {
                 onVoid: () => unawaited(_ctl.voidPending(_approving, item.id)),
                 onWeigh: weighs ? () => unawaited(_weigh(item)) : null,
                 onSeat: seats ? () => unawaited(_seat(item)) : null,
+                onMove: order.posChannel == PosChannel.hall && item.id > 0
+                    ? () => unawaited(_moveItem(item))
+                    : null,
               ),
             ),
             const SizedBox(height: 12),

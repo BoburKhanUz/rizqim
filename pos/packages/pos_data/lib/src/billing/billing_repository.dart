@@ -316,12 +316,53 @@ class BillingRepository {
         body: const <String, Object?>{},
       );
 
-  /// `POST /pos/refunds`: shu smenada olingan naqd, karta yoki QR to'lovni qaytarish (`pos.refund` yoki tasdiq).
+  /// `POST /pos/payments/{uuid}/tender` (Review L, LH 3): xato kiritilgan to'lov turini to'g'rilash. Faqat to'lovni
+  /// olgan smena ochiq ekan va faqat naqd, karta, QR orasida. [from] — kassa ko'rib turgan tur: shu orada boshqa odam
+  /// o'zgartirgan bo'lsa [PosConflict] `tender_already_changed`. Internetsiz ishlamaydi: navbatga ham qo'yilmaydi.
+  Future<PosBill> changeTender(
+    String paymentUuid, {
+    required String from,
+    required PosTender to,
+    required String reason,
+    String? cardType,
+    String? transactionId,
+    String? cardLast4,
+    String? reference,
+    String? shiftUuid,
+    String? approvalToken,
+    String? idempotencyKey,
+  }) async {
+    _notOnLan(_tillOnly);
+    _onlineOnly("to'lov turini o'zgartirish");
+    return _http.mutate(
+      'POST',
+      '/v1/pos/payments/${_id(paymentUuid)}/tender',
+      (Object? data) => PosBill.fromJson(dataObject(dataObject(data)['bill'])),
+      idempotencyKey: idempotencyKey,
+      body: <String, Object?>{
+        'from': from,
+        'to': to.wire,
+        'card_type': ?cardType,
+        'transaction_id': ?transactionId,
+        'card_last4': ?cardLast4,
+        'reference': ?reference,
+        'reason': reason,
+        'shift_uuid': ?shiftUuid,
+        'approval_token': ?approvalToken,
+      },
+    );
+  }
+
+  /// `POST /pos/refunds`: to'lovni qaytarish (`pos.refund` yoki tasdiq). To'lov yopilgan smenaniki ham bo'lishi mumkin:
+  /// pul hozirgi ochiq smenadan chiqadi. [inCash] — karta (yoki qo'lda tasdiqlangan QR) to'lovini naqd qaytarish;
+  /// [cashShortOk] — kassa hisobida pul yetmasa ham (409 `not_enough_cash` dan keyin kassir tasdiqlagan).
   Future<PosRefund> refund({
     required String paymentUuid,
     required PosMoney amount,
     required String reason,
     String? shiftUuid,
+    bool inCash = false,
+    bool cashShortOk = false,
     String? approvalToken,
     String? idempotencyKey,
   }) async {
@@ -332,6 +373,8 @@ class BillingRepository {
       amount: amount,
       reason: reason,
       shiftUuid: shiftUuid,
+      inCash: inCash,
+      cashShortOk: cashShortOk,
       approvalToken: approvalToken,
       idempotencyKey: idempotencyKey,
     );
@@ -342,6 +385,8 @@ class BillingRepository {
     required PosMoney amount,
     required String reason,
     String? shiftUuid,
+    bool inCash = false,
+    bool cashShortOk = false,
     String? approvalToken,
     String? idempotencyKey,
   }) => _http.mutate(
@@ -354,6 +399,8 @@ class BillingRepository {
       'amount': amount.toApiString(),
       'reason': reason,
       'shift_uuid': ?shiftUuid,
+      if (inCash) 'method': 'cash',
+      if (cashShortOk) 'cash_short_ok': true,
       'approval_token': ?approvalToken,
     },
   );

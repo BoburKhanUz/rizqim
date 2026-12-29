@@ -28,7 +28,7 @@ CustomerOrderResource _$CustomerOrderResourceFromJson(
   deliveryPrice: json['delivery_price'] as String,
   packagingAmount: json['packaging_amount'] as String,
   packagingLines: (json['packaging_lines'] as List<dynamic>)
-      .map((e) => PackagingLines38.fromJson(e as Map<String, dynamic>))
+      .map((e) => PackagingLines41.fromJson(e as Map<String, dynamic>))
       .toList(),
   totalPrice: json['total_price'] as String,
   notes: json['notes'] as String?,
@@ -45,7 +45,7 @@ CustomerOrderResource _$CustomerOrderResourceFromJson(
   createdAt: json['created_at'] as String?,
   updatedAt: json['updated_at'] as String?,
   items: (json['items'] as List<dynamic>)
-      .map((e) => Items87.fromJson(e as Map<String, dynamic>))
+      .map((e) => Items97.fromJson(e as Map<String, dynamic>))
       .toList(),
   seller: json['seller'] == null
       ? null

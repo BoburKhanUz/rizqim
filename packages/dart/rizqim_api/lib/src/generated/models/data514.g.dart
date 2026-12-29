@@ -7,13 +7,19 @@ part of 'data514.dart';
 // **************************************************************************
 
 Data514 _$Data514FromJson(Map<String, dynamic> json) => Data514(
-  alerts: (json['alerts'] as List<dynamic>)
-      .map((e) => Alerts5.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  serverTime: json['server_time'] as String,
+  id: (json['id'] as num).toInt(),
+  code: json['code'] as String,
+  type: Type10.fromJson(json['type'] as String),
+  amount: json['amount'] as num,
+  discountAmount: json['discount_amount'] as num?,
+  description: json['description'] as String,
 );
 
 Map<String, dynamic> _$Data514ToJson(Data514 instance) => <String, dynamic>{
-  'alerts': instance.alerts,
-  'server_time': instance.serverTime,
+  'id': instance.id,
+  'code': instance.code,
+  'type': instance.type,
+  'amount': instance.amount,
+  'discount_amount': instance.discountAmount,
+  'description': instance.description,
 };

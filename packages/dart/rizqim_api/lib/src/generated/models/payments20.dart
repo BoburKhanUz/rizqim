@@ -21,6 +21,7 @@ class Payments20 {
     required this.status,
     required this.paidAt,
     required this.tipAmount,
+    required this.registeredTender,
   });
 
   factory Payments20.fromJson(Map<String, Object?> json) =>
@@ -45,6 +46,8 @@ class Payments20 {
   final String? paidAt;
   @JsonKey(name: 'tip_amount')
   final String tipAmount;
+  @JsonKey(name: 'registered_tender')
+  final String? registeredTender;
 
   Map<String, Object?> toJson() => _$Payments20ToJson(this);
 }

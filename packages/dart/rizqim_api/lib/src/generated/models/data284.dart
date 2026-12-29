@@ -6,6 +6,7 @@ import 'package:json_annotation/json_annotation.dart';
 
 import 'period10.dart';
 import 'totals7.dart';
+import 'refunds3.dart';
 import 'rows6.dart';
 
 part 'data284.g.dart';
@@ -21,6 +22,7 @@ class Data284 {
     required this.estimate,
     required this.hasRecipes,
     required this.totals,
+    required this.refunds,
     required this.rows,
     required this.limits,
     required this.generatedAt,
@@ -41,6 +43,7 @@ class Data284 {
   @JsonKey(name: 'has_recipes')
   final bool hasRecipes;
   final Totals7 totals;
+  final Refunds3 refunds;
   final List<Rows6> rows;
   final List<String> limits;
   @JsonKey(name: 'generated_at')

@@ -318,6 +318,38 @@ Future<FloorTable?> showMoveDialog(
   ),
 );
 
+/// Review L (LH 7): bitta taomni boshqa stolga ko'chirish: miqdor va joy ([MoveItemPicker]).
+Future<MoveItemChoice?> showMoveItemDialog(
+  BuildContext context, {
+  required PosOrderItem item,
+  required String orderUuid,
+  required int? currentTableId,
+  required Future<PosFloor> Function() loadFloor,
+}) => showDialog<MoveItemChoice>(
+  context: context,
+  builder: (BuildContext context) => AlertDialog(
+    title: Text("${item.displayName}: boshqa stolga ko'chirish"),
+    content: SizedBox(
+      width: 560,
+      height: 460,
+      child: MoveItemPicker(
+        item: item,
+        orderUuid: orderUuid,
+        currentTableId: currentTableId,
+        loadFloor: loadFloor,
+        onPicked: (MoveItemChoice c) => Navigator.of(context).pop(c),
+      ),
+    ),
+    actions: <Widget>[
+      RzButton(
+        label: 'Bekor qilish',
+        variant: RzButtonVariant.ghost,
+        onPressed: () => Navigator.of(context).pop(),
+      ),
+    ],
+  ),
+);
+
 bool _canMoveTo(FloorTable t) =>
     t.status != FloorTableStatus.inactive &&
     !(t.kind == FloorTableKind.room && t.orders.isNotEmpty);

@@ -12,7 +12,7 @@ _$PostV1PosOrdersUuidPackagingRuleRestoreResponseFromJson(
 ) => PostV1PosOrdersUuidPackagingRuleRestoreResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data466.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data467.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1PosOrdersUuidPackagingRuleRestoreResponseToJson(

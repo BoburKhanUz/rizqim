@@ -538,6 +538,49 @@ void main() {
     },
   );
 
+  testWidgets(
+    "a dish moved to another table is not new: no sound, no \"Yangi\", its card says where it came from",
+    (WidgetTester tester) async {
+      final KdsHarness h = seeded();
+      final String from = h.state.addPosOrder(
+        table: 'Stol 5',
+        lines: const <PosLine>[PosLine('Shashlik', '3'), PosLine('Osh', '1')],
+      );
+      await pumpBoard(tester, h);
+      final List<Map<String, Object?>> lines =
+          (h.state.orders.firstWhere(
+                    (Map<String, Object?> o) => o['uuid'] == from,
+                  )['items']!
+                  as List<Object?>)
+              .cast<Map<String, Object?>>();
+      final int split = lines.first['id']! as int;
+      final Map<String, Object?> osh = lines.removeLast()
+        ..['moved_from'] = 'Stol 5';
+      lines.first
+        ..['quantity'] = 2
+        ..['quantity_label'] = '2';
+      // One Shashlik split off (a new line) and the whole Osh (the same line) now stand at table 7
+      final String to = h.state.addPosOrder(
+        table: 'Stol 7',
+        lines: const <PosLine>[PosLine('Shashlik', '1')],
+      );
+      ((h.state.orders.firstWhere(
+              (Map<String, Object?> o) => o['uuid'] == to,
+            )['items']!)
+            as List<Object?>)
+        ..cast<Map<String, Object?>>().single['moved_from'] = 'Stol 5'
+        ..cast<Map<String, Object?>>().single['split_from_id'] = split
+        ..add(osh);
+      await tester.pump(const Duration(seconds: 15));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining("Stol 5 dan ko'chirildi"), findsNWidgets(2));
+      expect(find.text('Yangi'), findsNothing);
+      expect(h.sound.plays, 0);
+      expect(h.sound.voidPlays, 0);
+    },
+  );
+
   testWidgets('a muted terminal does not play the sound', (
     WidgetTester tester,
   ) async {

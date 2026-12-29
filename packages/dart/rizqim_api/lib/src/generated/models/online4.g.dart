@@ -21,7 +21,7 @@ Online4 _$Online4FromJson(Map<String, dynamic> json) => Online4(
   awaitsPayment: json['awaits_payment'] as bool,
   pickup: json['pickup'] == null
       ? null
-      : Pickup35.fromJson(json['pickup'] as Map<String, dynamic>),
+      : Pickup37.fromJson(json['pickup'] as Map<String, dynamic>),
   uuid: json['uuid'] as String,
   discount: json['discount'] as String,
   deliveryPrice: json['delivery_price'] as String,
@@ -47,7 +47,7 @@ Online4 _$Online4FromJson(Map<String, dynamic> json) => Online4(
   itemsTotal: (json['items_total'] as num).toInt(),
   itemsReady: (json['items_ready'] as num).toInt(),
   items: (json['items'] as List<dynamic>)
-      .map((e) => Items66.fromJson(e as Map<String, dynamic>))
+      .map((e) => Items70.fromJson(e as Map<String, dynamic>))
       .toList(),
   createdAt: json['created_at'] as String?,
   updatedAt: json['updated_at'] as String?,

@@ -27,7 +27,7 @@ keyin qizil ("menejerga ayting"). Bu normal: **savdo to'xtamaydi**.
 
 ## Ishlamaydi (internet qaytgach)
 
-Hisobni bo'lish, QR, nasiya, bron avansi, pulni qaytarish, ko'chirish va birlashtirish, buyurtmani bekor qilish, yuborilgan taomni
+Hisobni bo'lish, QR, nasiya, bron avansi, pulni qaytarish, to'lov turini o'zgartirish, ko'chirish (bitta taomni ham) va birlashtirish, buyurtmani bekor qilish, yuborilgan taomni
 o'chirish, Mini App va ilova buyurtmasining pulini olish, kirim-chiqim, smena ochish va **Z**. Katta chegirma ham (kichigi, filial chegarasigacha, ishlashi mumkin). Yangi buyurtma
 kassa 24 soatdan ortiq serverga ulanmagan bo'lsa ochilmaydi; **to'lov va ochiq buyurtmani yopish baribir ishlaydi**.
 

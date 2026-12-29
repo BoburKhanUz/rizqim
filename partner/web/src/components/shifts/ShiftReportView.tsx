@@ -9,7 +9,7 @@ import { useAccess } from '../AuthProvider';
 import { useI18n } from '../I18nProvider';
 import { useCan } from '../management/access';
 import { DEFAULT_TIMEZONE } from '../reports/period';
-import { labelFor } from '../reports/format';
+import { labelFor, lateRefundLabel } from '../reports/format';
 import { DataTable, Td, Th } from '../reports/ui';
 import { OpeningCheckLine } from './OpeningCheckLine';
 import { readShiftWriteOffs, ShiftWriteOffs } from '../dailymenu/ShiftWriteOffs';
@@ -267,6 +267,7 @@ export function ShiftReportView({ shift, report, branchName }: { shift: Shift; r
             <Figure label={t('shift_voids')} value={`${money(report.voids.amount)} (${report.voids.count})`} />
             <Figure label={t('shift_refundsCount')} value={`${money(report.refunds.amount)} (${report.refunds.count})`} />
             {extras.lateRefunds && <Figure label={t('shift_refundsLate')} value={countLine(extras.lateRefunds)} />}
+            {extras.lateRefunds?.items.map((item, index) => <Figure key={index} label={lateRefundLabel(item, language)} value={money(item.amount)} />)}
             {/* Not refunds yet: the provider has not answered. A warning before the Z, never a refusal */}
             {extras.pendingQrRefunds && <Figure label={t('shift_refundsPendingQr')} value={countLine(extras.pendingQrRefunds)} tone="warning" />}
             {/* S6: payments a till took after its staff member went on without a PIN during an outage; old Z reports have no such key */}

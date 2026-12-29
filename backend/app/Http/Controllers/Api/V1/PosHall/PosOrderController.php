@@ -29,6 +29,7 @@ use App\Models\Order;
 use App\Models\OrderBill;
 use App\Models\User;
 use App\Services\Order\StaffOrderPresenter;
+use App\Support\Quantity;
 use App\Support\RowId;
 use Closure;
 use Dedoc\Scramble\Attributes\Group;
@@ -56,7 +57,7 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 #[Group('POS: orders', "Kassa va ofitsiant: zal buyurtmasi, bosqichlar, oshxonaga yuborish, o'chirish, ko'chirish, birlashtirish, xona puli va xizmat haqi (P3-12).")]
 class PosOrderController extends PosHallController
 {
-    public const ITEM = 'array{id: int, round_no: int|null, product_variant_id: int|null, product_name: string, variant_name: string|null, quantity: int|float, unit: string, quantity_label: string, unit_price: string, modifiers: list<array{id: int, name: string, group_name: string|null, quantity: int, price_delta: string}>, modifiers_total: string, total_price: string, note: string|null, seat_no: int|null, fire_mode: string|null, due_at: string|null, kitchen_status: string, station_id: int|null, sent_at: string|null, ready_at: string|null, added_by: array{id: int, name: string|null}|null, added_at: string|null, voided_at: string|null, voided_by: array{id: int, name: string|null}|null, void_reason: string|null, unavailable_reason: string|null, course_no: int|null, weight_status: string|null, weight_basis: string|null, weighed_by: array{id: int, name: string|null}|null, weighed_at: string|null}';
+    public const ITEM = 'array{id: int, round_no: int|null, product_variant_id: int|null, product_name: string, variant_name: string|null, quantity: int|float, unit: string, quantity_label: string, unit_price: string, modifiers: list<array{id: int, name: string, group_name: string|null, quantity: int, price_delta: string}>, modifiers_total: string, total_price: string, note: string|null, seat_no: int|null, fire_mode: string|null, due_at: string|null, kitchen_status: string, station_id: int|null, sent_at: string|null, ready_at: string|null, added_by: array{id: int, name: string|null}|null, added_at: string|null, voided_at: string|null, voided_by: array{id: int, name: string|null}|null, void_reason: string|null, unavailable_reason: string|null, course_no: int|null, weight_status: string|null, weight_basis: string|null, weighed_by: array{id: int, name: string|null}|null, weighed_at: string|null, moved_from: string|null}';
 
     public const CHARGES = 'array{items_subtotal: string, discount: string, service_charge_percent: string, service_charge_amount: string, place_fee_amount: string, room_fee_amount: string, room_tariff_id: int|null, business_date: string|null, day_type: string|null, min_spend: string, min_spend_topup_amount: string, waived: list<string>, total: string, service_charge_rule: string, place_fee_kind: string, service_charge_notice: string|null, packaging_amount: string, packaging_lines: list<' . \App\Domain\Pos\Takeaway\PackagingRules::LINE . '>, waivers: list<array{charge: string, reason: string, waived_by: int|null, approved_by: int|null, waived_at: string|null}>}';
 
@@ -375,6 +376,73 @@ class PosOrderController extends PosHallController
     }
 
     /**
+     * Move a dish to another table
+     *
+     * Review L (LH 7): one line, or `quantity` of it, to another open hall order of the branch (`to_order_uuid`) or to
+     * a new bill at a free table (`to_table_id`, with `guests_count` of the guests who go there, 1 by default). The
+     * dish keeps its kitchen state, times, course, note, modifiers and price; nothing is sent to the kitchen or taken
+     * from the stock again. The kitchen display shows it under the new table (`moved_from`).
+     *
+     * Free until a guest bill of either order is printed, then orders.void_item or a manager's `approval_token` for it;
+     * another waiter's order needs orders.manage approved, one approval covers both orders. `source` and `target` are
+     * the two orders as they are now: the same one when it was the only dish and went to a free table (the whole order
+     * moved); `source_closed` when the emptied order was closed; `lost_discount`: the amount discount it held.
+     *
+     * 409 `version_conflict` (the source's `version`), `table_has_order` (somebody opened a bill there: choose it),
+     * `target_closed`, `paid_bill_affected` (the dish is on a bill being paid); 422 `quantity_invalid`
+     * (`available`), `weight_pending`, `not_divisible`, `same_order`, `same_table`, `table_occupied`, `table_inactive`,
+     * `already_void`, `banquet_order`, `move_not_allowed`. Needs tables.manage. Online only: a till without the server
+     * cannot know both orders.
+     */
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{source: ' . self::ORDER . ', target: ' . self::ORDER . ', item_id: int, source_closed: bool, lost_discount: string|null}}')]
+    #[HeaderParameter('Idempotency-Key', description: 'Required: a new UUID per action, the same one when retrying it (428 without).', type: 'string')]
+    public function moveItem(Request $request, string $uuid, string $item, PosOrderService $orders): JsonResponse
+    {
+        $user = $this->staff($request);
+        $this->requireIdempotencyKey($request);
+        $data = $request->validate([
+            'version' => 'required|integer|min:0',
+            'quantity' => ['nullable', 'numeric', 'gt:0', 'max:9999', 'regex:/^\d+(\.\d{1,3})?$/'],
+            'to_order_uuid' => 'nullable|uuid|required_without:to_table_id|prohibits:to_table_id',
+            'to_table_id' => 'nullable|integer|min:1|required_without:to_order_uuid',
+            'guests_count' => 'nullable|integer|min:1|max:500',
+            'approval_token' => 'nullable|string|max:255',
+        ]);
+
+        $order = $this->order($user, $uuid, Permission::TABLES_MANAGE);
+        $target = isset($data['to_order_uuid']) ? $this->order($user, (string) $data['to_order_uuid'], Permission::TABLES_MANAGE) : null;
+        $table = null;
+        if ($target === null) {
+            $table = DiningTable::where('branch_id', $order->branch_id)->find((int) $data['to_table_id']);
+            if ($table === null) {
+                throw ValidationException::withMessages(['to_table_id' => 'Stol yoki xona topilmadi.']);
+            }
+        }
+
+        $itemId = RowId::parse($item);
+        if ($itemId === null) {
+            return $this->error('Taom topilmadi.', ['reason' => 'item_not_found'], 404);
+        }
+        $moved = null;
+        $response = $this->change($request, function () use ($orders, $order, $data, $user, $itemId, $target, $table, &$moved) {
+            $moved = $orders->moveItem($order, (int) $data['version'], $user, $itemId, isset($data['quantity']) ? Quantity::of((string) $data['quantity']) : null, $target, $table, isset($data['guests_count']) ? (int) $data['guests_count'] : null, $data['approval_token'] ?? null);
+
+            return $moved['source'];
+        }, "Taom ko'chirildi.");
+        if ($moved === null || $response->getStatusCode() !== 200) {
+            return $response;
+        }
+
+        return $this->success([
+            'source' => $this->presenter->order($moved['source']->fresh() ?? $moved['source']),
+            'target' => $this->presenter->order($moved['target']->fresh() ?? $moved['target']),
+            'item_id' => (int) $moved['item']->id,
+            'source_closed' => $moved['source_closed'],
+            'lost_discount' => $moved['lost_discount'],
+        ], "Taom ko'chirildi.");
+    }
+
+    /**
      * Merge another order into this one
      *
      * `source_uuid`'s lines move to this order (after its rounds), its guests are added and it is closed as merged.
@@ -506,7 +574,11 @@ class PosOrderController extends PosHallController
      *    pickup orders whose cash the till took that day (cancelled since or not: its receipt and refund), and first of
      *    all those handed over that day without the money (`till_payable`). `q`: the number on the guest's paper — the
      *    order's code (with or without `#`, any part of it), its queue number, or the number an offline till printed
-     *    (`local_number`) — is looked up in the whole day, not in the 300; exact ones first.
+     *    (`local_number`) — is looked up in the whole day, not in the 300; exact ones first;
+     *  - `by_number` (review L): the paid orders of any day a guest's receipt names (`q`): the order's number or the start
+     *    of it (`POSAB12CD`, with or without `#` and the bill's `-1`), the fiscal receipt's number, or the queue number of
+     *    the last 60 days; newest first, at most 50. Nothing in this branch, but the whole number is another branch's:
+     *    an empty list, `message` names that branch (its money goes back there).
      *
      * `till_payable`: an online order whose cash is still to be taken at the till (a pickup of the Mini App or the
      * customer app, paid in cash): bill and pay it like the till's own (POST /pos/orders/{uuid}/bills); no key otherwise.
@@ -516,22 +588,26 @@ class PosOrderController extends PosHallController
      * otherwise. `local_number`: the number an offline till printed for the order; no key otherwise. `branch_id`: the caller's branch by default (a terminal PIN
      * session: its terminal's). Needs orders.view in the branch.
      */
-    #[QueryParameter('scope', description: 'open (default) | incoming | closed', type: "'open'|'incoming'|'closed'", required: false)]
+    #[QueryParameter('scope', description: 'open (default) | incoming | closed | by_number', type: "'open'|'incoming'|'closed'|'by_number'", required: false)]
     #[QueryParameter('business_date', description: "scope=closed: the business day (YYYY-MM-DD); default: the branch's business day now.", type: 'string', required: false)]
-    #[QueryParameter('q', description: 'scope=closed: the number on the receipt or the talon (order code, queue number or offline number); at most 32 characters.', type: 'string', required: false)]
+    #[QueryParameter('q', description: 'The number on the paper. scope=closed: order code, queue number or offline number, at most 32 characters. scope=by_number (required there): 1-24 letters, digits, dashes, a leading #.', type: 'string', required: false)]
     #[QueryParameter('branch_id', description: "The branch; default: the caller's (or their terminal's).", type: 'integer', required: false)]
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: list<' . self::LIST_ITEM . '>}')]
     public function index(Request $request): JsonResponse
     {
         $user = $this->staff($request);
         $data = $request->validate([
-            'scope' => ['nullable', 'string', Rule::in(['open', 'incoming', 'closed'])],
+            'scope' => ['nullable', 'string', Rule::in(['open', 'incoming', 'closed', 'by_number'])],
+            'q' => $request->input('scope') === 'by_number'
+                ? ['required', 'string', 'max:24', 'regex:/^#?[A-Za-z0-9][A-Za-z0-9-]*$/']
+                : ['nullable', 'string', 'max:32'],
             'business_date' => 'nullable|date_format:Y-m-d',
-            'q' => 'nullable|string|max:32',
             'branch_id' => 'nullable|integer|min:1',
         ], [
+            'scope.in' => "Ro'yxat turi noto'g'ri: open, incoming, closed yoki by_number.",
+            'q.required' => 'Chekdagi raqamni yozing.',
+            'q.regex' => "Raqamda faqat harf, raqam va chiziqcha bo'ladi.",
             'q.max' => 'Raqam juda uzun.',
-            'scope.in' => "Ro'yxat turi noto'g'ri: open, incoming yoki closed.",
             'business_date.date_format' => "Ish kuni YYYY-MM-DD ko'rinishida bo'lishi kerak.",
         ]);
         $branch = $this->branchFor($request, $user, Permission::ORDERS_VIEW);
@@ -561,6 +637,7 @@ class PosOrderController extends PosHallController
                     ->orWhereIn('id', OnlineTillPayment::ofDay($branch, $data['business_date'] ?? BusinessDay::of($branch))))
                 ->tap(fn ($query) => $this->byNumber($query, (string) ($data['q'] ?? '')))
                 ->orderByDesc('closed_at')->orderByDesc('id'),
+            'by_number' => \App\Domain\Pos\Billing\PaidOrderSearch::narrow($query, $branch, (string) $data['q']),
             default => $query->whereIn('status', [OrderStatus::ACCEPTED->value, OrderStatus::PREPARING->value, OrderStatus::READY->value])
                 ->where(fn ($query) => $query
                     ->where(fn ($query) => $query->whereIn('channel', $pos)->whereNull('closed_at'))
@@ -578,7 +655,11 @@ class PosOrderController extends PosHallController
                 ->whereNull('order_alerts.acked_at')]);
         }
 
-        $orders = $query->limit(300)->get();
+        $orders = $query->limit($scope === 'by_number' ? 50 : 300)->get();
+        $elsewhere = $scope === 'by_number' && $orders->isEmpty() ? \App\Domain\Pos\Billing\PaidOrderSearch::otherBranch($branch, (string) $data['q']) : null;
+        if ($elsewhere !== null) {
+            return $this->success([], "Bu chek boshqa filialniki ({$elsewhere}): pul o'sha filialda qaytariladi.");
+        }
 
         // Wave M2: what this list shows by the clock alone ends its ETag: the closed list is today's business day (it
         // empties at the next day start), and a pickup for later stops `waiting` at its kitchen time

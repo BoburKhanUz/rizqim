@@ -12,6 +12,8 @@ enum Scope2 {
   incoming('incoming'),
   @JsonValue('closed')
   closed('closed'),
+  @JsonValue('by_number')
+  byNumber('by_number'),
 
   /// Default value for all unparsed values, allows backward compatibility when adding new values on the backend.
   $unknown(null);

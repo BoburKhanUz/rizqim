@@ -216,6 +216,12 @@ Tepada menyu (⋮):
 - **Ko'chirish** — mehmonlar boshqa joyga o'tsa, bo'sh xona yoki stolni tanlang ("Faqat bo'sh joylar ko'rsatiladi"). Yangi xonaning
   xona puli va minimal summasi qo'llanadi.
 
+**Bitta taomni boshqa stolga ko'chirish:** taom qatoridagi **Boshqa stolga ko'chirish** tugmasini (narx ostidagi strelka) bosing, bir nechta
+dona bo'lsa qanchasi ko'chishini tanlang, keyin ochiq hisobni yoki bo'sh stolni bosing. Taom oshxona holati, izohi va narxi bilan
+ko'chadi, qayta pishirilmaydi; yangi stolda "Stol 5 dan ko'chirildi" deb turadi. Schyot chop etilgan bo'lsa yoki stol boshqa
+ofitsiantniki bo'lsa, menejer PIN'i so'raladi. Oxirgi taom ko'chsa, bo'shagan hisob yopiladi. Internet kerak (kassa orqali mahalliy
+tarmoqda ham ishlamaydi).
+
 Birlashtirish va butun buyurtmani bekor qilish — kassada.
 
 Schyotning bir qismi to'langan bo'lsa, mehmonlar sonini kamaytirish, ko'chirish yoki yuborilmagan taomni o'chirish ba'zan mumkin
@@ -336,7 +342,7 @@ ilova va PIN ([1-bo'lim](#1-telefonni-ulash-va-kirish)).
 - **Schyot so'rash** va **Schyotni ko'rish** (faqat ko'rish).
 - Boshqa ofitsiantning buyurtmasini faqat ko'rasiz.
 
-**Brauzerda yo'q:** to'lov, chek va schyot chiqarish, chegirma, promo-kod, yuborilgan taomni o'chirish, ko'chirish,
+**Brauzerda yo'q:** to'lov, chek va schyot chiqarish, chegirma, promo-kod, yuborilgan taomni o'chirish, ko'chirish (stolni ham, bitta taomni ham),
 birlashtirish, menejer PIN'i, kurslar, mehmon raqami, kombo, og'irligi keyin tortiladigan taom, ish vaqti va choy puli.
 Bular kerak bo'lsa kassaga ayting yoki ilovani ishlating.
 

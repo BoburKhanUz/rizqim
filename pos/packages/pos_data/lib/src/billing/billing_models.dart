@@ -259,6 +259,7 @@ class PosPayment {
     this.reference,
     this.status,
     this.paidAt,
+    this.registeredTender,
   });
 
   factory PosPayment.fromJson(PosJson j) => PosPayment(
@@ -273,6 +274,7 @@ class PosPayment {
     reference: j.strOrNull('reference'),
     status: j.strOrNull('status'),
     paidAt: j.dateOrNull('paid_at'),
+    registeredTender: j.strOrNull('registered_tender'),
   );
 
   final String uuid;
@@ -297,6 +299,9 @@ class PosPayment {
   final String? reference;
   final String? status;
   final DateTime? paidAt;
+
+  /// Review L (LH 3): to'lov turi keyin o'zgartirilgan bo'lsa — fiskal chek qaysi tur bilan yuborilgan; aks holda `null`.
+  final String? registeredTender;
 }
 
 /// Smena ichida qaytarilgan pul (`POST /pos/refunds` javobi, schyotlar ro'yxatidagi `refunds`).

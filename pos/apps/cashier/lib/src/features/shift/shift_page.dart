@@ -15,6 +15,7 @@ import '../../shell/routes.dart';
 import '../../shell/update_notice.dart';
 import '../../terminal/bank_terminal_view.dart';
 import '../billing/cashier_ui.dart';
+import '../billing/old_receipt_page.dart';
 import '../courier_cash/courier_cash_attempt.dart';
 import '../courier_cash/courier_cash_page.dart';
 import '../order_refunds/order_refunds_card.dart';
@@ -789,6 +790,9 @@ class _ShiftPageState extends State<ShiftPage> with RefreshingState {
             ],
           ),
         ),
+        const SizedBox(height: 16),
+        // Review L (LH 4): a bill of a closed shift, by its number: a copy of the receipt, the money back
+        const Align(alignment: Alignment.centerLeft, child: OldReceiptButton()),
         if (report != null &&
             report.batchWriteoffs.items.isNotEmpty) ...<Widget>[
           const SizedBox(height: 16),

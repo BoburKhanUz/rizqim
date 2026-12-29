@@ -11,7 +11,7 @@ GetV1PosSyncErrorsResponse _$GetV1PosSyncErrorsResponseFromJson(
 ) => GetV1PosSyncErrorsResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data496.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data498.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1PosSyncErrorsResponseToJson(

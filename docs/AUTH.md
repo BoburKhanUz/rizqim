@@ -421,7 +421,7 @@ superadmin uchun.
 | `orders.refund` | Pulni qaytarish |  |  |  |  |  |  |
 | `kitchen.manage` | Oshxona ekrani: taom qatorini "tayyor" deb belgilash va qaytarish, buyurtmani `accepted → preparing → ready` (P2-11); P2-30: tayyor bo'lgan buyurtmadan taomni qaytarish (`ready → preparing`, faqat `.../recall` orqali, kuryer biriktirilmaguncha) | ✓ | ✓ |  |  | ✓ |  |
 | `deliveries.manage` | Yetkazib berish (kuryer) | ✓ |  |  |  |  | ✓ |
-| `tables.manage` | Stollarni boshqarish: POS'da stol tanlash, ko'chirish, birlashtirish; zal xaritasini (zal va stollarni yaratish, o'zgartirish, o'chirish) faqat ega va menejer o'zgartiradi — `tables.manage` + rol (P3 integratsiya tuzatishi) | ✓ | ✓ | ✓ | ✓ |  |  |
+| `tables.manage` | Stollarni boshqarish: POS'da stol tanlash, ko'chirish (bitta taomni ham), birlashtirish; zal xaritasini (zal va stollarni yaratish, o'zgartirish, o'chirish) faqat ega va menejer o'zgartiradi — `tables.manage` + rol (P3 integratsiya tuzatishi) | ✓ | ✓ | ✓ | ✓ |  |  |
 | `menu.view` | Menyuni ko'rish (P2-30: `GET /owner/products`, `GET /owner/categories` ham) | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | `menu.manage` | Menyu va narxlarni tahrirlash (P2-30: `/owner/products*` ham) | ✓ |  |  |  |  |  |
 | `stoplist.manage` | Stop-list (tugadi belgisi); P2-30: ro'yxatda kim qo'shgani (`created_by_name`) | ✓ | ✓ |  |  |  |  |
@@ -446,7 +446,7 @@ superadmin uchun.
 | `pos.reprint_bill` | Schyotni qayta chiqarish ("NUSXA"; P3-37: kassir ham, menejersiz) | ✓ | ✓ | ✓ |  |  |  |
 | `bookings.manage` | Bron daftari: taqvim, bron, oldindan buyurtma, avans olish, "Keldi" (P3-17: `/pos/bookings*`; avansni qaytarish — `pos.refund`, ushlab qolish — `orders.cancel` yoki menejer PIN tasdig'i) | ✓ | ✓ | ✓ |  |  |  |
 | `customer_accounts.manage` | Nasiya hisoblari: ochish, limit, bloklash, qarzni tuzatish (P3-17); ko'rish va qarz to'lovini qabul qilish `pos.take_payment` bilan ham | ✓ | ✓ |  |  |  |  |
-| `pos.refund` | Smena ichida pulni qaytarish (P3-18: `POST /pos/refunds` — shu smenada olingan naqd, karta yoki QR to'lov, qaytarish cheki bilan); kassir menejer PIN tasdig'i bilan | ✓ | ✓ |  |  |  |  |
+| `pos.refund` | Pulni qaytarish (P3-18: `POST /pos/refunds` — naqd, karta yoki QR to'lov, yopilgan smenaniki ham, qaytarish cheki bilan) va to'lov turini o'zgartirish (`POST /pos/payments/{uuid}/tender`); kassir menejer PIN tasdig'i bilan | ✓ | ✓ |  |  |  |  |
 | `orders.transfer` | Ochiq stolni boshqa ofitsiantga berish (P6-24: `POST /pos/orders/{uuid}/transfer`); kassir va ofitsiant menejer PIN tasdig'i bilan; eski va yangi ofitsiantga xabar, audit | ✓ | ✓ |  |  |  |  |
 | `hostess.manage` | Hostes stoli: kutish ro'yxati, stolning "tozalanmoqda" belgisi (P6-24, P6-26: `/pos/waitlist*`, `PUT /pos/tables/{id}/state`); stol broni `bookings.manage` bilan. Hostes roli ikkalasiga ham ega | ✓ | ✓ |  |  |  |  |
 | `tips.manage` | Choy pulini sabab bilan tuzatish, umumiy qozonni bo'lish va yopish (P6-22: `POST /owner/pos/tips/{uuid}/corrections`, `/owner/pos/tips/distributions*`, `POST /pos/tips/{uuid}/corrections`); kassir menejer PIN tasdig'i bilan | ✓ | ✓ |  |  |  |  |

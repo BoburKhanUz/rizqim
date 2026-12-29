@@ -1269,6 +1269,18 @@ class FakePosState {
     Object? approvalToken,
   ) => _authorize(member, permission, approvalToken);
 
+  /// A refused change is rolled back on the server together with the approval it used: the token stands again.
+  void releaseApproval(Object? token) {
+    final ({String permission, bool used, DateTime expires})? a =
+        _approvals['$token'];
+    if (a == null) return;
+    _approvals['$token'] = (
+      permission: a.permission,
+      used: false,
+      expires: a.expires,
+    );
+  }
+
   /// `null` — ruxsat bor yoki tasdiq yaroqli; aks holda rad javobi.
   FakeResponse? _authorize(
     Map<String, Object?> member,
@@ -2391,6 +2403,8 @@ class FakePosState {
         order['table_ref'] = t['name'];
         _touch(order, 'moved');
         return _ok(order, message: "Buyurtma ko'chirildi.");
+      case <String>['items', final String id, 'move']:
+        return _moveItem(order, int.parse(id), data, member);
       case <String>['merge']:
         final Map<String, Object?>? source = orders['${data['source_uuid']}'];
         if (source == null ||
@@ -2565,6 +2579,82 @@ class FakePosState {
           field: <String>[message],
         },
       });
+
+  /// PosOrderService::moveItem (review L, LH 7), without the money rules the real server has tests of its own for.
+  FakeResponse _moveItem(
+    Map<String, Object?> order,
+    int id,
+    Map<String, Object?> data,
+    Map<String, Object?> member,
+  ) {
+    final Map<String, Object?>? item = _item(order, id);
+    if (item == null) return _fail(404, 'item_not_found', 'Taom topilmadi.');
+    final int? tableId = (data['to_table_id'] as num?)?.toInt();
+    Map<String, Object?>? target = orders['${data['to_order_uuid']}'];
+    if (tableId == null && (target == null || target['status'] == 'canceled')) {
+      return _fail(409, 'target_closed', 'Tanlangan hisob yopilgan.');
+    }
+    if (billPrinted.contains(order['uuid']) ||
+        billPrinted.contains(target?['uuid'])) {
+      final FakeResponse? denied = _authorize(
+        member,
+        'orders.void_item',
+        data['approval_token'],
+      );
+      if (denied != null) return denied;
+    }
+    final num has = num.parse('${item['quantity']}');
+    final num part = num.parse('${data['quantity'] ?? has}');
+    if (part <= 0 || part > has) {
+      return _fail(422, 'quantity_invalid', "Miqdor noto'g'ri.");
+    }
+    target ??= _newOrder(
+      channel: 'pos_hall',
+      tableId: tableId,
+      guests: 1,
+      openedBy: member['id']! as int,
+      waiterId: ((order['waiter'] as Map<String, Object?>?)?['id'] as num?)
+          ?.toInt(),
+    );
+    final String from =
+        '${(order['table'] as Map<String, Object?>?)?['name'] ?? order['short_code']}';
+    final int round = ((target['rounds'] as int?) ?? 0) + 1;
+    final Map<String, Object?> moved = <String, Object?>{
+      ...item,
+      'round_no': round,
+      'seat_no': null,
+      'moved_from': from,
+    };
+    if (part == has) {
+      _items(order).remove(item);
+    } else {
+      final num total = num.parse('${item['total_price']}');
+      final int share = (total * part / has).round();
+      moved
+        ..['id'] = id + 100000
+        ..['quantity'] = part
+        ..['quantity_label'] = null
+        ..['total_price'] = share.toStringAsFixed(2);
+      item
+        ..['quantity'] = has - part
+        ..['quantity_label'] = null
+        ..['total_price'] = (total - share).toStringAsFixed(2);
+    }
+    _items(target).add(moved);
+    target['rounds'] = round;
+    final bool closed = _items(order)
+        .every((Map<String, Object?> i) => i['kitchen_status'] == 'void');
+    if (closed) order['status'] = 'canceled';
+    _touch(target, 'item_moved', itemIds: <int>[moved['id']! as int]);
+    _touch(order, 'item_moved', itemIds: <int>[id]);
+    return _ok(<String, Object?>{
+      'source': order,
+      'target': target,
+      'item_id': moved['id'],
+      'source_closed': closed,
+      'lost_discount': null,
+    }, message: "Taom ko'chirildi.");
+  }
 
   Map<String, Object?>? _item(Map<String, Object?> order, int id) {
     for (final Map<String, Object?> i in _items(order)) {

@@ -4,11 +4,11 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'pickup35.dart';
+import 'pickup37.dart';
 import 'customer7.dart';
 import 'delivery7.dart';
 import 'courier12.dart';
-import 'items66.dart';
+import 'items70.dart';
 
 part 'online4.g.dart';
 
@@ -80,7 +80,7 @@ class Online4 {
   final String paymentStatus;
   @JsonKey(name: 'awaits_payment')
   final bool awaitsPayment;
-  final Pickup35? pickup;
+  final Pickup37? pickup;
   final String subtotal;
   final String discount;
   @JsonKey(name: 'delivery_price')
@@ -111,7 +111,7 @@ class Online4 {
   final int itemsTotal;
   @JsonKey(name: 'items_ready')
   final int itemsReady;
-  final List<Items66> items;
+  final List<Items70> items;
   @JsonKey(name: 'created_at')
   final String? createdAt;
   @JsonKey(name: 'updated_at')

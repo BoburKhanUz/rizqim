@@ -153,6 +153,36 @@ class PosLanRelayTest extends TestCase
         $this->assertSame(0, \App\Models\Payment::count());
     }
 
+    /**
+     * Review L (LH 7): the dish went to another table while the devices were offline. The cook's "ready" follows it; the
+     * waiter's change of it is refused with the table to do it at.
+     */
+    public function test_a_bump_follows_a_dish_moved_meanwhile_and_a_void_says_where_it_went(): void
+    {
+        $payload = $this->openPayload(null, false);
+        $payload['items'][] = $this->line($this->tea, '1');
+        $line = $payload['items'][0]['line_id'];
+        $kds = $this->pairTerminal($this->owner, $this->branch, DeviceType::KDS);
+        $cook = $this->makeStaff(UserRole::COOK, $this->branch);
+        $this->pinSession($kds, $cook);
+        $this->sync([$this->relayed('order.open', $payload, null, null, 30)])->assertOk();
+        $order = Order::where('external_id', $payload['order'])->sole();
+        $item = OrderItem::where('order_id', $order->id)->where('client_line_id', $line)->sole();
+        $moved = app(\App\Domain\Pos\Orders\PosOrderService::class)->moveItem($order, (int) $order->version, $this->manager, (int) $item->id, null, null, $this->room);
+
+        $results = $this->sync([
+            $this->relayed('kitchen.bump', ['order' => $payload['order'], 'line' => $line], (string) $kds['device']->uuid, $cook, 20),
+            $this->relayed('order.void', ['order' => $payload['order'], 'line' => $line], null, null, 10),
+        ])->assertOk()->json('data.results');
+
+        $this->assertSame('applied', $results[0]['status'], (string) json_encode($results[0]));
+        $this->assertSame(KitchenItemStatus::READY, $item->refresh()->kitchen_status);
+        $this->assertSame((int) $moved['target']->id, (int) $item->order_id);
+        $this->assertSame(['rejected', 'line_moved'], [$results[1]['status'], $results[1]['reason']], (string) json_encode($results[1]));
+        $this->assertStringContainsString($this->room->name, (string) json_encode($results[1], JSON_UNESCAPED_UNICODE));
+        $this->assertNull($item->voided_at);
+    }
+
     public function test_the_kitchen_bump_and_the_bill_request_come_through_the_hub(): void
     {
         $payload = $this->openPayload();

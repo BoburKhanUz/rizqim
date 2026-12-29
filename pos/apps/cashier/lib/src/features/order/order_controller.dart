@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:pos_core/pos_core.dart';
 import 'package:pos_data/pos_data.dart';
+import 'package:pos_ui/pos_ui.dart' show MoveItemChoice;
 
 import '../../printing/label_printing.dart';
 import 'frequent_items.dart';
@@ -630,6 +631,52 @@ class OrderController extends ChangeNotifier {
         approve: approve,
         success: "Buyurtma ko'chirildi: ${table.name}",
       );
+
+  /// Review L (LH 7): internetsiz taom ko'chirilmaydi (ikkinchi hisobning hozirgi holatini faqat server biladi). Rad
+  /// etilsa xabar beriladi va `true`.
+  bool refuseMoveOffline() {
+    if (!(data.offline?.active ?? false)) return false;
+    _emit(
+      "Internet yo'q: taomni boshqa stolga internet tiklangach ko'chiring. Hozircha taom shu hisobda turadi.",
+      error: true,
+    );
+    return true;
+  }
+
+  /// Review L (LH 7): [item] (yoki uning bir qismi) boshqa hisobga. Oshxonaga hech narsa qayta yuborilmaydi. `null` —
+  /// ko'chmadi (sababi aytilgan).
+  Future<PosItemMove?> moveItem(
+    PosOrderItem item,
+    MoveItemChoice to, {
+    required ApprovalRunner approve,
+  }) async {
+    if (refuseMoveOffline()) return null;
+    PosItemMove? moved;
+    final bool ok = await _mutate((int v, String? t) async {
+      final PosItemMove m = await data.orders.moveItem(
+        _uuid!,
+        item.id,
+        version: v,
+        quantity: to.quantity,
+        toOrderUuid: to.order?.uuid,
+        toTableId: to.table?.id,
+        approvalToken: t,
+      );
+      moved = m;
+      return m.source;
+    }, approve: approve);
+    final PosItemMove? m = moved;
+    if (!ok || m == null) return null;
+    // Row LA: the kitchen's paper ticket of a move belongs here ([PosItemMove]: both orders and the line's id; the
+    // server says the same in App\Events\OrderItemMoved)
+    final String what =
+        '${item.displayName} (${(to.quantity ?? item.quantity).label(item.unit)})';
+    final String lost = m.lostDiscount == null
+        ? ''
+        : " Eski hisobdagi ${m.lostDiscount!.format()} chegirma u bilan yopildi.";
+    _emit("$what ko'chirildi: ${to.place}.$lost");
+    return m;
+  }
 
   Future<bool> merge(FloorOrder source, {required ApprovalRunner approve}) =>
       _mutate(

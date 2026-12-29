@@ -335,6 +335,9 @@ class _GroupRow extends StatelessWidget {
                         for (final KitchenModifier m in l.modifiers) m.label,
                       if (!voided)
                         for (final KitchenLine l in group.lines)
+                          if (l.movedFrom != null) movedFromLabel(l),
+                      if (!voided)
+                        for (final KitchenLine l in group.lines)
                           if (l.note?.trim().isNotEmpty ?? false)
                             l.note!.trim(),
                     })

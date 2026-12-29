@@ -410,6 +410,10 @@ class StaffOrderPresenter
                 'course_no' => $item->course_no,
                 'weight_status' => $item->weight_status?->value,
                 'wait_minutes' => $this->waitMinutesOf($item),
+                // Review L (LH 7): the place the dish was moved from, and the line a moved part was taken off (its own
+                // id is new, the dish is not)
+                'moved_from' => $item->moved_from,
+                'split_from_id' => $item->split_from_id,
             ];
         }
 

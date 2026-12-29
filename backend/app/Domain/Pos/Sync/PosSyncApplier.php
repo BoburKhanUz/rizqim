@@ -964,6 +964,13 @@ final class PosSyncApplier
             ? $query->whereKey((int) $ref)->first()
             : (is_string($ref) && Str::isUuid($ref) ? $query->where('client_line_id', strtolower($ref))->first() : null);
         if ($item === null) {
+            // Review L (LH 7): the dish was moved to another table while the display was offline: it is ready there
+            $item = $this->movedLine($order, $ref);
+            if ($item !== null && $item->order !== null) {
+                $order = $item->order;
+            }
+        }
+        if ($item === null) {
             throw new PosSyncException('line_not_found', 'Taom qatori serverda topilmadi.');
         }
 
@@ -1715,10 +1722,33 @@ final class PosSyncApplier
             ? $query->whereKey((int) $ref)->first()
             : (is_string($ref) && Str::isUuid($ref) ? $query->where('client_line_id', strtolower($ref))->first() : null);
         if ($item === null && $required) {
+            $moved = $this->movedLine($order, $ref);
+            if ($moved !== null) {
+                $to = $moved->order;
+                $place = $to === null ? '' : ' (' . ($to->table_ref ?? '#' . $to->short_code) . ')';
+                throw new PosSyncException('line_moved', "Taom shu orada boshqa hisobga ko'chirilgan{$place}: amalni o'sha hisobda bajaring.", ['item_id' => (int) $moved->id, 'order_uuid' => $to?->uuid]);
+            }
             throw new PosSyncException('line_not_found', "Taom qatori serverda topilmadi.");
         }
 
         return $item;
+    }
+
+    /**
+     * Review L (LH 7): the line a device still knows at $order, moved meanwhile to another order of the same branch
+     * (PosOrderService::moveItem); null when it was not.
+     */
+    private function movedLine(Order $order, mixed $ref): ?OrderItem
+    {
+        $query = OrderItem::withComboParts()->whereNotNull('moved_from')
+            ->whereHas('order', fn ($to) => $to->where('store_id', $order->store_id)->where('branch_id', $order->branch_id));
+
+        return match (true) {
+            is_int($ref), is_string($ref) && ctype_digit($ref) => $query->whereKey((int) $ref)->first(),
+            // (client_line_id is indexed behind order_id: only the orders of the device's own evening are looked at)
+            is_string($ref) && Str::isUuid($ref) => $query->where('client_line_id', strtolower($ref))->whereIn('order_id', Order::where('branch_id', $order->branch_id)->where('created_at', '>=', now()->subDays(3))->select('id'))->first(),
+            default => null,
+        };
     }
 
     /**

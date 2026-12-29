@@ -423,6 +423,8 @@ class _OrderPageState extends State<OrderPage> {
       seat:
           session.hasModule(PosModule.guestSplit) &&
           ctl.channel == PosChannel.hall,
+      // Review L (LH 7): a line the server knows, of a hall order
+      move: ctl.channel == PosChannel.hall && item.id > 0,
     );
     if (a == null || !mounted) return;
     switch (a) {
@@ -432,6 +434,8 @@ class _OrderPageState extends State<OrderPage> {
         await ctl.markServed(item, approve: _approve);
       case LineAction.voidLine:
         await _void(item);
+      case LineAction.move:
+        await _moveItem(item);
       case LineAction.weigh:
         final PosQuantity? q = await showWeightDialog(context, item: item);
         if (q == null || !mounted) return;
@@ -445,6 +449,25 @@ class _OrderPageState extends State<OrderPage> {
         if (picked == null || !mounted || picked.$1 == item.seatNo) return;
         await ctl.setSeat(item, picked.$1, approve: _approve);
     }
+  }
+
+  /// Review L (LH 7): one dish (or a part of it) to another table. The two bills are the server's, so without it the
+  /// cashier is told at once, before choosing a table.
+  Future<void> _moveItem(PosOrderItem item) async {
+    final OrderController ctl = _ctl!;
+    if (ctl.refuseMoveOffline()) return;
+    final MoveItemChoice? to = await showMoveItemDialog(
+      context,
+      item: item,
+      orderUuid: ctl.uuid!,
+      currentTableId: ctl.order?.table?.id,
+      loadFloor: _scope.data.floor.load,
+    );
+    if (to == null || !mounted) return;
+    final PosItemMove? moved = await ctl.moveItem(item, to, approve: _approve);
+    if (moved == null || !moved.sourceClosed || !mounted) return;
+    // The emptied bill is closed: nothing left to do on this page (a new round not sent yet is kept)
+    if (ctl.draft.isEmpty) unawaited(Navigator.of(context).maybePop());
   }
 
   Future<void> _void(PosOrderItem item) async {

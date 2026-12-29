@@ -114,6 +114,7 @@ class OrderLineTile extends StatelessWidget {
     this.onVoid,
     this.onWeigh,
     this.onSeat,
+    this.onMove,
   });
 
   final PosOrderItem item;
@@ -130,6 +131,9 @@ class OrderLineTile extends StatelessWidget {
 
   /// P6-24: qatorning mehmonini o'zgartirish (`guest_split` o'chiq — `null`).
   final VoidCallback? onSeat;
+
+  /// Review L (LH 7): taomni boshqa stolga ko'chirish (stoldagi buyurtmada).
+  final VoidCallback? onMove;
 
   String get _quantityText =>
       item.quantityLabel ?? item.quantity.label(item.unit);
@@ -185,6 +189,11 @@ class OrderLineTile extends StatelessWidget {
                             fontStyle: FontStyle.italic,
                           ),
                         ),
+                      if (item.movedFrom != null)
+                        Text(
+                          "${item.movedFrom} dan ko'chirildi",
+                          style: RzType.footnote.copyWith(color: c.fgMuted),
+                        ),
                       // Wave X: a pre-ordered dish that cannot be cooked now: the kitchen will not get it
                       if (item.notCounted)
                         Text(
@@ -222,13 +231,29 @@ class OrderLineTile extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Text(
-                  // (a flagged pre-order line is not money: no price)
-                  item.notCounted ? '—' : item.totalPrice.format(),
-                  style: RzType.body.copyWith(
-                    color: voided ? c.fgSubtle : c.fg,
-                    decoration: voided ? TextDecoration.lineThrough : null,
-                  ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: <Widget>[
+                    Text(
+                      // (a flagged pre-order line is not money: no price)
+                      item.notCounted ? '—' : item.totalPrice.format(),
+                      style: RzType.body.copyWith(
+                        color: voided ? c.fgSubtle : c.fg,
+                        decoration: voided ? TextDecoration.lineThrough : null,
+                      ),
+                    ),
+                    // Under the price: a phone has no width to spare beside the name and the badges
+                    if (editable && !voided && onMove != null)
+                      IconButton(
+                        key: ValueKey<String>('move-item-${item.id}'),
+                        tooltip: "Boshqa stolga ko'chirish",
+                        onPressed: enabled ? onMove : null,
+                        icon: Icon(
+                          Icons.move_down_outlined,
+                          color: enabled ? c.fgMuted : c.fgSubtle,
+                        ),
+                      ),
+                  ],
                 ),
               ],
             ),

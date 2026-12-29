@@ -4,19 +4,35 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'refund_route.dart';
+import 'by_method12.dart';
+import 'late_value6.dart';
+import 'pending_qr5.dart';
 
 part 'refunds12.g.dart';
 
 @JsonSerializable()
 class Refunds12 {
-  const Refunds12({required this.kind, required this.amount});
+  const Refunds12({
+    required this.count,
+    required this.amount,
+    required this.byMethod,
+    this.lateValue,
+    this.pendingQr,
+  });
 
   factory Refunds12.fromJson(Map<String, Object?> json) =>
       _$Refunds12FromJson(json);
 
-  final RefundRoute kind;
+  final int count;
   final String amount;
+  @JsonKey(name: 'by_method')
+  final List<ByMethod12> byMethod;
+
+  /// The name has been replaced because it contains a keyword. Original name: `late`.
+  @JsonKey(name: 'late')
+  final LateValue6? lateValue;
+  @JsonKey(name: 'pending_qr')
+  final PendingQr5? pendingQr;
 
   Map<String, Object?> toJson() => _$Refunds12ToJson(this);
 }

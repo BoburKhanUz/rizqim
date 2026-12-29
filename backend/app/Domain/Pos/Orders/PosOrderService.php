@@ -122,7 +122,7 @@ class PosOrderService implements PosOrderOpener
      * table, module table_service: checked by the caller). P6-34: `pickup_at` (a takeaway picked up later, module
      * scheduled_pickup: checked by the caller; its lines are held until pickup_at − the prep time, ScheduledPickup).
      *
-     * @param  array{booking_id?: ?int, held?: list<array<string, mixed>>, items?: list<array<string, mixed>>, external_id?: ?string, send?: bool, note?: ?string, queue_number?: ?int, business_date?: ?string, table_label?: ?string, pickup_at?: ?\DateTimeInterface, also_lock?: list<string>}  $options
+     * @param  array{booking_id?: ?int, held?: list<array<string, mixed>>, items?: list<array<string, mixed>>, external_id?: ?string, send?: bool, note?: ?string, queue_number?: ?int, business_date?: ?string, table_label?: ?string, pickup_at?: ?\DateTimeInterface, also_lock?: list<string>, auto_guest?: bool}  $options
      */
     public function openOrder(Branch $branch, OrderChannel $channel, ?DiningTable $table, int $guests, ?int $waiterId, ?int $deviceId, User $actor, array $options = []): Order
     {
@@ -197,7 +197,8 @@ class PosOrderService implements PosOrderOpener
 
             // Round 1: the booking's pre-orders (held), the first lines, and the guests' tea and bread
             $first = [...($options['held'] ?? []), ...($options['items'] ?? [])];
-            $guestLines = $this->autoGuestLines($order, 0, $guests);
+            // Review L (LH 7): a bill opened for a moved dish: its guests had their tea and bread at the first table
+            $guestLines = ($options['auto_guest'] ?? true) ? $this->autoGuestLines($order, 0, $guests) : [];
             // Review M2 (40P01): both adds below (and the caller's later round, `also_lock`) in one lock order: all their
             // variants first, then the batches, each in id order (StockLocks); the adds' own locks then return at once
             app(\App\Services\Catalog\StockLocks::class)->lock((int) $branch->id, [
@@ -498,6 +499,335 @@ class PosOrderService implements PosOrderOpener
 
             return ['moved', []];
         }, $approvalToken);
+    }
+
+    /**
+     * Review L (LH 7): moves one dish, or a part of its quantity, to another open hall order ($to) or to a new bill at a
+     * free table ($table). The line goes as it is: kitchen state, sent and ready times, course, note, modifiers, price
+     * and what it took from the stock or the qozon; nothing is cooked, sent or taken again. A part becomes a line of
+     * its own whose quantity, sum and stock add up with the rest to what the line was.
+     *
+     * - Free until a guest bill of either order is printed; then as a void of a printed bill: orders.void_item or a
+     *   manager's approval. The waiter rule holds for both orders, one approval covers the pair (as merge).
+     * - A dish on a bill being paid (a part of it too) stays: 409 `paid_bill_affected`.
+     * - The seat is dropped (its number is of the first table); the round is the target's next one.
+     * - The last dish to a free table: the whole order moves (move()), with its guests, discount and booking.
+     * - The last dish to another order: the emptied order is closed quietly, as merge does, and its guests go along,
+     *   unless something is still owed or kept there (a booking, a payment, the room's fee or minimum spend).
+     * - Both orders' charges and percent discounts are worked out again; an amount discount stays where it was given.
+     *
+     * No version of the target: a dish added there overwrites nothing. The source's version stops two devices moving
+     * the same dish (409 `version_conflict`).
+     *
+     * @return array{source: Order, target: Order, item: OrderItem, source_closed: bool, lost_discount: string|null}
+     */
+    public function moveItem(Order $source, int $version, User $actor, int $itemId, ?Quantity $quantity, ?Order $to, ?DiningTable $table, ?int $guests = null, ?string $approvalToken = null): array
+    {
+        if ($to !== null && (int) $to->id === (int) $source->id) {
+            throw new PosOrderException('Taom allaqachon shu buyurtmada.', 422, 'same_order');
+        }
+
+        return DB::transaction(function () use ($source, $version, $actor, $itemId, $quantity, $to, $table, $guests, $approvalToken) {
+            // Both rows in id order, so two moves the other way round (or a merge) cannot deadlock
+            $locked = Order::whereIn('id', array_filter([$source->id, $to?->id]))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            /** @var Order $first */
+            $first = $locked->get($source->id);
+            $target = $to !== null ? $locked->get($to->id) : null;
+
+            if ($table !== null) {
+                if ((int) $table->branch_id !== (int) $first->branch_id) {
+                    throw new PosOrderException('Stol topilmadi.', 404, 'table_not_found');
+                }
+                if ($first->table_id !== null && (int) $first->table_id === (int) $table->id) {
+                    throw new PosOrderException('Taom allaqachon shu stolda.', 422, 'same_table');
+                }
+                // Two devices opening a bill there at once: the table row is the lock
+                $table = DiningTable::whereKey($table->id)->lockForUpdate()->firstOrFail();
+                if (Order::where('table_id', $table->id)->whereIn('status', array_map(fn (OrderStatus $status) => $status->value, self::OPEN_STATUSES))->exists()) {
+                    throw new PosOrderException("Bu stolda ochiq hisob bor. Ro'yxatni yangilab, taomni o'sha hisobga o'tkazing.", 409, 'table_has_order');
+                }
+                if ($this->isWholeOrder($first, $itemId, $quantity)) {
+                    $moved = $this->move($first, $version, $actor, $table, $approvalToken);
+
+                    return ['source' => $moved, 'target' => $moved, 'item' => OrderItem::whereKey($itemId)->firstOrFail(), 'source_closed' => false, 'lost_discount' => null];
+                }
+            }
+
+            $result = null;
+            $after = $this->mutate($first, $version, $actor, function (Order $source) use ($actor, $itemId, $quantity, &$target, $table, $guests, $approvalToken, &$result) {
+                $item = OrderItem::where('order_id', $source->id)->whereKey($itemId)->lockForUpdate()->first();
+                if ($item === null) {
+                    throw new PosOrderException('Taom topilmadi.', 404, 'item_not_found');
+                }
+                if ($item->isVoid()) {
+                    throw new PosOrderException("Bu taom allaqachon o'chirilgan.", 422, 'already_void');
+                }
+                $this->assertMovable($source, $item, $target);
+                $part = $this->movedPart($item, $quantity);
+
+                // The bill-lock rule of a void: printed for the guest, so a manager decides
+                $approvedBy = null;
+                if ($this->billLocked($source) || ($target !== null && $this->billLocked($target))) {
+                    $approvedBy = $this->authorizeOrApprove($actor, $source, Permission::ORDERS_VOID_ITEM, $approvalToken);
+                    $approvalToken = $approvedBy === null ? $approvalToken : null;
+                }
+                $approvedBy = $this->waiters->guard($source, $actor, $approvalToken, $approvedBy) ?? $approvedBy;
+
+                if ($target === null) {
+                    /** @var Branch $branch */
+                    $branch = $source->branch;
+                    $target = $this->openOrder($branch, OrderChannel::POS_HALL, $table, $guests ?? 1, $actor->role === \App\Enums\UserRole::WAITER ? null : ($source->waiter_id !== null ? (int) $source->waiter_id : null), $source->device_id !== null ? (int) $source->device_id : null, $actor, ['auto_guest' => false]);
+                    // The guests who went there are not at the first table any more (never below one, and never under
+                    // a bill already being paid)
+                    if ($source->guests_count !== null && !$this->hasTakenBills($source)) {
+                        $source->forceFill(['guests_count' => max(1, (int) $source->guests_count - ($guests ?? 1))])->save();
+                    }
+                } else {
+                    $approvedBy = $this->waiters->guard($target, $actor, $approvedBy === null ? $approvalToken : null, $approvedBy) ?? $approvedBy;
+                }
+
+                $from = $source->table_ref ?? "#{$source->short_code}";
+                $place = $target->table_ref ?? "#{$target->short_code}";
+                $line = $item->displayLine();
+                $was = $item->kitchen_status;
+                $sent = $item->sent_at !== null;
+                $moved = $item;
+                $target = $this->mutate($target, (int) $target->version, $actor, function (Order $target) use ($item, $part, $from, $actor, $source, $approvedBy, $sent, &$moved) {
+                    $round = (int) $target->items()->max('round_no') + 1;
+                    $moved = $this->transferLine($item, $part, $target, $round, $from);
+                    if ($sent && $target->status === OrderStatus::ACCEPTED) {
+                        $this->startOrder($target, $actor, "POS: pishayotgan taom ko'chirildi ({$actor->name})");
+                    }
+                    $this->charges->recalculate($target);
+                    $this->audit->record('pos.item_moved_in', $target, [], [], array_filter([
+                        'item_id' => (int) $moved->id,
+                        'line' => $moved->displayLine(),
+                        'amount' => (string) $moved->total_price,
+                        'from_order' => $source->uuid,
+                        'from_place' => $from,
+                        'approved_by' => $approvedBy,
+                    ], fn ($value) => $value !== null), ['actor' => $actor]);
+
+                    return ['item_moved', [(int) $moved->id]];
+                }, null, false);
+
+                // P6-21: what is left of its course may be ready now
+                if ($part === null) {
+                    app(PosCourses::class)->lineVoided($source, $item, $was);
+                }
+                $this->charges->recalculate($source);
+                $this->audit->record('pos.item_moved_out', $source, [], [], array_filter([
+                    'item_id' => $itemId,
+                    'moved_item_id' => (int) $moved->id,
+                    'line' => $moved->displayLine(),
+                    'of' => $part !== null ? $line : null,
+                    'amount' => (string) $moved->total_price,
+                    'to_order' => $target->uuid,
+                    'to_place' => $place,
+                    'approved_by' => $approvedBy,
+                ], fn ($value) => $value !== null), ['actor' => $actor]);
+
+                $lost = Money::zero();
+                $closed = $part === null && $this->closeEmptied($source, $target, $actor, $lost);
+                $result = ['item' => $moved, 'source_closed' => $closed, 'lost_discount' => $closed && $lost->isPositive() ? $lost->toString() : null];
+
+                \App\Events\OrderItemMoved::dispatch((int) $source->store_id, (int) $source->branch_id, (int) $source->id, (int) $target->id, $itemId, (int) $moved->id, (string) $moved->getRawOriginal('quantity'), $sent, $source->table_ref, $target->table_ref, (int) $actor->id);
+
+                return ['item_moved', [$itemId]];
+            }, null, false);
+
+            /** @var Order $target */
+            return ['source' => $after, 'target' => $target->refresh()] + $result;
+        });
+    }
+
+    /** Whether taking $quantity of the line leaves the order without a dish. */
+    private function isWholeOrder(Order $order, int $itemId, ?Quantity $quantity): bool
+    {
+        $live = OrderItem::where('order_id', $order->id)->where('kitchen_status', '!=', KitchenItemStatus::VOID->value)->limit(2)->get(['id', 'quantity']);
+
+        return $live->count() === 1 && (int) $live->first()->id === $itemId
+            && ($quantity === null || $quantity->compareTo($live->first()->getRawOriginal('quantity')) === 0);
+    }
+
+    /**
+     * What keeps a dish where it is: an order that is not an open hall order of the same branch, a banquet's dish, a
+     * dish (or a share of it) on a bill being paid.
+     */
+    private function assertMovable(Order $source, OrderItem $item, ?Order $target): void
+    {
+        if ($source->channel !== OrderChannel::POS_HALL || ($target !== null && ($target->channel !== OrderChannel::POS_HALL || (int) $target->branch_id !== (int) $source->branch_id))) {
+            throw new PosOrderException("Taomni faqat bitta filialdagi zal buyurtmalari orasida ko'chirish mumkin.", 422, 'move_not_allowed');
+        }
+        if ($target !== null && !in_array($target->status, self::OPEN_STATUSES, true)) {
+            throw new PosOrderException("Tanlangan hisob yopilgan. Ro'yxatni yangilab, boshqasini tanlang.", 409, 'target_closed');
+        }
+        $banquet = array_filter([$source, $target], fn (?Order $order) => $order !== null && Money::of($order->getAttribute('banquet_amount') ?? '0')->isPositive());
+        if ($banquet !== [] || \App\Models\BanquetEventLine::where('order_item_id', $item->id)->exists()) {
+            throw new PosOrderException("Banket buyurtmasidagi taomni ko'chirib bo'lmaydi.", 422, 'banquet_order');
+        }
+        $billed = \App\Models\OrderBillItem::where('order_item_id', $item->id)
+            ->whereHas('bill', fn ($bill) => $bill->where('status', '!=', BillStatus::VOID->value)
+                ->where(fn ($query) => $query->where('status', BillStatus::PAID->value)
+                    ->orWhereExists(fn ($payments) => $payments->selectRaw('1')->from('payments')->whereColumn('payments.bill_id', 'order_bills.id'))))
+            ->exists();
+        if ($billed) {
+            throw new PosOrderException("Bu taomning puli (yoki bir qismi) olingan: u shu hisobda qoladi. Ko'chirish uchun avval o'sha to'lovni qaytaring.", 409, 'paid_bill_affected');
+        }
+    }
+
+    /**
+     * The part to take off the line; null: the whole line. A dish sold by the piece (a combo too) is divided in
+     * whole pieces. By weight: not before it is weighed, and not with modifiers, which such a line has once for all
+     * its weight (OrderLineBuilder::lineTotal, Consumption::soldLine): two lines would take them twice.
+     */
+    private function movedPart(OrderItem $item, ?Quantity $quantity): ?Quantity
+    {
+        $has = Quantity::of($item->getRawOriginal('quantity') ?? 0);
+        if ($quantity === null || $quantity->compareTo($has) === 0) {
+            return null;
+        }
+        $measured = $item->unit->isMeasured();
+        if (!$quantity->isPositive() || $quantity->isGreaterThan($has) || (!$measured && !$quantity->isWhole())) {
+            throw new PosOrderException("Miqdor noto'g'ri: buyurtmada {$item->quantityLabel()} bor.", 422, 'quantity_invalid', ['available' => $has->toString()]);
+        }
+        if ($item->weight_status === WeightStatus::AWAITING) {
+            throw new PosOrderException("Taom hali tortilmagan: uni bo'lib bo'lmaydi. Butunligicha o'tkazing yoki avval og'irligini kiriting.", 422, 'weight_pending');
+        }
+        if ($measured && $item->modifiers) {
+            throw new PosOrderException("Qo'shimchasi bor tortiladigan taomni bo'lib bo'lmaydi: butunligicha o'tkazing.", 422, 'not_divisible');
+        }
+
+        return $quantity;
+    }
+
+    /**
+     * The line at its new order: the row itself ($part null; ComboKitchen takes a combo's parts along), or a new one
+     * for the part, with the rest left on the old.
+     */
+    private function transferLine(OrderItem $item, ?Quantity $part, Order $target, int $round, string $from): OrderItem
+    {
+        $place = [
+            'order_id' => (int) $target->id,
+            'round_no' => $round,
+            'seat_no' => null,
+            // The automatic choy-non of the target counts its own guests' lines only (autoGuestLines)
+            'auto_guest' => false,
+            'moved_from' => mb_substr($from, 0, 120),
+        ];
+        if ($part === null) {
+            $item->unsetRelation('order')->forceFill($place)->save();
+            if ($item->isComboLine()) {
+                OrderItem::withComboParts()->where('combo_parent_id', $item->id)->update(['moved_from' => $place['moved_from'], 'updated_at' => now()]);
+            }
+
+            return $item;
+        }
+
+        $has = Quantity::of($item->getRawOriginal('quantity'));
+        $moved = $this->splitOff($item, $part, $has, $place);
+        if ($item->isComboLine()) {
+            $parts = $item->combo_parts ?? [];
+            foreach ($item->comboChildren()->get() as $child) {
+                $all = Quantity::of($child->getRawOriginal('quantity'));
+                // A part's quantity is its pieces per combo × the combos (ComboKitchen::createParts)
+                $share = Quantity::of($all->toBigDecimal()->multipliedBy($part->toBigDecimal())->dividedBy($has->toBigDecimal(), 3, RoundingMode::HalfUp));
+                $new = $this->splitOff($child, $share, $all, ['combo_parent_id' => (int) $moved->id] + $place);
+                foreach ($parts as $k => $row) {
+                    if ((int) ($row['item_id'] ?? 0) === (int) $child->id) {
+                        $parts[$k]['item_id'] = (int) $new->id;
+                    }
+                }
+            }
+            $moved->forceFill(['combo_parts' => $parts])->saveQuietly();
+        }
+
+        return $moved;
+    }
+
+    /**
+     * Takes $part of $has off the line into a copy of it: the sums, and what the line took from the stock and the
+     * qozon, add up to what they were. The copy keeps every time and state, `created_at` too (the moment it is costed at).
+     *
+     * @param  array<string, mixed>  $place
+     */
+    private function splitOff(OrderItem $item, Quantity $part, Quantity $has, array $place): OrderItem
+    {
+        $rest = $has->minus($part);
+        $total = Money::of($item->total_price);
+        $share = Money::of(BigDecimal::of($total->toString())->multipliedBy($part->toBigDecimal())->dividedBy($has->toBigDecimal(), 0, RoundingMode::HalfUp));
+        // The rest keeps what it needs of the stock taken; the part has what was taken for it
+        $stock = $item->stock_taken !== null ? Quantity::of($item->stock_taken) : null;
+        $stockRest = $stock === null ? null : ($stock->isLessThan($rest) ? $stock : $rest);
+        $batch = $item->batch_quantity !== null ? Quantity::of($item->batch_quantity) : null;
+        $batchPart = $batch === null ? null : Quantity::of($batch->toBigDecimal()->multipliedBy($part->toBigDecimal())->dividedBy($has->toBigDecimal(), 3, RoundingMode::HalfUp));
+
+        $copy = $item->replicate();
+        $copy->unsetRelations()->forceFill($place + [
+            'quantity' => $part->toString(),
+            'total_price' => $share->toString(),
+            'stock_taken' => $stock !== null && $stockRest !== null && $stock->isGreaterThan($stockRest) ? $stock->minus($stockRest)->toString() : null,
+            'batch_quantity' => $batchPart?->toString(),
+            'split_from_id' => (int) $item->id,
+            // A device's own id names one line: the rest keeps it
+            'client_line_id' => null,
+            'created_at' => $item->created_at,
+        ])->save();
+
+        $item->forceFill([
+            'quantity' => $rest->toString(),
+            'total_price' => $total->minus($share)->toString(),
+            'stock_taken' => $stockRest !== null && $stockRest->isPositive() ? $stockRest->toString() : null,
+            'batch_quantity' => $batch !== null && $batchPart !== null ? $batch->minus($batchPart)->toString() : null,
+        ])->save();
+
+        return $copy;
+    }
+
+    /**
+     * Closes an order whose last dish went to $target, as merge closes its source, its guests with it. It stays open
+     * when something is still owed or kept there: a booking, a payment, the room's fee, the minimum spend. $lost: the
+     * amount discount it held.
+     */
+    private function closeEmptied(Order $source, Order $target, User $actor, Money &$lost): bool
+    {
+        $charged = fn (string $column) => Money::of($source->getAttribute($column) ?? '0')->isPositive();
+        if (OrderItem::where('order_id', $source->id)->where('kitchen_status', '!=', KitchenItemStatus::VOID->value)->exists()
+            || $source->getAttribute('booking_id') !== null || $charged('room_fee_amount') || $charged('min_spend_topup_amount')
+            || $this->hasTakenBills($source) || Payment::where('order_id', $source->id)->where('status', PaymentStatus::PAID->value)->exists()) {
+            return false;
+        }
+
+        if ($source->getAttribute('discount_kind') === 'amount') {
+            $lost = Money::of((string) $source->getAttribute('discount_value'));
+        }
+        OrderBill::where('order_id', $source->id)
+            ->whereIn('status', [BillStatus::OPEN->value, BillStatus::PRINTED->value])
+            ->update(['status' => BillStatus::VOID->value, 'voided_at' => now(), 'updated_at' => now()]);
+
+        // The guests are at the other table now: its charges per guest follow
+        Order::whereKey($target->id)->update(['guests_count' => (int) ($target->guests_count ?? 0) + (int) ($source->guests_count ?? 0)]);
+        $this->charges->recalculate($target->refresh());
+
+        OrderChargeWaiver::where('order_id', $source->id)->delete();
+        $from = $source->status;
+        $source->forceFill([
+            'status' => OrderStatus::CANCELED->value,
+            'cancel_reason' => \App\Enums\CancelReason::OTHER->value,
+            'cancel_note' => "Taomlari #{$target->short_code} buyurtmasiga ko'chirildi",
+            'cancelled_by' => $actor->id,
+        ])->save();
+        $this->charges->recalculate($source);
+        OrderStatusHistory::create([
+            'order_id' => $source->id,
+            'user_id' => $actor->id,
+            'from_status' => $from->value,
+            'status' => OrderStatus::CANCELED->value,
+            'notes' => "POS: taomlari #{$target->short_code} buyurtmasiga ko'chirildi ({$actor->name})",
+        ]);
+        event(new OrderStatusChangedBroadcast($source));
+
+        return true;
     }
 
     /**
@@ -1438,15 +1768,7 @@ class PosOrderService implements PosOrderOpener
         }
 
         if ($order->status === OrderStatus::ACCEPTED) {
-            try {
-                $this->orderStatus->transition($order, OrderStatus::PREPARING, $actor, [
-                    'notes' => "POS: oshxonaga yuborildi ({$actor->name})",
-                ]);
-            } catch (OrderTransitionException $e) {
-                throw new PosOrderException($e->getMessage(), $e->status, 'status');
-            }
-            $order->status = OrderStatus::PREPARING;
-            $order->syncOriginalAttribute('status');
+            $this->startOrder($order, $actor, "POS: oshxonaga yuborildi ({$actor->name})");
         }
 
         // P6-13: a counter order's queue number is being prepared (the customer display's "Tayyorlanmoqda")
@@ -1456,6 +1778,18 @@ class PosOrderService implements PosOrderOpener
         app(KitchenTicketRequests::class)->sent($order, $ids, $actor);
 
         return $ids;
+    }
+
+    /** The kitchen has the order: accepted → preparing. */
+    private function startOrder(Order $order, User $actor, string $notes): void
+    {
+        try {
+            $this->orderStatus->transition($order, OrderStatus::PREPARING, $actor, ['notes' => $notes]);
+        } catch (OrderTransitionException $e) {
+            throw new PosOrderException($e->getMessage(), $e->status, 'status');
+        }
+        $order->status = OrderStatus::PREPARING;
+        $order->syncOriginalAttribute('status');
     }
 
     /**

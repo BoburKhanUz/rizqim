@@ -140,11 +140,19 @@ final class ShiftOwnerSummary
             $lines[] = "Kechikkan to'lovlar: " . (int) $report['late_payments']['count'] . ' ta, ' . $uzs($report['late_payments']['amount'] ?? 0)
                 . ' (oldingi smenada olingan, naqd ' . $uzs($report['late_payments']['cash'] ?? 0) . $lateTips . '; bu smena kassasiga kirmaydi)';
         }
+        // Review L (LH 3): payments moved to another type; their receipts were registered with the old one
+        if ((int) ($report['tender_changes']['count'] ?? 0) > 0) {
+            $lines[] = "To'lov turi o'zgartirilgan: " . (int) $report['tender_changes']['count'] . ' ta, ' . $uzs($report['tender_changes']['amount'] ?? 0) . ' (cheklarni hisobchi ko\'rsin)';
+        }
         $lines[] = 'Qaytarish: ' . $uzs($report['refunds']['amount'] ?? 0);
         // Wave X (audit au1 F3): refunds of an earlier shift's payments recorded on this one, and QR refunds the
         // provider has not answered yet (a warning: the Z is never held up for them)
         if ((int) ($report['refunds']['late']['count'] ?? 0) > 0) {
-            $lines[] = '  Oldingi smenadan kechikkan qaytarish: ' . (int) $report['refunds']['late']['count'] . ' ta, ' . $uzs($report['refunds']['late']['amount'] ?? 0);
+            $lines[] = '  Shundan oldingi sotuvlar uchun: ' . (int) $report['refunds']['late']['count'] . ' ta, ' . $uzs($report['refunds']['late']['amount'] ?? 0);
+            // Review L (LH 4): which bills, and when they were sold (a Z kept before it has no `items`)
+            foreach (array_slice(array_filter((array) ($report['refunds']['late']['items'] ?? []), is_array(...)), 0, 10) as $item) {
+                $lines[] = '    ' . \App\Domain\Pos\Billing\LateRefundLines::text($item, $uzs);
+            }
         }
         if ((int) ($report['refunds']['pending_qr']['count'] ?? 0) > 0) {
             $lines[] = '  ⚠️ Javobsiz QR qaytarish: ' . (int) $report['refunds']['pending_qr']['count'] . ' ta, ' . $uzs($report['refunds']['pending_qr']['amount'] ?? 0) . ' (holat tekshirilmoqda)';

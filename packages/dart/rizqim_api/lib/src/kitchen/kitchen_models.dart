@@ -198,6 +198,8 @@ class KitchenLine {
     this.late = false,
     this.combo,
     this.brand,
+    this.movedFrom,
+    this.splitFromId,
   });
 
   factory KitchenLine.fromJson(Map<String, Object?> json) => KitchenLine(
@@ -232,9 +234,17 @@ class KitchenLine {
           )
         : null,
     brand: KitchenBrand.maybe(json['brand']),
+    movedFrom: json['moved_from'] as String?,
+    splitFromId: (json['split_from_id'] as num?)?.toInt(),
   );
 
   final int id;
+
+  /// Review L (LH 7): taom qaysi joydan ko'chirilgan ("Stol 5"); ko'chirilmagan bo'lsa `null`.
+  final String? movedFrom;
+
+  /// Bir qismi ko'chirilganda ajralgan yangi qator: qaysi qatordan. Oshpaz uni allaqachon ko'rgan: yangi emas.
+  final int? splitFromId;
   final String productName;
   final String? variantName;
 
@@ -374,6 +384,8 @@ class KitchenLine {
     late: late ?? this.late,
     combo: combo ?? this.combo,
     brand: brand ?? this.brand,
+    movedFrom: movedFrom,
+    splitFromId: splitFromId,
   );
 }
 

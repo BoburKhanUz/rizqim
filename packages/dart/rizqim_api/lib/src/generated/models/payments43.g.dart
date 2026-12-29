@@ -19,6 +19,7 @@ Payments43 _$Payments43FromJson(Map<String, dynamic> json) => Payments43(
   status: json['status'] as String,
   paidAt: json['paid_at'] as String?,
   tipAmount: json['tip_amount'] as String,
+  registeredTender: json['registered_tender'] as String?,
 );
 
 Map<String, dynamic> _$Payments43ToJson(Payments43 instance) =>
@@ -35,4 +36,5 @@ Map<String, dynamic> _$Payments43ToJson(Payments43 instance) =>
       'status': instance.status,
       'paid_at': instance.paidAt,
       'tip_amount': instance.tipAmount,
+      'registered_tender': instance.registeredTender,
     };

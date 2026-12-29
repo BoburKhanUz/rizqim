@@ -2,11 +2,12 @@
 
 import type { ReactNode } from 'react';
 import { Card, formatMoney, formatNumber, toAmount, type Language } from '@rizqim/ui';
+import { readLateRefundItems } from '@rizqim/staff';
 import { isMessageKey, type Translate } from '@/i18n';
 import { useI18n } from '../I18nProvider';
 import { OpeningCheckLine } from '../shifts/OpeningCheckLine';
 import { readDayExtras, type DayApart, type DayDrawer, type DayReport } from './dayApi';
-import { formatDay } from './format';
+import { formatDay, lateRefundLabel } from './format';
 import { DataTable, Td, Th } from './ui';
 
 // +8% / −3% / 0%; "—" when there is nothing to compare with (the server's null)
@@ -80,6 +81,9 @@ export function DayReportCard({ report, language }: { report: DayReport; languag
   const apart = (line: DayApart) => `${t('dr_countAmount', { n: count(line.count), amount: money(line.amount) })} (${t('dr_ofWhichCash', { amount: money(line.cash) })})`;
   // What the money was spent on: the owner's money, the collection and the couriers' are lines of their own
   const otherOut = drawer ? String(toAmount(drawer.expenses) - toAmount(report.cash.purchases) - toAmount(report.cash.wages)) : report.cash.cash_out;
+  // Review L (LH 4): refunds of bills sold in an earlier, closed shift; absent on an older server
+  const lateLine = (report.refunds as { late?: { count: number; amount: string } }).late;
+  const late = lateLine && lateLine.count > 0 ? lateLine : null;
   const cashParts = [
     positive(report.cash.purchases) && t('dr_cashPurchases', { amount: money(report.cash.purchases) }),
     positive(otherOut) && t('dr_cashOutOther', { amount: money(otherOut) }),
@@ -140,6 +144,10 @@ export function DayReportCard({ report, language }: { report: DayReport; languag
                 <Row label={t('dr_refunds')} value={t('dr_countAmount', { n: count(report.refunds.count), amount: money(report.refunds.amount) })} />
                 {report.refunds.by_method.filter((row) => row.count > 0).map((row) => (
                   <Row key={row.method} label={<span className="text-fg-muted">{tenderLabel(t, row.method)}</span>} value={t('dr_countAmount', { n: count(row.count), amount: money(row.amount) })} />
+                ))}
+                {late && <Row label={t('dr_refundsEarlier')} value={t('dr_countAmount', { n: count(late.count), amount: money(late.amount) })} />}
+                {readLateRefundItems(late).map((item, index) => (
+                  <Row key={index} label={<span className="text-fg-muted">{lateRefundLabel(item, language)}</span>} value={money(item.amount)} />
                 ))}
               </ul>
             </Block>

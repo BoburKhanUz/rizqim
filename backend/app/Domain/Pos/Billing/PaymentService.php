@@ -405,21 +405,7 @@ final class PaymentService
             $transactionId = null;
             $last4 = null;
             if ($tender === PosTender::CARD) {
-                $cardType = strtolower(trim((string) ($input['card_type'] ?? '')));
-                $transactionId = trim((string) ($input['transaction_id'] ?? ''));
-                if (!in_array($cardType, self::CARD_TYPES, true)) {
-                    throw PosActionException::invalid('card_type_required', "Karta turini tanlang (Uzcard, Humo, Visa...).", ['index' => $i]);
-                }
-                if ($transactionId === '') {
-                    throw PosActionException::invalid('transaction_id_required', "Bank terminali chekidagi tranzaksiya raqamini kiriting.", ['index' => $i]);
-                }
-                // P6-16: optional, exactly the four digits the slip shows
-                $last4 = trim((string) ($input['card_last4'] ?? ''));
-                if ($last4 === '') {
-                    $last4 = null;
-                } elseif (!preg_match('/^\d{4}$/', $last4)) {
-                    throw PosActionException::invalid('card_last4_invalid', "Kartaning oxirgi 4 raqamini kiriting (yoki bo'sh qoldiring).", ['index' => $i]);
-                }
+                ['card_type' => $cardType, 'transaction_id' => $transactionId, 'card_last4' => $last4] = self::cardDetails($input, $i);
             }
 
             $account = null;
@@ -464,5 +450,33 @@ final class PaymentService
         }
 
         return $normalized;
+    }
+
+    /**
+     * What the cashier types from the bank terminal's slip: the card type, the transaction (RRN) number and, optional,
+     * the card's last four digits.
+     *
+     * @param  array<string, mixed>  $input
+     * @return array{card_type: string, transaction_id: string, card_last4: string|null}
+     *
+     * @throws PosActionException
+     */
+    public static function cardDetails(array $input, int $index = 0): array
+    {
+        $cardType = strtolower(trim((string) ($input['card_type'] ?? '')));
+        $transactionId = trim((string) ($input['transaction_id'] ?? ''));
+        if (!in_array($cardType, self::CARD_TYPES, true)) {
+            throw PosActionException::invalid('card_type_required', "Karta turini tanlang (Uzcard, Humo, Visa...).", ['index' => $index]);
+        }
+        if ($transactionId === '') {
+            throw PosActionException::invalid('transaction_id_required', "Bank terminali chekidagi tranzaksiya raqamini kiriting.", ['index' => $index]);
+        }
+        // P6-16: optional, exactly the four digits the slip shows
+        $last4 = trim((string) ($input['card_last4'] ?? ''));
+        if ($last4 !== '' && !preg_match('/^\d{4}$/', $last4)) {
+            throw PosActionException::invalid('card_last4_invalid', "Kartaning oxirgi 4 raqamini kiriting (yoki bo'sh qoldiring).", ['index' => $index]);
+        }
+
+        return ['card_type' => $cardType, 'transaction_id' => $transactionId, 'card_last4' => $last4 === '' ? null : $last4];
     }
 }

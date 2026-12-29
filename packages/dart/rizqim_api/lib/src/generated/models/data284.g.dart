@@ -15,6 +15,7 @@ Data284 _$Data284FromJson(Map<String, dynamic> json) => Data284(
   estimate: json['estimate'] as bool,
   hasRecipes: json['has_recipes'] as bool,
   totals: Totals7.fromJson(json['totals'] as Map<String, dynamic>),
+  refunds: Refunds3.fromJson(json['refunds'] as Map<String, dynamic>),
   rows: (json['rows'] as List<dynamic>)
       .map((e) => Rows6.fromJson(e as Map<String, dynamic>))
       .toList(),
@@ -31,6 +32,7 @@ Map<String, dynamic> _$Data284ToJson(Data284 instance) => <String, dynamic>{
   'estimate': instance.estimate,
   'has_recipes': instance.hasRecipes,
   'totals': instance.totals,
+  'refunds': instance.refunds,
   'rows': instance.rows,
   'limits': instance.limits,
   'generated_at': instance.generatedAt,

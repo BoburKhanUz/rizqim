@@ -5,10 +5,10 @@
 import 'package:json_annotation/json_annotation.dart';
 
 import 'cancel_reason.dart';
-import 'items87.dart';
+import 'items97.dart';
 import 'order_status.dart';
 import 'order_type.dart';
-import 'packaging_lines38.dart';
+import 'packaging_lines41.dart';
 import 'payment_status.dart';
 import 'receipts3.dart';
 import 'refund2.dart';
@@ -98,7 +98,7 @@ class CustomerOrderResource {
   @JsonKey(name: 'packaging_amount')
   final String packagingAmount;
   @JsonKey(name: 'packaging_lines')
-  final List<PackagingLines38> packagingLines;
+  final List<PackagingLines41> packagingLines;
   @JsonKey(name: 'total_price')
   final String totalPrice;
 
@@ -127,7 +127,7 @@ class CustomerOrderResource {
   final String? createdAt;
   @JsonKey(name: 'updated_at')
   final String? updatedAt;
-  final List<Items87> items;
+  final List<Items97> items;
 
   /// The seller when the order was placed (App\Domain\Receipts\SellerDetails)
   final Seller? seller;

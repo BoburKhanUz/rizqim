@@ -4,50 +4,31 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'order_alert_clock.dart';
-import 'order_alert_priority.dart';
-
 part 'items86.g.dart';
 
 @JsonSerializable()
 class Items86 {
   const Items86({
-    required this.alertId,
-    required this.seq,
-    required this.receivedAt,
-    required this.clock,
-    required this.shown,
-    required this.priority,
-    required this.dnd,
+    required this.productId,
+    required this.productName,
+    required this.unit,
+    required this.reason,
+    required this.reasonLabel,
+    required this.quantity,
   });
 
   factory Items86.fromJson(Map<String, Object?> json) =>
       _$Items86FromJson(json);
 
-  @JsonKey(name: 'alert_id')
-  final int alertId;
-  final int seq;
-
-  /// ISO 8601 with a zone.
-  @JsonKey(name: 'received_at')
-  final DateTime receivedAt;
-
-  /// corrected: the server's time, worked out by the phone; phone: its own wall clock, never used for a delay.
-  ///
-  /// | |.
-  /// |---|.
-  /// | `corrected` <br/> The server's time, worked out by the phone from an answer's `server_time`: good for the delay of a ring |.
-  /// | `phone` <br/> The phone's own wall clock: kept, never used for a delay |.
-  final OrderAlertClock clock;
-
-  /// The notification was posted.
-  final bool shown;
-
-  /// The priority the push had when it arrived.
-  final OrderAlertPriority priority;
-
-  /// "Do not disturb" was on: shown without a sound.
-  final bool dnd;
+  @JsonKey(name: 'product_id')
+  final int productId;
+  @JsonKey(name: 'product_name')
+  final String? productName;
+  final String unit;
+  final String reason;
+  @JsonKey(name: 'reason_label')
+  final String reasonLabel;
+  final num quantity;
 
   Map<String, Object?> toJson() => _$Items86ToJson(this);
 }

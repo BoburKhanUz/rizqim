@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:pos_core/pos_core.dart';
 import 'package:pos_data/pos_data.dart';
+import 'package:pos_ui/pos_ui.dart' show MoveItemChoice;
 
 import '../../common/errors.dart';
 import 'courses.dart';
@@ -348,6 +349,45 @@ class OrderController extends ChangeNotifier {
     ),
     success: "Buyurtma ko'chirildi.",
   );
+
+  /// Review L (LH 7): [item] (yoki uning bir qismi) boshqa stolga. Internetsiz (LAN'da ham) — oddiy xabar.
+  Future<PosItemMove?> moveItem(
+    Approving approving,
+    PosOrderItem item,
+    MoveItemChoice to,
+  ) async {
+    if (refuseMoveOffline()) return null;
+    PosItemMove? moved;
+    final bool ok = await _change(
+      approving,
+      'move-item:${item.id}:${to.order?.uuid ?? to.table?.id}:${to.quantity?.milli}',
+      (String? token, int version, String? key) async {
+        final PosItemMove m = await data.orders.moveItem(
+          uuid,
+          item.id,
+          version: version,
+          quantity: to.quantity,
+          toOrderUuid: to.order?.uuid,
+          toTableId: to.table?.id,
+          approvalToken: token,
+          idempotencyKey: key,
+        );
+        moved = m;
+        return m.source;
+      },
+    );
+    if (ok) onNotice?.call("${item.displayName} ko'chirildi: ${to.place}.");
+    return ok ? moved : null;
+  }
+
+  bool refuseMoveOffline() {
+    if (online && !(data.orders.lan?.active ?? false)) return false;
+    onNotice?.call(
+      "Internet yo'q: taomni boshqa stolga internet tiklangach ko'chiring.",
+      error: true,
+    );
+    return true;
+  }
 
   // --- P6-43: promo-kod ------------------------------------------------------------------------------------------
 

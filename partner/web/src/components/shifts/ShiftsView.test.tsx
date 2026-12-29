@@ -191,7 +191,7 @@ describe('the Z report', () => {
   it('shows the complimentary bills, the late and waiting refunds and the late payments, each only when there are some', async () => {
     const summary = report({
       discounts: { ...report().discounts, complimentary: { count: 1, amount: '45000.00' } },
-      refunds: { ...report().refunds, late: { count: 2, amount: '33000.00' }, pending_qr: { count: 1, amount: '17000.00' } },
+      refunds: { ...report().refunds, late: { count: 2, amount: '33000.00', ...({ items: [{ number: 'POSAB12CD-1', sale_date: '2026-10-19', amount: '30000.00', method: 'cash' }] } as object) }, pending_qr: { count: 1, amount: '17000.00' } },
       // Not in the generated client yet (added on the server in round 2): spread in, as the server sends it
       ...({ late_payments: { count: 3, amount: '260000.00', cash: '110000.00' } } as object),
     });
@@ -199,7 +199,9 @@ describe('the Z report', () => {
     const row = (label: string) => within(article).getByText(label).closest('div') as HTMLElement;
 
     expect(row('shundan mehmon hisobidan (100% chegirma)')).toHaveTextContent("45 000 so'm (1)");
-    expect(row('shundan oldingi smena to\'lovlari bo\'yicha')).toHaveTextContent("33 000 so'm (2)");
+    expect(row('shundan oldingi sotuvlar uchun')).toHaveTextContent("33 000 so'm (2)");
+    // Review L (LH 4): which bill, and the day it was sold
+    expect(row('#POSAB12CD-1 (19-okt)')).toHaveTextContent("30 000 so'm");
     expect(row('QR qaytarish javobi kutilmoqda')).toHaveTextContent("17 000 so'm (1)");
     const late = within(article).getByRole('group', { name: "Kechikib kelgan to'lovlar" });
     expect(late).toHaveTextContent("260 000 so'm (3)");
@@ -217,7 +219,7 @@ describe('the Z report', () => {
 
   it('leaves those lines out of a report without the keys', async () => {
     const old = await openZ();
-    for (const label of ['shundan onlayn buyurtma puli', 'shundan mehmon hisobidan (100% chegirma)', "shundan oldingi smena to'lovlari bo'yicha", 'QR qaytarish javobi kutilmoqda']) {
+    for (const label of ['shundan onlayn buyurtma puli', 'shundan mehmon hisobidan (100% chegirma)', "shundan oldingi sotuvlar uchun", 'QR qaytarish javobi kutilmoqda']) {
       expect(within(old.article).queryByText(label)).not.toBeInTheDocument();
     }
     expect(within(old.article).queryByRole('group', { name: "Kechikib kelgan to'lovlar" })).not.toBeInTheDocument();

@@ -76,6 +76,17 @@ describe('Kunlik', () => {
     expect(report.queryByRole('region', { name: 'Kassadan chiqim' })).not.toBeInTheDocument();
   });
 
+  // Review L (LH 4): the money left today's drawer, the sale is of another day
+  it('names the bill and the day of a refund for an earlier sale', async () => {
+    const late = { count: 1, amount: '85000.00', items: [{ number: 'POSAB12CD-1', sale_date: '2026-10-19', amount: '85000.00', method: 'cash' }] };
+    mockFetch(routes({ 'GET /api/v1/owner/reports/day': () => json(ok({ ...dayReport, refunds: { ...dayReport.refunds, late } })) }));
+    renderPage(<ReportsView />);
+    await openTab('Kunlik');
+    const refunds = within(await screen.findByTestId('day-report')).getByRole('region', { name: 'Qaytarishlar' });
+    expect(refunds).toHaveTextContent("Shundan oldingi sotuvlar uchun1 ta · 85 000 so'm");
+    expect(refunds).toHaveTextContent("#POSAB12CD-1 (19-okt)85 000 so'm");
+  });
+
   it('asks for yesterday\'s business day and shows the day report', async () => {
     const { calls } = mockFetch(routes());
     renderPage(<ReportsView />);

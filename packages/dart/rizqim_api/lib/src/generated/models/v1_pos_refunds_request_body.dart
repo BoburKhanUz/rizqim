@@ -4,6 +4,8 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'method.dart';
+
 part 'v1_pos_refunds_request_body.g.dart';
 
 @JsonSerializable()
@@ -14,6 +16,8 @@ class V1PosRefundsRequestBody {
     required this.reason,
     this.approvalToken,
     this.shiftUuid,
+    this.method,
+    this.cashShortOk,
   });
 
   factory V1PosRefundsRequestBody.fromJson(Map<String, Object?> json) =>
@@ -27,6 +31,11 @@ class V1PosRefundsRequestBody {
   final String? approvalToken;
   @JsonKey(name: 'shift_uuid')
   final String? shiftUuid;
+
+  /// Review L (LH 4): back in cash whatever it was paid with; the drawer holds less and the cashier knows
+  final Method? method;
+  @JsonKey(name: 'cash_short_ok')
+  final bool? cashShortOk;
 
   Map<String, Object?> toJson() => _$V1PosRefundsRequestBodyToJson(this);
 }

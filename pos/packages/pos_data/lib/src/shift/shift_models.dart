@@ -348,6 +348,15 @@ extension PosShiftReportAuditLines on PosShiftReport {
   /// `refunds.late`: refunds of an earlier (closed) shift's payments, recorded on this shift.
   PosReportTotal get lateRefunds => _part('refunds', 'late');
 
+  /// `refunds.late.items`: the bills those refunds belong to and the day each was sold (an older server or Z: none).
+  List<PosLateRefund> get lateRefundItems => <PosLateRefund>[
+    for (final Object? e
+        in (_raw.objOrNull('refunds')?.objOrNull('late')?.map['items']
+                as List<Object?>?) ??
+            const <Object?>[])
+      PosLateRefund.fromJson(PosJson.of(e)),
+  ];
+
   /// `refunds.pending_qr`: QR refunds asked on this shift the provider has not answered yet. A warning before the Z,
   /// never a refusal.
   PosReportTotal get pendingQrRefunds => _part('refunds', 'pending_qr');
@@ -368,6 +377,29 @@ extension PosShiftReportAuditLines on PosShiftReport {
         ? const PosReportTotal()
         : PosReportTotal.of(parent, key);
   }
+}
+
+/// Oldingi (yopilgan) smenada sotilgan schyot uchun qaytarilgan pul: schyot raqami (`POSAB12CD-1`), sotilgan ish kuni
+/// (`YYYY-MM-DD`), summa va usul.
+class PosLateRefund {
+  const PosLateRefund({
+    required this.amount,
+    required this.method,
+    this.number,
+    this.saleDate,
+  });
+
+  factory PosLateRefund.fromJson(PosJson j) => PosLateRefund(
+    amount: j.money('amount'),
+    method: j.strOrNull('method') ?? '',
+    number: j.strOrNull('number'),
+    saleDate: j.strOrNull('sale_date'),
+  );
+
+  final PosMoney amount;
+  final String method;
+  final String? number;
+  final String? saleDate;
 }
 
 /// Hisobotdagi soni va summasi (ba'zida naqd qismi bilan).

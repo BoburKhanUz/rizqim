@@ -131,6 +131,16 @@ describe('ProfitSection', () => {
     expect(screen.getByText(/TAXMINIY/)).toBeInTheDocument();
   });
 
+  // Review L (LH 4)
+  it('says what the till gave back, and which of it belongs to an earlier sale', async () => {
+    const refunds = { count: 2, amount: '60000.00', earlier: { count: 1, amount: '50000.00', items: [{ number: 'POSAB12CD-1', sale_date: '2026-11-30', amount: '50000.00', method: 'cash' }] } };
+    mockFetch({ ...routes(), 'GET /api/v1/owner/reports/profit': () => ok({ ...profit, refunds }) });
+    renderPage(<ProfitSection />);
+    expect(await screen.findByText("Davrda kassadan qaytarilgan pul: 2 ta, 60 000 so'm (foydadan ayirilmagan)")).toBeInTheDocument();
+    expect(screen.getByText("Shundan oldingi sotuvlar uchun: 1 ta, 50 000 so'm")).toBeInTheDocument();
+    expect(screen.getByText("#POSAB12CD-1 (30-noy): 50 000 so'm")).toBeInTheDocument();
+  });
+
   it('is closed without costs.view', async () => {
     mockFetch(routes(['reports.view']));
     renderPage(<ProfitSection />);

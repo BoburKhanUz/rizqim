@@ -456,6 +456,7 @@ class PosOrderItem {
     this.weighedAt,
     this.comboParts,
     this.brand,
+    this.movedFrom,
   });
 
   factory PosOrderItem.fromJson(PosJson j) => PosOrderItem(
@@ -493,6 +494,7 @@ class PosOrderItem {
     weighedAt: j.dateOrNull('weighed_at'),
     comboParts: PosComboPart.listOf(j['combo_parts']),
     brand: PosBrand.maybe(j['brand']),
+    movedFrom: j.strOrNull('moved_from'),
   );
 
   final int id;
@@ -555,6 +557,15 @@ class PosOrderItem {
 
   /// P6-55 (`multi_brand`): qator sotilgan brend (sotuv paytidagi nusxa; asosiy brendda `null`): chipta va yorliqda kod va rang.
   final PosBrand? brand;
+
+  /// Review L (LH 7): taom qaysi joydan ko'chirilgan ("Stol 5"); shu yerda buyurtma qilingan bo'lsa — `null`.
+  final String? movedFrom;
+
+  /// Bir qismini ajratib ko'chirish mumkin: donali taomdan birdan ko'p bo'lsa; vazndan sotilgani tortilgan va
+  /// qo'shimchasiz bo'lsa (qo'shimcha butun vaznga bitta: server ham shunday).
+  bool get divisible => unit.isMeasured
+      ? !awaitingWeight && modifiers.isEmpty
+      : quantity > PosQuantity.one;
 
   bool get isCombo => comboParts != null && comboParts!.isNotEmpty;
 
@@ -911,4 +922,36 @@ class PosMergePreview {
   final PosMoney discountAfter;
 
   bool get losesSomething => lostDiscount.isPositive || lostWaivers.isNotEmpty;
+}
+
+/// `POST /pos/orders/{uuid}/items/{id}/move` javobi (review L, LH 7): ikkala buyurtmaning hozirgi holati.
+class PosItemMove {
+  const PosItemMove({
+    required this.source,
+    required this.target,
+    required this.itemId,
+    this.sourceClosed = false,
+    this.lostDiscount,
+  });
+
+  factory PosItemMove.fromJson(PosJson j) => PosItemMove(
+    source: PosOrder.fromJson(j.obj('source')),
+    target: PosOrder.fromJson(j.obj('target')),
+    itemId: j.integer('item_id'),
+    sourceClosed: j.boolean('source_closed'),
+    lostDiscount: j.moneyOrNull('lost_discount'),
+  );
+
+  /// Taom olingan buyurtma. Yagona taom bo'sh stolga o'tsa — butun buyurtma ko'chadi: [target] bilan bir xil.
+  final PosOrder source;
+  final PosOrder target;
+
+  /// Taomning yangi hisobdagi qatori (butun qator ko'chsa id o'zgarmaydi).
+  final int itemId;
+
+  /// Oxirgi taom ketdi va bo'shagan hisob yopildi.
+  final bool sourceClosed;
+
+  /// Yopilgan hisobdagi summali chegirma (yangi hisobga o'tmaydi).
+  final PosMoney? lostDiscount;
 }

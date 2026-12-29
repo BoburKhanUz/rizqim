@@ -37,7 +37,9 @@ Route::middleware(['auth:sanctum', 'staff.store', 'tenant', 'throttle:api'])->pr
         Route::post('/orders/{uuid}/close', [PosBillController::class, 'close'])->whereUuid('uuid')->middleware($idempotent('pos.orders.close'));
     });
 
-    // Refunds within the shift: pos.refund, or a manager's approval token (checked in the service)
+    // Review L (LH 3): a payment moved to the type it was really made with; pos.refund, or a manager's token
+    Route::post('/payments/{uuid}/tender', [\App\Http\Controllers\Api\V1\PosBilling\PosPaymentTenderController::class, 'store'])->whereUuid('uuid')->middleware(['permission:pos.take_payment,pos.refund', $idempotent('pos.payments.tender')]);
+    // Refunds: pos.refund, or a manager's approval token (checked in the service)
     Route::post('/refunds', [PosRefundController::class, 'store'])->middleware(['permission:pos.take_payment,pos.refund', $idempotent('pos.refunds')]);
 
     // L wave: the cash of marketplace orders the store gives back, from the open shift (as a cash movement by hand:

@@ -30,10 +30,17 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 /**
- * Money given back from a paid POS bill within the shift it was taken in (pos.refund, POS_SPEC 2.10, L3): a reason,
- * the payment it comes from, never more than is left of that payment. A cashier without pos.refund needs a manager's
- * approval. Cash leaves the drawer (a refund cash movement, never more than the drawer holds, checked under the
- * shift's row lock so a Z closing at the same moment never misses it); card and QR go back through their provider.
+ * Money given back from a paid POS bill (pos.refund, POS_SPEC 2.10, L3): a reason, the payment it comes from, never
+ * more than is left of that payment. A cashier without pos.refund needs a manager's approval. Cash leaves the drawer (a
+ * refund cash movement, checked under the shift's row lock so a Z closing at the same moment never misses it; more than
+ * the drawer should hold is asked about once, `cash_short_ok`, never refused for good); card and QR go back through
+ * their provider, or in cash when the guest cannot take them back that way (`method` = cash, not for a QR a provider
+ * confirmed).
+ *
+ * Review L (LH 4): a payment whose own shift is closed is refunded on the till's shift open NOW, by the very same
+ * rules; the closed shift, its Z and its day stay as they were, and the refund keeps that shift as its origin
+ * (`origin_shift_id`, `refunds.late` of today's X/Z with the bill's number and date, LateRefundLines). Only a payment
+ * whose shift is still open on another till is refunded there: that shift's drawer holds the money.
  * Review P3-35: a deposit part (PosTender::PREPAYMENT) goes back to the booking's deposit (AdvanceLedger::reverse:
  * to be offset again, refunded or retained in bookings), a nasiya part (PosTender::ACCOUNT) comes off the customer's
  * debt (CustomerAccountLedger::reverse); neither moves cash. Every refund asks for a REFUND receipt naming the bill's
@@ -70,7 +77,7 @@ final class RefundService
     /**
      * @throws PosActionException
      */
-    public function refund(User $user, Payment $payment, Money $amount, string $reason, ?string $approvalToken, ?string $shiftUuid, ?Device $device, ?Closure $applied = null): PosRefund
+    public function refund(User $user, Payment $payment, Money $amount, string $reason, ?string $approvalToken, ?string $shiftUuid, ?Device $device, ?Closure $applied = null, bool $inCash = false, bool $cashShortOk = false): PosRefund
     {
         $order = Order::findOrFail($payment->order_id);
         $tender = PosTender::tryFrom((string) $payment->provider);
@@ -82,37 +89,40 @@ final class RefundService
         }
 
         $shift = $this->shifts->forAction($user, $shiftUuid, (int) $order->branch_id);
-        // Money review: a payment of another shift is refunded only as the whole-payment reversal on a bill that is
-        // still unpaid, once its own shift is closed (money a closed shift took, put onto a bill it does not cover:
-        // UnallocatedPayments::attach). It runs in this open shift — the cash leaves today's drawer — and keeps the
-        // closed shift as its origin (`refunds.late`); the closed shift's Z is not touched
+        // Review L (LH 4), before it the money review's reversal of an attached payment: a payment of a closed shift is
+        // refunded in this open one — the cash leaves today's drawer — and keeps its own shift as the origin
         $foreign = (int) $payment->shift_id !== (int) $shift->id;
-        if ($foreign) {
-            $own = $payment->shift_id !== null ? PosShift::find($payment->shift_id) : null;
-            $bill = OrderBill::find($payment->bill_id);
-            if (($own !== null && $own->isOpen()) || $bill === null || !$bill->status->isPayable() || PosQrPayment::where('payment_id', $payment->id)->exists()) {
-                throw PosActionException::conflict('refund_outside_shift', "Faqat shu smenada olingan to'lovni qaytarish mumkin.");
-            }
+        if ($foreign && $payment->shift_id !== null && PosShift::find($payment->shift_id)?->isOpen()) {
+            throw PosActionException::conflict('refund_outside_shift', "Bu to'lovni boshqa kassa olgan va uning smenasi hali ochiq: pulni o'sha kassada qaytaring.");
         }
 
-        if ($tender === PosTender::QR && ($qr = PosQrPayment::where('payment_id', $payment->id)->first()) !== null) {
+        $qr = $tender === PosTender::QR ? PosQrPayment::where('payment_id', $payment->id)->first() : null;
+        if ($inCash && !in_array($tender, [PosTender::CASH, PosTender::CARD, PosTender::QR], true)) {
+            throw PosActionException::invalid('refund_method_invalid', "Avans, nasiya va sertifikat to'lovi naqd qaytarilmaydi: u o'z hisobiga qaytadi.");
+        }
+        if ($qr !== null) {
+            if ($inCash) {
+                throw PosActionException::invalid('refund_method_invalid', "{$qr->provider->label()} orqali to'langan pul {$qr->provider->label()} orqali qaytadi, naqd emas.");
+            }
+
             return $this->refundQr($user, $payment, $order, $qr, $amount, $reason, $approvalToken, $shift, $device, $applied);
         }
+        // How the money goes back: as it was paid, or in cash for a card (or a QR confirmed by hand)
+        $method = $inCash ? PosTender::CASH : $tender;
 
-        $refund = DB::transaction(function () use ($user, $payment, $order, $tender, $amount, $reason, $approvalToken, $shift, $device, $applied, $foreign) {
+        $refund = DB::transaction(function () use ($user, $payment, $order, $tender, $amount, $reason, $approvalToken, $shift, $device, $applied, $foreign, $method, $cashShortOk) {
             [$shift, $payment, $bill, $left, $reversal] = $this->lockAndCheck($shift, $payment, $amount);
-            if ($foreign && !$reversal) {
-                // Covered meanwhile: a paid bill's payment is refunded in its own shift only
-                throw PosActionException::conflict('refund_outside_shift', "Faqat shu smenada olingan to'lovni qaytarish mumkin.");
-            }
 
             $approvedBy = $this->approvals->authorize($user, Permission::POS_REFUND, $order, $approvalToken, $device);
 
-            if ($tender === PosTender::CASH && $amount->isGreaterThan($this->report->expectedCash($shift))) {
-                throw PosActionException::conflict('not_enough_cash', "Kassada buncha naqd pul yo'q.");
+            // A warning, not a refusal: the cashier who has the money in hand (change not entered, the owner's own) says
+            // so and sends the same refund with `cash_short_ok`; the transaction is rolled back, so the manager's
+            // token still stands. A till of before knows no such flag and is told as it always was
+            if ($method === PosTender::CASH && !$cashShortOk && $amount->isGreaterThan($expected = $this->report->expectedCash($shift))) {
+                throw PosActionException::conflict('not_enough_cash', "Kassada buncha naqd pul yo'q.", ['expected_cash' => $expected->toString()]);
             }
 
-            return $this->record($user, $payment, $order, $bill, $shift, $tender, $amount, $left, $reason, $approvedBy, $device, $applied, originShiftId: $foreign && $payment->shift_id !== null ? (int) $payment->shift_id : null, reversal: $reversal);
+            return $this->record($user, $payment, $order, $bill, $shift, $tender, $amount, $left, $reason, $approvedBy, $device, $applied, originShiftId: $foreign && $payment->shift_id !== null ? (int) $payment->shift_id : null, reversal: $reversal, method: $method);
         });
 
         return $this->finish($refund);
@@ -234,6 +244,11 @@ final class RefundService
             if ($attempt->status !== QrRefundStatus::REQUESTED) {
                 throw QrRefunds::unknownError();
             }
+            // Review L (LH 4): asked on today's shift for a payment of a closed one: that shift is the origin. (With no
+            // shift to join, the attempt's till is the one whose next shift takes it in: its shift stays the origin)
+            if ($shift !== null && $payment->shift_id !== null && (int) $payment->shift_id !== (int) $shift->id) {
+                $originShiftId = (int) $payment->shift_id;
+            }
             $order = Order::findOrFail($attempt->order_id);
             $bill = OrderBill::findOrFail($attempt->bill_id);
             $user = User::findOrFail($attempt->user_id);
@@ -311,12 +326,13 @@ final class RefundService
      *
      * @throws PosActionException
      */
-    private function record(User $user, Payment $payment, Order $order, OrderBill $bill, ?PosShift $shift, PosTender $tender, Money $amount, Money $left, string $reason, ?int $approvedBy, ?Device $device, ?Closure $applied, ?Closure $reversed = null, ?string $uuid = null, ?int $originShiftId = null, bool $reversal = false): PosRefund
+    private function record(User $user, Payment $payment, Order $order, OrderBill $bill, ?PosShift $shift, PosTender $tender, Money $amount, Money $left, string $reason, ?int $approvedBy, ?Device $device, ?Closure $applied, ?Closure $reversed = null, ?string $uuid = null, ?int $originShiftId = null, bool $reversal = false, ?PosTender $method = null): PosRefund
     {
         // Only a late QR refund has no shift (audit au1 F3): every other tender is refunded within its open shift
         if ($shift === null && $tender !== PosTender::QR) {
             throw PosActionException::conflict('shift_closed', 'Smena yopilgan.');
         }
+        $method ??= $tender;
         $refund = PosRefund::create(array_filter([
             'uuid' => $uuid,
             'store_id' => $order->store_id,
@@ -327,7 +343,7 @@ final class RefundService
             'shift_id' => $shift?->id,
             'origin_shift_id' => $originShiftId,
             'amount' => $amount->toString(),
-            'method' => $tender->value,
+            'method' => $method->value,
             'reason' => $reason,
             'user_id' => $user->id,
             'approved_by' => $approvedBy,
@@ -335,7 +351,7 @@ final class RefundService
             // Audit au3 M1: a reversal on an unpaid bill has no sale receipt to refund
             'fiscal_status' => $reversal ? self::NO_RECEIPT : null,
         ], fn ($value) => $value !== null));
-        if ($tender === PosTender::CASH) {
+        if ($method === PosTender::CASH) {
             $this->shifts->recordRefund($shift, $refund, $user, $device, $approvedBy);
         }
         if ($tender === PosTender::PREPAYMENT) {
@@ -384,7 +400,11 @@ final class RefundService
             'payment' => $payment->uuid,
             'bill' => $bill->uuid,
             'amount' => $amount->toString(),
-            'method' => $tender->value,
+            'method' => $method->value,
+            // Paid by card (or QR), given back in cash
+            'paid_by' => $method !== $tender ? $tender->value : null,
+            // The closed shift that took the money
+            'origin_shift' => $originShiftId !== null ? PosShift::whereKey($originShiftId)->value('uuid') : null,
             'reason' => $reason,
             'approved_by' => $approvedBy,
         ], fn ($value) => $value !== null), ['actor' => $user, 'device' => $device]);

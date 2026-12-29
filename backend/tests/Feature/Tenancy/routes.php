@@ -356,6 +356,11 @@ $pos = [
         'body' => fn (array $s) => ['version' => $v($s['order'])],
         'ok' => $o(200),
     ],
+    'POST api/v1/pos/orders/{uuid}/items/{item}/move' => [
+        'params' => fn (array $s) => ['uuid' => $s['order']->uuid, 'item' => $s['held_item']->id],
+        'body' => fn (array $s) => ['version' => $v($s['order']), 'to_table_id' => $s['free_table']->id],
+        'ok' => $o(200),
+    ],
     'POST api/v1/pos/orders/{uuid}/items/{item}/void' => [
         'params' => fn (array $s) => ['uuid' => $s['order']->uuid, 'item' => $s['held_item']->id],
         'body' => fn (array $s) => ['version' => $v($s['order']), 'reason' => 'Xato'],
@@ -445,6 +450,11 @@ $pos = [
     'POST api/v1/pos/queue/blocks' => ['body' => $branch, 'self_refused' => ['owner', 'manager'], 'ok' => $o(422, 422, 200)],
     'GET api/v1/pos/order-refunds' => ['ok' => $o(200)],
     'POST api/v1/pos/order-refunds/{uuid}/pay' => ['params' => fn (array $s) => ['uuid' => $s['refund_order']->uuid], 'body' => fn (array $s) => ['shift_uuid' => $s['shift']->uuid, 'amount' => (string) $s['refund_order']->total_price], 'ok' => $o(200)],
+    'POST api/v1/pos/payments/{uuid}/tender' => [
+        'params' => fn (array $s) => ['uuid' => $s['payment']->uuid],
+        'body' => fn (array $s) => ['from' => 'cash', 'to' => 'qr', 'reason' => 'Karta edi', 'approval_token' => $s['approval']['pos.refund']],
+        'ok' => $o(409, 409, 200),
+    ],
     'POST api/v1/pos/refunds' => [
         'body' => fn (array $s) => ['payment_uuid' => $s['payment']->uuid, 'amount' => '500', 'reason' => 'Qaytarish', 'approval_token' => $s['approval']['pos.refund']],
         'ok' => $o(409, 409, 201),

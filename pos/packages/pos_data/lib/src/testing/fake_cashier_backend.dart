@@ -151,6 +151,10 @@ class FakeCashierBackend {
       };
     }
     if (m == 'POST' && p == '/v1/pos/refunds') return _refund(r);
+    if (m == 'POST' &&
+        (x = _match(r'^/v1/pos/payments/([^/]+)/tender$', p)) != null) {
+      return _changeTender(x!.group(1)!, r);
+    }
     // P6-43: a store promo code as the order's discount
     if ((m == 'POST' || m == 'DELETE') &&
         (x = _match(r'^/v1/pos/orders/([^/]+)/promo$', p)) != null) {
@@ -405,6 +409,20 @@ class FakeCashierBackend {
       for (final Map<String, Object?> o in onlineOrders) {
         if (o['status'] == 'new') rows.add(_onlineRow(o));
       }
+    } else if (scope == 'by_number') {
+      // PaidOrderSearch: the order's number or its start, any day; the queue number
+      final String q = (r.query['q'] ?? '')
+          .toUpperCase()
+          .replaceAll('#', '')
+          .replaceFirst(RegExp(r'-\d{1,3}$'), '');
+      for (final Map<String, Object?> o in state.orders.values) {
+        if (o['closed_at'] != null &&
+            q.isNotEmpty &&
+            '${o['short_code']}'.toUpperCase().startsWith(q)) {
+          rows.add(_posRow(o));
+        }
+      }
+      return _ok(rows, message: rows.isEmpty ? byNumberNote : '');
     } else if (scope == 'closed') {
       for (final Map<String, Object?> o in state.orders.values) {
         if (o['closed_at'] != null ||
@@ -1736,13 +1754,26 @@ class FakeCashierBackend {
               "Bu to'lovni kassada qaytarib bo'lmaydi.",
             );
           }
-          if (p['shift_uuid'] != state.shift?['uuid']) {
+          // Review L (LH 4): a closed shift's payment is refunded on the open one; another till's open shift's is not
+          final bool late = p['shift_uuid'] != state.shift?['uuid'];
+          if (late && !closedShifts.containsKey('${p['shift_uuid']}')) {
             return _fail(
               409,
               'refund_outside_shift',
-              "Faqat shu smenada olingan to'lov qaytariladi.",
+              "Bu to'lovni boshqa kassa olgan va uning smenasi hali ochiq: pulni o'sha kassada qaytaring.",
             );
           }
+          final bool inCash = r.data['method'] == 'cash';
+          if (inCash &&
+              (!<Object?>['cash', 'card', 'qr'].contains(p['tender']) ||
+                  p['qr_payment_uuid'] != null)) {
+            return _fail(
+              422,
+              'refund_method_invalid',
+              "Bu to'lov naqd qaytarilmaydi.",
+            );
+          }
+          final Object? method = inCash ? 'cash' : p['tender'];
           final int amount = _t(r.data['amount']);
           final int left = _t(p['amount']) - _t(p['refunded_amount']);
           // RefundService::unpaid (audit au3 M1): a payment on a bill that is still being paid (open or printed,
@@ -1777,17 +1808,22 @@ class FakeCashierBackend {
               },
             });
           }
-          if (p['tender'] == 'cash' &&
-              amount >
-                  _t(
-                    (_report(state.shift!)['cash']!
-                        as Map<String, Object?>)['expected'],
-                  )) {
-            return _fail(
-              409,
-              'not_enough_cash',
-              "Kassada buncha naqd pul yo'q.",
-            );
+          final Object? expected =
+              (_report(state.shift!)['cash']!
+                  as Map<String, Object?>)['expected'];
+          if (method == 'cash' &&
+              r.data['cash_short_ok'] != true &&
+              amount > _t(expected)) {
+            // The server rolls the approval back with the refused refund
+            state.releaseApproval(r.data['approval_token']);
+            return FakeResponse(409, <String, Object?>{
+              'success': false,
+              'message': "Kassada buncha naqd pul yo'q.",
+              'data': <String, Object?>{
+                'reason': 'not_enough_cash',
+                'expected_cash': expected,
+              },
+            });
           }
           // P6-41: a provider-confirmed QR payment is reversed by the provider: whole, or refused
           if (p['tender'] == 'qr' && p['qr_payment_uuid'] != null) {
@@ -1881,7 +1917,7 @@ class FakeCashierBackend {
               'bill_uuid': b['uuid'],
               'payment_uuid': p['uuid'],
               'amount': _m(amount),
-              'method': p['tender'],
+              'method': method,
               'reason': reason,
               'approved_by': null,
               'fiscal': <String, Object?>{
@@ -1921,7 +1957,7 @@ class FakeCashierBackend {
             'bill_uuid': b['uuid'],
             'payment_uuid': p['uuid'],
             'amount': _m(amount),
-            'method': p['tender'],
+            'method': method,
             'reason': reason,
             'approved_by': null,
             'fiscal': <String, Object?>{
@@ -1934,7 +1970,102 @@ class FakeCashierBackend {
             'shift_uuid': state.shift?['uuid'],
           };
           refunds.add(refund);
+          if (late) {
+            lateRefunds = <String, Object?>{
+              'count': (lateRefunds['count']! as int) + 1,
+              'amount': _m(_t(lateRefunds['amount']) + amount),
+              'items': <Object?>[
+                ...(lateRefunds['items'] as List<Object?>?) ??
+                    const <Object?>[],
+                <String, Object?>{
+                  'number': '${order['short_code']}-${b['number']}',
+                  'sale_date': '${p['paid_at']}'.split('T').first,
+                  'amount': _m(amount),
+                  'method': method,
+                },
+              ],
+            };
+          }
           return _ok(refund, status: 201, message: 'Pul qaytarildi.');
+        }
+      }
+    }
+    return _fail(404, null, "To'lov topilmadi.");
+  }
+
+  /// Review L (LH 3): `POST /pos/payments/{uuid}/tender`, as PaymentTenderService.
+  FakeResponse _changeTender(String uuid, FakeRequest r) {
+    for (final MapEntry<String, List<Map<String, Object?>>> e
+        in bills.entries) {
+      for (final Map<String, Object?> b in e.value) {
+        for (final Map<String, Object?> p in _paymentsOf(b)) {
+          if (p['uuid'] != uuid) continue;
+          final Object? to = r.data['to'];
+          const List<Object?> byHand = <Object?>['cash', 'card', 'qr'];
+          if (!byHand.contains(p['tender']) || !byHand.contains(to)) {
+            return _fail(
+              422,
+              'tender_change_unsupported',
+              "Bu to'lovning turini o'zgartirib bo'lmaydi.",
+            );
+          }
+          if (p['qr_payment_uuid'] != null) {
+            return _fail(
+              422,
+              'tender_change_provider',
+              "Bu to'lovni to'lov tizimining o'zi tasdiqlagan: turi o'zgarmaydi. Xato bo'lsa, pulni qaytaring.",
+            );
+          }
+          if (to == 'card' && '${r.data['transaction_id'] ?? ''}'.isEmpty) {
+            return _fail(
+              422,
+              'transaction_id_required',
+              'Bank terminali chekidagi tranzaksiya raqamini kiriting.',
+            );
+          }
+          if (p['shift_uuid'] != state.shift?['uuid']) {
+            return _fail(
+              409,
+              'tender_change_shift_closed',
+              "To'lovni olgan smena yopilgan: turi o'zgarmaydi.",
+            );
+          }
+          if (r.data['from'] != p['tender']) {
+            return FakeResponse(409, <String, Object?>{
+              'success': false,
+              'message': "Bu to'lovning turi hozirgina o'zgartirilgan. Schyotni qayta oching.",
+              'data': <String, Object?>{
+                'reason': 'tender_already_changed',
+                'tender': p['tender'],
+              },
+            });
+          }
+          if (b['status'] != 'paid') {
+            return _fail(
+              409,
+              'bill_not_fiscalized',
+              'Schyotning sotuv cheki hali chiqmagan.',
+            );
+          }
+          final FakeResponse? denied = state.authorize(
+            r.member,
+            'pos.refund',
+            r.data['approval_token'],
+          );
+          if (denied != null) return denied;
+          final Object? registered = p['_registered'] ??= p['tender'];
+          p
+            ..['tender'] = to
+            ..['card_type'] = r.data['card_type']
+            ..['transaction_id'] = r.data['transaction_id']
+            ..['card_last4'] = r.data['card_last4']
+            ..['reference'] = r.data['reference']
+            ..['tendered_amount'] = null
+            ..['change_amount'] = null
+            ..['registered_tender'] = registered == to ? null : registered;
+          return _ok(<String, Object?>{
+            'bill': b,
+          }, message: "To'lov turi o'zgartirildi.");
         }
       }
     }
@@ -2217,6 +2348,10 @@ class FakeCashierBackend {
     'amount': '0.00',
     'cash': '0.00',
   };
+
+  /// The server's `message` when `scope=by_number` finds nothing here (another branch's receipt).
+  String byNumberNote = '';
+
   Map<String, Object?> lateRefunds = <String, Object?>{
     'count': 0,
     'amount': '0.00',

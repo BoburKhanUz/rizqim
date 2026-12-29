@@ -201,6 +201,31 @@ class PosOrderRepository {
     }
   }
 
+  /// `GET /pos/orders?scope=by_number`: istalgan kundagi to'langan buyurtma chekdagi raqami bo'yicha (buyurtma raqami yoki
+  /// boshi, fiskal chek raqami, navbat raqami): kassa faqat bugungi buyurtmalarni biladi, eski chek serverdan. Topilmasa
+  /// `note` — server izohi (chek boshqa filialniki bo'lsa). Internet kerak.
+  Future<({List<PosOpenOrder> orders, String note})> paidByNumber(
+    String number,
+  ) async {
+    _onlineOnly('eski chekni topish');
+    final PosResponse r = await _http.raw(
+      'GET',
+      '/v1/pos/orders',
+      query: <String, Object?>{'scope': 'by_number', 'q': number.trim()},
+      idempotent: false,
+    );
+    return (
+      orders: _http.decode(
+        r,
+        (Object? data) => <PosOpenOrder>[
+          for (final Object? e in (data as List<Object?>?) ?? const <Object?>[])
+            PosOpenOrder.fromJson(PosJson.of(e)),
+        ],
+      ),
+      note: r.message,
+    );
+  }
+
   /// `POST /pos/orders/{uuid}/request-bill`: ofitsiant kassadan schyot so'raydi (P3-26). Kassaga
   /// `order.bill_requested` boradi, zal xaritasida "Schyot so'raldi". Takroriy so'rov o'zgarishsiz qaytadi.
   Future<PosOrder> requestBill(
@@ -522,6 +547,38 @@ class PosOrderRepository {
     } on PosNotFound {
       return PosMergePreview.ofSource(await get(sourceUuid));
     }
+  }
+
+  /// `POST /pos/orders/{uuid}/items/{id}/move` (review L, LH 7): bitta taom yoki uning bir qismi ([quantity]) boshqa ochiq
+  /// hisobga ([toOrderUuid]) yoki bo'sh stoldagi yangi hisobga ([toTableId]). Oshxona holati, izoh, narx bilan ko'chadi,
+  /// qayta pishirilmaydi. Schyot chiqqan bo'lsa yoki boshqa ofitsiantning hisobida — [PosApprovalRequired].
+  ///
+  /// Faqat internet bilan: ikkala hisobni server bir vaqtda qulflaydi, qurilma ikkinchi hisobning hozirgi holatini
+  /// bilmaydi.
+  Future<PosItemMove> moveItem(
+    String uuid,
+    int itemId, {
+    required int version,
+    PosQuantity? quantity,
+    String? toOrderUuid,
+    int? toTableId,
+    String? approvalToken,
+    String? idempotencyKey,
+  }) async {
+    _onlineOnly("taomni boshqa stolga ko'chirish");
+    return _http.mutate(
+      'POST',
+      '/v1/pos/orders/${_id(uuid)}/items/$itemId/move',
+      (Object? data) => PosItemMove.fromJson(dataObject(data)),
+      body: <String, Object?>{
+        'version': version,
+        'quantity': ?quantity?.toApiString(),
+        'to_order_uuid': ?(toOrderUuid == null ? null : _id(toOrderUuid)),
+        'to_table_id': ?toTableId,
+        'approval_token': ?approvalToken,
+      },
+      idempotencyKey: idempotencyKey,
+    );
   }
 
   /// `POST /pos/orders/{uuid}/merge`: [sourceUuid] buyurtmasini shu buyurtmaga qo'shish (manba bekor bo'ladi).

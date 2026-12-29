@@ -6,6 +6,7 @@ import { Card, CardSkeletons, cx, EmptyState, Field, fieldClass, InlineError, Pa
 import {
   formatQuantityNumber,
   getApiErrorMessage,
+  readLateRefundItems,
   useOwnerAnalytics,
   useProfitReport,
   type ProfitBasis,
@@ -17,7 +18,7 @@ import { useI18n } from '../I18nProvider';
 import { useBranchScope } from '../shell/BranchScope';
 import { DASH, isNegative, isZero, money, percent } from '../costing/menu/format';
 import { CostsForbidden, Stat, useCostsAccess } from '../costing/menu/shared';
-import { formatDay } from './format';
+import { formatDay, lateRefundLabel } from './format';
 import { DEFAULT_TIMEZONE, todayIn } from './period';
 import { RangePicker, resolveRange, type RangeState } from './RangePicker';
 import { DataTable, Td, Th } from './ui';
@@ -112,7 +113,10 @@ function ProfitFigures({ report, groupBy }: { report: ProfitReport; groupBy: Pro
   // for "today's prices", which always come from the price journal
   const actualShare = report.basis === 'current' ? null : (totals.cost_sources?.ledger_average.share ?? null);
 
-  if (rows.length === 0) return <EmptyState icon={ChartColumn} title={t('cr_noSales')} text={t('cr_noSalesText')} />;
+  // Review L (LH 4): absent on an older server
+  const { refunds } = report as ProfitReport & { refunds?: { count: number; amount: string; earlier: { count: number; amount: string } } };
+
+  if (rows.length === 0 && !refunds?.count) return <EmptyState icon={ChartColumn} title={t('cr_noSales')} text={t('cr_noSalesText')} />;
 
   return (
     <>
@@ -179,6 +183,22 @@ function ProfitFigures({ report, groupBy }: { report: ProfitReport; groupBy: Pro
           </tbody>
         </DataTable>
       </Card>
+
+      {refunds && refunds.count > 0 && (
+        <div className="text-body text-fg">
+          <p>{t('cr_refunds', { count: refunds.count, amount: money(refunds.amount, language) })}</p>
+          {refunds.earlier.count > 0 && (
+            <>
+              <p className="font-bold">{t('cr_refundsEarlier', { count: refunds.earlier.count, amount: money(refunds.earlier.amount, language) })}</p>
+              <ul className="list-disc pl-5 text-footnote text-fg-muted">
+                {readLateRefundItems(refunds.earlier).map((item, index) => (
+                  <li key={index}>{`${lateRefundLabel(item, language)}: ${money(item.amount, language)}`}</li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      )}
 
       {report.limits.length > 0 && (
         <div className="text-footnote text-fg-muted">

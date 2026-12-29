@@ -18,6 +18,7 @@ import '../models/post_v1_pos_orders_uuid_charges_charge_waive_response.dart';
 import '../models/post_v1_pos_orders_uuid_courses_course_send_response.dart';
 import '../models/post_v1_pos_orders_uuid_discount_response.dart';
 import '../models/post_v1_pos_orders_uuid_guests_response.dart';
+import '../models/post_v1_pos_orders_uuid_items_item_move_response.dart';
 import '../models/post_v1_pos_orders_uuid_items_item_seat_response.dart';
 import '../models/post_v1_pos_orders_uuid_items_item_served_response.dart';
 import '../models/post_v1_pos_orders_uuid_items_item_void_response.dart';
@@ -42,6 +43,7 @@ import '../models/v1_pos_orders_uuid_charges_charge_waive_request_body.dart';
 import '../models/v1_pos_orders_uuid_courses_course_send_request_body.dart';
 import '../models/v1_pos_orders_uuid_discount_request_body.dart';
 import '../models/v1_pos_orders_uuid_guests_request_body.dart';
+import '../models/v1_pos_orders_uuid_items_item_move_request_body.dart';
 import '../models/v1_pos_orders_uuid_items_item_seat_request_body.dart';
 import '../models/v1_pos_orders_uuid_items_item_served_request_body.dart';
 import '../models/v1_pos_orders_uuid_items_item_void_request_body.dart';
@@ -102,7 +104,11 @@ abstract class PosOrdersApi {
   ///    pickup orders whose cash the till took that day (cancelled since or not: its receipt and refund), and first of.
   ///    all those handed over that day without the money (`till_payable`). `q`: the number on the guest's paper — the.
   ///    order's code (with or without `#`, any part of it), its queue number, or the number an offline till printed.
-  ///    (`local_number`) — is looked up in the whole day, not in the 300; exact ones first.
+  ///    (`local_number`) — is looked up in the whole day, not in the 300; exact ones first;.
+  ///  - `by_number` (review L): the paid orders of any day a guest's receipt names (`q`): the order's number or the start.
+  ///    of it (`POSAB12CD`, with or without `#` and the bill's `-1`), the fiscal receipt's number, or the queue number of.
+  ///    the last 60 days; newest first, at most 50. Nothing in this branch, but the whole number is another branch's:.
+  ///    an empty list, `message` names that branch (its money goes back there).
   ///
   /// `till_payable`: an online order whose cash is still to be taken at the till (a pickup of the Mini App or the.
   /// customer app, paid in cash): bill and pay it like the till's own (POST /pos/orders/{uuid}/bills); no key otherwise.
@@ -112,11 +118,11 @@ abstract class PosOrdersApi {
   /// otherwise. `local_number`: the number an offline till printed for the order; no key otherwise. `branch_id`: the caller's branch by default (a terminal PIN.
   /// session: its terminal's). Needs orders.view in the branch.
   ///
-  /// [scope] - open (default) | incoming | closed.
+  /// [scope] - open (default) | incoming | closed | by_number.
   ///
   /// [businessDate] - scope=closed: the business day (YYYY-MM-DD); default: the branch's business day now.
   ///
-  /// [q] - scope=closed: the number on the receipt or the talon (order code, queue number or offline number); at most 32 characters.
+  /// [q] - The number on the paper. scope=closed: order code, queue number or offline number, at most 32 characters. scope=by_number (required there): 1-24 letters, digits, dashes, a leading #.
   ///
   /// [branchId] - The branch; default: the caller's (or their terminal's).
   ///
@@ -285,6 +291,33 @@ abstract class PosOrdersApi {
     @Path('uuid') required String uuid,
     @Header('Idempotency-Key') required String idempotencyKey,
     @Body() required V1PosOrdersUuidGuestsRequestBody body,
+  });
+
+  /// Move a dish to another table.
+  ///
+  /// Review L (LH 7): one line, or `quantity` of it, to another open hall order of the branch (`to_order_uuid`) or to.
+  /// a new bill at a free table (`to_table_id`, with `guests_count` of the guests who go there, 1 by default). The.
+  /// dish keeps its kitchen state, times, course, note, modifiers and price; nothing is sent to the kitchen or taken.
+  /// from the stock again. The kitchen display shows it under the new table (`moved_from`).
+  ///
+  /// Free until a guest bill of either order is printed, then orders.void_item or a manager's `approval_token` for it;.
+  /// another waiter's order needs orders.manage approved, one approval covers both orders. `source` and `target` are.
+  /// the two orders as they are now: the same one when it was the only dish and went to a free table (the whole order.
+  /// moved); `source_closed` when the emptied order was closed; `lost_discount`: the amount discount it held.
+  ///
+  /// 409 `version_conflict` (the source's `version`), `table_has_order` (somebody opened a bill there: choose it),.
+  /// `target_closed`, `paid_bill_affected` (the dish is on a bill being paid); 422 `quantity_invalid`.
+  /// (`available`), `weight_pending`, `not_divisible`, `same_order`, `same_table`, `table_occupied`, `table_inactive`,.
+  /// `already_void`, `banquet_order`, `move_not_allowed`. Needs tables.manage. Online only: a till without the server.
+  /// cannot know both orders.
+  ///
+  /// [idempotencyKey] - Required: a new UUID per action, the same one when retrying it (428 or 400 without).
+  @POST('/v1/pos/orders/{uuid}/items/{item}/move')
+  Future<PostV1PosOrdersUuidItemsItemMoveResponse> posOrderMoveItem({
+    @Path('uuid') required String uuid,
+    @Path('item') required String item,
+    @Header('Idempotency-Key') required String idempotencyKey,
+    @Body() required V1PosOrdersUuidItemsItemMoveRequestBody body,
   });
 
   /// Set a line's guest number.

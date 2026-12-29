@@ -22,6 +22,7 @@ import 'cashier_ui.dart';
 import 'payment_page.dart';
 import 'receipts.dart';
 import 'refund_dialog.dart';
+import 'tender_change_dialog.dart';
 import 'split_builder.dart';
 
 /// Schyot, hisobni bo'lish va to'lov (POS_SPEC 2.9, 13-ekranlar 7–8, 10): schyot (pre-check) ko'rinishi va chop etish
@@ -361,6 +362,53 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
       reversal: reversal,
     );
     if (refund != null && mounted) await refresh();
+  }
+
+  /// Review L (LH 3): the payments of [bill] whose type may be put right on this till's open shift.
+  List<PosPayment> _changeable(PosBill bill) => limitedMode(context)
+      ? const <PosPayment>[]
+      : tenderChangeable(
+          bill,
+          _billing?.refunds ?? const <PosRefund>[],
+          _scope.session.shift,
+        );
+
+  Future<void> _changeTender(PosBill bill) async {
+    final PosBill? changed = await showTenderChangeDialog(
+      context,
+      bill: bill,
+      payments: _changeable(bill),
+    );
+    if (!mounted) return;
+    // Also after a cancel: a refusal may say that somebody else has changed it
+    await refresh();
+    if (changed == null || !mounted) return;
+    // The cash the drawer should hold has changed: the shift's page shows it as it is now
+    unawaited(reloadShift(_scope));
+    final bool again =
+        await showDialog<bool>(
+          context: context,
+          builder: (BuildContext context) => AlertDialog(
+            title: const Text('Chekni qayta chiqarasizmi?'),
+            content: const Text("Chekda to'g'ri to'lov turi yoziladi."),
+            actions: <Widget>[
+              RzButton(
+                label: "Yo'q",
+                variant: RzButtonVariant.ghost,
+                onPressed: () => Navigator.pop(context, false),
+              ),
+              RzButton(
+                key: const ValueKey<String>('tender-change-print'),
+                label: 'Chiqarish',
+                onPressed: () => Navigator.pop(context, true),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+    if (again && mounted) {
+      await printSale(context, changed, _order, copy: true);
+    }
   }
 
   /// P3-37: chegirma schyotga to'lov olinmaguncha beriladi (keyin server `paid_bill_affected` deydi). Internetsiz — M5 S2: tugma `discountBlock` bilan.
@@ -872,6 +920,12 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
                               onPressed: () => _refund(b),
                               child: const Text('Pulni qaytarish'),
                             ),
+                          if (_changeable(b).isNotEmpty)
+                            TextButton(
+                              key: ValueKey<String>('tender-change-${b.uuid}'),
+                              onPressed: () => unawaited(_changeTender(b)),
+                              child: const Text("To'lov turini o'zgartirish"),
+                            ),
                         ],
                       ),
                     ],
@@ -1253,6 +1307,15 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
                 size: RzButtonSize.lg,
                 variant: RzButtonVariant.ghost,
                 onPressed: () => _refund(bill),
+              ),
+            if (_changeable(bill).isNotEmpty)
+              RzButton(
+                key: ValueKey<String>('tender-change-${bill.uuid}'),
+                label: "To'lov turini o'zgartirish",
+                icon: Icons.swap_horiz_rounded,
+                size: RzButtonSize.lg,
+                variant: RzButtonVariant.ghost,
+                onPressed: () => unawaited(_changeTender(bill)),
               ),
           ],
         ),

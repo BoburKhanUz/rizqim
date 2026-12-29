@@ -7,17 +7,17 @@ part of 'data500.dart';
 // **************************************************************************
 
 Data500 _$Data500FromJson(Map<String, dynamic> json) => Data500(
-  serverTime: json['server_time'] as String,
-  device: Device27.fromJson(json['device'] as Map<String, dynamic>),
-  errors: (json['errors'] as List<dynamic>)
-      .map((e) => Errors2.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  errorsCount: (json['errors_count'] as num).toInt(),
+  payment: Payment10.fromJson(json['payment'] as Map<String, dynamic>),
+  bill: Bill7.fromJson(json['bill'] as Map<String, dynamic>),
+  order: Order18.fromJson(json['order'] as Map<String, dynamic>),
+  remainder: json['remainder'] == null
+      ? null
+      : Remainder.fromJson(json['remainder'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data500ToJson(Data500 instance) => <String, dynamic>{
-  'server_time': instance.serverTime,
-  'device': instance.device,
-  'errors': instance.errors,
-  'errors_count': instance.errorsCount,
+  'payment': instance.payment,
+  'bill': instance.bill,
+  'order': instance.order,
+  'remainder': instance.remainder,
 };

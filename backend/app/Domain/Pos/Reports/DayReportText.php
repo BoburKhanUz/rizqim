@@ -148,6 +148,13 @@ final class DayReportText
         }
         if ((int) $report['refunds']['count'] > 0) {
             $lines[] = 'Qaytarish: ' . (int) $report['refunds']['count'] . ' ta, ' . self::plain($report['refunds']['amount']);
+            // Review L (LH 4): of them, for bills of earlier shifts (a report kept before it has no such key)
+            if ((int) ($report['refunds']['late']['count'] ?? 0) > 0) {
+                $lines[] = '  Shundan oldingi sotuvlar uchun: ' . (int) $report['refunds']['late']['count'] . ' ta, ' . self::plain($report['refunds']['late']['amount'] ?? 0);
+                foreach (array_slice((array) ($report['refunds']['late']['items'] ?? []), 0, 10) as $item) {
+                    $lines[] = '    ' . \App\Domain\Pos\Billing\LateRefundLines::text($item, self::som(...));
+                }
+            }
         }
         if ((int) $report['discounts']['count'] > 0) {
             $offline = (int) $report['discounts']['offline']['count'];

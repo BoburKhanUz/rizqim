@@ -47,7 +47,7 @@ Data391 _$Data391FromJson(Map<String, dynamic> json) => Data391(
   depositRequired: json['deposit_required'] as String,
   depositMissing: json['deposit_missing'] as String,
   items: (json['items'] as List<dynamic>)
-      .map((e) => Items25.fromJson(e as Map<String, dynamic>))
+      .map((e) => Items27.fromJson(e as Map<String, dynamic>))
       .toList(),
   createdBy: (json['created_by'] as num?)?.toInt(),
 );

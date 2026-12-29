@@ -108,6 +108,8 @@ Route::middleware(['auth:sanctum', 'staff.store', 'tenant', 'throttle:api'])->gr
             Route::post('/orders/{uuid}/move', [PosOrderController::class, 'move'])->whereUuid('uuid')->middleware($idempotent('pos.orders.move'));
             // Wave L: what the merge takes away (a discount, a waived charge) and the new total, asked before it
             Route::get('/orders/{uuid}/merge-preview', [PosOrderController::class, 'mergePreview'])->whereUuid('uuid');
+            // Review L (LH 7): one dish, or a part of it, to another table
+            Route::post('/orders/{uuid}/items/{item}/move', [PosOrderController::class, 'moveItem'])->whereUuid('uuid')->where('item', RowId::ROUTE_PATTERN)->middleware($idempotent('pos.orders.move_item'));
             Route::post('/orders/{uuid}/merge', [PosOrderController::class, 'merge'])->whereUuid('uuid')->middleware($idempotent('pos.orders.merge'));
         });
     });

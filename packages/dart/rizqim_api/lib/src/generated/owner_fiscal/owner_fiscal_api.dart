@@ -124,7 +124,9 @@ abstract class OwnerFiscalApi {
   /// Fiscal receipts.
   ///
   /// Newest first, paginated. Filters: `status`, `type`, `payment_form`, `from`/`to` (days of the store's.
-  /// timezone), `branch_id`, `subject_type` with `subject_id` (e.g. the receipts of one order).
+  /// timezone), `branch_id`, `subject_type` with `subject_id` (e.g. the receipts of one order), `tender_changed`: only.
+  /// the sale receipts whose payment type was put right at the till after they were registered (`tender_marks`: what the.
+  /// receipt says and what was paid; a registered receipt cannot be corrected here: the accountant decides).
   ///
   /// [status] - pending | issued | failed.
   ///
@@ -142,6 +144,8 @@ abstract class OwnerFiscalApi {
   ///
   /// [to] - YYYY-MM-DD (do'kon vaqti).
   ///
+  /// [tenderChanged] - true: faqat to'lov turi keyin o'zgartirilgan sotuv cheklari (hisobchi uchun).
+  ///
   /// [perPage] - 1–100, standart 25.
   ///
   /// [page] - Sahifa raqami, 1 dan (Laravel sahifalari).
@@ -155,6 +159,7 @@ abstract class OwnerFiscalApi {
     @Query('subject_id') int? subjectId,
     @Query('from') String? from,
     @Query('to') String? to,
+    @Query('tender_changed') bool? tenderChanged,
     @Query('per_page') int? perPage,
     @Query('page') int? page,
   });

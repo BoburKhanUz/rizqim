@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:pos_core/pos_core.dart';
 import 'package:pos_data/pos_data.dart';
+import 'package:pos_ui/pos_ui.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
 
 import '../../common/guests_stepper.dart';
@@ -67,6 +68,42 @@ Future<int?> showMoveSheet(
   fullHeight: true,
   builder: (BuildContext context) =>
       _MoveSheet(loadFloor: loadFloor, currentTableId: currentTableId),
+);
+
+/// Review L (LH 7): bitta taomni boshqa stolga ko'chirish ([MoveItemPicker]).
+Future<MoveItemChoice?> showMoveItemSheet(
+  BuildContext context, {
+  required PosOrderItem item,
+  required String orderUuid,
+  required int? currentTableId,
+  required Future<PosFloor> Function() loadFloor,
+}) => showWaiterSheet<MoveItemChoice>(
+  context,
+  fullHeight: true,
+  builder: (BuildContext context) => SafeArea(
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          SheetHeader(
+            title: item.displayName,
+            subtitle: "Boshqa stolga ko'chirish. Oshxona qayta pishirmaydi.",
+          ),
+          const SizedBox(height: 12),
+          Expanded(
+            child: MoveItemPicker(
+              item: item,
+              orderUuid: orderUuid,
+              currentTableId: currentTableId,
+              loadFloor: loadFloor,
+              onPicked: (MoveItemChoice c) => Navigator.of(context).pop(c),
+            ),
+          ),
+        ],
+      ),
+    ),
+  ),
 );
 
 class _MoveSheet extends StatefulWidget {

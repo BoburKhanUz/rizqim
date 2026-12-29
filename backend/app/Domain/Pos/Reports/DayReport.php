@@ -67,7 +67,7 @@ final class DayReport
     private const COUNT_AMOUNT_CASH = 'array{count: int, amount: string, cash: string}';
 
     /** The till and online figures of the day (DayReport::summary()). */
-    public const SUMMARY_FIELDS = 'business_date: string, timezone: string, generated_at: string, basis: string, final: bool, store: array{id: int, name: string}, sales: array{bills: int, received: string, refunded: string, net: string, bills_total: string, subtotal: string, discount: string, room_fee: string, min_spend_topup: string, service_charge: string, place_fee: string, packaging: string, average_bill: string}, by_tender: list<array{tender: string, count: int, amount: string}>, by_waiter: list<array{waiter_id: int|null, name: string|null, orders: int, bills: int, amount: string, service_charge: string}>, discounts: array{count: int, amount: string, offline: ' . self::COUNT_AMOUNT . ', complimentary: ' . self::COUNT_AMOUNT . '}, voids: ' . self::COUNT_AMOUNT . ', refunds: array{count: int, amount: string, by_method: list<array{method: string, count: int, amount: string}>}, cash: array{purchases: string, cash_out: string, wages: string, total: string, by_category: list<array{type: string, category: string|null, amount: string}>, drawer: ' . DrawerLedger::SHAPE . '}, repayments: ' . self::COUNT_AMOUNT_CASH . ', deposits: array{taken: ' . self::COUNT_AMOUNT_CASH . ', refunded: ' . self::COUNT_AMOUNT_CASH . '}, batch_writeoffs: array{count: int, items: list<array{product_id: int, product_name: string|null, unit: string, reason: string, reason_label: string, quantity: int|float}>}, shifts: list<array{uuid: string, branch_id: int, branch_name: string|null, device_name: string|null, z_number: int|null, status: string, opened_by: string|null, opened_at: string|null, closed_at: string|null, bills: int, received: string, refunded: string, net: string, opening_check: ' . OpeningCheck::SHAPE . '}>, branches: list<array{branch_id: int, name: string, bills: int, received: string, refunded: string, net: string, open_shifts: int, online_orders: int, online_revenue: string}>, online: array{orders: int, revenue: string}, late_payments: ' . \App\Domain\Pos\Shifts\ShiftReport::LATE_PAYMENTS . ', grand_total: string';
+    public const SUMMARY_FIELDS = 'business_date: string, timezone: string, generated_at: string, basis: string, final: bool, store: array{id: int, name: string}, sales: array{bills: int, received: string, refunded: string, net: string, bills_total: string, subtotal: string, discount: string, room_fee: string, min_spend_topup: string, service_charge: string, place_fee: string, packaging: string, average_bill: string}, by_tender: list<array{tender: string, count: int, amount: string}>, by_waiter: list<array{waiter_id: int|null, name: string|null, orders: int, bills: int, amount: string, service_charge: string}>, discounts: array{count: int, amount: string, offline: ' . self::COUNT_AMOUNT . ', complimentary: ' . self::COUNT_AMOUNT . '}, voids: ' . self::COUNT_AMOUNT . ', refunds: array{count: int, amount: string, by_method: list<array{method: string, count: int, amount: string}>, late: array{count: int, amount: string, items: list<' . \App\Domain\Pos\Billing\LateRefundLines::LINE . '>}}, cash: array{purchases: string, cash_out: string, wages: string, total: string, by_category: list<array{type: string, category: string|null, amount: string}>, drawer: ' . DrawerLedger::SHAPE . '}, repayments: ' . self::COUNT_AMOUNT_CASH . ', deposits: array{taken: ' . self::COUNT_AMOUNT_CASH . ', refunded: ' . self::COUNT_AMOUNT_CASH . '}, batch_writeoffs: array{count: int, items: list<array{product_id: int, product_name: string|null, unit: string, reason: string, reason_label: string, quantity: int|float}>}, shifts: list<array{uuid: string, branch_id: int, branch_name: string|null, device_name: string|null, z_number: int|null, status: string, opened_by: string|null, opened_at: string|null, closed_at: string|null, bills: int, received: string, refunded: string, net: string, opening_check: ' . OpeningCheck::SHAPE . '}>, branches: list<array{branch_id: int, name: string, bills: int, received: string, refunded: string, net: string, open_shifts: int, online_orders: int, online_revenue: string}>, online: array{orders: int, revenue: string}, late_payments: ' . \App\Domain\Pos\Shifts\ShiftReport::LATE_PAYMENTS . ', grand_total: string';
 
     /** GET /owner/reports/day and the Telegram report (DayReport::build()). */
     public const REPORT = 'array{' . self::SUMMARY_FIELDS . ', unassigned_payments: ' . self::COUNT_AMOUNT . ', top_products: list<array{name: string, quantity: int|float, revenue: string, orders: int}>, compare: array{previous_day: array{date: string, received: string, percent: int|null}, previous_week: array{date: string, received: string, percent: int|null}}}';
@@ -345,7 +345,7 @@ final class DayReport
         $waiters = [];
         $discounts = ['count' => 0, 'amount' => Money::zero(), 'offline' => ['count' => 0, 'amount' => Money::zero()], 'complimentary' => ['count' => 0, 'amount' => Money::zero()]];
         $late = ['count' => 0, 'amount' => Money::zero(), 'cash' => Money::zero(), 'tips' => Money::zero()];
-        $refunds = ['count' => 0, 'amount' => Money::zero()];
+        $refunds = ['count' => 0, 'amount' => Money::zero(), 'late' => ['count' => 0, 'amount' => Money::zero(), 'items' => []]];
         $methods = [];
         $cash = ['purchases' => Money::zero(), 'cash_out' => Money::zero(), 'wages' => Money::zero()];
         $categories = [];
@@ -400,6 +400,12 @@ final class DayReport
 
             $refunds['count'] += (int) ($report['refunds']['count'] ?? 0);
             $refunds['amount'] = $refunds['amount']->plus(self::amount($report['refunds']['amount'] ?? null));
+            // Review L (LH 4): of them, refunds of bills sold in an earlier, closed shift (that shift's day does not change)
+            $refunds['late']['count'] += (int) ($report['refunds']['late']['count'] ?? 0);
+            $refunds['late']['amount'] = $refunds['late']['amount']->plus(self::amount($report['refunds']['late']['amount'] ?? null));
+            foreach (self::rows($report['refunds']['late']['items'] ?? null) as $row) {
+                $refunds['late']['items'][] = ['number' => $row['number'] ?? null, 'sale_date' => $row['sale_date'] ?? null, 'amount' => self::amount($row['amount'] ?? null)->toString(), 'method' => (string) ($row['method'] ?? '')];
+            }
             foreach (self::rows($report['refunds']['by_method'] ?? null) as $row) {
                 $method = (string) ($row['method'] ?? '');
                 $methods[$method] ??= ['method' => $method, 'count' => 0, 'amount' => Money::zero()];
@@ -507,6 +513,7 @@ final class DayReport
                 'count' => $refunds['count'],
                 'amount' => $text($refunds['amount']),
                 'by_method' => array_values(array_map(fn (array $row) => ['amount' => $text($row['amount'])] + $row, $methods)),
+                'late' => ['count' => $refunds['late']['count'], 'amount' => $text($refunds['late']['amount']), 'items' => $refunds['late']['items']],
             ],
             'cash' => [
                 'purchases' => $text($cash['purchases']),

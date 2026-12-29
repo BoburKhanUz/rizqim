@@ -106,6 +106,7 @@ Doskada qabul qilingan va tayyorlanayotgan buyurtmalar (chiptalar) turadi.
 | `Mangal 12 daq · 7:42 qoldi` | Taomning mangal vaqti va qancha qolgani (14-bo'lim) |
 | **Stol 12** belgisi raqam yonida | Kassada to'langan buyurtma shu stolga olib boriladi (14-bo'lim) |
 | Taom qatori | Miqdor (`2×`) yoki vazn (`1.5 kg`), taom nomi, qo'shimchalar (`+ Achchiq`) |
+| **Stol 5 dan ko'chirildi** | Ofitsiant yoki kassir taomni boshqa stolga o'tkazgan: **qayta pishirmang**, tayyor bo'lganda yangi stolga chiqadi |
 
 Narx va mijoz ma'lumoti oshxona ekranida ko'rsatilmaydi.
 

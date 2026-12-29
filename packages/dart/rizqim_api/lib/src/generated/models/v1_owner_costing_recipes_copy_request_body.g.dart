@@ -11,7 +11,7 @@ _$V1OwnerCostingRecipesCopyRequestBodyFromJson(Map<String, dynamic> json) =>
     V1OwnerCostingRecipesCopyRequestBody(
       from: From.fromJson(json['from'] as Map<String, dynamic>),
       to: (json['to'] as List<dynamic>)
-          .map((e) => To.fromJson(e as Map<String, dynamic>))
+          .map((e) => To.fromJson(e as String))
           .toList(),
       replace: json['replace'] as bool?,
     );

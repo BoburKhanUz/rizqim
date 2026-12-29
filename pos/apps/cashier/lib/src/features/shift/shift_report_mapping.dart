@@ -177,6 +177,13 @@ class ShiftReportView {
           lateRefunds.amount,
           count: lateRefunds.count,
         ),
+      // Review L (LH 4): which bill each one belongs to and when it was sold
+      for (final PosLateRefund r in report.lateRefundItems)
+        ReportAmount(
+          '  ${r.number == null ? 'Schyotsiz' : '#${r.number}'}'
+          '${r.saleDate == null ? '' : ' (${r.saleDate!.split('-').reversed.join('.')})'}',
+          r.amount,
+        ),
       if (pendingQr.count > 0)
         ReportAmount(
           'QR qaytarish kutilmoqda',

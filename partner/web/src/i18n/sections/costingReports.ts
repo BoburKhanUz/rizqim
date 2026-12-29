@@ -81,6 +81,8 @@ export const costingReports = defineSection({
     cr_noSales: "Bu davrda sotuv yo'q",
     cr_noSalesText: 'Boshqa davr yoki filialni tanlang.',
     cr_noRecipes: 'Hali birorta retsept kiritilmagan: tannarx va foyda hisoblanishi uchun retsept kiriting.',
+    cr_refunds: 'Davrda kassadan qaytarilgan pul: {{count}} ta, {{amount}} (foydadan ayirilmagan)',
+    cr_refundsEarlier: 'Shundan oldingi sotuvlar uchun: {{count}} ta, {{amount}}',
     cr_limits: 'Hisobga kirmaganlar',
   },
   ru: {
@@ -162,6 +164,8 @@ export const costingReports = defineSection({
     cr_noSales: 'За этот период продаж нет',
     cr_noSalesText: 'Выберите другой период или филиал.',
     cr_noRecipes: 'Пока нет ни одного рецепта: внесите рецепты, чтобы считать себестоимость и прибыль.',
+    cr_refunds: 'Возвращено на кассе за период: {{count}}, {{amount}} (из прибыли не вычтено)',
+    cr_refundsEarlier: 'Из них по прежним продажам: {{count}}, {{amount}}',
     cr_limits: 'Что не учтено',
   },
   en: {
@@ -243,6 +247,8 @@ export const costingReports = defineSection({
     cr_noSales: 'No sales in this period',
     cr_noSalesText: 'Choose another period or branch.',
     cr_noRecipes: 'No recipe yet: write recipes to see costs and profit.',
+    cr_refunds: 'Refunded at the till in the period: {{count}}, {{amount}} (not taken off the profit)',
+    cr_refundsEarlier: 'Of which for earlier sales: {{count}}, {{amount}}',
     cr_limits: 'What is left out',
   },
 });

@@ -7,23 +7,27 @@ part of 'refunds7.dart';
 // **************************************************************************
 
 Refunds7 _$Refunds7FromJson(Map<String, dynamic> json) => Refunds7(
-  count: (json['count'] as num).toInt(),
+  uuid: json['uuid'] as String,
+  orderUuid: json['order_uuid'] as String?,
+  billUuid: json['bill_uuid'] as String?,
+  paymentUuid: json['payment_uuid'] as String?,
   amount: json['amount'] as String,
-  byMethod: (json['by_method'] as List<dynamic>)
-      .map((e) => ByMethod4.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  lateValue: json['late'] == null
-      ? null
-      : LateValue.fromJson(json['late'] as Map<String, dynamic>),
-  pendingQr: json['pending_qr'] == null
-      ? null
-      : PendingQr.fromJson(json['pending_qr'] as Map<String, dynamic>),
+  method: json['method'] as String,
+  reason: json['reason'] as String,
+  approvedBy: (json['approved_by'] as num?)?.toInt(),
+  fiscal: Fiscal38.fromJson(json['fiscal'] as Map<String, dynamic>),
+  createdAt: json['created_at'] as String?,
 );
 
 Map<String, dynamic> _$Refunds7ToJson(Refunds7 instance) => <String, dynamic>{
-  'count': instance.count,
+  'uuid': instance.uuid,
+  'order_uuid': instance.orderUuid,
+  'bill_uuid': instance.billUuid,
+  'payment_uuid': instance.paymentUuid,
   'amount': instance.amount,
-  'by_method': instance.byMethod,
-  'late': instance.lateValue,
-  'pending_qr': instance.pendingQr,
+  'method': instance.method,
+  'reason': instance.reason,
+  'approved_by': instance.approvedBy,
+  'fiscal': instance.fiscal,
+  'created_at': instance.createdAt,
 };

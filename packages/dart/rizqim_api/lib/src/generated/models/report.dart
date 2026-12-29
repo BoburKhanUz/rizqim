@@ -14,13 +14,14 @@ import 'online_orders.dart';
 import 'by_waiter2.dart';
 import 'discounts2.dart';
 import 'continued.dart';
+import 'tender_changes.dart';
 import 'late_payments2.dart';
 import 'voids2.dart';
 import 'batch_writeoffs2.dart';
-import 'refunds7.dart';
+import 'refunds8.dart';
 import 'deposits2.dart';
 import 'credit4.dart';
-import 'tips11.dart';
+import 'tips12.dart';
 import 'vouchers2.dart';
 import 'banquets.dart';
 import 'cash4.dart';
@@ -53,6 +54,7 @@ class Report {
     required this.movements,
     this.onlineOrders,
     this.continued,
+    this.tenderChanges,
     this.latePayments,
   });
 
@@ -77,15 +79,17 @@ class Report {
   final List<ByWaiter2> byWaiter;
   final Discounts2 discounts;
   final Continued? continued;
+  @JsonKey(name: 'tender_changes')
+  final TenderChanges? tenderChanges;
   @JsonKey(name: 'late_payments')
   final LatePayments2? latePayments;
   final Voids2 voids;
   @JsonKey(name: 'batch_writeoffs')
   final BatchWriteoffs2 batchWriteoffs;
-  final Refunds7 refunds;
+  final Refunds8 refunds;
   final Deposits2 deposits;
   final Credit4 credit;
-  final Tips11 tips;
+  final Tips12 tips;
   final Vouchers2 vouchers;
   final Banquets banquets;
   final Cash4 cash;

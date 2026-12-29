@@ -4,20 +4,31 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'alerts5.dart';
+import 'type10.dart';
 
 part 'data514.g.dart';
 
 @JsonSerializable()
 class Data514 {
-  const Data514({required this.alerts, required this.serverTime});
+  const Data514({
+    required this.id,
+    required this.code,
+    required this.type,
+    required this.amount,
+    required this.discountAmount,
+    required this.description,
+  });
 
   factory Data514.fromJson(Map<String, Object?> json) =>
       _$Data514FromJson(json);
 
-  final List<Alerts5> alerts;
-  @JsonKey(name: 'server_time')
-  final String serverTime;
+  final int id;
+  final String code;
+  final Type10 type;
+  final num amount;
+  @JsonKey(name: 'discount_amount')
+  final num? discountAmount;
+  final String description;
 
   Map<String, Object?> toJson() => _$Data514ToJson(this);
 }

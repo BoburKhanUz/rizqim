@@ -22,7 +22,8 @@ use Illuminate\Support\Facades\DB;
  * movements and the cash expected in it. Amounts are decimal strings.
  *
  * Audit au1 F3: `refunds.late` — refunds of an earlier shift's payments recorded after its Z (they are in `refunds`
- * and `sales.refunded` of THIS shift, never of the closed one); `refunds.pending_qr` — QR refunds asked on this shift
+ * and `sales.refunded` of THIS shift, never of the closed one; review L, LH 4: any tender, `items` names each bill and
+ * the day it was sold); `refunds.pending_qr` — QR refunds asked on this shift
  * the provider has not answered yet (not refunds yet: a warning before the Z, never a refusal).
  *
  * Wave X round 2: `late_payments` — money the till took offline that reached the server after its shift was closed
@@ -73,11 +74,14 @@ final class ShiftReport
     /** "Onlayn buyurtma puli": of the takings, the money of online pickup orders paid at the till (a Z kept before review L has no such key). */
     public const ONLINE_ORDERS = 'array{count: int, amount: string, cash: string}';
 
+    /** Refunds of earlier, closed shifts' payments given on this one; `items` (review L, LH 4): the bills they belong to (no such key in an older Z). */
+    public const LATE_REFUNDS = 'array{count: int, amount: string, items?: list<' . \App\Domain\Pos\Billing\LateRefundLines::LINE . '>}';
+
     /** One drawer movement, as the X/Z report and POST /pos/shifts/{uuid}/cash-movements show it. */
     public const MOVEMENT = 'array{uuid: string, type: string, category: string|null, amount: string, note: string|null, employee: array{id: int, name: string|null}|null, user: array{id: int, name: string|null}|null, approved_by: int|null, approver?: array{id: int, name: string|null}|null, created_at: string|null}';
 
     /** The fields of the X report (ShiftPresenter::SUMMARY adds the Z report's own). */
-    public const REPORT_FIELDS = 'shift_uuid: string, generated_at: string, period: array{from: string, to: string|null}, sales: array{bills: int, received: string, refunded: string, net: string, bills_total: string, subtotal: string, discount: string, room_fee: string, min_spend_topup: string, service_charge: string, place_fee: string, packaging: string, average_bill: string}, by_tender: list<array{tender: string, count: int, amount: string}>, cards: list<array{card_type: string, count: int, amount: string}>, qr_providers: ' . \App\Domain\Pos\QrPayments\ShiftQrPayments::SHAPE . ', by_channel: list<array{channel: string, orders: int, amount: string}>, online_orders?: ' . self::ONLINE_ORDERS . ', by_waiter: list<array{waiter_id: int|null, name: string|null, orders: int, bills: int, amount: string, service_charge: string}>, discounts: array{count: int, amount: string, offline?: ' . self::COUNT_AMOUNT . ', complimentary?: ' . self::COUNT_AMOUNT . '}, continued?: ' . self::COUNT_AMOUNT . ', late_payments?: ' . self::LATE_PAYMENTS . ', voids: ' . self::COUNT_AMOUNT . ', batch_writeoffs: ' . \App\Domain\Pos\Menu\ShiftWriteOffs::SHAPE . ', refunds: array{count: int, amount: string, by_method: list<array{method: string, count: int, amount: string}>, late?: ' . self::COUNT_AMOUNT . ', pending_qr?: ' . self::COUNT_AMOUNT . '}, deposits: array{taken: array{count: int, amount: string, cash: string}, applied: ' . self::COUNT_AMOUNT . ', refunded: array{count: int, amount: string, cash: string}}, credit: array{sales: ' . self::COUNT_AMOUNT . ', repayments: array{count: int, amount: string, cash: string}}, tips: ' . \App\Domain\Pos\Tips\ShiftTips::SHAPE . ', vouchers: ' . \App\Domain\Pos\Vouchers\ShiftVouchers::SHAPE . ', banquets: ' . \App\Domain\Pos\Banquet\Payments\ShiftBanquets::SHAPE . ', cash: array{opening: string, sales: string, refunds: string, cash_in: string, cash_out: string, wages: string, purchases: string, deposits: string, deposit_refunds: string, repayments: string, tips: string, tip_payouts: string, vouchers: string, banquets: string, banquet_refunds: string, expected: string, opening_check?: ' . OpeningCheck::SHAPE . '}, movements: list<' . self::MOVEMENT . '>';
+    public const REPORT_FIELDS = 'shift_uuid: string, generated_at: string, period: array{from: string, to: string|null}, sales: array{bills: int, received: string, refunded: string, net: string, bills_total: string, subtotal: string, discount: string, room_fee: string, min_spend_topup: string, service_charge: string, place_fee: string, packaging: string, average_bill: string}, by_tender: list<array{tender: string, count: int, amount: string}>, cards: list<array{card_type: string, count: int, amount: string}>, qr_providers: ' . \App\Domain\Pos\QrPayments\ShiftQrPayments::SHAPE . ', by_channel: list<array{channel: string, orders: int, amount: string}>, online_orders?: ' . self::ONLINE_ORDERS . ', by_waiter: list<array{waiter_id: int|null, name: string|null, orders: int, bills: int, amount: string, service_charge: string}>, discounts: array{count: int, amount: string, offline?: ' . self::COUNT_AMOUNT . ', complimentary?: ' . self::COUNT_AMOUNT . '}, continued?: ' . self::COUNT_AMOUNT . ', tender_changes?: ' . self::COUNT_AMOUNT . ', late_payments?: ' . self::LATE_PAYMENTS . ', voids: ' . self::COUNT_AMOUNT . ', batch_writeoffs: ' . \App\Domain\Pos\Menu\ShiftWriteOffs::SHAPE . ', refunds: array{count: int, amount: string, by_method: list<array{method: string, count: int, amount: string}>, late?: ' . self::LATE_REFUNDS . ', pending_qr?: ' . self::COUNT_AMOUNT . '}, deposits: array{taken: array{count: int, amount: string, cash: string}, applied: ' . self::COUNT_AMOUNT . ', refunded: array{count: int, amount: string, cash: string}}, credit: array{sales: ' . self::COUNT_AMOUNT . ', repayments: array{count: int, amount: string, cash: string}}, tips: ' . \App\Domain\Pos\Tips\ShiftTips::SHAPE . ', vouchers: ' . \App\Domain\Pos\Vouchers\ShiftVouchers::SHAPE . ', banquets: ' . \App\Domain\Pos\Banquet\Payments\ShiftBanquets::SHAPE . ', cash: array{opening: string, sales: string, refunds: string, cash_in: string, cash_out: string, wages: string, purchases: string, deposits: string, deposit_refunds: string, repayments: string, tips: string, tip_payouts: string, vouchers: string, banquets: string, banquet_refunds: string, expected: string, opening_check?: ' . OpeningCheck::SHAPE . '}, movements: list<' . self::MOVEMENT . '>';
 
     /** The X report (and, as kept at closing, the Z report's body: ShiftPresenter::SUMMARY). */
     public const REPORT = 'array{' . self::REPORT_FIELDS . '}';
@@ -176,7 +180,7 @@ final class ShiftReport
             ->selectRaw('count(*) as count, coalesce(sum(order_items.total_price), 0) as amount')
             ->first();
 
-        $refunds = PosRefund::where('shift_id', $shift->id)->get(['method', 'amount', 'origin_shift_id', 'created_at']);
+        $refunds = PosRefund::where('shift_id', $shift->id)->get(['id', 'store_id', 'method', 'amount', 'origin_shift_id', 'created_at']);
         // Audit au1 F3: of them, refunds of an earlier shift's payments recorded after its Z (a QR refund the provider
         // answered late; round 2: unallocated card money given back while no shift was open — recorded before this
         // shift opened and adopted by it); and QR refunds asked on this shift that still have no answer (a warning)
@@ -267,6 +271,12 @@ final class ShiftReport
             // Wave M5 S6-a: payments taken by a staff member who went on without a PIN ("PIN'siz davom etilgan"; a Z
             // report kept before S6 has no such key)
             'continued' => \App\Domain\Pos\Sync\ContinuedStaff::ofShift($shift),
+            // Review L (LH 3): payments moved to another type (PaymentTenderService); they stand in `by_tender` as the
+            // type they have now, their registered receipts say the other
+            'tender_changes' => [
+                'count' => ($changed = $payments->filter(fn (Payment $payment) => \App\Domain\Pos\Billing\PaymentTenderService::registeredAs($payment) !== null))->count(),
+                'amount' => $this->sum($changed->pluck('amount')),
+            ],
             // Wave X round 2: money taken offline in an earlier, closed shift that this one adopted (not in `sales`,
             // `by_tender` or `cash`)
             'late_payments' => [
@@ -282,7 +292,7 @@ final class ShiftReport
                 'amount' => $refunded,
                 'by_method' => $refundsByMethod,
                 // Audit au1 F3 (a Z report kept before it has neither key)
-                'late' => ['count' => $lateRefunds->count(), 'amount' => $this->sum($lateRefunds->pluck('amount'))],
+                'late' => ['count' => $lateRefunds->count(), 'amount' => $this->sum($lateRefunds->pluck('amount')), 'items' => \App\Domain\Pos\Billing\LateRefundLines::of($lateRefunds)],
                 'pending_qr' => ['count' => $pendingQr->count(), 'amount' => $this->sum($pendingQr)],
             ],
             'deposits' => [
