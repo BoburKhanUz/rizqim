@@ -191,6 +191,7 @@ StationTicket buildStationTicket(
     movedFrom: request?.kind == KitchenTicketKind.moved
         ? request!.note ?? 'Stolsiz'
         : null,
+    dishMoved: request?.dishMoved ?? false,
     orderCode: order.shortCode,
     waiter: order.waiter?.name,
     round: first.roundNo,

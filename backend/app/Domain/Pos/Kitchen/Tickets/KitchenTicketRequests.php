@@ -32,6 +32,7 @@ use Throwable;
  *   ticket ("O'CHIRILDI").
  * - moved(): the order went to another table: a waiting ticket says the new one by itself (its content is read when a
  *   till takes it); for dishes on paper that are still cooking the station gets a note.
+ * - dishMoved(): one dish, or a part of it, went to another table: the same, for that dish alone ("KO'CHIRILDI").
  *
  * What the till that made the change prints itself (KitchenTicketOrigin) is not asked for, except a station whose
  * printer that till cannot reach (on another till's cable). A station without a printer gets no request: a branch
@@ -138,6 +139,52 @@ class KitchenTicketRequests
     }
 
     /**
+     * One dish ($itemId at $source), or a part of it, is $target's line $moved now (PosOrderService::moveItem). What is
+     * not on paper yet follows it: a ticket to cook says the new table, a note of an earlier move keeps the place the
+     * paper says (back there: nothing to tell). The stations that have it on paper get a note, printed by the till that
+     * moved it where it reaches the printer. Served or never sent: nothing.
+     *
+     * @param  string  $from  the place it was meant for
+     * @param  string  $to  its place now
+     */
+    public function dishMoved(Order $source, Order $target, int $itemId, OrderItem $moved, string $from, string $to, User $actor): void
+    {
+        $this->quietly($target, function (Branch $branch) use ($source, $target, $itemId, $moved, $from, $to, $actor) {
+            $id = (int) $moved->id;
+            $followed = [];
+            $rows = $this->rows($source)->whereNull('printed_at')->whereNull('dismissed_at')->where('kind', '!=', KitchenTicketKind::VOID->value)->get()
+                ->filter(fn (object $row) => in_array($itemId, self::ids($row), true));
+            foreach ($rows as $row) {
+                $free = data_get($row, 'taken_at') === null;
+                // The lines this ticket is still about at the first table (of a part moved: the rest of the dish)
+                $stay = OrderItem::where('order_id', $source->id)->whereIn('id', self::ids($row))->orderBy('id')->pluck('id')->map(fn ($id) => (int) $id)->all();
+                $request = DB::table('pos_kitchen_ticket_requests')->where('id', data_get($row, 'id'));
+                $back = $free && data_get($row, 'kind') === KitchenTicketKind::MOVED->value && data_get($row, 'note') === $to;
+                if ($stay === []) {
+                    // A till that holds it goes on with it: a request that vanished takes its job out of the printer's queue
+                    $back ? $request->delete() : $request->update(['order_id' => $target->id]);
+                } elseif ($free) {
+                    $request->update(['item_ids' => json_encode($stay)]);
+                    if (!$back) {
+                        DB::table('pos_kitchen_ticket_requests')->insert(['request_id' => (string) Str::uuid(), 'order_id' => $target->id, 'item_ids' => json_encode([$id])]
+                            + array_diff_key((array) $row, ['id' => 1]));
+                        event(new KitchenTicketRequestedBroadcast($target, KitchenTicketKind::from((string) data_get($row, 'kind')), $this->tillAt($branch, $row)));
+                    }
+                }
+                if ($free) {
+                    $followed[] = (object) ['station_id' => data_get($row, 'station_id'), 'item_ids' => json_encode([$id])];
+                }
+            }
+
+            // On the pass (ready) its paper still says the first table
+            $items = $this->items($target, [$id])
+                ->filter(fn (OrderItem $item) => in_array($item->kitchen_status, [KitchenItemStatus::SENT, KitchenItemStatus::READY], true) && self::recent($item));
+            $lines = array_filter(self::lines($items, $branch), fn (array $line) => !self::on($followed, $line));
+            $this->ask($target, $branch, KitchenTicketKind::MOVED, $lines, $actor, true, $from, true);
+        });
+    }
+
+    /**
      * The hub printed the dishes of a request itself while the internet was gone, and the server had asked a till for them
      * already (its answer was lost, the request came again): on paper, nobody is asked any more.
      *
@@ -216,9 +263,27 @@ class KitchenTicketRequests
     }
 
     /**
-     * @param  array<int, array{item: int, station: int|null, combo: bool}>  $lines
+     * The till a waiting request is for, as the broadcast names it.
+     *
+     * @return list<string>
      */
-    private function ask(Order $order, Branch $branch, KitchenTicketKind $kind, array $lines, ?User $actor, bool $tillPrints, ?string $note = null): void
+    private function tillAt(Branch $branch, object $row): array
+    {
+        $printers = new KitchenPrinters();
+        $station = data_get($row, 'station_id');
+        $printer = $printers->printerFor($branch, $station !== null ? (int) $station : null);
+
+        $till = $printer !== null ? $printers->tillOf($branch, $printer) : null;
+
+        return $till !== null ? [(string) $till->uuid] : [];
+    }
+
+    /**
+     * @param  array<int, array{item: int, station: int|null, combo: bool}>  $lines
+     * @param  bool  $held  the till that made the change does not know what to print: where it reaches the printer the
+     *                      request is asked too, as one it already took (it prints it, and after a restart as well)
+     */
+    private function ask(Order $order, Branch $branch, KitchenTicketKind $kind, array $lines, ?User $actor, bool $tillPrints, ?string $note = null, bool $held = false): void
     {
         $at = $this->origin->at() ?? now();
         // Synced after a long outage: the food was served hours ago
@@ -237,7 +302,11 @@ class KitchenTicketRequests
         foreach ($stations as $station => $ids) {
             $stationId = $station !== 0 ? $station : null;
             $printer = $printers->printerFor($branch, $stationId);
-            if ($printer === null || ($kind === KitchenTicketKind::SENT && $this->origin->printedAt($stationId)) || ($till !== null && $printers->printerFor($branch, $stationId, $till) !== null)) {
+            if ($printer === null || ($kind === KitchenTicketKind::SENT && $this->origin->printedAt($stationId)) ) {
+                continue;
+            }
+            $own = $till !== null && $printers->printerFor($branch, $stationId, $till) !== null;
+            if ($own && !$held) {
                 continue;
             }
 
@@ -251,9 +320,11 @@ class KitchenTicketRequests
                 'item_ids' => json_encode($ids),
                 'note' => $note !== null ? mb_substr($note, 0, 120) : null,
                 'source_key' => $this->origin->key(),
+                'taken_at' => $own ? now() : null,
+                'taken_device_id' => $own ? $till->id : null,
                 'created_at' => $at,
             ];
-            $targets[] = $printers->tillOf($branch, $printer)?->uuid;
+            $targets[] = $own ? $till->uuid : $printers->tillOf($branch, $printer)?->uuid;
         }
         if ($requests === []) {
             return;

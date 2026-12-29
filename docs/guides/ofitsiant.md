@@ -163,7 +163,7 @@ chiqadi: kassirga ayting, shoshilinch taomni oshxonadan so'rab qo'ying. Marka ch
 
 **Yuborilgan taomni o'chirish ofitsiantda yo'q.** Mehmon taomdan voz kechsa yoki xato yuborilgan bo'lsa, kassirga yoki menejerga
 ayting: o'chirish sabab va menejer tasdig'i bilan bajariladi, sexning printeri bo'lsa oshxonaga **O'CHIRILDI** markasi chiqadi.
-Buyurtma boshqa stolga ko'chirilsa, pishayotgan taomlar uchun **STOL O'ZGARDI** markasi chiqadi.
+Buyurtma boshqa stolga ko'chirilsa, pishayotgan taomlar uchun **STOL O'ZGARDI** markasi chiqadi, bitta taom ko'chirilsa — **KO'CHIRILDI**.
 
 ## 6. "Berildi"
 

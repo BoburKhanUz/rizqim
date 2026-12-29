@@ -368,7 +368,7 @@ buyurtmani bilmaydi — printerni tekshiring ([19-bo'lim](#19-printer-sozlamalar
 
 **Ofitsiant va onlayn buyurtmalar markasi** ham kassadan o'zi chiqadi: printer ulangan kassadan yoki filialning **chop etuvchi**
 kassasidan, ekran qulflangan bo'lsa ham. Boshqa joyda o'chirilgan taomga **O'CHIRILDI**, boshqa stolga ko'chirilgan buyurtmaga
-**STOL O'ZGARDI** markasi chiqadi (qaytadan pishirilmaydi).
+**STOL O'ZGARDI**, boshqa stolga ko'chirilgan bitta taomga **KO'CHIRILDI** markasi chiqadi (qaytadan pishirilmaydi).
 
 Tepada **"Oshxona markasi chiqmadi (N)"** lentasi — marka o'z vaqtida chiqmagan: kassa o'chiq yoki internetsiz turgan, marka
 20 daqiqadan eskirgan (vaqtiga buyurtmada — olib ketish vaqtidan 20 daqiqa o'tgan), yoki uni chiqaradigan boshqa kassa javob bermayapti. Har qatorda vaqt, buyurtma, joy va sex yozilgan.
@@ -490,7 +490,8 @@ ko'chadi, mehmonlar soni qo'shiladi.
 3. Joyni tanlang: ochiq hisob (raqami va summasi bilan) yoki bo'sh stol (yangi hisob ochiladi).
 
 Taom oshxona holati, izohi, qo'shimchalari, kursi va narxi bilan ko'chadi. Oshxona uni qayta pishirmaydi, ombordan ikki marta
-chiqmaydi; oshxona ekranida taom yangi stol ostida "Stol 5 dan ko'chirildi" yozuvi bilan turadi. Ikkala hisobda xizmat haqi va foizli
+chiqmaydi; oshxona ekranida taom yangi stol ostida "Stol 5 dan ko'chirildi" yozuvi bilan turadi. Sexning printeri bo'lsa, unga **KO'CHIRILDI** markasi chiqadi:
+taom, miqdor, oldingi va yangi stol (yuborilmagan yoki berib bo'lingan taomga chiqmaydi). Ikkala hisobda xizmat haqi va foizli
 chegirma qayta hisoblanadi, summali chegirma o'z hisobida qoladi.
 
 - Ikki hisobdan birining **schyoti chop etilgan** bo'lsa, menejer tasdig'i so'raladi.

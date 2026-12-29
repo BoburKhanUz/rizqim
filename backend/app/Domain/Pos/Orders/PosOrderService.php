@@ -631,6 +631,7 @@ class PosOrderService implements PosOrderOpener
                 $closed = $part === null && $this->closeEmptied($source, $target, $actor, $lost);
                 $result = ['item' => $moved, 'source_closed' => $closed, 'lost_discount' => $closed && $lost->isPositive() ? $lost->toString() : null];
 
+                app(KitchenTicketRequests::class)->dishMoved($source, $target, $itemId, $moved, $from, $place, $actor);
                 \App\Events\OrderItemMoved::dispatch((int) $source->store_id, (int) $source->branch_id, (int) $source->id, (int) $target->id, $itemId, (int) $moved->id, (string) $moved->getRawOriginal('quantity'), $sent, $source->table_ref, $target->table_ref, (int) $actor->id);
 
                 return ['item_moved', [$itemId]];

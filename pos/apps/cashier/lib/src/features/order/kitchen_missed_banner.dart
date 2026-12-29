@@ -54,6 +54,7 @@ class _KitchenMissedBannerState extends State<KitchenMissedBanner> {
       switch (r.kind) {
         KitchenTicketKind.sent => '${r.items.length} ta taom',
         KitchenTicketKind.voided => "O'CHIRILDI",
+        KitchenTicketKind.moved when r.dishMoved => "KO'CHIRILDI",
         KitchenTicketKind.moved => "STOL O'ZGARDI",
       },
       if (r.takenName != null && r.takenDevice != boot?.device?.uuid)

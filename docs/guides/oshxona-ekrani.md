@@ -306,7 +306,7 @@ Belgi rangdan tashqari yozuv va belgi bilan ham ko'rsatiladi.
 **Butun buyurtma bekor qilinsa**, u chiptalar ro'yxatidan ketadi, lekin ekranda qizil **O'CHIRILDI** chiptasi 2 daqiqa turadi: hamma
 taomi chizilgan. Oshpazning o'z "tayyor" bosishi bekor qilish deb hisoblanmaydi.
 
-Sexning printeri bo'lsa, unga ham **O'CHIRILDI** markasi chiqadi. Buyurtma boshqa stolga ko'chirilsa — **STOL O'ZGARDI** markasi:
+Sexning printeri bo'lsa, unga ham **O'CHIRILDI** markasi chiqadi. Buyurtma boshqa stolga ko'chirilsa — **STOL O'ZGARDI**, bitta taom ko'chirilsa — **KO'CHIRILDI** markasi:
 taom qaytadan pishirilmaydi, yangi stolga beriladi.
 
 **Berildi.** Ofitsiant taomni mehmonga olib borib "Berildi" bossa, qator doskada tugatilgan ko'rinishda turadi (**Berildi**, ✓✓).

@@ -164,7 +164,7 @@ Qurilma: Sunmi V2 / V2 Pro / D2 (qaysi biri bo'lsa).
 - [ ] Printer o'chiq: yuborish → bannerda "Chop etilmadi"; yoqing → **Qayta urinish** → chiqdi. Buyurtma o'zi to'xtamadi.
 - [ ] **Ofitsiant telefonidan** yuborish: marka kassadan **bir marta** chiqdi; kassa ekrani qulflangan paytda ham.
 - [ ] **Onlayn buyurtma**ni bir marta kassada, bir marta panelda (yoki Telegram'da) qabul qiling: har safar bitta marka chiqdi ("Onlayn, …", mijoz izohi bilan). Kassadagi xabar marka qaysi kassadan chiqishini to'g'ri aytdi.
-- [ ] Yuborilgan taomni paneldan bekor qiling → **O'CHIRILDI** markasi. Buyurtmani telefondan boshqa stolga ko'chiring → **STOL O'ZGARDI** markasi, eski va yangi stol bilan.
+- [ ] Yuborilgan taomni paneldan bekor qiling → **O'CHIRILDI** markasi. Buyurtmani telefondan boshqa stolga ko'chiring → **STOL O'ZGARDI** markasi, eski va yangi stol bilan. Yuborilgan 3 ta taomdan 1 tasini kassada, keyin yana 1 tasini telefonda boshqa stolga ko'chiring → har safar bitta **KO'CHIRILDI** markasi, 1 dona, eski va yangi stol bilan.
 - [ ] Printerdan qog'ozni oling, telefondan yuboring → bannerda "Chop etilmadi"; qog'oz qo'ying → **Qayta urinish** → bitta marka.
 - [ ] Kassani o'chirib, telefondan yuboring, 5 daqiqadan keyin yoqing: marka o'zi chiqdi. Yana o'chirib, 25 daqiqadan keyin yoqing: o'zi **chiqmadi**, "Oshxona markasi chiqmadi" lentasida **Chiqarish** / **Yopish** bor.
 - [ ] Ikki kassa (LAN printer): chop etuvchi kassani o'chiring, telefondan yuboring → 2–3 daqiqada ikkinchi kassada lenta chiqdi; **Chiqarish** → bitta marka. Birinchisini yoqing: marka takror chiqmadi.

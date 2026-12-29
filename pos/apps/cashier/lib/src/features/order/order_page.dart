@@ -10,6 +10,7 @@ import '../../counter/counter_format.dart';
 import '../../shell/approval_dialog.dart';
 import '../../shell/limited_mode.dart';
 import '../../shell/pos_scope.dart';
+import '../../printing/kitchen_ticket_service.dart';
 import '../../printing/label_printing.dart';
 import '../../shell/routes.dart';
 import '../banquets/banquet_settlement_page.dart';
@@ -464,7 +465,11 @@ class _OrderPageState extends State<OrderPage> {
       loadFloor: _scope.data.floor.load,
     );
     if (to == null || !mounted) return;
+    final KitchenTicketService paper = _scope.services.kitchenTickets;
     final PosItemMove? moved = await ctl.moveItem(item, to, approve: _approve);
+    // The kitchen's "KO'CHIRILDI": the server knows which stations have the dish on paper, and this till prints them
+    // now rather than when the live channel says so
+    if (moved != null) unawaited(paper.catchUp());
     if (moved == null || !moved.sourceClosed || !mounted) return;
     // The emptied bill is closed: nothing left to do on this page (a new round not sent yet is kept)
     if (ctl.draft.isEmpty) unawaited(Navigator.of(context).maybePop());

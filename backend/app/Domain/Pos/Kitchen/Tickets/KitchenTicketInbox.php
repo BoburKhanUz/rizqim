@@ -241,7 +241,7 @@ class KitchenTicketInbox
         $items = $order->items
             ->filter(fn (OrderItem $item) => in_array((int) $item->id, $ids, true) && match ($kind) {
                 KitchenTicketKind::SENT => $item->kitchen_status === KitchenItemStatus::SENT || ($item->kitchen_status === KitchenItemStatus::PENDING && $item->fire_mode === null),
-                KitchenTicketKind::MOVED => $item->kitchen_status === KitchenItemStatus::SENT,
+                KitchenTicketKind::MOVED => in_array($item->kitchen_status, [KitchenItemStatus::SENT, KitchenItemStatus::READY], true),
                 KitchenTicketKind::VOID => true,
             })
             ->pluck('id')->map(fn ($id) => (int) $id)->sort()->values()->all();
@@ -351,6 +351,7 @@ class KitchenTicketInbox
     {
         $void = KitchenTicketKind::VOID->value;
         $sent = KitchenTicketKind::SENT->value;
+        $moved = KitchenTicketKind::MOVED->value;
 
         return $query
             ->where(fn ($query) => $query
@@ -363,6 +364,7 @@ class KitchenTicketInbox
                     ->whereRaw('pos_kitchen_ticket_requests.item_ids @> to_jsonb(order_items.id)')
                     ->where(fn ($query) => $query->where('pos_kitchen_ticket_requests.kind', $void)
                         ->orWhere('order_items.kitchen_status', KitchenItemStatus::SENT->value)
+                        ->orWhere(fn ($query) => $query->where('pos_kitchen_ticket_requests.kind', $moved)->where('order_items.kitchen_status', KitchenItemStatus::READY->value))
                         ->orWhere(fn ($query) => $query->where('pos_kitchen_ticket_requests.kind', $sent)
                             ->where('order_items.kitchen_status', KitchenItemStatus::PENDING->value)->whereNull('order_items.fire_mode')))));
     }

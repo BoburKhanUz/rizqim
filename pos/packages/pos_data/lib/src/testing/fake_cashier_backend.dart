@@ -1052,6 +1052,9 @@ class FakeCashierBackend {
     String? orderNote,
     DateTime? requestedAt,
     bool broadcast = true,
+
+    /// Asked for with the change this till made: it holds the ticket already.
+    bool taken = false,
   }) {
     final String id = 'ticket-${kitchenTicketRows.length + 1}';
     kitchenTicketRows.add(<String, Object?>{
@@ -1069,7 +1072,7 @@ class FakeCashierBackend {
       'item_ids': itemIds,
       'order': orderUuid,
       'list': list,
-      'taken': null,
+      'taken': taken ? FakePosState.deviceUuid : null,
       'printed': false,
       'dismissed': false,
     });

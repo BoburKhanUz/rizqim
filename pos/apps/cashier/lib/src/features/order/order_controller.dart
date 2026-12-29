@@ -673,8 +673,6 @@ class OrderController extends ChangeNotifier {
     }, approve: approve);
     final PosItemMove? m = moved;
     if (!ok || m == null) return null;
-    // Row LA: the kitchen's paper ticket of a move belongs here ([PosItemMove]: both orders and the line's id; the
-    // server says the same in App\Events\OrderItemMoved)
     final String what =
         '${item.displayName} (${(to.quantity ?? item.quantity).label(item.unit)})';
     final String lost = m.lostDiscount == null

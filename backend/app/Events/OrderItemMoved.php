@@ -8,7 +8,8 @@ use Illuminate\Foundation\Events\Dispatchable;
 /**
  * Review L (LH 7): a dish, or a part of its quantity, went from one POS order to another (PosOrderService::moveItem).
  * Dispatched after commit, once per move (a repeated request dispatches nothing). Ids and words only, for whoever
- * tells the kitchen on paper ("KO'CHDI: Stol 5 → Stol 7"); the screens hear order.items_changed of both orders.
+ * must know of it later; the screens hear order.items_changed of both orders, and the kitchen's paper ("KO'CHIRILDI") is
+ * asked for in the same transaction (KitchenTicketRequests::dishMoved).
  */
 final class OrderItemMoved implements ShouldDispatchAfterCommit
 {

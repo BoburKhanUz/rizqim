@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pos_core/pos_core.dart';
 import 'package:pos_data/pos_data.dart';
@@ -286,6 +287,48 @@ void main() {
     expect(kitchen(p).last, contains('Oldin: 1-xona'));
     expect(kitchen(p).last, contains('Endi: 2-xona'));
   });
+
+  testWidgets(
+    'a dish the cashier moved to another table says so on paper at once and once',
+    (WidgetTester tester) async {
+      final P22 p = P22();
+      final String from = p.state.seedOrder(
+        tableId: 1,
+        lines: const <(int, String)>[(1, '3'), (4, '1')],
+      );
+      await pumpHome(tester, p.h);
+      await openPlace(tester, '1-xona');
+      final int dish = items(p.state.orders[from]!).first['id']! as int;
+      await tester.tap(find.byKey(ValueKey<String>('item-$dish')));
+      await tester.pumpAndSettle();
+      await tester.tap(buttonLabeled("Boshqa stolga ko'chirish"));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.remove).last);
+      await tester.pumpAndSettle();
+      // The server asks for it with the move; the live channel is down, so nobody tells the till
+      p.state.onDishMoved = (String target, int itemId, String place) =>
+          p.backend.announceTicket(
+            target,
+            kind: 'moved',
+            itemIds: <int>[itemId],
+            stationId: 1,
+            note: place,
+            taken: true,
+            broadcast: false,
+          );
+      await tester.tap(find.byKey(const ValueKey<String>('move-to-table-3')));
+      await wait(tester);
+      expect(kitchen(p), hasLength(1));
+      expect(kitchen(p).single, contains("KO'CHIRILDI"));
+      expect(kitchen(p).single, contains('Qaytadan tayyorlamang!'));
+      expect(kitchen(p).single, contains('Oldin: 1-xona'));
+      expect(kitchen(p).single, contains('Endi: '));
+      expect(kitchen(p).single, contains('- 2 x'));
+      expect(p.backend.kitchenTicketRows.single['printed'], isTrue);
+      await wait(tester);
+      expect(kitchen(p), hasLength(1));
+    },
+  );
 
   testWidgets('out of paper: the banner and its retry, confirmed only when it is on paper; cancelled meanwhile: it does '
       'not come out', (WidgetTester tester) async {

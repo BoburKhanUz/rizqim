@@ -9,7 +9,7 @@ enum KitchenTicketKind {
   /// "O'CHIRILDI".
   voided('void'),
 
-  /// "STOL O'ZGARDI" ([KitchenTicketRequest.note] — oldingi joy).
+  /// "STOL O'ZGARDI" yoki "KO'CHIRILDI" ([KitchenTicketRequest.dishMoved]); [KitchenTicketRequest.note] — oldingi joy.
   moved('moved');
 
   const KitchenTicketKind(this.wire);
@@ -109,6 +109,14 @@ class KitchenTicketRequest {
     for (final PosOrderItem i in order.items)
       if (itemIds.contains(i.id)) i,
   ];
+
+  /// [KitchenTicketKind.moved]: butun stol emas, taomning o'zi boshqa stoldan kelgan (qatorning `moved_from` i bor).
+  bool get dishMoved {
+    final List<PosOrderItem> lines = items;
+    return kind == KitchenTicketKind.moved &&
+        lines.isNotEmpty &&
+        lines.every((PosOrderItem i) => i.movedFrom != null);
+  }
 }
 
 /// `GET /pos/kitchen-tickets`: [requests] — shu kassa hozir chiqaradi; [missed] — o'zi chiqmagan (20 daqiqadan eski

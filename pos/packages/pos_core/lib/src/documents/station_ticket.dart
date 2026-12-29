@@ -52,6 +52,7 @@ final class StationTicket {
     this.voidedBy,
     this.isCopy = false,
     this.movedFrom,
+    this.dishMoved = false,
   });
 
   /// "Osh sexi", "Mangal".
@@ -84,4 +85,7 @@ final class StationTicket {
 
   /// "STOL O'ZGARDI" markasi: taomlar shu joyga atalgan edi, endi [tableLabel] ga chiqadi (qaytadan pishirilmaydi).
   final String? movedFrom;
+
+  /// [movedFrom] bilan: butun stol emas, shu taomlarning o'zi boshqa stolga o'tdi — "KO'CHIRILDI" markasi.
+  final bool dishMoved;
 }

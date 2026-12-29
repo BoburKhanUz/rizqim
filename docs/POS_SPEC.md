@@ -324,6 +324,12 @@ birida kanal belgisi, turi (zal, olib ketish, yetkazish), holati va vaqti.
   kassa, u bo'lmasa "chop etuvchi" kassa, u ham bo'lmasa lokal tarmoq markazi. Marka olingan paytdagi holat bilan
   chiqadi: hali chiqmagan taom o'chirilsa, u markadan tushadi; stol o'zgarsa, yangi stol yoziladi; buyurtma bekor
   bo'lsa, marka chiqmaydi.
+- **Bitta taom boshqa stolga ko'chsa** (2.1), markasi qog'ozda bo'lgan har bir sexga bitta qisqa marka: **"KO'CHIRILDI"**,
+  "Qaytadan tayyorlamang!", taom va ko'chgan miqdor, qaysi stoldan qaysi stolga; komboda faqat shu sexning tarkibi. Taomni
+  ko'chirgan kassaning o'zi chiqaradi (printeri yetsa), telefondan ko'chirilganini — so'rovni oladigan kassa. Markasi hali
+  chiqmagan taom yangi stolga oddiy marka bo'lib chiqadi. Yuborilmagan va berilgan taomga marka chiqmaydi; tayyor, lekin
+  hali berilmaganiga chiqadi. Yangilanmagan kassa shu markani "STOL O'ZGARDI" sarlavhasi bilan chiqaradi. Oxirgi taom bo'sh
+  stolga ko'chsa, butun buyurtma ko'chadi: "STOL O'ZGARDI".
 - **Vaqt chegarasi.** So'rov **20 daqiqadan** eski bo'lsa o'zi chiqmaydi (kassa o'chiq turgan bo'lsa, berib bo'lingan
   taomlar markasi yog'ilib ketmaydi). Vaqtiga buyurtmada bu vaqt taom kerak bo'lgan paytdan sanaladi: 9:00 ga olib ketish
   oshxona vaqti (8:20) da so'raladi, kassa 8:45 da yoqilsa ham marka o'zi chiqadi. Kassa **2 daqiqa** ichida olmasa, filialning boshqa kassalari biladi. Olib, bir daqiqa

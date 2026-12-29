@@ -2592,6 +2592,9 @@ class FakePosState {
         },
       });
 
+  /// Bitta taom ko'chdi: yangi hisob, undagi qator va oldingi joy (server shu paytda oshxona markasini so'raydi).
+  void Function(String target, int itemId, String from)? onDishMoved;
+
   /// PosOrderService::moveItem (review L, LH 7), without the money rules the real server has tests of its own for.
   FakeResponse _moveItem(
     Map<String, Object?> order,
@@ -2659,6 +2662,7 @@ class FakePosState {
     if (closed) order['status'] = 'canceled';
     _touch(target, 'item_moved', itemIds: <int>[moved['id']! as int]);
     _touch(order, 'item_moved', itemIds: <int>[id]);
+    onDishMoved?.call('${target['uuid']}', moved['id']! as int, from);
     return _ok(<String, Object?>{
       'source': order,
       'target': target,

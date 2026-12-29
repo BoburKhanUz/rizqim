@@ -18,9 +18,10 @@ PrintLayout layoutStationTicket(StationTicket t, PaperWidth paper) {
     w.center('Bu taomlarni tayyorlamang!', bold: true);
   }
   final String? movedFrom = t.movedFrom;
+  final String movedTitle = t.dishMoved ? "KO'CHIRILDI" : "STOL O'ZGARDI";
   if (movedFrom != null) {
     w.center(
-      " STOL O'ZGARDI ",
+      ' $movedTitle ',
       bold: true,
       size: PrintTextSize.large,
       inverted: true,
@@ -111,7 +112,7 @@ PrintLayout layoutStationTicket(StationTicket t, PaperWidth paper) {
         '${t.isVoid
             ? "O'CHIRILDI"
             : movedFrom != null
-            ? "STOL O'ZGARDI"
+            ? movedTitle
             : 'Marka'}: ${t.stationName}'
         '${t.tableLabel == null ? '' : ', ${t.tableLabel}'}',
   );

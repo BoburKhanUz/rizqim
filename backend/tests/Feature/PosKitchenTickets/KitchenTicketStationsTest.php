@@ -73,6 +73,23 @@ class KitchenTicketStationsTest extends TestCase
         $this->assertSame([['moved', (int) $this->grill->id], ['moved', (int) $this->bar->id]], self::stations($this->printAll()));
     }
 
+    public function test_a_combo_moved_to_another_table_is_told_to_every_station_that_cooks_a_part_of_it(): void
+    {
+        $order = $this->waitersOrder(['items' => [$this->comboLine([], 2), ['variant_id' => $this->tea->uuid, 'quantity' => '1']]]);
+        $tickets = $this->tickets();
+        // The grill has its paper, the bar's still waits
+        $this->terminal('POST', "/{$tickets[0]['request_id']}/claim")->assertOk();
+        $this->terminal('POST', "/{$tickets[0]['request_id']}/printed")->assertOk();
+        $table = \App\Models\DiningTable::create(['store_id' => $this->store->id, 'branch_id' => $this->branch->id, 'hall_id' => $this->hall->id, 'name' => 'Stol 9', 'kind' => 'table', 'seats' => 4]);
+        $combo = $order->items()->whereNotNull('combo_parts')->sole();
+        $id = $this->waiterAs('POST', "/pos/orders/{$order->uuid}/items/{$combo->id}/move", ['version' => (int) $order->refresh()->version, 'quantity' => '1', 'to_table_id' => $table->id])->assertOk()->json('data.item_id');
+
+        $moved = array_values(array_filter($this->printAll(), fn (array $ticket) => $ticket['order']['uuid'] !== (string) $order->uuid));
+        $this->assertEqualsCanonicalizing([['moved', (int) $this->grill->id], ['sent', (int) $this->bar->id]], self::stations($moved));
+        $this->assertSame([[$id], [$id]], array_column($moved, 'item_ids'));
+        $this->assertSame(['Lavash' => (int) $this->grill->id, 'Pepsi' => (int) $this->bar->id], array_column($moved[0]['order']['items'][0]['combo_parts'], 'station_id', 'name'));
+    }
+
     public function test_a_combo_taken_off_is_told_to_the_station_that_has_its_paper(): void
     {
         $this->givePermissionToVoid();

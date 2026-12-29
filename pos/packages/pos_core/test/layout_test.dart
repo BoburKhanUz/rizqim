@@ -138,6 +138,30 @@ void main() {
         expect(t, isNot(contains("O'CHIRILDI")));
       });
 
+      test('kitchen ticket: one dish went to another table', () {
+        final String t = texts(
+          layoutStationTicket(
+            StationTicket(
+              stationName: 'Mangal',
+              sentAt: DateTime(2026, 10, 22, 19, 42),
+              tableLabel: 'Stol 7',
+              movedFrom: 'Stol 3',
+              dishMoved: true,
+              items: <StationTicketItem>[
+                StationTicketItem(name: 'Shashlik', quantity: pcs(1)),
+              ],
+            ),
+            paper,
+          ),
+        );
+        expect(t, contains("KO'CHIRILDI"));
+        expect(t, isNot(contains("STOL O'ZGARDI")));
+        expect(t, contains('Qaytadan tayyorlamang!'));
+        expect(t, contains('Oldin: Stol 3'));
+        expect(t, contains('Endi: Stol 7'));
+        expect(t, contains('- 1'));
+      });
+
       test('kitchen ticket: branded lines carry their brand code', () {
         final PrintLayout l = layoutStationTicket(
           StationTicket(
