@@ -164,6 +164,8 @@ abstract class PosBanquetOperationsApi {
   ///
   /// After the final bill is covered: what the advances hold beyond it goes back against their advance receipts,.
   /// newest first (cash from the open shift's drawer: pos.refund or a manager's `approval_token`). pos.take_payment.
+  /// With `cash_short_ok: false` a drawer that should hold less than the cash given back answers 409 `not_enough_cash`.
+  /// (`expected_cash`), nothing written: ask the cashier, then send it with `true`. Without the field it is not asked.
   ///
   /// [idempotencyKey] - Required: a new UUID per action, the same one when retrying it (428 or 400 without).
   @POST('/v1/pos/banquets/{uuid}/settlement/refund-excess')

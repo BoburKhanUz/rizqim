@@ -10,6 +10,7 @@ part 'v1_pos_banquets_uuid_settlement_refund_excess_request_body.g.dart';
 class V1PosBanquetsUuidSettlementRefundExcessRequestBody {
   const V1PosBanquetsUuidSettlementRefundExcessRequestBody({
     this.approvalToken,
+    this.cashShortOk,
   });
 
   factory V1PosBanquetsUuidSettlementRefundExcessRequestBody.fromJson(
@@ -18,6 +19,8 @@ class V1PosBanquetsUuidSettlementRefundExcessRequestBody {
 
   @JsonKey(name: 'approval_token')
   final String? approvalToken;
+  @JsonKey(name: 'cash_short_ok')
+  final bool? cashShortOk;
 
   Map<String, Object?> toJson() =>
       _$V1PosBanquetsUuidSettlementRefundExcessRequestBodyToJson(this);

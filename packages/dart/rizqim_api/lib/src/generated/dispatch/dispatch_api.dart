@@ -161,8 +161,9 @@ abstract class DispatchApi {
   ///
   /// Everyone who may deliver in the caller's store (branch). `online`: on shift in K1; with tracking (K3) also a.
   /// signal in the last minutes, and then `last_seen_s` and `position` (`lat`, `lng`, `age_s`) are filled.
-  /// `needs_reassign`: blocked or signed out with a delivery on the way. `cash_balance` (K2: what the courier owes the store;.
-  /// below zero the store owes them) is there for a holder of courier_cash.manage only. Permission: orders.assign_courier.
+  /// `needs_reassign`: blocked or signed out with a delivery on the way. `over_hours`: the shift is past its.
+  /// most hours (that number) and open only for the orders in hand. `cash_balance` (K2: what the courier owes the.
+  /// store; below zero the store owes them) is there for a holder of courier_cash.manage only. Permission: orders.assign_courier.
   @GET('/v1/dispatch/couriers/live')
   Future<GetV1DispatchCouriersLiveResponse> dispatchCourierLive();
 

@@ -57306,7 +57306,7 @@
         "/v1/dispatch/couriers/live": {
             "get": {
                 "operationId": "dispatchCourier.live",
-                "description": "Everyone who may deliver in the caller's store (branch). `online`: on shift in K1; with tracking (K3) also a\nsignal in the last minutes, and then `last_seen_s` and `position` (`lat`, `lng`, `age_s`) are filled.\n`needs_reassign`: blocked or signed out with a delivery on the way. `cash_balance` (K2: what the courier owes the store;\nbelow zero the store owes them) is there for a holder of courier_cash.manage only. Permission: orders.assign_courier.",
+                "description": "Everyone who may deliver in the caller's store (branch). `online`: on shift in K1; with tracking (K3) also a\nsignal in the last minutes, and then `last_seen_s` and `position` (`lat`, `lng`, `age_s`) are filled.\n`needs_reassign`: blocked or signed out with a delivery on the way. `over_hours`: the shift is past its\nmost hours (that number) and open only for the orders in hand. `cash_balance` (K2: what the courier owes the\nstore; below zero the store owes them) is there for a holder of courier_cash.manage only. Permission: orders.assign_courier.",
                 "summary": "Kuryerlar: who is on shift",
                 "tags": [
                     "Dispatch"
@@ -57387,6 +57387,9 @@
                                                     },
                                                     "mock_location": {
                                                         "type": "boolean"
+                                                    },
+                                                    "over_hours": {
+                                                        "type": "integer"
                                                     },
                                                     "cash_balance": {
                                                         "type": "string"
@@ -70197,10 +70200,10 @@
                                             "split_step": {
                                                 "type": "integer",
                                                 "enum": [
-                                                    "1",
-                                                    "100",
-                                                    "500",
-                                                    "1000"
+                                                    1,
+                                                    100,
+                                                    500,
+                                                    1000
                                                 ]
                                             }
                                         }
@@ -130345,7 +130348,7 @@
             },
             "put": {
                 "operationId": "banquetPayment.update",
-                "description": "`rows`: the unpaid rows as they should be (`uuid` of an existing unpaid row keeps it; `kind` deposit, interim or\nfinal; `due_date`; `amount`); they must add up to what is still to pay (422 `schedule_sum_mismatch` with\n`expected`; the same `uuid` twice: 422). Paid rows never change. `version`: the event's (409 `version_conflict`).\nOnce the final settlement exists (the event is billed, `event.billed`) the schedule is closed: 409\n`event_billed` (the remainder is paid on the settlement bill). Needs banquets.manage and the `banquet` module;\naudited.",
+                "description": "`rows`: the unpaid rows as they should be (`uuid` of an existing unpaid row keeps it; `kind` deposit, interim or\nfinal; `due_date`; `amount`); they must add up to what is still to pay (422 `schedule_sum_mismatch` with\n`expected`; the same `uuid` twice: 422), in whole so'm (422 `amount_not_whole`; an old row with tiyin may stay as it\nis). Paid rows never change. `version`: the event's (409 `version_conflict`).\nOnce the final settlement exists (the event is billed, `event.billed`) the schedule is closed: 409\n`event_billed` (the remainder is paid on the settlement bill). Needs banquets.manage and the `banquet` module;\naudited.",
                 "summary": "Edit the unpaid rows of the schedule",
                 "tags": [
                     "POS: banquet payments"
@@ -132191,7 +132194,7 @@
         "/v1/pos/banquets/{uuid}/payments/{row}/pay": {
             "post": {
                 "operationId": "banquetPayment.pay",
-                "description": "The row's amount (or a part: `amount`; the rest stays an unpaid row with the same date) by `tender` cash, card\n(`card_type` and the terminal's `transaction_id` required) or qr (a static QR; optional `reference`). The money\nlands in the open shift of the terminal (or `shift_uuid`; 409 `shift_not_open`) — the X/Z shows it under\n`banquets.taken` — and an ADVANCE receipt is issued at once (`fiscal`). The event becomes `confirmed` once its\ndeposit row is paid in full. 409 `payment_not_due`, `event_not_payable`, `event_billed` (the final settlement\nexists: pay the settlement bill instead); 422 `amount_exceeds_row`,\n`tender_invalid`, `card_type_required`, `transaction_id_required`, `mxik_missing`. Needs pos.take_payment. The\nsame Idempotency-Key returns the same payment.",
+                "description": "The row's amount (or a part: `amount`; the rest stays an unpaid row with the same date) by `tender` cash, card\n(`card_type` and the terminal's `transaction_id` required) or qr (a static QR; optional `reference`). The money\nlands in the open shift of the terminal (or `shift_uuid`; 409 `shift_not_open`) — the X/Z shows it under\n`banquets.taken` — and an ADVANCE receipt is issued at once (`fiscal`). The event becomes `confirmed` once its\ndeposit row is paid in full. 409 `payment_not_due`, `event_not_payable`, `event_billed` (the final settlement\nexists: pay the settlement bill instead); 422 `amount_exceeds_row`, `amount_not_whole` (a part is in whole so'm),\n`tender_invalid`, `card_type_required`, `transaction_id_required`, `mxik_missing`. Needs pos.take_payment. The\nsame Idempotency-Key returns the same payment.",
                 "summary": "Take a scheduled payment at the till",
                 "tags": [
                     "POS: banquet payments"
@@ -135197,7 +135200,7 @@
         "/v1/pos/banquets/{uuid}/settlement/refund-excess": {
             "post": {
                 "operationId": "banquetOps.refundExcess",
-                "description": "After the final bill is covered: what the advances hold beyond it goes back against their advance receipts,\nnewest first (cash from the open shift's drawer: pos.refund or a manager's `approval_token`). pos.take_payment.",
+                "description": "After the final bill is covered: what the advances hold beyond it goes back against their advance receipts,\nnewest first (cash from the open shift's drawer: pos.refund or a manager's `approval_token`). pos.take_payment.\nWith `cash_short_ok: false` a drawer that should hold less than the cash given back answers 409 `not_enough_cash`\n(`expected_cash`), nothing written: ask the cashier, then send it with `true`. Without the field it is not asked.",
                 "summary": "Refund the advances over the total",
                 "tags": [
                     "POS: banquet operations"
@@ -135233,6 +135236,12 @@
                                             "null"
                                         ],
                                         "maxLength": 255
+                                    },
+                                    "cash_short_ok": {
+                                        "type": [
+                                            "boolean",
+                                            "null"
+                                        ]
                                     }
                                 }
                             }
@@ -147052,7 +147061,7 @@
         "/v1/pos/bookings/{uuid}/deposits": {
             "post": {
                 "operationId": "booking.takeDeposit",
-                "description": "`amount`, `tender` cash|card|qr (`card_type`, `transaction_id` for card and QR). Issues an ADVANCE receipt\n(`fiscal_receipt_uuid`, `fiscal_status`). The `Idempotency-Key` header is required: a retry returns the same\ndeposit and never a second receipt. A requested booking becomes confirmed. A deposit is a payment: it needs\npos.take_payment, or a manager's one-time `approval_token` for it (POST /pos/approvals; the hostess desk). A cash\ndeposit goes into a drawer: it is taken on a terminal with an open shift in the booking's branch (its X/Z counts\nit), else 409 `deposit_needs_shift` (\"Bo'nakni kassada oling\"); card and QR need no shift.",
+                "description": "`amount` (whole so'm), `tender` cash|card|qr (`card_type`, `transaction_id` for card and QR). Issues an ADVANCE receipt\n(`fiscal_receipt_uuid`, `fiscal_status`). The `Idempotency-Key` header is required: a retry returns the same\ndeposit and never a second receipt. A requested booking becomes confirmed. A deposit is a payment: it needs\npos.take_payment, or a manager's one-time `approval_token` for it (POST /pos/approvals; the hostess desk). A cash\ndeposit goes into a drawer: it is taken on a terminal with an open shift in the booking's branch (its X/Z counts\nit), else 409 `deposit_needs_shift` (\"Bo'nakni kassada oling\"); card and QR need no shift.",
                 "summary": "Take a deposit",
                 "tags": [
                     "POS: bookings"
