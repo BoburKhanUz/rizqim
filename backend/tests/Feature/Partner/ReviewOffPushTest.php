@@ -85,7 +85,8 @@ class ReviewOffPushTest extends TestCase
         config(['staff_review.apps.courier.enabled' => $on]);
         $order = $this->makeOrder(OrderStatus::PREPARING, ['type' => 'delivery']);
         $this->app['auth']->forgetGuards();
-        $this->actingAs($this->owner, 'sanctum')->postJson("/api/v1/orders/{$order->uuid}/assign-courier", ['courier_id' => $courier->id])->assertOk();
+        $this->actingAs($this->owner, 'sanctum')->postJson("/api/v1/orders/{$order->uuid}/assign-courier", ['courier_id' => $courier->id])
+            ->assertStatus($on ? 200 : 422); // closed, nobody can sign in to the account: it is given no order at all
 
         $this->assertSame($on, $this->pushesTo(self::TOKENS['courier']) > 0);
         $this->assertSame($on, app(NotificationRouter::class)->reachable($courier->refresh()));

@@ -274,7 +274,7 @@ class CourierCashAtTheTillTest extends TestCase
         $this->pos('POST', "/shifts/{$this->shift->uuid}/close", ['counted_breakdown' => ['20000' => 2]])->assertOk();
         $day = $this->shift->refresh()->business_date->toDateString();
         $export = app(AccountingExport::class)->build($this->store->refresh(), $this->branch->refresh(), $day, $day);
-        $this->assertSame([['cash_out', 'Kuryer puli', '60000.00', $this->courier->name]], array_map(fn (array $row) => [$row['type'], $row['category_label'], $row['amount'], $row['employee']], $export['movements']['rows']));
+        $this->assertSame([['cash_out', 'Kuryerlarga qaytarildi (xarajat emas)', '60000.00', $this->courier->name]], array_map(fn (array $row) => [$row['type'], $row['category_label'], $row['amount'], $row['employee']], $export['movements']['rows']));
     }
 
     public function test_who_may_ask(): void

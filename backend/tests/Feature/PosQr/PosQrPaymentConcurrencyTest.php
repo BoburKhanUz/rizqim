@@ -50,6 +50,7 @@ class PosQrPaymentConcurrencyTest extends TestCase
                 $userIds[] = $this->customer->id;
             }
             $categoryId = isset($this->product) ? $this->product->category_id : null;
+            \App\Models\IdempotencyKey::where('actor_type', 'user')->whereIn('actor_id', $userIds)->delete();
             $this->purgeStores($storeIds, $userIds);
             Category::whereKey($categoryId)->forceDelete();
         }

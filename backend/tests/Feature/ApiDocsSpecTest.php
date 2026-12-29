@@ -268,7 +268,7 @@ class ApiDocsSpecTest extends TestCase
         $this->assertSame(['quick_add', 'auto_guest'], $bootstrap['quick_items']['items']['properties']['source']['enum']);
 
         // Bodies the generator could not see before
-        $this->assertSame(['reason', 'approval_token'], array_keys($body('/v1/pos/bookings/{uuid}/deposits/{payment}/refund')));
+        $this->assertSame(['reason', 'approval_token', 'cash_short_ok'], array_keys($body('/v1/pos/bookings/{uuid}/deposits/{payment}/refund')));
         $this->assertSame(['reason', 'approval_token'], array_keys($body('/v1/pos/bookings/{uuid}/deposits/{payment}/retain')));
         $this->assertArrayHasKey('version', $body('/v1/pos/bookings/{uuid}/confirm'));
         $this->assertArrayHasKey('product_variant_uuid', $body('/v1/pos/bookings/{uuid}/items'));

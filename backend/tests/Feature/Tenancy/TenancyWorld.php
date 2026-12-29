@@ -507,7 +507,7 @@ trait TenancyWorld
         $w['booking_new'] = $book(['dining_table_id' => $w['table4']->id, 'starts_at' => '2026-06-22T19:00:00+05:00']);
         $w['booking_late'] = $book(['dining_table_id' => $w['table2']->id, 'starts_at' => '2026-06-10T10:00:00+05:00', 'confirm' => true, 'skip_lead_time' => true]);
         $w['booking_cancelled'] = $book(['dining_table_id' => $w['table4']->id, 'starts_at' => '2026-06-23T19:00:00+05:00', 'confirm' => true]);
-        $deposit = $this->own($c, 'POST', "/pos/bookings/{$w['booking_cancelled']->uuid}/deposits", ['amount' => $this->n('20000'), 'tender' => 'cash'])->json('data.payment.uuid');
+        $deposit = $this->own($c, 'POST', "/pos/bookings/{$w['booking_cancelled']->uuid}/deposits", ['amount' => $this->n('20000', true), 'tender' => 'cash'])->json('data.payment.uuid');
         $w['cancelled_deposit'] = BookingPayment::where('uuid', $deposit)->firstOrFail();
         $this->own($c, 'POST', "/pos/bookings/{$w['booking_cancelled']->uuid}/cancel", ['reason' => $p . 'Bekor']);
 
@@ -856,7 +856,7 @@ trait TenancyWorld
         $w['booking'] = Booking::where('uuid', $booking)->firstOrFail();
         $this->own($c, 'POST', "/pos/bookings/{$booking}/items", ['product_variant_id' => $w['tea']->id, 'quantity' => '2']);
         $w['booking_item'] = BookingItem::where('booking_id', $w['booking']->id)->firstOrFail();
-        $deposit = $this->own($c, 'POST', "/pos/bookings/{$booking}/deposits", ['amount' => $this->n('50000'), 'tender' => 'cash'])->json('data.payment.uuid');
+        $deposit = $this->own($c, 'POST', "/pos/bookings/{$booking}/deposits", ['amount' => $this->n('50000', true), 'tender' => 'cash'])->json('data.payment.uuid');
         $w['deposit'] = BookingPayment::where('uuid', $deposit)->firstOrFail();
 
         $w['banquet_hall'] = Hall::create(['store_id' => $w['store']->id, 'branch_id' => $w['branch']->id, 'name' => $p . 'Banket zal', 'sort_order' => 2]);
@@ -879,7 +879,7 @@ trait TenancyWorld
         ]]);
         $w['banquet_row'] = BanquetPayment::where('banquet_event_id', $w['banquet']->id)->orderBy('sort_order')->orderBy('id')->firstOrFail();
         $w['banquet_row2'] = BanquetPayment::where('banquet_event_id', $w['banquet']->id)->orderByDesc('sort_order')->orderByDesc('id')->firstOrFail();
-        $this->own($o, 'POST', "/pos/banquets/{$banquet}/payments/{$w['banquet_row2']->uuid}/bank-transfer", ['amount' => $this->n('1000000'), 'reference' => $p . 'PP-1']);
+        $this->own($o, 'POST', "/pos/banquets/{$banquet}/payments/{$w['banquet_row2']->uuid}/bank-transfer", ['amount' => $this->n('1000000', true), 'reference' => $p . 'PP-1']);
         $w['banquet_entry'] = BanquetPaymentEntry::where('banquet_event_id', $w['banquet']->id)->orderBy('id')->firstOrFail();
 
         $account = $this->own($o, 'POST', '/pos/customer-accounts', ['name' => $p . 'Nasiya', 'phone' => '+998901234500', 'credit_limit' => $this->n('1000000')])->json('data.uuid');
