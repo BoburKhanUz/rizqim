@@ -7466,7 +7466,8 @@ Balans: musbat — kuryer do'konga qarz, manfiy — do'kon kuryerga qarz.
     `cash_settled` (yozuvsiz yopiladi). Oxirgi qaror amal qiladi: boshqa hisobdagi yozuv `adjustment` bilan qaytariladi. Mumkin bo'lmagan qaror 422
     `decision_not_allowed` (`decisions`). Qarorlarni doim muammoning `decisions` ro'yxatidan oling;
   - `lost_then_delivered` da `dismiss` = yo'qolgan ovqat topilgan, `cash_kept` yoki `cash_returned` = boshqa ovqat, yo'qolgani yana qarzga yoziladi;
-  - `POST /dispatch/deliveries/{uuid}/reassign`: ovqati yo'qolgan yoki qaytgan buyurtma **o'sha kuryerga** ham beriladi (yangi ovqat, limit yana so'raladi);
+  - `POST /dispatch/deliveries/{uuid}/reassign`: ovqati yo'qolgan yoki qaytgan buyurtma **o'sha kuryerga** ham beriladi, limit yana so'raladi. Yo'qolganida bu yangi ovqat,
+    qaytganida o'sha ovqatning o'zi (ombor o'zgarmaydi);
   - `GET /dispatch/deliveries?held=1` da `delivered` ham bo'lishi mumkin: boshqa kuryerda shu buyurtmaning ikkinchi ovqati qolgan, `handover` uning ismi;
     `returned` bilan yopiladi;
   - `POST /courier/shift/end`: `block` da qarzi bor kuryerga 409 `cash_in_hand`;

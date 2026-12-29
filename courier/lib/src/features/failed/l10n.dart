@@ -95,9 +95,9 @@ const L10nTable failedL10n = <String, L10nText>{
     en: 'This order has already been decided.',
   ),
   'reason.already_returned': L10nText(
-    uz: "Ovqat do'konga qaytgan, qayta olib borib bo'lmaydi. Buyurtmani bekor qiling yoki yangisini oching.",
-    ru: 'Еда уже в заведении, везти снова нельзя. Отмените заказ или создайте новый.',
-    en: 'The food is back at the store and cannot go out again. Cancel the order or make a new one.',
+    uz: "Ovqat endi kuryerda emas. Do'kon buyurtmani yana jo'natishi yoki bekor qilishi mumkin.",
+    ru: 'Еды у курьера уже нет. Заведение может отправить заказ снова или отменить его.',
+    en: 'The courier no longer has the food. The store can send the order out again or cancel it.',
   ),
   'reason.version_conflict': L10nText(
     uz: "Buyurtma shu orada o'zgardi. Yangi holatini ko'rib, qayta bosing.",

@@ -92,6 +92,17 @@ class DispatchTelegramButtonsTest extends TestCase
         $this->assertSame(2, TelegramAction::query()->where('order_id', $this->delivery->order_id)->whereIn('action', [StaffNotices::RETRY, StaffNotices::CANCEL])->whereNull('used_at')->count());
     }
 
+    /** Nobody is sent again with food that is off the courier's hands; the order itself can go out again. */
+    public function test_once_the_food_is_back_the_button_says_that_the_order_can_go_again(): void
+    {
+        $this->dispatch($this->manager, 'POST', "deliveries/{$this->delivery->uuid}/returned", ['result' => 'received'])->assertOk();
+        $this->forgetMessages();
+
+        $this->assertSame('invalid_transition', $this->press(StaffNotices::RETRY, $this->manager));
+        $this->assertSame("Ovqat endi kuryerda emas. Panel yoki Mini App'da buyurtmani yana jo'nating yoki bekor qiling.", $this->telegram('answerCallbackQuery')[0]['text']);
+        $this->assertSame('failed', $this->delivery->refresh()->state->value);
+    }
+
     public function test_a_press_that_comes_too_late_says_why_and_with_the_flag_off_does_nothing(): void
     {
         $this->courierApp(false);

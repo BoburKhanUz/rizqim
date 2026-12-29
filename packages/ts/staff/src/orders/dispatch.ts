@@ -24,7 +24,7 @@ export interface DeliveryRow extends Delivery {
 export const foodToReturn = (row: DeliveryRow): boolean =>
   row.state === 'delivered' ? row.held : row.state === 'canceled' ? row.held || row.flags.return_pending : row.state === 'failed' && (row.held || row.times.returned_at === null);
 
-// The courier says the food is back (or the staff did): the server sends nobody out with it again
+// The courier says the food is back (or the staff did, or that it is lost): the server refuses `retry`
 export const foodIsBack = (delivery: Pick<Delivery, 'times'>): boolean => delivery.times.returned_at !== null;
 
 // The order is still open, and its food is off the courier's hands (lost, or back at the store): the next one starts from the store
@@ -71,7 +71,7 @@ const DECISION_PERMISSION: Record<DeliveryDecisionKind, string> = {
 };
 
 // `lost`: whether food that is out can also be called lost (the server refuses it while it keeps no courier's cash, and when
-// no courier holds the food). `again`: whether another food may be sent for an order whose first is off the courier's hands
+// no courier holds the food). `again`: whether an order whose food is off the courier's hands may go out again
 function decisionsIn(row: DeliveryRow, lost: boolean, again: boolean): DeliveryDecisionKind[] {
   const missing = lost && row.held ? (['lost'] as const) : [];
   if (BEFORE_PICKUP.includes(row.state)) return ['reassign', 'pickup', 'release'];
@@ -79,7 +79,7 @@ function decisionsIn(row: DeliveryRow, lost: boolean, again: boolean): DeliveryD
   if (row.state === 'released') return ['reassign'];
   if (row.state === 'failed') {
     const back = foodToReturn(row) ? (['returned', ...missing] as const) : [];
-    // Once the food is back nobody can be sent with it (409 already_returned): another one is sent, or the order is cancelled
+    // Once the food is back `retry` is refused (409 already_returned): the order goes out again from the store, or is cancelled
     return foodIsBack(row) ? [...back, ...(again && foodIsNext(row) ? (['reassign'] as const) : []), 'cancel'] : ['retry', 'reassign', ...back, 'confirm', 'cancel'];
   }
   return foodToReturn(row) ? ['returned', ...missing] : [];
@@ -88,7 +88,7 @@ function decisionsIn(row: DeliveryRow, lost: boolean, again: boolean): DeliveryD
 // The decisions a person with `permissions` may take on the delivery, the likeliest first, the way out last. `viewerId`: the
 // signed-in person; when the delivery is their own and the customer has a code, only the code closes it (409
 // `confirmation_required`), however much they may do otherwise. `cashKept` (K2, hooks useCashKept): offer `lost` too.
-// `sendAgain`: offer another courier, or the same one, for the next food of an order whose first was lost or came back.
+// `sendAgain`: offer another courier, or the same one, for an order whose food was lost or came back.
 export function getDeliveryDecisions(row: DeliveryRow, permissions: readonly string[], viewerId: number | null = null, { cashKept = false, sendAgain = cashKept }: { cashKept?: boolean; sendAgain?: boolean } = {}): DeliveryDecisionKind[] {
   const needsCode = row.confirmation === 'code' && viewerId !== null && row.courier?.id === viewerId;
   const lost = cashKept && permissions.includes('orders.assign_courier');
