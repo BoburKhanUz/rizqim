@@ -1781,6 +1781,12 @@ class FakePartnerServer {
     OrderStatus.refunded: 'Qaytarildi',
   };
 
+  /// A collected pickup was handed over, not delivered.
+  static String? _labelOf(FakeOrder o) =>
+      o.type == OrderType.pickup && o.status == OrderStatus.delivered
+      ? 'Topshirildi'
+      : _labels[o.status];
+
   static String _illegal(OrderStatus from, OrderStatus to) =>
       'Buyurtmani «${_labels[from]}» holatidan «${_labels[to]}» holatiga '
       "o'tkazib bo'lmaydi.";
@@ -1848,7 +1854,7 @@ class FakePartnerServer {
     stale['data'] = <String, Object?>{
       'reason': 'stale',
       'status': order.status.wire,
-      'status_label': _labels[order.status],
+      'status_label': _labelOf(order),
     };
     return FakeResponse(409, stale);
   }
@@ -1936,7 +1942,7 @@ class FakePartnerServer {
           reason: 'stale',
           data: <String, Object?>{
             'status': order.status.wire,
-            'status_label': _labels[order.status],
+            'status_label': _labelOf(order),
             'preview': now,
           },
         );
@@ -2076,7 +2082,7 @@ class FakePartnerServer {
       'uuid': o.uuid,
       'short_code': o.shortCode,
       'status': o.status.wire,
-      'status_label': _labels[o.status],
+      'status_label': _labelOf(o),
       'type': o.type.wire,
       'channel': o.channel,
       'store_id': o.storeId,
@@ -2177,21 +2183,26 @@ class FakePartnerServer {
         // Money the store holds is the store's to give back: its own account, or the cash of its till
         ...switch ((o.refund, o.paymentMethod)) {
           (RefundRoute.storeOwn, _) when o.status.isCancellation =>
-            const <String, Object?>{
+            <String, Object?>{
               'refund_by': 'store_own_account',
               'refund_returned': false,
+              'refund_due': o.total,
             },
           (RefundRoute.manual, 'cash') when o.status.isCancellation =>
-            const <String, Object?>{
+            <String, Object?>{
               'refund_by': 'store_cash',
               'refund_returned': false,
+              'refund_due': o.total,
             },
           _ => const <String, Object?>{
             'refund_by': null,
             'refund_returned': null,
+            'refund_due': null,
           },
         },
-        'till_refund_due': ?o.tillRefundDue,
+        // The mark of the panel, which the app does not have
+        'can_mark_cash_refunded': false,
+        'till_refund_due': o.tillRefundDue,
         if (stores[o.storeId]!.appOn) ...<String, Object?>{
           'accepted_by': _person(acceptedBy()),
           'next_statuses': _nextStatuses(o, reader),
