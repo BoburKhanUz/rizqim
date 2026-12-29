@@ -23,6 +23,7 @@ use App\Models\Branch;
 use App\Models\Order;
 use App\Models\ProductVariant;
 use App\Models\Store;
+use App\Rules\WholeSom;
 use App\Services\Auth\PermissionService;
 use App\Support\Money;
 use App\Support\RowId;
@@ -442,7 +443,7 @@ class BookingController extends MenuStaffController
     /**
      * Take a deposit
      *
-     * `amount`, `tender` cash|card|qr (`card_type`, `transaction_id` for card and QR). Issues an ADVANCE receipt
+     * `amount` (whole so'm), `tender` cash|card|qr (`card_type`, `transaction_id` for card and QR). Issues an ADVANCE receipt
      * (`fiscal_receipt_uuid`, `fiscal_status`). The `Idempotency-Key` header is required: a retry returns the same
      * deposit and never a second receipt. A requested booking becomes confirmed. A deposit is a payment: it needs
      * pos.take_payment, or a manager's one-time `approval_token` for it (POST /pos/approvals; the hostess desk). A cash
@@ -454,7 +455,7 @@ class BookingController extends MenuStaffController
     {
         $key = $this->idempotencyKey($request);
         $data = $request->validate([
-            'amount' => 'required|numeric|min:0.01|max:999999999|decimal:0,2',
+            'amount' => ['required', 'numeric', 'min:0.01', 'max:999999999', 'decimal:0,2', new WholeSom()],
             'tender' => ['required', 'string', Rule::in([PosTender::CASH->value, PosTender::CARD->value, PosTender::QR->value])],
             'card_type' => 'nullable|string|max:32',
             'transaction_id' => 'nullable|string|max:100',

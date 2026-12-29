@@ -496,7 +496,8 @@ chegirma qayta hisoblanadi, summali chegirma o'z hisobida qoladi.
 
 - Ikki hisobdan birining **schyoti chop etilgan** bo'lsa, menejer tasdig'i so'raladi.
 - Taom turgan schyotga **to'lov boshlangan** bo'lsa, taom ko'chmaydi: avval to'lovni qaytaring ([14-bo'lim](#14-pulni-qaytarish)).
-- Kompleks va kombo butunligicha ko'chadi. Og'irligi hali kiritilmagan taom avval tortiladi. Vazndan sotilgan, qo'shimchali taom
+- Kompleks va kombo ichidagi taomlari bilan ko'chadi: bir nechta bo'lsa, nechtasini ko'chirishni tanlaysiz (3 ta kombodan 1 tasi),
+  ichidan bitta taomni alohida ko'chirib bo'lmaydi. Og'irligi hali kiritilmagan taom avval tortiladi. Vazndan sotilgan, qo'shimchali taom
   bo'linmaydi: hammasi ko'chadi.
 - **Oxirgi taom** ochiq hisobga ko'chsa, bo'shagan hisob yopiladi va stol bo'shaydi. Unda chegirma (foizli ham, summali ham) yoki olib
   tashlangan xizmat haqi bo'lsa, ular yangi hisobga o'tmaydi: kassa ko'chirishdan oldin nima yo'qolishini va yangi jamini aytadi,
@@ -1281,6 +1282,7 @@ Ro'yxatda uchraydigan sabablar:
 | "Offlayn sotilgan narx menyuda bo'lmagan: server narxi qo'yildi" | Kassadagi menyu nusxasidagi narx serverda o'sha paytda bo'lmagan. Taom **server narxida** yozildi, buyurtma jami kassada ko'ringanidan boshqacha bo'lishi mumkin |
 | "Amal ma'lumotlari serverda saqlanmadi" | Amalda noto'g'ri yoki juda katta qiymat bor. Menejer qo'lda tekshiradi; navbat to'xtamaydi |
 | "Taom shu orada boshqa hisobga ko'chirilgan (Stol 7)" | Internetsiz turgan qurilma eski stoldan yuborgan, o'chirgan yoki berildi degan taom boshqa stolda. Oshxonaga **yuborilmagan** bo'lsa, o'sha stolning hisobini ochib yuboring |
+| "'Shashlik'ning bir qismi (1 ta) shu orada boshqa hisobga ko'chirilgan (Stol 7)" | Eski stolda qolgani oshxonaga ketgan, ko'chgan qismi ketmagan: Stol 7 ning hisobini ochib yuboring |
 | "Qo'shimcha menyuda topilmadi" | Taomning qo'shimchasi menyudan o'chirilgan. Amal qo'llanmadi |
 
 **Narx serverda boshqacha bo'lsa.** Internet qaytgach tepada sariq lenta chiqadi: "Narx serverda boshqacha: offlayn sotuv server

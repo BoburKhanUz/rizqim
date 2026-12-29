@@ -7,6 +7,7 @@ import 'package:rizqim_ui/rizqim_ui.dart';
 
 import 'package:pos_data/pos_data.dart';
 
+import '../features/billing/cashier_ui.dart' show hm;
 import 'connection_indicator.dart';
 
 /// Terminal ulangan, lekin hech kim kirmagan (ekran qulfi): xodim ismini tanlaydi va PIN teradi
@@ -230,8 +231,6 @@ class _StaffSignInScreenState extends State<StaffSignInScreen> {
     final PosStaffResumeOffer? offer = widget.session?.resumeOffer;
     if (offer == null) return null;
     final RzColors c = context.rz;
-    final DateTime until = offer.until.toLocal();
-    String two(int v) => v.toString().padLeft(2, '0');
     return Container(
       key: const ValueKey<String>('staff-resume'),
       margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
@@ -250,7 +249,7 @@ class _StaffSignInScreenState extends State<StaffSignInScreen> {
           const SizedBox(height: 4),
           Text(
             "${offer.name} PIN'siz davom etishi mumkin: faqat ochiq buyurtmalarni yakunlash va to'lov olish "
-            "(yangi buyurtma, taom qo'shish va chegirma yo'q). Soat ${two(until.hour)}:${two(until.minute)} gacha "
+            "(yangi buyurtma, taom qo'shish va chegirma yo'q). Soat ${hm(offer.until)} gacha "
             "(PIN bilan kirilganidan 12 soat). Amallar hisobotda \"PIN'siz davom etilgan\" deb belgilanadi.",
             style: RzType.body.copyWith(color: c.warningSoftFg),
           ),

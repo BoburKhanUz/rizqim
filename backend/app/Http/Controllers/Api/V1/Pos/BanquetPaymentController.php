@@ -59,7 +59,8 @@ class BanquetPaymentController extends MenuStaffController
      *
      * `rows`: the unpaid rows as they should be (`uuid` of an existing unpaid row keeps it; `kind` deposit, interim or
      * final; `due_date`; `amount`); they must add up to what is still to pay (422 `schedule_sum_mismatch` with
-     * `expected`; the same `uuid` twice: 422). Paid rows never change. `version`: the event's (409 `version_conflict`).
+     * `expected`; the same `uuid` twice: 422), in whole so'm (422 `amount_not_whole`; an old row with tiyin may stay as it
+     * is). Paid rows never change. `version`: the event's (409 `version_conflict`).
      * Once the final settlement exists (the event is billed, `event.billed`) the schedule is closed: 409
      * `event_billed` (the remainder is paid on the settlement bill). Needs banquets.manage and the `banquet` module;
      * audited.
@@ -97,7 +98,7 @@ class BanquetPaymentController extends MenuStaffController
      * lands in the open shift of the terminal (or `shift_uuid`; 409 `shift_not_open`) — the X/Z shows it under
      * `banquets.taken` — and an ADVANCE receipt is issued at once (`fiscal`). The event becomes `confirmed` once its
      * deposit row is paid in full. 409 `payment_not_due`, `event_not_payable`, `event_billed` (the final settlement
-     * exists: pay the settlement bill instead); 422 `amount_exceeds_row`,
+     * exists: pay the settlement bill instead); 422 `amount_exceeds_row`, `amount_not_whole` (a part is in whole so'm),
      * `tender_invalid`, `card_type_required`, `transaction_id_required`, `mxik_missing`. Needs pos.take_payment. The
      * same Idempotency-Key returns the same payment.
      */

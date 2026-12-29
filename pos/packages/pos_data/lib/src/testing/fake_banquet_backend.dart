@@ -1846,6 +1846,20 @@ class FakeBanquetBackend {
     }, message: 'Yakuniy hisob tayyor.');
   }
 
+  /// The part of the payout that leaves the drawer (newest row first, as [_refundExcess] gives it).
+  int _excessCash(String uuid, int excess) {
+    int left = excess;
+    int cash = 0;
+    for (final Map<String, Object?> row in _rowsOf(uuid).reversed) {
+      if (left == 0) break;
+      if (row['status'] != 'paid') continue;
+      final int part = math.min(left, row['amount']! as int);
+      left -= part;
+      if (row['tender'] == 'cash') cash += part;
+    }
+    return cash;
+  }
+
   FakeResponse _refundExcess(Map<String, Object?> e, FakeRequest r) {
     if (r.idempotencyKey == null) {
       return _fail(
@@ -1877,6 +1891,20 @@ class FakeBanquetBackend {
       r.data['approval_token'],
     );
     if (denied != null) return denied;
+    final int cash = _excessCash(uuid, s['excess']! as int);
+    final int expected = cashier.expectedCash;
+    if (r.data['cash_short_ok'] == false && cash > expected) {
+      // The server rolls the approval back with the refused payout
+      state.releaseApproval(r.data['approval_token']);
+      return FakeResponse(409, <String, Object?>{
+        'success': false,
+        'message': "Kassada buncha naqd pul yo'q.",
+        'data': <String, Object?>{
+          'reason': 'not_enough_cash',
+          'expected_cash': _m(expected),
+        },
+      });
+    }
     int left = s['excess']! as int;
     for (final Map<String, Object?> row in _rowsOf(uuid).reversed) {
       if (left == 0) break;

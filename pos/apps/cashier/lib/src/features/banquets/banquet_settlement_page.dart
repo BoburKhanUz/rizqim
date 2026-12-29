@@ -10,6 +10,7 @@ import '../../shell/approval_dialog.dart';
 import '../../shell/pos_scope.dart';
 import '../../shell/routes.dart';
 import '../billing/cashier_ui.dart';
+import '../billing/payment_messages.dart';
 import '../billing/payment_page.dart';
 import 'banquet_format.dart';
 import 'banquet_printing.dart';
@@ -119,6 +120,45 @@ class _BanquetSettlementPageState extends State<BanquetSettlementPage> {
     }
   }
 
+  /// The payout; a drawer that should hold less than the sum is a question, once (as at a refund), and the manager's
+  /// approval of the asked try still stands. `null`: the cashier chose not to go on, nothing is written.
+  Future<PosBanquetSettlement?> _giveExcess(PosScope scope) async {
+    String? used;
+    Future<PosBanquetSettlement> give({
+      required bool shortOk,
+      String? approval,
+    }) => _lost.run<PosBanquetSettlement>(
+      context,
+      'excess|${widget.event.uuid}|$shortOk',
+      (String? token, String? key) {
+        used = token;
+        return scope.data.banquetOps.refundExcess(
+          widget.event.uuid,
+          cashShortOk: shortOk,
+          approvalToken: token,
+          idempotencyKey: key,
+        );
+      },
+      approvalToken: approval,
+    );
+    try {
+      return await give(shortOk: false);
+    } on PosConflict catch (e) {
+      if (e.reason != 'not_enough_cash' || !mounted) rethrow;
+      final PosMoney? held = PosMoney.tryParse(e.data['expected_cash']);
+      if (held == null) rethrow;
+      final bool go = await confirmAction(
+        context,
+        title: 'Kassada pul kam',
+        message: shortDrawerText(held),
+        confirmLabel: 'Baribir qaytarish',
+        confirmVariant: RzButtonVariant.danger,
+      );
+      if (!go || !mounted) return null;
+      return give(shortOk: true, approval: used);
+    }
+  }
+
   Future<void> _refundExcess() async {
     final PosScope scope = _scope;
     final PosMoney excess = _s?.excess ?? PosMoney.zero;
@@ -136,16 +176,8 @@ class _BanquetSettlementPageState extends State<BanquetSettlementPage> {
       final PosBanquetSchedule before = await scope.data.banquetPayments
           .schedule(widget.event.uuid);
       if (!mounted) return;
-      final PosBanquetSettlement s = await _lost.run<PosBanquetSettlement>(
-        context,
-        'excess|${widget.event.uuid}',
-        (String? token, String? key) => scope.data.banquetOps.refundExcess(
-          widget.event.uuid,
-          approvalToken: token,
-          idempotencyKey: key,
-        ),
-      );
-      if (!mounted) return;
+      final PosBanquetSettlement? s = await _giveExcess(scope);
+      if (s == null || !mounted) return;
       setState(() => _s = s);
       final Set<String> seen = <String>{
         for (final PosBanquetPaymentEntry e in before.entries) e.uuid,

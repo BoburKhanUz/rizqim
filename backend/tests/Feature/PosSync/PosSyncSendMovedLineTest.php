@@ -6,6 +6,8 @@ use App\Domain\Pos\Orders\PosOrderService;
 use App\Models\DiningTable;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\PosSyncOperation;
+use App\Support\Quantity;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -46,17 +48,17 @@ class PosSyncSendMovedLineTest extends TestCase
         return Order::where('external_id', $id)->sole();
     }
 
-    private function move(int $line): OrderItem
+    private function move(int $line, ?string $part = null): OrderItem
     {
         $item = OrderItem::where('client_line_id', $this->lines[$line]['line_id'])->sole();
 
-        return app(PosOrderService::class)->moveItem($this->order->refresh(), (int) $this->order->version, $this->owner, (int) $item->id, null, $this->other, null)['item'];
+        return app(PosOrderService::class)->moveItem($this->order->refresh(), (int) $this->order->version, $this->owner, (int) $item->id, $part === null ? null : Quantity::of($part), $this->other, null)['item'];
     }
 
     /** @return array<string, mixed> */
-    private function send(?array $lines): array
+    private function send(?array $lines, ?int $knows = null): array
     {
-        return $this->sync([$this->op('order.send', ['order' => $this->order->uuid] + ($lines === null ? [] : ['lines' => $lines]))])->assertOk()->json('data.results.0');
+        return $this->sync([$this->op('order.send', ['order' => $this->order->uuid] + ($lines === null ? [] : ['lines' => $lines]) + ($knows === null ? [] : ['base_version' => $knows]))])->assertOk()->json('data.results.0');
     }
 
     public function test_a_send_of_nothing_but_a_moved_dish_is_not_done(): void
@@ -99,5 +101,57 @@ class PosSyncSendMovedLineTest extends TestCase
 
         $this->assertSame('applied', $this->send([$this->lines[0]['line_id']])['status']);
         $this->assertSame('applied', $this->send(null)['status']);
+    }
+
+    /** The device asked for two and one of them went to another table: the one left is sent, the other is told of. */
+    public function test_a_part_that_went_to_another_table_is_named(): void
+    {
+        $knew = (int) $this->order->version;
+        $part = $this->move(0, '1');
+
+        $result = $this->send([$this->lines[0]['line_id']], $knew);
+
+        $this->assertSame(['conflict', 'line_moved'], [$result['status'], $result['reason']], (string) json_encode($result));
+        $error = (string) PosSyncOperation::where('op_id', $result['op_id'])->sole()->error;
+        $this->assertStringContainsString('Shashlik', $error);
+        $this->assertStringContainsString('bir qismi (1 ta)', $error);
+        $this->assertStringContainsString($this->room->name, $error);
+        $rest = OrderItem::where('client_line_id', $this->lines[0]['line_id'])->sole();
+        $this->assertNotNull($rest->sent_at);
+        $this->assertSame(1, (int) $rest->quantity);
+        $this->assertNull($part->refresh()->sent_at);
+
+        // Asked again: nothing goes twice, and the part is still not called done
+        $sentAt = $rest->sent_at;
+        $this->assertSame(['rejected', 'line_moved'], [($again = $this->send([(int) $rest->id], $knew))['status'], $again['reason']]);
+        $this->assertEquals($sentAt, $rest->refresh()->sent_at);
+        $this->assertNull($part->refresh()->sent_at);
+
+        // Sent at its new table: nothing is left to tell
+        app(PosOrderService::class)->send($this->other->refresh(), (int) $this->other->version, $this->owner, [(int) $part->id]);
+        $this->assertSame('applied', $this->send([(int) $rest->id], $knew)['status']);
+    }
+
+    public function test_a_send_of_everything_names_what_went_whole_or_in_part(): void
+    {
+        $this->move(0, '1');
+        $result = $this->send(null);
+        $this->assertSame(['conflict', 'line_moved'], [$result['status'], $result['reason']], (string) json_encode($result));
+
+        $this->sync([$this->op('order.round', ['order' => $this->order->uuid, 'items' => [$this->lines[] = $this->line($this->tea, '1'), $this->line($this->tea, '1')], 'send' => false])])->assertOk()->assertJsonPath('data.results.0.status', 'applied');
+        $knew = (int) $this->order->refresh()->version;
+        $this->move(2);
+        $result = $this->send(null, $knew);
+        $this->assertSame(['conflict', 'line_moved'], [$result['status'], $result['reason']], (string) json_encode($result));
+    }
+
+    /** A device that knew of the move sent what it had: nothing to tell. */
+    public function test_a_move_the_device_knew_of_is_no_news(): void
+    {
+        $this->move(0, '1');
+        $knows = (int) $this->order->refresh()->version;
+
+        $this->assertSame('applied', $this->send([$this->lines[0]['line_id']], $knows)['status']);
+        $this->assertSame('applied', $this->send(null, $knows)['status']);
     }
 }

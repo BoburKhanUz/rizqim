@@ -3,6 +3,7 @@
 namespace Tests\Feature\PosBanquetOps;
 
 use App\Domain\Pos\Shifts\ShiftReport;
+use App\Models\AuditLog;
 use App\Models\BanquetEvent;
 use App\Models\BanquetPaymentEntry;
 use App\Models\BanquetSettlement;
@@ -26,7 +27,7 @@ class BanquetRefundAfterSettlementTest extends TestCase
     private PosShift $today;
 
     /** Settled on the day before, all of it (20 000 000) by cash advances. */
-    private function settledYesterday(): BanquetEvent
+    private function settledYesterday(string $openingCash = '50000000'): BanquetEvent
     {
         $this->setUpBanquetOps();
         $shift = $this->openShift('100000');
@@ -39,7 +40,7 @@ class BanquetRefundAfterSettlementTest extends TestCase
         $this->posAs($this->manager, 'POST', "/shifts/{$shift->uuid}/close", ['counted_breakdown' => [], 'force' => true, 'reason' => 'Kun tugadi'])->assertOk();
         $this->travelTo(Carbon::parse('2026-11-15 05:00:00', 'UTC'));
         $this->cashierToken = $this->pinSession($this->till, $this->cashier);
-        $this->today = $this->openShift('50000000');
+        $this->today = $this->openShift($openingCash);
 
         return $event;
     }
@@ -116,5 +117,34 @@ class BanquetRefundAfterSettlementTest extends TestCase
         $this->pos('GET', "/banquets/{$event->uuid}/settlement")->assertOk()->assertJsonPath('data.excess', '20000000.00')->assertJsonPath('data.settlement.excess_status', 'pending');
         $this->pos('POST', "/banquets/{$event->uuid}/settlement/refund-excess", ['approval_token' => $this->approval('pos.refund')])->assertOk()->assertJsonPath('data.settlement.excess_status', 'refunded');
         $this->assertSame(20000000.0, $this->handedOver());
+    }
+
+    /**
+     * N2 4: the drawer should hold less than the sum handed over. The till that asks (`cash_short_ok: false`) is told so, once
+     * and with nothing written; pressed again it goes through. A till of before sends no flag and is never held up.
+     */
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function test_a_drawer_with_less_than_the_sum_is_a_warning_never_a_block(bool $asks): void
+    {
+        $event = $this->settledYesterday('1000000');
+        $this->refund('2000000');
+        $give = fn (array $data) => $this->pos('POST', "/banquets/{$event->uuid}/settlement/refund-excess", $data);
+        $token = $this->approval('pos.refund');
+
+        if ($asks) {
+            $give(['approval_token' => $token, 'cash_short_ok' => false])->assertStatus(409)
+                ->assertJsonPath('data.reason', 'not_enough_cash')
+                ->assertJsonPath('data.expected_cash', '1000000.00');
+            $this->assertSame(0.0, $this->handedOver());
+            $this->assertSame('pending', BanquetSettlement::sole()->excess_status);
+        }
+        // The manager's approval of the refused try still stands
+        $give(['approval_token' => $token] + ($asks ? ['cash_short_ok' => true] : []))->assertOk()->assertJsonPath('data.settlement.excess_status', 'refunded');
+        $this->assertSame(2000000.0, $this->handedOver());
+        $this->assertSame('-1000000.00', $this->expectedCash());
+        $log = AuditLog::where('action', 'banquet.excess_refunded')->sole();
+        $this->assertTrue($log->payload_json['cash_short'] ?? null);
+        $this->assertSame('1000000.00', $log->payload_json['expected_cash'] ?? null);
     }
 }

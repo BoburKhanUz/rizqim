@@ -223,7 +223,7 @@ class _BookingFormPageState extends State<BookingFormPage> {
     final List<String> times = <String>[
       for (final Object? x in list)
         if (x is Map)
-          '${hm(DateTime.parse('${x['starts_at']}'))}–${hm(DateTime.parse('${x['ends_at']}'))}',
+          '${tabletHm(DateTime.parse('${x['starts_at']}'))}–${tabletHm(DateTime.parse('${x['ends_at']}'))}',
     ];
     return times.isEmpty
         ? e.message
@@ -343,7 +343,7 @@ class _BookingFormPageState extends State<BookingFormPage> {
             OutlinedButton.icon(
               onPressed: _pickTime,
               icon: const Icon(Icons.schedule_rounded),
-              label: Text('${hm(_start)} – ${hm(_end)}'),
+              label: Text('${tabletHm(_start)} – ${tabletHm(_end)}'),
             ),
             for (final int h in <int>[12, 13, 18, 19, 20])
               ActionChip(
@@ -476,7 +476,7 @@ class _BookingFormPageState extends State<BookingFormPage> {
                   title: Text(_items[i].name),
                   subtitle: Text(
                     '${_items[i].quantity.label(_items[i].variant.unit, unitLabel: _items[i].variant.unitLabel)}'
-                    ' · tayyor ${_items[i].dueAt == null ? hm(_start) : hm(_items[i].dueAt!)}',
+                    ' · tayyor ${_items[i].dueAt == null ? tabletHm(_start) : tabletHm(_items[i].dueAt!)}',
                   ),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,

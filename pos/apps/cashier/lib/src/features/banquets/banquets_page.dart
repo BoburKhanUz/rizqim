@@ -211,7 +211,7 @@ class _BanquetsPageState extends State<BanquetsPage> with RefreshingState {
             onPressed: () => _move(-_days),
           ),
           Text(
-            '${dm(_from)} – ${dm(_to, year: true)}',
+            '${tabletDm(_from)} – ${tabletDm(_to, year: true)}',
             key: const ValueKey<String>('banquets-range'),
             style: RzType.headline.copyWith(color: c.fg),
           ),

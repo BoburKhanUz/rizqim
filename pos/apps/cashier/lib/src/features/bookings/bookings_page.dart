@@ -117,7 +117,7 @@ class _BookingsPageState extends State<BookingsPage> with RefreshingState {
     if (b == null || !mounted) return;
     showPosMessage(
       context,
-      'Bron saqlandi: ${b.contactName ?? ''} ${hm(b.startsAt)}',
+      'Bron saqlandi: ${b.contactName ?? ''} ${tabletHm(b.startsAt)}',
     );
     await refresh();
     if (mounted) await _open(b);
@@ -172,7 +172,7 @@ class _BookingsPageState extends State<BookingsPage> with RefreshingState {
                   label: Text(
                     i == 0
                         ? 'Bugun'
-                        : (i == 1 ? 'Ertaga' : '${_weekday(d)} ${dm(d)}'),
+                        : (i == 1 ? 'Ertaga' : '${_weekday(d)} ${tabletDm(d)}'),
                   ),
                   selected: d == _day,
                   materialTapTargetSize: MaterialTapTargetSize.padded,
@@ -409,7 +409,7 @@ class _BookingsPageState extends State<BookingsPage> with RefreshingState {
       width: w - 2,
       child: Semantics(
         button: true,
-        label: '${b.contactName ?? 'Bron'} ${hm(b.startsAt)}',
+        label: '${b.contactName ?? 'Bron'} ${tabletHm(b.startsAt)}',
         child: Material(
           color: Color.alphaBlend(bg, c.surface),
           shape: RoundedRectangleBorder(
@@ -445,7 +445,7 @@ class _BookingsPageState extends State<BookingsPage> with RefreshingState {
                   ),
                   Text(
                     <String>[
-                      '${hm(b.startsAt)}–${hm(b.endsAt)}',
+                      '${tabletHm(b.startsAt)}–${tabletHm(b.endsAt)}',
                       if (b.depositAvailable.isPositive)
                         'avans ${b.depositAvailable.formatAmount()}',
                       if (b.itemsCount > 0) '${b.itemsCount} taom',
@@ -477,7 +477,7 @@ class _BookingsPageState extends State<BookingsPage> with RefreshingState {
       minVerticalPadding: 8,
       onTap: () => _open(b),
       leading: Text(
-        hm(b.startsAt),
+        tabletHm(b.startsAt),
         style: RzType.headline.copyWith(color: c.fg),
       ),
       title: Text(
@@ -520,7 +520,7 @@ class _BookingsPageState extends State<BookingsPage> with RefreshingState {
                   contentPadding: EdgeInsets.zero,
                   onTap: () => _open(b),
                   title: Text(
-                    '${b.contactName ?? 'Bron'} · ${dm(b.startsAt, year: true)} ${hm(b.startsAt)}',
+                    '${b.contactName ?? 'Bron'} · ${tabletDm(b.startsAt, year: true)} ${tabletHm(b.startsAt)}',
                   ),
                   subtitle: Text(
                     <String>[

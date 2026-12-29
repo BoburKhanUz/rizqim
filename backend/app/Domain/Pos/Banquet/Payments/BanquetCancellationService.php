@@ -233,6 +233,9 @@ class BanquetCancellationService
         if ($retained !== null && ($retained->isNegative() || $retained->isGreaterThan($paid))) {
             throw PosActionException::invalid('retained_invalid', "Ushlab qolinadigan summa 0 dan " . $paid->toString() . " so'mgacha bo'lsin.", ['paid' => $paid->toString()]);
         }
+        if ($retained !== null) {
+            BanquetSchedule::refuseTiyin($retained, $paid);
+        }
         $keep = $retained ?? $computed;
 
         $parts = [];

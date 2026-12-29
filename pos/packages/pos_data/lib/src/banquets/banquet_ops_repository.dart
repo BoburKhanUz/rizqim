@@ -147,8 +147,13 @@ class PosBanquetOpsRepository {
   }
 
   /// `POST /pos/banquets/{uuid}/settlement/refund-excess`: tadbir summasidan ortiq zakladni qaytarish.
+  ///
+  /// Always asks: a drawer that should hold less than the cash given back answers [PosConflict] `not_enough_cash`
+  /// (`expected_cash`), nothing written; [cashShortOk] — the cashier was told and goes on. An older server ignores the
+  /// field and pays out as before.
   Future<PosBanquetSettlement> refundExcess(
     String uuid, {
+    bool cashShortOk = false,
     String? approvalToken,
     String? idempotencyKey,
   }) async {
@@ -158,7 +163,10 @@ class PosBanquetOpsRepository {
       '/v1/pos/banquets/${_id(uuid)}/settlement/refund-excess',
       (Object? data) => PosBanquetSettlement.fromJson(dataObject(data)),
       idempotencyKey: idempotencyKey,
-      body: <String, Object?>{'approval_token': ?approvalToken},
+      body: <String, Object?>{
+        'approval_token': ?approvalToken,
+        'cash_short_ok': cashShortOk,
+      },
     );
   }
 }

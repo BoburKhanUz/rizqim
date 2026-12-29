@@ -437,6 +437,74 @@ void main() {
     },
   );
 
+  // N2 4: the same warning as a refund's; a warning, never a block
+  testWidgets(
+    'the drawer should hold less than the advance handed over: the cashier is warned once and goes on',
+    (WidgetTester tester) async {
+      final BanquetTill t = BanquetTill();
+      final String a = t.b.seedEvent(date: '2026-10-22', status: 'confirmed');
+      await pumpHome(tester, t.p.h);
+      for (final Map<String, Object?> r in t.rows(a).skip(1).toList()) {
+        await settle(
+          tester,
+          t.p.h.data.banquetPayments.pay(
+            a,
+            '${r['uuid']}',
+            const PosBanquetPayInput(tender: PosTender.cash),
+          ),
+        );
+      }
+      t.b.events[a]!
+        ..['guests_guaranteed'] = 150
+        ..['guests_minimum'] = 150;
+      await openBanquets(tester);
+      await openEvent(tester, a);
+      await tapKey(tester, 'banquet-settlement');
+      await tapKey(tester, 'banquet-settle');
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      // The day's cash was collected: 1 000 000 left, 7 500 000 to give back
+      t.p.backend.movements.add(<String, Object?>{
+        'shift_uuid': t.p.state.shift!['uuid'],
+        'type': 'cash_out',
+        'category': 'collection',
+        'amount': '${t.p.backend.expectedCash ~/ 100 - 1000000}.00',
+      });
+      expect(t.p.backend.expectedCash, 1000000 * 100);
+
+      await tapKey(tester, 'banquet-refund-excess');
+      await tapButton(tester, 'Qaytarish');
+      await typePin(tester, '5926');
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining(
+          "Hisob bo'yicha kassada ${const PosMoney.som(1000000).format()} naqd bor",
+        ),
+        findsOneWidget,
+      );
+      expect(t.b.settlements[a]!['excess_status'], 'pending');
+      // "No": nothing is written and the button is still there
+      await tapButton(tester, "Yo'q");
+      expect(t.b.settlements[a]!['excess_status'], 'pending');
+
+      await tapKey(tester, 'banquet-refund-excess');
+      await tapButton(tester, 'Qaytarish');
+      await typePin(tester, '5926');
+      await tester.pumpAndSettle();
+      await tapButton(tester, 'Baribir qaytarish');
+      // The manager is not asked twice
+      expect(find.text("Menejer tasdig'i"), findsNothing);
+      expect(find.text('Ortiqcha zaklad qaytarildi.'), findsOneWidget);
+      expect(t.b.settlements[a]!['excess_status'], 'refunded');
+      expect(t.receipts.last, contains('7 500 000'));
+      expect(
+        '${t.p.h.adapter.to('POST', '/settlement/refund-excess').last.data}',
+        contains('cash_short_ok: true'),
+      );
+    },
+  );
+
   group('cancellation at the till', () {
     testWidgets(
       '20 days before: the rule, 30 % retained, the cash back from the drawer; the refund and the retained receipts',

@@ -274,6 +274,8 @@ Mehmon norozi bo'lib, zakladdan yopilgan yakuniy schyotning puli (hammasi yoki b
 2. **Tadbirlar** → tadbir → **Yakuniy hisob**: **Mijozga beriladigan zaklad** summasi turadi. **Zakladni mijozga berish** → menejer PIN'i:
    naqd zaklad bugungi ochiq smenadan chiqadi, karta va QR o'z yo'li bilan, bank o'tkazmasi "o'tkazma bilan qaytariladi" deb belgilanadi.
 
+Kassa hisobida naqd shu summadan kam bo'lsa (masalan, kun davomida inkassatsiya qilingan), kassa bir marta **ogohlantiradi**: "Hisob bo'yicha kassada … naqd bor". Pul haqiqatan bo'lsa — **Baribir qaytarish** (menejer PIN'i qayta so'ralmaydi), farq smena hisobotida ko'rinadi; bo'lmasa — **Yo'q** va avval **Kirim**. Ortiqcha zakladni qaytarishda ham shunday.
+
 Pul bir marta beriladi: berilgach tugma yo'qoladi. Kassadagi kutilgan naqd va Z shu payt kamayadi.
 
 Panelda **Yakuniy hisob** sahifasi faqat ko'rsatadi: yakunlash va to'lov kassada.
@@ -345,6 +347,7 @@ Kassadagi X va Z hisobotda (ekranda ham, chekda ham) **Tadbirlar** bo'limi: shu 
 | Band qilingan zal o'zi bo'shab ketdi | Zaklad **zaklad kutish soati** ichida olinmagan. Qayta band qiling va zaklad oling. |
 | Paketni almashtirib bo'lmaydi | Narxlar muzlatilgan. Avval **Muzlatishni bekor qilish** ([6-bo'lim](#6-narxlarni-muzlatish-va-shartnoma)). |
 | To'lov olinmaydi: "smena ochiq emas" | Kassada smena yo'q. Smenani oching ([kassa.md](kassa.md#4-smenani-ochish)). |
+| "Summani tiyinsiz, butun so'mda yozing (masalan 15000)" | Zaklad, qator, uning qismi, o'tkazma va ushlab qolinadigan summa butun so'mda yoziladi. Tiyinli eski qator bir to'lovda hammasi olinadi. |
 | Jadvalni saqlab bo'lmaydi: yig'indi mos emas | To'lanmagan qatorlar yig'indisi qolgan summaga teng bo'lsin. Panel kerakli summani ko'rsatadi. |
 | Tadbir buyurtmasi avval oddiy yo'l bilan to'lab yopilgan, tadbir esa "Boshlangan" bo'lib turibdi | Tadbir kartasidan **Yakuniy hisob**ni bosing: buyurtma qayta ochiladi, paket, zal va qo'shimchalar alohida schyot bo'ladi, zakladlar undan ayiriladi. Bu holatda ikkita sotuv cheki bo'ladi (avvalgi to'lov va tadbir hisobi). |
 | Tadbir kuni buyurtmasida **Schyot** yoki **To'lov** ishlamaydi | Bu buyurtma faqat **Yakuniy hisob** orqali to'lanadi ([9-bo'lim](#9-yakuniy-hisob)). |

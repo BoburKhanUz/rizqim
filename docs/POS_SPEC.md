@@ -1466,7 +1466,9 @@ qaytarish (2.3) kabi: bir marta, o'sha smenaning `refunds` va `refunds.late` ida
     yoziladi (bootstrap'dagi filial `timezone`; bo'lmasa yoki kassa bilmaydigan mintaqa bo'lsa — Asia/Tashkent),
     planshet mintaqasida emas: UTC'da qoldirilib vaqti qo'lda terilgan planshet ham to'g'ri soatni chop etadi.
     Kassada mintaqa bazasi yo'q: yozgi vaqti bo'lmagan mintaqalar uchun doimiy farq jadvali (`storeWallTime`).
-    Ekrandagi soatlar hozircha planshet mintaqasida qoladi.
+    Kassa ekranidagi soatlar ham do'kon mintaqasida (smena, X, zal, navbat, yopilgan buyurtmalar, aloqa, zaxira).
+    Istisno — shu ekranda **tanlanadigan** vaqt: bronlar taqvimi, bron shakli va kartasi planshet soatida qoladi,
+    chunki tanlangan vaqt qanday tanlangan bo'lsa, shunday yuboriladi.
   - **Eski versiyaga qaytish.** Oldingi versiya `_clock` yozuvini o'qimaydi va yana planshet soati bilan ishlaydi:
     yangi amallar planshet vaqti bilan sanalanadi, server ularni avvalgidek paket farqi bo'yicha tuzatadi; navbatda
     qolgan (server vaqti bilan sanalangan) amallar shu paketga tushsa, ular ham farq miqdoriga suriladi (48 soat

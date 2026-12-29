@@ -10,6 +10,7 @@ use App\Models\BanquetPaymentEntry;
 use App\Models\CashMovement;
 use App\Models\FiscalReceipt;
 use App\Models\PosShift;
+use App\Rules\WholeSom;
 use App\Support\Money;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -163,5 +164,39 @@ class BanquetPaymentTest extends TestCase
         $there = $this->event('1000000', '2027-01-20', [], $this->otherBranch);
         $this->pos('GET', "/banquets/{$there->uuid}/payments")->assertNotFound();
         $this->assertSame('due', BanquetPayment::where('banquet_event_id', $foreign->id)->first()->status->value);
+    }
+
+    /** Whole so'm only; a row of an event priced with tiyin before that rule is still paid to the end. */
+    public function test_a_part_is_in_whole_som_and_an_old_row_with_tiyin_is_paid_to_the_end(): void
+    {
+        $event = $this->event('10000000');
+        [$deposit, $interim, $final] = $this->rows($event)->all();
+        $this->payRow($event, $deposit, ['tender' => 'cash', 'amount' => '1000000.50'])->assertUnprocessable()
+            ->assertJsonPath('data.reason', 'amount_not_whole')->assertJsonPath('message', WholeSom::MESSAGE);
+        $this->panel($this->manager, 'POST', "/pos/banquets/{$event->uuid}/payments/{$deposit->uuid}/bank-transfer", ['reference' => 'PT-1', 'amount' => '0.50'])
+            ->assertUnprocessable()->assertJsonPath('data.reason', 'amount_not_whole');
+        $this->assertSame('3000000.00', $deposit->refresh()->amount);
+
+        $save = fn (array $amounts) => $this->panel($this->manager, 'PUT', "/pos/banquets/{$event->uuid}/payments", ['rows' => array_map(
+            fn (string $amount, int $i) => ['uuid' => [$deposit, $interim, $final][$i]->uuid, 'kind' => ['deposit', 'interim', 'final'][$i], 'due_date' => '2027-01-20', 'amount' => $amount],
+            $amounts, array_keys($amounts))]);
+        $save(['3000000.50', '4000000', '2999999.50'])->assertUnprocessable()->assertJsonPath('data.reason', 'amount_not_whole');
+        $save(['3000000.00', '3000000', '4000000'])->assertOk();
+
+        // Stored before the rule: sent back as it is, and paid whole or in a whole part and its rest
+        $event->refresh()->forceFill(['total' => '10000000.50'])->save();
+        $final->refresh()->forceFill(['amount' => '4000000.50'])->save();
+        $save(['3000000', '3000000', '4000000.50'])->assertOk();
+        $save(['3000000', '4000000', '3000000.50'])->assertOk();
+        $save(['3000000.25', '4000000', '3000000.25'])->assertUnprocessable()->assertJsonPath('data.reason', 'amount_not_whole');
+        $this->payRow($event, $final, ['tender' => 'cash', 'amount' => '3000000'])->assertCreated();
+        $rest = $this->rows($event)->first(fn ($row) => $row->amount === '0.50');
+        $this->payRow($event, $rest)->assertCreated()->assertJsonPath('data.entry.amount', '0.50');
+        $this->payRow($event, $deposit)->assertCreated();
+        $this->payRow($event, $interim)->assertCreated()->assertJsonPath('data.schedule.summary.outstanding', '0.00');
+
+        // Cancelled: the part kept is whole, or all that was paid
+        $this->pos('GET', "/banquets/{$event->uuid}/cancellation?retained=100.50", [], $this->managerToken)->assertUnprocessable()->assertJsonPath('data.reason', 'amount_not_whole');
+        $this->pos('GET', "/banquets/{$event->uuid}/cancellation?retained=10000000.50", [], $this->managerToken)->assertOk()->assertJsonPath('data.refund', '0.00');
     }
 }

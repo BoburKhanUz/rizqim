@@ -640,6 +640,8 @@ class PosOrderService implements PosOrderOpener
                     'amount' => (string) $moved->total_price,
                     'to_order' => $target->uuid,
                     'to_place' => $place,
+                    // From this version on a device knows of it (the offline send: PosSyncApplier::movedPieces)
+                    'version' => (int) $source->version + 1,
                     'approved_by' => $approvedBy,
                     'lost_discount' => $lostDiscount,
                     'lost_discount_reason' => $lostDiscount !== null ? $lost['discount_reason'] : null,

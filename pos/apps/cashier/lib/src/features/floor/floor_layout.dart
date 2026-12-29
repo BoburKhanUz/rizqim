@@ -93,7 +93,7 @@ FloorMapItem floorMapItem(FloorTable t, Rect rect) {
             (int s, FloorOrder o) => s + (o.guestsCount ?? 0),
           ),
     openedAt: opened,
-    bookingAt: t.orders.isEmpty ? t.reservation?.startsAt?.toLocal() : null,
+    bookingAt: t.orders.isEmpty ? t.reservation?.startsAt?.toStoreTime() : null,
     amount: orders.isEmpty
         ? null
         : PosMoney.sum(orders.map((FloorOrder o) => o.totalPrice)),

@@ -324,7 +324,7 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        '${longDay(_b.startsAt)} · ${hm(_b.startsAt)}–${hm(_b.endsAt)}',
+                        '${longDay(_b.startsAt)} · ${tabletHm(_b.startsAt)}–${tabletHm(_b.endsAt)}',
                         style: RzType.headline.copyWith(color: c.fg),
                       ),
                     ),
@@ -497,7 +497,7 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
                         : '${i.productName} (${i.variantName})',
                   ),
                   subtitle: Text(
-                    '${i.quantity.label(i.unit)}${i.dueAt == null ? '' : ' · tayyor ${hm(i.dueAt!)}'}',
+                    '${i.quantity.label(i.unit)}${i.dueAt == null ? '' : ' · tayyor ${tabletHm(i.dueAt!)}'}',
                   ),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,

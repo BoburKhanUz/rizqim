@@ -2423,6 +2423,10 @@ class FakeCashierBackend {
     'amount': '0.00',
   };
 
+  /// What the open shift's drawer should hold now.
+  int get expectedCash =>
+      _t((_report(state.shift!)['cash']! as Map<String, Object?>)['expected']);
+
   Map<String, Object?> _report(Map<String, Object?> shift) {
     final String id = '${shift['uuid']}';
     final List<Map<String, Object?>> pays = _shiftPayments(id);

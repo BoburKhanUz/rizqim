@@ -304,17 +304,19 @@ class BanquetOpsController extends MenuStaffController
      *
      * After the final bill is covered: what the advances hold beyond it goes back against their advance receipts,
      * newest first (cash from the open shift's drawer: pos.refund or a manager's `approval_token`). pos.take_payment.
+     * With `cash_short_ok: false` a drawer that should hold less than the cash given back answers 409 `not_enough_cash`
+     * (`expected_cash`), nothing written: ask the cashier, then send it with `true`. Without the field it is not asked.
      */
     #[HeaderParameter('Idempotency-Key', description: 'Required: a new UUID per refund, the same one when retrying it (428 without).', type: 'string')]
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . BanquetSettlementService::PREVIEW . '}')]
     public function refundExcess(Request $request, string $uuid): JsonResponse
     {
         $this->requireKey($request);
-        $data = $request->validate(['approval_token' => 'nullable|string|max:255']);
+        $data = $request->validate(['approval_token' => 'nullable|string|max:255', 'cash_short_ok' => 'nullable|boolean']);
         $event = $this->event($request, $uuid, [Permission::POS_TAKE_PAYMENT]);
         $user = $request->user();
         $service = app(BanquetSettlementService::class);
-        $service->refundExcess($event, $user, $data['approval_token'] ?? null, $this->permissions->terminalOf($user)?->id);
+        $service->refundExcess($event, $user, $data['approval_token'] ?? null, $this->permissions->terminalOf($user)?->id, isset($data['cash_short_ok']) ? (bool) $data['cash_short_ok'] : null);
 
         return $this->success($service->preview($event), 'Ortiqcha zaklad qaytarildi.');
     }

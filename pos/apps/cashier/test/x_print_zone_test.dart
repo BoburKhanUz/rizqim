@@ -3,7 +3,11 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pos_core/pos_core.dart';
 import 'package:pos_data/pos_data.dart';
+import 'package:rizqim_cashier/src/features/billing/cashier_ui.dart';
 import 'package:rizqim_cashier/src/printing/offline_summary.dart';
+
+import 'support/harness.dart';
+import 'support/p22.dart';
 
 /// Second review N3: what the till prints is dated in the store's zone (bootstrap; Asia/Tashkent without one), not in
 /// the tablet's: a tablet left on UTC with the wall time typed by hand printed everything 5 hours early.
@@ -75,6 +79,61 @@ void main() {
     final List<String> offenders = <String>[
       for (final String path in printing)
         if (File(path).readAsStringSync().contains('.toLocal()')) path,
+    ];
+    expect(offenders, isEmpty);
+  });
+
+  // N2 6: what the screen shows is the store's time too, so it never differs from the paper beside it
+  test('a time on the screen is the store wall time; only a picked one is the tablet time', () {
+    expect(hm(at), '18:30');
+    expect(dm(at), '22.10');
+    expect(dm(DateTime.utc(2026, 10, 22, 20, 15), year: true), '23.10.2026');
+    receiptZone = () => 'Asia/Bishkek';
+    expect(hm(at), '19:30');
+    // Picked on this screen and sent as picked
+    expect(tabletHm(DateTime(2026, 10, 22, 19)), '19:00');
+    expect(tabletDm(DateTime(2026, 10, 22)), '22.10');
+  });
+
+  testWidgets('the shift page and the X tell the store time', (
+    WidgetTester tester,
+  ) async {
+    final P22 p = P22()..state.openShift();
+    final DateTime opened = DateTime.parse('${p.state.shift!['opened_at']}');
+    await pumpHome(tester, p.h);
+    await openSection(tester, 'Smena');
+    expect(
+      find.textContaining(
+        'ochildi ${formatReceiptDate(storeWallTime(opened)).substring(0, 5)} '
+        '${formatReceiptTime(storeWallTime(opened))}',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  test('no screen takes a time in the tablet zone', () {
+    // A day or a time picked here and sent as picked, and the key of a notice dismissed today
+    const Set<String> picked = <String>{
+      'lib/src/features/billing/cashier_ui.dart',
+      'lib/src/features/banquets/banquet_form_page.dart',
+      'lib/src/features/banquets/banquets_page.dart',
+      'lib/src/features/bookings/bookings_page.dart',
+      'lib/src/features/bookings/booking_form_page.dart',
+      'lib/src/features/bookings/booking_detail_page.dart',
+      'lib/src/shell/update_notice.dart',
+    };
+    final List<String> offenders = <String>[
+      for (final FileSystemEntity f in Directory(
+        'lib',
+      ).listSync(recursive: true))
+        if (f is File &&
+            f.path.endsWith('.dart') &&
+            !picked.contains(f.path) &&
+            // (`formatTime` of the shared package: the device's zone)
+            f.readAsStringSync().contains(
+              RegExp(r'\.toLocal\(\)|\bformatTime\('),
+            ))
+          f.path,
     ];
     expect(offenders, isEmpty);
   });

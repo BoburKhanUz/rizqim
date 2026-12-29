@@ -1,6 +1,12 @@
 import 'package:pos_core/pos_core.dart';
 import 'package:pos_data/pos_data.dart';
 
+/// The drawer should hold less ([held]) than the cash given back: a warning, never a block — the cashier who has the money
+/// presses once more. The same words for a refund and for a banquet advance handed over.
+String shortDrawerText(PosMoney held) =>
+    "Hisob bo'yicha kassada ${held.format()} naqd bor. Pul haqiqatan bo'lsa, yana bir marta bosing: "
+    "qaytarish yoziladi, farq smena hisobotida ko'rinadi. Pul bo'lmasa, avval «Kirim» qiling.";
+
 /// P6-41/P6-43/P6-44 (to'lqin 4, B): QR, sertifikat, promo-kod va korxona hisobi xatolarining kassirga oddiy matni.
 /// Korxona va sertifikat rad etilganda — har doim naqd yoki karta taklif qilinadi (to'lov to'xtamaydi). Noma'lum kod —
 /// `null` (umumiy xato matni ko'rsatiladi).

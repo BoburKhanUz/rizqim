@@ -5,6 +5,7 @@ namespace Tests\Feature\PosBooking;
 use App\Domain\Fiscal\FiscalPaymentForm;
 use App\Domain\Fiscal\FiscalReceiptType;
 use App\Models\BookingPayment;
+use App\Rules\WholeSom;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -53,6 +54,15 @@ class PosBookingDepositTest extends TestCase
         $this->assertSame((int) $this->branch->id, $document->branchId);
         $this->assertSame($document->idempotencyKey, 'booking_deposit:' . $response->json('data.payment.uuid') . ':advance');
         $this->assertSame($this->fiscal->receipts[$document->idempotencyKey]['result']->receiptUuid, $response->json('data.payment.fiscal_receipt_uuid'));
+    }
+
+    public function test_a_deposit_is_in_whole_som(): void
+    {
+        $uuid = $this->booked();
+
+        $this->takeDeposit($uuid, '500000.50')->assertUnprocessable()->assertJsonFragment(['amount' => [WholeSom::MESSAGE]]);
+        $this->takeDeposit($uuid, '500000.00')->assertCreated();
+        $this->assertSame(['500000.00'], BookingPayment::pluck('amount')->all());
     }
 
     public function test_a_retried_deposit_is_one_deposit_and_one_receipt(): void

@@ -40,7 +40,7 @@ class _ClockButtonState extends State<ClockButton> {
     final PosWorkSession? open = _session;
     final String label = open == null
         ? 'Ishga keldim'
-        : 'Ishda · ${hm(open.clockInAt.toLocal())} dan';
+        : 'Ishda · ${hm(open.clockInAt)} dan';
     final Icon icon = Icon(
       open == null ? Icons.login_rounded : Icons.badge_outlined,
       color: open == null ? null : context.rz.successSoftFg,
@@ -76,8 +76,7 @@ class _ClockButtonState extends State<ClockButton> {
       final bool ok = await confirmDialog(
         context,
         title: 'Ishdan ketdingizmi?',
-        message:
-            'Ish vaqti ${hm(open.clockInAt.toLocal())} dan hozirgacha yoziladi.',
+        message: 'Ish vaqti ${hm(open.clockInAt)} dan hozirgacha yoziladi.',
         confirmLabel: 'Ishdan ketdim',
         cancelLabel: 'Qolish',
       );
@@ -93,7 +92,7 @@ class _ClockButtonState extends State<ClockButton> {
       showPosMessage(
         context,
         open == null
-            ? 'Ishga keldingiz: ${hm(scope.services.now().toLocal())}.'
+            ? 'Ishga keldingiz: ${hm(scope.services.now())}.'
             : 'Ishdan ketdingiz. Bugun: ${_hours(state.todayMinutes)}.',
       );
     } on PosConflict catch (e) {
@@ -151,7 +150,7 @@ Future<void> showClockDialog(BuildContext context) async {
       content: Text(
         open == null
             ? 'Siz hali ishga kelganingizni belgilamagansiz.'
-            : 'Ishdasiz: ${hm(open.clockInAt.toLocal())} dan.',
+            : 'Ishdasiz: ${hm(open.clockInAt)} dan.',
       ),
       actions: <Widget>[
         TextButton(

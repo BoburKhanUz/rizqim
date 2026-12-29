@@ -28,6 +28,7 @@ use App\Domain\Pos\Contracts\AdvanceLedger;
 use App\Domain\Pos\Contracts\PosTender;
 use App\Domain\Pos\Orders\PosChargesCalculator;
 use App\Domain\Pos\Shifts\BusinessDay;
+use App\Domain\Pos\Shifts\ShiftReport;
 use App\Domain\Pos\Shifts\ShiftStatus;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
@@ -426,10 +427,14 @@ final class BanquetSettlementService
     /**
      * Gives back the advances paid over the event total, newest advance first, each part against its advance
      * receipt (REFUND). Nothing when there is no excess left.
+     *
+     * @param  bool|null  $cashShortOk  the drawer should hold less than the cash given back: false — tell the cashier first
+     *                                  (409 `not_enough_cash`, nothing written), true — they go on; null (a till of before,
+     *                                  which cannot ask) — goes on as it always did. Never a refusal for good
      */
-    public function refundExcess(BanquetEvent $event, User $actor, ?string $approvalToken, ?int $deviceId): BanquetSettlement
+    public function refundExcess(BanquetEvent $event, User $actor, ?string $approvalToken, ?int $deviceId, ?bool $cashShortOk = null): BanquetSettlement
     {
-        $entries = DB::transaction(function () use ($event, $actor, $approvalToken, $deviceId) {
+        $entries = DB::transaction(function () use ($event, $actor, $approvalToken, $deviceId, $cashShortOk) {
             // Review C9 (H2): one lock order with a till payment — the terminal's open shift first, then the event
             $openShift = $deviceId !== null
                 ? PosShift::where('device_id', $deviceId)->where('branch_id', $event->branch_id)->where('status', ShiftStatus::OPEN->value)->value('id')
@@ -472,6 +477,14 @@ final class BanquetSettlementService
             $nonTransfer = collect($plan)->contains(fn (array $item) => $item[0]->tender !== BanquetPaymentService::BANK_TRANSFER);
             $approver = $nonTransfer ? app(ApprovalGate::class)->approver($actor, 'pos.refund', $approvalToken, $deviceId, $event) : null;
 
+            // The same warning as a refund's (RefundService): the transaction is rolled back, so the manager's token stands
+            $cash = Money::sum(...array_map(fn (array $item) => $item[1], array_filter($plan, fn (array $item) => $item[0]->tender === 'cash')));
+            $expected = $needsCash ? app(ShiftReport::class)->expectedCash(PosShift::findOrFail($shiftId)) : null;
+            $short = $expected !== null && $cash->isGreaterThan($expected);
+            if ($short && $cashShortOk === false) {
+                throw new BookingException("Kassada buncha naqd pul yo'q.", 'not_enough_cash', 409, ['expected_cash' => $expected->toString()]);
+            }
+
             // Freed by a refund of the settled bill, not an advance over the total
             $released = $settlement->status === BanquetSettlement::SETTLED && collect($settlement->applications ?? [])->contains(fn (array $item) => ($item['reversed'] ?? false) && ($settlement->settled_at?->lte($item['at']) ?? false));
             $entries = [];
@@ -509,7 +522,7 @@ final class BanquetSettlementService
                 'approved_by' => $approver,
                 'shift_id' => $shiftId,
                 'rows' => array_map(fn (array $item) => ['payment_uuid' => $item[0]->uuid, 'tender' => $item[0]->tender, 'amount' => $item[1]->toString()], $plan),
-            ], ['actor' => $actor, 'store_id' => (int) $event->store_id, 'branch_id' => (int) $event->branch_id]);
+            ] + ($short ? ['cash_short' => true, 'expected_cash' => $expected->toString()] : []), ['actor' => $actor, 'store_id' => (int) $event->store_id, 'branch_id' => (int) $event->branch_id]);
 
             return $entries;
         });

@@ -208,6 +208,18 @@ class PosBanquetAccessTest extends TestCase
         $this->assertSame('30000.50', BanquetEventLine::where('name', 'Gullar')->sole()->unit_price);
     }
 
+    /** 0.333 of a price in whole so'm is no sum with tiyin; a price kept from before the rule keeps its sum. */
+    public function test_a_part_of_an_extra_costs_whole_som(): void
+    {
+        $uuid = $this->held(['extras' => [['name' => 'Gullar', 'unit_price' => '25001', 'quantity' => '0.333']]]);
+        $line = BanquetEventLine::where('name', 'Gullar')->sole();
+        $this->assertSame('8325.00', $line->amount);
+
+        $line->forceFill(['unit_price' => '25001.50'])->save();
+        $this->api($this->manager, 'PATCH', "/api/v1/pos/banquets/{$uuid}", ['extras' => [['line_uuid' => $line->uuid, 'unit_price' => '25001.50', 'quantity' => '1']]])->assertOk();
+        $this->assertSame('25001.50', $line->refresh()->amount);
+    }
+
     public function test_the_bootstrap_carries_the_banquet_section_when_the_module_is_on(): void
     {
         $session = $this->terminalSession($this->cashier, $this->branch);

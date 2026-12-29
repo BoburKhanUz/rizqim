@@ -485,9 +485,7 @@ class _RefundDialogState extends State<_RefundDialog> {
                   key: const ValueKey<String>('refund-short'),
                   icon: Icons.warning_amber_rounded,
                   tone: StatusTone.warning,
-                  message:
-                      "Hisob bo'yicha kassada ${short.format()} naqd bor. Pul haqiqatan bo'lsa, yana bir marta bosing: "
-                      "qaytarish yoziladi, farq smena hisobotida ko'rinadi. Pul bo'lmasa, avval «Kirim» qiling.",
+                  message: shortDrawerText(short),
                 ),
               ],
               if (_unknown) ...<Widget>[

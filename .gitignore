@@ -61,6 +61,8 @@ pos/apps/*/build/
 pos/packages/*/build/
 packages/dart/*/build/
 **/.pub-cache/
+# What a failed golden test leaves beside itself, in any package (goldens/ is committed, this is not)
+**/test/**/failures/
 # M3: scripts/pitr-switch.sh (state of the last switch-over, .env copies taken before it)
 /.pitr-switch/
 /.env.before-pitr-switch-*

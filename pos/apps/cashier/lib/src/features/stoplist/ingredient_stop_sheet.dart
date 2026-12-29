@@ -2,10 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:pos_data/pos_data.dart';
-import 'package:rizqim_core/rizqim_core.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
 
 import '../../shell/pos_scope.dart';
+import '../billing/cashier_ui.dart' show hm;
 
 /// Ingredient to'xtatish ruxsati: kassir va menejer (`stoplist.manage`); modul `ingredient_stoplist`.
 const String ingredientStopPermission = 'stoplist.manage';
@@ -196,7 +196,7 @@ class _IngredientStopDialogState extends State<_IngredientStopDialog> {
         ? <String>[
             'Tugagan',
             if (reason != null && reason.isNotEmpty) reason,
-            if (until != null) '${formatTime(until.toLocal())} gacha',
+            if (until != null) '${hm(until)} gacha',
           ].join(' · ')
         : '${i.criticalCount} ta taom yopiladi';
     return Container(

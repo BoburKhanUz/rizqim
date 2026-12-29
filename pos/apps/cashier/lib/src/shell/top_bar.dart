@@ -124,6 +124,10 @@ class ShiftChip extends StatelessWidget {
           child: Center(
             child: _Pill(
               label: label,
+              // The narrowest phones have no room for both words beside the other signs
+              text: compact && MediaQuery.sizeOf(context).width < 380
+                  ? (open ? 'Ochiq' : 'Yopiq')
+                  : null,
               tone: open ? StatusTone.success : StatusTone.warning,
               icon: open
                   ? Icons.lock_open_rounded
@@ -137,9 +141,17 @@ class ShiftChip extends StatelessWidget {
 }
 
 class _Pill extends StatelessWidget {
-  const _Pill({required this.label, required this.tone, required this.icon});
+  const _Pill({
+    required this.label,
+    this.text,
+    required this.tone,
+    required this.icon,
+  });
 
   final String label;
+
+  /// Shown instead of [label], which is still what a screen reader says.
+  final String? text;
   final StatusTone tone;
   final IconData icon;
 
@@ -161,7 +173,7 @@ class _Pill extends StatelessWidget {
             children: <Widget>[
               Icon(icon, size: 18, color: fg),
               const SizedBox(width: 6),
-              Text(label, style: RzType.body.copyWith(color: fg)),
+              Text(text ?? label, style: RzType.body.copyWith(color: fg)),
             ],
           ),
         ),

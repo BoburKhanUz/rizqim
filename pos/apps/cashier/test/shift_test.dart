@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pos_core/pos_core.dart';
 import 'package:rizqim_cashier/src/features/shift/z_close_page.dart';
 
 import 'support/harness.dart';
@@ -187,4 +188,35 @@ void main() {
       expect(find.byKey(const ValueKey<String>('shift-open')), findsOneWidget);
     },
   );
+
+  // N2 5: an overflow fails a widget test by itself. Eight figures in the drawer, the X, the count of the Z
+  testWidgets('a 360 px phone: the shift page, the X and the Z count fit', (
+    WidgetTester tester,
+  ) async {
+    final P22 p = P22()..state.openShift(openingCash: '12500000.00');
+    await pumpHome(tester, p.h, size: const Size(360, 740));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Smena'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final Finder list = find.byType(Scrollable).last;
+    await tester.scrollUntilVisible(find.text('Kutilgan naqd'), 200);
+    await tester.pumpAndSettle();
+    expect(find.text(uzs(12500000)), findsWidgets);
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey<String>('x-report')),
+      -200,
+      scrollable: list,
+    );
+    await tapKey(tester, 'x-report');
+    await tapButton(tester, 'Yopish');
+    await tapKey(tester, 'z-open');
+    expect(find.byType(ZClosePage), findsOneWidget);
+    await enter(tester, 'denom-100000', '125');
+    expect(find.text(const PosMoney.som(12500000).formatAmount()), findsOne);
+    expect(tester.takeException(), isNull);
+  });
 }

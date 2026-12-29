@@ -180,63 +180,69 @@ class _ZClosePageState extends State<ZClosePage> {
 
   Widget _countCard(RzColors c) => PosCard(
     title: 'Kassadagi naqdni sanang',
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        for (final int d in uzsDenominations)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Row(
-              children: <Widget>[
-                SizedBox(
-                  width: 110,
-                  child: Text(
-                    groupDigits(d, ' '),
-                    style: RzType.headline.copyWith(
-                      color: c.fg,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                IconButton.filledTonal(
-                  tooltip: 'Kamaytirish',
-                  onPressed: () => _bump(d, -1),
-                  icon: const Icon(Icons.remove_rounded),
-                ),
-                SizedBox(
-                  width: 84,
-                  child: TextField(
-                    key: ValueKey<String>('denom-$d'),
-                    controller: _counts[d],
-                    textAlign: TextAlign.center,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: <TextInputFormatter>[
-                      FilteringTextInputFormatter.digitsOnly,
-                    ],
-                    decoration: const InputDecoration(
-                      hintText: '0',
-                      isDense: true,
-                    ),
-                    onChanged: (_) => setState(() {}),
-                  ),
-                ),
-                IconButton.filledTonal(
-                  tooltip: "Qo'shish",
-                  onPressed: () => _bump(d, 1),
-                  icon: const Icon(Icons.add_rounded),
-                ),
-                const Spacer(),
-                Text(
-                  PosMoney.som(d * (int.tryParse(_counts[d]!.text) ?? 0))
-                      .formatAmount(),
-                  style: RzType.body.copyWith(color: c.fgMuted),
-                ),
-              ],
-            ),
-          ),
-      ],
+    child: LayoutBuilder(
+      // A phone has no room for the sum at the end of the row: it stands under the note
+      builder: (BuildContext context, BoxConstraints box) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          for (final int d in uzsDenominations)
+            _countRow(c, d, narrow: box.maxWidth < 400),
+        ],
+      ),
     ),
   );
+
+  Widget _countRow(RzColors c, int d, {required bool narrow}) {
+    final Widget note = Text(
+      groupDigits(d, ' '),
+      style: RzType.headline.copyWith(color: c.fg, fontWeight: FontWeight.w700),
+    );
+    final Widget sum = Text(
+      PosMoney.som(d * (int.tryParse(_counts[d]!.text) ?? 0)).formatAmount(),
+      style: RzType.body.copyWith(color: c.fgMuted),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: <Widget>[
+          if (narrow)
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[note, sum],
+              ),
+            )
+          else
+            SizedBox(width: 110, child: note),
+          IconButton.filledTonal(
+            tooltip: 'Kamaytirish',
+            onPressed: () => _bump(d, -1),
+            icon: const Icon(Icons.remove_rounded),
+          ),
+          SizedBox(
+            width: 84,
+            child: TextField(
+              key: ValueKey<String>('denom-$d'),
+              controller: _counts[d],
+              textAlign: TextAlign.center,
+              keyboardType: TextInputType.number,
+              inputFormatters: <TextInputFormatter>[
+                FilteringTextInputFormatter.digitsOnly,
+              ],
+              decoration: const InputDecoration(hintText: '0', isDense: true),
+              onChanged: (_) => setState(() {}),
+            ),
+          ),
+          IconButton.filledTonal(
+            tooltip: "Qo'shish",
+            onPressed: () => _bump(d, 1),
+            icon: const Icon(Icons.add_rounded),
+          ),
+          if (!narrow) ...<Widget>[const Spacer(), sum],
+        ],
+      ),
+    );
+  }
 
   Widget _resultCard(RzColors c) {
     final PosMoney counted = _counted;
