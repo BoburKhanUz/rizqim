@@ -214,6 +214,8 @@ class FiscalApiTest extends TestCase
 
     public function test_the_receipts_list_is_the_stores_own_and_filters(): void
     {
+        // The middle of the month: three days back stays in one monthly partition (moved to another, the row would claim its key again)
+        $this->travelTo(now()->startOfMonth()->addDays(14)->setTime(12, 0));
         [$mainSale, $otherSale, $failed, $foreign] = $this->seedReceipts();
 
         $page = $this->as($this->owner, 'GET', '/api/v1/owner/fiscal/receipts')->assertOk()->json('data');
