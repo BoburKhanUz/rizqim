@@ -540,6 +540,122 @@ class PosSyncSendMovedLineTest extends TestCase
         $this->assertNotNull($part->refresh()->sent_at, (string) json_encode($result));
     }
 
+    private function moveTo(OrderItem $item, Order $from, Order $to, ?string $part = null): OrderItem
+    {
+        $this->assertSame((int) $from->id, (int) $item->refresh()->order_id);
+
+        return app(PosOrderService::class)->moveItem($from->refresh(), (int) $from->version, $this->owner, (int) $item->id, $part === null ? null : Quantity::of($part), $to, null)['item'];
+    }
+
+    /**
+     * Shashlik of Stol 5: one goes to Stol 7, then the rest to the room. The waiter's device sees the rest in the room
+     * and goes offline.
+     *
+     * @return array{0: OrderItem, 1: OrderItem, 2: Order, 3: int} the line, the one of Stol 7, its order, the version the device knows
+     */
+    private function oneWentElsewhereBefore(): array
+    {
+        $table = DiningTable::create(['store_id' => $this->store->id, 'branch_id' => $this->branch->id, 'hall_id' => $this->hall->id, 'name' => 'Stol 7', 'kind' => 'table', 'seats' => 4]);
+        $third = $this->opened((int) $table->id, [$this->line($this->tea, '1')]);
+        $line = OrderItem::where('client_line_id', $this->lines[0]['line_id'])->sole();
+        $part = $this->moveTo($line, $this->order, $third, '1');
+        $this->moveTo($line, $this->order, $this->other);
+
+        return [$line, $part, $third, (int) $this->other->refresh()->version];
+    }
+
+    /** The line leaves the room and comes back while the device is offline. */
+    private function leavesTheRoomAndComesBack(OrderItem $line): void
+    {
+        $this->moveTo($line, $this->other, $this->order);
+        $this->moveTo($line, $this->order, $this->other);
+    }
+
+    /** @return array<string, mixed> */
+    private function inTheRoom(string $type, OrderItem $line, int $knows): array
+    {
+        return $this->sync([$this->op($type, ['order' => $this->other->uuid, 'base_version' => $knows] + ($type === 'order.send' ? ['lines' => [(int) $line->id]] : ['line' => (int) $line->id]))])->assertOk()->json('data.results.0');
+    }
+
+    /** NR5 1: a dish split off before the device saw the line is another guest's: it came to the room too, and is not voided with the line. */
+    public function test_a_void_leaves_the_dish_split_off_before_the_device_saw_the_line(): void
+    {
+        [$line, $part, $third, $knew] = $this->oneWentElsewhereBefore();
+        $this->moveTo($part, $third, $this->other);
+        $this->leavesTheRoomAndComesBack($line);
+
+        $result = $this->inTheRoom('order.void', $line, $knew);
+
+        $this->assertSame('applied', $result['status'], (string) json_encode($result));
+        $this->assertTrue($line->refresh()->isVoid());
+        $this->assertFalse($part->refresh()->isVoid());
+    }
+
+    /** The same for a send by name: the other guest's dish does not go to the kitchen. */
+    public function test_a_send_leaves_the_dish_split_off_before_the_device_saw_the_line(): void
+    {
+        [$line, $part, $third, $knew] = $this->oneWentElsewhereBefore();
+        $this->moveTo($part, $third, $this->other);
+        $this->leavesTheRoomAndComesBack($line);
+
+        $result = $this->inTheRoom('order.send', $line, $knew);
+
+        $this->assertSame(['applied', [(int) $line->id]], [$result['status'], $result['refs']['sent']], (string) json_encode($result));
+        $this->assertNull($part->refresh()->sent_at);
+    }
+
+    /** It stayed at Stol 7: nothing of the line is missing, so nothing is told. */
+    public function test_a_dish_split_off_before_the_device_saw_the_line_is_not_told_of(): void
+    {
+        [$line, $part, , $knew] = $this->oneWentElsewhereBefore();
+        $this->leavesTheRoomAndComesBack($line);
+
+        $sent = $this->inTheRoom('order.send', $line, $knew);
+
+        $this->assertSame(['applied', [(int) $line->id]], [$sent['status'], $sent['refs']['sent']], (string) json_encode($sent));
+        $this->assertNull($part->refresh()->sent_at);
+    }
+
+    /** The line came to the room by a merge of the two bills, which writes no move of its lines: the same. */
+    public function test_a_dish_split_off_before_a_merge_brought_the_line_is_not_voided_with_it(): void
+    {
+        $table = DiningTable::create(['store_id' => $this->store->id, 'branch_id' => $this->branch->id, 'hall_id' => $this->hall->id, 'name' => 'Stol 7', 'kind' => 'table', 'seats' => 4]);
+        $third = $this->opened((int) $table->id, [$this->line($this->tea, '1')]);
+        $line = OrderItem::where('client_line_id', $this->lines[0]['line_id'])->sole();
+        $part = $this->moveTo($line, $this->order, $third, '1');
+        app(PosOrderService::class)->merge($this->other->refresh(), (int) $this->other->version, $this->order->refresh(), (int) $this->order->version, $this->owner);
+        $knew = (int) $this->other->refresh()->version;
+        $this->moveTo($part, $third, $this->other);
+        $this->moveTo($line, $this->other, $third);
+        $this->moveTo($line, $third, $this->other);
+
+        $result = $this->inTheRoom('order.void', $line, $knew);
+
+        $this->assertSame('applied', $result['status'], (string) json_encode($result));
+        $this->assertTrue($line->refresh()->isVoid());
+        $this->assertFalse($part->refresh()->isVoid());
+    }
+
+    /** Of three, one was split off before the device saw the line and one after: only the second goes with the line. */
+    public function test_a_void_takes_the_part_split_off_after_and_leaves_the_one_from_before(): void
+    {
+        $free = DiningTable::create(['store_id' => $this->store->id, 'branch_id' => $this->branch->id, 'hall_id' => $this->hall->id, 'name' => 'Stol 6', 'kind' => 'table', 'seats' => 4]);
+        $this->lines = [$this->line($this->shashlik, '3'), $this->line($this->tea, '1')];
+        $this->order = $this->opened((int) $free->id, $this->lines);
+        [$line, $before, $third, $knew] = $this->oneWentElsewhereBefore(); // the device sees "2 shashlik" in the room
+        $this->moveTo($before, $third, $this->other);
+        $this->moveTo($line, $this->other, $this->order);
+        $after = $this->moveTo($line, $this->order, $this->other, '1');
+        $this->moveTo($line, $this->order, $this->other);
+
+        $result = $this->inTheRoom('order.void', $line, $knew);
+
+        $this->assertSame('applied', $result['status'], (string) json_encode($result));
+        $this->assertTrue($line->refresh()->isVoid());
+        $this->assertTrue($after->refresh()->isVoid());
+        $this->assertFalse($before->refresh()->isVoid());
+    }
+
     /** How many times something of this order went to the kitchen. */
     private function tickets(): int
     {

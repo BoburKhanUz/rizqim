@@ -1912,7 +1912,7 @@ final class PosSyncApplier
      * What was taken off the lines $lines by moves the device did not know of, wherever it is now and in any state: the
      * line it names was still whole to it. A part of a part too, and one taken off while the line itself was away. A
      * part that left $order, or came to it, at a version the device had seen is a row of its own to it, with all that
-     * came of it.
+     * came of it. One split off at another table before the line stood here was never in the line the device saw.
      *
      * @param  array<string, mixed>  $payload
      * @param  list<int>  $lines
@@ -1923,6 +1923,7 @@ final class PosSyncApplier
         $seen = is_numeric($payload['base_version'] ?? null) ? (int) $payload['base_version'] : null;
         // Whether the device missed it: a part by the move that took it off here, else as the line it was taken off
         $missed = [];
+        $left = []; // the journal row by which a line asked about first left $order without the device knowing
         foreach ($lines === [] ? [] : AuditLog::where('action', 'pos.item_moved_out')->where('model_type', $order->getMorphClass())->where('model_id', $order->id)->get() as $row) {
             $meta = $row->payload_json;
             $moved = (int) ($meta['moved_item_id'] ?? 0);
@@ -1931,6 +1932,7 @@ final class PosSyncApplier
                 $missed[$moved] = $news;
             } elseif ($news && in_array($moved, $lines, true)) {
                 $missed[$moved] = true;
+                $left[$moved] = min($left[$moved] ?? PHP_INT_MAX, (int) $row->id);
             }
         }
         foreach ($missed === [] || $seen === null ? [] : AuditLog::where('action', 'pos.item_moved_in')->where('model_type', $order->getMorphClass())->where('model_id', $order->id)->get() as $row) {
@@ -1947,7 +1949,8 @@ final class PosSyncApplier
             $next = [];
             // (split_from_id has no index: only the orders of the device's own evening are looked at, as in movedLine())
             foreach (OrderItem::with('order')->whereIn('split_from_id', $level)->whereIn('order_id', Order::where('branch_id', $order->branch_id)->where('created_at', '>=', now()->subDays(3))->select('id'))->orderBy('id')->get() as $item) {
-                $missed[(int) $item->id] ??= $missed[(int) $item->getAttribute('split_from_id')] ?? false;
+                $of = (int) $item->getAttribute('split_from_id');
+                $missed[(int) $item->id] ??= ($missed[$of] ?? false) && !(isset($left[$of]) && $this->splitOffBefore($order, $item, $left[$of]));
                 if ($missed[(int) $item->id] && !isset($parts[(int) $item->id])) {
                     $parts[(int) $item->id] = $item;
                     $next[] = (int) $item->id;
@@ -1957,6 +1960,19 @@ final class PosSyncApplier
         }
 
         return array_values($parts);
+    }
+
+    /**
+     * Whether $part was a row of its own, at any table of the branch, before the journal row $row: its split is the first
+     * move written of it. (Its `created_at` does not tell: the copy keeps the line's.)
+     */
+    private function splitOffBefore(Order $order, OrderItem $part, int $row): bool
+    {
+        return AuditLog::where('action', 'pos.item_moved_out')->where('model_type', $order->getMorphClass())
+            ->whereIn('model_id', Order::where('branch_id', $order->branch_id)->where('created_at', '>=', now()->subDays(3))->select('id'))
+            ->where('id', '<', $row)
+            ->where('payload_json->moved_item_id', (string) $part->id)
+            ->exists();
     }
 
     /**
