@@ -4,20 +4,51 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'changed.dart';
+import 'ingredients6.dart';
+import 'dishes5.dart';
 
 part 'data331.g.dart';
 
 @JsonSerializable()
 class Data331 {
-  const Data331({required this.branchId, required this.changed});
+  const Data331({
+    required this.branchId,
+    required this.seesMoney,
+    required this.from,
+    required this.to,
+    required this.ingredients,
+    required this.dishes,
+    this.ingredientsAmount,
+    this.ingredientsAmountPartial,
+    this.dishesAmount,
+    this.dishesAmountPartial,
+    this.unsoldAmount,
+    this.unsoldAmountPartial,
+  });
 
   factory Data331.fromJson(Map<String, Object?> json) =>
       _$Data331FromJson(json);
 
   @JsonKey(name: 'branch_id')
   final int branchId;
-  final List<Changed> changed;
+  @JsonKey(name: 'sees_money')
+  final bool seesMoney;
+  final String from;
+  final String to;
+  final List<Ingredients6> ingredients;
+  final List<Dishes5> dishes;
+  @JsonKey(name: 'ingredients_amount')
+  final String? ingredientsAmount;
+  @JsonKey(name: 'ingredients_amount_partial')
+  final bool? ingredientsAmountPartial;
+  @JsonKey(name: 'dishes_amount')
+  final String? dishesAmount;
+  @JsonKey(name: 'dishes_amount_partial')
+  final bool? dishesAmountPartial;
+  @JsonKey(name: 'unsold_amount')
+  final String? unsoldAmount;
+  @JsonKey(name: 'unsold_amount_partial')
+  final bool? unsoldAmountPartial;
 
   Map<String, Object?> toJson() => _$Data331ToJson(this);
 }

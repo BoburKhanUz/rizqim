@@ -12,7 +12,7 @@ _$PutV1OwnerStaffPayWorkSessionsUuidResponseFromJson(
 ) => PutV1OwnerStaffPayWorkSessionsUuidResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data309.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data308.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PutV1OwnerStaffPayWorkSessionsUuidResponseToJson(

@@ -4,13 +4,13 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'event11.dart';
-import 'guests4.dart';
-import 'lines47.dart';
-import 'orders4.dart';
-import 'advances3.dart';
-import 'settlement5.dart';
-import 'warnings19.dart';
+import 'event12.dart';
+import 'guests5.dart';
+import 'lines48.dart';
+import 'orders5.dart';
+import 'advances4.dart';
+import 'settlement6.dart';
+import 'warnings20.dart';
 
 part 'data368.g.dart';
 
@@ -35,22 +35,22 @@ class Data368 {
   factory Data368.fromJson(Map<String, Object?> json) =>
       _$Data368FromJson(json);
 
-  final Event11 event;
-  final Guests4 guests;
-  final List<Lines47> lines;
+  final Event12 event;
+  final Guests5 guests;
+  final List<Lines48> lines;
   @JsonKey(name: 'package_total')
   final String packageTotal;
   @JsonKey(name: 'hall_total')
   final String hallTotal;
   @JsonKey(name: 'extras_total')
   final String extrasTotal;
-  final Orders4 orders;
+  final Orders5 orders;
   final String total;
-  final Advances3 advances;
+  final Advances4 advances;
   final String due;
   final String excess;
-  final Settlement5? settlement;
-  final List<Warnings19> warnings;
+  final Settlement6? settlement;
+  final List<Warnings20> warnings;
 
   Map<String, Object?> toJson() => _$Data368ToJson(this);
 }

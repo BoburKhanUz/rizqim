@@ -7,19 +7,23 @@ part of 'data186.dart';
 // **************************************************************************
 
 Data186 _$Data186FromJson(Map<String, dynamic> json) => Data186(
-  currentPage: (json['current_page'] as num).toInt(),
-  data: (json['data'] as List<dynamic>)
-      .map((e) => Data185.fromJson(e as Map<String, dynamic>))
+  branchId: (json['branch_id'] as num).toInt(),
+  enabled: json['enabled'] as bool,
+  expoScope: json['expo_scope'] as String,
+  limits: Limits.fromJson(json['limits'] as Map<String, dynamic>),
+  stations: (json['stations'] as List<dynamic>)
+      .map((e) => Stations.fromJson(e as Map<String, dynamic>))
       .toList(),
-  perPage: (json['per_page'] as num).toInt(),
-  total: (json['total'] as num).toInt(),
-  lastPage: (json['last_page'] as num).toInt(),
+  products: (json['products'] as List<dynamic>)
+      .map((e) => Products5.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data186ToJson(Data186 instance) => <String, dynamic>{
-  'current_page': instance.currentPage,
-  'data': instance.data,
-  'per_page': instance.perPage,
-  'total': instance.total,
-  'last_page': instance.lastPage,
+  'branch_id': instance.branchId,
+  'enabled': instance.enabled,
+  'expo_scope': instance.expoScope,
+  'limits': instance.limits,
+  'stations': instance.stations,
+  'products': instance.products,
 };

@@ -8,44 +8,14 @@ part 'data261.g.dart';
 
 @JsonSerializable()
 class Data261 {
-  const Data261({
-    required this.id,
-    required this.branchId,
-    required this.name,
-    required this.purpose,
-    required this.connection,
-    required this.address,
-    required this.port,
-    required this.paperWidth,
-    required this.stationId,
-    required this.deviceId,
-    required this.isActive,
-    required this.encoding,
-    required this.printAsImage,
-  });
+  const Data261({required this.changed, required this.brandId});
 
   factory Data261.fromJson(Map<String, Object?> json) =>
       _$Data261FromJson(json);
 
-  final int id;
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  final String name;
-  final String purpose;
-  final String connection;
-  final String? address;
-  final int? port;
-  @JsonKey(name: 'paper_width')
-  final int paperWidth;
-  @JsonKey(name: 'station_id')
-  final int? stationId;
-  @JsonKey(name: 'device_id')
-  final String? deviceId;
-  @JsonKey(name: 'is_active')
-  final bool isActive;
-  final String? encoding;
-  @JsonKey(name: 'print_as_image')
-  final bool printAsImage;
+  final String changed;
+  @JsonKey(name: 'brand_id')
+  final int? brandId;
 
   Map<String, Object?> toJson() => _$Data261ToJson(this);
 }

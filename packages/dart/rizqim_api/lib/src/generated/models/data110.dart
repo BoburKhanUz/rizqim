@@ -5,7 +5,7 @@
 import 'package:json_annotation/json_annotation.dart';
 
 import 'branch_status.dart';
-import 'pause5.dart';
+import 'pause6.dart';
 
 part 'data110.g.dart';
 
@@ -27,7 +27,7 @@ class Data110 {
   final BranchStatus status;
   @JsonKey(name: 'is_open_now')
   final bool isOpenNow;
-  final Pause5? pause;
+  final Pause6? pause;
   @JsonKey(name: 'server_time')
   final String serverTime;
 

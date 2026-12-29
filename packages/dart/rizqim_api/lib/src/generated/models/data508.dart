@@ -4,17 +4,19 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'customer8.dart';
-import 'delivery8.dart';
-import 'courier12.dart';
-import 'items76.dart';
+import 'customer9.dart';
+import 'delivery9.dart';
+import 'courier13.dart';
+import 'items77.dart';
+import 'status_history.dart';
+import 'accepted_by.dart';
 
 part 'data508.g.dart';
 
 @JsonSerializable()
 class Data508 {
   const Data508({
-    required this.subtotal,
+    required this.serviceChargeAmount,
     required this.shortCode,
     required this.status,
     required this.statusLabel,
@@ -25,10 +27,10 @@ class Data508 {
     required this.branchName,
     required this.paymentMethod,
     required this.paymentStatus,
-    required this.uuid,
+    required this.subtotal,
     required this.discount,
     required this.deliveryPrice,
-    required this.serviceChargeAmount,
+    required this.uuid,
     required this.placeFeeAmount,
     required this.totalPrice,
     required this.notes,
@@ -37,10 +39,10 @@ class Data508 {
     required this.tableRef,
     required this.cancelReason,
     required this.cancelNote,
-    required this.waitingSeconds,
+    required this.customer,
     required this.delivery,
     required this.courier,
-    required this.itemsTotal,
+    required this.refundReturned,
     required this.itemsReady,
     required this.items,
     required this.createdAt,
@@ -49,7 +51,12 @@ class Data508 {
     required this.preparingAt,
     required this.readyAt,
     required this.closedAt,
-    required this.customer,
+    required this.waitingSeconds,
+    required this.statusHistory,
+    required this.refundBy,
+    required this.itemsTotal,
+    this.acceptedBy,
+    this.nextStatuses,
   });
 
   factory Data508.fromJson(Map<String, Object?> json) =>
@@ -94,14 +101,14 @@ class Data508 {
   final String? cancelReason;
   @JsonKey(name: 'cancel_note')
   final String? cancelNote;
-  final Customer8? customer;
-  final Delivery8? delivery;
-  final Courier12? courier;
+  final Customer9? customer;
+  final Delivery9? delivery;
+  final Courier13? courier;
   @JsonKey(name: 'items_total')
   final int itemsTotal;
   @JsonKey(name: 'items_ready')
   final int itemsReady;
-  final List<Items76> items;
+  final List<Items77> items;
   @JsonKey(name: 'created_at')
   final String? createdAt;
   @JsonKey(name: 'updated_at')
@@ -116,6 +123,16 @@ class Data508 {
   final String? closedAt;
   @JsonKey(name: 'waiting_seconds')
   final int waitingSeconds;
+  @JsonKey(name: 'status_history')
+  final List<StatusHistory> statusHistory;
+  @JsonKey(name: 'refund_by')
+  final String? refundBy;
+  @JsonKey(name: 'refund_returned')
+  final bool? refundReturned;
+  @JsonKey(name: 'accepted_by')
+  final AcceptedBy? acceptedBy;
+  @JsonKey(name: 'next_statuses')
+  final List<String>? nextStatuses;
 
   Map<String, Object?> toJson() => _$Data508ToJson(this);
 }

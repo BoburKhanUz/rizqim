@@ -4,21 +4,25 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'bill5.dart';
-import 'order8.dart';
-
 part 'data379.g.dart';
 
 @JsonSerializable()
 class Data379 {
-  const Data379({required this.bill, required this.copy, required this.order});
+  const Data379({
+    required this.requestId,
+    required this.printerId,
+    required this.targetDevice,
+  });
 
   factory Data379.fromJson(Map<String, Object?> json) =>
       _$Data379FromJson(json);
 
-  final Bill5 bill;
-  final bool copy;
-  final Order8 order;
+  @JsonKey(name: 'request_id')
+  final String requestId;
+  @JsonKey(name: 'printer_id')
+  final int? printerId;
+  @JsonKey(name: 'target_device')
+  final String? targetDevice;
 
   Map<String, Object?> toJson() => _$Data379ToJson(this);
 }

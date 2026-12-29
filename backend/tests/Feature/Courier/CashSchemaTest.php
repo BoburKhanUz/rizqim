@@ -108,24 +108,31 @@ class CashSchemaTest extends TestCase
     {
         $delivery = $this->delivery();
         $of = fn (CashEntryType $type, int $amount) => $this->entry(['type' => $type, 'amount' => $amount, 'delivery_id' => $delivery->id, 'order_id' => $delivery->order_id]);
-        $of(CashEntryType::COLLECTED, 50000);
+        $collected = $of(CashEntryType::COLLECTED, 50000);
         $this->assertRefused('23505', fn () => $of(CashEntryType::COLLECTED, 50000));
-        // Food that was lost, cooked again and lost again: a line for each, beside the customer's cash for the last one
-        $of(CashEntryType::GOODS_LOST, 50000);
-        $of(CashEntryType::GOODS_LOST, 50000);
+        // Food that was lost, cooked again and lost again: a line for each, by its number, beside the customer's cash for the last one
+        $food = fn (int $no) => $this->entry(['type' => CashEntryType::GOODS_LOST, 'amount' => 50000, 'food_no' => $no, 'delivery_id' => $delivery->id, 'order_id' => $delivery->order_id]);
+        $lost = $food(1);
+        $food(2);
+        $this->assertRefused('23505', fn () => $food(2), 'one food is lost once');
+        $this->assertRefused('23514', fn () => $of(CashEntryType::GOODS_LOST, 50000), 'food without its number');
         $of(CashEntryType::FEE_KEPT, -7000);
         $this->assertRefused('23505', fn () => $of(CashEntryType::FEE_KEPT, -7000));
         $of(CashEntryType::NON_CASH, -50000);
         $this->assertRefused('23505', fn () => $of(CashEntryType::NON_CASH, -50000));
-        $this->assertRefused('23505', fn () => $of(CashEntryType::ADJUSTMENT, -50000));
-        // The other order of the two: charged by hand, and then taken off
+        // Taken back: the same sum the other way round, of the same delivery, once; that line may be taken back in turn
+        $back = fn (int $line, int $amount, array $over = []) => $this->entry($over + ['type' => CashEntryType::ADJUSTMENT, 'amount' => $amount, 'reverses_id' => $line, 'delivery_id' => $delivery->id, 'order_id' => $delivery->order_id]);
+        $this->assertRefused('23514', fn () => $back($lost->id, -40000), 'another sum');
+        $this->assertRefused('23514', fn () => $back($lost->id, -50000, ['courier_id' => $this->manager->id]), "another courier's line");
+        $first = $back($lost->id, -50000);
+        $this->assertRefused('23505', fn () => $back($lost->id, -50000), 'taken back twice');
+        $back($first->id, 50000);
+        $back($collected->id, -50000);
+        // One charge by hand per order, beside whatever was taken back
+        $of(CashEntryType::ADJUSTMENT, 10000);
+        $this->assertRefused('23505', fn () => $of(CashEntryType::ADJUSTMENT, 10000), 'already_charged');
         $charged = $this->delivery();
         $about = fn (array $over) => $this->entry($over + ['type' => CashEntryType::ADJUSTMENT, 'amount' => 40000, 'delivery_id' => $charged->id, 'order_id' => $charged->order_id]);
-        $about([]);
-        $this->assertRefused('23505', fn () => $about([]), 'already_charged');
-        $this->assertRefused('23505', fn () => $about(['type' => CashEntryType::NON_CASH, 'amount' => -40000]));
-        // Of one courier: another one's collected cash is given back whatever was charged here
-        $about(['type' => CashEntryType::NON_CASH, 'amount' => -40000, 'courier_id' => $this->manager->id]);
         // The index counts deliveries: a line about an order cannot hide from it by leaving its delivery out
         $this->assertRefused('23514', fn () => $about(['delivery_id' => null]), 'an order without its delivery');
         // Without an order at all there may be many

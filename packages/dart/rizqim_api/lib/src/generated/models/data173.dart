@@ -5,8 +5,8 @@
 import 'package:json_annotation/json_annotation.dart';
 
 import 'tax_regime.dart';
-import 'fiscal_settings.dart';
-import 'tax_regimes.dart';
+import 'fiscal_settings2.dart';
+import 'tax_regimes2.dart';
 
 part 'data173.g.dart';
 
@@ -27,10 +27,10 @@ class Data173 {
   @JsonKey(name: 'tax_regime')
   final TaxRegime? taxRegime;
   @JsonKey(name: 'fiscal_settings')
-  final FiscalSettings fiscalSettings;
+  final FiscalSettings2 fiscalSettings;
   final List<String> drivers;
   @JsonKey(name: 'tax_regimes')
-  final List<TaxRegimes> taxRegimes;
+  final List<TaxRegimes2> taxRegimes;
 
   Map<String, Object?> toJson() => _$Data173ToJson(this);
 }

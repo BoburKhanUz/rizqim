@@ -7,17 +7,13 @@ part of 'data24.dart';
 // **************************************************************************
 
 Data24 _$Data24FromJson(Map<String, dynamic> json) => Data24(
-  shift: Shift3.fromJson(json['shift'] as Map<String, dynamic>),
-  ingest: json['ingest'] == null
-      ? null
-      : Ingest2.fromJson(json['ingest'] as Map<String, dynamic>),
-  gps: json['gps'] == null
-      ? null
-      : Gps2.fromJson(json['gps'] as Map<String, dynamic>),
+  due: json['due'] as String?,
+  attemptsLeft: (json['attempts_left'] as num?)?.toInt(),
+  waitS: (json['wait_s'] as num?)?.toInt(),
 );
 
 Map<String, dynamic> _$Data24ToJson(Data24 instance) => <String, dynamic>{
-  'shift': instance.shift,
-  'ingest': instance.ingest,
-  'gps': instance.gps,
+  'due': instance.due,
+  'attempts_left': instance.attemptsLeft,
+  'wait_s': instance.waitS,
 };

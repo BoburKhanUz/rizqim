@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'sms_phones.dart';
+import 'sms_phones2.dart';
 
 part 'data340.g.dart';
 
@@ -25,7 +25,7 @@ class Data340 {
   @JsonKey(name: 'sms_enabled')
   final bool smsEnabled;
   @JsonKey(name: 'sms_phones')
-  final List<SmsPhones> smsPhones;
+  final List<SmsPhones2> smsPhones;
   @JsonKey(name: 'max_sms_phones')
   final int maxSmsPhones;
 

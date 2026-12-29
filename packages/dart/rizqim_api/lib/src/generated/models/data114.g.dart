@@ -7,11 +7,13 @@ part of 'data114.dart';
 // **************************************************************************
 
 Data114 _$Data114FromJson(Map<String, dynamic> json) => Data114(
-  brands: (json['brands'] as List<dynamic>).map((e) => e as String).toList(),
-  channelsAvailable: json['channels_available'] as List<dynamic>,
+  rates: (json['rates'] as List<dynamic>)
+      .map((e) => Rates.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  channels: json['channels'] as List<dynamic>,
 );
 
 Map<String, dynamic> _$Data114ToJson(Data114 instance) => <String, dynamic>{
-  'brands': instance.brands,
-  'channels_available': instance.channelsAvailable,
+  'rates': instance.rates,
+  'channels': instance.channels,
 };

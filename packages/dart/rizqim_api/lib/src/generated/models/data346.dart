@@ -4,28 +4,18 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'approved_by.dart';
+import 'events2.dart';
 
 part 'data346.g.dart';
 
 @JsonSerializable()
 class Data346 {
-  const Data346({
-    required this.token,
-    required this.permission,
-    required this.expiresAt,
-    required this.approvedBy,
-  });
+  const Data346({required this.events});
 
   factory Data346.fromJson(Map<String, Object?> json) =>
       _$Data346FromJson(json);
 
-  final String token;
-  final String permission;
-  @JsonKey(name: 'expires_at')
-  final String expiresAt;
-  @JsonKey(name: 'approved_by')
-  final ApprovedBy approvedBy;
+  final List<Events2> events;
 
   Map<String, Object?> toJson() => _$Data346ToJson(this);
 }

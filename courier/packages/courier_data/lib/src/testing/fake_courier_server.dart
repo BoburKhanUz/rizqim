@@ -655,10 +655,16 @@ class FakeCourierServer {
     if (onTheWay) {
       d.json['state'] = 'picked_up';
       d.json['fail'] = null;
-      // Given on again before the hand-over: the food is still with the first one
-      d.formerCourierId ??= from;
-      d.flags['handover_pending'] = d.formerCourierId != toCourierId;
-      if (d.formerCourierId == toCourierId) d.formerCourierId = null;
+      if (d.heldBy == null && d.times['returned_at'] != null) {
+        // The staff have dealt with the food: the next one is taken from the store, by the same courier too
+        d.formerCourierId = null;
+        d.flags['handover_pending'] = true;
+      } else {
+        // Given on again before the hand-over: the food is still with the first one
+        d.formerCourierId ??= from;
+        d.flags['handover_pending'] = d.formerCourierId != toCourierId;
+        if (d.formerCourierId == toCourierId) d.formerCourierId = null;
+      }
     } else {
       final FakeCourierAccount? to = couriers[toCourierId];
       final bool offer =
@@ -899,6 +905,8 @@ class FakeCourierServer {
       _line(holder, 'goods_lost', d.heldAmount, d: d);
     }
     _letGo(d);
+    d.times['returned_at'] ??= isoUtc(_now);
+    d.flags['return_pending'] = false;
     if (couriers[holder]?.cash != null) _cashChanged(holder);
   }
 

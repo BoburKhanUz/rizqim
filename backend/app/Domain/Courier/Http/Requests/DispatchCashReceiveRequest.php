@@ -16,11 +16,11 @@ class DispatchCashReceiveRequest extends CourierRequest
     {
         return [
             /**
-             * The cash that was counted, a decimal string in whole so'm.
+             * The cash that was counted, a decimal string in whole so'm; with tiyin only a sum that is due to the tiyin (an old price).
              *
              * @var string
              */
-            'counted_amount' => ['required', ...explode('|', self::AMOUNT), new WholeSom()],
+            'counted_amount' => ['required', ...explode('|', self::AMOUNT), new WholeSom(...$this->dueNow())],
             'note' => 'nullable|string|max:255',
         ];
     }

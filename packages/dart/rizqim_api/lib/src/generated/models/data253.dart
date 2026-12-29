@@ -4,63 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'staff4.dart';
-import 'holders2.dart';
-import 'recorded_by2.dart';
-import 'corrections3.dart';
+import 'vouchers.dart';
+import 'meta.dart';
 
 part 'data253.g.dart';
 
 @JsonSerializable()
 class Data253 {
-  const Data253({
-    required this.uuid,
-    required this.method,
-    required this.source,
-    required this.amount,
-    required this.originalAmount,
-    required this.mode,
-    required this.staff,
-    required this.holders,
-    required this.businessDate,
-    required this.orderUuid,
-    required this.billUuid,
-    required this.paymentUuid,
-    required this.shiftUuid,
-    required this.recordedBy,
-    required this.closed,
-    required this.corrections,
-    required this.createdAt,
-  });
+  const Data253({required this.vouchers, required this.meta});
 
   factory Data253.fromJson(Map<String, Object?> json) =>
       _$Data253FromJson(json);
 
-  final String uuid;
-  final String method;
-  final String? source;
-  final String amount;
-  @JsonKey(name: 'original_amount')
-  final String originalAmount;
-  final String mode;
-  final Staff4? staff;
-  final List<Holders2> holders;
-  @JsonKey(name: 'business_date')
-  final String businessDate;
-  @JsonKey(name: 'order_uuid')
-  final String? orderUuid;
-  @JsonKey(name: 'bill_uuid')
-  final String? billUuid;
-  @JsonKey(name: 'payment_uuid')
-  final String? paymentUuid;
-  @JsonKey(name: 'shift_uuid')
-  final String? shiftUuid;
-  @JsonKey(name: 'recorded_by')
-  final RecordedBy2? recordedBy;
-  final bool closed;
-  final List<Corrections3> corrections;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
+  final List<Vouchers> vouchers;
+  final Meta meta;
 
   Map<String, Object?> toJson() => _$Data253ToJson(this);
 }

@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data339.dart';
+import 'data338.dart';
 
 part 'get_v1_owner_waitlist_response.g.dart';
 
@@ -21,7 +21,7 @@ class GetV1OwnerWaitlistResponse {
 
   final bool success;
   final String message;
-  final Data339 data;
+  final Data338 data;
 
   Map<String, Object?> toJson() => _$GetV1OwnerWaitlistResponseToJson(this);
 }

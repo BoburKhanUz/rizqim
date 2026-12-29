@@ -7,25 +7,23 @@ part of 'data350.dart';
 // **************************************************************************
 
 Data350 _$Data350FromJson(Map<String, dynamic> json) => Data350(
-  packages: (json['packages'] as List<dynamic>)
-      .map((e) => Packages2.fromJson(e as Map<String, dynamic>))
+  persons: (json['persons'] as num).toInt(),
+  personsPerKg: json['persons_per_kg'] as String,
+  oshKg: json['osh_kg'] as String,
+  ingredients: (json['ingredients'] as List<dynamic>)
+      .map((e) => Ingredients7.fromJson(e as Map<String, dynamic>))
       .toList(),
-  extras: (json['extras'] as List<dynamic>)
-      .map((e) => Extras3.fromJson(e as Map<String, dynamic>))
+  kazans: (json['kazans'] as List<dynamic>)
+      .map((e) => Kazans.fromJson(e as Map<String, dynamic>))
       .toList(),
-  halls: (json['halls'] as List<dynamic>)
-      .map((e) => Halls6.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  settings: Settings7.fromJson(json['settings'] as Map<String, dynamic>),
-  eventTypes: (json['event_types'] as List<dynamic>)
-      .map((e) => EventTypes2.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  kazanCapacityKg: json['kazan_capacity_kg'] as String,
 );
 
 Map<String, dynamic> _$Data350ToJson(Data350 instance) => <String, dynamic>{
-  'packages': instance.packages,
-  'extras': instance.extras,
-  'halls': instance.halls,
-  'settings': instance.settings,
-  'event_types': instance.eventTypes,
+  'persons': instance.persons,
+  'persons_per_kg': instance.personsPerKg,
+  'osh_kg': instance.oshKg,
+  'ingredients': instance.ingredients,
+  'kazans': instance.kazans,
+  'kazan_capacity_kg': instance.kazanCapacityKg,
 };

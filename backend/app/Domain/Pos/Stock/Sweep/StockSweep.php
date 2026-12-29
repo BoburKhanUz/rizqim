@@ -278,8 +278,8 @@ final class StockSweep
     /**
      * K2-S6: the food of the orders cancelled since $since that nothing was given back for (a failed delivery), as `waste`
      * rows. Returns the number of ledger rows written. Under the store's lock the ledger is asked again: a line another
-     * worker posted meanwhile, or the cost sweeper took as a `sale`, is left alone. Then the food that was lost since $since and cooked
-     * again, which left beside whatever became of the order's last food (its sale is no reason to leave it out).
+     * worker posted meanwhile, or the cost sweeper took as a `sale`, is left alone. Then the foods of an order that another one
+     * left the store after, since $since: they were cooked beside the one the order ended with (its sale is no reason to leave them out).
      */
     public function wastedDeliveries(int $storeId, CarbonImmutable $since): int
     {
@@ -298,8 +298,8 @@ final class StockSweep
         foreach ($orders['cancelled'] !== [] ? $wasted->plans($storeId, $since) : [] as $plan) {
             $written += $this->each($storeId, $plan, $post(0), 'wasted delivery');
         }
-        foreach ($wasted->lost($storeId, $orders['lost']) as $seq => $plan) {
-            $written += $this->each($storeId, $plan, $post($seq), 'lost food');
+        foreach ($wasted->replaced($storeId, $orders['replaced']) as $seq => $plan) {
+            $written += $this->each($storeId, $plan, $post($seq), 'replaced food');
         }
 
         return $written;

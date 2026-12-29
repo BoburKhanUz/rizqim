@@ -73,14 +73,14 @@ export function IssuesPanel({ manageCash, onDone }: { manageCash: boolean; onDon
                               setAsking({ issue, decision });
                             }}
                           >
-                            {decisionWords(decision, language)?.label}
+                            {decisionWords(decision, language, issue.reason)?.label}
                           </Button>
                         ))}
                       </div>
                     </>
                   ) : (
                     <p className="text-footnote text-fg">
-                      {t('cour_iss_by', { decision: issue.decision ? (decisionWords(issue.decision, language)?.label ?? t('cour_iss_otherDecision')) : '—', name: issue.resolved_by?.name ?? '—', time: formatDateTime(issue.resolved_at, language) })}
+                      {t('cour_iss_by', { decision: issue.decision ? (decisionWords(issue.decision, language, issue.reason)?.label ?? t('cour_iss_otherDecision')) : '—', name: issue.resolved_by?.name ?? '—', time: formatDateTime(issue.resolved_at, language) })}
                       {issue.note && <span className="block text-fg-muted">{issue.note}</span>}
                     </p>
                   )}
@@ -115,7 +115,7 @@ function IssueDialog({ issue, decision, code, onClose, onDone }: { issue: Courie
   const resolve = useResolveCourierIssue();
   const [note, setNote] = useState('');
   // Only a decision with words is offered (decisionsFor)
-  const words = decisionWords(decision, language) ?? { label: t('cour_iss_otherDecision'), text: '' };
+  const words = decisionWords(decision, language, issue.reason) ?? { label: t('cour_iss_otherDecision'), text: '' };
   return (
     <Dialog
       open

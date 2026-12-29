@@ -58,7 +58,7 @@ export function CashIssues({ permissions, refetchInterval }: { permissions: read
                           setChosen({ issue, decision });
                         }}
                       >
-                        {issueDecisionText(decision, language).label}
+                        {issueDecisionText(decision, language, issue.reason).label}
                       </Button>
                     ))}
                     {unknown && <p className="text-footnote text-fg-muted">{issueDecisionText(unknown, language).text}</p>}
@@ -93,7 +93,7 @@ function IssueDialog({ issue, decision, onClose, onDone }: { issue: CourierIssue
   const tx = useStaffText(CASH_TEXT);
   const resolve = useResolveCourierIssue();
   const [note, setNote] = useState('');
-  const words = issueDecisionText(decision, language);
+  const words = issueDecisionText(decision, language, issue.reason);
   const send = () => {
     hapticFeedback('medium');
     resolve.mutate(

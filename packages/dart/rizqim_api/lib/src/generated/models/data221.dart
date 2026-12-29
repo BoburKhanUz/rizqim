@@ -4,9 +4,9 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'osh.dart';
-import 'portion_weights.dart';
-import 'mxik2.dart';
+import 'osh2.dart';
+import 'portion_weights2.dart';
+import 'mxik3.dart';
 
 part 'data221.g.dart';
 
@@ -28,10 +28,10 @@ class Data221 {
 
   @JsonKey(name: 'reserve_percent')
   final String reservePercent;
-  final Osh osh;
+  final Osh2 osh;
   @JsonKey(name: 'portion_weights')
-  final List<PortionWeights> portionWeights;
-  final Mxik2 mxik;
+  final List<PortionWeights2> portionWeights;
+  final Mxik3 mxik;
   @JsonKey(name: 'contract_template')
   final String contractTemplate;
   @JsonKey(name: 'contract_template_is_default')

@@ -2,6 +2,7 @@
 
 namespace App\Domain\Courier\Cash;
 
+use App\Domain\Courier\Deliveries\DeliveryFoods;
 use App\Domain\Courier\Deliveries\DeliveryWriter;
 use App\Domain\Courier\Deliveries\SyncIssues;
 use App\Domain\Courier\Earnings\CourierPay;
@@ -14,7 +15,6 @@ use App\Domain\Courier\Enums\CourierPayMode;
 use App\Domain\Courier\Enums\DeliveryEventType;
 use App\Domain\Courier\Enums\HandoverDirection;
 use App\Domain\Courier\Enums\HandoverSource;
-use App\Domain\Courier\Enums\ReturnResult;
 use App\Domain\Courier\Models\CourierCashAccount;
 use App\Domain\Courier\Models\CourierCashEntry;
 use App\Domain\Courier\Models\CourierCashHandover;
@@ -31,10 +31,10 @@ use Illuminate\Support\Facades\DB;
  * Phase 7, K2-S3 (docs/PHASE7_PLAN.md 5.3, 5.4): the cash of one delivery: what its food is worth to the courier's account, and
  * the lines a delivered one makes. Used inside the move (CourierCash) and by the retry (RetryCourierCashBookings).
  *
- * One delivery may see more than one food: what was lost is cooked again and leaves once more. Each is accounted for once. A lost
- * one is a `goods_lost` of the courier who had it, as many as were lost; the customer pays once, and that is the one `collected`, of
- * the courier who took the cash, whoever lost what before. The two are the same money only where they are the same food: the
- * courier's own, written off and not picked up anew since (isTheLostFood()).
+ * One delivery may see more than one food (DeliveryFoods): what was lost is cooked again and leaves once more. Each is accounted for once.
+ * A lost one is a `goods_lost` of the courier who had it, under its number; the customer pays once, and that is the one `collected` that
+ * holds, of the courier who took the cash. A food that was lost and is with the customer after all was not lost: its `goods_lost` is taken
+ * back, whoever's it is, and the cash is booked as any other. The lines of a delivery, and which of them hold: CashLines.
  */
 class CashOfDelivery
 {
@@ -110,49 +110,64 @@ class CashOfDelivery
     }
 
     /**
-     * Books a delivered order: `collected`, then `fee_kept`; for a holder of courier_cash.manage `collected` and the
-     * hand-over of it. The delivery's row is locked; the account is locked here. Marks the row.
+     * Books a delivered order: takes back the loss of the food it was delivered with, if there is one, then `collected` and `fee_kept`; for a
+     * holder of courier_cash.manage `collected` and the hand-over of it. The delivery's row is locked; the accounts are locked here. Marks
+     * the row.
      *
      * @param  array{self: bool, paid: bool}|null  $then  a booking tried again: then()
-     * @return bool whether the account changed
+     * @return list<int> the couriers whose accounts changed
      */
-    public function book(Order $order, Delivery $delivery, ?int $performedBy, ?array $then = null): bool
+    public function book(Order $order, Delivery $delivery, ?int $performedBy, ?array $then = null): array
     {
         $courierId = (int) $delivery->courier_id;
-        $account = $this->accounts->lock((int) $delivery->store_id, [$courierId])[$courierId];
-        // On the account already: a person said so meanwhile (`cash_kept`)
-        $collected = $this->collected($delivery) !== null;
-        if (!$collected && $this->isTheLostFood($delivery, $courierId)) {
-            // Lost, found and handed over by the same courier: what it was worth is on their account, a second line would ask for it twice
-            $this->issues->open($delivery, $courierId, CourierIssueReason::LOST_THEN_DELIVERED, CourierOpType::DELIVERED, null);
-            $delivery->update(['cash_booking' => null, 'cash_booked_at' => null]);
+        $lines = CashLines::of($delivery);
+        if ($lines->holding([CashEntryType::COLLECTED])->isNotEmpty()) {
+            // On an account already: a person said so meanwhile (`cash_kept`)
+            $delivery->update(['cash_booking' => CashBooking::BOOKED, 'cash_booked_at' => now()]);
 
-            return false;
+            return [];
         }
-        $wrote = !$collected && $this->collect($account, $order, $delivery, $performedBy ?? $courierId, then: $then);
-        $delivery->update($wrote || $collected ? ['cash_booking' => CashBooking::BOOKED, 'cash_booked_at' => now()] : ['cash_booking' => null, 'cash_booked_at' => null]);
+        $said = $this->deliveredLine($delivery);
+        $food = $said->food_no ?? DeliveryFoods::last($delivery);
+        $loss = $lines->loss($food);
+        $loss = $loss !== null && $lines->holds($loss) ? $loss : null;
+        $accounts = $this->accounts->lock((int) $delivery->store_id, [$courierId, $loss?->courier_id]);
+        $changed = [];
+        if ($loss !== null) {
+            $this->takeBack($accounts[$loss->courier_id], $lines, $loss, $performedBy ?? $courierId);
+            $changed[] = $loss->courier_id;
+            if (($found = $said->payload[DeliveryFoods::FOUND] ?? null) !== null) {
+                // Or did they carry another one? Nobody told of a pickup: a person says so (`cash_kept`), and the loss is put back
+                $this->issues->open($delivery, $courierId, CourierIssueReason::LOST_THEN_DELIVERED, CourierOpType::DELIVERED, is_string($found) ? $found : null);
+            }
+        }
+        if ($this->collect($accounts[$courierId], $lines, $order, $delivery, $performedBy ?? $courierId, $food, then: $then)) {
+            $changed[] = $courierId;
+        }
+        $delivery->update($changed !== [] ? ['cash_booking' => CashBooking::BOOKED, 'cash_booked_at' => now()] : ['cash_booking' => null, 'cash_booked_at' => null]);
 
-        return $wrote;
+        return array_values(array_unique($changed));
     }
 
     /**
      * The lines of an order whose cash is with $account's courier. $account is locked.
      *
+     * @param  int  $food  which one the customer got
      * @param  array{self: bool, paid: bool}|null  $then
-     * @return bool whether there was anything to write
+     * @return bool whether there is anything to say: the lines hold now
      */
-    public function collect(CourierCashAccount $account, Order $order, Delivery $delivery, int $performedBy, ?int $issueId = null, ?array $then = null): bool
+    public function collect(CourierCashAccount $account, CashLines $lines, Order $order, Delivery $delivery, int $performedBy, int $food, ?int $issueId = null, ?array $then = null): bool
     {
-        $about = $this->about($delivery) + ['issue_id' => $issueId];
+        $about = $this->about($delivery) + ['issue_id' => $issueId, 'food_no' => $food];
         $cash = Money::of($delivery->cash_to_collect);
         if ($cash->isPositive()) {
-            $this->accounts->write($account, CashEntryType::COLLECTED, $cash, $performedBy, $about);
+            $this->put($account, $lines, CashEntryType::COLLECTED, $cash, $performedBy, $about);
         }
         if ($then['self'] ?? $this->keepsTheCash(User::query()->find($account->courier_id), (int) $account->store_id)) {
             // No more than they owe: who paid in before the pickup (as anybody may) has handed it over
             $over = Money::min($cash, $account->balance);
             if ($over->isPositive()) {
-                $this->handOver($account, $delivery, $over, $performedBy);
+                $this->handOver($account, $lines, $delivery, $over, $performedBy);
             }
 
             return $cash->isPositive();
@@ -160,39 +175,38 @@ class CashOfDelivery
         // The pay is the delivery's courier's: one who says they had the cash of an order somebody else has now earned nothing by it
         $fee = $delivery->courier_id === $account->courier_id ? $this->fee($order, $delivery, $then) : Money::zero();
         if ($fee->isPositive()) {
-            $this->accounts->write($account, CashEntryType::FEE_KEPT, $fee->negated(), $performedBy, $about);
+            $this->put($account, $lines, CashEntryType::FEE_KEPT, $fee->negated(), $performedBy, $about);
         }
 
         return $cash->isPositive() || $fee->isPositive();
     }
 
-    /** The line of the customer's cash, whoever's account it is on: one per delivery (the partial unique index of the table). */
-    public function collected(Delivery $delivery): ?CourierCashEntry
+    /**
+     * Takes $line back, or, where it was taken back before, puts it back: the same sum, the other way round. $account, the line's
+     * courier's, is locked.
+     */
+    public function takeBack(CourierCashAccount $account, CashLines $lines, CourierCashEntry $line, int $performedBy, ?int $issueId = null): void
     {
-        return CourierCashEntry::query()->where('delivery_id', $delivery->id)->where('type', CashEntryType::COLLECTED->value)->first();
+        $last = $lines->lastOf($line);
+        $lines->add($this->accounts->write($account, CashEntryType::ADJUSTMENT, Money::of($last->amount)->negated(), $performedBy, [
+            'branch_id' => $line->branch_id, 'order_id' => $line->order_id, 'delivery_id' => $line->delivery_id,
+            'food_no' => $line->food_no, 'reverses_id' => $last->id, 'issue_id' => $issueId,
+        ]));
     }
 
     /**
-     * Whether the food $courierId has (or had last) is the very one they were charged for: their `goods_lost`, and no pickup of
-     * theirs after it. Food they picked up since was cooked again, and is on no line yet; what another courier lost says nothing
-     * about them. Ask it with the delivery's row locked: the two lines of its journal are told apart by their ids, which that lock puts in order.
+     * A line of this courier's that a delivery has once: written, put back where it was taken back, left alone where it holds.
+     *
+     * @param  array{branch_id?: int|null, order_id?: int|null, delivery_id?: int|null, handover_id?: int|null, issue_id?: int|null, food_no?: int|null}  $about
      */
-    public function isTheLostFood(Delivery $delivery, int $courierId): bool
+    private function put(CourierCashAccount $account, CashLines $lines, CashEntryType $type, Money $amount, int $performedBy, array $about): void
     {
-        if (!CourierCashEntry::query()->where('delivery_id', $delivery->id)->where('courier_id', $courierId)->where('type', CashEntryType::GOODS_LOST->value)->exists()) {
-            return false;
+        $line = $lines->written([$type], $account->courier_id)->first();
+        if ($line === null) {
+            $lines->add($this->accounts->write($account, $type, $amount, $performedBy, $about));
+        } elseif (!$lines->holds($line)) {
+            $this->takeBack($account, $lines, $line, $performedBy, $about['issue_id'] ?? null);
         }
-        $theirs = fn () => DeliveryEvent::query()->where('delivery_id', $delivery->id)->where('courier_id', $courierId);
-        $lost = $theirs()->where('type', DeliveryEventType::RETURN_CONFIRMED->value)->where('payload->result', ReturnResult::LOST->value)->max('id');
-
-        return $lost === null || !$theirs()->where('type', DeliveryEventType::PICKED_UP->value)->where('id', '>', $lost)->exists();
-    }
-
-    /** A correction about this delivery, `non_cash` or one by hand: $courierId's own, or anybody's. One per courier and delivery. */
-    public function reversal(Delivery $delivery, ?int $courierId = null): ?CourierCashEntry
-    {
-        return CourierCashEntry::query()->where('delivery_id', $delivery->id)->when($courierId !== null, fn ($query) => $query->where('courier_id', $courierId))
-            ->whereIn('type', [CashEntryType::NON_CASH->value, CashEntryType::ADJUSTMENT->value])->first();
     }
 
     /**
@@ -213,9 +227,10 @@ class CashOfDelivery
         return ($then['paid'] ?? CourierPay::paid($delivery)) ? CourierPay::fee($order, $delivery) : Money::zero();
     }
 
-    private function handOver(CourierCashAccount $account, Delivery $delivery, Money $amount, int $performedBy): void
+    private function handOver(CourierCashAccount $account, CashLines $lines, Delivery $delivery, Money $amount, int $performedBy): void
     {
-        $handover = CourierCashHandover::create([
+        $before = $lines->written([CashEntryType::HANDOVER], $account->courier_id)->first();
+        $handover = $before !== null ? null : CourierCashHandover::create([
             'store_id' => $account->store_id,
             'branch_id' => $delivery->branch_id,
             'courier_id' => $account->courier_id,
@@ -224,10 +239,10 @@ class CashOfDelivery
             'counted_amount' => $amount->toString(),
             'source' => HandoverSource::SELF,
             'received_by' => $account->courier_id,
-            // One per delivery, whoever books it and however often it is tried
-            'request_key' => "self:{$delivery->uuid}",
+            // One per delivery and courier, whoever books it and however often it is tried
+            'request_key' => "self:{$delivery->uuid}" . ($account->courier_id === $delivery->courier_id ? '' : ":{$account->courier_id}"),
         ]);
-        $this->accounts->write($account, CashEntryType::HANDOVER, $amount->negated(), $performedBy, $this->about($delivery) + ['handover_id' => $handover->id]);
+        $this->put($account, $lines, CashEntryType::HANDOVER, $amount->negated(), $performedBy, $this->about($delivery) + ['handover_id' => $handover?->id]);
     }
 
     private function deliveredLine(Delivery $delivery): ?DeliveryEvent

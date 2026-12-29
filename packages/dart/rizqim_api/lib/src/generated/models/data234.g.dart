@@ -7,29 +7,23 @@ part of 'data234.dart';
 // **************************************************************************
 
 Data234 _$Data234FromJson(Map<String, dynamic> json) => Data234(
-  stationsCreated: (json['stations_created'] as List<dynamic>)
-      .map((e) => e as String)
+  branchId: (json['branch_id'] as num).toInt(),
+  keyId: (json['key_id'] as num).toInt(),
+  rotatedAt: json['rotated_at'] as String?,
+  port: (json['port'] as num).toInt(),
+  hub: json['hub'] == null
+      ? null
+      : Hub.fromJson(json['hub'] as Map<String, dynamic>),
+  candidates: (json['candidates'] as List<dynamic>)
+      .map((e) => Candidates.fromJson(e as Map<String, dynamic>))
       .toList(),
-  stationsSkipped: (json['stations_skipped'] as List<dynamic>)
-      .map((e) => e as String)
-      .toList(),
-  categoriesCreated: (json['categories_created'] as List<dynamic>)
-      .map((e) => e as String)
-      .toList(),
-  dishesCreated: (json['dishes_created'] as List<dynamic>)
-      .map((e) => e as String)
-      .toList(),
-  dishesSkipped: (json['dishes_skipped'] as List<dynamic>)
-      .map((e) => e as String)
-      .toList(),
-  format: Format.fromJson(json['format'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data234ToJson(Data234 instance) => <String, dynamic>{
-  'stations_created': instance.stationsCreated,
-  'stations_skipped': instance.stationsSkipped,
-  'categories_created': instance.categoriesCreated,
-  'dishes_created': instance.dishesCreated,
-  'dishes_skipped': instance.dishesSkipped,
-  'format': instance.format,
+  'branch_id': instance.branchId,
+  'key_id': instance.keyId,
+  'rotated_at': instance.rotatedAt,
+  'port': instance.port,
+  'hub': instance.hub,
+  'candidates': instance.candidates,
 };

@@ -7,21 +7,43 @@ part of 'data93.dart';
 // **************************************************************************
 
 Data93 _$Data93FromJson(Map<String, dynamic> json) => Data93(
-  productId: (json['product_id'] as num).toInt(),
+  id: (json['id'] as num).toInt(),
   name: json['name'] as String,
-  description: json['description'] as String?,
-  imageUrl: json['image_url'] as String?,
-  batchTracked: json['batch_tracked'] as bool,
-  variants: (json['variants'] as List<dynamic>)
-      .map((e) => Variants.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  phone: json['phone'] as String?,
+  address: json['address'] as String?,
+  regionId: (json['region_id'] as num?)?.toInt(),
+  districtId: (json['district_id'] as num?)?.toInt(),
+  latitude: json['latitude'] as num?,
+  longitude: json['longitude'] as num?,
+  radiusKm: json['radius_km'] as num,
+  status: json['status'] as String,
+  isActive: json['is_active'] as bool,
+  workingHours: WorkingHours.fromJson(
+    json['working_hours'] as Map<String, dynamic>,
+  ),
+  isOpenNow: json['is_open_now'] as bool,
+  createdAt: json['created_at'] as String?,
+  updatedAt: json['updated_at'] as String?,
+  pause: json['pause'] == null
+      ? null
+      : Pause.fromJson(json['pause'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data93ToJson(Data93 instance) => <String, dynamic>{
-  'product_id': instance.productId,
+  'id': instance.id,
   'name': instance.name,
-  'description': instance.description,
-  'image_url': instance.imageUrl,
-  'batch_tracked': instance.batchTracked,
-  'variants': instance.variants,
+  'phone': instance.phone,
+  'address': instance.address,
+  'region_id': instance.regionId,
+  'district_id': instance.districtId,
+  'latitude': instance.latitude,
+  'longitude': instance.longitude,
+  'radius_km': instance.radiusKm,
+  'status': instance.status,
+  'is_active': instance.isActive,
+  'working_hours': instance.workingHours,
+  'is_open_now': instance.isOpenNow,
+  'created_at': instance.createdAt,
+  'updated_at': instance.updatedAt,
+  'pause': instance.pause,
 };

@@ -7,23 +7,25 @@ part of 'data518.dart';
 // **************************************************************************
 
 Data518 _$Data518FromJson(Map<String, dynamic> json) => Data518(
-  id: (json['id'] as num).toInt(),
-  name: json['name'] as String,
-  polygon: Polygon5.fromJson(json['polygon'] as Map<String, dynamic>),
-  deliveryPrice: json['delivery_price'] as String,
-  minOrderAmount: json['min_order_amount'] as String,
-  freeDeliveryFrom: json['free_delivery_from'] as String?,
-  etaMinutes: (json['eta_minutes'] as num?)?.toInt(),
-  priority: (json['priority'] as num).toInt(),
+  device: Device28.fromJson(json['device'] as Map<String, dynamic>),
+  store: json['store'] == null
+      ? null
+      : Store8.fromJson(json['store'] as Map<String, dynamic>),
+  branch: json['branch'] == null
+      ? null
+      : Branch23.fromJson(json['branch'] as Map<String, dynamic>),
+  branches: (json['branches'] as List<dynamic>)
+      .map((e) => Branches7.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  appRelease: json['app_release'] == null
+      ? null
+      : AppRelease.fromJson(json['app_release'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data518ToJson(Data518 instance) => <String, dynamic>{
-  'id': instance.id,
-  'name': instance.name,
-  'polygon': instance.polygon,
-  'delivery_price': instance.deliveryPrice,
-  'min_order_amount': instance.minOrderAmount,
-  'free_delivery_from': instance.freeDeliveryFrom,
-  'eta_minutes': instance.etaMinutes,
-  'priority': instance.priority,
+  'device': instance.device,
+  'store': instance.store,
+  'branch': instance.branch,
+  'branches': instance.branches,
+  'app_release': instance.appRelease,
 };

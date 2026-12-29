@@ -158,7 +158,7 @@ class CashAccounts
     /**
      * One line, and the balance with it. $account was locked by lock().
      *
-     * @param  array{branch_id?: int|null, order_id?: int|null, delivery_id?: int|null, handover_id?: int|null, issue_id?: int|null, note?: string|null}  $about
+     * @param  array{branch_id?: int|null, order_id?: int|null, delivery_id?: int|null, handover_id?: int|null, issue_id?: int|null, food_no?: int|null, reverses_id?: int|null, note?: string|null}  $about
      * @param  int  $performedBy  always somebody: an erased account keeps its name by it (AccountEraser::hasStaffHistory)
      */
     public function write(CourierCashAccount $account, CashEntryType $type, Money $amount, int $performedBy, array $about = []): CourierCashEntry

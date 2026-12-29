@@ -12,6 +12,7 @@ class Data407 {
     required this.handoverUuid,
     required this.cashMovementUuid,
     required this.balance,
+    required this.held,
   });
 
   factory Data407.fromJson(Map<String, Object?> json) =>
@@ -22,6 +23,7 @@ class Data407 {
   @JsonKey(name: 'cash_movement_uuid')
   final String cashMovementUuid;
   final String balance;
+  final String held;
 
   Map<String, Object?> toJson() => _$Data407ToJson(this);
 }

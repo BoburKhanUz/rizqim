@@ -7,19 +7,19 @@ part of 'data338.dart';
 // **************************************************************************
 
 Data338 _$Data338FromJson(Map<String, dynamic> json) => Data338(
-  subscription: json['subscription'] == null
-      ? null
-      : Subscription.fromJson(json['subscription'] as Map<String, dynamic>),
-  commissionRate: json['commission_rate'] as num,
-  terminals: Terminals.fromJson(json['terminals'] as Map<String, dynamic>),
-  nextInvoice: json['next_invoice'] == null
-      ? null
-      : NextInvoice.fromJson(json['next_invoice'] as Map<String, dynamic>),
+  branchId: (json['branch_id'] as num).toInt(),
+  from: json['from'] as String,
+  to: json['to'] as String,
+  entries: (json['entries'] as List<dynamic>)
+      .map((e) => Entries5.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  summary: Summary10.fromJson(json['summary'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data338ToJson(Data338 instance) => <String, dynamic>{
-  'subscription': instance.subscription,
-  'commission_rate': instance.commissionRate,
-  'terminals': instance.terminals,
-  'next_invoice': instance.nextInvoice,
+  'branch_id': instance.branchId,
+  'from': instance.from,
+  'to': instance.to,
+  'entries': instance.entries,
+  'summary': instance.summary,
 };

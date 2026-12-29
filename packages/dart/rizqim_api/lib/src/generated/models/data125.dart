@@ -4,48 +4,19 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'ingredient.dart';
+
 part 'data125.g.dart';
 
 @JsonSerializable()
 class Data125 {
-  const Data125({
-    required this.id,
-    required this.uuid,
-    required this.name,
-    required this.baseUnit,
-    required this.kind,
-    required this.supplierNote,
-    required this.archived,
-    required this.price,
-    required this.priceSince,
-    required this.priceMissing,
-    required this.hasRecipe,
-    required this.usedIn,
-    required this.locked,
-  });
+  const Data125({required this.changed, required this.ingredient});
 
   factory Data125.fromJson(Map<String, Object?> json) =>
       _$Data125FromJson(json);
 
-  final int id;
-  final String uuid;
-  final String name;
-  @JsonKey(name: 'base_unit')
-  final String? baseUnit;
-  final String kind;
-  @JsonKey(name: 'supplier_note')
-  final String? supplierNote;
-  final bool archived;
-  final String? price;
-  @JsonKey(name: 'price_since')
-  final String? priceSince;
-  @JsonKey(name: 'price_missing')
-  final bool priceMissing;
-  @JsonKey(name: 'has_recipe')
-  final bool hasRecipe;
-  @JsonKey(name: 'used_in')
-  final int usedIn;
-  final bool locked;
+  final bool changed;
+  final Ingredient ingredient;
 
   Map<String, Object?> toJson() => _$Data125ToJson(this);
 }

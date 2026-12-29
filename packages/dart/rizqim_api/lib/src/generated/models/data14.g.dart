@@ -7,15 +7,19 @@ part of 'data14.dart';
 // **************************************************************************
 
 Data14 _$Data14FromJson(Map<String, dynamic> json) => Data14(
-  storeId: (json['store_id'] as num).toInt(),
-  branches: (json['branches'] as List<dynamic>)
-      .map((e) => Branches.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  generatedAt: json['generated_at'] as String?,
+  state: json['state'] as String,
+  orderUuid: json['order_uuid'] as String?,
+  orderNumber: json['order_number'] as String?,
+  status: json['status'] as String?,
+  paymentUrl: json['payment_url'] as String?,
+  paymentExpiresAt: json['payment_expires_at'] as String?,
 );
 
 Map<String, dynamic> _$Data14ToJson(Data14 instance) => <String, dynamic>{
-  'store_id': instance.storeId,
-  'branches': instance.branches,
-  'generated_at': instance.generatedAt,
+  'state': instance.state,
+  'order_uuid': instance.orderUuid,
+  'order_number': instance.orderNumber,
+  'status': instance.status,
+  'payment_url': instance.paymentUrl,
+  'payment_expires_at': instance.paymentExpiresAt,
 };

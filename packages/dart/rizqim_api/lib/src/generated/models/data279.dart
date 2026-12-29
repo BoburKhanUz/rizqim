@@ -4,9 +4,9 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'period10.dart';
-import 'totals7.dart';
-import 'rows6.dart';
+import 'period11.dart';
+import 'ratings.dart';
+import 'closed_minutes_by.dart';
 
 part 'data279.g.dart';
 
@@ -15,36 +15,45 @@ class Data279 {
   const Data279({
     required this.period,
     required this.branchId,
-    required this.groupBy,
-    required this.basis,
-    required this.basisLabel,
-    required this.estimate,
-    required this.hasRecipes,
-    required this.totals,
-    required this.rows,
-    required this.limits,
-    required this.generatedAt,
+    required this.channels,
+    required this.orders,
+    required this.accepted,
+    required this.acceptanceRate,
+    required this.canceled,
+    required this.cancelRate,
+    required this.avgAcceptSeconds,
+    required this.avgPrepSeconds,
+    required this.ratings,
+    required this.closedMinutes,
+    required this.closedMinutesFrom,
+    required this.closedMinutesBy,
   });
 
   factory Data279.fromJson(Map<String, Object?> json) =>
       _$Data279FromJson(json);
 
-  final Period10 period;
+  final Period11 period;
   @JsonKey(name: 'branch_id')
   final int? branchId;
-  @JsonKey(name: 'group_by')
-  final String groupBy;
-  final String basis;
-  @JsonKey(name: 'basis_label')
-  final String basisLabel;
-  final bool estimate;
-  @JsonKey(name: 'has_recipes')
-  final bool hasRecipes;
-  final Totals7 totals;
-  final List<Rows6> rows;
-  final List<String> limits;
-  @JsonKey(name: 'generated_at')
-  final String generatedAt;
+  final List<String> channels;
+  final int orders;
+  final int accepted;
+  @JsonKey(name: 'acceptance_rate')
+  final String? acceptanceRate;
+  final int canceled;
+  @JsonKey(name: 'cancel_rate')
+  final String? cancelRate;
+  @JsonKey(name: 'avg_accept_seconds')
+  final int? avgAcceptSeconds;
+  @JsonKey(name: 'avg_prep_seconds')
+  final int? avgPrepSeconds;
+  final Ratings ratings;
+  @JsonKey(name: 'closed_minutes')
+  final int? closedMinutes;
+  @JsonKey(name: 'closed_minutes_from')
+  final String? closedMinutesFrom;
+  @JsonKey(name: 'closed_minutes_by')
+  final ClosedMinutesBy? closedMinutesBy;
 
   Map<String, Object?> toJson() => _$Data279ToJson(this);
 }

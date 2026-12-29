@@ -8,10 +8,12 @@ part 'data39.g.dart';
 
 @JsonSerializable()
 class Data39 {
-  const Data39({required this.balance});
+  const Data39({required this.handoverUuid, required this.balance});
 
   factory Data39.fromJson(Map<String, Object?> json) => _$Data39FromJson(json);
 
+  @JsonKey(name: 'handover_uuid')
+  final String handoverUuid;
   final String balance;
 
   Map<String, Object?> toJson() => _$Data39ToJson(this);

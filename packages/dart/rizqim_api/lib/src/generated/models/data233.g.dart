@@ -7,31 +7,29 @@ part of 'data233.dart';
 // **************************************************************************
 
 Data233 _$Data233FromJson(Map<String, dynamic> json) => Data233(
-  branchId: (json['branch_id'] as num).toInt(),
-  profile: json['profile'] as String,
-  profileLabel: json['profile_label'] as String,
-  mode: json['mode'] as String,
-  firstScreen: json['first_screen'] as String,
-  modules: (json['modules'] as List<dynamic>).map((e) => e as String).toList(),
-  locks: Locks2.fromJson(json['locks'] as Map<String, dynamic>),
-  moduleRows: (json['module_rows'] as List<dynamic>)
-      .map((e) => ModuleRows2.fromJson(e as Map<String, dynamic>))
+  stationsCreated: (json['stations_created'] as List<dynamic>)
+      .map((e) => e as String)
       .toList(),
-  profiles: (json['profiles'] as List<dynamic>)
-      .map((e) => Profiles2.fromJson(e as Map<String, dynamic>))
+  stationsSkipped: (json['stations_skipped'] as List<dynamic>)
+      .map((e) => e as String)
       .toList(),
-  template: Template2.fromJson(json['template'] as Map<String, dynamic>),
+  categoriesCreated: (json['categories_created'] as List<dynamic>)
+      .map((e) => e as String)
+      .toList(),
+  dishesCreated: (json['dishes_created'] as List<dynamic>)
+      .map((e) => e as String)
+      .toList(),
+  dishesSkipped: (json['dishes_skipped'] as List<dynamic>)
+      .map((e) => e as String)
+      .toList(),
+  format: Format.fromJson(json['format'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data233ToJson(Data233 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'profile': instance.profile,
-  'profile_label': instance.profileLabel,
-  'mode': instance.mode,
-  'first_screen': instance.firstScreen,
-  'modules': instance.modules,
-  'locks': instance.locks,
-  'module_rows': instance.moduleRows,
-  'profiles': instance.profiles,
-  'template': instance.template,
+  'stations_created': instance.stationsCreated,
+  'stations_skipped': instance.stationsSkipped,
+  'categories_created': instance.categoriesCreated,
+  'dishes_created': instance.dishesCreated,
+  'dishes_skipped': instance.dishesSkipped,
+  'format': instance.format,
 };

@@ -13,14 +13,14 @@ Data232 _$Data232FromJson(Map<String, dynamic> json) => Data232(
   mode: json['mode'] as String,
   firstScreen: json['first_screen'] as String,
   modules: (json['modules'] as List<dynamic>).map((e) => e as String).toList(),
-  locks: Locks.fromJson(json['locks'] as Map<String, dynamic>),
+  locks: Locks2.fromJson(json['locks'] as Map<String, dynamic>),
   moduleRows: (json['module_rows'] as List<dynamic>)
-      .map((e) => ModuleRows.fromJson(e as Map<String, dynamic>))
+      .map((e) => ModuleRows2.fromJson(e as Map<String, dynamic>))
       .toList(),
   profiles: (json['profiles'] as List<dynamic>)
-      .map((e) => Profiles.fromJson(e as Map<String, dynamic>))
+      .map((e) => Profiles2.fromJson(e as Map<String, dynamic>))
       .toList(),
-  template: Template.fromJson(json['template'] as Map<String, dynamic>),
+  template: Template2.fromJson(json['template'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data232ToJson(Data232 instance) => <String, dynamic>{

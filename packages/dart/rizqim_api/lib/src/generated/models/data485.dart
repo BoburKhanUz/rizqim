@@ -4,10 +4,9 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'payment10.dart';
-import 'bill6.dart';
-import 'order15.dart';
-import 'remainder.dart';
+import 'payment11.dart';
+import 'refund.dart';
+import 'order16.dart';
 
 part 'data485.g.dart';
 
@@ -15,18 +14,16 @@ part 'data485.g.dart';
 class Data485 {
   const Data485({
     required this.payment,
-    required this.bill,
+    required this.refund,
     required this.order,
-    required this.remainder,
   });
 
   factory Data485.fromJson(Map<String, Object?> json) =>
       _$Data485FromJson(json);
 
-  final Payment10 payment;
-  final Bill6 bill;
-  final Order15 order;
-  final Remainder? remainder;
+  final Payment11 payment;
+  final Refund refund;
+  final Order16 order;
 
   Map<String, Object?> toJson() => _$Data485ToJson(this);
 }

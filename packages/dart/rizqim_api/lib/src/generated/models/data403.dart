@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'session2.dart';
+import 'session3.dart';
 
 part 'data403.g.dart';
 
@@ -19,7 +19,7 @@ class Data403 {
   factory Data403.fromJson(Map<String, Object?> json) =>
       _$Data403FromJson(json);
 
-  final Session2? session;
+  final Session3? session;
   @JsonKey(name: 'today_minutes')
   final int todayMinutes;
   @JsonKey(name: 'business_date')

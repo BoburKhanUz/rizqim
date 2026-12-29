@@ -4,10 +4,12 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'period4.dart';
-import 'previous_period.dart';
-import 'branches4.dart';
-import 'totals5.dart';
+import 'period5.dart';
+import 'summary5.dart';
+import 'by_reason.dart';
+import 'by_actor.dart';
+import 'unpaid_expired.dart';
+import 'refunds.dart';
 
 part 'data267.g.dart';
 
@@ -16,23 +18,27 @@ class Data267 {
   const Data267({
     required this.period,
     required this.branchId,
-    required this.compare,
-    required this.previousPeriod,
-    required this.branches,
-    required this.totals,
+    required this.summary,
+    required this.byReason,
+    required this.byActor,
+    required this.unpaidExpired,
+    required this.refunds,
   });
 
   factory Data267.fromJson(Map<String, Object?> json) =>
       _$Data267FromJson(json);
 
-  final Period4 period;
+  final Period5 period;
   @JsonKey(name: 'branch_id')
   final int? branchId;
-  final String? compare;
-  @JsonKey(name: 'previous_period')
-  final PreviousPeriod? previousPeriod;
-  final List<Branches4> branches;
-  final Totals5 totals;
+  final Summary5 summary;
+  @JsonKey(name: 'by_reason')
+  final List<ByReason> byReason;
+  @JsonKey(name: 'by_actor')
+  final List<ByActor> byActor;
+  @JsonKey(name: 'unpaid_expired')
+  final UnpaidExpired unpaidExpired;
+  final Refunds refunds;
 
   Map<String, Object?> toJson() => _$Data267ToJson(this);
 }

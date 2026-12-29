@@ -67,7 +67,8 @@ abstract class StoresApi {
   /// the customer may not pay cash.
   ///
   /// Wave M2: answered from the marketplace read model (App\Domain\Marketplace\MarketplaceBrowse, docs/API.md "Market.
-  ///      * o'qish modeli"): the same cards plus `accepting_orders` (open now, not order-locked, reachable). With `page` or.
+  ///      * o'qish modeli"): the same cards plus `accepting_orders` (open now, not order-locked, reachable). Open now: one.
+  /// of its branches (`branches[].is_open`) takes orders at this hour; `opens_at` ("09:00" or null): when a closed one opens. With `page` or.
   /// `per_page` one page is answered, with `meta` {page, per_page, total, last_page}; without them every store, as.
   /// before. `for=checkout` (the cart) reads the database, as before. This method is the read model's fallback.
   ///

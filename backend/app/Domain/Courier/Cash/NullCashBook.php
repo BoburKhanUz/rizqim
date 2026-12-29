@@ -24,7 +24,7 @@ final class NullCashBook implements CourierCashBook
 
     public function moved(Delivery $delivery, ?int $from, ?int $to): void {}
 
-    public function delivered(Order $order, Delivery $delivery, ?User $actor): void {}
+    public function delivered(Order $order, Delivery $delivery, ?User $actor, bool $writtenOff = false): void {}
 
     public function closedUnseen(Delivery $delivery, int $holder, string $amount): void {}
 

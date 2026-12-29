@@ -7,25 +7,11 @@ part of 'data401.dart';
 // **************************************************************************
 
 Data401 _$Data401FromJson(Map<String, dynamic> json) => Data401(
-  channel: Channel6.fromJson(json['channel'] as String),
-  menuVersion: json['menu_version'] as String,
-  branch: Branch19.fromJson(json['branch'] as Map<String, dynamic>),
-  categories: (json['categories'] as List<dynamic>)
-      .map((e) => Category.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  products: (json['products'] as List<dynamic>)
-      .map((e) => Products.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  availability: Availability.fromJson(
-    json['availability'] as Map<String, dynamic>,
-  ),
+  accepted: (json['accepted'] as num).toInt(),
+  dropped: (json['dropped'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data401ToJson(Data401 instance) => <String, dynamic>{
-  'channel': instance.channel,
-  'menu_version': instance.menuVersion,
-  'branch': instance.branch,
-  'categories': instance.categories,
-  'products': instance.products,
-  'availability': instance.availability,
+  'accepted': instance.accepted,
+  'dropped': instance.dropped,
 };

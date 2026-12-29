@@ -5,18 +5,18 @@ namespace App\Domain\Courier\Staff;
 use App\Domain\Courier\Contracts\CourierCashBook;
 use App\Domain\Courier\Deliveries\CourierDeliveryTracker;
 use App\Domain\Courier\Deliveries\DeliveryAdoption;
+use App\Domain\Courier\Deliveries\DeliveryFoods;
 use App\Domain\Courier\Deliveries\DeliveryOp;
+use App\Domain\Courier\Deliveries\FoodWord;
 use App\Domain\Courier\Enums\CashBooking;
 use App\Domain\Courier\Enums\CourierIssueDecision;
 use App\Domain\Courier\Enums\CourierIssueReason;
 use App\Domain\Courier\Enums\CourierOpType;
 use App\Domain\Courier\Enums\CourierPayMode;
 use App\Domain\Courier\Enums\DeliveryEventSource;
-use App\Domain\Courier\Enums\DeliveryEventType;
 use App\Domain\Courier\Http\CourierRefusal;
 use App\Domain\Courier\Models\CourierSyncIssue;
 use App\Domain\Courier\Models\Delivery;
-use App\Domain\Courier\Models\DeliveryEvent;
 use App\Domain\Courier\Notify\CashNotices;
 use App\Enums\OrderStatus;
 use App\Enums\Permission;
@@ -39,7 +39,7 @@ class StaffIssues
 {
     public const PAGE = 50;
 
-    private const RELATIONS = ['courier:id,name', 'resolver:id,name', 'delivery:id,uuid,order_id,cash_booking,cash_to_collect,pay_mode', 'delivery.order:id,uuid,short_code,status'];
+    private const RELATIONS = ['courier:id,name', 'resolver:id,name', 'delivery:id,uuid,order_id,cash_booking,cash_to_collect,pay_mode', 'delivery.order:id,uuid,short_code,status,courier_id'];
 
     public function __construct(
         private readonly OrderStatusService $orders,
@@ -47,6 +47,7 @@ class StaffIssues
         private readonly PermissionService $permissions,
         private readonly AuditLogger $audit,
         private readonly CourierCashBook $cash,
+        private readonly DeliveryFoods $foods,
     ) {}
 
     /**
@@ -153,30 +154,45 @@ class StaffIssues
     }
 
     /**
-     * What may be decided now: an order that was cancelled since cannot be delivered any more; and (K2) the cash of an order that did
-     * not end unseen is not the holder's to keep: another courier got the food, and that delivery books it. Such an issue is
-     * only settled (CourierCashBook::closedUnseen); a debt that is left is a charge by hand. Nor is there anything to keep of an order
-     * paid online, but where the fee is the courier's own.
+     * What may be decided now. An order that was cancelled since cannot be delivered any more: a late word about it is then what it would
+     * have been after the cancellation, food and perhaps cash of an order that is over (K2). Delivered by somebody
+     * else meanwhile: whose the customer's cash is may still be said. The cash of an order that did not end unseen is not the holder's to keep: another courier
+     * got the food, and that delivery books it; such an issue is only settled (CourierCashBook::closedUnseen), a debt that is left is a charge
+     * by hand. Nor is there anything to keep of an order paid online, but where the fee is the courier's own.
      *
      * @return list<CourierIssueDecision>
      */
     private function decisions(CourierSyncIssue $issue, ?Order $order): array
     {
         $over = $order === null || in_array($order->status, [OrderStatus::CANCELED, OrderStatus::REJECTED, OrderStatus::REFUNDED], true);
+        $decisions = $issue->reason->decisions();
+        if ($issue->resolved_at !== null || !$this->cash->active() || $issue->delivery === null) {
+            return array_values(array_filter($decisions, fn (CourierIssueDecision $one) => !($over && $one === CourierIssueDecision::MARK_DELIVERED)));
+        }
 
-        $elsewhere = $issue->reason === CourierIssueReason::CASH_UNSETTLED && $issue->resolved_at === null && $this->cash->active()
-            && $issue->delivery?->cash_booking !== CashBooking::REVIEW;
-        $nothing = $issue->reason === CourierIssueReason::ORDER_CANCELED && $issue->resolved_at === null && $this->cash->active() && $issue->delivery !== null
+        if (in_array(CourierIssueDecision::MARK_DELIVERED, $decisions, true)) {
+            $decisions = match (true) {
+                $over => CourierIssueReason::ORDER_CANCELED->decisions(),
+                $order->status === OrderStatus::DELIVERED && (int) $order->courier_id !== (int) $issue->courier_id => CourierIssueReason::LOST_THEN_DELIVERED->decisions(),
+                default => $decisions,
+            };
+        }
+        if ($issue->reason === CourierIssueReason::LOST_THEN_DELIVERED && $issue->delivery->cash_booking === null) {
+            // Asked after "the customer has their money back": it stays with them, whichever food it was
+            $decisions = [CourierIssueDecision::DISMISS, CourierIssueDecision::CASH_RETURNED];
+        }
+        $elsewhere = $issue->reason === CourierIssueReason::CASH_UNSETTLED && $issue->delivery->cash_booking !== CashBooking::REVIEW;
+        $nothing = $issue->reason !== CourierIssueReason::CASH_UNSETTLED
             && !Money::of($issue->delivery->cash_to_collect)->isPositive() && $issue->delivery->pay_mode !== CourierPayMode::DELIVERY_FEE;
 
-        return array_values(array_filter($issue->reason->decisions(), fn (CourierIssueDecision $one) => !($over && $one === CourierIssueDecision::MARK_DELIVERED)
-            && !(($elsewhere || $nothing) && $one === CourierIssueDecision::CASH_KEPT)));
+        return array_values(array_filter($decisions, fn (CourierIssueDecision $one) => !(($elsewhere || $nothing) && $one === CourierIssueDecision::CASH_KEPT)));
     }
 
     /**
-     * The order was delivered by the courier whose action came too late, or after it was taken from them: while nobody
-     * else has the food it is theirs again, then on its way, then delivered. One whose late word was that they could not
-     * deliver it or brought it back did not: the courier who has the order now did. Delivered already: nothing to do.
+     * The order was delivered by the courier whose action came too late, or after it was taken from them: it is theirs again, on its way,
+     * then delivered, with the food that was theirs (K2, DeliveryFoods): the cash is with them, and whoever has taken other food for the
+     * order keeps that on their account. One whose late word was that they could not deliver it or brought it back did not: the courier who
+     * has the order now did. Delivered already: nothing to do.
      */
     private function deliver(Order $order, CourierSyncIssue $issue, User $staff): void
     {
@@ -185,28 +201,21 @@ class StaffIssues
         }
         $delivery = $this->adoption->adopt($order);
         $options = [CourierDeliveryTracker::SOURCE => DeliveryEventSource::DISPATCH];
-        $theirs = (int) $order->courier_id === (int) $issue->courier_id
-            || ($order->courier_id !== null && in_array($issue->type, [CourierOpType::FAILED, CourierOpType::RETURNED], true));
+        $courierId = (int) $issue->courier_id;
+        $theirs = $order->courier_id !== null && in_array($issue->type, [CourierOpType::FAILED, CourierOpType::RETURNED], true);
+        $another = !$theirs && (int) $order->courier_id !== $courierId;
 
         if (!in_array($order->status, [OrderStatus::ON_THE_WAY, OrderStatus::DELIVERY], true)) {
             // The food left long ago: a filled step, no kitchen is asked for it
             $step = (new DeliveryOp($issue->op_id ?? (string) Str::uuid7(), now(), now(), false))->filled();
-            $order = $this->orders->transition($order, OrderStatus::ON_THE_WAY, $staff, $options + [DeliveryOp::OPTION => $step] + ($theirs ? [] : ['courier_id' => (int) $issue->courier_id]))->order;
-        } elseif (!$theirs && $delivery !== null && ($delivery->handoverFromId() === (int) $issue->courier_id || $this->hadItLast($delivery, (int) $issue->courier_id))) {
-            // Handed over, but the food never changed hands
-            $order = $this->orders->transition($order, $order->status, $staff, $options + ['courier_id' => (int) $issue->courier_id, 'reassign_on_the_way' => true, CourierDeliveryTracker::SAME_FOOD => true])->order;
+            $order = $this->orders->transition($order, OrderStatus::ON_THE_WAY, $staff, $options + [DeliveryOp::OPTION => $step] + ($another ? ['courier_id' => $courierId] : []))->order;
+        } elseif (!$theirs && $delivery !== null) {
+            $options[FoodWord::OPTION] = $this->foods->toldBy($delivery, $courierId, $issue->saidAt(), heard: $issue->heardAt())->saidIn($issue->op_id);
+            if ($another) {
+                $order = $this->orders->transition($order, $order->status, $staff, $options + ['courier_id' => $courierId, 'reassign_on_the_way' => true])->order;
+            }
         }
         $this->orders->transition($order, OrderStatus::DELIVERED, $staff, $options);
-    }
-
-    /**
-     * K2: written off (lost, or back in the store on paper), given to another courier who has not taken any food yet, and $courierId, who
-     * had it last, says it is with the customer: it is their food that was delivered.
-     */
-    private function hadItLast(Delivery $delivery, int $courierId): bool
-    {
-        return $delivery->handover_pending && $delivery->cash_held_by === null
-            && (int) DeliveryEvent::query()->where('delivery_id', $delivery->id)->where('type', DeliveryEventType::PICKED_UP->value)->orderByDesc('id')->value('courier_id') === $courierId;
     }
 
     private function notFound(): CourierRefusal

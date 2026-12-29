@@ -131,6 +131,10 @@ class Delivery {
   /// courier's now.
   bool get isHandingOver => handover?.role == HandoverRole.to;
 
+  /// On its way, but the food of before was lost or is back in the store: the courier takes the next one there, and says so.
+  bool get startsAgain =>
+      state.isPickedUp && flags.handoverPending && handover == null;
+
   bool get hasPersonalData => customer != null || dropoff != null;
 
   /// The same delivery without the customer and the address (the 2-hour rule, a cancelled order).

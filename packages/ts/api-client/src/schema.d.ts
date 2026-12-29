@@ -5561,7 +5561,8 @@ export interface paths {
          * @description What cannot be ordered right now on each active branch of the store (P1-21): `stopped` product/variant/modifier
          *     ids (stop-list and branch switches, `stop_list` has reasons and `until`), `sold_out.variants` (batch stock:
          *     "tugadi") and the open `batches` with what is left. Refetch it on the `menu.availability_changed` event (public
-         *     channel `menu.{store_id}`). The same data is in GET /catalog?store_id=… as `availability`.
+         *     channel `menu.{store_id}`). `is_open` (without `branch_id`): whether the branch would take a customer's order
+         *     now. The same data is in GET /catalog?store_id=… as `availability`.
          *
          *     Wave M2: without `branch_id` (the Mini App) it comes from the read model's availability overlay, at most 15 s
          *     old (App\Domain\Marketplace\MarketplaceBrowse); with a branch (tills, staff screens) from the tables.
@@ -6009,7 +6010,8 @@ export interface paths {
          * Delivery quote for a point
          * @description Which zone and branch would serve `lat`/`lng`, what delivery costs (the free-delivery rule applied when `subtotal`
          *     is given) and the minimum order. 422 with `data.reason` when the point cannot be served:
-         *     `outside_zone` (hududdan tashqarida), `zones_not_configured` (the store has not drawn zones) or `branch_closed`.
+         *     `outside_zone` (hududdan tashqarida), `zones_not_configured` (the store has not drawn zones) or `branch_closed`
+         *     (with `data.hours`, "09:00–18:00", when the branch is closed only at this hour).
          *     Money is a string with two decimals. Optional `branch`: price as checkout would with that `branch_id` (the best
          *     zone that branch serves); `branch_outside_zone` when it serves none covering the point.
          */
@@ -6360,9 +6362,10 @@ export interface paths {
         /**
          * Yetkazishlar: the store's deliveries
          * @description Left without `state`: every delivery that is not final (released ones included: they wait for a courier).
-         *     `held=1`: those whose goods a courier still holds. `order_uuid`: the delivery of that order, final or not (at most
+         *     `held=1`: those whose goods a courier still holds (final ones too: cancelled, or `delivered` with another food of the
+         *     order still out). `order_uuid`: the delivery of that order, final or not (at most
          *     one; an empty list when it has none, or the order is another store's or branch's). `handover` while a hand-over on the way is not confirmed: the
-         *     former courier, who holds the food (`role` from). Newest first, 50 a page. Permission: orders.assign_courier.
+         *     former courier, who holds the food (`role` from); of a final delivery, whoever still holds food if it is not its courier. Newest first, 50 a page. Permission: orders.assign_courier.
          */
         get: operations["dispatchDelivery.index"];
         put?: never;
@@ -6431,6 +6434,8 @@ export interface paths {
          * Boshqa kuryerga berish: reassign
          * @description Hands the delivery to `courier_id`. Before the pickup it is a new offer (or assignment) to them; on the way
          *     (picked up, at the customer, failed) it is a hand-over: `flags.handover_pending` until the new courier confirms.
+         *     Once the staff have said what became of the food (`returned`: received or lost), the next food is taken from the store,
+         *     by the same courier too: `picked_up` with `flags.handover_pending` and no `handover`, and the limit is asked at that pickup.
          *     422 `courier_unavailable`: not assignable staff of the store or branch, blocked, at the store's max_active, or
          *     a courier who declined this order. 409 `final_state`, `version_conflict`. Permission: orders.assign_courier.
          */
@@ -6549,6 +6554,8 @@ export interface paths {
          *     delivers the order (an ordinary move, with everything that follows); dismiss only closes the issue; cash_kept (the
          *     courier has it for the store), cash_returned (to the customer) and cash_settled (with the store, outside the system)
          *     say what became of the cash, and need courier_cash.manage once the server keeps the couriers' cash (403 without).
+         *     `lost_then_delivered`: booked as the lost food, found. dismiss: so it was; cash_kept and cash_returned: it was another
+         *     food, and the loss is owed again.
          *     409 `already_resolved`, `busy`; 404 `not_found`. Permission: orders.cancel.
          */
         post: operations["dispatchIssue.resolve"];
@@ -7619,9 +7626,9 @@ export interface paths {
         };
         /**
          * The store's branches
-         * @description Oldest first. A branch-bound caller gets their own branch only. `working_hours` is one daily window in the
-         *     store's timezone (`all_day`: no hours set; `overnight`: closes after midnight); `is_open_now` is what delivery
-         *     checkout sees now (status, active flag and hours). Phase 8: `pause`, only in a store with the partner app: paused
+         * @description Oldest first. A branch-bound caller gets their own branch only. `working_hours` is the daily window the branch
+         *     works by, in the store's timezone: its own, or the store's while it has none (`all_day`: round the clock, `open` and
+         *     `close` are null; `overnight`: closes after midnight). Customers order only in it; `is_open_now` is what checkout sees now (status, active flag and hours). Phase 8: `pause`, only in a store with the partner app: paused
          *     (POST /owner/branches/{id}/pause; `status` is `temporarily_closed` meanwhile) until that moment, or null.
          */
         get: operations["branch.index"];
@@ -7630,7 +7637,7 @@ export interface paths {
          * Create a branch
          * @description Owner only (settings.manage). Required as in the panel: `name`, `address`, `region_id`, `district_id` (of that
          *     region), `latitude`, `longitude`. `open_time` and `close_time` ("HH:MM", both or neither): one daily window;
-         *     equal times or none = round the clock, closing before opening = overnight (e.g. 18:00–02:00).
+         *     none = the store's hours, equal times = round the clock, closing before opening = overnight (e.g. 18:00–02:00).
          */
         post: operations["branch.store"];
         delete?: never;
@@ -7791,6 +7798,8 @@ export interface paths {
          * Update a branch
          * @description Any subset of the create fields, plus `status` (active, inactive, temporarily_closed) and `is_active`.
          *     branches.manage: a branch-bound manager edits their own branch only (403 for another one).
+         *     Phase 8: a `status` that is sent is one a person chose: it ends the branch's pause and stands, also
+         *     `temporarily_closed`, which a paused branch says already. Send it only when it was chosen.
          */
         patch: operations["branch.update"];
         trace?: never;
@@ -12813,6 +12822,11 @@ export interface paths {
          * A branch's stop-list
          * @description The entries in force (expired ones are not listed). Branch-bound staff always get their own branch. P2-30:
          *     `created_by_name` (who put it there) for staff with stoplist.manage; null for a menu.view reader.
+         *
+         *     Phase 8: `closes`, only in a store with the partner app: the dishes (`products`) that cannot be sold because of this
+         *     entry, as the till and checkout have it: those that need the stopped ingredient, those whose required choice the
+         *     stopped extra was the last of, and the kompleks and kombo made of them. A dish named there is closed in every size
+         *     whatever its own entries say; `variants`: sizes closed alone (none today).
          */
         get: operations["stopList.index"];
         put?: never;
@@ -17050,7 +17064,8 @@ export interface paths {
          *     the customer may not pay cash.
          *
          *     Wave M2: answered from the marketplace read model (App\Domain\Marketplace\MarketplaceBrowse, docs/API.md "Market
-         *          * o'qish modeli"): the same cards plus `accepting_orders` (open now, not order-locked, reachable). With `page` or
+         *          * o'qish modeli"): the same cards plus `accepting_orders` (open now, not order-locked, reachable). Open now: one
+         *     of its branches (`branches[].is_open`) takes orders at this hour; `opens_at` ("09:00" or null): when a closed one opens. With `page` or
          *     `per_page` one page is answered, with `meta` {page, per_page, total, last_page}; without them every store, as
          *     before. `for=checkout` (the cart) reads the database, as before. This method is the read model's fallback.
          *
@@ -17101,8 +17116,8 @@ export interface paths {
         /**
          * Pickup times of a branch
          * @description `enabled: false` (and no slots) when the branch does not take orders for later. Otherwise every `slot_minutes`
-         *     from the earliest allowed time (`min_lead_minutes` from now) to the end of the window, inside the opening hours
-         *     (24/7: all day): `at` (UTC, send it back as `pickup_at`), `time` ("HH:MM", the store's), `business_date`. 404 for a
+         *     from the earliest allowed time (`min_lead_minutes` from now) to the end of the window, inside the hours of
+         *     the branch, else the store's (24/7: all day): `at` (UTC, send it back as `pickup_at`), `time` ("HH:MM", the store's), `business_date`. 404 for a
          *     branch that is not the store's or not active, or a store that does not sell (not active: finance hold, payment
          *     required, suspended...). The answer is kept for the current minute per branch (a settings change shows from the
          *     next minute); 30 requests a minute per address.
@@ -17784,7 +17799,7 @@ export interface components {
          *     | `goods_lost` <br/> + food that did not come back |
          *     | `shortage` <br/> − a debt the store gives up (audited) |
          *     | `non_cash` <br/> − an order booked as cash whose customer paid by transfer |
-         *     | `adjustment` <br/> ± a correction by hand; above zero a charge (POST /dispatch/cash/{courier_id}/charge). One per delivery, `non_cash` counted in |
+         *     | `adjustment` <br/> ± a correction by hand; above zero a charge (POST /dispatch/cash/{courier_id}/charge). Or a line taken back: `reverses_id` names it, once each |
          * @enum {string}
          */
         CashEntryType: "collected" | "handover" | "payout" | "fee_kept" | "goods_lost" | "shortage" | "non_cash" | "adjustment";
@@ -18465,7 +18480,7 @@ export interface components {
          * @description POST /dispatch/cash/{courier_id}/receive (K2): cash the courier handed over, without a till.
          */
         DispatchCashReceiveRequest: {
-            /** @description The cash that was counted, a decimal string in whole so'm. */
+            /** @description The cash that was counted, a decimal string in whole so'm; with tiyin only a sum that is due to the tiyin (an old price). */
             counted_amount: string;
             note?: string | null;
         };
@@ -19552,7 +19567,7 @@ export interface components {
          * @description POST /pos/courier-cash/{courier_id}/receive (K2): cash the courier handed over at the till.
          */
         PosCourierCashReceiveRequest: {
-            /** @description The cash that was counted, a decimal string in whole so'm. */
+            /** @description The cash that was counted, a decimal string in whole so'm; with tiyin only a sum that is due to the tiyin (an old price). */
             counted_amount: string;
             /**
              * Format: uuid
@@ -19919,6 +19934,12 @@ export interface components {
          * @enum {string}
          */
         StockMovementKind: "in" | "sale" | "batch_open" | "return" | "adjust" | "waste";
+        /**
+         * StopListSubject
+         * @description What a branch stop-list entry switches off: a whole product, one of its variants, or a modifier. P6-55 / B9: or an ingredient (module ingredient_stoplist): every dish critically linked to it closes on the branch (MenuAvailability, OrderLineBuilder::stopList resolve it into products; App\Domain\Pos\Ingredients\IngredientStops).
+         * @enum {string}
+         */
+        StopListSubject: "product" | "variant" | "modifier" | "ingredient";
         /** Store */
         Store: {
             id: number;
@@ -36346,6 +36367,12 @@ export interface operations {
                         data: {
                             code: string | null;
                         };
+                    } | {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            code: null;
+                        };
                     };
                 };
             };
@@ -48309,9 +48336,7 @@ export interface operations {
                             ingredient_id: number;
                             reason: string;
                             until: string | null;
-                            closed_product_ids: {
-                                [key: string]: number;
-                            };
+                            closed_product_ids: number[];
                         };
                     };
                 };
@@ -58999,16 +59024,19 @@ export interface operations {
                             entries: {
                                 id: number;
                                 branch_id: number;
-                                type: string;
+                                type: components["schemas"]["StopListSubject"];
                                 subject_id: number;
-                                subject_uuid: unknown;
-                                name: unknown;
+                                subject_uuid: string | null;
+                                name: string | null;
                                 reason: string | null;
                                 until: string | null;
                                 created_by: number | null;
-                                /** @description The store's own staff only (a super admin's entry shows no name) */
                                 created_by_name: string | null;
                                 created_at: string | null;
+                                closes?: {
+                                    products: number[];
+                                    variants: number[];
+                                };
                             }[];
                         };
                     };
@@ -59049,16 +59077,19 @@ export interface operations {
                         data: {
                             id: number;
                             branch_id: number;
-                            type: string;
+                            type: components["schemas"]["StopListSubject"];
                             subject_id: number;
-                            subject_uuid: unknown;
-                            name: unknown;
+                            subject_uuid: string | null;
+                            name: string | null;
                             reason: string | null;
                             until: string | null;
                             created_by: number | null;
-                            /** @description The store's own staff only (a super admin's entry shows no name) */
                             created_by_name: string | null;
                             created_at: string | null;
+                            closes?: {
+                                products: number[];
+                                variants: number[];
+                            };
                         };
                     };
                 };

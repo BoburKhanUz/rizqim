@@ -77,7 +77,8 @@ class StaffDeliveries
     }
 
     /**
-     * Moves 1, 2 and 13: to another courier, as an offer or at once; on the way it is a hand-over.
+     * Moves 1, 2 and 13: to another courier, as an offer or at once; on the way it is a hand-over. To the courier who has it nothing
+     * happens, but where the food is off their hands (lost, or back in the store) and the order still open: they are sent for the next one (K2).
      *
      * @throws CourierRefusal
      */
@@ -85,14 +86,21 @@ class StaffDeliveries
     {
         return $this->move($staff, $uuid, $version, function (Order $order, Delivery $delivery) use ($staff, $courierId) {
             $this->refuseFinal($delivery);
-            if ($delivery->courier_id === $courierId) {
+            $away = $delivery->state->hasLeftStore();
+            $again = $delivery->courier_id === $courierId;
+            if ($again && (!$away || $delivery->handover_pending || $delivery->cash_held_by !== null)) {
                 return;
             }
             if (!app(DeliveryDispatcher::class)->candidates($order, $staff)->contains('id', $courierId)) {
                 throw $this->unavailable();
             }
             $former = $delivery->courier_id;
-            $away = $delivery->state->hasLeftStore();
+            if ($again) {
+                $this->moves->giveAgain($delivery, $staff);
+                $this->record('delivery.reassigned', $order, $delivery, $staff, ['on_the_way' => true], ['courier_id' => $former], ['courier_id' => $courierId]);
+
+                return;
+            }
             $this->orders->transition($order, $away ? $order->status : OrderStatus::COURIER_ASSIGNED, $staff, [
                 'courier_id' => $courierId,
                 'reassign_on_the_way' => $away,
@@ -192,7 +200,7 @@ class StaffDeliveries
     }
 
     /**
-     * Move 12: the food of a failed or cancelled delivery is in the store, or (`lost`, K2) never will be: the courier owes its
+     * Move 12: the food of a failed or cancelled delivery, or another food than the one that was delivered (K2), is in the store, or (`lost`, K2) never will be: the courier owes its
      * worth. Needs courier_cash.manage; refused while no courier's cash is kept, and when nobody holds the food on paper
      * (it was let go of already): there is nobody to charge here, that is a charge by hand (POST /dispatch/cash/{courier_id}/charge).
      *
@@ -208,7 +216,7 @@ class StaffDeliveries
                 $this->refuseWithoutCashRight($staff, $order);
             }
             $out = $delivery->return_pending || $delivery->cash_held_by !== null || $delivery->isOnTheWay();
-            if (!$out || !in_array($delivery->state, [DeliveryState::FAILED, DeliveryState::CANCELED], true)) {
+            if (!$out || !in_array($delivery->state, [DeliveryState::FAILED, DeliveryState::CANCELED, DeliveryState::DELIVERED], true)) {
                 throw new CourierRefusal("Qaytariladigan ovqat yo'q.", 409, 'invalid_state');
             }
             if ($result === ReturnResult::LOST) {

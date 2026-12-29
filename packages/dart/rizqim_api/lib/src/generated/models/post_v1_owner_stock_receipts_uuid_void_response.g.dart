@@ -11,7 +11,7 @@ _$PostV1OwnerStockReceiptsUuidVoidResponseFromJson(Map<String, dynamic> json) =>
     PostV1OwnerStockReceiptsUuidVoidResponse(
       success: json['success'] as bool,
       message: json['message'] as String,
-      data: Data330.fromJson(json['data'] as Map<String, dynamic>),
+      data: Data329.fromJson(json['data'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$PostV1OwnerStockReceiptsUuidVoidResponseToJson(

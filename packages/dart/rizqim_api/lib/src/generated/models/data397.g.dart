@@ -34,7 +34,7 @@ Data397 _$Data397FromJson(Map<String, dynamic> json) => Data397(
   cancelReason: json['cancel_reason'] as String?,
   version: (json['version'] as num).toInt(),
   payments: (json['payments'] as List<dynamic>)
-      .map((e) => Payments34.fromJson(e as Map<String, dynamic>))
+      .map((e) => Payments35.fromJson(e as Map<String, dynamic>))
       .toList(),
   confirmedAt: json['confirmed_at'] as String?,
   arrivedAt: json['arrived_at'] as String?,
@@ -47,7 +47,7 @@ Data397 _$Data397FromJson(Map<String, dynamic> json) => Data397(
   depositRequired: json['deposit_required'] as String,
   depositMissing: json['deposit_missing'] as String,
   items: (json['items'] as List<dynamic>)
-      .map((e) => Items34.fromJson(e as Map<String, dynamic>))
+      .map((e) => Items35.fromJson(e as Map<String, dynamic>))
       .toList(),
   createdBy: (json['created_by'] as num?)?.toInt(),
 );

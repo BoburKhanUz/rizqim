@@ -7,21 +7,15 @@ part of 'data17.dart';
 // **************************************************************************
 
 Data17 _$Data17FromJson(Map<String, dynamic> json) => Data17(
-  balance: json['balance'] as String,
-  held: json['held'] as String,
-  limit: json['limit'] as String,
-  maxPayout: json['max_payout'] as String,
-  entries: (json['entries'] as List<dynamic>)
-      .map((e) => Entries.fromJson(e as Map<String, dynamic>))
+  deliveries: (json['deliveries'] as List<dynamic>)
+      .map((e) => Deliveries.fromJson(e as Map<String, dynamic>))
       .toList(),
+  rev: json['rev'] as String?,
   nextCursor: json['next_cursor'] as String?,
 );
 
 Map<String, dynamic> _$Data17ToJson(Data17 instance) => <String, dynamic>{
-  'balance': instance.balance,
-  'held': instance.held,
-  'limit': instance.limit,
-  'max_payout': instance.maxPayout,
-  'entries': instance.entries,
+  'deliveries': instance.deliveries,
+  'rev': instance.rev,
   'next_cursor': instance.nextCursor,
 };

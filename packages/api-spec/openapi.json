@@ -49667,33 +49667,64 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "success": {
-                                            "type": "boolean"
-                                        },
-                                        "message": {
-                                            "type": "string"
-                                        },
-                                        "data": {
+                                    "anyOf": [
+                                        {
                                             "type": "object",
                                             "properties": {
-                                                "code": {
-                                                    "type": [
-                                                        "string",
-                                                        "null"
+                                                "success": {
+                                                    "type": "boolean"
+                                                },
+                                                "message": {
+                                                    "type": "string"
+                                                },
+                                                "data": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "code": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "code"
                                                     ]
                                                 }
                                             },
                                             "required": [
-                                                "code"
+                                                "success",
+                                                "message",
+                                                "data"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "success": {
+                                                    "type": "boolean"
+                                                },
+                                                "message": {
+                                                    "type": "string"
+                                                },
+                                                "data": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "code": {
+                                                            "type": "null"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "code"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "success",
+                                                "message",
+                                                "data"
                                             ]
                                         }
-                                    },
-                                    "required": [
-                                        "success",
-                                        "message",
-                                        "data"
                                     ]
                                 }
                             }
@@ -50736,7 +50767,7 @@
         "/v1/catalog/availability": {
             "get": {
                 "operationId": "menuAvailability.index",
-                "description": "What cannot be ordered right now on each active branch of the store (P1-21): `stopped` product/variant/modifier\nids (stop-list and branch switches, `stop_list` has reasons and `until`), `sold_out.variants` (batch stock:\n\"tugadi\") and the open `batches` with what is left. Refetch it on the `menu.availability_changed` event (public\nchannel `menu.{store_id}`). The same data is in GET /catalog?store_id=… as `availability`.\n\nWave M2: without `branch_id` (the Mini App) it comes from the read model's availability overlay, at most 15 s\nold (App\\Domain\\Marketplace\\MarketplaceBrowse); with a branch (tills, staff screens) from the tables.",
+                "description": "What cannot be ordered right now on each active branch of the store (P1-21): `stopped` product/variant/modifier\nids (stop-list and branch switches, `stop_list` has reasons and `until`), `sold_out.variants` (batch stock:\n\"tugadi\") and the open `batches` with what is left. Refetch it on the `menu.availability_changed` event (public\nchannel `menu.{store_id}`). `is_open` (without `branch_id`): whether the branch would take a customer's order\nnow. The same data is in GET /catalog?store_id=… as `availability`.\n\nWave M2: without `branch_id` (the Mini App) it comes from the read model's availability overlay, at most 15 s\nold (App\\Domain\\Marketplace\\MarketplaceBrowse); with a branch (tills, staff screens) from the tables.",
                 "summary": "Menu availability per branch",
                 "tags": [
                     "Catalog"
@@ -54438,7 +54469,7 @@
         "/v1/delivery/quote": {
             "get": {
                 "operationId": "deliveryZone.quote",
-                "description": "Which zone and branch would serve `lat`/`lng`, what delivery costs (the free-delivery rule applied when `subtotal`\nis given) and the minimum order. 422 with `data.reason` when the point cannot be served:\n`outside_zone` (hududdan tashqarida), `zones_not_configured` (the store has not drawn zones) or `branch_closed`.\nMoney is a string with two decimals. Optional `branch`: price as checkout would with that `branch_id` (the best\nzone that branch serves); `branch_outside_zone` when it serves none covering the point.",
+                "description": "Which zone and branch would serve `lat`/`lng`, what delivery costs (the free-delivery rule applied when `subtotal`\nis given) and the minimum order. 422 with `data.reason` when the point cannot be served:\n`outside_zone` (hududdan tashqarida), `zones_not_configured` (the store has not drawn zones) or `branch_closed`\n(with `data.hours`, \"09:00–18:00\", when the branch is closed only at this hour).\nMoney is a string with two decimals. Optional `branch`: price as checkout would with that `branch_id` (the best\nzone that branch serves); `branch_outside_zone` when it serves none covering the point.",
                 "summary": "Delivery quote for a point",
                 "tags": [
                     "Delivery"
@@ -57044,7 +57075,7 @@
         "/v1/dispatch/deliveries": {
             "get": {
                 "operationId": "dispatchDelivery.index",
-                "description": "Left without `state`: every delivery that is not final (released ones included: they wait for a courier).\n`held=1`: those whose goods a courier still holds. `order_uuid`: the delivery of that order, final or not (at most\none; an empty list when it has none, or the order is another store's or branch's). `handover` while a hand-over on the way is not confirmed: the\nformer courier, who holds the food (`role` from). Newest first, 50 a page. Permission: orders.assign_courier.",
+                "description": "Left without `state`: every delivery that is not final (released ones included: they wait for a courier).\n`held=1`: those whose goods a courier still holds (final ones too: cancelled, or `delivered` with another food of the\norder still out). `order_uuid`: the delivery of that order, final or not (at most\none; an empty list when it has none, or the order is another store's or branch's). `handover` while a hand-over on the way is not confirmed: the\nformer courier, who holds the food (`role` from); of a final delivery, whoever still holds food if it is not its courier. Newest first, 50 a page. Permission: orders.assign_courier.",
                 "summary": "Yetkazishlar: the store's deliveries",
                 "tags": [
                     "Dispatch"
@@ -57820,7 +57851,7 @@
         "/v1/dispatch/deliveries/{uuid}/reassign": {
             "post": {
                 "operationId": "dispatchDelivery.reassign",
-                "description": "Hands the delivery to `courier_id`. Before the pickup it is a new offer (or assignment) to them; on the way\n(picked up, at the customer, failed) it is a hand-over: `flags.handover_pending` until the new courier confirms.\n422 `courier_unavailable`: not assignable staff of the store or branch, blocked, at the store's max_active, or\na courier who declined this order. 409 `final_state`, `version_conflict`. Permission: orders.assign_courier.",
+                "description": "Hands the delivery to `courier_id`. Before the pickup it is a new offer (or assignment) to them; on the way\n(picked up, at the customer, failed) it is a hand-over: `flags.handover_pending` until the new courier confirms.\nOnce the staff have said what became of the food (`returned`: received or lost), the next food is taken from the store,\nby the same courier too: `picked_up` with `flags.handover_pending` and no `handover`, and the limit is asked at that pickup.\n422 `courier_unavailable`: not assignable staff of the store or branch, blocked, at the store's max_active, or\na courier who declined this order. 409 `final_state`, `version_conflict`. Permission: orders.assign_courier.",
                 "summary": "Boshqa kuryerga berish: reassign",
                 "tags": [
                     "Dispatch"
@@ -58500,7 +58531,7 @@
         "/v1/dispatch/issues/{uuid}/resolve": {
             "post": {
                 "operationId": "dispatchIssue.resolve",
-                "description": "`decision` must be one of the issue's `decisions` (422 `decision_not_allowed` with them). mark_delivered\ndelivers the order (an ordinary move, with everything that follows); dismiss only closes the issue; cash_kept (the\ncourier has it for the store), cash_returned (to the customer) and cash_settled (with the store, outside the system)\nsay what became of the cash, and need courier_cash.manage once the server keeps the couriers' cash (403 without).\n409 `already_resolved`, `busy`; 404 `not_found`. Permission: orders.cancel.",
+                "description": "`decision` must be one of the issue's `decisions` (422 `decision_not_allowed` with them). mark_delivered\ndelivers the order (an ordinary move, with everything that follows); dismiss only closes the issue; cash_kept (the\ncourier has it for the store), cash_returned (to the customer) and cash_settled (with the store, outside the system)\nsay what became of the cash, and need courier_cash.manage once the server keeps the couriers' cash (403 without).\n`lost_then_delivered`: booked as the lost food, found. dismiss: so it was; cash_kept and cash_returned: it was another\nfood, and the loss is owed again.\n409 `already_resolved`, `busy`; 404 `not_found`. Permission: orders.cancel.",
                 "summary": "Muammoni hal qilish: resolve an issue",
                 "tags": [
                     "Dispatch"
@@ -65679,7 +65710,7 @@
         "/v1/owner/branches": {
             "get": {
                 "operationId": "branch.index",
-                "description": "Oldest first. A branch-bound caller gets their own branch only. `working_hours` is one daily window in the\nstore's timezone (`all_day`: no hours set; `overnight`: closes after midnight); `is_open_now` is what delivery\ncheckout sees now (status, active flag and hours). Phase 8: `pause`, only in a store with the partner app: paused\n(POST /owner/branches/{id}/pause; `status` is `temporarily_closed` meanwhile) until that moment, or null.",
+                "description": "Oldest first. A branch-bound caller gets their own branch only. `working_hours` is the daily window the branch\nworks by, in the store's timezone: its own, or the store's while it has none (`all_day`: round the clock, `open` and\n`close` are null; `overnight`: closes after midnight). Customers order only in it; `is_open_now` is what checkout sees now (status, active flag and hours). Phase 8: `pause`, only in a store with the partner app: paused\n(POST /owner/branches/{id}/pause; `status` is `temporarily_closed` meanwhile) until that moment, or null.",
                 "summary": "The store's branches",
                 "tags": [
                     "Owner: branches"
@@ -65853,7 +65884,7 @@
             },
             "post": {
                 "operationId": "branch.store",
-                "description": "Owner only (settings.manage). Required as in the panel: `name`, `address`, `region_id`, `district_id` (of that\nregion), `latitude`, `longitude`. `open_time` and `close_time` (\"HH:MM\", both or neither): one daily window;\nequal times or none = round the clock, closing before opening = overnight (e.g. 18:00–02:00).",
+                "description": "Owner only (settings.manage). Required as in the panel: `name`, `address`, `region_id`, `district_id` (of that\nregion), `latitude`, `longitude`. `open_time` and `close_time` (\"HH:MM\", both or neither): one daily window;\nnone = the store's hours, equal times = round the clock, closing before opening = overnight (e.g. 18:00–02:00).",
                 "summary": "Create a branch",
                 "tags": [
                     "Owner: branches"
@@ -67489,7 +67520,7 @@
             },
             "patch": {
                 "operationId": "branch.update",
-                "description": "Any subset of the create fields, plus `status` (active, inactive, temporarily_closed) and `is_active`.\nbranches.manage: a branch-bound manager edits their own branch only (403 for another one).",
+                "description": "Any subset of the create fields, plus `status` (active, inactive, temporarily_closed) and `is_active`.\nbranches.manage: a branch-bound manager edits their own branch only (403 for another one).\nPhase 8: a `status` that is sent is one a person chose: it ends the branch's pause and stands, also\n`temporarily_closed`, which a paused branch says already. Send it only when it was chosen.",
                 "summary": "Update a branch",
                 "tags": [
                     "Owner: branches"
@@ -84869,8 +84900,8 @@
                                                     ]
                                                 },
                                                 "closed_product_ids": {
-                                                    "type": "object",
-                                                    "additionalProperties": {
+                                                    "type": "array",
+                                                    "items": {
                                                         "type": "integer"
                                                     }
                                                 }
@@ -120425,7 +120456,7 @@
         "/v1/owner/stop-list": {
             "get": {
                 "operationId": "stopList.index",
-                "description": "The entries in force (expired ones are not listed). Branch-bound staff always get their own branch. P2-30:\n`created_by_name` (who put it there) for staff with stoplist.manage; null for a menu.view reader.",
+                "description": "The entries in force (expired ones are not listed). Branch-bound staff always get their own branch. P2-30:\n`created_by_name` (who put it there) for staff with stoplist.manage; null for a menu.view reader.\n\nPhase 8: `closes`, only in a store with the partner app: the dishes (`products`) that cannot be sold because of this\nentry, as the till and checkout have it: those that need the stopped ingredient, those whose required choice the\nstopped extra was the last of, and the kompleks and kombo made of them. A dish named there is closed in every size\nwhatever its own entries say; `variants`: sizes closed alone (none today).",
                 "summary": "A branch's stop-list",
                 "tags": [
                     "Owner: stop-list"
@@ -120472,13 +120503,23 @@
                                                                 "type": "integer"
                                                             },
                                                             "type": {
-                                                                "type": "string"
+                                                                "$ref": "#/components/schemas/StopListSubject"
                                                             },
                                                             "subject_id": {
                                                                 "type": "integer"
                                                             },
-                                                            "subject_uuid": {},
-                                                            "name": {},
+                                                            "subject_uuid": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "name": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
                                                             "reason": {
                                                                 "type": [
                                                                     "string",
@@ -120501,13 +120542,33 @@
                                                                 "type": [
                                                                     "string",
                                                                     "null"
-                                                                ],
-                                                                "description": "The store's own staff only (a super admin's entry shows no name)"
+                                                                ]
                                                             },
                                                             "created_at": {
                                                                 "type": [
                                                                     "string",
                                                                     "null"
+                                                                ]
+                                                            },
+                                                            "closes": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "products": {
+                                                                        "type": "array",
+                                                                        "items": {
+                                                                            "type": "integer"
+                                                                        }
+                                                                    },
+                                                                    "variants": {
+                                                                        "type": "array",
+                                                                        "items": {
+                                                                            "type": "integer"
+                                                                        }
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "products",
+                                                                    "variants"
                                                                 ]
                                                             }
                                                         },
@@ -120626,13 +120687,23 @@
                                                     "type": "integer"
                                                 },
                                                 "type": {
-                                                    "type": "string"
+                                                    "$ref": "#/components/schemas/StopListSubject"
                                                 },
                                                 "subject_id": {
                                                     "type": "integer"
                                                 },
-                                                "subject_uuid": {},
-                                                "name": {},
+                                                "subject_uuid": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "name": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
                                                 "reason": {
                                                     "type": [
                                                         "string",
@@ -120655,13 +120726,33 @@
                                                     "type": [
                                                         "string",
                                                         "null"
-                                                    ],
-                                                    "description": "The store's own staff only (a super admin's entry shows no name)"
+                                                    ]
                                                 },
                                                 "created_at": {
                                                     "type": [
                                                         "string",
                                                         "null"
+                                                    ]
+                                                },
+                                                "closes": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "products": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "integer"
+                                                            }
+                                                        },
+                                                        "variants": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "integer"
+                                                            }
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "products",
+                                                        "variants"
                                                     ]
                                                 }
                                             },
@@ -212295,7 +212386,7 @@
         "/v1/stores": {
             "get": {
                 "operationId": "store.index",
-                "description": "Active stores with a branch that delivers to the point (nearest first, `min_distance` in km), or with a branch\nin the region/district. Without parameters the user's default address is used. Cash is shown as disabled when\nthe customer may not pay cash.\n\nWave M2: answered from the marketplace read model (App\\Domain\\Marketplace\\MarketplaceBrowse, docs/API.md \"Market\n     * o'qish modeli\"): the same cards plus `accepting_orders` (open now, not order-locked, reachable). With `page` or\n`per_page` one page is answered, with `meta` {page, per_page, total, last_page}; without them every store, as\nbefore. `for=checkout` (the cart) reads the database, as before. This method is the read model's fallback.\n\nWave X7: `fulfilment=pickup` is answered before this method, with or without the read model\n(MarketplaceBrowse::pickup, App\\Domain\\Marketplace\\PickupDirectory): the nearest open stores that take pickup\norders, for a pin nobody delivers to.",
+                "description": "Active stores with a branch that delivers to the point (nearest first, `min_distance` in km), or with a branch\nin the region/district. Without parameters the user's default address is used. Cash is shown as disabled when\nthe customer may not pay cash.\n\nWave M2: answered from the marketplace read model (App\\Domain\\Marketplace\\MarketplaceBrowse, docs/API.md \"Market\n     * o'qish modeli\"): the same cards plus `accepting_orders` (open now, not order-locked, reachable). Open now: one\nof its branches (`branches[].is_open`) takes orders at this hour; `opens_at` (\"09:00\" or null): when a closed one opens. With `page` or\n`per_page` one page is answered, with `meta` {page, per_page, total, last_page}; without them every store, as\nbefore. `for=checkout` (the cart) reads the database, as before. This method is the read model's fallback.\n\nWave X7: `fulfilment=pickup` is answered before this method, with or without the read model\n(MarketplaceBrowse::pickup, App\\Domain\\Marketplace\\PickupDirectory): the nearest open stores that take pickup\norders, for a pin nobody delivers to.",
                 "summary": "Stores near the customer",
                 "tags": [
                     "Stores"
@@ -212556,7 +212647,7 @@
         "/v1/stores/{store}/branches/{branch}/pickup-slots": {
             "get": {
                 "operationId": "pickupSlots.index",
-                "description": "`enabled: false` (and no slots) when the branch does not take orders for later. Otherwise every `slot_minutes`\nfrom the earliest allowed time (`min_lead_minutes` from now) to the end of the window, inside the opening hours\n(24/7: all day): `at` (UTC, send it back as `pickup_at`), `time` (\"HH:MM\", the store's), `business_date`. 404 for a\nbranch that is not the store's or not active, or a store that does not sell (not active: finance hold, payment\nrequired, suspended...). The answer is kept for the current minute per branch (a settings change shows from the\nnext minute); 30 requests a minute per address.",
+                "description": "`enabled: false` (and no slots) when the branch does not take orders for later. Otherwise every `slot_minutes`\nfrom the earliest allowed time (`min_lead_minutes` from now) to the end of the window, inside the hours of\nthe branch, else the store's (24/7: all day): `at` (UTC, send it back as `pickup_at`), `time` (\"HH:MM\", the store's), `business_date`. 404 for a\nbranch that is not the store's or not active, or a store that does not sell (not active: finance hold, payment\nrequired, suspended...). The answer is kept for the current minute per branch (a settings change shows from the\nnext minute); 30 requests a minute per address.",
                 "summary": "Pickup times of a branch",
                 "tags": [
                     "Orders"
@@ -214894,7 +214985,7 @@
             },
             "CashEntryType": {
                 "type": "string",
-                "description": "Phase 7, K2 (docs/PHASE7_PLAN.md 5.3, docs/PHASE7_K2_PLAN.md 2.1): what an entry of a courier's account is (`courier_cash_entries.type`). The sign is the account's: above zero the courier owes the store more.\n| |\n|---|\n| `collected` <br/> + the cash of a delivered order |\n| `handover` <br/> − cash the store received from the courier (a courier_cash_handovers row) |\n| `payout` <br/> + cash the store gave the courier back (a courier_cash_handovers row) |\n| `fee_kept` <br/> − the delivery fee, where the fee is the courier's pay |\n| `goods_lost` <br/> + food that did not come back |\n| `shortage` <br/> − a debt the store gives up (audited) |\n| `non_cash` <br/> − an order booked as cash whose customer paid by transfer |\n| `adjustment` <br/> ± a correction by hand; above zero a charge (POST /dispatch/cash/{courier_id}/charge). One per delivery, `non_cash` counted in |",
+                "description": "Phase 7, K2 (docs/PHASE7_PLAN.md 5.3, docs/PHASE7_K2_PLAN.md 2.1): what an entry of a courier's account is (`courier_cash_entries.type`). The sign is the account's: above zero the courier owes the store more.\n| |\n|---|\n| `collected` <br/> + the cash of a delivered order |\n| `handover` <br/> − cash the store received from the courier (a courier_cash_handovers row) |\n| `payout` <br/> + cash the store gave the courier back (a courier_cash_handovers row) |\n| `fee_kept` <br/> − the delivery fee, where the fee is the courier's pay |\n| `goods_lost` <br/> + food that did not come back |\n| `shortage` <br/> − a debt the store gives up (audited) |\n| `non_cash` <br/> − an order booked as cash whose customer paid by transfer |\n| `adjustment` <br/> ± a correction by hand; above zero a charge (POST /dispatch/cash/{courier_id}/charge). Or a line taken back: `reverses_id` names it, once each |",
                 "enum": [
                     "collected",
                     "handover",
@@ -217006,7 +217097,7 @@
                 "properties": {
                     "counted_amount": {
                         "type": "string",
-                        "description": "The cash that was counted, a decimal string in whole so'm."
+                        "description": "The cash that was counted, a decimal string in whole so'm; with tiyin only a sum that is due to the tiyin (an old price)."
                     },
                     "note": {
                         "type": [
@@ -220684,7 +220775,7 @@
                 "properties": {
                     "counted_amount": {
                         "type": "string",
-                        "description": "The cash that was counted, a decimal string in whole so'm."
+                        "description": "The cash that was counted, a decimal string in whole so'm; with tiyin only a sum that is due to the tiyin (an old price)."
                     },
                     "shift_uuid": {
                         "type": "string",
@@ -222015,6 +222106,17 @@
                     "waste"
                 ],
                 "title": "StockMovementKind"
+            },
+            "StopListSubject": {
+                "type": "string",
+                "description": "What a branch stop-list entry switches off: a whole product, one of its variants, or a modifier. P6-55 / B9: or an ingredient (module ingredient_stoplist): every dish critically linked to it closes on the branch (MenuAvailability, OrderLineBuilder::stopList resolve it into products; App\\Domain\\Pos\\Ingredients\\IngredientStops).\n",
+                "enum": [
+                    "product",
+                    "variant",
+                    "modifier",
+                    "ingredient"
+                ],
+                "title": "StopListSubject"
             },
             "Store": {
                 "type": "object",

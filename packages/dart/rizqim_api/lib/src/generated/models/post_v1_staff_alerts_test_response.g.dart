@@ -11,7 +11,7 @@ PostV1StaffAlertsTestResponse _$PostV1StaffAlertsTestResponseFromJson(
 ) => PostV1StaffAlertsTestResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data503.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data502.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1StaffAlertsTestResponseToJson(

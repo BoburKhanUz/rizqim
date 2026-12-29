@@ -11,7 +11,7 @@ GetV1MeSignInNoticeResponse _$GetV1MeSignInNoticeResponseFromJson(
 ) => GetV1MeSignInNoticeResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data72.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data71.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1MeSignInNoticeResponseToJson(

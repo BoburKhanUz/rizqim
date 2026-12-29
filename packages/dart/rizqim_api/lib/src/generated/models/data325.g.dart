@@ -11,12 +11,8 @@ Data325 _$Data325FromJson(Map<String, dynamic> json) => Data325(
   seesMoney: json['sees_money'] as bool,
   from: json['from'] as String,
   to: json['to'] as String,
-  storeHasRecipes: json['store_has_recipes'] as bool,
-  dishes: (json['dishes'] as List<dynamic>)
-      .map((e) => Dishes4.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  batches: (json['batches'] as List<dynamic>)
-      .map((e) => Batches4.fromJson(e as Map<String, dynamic>))
+  purchases: (json['purchases'] as List<dynamic>)
+      .map((e) => Purchases.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
@@ -25,7 +21,5 @@ Map<String, dynamic> _$Data325ToJson(Data325 instance) => <String, dynamic>{
   'sees_money': instance.seesMoney,
   'from': instance.from,
   'to': instance.to,
-  'store_has_recipes': instance.storeHasRecipes,
-  'dishes': instance.dishes,
-  'batches': instance.batches,
+  'purchases': instance.purchases,
 };

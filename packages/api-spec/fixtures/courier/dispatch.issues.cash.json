@@ -82,5 +82,5 @@
       "next_cursor": null
     }
   },
-  "note": "K2: the reasons of the couriers' cash. over_limit: food left with the courier above their limit (offline, or a step that was skipped). cash_unsettled: the order ended while the courier app was off. lost_then_delivered: written off as lost, then delivered. More reasons may come: a page shows one it does not know by the issue's decisions."
+  "note": "K2: the reasons of the couriers' cash. over_limit: food left with the courier above their limit (offline, or a step that was skipped). cash_unsettled: the order ended while the courier app was off. lost_then_delivered: written off as lost, then delivered. The loss is taken back; dismiss: the lost food was found, cash_kept (or cash_returned, where the customer has the money back): it was another one, and the loss is put back. More reasons may come: a page shows one it does not know by the issue's decisions."
 }

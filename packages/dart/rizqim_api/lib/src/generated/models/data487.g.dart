@@ -7,17 +7,15 @@ part of 'data487.dart';
 // **************************************************************************
 
 Data487 _$Data487FromJson(Map<String, dynamic> json) => Data487(
-  serverTime: json['server_time'] as String,
-  device: Device26.fromJson(json['device'] as Map<String, dynamic>),
-  errors: (json['errors'] as List<dynamic>)
-      .map((e) => Errors2.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  errorsCount: (json['errors_count'] as num).toInt(),
+  id: (json['id'] as num).toInt(),
+  name: json['name'] as String,
+  serviceState: json['service_state'] as String?,
+  serviceStateAt: json['service_state_at'] as String?,
 );
 
 Map<String, dynamic> _$Data487ToJson(Data487 instance) => <String, dynamic>{
-  'server_time': instance.serverTime,
-  'device': instance.device,
-  'errors': instance.errors,
-  'errors_count': instance.errorsCount,
+  'id': instance.id,
+  'name': instance.name,
+  'service_state': instance.serviceState,
+  'service_state_at': instance.serviceStateAt,
 };

@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'unsigned_tills.dart';
+import 'unsigned_tills2.dart';
 
 part 'data243.g.dart';
 
@@ -23,7 +23,7 @@ class Data243 {
   @JsonKey(name: 'signing_tills')
   final int signingTills;
   @JsonKey(name: 'unsigned_tills')
-  final List<UnsignedTills> unsignedTills;
+  final List<UnsignedTills2> unsignedTills;
 
   Map<String, Object?> toJson() => _$Data243ToJson(this);
 }

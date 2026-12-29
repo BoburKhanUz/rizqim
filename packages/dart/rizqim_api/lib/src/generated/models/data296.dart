@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'components2.dart';
+import 'components3.dart';
 
 part 'data296.g.dart';
 
@@ -38,7 +38,7 @@ class Data296 {
   final String? roleLabel;
   @JsonKey(name: 'effective_from')
   final String effectiveFrom;
-  final List<Components2> components;
+  final List<Components3> components;
   final String? note;
   @JsonKey(name: 'updated_at')
   final String? updatedAt;

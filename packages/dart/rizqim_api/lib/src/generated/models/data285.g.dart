@@ -6,18 +6,9 @@ part of 'data285.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data285 _$Data285FromJson(Map<String, dynamic> json) => Data285(
-  branchId: (json['branch_id'] as num).toInt(),
-  weekendDays: (json['weekend_days'] as List<dynamic>)
-      .map((e) => (e as num).toInt())
-      .toList(),
-  holidays: (json['holidays'] as List<dynamic>)
-      .map((e) => e as String)
-      .toList(),
-);
+Data285 _$Data285FromJson(Map<String, dynamic> json) =>
+    Data285(id: (json['id'] as num).toInt());
 
 Map<String, dynamic> _$Data285ToJson(Data285 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'weekend_days': instance.weekendDays,
-  'holidays': instance.holidays,
+  'id': instance.id,
 };

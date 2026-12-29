@@ -2,47 +2,42 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, unused_import, invalid_annotation_target, unnecessary_import
 
-import 'dart:io';
-
 import 'package:json_annotation/json_annotation.dart';
 
-import 'file.dart';
-import 'device12.dart';
-import 'totals3.dart';
-import 'results2.dart';
-import 'skipped2.dart';
-import 'warnings.dart';
+import 'totals4.dart';
+import 'by_day.dart';
+import 'by_staff2.dart';
+import 'staff.dart';
 
 part 'data245.g.dart';
 
 @JsonSerializable()
 class Data245 {
   const Data245({
-    required this.serverTime,
-    required this.complete,
-    required this.stoppedReason,
-    required this.file,
-    required this.device,
+    required this.branchId,
+    required this.from,
+    required this.to,
     required this.totals,
-    required this.results,
-    required this.skipped,
-    required this.warnings,
+    required this.byDay,
+    required this.byStaff,
+    required this.undistributed,
+    required this.staff,
   });
 
   factory Data245.fromJson(Map<String, Object?> json) =>
       _$Data245FromJson(json);
 
-  @JsonKey(name: 'server_time')
-  final String serverTime;
-  final bool complete;
-  @JsonKey(name: 'stopped_reason')
-  final String? stoppedReason;
-  final File file;
-  final Device12 device;
-  final Totals3 totals;
-  final List<Results2> results;
-  final List<Skipped2> skipped;
-  final List<Warnings> warnings;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  final String from;
+  final String to;
+  final Totals4 totals;
+  @JsonKey(name: 'by_day')
+  final List<ByDay> byDay;
+  @JsonKey(name: 'by_staff')
+  final List<ByStaff2> byStaff;
+  final String undistributed;
+  final List<Staff> staff;
 
   Map<String, Object?> toJson() => _$Data245ToJson(this);
 }

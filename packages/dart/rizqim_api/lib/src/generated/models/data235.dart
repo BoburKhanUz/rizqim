@@ -4,8 +4,8 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'hub.dart';
-import 'candidates.dart';
+import 'hub2.dart';
+import 'candidates2.dart';
 
 part 'data235.g.dart';
 
@@ -30,8 +30,8 @@ class Data235 {
   @JsonKey(name: 'rotated_at')
   final String? rotatedAt;
   final int port;
-  final Hub? hub;
-  final List<Candidates> candidates;
+  final Hub2? hub;
+  final List<Candidates2> candidates;
 
   Map<String, Object?> toJson() => _$Data235ToJson(this);
 }

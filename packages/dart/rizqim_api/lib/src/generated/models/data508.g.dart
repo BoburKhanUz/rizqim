@@ -7,7 +7,7 @@ part of 'data508.dart';
 // **************************************************************************
 
 Data508 _$Data508FromJson(Map<String, dynamic> json) => Data508(
-  subtotal: json['subtotal'] as String,
+  serviceChargeAmount: json['service_charge_amount'] as String,
   shortCode: json['short_code'] as String?,
   status: json['status'] as String,
   statusLabel: json['status_label'] as String,
@@ -18,10 +18,10 @@ Data508 _$Data508FromJson(Map<String, dynamic> json) => Data508(
   branchName: json['branch_name'] as String?,
   paymentMethod: json['payment_method'] as String,
   paymentStatus: json['payment_status'] as String,
-  uuid: json['uuid'] as String,
+  subtotal: json['subtotal'] as String,
   discount: json['discount'] as String,
   deliveryPrice: json['delivery_price'] as String,
-  serviceChargeAmount: json['service_charge_amount'] as String,
+  uuid: json['uuid'] as String,
   placeFeeAmount: json['place_fee_amount'] as String,
   totalPrice: json['total_price'] as String,
   notes: json['notes'] as String?,
@@ -30,17 +30,19 @@ Data508 _$Data508FromJson(Map<String, dynamic> json) => Data508(
   tableRef: json['table_ref'] as String?,
   cancelReason: json['cancel_reason'] as String?,
   cancelNote: json['cancel_note'] as String?,
-  waitingSeconds: (json['waiting_seconds'] as num).toInt(),
+  customer: json['customer'] == null
+      ? null
+      : Customer9.fromJson(json['customer'] as Map<String, dynamic>),
   delivery: json['delivery'] == null
       ? null
-      : Delivery8.fromJson(json['delivery'] as Map<String, dynamic>),
+      : Delivery9.fromJson(json['delivery'] as Map<String, dynamic>),
   courier: json['courier'] == null
       ? null
-      : Courier12.fromJson(json['courier'] as Map<String, dynamic>),
-  itemsTotal: (json['items_total'] as num).toInt(),
+      : Courier13.fromJson(json['courier'] as Map<String, dynamic>),
+  refundReturned: json['refund_returned'] as bool?,
   itemsReady: (json['items_ready'] as num).toInt(),
   items: (json['items'] as List<dynamic>)
-      .map((e) => Items76.fromJson(e as Map<String, dynamic>))
+      .map((e) => Items77.fromJson(e as Map<String, dynamic>))
       .toList(),
   createdAt: json['created_at'] as String?,
   updatedAt: json['updated_at'] as String?,
@@ -48,9 +50,18 @@ Data508 _$Data508FromJson(Map<String, dynamic> json) => Data508(
   preparingAt: json['preparing_at'] as String?,
   readyAt: json['ready_at'] as String?,
   closedAt: json['closed_at'] as String?,
-  customer: json['customer'] == null
+  waitingSeconds: (json['waiting_seconds'] as num).toInt(),
+  statusHistory: (json['status_history'] as List<dynamic>)
+      .map((e) => StatusHistory.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  refundBy: json['refund_by'] as String?,
+  itemsTotal: (json['items_total'] as num).toInt(),
+  acceptedBy: json['accepted_by'] == null
       ? null
-      : Customer8.fromJson(json['customer'] as Map<String, dynamic>),
+      : AcceptedBy.fromJson(json['accepted_by'] as Map<String, dynamic>),
+  nextStatuses: (json['next_statuses'] as List<dynamic>?)
+      ?.map((e) => e as String)
+      .toList(),
 );
 
 Map<String, dynamic> _$Data508ToJson(Data508 instance) => <String, dynamic>{
@@ -90,4 +101,9 @@ Map<String, dynamic> _$Data508ToJson(Data508 instance) => <String, dynamic>{
   'ready_at': instance.readyAt,
   'closed_at': instance.closedAt,
   'waiting_seconds': instance.waitingSeconds,
+  'status_history': instance.statusHistory,
+  'refund_by': instance.refundBy,
+  'refund_returned': instance.refundReturned,
+  'accepted_by': instance.acceptedBy,
+  'next_statuses': instance.nextStatuses,
 };

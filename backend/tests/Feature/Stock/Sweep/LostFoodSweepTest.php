@@ -126,6 +126,63 @@ class LostFoodSweepTest extends TestCase
         $this->assertSame($this->rows('sale', 0, $this->saleAt($line)), $this->ledger($line));
     }
 
+    /** K2-FM2: a store with one courier. The one who lost the food takes the next one: two foods. */
+    public function test_the_same_courier_with_the_next_food_is_two_foods(): void
+    {
+        $delivery = $this->failedDelivery();
+        $line = $this->lineOf($delivery);
+        $lostAt = $this->lose($delivery);
+        $this->act($this->phone, 'delivered', $this->again($delivery, $this->phone));
+        $this->assertSame(OrderStatus::DELIVERED, $this->orderOf($delivery)->status);
+        $this->minutesLater();
+        $this->sweep();
+        $this->sweep();
+        $this->assertSame([...$this->rows('sale', 0, $this->saleAt($line)), ...$this->rows('waste', 1, $lostAt)], $this->ledger($line));
+    }
+
+    /** K2-FM2: given to another courier, who never took any, and back to the one who found the food: one food. */
+    public function test_an_order_that_comes_back_to_the_finder_is_one_food(): void
+    {
+        $delivery = $this->failedDelivery();
+        $line = $this->lineOf($delivery);
+        $this->lose($delivery);
+        foreach ([$this->theirs, $this->phone] as $phone) {
+            $this->minutesLater();
+            $this->dispatch($this->manager, 'POST', "deliveries/{$delivery->uuid}/reassign", ['courier_id' => $phone['user']->id])->assertOk();
+        }
+        $this->minutesLater();
+        $this->act($this->phone, 'delivered', $delivery->refresh());
+        $this->assertSame(OrderStatus::DELIVERED, $this->orderOf($delivery)->status);
+        $this->minutesLater();
+        $this->sweep();
+        $this->assertSame($this->rows('sale', 0, $this->saleAt($line)), $this->ledger($line));
+    }
+
+    /** K2-FM2: an ordinary reason gives nothing back either, once food has left the store: before the next one is taken, or on its way. */
+    public function test_a_lost_food_is_not_given_back_by_an_ordinary_cancellation(): void
+    {
+        $lost = $this->failedDelivery();
+        $this->lose($lost);
+        $this->minutesLater();
+        $this->dispatch($this->manager, 'POST', "deliveries/{$lost->uuid}/reassign", ['courier_id' => $this->theirs['user']->id])->assertOk();
+        $away = $this->failedDelivery('picked_up');
+        $this->minutesLater();
+        $shelf = (int) $this->variant->refresh()->stock;
+        $at = Carbon::now('UTC')->format('Y-m-d H:i:s');
+        foreach ([$lost, $away] as $delivery) {
+            $this->statuses()->transition($this->orderOf($delivery), OrderStatus::CANCELED, $this->manager, ['cancel_reason' => 'customer_request']);
+        }
+        // The courier on the way loses theirs after that: the same food
+        $this->lose($away->refresh());
+        $this->minutesLater();
+        $this->sweep();
+        $this->sweep();
+        foreach ([$lost, $away] as $delivery) {
+            $this->assertSame($this->rows('waste', 0, $at), $this->ledger($this->lineOf($delivery)));
+        }
+        $this->assertSame($shelf, (int) $this->variant->refresh()->stock);
+    }
+
     /** Twice lost, then cancelled at the third door: three foods, each once. */
     public function test_every_food_of_a_cancelled_order_is_waste_once(): void
     {

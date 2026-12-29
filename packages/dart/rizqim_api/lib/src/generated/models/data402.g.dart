@@ -7,11 +7,15 @@ part of 'data402.dart';
 // **************************************************************************
 
 Data402 _$Data402FromJson(Map<String, dynamic> json) => Data402(
-  accepted: (json['accepted'] as num).toInt(),
-  dropped: (json['dropped'] as num).toInt(),
+  session: json['session'] == null
+      ? null
+      : Session2.fromJson(json['session'] as Map<String, dynamic>),
+  todayMinutes: (json['today_minutes'] as num).toInt(),
+  businessDate: json['business_date'] as String,
 );
 
 Map<String, dynamic> _$Data402ToJson(Data402 instance) => <String, dynamic>{
-  'accepted': instance.accepted,
-  'dropped': instance.dropped,
+  'session': instance.session,
+  'today_minutes': instance.todayMinutes,
+  'business_date': instance.businessDate,
 };
