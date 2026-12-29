@@ -4,43 +4,35 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'order3.dart';
-import 'fiscal3.dart';
+import 'parts3.dart';
 
 part 'data209.g.dart';
 
 @JsonSerializable()
 class Data209 {
   const Data209({
+    required this.id,
     required this.uuid,
-    required this.provider,
-    required this.providerTransactionId,
-    required this.status,
-    required this.amount,
-    required this.paidAt,
-    required this.cancelledAt,
-    required this.createdAt,
-    required this.order,
-    required this.fiscal,
+    required this.productId,
+    required this.productName,
+    required this.prices,
+    required this.isActive,
+    required this.parts,
   });
 
   factory Data209.fromJson(Map<String, Object?> json) =>
       _$Data209FromJson(json);
 
+  final int id;
   final String uuid;
-  final String provider;
-  @JsonKey(name: 'provider_transaction_id')
-  final String? providerTransactionId;
-  final String status;
-  final String amount;
-  @JsonKey(name: 'paid_at')
-  final String? paidAt;
-  @JsonKey(name: 'cancelled_at')
-  final String? cancelledAt;
-  @JsonKey(name: 'created_at')
-  final String createdAt;
-  final Order3 order;
-  final Fiscal3? fiscal;
+  @JsonKey(name: 'product_id')
+  final int productId;
+  @JsonKey(name: 'product_name')
+  final String productName;
+  final List<String> prices;
+  @JsonKey(name: 'is_active')
+  final bool isActive;
+  final List<Parts3> parts;
 
   Map<String, Object?> toJson() => _$Data209ToJson(this);
 }

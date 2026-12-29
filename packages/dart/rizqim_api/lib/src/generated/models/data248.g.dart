@@ -7,13 +7,21 @@ part of 'data248.dart';
 // **************************************************************************
 
 Data248 _$Data248FromJson(Map<String, dynamic> json) => Data248(
-  poolPeriod: json['pool_period'] as String,
-  distributions: (json['distributions'] as List<dynamic>)
-      .map((e) => Distributions2.fromJson(e as Map<String, dynamic>))
+  branchId: (json['branch_id'] as num).toInt(),
+  enabled: json['enabled'] as bool,
+  locked: json['locked'] as bool,
+  orderTypes: (json['order_types'] as List<dynamic>)
+      .map((e) => OrderTypes2.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  rows: (json['rows'] as List<dynamic>)
+      .map((e) => Rows5.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data248ToJson(Data248 instance) => <String, dynamic>{
-  'pool_period': instance.poolPeriod,
-  'distributions': instance.distributions,
+  'branch_id': instance.branchId,
+  'enabled': instance.enabled,
+  'locked': instance.locked,
+  'order_types': instance.orderTypes,
+  'rows': instance.rows,
 };

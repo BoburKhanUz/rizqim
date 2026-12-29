@@ -4,24 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'members.dart';
+
 part 'data423.g.dart';
 
 @JsonSerializable()
 class Data423 {
-  const Data423({
-    required this.channel,
-    required this.lastRemindedAt,
-    required this.nextAllowedAt,
-  });
+  const Data423({required this.members, required this.activeCount});
 
   factory Data423.fromJson(Map<String, Object?> json) =>
       _$Data423FromJson(json);
 
-  final String channel;
-  @JsonKey(name: 'last_reminded_at')
-  final String lastRemindedAt;
-  @JsonKey(name: 'next_allowed_at')
-  final String nextAllowedAt;
+  final List<Members> members;
+  @JsonKey(name: 'active_count')
+  final int activeCount;
 
   Map<String, Object?> toJson() => _$Data423ToJson(this);
 }

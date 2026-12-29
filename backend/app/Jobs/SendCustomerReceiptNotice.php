@@ -17,6 +17,7 @@ use App\Services\Notifications\NotificationPreferenceService;
 use App\Services\Notifications\NotificationRouter;
 use App\Services\Notifications\TelegramContent;
 use App\Services\Telegram\TelegramMessenger;
+use App\Services\Telegram\TelegramText;
 use App\Support\Money;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
@@ -119,30 +120,30 @@ class SendCustomerReceiptNotice implements ShouldQueueAfterCommit
             $buttons[] = [$appButton];
         }
 
+        $text = $this->text($receipt, $order);
         app(NotificationRouter::class)->send($customer, new NotificationMessage(
             NotificationType::ORDER_UPDATES,
-            telegram: new TelegramContent($this->text($receipt, $order), ['parse_mode' => 'Markdown', 'reply_markup' => ['inline_keyboard' => $buttons]]),
+            telegram: new TelegramContent((string) $text, $text->options(['reply_markup' => ['inline_keyboard' => $buttons]])),
         ));
     }
 
-    private function text(FiscalReceipt $receipt, Order $order): string
+    private function text(FiscalReceipt $receipt, Order $order): TelegramText
     {
         $refund = $receipt->type === FiscalReceiptType::REFUND;
         $seller = is_array($order->seller_snapshot) ? ($order->seller_snapshot['legal_name'] ?? null) : null;
         $seller = is_string($seller) && trim($seller) !== '' ? $seller : ($order->store?->getAttribute('legal_name') ?: $order->store?->name);
         $amount = Money::of($receipt->total);
 
-        return ($refund ? '↩️ *Buyurtma #' . $order->short_code . ' qaytarish cheki tayyor*' : '🧾 *Buyurtma #' . $order->short_code . ' fiskal cheki tayyor*')
-            . ($seller ? "\n🏪 Sotuvchi: " . $this->escape((string) $seller) : '')
-            . ($amount->isPositive() ? "\n💰 Summa: " . number_format($amount->toFloat(), 0, '.', ' ') . " so'm" : '')
-            . "\n\nChekni soliq xizmati sahifasida ochish uchun pastdagi tugmani bosing.";
-    }
+        $text = $refund
+            ? TelegramText::markdown('↩️ *Buyurtma #{code} qaytarish cheki tayyor*', ['code' => $order->short_code])
+            : TelegramText::markdown('🧾 *Buyurtma #{code} fiskal cheki tayyor*', ['code' => $order->short_code]);
+        if ($seller) {
+            $text->say("\n🏪 Sotuvchi: {seller}", ['seller' => $seller]);
+        }
+        if ($amount->isPositive()) {
+            $text->say("\n💰 Summa: {sum} so'm", ['sum' => number_format($amount->toFloat(), 0, '.', ' ')]);
+        }
 
-    /**
-     * Free text in a (legacy) Markdown message: its markup characters escaped.
-     */
-    private function escape(string $text): string
-    {
-        return str_replace(['_', '*', '`', '['], ['\\_', '\\*', '\\`', '\\['], $text);
+        return $text->say("\n\nChekni soliq xizmati sahifasida ochish uchun pastdagi tugmani bosing.");
     }
 }

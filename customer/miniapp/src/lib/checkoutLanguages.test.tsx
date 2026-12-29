@@ -96,6 +96,17 @@ describe('DeliveryQuoteNote in ru and en', () => {
     expect(screen.getByRole('button', { name: 'Choose pickup' })).toBeInTheDocument();
   });
 
+  it('a store that is closed as a whole blames no address and offers no pickup', () => {
+    for (const [language, words] of [['uz', /Restoran hozir yopiq/], ['ru', /Ресторан сейчас закрыт/], ['en', /The restaurant is closed now/]] as const) {
+      speak(language);
+      const shown = show({ status: 'refused', reason: 'branch_closed', storeClosed: true, message: 'x' });
+      expect(screen.getByRole('alert')).toHaveTextContent(words);
+      expect(screen.getByRole('alert')).not.toHaveTextContent(/manzil|адрес|address/i);
+      expect(screen.queryByRole('button')).toBeNull();
+      shown.unmount();
+    }
+  });
+
   it("keeps the server's sentence for a reason the app has no words for", () => {
     speak('en');
     show({ status: 'refused', reason: 'zones_not_configured', message: "Bu do'kon uchun yetkazib berish hududlari hali sozlanmagan." });

@@ -60,6 +60,8 @@ export function makeOrder(over: Partial<Order> = {}): Order {
     user_id: 7,
     status: 'new',
     payment_status: 'pending',
+    payment_due_at: null,
+    store_decides_from: null,
     order_type: 'delivery',
     subtotal: '40000.00',
     delivery_price: '5000.00',

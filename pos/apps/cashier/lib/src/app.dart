@@ -195,7 +195,7 @@ class _TerminalHomeState extends State<TerminalHome> {
   void _listenForTill() {
     if (_s.printing.configs.isEmpty) {
       final PosBootstrap? stored = _s.data.offline?.storedBootstrap();
-      if (stored != null) _s.printing.configure(stored.printers);
+      if (stored != null) _configurePrinters(stored);
     }
     final PosRealtime? rt = _realtime;
     if (rt != null) {
@@ -205,12 +205,21 @@ class _TerminalHomeState extends State<TerminalHome> {
             if (e is PosBillPrintRequested) {
               unawaited(_s.billPrints.handle(e.request));
             }
+            // L review 2 #1: a kitchen ticket no till printed itself; the others learn of a silent till from the poll
+            if (e is PosKitchenTicketRequested &&
+                e.isFor(
+                  _session.bootstrap?.device?.uuid ??
+                      widget.terminal.device.uuid,
+                )) {
+              unawaited(_s.kitchenTickets.catchUp());
+            }
             if (e is PosLanChanged) unawaited(_s.lan.refresh());
           }),
         )
         ..add(
           rt.resubscribed.listen((_) {
             unawaited(_s.billPrints.catchUp());
+            unawaited(_s.kitchenTickets.catchUp());
             unawaited(_s.lan.refresh());
           }),
         );
@@ -219,6 +228,7 @@ class _TerminalHomeState extends State<TerminalHome> {
     if (every != null) {
       _printPoll = Timer.periodic(every, (_) {
         unawaited(_s.billPrints.catchUp());
+        unawaited(_s.kitchenTickets.catchUp());
         // S5: the hub's device list and keys, every few minutes while online (a lost pos.lan_changed)
         final DateTime now = _s.now();
         if (now.difference(_lanReadAt) >= lanRefreshEvery &&
@@ -228,9 +238,10 @@ class _TerminalHomeState extends State<TerminalHome> {
         }
       });
     }
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => unawaited(_s.billPrints.catchUp()),
-    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_s.billPrints.catchUp());
+      unawaited(_s.kitchenTickets.catchUp());
+    });
   }
 
   @override
@@ -285,6 +296,11 @@ class _TerminalHomeState extends State<TerminalHome> {
     if (mounted) setState(() {});
   }
 
+  void _configurePrinters(PosBootstrap boot) => _s.printing.configure(
+    boot.printers,
+    stationlessPrinterId: boot.stationlessPrinterId,
+  );
+
   /// `GET /pos/bootstrap`, so'ng printerlar va menyu (kesh) tayyorlanadi.
   Future<void> _loadBootstrap() async {
     if (_loading) return;
@@ -294,9 +310,10 @@ class _TerminalHomeState extends State<TerminalHome> {
     });
     try {
       final PosBootstrap boot = await _session.loadBootstrap();
-      _s.printing.configure(boot.printers);
+      _configurePrinters(boot);
       // C2: what came while the screen was locked (or before this sign-in)
       unawaited(_s.billPrints.catchUp());
+      unawaited(_s.kitchenTickets.catchUp());
       // P6 hardware: the till's own second screen (Sunmi D2) shows the cart without the server
       if (_s.hardware.android) {
         unawaited(

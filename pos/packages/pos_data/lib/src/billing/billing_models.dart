@@ -23,6 +23,7 @@ class PosBillingOrder {
     this.billsOutOfDate = false,
     this.bookingUuid,
     this.depositAvailable = PosMoney.zero,
+    this.cancelAfterRefund = true,
   });
 
   factory PosBillingOrder.fromJson(PosJson j) => PosBillingOrder(
@@ -42,6 +43,7 @@ class PosBillingOrder {
     billsOutOfDate: j.boolean('bills_out_of_date'),
     bookingUuid: j.strOrNull('booking_uuid'),
     depositAvailable: j.money('deposit_available'),
+    cancelAfterRefund: j.boolean('cancel_after_refund', fallback: true),
   );
 
   final String uuid;
@@ -68,6 +70,10 @@ class PosBillingOrder {
 
   /// Bron avanslaridan schyotlarga qolgan summa (`prepayment` to'lovi uchun).
   final PosMoney depositAvailable;
+
+  /// `false`: hamma pul qaytarilgan, lekin sotuv smenasi yopilgan — buyurtma o'sha kunning sotuvi bo'lib qoladi, bekor
+  /// qilinmaydi (eski server aytmaydi: `true`).
+  final bool cancelAfterRefund;
 
   bool get isClosed => closedAt != null;
 }
@@ -168,6 +174,10 @@ class PosBill {
 
   bool get isPaid => status == 'paid';
 
+  /// Banketning yakuniy schyoti (`banquet_amount`): undagi avans — tadbir zakladi, bronniki emas.
+  bool get isBanquet =>
+      PosMoney.tryParse(raw['banquet_amount'])?.isPositive ?? false;
+
   /// Pul olingan (server hisobi bilan, BillableOrder): `paid` yoki unda to'lov bor. Serverda `paying` holati yo'q: to'lanayotgan
   /// schyot sotuv cheki chiqquncha `open`/`printed` bo'lib qoladi.
   bool get isTaken =>
@@ -259,6 +269,7 @@ class PosPayment {
     this.reference,
     this.status,
     this.paidAt,
+    this.registeredTender,
   });
 
   factory PosPayment.fromJson(PosJson j) => PosPayment(
@@ -273,6 +284,7 @@ class PosPayment {
     reference: j.strOrNull('reference'),
     status: j.strOrNull('status'),
     paidAt: j.dateOrNull('paid_at'),
+    registeredTender: j.strOrNull('registered_tender'),
   );
 
   final String uuid;
@@ -297,6 +309,9 @@ class PosPayment {
   final String? reference;
   final String? status;
   final DateTime? paidAt;
+
+  /// Review L (LH 3): to'lov turi keyin o'zgartirilgan bo'lsa — fiskal chek qaysi tur bilan yuborilgan; aks holda `null`.
+  final String? registeredTender;
 }
 
 /// Smena ichida qaytarilgan pul (`POST /pos/refunds` javobi, schyotlar ro'yxatidagi `refunds`).

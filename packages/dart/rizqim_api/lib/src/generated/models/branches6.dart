@@ -4,27 +4,18 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'branch_status.dart';
-
 part 'branches6.g.dart';
 
 @JsonSerializable()
 class Branches6 {
-  const Branches6({
-    required this.id,
-    required this.name,
-    required this.status,
-    required this.alertReady,
-  });
+  const Branches6({required this.id, required this.name, required this.since});
 
   factory Branches6.fromJson(Map<String, Object?> json) =>
       _$Branches6FromJson(json);
 
   final int id;
   final String name;
-  final BranchStatus status;
-  @JsonKey(name: 'alert_ready')
-  final bool alertReady;
+  final String since;
 
   Map<String, Object?> toJson() => _$Branches6ToJson(this);
 }

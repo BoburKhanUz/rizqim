@@ -351,7 +351,11 @@ export interface ConvertInput {
   branch_lat: string;
   branch_lng: string;
   branch_radius?: string;
+  branch_open_time?: string;
+  branch_close_time?: string;
   owner_phone?: string;
+  /** The phone's holder is an employee of another store, and it is the same person (after 409 owner_phone_employee). */
+  owner_is_employee?: boolean;
   name?: string;
   reason: string;
 }

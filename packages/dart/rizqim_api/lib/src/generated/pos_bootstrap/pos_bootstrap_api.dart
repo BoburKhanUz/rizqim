@@ -55,6 +55,8 @@ abstract class PosBootstrapApi {
   /// P6 local bridge: `lan`, this terminal's LAN keys (its device key, the beacon key, the branch's hub and port; the.
   /// hub also its secret and the terminals it lets in) and the signed offline grant of this PIN session; null for a.
   /// normal staff or owner sign-in and outside a terminal of the branch (pos/packages/pos_lan/README.md).
+  /// `kitchen_output`: where each station's dishes come out: `screen` (a kitchen screen), `printer` and the `till` that.
+  /// prints on it (null: none), `station_id` null: the dishes without a station; GET /pos/kitchen-tickets.
   /// P6-11: `format`, the branch's format profile: `profile`, `profile_label`, `mode`, `first_screen` one of hall_map,.
   /// quick_counter, booking_calendar, online_orders; `modules`, the effective modules: the profile's with the owner's.
   /// switches, minus the law's locks and what the plan lacks; the apps show screens and buttons from this list only;.

@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'stations12.dart';
+import 'stations15.dart';
 
 part 'assembly2.g.dart';
 
@@ -30,7 +30,7 @@ class Assembly2 {
   final bool waiting;
   @JsonKey(name: 'assembled_at')
   final String? assembledAt;
-  final List<Stations12> stations;
+  final List<Stations15> stations;
 
   Map<String, Object?> toJson() => _$Assembly2ToJson(this);
 }

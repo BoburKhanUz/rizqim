@@ -66,24 +66,25 @@ class PosChargesCalculator
         protected PosModules $modules,
     ) {}
 
-    public function compute(Order $order): PosCharges
+    /**
+     * @param  Order|null  $with  wave L, for MergePreview: as if this order's lines were $order's too
+     * @param  bool  $full  for MergePreview: as if the order had no discount and none of its charges were waived
+     */
+    public function compute(Order $order, ?Order $with = null, bool $full = false): PosCharges
     {
-        $items = Money::sum(...$order->items()
-            ->where('kitchen_status', '!=', KitchenItemStatus::VOID->value)
-            // Money review: a pre-order line flagged at "Keldi" took nothing and was never sent: it counts 0 in the
-            // order's totals (and every charge made from them) until a send claims it (BillableOrder::unclaimed)
-            ->where(\App\Domain\Pos\Billing\BillableOrder::claimed(...))
-            ->pluck('total_price')
-            ->all());
+        $items = $this->itemsOf($order);
+        if ($with !== null) {
+            $items = $items->plus($this->itemsOf($with));
+        }
         if (!$order->channel->isPos()) {
             return PosCharges::none($items, Money::of($order->discount));
         }
 
-        $discount = self::discountOf($order, $items);
+        $discount = $full ? Money::zero() : self::discountOf($order, $items);
 
         $after = Money::max(Money::zero(), $items->minus($discount));
         $guests = $order->guests_count !== null ? (int) $order->guests_count : null;
-        $waived = OrderChargeWaiver::where('order_id', $order->id)->pluck('charge')
+        $waived = $full ? [] : OrderChargeWaiver::where('order_id', $order->id)->pluck('charge')
             ->map(fn ($charge) => PosCharge::tryFrom((string) $charge))->filter()->values()->all();
         $isWaived = fn (PosCharge $charge) => in_array($charge, $waived, true);
 
@@ -158,6 +159,17 @@ class PosChargesCalculator
             ->plus(Money::of($order->getAttribute('banquet_amount') ?? '0'));
 
         return new PosCharges($items, $discount, $after, Money::of($percent)->toString(), $serviceCharge, $placeFee, $roomFee, $tariffId, $businessDate, $dayType, $minSpend, $topup, $waived, $total, $rule, $cover && $placeFee->isPositive() ? PosCharges::COVER : PosCharges::PLACE_FEE, $notice, packaging: $packaging['amount'], packagingLines: $packaging['lines']);
+    }
+
+    private function itemsOf(Order $order): Money
+    {
+        return Money::sum(...$order->items()
+            ->where('kitchen_status', '!=', KitchenItemStatus::VOID->value)
+            // Money review: a pre-order line flagged at "Keldi" took nothing and was never sent: it counts 0 in the
+            // order's totals (and every charge made from them) until a send claims it (BillableOrder::unclaimed)
+            ->where(\App\Domain\Pos\Billing\BillableOrder::claimed(...))
+            ->pluck('total_price')
+            ->all());
     }
 
     /**

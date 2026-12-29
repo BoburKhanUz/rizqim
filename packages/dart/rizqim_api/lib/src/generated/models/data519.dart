@@ -4,38 +4,17 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'polygon5.dart';
-
 part 'data519.g.dart';
 
 @JsonSerializable()
 class Data519 {
-  const Data519({
-    required this.id,
-    required this.name,
-    required this.polygon,
-    required this.deliveryPrice,
-    required this.minOrderAmount,
-    required this.freeDeliveryFrom,
-    required this.etaMinutes,
-    required this.priority,
-  });
+  const Data519({required this.serverTime});
 
   factory Data519.fromJson(Map<String, Object?> json) =>
       _$Data519FromJson(json);
 
-  final int id;
-  final String name;
-  final Polygon5 polygon;
-  @JsonKey(name: 'delivery_price')
-  final String deliveryPrice;
-  @JsonKey(name: 'min_order_amount')
-  final String minOrderAmount;
-  @JsonKey(name: 'free_delivery_from')
-  final String? freeDeliveryFrom;
-  @JsonKey(name: 'eta_minutes')
-  final int? etaMinutes;
-  final int priority;
+  @JsonKey(name: 'server_time')
+  final String serverTime;
 
   Map<String, Object?> toJson() => _$Data519ToJson(this);
 }

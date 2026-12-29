@@ -84,6 +84,36 @@ class ShiftCourierCashTest extends TestCase
         $this->paired();
     }
 
+    /**
+     * "To'landi" is a mark beside the till: undone, it changes no figure of a shift, open or closed. Cash the cashier gave out for it is a
+     * movement of its own; back in the drawer it is a `cash_in` of the shift that is open then, and a closed one's Z stays as it was.
+     */
+    public function test_undoing_the_mark_of_a_couriers_pay_leaves_every_shift_as_it_is(): void
+    {
+        $this->settings(['pay_mode' => 'per_delivery', 'pay_amount' => '7000']);
+        $this->delivered();
+        $day = now('Asia/Tashkent')->toDateString();
+        $earned = fn () => collect($this->dispatch($this->manager, 'GET', "earnings?from={$day}&to={$day}")->assertOk()->json('data.couriers'))->firstWhere('courier.id', $this->courier->id);
+        $mark = fn () => $this->dispatch($this->manager, 'POST', "earnings/{$this->courier->id}/paid", ['from' => $day, 'to' => $day, 'amount' => '7000'])->assertOk();
+        $undo = fn () => $this->dispatch($this->manager, 'POST', "earnings/{$this->courier->id}/unpaid", ['paid_at' => $earned()['payments'][0]['paid_at'], 'amount' => '7000', 'reason' => 'Adashib belgilangan'])->assertOk();
+        $move = fn (string $type, string $category, array $more = []) => $this->pos('POST', "/shifts/{$this->shift->uuid}/cash-movements", $more + ['type' => $type, 'category' => $category, 'amount' => '7000'])->assertCreated();
+
+        $move('wage', 'daily_wage', ['employee_id' => $this->courier->id]);
+        $mark();
+        $this->assertSame(['93000.00', 2], [$this->expected(), CashMovement::query()->count()]);
+        $undo();
+        $this->assertSame(['93000.00', 2, '7000.00'], [$this->expected(), CashMovement::query()->count(), $earned()['unpaid']], 'an open shift');
+
+        $mark();
+        $this->pos('POST', "/shifts/{$this->shift->uuid}/close", ['counted_breakdown' => ['1000' => 93]])->assertOk();
+        $closed = $this->shift->refresh()->getAttributes();
+        $undo();
+        $this->assertSame($closed, $this->shift->refresh()->getAttributes(), 'a closed shift');
+        $this->shift = $this->openShift('93000');
+        $move('cash_in', 'other', ['note' => 'Kuryerdan qaytdi']);
+        $this->assertSame(['100000.00', $closed], [$this->expected(), PosShift::query()->find($closed['id'])->getAttributes()]);
+    }
+
     /** Money given back to a courier was never the store's: the owner's messages show it apart, and never as an expense. */
     public function test_cash_given_back_to_a_courier_does_not_read_as_an_expense(): void
     {

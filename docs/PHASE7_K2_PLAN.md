@@ -330,7 +330,8 @@ Shuning uchun **har topshirish yozuvida `performed_by` to'ldiriladi** (S3 sharti
 
 **Farazlar tekshirildi**
 - `/pos/*` hovuzi `critical` **[T]** (`FpmPoolRoutingTest`).
-- **Kassada onlayn buyurtma hisob-kitob qilinmaydi** **[T]**: schyot faqat `pos_hall` va `pos_takeaway` kanallariga ochiladi, boshqasi 409 `not_pos_order`
+- **Kassada onlayn yetkazish buyurtmasi hisob-kitob qilinmaydi** **[T]**: schyot `pos_hall`, `pos_takeaway` va (L ko'rigi, 2-topilma) onlayn **naqd olib ketish**
+  buyurtmasiga ochiladi, boshqasi, shu jumladan yetkazish, 409 `not_pos_order`
   (`Domain/Pos/Billing/BillService.php:318`). Ya'ni naqd yetkazish buyurtmasining puli faqat kuryer hisobi orqali kiradi; "mijoz do'konda to'ladi, S = 0"
   yo'li bugun yo'q. Kassir bunday pulni sotuv deb urmasin: K2-P ekranidagi ogohlantirish shu holga.
 - POS buyurtmasi `payment_method = cash` bilan yaratiladi **[T]** (`PosOrderService.php:163`): `unpaid_online` belgisini olmaydi, istisno kerak emas.

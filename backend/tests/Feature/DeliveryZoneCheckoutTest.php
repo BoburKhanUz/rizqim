@@ -183,9 +183,58 @@ class DeliveryZoneCheckoutTest extends TestCase
     public function test_the_closed_zone_branch_refuses_the_order(): void
     {
         $this->makeZone(['branch_id' => $this->otherBranch->id]);
-        $this->otherBranch->update(['status' => BranchStatus::INACTIVE->value]);
+        $this->otherBranch->update(['status' => BranchStatus::TEMPORARILY_CLOSED->value]);
 
         $this->placeDelivery()->assertStatus(422)->assertJsonPath('data.reason', 'branch_closed');
+        $this->assertSame(0, Order::count());
+    }
+
+    public function test_the_zone_of_a_branch_out_of_business_leaves_its_customers_to_the_zone_under_it(): void
+    {
+        $this->makeZone(['name' => 'Yopilgan', 'branch_id' => $this->otherBranch->id, 'priority' => 5, 'delivery_price' => 20000]);
+        $open = $this->makeZone(['name' => 'Ochiq', 'branch_id' => $this->branch->id, 'delivery_price' => 9000]);
+
+        // Paused, closed by hand or outside its hours: its customers read that it is closed now, as before
+        $this->otherBranch->update(['status' => BranchStatus::TEMPORARILY_CLOSED->value]);
+        $this->placeDelivery()->assertStatus(422)->assertJsonPath('data.reason', 'branch_closed');
+        $now = now('Asia/Tashkent');
+        $this->otherBranch->update(['status' => BranchStatus::ACTIVE->value, 'open_time' => $now->copy()->subHours(3)->format('H:i:00'), 'close_time' => $now->copy()->subHours(2)->format('H:i:00')]);
+        $this->placeDelivery()->assertStatus(422)->assertJsonPath('data.reason', 'branch_closed');
+
+        // "Faol emas", and switched off by the flag alone
+        foreach ([['status' => BranchStatus::INACTIVE->value, 'is_active' => true], ['status' => BranchStatus::ACTIVE->value, 'is_active' => false]] as $off) {
+            $this->otherBranch->update($off);
+            $quote = $this->quote(['store' => $this->store->uuid, 'lat' => self::INSIDE['latitude'], 'lng' => self::INSIDE['longitude']])->assertOk();
+            $this->assertSame([$open->id, '9000.00'], [$quote->json('data.zone.id'), $quote->json('data.delivery_price')]);
+            $this->placeDelivery()->assertCreated();
+            $this->assertSame([$this->branch->id, '9000.00'], [$this->latestOrder()->branch_id, $this->latestOrder()->delivery_price]);
+        }
+
+        // Nothing under it: nobody delivers there, which is not "closed now"; the zones are still what the store delivers by
+        $open->delete();
+        $this->placeDelivery()->assertStatus(422)->assertJsonPath('data.reason', 'outside_zone');
+    }
+
+    public function test_a_store_whose_every_branch_is_off_is_closed_wherever_the_customer_is(): void
+    {
+        $words = 'Uzr, ushbu restoran hozir yopiq yoki ish vaqtidan tashqari.';
+        $quote = fn (array $point, array $more = []) => $this->quote(['store' => $this->store->uuid, 'lat' => $point['latitude'], 'lng' => $point['longitude']] + $more);
+        $zone = $this->makeZone(['branch_id' => $this->branch->id]);
+
+        foreach ([['status' => BranchStatus::INACTIVE->value], ['status' => BranchStatus::ACTIVE->value, 'is_active' => false], ['status' => BranchStatus::TEMPORARILY_CLOSED->value, 'is_active' => true]] as $off) {
+            Branch::where('store_id', $this->store->id)->update($off);
+            foreach ([$quote(self::INSIDE), $quote(self::NOWHERE), $quote(self::INSIDE, ['branch' => $this->branch->id]), $this->placeDelivery(), $this->placeDelivery(self::NOWHERE)] as $answer) {
+                $answer->assertStatus(422)->assertJsonPath('message', $words)->assertJsonPath('data', ['reason' => 'branch_closed', 'store_closed' => true]);
+            }
+        }
+
+        // The same words without zones; one branch at work again, and the address is what is wrong
+        $zone->delete();
+        $this->placeDelivery()->assertStatus(400)->assertJsonPath('message', $words);
+        $this->makeZone(['branch_id' => $this->branch->id]);
+        Branch::whereKey($this->otherBranch->id)->update(['status' => BranchStatus::ACTIVE->value]);
+        $quote(self::NOWHERE)->assertStatus(422)->assertJsonPath('data', ['reason' => 'outside_zone']);
+        $this->placeDelivery(self::NOWHERE)->assertStatus(422)->assertJsonPath('data', ['reason' => 'outside_zone']);
         $this->assertSame(0, Order::count());
     }
 

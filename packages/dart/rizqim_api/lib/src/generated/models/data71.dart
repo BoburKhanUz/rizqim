@@ -8,11 +8,29 @@ part 'data71.g.dart';
 
 @JsonSerializable()
 class Data71 {
-  const Data71({required this.state});
+  const Data71({
+    required this.role,
+    required this.storeId,
+    required this.branchId,
+    required this.branchScoped,
+    required this.permissions,
+    required this.deviceUuid,
+    required this.timezone,
+  });
 
   factory Data71.fromJson(Map<String, Object?> json) => _$Data71FromJson(json);
 
-  final String state;
+  final String role;
+  @JsonKey(name: 'store_id')
+  final int? storeId;
+  @JsonKey(name: 'branch_id')
+  final int? branchId;
+  @JsonKey(name: 'branch_scoped')
+  final bool branchScoped;
+  final List<String> permissions;
+  @JsonKey(name: 'device_uuid')
+  final String? deviceUuid;
+  final String? timezone;
 
   Map<String, Object?> toJson() => _$Data71ToJson(this);
 }

@@ -10,7 +10,7 @@ BatchWriteoffs3 _$BatchWriteoffs3FromJson(Map<String, dynamic> json) =>
     BatchWriteoffs3(
       count: (json['count'] as num).toInt(),
       items: (json['items'] as List<dynamic>)
-          .map((e) => Items71.fromJson(e as Map<String, dynamic>))
+          .map((e) => Items80.fromJson(e as Map<String, dynamic>))
           .toList(),
     );
 

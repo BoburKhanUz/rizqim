@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\Admin\AdminOrderController;
 use App\Http\Controllers\Api\V1\Admin\AdminOrderInterventionController;
 use App\Http\Controllers\Api\V1\Admin\AdminRefundRequestController;
+use App\Http\Controllers\Api\V1\Admin\AdminRefundsOwedController;
 use App\Http\Controllers\Api\V1\Admin\AdminStoreOwnRefundController;
 use App\Http\Controllers\Api\V1\Admin\AdminStoreRefundReviewController;
 use App\Http\Middleware\EnsureIdempotency;
@@ -17,6 +18,7 @@ Route::middleware('admin.can:orders.view')->group(function () {
     Route::get('/orders', [AdminOrderController::class, 'index'])->name('orders');
     Route::get('/orders/sla', [AdminOrderController::class, 'sla'])->name('orders.sla');
     Route::get('/orders/store-quality', [AdminOrderController::class, 'storeQuality'])->name('orders.store_quality');
+    Route::get('/orders/refunds-owed', [AdminRefundsOwedController::class, 'index'])->name('orders.refunds_owed');
     Route::get('/orders/{uuid}', [AdminOrderController::class, 'show'])->whereUuid('uuid')->name('orders.order');
     Route::get('/refund-requests', [AdminRefundRequestController::class, 'index'])->name('refund_requests');
 });
@@ -64,4 +66,9 @@ Route::middleware(['admin.can:orders.refund_approve', 'admin.recent'])->group(fu
         ->whereUuid('uuid')
         ->middleware(EnsureIdempotency::class . ':admin.store_own_refund.returned')
         ->name('orders.store_own_refund.returned');
+
+    // L review, D4: several refunds given back long ago, marked at once; the customers are not written to
+    Route::post('/orders/refunds-owed/settled-earlier', [AdminRefundsOwedController::class, 'settledEarlier'])
+        ->middleware(EnsureIdempotency::class . ':admin.refunds_owed.settled_earlier')
+        ->name('orders.refunds_owed.settled_earlier');
 });

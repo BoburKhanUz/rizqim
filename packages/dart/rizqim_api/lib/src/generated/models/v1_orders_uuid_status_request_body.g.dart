@@ -9,7 +9,7 @@ part of 'v1_orders_uuid_status_request_body.dart';
 V1OrdersUuidStatusRequestBody _$V1OrdersUuidStatusRequestBodyFromJson(
   Map<String, dynamic> json,
 ) => V1OrdersUuidStatusRequestBody(
-  status: Status2.fromJson(json['status'] as String),
+  status: Status3.fromJson(json['status'] as String),
   courierId: (json['courier_id'] as num?)?.toInt(),
   reason: json['reason'] == null
       ? null

@@ -2,6 +2,7 @@
 
 namespace App\Domain\Pos\Reports;
 
+use App\Domain\Pos\Billing\SoldOnce;
 use App\Domain\Pos\Costing\Reports\ProfitReport;
 use App\Domain\Pos\Menu\BatchYieldReport;
 use App\Domain\Pos\Menu\WriteOffReason;
@@ -66,7 +67,7 @@ final class AccountingExport
         'bazaar' => 'Bozorlik', 'meat' => "Go'sht", 'bread' => 'Non', 'supplies' => "Ta'minot", 'other' => 'Boshqa',
         'collection' => 'Inkassatsiya', 'owner' => 'Ega', 'utilities' => 'Kommunal', 'daily_wage' => 'Kunlik ish haqi',
         'advance' => 'Avans', 'bonus' => 'Mukofot', 'payroll' => 'Ish haqi qaydnomasi', 'tips' => 'Choy puli',
-        'courier' => 'Kuryer puli',
+        'courier' => 'Kuryer puli', 'order_refund' => 'Mijozga pul qaytarildi',
     ];
 
     /**
@@ -317,8 +318,11 @@ final class AccountingExport
                     . self::SOLD_MXIK . ' as mxik_code, ' . self::SOLD_PACKAGE . ' as package_code, ' . self::SOLD_VAT . ' as vat_rate, '
                     . 'sum(bi.quantity) as quantity, sum(bi.amount) as amount')
                 ->when($withCosts, fn ($query) => $query
-                    ->leftJoin('order_item_costs as c', fn ($join) => $join->on('c.order_item_id', '=', 'oi.id')->where('c.store_id', '=', $store->id))
-                    ->selectRaw(sprintf(ProfitReport::COSTED_AMOUNT, 'bi.amount') . ' as costed_amount, ' . sprintf(ProfitReport::COST_SHARE, 'bi.quantity') . " as cost, count(*) filter (where c.status = 'costed') as costed_lines"))
+                    // Paid again after an earlier bill was given back: the receipt is here, the cost is on the day it was sold
+                    ->leftJoinSub(SoldOnce::lines((int) $store->id), 'again', 'again.bill_item_id', '=', 'bi.id')
+                    ->leftJoin('order_item_costs as c', fn ($join) => $join->on('c.order_item_id', '=', 'oi.id')->where('c.store_id', '=', $store->id)
+                        ->whereRaw(SoldOnce::SOLD))
+                    ->selectRaw(sprintf(ProfitReport::COSTED_AMOUNT, SoldOnce::AMOUNT) . ' as costed_amount, ' . sprintf(ProfitReport::COST_SHARE, SoldOnce::QUANTITY) . " as cost, count(*) filter (where c.status = 'costed') as costed_lines"))
                 ->get();
 
             foreach ($lines as $line) {

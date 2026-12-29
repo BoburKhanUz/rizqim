@@ -356,6 +356,21 @@ class FakeBanquetBackend {
     return paidOf(uuid) - refunded;
   }
 
+  /// L review F4 (`BanquetPrepaymentLedger::reverse`): a refund of the settled event's prepayment frees its advances;
+  /// `false`: the order is not a banquet's.
+  bool releaseAdvance(String orderUuid, int amount) {
+    for (final Map<String, Object?> e in events.values) {
+      final Map<String, Object?>? s = settlements['${e['uuid']}'];
+      if (e['order_uuid'] != orderUuid || s == null) continue;
+      s
+        ..['applied'] = (s['applied']! as int) - amount
+        ..['excess'] = (s['excess']! as int) + amount
+        ..['excess_status'] = 'pending';
+      return true;
+    }
+    return false;
+  }
+
   /// Jadval: zaklad 30 % (bugun), oraliq 40 % (14 kun oldin), qolgani (tadbir kuni); butun so'm.
   void _plan(Map<String, Object?> e) {
     final String uuid = '${e['uuid']}';
@@ -1680,8 +1695,13 @@ class FakeBanquetBackend {
               },
         ],
       },
-      'due': _m(math.max(0, total - advances)),
-      'excess': _m(math.max(0, advances - total)),
+      'due': _m(e['status'] == 'settled' ? 0 : math.max(0, total - advances)),
+      'excess': _m(
+        math.max(
+          0,
+          advances - (e['status'] == 'settled' ? s!['applied']! as int : total),
+        ),
+      ),
       'settlement': s == null
           ? null
           : <String, Object?>{

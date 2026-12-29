@@ -154,10 +154,14 @@ class OrderStatusChip extends StatelessWidget {
     final OrderStatus? status = order.status;
     final (Color bg, Color fg) = StatusBadge.colorsOf(
       context.rz,
-      status?.tone ?? StatusTone.neutral,
+      order.awaitsPayment
+          ? StatusTone.neutral
+          : status?.tone ?? StatusTone.neutral,
     );
     return OrderChip(
-      icon: StatusBadge.iconOf(status),
+      icon: order.awaitsPayment
+          ? Icons.hourglass_empty
+          : StatusBadge.iconOf(status),
       text: orderStatusWord(context.tr, order),
       maxLines: maxLines,
       background: bg,

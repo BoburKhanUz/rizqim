@@ -6,9 +6,20 @@ part of 'data516.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data516 _$Data516FromJson(Map<String, dynamic> json) =>
-    Data516(received: json['received'] as bool);
+Data516 _$Data516FromJson(Map<String, dynamic> json) => Data516(
+  id: (json['id'] as num).toInt(),
+  code: json['code'] as String,
+  type: Type10.fromJson(json['type'] as String),
+  amount: json['amount'] as num,
+  discountAmount: json['discount_amount'] as num?,
+  description: json['description'] as String,
+);
 
 Map<String, dynamic> _$Data516ToJson(Data516 instance) => <String, dynamic>{
-  'received': instance.received,
+  'id': instance.id,
+  'code': instance.code,
+  'type': instance.type,
+  'amount': instance.amount,
+  'discount_amount': instance.discountAmount,
+  'description': instance.description,
 };

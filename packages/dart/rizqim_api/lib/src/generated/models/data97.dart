@@ -4,26 +4,34 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'business_day.dart';
-import 'days3.dart';
+import 'variants.dart';
 
 part 'data97.g.dart';
 
 @JsonSerializable()
 class Data97 {
   const Data97({
-    required this.branchId,
-    required this.businessDay,
-    required this.days,
+    required this.productId,
+    required this.name,
+    required this.description,
+    required this.imageUrl,
+    required this.batchTracked,
+    required this.variants,
   });
 
   factory Data97.fromJson(Map<String, Object?> json) => _$Data97FromJson(json);
 
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  @JsonKey(name: 'business_day')
-  final BusinessDay businessDay;
-  final List<Days3> days;
+  @JsonKey(name: 'product_id')
+  final int productId;
+  final String name;
+  final String? description;
+  @JsonKey(name: 'image_url')
+  final String? imageUrl;
+
+  /// P2-30: sold from a batch (kazan): without an open batch on the branch it is sold out (docs/MENU.md §4)
+  @JsonKey(name: 'batch_tracked')
+  final bool batchTracked;
+  final List<Variants> variants;
 
   Map<String, Object?> toJson() => _$Data97ToJson(this);
 }

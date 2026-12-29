@@ -106,6 +106,16 @@ Future<void> enter(WidgetTester tester, String key, String text) async {
   await tester.pumpAndSettle();
 }
 
+/// "Smena" bo'limidagi "Eski chekni topish" (hisobot kartasining ostida: ro'yxat aylantiriladi).
+Future<void> openOldReceipt(WidgetTester tester) async {
+  await tester.scrollUntilVisible(
+    find.byKey(const ValueKey<String>('old-receipt')),
+    200,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tapKey(tester, 'old-receipt');
+}
+
 /// Kalit bo'yicha bosish (ko'rinmasa — avval aylantiriladi).
 Future<void> tapKey(WidgetTester tester, String key) async {
   final Finder f = find.byKey(ValueKey<String>(key));

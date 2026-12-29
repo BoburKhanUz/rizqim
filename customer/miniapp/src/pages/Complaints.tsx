@@ -1,7 +1,7 @@
 import { useId, useMemo, useState, type FormEvent } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from 'react-router-dom';
-import { CheckCircle2, CircleCheck, Clock, Eye, MessageSquare, MessageSquareWarning, Send, ShieldAlert, TriangleAlert, Lock, type LucideIcon } from 'lucide-react';
+import { CheckCircle2, CircleCheck, Clock, Eye, Headset, MessageSquare, MessageSquareWarning, Send, ShieldAlert, TriangleAlert, Lock, type LucideIcon } from 'lucide-react';
 import { isAxiosError } from 'axios';
 import api from '../services/api';
 import { hapticFeedback } from '../lib/telegram';
@@ -71,6 +71,18 @@ function ComplaintStatusBadge({ status }: { status: string }) {
       <Icon aria-hidden="true" className="size-3.5 shrink-0" />
       {label}
     </span>
+  );
+}
+
+function FromRizqim({ title, text }: { title: string; text: string }) {
+  return (
+    <div className="flex flex-col gap-1 rounded-control bg-brand-soft p-3 text-brand-soft-fg">
+      <span className="flex items-center gap-1 text-caption font-bold">
+        <Headset aria-hidden="true" className="size-3.5" />
+        {title}
+      </span>
+      <p className="select-text whitespace-pre-line break-words text-footnote">{text}</p>
+    </div>
   );
 }
 
@@ -317,6 +329,8 @@ export default function Complaints() {
           <div className="flex flex-col gap-3">
             {complaints.map((complaint) => {
               const reply = replyText[complaint.id] ?? '';
+              const support = complaint.replies ?? [];
+              const answered = support.length > 0 || Boolean(complaint.resolution_comment);
               return (
                 <Card key={complaint.id} className="flex flex-col gap-3">
                   <div className="flex items-start justify-between gap-3">
@@ -367,9 +381,15 @@ export default function Complaints() {
                         {t('complaintReplySend')}
                       </Button>
                     </div>
-                  ) : (
+                  ) : answered || complaint.status === 'closed' ? null : (
                     <p className="text-footnote text-fg-muted">{t('complaintWaiting')}</p>
                   )}
+
+                  {/* What RIZQIM's support answered, and how it closed the complaint */}
+                  {support.map((entry) => (
+                    <FromRizqim key={entry.id} title={t('complaintReplyRizqim')} text={entry.body} />
+                  ))}
+                  {complaint.resolution_comment && <FromRizqim title={t('complaintResolution')} text={complaint.resolution_comment} />}
 
                   {/* The customer may take an answered complaint to a moderator */}
                   {!isBusinessUser && complaint.status === 'owner_replied' && (

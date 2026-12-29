@@ -7,11 +7,17 @@ part of 'data504.dart';
 // **************************************************************************
 
 Data504 _$Data504FromJson(Map<String, dynamic> json) => Data504(
-  sendAt: json['send_at'] as String,
-  devices: (json['devices'] as num).toInt(),
+  serverTime: json['server_time'] as String,
+  device: Device27.fromJson(json['device'] as Map<String, dynamic>),
+  errors: (json['errors'] as List<dynamic>)
+      .map((e) => Errors2.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  errorsCount: (json['errors_count'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data504ToJson(Data504 instance) => <String, dynamic>{
-  'send_at': instance.sendAt,
-  'devices': instance.devices,
+  'server_time': instance.serverTime,
+  'device': instance.device,
+  'errors': instance.errors,
+  'errors_count': instance.errorsCount,
 };

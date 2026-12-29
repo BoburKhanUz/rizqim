@@ -7,21 +7,21 @@ part of 'stations.dart';
 // **************************************************************************
 
 Stations _$StationsFromJson(Map<String, dynamic> json) => Stations(
-  id: (json['id'] as num).toInt(),
-  name: json['name'] as String,
-  kind: json['kind'] as String,
-  kindLabel: json['kind_label'] as String,
-  isActive: json['is_active'] as bool,
-  targetSeconds: (json['target_seconds'] as num?)?.toInt(),
-  defaultTargetSeconds: (json['default_target_seconds'] as num?)?.toInt(),
+  stationId: (json['station_id'] as num?)?.toInt(),
+  name: json['name'] as String?,
+  screen: json['screen'] as bool,
+  printer: json['printer'] as String?,
+  printerId: (json['printer_id'] as num?)?.toInt(),
+  till: json['till'] == null
+      ? null
+      : Till.fromJson(json['till'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$StationsToJson(Stations instance) => <String, dynamic>{
-  'id': instance.id,
+  'station_id': instance.stationId,
   'name': instance.name,
-  'kind': instance.kind,
-  'kind_label': instance.kindLabel,
-  'is_active': instance.isActive,
-  'target_seconds': instance.targetSeconds,
-  'default_target_seconds': instance.defaultTargetSeconds,
+  'screen': instance.screen,
+  'printer': instance.printer,
+  'printer_id': instance.printerId,
+  'till': instance.till,
 };

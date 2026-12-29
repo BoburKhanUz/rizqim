@@ -80,7 +80,7 @@ class CustomerOrderAlertTest extends TestCase
             'handed to a courier in the app' => [
                 fn () => $this->actingAs($this->manager, 'sanctum')
                     ->postJson("/api/v1/orders/{$order->uuid}/assign-courier", ['courier_id' => $this->courier->id])->assertOk(),
-                "Buyurtmangiz holati o'zgardi",
+                "🚴 *Kuryer biriktirildi!*\n🆔 ID: #{$order->short_code}",
             ],
             // The courier line used to come only with the second, Mini App message
             'on the way, set by the courier' => [
@@ -109,9 +109,9 @@ class CustomerOrderAlertTest extends TestCase
         }
 
         $this->assertSame(OrderStatus::REFUNDED, $order->fresh()->status);
-        // One feed entry per status the in-app feed has always shown
+        // One feed entry per status the in-app feed has always shown, and one for the refund (L review, D5)
         $this->assertSame(
-            ['telegram_customer_accepted', 'telegram_customer_on_the_way', 'telegram_customer_delivered'],
+            ['telegram_customer_accepted', 'telegram_customer_courier_assigned', 'telegram_customer_on_the_way', 'telegram_customer_delivered', 'refund_promised'],
             NotificationLog::where('user_id', $this->customer->id)->where('order_id', $order->id)->orderBy('id')->pluck('type')->all()
         );
     }
@@ -162,7 +162,8 @@ class CustomerOrderAlertTest extends TestCase
             "💸 *Buyurtmangiz bo'yicha pul qaytariladi*\n🆔 ID: #{$code('click awaiting a manual refund')}\n💰 Summa: *50 000 UZS*",
             "💸 *Buyurtmangiz bo'yicha pul qaytariladi*\n🆔 ID: #{$code('cash')}",
         ], array_values($this->customerMessages()));
-        $this->assertSame(0, NotificationLog::count());
+        // The feed keeps one row of each, as true as the message (L review, D5)
+        $this->assertSame(['refund_to_balance', 'refund_returned', 'refund_promised', 'refund_promised'], NotificationLog::orderBy('id')->pluck('type')->all());
     }
 
     public function test_the_admin_refund_of_a_paid_click_order_tells_the_customer_it_will_be_returned(): void

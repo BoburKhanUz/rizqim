@@ -266,6 +266,16 @@ Agar zakladlar yakuniy summadan ko'p bo'lsa (kam mehmon kelgan, lekin zaklad kat
 - **naqd** — kassaning ochiq smenasidan, **qaytarish huquqi** (`pos.refund`) yoki **menejer tasdig'i** bilan ([kassa.md](kassa.md#2-pin-bilan-kirish-va-menejer-tasdigi));
 - smena ochiq bo'lmasa yoki tasdiq yo'q bo'lsa ortiqcha zaklad **kutilmoqda** holatida qoladi. Keyin **Ortiqcha zakladni qaytarish** tugmasi bilan (menejer PIN'i bilan) qaytariladi: "mijozga qaytariladi (naqd — shu kassadan)".
 
+### Yakunlangandan keyin pul qaytarilsa
+
+Mehmon norozi bo'lib, zakladdan yopilgan yakuniy schyotning puli (hammasi yoki bir qismi) keyin qaytarilsa — ertasi kuni ham:
+
+1. Schyotda **Pulni qaytarish**: qaytarish cheki chiqadi, pul esa hozircha **tadbir zakladiga** qaytadi, kassadan chiqmaydi.
+2. **Tadbirlar** → tadbir → **Yakuniy hisob**: **Mijozga beriladigan zaklad** summasi turadi. **Zakladni mijozga berish** → menejer PIN'i:
+   naqd zaklad bugungi ochiq smenadan chiqadi, karta va QR o'z yo'li bilan, bank o'tkazmasi "o'tkazma bilan qaytariladi" deb belgilanadi.
+
+Pul bir marta beriladi: berilgach tugma yo'qoladi. Kassadagi kutilgan naqd va Z shu payt kamayadi.
+
 Panelda **Yakuniy hisob** sahifasi faqat ko'rsatadi: yakunlash va to'lov kassada.
 
 ## 10. Tadbir kuni

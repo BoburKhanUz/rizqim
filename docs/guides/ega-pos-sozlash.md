@@ -383,7 +383,15 @@ o'chirmasdan, faolsizlantiring (**Sex faol** belgisini olib tashlang).
 - **Taomning o'z sexi kategoriyasinikidan ustun.** Masalan, "Salatlar" kategoriyasi — Salat bar, lekin "Achchiq-chuchuk" taomi — Oshxona.
 - Boshqa sexga biriktirilgan taom ko'chadi.
 - **Sexdan olib tashlash** — biriktirishni bekor qiladi.
-- Sexsiz taom umumiy oshxona printeriga chiqadi.
+- Sexsiz taom umumiy oshxona printeriga chiqadi. Umumiy printer yo'q, lekin har sexning o'z printeri bo'lsa — birinchi sexning
+  printeriga.
+- Kombo hech qaysi sexga biriktirilmaydi: tarkibidagi har taom o'z sexida pishadi va markasi o'sha yerdan chiqadi.
+
+**Oshxona buyurtmani qayerdan biladi.** Sexlar ro'yxati ostida har sex yonida yoziladi: oshxona ekranida ko'rinadimi, marka qaysi
+printerga va qaysi kassadan chiqadi (ofitsiant va onlayn buyurtmalar uchun). **Buyurtma bormaydi** belgisi — sexda ekran ham,
+printer ham yo'q yoki printerga chiqaradigan kassa yo'q: printer qo'shing, chop etuvchi kassani tanlang yoki sexni ekranda ko'rsating.
+**Sexsiz taomlar** qatorida shu belgi tursa — sexga biriktirilmagan taomlar oshxonada hech qayerda chiqmaydi: ularni sexga biriktiring
+yoki sexi ko'rsatilmagan oshxona printeri qo'shing.
 
 Fast food va qahvaxonada yana sex turlari bor: **Grill**, **Fritur**, **Ichimliklar**, **Barista**, **Yig'ish** (taom biriktirilmaydi; buyurtmani yig'adi),
 **Vaqt maqsadi** maydoni va yorliq printeri (**Vazifasi: Yorliq**, stiker uchun): [fast-food.md](fast-food.md#10-oshxona-sexlar-vaqt-maqsadi-va-yigish-ekrani).
@@ -426,11 +434,12 @@ LAN printerga marka chiqadi.
 |---|---|
 | **Kassa rejimi** | **Tez kassa** (stolsiz sotuv, navbat), **Stol va xona** (har buyurtma joyga bog'lanadi) yoki **Aralash** (ikkalasi, kassir tanlaydi). **Aralash tavsiya etiladi** |
 | **Biznes kun boshlanishi** | Soat: shu vaqtgacha bo'lgan savdo oldingi kunga kiradi (00:00 dan 11:59 gacha; standart 05:00). Choyxona uchun 05:00, osh markazi uchun 04:00 bo'lishi mumkin |
-| **Chop etuvchi kassa** | Onlayn buyurtmalar markasini qaysi kassa chiqaradi. Tanlanmasa yoki o'chiq bo'lsa, onlayn buyurtmalar faqat oshxona ekranida ko'rinadi |
+| **Chop etuvchi kassa** | Ofitsiant va onlayn buyurtmalarning LAN printerdagi markasini qaysi kassa chiqaradi (USB yoki ichki printerga — o'zi ulangan kassa). Tanlanmasa, lokal tarmoq markazi chiqaradi. **Filialsiz ulangan** kassa tanlanmaydi: uni uzib, filialni tanlab qayta ulang. U o'chiq bo'lsa, 2 daqiqadan keyin boshqa kassalarda **Oshxona markasi chiqmadi** lentasi chiqadi; 20 daqiqadan eski marka o'zi chiqmaydi |
 | **Schyotni avtomatik chiqarish** | Yoqiq (standart): ofitsiant "Schyot so'rash"ni bosganda schyot tuziladi va kassada o'zi chop etiladi (fiskal chek emas). O'chiq bo'lsa, schyotni kassir qo'lda chiqaradi. [uskunalar.md](uskunalar.md#8-schyotni-avtomatik-chiqarish) |
 | **Schyot printeri** | Schyot qaysi **Chek** printeridan chiqadi. Bo'sh: chop etuvchi kassaning printeridan. Chop etuvchi kassa ham tanlanmagan bo'lsa, schyot hamma kassada chiqishi mumkin: bittasini tanlang |
 | **Ekran qulfi** | Necha daqiqa tegilmasa, PIN so'raladi (0 — qulflanmaydi; standart 5) |
 | **Bron ushlab turish vaqti** | Tugash vaqti yozilmagan bron xonani necha daqiqa ushlaydi (30–1440; standart 300, ya'ni 5 soat) |
+| **Schyotni teng bo'lish qadami** | Schyot teng bo'linganda har ulush shu summaning butun soni bo'ladi (standart 100 so'm: naqd to'lash oson), qoldig'i birinchi schyotga qo'shiladi. 1, 100, 500 yoki 1000 so'm |
 | **Navbat raqamlari** | Har biznes kunda buyurtmalarga 1 dan boshlab raqam beriladi |
 | **Kassir menejersiz beradigan eng katta chegirma, %** | Kassir shu foizgacha chegirmani **o'zi** beradi (standart 10). Undan katta chegirma uchun menejer o'z PIN'ini kiritadi. Maydonni **bo'sh** qoldirsangiz (yoki 0 yozsangiz), kassir **har safar** menejerdan so'raydi. Ko'proq: [Chegirma](#chegirma-kim-qancha-beradi) |
 | **Bron tasdig'i** | Bron tasdiqlanganda mehmonga qanday xabar boradi: avtomatik yuborish, SMS va bekor qilish qoidasi. Pastda: [Bron tasdig'i](#bron-tasdigi-mehmon-nima-oladi) |
@@ -490,6 +499,7 @@ Rollar va nimalar qila oladi:
 |---|:-:|:-:|:-:|:-:|:-:|
 | Buyurtma ochish, taom qo'shish, oshxonaga yuborish | ha | ha | ha | ha (o'z buyurtmasi) | |
 | Stol tanlash, ko'chirish, birlashtirish | ha | ha | ha | ha | |
+| Bitta taomni boshqa stolga ko'chirish (schyot chop etilgach — menejer tasdig'i bilan) | ha | ha | ha | ha | |
 | To'lov qabul qilish, schyotni bo'lish | ha | ha | ha | | |
 | Smenani ochish va yopish (Z) | ha | ha | ha | | |
 | Bron yaratish, avans olish, "Keldi" | ha | ha | ha | | |
@@ -715,8 +725,9 @@ Telefonda: Mini App → **Profil** → **Qarzdorlar**: kim qancha qarz (eng katt
 | Dam olish kuni xona puli ish kuni narxida chiqdi | **Filial kalendari**da dam olish kunlarini tekshiring. Biznes kun 05:00 dan boshlanishini unutmang |
 | Choy-non o'zi qo'shilmayapti | **Choy-non** da faol qoida yo'q yoki taom stop-listda |
 | Taom noto'g'ri sexga yoki printerga chiqyapti | **Yo'naltirish** da taom/kategoriya sexini tekshiring; printerga to'g'ri **Sex** biriktirilganini ko'ring |
+| Panelda yoki ofitsiantda "Marka chiqmayapti: kassani tekshiring" | Marka 2 daqiqadan beri kutmoqda: chop etuvchi kassa yoqilgan va internetga ulanganini, printerda qog'oz borligini tekshiring. Kassadagi "Oshxona markasi chiqmadi" lentasida **Chiqarish** ni bosing yoki oshxonaga o'zingiz aytib, **Yopish** ni bosing |
 | Marka umuman chiqmayapti | **Printerlar** da printer qo'shilgani, **Printer faol**, LAN IP to'g'riligini tekshiring; kassada **Sinov chop etish** |
-| Onlayn buyurtma markasi chiqmayapti | **Kassa sozlamalari** → **Chop etuvchi kassa** tanlanmagan yoki o'sha kassa o'chiq |
+| Ofitsiant yoki onlayn buyurtma markasi chiqmayapti | **Sexlar** → **Oshxona buyurtmani qayerdan biladi**: qaysi kassadan chiqishi yozilgan. O'sha kassa yoqiq, internetda va ilovasi ochiqmi, tekshiring |
 | Kassir kerakli amalni bajara olmayapti | Menejer tasdig'i kerak ([10-bo'lim](#10-xodimlar-va-pin)). Menejerga PIN o'rnatilganini tekshiring |
 | Kassa **Fiskal kutmoqda** deb turibdi | Kassir **Qayta urinish** ni bossin. Hal bo'lmasa, **Fiskal** → **Fiskal cheklar** da xato sababini ko'ring. Smena shuning uchun yopilmasligi mumkin |
 | Smena yopilmayapti | Ochiq buyurtmalar yoki kutayotgan cheklar bor. Menejer **Majburan yopish**ni sabab bilan qo'llashi mumkin |

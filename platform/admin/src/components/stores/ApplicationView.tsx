@@ -16,7 +16,7 @@ import { ReasonForm } from './StoreDialogs';
 import { RegionSelect } from './StorePicker';
 import { day, SOURCE_LABEL } from './storesModel';
 
-type Dialog = { kind: 'convert' } | { kind: 'reject' } | { kind: 'activate' } | { kind: 'link'; link: string; storeId: number };
+type Dialog = { kind: 'convert' } | { kind: 'reject' } | { kind: 'activate' } | { kind: 'link'; link: string; storeId: number; employee: boolean };
 
 // One application of the pipeline (/stores/applications/[uuid], P4-22): its details, the checklist of every stage (ticked
 // by hand or detected from the store), the move to the next or previous stage, creating the store (the same path as the
@@ -150,13 +150,13 @@ export function ApplicationView({ uuid }: { uuid: string }) {
         <ConvertDialog
           application={application}
           onClose={() => setDialog(null)}
-          onDone={(link, storeId) => {
-            setNotice(t('stores_convertDone'));
-            setDialog({ kind: 'link', link, storeId });
+          onDone={(link, storeId, employee) => {
+            setNotice(t(employee ? 'stores_convertDoneEmployee' : 'stores_convertDone'));
+            setDialog({ kind: 'link', link, storeId, employee });
           }}
         />
       )}
-      {dialog?.kind === 'link' && <InviteLinkDialog link={dialog.link} storeId={dialog.storeId} onClose={() => setDialog(null)} />}
+      {dialog?.kind === 'link' && <InviteLinkDialog link={dialog.link} storeId={dialog.storeId} employee={dialog.employee} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'reject' && (
         <RejectDialog
           application={application}
@@ -317,15 +317,21 @@ function Checklist({ application, stage, manage }: { application: ApplicationCar
   );
 }
 
-function ConvertDialog({ application, onClose, onDone }: { application: ApplicationCard; onClose: () => void; onDone: (link: string, storeId: number) => void }) {
+function ConvertDialog({ application, onClose, onDone }: { application: ApplicationCard; onClose: () => void; onDone: (link: string, storeId: number, employee: boolean) => void }) {
   const t = useT();
   const convert = useConvert(application.uuid);
   const [region, setRegion] = useState(application.region ? String(application.region.id) : '');
   const districts = useDistricts(region ? Number(region) : null);
-  const [form, setForm] = useState({ district: '', address: '', lat: '', lng: '', radius: '5', owner_phone: '' });
-  const set = (name: keyof typeof form, value: string) => setForm((previous) => ({ ...previous, [name]: value }));
+  const [form, setForm] = useState({ district: '', address: '', lat: '', lng: '', radius: '5', open: '', close: '', owner_phone: '' });
+  // Ticked for the phone it was refused for; another number asks again
+  const [samePerson, setSamePerson] = useState(false);
+  const employee = (convert.error as ApiError | null)?.code === 'owner_phone_employee' || samePerson;
+  const set = (name: keyof typeof form, value: string) => {
+    if (name === 'owner_phone') setSamePerson(false);
+    setForm((previous) => ({ ...previous, [name]: value }));
+  };
   const coordinate = (value: string) => /^-?\d{1,3}(\.\d+)?$/.test(value.trim());
-  const ready = region !== '' && form.district !== '' && form.address.trim() !== '' && coordinate(form.lat) && coordinate(form.lng);
+  const ready = region !== '' && form.district !== '' && form.address.trim() !== '' && coordinate(form.lat) && coordinate(form.lng) && form.open !== '' && form.close !== '';
   const error = (field: string) => fieldError(convert.error, field);
   return (
     <ReasonForm
@@ -346,10 +352,13 @@ function ConvertDialog({ application, onClose, onDone }: { application: Applicat
             branch_lat: form.lat.trim(),
             branch_lng: form.lng.trim(),
             branch_radius: form.radius.trim() || '5',
+            branch_open_time: form.open,
+            branch_close_time: form.close,
             ...(form.owner_phone.trim() ? { owner_phone: form.owner_phone.trim() } : {}),
+            ...(samePerson ? { owner_is_employee: true } : {}),
             reason,
           },
-          { onSuccess: (result) => onDone(result.invite_link, result.store_id) },
+          { onSuccess: (result) => onDone(result.invite_link, result.store_id, samePerson) },
         )
       }
     >
@@ -387,20 +396,38 @@ function ConvertDialog({ application, onClose, onDone }: { application: Applicat
       <Field label={t('stores_convertRadius')} error={error('branch_radius')}>
         {(control) => <input {...control} type="text" inputMode="decimal" className={fieldClass} value={form.radius} onChange={(event) => set('radius', event.target.value)} />}
       </Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label={t('stores_convertOpen')} error={error('branch_open_time')}>
+          {(control) => <input {...control} type="time" className={fieldClass} value={form.open} onChange={(event) => set('open', event.target.value)} />}
+        </Field>
+        <Field label={t('stores_convertClose')} error={error('branch_close_time')}>
+          {(control) => <input {...control} type="time" className={fieldClass} value={form.close} onChange={(event) => set('close', event.target.value)} />}
+        </Field>
+      </div>
+      <p className="text-caption text-fg-muted">{t('stores_convertHoursHint')}</p>
       <Field label={t('stores_convertOwnerPhone')} hint={application.phone ?? undefined} error={error('owner_phone')}>
         {(control) => <input {...control} type="tel" maxLength={20} className={fieldClass} value={form.owner_phone} placeholder={t('stores_fieldPhoneHint')} onChange={(event) => set('owner_phone', event.target.value)} />}
       </Field>
+      {employee && (
+        <label className="flex min-h-11 cursor-pointer items-center gap-3 text-footnote text-fg">
+          <input type="checkbox" className="size-5 accent-[var(--color-brand)]" checked={samePerson} onChange={(event) => setSamePerson(event.target.checked)} />
+          <span>{t('stores_convertSamePerson')}</span>
+        </label>
+      )}
+      {samePerson && <p className="text-footnote text-fg-muted">{t('stores_convertLinkWaits')}</p>}
     </ReasonForm>
   );
 }
 
-function InviteLinkDialog({ link, storeId, onClose }: { link: string; storeId: number; onClose: () => void }) {
+// `employee`: the owner is staff of another store, and the bot refuses the link while they are (InviteRefusedException)
+function InviteLinkDialog({ link, storeId, employee, onClose }: { link: string; storeId: number; employee: boolean; onClose: () => void }) {
   const t = useT();
   const [copied, setCopied] = useState(false);
   return (
     <Dialog open title={t('stores_linkReady')} closeLabel={t('close')} onClose={onClose}>
       <div className="flex flex-col gap-4">
         <Field label={t('stores_convertLink')}>{(control) => <input {...control} readOnly className={fieldClass} value={link} onFocus={(event) => event.target.select()} />}</Field>
+        {employee && <p className="text-footnote text-fg">{t('stores_convertLinkWaits')}</p>}
         <Notice message={copied ? t('stores_linkCopied') : null} />
         <div className="flex flex-wrap gap-2 [&>*]:flex-1">
           <Link href={`/stores/${storeId}`} className="inline-flex min-h-11 items-center justify-center rounded-control border border-line px-4 text-body font-bold text-fg hover:bg-surface-2">

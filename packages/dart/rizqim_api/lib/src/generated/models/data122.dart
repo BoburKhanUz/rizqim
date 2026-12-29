@@ -4,18 +4,21 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'ingredients.dart';
+import 'combos.dart';
+import 'combo_fiscal_mode.dart';
 
 part 'data122.g.dart';
 
 @JsonSerializable()
 class Data122 {
-  const Data122({required this.ingredients});
+  const Data122({required this.combos, required this.fiscalMode});
 
   factory Data122.fromJson(Map<String, Object?> json) =>
       _$Data122FromJson(json);
 
-  final List<Ingredients> ingredients;
+  final List<Combos> combos;
+  @JsonKey(name: 'fiscal_mode')
+  final ComboFiscalMode fiscalMode;
 
   Map<String, Object?> toJson() => _$Data122ToJson(this);
 }

@@ -25,6 +25,11 @@ export function isAwaitingOnlinePayment(order: Pick<Order, 'status' | 'payment_s
     && order.status !== 'canceled' && order.status !== 'rejected' && order.status !== 'refunded' && order.status !== 'delivered';
 }
 
+// Paid online and still new: the money came while the store was closed, and the store decides (App\Services\Order\PaymentWindow)
+export function isPaidUndecided(order: Pick<Order, 'status' | 'payment_status' | 'payment_method'>): boolean {
+  return order.status === 'new' && order.payment_status === 'paid' && isOnlinePaymentMethod(order.payment_method);
+}
+
 const REFUSALS: Record<string, TranslationKey> = {
   payment_expired: 'orderPayExpired',
   already_paid: 'orderPayAlreadyPaid',

@@ -4,36 +4,94 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'type6.dart';
+import 'status6.dart';
+import 'payment_form.dart';
+import 'lines11.dart';
+import 'payments4.dart';
+import 'tender_marks3.dart';
+
 part 'data178.g.dart';
 
 @JsonSerializable()
 class Data178 {
   const Data178({
     required this.uuid,
-    required this.name,
+    required this.type,
+    required this.status,
+    required this.paymentForm,
+    required this.driver,
+    required this.provider,
+    required this.nonFiscal,
+    required this.taxRegime,
+    required this.total,
+    required this.vatTotal,
+    required this.fiscalSign,
+    required this.receiptNumber,
+    required this.qrUrl,
+    required this.terminalId,
+    required this.error,
+    required this.attempts,
+    required this.nextAttemptAt,
+    required this.issuedAt,
+    required this.createdAt,
     required this.branchId,
-    required this.hasApiKey,
-    required this.apiKeyLast4,
-    required this.apiKeySetAt,
-    required this.ready,
-    required this.message,
+    required this.deviceId,
+    required this.subjectType,
+    required this.subjectId,
+    required this.originalReceiptUuid,
+    required this.lines,
+    required this.payments,
+    required this.tenderMarks,
   });
 
   factory Data178.fromJson(Map<String, Object?> json) =>
       _$Data178FromJson(json);
 
   final String uuid;
-  final String? name;
+  final Type6 type;
+  final Status6 status;
+  @JsonKey(name: 'payment_form')
+  final PaymentForm paymentForm;
+  final String driver;
+  final String? provider;
+  @JsonKey(name: 'non_fiscal')
+  final bool nonFiscal;
+  @JsonKey(name: 'tax_regime')
+  final String? taxRegime;
+  final String total;
+  @JsonKey(name: 'vat_total')
+  final String vatTotal;
+  @JsonKey(name: 'fiscal_sign')
+  final String? fiscalSign;
+  @JsonKey(name: 'receipt_number')
+  final String? receiptNumber;
+  @JsonKey(name: 'qr_url')
+  final String? qrUrl;
+  @JsonKey(name: 'terminal_id')
+  final String? terminalId;
+  final String? error;
+  final int attempts;
+  @JsonKey(name: 'next_attempt_at')
+  final String? nextAttemptAt;
+  @JsonKey(name: 'issued_at')
+  final String? issuedAt;
+  @JsonKey(name: 'created_at')
+  final String createdAt;
   @JsonKey(name: 'branch_id')
   final int? branchId;
-  @JsonKey(name: 'has_api_key')
-  final bool hasApiKey;
-  @JsonKey(name: 'api_key_last4')
-  final String? apiKeyLast4;
-  @JsonKey(name: 'api_key_set_at')
-  final String? apiKeySetAt;
-  final bool ready;
-  final String? message;
+  @JsonKey(name: 'device_id')
+  final int? deviceId;
+  @JsonKey(name: 'subject_type')
+  final String? subjectType;
+  @JsonKey(name: 'subject_id')
+  final int? subjectId;
+  @JsonKey(name: 'original_receipt_uuid')
+  final String? originalReceiptUuid;
+  final List<Lines11> lines;
+  final List<Payments4> payments;
+  @JsonKey(name: 'tender_marks')
+  final List<TenderMarks3> tenderMarks;
 
   Map<String, Object?> toJson() => _$Data178ToJson(this);
 }

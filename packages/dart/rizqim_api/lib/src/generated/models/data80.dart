@@ -4,30 +4,34 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data79.dart';
+import 'tracking_state.dart';
+import 'courier8.dart';
+import 'position2.dart';
+import 'pickup5.dart';
 
 part 'data80.g.dart';
 
 @JsonSerializable()
 class Data80 {
   const Data80({
-    required this.data,
-    required this.currentPage,
-    required this.lastPage,
-    required this.perPage,
-    required this.total,
+    required this.state,
+    required this.courier,
+    required this.position,
+    required this.pickup,
+    required this.etaMinutes,
+    required this.nextPollS,
   });
 
   factory Data80.fromJson(Map<String, Object?> json) => _$Data80FromJson(json);
 
-  final List<Data79> data;
-  @JsonKey(name: 'current_page')
-  final int currentPage;
-  @JsonKey(name: 'last_page')
-  final int lastPage;
-  @JsonKey(name: 'per_page')
-  final int perPage;
-  final int total;
+  final TrackingState state;
+  final Courier8? courier;
+  final Position2? position;
+  final Pickup5? pickup;
+  @JsonKey(name: 'eta_minutes')
+  final int? etaMinutes;
+  @JsonKey(name: 'next_poll_s')
+  final int nextPollS;
 
   Map<String, Object?> toJson() => _$Data80ToJson(this);
 }

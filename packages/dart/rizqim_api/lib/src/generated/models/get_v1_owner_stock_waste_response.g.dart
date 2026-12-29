@@ -11,7 +11,7 @@ GetV1OwnerStockWasteResponse _$GetV1OwnerStockWasteResponseFromJson(
 ) => GetV1OwnerStockWasteResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data333.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data338.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1OwnerStockWasteResponseToJson(

@@ -31,6 +31,8 @@ class UnacceptedOrdersSource extends OrderAttentionSource
             ->whereIn('orders.id', $late->select('orders.id'))
             ->orWhere(fn (Builder $query) => $query
                 ->where('orders.status', OrderStatus::NEW->value)
+                // Paid while the store was closed: not before it opens (PaymentWindow)
+                ->where(fn (Builder $query) => $query->whereNull('orders.store_decides_from')->orWhere('orders.store_decides_from', '<=', now()))
                 ->whereIn('orders.id', OrderAlert::query()->select('order_id')
                     ->where('kind', OrderAlertKind::ACCEPT->value)
                     ->where('state', OrderAlertState::EXPIRED->value)
@@ -39,7 +41,7 @@ class UnacceptedOrdersSource extends OrderAttentionSource
 
     protected function item(Order $order): AttentionItem
     {
-        $minutes = self::minutesSince($order->created_at);
+        $minutes = self::minutesSince($order->store_decides_from ?? $order->created_at);
 
         return new AttentionItem(
             kind: self::KIND,
@@ -47,7 +49,7 @@ class UnacceptedOrdersSource extends OrderAttentionSource
             title: self::title($order),
             subtitle: "{$minutes} daqiqadan beri qabul qilinmadi",
             href: self::href($order),
-            since: $order->created_at?->toIso8601String(),
+            since: ($order->store_decides_from ?? $order->created_at)?->toIso8601String(),
             storeId: (int) $order->store_id,
         );
     }

@@ -145,7 +145,7 @@ export function OrdersBoard() {
       try {
         const result = await mutation.mutateAsync({ uuid: order.uuid, action, ...extra });
         setDialog(null);
-        setNotice({ tone: 'success', text: t('board_done', { code: formatOrderCode(order), status: staffStatusLabel(result.status, language) }) });
+        setNotice({ tone: 'success', text: t('board_done', { code: formatOrderCode(order), status: staffStatusLabel(result.status, language, order.type) }) });
       } catch (error) {
         // Phase 7 (K2): the courier's money (they pay in first, their account is in use) has its own words
         const message = cashRefusalText(error, t, language) ?? actionErrorMessage(error, t);
@@ -247,6 +247,8 @@ export function OrdersBoard() {
           <div className="flex gap-3 overflow-x-auto pb-3" data-testid="board">
             {BOARD_COLUMNS.map((column) => {
               const orders = groups[column.id];
+              // One nobody has paid yet stands there greyed and is not counted
+              const waiting = orders.filter((order) => !order.awaits_payment).length;
               const collapsible = column.id === 'done';
               const collapsed = collapsible && doneCollapsed;
               return (
@@ -254,11 +256,11 @@ export function OrdersBoard() {
                   key={column.id}
                   id={column.id}
                   title={t(column.label)}
-                  count={orders.length}
+                  count={waiting}
                   collapsed={collapsed}
                   onToggle={collapsible ? toggleDone : undefined}
                   emptyText={t('board_col_empty')}
-                  countLabel={t('board_col_count', { n: orders.length })}
+                  countLabel={t('board_col_count', { n: waiting })}
                   toggleLabel={collapsed ? t('board_col_expand', { name: t(column.label) }) : t('board_col_collapse', { name: t(column.label) })}
                   footer={
                     collapsible && finished.hasNextPage ? (

@@ -10,6 +10,7 @@ import '../board/wait_level.dart';
 import 'brand_badge.dart';
 import 'combo_heading.dart';
 import 'kds_type.dart';
+import 'line_marks.dart';
 import 'station_kinds.dart';
 import 'target_timer_label.dart';
 
@@ -421,9 +422,10 @@ class _ExpoLine extends StatelessWidget {
     final String quantity = line.isPiece
         ? '${line.quantityLabel}×'
         : line.quantityLabel;
-    final String mods = line.modifiers
-        .map((KitchenModifier m) => m.label)
-        .join(', ');
+    final String mods = <String>[
+      for (final KitchenModifier m in line.modifiers) m.label,
+      if (line.movedFrom != null) movedFromLabel(line),
+    ].join(', ');
     return Padding(
       padding: const EdgeInsets.only(top: 4),
       child: Row(

@@ -1,0 +1,25 @@
+{
+  "name": "dispatch.earnings_paid.409.earnings_changed",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/dispatch/earnings/42/paid",
+    "query": null,
+    "headers": {
+      "Idempotency-Key": "0198c0de-0000-7000-8000-00000000a001"
+    },
+    "body": {
+      "from": "2027-01-01",
+      "to": "2027-01-14",
+      "amount": "105000.00"
+    }
+  },
+  "status": 409,
+  "response": {
+    "success": false,
+    "message": "To'lanmagan haq o'zgardi: ro'yxatni yangilab, qayta tekshiring.",
+    "data": {
+      "reason": "earnings_changed",
+      "unpaid": "112000.00"
+    }
+  }
+}

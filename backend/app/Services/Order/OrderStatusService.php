@@ -57,7 +57,8 @@ class OrderStatusService
      *    preparing (P2-30); P2-33: that move and the next `ready` are quiet (result->quiet, OrderStatusUpdated::quiet):
      *    no customer alert, and callers send no staff alert (OrderAlertService::statusChanged);
      *  - customer: the actor cancels their own order (POST /orders/{uuid}/cancel): refused with 422 unless it is still
-     *    new and unpaid (or already cancelled by them: a retried cancel is the no-op), and only for customer_request.
+     *    new and unpaid, or paid and undecided (or already cancelled by them: a retried cancel is the no-op), and only
+     *    for customer_request.
      *  - staff_request: the status was asked for by a person through a general order endpoint (the staff and the
      *    older status endpoints, assign-courier, the courier's complete, a Telegram button). Such a request moves a
      *    POS order (pos_hall, pos_takeaway) only through the kitchen (accepted, preparing, ready): anything else
@@ -155,6 +156,12 @@ class OrderStatusService
             $handover = $reassign && !empty($options['reassign_on_the_way']) && in_array($to, [OrderStatus::ON_THE_WAY, OrderStatus::DELIVERY], true);
             if (($reassign && $to !== OrderStatus::COURIER_ASSIGNED && !$handover) || (!$reassign && !$recall && !$release && !$from->canTransitionTo($to, $order->type))) {
                 throw OrderTransitionException::illegal($from, $to);
+            }
+
+            // Not paid yet: not the store's work, whoever asks and from whatever app. The payment itself passes: it marked
+            // the order paid before it asks (MarkOrderAsPaid)
+            if ($to === OrderStatus::ACCEPTED && \App\Services\Admin\Orders\OrderSla::awaitsPayment($order)) {
+                throw OrderTransitionException::awaitingPayment();
             }
 
             // Owner decision 4: RIZQIM's commission on a delivered order paid into the store's own provider account goes
@@ -271,6 +278,12 @@ class OrderStatusService
                     $notes[] = $refundNote;
                     $manualRefund = true;
                 }
+                // Review L: money a till took for it goes back at the till, and no till takes more
+                $atTill = RefundPlan::locked($order)->till;
+                if ($atTill !== null) {
+                    $notes[] = \App\Domain\Pos\Billing\TillMoney::GIVEN_BACK_BY . ' Summa: ' . number_format($atTill->toFloat(), 0, '.', ' ') . " so'm.";
+                }
+                \App\Domain\Pos\Billing\OnlineTillPayment::cancelled($order, $actor);
             }
 
             if ($to === OrderStatus::REFUNDED) {
@@ -307,6 +320,13 @@ class OrderStatusService
             // P6-13: the pickup queue (an online pickup order's number and state, a cancelled number leaving the board)
             $tracker?->statusChanged($order, $from, $to);
 
+            // L review 2 #1: a kitchen on paper gets an online order's ticket however it was accepted (the till, the panel,
+            // the partner app, Telegram, by itself), and the void of one cancelled while it cooks. One for later waits
+            // for its kitchen time (ScheduledPickup::fire); a POS order's lines are asked for where they are sent
+            if (!$order->channel->isPos()) {
+                $this->kitchenPaper($order, $from, $to);
+            }
+
             // Phase 7 (K0): the delivery row and the courier's money follow the move, in its transaction
             if ($move !== null) {
                 $deliveries->record($move);
@@ -334,6 +354,18 @@ class OrderStatusService
 
             return new OrderTransitionResult($order, $from, true, $courier, $manualRefund, $quiet, $release ? $previousCourierId : null);
         });
+    }
+
+    private function kitchenPaper(Order $order, OrderStatus $from, OrderStatus $to): void
+    {
+        $tickets = app(\App\Domain\Pos\Kitchen\Tickets\KitchenTicketRequests::class);
+        if ($from === OrderStatus::NEW && in_array($to, [OrderStatus::ACCEPTED, OrderStatus::PREPARING], true)) {
+            if ($order->getAttribute('pickup_at') === null || $order->getAttribute('kitchen_fired_at') !== null) {
+                $tickets->sent($order, $order->items()->pluck('id')->map(fn ($id) => (int) $id)->all(), null, false);
+            }
+        } elseif ($to->isCancellation() && in_array($from, [OrderStatus::ACCEPTED, OrderStatus::PREPARING, OrderStatus::READY, OrderStatus::COURIER_ASSIGNED], true)) {
+            $tickets->voided($order, $order->items()->get()->mapWithKeys(fn (\App\Models\OrderItem $item) => [(int) $item->id => $item->kitchen_status])->all(), null, false, 'Buyurtma bekor qilindi');
+        }
     }
 
     /**
@@ -984,29 +1016,48 @@ class OrderStatusService
         return "To'lov Paylov orqali mijozga avtomatik qaytarilmoqda: " . number_format($plan->providerAmount()->toFloat(), 0, '.', ' ') . ' UZS.';
     }
 
-    protected function flagPaymentsForManualRefund(Order $order, OrderStatus $to, RefundPlan $plan): string
+    /**
+     * What approved refund requests already gave back of a delivered order is not owed again: the note names the rest,
+     * and null when nothing is left. RefundPlan's amount is the whole of what was paid; a cancellation keeps to it, as
+     * its preview does (CancelPreview): a request is refused while the order is active, so no part came before one.
+     */
+    protected function flagPaymentsForManualRefund(Order $order, OrderStatus $to, RefundPlan $plan): ?string
     {
+        $allocated = $to !== OrderStatus::REFUNDED ? [] : \App\Services\Admin\Orders\RefundRequestService::balanceOf($plan->manual ?? [],
+            \App\Services\Admin\Orders\RefundRequestService::approvedRequests([(int) $order->id])->get())['allocated'];
+        $returned = Money::min($plan->manualAmount, Money::sum(...array_values($allocated)));
+        $amount = $plan->manualAmount->minus($returned);
+        if ($returned->isPositive() && !$amount->isPositive()) {
+            return null;
+        }
+
         foreach ($plan->manual ?? [] as $payment) {
-            $payment->update(['payload' => array_merge($payment->payload ?? [], [
+            $payment->update(['payload' => array_merge(\Illuminate\Support\Arr::except($payment->payload ?? [], [\App\Services\Payment\StoreOwnRefund::SETTLED]), [
                 'manual_refund_required' => true,
                 'manual_refund_reason' => "order_{$to->value}",
                 'manual_refund_flagged_at' => now()->toIso8601String(),
             ])]);
         }
 
-        $amount = $plan->manualAmount;
         $stores = $plan->byStore;
+        $cash = $plan->manual?->contains(fn (\App\Models\Payment $payment) => \App\Services\Payment\StoreOwnRefund::isStoreCash($order, $payment)) ?? false;
 
         Log::warning("Manual refund required for {$to->value} order {$order->uuid}", [
             'order_id' => $order->id,
             'payment_method' => $order->payment_method,
             'amount' => $amount->toString(),
-            'refund_by' => $stores ? \App\Services\Payment\StoreOwnRefund::REFUND_BY : null,
+            'refund_by' => match (true) {
+                $stores => \App\Services\Payment\StoreOwnRefund::REFUND_BY,
+                $cash => \App\Services\Payment\StoreOwnRefund::REFUND_BY_CASH,
+                default => null,
+            },
         ]);
 
         return "To'lov avtomatik qaytarilmadi: " . number_format($amount->toFloat(), 0, '.', ' ')
             . " UZS ({$order->payment_method}) mijozga qo'lda qaytarilishi kerak."
-            . ($stores ? ' ' . \App\Services\Payment\StoreOwnRefund::LABEL . " (pul ovqatxonaning o'z to'lov hisobida, RIZQIM'da emas)." : '');
+            . ($returned->isPositive() ? ' Avval ' . number_format($returned->toFloat(), 0, '.', ' ') . ' UZS qaytarilgan.' : '')
+            . ($stores ? ' ' . \App\Services\Payment\StoreOwnRefund::LABEL . " (pul ovqatxonaning o'z to'lov hisobida, RIZQIM'da emas)." : '')
+            . ($cash ? ' ' . \App\Services\Payment\StoreOwnRefund::CASH_LABEL . '.' : '');
     }
 
     /**

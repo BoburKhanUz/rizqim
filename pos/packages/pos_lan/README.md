@@ -286,7 +286,9 @@ tushib, ofitsiant so'rovni qayta yuborsa ikkinchi qog'oz chiqmaydi. Server navba
 chiqarmaydi. Internet bor paytda markaz chiqarmaydi — server odatdagidek `bill.print_requested` yuboradi; lekin so'rov
 navbatda 8 soniyadan ko'p javobsiz tursa (uzilish endi boshlangan), markaz uni o'zi chiqaradi va server keyin uni
 amal kaliti bilan e'lon qilganda kassa qayta chiqarmaydi (bir so'rov — bitta qog'oz). `PosOfflineLanApplier.printsBill`
-`Future<bool>` qaytarishi mumkin. Sozlamalardagi "Lokal tarmoq" bo'limi:
+`Future<bool>` qaytarishi mumkin. Sex markalari (`LanKitchenTickets`) ham shunday; farqi: 8 soniyadan keyin yo'ldagi
+yuborish tugashi kutiladi, chiqarilgani `POST /pos/sync` ning `printed_tickets` ida aytiladi (LR sharhi C2), shu kassa
+server so'rovi bo'yicha chiqargan marka esa LAN orqali qayta kelgan so'rovda takrorlanmaydi (`remember`, C5). Sozlamalardagi "Lokal tarmoq" bo'limi:
 holat, IP, port, ulangan qurilmalar, qo'lda ulanish uchun QR (`rizqim-lan://...`), hech kim ulanmagan bo'lsa —
 Wi-Fi va Windows ruxsat qoidasi bo'yicha maslahat. Markazni ega tanlaydi (boshqaruv paneli: Kassa sozlamalari →
 Lokal tarmoq); tanlanmagan bo'lsa server kassa ilovasini (`devices.app = cashier`) oladi, ofitsiant telefonini hech

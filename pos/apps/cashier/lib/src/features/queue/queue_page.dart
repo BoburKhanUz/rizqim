@@ -15,10 +15,12 @@ import '../../printing/label_printing.dart';
 import '../billing/cashier_ui.dart';
 import '../order/takeaway_widgets.dart' show pickupTimeLabel;
 import '../settings/cashier_prefs.dart';
+import 'closed_orders.dart';
+import 'kitchen_output_texts.dart';
 import 'unseen_paid_orders.dart';
 
-/// Barcha kanallar navbati (POS_SPEC 2.5; 13-ekranlar 5, 14): qabul kutayotgan Telegram va mobil buyurtmalar (ovoz,
-/// N daqiqadan oshsa ogohlantirish; qabul qilish yoki rad etish), "fiskal kutmoqda" ro'yxati (qayta urinish) va hamma
+/// Barcha kanallar navbati (POS_SPEC 2.5; 13-ekranlar 5, 14): qabul kutayotgan Telegram va mobil buyurtmalar (ovoz —
+/// onlayn to'langani uchun ham, u darhol ochiq buyurtmalarga tushadi; N daqiqadan oshsa ogohlantirish; qabul qilish yoki rad etish), "fiskal kutmoqda" ro'yxati (qayta urinish) va hamma
 /// ochiq buyurtmalar (zal, olib ketish, onlayn). Real-time hodisa yoki polling bilan yangilanadi.
 class QueuePage extends StatefulWidget {
   const QueuePage({super.key});
@@ -27,11 +29,20 @@ class QueuePage extends StatefulWidget {
   State<QueuePage> createState() => _QueuePageState();
 }
 
+/// The payment methods whose payment accepts the order (backend `orders.online_payment_methods`).
+const Set<String> _onlineMethods = <String>{
+  'click',
+  'payme',
+  'paylov',
+  'uzum',
+  'paynet',
+};
+
 enum _Filter { all, hall, takeaway, online }
 
 class _QueuePageState extends State<QueuePage> with RefreshingState {
   List<PosOnlineOrder> _pending = const <PosOnlineOrder>[];
-  List<PosOpenOrder> _finished = const <PosOpenOrder>[];
+  PosClosedOrders _finished = const PosClosedOrders();
   List<PosOpenOrder>? _open;
   PosException? _error;
   bool _started = false;
@@ -96,7 +107,8 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
         branchId: branch,
       );
       List<PosOnlineOrder> pending = _pending;
-      if (_onlineAllowed) {
+      // Without internet the till's own orders are still shown; new online ones cannot be asked for
+      if (_onlineAllowed && !(_scope.data.offline?.active ?? false)) {
         try {
           pending = await _online.pending(branchId: branch);
         } on PosForbidden {
@@ -110,21 +122,28 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
           if (e.isNetworkError) rethrow;
         }
       }
-      List<PosOpenOrder> finished = _finished;
+      PosClosedOrders finished = _finished;
       try {
         // P3-26: shu ish kunida yopilgan POS buyurtmalari (chek nusxasi va qaytarish)
-        finished = await _scope.data.orders.closedOrders(branchId: branch);
+        finished = await _scope.data.orders.closedToday(branchId: branch);
       } on PosException catch (e) {
         if (e.isNetworkError) rethrow;
       }
       if (!mounted) return;
-      final bool fresh = pending.any(
-        (PosOnlineOrder o) => !_seen.contains(o.uuid),
-      );
+      final bool fresh =
+          pending.any((PosOnlineOrder o) => !_seen.contains(o.uuid)) ||
+          open.any((PosOpenOrder o) => _justPaid(o) && !_seen.contains(o.uuid));
       if (fresh && !_firstLoad && CashierPrefs.instance.sound) {
         unawaited(SystemSound.play(SystemSoundType.alert));
       }
-      _seen.addAll(pending.map((PosOnlineOrder o) => o.uuid));
+      // Every outside order of both lists: whichever it is read in next, it has been heard (or seen by whoever took it)
+      _seen
+        ..addAll(pending.map((PosOnlineOrder o) => o.uuid))
+        ..addAll(
+          open
+              .where((PosOpenOrder o) => !o.isPos)
+              .map((PosOpenOrder o) => o.uuid),
+        );
       _firstLoad = false;
       setState(() {
         _open = open;
@@ -135,6 +154,17 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
     } on PosException catch (e) {
       if (mounted) setState(() => _error = e);
     }
+  }
+
+  /// Paid online: the payment itself accepts such an order, so it is never in "new" and nobody has looked at it yet. A
+  /// cash one gets here only by somebody's hand, and one already cooked and ready needs no sound.
+  static bool _justPaid(PosOpenOrder o) {
+    final PosOnlineOrder? online = o.online;
+    return !o.isPos &&
+        online != null &&
+        online.isPaid &&
+        _onlineMethods.contains(online.paymentMethod) &&
+        (o.status == 'accepted' || o.status == 'preparing');
   }
 
   int get _alertMinutes =>
@@ -161,7 +191,15 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
       _labels.printLater(_labels.forOnline(o));
       showPosMessage(
         context,
-        'Qabul qilindi: #${o.shortCode ?? ''}. Marka oshxonaga chiqadi.',
+        <String>[
+          'Qabul qilindi: #${o.shortCode ?? ''}.',
+          acceptedOutputText(
+            _scope.session.bootstrap?.kitchenOutput ??
+                const <PosStationOutput>[],
+            thisDevice: _scope.session.bootstrap?.device?.uuid,
+            pickup: _pickupOf(o.raw),
+          ),
+        ].join(' ').trim(),
       );
     }
     await refresh();
@@ -280,6 +318,13 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
   }
 
   Future<void> _openOrder(PosOpenOrder o) async {
+    // Review L: a cash pickup is paid here; one already paid opens for its receipt and refund
+    if (o.tillPayable) return _takeMoney(o);
+    if (o.paidAtTill) {
+      await CashierRoutes.openBilling<void>(context, orderUuid: o.uuid);
+      if (mounted) await refresh();
+      return;
+    }
     if (!o.isPos) {
       showPosMessage(
         context,
@@ -288,6 +333,11 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
       return;
     }
     await CashierRoutes.openOrder<void>(context, orderUuid: o.uuid);
+    if (mounted) await refresh();
+  }
+
+  Future<void> _takeMoney(PosOpenOrder o) async {
+    await takeOnlineMoney(context, o.uuid);
     if (mounted) await refresh();
   }
 
@@ -308,7 +358,7 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
                 onRetry: () => unawaited(refresh()),
               ),
             );
-    } else if (open.isEmpty && _pending.isEmpty && _finished.isEmpty) {
+    } else if (open.isEmpty && _pending.isEmpty && _finished.orders.isEmpty) {
       body = const EmptyState(
         icon: Icons.receipt_long_outlined,
         title: "Navbat bo'sh",
@@ -565,7 +615,7 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
                     contentPadding: const EdgeInsets.symmetric(horizontal: 4),
                     leading: Icon(Icons.schedule_rounded, color: c.infoSoftFg),
                     title: Text(
-                      '${pickupTimeLabel(p)} · ${_place(o)}',
+                      '${pickupTimeLabel(p)} · ${closedPlace(o)}',
                       style: RzType.headline.copyWith(color: c.fg),
                     ),
                     subtitle: Text(
@@ -609,7 +659,7 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
                       Icons.hourglass_top_rounded,
                       color: c.warningSoftFg,
                     ),
-                    title: Text(_place(o)),
+                    title: Text(closedPlace(o)),
                     subtitle: Text(
                       '#${o.shortCode ?? ''} · ${o.totalPrice.format()}',
                     ),
@@ -661,73 +711,10 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
             ],
           ),
         ),
-        if (_finished.isNotEmpty) ...<Widget>[
+        if (_finished.orders.isNotEmpty || _finished.held) ...<Widget>[
           const SizedBox(height: 16),
-          PosCard(
-            title: 'Bugun yopilgan (${_finished.length})',
-            trailing: Text(
-              'Chek nusxasi, qaytarish va bekor qilish',
-              style: RzType.footnote.copyWith(color: c.fgMuted),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                for (final PosOpenOrder o in _finished.take(30))
-                  ListTile(
-                    key: ValueKey<String>('finished-${o.uuid}'),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                    leading: Icon(
-                      o.status == 'canceled'
-                          ? Icons.cancel_outlined
-                          : Icons.check_circle_outline_rounded,
-                      color: o.status == 'canceled'
-                          ? c.fgMuted
-                          : c.successSoftFg,
-                    ),
-                    title: Text(
-                      _place(o),
-                      style: RzType.body.copyWith(color: c.fg),
-                    ),
-                    subtitle: Text(
-                      <String>[
-                        if (o.shortCode != null) '#${o.shortCode}',
-                        if (o.closedAt != null) 'yopildi ${hm(o.closedAt!)}',
-                      ].join(' · '),
-                      style: RzType.footnote.copyWith(color: c.fgMuted),
-                    ),
-                    // P3-37: a fully refunded order may be cancelled from its bill screen
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        if (o.status == 'canceled')
-                          const TonePill(
-                            label: 'Bekor qilingan',
-                            tone: StatusTone.neutral,
-                          )
-                        else if (o.paymentStatus == 'refunded')
-                          const TonePill(
-                            label: 'Pul qaytarilgan',
-                            tone: StatusTone.warning,
-                            icon: Icons.undo_rounded,
-                          ),
-                        const SizedBox(width: 8),
-                        Text(
-                          o.totalPrice.format(),
-                          style: RzType.body.copyWith(color: c.fg),
-                        ),
-                      ],
-                    ),
-                    onTap: () async {
-                      await CashierRoutes.openBilling<void>(
-                        context,
-                        orderUuid: o.uuid,
-                      );
-                      if (mounted) await refresh();
-                    },
-                  ),
-              ],
-            ),
-          ),
+          // The last thing in this scroll view: its rows are built as they are scrolled to
+          ClosedOrdersCard(closed: _finished, onChanged: refresh),
         ],
       ],
     );
@@ -744,11 +731,6 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
     }
   }
 
-  static String _place(PosOpenOrder o) =>
-      o.table?.name ??
-      o.tableRef ??
-      (o.channel == 'pos_takeaway' ? 'Olib ketish' : channelLabel(o.channel));
-
   Widget _orderRow(RzColors c, PosOpenOrder o) {
     final int age = _ageMinutes(o.openedAt);
     return ListTile(
@@ -757,7 +739,7 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
       minVerticalPadding: 10,
       onTap: () => _openOrder(o),
       leading: Icon(channelIcon(o.channel), color: c.fgMuted),
-      title: Text(_place(o), style: RzType.headline.copyWith(color: c.fg)),
+      title: Text(closedPlace(o), style: RzType.headline.copyWith(color: c.fg)),
       subtitle: Text(
         <String>[
           if (o.shortCode != null) '#${o.shortCode}',
@@ -790,7 +772,22 @@ class _QueuePageState extends State<QueuePage> with RefreshingState {
               label: 'Schyot chiqdi',
               tone: StatusTone.info,
               icon: Icons.print_outlined,
+            )
+          else if (o.paidAtTill)
+            const TonePill(
+              label: 'Puli olingan',
+              tone: StatusTone.success,
+              icon: Icons.check_circle_outline_rounded,
             ),
+          if (o.tillPayable) ...<Widget>[
+            const SizedBox(width: 8),
+            RzButton(
+              key: ValueKey<String>('take-money-${o.uuid}'),
+              label: 'Pulni olish',
+              icon: Icons.payments_rounded,
+              onPressed: () => unawaited(_takeMoney(o)),
+            ),
+          ],
           const SizedBox(width: 8),
           Text(
             o.totalPrice.format(),

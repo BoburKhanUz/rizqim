@@ -20,6 +20,8 @@ use App\Models\User;
 use App\Services\Auth\PermissionService;
 use App\Services\Notifications\NotificationRouter;
 use App\Services\Telegram\TelegramMessenger;
+use App\Services\Telegram\TelegramText;
+use App\Support\StoreTimezone;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 
@@ -96,11 +98,15 @@ class CheckUnacceptedAssignmentsJob implements ShouldQueue
     private function warn(TelegramMessenger $telegram, OrderAssignment $assignment, Collection $recipients): void
     {
         $order = $assignment->order;
-        $text = "⚠️ *KURYER KECHIKMOQDA!*\n\n"
-              . "🔢 *Buyurtma ID:* #{$order->short_code}\n"
-              . "👤 *Kuryer:* {$assignment->courier->name}\n"
-              . "⏳ *Biriktirilgan vaqt:* " . $assignment->assigned_at->format('H:i (d-M)') . "\n\n"
-              . "Kuryer buyurtmani 15 daqiqa ichida qabul qilib yo'lga chiqmadi. Iltimos, tekshiring! 🛵";
+        $text = TelegramText::markdown("⚠️ *KURYER KECHIKMOQDA!*\n\n"
+            . "🔢 *Buyurtma ID:* #{code}\n"
+            . "👤 *Kuryer:* {courier}\n"
+            . "⏳ *Biriktirilgan vaqt:* {time}\n\n"
+            . "Kuryer buyurtmani 15 daqiqa ichida qabul qilib yo'lga chiqmadi. Iltimos, tekshiring! 🛵", [
+                'code' => $order->short_code,
+                'courier' => $assignment->courier->name,
+                'time' => $assignment->assigned_at->copy()->setTimezone(StoreTimezone::of($order->store))->format('H:i (d.m)'),
+            ]);
 
         foreach ($recipients as $staff) {
             // The job runs every minute: warn each one once per assignment, not every minute until the courier leaves
@@ -113,7 +119,7 @@ class CheckUnacceptedAssignmentsJob implements ShouldQueue
 
             // The log appears only once the queued send is done (retries included): until then queue no other
             if (!$alreadyWarned && Cache::add("courier-delay-warning:{$assignment->id}:{$staff->id}", true, now()->addMinutes(15))) {
-                $telegram->sendMessage($staff->telegram_id, $text, ['parse_mode' => 'Markdown'], [
+                $telegram->sendMessage($staff->telegram_id, (string) $text, $text->options(), [
                     'user_id' => $staff->id,
                     'order_id' => $order->id,
                     'type' => 'telegram_manager_courier_delay_warning',

@@ -207,7 +207,7 @@ class HooksTest extends TestCase
         $this->assertTrue($pushed(), 'off for this branch');
         $branch->delete();
 
-        $this->assertTrue($pushed(['payment_method' => 'click']), 'not paid yet: the alarm says nothing of it');
+        $this->assertFalse($pushed(['payment_method' => 'click']), 'not paid yet: not the store\'s order, nobody hears of it');
         $this->assertFalse($pushed());
         // May not act on orders (the owner took it from the managers): the alarm leaves them out
         \App\Models\RolePermissionOverride::create(['store_id' => $this->store->id, 'role' => UserRole::MANAGER->value, 'permission' => \App\Enums\Permission::ORDERS_MANAGE->value, 'allowed' => false]);

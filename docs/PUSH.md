@@ -107,8 +107,8 @@ Bitta buyurtma haqidagi yangi push eskisini almashtiradi (Android `collapse_key`
 
 | Tur (`type`) | Kimga | Qachon | Push qaysi qurilmaga |
 |---|---|---|---|
-| `order_updates` | Buyurtma egasi (mijoz) | Buyurtma holati har o'zgarganda (Telegram xabari ketadigan paytlarda), bekor qilish va qaytarish ham | barcha shaxsiy qurilmalar |
-| `staff_new_order` | Buyurtmaga tegishli filial menejerlari va do'kon bo'yicha menejerlar; menejer bo'lmasa ega | Yangi buyurtma yaratilganda | `partner_mobile`, `courier`, `web` |
+| `order_updates` | Buyurtma egasi (mijoz) | Buyurtma holati har o'zgarganda (Telegram xabari ketadigan paytlarda), bekor qilish va qaytarish ham; shikoyatiga javob kelganda yoki u hal qilinganda (`data.type` = `complaint`: ilova "Shikoyatlar"ni ochadi); pul qaytarish tasdiqlanganda (kim qaytarishi bilan) va pul qaytarilgani yozilganda | barcha shaxsiy qurilmalar |
+| `staff_new_order` | Buyurtmaga tegishli filial menejerlari va do'kon bo'yicha menejerlar; menejer bo'lmasa ega | Yangi buyurtma yaratilganda; mijoz shikoyat yuborganda (`data.type` = `complaint`); buyurtma puli qaytarilishi tasdiqlanganda (kim qaytaradi) | `partner_mobile`, `courier`, `web` |
 | `courier_tasks` | Kuryer (kuryer yo'q bo'lsa filial kuryerlari, ular ham yo'q bo'lsa menejer/ega) | Buyurtma kuryerga biriktirilganda va buyurtma tayyor bo'lganda | `partner_mobile`, `courier`, `web` |
 | `pos_alerts` | Ega (Telegram: yana do'konning admin chati, sozlamasiz) | Kassa ogohlantirishlari (R20): yuborilgan taom chegaradan qimmat o'chirilsa, xona puli yoki xizmat haqi olib tashlansa, POS buyurtma bekor qilinsa, bron avansi qaytarilsa yoki ushlab qolinsa, katta nasiya va nasiya to'lovi, xona `open_room_hours` dan uzoq ochiq qolsa (har buyurtmaga bir marta). Chegaralar filialning `pos_settings.alerts` da | `partner_mobile`, `web` |
 | `promotions` | Mijoz | Hozircha hech narsa yubormaydi; kelajakdagi aksiyalar uchun tayyor | barcha shaxsiy qurilmalar |

@@ -8,6 +8,7 @@ use App\Enums\StoreApplicationStage;
 use App\Enums\StoreFormat;
 use App\Enums\StoreStatus;
 use App\Enums\UserRole;
+use App\Models\Branch;
 use App\Models\Store;
 use App\Models\StoreApplication;
 use App\Models\User;
@@ -242,6 +243,7 @@ class ApplicationPipeline
                 'legal_name' => $data['legal_name'] ?? null,
                 'owner_name' => $data['owner_name'] ?? $application->owner_name,
                 'owner_phone' => $data['owner_phone'] ?? $application->phone,
+                'owner_is_employee' => (bool) ($data['owner_is_employee'] ?? false),
                 'branch_region_id' => (int) ($data['branch_region_id'] ?? $application->region_id),
                 'branch_district_id' => (int) $data['branch_district_id'],
                 'branch_address' => (string) $data['branch_address'],
@@ -309,7 +311,7 @@ class ApplicationPipeline
                 continue;
             }
             $items = [];
-            foreach ($stage->checklist() as $item) {
+            foreach ($stage->checklist($this->hasTill($application, $detected)) as $item) {
                 $tick = $ticked[$item['key']] ?? null;
                 $isDetected = $item['detect'] && ($detected[$item['key']] ?? false);
                 $items[] = [
@@ -372,9 +374,19 @@ class ApplicationPipeline
     {
         $ticked = $application->checklist ?? [];
 
-        return array_values(array_filter($stage->checklist(), fn (array $item) => $item['required']
+        return array_values(array_filter($stage->checklist($this->hasTill($application, $detected)), fn (array $item) => $item['required']
             && !isset($ticked[$item['key']])
             && !($item['detect'] && ($detected[$item['key']] ?? false))));
+    }
+
+    /**
+     * A till is paired, or the team ticked that it is.
+     *
+     * @param  array<string, bool>  $detected
+     */
+    private function hasTill(StoreApplication $application, array $detected): bool
+    {
+        return ($detected['pos_paired'] ?? false) || isset(($application->checklist ?? [])['pos_paired']);
     }
 
     /**
@@ -395,6 +407,11 @@ class ApplicationPipeline
 
         return [
             'menu_entered' => DB::table('products')->where('store_id', $store->id)->whereNull('deleted_at')->exists(),
+            // A branch without its own hours takes the store's 09:00-23:00, which nobody chose
+            'working_hours' => Branch::query()->where('store_id', $store->id)->where('is_active', true)->exists()
+                && !Branch::query()->where('store_id', $store->id)->where('is_active', true)
+                    ->where(fn ($query) => $query->whereNull('open_time')->orWhereNull('close_time'))->exists(),
+            'tariff' => app(StorePlanReader::class)->forStores([(int) $store->id]) !== [],
             'pos_paired' => in_array(DeviceType::POS->value, $terminals, true),
             'kds_paired' => in_array(DeviceType::KDS->value, $terminals, true),
             'fiscal' => FiscalSettings::of($store)->enabled(),

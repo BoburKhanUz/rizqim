@@ -8,21 +8,13 @@ part 'taken6.g.dart';
 
 @JsonSerializable()
 class Taken6 {
-  const Taken6({
-    required this.count,
-    required this.amount,
-    required this.cash,
-    required this.card,
-    required this.qr,
-  });
+  const Taken6({required this.count, required this.amount, required this.cash});
 
   factory Taken6.fromJson(Map<String, Object?> json) => _$Taken6FromJson(json);
 
   final int count;
   final String amount;
   final String cash;
-  final String card;
-  final String qr;
 
   Map<String, Object?> toJson() => _$Taken6ToJson(this);
 }

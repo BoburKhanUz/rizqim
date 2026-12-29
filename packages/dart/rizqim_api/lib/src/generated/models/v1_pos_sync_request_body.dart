@@ -4,7 +4,8 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'queue30.dart';
+import 'queue35.dart';
+import 'printed_tickets.dart';
 import 'operations.dart';
 
 part 'v1_pos_sync_request_body.g.dart';
@@ -16,6 +17,7 @@ class V1PosSyncRequestBody {
     this.sentAt,
     this.clockOffsetSeconds,
     this.queue,
+    this.printedTickets,
   });
 
   factory V1PosSyncRequestBody.fromJson(Map<String, Object?> json) =>
@@ -27,7 +29,11 @@ class V1PosSyncRequestBody {
   /// Audit F9: what the till added to the tablet's own clock to get `sent_at` (seconds; `sent_at` minus the tablet's clock). A till that goes by the server's time it learned sends it, so the tablet's real clock skew is still known.
   @JsonKey(name: 'clock_offset_seconds')
   final int? clockOffsetSeconds;
-  final Queue30? queue;
+  final Queue35? queue;
+
+  /// The hub's word about operations of the batch (LR review C2): it printed their kitchen tickets itself after it had queued them, so no till is asked for them. An entry that says nothing readable is passed over.
+  @JsonKey(name: 'printed_tickets')
+  final List<PrintedTickets>? printedTickets;
   final List<Operations> operations;
 
   Map<String, Object?> toJson() => _$V1PosSyncRequestBodyToJson(this);

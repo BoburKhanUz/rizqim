@@ -8,6 +8,7 @@ import { useI18n } from '../../I18nProvider';
 import { useLiveOrders } from '../../shell/LiveOrders';
 import { Part, StaleNote } from '../parts';
 import { AmountDialog, LimitDialog, NonCashDialog, type AmountAction, type NonCashEntry } from './dialogs';
+import { EarningsPart } from './EarningsPart';
 import { HistoryDialog } from './HistoryDialog';
 import { addMoney, cashMoney, signOf } from './money';
 import { balanceText, cashErrorText, limitText } from './words';
@@ -39,53 +40,56 @@ export function CashPanel({ permissions, onDone }: { permissions: readonly strin
   const notYet = isStaffApiError(accounts.error) && accounts.error.reason === 'not_implemented';
 
   return (
-    <Part title={t('cour_cash_title')} text={t('cour_cash_text')}>
-      <StaleNote show={accounts.isError && accounts.data !== undefined} />
-      {accounts.isError && !accounts.data ? (
-        notYet ? (
+    <>
+      <Part title={t('cour_cash_title')} text={t('cour_cash_text')}>
+        <StaleNote show={accounts.isError && accounts.data !== undefined} />
+        {accounts.isError && !accounts.data ? (
+          notYet ? (
+            <Card>
+              <EmptyState icon={Wallet} title={t('cour_cash_notYetTitle')} text={t('cour_cash_err_notYet')} className="py-8" />
+            </Card>
+          ) : (
+            <InlineError title={t('loadErrorTitle')} message={cashErrorText(accounts.error, t, language)} retryLabel={t('retry')} retrying={accounts.isFetching} onRetry={() => void accounts.refetch()} />
+          )
+        ) : !accounts.data ? (
+          <CardSkeletons count={2} lines={4} label={t('loading')} />
+        ) : all.length === 0 ? (
           <Card>
-            <EmptyState icon={Wallet} title={t('cour_cash_notYetTitle')} text={t('cour_cash_err_notYet')} className="py-8" />
+            <EmptyState icon={Wallet} title={t('cour_cash_empty')} text={t('cour_cash_emptyText')} className="py-8" />
           </Card>
         ) : (
-          <InlineError title={t('loadErrorTitle')} message={cashErrorText(accounts.error, t, language)} retryLabel={t('retry')} retrying={accounts.isFetching} onRetry={() => void accounts.refetch()} />
-        )
-      ) : !accounts.data ? (
-        <CardSkeletons count={2} lines={4} label={t('loading')} />
-      ) : all.length === 0 ? (
-        <Card>
-          <EmptyState icon={Wallet} title={t('cour_cash_empty')} text={t('cour_cash_emptyText')} className="py-8" />
-        </Card>
-      ) : (
-        <>
-          {(owes > 0 || owed < 0) && (
-            <div className="flex flex-col gap-0.5 text-body text-fg">
-              {owes > 0 && <p className="font-bold">{t('cour_cash_total', { amount: cashMoney(owes, language) })}</p>}
-              {owed < 0 && <p>{t('cour_cash_totalOwed', { amount: cashMoney(-owed, language) })}</p>}
-            </div>
-          )}
-          <ul aria-label={t('cour_cash_title')} className="grid grid-cols-1 items-stretch gap-3 lg:grid-cols-2">
-            {all.map((account) => (
-              <li key={account.courier.id} className="min-w-0">
-                <AccountCard
-                  account={account}
-                  mayLimit={mayLimit}
-                  onAsk={(what) => {
-                    onDone(null);
-                    setAsking({ what, account });
-                  }}
-                />
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+          <>
+            {(owes > 0 || owed < 0) && (
+              <div className="flex flex-col gap-0.5 text-body text-fg">
+                {owes > 0 && <p className="font-bold">{t('cour_cash_total', { amount: cashMoney(owes, language) })}</p>}
+                {owed < 0 && <p>{t('cour_cash_totalOwed', { amount: cashMoney(-owed, language) })}</p>}
+              </div>
+            )}
+            <ul aria-label={t('cour_cash_title')} className="grid grid-cols-1 items-stretch gap-3 lg:grid-cols-2">
+              {all.map((account) => (
+                <li key={account.courier.id} className="min-w-0">
+                  <AccountCard
+                    account={account}
+                    mayLimit={mayLimit}
+                    onAsk={(what) => {
+                      onDone(null);
+                      setAsking({ what, account });
+                    }}
+                  />
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
 
-      {/* The account as it was when the dialog opened: the confirmation is about the balance the person saw */}
-      {asking && asking.what !== 'limit' && asking.what !== 'history' && asking.what !== 'nonCash' && <AmountDialog action={asking.what} account={asking.account} mayFindOrder={mayFindOrder} onClose={close} onDone={done} />}
-      {asking?.what === 'limit' && <LimitDialog account={asking.account} onClose={close} onDone={done} />}
-      {asking?.what === 'history' && <HistoryDialog account={asking.account} onClose={close} onNonCash={(entry) => setAsking({ what: 'nonCash', account: asking.account, entry })} />}
-      {asking?.what === 'nonCash' && <NonCashDialog account={asking.account} entry={asking.entry} onClose={close} onDone={done} />}
-    </Part>
+        {/* The account as it was when the dialog opened: the confirmation is about the balance the person saw */}
+        {asking && asking.what !== 'limit' && asking.what !== 'history' && asking.what !== 'nonCash' && <AmountDialog action={asking.what} account={asking.account} mayFindOrder={mayFindOrder} onClose={close} onDone={done} />}
+        {asking?.what === 'limit' && <LimitDialog account={asking.account} onClose={close} onDone={done} />}
+        {asking?.what === 'history' && <HistoryDialog account={asking.account} onClose={close} onNonCash={(entry) => setAsking({ what: 'nonCash', account: asking.account, entry })} />}
+        {asking?.what === 'nonCash' && <NonCashDialog account={asking.account} entry={asking.entry} onClose={close} onDone={done} />}
+      </Part>
+      <EarningsPart pollInterval={courierPollInterval} onDone={onDone} />
+    </>
   );
 }
 

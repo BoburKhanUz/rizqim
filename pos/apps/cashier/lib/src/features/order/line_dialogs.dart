@@ -415,7 +415,7 @@ class _LineEditorState extends State<_LineEditor> {
 }
 
 /// Bosqichdagi (serverdagi) qator amallari.
-enum LineAction { sendNow, served, voidLine, weigh, seat }
+enum LineAction { sendNow, served, voidLine, weigh, seat, move }
 
 /// Qator amallari. P6-25: [weigh] — og'irlik kutayotgan (yoki qayta tortiladigan) qatorga "Og'irlikni kiritish";
 /// P6-24: [seat] — "Mehmon raqami" (`guest_split` moduli).
@@ -425,6 +425,8 @@ Future<LineAction?> showLineActions(
   required bool open,
   bool weigh = false,
   bool seat = false,
+  // Review L (LH 7): one dish to another table
+  bool move = false,
 }) {
   final List<(LineAction, String, IconData, RzButtonVariant)> actions =
       <(LineAction, String, IconData, RzButtonVariant)>[
@@ -462,6 +464,13 @@ Future<LineAction?> showLineActions(
             Icons.room_service_outlined,
             RzButtonVariant.success,
           ),
+        if (open && move && !item.isVoid)
+          (
+            LineAction.move,
+            "Boshqa stolga ko'chirish",
+            Icons.move_down_outlined,
+            RzButtonVariant.secondary,
+          ),
         if (open && !item.isVoid)
           (
             LineAction.voidLine,
@@ -473,10 +482,12 @@ Future<LineAction?> showLineActions(
   return showModalBottomSheet<LineAction>(
     context: context,
     showDragHandle: true,
+    // Up to five big buttons: on a low screen the sheet takes more than half of it, then scrolls
+    isScrollControlled: true,
     builder: (BuildContext context) {
       final RzColors c = context.rz;
       return SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,

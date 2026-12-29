@@ -72,6 +72,14 @@ class OrderTransitionException extends RuntimeException
         ]);
     }
 
+    /**
+     * An online order nobody has paid yet is not the store's to accept (OrderSla::awaitsPayment).
+     */
+    public static function awaitingPayment(): self
+    {
+        return new self("Bu buyurtma hali to'lanmagan. To'langach sizga xabar beramiz.", 422, 'awaiting_payment');
+    }
+
     public static function forbidden(): self
     {
         return new self("Sizda bu buyurtma holatini o'zgartirishga ruxsat yo'q.", 403, 'forbidden');

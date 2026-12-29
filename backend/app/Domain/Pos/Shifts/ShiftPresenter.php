@@ -13,13 +13,13 @@ use App\Support\Money;
  */
 final class ShiftPresenter
 {
-    public const SHIFT = 'array{uuid: string, status: string, branch_id: int, device: array{uuid: string, name: string}|null, business_date: string, opened_at: string, opened_by: array{id: int, name: string}|null, opening_cash: string, closed_at: string|null, closed_by: array{id: int, name: string}|null, expected_cash: string|null, counted_cash: string|null, counted_breakdown: array<string, int>|null, difference: string|null, z_number: int|null, force_closed: bool, close_note: string|null}';
+    public const SHIFT = 'array{uuid: string, status: string, branch_id: int, device: array{uuid: string, name: string}|null, business_date: string, opened_at: string, opened_by: array{id: int, name: string}|null, opening_cash: string, closed_at: string|null, closed_by: array{id: int, name: string}|null, expected_cash: string|null, counted_cash: string|null, counted_breakdown: array<string, int>|null, difference: string|null, z_number: int|null, force_closed: bool, close_note: string|null, opening_check: ' . OpeningCheck::SHAPE . '}';
 
     /** The Z report as kept at closing (`summary`): the X report then, plus what was left open by a forced close. */
     public const SUMMARY = 'array{' . ShiftReport::REPORT_FIELDS . ', open_orders?: list<string>, pending_receipts?: array{bills: list<string>, refunds: list<string>}}';
 
     /** A shift with its Z report (`summary`: null while open) and, P6-16, its bank terminal report (`bank_terminal`). */
-    public const DETAIL = 'array{uuid: string, status: string, branch_id: int, device: array{uuid: string, name: string}|null, business_date: string, opened_at: string, opened_by: array{id: int, name: string}|null, opening_cash: string, closed_at: string|null, closed_by: array{id: int, name: string}|null, expected_cash: string|null, counted_cash: string|null, counted_breakdown: array<string, int>|null, difference: string|null, z_number: int|null, force_closed: bool, close_note: string|null, summary: ' . self::SUMMARY . '|null, bank_terminal: ' . \App\Domain\Pos\TerminalFlow\BankTerminalPresenter::REPORT . '|null}';
+    public const DETAIL = 'array{uuid: string, status: string, branch_id: int, device: array{uuid: string, name: string}|null, business_date: string, opened_at: string, opened_by: array{id: int, name: string}|null, opening_cash: string, closed_at: string|null, closed_by: array{id: int, name: string}|null, expected_cash: string|null, counted_cash: string|null, counted_breakdown: array<string, int>|null, difference: string|null, z_number: int|null, force_closed: bool, close_note: string|null, opening_check: ' . OpeningCheck::SHAPE . ', summary: ' . self::SUMMARY . '|null, bank_terminal: ' . \App\Domain\Pos\TerminalFlow\BankTerminalPresenter::REPORT . '|null}';
 
     /**
      * @return array<string, mixed>
@@ -48,6 +48,8 @@ final class ShiftPresenter
             'z_number' => $shift->z_number !== null ? (int) $shift->z_number : null,
             'force_closed' => (bool) $shift->force_closed,
             'close_note' => $shift->getAttribute('close_note'),
+            // Wave L: the opening cash against the last count of the drawer
+            'opening_check' => OpeningCheck::of($shift),
         ];
 
         if ($withSummary) {

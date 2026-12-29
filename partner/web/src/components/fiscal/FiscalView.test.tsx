@@ -397,6 +397,24 @@ describe('Fiskal cheklar', () => {
     });
   });
 
+  it('marks a receipt whose payment type was put right at the till, for the accountant', async () => {
+    const marked = { ...receipt({ status: 'issued', error: null }), tender_marks: [{ payment_uuid: 'p1', registered: 'cash', paid: 'card', amount: '50000.00' }] };
+    const { calls } = base({ 'GET /api/v1/owner/fiscal/receipts': () => page([marked, receipt({ uuid: 'r2', status: 'issued' })]), 'GET /api/v1/owner/fiscal/receipts/r1': () => ok(marked) });
+    const typing = userEvent.setup();
+    renderPage(<FiscalView />);
+    await typing.click(await screen.findByRole('tab', { name: 'Fiskal cheklar' }));
+    const table = await screen.findByRole('table');
+    expect(within(table).getAllByText("Hisobchi ko'rsin")).toHaveLength(1);
+    await typing.click(within(table).getAllByRole('button')[0]!);
+    expect(await screen.findByRole('note')).toHaveTextContent('Naqd, aslida — Karta');
+    await typing.click(screen.getAllByRole('button', { name: 'Yopish' }).at(-1)!);
+    await typing.selectOptions(screen.getByLabelText("To'lov turi o'zgargan"), '1');
+    await waitFor(() => {
+      const last = calls.filter((call) => new URL(call.url).pathname === '/api/v1/owner/fiscal/receipts').at(-1)!;
+      expect(new URL(last.url).searchParams.get('tender_changed')).toBe('1');
+    });
+  });
+
   it('says so when there are no receipts', async () => {
     base({ 'GET /api/v1/owner/fiscal/receipts': () => page([]) });
     const typing = userEvent.setup();

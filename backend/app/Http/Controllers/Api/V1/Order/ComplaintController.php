@@ -12,6 +12,7 @@ use App\Models\Complaint;
 use App\Models\Order;
 use App\Services\Admin\Customers\ComplaintInbox;
 use App\Services\Auth\PermissionService;
+use App\Services\Notifications\ComplaintNotices;
 use App\Traits\ApiResponse;
 use Illuminate\Support\Facades\DB;
 
@@ -22,10 +23,15 @@ class ComplaintController extends Controller
 
     public function __construct(
         private readonly ComplaintInbox $inbox,
+        private readonly ComplaintNotices $notices,
     ) {}
 
     /**
      * Get list of complaints based on user role.
+     *
+     * The owner's or manager's list needs `orders.view` and is their store's (a manager's: their branch's). `status`
+     * keeps one state only (`pending`: waits for the store's answer; the panel's badge counts it). A customer's own
+     * complaints carry `replies` (id, body, created_at): what RIZQIM's support wrote to them, oldest first.
      */
     public function index(Request $request): JsonResponse
     {
@@ -33,6 +39,8 @@ class ComplaintController extends Controller
         if (!$user) {
             return $this->error('Unauthorized.', [], 401);
         }
+
+        $request->validate(['status' => 'nullable|string|in:pending,owner_replied,in_review,closed']);
 
         $userRole = $user->role->value ?? null; // null for an in-memory user created without a role
 
@@ -52,11 +60,17 @@ class ComplaintController extends Controller
                 });
         } else {
             // Customer
-            $query = Complaint::with(['order'])
+            $query = Complaint::with(['order', 'replies' => fn ($replies) => $replies->select(['id', 'complaint_id', 'body', 'created_at'])])
                 ->where('user_id', $user->id);
         }
 
-        return $this->success($query->latest()->get());
+        $complaints = $query
+            ->when($request->string('status')->toString(), fn ($query, string $status) => $query->where('status', $status))
+            ->latest()->get();
+        // L review: RIZQIM's closing words are of a closed complaint; a reopened one keeps them for the team only
+        $complaints->where('status', '!=', 'closed')->each(fn (Complaint $complaint) => $complaint->setAttribute('resolution_comment', null));
+
+        return $this->success($complaints);
     }
 
     /**
@@ -90,7 +104,9 @@ class ComplaintController extends Controller
             'status' => 'pending',
         ]);
 
-        return $this->success($complaint, 'Shikoyat muvaffaqiyatli yuborildi.', 201);
+        $this->notices->filed($complaint);
+
+        return $this->success($complaint->withoutRelations(), 'Shikoyat muvaffaqiyatli yuborildi.', 201);
     }
 
     /**
@@ -147,7 +163,12 @@ class ComplaintController extends Controller
             return $this->error("Bu shikoyat RIZQIM yordam xizmatiga yuborilgan yoki yopilgan: javobni endi o'zgartirib bo'lmaydi.", ['reason' => 'complaint_not_open', 'status' => $complaint->status], 409);
         }
 
-        return $this->success($complaint, 'Javob muvaffaqiyatli saqlandi.');
+        // The same words again (a second tap) are no news
+        if ($complaint->wasChanged('reply')) {
+            $this->notices->storeAnswered($complaint);
+        }
+
+        return $this->success($complaint->withoutRelations(), 'Javob muvaffaqiyatli saqlandi.');
     }
 
     /**

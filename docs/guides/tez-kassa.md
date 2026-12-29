@@ -73,6 +73,7 @@ yopiladi, lekin raqami **Tayyorlanmoqda** bo'lib turadi: oshxona ekranida chipta
 "To'langan" belgisi bor. Oshpaz taomni tayyor qilganda raqam **Tayyor** bo'ladi ([oshxona-ekrani.md](oshxona-ekrani.md)).
 
 To'lovni bekor qilish yoki pulni qaytarish — [kassa.md](kassa.md#14-pulni-qaytarish) (menejer tasdig'i kerak bo'lishi mumkin).
+To'lov turi xato bosilgan bo'lsa ("Naqd" o'rniga karta), pulni qaytarmang: [turini o'zgartiring](kassa.md#tolov-turi-xato-bosilgan-bolsa).
 
 ## 5. Talon va raqam
 
@@ -96,6 +97,12 @@ Tez kassa ekranida **Tayyor** ro'yxati bor: tayyor bo'lgan raqamlar.
   tayyor qilasiz.
 
 **Berildi** va **Qayta chaqirish** pulga, chekka va smenaga tegmaydi.
+
+Mini App yoki ilovadan naqd olib ketish buyurtmasi puli olinmagan bo'lsa, raqami yonida **Pulni olish** tugmasi bor
+([kassa.md](kassa.md#onlayn-buyurtma-pulini-olish)). Pulsiz **Berildi** bosilsa, buyurtma topshiriladi va kassa puli olinmaganini aytadi.
+
+Mijoz chek nusxasini so'rasa yoki pulini qaytarmoqchi bo'lsa — ekran tepasidagi qidiruv tugmasi (**Bugun yopilgan buyurtmalar**): talon yoki
+chekdagi raqamni yozing va buyurtmani bosing ([kassa.md](kassa.md#bugun-yopilgan-buyurtmani-topish)).
 
 ## 7. Kompleks (stolovaya)
 

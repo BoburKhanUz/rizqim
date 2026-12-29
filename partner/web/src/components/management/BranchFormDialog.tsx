@@ -14,6 +14,7 @@ import {
   type ManagedBranch,
 } from '@rizqim/staff';
 import { useI18n } from '../I18nProvider';
+import { BranchAttached } from './BranchAttached';
 import { errorText } from './errors';
 import { Check, NumberField, parseDecimal } from './fields';
 import { clock } from './hours';
@@ -215,6 +216,7 @@ export function BranchFormDialog({ branch, onClose, onSaved }: { branch: Managed
           )}
         </Field>
         <Check checked={isActive} onChange={setIsActive} label={t('branches_isActive')} hint={t('branches_isActiveHint')} />
+        {branch && branch.is_active && branch.status !== 'inactive' && (!isActive || status === 'inactive') && <BranchAttached id={branch.id} />}
         {errors.is_active && <p role="alert" className="text-footnote font-bold text-danger-soft-fg">{errors.is_active}</p>}
 
         <FormError message={formError} />

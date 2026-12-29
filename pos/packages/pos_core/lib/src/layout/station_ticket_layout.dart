@@ -17,10 +17,28 @@ PrintLayout layoutStationTicket(StationTicket t, PaperWidth paper) {
     );
     w.center('Bu taomlarni tayyorlamang!', bold: true);
   }
+  final String? movedFrom = t.movedFrom;
+  final String movedTitle = t.dishMoved ? "KO'CHIRILDI" : "STOL O'ZGARDI";
+  if (movedFrom != null) {
+    w.center(
+      ' $movedTitle ',
+      bold: true,
+      size: PrintTextSize.large,
+      inverted: true,
+    );
+    w.center('Qaytadan tayyorlamang!', bold: true);
+  }
   if (t.isCopy) writeCopyMark(w);
   w.divider('=');
+  if (movedFrom != null) w.text('Oldin: $movedFrom');
   final String place = t.tableLabel ?? t.orderLabel ?? '';
-  if (place.isNotEmpty) w.text(place, bold: true, size: PrintTextSize.large);
+  if (place.isNotEmpty) {
+    w.text(
+      movedFrom == null ? place : 'Endi: $place',
+      bold: true,
+      size: PrintTextSize.large,
+    );
+  }
   if (t.tableLabel != null && t.orderLabel != null) w.text(t.orderLabel!);
   w.spread(t.round == null ? '' : 'Bosqich: ${t.round}', t.orderCode ?? '');
   w.spread(
@@ -49,7 +67,7 @@ PrintLayout layoutStationTicket(StationTicket t, PaperWidth paper) {
         ? '[${item.brandCode!.trim().toUpperCase()}] '
         : '';
     w.text(
-      '${t.isVoid ? '- ' : ''}$brand$qty ${item.name}$seat',
+      '${t.isVoid || movedFrom != null ? '- ' : ''}$brand$qty ${item.name}$seat',
       bold: true,
       size: itemSize,
     );
@@ -91,7 +109,11 @@ PrintLayout layoutStationTicket(StationTicket t, PaperWidth paper) {
   w.cut();
   return w.build(
     title:
-        '${t.isVoid ? "O'CHIRILDI" : 'Marka'}: ${t.stationName}'
+        '${t.isVoid
+            ? "O'CHIRILDI"
+            : movedFrom != null
+            ? movedTitle
+            : 'Marka'}: ${t.stationName}'
         '${t.tableLabel == null ? '' : ', ${t.tableLabel}'}',
   );
 }

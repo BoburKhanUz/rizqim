@@ -219,7 +219,9 @@ class _TodayPageState extends State<TodayPage> {
               _Line(
                 key: Key('today-status-${s.code}'),
                 icon: StatusBadge.iconOf(OrderStatus.fromWire(s.code)),
-                label: statusWord(tr, s.code, fallback: s.label),
+                label: s.code == 'delivered'
+                    ? tr.t('orders.status.deliveredAny')
+                    : statusWord(tr, s.code, fallback: s.label),
                 value: '${s.count}',
               ),
           ],

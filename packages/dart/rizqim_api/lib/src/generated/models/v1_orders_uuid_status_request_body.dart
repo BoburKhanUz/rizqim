@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'status2.dart';
+import 'status3.dart';
 import 'reason2.dart';
 
 part 'v1_orders_uuid_status_request_body.g.dart';
@@ -21,7 +21,7 @@ class V1OrdersUuidStatusRequestBody {
   factory V1OrdersUuidStatusRequestBody.fromJson(Map<String, Object?> json) =>
       _$V1OrdersUuidStatusRequestBodyFromJson(json);
 
-  final Status2 status;
+  final Status3 status;
   @JsonKey(name: 'courier_id')
   final int? courierId;
   final Reason2? reason;

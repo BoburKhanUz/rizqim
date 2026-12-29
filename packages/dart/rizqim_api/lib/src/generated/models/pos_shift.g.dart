@@ -38,6 +38,9 @@ PosShift _$PosShiftFromJson(Map<String, dynamic> json) => PosShift(
   updatedAt: json['updated_at'] == null
       ? null
       : DateTime.parse(json['updated_at'] as String),
+  previousCountedCash: json['previous_counted_cash'] as String?,
+  openingReason: json['opening_reason'] as String?,
+  openingNote: json['opening_note'] as String?,
   store: json['store'] == null
       ? null
       : Store.fromJson(json['store'] as Map<String, dynamic>),
@@ -76,6 +79,9 @@ Map<String, dynamic> _$PosShiftToJson(PosShift instance) => <String, dynamic>{
   'summary': instance.summary,
   'created_at': instance.createdAt?.toIso8601String(),
   'updated_at': instance.updatedAt?.toIso8601String(),
+  'previous_counted_cash': instance.previousCountedCash,
+  'opening_reason': instance.openingReason,
+  'opening_note': instance.openingNote,
   'store': instance.store,
   'branch': instance.branch,
   'device': instance.device,

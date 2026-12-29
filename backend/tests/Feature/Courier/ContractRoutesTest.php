@@ -74,6 +74,10 @@ class ContractRoutesTest extends TestCase
         'GET courier/cash' => [[], [], ['cursor' => ['x']], 'courier.cash'],
         'GET courier/earnings' => [[], [], ['from' => 'yesterday'], 'courier.earnings'],
 
+        'GET dispatch/earnings' => [['permission:courier_cash.manage'], [], ['from' => 'yesterday'], 'dispatch.earnings'],
+        'POST dispatch/earnings/{courier_id}/paid' => [['permission:courier_cash.manage', 'idempotency.required:dispatch.earnings_paid'], ['from' => '2027-01-01', 'to' => '2027-01-14', 'amount' => '105000.00'], ['from' => '2027-01-01', 'to' => '2027-01-14'], 'dispatch.earnings_paid'],
+        'POST dispatch/earnings/{courier_id}/unpaid' => [['permission:courier_cash.manage', 'idempotency.required:dispatch.earnings_unpaid'], ['paid_at' => '2027-01-14T07:00:00.000000Z', 'amount' => '105000.00', 'reason' => 'Boshqa kuryerniki'], ['paid_at' => '2027-01-14T07:00:00.000000Z', 'amount' => '105000.00'], 'dispatch.earnings_unpaid'],
+
         'GET dispatch/cash' => [['permission:courier_cash.manage'], [], null, 'dispatch.cash'],
         'GET dispatch/cash/{courier_id}/entries' => [['permission:courier_cash.manage'], [], ['cursor' => ['x']], 'dispatch.cash_entries'],
         'PUT dispatch/cash/{courier_id}/limit' => [['permission:staff.manage', 'idempotency.required:dispatch.cash_limit'], ['cash_limit' => null], [], 'dispatch.cash_limit'],
@@ -275,7 +279,7 @@ class ContractRoutesTest extends TestCase
             'POST dispatch/deliveries/*' => [404, 'not_found'], 'GET dispatch/issues' => [200, null], 'POST dispatch/issues/*' => [404, 'not_found'],
             'GET dispatch/settings' => [200, null], 'PUT dispatch/settings' => [200, null],
             // K2: the courier of the fixtures is nobody of this store
-            'GET cash' => [200, null], 'GET earnings' => [200, null], 'GET dispatch/cash' => [200, null],
+            'GET cash' => [200, null], 'GET earnings' => [200, null], 'GET dispatch/cash' => [200, null], 'GET dispatch/earnings' => [200, null], 'POST dispatch/earnings/*' => [404, 'not_found'],
             'GET dispatch/cash/*' => [404, 'not_found'], 'PUT dispatch/cash/*' => [404, 'not_found'], 'POST dispatch/cash/*' => [404, 'not_found'],
         ];
         foreach (CourierContract::names() as $name) {
@@ -291,7 +295,7 @@ class ContractRoutesTest extends TestCase
             }
             $payload = $request['method'] === 'GET' ? array_filter($request['query'] ?? [], fn ($value) => $value !== null) : ($request['body'] ?? []);
             // The samples' couriers (41 to 43) may be ids this run gave its own people: a courier who is nobody
-            $path = (string) preg_replace('#/(cash|couriers)/\d+/#', '/$1/999999999/', $request['path']);
+            $path = (string) preg_replace('#/(cash|couriers|earnings)/\d+/#', '/$1/999999999/', $request['path']);
             $response = $this->actingAs($this->owner, 'sanctum')->json($request['method'], $path, $payload, ['Idempotency-Key' => (string) Str::uuid()]);
             $route = preg_match('#^/api/v1/(dispatch/couriers/live|courier/(?:shift/(?:start|end)|[a-z]+)|dispatch/[a-z]+)(/.+)?$#', $request['path'], $m) === 1
                 ? $request['method'] . ' ' . preg_replace('#^courier/#', '', $m[1]) . (isset($m[2]) ? '/*' : '') : $request['path'];

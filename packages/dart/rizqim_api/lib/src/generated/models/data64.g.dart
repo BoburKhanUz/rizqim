@@ -7,11 +7,13 @@ part of 'data64.dart';
 // **************************************************************************
 
 Data64 _$Data64FromJson(Map<String, dynamic> json) => Data64(
-  preferences: (json['preferences'] as List<dynamic>)
-      .map((e) => Preferences2.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  state: json['state'] as String,
+  executeAfter: json['execute_after'] as String?,
+  heldReason: json['held_reason'] as String?,
 );
 
 Map<String, dynamic> _$Data64ToJson(Data64 instance) => <String, dynamic>{
-  'preferences': instance.preferences,
+  'state': instance.state,
+  'execute_after': instance.executeAfter,
+  'held_reason': instance.heldReason,
 };

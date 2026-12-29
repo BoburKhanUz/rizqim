@@ -4,6 +4,7 @@ namespace App\Domain\Pos\Takeaway;
 
 use App\Domain\Marketplace\BranchHours;
 use App\Domain\Pos\Contracts\KitchenStationResolver;
+use App\Domain\Pos\Kitchen\Tickets\KitchenTicketRequests;
 use App\Domain\Pos\Orders\PickupQueue;
 use App\Domain\Pos\Orders\PickupStatus;
 use App\Domain\Pos\Orders\PosOrderException;
@@ -458,13 +459,53 @@ final class ScheduledPickup
         ];
     }
 
+    /**
+     * The wanted time in a sentence of a message ("bugun 17:00 ga", "ertaga 10:00 ga", "31.12, 10:00 ga"), on the
+     * store's clock; null: an order for now.
+     */
+    public static function say(Order $order): ?string
+    {
+        $at = $order->getAttribute('pickup_at');
+
+        return $at !== null ? self::moment($order, $at) . ' ga' : null;
+    }
+
+    /**
+     * When to start cooking it, in the same words ("bugun 16:30 da"); null: an order for now, or its time has come, or
+     * nobody has to cook it any more.
+     */
+    public static function sayKitchen(Order $order): ?string
+    {
+        $at = $order->getAttribute('pickup_at') !== null ? $order->getAttribute('kitchen_fire_at') : null;
+        if ($at === null || $order->getAttribute('kitchen_fired_at') !== null || !in_array($order->status, [OrderStatus::NEW, OrderStatus::ACCEPTED], true)
+            || CarbonImmutable::parse($at)->lessThanOrEqualTo(now())) {
+            return null;
+        }
+
+        return self::moment($order, $at) . ' da';
+    }
+
+    private static function moment(Order $order, mixed $at): string
+    {
+        $zone = new DateTimeZone(StoreTimezone::of($order->store));
+        $at = CarbonImmutable::parse($at)->setTimezone($zone);
+        $today = CarbonImmutable::now($zone);
+
+        return match ($at->toDateString()) {
+            $today->toDateString() => 'bugun ',
+            $today->addDay()->toDateString() => 'ertaga ',
+            default => $at->format('d.m') . ', ',
+        } . $at->format('H:i');
+    }
+
     // --- scheduling and firing -----------------------------------------------------------------------------------
 
     /**
      * Works out when the kitchen gets the order (pickup_at − prep time) and stores it; due already: fires it now. Call
-     * with the order row locked, after its lines are added.
+     * with the order row locked, after its lines are added. $actor: who made the change (null: nobody at a till, whose
+     * app prints the tickets of what it sent itself: KitchenTicketRequests).
      */
-    public function schedule(Order $order, Branch $branch): void
+    public function schedule(Order $order, Branch $branch, ?User $actor = null): void
     {
         $pickupAt = $order->getAttribute('pickup_at');
         if ($pickupAt === null || $order->getAttribute('kitchen_fired_at') !== null) {
@@ -474,7 +515,7 @@ final class ScheduledPickup
         $order->forceFill(['kitchen_fire_at' => $fireAt])->save();
 
         if (!$fireAt->greaterThan(now())) {
-            $this->fire($order);
+            $this->fire($order, $actor);
         }
     }
 
@@ -519,10 +560,10 @@ final class ScheduledPickup
                     ->where('fire_mode', FireMode::NOW->value)
                     ->update(['fire_mode' => FireMode::HOLD->value]);
                 $locked->forceFill(['version' => (int) $locked->version + 1])->save();
-                $this->schedule($locked, $branch);
+                $this->schedule($locked, $branch, $actor);
             } else {
                 $locked->forceFill(['pickup_at' => null, 'kitchen_fire_at' => null, 'version' => (int) $locked->version + 1])->save();
-                $this->sendHeld($locked);
+                $this->sendHeld($locked, $actor);
             }
 
             $this->audit->record('pos.pickup_time_changed', $locked, ['pickup_at' => $before], ['pickup_at' => $pickupAt !== null ? CarbonImmutable::instance($pickupAt)->utc()->toJSON() : null], [], ['actor' => $actor]);
@@ -592,7 +633,7 @@ final class ScheduledPickup
      * Fires an order whose kitchen time has come (row locked by the caller): a POS order's held lines go to the
      * kitchen, an online order joins the kitchen display and the pickup queue. Returns whether it fired now.
      */
-    public function fire(Order $order): bool
+    public function fire(Order $order, ?User $actor = null): bool
     {
         if ($order->getAttribute('pickup_at') === null || $order->getAttribute('kitchen_fired_at') !== null) {
             return false;
@@ -605,7 +646,7 @@ final class ScheduledPickup
 
         if ($order->channel->isPos()) {
             $order->forceFill(['version' => (int) $order->version + 1])->save();
-            $sent = $this->sendHeld($order);
+            $sent = $this->sendHeld($order, $actor);
         } else {
             $sent = OrderItem::where('order_id', $order->id)->orderBy('id')->pluck('id')->map(fn ($id) => (int) $id)->all();
             // P6-39: the kitchen display shows an online order from its kitchen time; one cooked before this minute job
@@ -615,6 +656,7 @@ final class ScheduledPickup
             if (!$cooked) {
                 app(PickupQueue::class)->linesSent($order);
                 event(new OrderItemsChangedBroadcast($order, 'sent', $sent));
+                app(KitchenTicketRequests::class)->sent($order, $sent, null, false);
             }
         }
 
@@ -632,7 +674,7 @@ final class ScheduledPickup
      *
      * @return list<int>
      */
-    private function sendHeld(Order $order): array
+    private function sendHeld(Order $order, ?User $actor = null): array
     {
         $items = OrderItem::where('order_id', $order->id)
             ->where('kitchen_status', KitchenItemStatus::PENDING->value)
@@ -667,6 +709,7 @@ final class ScheduledPickup
         app(PickupQueue::class)->linesSent($order);
         $ids = $items->pluck('id')->map(fn ($id) => (int) $id)->all();
         event(new OrderItemsChangedBroadcast($order, 'sent', $ids));
+        app(KitchenTicketRequests::class)->sent($order, $ids, $actor);
 
         return $ids;
     }

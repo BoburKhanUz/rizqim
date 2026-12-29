@@ -45,13 +45,17 @@ export interface ShiftCountAmount {
 export interface ShiftLatePayments extends ShiftCountAmount {
   // The cash part of it (counted at the earlier close, or inside this shift's opening cash)
   cash: string;
+  // Wave L: the cash tips given with it (absent: none, or an older server), outside this shift's drawer the same way
+  tips?: string;
 }
 
 export interface ShiftExtras {
   complimentary: ShiftCountAmount | null;
-  lateRefunds: ShiftCountAmount | null;
+  lateRefunds: (ShiftCountAmount & { items: LateRefundItem[] }) | null;
   pendingQrRefunds: ShiftCountAmount | null;
   latePayments: ShiftLatePayments | null;
+  // Review L: money of online cash pickups taken at this till; it IS part of `sales`, `by_tender` and `cash`
+  onlineOrders: ShiftLatePayments | null;
 }
 
 // A {count, amount} line with something in it; null for a missing, empty or malformed one
@@ -61,17 +65,94 @@ function countAmount(raw: unknown): ShiftCountAmount | null {
   return typeof count === 'number' && count > 0 && typeof amount === 'string' ? { count, amount } : null;
 }
 
+// Review L (LH 4): a refund for a bill sold in an earlier, closed shift, with that bill's number and its business day
+export interface LateRefundItem {
+  number: string | null;
+  sale_date: string | null;
+  amount: string;
+  method: string;
+}
+
+/** The `items` of a late refunds line (X, Z, day and profit reports); empty for a report made before they existed. */
+export function readLateRefundItems(line: unknown): LateRefundItem[] {
+  const items = (line as { items?: unknown } | null | undefined)?.items;
+  if (!Array.isArray(items)) return [];
+  return items.flatMap((item: Partial<LateRefundItem> | null) =>
+    item && typeof item.amount === 'string'
+      ? [{ number: item.number ?? null, sale_date: item.sale_date ?? null, amount: item.amount, method: item.method ?? '' }]
+      : [],
+  );
+}
+
 /** The optional lines of an X or Z report that have something in them (null: absent or zero, so not shown). */
 export function readShiftExtras(report: ShiftReport): ShiftExtras {
-  const loose = report as unknown as { discounts?: { complimentary?: unknown }; refunds?: { late?: unknown; pending_qr?: unknown }; late_payments?: unknown };
+  const loose = report as unknown as { discounts?: { complimentary?: unknown }; refunds?: { late?: unknown; pending_qr?: unknown }; late_payments?: unknown; online_orders?: unknown };
   const late = countAmount(loose.late_payments);
-  const cash = (loose.late_payments as { cash?: unknown } | null | undefined)?.cash;
+  const lateRefunds = countAmount(loose.refunds?.late);
+  const { cash, tips } = (loose.late_payments ?? {}) as { cash?: unknown; tips?: unknown };
+  const online = countAmount(loose.online_orders);
+  const onlineCash = (loose.online_orders as { cash?: unknown } | null | undefined)?.cash;
   return {
     complimentary: countAmount(loose.discounts?.complimentary),
-    lateRefunds: countAmount(loose.refunds?.late),
+    lateRefunds: lateRefunds ? { ...lateRefunds, items: readLateRefundItems(loose.refunds?.late) } : null,
     pendingQrRefunds: countAmount(loose.refunds?.pending_qr),
-    latePayments: late ? { ...late, cash: typeof cash === 'string' ? cash : '0.00' } : null,
+    latePayments: late ? { ...late, cash: typeof cash === 'string' ? cash : '0.00', ...(typeof tips === 'string' && Number(tips) > 0 ? { tips } : {}) } : null,
+    onlineOrders: online ? { ...online, cash: typeof onlineCash === 'string' ? onlineCash : '0.00' } : null,
   };
+}
+
+export type OpeningReason = 'owner' | 'change' | 'other';
+
+export interface OpeningCheck {
+  /** What was counted at the last close of the same drawer. */
+  previousClose: string;
+  /** The opening cash less it, never zero here. */
+  difference: string;
+  /** null: the cashier gave none (or an older till did not ask). */
+  reason: OpeningReason | null;
+  note: string | null;
+}
+
+const OPENING_REASONS: readonly string[] = ['owner', 'change', 'other'] satisfies OpeningReason[];
+
+/**
+ * Wave L: `opening_check` of a shift (or of a row of the day report) when it opened with another sum than was counted at
+ * the last close of its drawer; null: the same sum, the drawer's first shift, or an older server.
+ */
+export function readOpeningCheck(shift: unknown): OpeningCheck | null {
+  const check = (shift as { opening_check?: { previous_close?: unknown; difference?: unknown; reason?: unknown; note?: unknown } | null }).opening_check;
+  if (!check || typeof check.previous_close !== 'string' || typeof check.difference !== 'string' || !(Number(check.difference) !== 0)) return null;
+  return {
+    previousClose: check.previous_close,
+    difference: check.difference,
+    reason: typeof check.reason === 'string' ? ((OPENING_REASONS.includes(check.reason) ? check.reason : 'other') as OpeningReason) : null,
+    note: typeof check.note === 'string' && check.note !== '' ? check.note : null,
+  };
+}
+
+export interface DrawerMoves {
+  /** Cash out that is no expense: handed to the owner, collected, given back to a courier. */
+  toOwner: number;
+  collected: number;
+  toCouriers: number;
+  /** Cash in brought by the couriers. */
+  fromCouriers: number;
+  /** What is left of the report's cash in and cash out without them. */
+  cashIn: number;
+  cashOut: number;
+}
+
+/**
+ * Wave L: whose the money put into and taken out of the drawer was, read from the report's movements (so every kept Z
+ * has it): money handed to the owner or collected is no expense, and is shown apart from them.
+ */
+export function readDrawerMoves(report: ShiftReport): DrawerMoves {
+  const moved = (type: string, category: string) => report.movements.filter((row) => row.type === type && row.category === category).reduce((sum, row) => sum + Number(row.amount), 0);
+  const toOwner = moved('cash_out', 'owner');
+  const collected = moved('cash_out', 'collection');
+  const toCouriers = moved('cash_out', 'courier');
+  const fromCouriers = moved('cash_in', 'courier');
+  return { toOwner, collected, toCouriers, fromCouriers, cashIn: Number(report.cash.cash_in) - fromCouriers, cashOut: Number(report.cash.cash_out) - toOwner - collected - toCouriers };
 }
 
 // GET /pos/shifts/{uuid}: the shift, and once it is closed its Z report (`summary`, frozen at closing; null while open)

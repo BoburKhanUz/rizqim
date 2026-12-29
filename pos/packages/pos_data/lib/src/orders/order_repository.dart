@@ -8,6 +8,7 @@ import '../json.dart';
 import '../lan/pos_lan_route.dart';
 import '../offline/pos_offline.dart';
 import '../offline/sync_models.dart';
+import '../session/approvals.dart' show PosApprovalCancelled;
 import 'order_models.dart';
 
 /// POS buyurtmalari (docs/API.md, "Zal va xona hisobi (P3-12)").
@@ -167,6 +168,64 @@ class PosOrderRepository {
       'branch_id': branchId,
     },
   );
+
+  /// Review L, finding 8: today's closed orders for the till's list. [number] - the number on the guest's paper: the
+  /// server looks it up in the whole day (an older server answers with its usual list; the caller filters by
+  /// [PosClosedOrders.byNumber] either way). Without internet - what this till holds ([PosClosedOrders.held]).
+  Future<PosClosedOrders> closedToday({String? number, int? branchId}) async {
+    final PosOffline? o = offline;
+    if (o != null && _limited) return o.closedOrders();
+    final String q = PosOpenOrder.numberKey(number ?? '');
+    try {
+      Object? raw;
+      final List<PosOpenOrder> orders = await _http.get(
+        '/v1/pos/orders',
+        (Object? data) {
+          raw = data;
+          return <PosOpenOrder>[
+            for (final Object? e
+                in (data as List<Object?>?) ?? const <Object?>[])
+              PosOpenOrder.fromJson(PosJson.of(e)),
+          ];
+        },
+        query: <String, Object?>{
+          'scope': 'closed',
+          'branch_id': branchId,
+          if (q.isNotEmpty) 'q': q,
+        },
+      );
+      if (o != null && q.isEmpty) await o.captureClosedOrders(raw);
+      return PosClosedOrders(orders: orders);
+    } on PosNetworkException {
+      if (o != null) return o.closedOrders();
+      rethrow;
+    }
+  }
+
+  /// `GET /pos/orders?scope=by_number`: istalgan kundagi to'langan buyurtma chekdagi raqami bo'yicha (buyurtma raqami yoki
+  /// boshi, fiskal chek raqami, navbat raqami): kassa faqat bugungi buyurtmalarni biladi, eski chek serverdan. Topilmasa
+  /// `note` — server izohi (chek boshqa filialniki bo'lsa). Internet kerak.
+  Future<({List<PosOpenOrder> orders, String note})> paidByNumber(
+    String number,
+  ) async {
+    _onlineOnly('eski chekni topish');
+    final PosResponse r = await _http.raw(
+      'GET',
+      '/v1/pos/orders',
+      query: <String, Object?>{'scope': 'by_number', 'q': number.trim()},
+      idempotent: false,
+    );
+    return (
+      orders: _http.decode(
+        r,
+        (Object? data) => <PosOpenOrder>[
+          for (final Object? e in (data as List<Object?>?) ?? const <Object?>[])
+            PosOpenOrder.fromJson(PosJson.of(e)),
+        ],
+      ),
+      note: r.message,
+    );
+  }
 
   /// `POST /pos/orders/{uuid}/request-bill`: ofitsiant kassadan schyot so'raydi (P3-26). Kassaga
   /// `order.bill_requested` boradi, zal xaritasida "Schyot so'raldi". Takroriy so'rov o'zgarishsiz qaytadi.
@@ -471,6 +530,72 @@ class PosOrderRepository {
       'table_id': tableId,
       'approval_token': ?approvalToken,
     });
+  }
+
+  /// Wave L: `GET /pos/orders/{uuid}/merge-preview`: birlashtirishda nima yo'qoladi va yangi jami. Eski serverda bu
+  /// yo'l yo'q: qo'shiladigan buyurtmaning o'zidan olinadi, yangi jamisiz ([PosMergePreview.totalAfter] `null`).
+  Future<PosMergePreview> mergePreview(
+    String uuid, {
+    required String sourceUuid,
+  }) async {
+    _onlineOnly("birlashtirish");
+    try {
+      return await _http.get(
+        '/v1/pos/orders/${_id(uuid)}/merge-preview',
+        (Object? data) => PosMergePreview.fromJson(dataObject(data)),
+        query: <String, Object?>{'source_uuid': sourceUuid},
+      );
+    } on PosNotFound {
+      return PosMergePreview.ofSource(await get(sourceUuid));
+    }
+  }
+
+  /// `POST /pos/orders/{uuid}/items/{id}/move` (review L, LH 7): bitta taom yoki uning bir qismi ([quantity]) boshqa ochiq
+  /// hisobga ([toOrderUuid]) yoki bo'sh stoldagi yangi hisobga ([toTableId]). Oshxona holati, izoh, narx bilan ko'chadi,
+  /// qayta pishirilmaydi. Schyot chiqqan bo'lsa yoki boshqa ofitsiantning hisobida — [PosApprovalRequired].
+  ///
+  /// Faqat internet bilan: ikkala hisobni server bir vaqtda qulflaydi, qurilma ikkinchi hisobning hozirgi holatini
+  /// bilmaydi.
+  ///
+  /// L review F5: oxirgi taom ketsa eski hisobning chegirmasi va olib tashlangan haqlari yo'qoladi. [confirmLost]
+  /// berilsa server buni ko'chirishdan oldin aytadi (409 `move_loses`, hech narsa o'zgarmaydi): rozi bo'linsa so'rov
+  /// yangi kalit bilan qayta ketadi, rad etilsa — [PosApprovalCancelled]. Eski server so'ramaydi.
+  Future<PosItemMove> moveItem(
+    String uuid,
+    int itemId, {
+    required int version,
+    PosQuantity? quantity,
+    String? toOrderUuid,
+    int? toTableId,
+    String? approvalToken,
+    String? idempotencyKey,
+    Future<bool> Function(PosMergePreview lost)? confirmLost,
+  }) async {
+    _onlineOnly("taomni boshqa stolga ko'chirish");
+    Future<PosItemMove> send(String? key, {bool ask = false}) => _http.mutate(
+      'POST',
+      '/v1/pos/orders/${_id(uuid)}/items/$itemId/move',
+      (Object? data) => PosItemMove.fromJson(dataObject(data)),
+      body: <String, Object?>{
+        'version': version,
+        'quantity': ?quantity?.toApiString(),
+        'to_order_uuid': ?(toOrderUuid == null ? null : _id(toOrderUuid)),
+        'to_table_id': ?toTableId,
+        'approval_token': ?approvalToken,
+        if (ask) 'ask_lost': true,
+      },
+      idempotencyKey: key,
+    );
+    if (confirmLost == null) return send(idempotencyKey);
+    try {
+      return await send(idempotencyKey, ask: true);
+    } on PosConflict catch (e) {
+      if (e.reason != 'move_loses') rethrow;
+      if (!await confirmLost(PosMergePreview.fromJson(PosJson(e.data)))) {
+        throw const PosApprovalCancelled();
+      }
+    }
+    return send(null);
   }
 
   /// `POST /pos/orders/{uuid}/merge`: [sourceUuid] buyurtmasini shu buyurtmaga qo'shish (manba bekor bo'ladi).

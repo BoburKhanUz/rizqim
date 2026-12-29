@@ -120,7 +120,7 @@ Muhim qoidalar:
 
 ## 4. QR to'lovni qaytarish
 
-Qaytarish odatdagidek ([kassa.md](kassa.md#14-pulni-qaytarish), smena ichida, sabab bilan), lekin QR bilan to'langan pul
+Qaytarish odatdagidek ([kassa.md](kassa.md#14-pulni-qaytarish), sabab bilan), lekin QR bilan to'langan pul
 **provayder orqali** qaytadi: Click to'lovni bekor qiladi, Payme chekni bekor qiladi, UzQR — shlyuz.
 
 - Click va Payme **faqat to'liq** qaytaradi. Qisman qaytarish so'ralsa: "QR to'lovni qisman qaytarib bo'lmaydi" xabari chiqadi.

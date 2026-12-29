@@ -3,10 +3,12 @@
 namespace App\Services\Order;
 
 use App\Domain\Partner\Orders\NextStatuses;
+use App\Domain\Pos\Billing\OnlineTillPayment;
 use App\Domain\Pos\Kitchen\KitchenAssembly;
 use App\Domain\Pos\Kitchen\KitchenTargets;
 use App\Domain\Pos\Orders\PickupQueue;
 use App\Domain\Pos\Orders\PickupStatus;
+use App\Domain\Pos\Takeaway\ScheduledPickup;
 use App\Enums\OrderStatus;
 use App\Enums\Permission;
 use App\Features\Features;
@@ -14,6 +16,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderStatusHistory;
 use App\Models\User;
+use App\Services\Admin\Orders\OrderSla;
 use App\Services\Audit\AuditRedactor;
 use App\Services\Auth\PermissionService;
 use Carbon\CarbonInterface;
@@ -30,7 +33,7 @@ use Illuminate\Support\Carbon;
 class StaffOrderPresenter
 {
     /** Relations every staff shape reads; the customer and courier only for staff who run orders. */
-    public const RELATIONS = ['items', 'branch:id,name', 'statusHistories'];
+    public const RELATIONS = ['items', 'store', 'branch:id,name', 'statusHistories'];
 
     public const CONTACT_RELATIONS = ['user:id,name,phone', 'courier:id,name,phone'];
 
@@ -71,7 +74,7 @@ class StaffOrderPresenter
             'uuid' => (string) $order->uuid,
             'short_code' => $order->short_code,
             'status' => $order->status->value,
-            'status_label' => $order->status->label(),
+            'status_label' => $order->status->label($order->order_type),
             'type' => $order->order_type->value,
             'channel' => $order->channel->value,
             'store_id' => (int) $order->store_id,
@@ -79,11 +82,16 @@ class StaffOrderPresenter
             'branch_name' => $order->branch?->name,
             'payment_method' => $order->payment_method,
             'payment_status' => $order->payment_status->value,
+            // A new online order nobody has paid yet: shown greyed ("To'lov kutilmoqda"), never to accept
+            'awaits_payment' => OrderSla::awaitsPayment($order),
+            // A pickup for later: for when, and when the kitchen starts
+            'pickup' => ScheduledPickup::present($order),
             'subtotal' => $order->subtotal,
             'discount' => $order->discount,
             'delivery_price' => $order->delivery_price,
             'service_charge_amount' => $order->service_charge_amount,
             'place_fee_amount' => $order->place_fee_amount,
+            'packaging_amount' => $order->packaging_amount ?? '0.00',
             'total_price' => $order->total_price,
             'notes' => $contact ? $order->notes : $this->maskedNotes($order->notes),
             'guests_count' => $order->guests_count,
@@ -112,6 +120,10 @@ class StaffOrderPresenter
             // P2-30: the kitchen tickets' rule, so a board shows the same wait as the kitchen display
             'waiting_seconds' => $this->waitingSeconds($order, $times),
         ];
+        // Review L: a cash pickup whose money no till took, in a branch with an open till: said at the hand-over
+        if ($this->tillUnpaid($order)) {
+            $data['till_unpaid'] = true;
+        }
 
         if ($detail) {
             $data['status_history'] = $order->statusHistories->sortBy('id')->values()
@@ -120,13 +132,27 @@ class StaffOrderPresenter
                     'status' => $history->status->value,
                     'created_at' => $history->created_at?->toJSON(),
                 ])->all();
-            // Owner decision 4: the store gives the money back from its own account (a recorded refund of it), or null
+            // Owner decision 4: the store gives the money back from its own account (`store_own_account`), or, of a cash order,
+            // in cash (`store_cash`, L wave), once a refund of it was recorded; or null
             $payments = \App\Models\Payment::query()->where('order_id', $order->id)
-                ->get(['id', 'order_id', 'provider', 'provider_transaction_id', 'status', 'payload']);
+                ->get(['id', 'order_id', 'provider', 'provider_transaction_id', 'amount', 'status', 'payload', 'shift_id']);
             $data['refund_by'] = \App\Services\Payment\StoreOwnRefund::of($order, $payments);
             // Review finding 5: that refund is done (the provider's cancel arrived, or a platform member recorded the store's
             // refund): the panel then says "refunded", never "refund it" again; null when there is no such refund
             $data['refund_returned'] = \App\Services\Payment\StoreOwnRefund::returnedOf($order, $payments);
+            // L wave: how much the store still has to give back, and whether it may be marked here (a store without a till:
+            // StoreCashRefunds::markByStore); a store with one pays it from the till
+            $cashDue = \App\Services\Payment\StoreCashRefunds::dueOf($order, $payments);
+            $data['refund_due'] = $data['refund_by'] === null ? null : \App\Support\Money::sum(...array_map(fn ($payment) => \App\Services\Payment\StoreOwnRefund::leftByHand($payment), \App\Services\Payment\StoreOwnRefund::recorded($order, $payments)))->toString();
+            $data['can_mark_cash_refunded'] = $cashDue->isPositive()
+                && $this->permissions->allows($viewer, Permission::POS_REFUND, $order)
+                && !app(\App\Services\Payment\StoreCashRefunds::class)->hasTill($order);
+            // Review LR, E1: money a till took for it goes back at the till: what is left of it ("0.00": all of it went back)
+            $till = \App\Domain\Pos\Billing\TillMoney::detail($order, $payments);
+            $data['till_refund_due'] = $till !== null ? $till['due']->toString() : null;
+            if ($till !== null && $till['refund_by'] !== null) {
+                $data = ['refund_by' => $till['refund_by'], 'refund_returned' => $till['returned'], 'refund_due' => $till['due']->toString()] + $data;
+            }
             // Phase 8 (H1): "Ali qabul qildi" for the second person who pressed; no answer of a store without the app changes
             if (Features::enabledInRequest(Features::PARTNER_APP, (int) $order->store_id)) {
                 $data['accepted_by'] = $this->acceptedBy($order);
@@ -136,6 +162,17 @@ class StaffOrderPresenter
         }
 
         return $data;
+    }
+
+    /** @var array<int, bool> whether a till is open, by branch: one question for a whole listing */
+    private array $openTills = [];
+
+    private function tillUnpaid(Order $order): bool
+    {
+        // The till first: a store without one asks nothing more of its orders
+        return $order->branch_id !== null && OnlineTillPayment::concerns($order)
+            && ($this->openTills[(int) $order->branch_id] ??= OnlineTillPayment::tillOpen((int) $order->branch_id))
+            && OnlineTillPayment::due($order);
     }
 
     /**
@@ -381,6 +418,10 @@ class StaffOrderPresenter
                 'course_no' => $item->course_no,
                 'weight_status' => $item->weight_status?->value,
                 'wait_minutes' => $this->waitMinutesOf($item),
+                // Review L (LH 7): the place the dish was moved from, and the line a moved part was taken off (its own
+                // id is new, the dish is not)
+                'moved_from' => $item->moved_from,
+                'split_from_id' => $item->split_from_id,
             ];
         }
 

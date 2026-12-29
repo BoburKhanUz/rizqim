@@ -37,7 +37,11 @@ abstract class OwnerPosSettingsApi {
   /// `auto_print_bill` (true by default — the waiter's "Schyot so'rash" makes the bill and the till prints the pre-check.
   /// by itself), `bill_printer` (id of a receipt printer of the branch it is printed on; null: the receipt printer of the.
   /// printing till), `debt_reminders` (wave U-1: `enabled` false by default — a manager may send a debtor the nasiya.
-  /// reminder on Telegram; `cooldown_days` 3 by default — one reminder per account in this many days).
+  /// reminder on Telegram; `cooldown_days` 3 by default — one reminder per account in this many days), `split_step` (100.
+  /// by default: each bill of an equal split goes in whole steps of this many so'm, the rest on the first bill).
+  /// `kitchen_output` (read only): where each station's dishes come out: `screen` (a kitchen screen), `printer` and the.
+  /// `till` that prints on it (null: none); neither: nothing tells that station of an order. `station_id` null: the.
+  /// dishes without a station.
   @GET('/v1/owner/branches/{id}/pos-settings')
   Future<GetV1OwnerBranchesIdPosSettingsResponse> branchPosSettingsShow({
     @Path('id') required int id,
@@ -53,7 +57,7 @@ abstract class OwnerPosSettingsApi {
   /// time holds its room; null: the server default); `booking_confirmation` merges key by key (`auto_send`, `sms`.
   /// booleans, `cancel_policy` text up to 300 characters or null); `auto_print_bill` boolean; `bill_printer` (id of an.
   /// active receipt printer of this branch, or null); `debt_reminders` merges key by key (`enabled` boolean,.
-  /// `cooldown_days` 1-30). An unknown key is 422.
+  /// `cooldown_days` 1-30); `split_step` 1, 100, 500 or 1000. An unknown key is 422.
   @PUT('/v1/owner/branches/{id}/pos-settings')
   Future<PutV1OwnerBranchesIdPosSettingsResponse> branchPosSettingsUpdate({
     @Path('id') required int id,

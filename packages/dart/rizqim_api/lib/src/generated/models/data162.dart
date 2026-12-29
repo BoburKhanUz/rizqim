@@ -8,15 +8,20 @@ part 'data162.g.dart';
 
 @JsonSerializable()
 class Data162 {
-  const Data162({required this.topupUuid, required this.paymentUrl});
+  const Data162({
+    required this.statements,
+    required this.notCountedFrom,
+    required this.courierEarnings,
+  });
 
   factory Data162.fromJson(Map<String, Object?> json) =>
       _$Data162FromJson(json);
 
-  @JsonKey(name: 'topup_uuid')
-  final String topupUuid;
-  @JsonKey(name: 'payment_url')
-  final String paymentUrl;
+  final String statements;
+  @JsonKey(name: 'not_counted_from')
+  final String? notCountedFrom;
+  @JsonKey(name: 'courier_earnings')
+  final String courierEarnings;
 
   Map<String, Object?> toJson() => _$Data162ToJson(this);
 }

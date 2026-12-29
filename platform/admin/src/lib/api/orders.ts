@@ -106,8 +106,8 @@ export interface RefundExecution {
   refund_by?: RefundBy | null;
 }
 
-/** Owner decision 4: who gives the money back — the store, from its own provider account (RIZQIM holds none of it) */
-export type RefundBy = 'store_own_account';
+/** Owner decision 4: who gives the money back — the store: from its own provider account, or the cash of its till (RIZQIM holds none of it) */
+export type RefundBy = 'store_own_account' | 'store_cash';
 
 export interface RefundRequest {
   id: number;
@@ -131,6 +131,26 @@ export interface RefundRequest {
 export interface QueuedRefundRequest extends RefundRequest {
   order: { uuid: string; short_code: string | null; status: string; status_label: string; total: string; payment_method: string } | null;
   store: Named | null;
+}
+
+// Money to be returned by hand and not written down as returned; `refund_by` null: RIZQIM returns it
+export interface OwedRefund {
+  uuid: string;
+  short_code: string | null;
+  status: string;
+  status_label: string;
+  payment_method: string | null;
+  store: Named | null;
+  amount: string;
+  refund_by: 'store_own_account' | 'store_cash' | null;
+  since: string | null;
+  created_at: string | null;
+}
+
+export interface OwedRefundPage {
+  data: OwedRefund[];
+  count: number;
+  next_cursor: string | null;
 }
 
 export interface SlaTimelineStage {
@@ -195,8 +215,10 @@ export interface OrderCard extends Omit<OrderRow, 'store' | 'branch' | 'courier'
     refund_by?: RefundBy | null;
     /** Review 5: that refund is done (the provider's cancel arrived, or a member marked it); null when there is none */
     refund_returned?: boolean | null;
-    /** Review 5: marked done by hand by a member ("Ovqatxona pulni qaytardi"), never the provider's confirmation */
-    refunded_manually?: { by: Actor | null; at: string | null } | null;
+    /** What of it is still to be given back by hand, whoever gives it ("0.00": nothing) */
+    refund_due?: string;
+    /** Recorded as given back by hand: by a member (`platform`), at the store's till or by its own mark; never the provider's confirmation */
+    refunded_manually?: { by: Actor | null; at: string | null; amount?: string; via?: 'platform' | 'till' | 'store' } | null;
     created_at: string | null;
   }[];
   refunds: { paid: string; refunded: string; refundable: string; requests: RefundRequest[] };
@@ -212,6 +234,8 @@ export interface OrderCard extends Omit<OrderRow, 'store' | 'branch' | 'courier'
   refund_by?: RefundBy | null;
   /** Review 5: that refund is done (every such payment seen back); null when there is none */
   refund_returned?: boolean | null;
+  /** Review LR, E1: what the till still gives back of the money it took for the order ("0.00": all of it went back); null: no such money */
+  till_refund_due?: string | null;
   actions: {
     can_intervene: boolean;
     can_cancel: boolean;
@@ -225,7 +249,7 @@ export interface OrderCard extends Omit<OrderRow, 'store' | 'branch' | 'courier'
     can_decide_store_refund: boolean;
     /** ... and may approve it: false for the member who proposed it (four eyes) */
     can_approve_store_refund: boolean;
-    /** Review 5: "Ovqatxona pulni qaytardi" — the store's own refund was decided and is not seen back yet */
+    /** Review 5: "Ovqatxona pulni qaytardi", or without a `refund_by` "RIZQIM pulni qaytardi" — a refund by hand was decided and is not seen back yet */
     can_mark_store_refunded?: boolean;
   };
 }
@@ -304,6 +328,17 @@ export const decideStoreRefund = (uuid: string, decision: StoreRefundDecision, r
 export const markStoreRefunded = (uuid: string, reason: string, key: string) =>
   data<OrderCard>(call('POST', `/orders/${encodeURIComponent(uuid)}/store-own-refund/returned`, { body: { reason }, headers: { 'Idempotency-Key': key } }));
 
+// L review, D4: at most this many orders in one mark (AdminRefundsOwedController)
+export const SETTLE_EARLIER_MAX = 100;
+
+export const listRefundsOwed = (cursor: string | null, signal?: AbortSignal) =>
+  data<OwedRefundPage>(call('GET', '/orders/refunds-owed', { query: { per_page: 100, cursor: cursor ?? undefined }, signal }));
+
+// Answers the server's sentence too: it counts what was marked and what was left as it is
+export const settleEarlier = async (orders: { uuid: string; amount: string }[], reason: string, key: string): Promise<{ message: string }> => ({
+  message: (await call('POST', '/orders/refunds-owed/settled-earlier', { body: { orders, reason }, headers: { 'Idempotency-Key': key } })).message,
+});
+
 export const listRefundRequests = (status: 'pending' | 'all', signal?: AbortSignal) =>
   data<{ data: QueuedRefundRequest[]; next_cursor: string | null }>(call('GET', '/refund-requests', { query: { status, per_page: 50 }, signal }));
 
@@ -319,6 +354,7 @@ export const ORDER_KEYS = {
   card: (uuid: string) => ['admin-orders', 'card', uuid] as const,
   sla: ['admin-orders', 'sla'] as const,
   refunds: (status: string) => ['admin-orders', 'refund-requests', status] as const,
+  owed: ['admin-orders', 'refunds-owed'] as const,
   quality: (storeId: number | null) => ['admin-orders', 'quality', storeId] as const,
 };
 
@@ -343,6 +379,18 @@ export const useSla = (enabled = true) => useQuery({ queryKey: ORDER_KEYS.sla, q
 
 export const useRefundQueue = (enabled = true) =>
   useQuery({ queryKey: ORDER_KEYS.refunds('pending'), queryFn: ({ signal }) => listRefundRequests('pending', signal), enabled, refetchInterval: ORDERS_LIVE_POLL_MS });
+
+export const useRefundsOwed = () =>
+  useInfiniteQuery({
+    queryKey: ORDER_KEYS.owed,
+    queryFn: ({ pageParam, signal }) => listRefundsOwed(pageParam, signal),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.next_cursor,
+    refetchInterval: ORDERS_LIVE_POLL_MS,
+  });
+
+export const useSettleEarlier = () =>
+  useOrderWrite(({ orders, reason, key }: { orders: { uuid: string; amount: string }[]; reason: string; key: string }) => settleEarlier(orders, reason, key), () => null);
 
 export const useStoreQuality = (storeId: number | null, enabled = true) =>
   useQuery({ queryKey: ORDER_KEYS.quality(storeId), queryFn: ({ signal }) => getStoreQuality(storeId, signal), enabled });

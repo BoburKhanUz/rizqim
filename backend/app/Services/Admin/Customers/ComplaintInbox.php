@@ -11,6 +11,7 @@ use App\Models\SupportCannedReply;
 use App\Models\User;
 use App\Services\Admin\AdminPermissionService;
 use App\Services\Admin\AdminPii;
+use App\Services\Notifications\ComplaintNotices;
 use App\Services\Telegram\TelegramMessenger;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\CursorPaginator;
@@ -26,8 +27,9 @@ use Illuminate\Support\Facades\DB;
  *   in progress without an assignee assigns it to the member; moving a resolved one back reopens it (the store flow
  *   goes back to in_review).
  * - reply: a plain-text message to the customer through the RIZQIM bot, queued like every Telegram message (the
- *   order interventions' path); kept as a ComplaintReply; the complaint becomes `answered`. Without a bot or without a
- *   Telegram account nothing is saved (503 telegram_not_configured, 422 no_recipient).
+ *   order interventions' path); kept as a ComplaintReply; the complaint becomes `answered`. The customer reads it
+ *   in their complaints as well and gets a push where they have the app; one without Telegram only that (`channel`
+ *   app). A customer with Telegram and no bot: nothing is saved (503 telegram_not_configured).
  * - resolve: `resolved` with a note, and the store flow is closed with that note as the resolution comment (the Mini
  *   App shows it to the customer), resolved_by the member — what the old panel's "Hal qilish" did.
  * - escalated (review W3 C#6): the customer sent the store's answer on to RIZQIM (store flow in_review). A complaint
@@ -45,6 +47,7 @@ class ComplaintInbox
         private readonly AdminPii $pii,
         private readonly AdminPermissionService $permissions,
         private readonly TelegramMessenger $telegram,
+        private readonly ComplaintNotices $notices,
     ) {}
 
     public static function waitingHours(): int
@@ -207,7 +210,7 @@ class ComplaintInbox
                 'uuid' => (string) $order->uuid,
                 'short_code' => $order->short_code,
                 'status' => $order->status->value,
-                'status_label' => $order->status->label(),
+                'status_label' => $order->status->label($order->order_type),
                 'total' => CustomerFormat::money($order->total_price),
                 'created_at' => CustomerFormat::iso($order->created_at),
                 'href' => '/orders/' . $order->uuid,
@@ -228,7 +231,7 @@ class ComplaintInbox
             'history' => $this->history($complaint),
             'actions' => [
                 'manage' => $manage,
-                'reply' => $manage && !$resolved && $user !== null && $user->hasTelegram(),
+                'reply' => $manage && !$resolved && $user !== null,
                 'resolve' => $manage && !$resolved,
                 'reopen' => $manage && $resolved,
             ],
@@ -310,25 +313,26 @@ class ComplaintInbox
         if ($complaint->support_status === ComplaintSupportStatus::RESOLVED) {
             throw new CustomerAdminException("Shikoyat hal qilingan. Javob yozish uchun avval uni qayta oching.", 'already_resolved', 409);
         }
-        if (!$this->telegram->isConfigured()) {
-            throw new CustomerAdminException("Telegram bot sozlanmagan: xabar yuborib bo'lmaydi.", 'telegram_not_configured', 503);
-        }
-        $complaint->loadMissing(['user', 'order:id,short_code']);
+        $complaint->loadMissing(['user', 'order:id,uuid,short_code']);
         $user = $complaint->user;
-        if ($user === null || !$user->hasTelegram()) {
-            throw new CustomerAdminException("Mijozning Telegram akkaunti yo'q: javobni yuborib bo'lmaydi.", 'no_recipient');
+        if ($user === null) {
+            throw new CustomerAdminException("Mijozning akkaunti o'chirilgan: javobni yuborib bo'lmaydi.", 'no_recipient');
+        }
+        $byTelegram = $user->hasTelegram();
+        if ($byTelegram && !$this->telegram->isConfigured()) {
+            throw new CustomerAdminException("Telegram bot sozlanmagan: xabar yuborib bo'lmaydi.", 'telegram_not_configured', 503);
         }
 
         $text = trim($text);
         $code = $complaint->order?->short_code;
 
-        $reply = DB::transaction(function () use ($complaint, $member, $text, $canned) {
+        $reply = DB::transaction(function () use ($complaint, $member, $text, $canned, $byTelegram) {
             $reply = ComplaintReply::create([
                 'complaint_id' => $complaint->id,
                 'author_id' => $member->id,
                 'body' => $text,
                 'canned_reply_id' => $canned?->id,
-                'channel' => 'telegram',
+                'channel' => $byTelegram ? 'telegram' : 'app',
             ]);
 
             $complaint->forceFill([
@@ -342,12 +346,16 @@ class ComplaintInbox
         });
 
         // Plain text (no parse mode): whatever the member typed reaches the chat as it is; queued after the commit
-        $this->telegram->sendMessage(
-            (string) $user->telegram_id,
-            "📣 RIZQIM yordam xizmati\nShikoyatingiz bo'yicha" . ($code ? " (buyurtma #{$code})" : '') . ":\n\n" . $text,
-            [],
-            ['user_id' => $user->id, 'order_id' => $complaint->order_id, 'type' => 'admin_complaint_reply'],
-        );
+        if ($byTelegram) {
+            $this->telegram->sendMessage(
+                (string) $user->telegram_id,
+                "📣 RIZQIM yordam xizmati\nShikoyatingiz bo'yicha" . ($code ? " (buyurtma #{$code})" : '') . ":\n\n" . $text,
+                [],
+                ['user_id' => $user->id, 'order_id' => $complaint->order_id, 'type' => ComplaintNotices::TEAM_ANSWERED],
+            );
+        }
+        // The app's push and the row of the feed
+        $this->notices->teamAnswered($complaint, $reply, $byTelegram);
 
         return ['reply' => $reply, 'recipients' => 1];
     }
@@ -359,7 +367,7 @@ class ComplaintInbox
      */
     public function resolve(Complaint $complaint, User $member, string $note): array
     {
-        return DB::transaction(function () use ($complaint, $member, $note) {
+        $change = DB::transaction(function () use (&$complaint, $member, $note) {
             $complaint = Complaint::query()->whereKey($complaint->id)->lockForUpdate()->firstOrFail();
             if ($complaint->support_status === ComplaintSupportStatus::RESOLVED) {
                 throw new CustomerAdminException('Shikoyat allaqachon hal qilingan.', 'already_resolved', 409);
@@ -379,6 +387,9 @@ class ComplaintInbox
 
             return ['before' => $before, 'after' => ['support_status' => ComplaintSupportStatus::RESOLVED->value, 'status' => 'closed']];
         });
+        $this->notices->resolved($complaint);
+
+        return $change;
     }
 
     /**

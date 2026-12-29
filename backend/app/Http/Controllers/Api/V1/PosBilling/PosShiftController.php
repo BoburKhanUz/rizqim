@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api\V1\PosBilling;
 
 use App\Domain\Pos\Shifts\CashMovementType;
+use App\Domain\Pos\Shifts\OpeningCheck;
+use App\Domain\Pos\Shifts\OpeningReason;
 use App\Domain\Pos\Shifts\ShiftPresenter;
 use App\Domain\Pos\Shifts\ShiftReport;
 use App\Domain\Pos\Shifts\ShiftService;
@@ -31,6 +33,9 @@ class PosShiftController extends PosBillingController
      * On this terminal (a staff PIN session on a terminal paired to a branch; 422 `terminal_required` otherwise),
      * with the `opening_cash` in the drawer. One open shift per terminal (409 `shift_already_open`). Its business day
      * follows the branch's day start (05:00 by default: 02:00 still belongs to the day before). Needs pos.open_shift.
+     * Wave L: `opening_check` tells the sum against the last count of the drawer (null: its first shift). A difference
+     * is never refused; `opening_reason` (owner: handed to the owner, change: change brought, other: see `note`) says
+     * why, and the Z message and the panel show both.
      */
     #[ApiDocResponse(201, type: 'array{success: true, message: string, data: ' . ShiftPresenter::SHIFT . '}')]
     public function store(Request $request, ShiftService $shifts, ShiftPresenter $presenter): JsonResponse
@@ -40,6 +45,8 @@ class PosShiftController extends PosBillingController
         $data = $request->validate([
             'opening_cash' => ['required', 'numeric', 'min:0', 'max:9999999999', 'regex:/^\d+(\.\d{1,2})?$/'],
             'note' => 'nullable|string|max:500',
+            // Wave L: owner, change or other; one this server does not know counts as `other`
+            'opening_reason' => 'nullable|string|max:32',
         ]);
 
         $device = $this->terminal($user);
@@ -47,7 +54,7 @@ class PosShiftController extends PosBillingController
             return $this->error('Smena faqat kassa terminalida (xodim PIN sessiyasida) ochiladi.', ['reason' => 'terminal_required'], 422);
         }
 
-        $shift = $shifts->open($user, $device, Money::of((string) $data['opening_cash']), $data['note'] ?? null, $this->applied($request));
+        $shift = $shifts->open($user, $device, Money::of((string) $data['opening_cash']), $data['note'] ?? null, $this->applied($request), OpeningReason::read($data['opening_reason'] ?? null));
 
         return $this->success($presenter->shift($shift), 'Smena ochildi.', 201);
     }
@@ -60,10 +67,12 @@ class PosShiftController extends PosBillingController
      * (default: the caller's own branch; an owner without one names it, else every branch they see is listed in
      * `shifts`); `shift`/`report` is then the most recently opened of them. `shifts`: every open shift with its X
      * report (a terminal: just its own). Another store's branch: 404; one the caller does not work in: 403. Needs
-     * pos.open_shift, pos.close_shift, pos.take_payment or (P3-35, read-only) reports.view.
+     * pos.open_shift, pos.close_shift, pos.take_payment or (P3-35, read-only) reports.view. Wave L: `last_close`, on a
+     * terminal: the last close of its drawer with the cash counted (null: none yet, or a normal sign-in), for the
+     * opening form.
      */
     #[QueryParameter('branch_id', description: "A normal sign-in: the branch (default: the caller's own; an owner without one: every branch).", type: 'int', required: false)]
-    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{shift: ' . ShiftPresenter::SHIFT . '|null, report: ' . ShiftReport::REPORT . '|null, shifts: list<array{shift: ' . ShiftPresenter::SHIFT . ', report: ' . ShiftReport::REPORT . '}>}}')]
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{shift: ' . ShiftPresenter::SHIFT . '|null, report: ' . ShiftReport::REPORT . '|null, shifts: list<array{shift: ' . ShiftPresenter::SHIFT . ', report: ' . ShiftReport::REPORT . '}>, last_close: ' . OpeningCheck::LAST_CLOSE . '}}')]
     public function current(Request $request, ShiftService $shifts, ShiftPresenter $presenter, ShiftReport $report): JsonResponse
     {
         $user = $this->staff($request);
@@ -101,7 +110,42 @@ class PosShiftController extends PosBillingController
             'shift' => $all[0]['shift'] ?? null,
             'report' => $all[0]['report'] ?? null,
             'shifts' => $all,
+            'last_close' => $device !== null && $device->branch_id !== null ? OpeningCheck::lastClose((int) $device->id, (int) $device->branch_id) : null,
         ]);
+    }
+
+    /**
+     * Correct the opening cash
+     *
+     * Wave L: a sum typed wrong at the opening, while the shift is open (409 `shift_closed` after): `opening_cash`
+     * replaces it, the expected cash follows, and the audit log keeps the old and the new sum with who approved it.
+     * `opening_reason` and `note` as at the opening: they replace what was said there. Needs pos.open_shift and
+     * orders.cancel, or a manager's `approval_token` for orders.cancel (403 `approval_required`).
+     */
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . ShiftPresenter::SHIFT . '}')]
+    public function correctOpening(Request $request, ShiftPresenter $presenter, string $uuid): JsonResponse
+    {
+        $user = $this->staff($request);
+        $this->requireIdempotencyKey($request);
+        $data = $request->validate([
+            'opening_cash' => ['required', 'numeric', 'min:0', 'max:9999999999', 'regex:/^\d+(\.\d{1,2})?$/'],
+            'opening_reason' => 'nullable|string|max:32',
+            'note' => 'nullable|string|max:500',
+            'approval_token' => 'nullable|string|max:100',
+        ]);
+
+        $shift = app(ShiftService::class)->correctOpening(
+            $user,
+            $this->shift($user, $uuid),
+            Money::of((string) $data['opening_cash']),
+            OpeningReason::read($data['opening_reason'] ?? null),
+            $this->optionalString($request, 'note'),
+            $data['approval_token'] ?? null,
+            $this->terminal($user),
+            $this->applied($request),
+        );
+
+        return $this->success($presenter->shift($shift), "Boshlang'ich naqd tuzatildi.");
     }
 
     /**

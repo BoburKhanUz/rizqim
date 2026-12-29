@@ -13,7 +13,6 @@ part 'complaint_reply.g.dart';
 class ComplaintReply {
   const ComplaintReply({
     required this.id,
-    required this.complaintId,
     required this.authorId,
     required this.body,
     required this.cannedReplyId,
@@ -28,8 +27,6 @@ class ComplaintReply {
       _$ComplaintReplyFromJson(json);
 
   final int id;
-  @JsonKey(name: 'complaint_id')
-  final int complaintId;
   @JsonKey(name: 'author_id')
   final int? authorId;
   final String body;

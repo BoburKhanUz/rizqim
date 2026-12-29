@@ -103,6 +103,26 @@ class ComboKitchen
     }
 
     /**
+     * Where the parts of these lines' combos cook: combo line id => [part line id => station id (null: none)]. One query,
+     * and none without a combo.
+     *
+     * @param  \Illuminate\Support\Collection<int, OrderItem>  $items
+     * @return array<int, array<int, int|null>>
+     */
+    public static function partStations(\Illuminate\Support\Collection $items): array
+    {
+        $combos = $items->filter(fn (OrderItem $item) => $item->isComboLine())->pluck('id')->all();
+        $stations = [];
+        if ($combos !== []) {
+            foreach (OrderItem::withComboParts()->whereIn('combo_parent_id', $combos)->orderBy('id')->get(['id', 'combo_parent_id', 'station_id']) as $part) {
+                $stations[(int) $part->combo_parent_id][(int) $part->id] = $part->station_id !== null ? (int) $part->station_id : null;
+            }
+        }
+
+        return $stations;
+    }
+
+    /**
      * OrderItem saving: the combo line itself is cooked nowhere (its parts are). A combo sold with no picks (its slots all
      * optional) has no parts: it is a plain line (`combo_parts` null), so the kitchen, the reports and the progress
      * counts read it the same way.

@@ -61,6 +61,15 @@ class CashPropertyTest extends TestCase
         $this->dispatch($this->manager, 'POST', "deliveries/{$long->uuid}/reassign", ['courier_id' => $this->second->id])->assertOk();
         $this->assertSame('applied', $this->takeOver($long->refresh()));
         $this->setStatus($long->order, $this->owner, 'delivered')->assertOk();
+        // And one is with two people at once: lost by the first, cooked again for the second, given back to the first and delivered. The
+        // customer got the food that was "lost", the second courier still has theirs
+        $two = $this->away();
+        $this->assertSame('200', $this->failed($two));
+        $this->dispatch($this->manager, 'POST', "deliveries/{$two->uuid}/returned", ['result' => 'lost', 'note' => "Yo'lda tushib qolgan"])->assertOk();
+        $this->dispatch($this->manager, 'POST', "deliveries/{$two->uuid}/reassign", ['courier_id' => $third->id])->assertOk();
+        $this->assertSame('applied', $this->takeOver($two->refresh()));
+        $this->dispatch($this->manager, 'POST', "deliveries/{$two->uuid}/reassign", ['courier_id' => $this->courier->id])->assertOk();
+        $this->setStatus($two->order, $this->owner, 'delivered')->assertOk();
         $before = $this->deadlocks();
 
         $results = $this->race(self::WORKERS, function (int $i) use ($seed, $couriers) {
@@ -96,7 +105,7 @@ class CashPropertyTest extends TestCase
         $this->assertSame(0, Delivery::query()->where('store_id', $this->store->id)->where('cash_booking', 'due')->count(), $summary);
         $this->proven();
         $this->everyFoodIsAccountedForOnce($summary);
-        $this->assertSame(0, Delivery::query()->where('store_id', $this->store->id)->where('state', 'delivered')->whereNotNull('cash_held_by')->count(), $summary);
+        $this->nobodyHoldsWhatTheCustomerGot($summary);
         usleep(1_200_000);
         $this->assertSame($before, $this->deadlocks(), $summary);
     }
@@ -128,6 +137,33 @@ class CashPropertyTest extends TestCase
             $again += (int) ($lost !== [] && $got !== [] && !in_array($got[0], array_column($lost, 1), true));
         }
         $this->assertGreaterThan(0, $again, "no food was cooked again: {$summary}");
+    }
+
+    /**
+     * Of a delivered order nobody has food but a courier who took another one than the customer got (DeliveryFoods: "the holder's stays
+     * with the holder then"): the food that left the store last is theirs, no person has said what became of it, and the one the customer
+     * got had been written off as lost by the one who delivered it. Said by the journal, food by food; then the row says the same, both ways.
+     */
+    private function nobodyHoldsWhatTheCustomerGot(string $summary): void
+    {
+        $both = 0;
+        foreach (Delivery::query()->where('store_id', $this->store->id)->where('state', 'delivered')->orderBy('id')->get() as $delivery) {
+            $what = "delivery {$delivery->id}, {$summary}";
+            $journal = DB::table('delivery_events')->where('delivery_id', $delivery->id)->orderBy('id')->selectRaw("id, type, courier_id, food_no, payload->>'result' as result")->get();
+            $got = $journal->where('type', 'delivered')->sole();
+            $taken = $journal->where('type', 'picked_up')->where('id', '<', $got->id)->last();
+            $out = $taken !== null && $taken->food_no !== $got->food_no
+                && !$journal->contains(fn (object $one) => $one->type === 'return_confirmed' && $one->id > $taken->id && $one->food_no === $taken->food_no);
+            $this->assertSame($out ? [$taken->courier_id, $taken->food_no, (string) $delivery->cash_to_collect] : [null, null, null],
+                $delivery->cash_held_by !== null ? [$delivery->cash_held_by, $delivery->food_no, (string) $delivery->cash_held_amount] : [null, null, null], "who has food: {$what}");
+            if ($out) {
+                $this->assertNotSame($delivery->courier_id, $delivery->cash_held_by, $what);
+                $this->assertTrue($journal->contains(fn (object $one) => $one->type === 'return_confirmed' && $one->result === 'lost' && $one->id < $got->id
+                    && $one->courier_id === $delivery->courier_id && $one->food_no === $got->food_no), "not known as another food: {$what}");
+                $both++;
+            }
+        }
+        $this->assertGreaterThan(0, $both, "no order had two foods out: {$summary}");
     }
 
     /** The courier could not hand it over (what the phone's `failed` does once its rules are met: a fork cannot wait ten minutes). */

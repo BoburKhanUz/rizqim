@@ -6,7 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * P4-31: a message the RIZQIM support team sent to the customer about a complaint (through the bot), as sent.
+ * P4-31: a message the RIZQIM support team sent to the customer about a complaint (through the bot,
+ * or only in the app and by its push: `channel`), as sent.
  * Written by App\Services\Admin\Customers\ComplaintInbox only.
  *
  * @property int $complaint_id
@@ -18,6 +19,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class ComplaintReply extends Model
 {
     protected $guarded = ['id'];
+
+    /** Not the customer's business in their own list (GET /complaints) */
+    protected $hidden = ['complaint_id'];
 
     /**
      * @return BelongsTo<Complaint, $this>

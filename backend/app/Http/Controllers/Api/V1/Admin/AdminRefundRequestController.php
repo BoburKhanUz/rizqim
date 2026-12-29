@@ -54,7 +54,7 @@ class AdminRefundRequestController extends AdminController
         $status = $data['status'] ?? 'pending';
 
         $page = OrderRefundRequest::query()
-            ->with(['order:id,uuid,short_code,store_id,status,total_price,payment_method', 'store:id,name', 'requester:id,name', 'decider:id,name'])
+            ->with(['order:id,uuid,short_code,store_id,status,order_type,total_price,payment_method', 'store:id,name', 'requester:id,name', 'decider:id,name'])
             ->when($status !== 'all', fn (Builder $query) => $query->where('status', $status))
             ->when(isset($data['store_id']), fn (Builder $query) => $query->where('store_id', (int) $data['store_id']))
             ->orderByDesc('id')
@@ -69,7 +69,7 @@ class AdminRefundRequestController extends AdminController
                     'uuid' => (string) $refund->order->uuid,
                     'short_code' => $refund->order->short_code,
                     'status' => $refund->order->status->value,
-                    'status_label' => $refund->order->status->label(),
+                    'status_label' => $refund->order->status->label($refund->order->order_type),
                     'total' => $refund->order->total_price,
                     'payment_method' => $refund->order->payment_method,
                 ] : null,
@@ -184,8 +184,11 @@ class AdminRefundRequestController extends AdminController
             !$approve => "So'rov rad etildi.",
             // Owner decision 4: the money is in the store's own account: the store gives it back, never the approver
             ($refund->execution['refund_by'] ?? null) === \App\Services\Payment\StoreOwnRefund::REFUND_BY => 'Tasdiqlandi. '
-                . RefundRequestService::uzs(Money::of($refund->execution['manual_amount'] ?? '0')) . "ni mijozga ovqatxona o'z hisobidan qaytaradi: ovqatxonaga xabar bering.",
-            ($refund->execution['manual_amount'] ?? '0.00') !== '0.00' => 'Tasdiqlandi. ' . RefundRequestService::uzs(Money::of($refund->execution['manual_amount'])) . "ni mijozga to'lov tizimi kabinetida yoki naqd qaytaring.",
+                . RefundRequestService::uzs(Money::of($refund->execution['manual_amount'] ?? '0')) . "ni mijozga ovqatxona o'z hisobidan qaytaradi: ovqatxonaga va mijozga xabar yuborildi.",
+            // L wave: the cash is in the store's till: the store gives it back, and both sides were told (RefundNotices)
+            ($refund->execution['refund_by'] ?? null) === \App\Services\Payment\StoreOwnRefund::REFUND_BY_CASH => 'Tasdiqlandi. '
+                . RefundRequestService::uzs(Money::of($refund->execution['manual_amount'] ?? '0')) . "ni mijozga ovqatxona naqd qaytaradi: ovqatxonaga va mijozga xabar yuborildi.",
+            ($refund->execution['manual_amount'] ?? '0.00') !== '0.00' => 'Tasdiqlandi. ' . RefundRequestService::uzs(Money::of($refund->execution['manual_amount'])) . "ni mijozga to'lov tizimi kabinetida o'zingiz qaytaring.",
             default => 'Tasdiqlandi, pul qaytarildi.',
         };
 

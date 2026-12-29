@@ -23,7 +23,7 @@ B    |TO'LOV TURLARI                                  |
      |------------------------------------------------|
 B    |KASSA (NAQD)                                    |
      |Boshlang'ich qoldiq:                           0|
-     |Naqd tushum:                           3 120 000|
+     |Naqd savdo:                            3 120 000|
 B    |Kassada bo'lishi kerak:                3 120 000|
 B    |Sanaldi:                               3 120 000|
 B    |Farq:                                          0|

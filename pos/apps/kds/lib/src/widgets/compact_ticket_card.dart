@@ -233,9 +233,10 @@ class _CompactLine extends StatelessWidget {
     final String quantity = line.isPiece
         ? '${line.quantityLabel}×'
         : line.quantityLabel;
-    final String mods = line.modifiers
-        .map((KitchenModifier m) => m.label)
-        .join(', ');
+    final String mods = <String>[
+      for (final KitchenModifier m in line.modifiers) m.label,
+      if (line.movedFrom != null) movedFromLabel(line),
+    ].join(', ');
     final String? note = line.note?.trim();
     final String state = voided
         ? "o'chirilgan"

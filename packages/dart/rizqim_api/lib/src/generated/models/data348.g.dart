@@ -7,11 +7,13 @@ part of 'data348.dart';
 // **************************************************************************
 
 Data348 _$Data348FromJson(Map<String, dynamic> json) => Data348(
-  events: (json['events'] as List<dynamic>)
-      .map((e) => Events2.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  phone: json['phone'] as String,
+  expiresIn: (json['expires_in'] as num).toInt(),
+  resendIn: (json['resend_in'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data348ToJson(Data348 instance) => <String, dynamic>{
-  'events': instance.events,
+  'phone': instance.phone,
+  'expires_in': instance.expiresIn,
+  'resend_in': instance.resendIn,
 };

@@ -78,7 +78,7 @@ class LateCourierTest extends TestCase
         $this->makeStaff(UserRole::MANAGER, $this->otherBranch);
         $this->makeStaff(UserRole::MANAGER, $this->branch, null, ['telegram_id' => null]);
         $this->makeStaff(UserRole::MANAGER, $this->branch)->forceFill(['blocked_at' => now()])->save();
-        $at = now()->format('H:i (d-M)');
+        $at = now()->setTimezone('Asia/Tashkent')->format('H:i (d.m)');
         $order = $this->waiting();
 
         $this->travel(899)->seconds();

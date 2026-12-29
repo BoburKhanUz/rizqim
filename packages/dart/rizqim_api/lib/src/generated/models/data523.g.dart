@@ -7,21 +7,31 @@ part of 'data523.dart';
 // **************************************************************************
 
 Data523 _$Data523FromJson(Map<String, dynamic> json) => Data523(
-  user: User.fromJson(json['user'] as Map<String, dynamic>),
-  store: json['store'] == null
-      ? null
-      : Store.fromJson(json['store'] as Map<String, dynamic>),
-  smsVerificationRequired: json['sms_verification_required'] as bool,
-  deletion: json['deletion'] == null
-      ? null
-      : Deletion6.fromJson(json['deletion'] as Map<String, dynamic>),
-  accountDeletion: json['account_deletion'] as bool?,
+  user: User35.fromJson(json['user'] as Map<String, dynamic>),
+  store: Store7.fromJson(json['store'] as Map<String, dynamic>),
+  branches: (json['branches'] as List<dynamic>)
+      .map((e) => Branches7.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  linkedStores: (json['linked_stores'] as List<dynamic>)
+      .map((e) => LinkedStores.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  permissions: (json['permissions'] as List<dynamic>)
+      .map((e) => e as String)
+      .toList(),
+  features: Features.fromJson(json['features'] as Map<String, dynamic>),
+  alert: Alert.fromJson(json['alert'] as Map<String, dynamic>),
+  app: App.fromJson(json['app'] as Map<String, dynamic>),
+  serverTime: json['server_time'] as String,
 );
 
 Map<String, dynamic> _$Data523ToJson(Data523 instance) => <String, dynamic>{
   'user': instance.user,
   'store': instance.store,
-  'sms_verification_required': instance.smsVerificationRequired,
-  'deletion': instance.deletion,
-  'account_deletion': instance.accountDeletion,
+  'branches': instance.branches,
+  'linked_stores': instance.linkedStores,
+  'permissions': instance.permissions,
+  'features': instance.features,
+  'alert': instance.alert,
+  'app': instance.app,
+  'server_time': instance.serverTime,
 };

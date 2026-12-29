@@ -12,7 +12,7 @@ GetV1PosCourierCashResponse _$GetV1PosCourierCashResponseFromJson(
   success: json['success'] as bool,
   message: json['message'] as String,
   data: (json['data'] as List<dynamic>)
-      .map((e) => Data407.fromJson(e as Map<String, dynamic>))
+      .map((e) => Data412.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 

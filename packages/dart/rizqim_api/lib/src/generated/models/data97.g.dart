@@ -7,17 +7,21 @@ part of 'data97.dart';
 // **************************************************************************
 
 Data97 _$Data97FromJson(Map<String, dynamic> json) => Data97(
-  branchId: (json['branch_id'] as num).toInt(),
-  businessDay: BusinessDay.fromJson(
-    json['business_day'] as Map<String, dynamic>,
-  ),
-  days: (json['days'] as List<dynamic>)
-      .map((e) => Days3.fromJson(e as Map<String, dynamic>))
+  productId: (json['product_id'] as num).toInt(),
+  name: json['name'] as String,
+  description: json['description'] as String?,
+  imageUrl: json['image_url'] as String?,
+  batchTracked: json['batch_tracked'] as bool,
+  variants: (json['variants'] as List<dynamic>)
+      .map((e) => Variants.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data97ToJson(Data97 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'business_day': instance.businessDay,
-  'days': instance.days,
+  'product_id': instance.productId,
+  'name': instance.name,
+  'description': instance.description,
+  'image_url': instance.imageUrl,
+  'batch_tracked': instance.batchTracked,
+  'variants': instance.variants,
 };

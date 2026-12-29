@@ -27,7 +27,8 @@ class PosVoucherReportDayTest extends TestCase
 
     private function at(string $local): void
     {
-        $this->travelTo(Carbon::parse($local, 'Asia/Tashkent'));
+        // The server's clock is UTC: a pinned moment of another zone would make every time read back one of that zone
+        $this->travelTo(Carbon::parse($local, 'Asia/Tashkent')->utc());
         $this->cashierToken = $this->pinSession($this->till, $this->cashier);
     }
 
@@ -60,6 +61,8 @@ class PosVoucherReportDayTest extends TestCase
         $sheet = $this->exportReportSheet();
         $this->assertSame('Sertifikatlar hisoboti: 2026-11-17 — 2026-11-17', $sheet[0][0]);
         $this->assertSame(['Sotildi (avans)', 2, 150000], $sheet[2]);
+        // Each one was sold when the store's own clock said so, the newest first
+        $this->assertSame(['Sotilgan', '18.11.2026 00:30', '17.11.2026 23:30'], array_column($this->exportReportSheet('Sertifikatlar'), 4));
 
         // 04:59 still the 17th; 05:00 a new business day with nothing sold yet
         $this->at('2026-11-18 04:59');
@@ -120,7 +123,7 @@ class PosVoucherReportDayTest extends TestCase
     /**
      * @return list<list<mixed>>
      */
-    private function exportReportSheet(): array
+    private function exportReportSheet(string $name = 'Hisobot'): array
     {
         $file = $this->owner($this->owner, 'GET', '/vouchers/export')->assertOk()->baseResponse;
         $this->assertInstanceOf(\Symfony\Component\HttpFoundation\BinaryFileResponse::class, $file);
@@ -128,7 +131,7 @@ class PosVoucherReportDayTest extends TestCase
         $reader->open($file->getFile()->getPathname());
         $rows = [];
         foreach ($reader->getSheetIterator() as $sheet) {
-            if ($sheet->getName() === 'Hisobot') {
+            if ($sheet->getName() === $name) {
                 foreach ($sheet->getRowIterator() as $row) {
                     $rows[] = $row->toArray();
                 }

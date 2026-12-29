@@ -300,7 +300,8 @@ final class CostSweeper
             // nobody paid is still an online sale for the profit report, so it is costed here
             ->whereNotIn('o.channel', array_values(array_map(fn (OrderChannel $channel) => $channel->value, array_filter(OrderChannel::cases(), fn (OrderChannel $channel) => $channel->isPos()))))
             ->whereNotExists(fn (Builder $paid) => $paid->selectRaw('1')->from('payments as p')
-                ->whereColumn('p.order_id', 'o.id')->whereNotNull('p.shift_id')->whereIn('p.status', ['paid', 'refunded'])))
+                ->whereColumn('p.order_id', 'o.id')->whereNotNull('p.shift_id')->whereIn('p.status', ['paid', 'refunded'])
+                ->whereRaw("(p.status = 'paid' or not exists (select 1 from order_bills as vb where vb.id = p.bill_id and vb.status = 'void'))")))
             ->limit(self::BATCH - count($ids))->pluck('oi.id')->map(fn ($id) => (int) $id)->all();
 
         return array_values(array_unique([...$ids, ...$online]));

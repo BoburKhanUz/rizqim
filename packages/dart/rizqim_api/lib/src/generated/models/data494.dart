@@ -4,28 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'entries15.dart';
-import 'summary20.dart';
+import 'movement.dart';
+import 'shift8.dart';
 
 part 'data494.g.dart';
 
 @JsonSerializable()
 class Data494 {
-  const Data494({
-    required this.branchId,
-    required this.date,
-    required this.entries,
-    required this.summary,
-  });
+  const Data494({required this.movement, required this.shift});
 
   factory Data494.fromJson(Map<String, Object?> json) =>
       _$Data494FromJson(json);
 
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  final String date;
-  final List<Entries15> entries;
-  final Summary20 summary;
+  final Movement movement;
+  final Shift8 shift;
 
   Map<String, Object?> toJson() => _$Data494ToJson(this);
 }

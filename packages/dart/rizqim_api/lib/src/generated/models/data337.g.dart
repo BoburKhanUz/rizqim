@@ -8,12 +8,12 @@ part of 'data337.dart';
 
 Data337 _$Data337FromJson(Map<String, dynamic> json) => Data337(
   branchId: (json['branch_id'] as num).toInt(),
-  entries: (json['entries'] as List<dynamic>)
-      .map((e) => Entries4.fromJson(e as Map<String, dynamic>))
+  changed: (json['changed'] as List<dynamic>)
+      .map((e) => Changed.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data337ToJson(Data337 instance) => <String, dynamic>{
   'branch_id': instance.branchId,
-  'entries': instance.entries,
+  'changed': instance.changed,
 };

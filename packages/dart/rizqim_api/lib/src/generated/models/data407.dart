@@ -4,39 +4,35 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'courier8.dart';
-import 'due_orders2.dart';
+import 'channel6.dart';
+import 'branch19.dart';
+import 'category.dart';
+import 'products.dart';
+import 'availability.dart';
 
 part 'data407.g.dart';
 
 @JsonSerializable()
 class Data407 {
   const Data407({
-    required this.courier,
-    required this.balance,
-    required this.held,
-    required this.limit,
-    required this.limitOwn,
-    required this.maxReceivable,
-    required this.maxPayout,
-    required this.dueOrders,
+    required this.channel,
+    required this.menuVersion,
+    required this.branch,
+    required this.categories,
+    required this.products,
+    required this.availability,
   });
 
   factory Data407.fromJson(Map<String, Object?> json) =>
       _$Data407FromJson(json);
 
-  final Courier8 courier;
-  final String balance;
-  final String held;
-  final String limit;
-  @JsonKey(name: 'limit_own')
-  final bool limitOwn;
-  @JsonKey(name: 'max_receivable')
-  final String maxReceivable;
-  @JsonKey(name: 'max_payout')
-  final String maxPayout;
-  @JsonKey(name: 'due_orders')
-  final List<DueOrders2> dueOrders;
+  final Channel6 channel;
+  @JsonKey(name: 'menu_version')
+  final String menuVersion;
+  final Branch19 branch;
+  final List<Category> categories;
+  final List<Products> products;
+  final Availability availability;
 
   Map<String, Object?> toJson() => _$Data407ToJson(this);
 }

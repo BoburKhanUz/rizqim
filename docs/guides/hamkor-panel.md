@@ -35,6 +35,7 @@ Ruxsatni ega beradi.
 |---|:-:|:-:|
 | Boshqaruv paneli | ha | ha |
 | Buyurtmalar | ha | ha |
+| Shikoyatlar | ha | ha |
 | Menyu | ko'radi va o'zgartiradi | faqat ko'radi |
 | Stop-list | ha | ha |
 | Qozon | ha | ha |
@@ -123,12 +124,31 @@ Buyurtmalar ustunlarga bo'lingan. Har bir ustunda nechta buyurtma borligi yozilg
 
 Ustun ichida eng eski buyurtma tepada turadi. Yakunlangan ustunda — eng yangisi.
 
+**To'lov kutilmoqda.** Mijoz Click yoki Payme'ni tanlab, hali to'lamagan bo'lsa, buyurtma **Yangi** ustunining oxirida kulrang turadi:
+ovoz chalinmaydi, songa kirmaydi, uni qabul qilib bo'lmaydi. Hech narsa pishirmang. Mijoz to'lasa, signal chaladi va buyurtma
+**to'langan** holda o'zi **Tayyorlanmoqda** ga o'tadi. To'lamasa, 30 daqiqada yoki filial yopilganda o'zi bekor bo'ladi.
+
+**Keyinroq olib ketish.** Mijoz vaqtni tanlagan bo'lsa, kartochkada "Bugun 17:00 ga" va "Tayyorlashni 16:30 da boshlang" yoziladi. Hozir
+qabul qiling, pishirishni o'sha vaqtda boshlang: kutish vaqti ham shundan sanaladi.
+
+**Yopilgandan keyin to'langan buyurtma.** Mijoz to'lov sahifasini ochiq qoldirib, siz yopilgach to'lashi mumkin. Bunday buyurtma
+o'zi qabul bo'lmaydi: **Yangi** ustunida "To'langan" bo'lib turadi. Pishira olsangiz, **Qabul qilish**ni bosing. Bo'lmasa, **Rad etish**ni
+bosing. Mijozga do'kon yopiqligi aytilgan. Xabar sizga darhol keladi, lekin kechasi javob berish shart emas: do'kon ochilganda
+Telegram va telefon yana bir marta eslatadi, hamkor ilovasining signali ham shunda chaladi.
+Mijoz keyinroq olib ketishga buyurtma berib, o'sha vaqt o'tgach to'lasa ham shunday bo'ladi: unga olib ketish vaqti o'tgani aytilgan.
+Siz javob bermasingizdan Payme yoki Paylov pulni mijozga qaytarsa, buyurtma o'zi bekor bo'ladi va sizga xabar keladi: tayyorlamang.
+Siz qabul qilguncha mijozning o'zi ham bunday buyurtmani bekor qila oladi: signal to'xtaydi, xabarda pulni kim qaytarishi yoziladi.
+Pul to'g'ridan-to'g'ri o'zingizning hisobingizga tushgan bo'lsa, uni mijozga siz qaytarasiz.
+
 ### Buyurtma kartochkasi
 
 Kartochkada: raqam (`#E101`), turi (**Yetkazish**, **Olib ketish**, **Zalda**), kanal (**Telegram**, **Mobil ilova**, **Zal (POS)**,
 **Olib ketish (POS)**, **Agregator**), mijoz ismi, birinchi 3 ta taom, summa va **kutish vaqti**.
 Oshxonada bo'lgan buyurtmada **Oshxona: 2/5** yozuvi bor — 5 ta taomdan 2 tasi tayyor.
 Kartochka tagidagi tugma — keyingi qadam. Kartochkani bossangiz, yon tomondan to'liq ma'lumot ochiladi.
+
+**Puli kassada olinmagan** — mijoz naqd olib ketish buyurtmasini bergan, filialda kassa smenasi ochiq, lekin kassir pulni hali
+olmagan (kassada **Pulni olish**). Topshirishni to'xtatmaydi. Kassasi yo'q yoki smenasi yopiq filialda bu yozuv chiqmaydi.
 
 ### Ranglar nimani bildiradi
 
@@ -173,6 +193,21 @@ Bu tugmalar kartochkada emas, kartochkani ochganda **Amallar** bo'limida turadi 
 
 Sababsiz rad etib bo'lmaydi: "Sababni tanlang." xabari chiqadi. Sabab buyurtma tarixida saqlanadi.
 
+### Naqd buyurtma pulini mijozga qaytarish
+
+Mijoz naqd to'lagan pul sizda, shuning uchun uni siz qaytarasiz. RIZQIM qaytarishni tasdiqlasa, sizga xabar keladi va buyurtma
+ichida **Mijozga ... naqd qaytaring** yozuvi chiqadi.
+
+- **Kassangiz bo'lsa**: pulni kassadan bering — **Smena → Mijozga qaytariladigan pul**. Shunda kassadagi hisob to'g'ri qoladi.
+- **Kassangiz bo'lmasa**: pulni mijozga bering, keyin shu yerda **Pul qaytarildi** ni bosing. Tugma pul qaytarish huquqi bor xodimda
+  ko'rinadi.
+
+- **Puli kassada olingan bo'lsa** (olib ketish, naqd yoki karta): buyurtmada "Bu buyurtmaning puli kassada olingan: uni ovqatxona
+  kassadan qaytaradi." yoziladi. Kassada **Smena → Mijozga qaytariladigan pul → Schyotni ochish** ni bosib qaytaring. Panelda belgi
+  qo'yilmaydi; kassa qaytargach "Pul mijozga kassadan qaytarildi" chiqadi.
+
+Belgi bir marta qo'yiladi va qaytarib olinmaydi. Mijozga "ovqatxona pulingizni naqd qaytardi" degan xabar boradi.
+
 ### Kuryer biriktirish
 
 1. Yetkazish buyurtmasi **Tayyor** ustuniga o'tgach, **Kuryerni biriktirish** tugmasini bosing.
@@ -181,6 +216,12 @@ Sababsiz rad etib bo'lmaydi: "Sababni tanlang." xabari chiqadi. Sabab buyurtma t
 
 "Bu filialda bo'sh kuryer yo'q" chiqsa, kuryer hali qo'shilmagan yoki boshqa filialda. [Xodimlar](#7-xodimlar) bo'limida kuryerni qo'shing.
 Buyurtma tafsilotida kuryer ismi ko'rinadi.
+
+### Kuryerlar haqi
+
+Kuryer ilovasi yoqilgan do'konda **Kuryerlar** → **Pul** sahifasining pastida **Kuryerlar haqi** bor. Kunlarni tanlang: har kuryer nechta buyurtma yetkazgani va
+qancha haq yig'gani chiqadi, kuryer o'z ilovasida ham shu raqamni ko'radi. Pulni berib, **To'landi deb belgilash** ni bosing. Bu faqat belgi: kassadan pul
+yozilmaydi. Belgi bir marta qo'yiladi va qaytarilmaydi.
 
 ### Buyurtma ma'lumoti (yon oyna)
 
@@ -192,6 +233,13 @@ telefoni (bosib qo'ng'iroq qilasiz), yetkazish manzili va zona, to'lov usuli va 
 
 Qizil xabar sababini yozadi. Eng ko'p uchraydigani: **Buyurtma holati allaqachon o'zgargan** — boshqa qurilma yoki oshxona
 buyurtmani o'zgartirgan. Ro'yxat o'zi yangilanadi, qayta urining.
+
+### Shikoyatlar
+
+Mijoz buyurtma ustidan shikoyat yuborsa, ovqatxonaning buyurtmalar chatiga va menejerlarga xabar keladi (menejer bo'lmasa — egaga),
+panel menyusida esa **Shikoyatlar** yonida javob kutayotganlar soni ko'rinadi. Bo'limni oching: javobsizlari tepada turadi. Javobni
+yozib **Javob yuborish**ni bosing — u mijozga darhol boradi. Mijoz javobdan qoniqmasa, shikoyatni RIZQIM'ga yuborishi mumkin; shundan
+keyin javob yozib bo'lmaydi, RIZQIM qarori shu yerda ko'rinadi. Javob yozish uchun buyurtmalarni boshqarish ruxsati kerak.
 
 ## 5. Menyu
 
@@ -336,7 +384,7 @@ Bo'lmasa server rad etadi.
 ### Xodim qo'shish
 
 1. **Xodimlar** → **Xodim qo'shish**.
-2. **Ismi**, **Roli**, **Filial** (yoki **Butun do'kon**) ni tanlang.
+2. **Ismi**, **Roli**, **Filial** ni tanlang. Yangi xodimga filial shart; **Butun do'kon** keyin, [rolni o'zgartirish](#rolni-ozgartirish) oynasida tanlanadi.
 3. **Kirish telefoni** — ixtiyoriy. Raqam yozsangiz, xodim shu raqamga kelgan SMS kod bilan panelga va ilovalarga kiradi.
    Bo'sh qoldirsangiz, xodim faqat taklif havolasi orqali ulanadi.
 4. Saqlang. **Taklif havolasi** oynasi chiqadi. **Nusxalash** ni bosib, havolani xodimga yuboring (Telegram'da bosganda ulanadi).
@@ -350,6 +398,14 @@ Ro'yxatdagi belgilar: **SMS bilan kiradi** yoki **Kirish raqami yo'q**; **PIN bo
 ### Rolni o'zgartirish
 
 Faqat ega qila oladi: qator ichidagi rol tugmasini (qalqon belgisi) bosing, yangi rol va filialni tanlang. Ega o'z rolini o'zgartira olmaydi.
+
+Ish haqi har kun o'sha kungi rol bo'yicha hisoblanadi, rol davr o'rtasida o'zgarsa ham:
+[Choy puli va ish haqi](choy-puli-va-ish-haqi.md#davr-ortasida-roli-ozgargan-xodim).
+
+Kuryerda yakunlanmagan yetkazish yoki qaytarilmagan taom bo'lsa, roli o'zgarmaydi: avval uni boshqa kuryerga bering yoki yakunlang (bekor qilingan
+buyurtma taomini esa «Kuryerlar» sahifasida "qaytdi" yoki "yo'qoldi" deb belgilang). Buyurtma allaqachon boshqa kuryerga berilgan bo'lsa, o'sha kuryer
+taomni olib, ilovada «Ovqatni oldim»ni bosguncha ham kutiladi. Rol
+o'zgarganda kuryer smenasi tugaydi. Kuryerning do'konga qarzi bo'lsa, u «Pul» sahifasida qoladi va o'sha yerda qabul qilinadi.
 
 ### PIN kod (oshxona ekrani va kassa uchun)
 
@@ -390,6 +446,10 @@ Har bir o'zgarish harakatlar jurnaliga yoziladi.
 ### Xodimni o'chirish
 
 Qatordagi chiqindi savat belgisi → **O'chirish**. Xodim do'kondan olib tashlanadi va ilovalarga kira olmaydi. Buni faqat ega qiladi.
+
+Xodimga to'lanmagan ish haqi bo'lsa, oyna buni aytadi: yopilgan hisob-kitobdagi to'lanmagan summa va hali yopilgan hisob-kitobga
+kirmagan ishlagan kunlari, kuryerning to'lanmagan yetkazish haqi. O'chirishga bu xalaqit bermaydi: ishlagan kunlari hisob-kitobda va choy puli qozonida o'sha paytdagi
+ismi va roli bilan qoladi, pulini keyin ham to'laysiz (qarang: [Choy puli va ish haqi](choy-puli-va-ish-haqi.md)).
 
 ### Huquqlar: xodim nimani o'zi qiladi
 
@@ -531,6 +591,8 @@ Yangi buyurtmaga 3 daqiqa hech kim javob bermasa, SMS boradi: avval **egaga**, k
 - **Filial qo'shish** — yangi filial formasi.
 - Chiqindi savat belgisi — filialni o'chiradi. Buyurtmalari bor filial yoki do'konning yagona filialini o'chirib bo'lmaydi.
   Bunday holda **Faol emas qilish** tugmasi chiqadi: filial o'chmaydi, lekin buyurtma qabul qilmaydi.
+- **Faol emas** qilishdan oldin oyna filialga nima bog'langanini aytadi: ochiq buyurtmalar, yetkazish hududlari, xodimlar, kassalar. Faol emas
+  filialning hududi ishlamaydi: u yerga boshqa filial yetkazsin desangiz, hududni o'sha filialga biriktiring.
 
 Menejer faqat o'z filialining ma'lumotlarini va ish vaqtini o'zgartiradi.
 

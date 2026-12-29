@@ -77,7 +77,7 @@ class EditCourierCard implements ShouldQueueAfterCommit
     {
         $text = app(CourierCards::class)->textFor($row);
 
-        return $text === null ? null : ['params' => ['text' => $text, 'parse_mode' => 'Markdown', 'reply_markup' => json_encode(['inline_keyboard' => []])], 'last' => true];
+        return $text === null ? null : ['params' => $text->options(['text' => (string) $text, 'reply_markup' => json_encode(['inline_keyboard' => []])]), 'last' => true];
     }
 
     private function again(string $error, ?int $after = null): void

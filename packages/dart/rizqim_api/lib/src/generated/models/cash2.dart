@@ -5,6 +5,7 @@
 import 'package:json_annotation/json_annotation.dart';
 
 import 'by_category.dart';
+import 'drawer.dart';
 
 part 'cash2.g.dart';
 
@@ -16,6 +17,8 @@ class Cash2 {
     required this.wages,
     required this.total,
     required this.byCategory,
+    required this.tills,
+    required this.drawer,
   });
 
   factory Cash2.fromJson(Map<String, Object?> json) => _$Cash2FromJson(json);
@@ -27,6 +30,8 @@ class Cash2 {
   final String total;
   @JsonKey(name: 'by_category')
   final List<ByCategory> byCategory;
+  final int tills;
+  final Drawer drawer;
 
   Map<String, Object?> toJson() => _$Cash2ToJson(this);
 }

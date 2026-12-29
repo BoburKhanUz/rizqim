@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'modifiers36.dart';
+import 'modifiers35.dart';
 import 'added_by23.dart';
 import 'voided_by23.dart';
 import 'weighed_by23.dart';
@@ -45,6 +45,7 @@ class Items67 {
     required this.weightBasis,
     required this.weighedBy,
     required this.weighedAt,
+    required this.movedFrom,
   });
 
   factory Items67.fromJson(Map<String, Object?> json) =>
@@ -65,7 +66,7 @@ class Items67 {
   final String quantityLabel;
   @JsonKey(name: 'unit_price')
   final String unitPrice;
-  final List<Modifiers36> modifiers;
+  final List<Modifiers35> modifiers;
   @JsonKey(name: 'modifiers_total')
   final String modifiersTotal;
   @JsonKey(name: 'total_price')
@@ -107,6 +108,8 @@ class Items67 {
   final WeighedBy23? weighedBy;
   @JsonKey(name: 'weighed_at')
   final String? weighedAt;
+  @JsonKey(name: 'moved_from')
+  final String? movedFrom;
 
   Map<String, Object?> toJson() => _$Items67ToJson(this);
 }

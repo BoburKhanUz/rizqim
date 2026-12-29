@@ -7,13 +7,13 @@ part of 'data413.dart';
 // **************************************************************************
 
 Data413 _$Data413FromJson(Map<String, dynamic> json) => Data413(
-  account: Account.fromJson(json['account'] as String),
-  member: Member.fromJson(json['member'] as Map<String, dynamic>),
-  usage: Usage.fromJson(json['usage'] as Map<String, dynamic>),
+  handoverUuid: json['handover_uuid'] as String,
+  cashMovementUuid: json['cash_movement_uuid'] as String,
+  balance: json['balance'] as String,
 );
 
 Map<String, dynamic> _$Data413ToJson(Data413 instance) => <String, dynamic>{
-  'account': instance.account,
-  'member': instance.member,
-  'usage': instance.usage,
+  'handover_uuid': instance.handoverUuid,
+  'cash_movement_uuid': instance.cashMovementUuid,
+  'balance': instance.balance,
 };

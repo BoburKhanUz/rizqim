@@ -5,7 +5,6 @@ import 'package:dio/dio.dart';
 
 import '../auth/api_exception.dart';
 import '../generated/models/get_v1_staff_kitchen_tickets_response.dart';
-import '../generated/models/status7.dart';
 import '../generated/models/v1_staff_orders_uuid_status_request_body.dart';
 import '../generated/rizqim_api.dart';
 import '../sync/conditional_get.dart';
@@ -145,6 +144,9 @@ class KitchenService {
     'combo',
     // P6-55 (multi_brand): the brand the line was sold under {id, name, code, color}
     'brand',
+    // Review L (LH 7): a dish moved to another table
+    'moved_from',
+    'split_from_id',
   ];
 
   static Map<String, Object?> _withRawItemFields(
@@ -219,7 +221,10 @@ class KitchenService {
   Future<void> markOrderReady(String orderUuid) => _change(() async {
     await _api.staffOrders.staffOrderUpdateStatus(
       uuid: orderUuid,
-      body: const V1StaffOrdersUuidStatusRequestBody(status: Status7.ready),
+      // By its wire value: the generated enum's number (Status7, Status8…) changes with every new enum of the API
+      body: V1StaffOrdersUuidStatusRequestBody.fromJson(const <String, Object?>{
+        'status': 'ready',
+      }),
     );
   });
 

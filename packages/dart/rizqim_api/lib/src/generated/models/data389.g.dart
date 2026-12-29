@@ -7,11 +7,11 @@ part of 'data389.dart';
 // **************************************************************************
 
 Data389 _$Data389FromJson(Map<String, dynamic> json) => Data389(
-  booking: Booking.fromJson(json['booking'] as Map<String, dynamic>),
-  order: Order9.fromJson(json['order'] as Map<String, dynamic>),
+  bookings: (json['bookings'] as List<dynamic>)
+      .map((e) => Bookings.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data389ToJson(Data389 instance) => <String, dynamic>{
-  'booking': instance.booking,
-  'order': instance.order,
+  'bookings': instance.bookings,
 };

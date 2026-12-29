@@ -30,6 +30,9 @@ export const checkoutTexts = defineTexts({
     // The confirmation
     paidTitle: "To'lov qabul qilindi",
     orderClosedTitle: 'Buyurtma bekor qilingan',
+    // Paid while the store was closed: it has not said yes
+    paidUndecided: "Do'kon buyurtmani hali tasdiqlamadi. Bekor qilsa, pulingiz qaytariladi.",
+    paidUndecidedCancel: "Kutmasangiz, buyurtmani o'zingiz bekor qilishingiz mumkin.",
     closedPaid: "To'lovingiz qaytariladi.",
     closedRefunded: "To'lovingiz qaytarildi.",
     pushTitle: 'Bildirishnomani yoqasizmi?',
@@ -105,6 +108,8 @@ export const checkoutTexts = defineTexts({
     outdated: 'Приложение устарело. Чтобы заказать, обновите его.',
     paidTitle: 'Оплата получена',
     orderClosedTitle: 'Заказ отменён',
+    paidUndecided: 'Ресторан ещё не подтвердил заказ. Если отменит, деньги вам вернут.',
+    paidUndecidedCancel: 'Если не хотите ждать, можете отменить его сами.',
     closedPaid: 'Деньги вам вернут.',
     closedRefunded: 'Деньги возвращены.',
     pushTitle: 'Включить уведомления?',
@@ -176,6 +181,8 @@ export const checkoutTexts = defineTexts({
     outdated: 'This version of the app is too old. Update it to order.',
     paidTitle: 'Payment received',
     orderClosedTitle: 'The order was cancelled',
+    paidUndecided: 'The restaurant has not confirmed the order yet. If it cancels, your money will be returned.',
+    paidUndecidedCancel: 'If you do not want to wait, you can cancel it yourself.',
     closedPaid: 'Your money will be returned.',
     closedRefunded: 'Your money was returned.',
     pushTitle: 'Turn on notifications?',

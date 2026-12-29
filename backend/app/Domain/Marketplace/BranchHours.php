@@ -91,6 +91,37 @@ final class BranchHours
         return substr($hours[0], 0, 5) . '–' . substr($hours[1], 0, 5);
     }
 
+    /** When the branch, open now, closes; null round the clock or for one its hours have closed already. */
+    public static function closesAt(Branch $branch, ?Store $store, CarbonInterface $at): ?CarbonImmutable
+    {
+        $hours = self::of($branch, $store);
+        if ($hours === null || !self::cover(self::own($branch), self::ofStore($store), StoreTimezone::of($store), $at)) {
+            return null;
+        }
+
+        return self::next($hours[1], $store, $at);
+    }
+
+    /** When the branch, closed now by its hours, opens again; null while they cover the moment. */
+    public static function opensAt(Branch $branch, ?Store $store, CarbonInterface $at): ?CarbonImmutable
+    {
+        $hours = self::of($branch, $store);
+        if ($hours === null || self::cover(self::own($branch), self::ofStore($store), StoreTimezone::of($store), $at)) {
+            return null;
+        }
+
+        return self::next($hours[0], $store, $at);
+    }
+
+    /** The first time the store's clock shows $time from $at on. */
+    private static function next(string $time, ?Store $store, CarbonInterface $at): CarbonImmutable
+    {
+        $now = CarbonImmutable::instance($at)->setTimezone(StoreTimezone::of($store))->startOfSecond();
+        $next = $now->setTimeFromTimeString($time);
+
+        return ($next->lessThan($now) ? $next->addDay() : $next)->utc();
+    }
+
     private static function time(mixed $value): ?string
     {
         $value = is_string($value) ? trim($value) : '';

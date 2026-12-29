@@ -33,6 +33,7 @@ use Tests\TestCase;
  */
 class PaylovWebhookTest extends TestCase
 {
+    use \Tests\Feature\AcceptsUnpaidOrders;
     use RefreshDatabase;
     use OrderLifecycleFixtures;
     use PaylovFixtures;
@@ -237,7 +238,8 @@ class PaylovWebhookTest extends TestCase
     public function test_perform_answers_success_when_settlement_fails_and_the_replay_settles_once(): void
     {
         $order = $this->paylovOrder($this->store);
-        foreach ([OrderStatus::ACCEPTED, OrderStatus::PREPARING, OrderStatus::DELIVERED] as $status) {
+        $this->acceptUnpaid($order->fresh());
+        foreach ([OrderStatus::PREPARING, OrderStatus::DELIVERED] as $status) {
             app(OrderStatusService::class)->transition($order->fresh(), $status, null);
         }
         // The first two settlements fail (the listener's own and book()'s retry of it) and the retry marker cannot be

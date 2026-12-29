@@ -4,19 +4,18 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'targets.dart';
+
 part 'data142.g.dart';
 
 @JsonSerializable()
 class Data142 {
-  const Data142({required this.branchId, required this.productIds});
+  const Data142({required this.targets});
 
   factory Data142.fromJson(Map<String, Object?> json) =>
       _$Data142FromJson(json);
 
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  @JsonKey(name: 'product_ids')
-  final List<dynamic> productIds;
+  final List<Targets> targets;
 
   Map<String, Object?> toJson() => _$Data142ToJson(this);
 }

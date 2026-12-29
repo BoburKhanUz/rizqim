@@ -7,13 +7,27 @@ part of 'data168.dart';
 // **************************************************************************
 
 Data168 _$Data168FromJson(Map<String, dynamic> json) => Data168(
-  available: json['available'] as bool,
-  card: json['card'] == null
+  id: (json['id'] as num).toInt(),
+  type: json['type'] as String,
+  amount: json['amount'] as String,
+  balanceBefore: json['balance_before'] as String,
+  balanceAfter: json['balance_after'] as String,
+  order: json['order'] == null
       ? null
-      : Card.fromJson(json['card'] as Map<String, dynamic>),
+      : Order2.fromJson(json['order'] as Map<String, dynamic>),
+  referenceId: json['reference_id'] as String?,
+  notes: json['notes'] as String?,
+  createdAt: json['created_at'] as String,
 );
 
 Map<String, dynamic> _$Data168ToJson(Data168 instance) => <String, dynamic>{
-  'available': instance.available,
-  'card': instance.card,
+  'id': instance.id,
+  'type': instance.type,
+  'amount': instance.amount,
+  'balance_before': instance.balanceBefore,
+  'balance_after': instance.balanceAfter,
+  'order': instance.order,
+  'reference_id': instance.referenceId,
+  'notes': instance.notes,
+  'created_at': instance.createdAt,
 };

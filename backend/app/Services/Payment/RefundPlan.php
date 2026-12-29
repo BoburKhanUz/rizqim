@@ -2,6 +2,7 @@
 
 namespace App\Services\Payment;
 
+use App\Domain\Pos\Billing\OnlineTillPayment;
 use App\Enums\PaymentStatus;
 use App\Enums\RefundRoute;
 use App\Models\Order;
@@ -20,10 +21,13 @@ use Illuminate\Support\Collection;
  *   refund requests already returned of it; an old order without any keshbek row, its total ($unrecorded).
  * - Any other paid order: a Paylov payment with a transaction goes back through Paylov ($provider); every other paid
  *   payment, and the total of an order marked paid without a paid row, is given back by hand ($manual).
- * - An order that is not `paid`: nothing.
+ * - Money a till took for an online pickup order (OnlineTillPayment, review L), all of the order or a part of it: by
+ *   hand too, but at the till ($till): its refund there takes it out of the drawer and prints the refund receipt.
+ * - Any other order that is not `paid`: nothing.
  *
  * An order is paid one way only: the method chosen at checkout is never changed, every provider's callback refuses an
- * order of another method, and the till bills its own orders alone (OrderPaidOneWayTest). Other paid money on a keshbek
+ * order of another method, and the till bills its own orders and the pickups to be paid in cash, no other
+ * (OrderPaidOneWayTest). Other paid money on a keshbek
  * order is therefore a row written by hand or a new way to pay that forgot this class: no way back is decided for it,
  * it is `$stranded`, and the refund says so in the log (OrderStatusService::refundKeshbek).
  */
@@ -39,6 +43,7 @@ final class RefundPlan
      * @param  Money  $manualAmount  how much by hand
      * @param  bool  $byStore  the money by hand is (also) in the store's own provider account
      * @param  Collection<int, Payment>|null  $stranded  other paid payments of a keshbek order, which nothing gives back
+     * @param  Money|null  $till  a till's money on an online order, given back at the till
      */
     private function __construct(
         public readonly array $balance,
@@ -48,6 +53,7 @@ final class RefundPlan
         public readonly Money $manualAmount,
         public readonly bool $byStore,
         public readonly ?Collection $stranded = null,
+        public readonly ?Money $till = null,
     ) {}
 
     /** The plan on rows locked for the caller's transaction (which holds the order's lock already). */
@@ -71,7 +77,7 @@ final class RefundPlan
     /**
      * Each way back with its amount; a way nothing goes is left out.
      *
-     * @return list<array{route: RefundRoute, amount: Money}>
+     * @return list<array{route: RefundRoute, amount: Money, till?: true}>  `till`: by hand, at the till
      */
     public function parts(): array
     {
@@ -81,6 +87,7 @@ final class RefundPlan
             $balance->isPositive() ? ['route' => RefundRoute::BALANCE, 'amount' => $balance] : null,
             $this->provider->isNotEmpty() ? ['route' => RefundRoute::PROVIDER_AUTO, 'amount' => $this->providerAmount()] : null,
             $this->manual !== null ? ['route' => $this->byStore ? RefundRoute::STORE_OWN : RefundRoute::MANUAL, 'amount' => $this->manualAmount] : null,
+            $this->till?->isPositive() ? ['route' => RefundRoute::MANUAL, 'amount' => $this->till, 'till' => true] : null,
         ]));
     }
 
@@ -103,6 +110,10 @@ final class RefundPlan
 
     private static function make(Order $order, bool $lock): self
     {
+        $till = OnlineTillPayment::held($order);
+        if ($till->isPositive()) {
+            return new self([], null, collect(), null, Money::zero(), false, null, $till);
+        }
         if ($order->payment_status !== PaymentStatus::PAID) {
             return new self([], null, collect(), null, Money::zero(), false);
         }

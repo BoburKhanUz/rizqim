@@ -11,7 +11,7 @@ Issues _$IssuesFromJson(Map<String, dynamic> json) => Issues(
   type: CourierOpType.fromJson(json['type'] as String),
   reason: CourierIssueReason.fromJson(json['reason'] as String),
   createdAt: json['created_at'] as String,
-  courier: Courier5.fromJson(json['courier'] as Map<String, dynamic>),
+  courier: Courier6.fromJson(json['courier'] as Map<String, dynamic>),
   deliveryUuid: json['delivery_uuid'] as String?,
   orderUuid: json['order_uuid'] as String?,
   orderCode: json['order_code'] as String?,

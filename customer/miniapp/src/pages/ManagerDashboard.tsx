@@ -95,7 +95,7 @@ function CompletedOrderCard({ order }: { order: StaffOrder }) {
     <article aria-label={`${staffText('orderWord', language)} ${code}`} className="flex flex-col gap-2 rounded-card border border-line bg-surface p-3">
       <div className="flex items-center gap-2">
         <span className="text-headline font-bold text-fg">{code}</span>
-        <StatusBadge status={order.status} audience="staff" />
+        <StatusBadge status={order.status} audience="staff" orderType={order.type} />
         <time dateTime={order.closed_at ?? order.updated_at ?? undefined} className="ml-auto text-footnote text-fg-muted">
           {formatTime(order.closed_at ?? order.updated_at)}
         </time>
@@ -246,7 +246,8 @@ export default function ManagerDashboard() {
   }
 
   const activeOrders = orders.filter((order) => (OPEN_STATUSES as readonly string[]).includes(order.status));
-  const countOf = (key: OrderFilter) => activeOrders.filter((order) => FILTER_STATUSES[key].includes(order.status)).length;
+  // An online order nobody has paid yet is shown greyed and counted nowhere: it is not the store's work
+  const countOf = (key: OrderFilter) => activeOrders.filter((order) => !order.awaits_payment && FILTER_STATUSES[key].includes(order.status)).length;
   const shownOrders = filter ? activeOrders.filter((order) => FILTER_STATUSES[filter].includes(order.status)) : activeOrders;
   const busyUuid = board.isPending ? board.variables?.uuid : undefined;
 

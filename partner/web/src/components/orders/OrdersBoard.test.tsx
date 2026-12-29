@@ -36,6 +36,9 @@ function makeOrder(over: Partial<StaffOrder> = {}): StaffOrder {
     branch_name: 'Chilonzor',
     payment_method: 'cash',
     payment_status: 'pending',
+    awaits_payment: false,
+    pickup: null,
+    packaging_amount: '0.00',
     subtotal: '40000.00',
     discount: '0.00',
     delivery_price: '5000.00',
@@ -83,6 +86,9 @@ const detailOf = (order: StaffOrder): StaffOrderDetail => ({
   status_history: [{ from_status: null, status: 'new', created_at: order.created_at }],
   refund_by: null,
   refund_returned: null,
+  refund_due: null,
+  till_refund_due: null,
+  can_mark_cash_refunded: false,
 });
 
 function renderBoard(permissions = OWNER, ui: ReactElement = <OrdersBoard />) {
@@ -113,7 +119,58 @@ function serveOrders(active: StaffOrder[], finished: StaffOrder[] = []) {
 
 const column = (name: string) => screen.getByRole('region', { name });
 
+// A pickup for later: wanted in four hours, cooked from an hour before
+function laterPickup() {
+  const at = new Date(Date.now() + 4 * 3_600_000);
+  const text = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tashkent', ...options }).format(at);
+  const time = text({ hour: '2-digit', minute: '2-digit' });
+  return {
+    time,
+    pickup: {
+      pickup_at: at.toISOString(),
+      kitchen_fire_at: new Date(at.getTime() - 3_600_000).toISOString(),
+      kitchen_fired_at: null,
+      waiting: true,
+      local_time: `${text({ day: '2-digit', month: '2-digit' }).replace('/', '.')} ${time}`,
+    },
+  };
+}
+
 describe('the orders board', () => {
+  it('says for when a later pickup is, before it is accepted and in the detail, and never late for the wait', async () => {
+    const { pickup, time } = laterPickup();
+    const hours = (n: number) => new Date(Date.now() - n * 3_600_000).toISOString();
+    const fresh = makeOrder({ type: 'pickup', pickup });
+    const taken = makeOrder({ type: 'pickup', pickup, status: 'accepted', created_at: hours(2), accepted_at: hours(2), waiting_seconds: 0 });
+    mockFetch({ ...signIn(OWNER), 'GET /api/v1/staff/orders': serveOrders([fresh, taken]) });
+    renderBoard();
+
+    await screen.findByText(`#${fresh.short_code}`);
+    for (const order of [fresh, taken]) {
+      const card = screen.getByRole('article', { name: `#${order.short_code}` });
+      expect(within(card).getByTestId('pickup-for-later')).toHaveTextContent(new RegExp(`${time} ga.*Tayyorlashni .* da boshlang`));
+    }
+    expect(within(screen.getByRole('article', { name: `#${taken.short_code}` })).queryByText('120 daq')).not.toBeInTheDocument();
+    await userEvent.click(within(screen.getByRole('article', { name: `#${fresh.short_code}` })).getByRole('button', { name: new RegExp(`${fresh.short_code}`) }));
+    expect(within(await screen.findByRole('dialog')).getByTestId('pickup-for-later')).toHaveTextContent(`${time} ga`);
+  });
+
+  it('shows an online order nobody has paid yet greyed, last, uncounted and without "Qabul qilish"', async () => {
+    const unpaid = makeOrder({ payment_method: 'click', awaits_payment: true, created_at: new Date(Date.now() - 20 * 60_000).toISOString() });
+    const cash = makeOrder();
+    mockFetch({ ...signIn(OWNER), 'GET /api/v1/staff/orders': serveOrders([unpaid, cash]) });
+    renderBoard();
+
+    await screen.findByText(`#${unpaid.short_code}`);
+    const cards = within(column('Yangi')).getAllByRole('article') as [HTMLElement, HTMLElement];
+    expect(cards.map((card) => card.getAttribute('aria-label'))).toEqual([`#${cash.short_code}`, `#${unpaid.short_code}`]);
+    expect(within(column('Yangi')).getByLabelText('1 ta')).toHaveTextContent('1');
+    expect(within(cards[1]).getByText("To'lov kutilmoqda")).toBeInTheDocument();
+    expect(within(cards[1]).queryByText('20 daq')).not.toBeInTheDocument();
+    expect(within(cards[1]).queryByRole('button', { name: 'Qabul qilish' })).not.toBeInTheDocument();
+    expect(within(cards[0]).getByRole('button', { name: 'Qabul qilish' })).toBeInTheDocument();
+  });
+
   it('lays the orders out in columns, oldest first, with today’s finished ones last', async () => {
     const late = makeOrder({ created_at: new Date(Date.now() - 12 * 60_000).toISOString() });
     const fresh = makeOrder();
@@ -261,7 +318,7 @@ describe('the orders board', () => {
 
   it('shows the detail: items with modifiers and weights, note, customer, money and timeline', async () => {
     const user = userEvent.setup();
-    const order = makeOrder({ notes: "Eshik oldida qo'ng'iroq qiling", discount: '5000.00' });
+    const order = makeOrder({ notes: "Eshik oldida qo'ng'iroq qiling", discount: '5000.00', packaging_amount: '3000.00' });
     mockFetch({
       ...signIn(OWNER),
       'GET /api/v1/staff/orders': serveOrders([order]),
@@ -277,6 +334,7 @@ describe('the orders board', () => {
     expect(within(drawer).getByRole('link', { name: "Qo'ng'iroq qilish: +998901234567" })).toHaveAttribute('href', 'tel:+998901234567');
     expect(within(drawer).getByText('Zona: Markaz')).toBeInTheDocument();
     expect(within(drawer).getByText("−5 000 so'm")).toBeInTheDocument();
+    expect(within(drawer).getByText('Qadoq').parentElement).toHaveTextContent("3 000 so'm");
     // The status timeline comes with the detail
     expect(await within(drawer).findByText('Qabul qilindi')).toBeInTheDocument();
 
@@ -292,6 +350,21 @@ describe('the orders board', () => {
 
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  // Review L, finding 2: said on the card and in the detail, the hand-over stays offered
+  it('says when the till has not taken the money of a cash pickup', async () => {
+    const user = userEvent.setup();
+    const unpaid = { ...makeOrder({ status: 'ready', type: 'pickup', payment_method: 'cash', payment_status: 'pending' }), till_unpaid: true };
+    const other = makeOrder({ status: 'ready', type: 'pickup', payment_method: 'cash', payment_status: 'pending' });
+    mockFetch({ ...signIn(OWNER), 'GET /api/v1/staff/orders': serveOrders([unpaid, other]), [`GET /api/v1/staff/orders/${unpaid.uuid}`]: () => ok(detailOf(unpaid)) });
+    renderBoard();
+    const card = await screen.findByRole('article', { name: `#${unpaid.short_code}` });
+    expect(within(card).getByRole('note')).toHaveTextContent('Puli kassada olinmagan');
+    expect(within(card).getByRole('button', { name: 'Mijozga topshirish' })).toBeEnabled();
+    expect(within(screen.getByRole('article', { name: `#${other.short_code}` })).queryByRole('note')).not.toBeInTheDocument();
+    await user.click(within(card).getByRole('button', { name: `#${unpaid.short_code} buyurtmani ochish` }));
+    expect(await screen.findByTestId('order-till-unpaid')).toHaveTextContent('«Pulni olish»');
   });
 
   it('offers no hand-over or cancel for a hall (POS) order', async () => {
@@ -329,6 +402,28 @@ describe('the orders board', () => {
     expect(await screen.findByText("Bu filtrlar bo'yicha buyurtma topilmadi")).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Filtrlarni tozalash' }));
     expect(screen.getByLabelText('Buyurtma raqami')).toHaveValue('');
+  });
+
+  it('says a collected pickup order was handed over, on its card and in its detail, and a delivery was delivered', async () => {
+    const user = userEvent.setup();
+    const delivery = makeOrder({ status: 'delivered' });
+    const pickup = makeOrder({ status: 'delivered', type: 'pickup', delivery: null });
+    mockFetch({
+      ...signIn(OWNER),
+      'GET /api/v1/staff/orders': serveOrders([], [delivery, pickup]),
+      [`GET /api/v1/staff/orders/${pickup.uuid}`]: () => ok({ ...detailOf(pickup), status_history: [{ from_status: 'ready', status: 'delivered', created_at: pickup.created_at }] }),
+    });
+    renderBoard();
+    const cardOf = async (order: StaffOrder) => (await screen.findByRole('button', { name: `#${order.short_code} buyurtmani ochish` })).closest('article')!;
+
+    expect(within(await cardOf(pickup)).getByText('Topshirildi')).toBeInTheDocument();
+    expect(within(await cardOf(delivery)).getByText('Yetkazildi')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: `#${pickup.short_code} buyurtmani ochish` }));
+    const drawer = await screen.findByRole('dialog', { name: `Buyurtma #${pickup.short_code}` });
+    // The badge and the history line
+    await waitFor(() => expect(within(drawer).getAllByText('Topshirildi')).toHaveLength(2));
+    expect(within(drawer).queryByText('Yetkazildi')).not.toBeInTheDocument();
   });
 
   it('collapses the finished column and remembers it', async () => {
@@ -389,6 +484,61 @@ describe('the orders board', () => {
     expect(await within(drawer).findByText("Pulni ovqatxona o'z hisobidan qaytardi")).toBeInTheDocument();
     expect(within(drawer).queryByText("Pulni ovqatxona o'z hisobidan qaytaradi")).not.toBeInTheDocument();
     expect(within(drawer).queryByText(/kabinetingizdan qaytaring/)).not.toBeInTheDocument();
+  });
+
+  // L wave: the cash is in the store's till
+  const openCash = async (over: Record<string, unknown>, more: Parameters<typeof mockFetch>[0] = {}) => {
+    const user = userEvent.setup();
+    const order = makeOrder({ status: 'refunded', payment_method: 'cash', payment_status: 'paid' });
+    let detail: Record<string, unknown> = { ...detailOf(order), refund_by: 'store_cash', refund_returned: false, refund_due: '20000.00', can_mark_cash_refunded: false, ...over };
+    const mock = mockFetch({
+      ...signIn(OWNER),
+      'GET /api/v1/staff/orders': serveOrders([], [order]),
+      [`GET /api/v1/staff/orders/${order.uuid}`]: () => ok(detail),
+      [`POST /api/v1/staff/orders/${order.uuid}/cash-refunded`]: () => {
+        detail = { ...detail, refund_returned: true, refund_due: '0.00', can_mark_cash_refunded: false };
+        return ok(detail);
+      },
+      ...more,
+    });
+    renderBoard();
+    await user.click(await screen.findByRole('button', { name: `#${order.short_code} buyurtmani ochish` }));
+    return { user, order, calls: mock.calls, drawer: await screen.findByRole('dialog', { name: `Buyurtma #${order.short_code}` }) };
+  };
+
+  it('sends a store with a till to the till for the cash of a refunded order', async () => {
+    const { drawer } = await openCash({});
+    expect(await within(drawer).findByTestId('order-cash-refund')).toHaveTextContent(/20.000/);
+    expect(within(drawer).getByText(/Mijozga qaytariladigan pul/)).toBeInTheDocument();
+    expect(within(drawer).queryByRole('button', { name: 'Pul qaytarildi' })).not.toBeInTheDocument();
+  });
+
+  // Review LR, E1: an online pickup paid at the till and cancelled since; an older server sends no `till_refund_due`
+  it.each([
+    ['cash', { till_refund_due: '20000.00' }],
+    ['by card', { till_refund_due: '20000.00', refund_by: null, refund_returned: null, refund_due: null }],
+  ])('says the till gives back the money it took %s, on the bill', async (_, over) => {
+    const { drawer } = await openCash(over);
+    const note = await within(drawer).findByTestId('order-till-refund');
+    expect(note).toHaveTextContent('Bu buyurtmaning puli kassada olingan: uni ovqatxona kassadan qaytaradi.');
+    expect(note).toHaveTextContent(/Qaytarish kerak: 20.000.*«Schyotni ochish»/);
+    expect(within(drawer).queryByTestId('order-cash-refund')).not.toBeInTheDocument();
+  });
+
+  it('says the till gave the money back', async () => {
+    const { drawer } = await openCash({ till_refund_due: '0.00', refund_returned: true, refund_due: '0.00' });
+    expect(await within(drawer).findByTestId('order-till-refund-done')).toHaveTextContent('Pul mijozga kassadan qaytarildi');
+    expect(within(drawer).queryByTestId('order-till-refund')).not.toBeInTheDocument();
+  });
+
+  it('lets a store without a till mark the cash as given back, once it is confirmed', async () => {
+    const { user, drawer, order, calls } = await openCash({ can_mark_cash_refunded: true });
+    await user.click(await within(drawer).findByRole('button', { name: 'Pul qaytarildi' }));
+    const question = await screen.findByRole('alertdialog');
+    expect(calls.some((call) => call.url.endsWith('/cash-refunded'))).toBe(false);
+    await user.click(within(question).getByRole('button', { name: 'Pul qaytarildi' }));
+    expect(await within(drawer).findByText('Pul mijozga naqd qaytarildi')).toBeInTheDocument();
+    expect(calls.filter((call) => call.method === 'POST' && call.url.endsWith(`/staff/orders/${order.uuid}/cash-refunded`))).toHaveLength(1);
   });
 
   it('says nothing of it for any other order', async () => {

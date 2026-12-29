@@ -371,6 +371,30 @@ void main() {
       expect(byKey('orders-tile-${yesterday.uuid}'), findsNothing);
     });
 
+    testWidgets('a collected pickup was handed over, a delivery delivered', (
+      WidgetTester tester,
+    ) async {
+      final OrdersWorld w = OrdersWorld();
+      final FakeOrder pickup = w.server.addOrder(
+        type: OrderType.pickup,
+        status: OrderStatus.delivered,
+      );
+      final FakeOrder delivery = w.server.addOrder(
+        status: OrderStatus.delivered,
+      );
+      await open(tester, w);
+      await tapKey(tester, 'orders-tab-history');
+      await settleLarge(tester);
+      expect(
+        textIn(tester, 'orders-tile-${pickup.uuid}'),
+        contains('Topshirildi'),
+      );
+      expect(
+        textIn(tester, 'orders-tile-${delivery.uuid}'),
+        contains('Yetkazildi'),
+      );
+    });
+
     testWidgets('pages; an order that is finished meanwhile shows it', (
       WidgetTester tester,
     ) async {

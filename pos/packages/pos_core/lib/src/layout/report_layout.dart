@@ -64,6 +64,14 @@ PrintLayout layoutShiftReport(ShiftReport r, PaperWidth paper) {
     }
   }
 
+  if (r.onlineOrders.isNotEmpty) {
+    // Review L: a part of the takings above
+    section('TUSHUM ICHIDA');
+    for (final ReportAmount t in r.onlineOrders) {
+      amount(t.label, t.amount, count: t.count);
+    }
+  }
+
   final ReportAmount? continued = r.continued;
   if (continued != null && (continued.count ?? 0) > 0) {
     // S6: payments taken by a staff member who went on without a PIN during an outage
@@ -119,7 +127,7 @@ PrintLayout layoutShiftReport(ShiftReport r, PaperWidth paper) {
 
   section('KASSA (NAQD)');
   amount("Boshlang'ich qoldiq", r.openingCash);
-  amount('Naqd tushum', r.cashSales);
+  amount('Naqd savdo', r.cashSales);
   if (!r.cashRefunds.isZero) amount('Naqd qaytarish', -r.cashRefunds);
   for (final ReportAmount a in r.cashIn) {
     amount('Kirim: ${a.label}', a.amount);

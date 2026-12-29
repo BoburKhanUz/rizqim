@@ -45,14 +45,15 @@ export function useKitchenStations(branchId: number | undefined, options: QueryE
   return useQuery({ ...options, queryKey: posSetupKeys.stations(branchId), queryFn: () => fetchKitchenStations(api, branchId) });
 }
 
-// A station change touches the routes (a deleted station takes its routes) and the printers (they lose the station)
+// A station change touches the routes (a deleted station takes its routes), the printers (they lose the station) and the branch
+// settings (`kitchen_output`: where each station's tickets come out)
 function useStationMutation<TData, TVariables>(mutationFn: (variables: TVariables) => Promise<TData>, options: MutationExtras<TData, TVariables>) {
   const queryClient = useQueryClient();
   return useMutation({
     ...options,
     mutationFn,
     onSuccess: (...args) => {
-      for (const queryKey of [posSetupKeys.allStations, posSetupKeys.allRoutes, posSetupKeys.allPrinters]) void queryClient.invalidateQueries({ queryKey });
+      for (const queryKey of [posSetupKeys.allStations, posSetupKeys.allRoutes, posSetupKeys.allPrinters, posSetupKeys.allBranchSettings]) void queryClient.invalidateQueries({ queryKey });
       return options.onSuccess?.(...args);
     },
   });
@@ -117,7 +118,8 @@ function usePrinterMutation<TData, TVariables>(mutationFn: (variables: TVariable
     ...options,
     mutationFn,
     onSuccess: (...args) => {
-      void queryClient.invalidateQueries({ queryKey: posSetupKeys.allPrinters });
+      // The settings answer says where each station's tickets come out
+      for (const queryKey of [posSetupKeys.allPrinters, posSetupKeys.allBranchSettings]) void queryClient.invalidateQueries({ queryKey });
       return options.onSuccess?.(...args);
     },
   });

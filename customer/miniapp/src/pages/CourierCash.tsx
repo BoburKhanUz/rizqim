@@ -32,6 +32,7 @@ import { CashIssues } from '../components/staff/CashIssues';
 import { CashMarkPill } from '../components/staff/CashMarkPill';
 import { CashMoveDialog } from '../components/staff/CashMoveDialog';
 import { CASH_TEXT } from '../components/staff/cashWords';
+import { CourierEarningsPart } from '../components/staff/CourierEarningsPart';
 import { Pill } from '../components/staff/Pill';
 import { Button, Card, CardSkeletons, cx, EmptyState, InlineError, PageHeader } from '../components/ui';
 import { useStaffCash } from '../hooks/useKeptCash';
@@ -102,6 +103,7 @@ export default function CourierCash() {
           ))}
         </ul>
       )}
+      <CourierEarningsPart refetchInterval={pollMs} />
     </>,
   );
 }

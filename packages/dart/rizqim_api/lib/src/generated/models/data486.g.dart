@@ -7,17 +7,23 @@ part of 'data486.dart';
 // **************************************************************************
 
 Data486 _$Data486FromJson(Map<String, dynamic> json) => Data486(
-  payment: Payment10.fromJson(json['payment'] as Map<String, dynamic>),
-  bill: Bill6.fromJson(json['bill'] as Map<String, dynamic>),
-  order: Order15.fromJson(json['order'] as Map<String, dynamic>),
-  remainder: json['remainder'] == null
-      ? null
-      : Remainder.fromJson(json['remainder'] as Map<String, dynamic>),
+  numbers: json['numbers'] as bool,
+  calling: json['calling'] as bool,
+  businessDate: json['business_date'] as String,
+  blockSize: (json['block_size'] as num).toInt(),
+  lowWater: (json['low_water'] as num).toInt(),
+  blocks: (json['blocks'] as List<dynamic>)
+      .map((e) => Blocks2.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  nextNumber: (json['next_number'] as num?)?.toInt(),
 );
 
 Map<String, dynamic> _$Data486ToJson(Data486 instance) => <String, dynamic>{
-  'payment': instance.payment,
-  'bill': instance.bill,
-  'order': instance.order,
-  'remainder': instance.remainder,
+  'numbers': instance.numbers,
+  'calling': instance.calling,
+  'business_date': instance.businessDate,
+  'block_size': instance.blockSize,
+  'low_water': instance.lowWater,
+  'blocks': instance.blocks,
+  'next_number': instance.nextNumber,
 };

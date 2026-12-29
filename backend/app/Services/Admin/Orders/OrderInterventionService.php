@@ -3,14 +3,19 @@
 namespace App\Services\Admin\Orders;
 
 use App\Enums\CancelReason;
+use App\Enums\NotificationType;
 use App\Enums\OrderStatus;
 use App\Models\Order;
 use App\Models\User;
+use App\Services\Notifications\NotificationMessage;
+use App\Services\Notifications\NotificationRouter;
 use App\Services\Notifications\OrderAlertService;
+use App\Services\Notifications\StoreNotices;
 use App\Services\Notifications\TelegramNotificationService;
 use App\Services\Order\OrderStatusService;
 use App\Services\Order\OrderTransitionException;
 use App\Services\Order\OrderTransitionResult;
+use App\Services\Push\PushContent;
 use App\Services\Telegram\TelegramMessenger;
 use Illuminate\Support\Facades\DB;
 
@@ -26,7 +31,8 @@ use Illuminate\Support\Facades\DB;
  *    cancellation (cancel) or a refund (refund requests). There is no "force" list: a move the lifecycle does not
  *    allow is refused (422 illegal);
  *  - message: a Telegram message to the store's order chats (its admin chat and the managers who get order cards, the
- *    same recipients as a new order card) or to the customer through the bot, queued like every Telegram message.
+ *    same recipients as a new order card) or to the customer through the bot, queued like every Telegram message; a
+ *    customer without Telegram gets the text as a push of their app.
  * The store hears about a cancel or a status fix in its order chats too.
  */
 class OrderInterventionService
@@ -36,6 +42,7 @@ class OrderInterventionService
         private readonly OrderAlertService $alerts,
         private readonly TelegramNotificationService $cards,
         private readonly TelegramMessenger $telegram,
+        private readonly NotificationRouter $router,
     ) {}
 
     /**
@@ -62,7 +69,7 @@ class OrderInterventionService
     public function cancel(Order $order, User $member, CancelReason $cancelReason, ?string $note, string $reason): OrderTransitionResult
     {
         if (!self::canCancel($order)) {
-            throw new AdminOrderException("Buyurtmani «{$order->status->label()}» holatida bekor qilib bo'lmaydi.", 'illegal');
+            throw new AdminOrderException("Buyurtmani «{$order->status->label($order->order_type)}» holatida bekor qilib bo'lmaydi.", 'illegal');
         }
 
         $result = $this->transition($order, OrderStatus::CANCELED, $member, [
@@ -119,6 +126,9 @@ class OrderInterventionService
      */
     public function message(Order $order, User $member, string $to, string $text): array
     {
+        if ($to === 'customer' && $order->user !== null && $this->customerChats($order) === []) {
+            return $this->pushToCustomer($order, $order->user, trim($text));
+        }
         if (!$this->telegram->isConfigured()) {
             throw new AdminOrderException("Telegram bot sozlanmagan: xabar yuborib bo'lmaydi.", 'telegram_not_configured', 503);
         }
@@ -142,6 +152,28 @@ class OrderInterventionService
         }
 
         return ['recipients' => count($chatIds)];
+    }
+
+    /**
+     * L wave: a customer who signed in by phone has no chat with the bot: the text goes as a push of their app.
+     *
+     * @return array{recipients: int}
+     *
+     * @throws AdminOrderException
+     */
+    private function pushToCustomer(Order $order, User $customer, string $text): array
+    {
+        $sent = $this->router->send($customer, new NotificationMessage(NotificationType::ORDER_UPDATES, push: new PushContent(
+            "RIZQIM: buyurtma #{$order->short_code}",
+            $text,
+            ['type' => 'order_updates', 'order_uuid' => (string) $order->uuid, 'status' => $order->status->value],
+        )));
+        if ($sent === []) {
+            throw new AdminOrderException("Mijozga yozib bo'lmaydi: Telegram akkaunti ham, xabar oladigan ilovasi ham yo'q. Unga qo'ng'iroq qiling.", 'no_recipient');
+        }
+        StoreNotices::keep((int) $customer->id, (int) $order->id, 'admin_message_customer');
+
+        return ['recipients' => 1];
     }
 
     /**

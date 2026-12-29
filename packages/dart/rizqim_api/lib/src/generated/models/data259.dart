@@ -4,12 +4,10 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'branch13.dart';
-import 'sale4.dart';
-import 'buyer4.dart';
-import 'fiscal7.dart';
-import 'blocked5.dart';
-import 'print4.dart';
+import 'staff4.dart';
+import 'holders2.dart';
+import 'recorded_by2.dart';
+import 'corrections3.dart';
 
 part 'data259.g.dart';
 
@@ -17,22 +15,21 @@ part 'data259.g.dart';
 class Data259 {
   const Data259({
     required this.uuid,
-    required this.code,
-    required this.kind,
-    required this.faceValue,
-    required this.balance,
-    required this.currency,
-    required this.validFrom,
-    required this.validUntil,
-    required this.status,
-    required this.statusLabel,
-    required this.branch,
-    required this.sale,
-    required this.buyer,
-    required this.note,
-    required this.fiscal,
-    required this.blocked,
-    required this.print,
+    required this.method,
+    required this.source,
+    required this.amount,
+    required this.originalAmount,
+    required this.mode,
+    required this.staff,
+    required this.holders,
+    required this.businessDate,
+    required this.orderUuid,
+    required this.billUuid,
+    required this.paymentUuid,
+    required this.shiftUuid,
+    required this.recordedBy,
+    required this.closed,
+    required this.corrections,
     required this.createdAt,
   });
 
@@ -40,26 +37,28 @@ class Data259 {
       _$Data259FromJson(json);
 
   final String uuid;
-  final String code;
-  final String kind;
-  @JsonKey(name: 'face_value')
-  final String faceValue;
-  final String balance;
-  final String currency;
-  @JsonKey(name: 'valid_from')
-  final String validFrom;
-  @JsonKey(name: 'valid_until')
-  final String? validUntil;
-  final String status;
-  @JsonKey(name: 'status_label')
-  final String statusLabel;
-  final Branch13? branch;
-  final Sale4 sale;
-  final Buyer4 buyer;
-  final String? note;
-  final Fiscal7 fiscal;
-  final Blocked5? blocked;
-  final Print4? print;
+  final String method;
+  final String? source;
+  final String amount;
+  @JsonKey(name: 'original_amount')
+  final String originalAmount;
+  final String mode;
+  final Staff4? staff;
+  final List<Holders2> holders;
+  @JsonKey(name: 'business_date')
+  final String businessDate;
+  @JsonKey(name: 'order_uuid')
+  final String? orderUuid;
+  @JsonKey(name: 'bill_uuid')
+  final String? billUuid;
+  @JsonKey(name: 'payment_uuid')
+  final String? paymentUuid;
+  @JsonKey(name: 'shift_uuid')
+  final String? shiftUuid;
+  @JsonKey(name: 'recorded_by')
+  final RecordedBy2? recordedBy;
+  final bool closed;
+  final List<Corrections3> corrections;
   @JsonKey(name: 'created_at')
   final String? createdAt;
 

@@ -4,9 +4,13 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'user.dart';
-import 'store.dart';
-import 'deletion6.dart';
+import 'user35.dart';
+import 'store7.dart';
+import 'branches7.dart';
+import 'linked_stores.dart';
+import 'features.dart';
+import 'alert.dart';
+import 'app.dart';
 
 part 'data523.g.dart';
 
@@ -15,21 +19,29 @@ class Data523 {
   const Data523({
     required this.user,
     required this.store,
-    required this.smsVerificationRequired,
-    this.deletion,
-    this.accountDeletion,
+    required this.branches,
+    required this.linkedStores,
+    required this.permissions,
+    required this.features,
+    required this.alert,
+    required this.app,
+    required this.serverTime,
   });
 
   factory Data523.fromJson(Map<String, Object?> json) =>
       _$Data523FromJson(json);
 
-  final User user;
-  final Store? store;
-  @JsonKey(name: 'sms_verification_required')
-  final bool smsVerificationRequired;
-  final Deletion6? deletion;
-  @JsonKey(name: 'account_deletion')
-  final bool? accountDeletion;
+  final User35 user;
+  final Store7 store;
+  final List<Branches7> branches;
+  @JsonKey(name: 'linked_stores')
+  final List<LinkedStores> linkedStores;
+  final List<String> permissions;
+  final Features features;
+  final Alert alert;
+  final App app;
+  @JsonKey(name: 'server_time')
+  final String serverTime;
 
   Map<String, Object?> toJson() => _$Data523ToJson(this);
 }

@@ -56,7 +56,7 @@ class CustomerCourier
         $who = $courier->name . (filled($courier->phone) ? ", {$courier->phone}" : '');
         app(NotificationRouter::class)->send($order->user, new NotificationMessage(
             NotificationType::ORDER_UPDATES,
-            telegram: new TelegramContent(($changed ? '🚴 Kuryeringiz almashdi' : '🚴 Kuryer biriktirildi') . "\n🆔 ID: #{$order->short_code}\n👤 Kuryer: {$who}"),
+            telegram: new TelegramContent(($changed ? '🚴 Kuryeringiz almashdi' : '🚴 Kuryer biriktirildi') . "\n🆔 ID: #{$order->short_code}\n👤 Kuryer: {$who}", log: ['user_id' => (int) $order->user->id, 'order_id' => (int) $order->id, 'type' => 'telegram_customer_courier_assigned']),
             push: new PushContent($changed ? 'Kuryeringiz almashdi' : 'Kuryer tayinlandi', "#{$order->short_code}: {$who}",
                 ['type' => NotificationType::ORDER_UPDATES->value, 'order_uuid' => (string) $order->uuid, 'status' => $order->status->value], "order-{$order->uuid}"),
         ));

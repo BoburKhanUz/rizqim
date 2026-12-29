@@ -502,6 +502,12 @@ class FastFoodBackend {
     }
     if (fresh && body['pickup_at'] != null) {
       order['pickup'] = _pickup('${body['pickup_at']}');
+      // As the server: the dishes wait for their kitchen time
+      for (final Object? i in order['items']! as List<Object?>) {
+        (i! as Map<String, Object?>)
+          ..['kitchen_status'] = 'pending'
+          ..['sent_at'] = null;
+      }
     }
     _money(order, extra);
     _packaging(order);
@@ -690,6 +696,14 @@ class FastFoodBackend {
       final Object? at = r.data['pickup_at'];
       pickupChanges.add(at as String?);
       order['pickup'] = at == null ? null : _pickup(at);
+      if (at == null) {
+        // As the server: no time left to wait for, the held dishes go to the kitchen now
+        for (final Object? i in order['items']! as List<Object?>) {
+          (i! as Map<String, Object?>)
+            ..['kitchen_status'] = 'sent'
+            ..['sent_at'] = DateTime.now().toUtc().toIso8601String();
+        }
+      }
       order['version'] = ((order['version'] as num?)?.toInt() ?? 1) + 1;
       return FakeResponse(200, <String, Object?>{
         'success': true,

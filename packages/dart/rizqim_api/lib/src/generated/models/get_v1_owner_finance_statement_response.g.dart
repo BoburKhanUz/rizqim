@@ -11,7 +11,7 @@ GetV1OwnerFinanceStatementResponse _$GetV1OwnerFinanceStatementResponseFromJson(
 ) => GetV1OwnerFinanceStatementResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data161.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data166.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1OwnerFinanceStatementResponseToJson(

@@ -137,7 +137,7 @@ class BillingEntitlementsTest extends TestCase
         $neverGated = [
             'api/v1/pos/bills/{uuid}/payments', 'api/v1/pos/orders/{uuid}/close', 'api/v1/pos/orders/{uuid}/bills',
             'api/v1/pos/bills/{uuid}/print', 'api/v1/pos/bills/{uuid}/fiscal-retry', 'api/v1/pos/fiscal-receipts/{uuid}',
-            'api/v1/pos/refunds', 'api/v1/pos/shifts', 'api/v1/pos/shifts/{uuid}/close', 'api/v1/pos/shifts/{uuid}/cash-movements',
+            'api/v1/pos/refunds', 'api/v1/pos/shifts', 'api/v1/pos/shifts/{uuid}/close', 'api/v1/pos/shifts/{uuid}/cash-movements', 'api/v1/pos/shifts/{uuid}/opening',
             'api/v1/pos/bookings/{uuid}/deposits/{payment}/refund', 'api/v1/pos/customer-accounts/{uuid}/repayments', 'api/v1/pos/sync',
         ];
 

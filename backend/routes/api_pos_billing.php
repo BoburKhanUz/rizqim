@@ -11,6 +11,7 @@ use App\Domain\Courier\Http\Controllers\PosCourierCashController;
 use App\Http\Controllers\Api\V1\PosBilling\PosApprovalController;
 use App\Http\Controllers\Api\V1\PosBilling\PosBillController;
 use App\Http\Controllers\Api\V1\PosBilling\PosFiscalReceiptController;
+use App\Http\Controllers\Api\V1\PosBilling\PosOrderRefundController;
 use App\Http\Controllers\Api\V1\PosBilling\PosRefundController;
 use App\Http\Controllers\Api\V1\PosBilling\PosShiftController;
 use App\Http\Middleware\EnsureIdempotency;
@@ -36,8 +37,17 @@ Route::middleware(['auth:sanctum', 'staff.store', 'tenant', 'throttle:api'])->pr
         Route::post('/orders/{uuid}/close', [PosBillController::class, 'close'])->whereUuid('uuid')->middleware($idempotent('pos.orders.close'));
     });
 
-    // Refunds within the shift: pos.refund, or a manager's approval token (checked in the service)
+    // Review L (LH 3): a payment moved to the type it was really made with; pos.refund, or a manager's token
+    Route::post('/payments/{uuid}/tender', [\App\Http\Controllers\Api\V1\PosBilling\PosPaymentTenderController::class, 'store'])->whereUuid('uuid')->middleware(['permission:pos.take_payment,pos.refund', $idempotent('pos.payments.tender')]);
+    // Refunds: pos.refund, or a manager's approval token (checked in the service)
     Route::post('/refunds', [PosRefundController::class, 'store'])->middleware(['permission:pos.take_payment,pos.refund', $idempotent('pos.refunds')]);
+
+    // L wave: the cash of marketplace orders the store gives back, from the open shift (as a cash movement by hand:
+    // pos.cash_in_out, or a manager's approval token for it, checked in the service)
+    Route::middleware('permission:pos.cash_in_out,pos.open_shift,pos.close_shift')->group(function () use ($idempotent) {
+        Route::get('/order-refunds', [PosOrderRefundController::class, 'index']);
+        Route::post('/order-refunds/{uuid}/pay', [PosOrderRefundController::class, 'pay'])->whereUuid('uuid')->middleware($idempotent('pos.order_refunds.pay'));
+    });
 
     // Shifts, the cash drawer, X and Z
     Route::post('/shifts', [PosShiftController::class, 'store'])->middleware(['permission:pos.open_shift', $idempotent('pos.shifts.open')]);
@@ -51,6 +61,8 @@ Route::middleware(['auth:sanctum', 'staff.store', 'tenant', 'throttle:api'])->pr
     // pos.cash_in_out, or a manager's approval token for it (checked in the service)
     Route::post('/shifts/{uuid}/cash-movements', [PosShiftController::class, 'cashMovement'])->whereUuid('uuid')->middleware(['permission:pos.cash_in_out,pos.open_shift,pos.close_shift', $idempotent('pos.shifts.cash')]);
     Route::post('/shifts/{uuid}/close', [PosShiftController::class, 'close'])->whereUuid('uuid')->middleware(['permission:pos.close_shift', $idempotent('pos.shifts.close')]);
+    // Wave L: an opening sum typed wrong; orders.cancel or a manager's approval token for it (checked in the service)
+    Route::put('/shifts/{uuid}/opening', [PosShiftController::class, 'correctOpening'])->whereUuid('uuid')->middleware(['permission:pos.open_shift', $idempotent('pos.shifts.opening')]);
     // P6-16: the bank terminal's day total of the shift, compared with its card money (never needed to close it)
     Route::put('/shifts/{uuid}/bank-report', [\App\Http\Controllers\Api\V1\PosBilling\PosBankTerminalController::class, 'update'])->whereUuid('uuid')
         ->middleware(['permission:pos.close_shift', 'pos.module:terminal_card_flow', $idempotent('pos.shifts.bank_report')]);

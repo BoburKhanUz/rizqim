@@ -6,10 +6,30 @@ part of 'data522.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data522 _$Data522FromJson(Map<String, dynamic> json) =>
-    Data522(key: json['key'] as String, kid: (json['kid'] as num).toInt());
+Data522 _$Data522FromJson(Map<String, dynamic> json) => Data522(
+  id: (json['id'] as num).toInt(),
+  orderUuid: json['order_uuid'] as String,
+  state: OrderAlertState.fromJson(json['state'] as String),
+  ackedAt: json['acked_at'] as String?,
+  ackedBy: json['acked_by'] == null
+      ? null
+      : AckedBy2.fromJson(json['acked_by'] as Map<String, dynamic>),
+  ackVia: json['ack_via'] == null
+      ? null
+      : OrderAlertAckVia.fromJson(json['ack_via'] as String),
+  ackReason: json['ack_reason'] == null
+      ? null
+      : OrderAlertAckReason.fromJson(json['ack_reason'] as String),
+  version: (json['version'] as num).toInt(),
+);
 
 Map<String, dynamic> _$Data522ToJson(Data522 instance) => <String, dynamic>{
-  'key': instance.key,
-  'kid': instance.kid,
+  'id': instance.id,
+  'order_uuid': instance.orderUuid,
+  'state': instance.state,
+  'acked_at': instance.ackedAt,
+  'acked_by': instance.ackedBy,
+  'ack_via': instance.ackVia,
+  'ack_reason': instance.ackReason,
+  'version': instance.version,
 };

@@ -4,17 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'items81.dart';
+
 part 'late_value3.g.dart';
 
 @JsonSerializable()
 class LateValue3 {
-  const LateValue3({required this.count, required this.amount});
+  const LateValue3({required this.count, required this.amount, this.items});
 
   factory LateValue3.fromJson(Map<String, Object?> json) =>
       _$LateValue3FromJson(json);
 
   final int count;
   final String amount;
+  final List<Items81>? items;
 
   Map<String, Object?> toJson() => _$LateValue3ToJson(this);
 }

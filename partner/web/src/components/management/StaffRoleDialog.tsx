@@ -5,13 +5,14 @@ import { Button, Dialog, Field, fieldClass, FormError } from '@rizqim/ui';
 import { useChangeStaffRole, type AssignableRole, type ManagedBranch, type StaffMember } from '@rizqim/staff';
 import { roleLabel } from '@/lib/labels';
 import { useI18n } from '../I18nProvider';
+import { cashRefusalText } from '../couriers/cash/words';
 import { errorText } from './errors';
 import { ASSIGNABLE_ROLES } from './StaffFormDialog';
 
 // PUT /owner/staff/{id}/role (staff.manage, the owner): a new role and, if need be, a new branch. The owner's own role and
 // another owner's are refused by the server (422/403) and the message is shown here.
 export function StaffRoleDialog({ member, branches, onClose, onSaved }: { member: StaffMember; branches: ManagedBranch[]; onClose: () => void; onSaved: () => void }) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const [role, setRole] = useState<string>(member.role);
   const [branchId, setBranchId] = useState<string>(String(member.branch?.id ?? ''));
   const [error, setError] = useState<string | null>(null);
@@ -22,7 +23,7 @@ export function StaffRoleDialog({ member, branches, onClose, onSaved }: { member
     setError(null);
     change.mutate(
       { id: member.id, input: { role: role as AssignableRole, branch_id: branchId === '' ? null : Number(branchId) } },
-      { onSuccess: onSaved, onError: (err) => setError(errorText(err, t)) },
+      { onSuccess: onSaved, onError: (err) => setError(cashRefusalText(err, t, language) ?? errorText(err, t)) },
     );
   };
 

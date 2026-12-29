@@ -54,6 +54,16 @@ class OrderSections extends StatelessWidget {
               ].join(' · '),
               style: RzType.headline.copyWith(color: c.fg),
             ),
+            if (laterPickupWords(tr, o, data.clock.now())
+                case final List<String> later when later.isNotEmpty)
+              Text(
+                later.join('\n'),
+                key: const Key('detail-pickup-later'),
+                style: RzType.body.copyWith(
+                  color: c.infoSoftFg,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             Text(
               tr.t('orders.at', <String, Object?>{
                 'time': momentWord(o.createdAt, data.clock.now()),
@@ -137,7 +147,26 @@ class OrderSections extends StatelessWidget {
                 color: o.isPaid ? c.success : c.fg,
               ),
             ),
-            if (detail?.refundBy == 'store_own_account')
+            if (o.tillUnpaid)
+              OrderNotice(
+                key: const Key('detail-till-unpaid'),
+                tone: NoticeTone.warning,
+                text: tr.t('orderDetail.tillUnpaid'),
+              ),
+            if (detail?.tillRefundDue case final String due)
+              OrderNotice(
+                key: const Key('detail-refund-till'),
+                tone: isSomeMoney(due)
+                    ? NoticeTone.warning
+                    : NoticeTone.success,
+                text: isSomeMoney(due)
+                    ? tr.t('orderDetail.refund.till', <String, Object?>{
+                        'sum': moneyWord(tr, due),
+                      })
+                    : tr.t('orderDetail.refund.done'),
+              )
+            else if (detail?.refundBy == 'store_own_account' ||
+                detail?.refundBy == 'store_cash')
               OrderNotice(
                 key: const Key('detail-refund'),
                 tone: detail!.refundReturned == true
@@ -146,6 +175,8 @@ class OrderSections extends StatelessWidget {
                 text: tr.t(
                   detail.refundReturned == true
                       ? 'orderDetail.refund.done'
+                      : detail.refundBy == 'store_cash'
+                      ? 'orderDetail.refund.cash'
                       : 'orderDetail.refund.byStore',
                 ),
               ),
@@ -167,6 +198,8 @@ class OrderSections extends StatelessWidget {
               ),
             if (isSomeMoney(o.placeFee))
               _Sum(tr.t('orderDetail.placeFee'), moneyWord(tr, o.placeFee)),
+            if (isSomeMoney(o.packaging))
+              _Sum(tr.t('orderDetail.packaging'), moneyWord(tr, o.packaging)),
             Divider(height: 1, color: c.line),
             _Sum(
               tr.t('orderDetail.total'),
@@ -184,7 +217,7 @@ class OrderSections extends StatelessWidget {
             children: <Widget>[
               for (final OrderMove move in detail.history)
                 _Sum(
-                  statusWord(tr, move.status),
+                  statusWord(tr, move.status, type: o.type),
                   momentWord(move.at, data.clock.now()),
                 ),
             ],

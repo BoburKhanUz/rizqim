@@ -2,7 +2,9 @@
 
 namespace App\Domain\Pos\StaffPay;
 
+use App\Enums\UserRole;
 use App\Support\Money;
+use Carbon\CarbonImmutable;
 
 /**
  * P6-23: what a person's wage rules give for one pay period, from their day-by-day work and sales (StaffPayMetrics).
@@ -18,10 +20,16 @@ use App\Support\Money;
  *   service_charge_percent  % × service charge collected
  *   event_rate              rate × events of the counted kinds
  *   tips                    the tips of those days
- *   guarantee per shift     Σ over shifts worked: max(guarantee, % × that day's base) or guarantee + % × that day's base
+ *   guarantee per shift     Σ over shifts worked: max(guarantee, % × that day's base) or guarantee + % × that day's base;
+ *                           in the second mode a refund that fell on a day not worked takes its percent off as well
+ *                           (L review F3), the sum never below the guarantee of the shifts worked
  *   guarantee per period    G = guarantee × days of the part / days of the period (the whole guarantee when one
  *                           version covers the period); max(G, % × base) or G + % × base. It does not depend on the
- *                           number of shifts worked.
+ *                           number of shifts worked. A day the person was not on the staff (`employed` false: a bill
+ *                           of theirs paid after they left) is not one of the part's days.
+ *
+ * A person of more than one role in the period (RoleParts) has a part per role, and its text begins with the role and its
+ * days. `shared`: the shift of that day was the other role's, so a guarantee per shift adds its percent alone.
  *
  * Every component's amount is rounded once, half up, to the whole so'm; the gross is their sum. A percent is worked
  * out exactly and rounded straight to the so'm (never to the tiyin first: 5% × 10 089.90 = 504.495 gives 504, not
@@ -33,7 +41,7 @@ final class StaffPayCalculator
     public const RESULT = 'array{type: string, label: string, rule_uuid: string|null, days: int, quantity: string|null, rate: string|null, base: string|null, amount: string, detail: string}';
 
     /**
-     * @param  list<array{date: string, rule: array{uuid: string, components: list<array<string, mixed>>}|null, worked: bool, minutes: int, sales: Money, service_charge: Money, events: array<string, int>, tips: Money}>  $days
+     * @param  list<array{date: string, rule: array{uuid: string, components: list<array<string, mixed>>}|null, employed?: bool, worked: bool, shared?: bool, shown?: bool, role?: string, minutes: int, sales: Money, service_charge: Money, events: array<string, int>, tips: Money}>  $days
      * @return array{components: list<array<string, mixed>>, gross: string}
      */
     public function calculate(array $days, int $periodDays): array
@@ -48,11 +56,17 @@ final class StaffPayCalculator
 
         $results = [];
         $gross = Money::zero();
-        foreach ($parts as $part) {
+        $roles = array_map(fn (array $part) => array_values(array_unique(array_filter(array_column($part['days'], 'role')))), $parts);
+        $several = count(array_unique(array_merge(...array_values($roles)))) > 1;
+        foreach ($parts as $uuid => $part) {
             foreach ($part['rule']['components'] as $component) {
                 $result = $this->component($component, $part['days'], $part['rule']['uuid'], max(1, $periodDays));
                 if ($result === null) {
                     continue;
+                }
+                if ($several) {
+                    $labels = array_map(fn (string $role) => UserRole::tryFrom($role)?->labelUz() ?? $role, $roles[$uuid]);
+                    $result['detail'] = implode(', ', [...$labels, ...self::ranges(array_column(array_filter($part['days'], fn (array $day) => $day['shown'] ?? true), 'date'))]) . ': ' . $result['detail'];
                 }
                 $gross = $gross->plus($result['amount']);
                 $results[] = $result;
@@ -64,7 +78,7 @@ final class StaffPayCalculator
 
     /**
      * @param  array<string, mixed>  $component
-     * @param  list<array{date: string, rule: array{uuid: string, components: list<array<string, mixed>>}|null, worked: bool, minutes: int, sales: Money, service_charge: Money, events: array<string, int>, tips: Money}>  $days
+     * @param  list<array{date: string, rule: array{uuid: string, components: list<array<string, mixed>>}|null, employed?: bool, worked: bool, shared?: bool, shown?: bool, role?: string, minutes: int, sales: Money, service_charge: Money, events: array<string, int>, tips: Money}>  $days
      * @return array<string, mixed>|null
      */
     private function component(array $component, array $days, string $ruleUuid, int $periodDays): ?array
@@ -74,6 +88,7 @@ final class StaffPayCalculator
             return null;
         }
         $worked = array_values(array_filter($days, fn (array $day) => $day['worked']));
+        $shared = array_values(array_filter($days, fn (array $day) => !$day['worked'] && ($day['shared'] ?? false) && $day['sales']->plus($day['service_charge'])->isPositive()));
         $rate = Money::of((string) ($component['amount'] ?? '0'));
         $percent = (string) ($component['percent'] ?? '0');
         $sum = fn (string $field, ?array $only = null) => Money::sum(...array_map(fn (array $day) => $day[$field], $only ?? $days));
@@ -126,15 +141,16 @@ final class StaffPayCalculator
                 $mode = GuaranteeMode::tryFrom((string) ($component['mode'] ?? '')) ?? GuaranteeMode::MAX;
                 $shownRate = $rate->toString();
                 if (($component['per'] ?? 'shift') === GuaranteePer::PERIOD->value) {
-                    $guarantee = Money::fromTiyin(intdiv($rate->toTiyin() * count($days) * 2 + $periodDays, 2 * $periodDays));
+                    $covered = count(array_filter($days, fn (array $day) => $day['employed'] ?? true));
+                    $guarantee = Money::fromTiyin(intdiv($rate->toTiyin() * $covered * 2 + $periodDays, 2 * $periodDays));
                     $baseMoney = $sum($field);
                     $share = $baseMoney->percent($percent, 0);
-                    $amount = $mode === GuaranteeMode::MAX ? Money::max($guarantee, $share) : $guarantee->plus($share);
+                    $amount = Money::max($guarantee, $mode === GuaranteeMode::MAX ? $share : $guarantee->plus($share));
                     $base = $baseMoney->toString();
-                    $quantity = (string) count($days);
+                    $quantity = (string) $covered;
                     $detail = ($mode === GuaranteeMode::MAX ? 'max(' : '') . 'garant ' . self::sum($guarantee)
                         . ($mode === GuaranteeMode::MAX ? ', ' : ' + ') . self::percentText($percent) . ' × ' . self::sum($baseMoney) . ($mode === GuaranteeMode::MAX ? ')' : '')
-                        . (count($days) < $periodDays ? ' (' . count($days) . '/' . $periodDays . ' kun)' : '');
+                        . ($covered < $periodDays ? ' (' . $covered . '/' . $periodDays . ' kun)' : '');
                 } else {
                     $amount = Money::zero();
                     $covered = 0;
@@ -153,6 +169,25 @@ final class StaffPayCalculator
                     $detail = $mode === GuaranteeMode::MAX
                         ? count($worked) . ' smena: har biri max(' . self::sum($rate) . ', ' . self::percentText($percent) . ') — ' . $covered . ' tasida garant'
                         : count($worked) . ' smena × ' . self::sum($rate) . ' + ' . self::percentText($percent) . ' × ' . self::sum($baseMoney);
+                    if ($shared !== []) {
+                        $sharedBase = $sum($field, $shared);
+                        $amount = $amount->plus(Money::sum('0', ...array_map(fn (array $day) => $day[$field]->percent($percent, 0), $shared)));
+                        $base = $baseMoney->plus($sharedBase)->toString();
+                        $detail .= ' + ' . self::percentText($percent) . ' × ' . self::sum($sharedBase) . " (rol o'zgargan kun)";
+                    }
+                    if ($mode === GuaranteeMode::PLUS) {
+                        $returned = array_values(array_filter($days, fn (array $day) => !$day['worked'] && $day[$field]->isNegative()));
+                        if ($returned !== []) {
+                            $amount = $amount->plus(Money::sum('0', ...array_map(fn (array $day) => $day[$field]->percent($percent, 0), $returned)));
+                            $base = Money::of($base)->plus($sum($field, $returned))->toString();
+                            $detail .= ' − ' . self::percentText($percent) . ' × ' . self::sum($sum($field, $returned)->negated()) . " (ishlamagan kuni qaytarilgan)";
+                        }
+                        $guaranteed = $rate->times(count($worked));
+                        if ($amount->isLessThan($guaranteed)) {
+                            $amount = $guaranteed;
+                            $detail .= ', garantdan kam emas';
+                        }
+                    }
                 }
                 break;
         }
@@ -168,6 +203,30 @@ final class StaffPayCalculator
             'amount' => $amount->roundTo(0)->toString(),
             'detail' => $detail,
         ];
+    }
+
+    /**
+     * "01.11–09.11", "21.11": the days, one after another, as ranges.
+     *
+     * @param  array<int, string>  $dates
+     * @return list<string>
+     */
+    private static function ranges(array $dates): array
+    {
+        $dates = array_values(array_unique($dates));
+        sort($dates);
+        $ranges = [];
+        foreach ($dates as $date) {
+            $last = array_key_last($ranges);
+            if ($last !== null && CarbonImmutable::parse($ranges[$last][1])->addDay()->toDateString() === $date) {
+                $ranges[$last][1] = $date;
+            } else {
+                $ranges[] = [$date, $date];
+            }
+        }
+        $short = fn (string $date): string => substr($date, 8, 2) . '.' . substr($date, 5, 2);
+
+        return array_map(fn (array $range) => $range[0] === $range[1] ? $short($range[0]) : $short($range[0]) . '–' . $short($range[1]), $ranges);
     }
 
     private static function sum(Money $amount): string

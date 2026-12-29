@@ -11,25 +11,35 @@ class PackagingLines35 {
   const PackagingLines35({
     required this.ruleId,
     required this.name,
+    required this.basis,
     required this.quantity,
     required this.unit,
     required this.unitPrice,
     required this.amount,
+    required this.mxik,
+    required this.packageCode,
     required this.removed,
+    required this.removedReason,
   });
 
   factory PackagingLines35.fromJson(Map<String, Object?> json) =>
       _$PackagingLines35FromJson(json);
 
   @JsonKey(name: 'rule_id')
-  final int? ruleId;
+  final int ruleId;
   final String name;
+  final String basis;
   final int quantity;
-  final String? unit;
+  final String unit;
   @JsonKey(name: 'unit_price')
-  final String? unitPrice;
+  final String unitPrice;
   final String amount;
+  final String? mxik;
+  @JsonKey(name: 'package_code')
+  final String? packageCode;
   final bool removed;
+  @JsonKey(name: 'removed_reason')
+  final String? removedReason;
 
   Map<String, Object?> toJson() => _$PackagingLines35ToJson(this);
 }

@@ -4,6 +4,7 @@ import { getNotificationLook } from './notificationLook';
 describe('getNotificationLook', () => {
   it('reads the kind of a notification behind the audience prefix of the API', () => {
     expect(getNotificationLook('telegram_customer_accepted').tone).toBe('success');
+    expect(getNotificationLook('telegram_customer_ready').tone).toBe('success');
     expect(getNotificationLook('telegram_customer_canceled').tone).toBe('danger');
     expect(getNotificationLook('telegram_customer_on_the_way').tone).toBe('info');
     expect(getNotificationLook('telegram_manager_new_order').tone).toBe('brand');

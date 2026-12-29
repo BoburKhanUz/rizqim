@@ -51,6 +51,8 @@ const PLAIN: Record<string, MessageKey> = {
   already_reversed: 'cour_cash_err_alreadyReversed',
   already_charged: 'cour_cash_err_alreadyCharged',
   not_implemented: 'cour_cash_err_notYet',
+  // Not about money, but refused in the same places: an employee removed or given another role
+  courier_has_deliveries: 'cour_err_hasDeliveries',
 };
 const TOO_MUCH: Record<string, MessageKey> = { exceeds_due: 'cour_cash_err_exceedsDue', exceeds_credit: 'cour_cash_err_exceedsCredit', exceeds_balance: 'cour_cash_err_exceedsBalance' };
 
@@ -67,6 +69,9 @@ export function cashRefusalText(error: unknown, t: Translate, language: Language
     return balance === null ? t('cour_cash_err_inHandNoSum') : t('cour_cash_err_inHand', { amount: cashMoney(balance, language) });
   }
   if (error.reason === 'courier_has_cash') return hasCashText(data, t, language);
+  // Given to another courier already, or the food of a cancelled order: "give it to another courier" would be wrong
+  if (error.reason === 'courier_has_deliveries' && data.cause === 'handover_pending') return t('cour_err_handoverPending', { name: amountIn(data, 'courier') ?? t('cour_err_newCourier') });
+  if (error.reason === 'courier_has_deliveries' && data.cause === 'food_not_returned') return t('cour_err_foodNotReturned');
   const tooMuch = own(TOO_MUCH, error.reason);
   if (tooMuch) {
     const max = cashMaximum(error);

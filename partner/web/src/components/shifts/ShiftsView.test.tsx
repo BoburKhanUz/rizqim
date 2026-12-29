@@ -110,6 +110,39 @@ describe('the Z report', () => {
     return { ...mocked, typing, article };
   };
 
+  it("adds up to the expected cash by hand, the owner's money and the collection apart from the expenses", async () => {
+    const move = (uuid: string, type: 'cash_in' | 'cash_out', category: string, amount: string) => ({ ...report().movements[0]!, uuid, type, category, amount });
+    const summary = report({
+      cash: { ...report().cash, cash_in: '115000.00', cash_out: '373000.00', tips: '10000.00', tip_payouts: '6000.00', vouchers: '120000.00', banquets: '300000.00', banquet_refunds: '40000.00', expected: '1756000.00' },
+      movements: [move('a', 'cash_in', 'change_fund', '70000.00'), move('b', 'cash_in', 'courier', '45000.00'), move('c', 'cash_out', 'courier', '15000.00'), move('d', 'cash_out', 'utilities', '8000.00'), move('e', 'cash_out', 'owner', '250000.00'), move('f', 'cash_out', 'collection', '100000.00')],
+    });
+    base({ [`GET /api/v1/pos/shifts/${Z.uuid}`]: () => ok({ ...Z, summary }) });
+    renderPage(<ShiftsView />);
+    await userEvent.click(await screen.findByRole('button', { name: /Z 12/ }));
+    const article = await screen.findByRole('article');
+    const value = (label: string) => within(article).getByText(label).nextElementSibling?.textContent?.replace(/\s/g, ' ');
+    expect(value('Egasiga berildi, xarajat emas')).toBe("− 250 000 so'm");
+    expect(value('Inkassatsiya, xarajat emas')).toBe("− 100 000 so'm");
+    expect(value('Kuryerlarga qaytarildi (xarajat emas)')).toBe("− 15 000 so'm");
+    let sum = 0;
+    for (let row = within(article).getByText('Smena boshida').parentElement; row; row = row.nextElementSibling as HTMLElement | null) {
+      const [label, text] = [row.firstElementChild?.textContent, row.lastElementChild?.textContent ?? ''];
+      const amount = (text.startsWith('−') ? -1 : 1) * Number(text.replace(/\D/g, ''));
+      if (label === "Kassada bo'lishi kerak") {
+        expect(sum).toBe(amount);
+        return;
+      }
+      sum += amount;
+    }
+    throw new Error('no expected cash in the drawer');
+  });
+
+  it('tells what the shift opened with against the last count of the drawer, and why', async () => {
+    const opening_check = { previous_close: '550000.00', difference: '-50000.00', reason: 'other', note: 'Non olindi' };
+    const { article } = await openZ({ [`GET /api/v1/pos/shifts/${Z.uuid}`]: () => ok({ ...Z, opening_check, summary: report() }) });
+    expect(within(article).getByText(/Oldingi yopishda/)).toHaveTextContent("Oldingi yopishda 550 000 so'm sanalgan edi, smena boshida farq −50 000 so'm. Sababi: boshqa (Non olindi)");
+  });
+
   it('shows the figures of the closed shift: tenders, channels, waiters, deposits, credit, cash and the difference', async () => {
     const { article, calls } = await openZ();
     // sales
@@ -158,7 +191,7 @@ describe('the Z report', () => {
   it('shows the complimentary bills, the late and waiting refunds and the late payments, each only when there are some', async () => {
     const summary = report({
       discounts: { ...report().discounts, complimentary: { count: 1, amount: '45000.00' } },
-      refunds: { ...report().refunds, late: { count: 2, amount: '33000.00' }, pending_qr: { count: 1, amount: '17000.00' } },
+      refunds: { ...report().refunds, late: { count: 2, amount: '33000.00', ...({ items: [{ number: 'POSAB12CD-1', sale_date: '2026-10-19', amount: '30000.00', method: 'cash' }] } as object) }, pending_qr: { count: 1, amount: '17000.00' } },
       // Not in the generated client yet (added on the server in round 2): spread in, as the server sends it
       ...({ late_payments: { count: 3, amount: '260000.00', cash: '110000.00' } } as object),
     });
@@ -166,7 +199,9 @@ describe('the Z report', () => {
     const row = (label: string) => within(article).getByText(label).closest('div') as HTMLElement;
 
     expect(row('shundan mehmon hisobidan (100% chegirma)')).toHaveTextContent("45 000 so'm (1)");
-    expect(row('shundan oldingi smena to\'lovlari bo\'yicha')).toHaveTextContent("33 000 so'm (2)");
+    expect(row('shundan oldingi sotuvlar uchun')).toHaveTextContent("33 000 so'm (2)");
+    // Review L (LH 4): which bill, and the day it was sold
+    expect(row('#POSAB12CD-1 (19-okt)')).toHaveTextContent("30 000 so'm");
     expect(row('QR qaytarish javobi kutilmoqda')).toHaveTextContent("17 000 so'm (1)");
     const late = within(article).getByRole('group', { name: "Kechikib kelgan to'lovlar" });
     expect(late).toHaveTextContent("260 000 so'm (3)");
@@ -175,9 +210,16 @@ describe('the Z report', () => {
     expect(late).toHaveTextContent("Oldingi smenada olingan: bu smenaning tushumi va kassadagi naqdiga kirmaydi.");
   });
 
+  // Review L, finding 2
+  it('names the money of online orders taken at the till, only when there is some', async () => {
+    const summary = report({ ...({ online_orders: { count: 2, amount: '96000.00', cash: '40000.00' } } as object) });
+    const { article } = await openZ({ [`GET /api/v1/pos/shifts/${Z.uuid}`]: () => ok({ ...Z, summary }) });
+    expect(within(article).getByText('shundan onlayn buyurtma puli').closest('div')).toHaveTextContent("96 000 so'm (2) · naqd 40 000 so'm");
+  });
+
   it('leaves those lines out of a report without the keys', async () => {
     const old = await openZ();
-    for (const label of ['shundan mehmon hisobidan (100% chegirma)', "shundan oldingi smena to'lovlari bo'yicha", 'QR qaytarish javobi kutilmoqda']) {
+    for (const label of ['shundan onlayn buyurtma puli', 'shundan mehmon hisobidan (100% chegirma)', "shundan oldingi sotuvlar uchun", 'QR qaytarish javobi kutilmoqda']) {
       expect(within(old.article).queryByText(label)).not.toBeInTheDocument();
     }
     expect(within(old.article).queryByRole('group', { name: "Kechikib kelgan to'lovlar" })).not.toBeInTheDocument();

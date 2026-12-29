@@ -3,6 +3,7 @@
 namespace App\Domain\Pos\Orders;
 
 use App\Domain\Pos\Billing\BillPresenter;
+use App\Domain\Pos\Menu\ComboKitchen;
 use App\Models\Order;
 use App\Models\OrderChargeWaiver;
 use App\Models\OrderItem;
@@ -29,6 +30,7 @@ class PosOrderPresenter
         $charges = $this->charges->compute($order);
         $table = $order->diningTable;
         $items = $order->items->sortBy('id')->values();
+        $comboStations = ComboKitchen::partStations($items);
 
         return [
             'uuid' => (string) $order->uuid,
@@ -106,14 +108,15 @@ class PosOrderPresenter
             'courses' => PosCourses::summary($items),
             // P6-25: lines waiting for their real weight (no bill until they are weighed)
             'weight_pending' => $items->filter(fn (OrderItem $item) => $item->awaitingWeight() && !$item->isVoid())->count(),
-            'items' => $items->map(fn (OrderItem $item) => $this->item($item))->all(),
+            'items' => $items->map(fn (OrderItem $item) => $this->item($item, $comboStations[(int) $item->id] ?? []))->all(),
         ];
     }
 
     /**
+     * @param  array<int, int|null>  $partStations  a combo line's part line id => its station (ComboKitchen::partStations)
      * @return array<string, mixed>
      */
-    public function item(OrderItem $item): array
+    public function item(OrderItem $item, array $partStations = []): array
     {
         $data = [
             'id' => (int) $item->id,
@@ -157,6 +160,8 @@ class PosOrderPresenter
             'weight_basis' => $item->weight_basis?->value,
             'weighed_by' => $item->weighedBy ? ['id' => (int) $item->weighedBy->id, 'name' => $item->weighedBy->name] : null,
             'weighed_at' => $item->weighed_at?->toJSON(),
+            // Review L (LH 7): the place the dish was moved from; null: it was ordered here
+            'moved_from' => $item->moved_from,
         ];
 
         // P6-15: the parts of a kompleks line (the kitchen prepares these), only on such lines
@@ -168,9 +173,13 @@ class PosOrderPresenter
             $data['brand'] = $item->brand;
         }
         // P6-31: a combo line's parts as sold (slot, dish, pieces, modifiers, price delta, receipt label, kitchen line id),
-        // only on such lines; the line's kitchen_status is its parts' (ready once all are)
+        // only on such lines; the line's kitchen_status is its parts' (ready once all are). LR review C1: the station that
+        // cooks each part, for the kitchen's tickets (the combo line itself has none)
         if ($item->isComboLine()) {
-            $data['combo_parts'] = $item->combo_parts;
+            $data['combo_parts'] = array_map(
+                fn (array $part) => isset($part['item_id']) && array_key_exists((int) $part['item_id'], $partStations) ? $part + ['station_id' => $partStations[(int) $part['item_id']]] : $part,
+                $item->combo_parts ?? [],
+            );
         }
 
         return $data;

@@ -176,6 +176,22 @@ class PosPackagingTest extends TestCase
         $this->assertSame([], app(PackagingRules::class)->forCheckout($this->branch, 'dine_in', $lines)['lines']);
     }
 
+    public function test_the_staffs_sums_of_an_order_add_up_with_its_packaging(): void
+    {
+        $this->order([['variant_id' => $this->soup->uuid, 'quantity' => 2]])->assertCreated();
+        $this->takeaway([[$this->soup, 1]])->assertCreated();
+
+        $orders = Order::whereIn('channel', ['telegram', 'pos_takeaway'])->get();
+        $this->assertCount(2, $orders);
+        foreach ($orders as $order) {
+            $shown = app(\App\Services\Order\StaffOrderPresenter::class)->order($order, $this->owner);
+            $this->assertNotSame('0.00', $shown['packaging_amount']);
+            $this->assertSame($shown['total_price'], Money::sum(...array_map(fn (string $key) => Money::of($shown[$key]), [
+                'subtotal', 'delivery_price', 'service_charge_amount', 'place_fee_amount', 'packaging_amount',
+            ]))->minus(Money::of($shown['discount']))->toString());
+        }
+    }
+
     public function test_without_the_module_no_packaging_and_an_order_keeps_the_lines_it_has(): void
     {
         $opened = $this->takeaway([[$this->soup, 1]])->assertCreated()->assertJsonPath('data.charges.packaging_amount', '4000.00');

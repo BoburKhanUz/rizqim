@@ -34,6 +34,18 @@ enum CashMovementType: string
      */
     public const COURIER_CATEGORY = 'courier';
 
+    /** Cash out that is no expense (wave L): the day's money handed to the owner, or collected (inkassatsiya). */
+    public const OWNER_CATEGORY = 'owner';
+
+    public const COLLECTION_CATEGORY = 'collection';
+
+    /**
+     * L wave: the cash of a marketplace order given back to the customer, `cash_out`, once per decision
+     * (App\Services\Payment\StoreCashRefunds, ShiftService::recordOrderRefund). Not one of categories(): by hand it is refused
+     * (422 movement_category_invalid), or the order would still read as owing the money.
+     */
+    public const ORDER_REFUND_CATEGORY = 'order_refund';
+
     /**
      * Categories per manual type; `other` needs a note.
      *

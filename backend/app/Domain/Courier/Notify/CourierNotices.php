@@ -4,14 +4,18 @@ namespace App\Domain\Courier\Notify;
 
 use App\Domain\Courier\Contracts\CourierNotifier;
 use App\Domain\Courier\Enums\CourierPushEvent;
+use App\Domain\Courier\Enums\CourierShiftEndReason;
+use App\Domain\Courier\Http\Middleware\EnsureCourierAccess;
 use App\Domain\Courier\Models\CourierShift;
 use App\Domain\Courier\Models\CourierSyncIssue;
 use App\Domain\Courier\Models\Delivery;
 use App\Enums\NotificationType;
+use App\Enums\UserRole;
 use App\Jobs\SendSignedOutPush;
 use App\Models\Branch;
 use App\Models\Order;
 use App\Models\User;
+use App\Services\Auth\PermissionService;
 use App\Services\Notifications\NotificationMessage;
 use App\Services\Notifications\NotificationRouter;
 use App\Services\Push\PushContent;
@@ -69,14 +73,26 @@ class CourierNotices implements CourierNotifier
     {
         $courierId = (int) $shift->courier_id;
         $until = $this->until(CourierPushEvent::SHIFT_ENDED);
+        $forced = $shift->end_reason === CourierShiftEndReason::FORCED;
         $this->later(fn () => $this->push($courierId, new PushContent(
             'Smena tugadi',
-            'Smenangiz yakunlandi. Yangi buyurtma olish uchun smenani qayta boshlang.',
+            $this->worksOn($courierId, $forced) ? 'Smenangiz yakunlandi. Yangi buyurtma olish uchun smenani qayta boshlang.' : 'Smenangiz yakunlandi. Yangi buyurtma endi sizga kelmaydi.',
             ['type' => CourierPushEvent::TYPE, 'event' => CourierPushEvent::SHIFT_ENDED->value],
             'courier-shift',
             CourierPushEvent::SHIFT_ENDED->channel(),
             $until,
         )));
+    }
+
+    /**
+     * Whether there is a next shift to ask for: not for somebody who may not deliver here any more, nor for one whose shift the store
+     * ended because they are something else now. A manager who stands in as a courier and whose shift ended by itself starts another.
+     */
+    private function worksOn(int $courierId, bool $forced): bool
+    {
+        $user = User::query()->find($courierId);
+
+        return $user !== null && ($user->role === UserRole::COURIER || (!$forced && EnsureCourierAccess::allows(app(PermissionService::class), $user)));
     }
 
     public function sessionRevoked(User $courier): void

@@ -20,6 +20,10 @@ class SendOrderNotificationToTelegram
      */
     public function handle(OrderCreated $event): void
     {
+        // Not paid yet: not the store's order (StoreOrderNews sends the card with the payment)
+        if (\App\Services\Admin\Orders\OrderSla::awaitsPayment($event->order)) {
+            return;
+        }
         // Reported here: thrown, it would keep the listeners after this one (the staff's push) from being called
         rescue(fn () => $this->telegramService->sendOrderCreated($event->order));
     }

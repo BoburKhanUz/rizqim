@@ -20,6 +20,9 @@ Shifts4 _$Shifts4FromJson(Map<String, dynamic> json) => Shifts4(
   received: json['received'] as String,
   refunded: json['refunded'] as String,
   net: json['net'] as String,
+  openingCheck: json['opening_check'] == null
+      ? null
+      : OpeningCheck.fromJson(json['opening_check'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Shifts4ToJson(Shifts4 instance) => <String, dynamic>{
@@ -36,4 +39,5 @@ Map<String, dynamic> _$Shifts4ToJson(Shifts4 instance) => <String, dynamic>{
   'received': instance.received,
   'refunded': instance.refunded,
   'net': instance.net,
+  'opening_check': instance.openingCheck,
 };

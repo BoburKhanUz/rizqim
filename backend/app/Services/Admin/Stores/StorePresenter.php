@@ -509,12 +509,12 @@ class StorePresenter
                 'total' => Money::of($row->total)->toString(),
             ])->values()->all(),
             'recent' => (clone $base)->orderByDesc('id')->limit(10)
-                ->get(['id', 'uuid', 'short_code', 'status', 'channel', 'total_price', 'created_at'])
+                ->get(['id', 'uuid', 'short_code', 'status', 'channel', 'order_type', 'total_price', 'created_at'])
                 ->map(fn (Order $order) => [
                     'uuid' => (string) $order->uuid,
                     'short_code' => $order->short_code,
                     'status' => $order->status->value,
-                    'status_label' => $order->status->label(),
+                    'status_label' => $order->status->label($order->order_type),
                     'channel' => $order->channel->value,
                     'marketplace' => in_array($order->channel->value, PlatformStats::marketplaceChannels(), true),
                     'total' => Money::of($order->total_price)->toString(),

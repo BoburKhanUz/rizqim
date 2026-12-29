@@ -12,6 +12,7 @@ class LatePayments5 {
     required this.count,
     required this.amount,
     required this.cash,
+    this.tips,
   });
 
   factory LatePayments5.fromJson(Map<String, Object?> json) =>
@@ -20,6 +21,7 @@ class LatePayments5 {
   final int count;
   final String amount;
   final String cash;
+  final String? tips;
 
   Map<String, Object?> toJson() => _$LatePayments5ToJson(this);
 }

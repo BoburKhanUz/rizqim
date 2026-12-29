@@ -13,11 +13,13 @@ import {
   localize,
   orderTypeLabel,
   paymentMethodLabel,
+  pickupForLaterWords,
   stageRows,
   staffText,
   statusLabel,
   useBoardAction,
   useStaffOrder,
+  isTillUnpaid,
   type DeliveryCodeProblem,
   type OrderAction,
   type StaffOrderDetail as StaffOrderDetailData,
@@ -41,6 +43,7 @@ import { CashLimitDialog, type CashLimitCase } from '../components/staff/CashLim
 import { DeliveryCodeDialog } from '../components/staff/DeliveryCodeDialog';
 import { DeliveryDecisions } from '../components/staff/DeliveryDecisions';
 import { OrderCourierCash } from '../components/staff/OrderCourierCash';
+import { PickupForLater } from '../components/staff/PickupForLater';
 import { SeenAlertStrip } from '../components/staff/SeenAlertStrip';
 import { CHANNEL_LABELS, ORDER_TEXT } from '../components/staff/orderText';
 import { StaffCancelDialog } from '../components/CancelDialogs';
@@ -121,6 +124,7 @@ function OrderDetailBody({ order, updatedAt }: { order: StaffOrderDetailData; up
 
   const minutes = waitingMinutes(order, now);
   const progress = kitchenProgress(order);
+  const later = pickupForLaterWords(order, language, now);
   const address = cleanAddress(order.delivery?.address, staffText('gpsLocation', language));
   const mapUrl = mapRouteUrl(order.delivery?.latitude, order.delivery?.longitude);
   const phone = order.customer?.phone;
@@ -142,7 +146,7 @@ function OrderDetailBody({ order, updatedAt }: { order: StaffOrderDetailData; up
 
       <Card className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <StatusBadge status={order.status} audience="staff" />
+          {order.awaits_payment ? <Pill icon={Clock}>{tx('awaitsPayment')}</Pill> : <StatusBadge status={order.status} audience="staff" orderType={order.type} />}
           <span className="text-footnote text-fg-muted">
             {orderTypeLabel(order.type, language)}
             {table && ` · ${table}`}
@@ -154,6 +158,7 @@ function OrderDetailBody({ order, updatedAt }: { order: StaffOrderDetailData; up
             </Pill>
           )}
         </div>
+        {later && <PickupForLater words={later} />}
         {progress && (
           <p className="text-footnote text-fg-muted">{tx('kitchenProgress', { ready: progress.ready, total: progress.total })}</p>
         )}
@@ -242,6 +247,7 @@ function OrderDetailBody({ order, updatedAt }: { order: StaffOrderDetailData; up
             {toAmount(order.delivery_price) > 0 && <Row label={tx('deliveryPrice')}>{money(order.delivery_price)}</Row>}
             {toAmount(order.service_charge_amount) > 0 && <Row label={tx('serviceCharge')}>{money(order.service_charge_amount)}</Row>}
             {toAmount(order.place_fee_amount) > 0 && <Row label={tx('placeFee')}>{money(order.place_fee_amount)}</Row>}
+            {toAmount(order.packaging_amount ?? 0) > 0 && <Row label={tx('packaging')}>{money(order.packaging_amount ?? 0)}</Row>}
             <div className="flex items-baseline justify-between gap-3 border-t border-line pt-2">
               <dt className="text-headline font-bold text-fg">{tx('total')}</dt>
               <dd className="text-headline font-bold text-brand">{money(order.total_price)}</dd>
@@ -250,6 +256,11 @@ function OrderDetailBody({ order, updatedAt }: { order: StaffOrderDetailData; up
               {paymentMethodLabel(order.payment_method, language)}
               {order.payment_status === 'paid' && <span className="font-bold text-success-soft-fg">{staffText('paidSuffix', language)}</span>}
             </Row>
+            {isTillUnpaid(order) && (
+              <p role="note" className="rounded-control bg-warning-soft px-3 py-2 text-footnote font-bold text-warning-soft-fg">
+                {staffText('tillUnpaid', language)}
+              </p>
+            )}
             {channel && <Row label={tx('channel')}>{localize(channel, language)}</Row>}
           </dl>
         </Card>
@@ -262,7 +273,7 @@ function OrderDetailBody({ order, updatedAt }: { order: StaffOrderDetailData; up
           <ol className="flex flex-col gap-1.5">
             {order.status_history.map((entry, index) => (
               <li key={`${entry.status}-${index}`} className="flex items-baseline justify-between gap-3 text-body">
-                <span className="font-medium text-fg">{statusLabel(entry.status, language)}</span>
+                <span className="font-medium text-fg">{statusLabel(entry.status, language, order.type)}</span>
                 <time dateTime={entry.created_at ?? undefined} className="text-footnote text-fg-muted">
                   {formatDateTime(entry.created_at, language)}
                 </time>

@@ -5,12 +5,14 @@ import 'package:pos_data/pos_data.dart';
 import 'package:rizqim_core/rizqim_core.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
 
+import '../features/billing/old_receipt_page.dart';
 import '../storage/shell_settings.dart';
 import '../lan/lan_indicator.dart';
 import 'clock_button.dart';
 import 'connection_indicator.dart';
 import 'destinations.dart';
 import 'pos_scope.dart';
+import 'routes.dart';
 import 'unpair_dialog.dart';
 
 /// Ish ekranining yuqori paneli: do'kon va filial, smena holati, aloqa belgisi, sinxronlash nishoni, kirgan xodim
@@ -208,6 +210,14 @@ class StaffMenuButton extends StatelessWidget {
               title: Text('Ish vaqti'),
             ),
           ),
+        // Review L (LH 4): a guest came back with an old receipt
+        const PopupMenuItem<String>(
+          value: 'old-receipt',
+          child: ListTile(
+            leading: Icon(Icons.manage_search_rounded),
+            title: Text('Eski chekni topish'),
+          ),
+        ),
         const PopupMenuItem<String>(
           value: 'lock',
           child: ListTile(
@@ -276,6 +286,10 @@ class StaffMenuButton extends StatelessWidget {
   Future<void> _onSelected(BuildContext context, String value) async {
     if (value == 'lock') return session.lock();
     if (value == 'clock') return showClockDialog(context);
+    if (value == 'old-receipt') {
+      await CashierRoutes.push<void>(context, const OldReceiptPage());
+      return;
+    }
     if (value == 'unpair') return confirmUnpair(context, session);
     if (value.startsWith('theme:')) {
       final String name = value.substring(6);

@@ -13,7 +13,7 @@ export interface ApiErrorBody {
   errors?: Record<string, string[] | string | undefined>;
   // The domain refusals (a delivery quote or an order that is refused for a reason the app knows) say why in
   // `data.reason`; other failures send an empty list here
-  data?: { reason?: string; min_order_amount?: string; subtotal?: string; hours?: string } | unknown[] | null;
+  data?: { reason?: string; min_order_amount?: string; subtotal?: string; hours?: string; store_closed?: boolean } | unknown[] | null;
 }
 
 // Laravel paginator metadata as returned by GET /notifications.

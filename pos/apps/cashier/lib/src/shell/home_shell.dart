@@ -9,7 +9,9 @@ import 'package:rizqim_api/rizqim_api.dart';
 import '../features/billing/billing_page.dart';
 import '../features/billing/cashier_ui.dart' show showPosMessage;
 import '../features/billing/qr_offline_guard.dart';
+import '../features/order/kitchen_missed_banner.dart';
 import '../features/order/kitchen_tickets.dart';
+import '../features/queue/kitchen_output_texts.dart';
 import '../features/settings/zaxira_card.dart' show ExportOutcome, runExport;
 import '../printing/offline_summary.dart';
 import '../services.dart';
@@ -295,6 +297,15 @@ class _HomeShellState extends State<HomeShell> {
     });
   }
 
+  /// L review 2 #1: the stations nobody tells of an order, in words ('' none, or an older server).
+  String _silentStations() {
+    final List<PosStationOutput> silent = silentStations(
+      widget.services.session.bootstrap?.kitchenOutput ??
+          const <PosStationOutput>[],
+    );
+    return silent.isEmpty ? '' : silentStationsText(silent);
+  }
+
   @override
   Widget build(BuildContext context) {
     final List<CashierDestination> visible = <CashierDestination>[
@@ -347,6 +358,12 @@ class _HomeShellState extends State<HomeShell> {
                   notices: _priceNotices,
                   onDismiss: () => setState(_priceNotices.clear),
                 ),
+              // L review 2 #1: kitchen tickets that did not come out by themselves, and a station that has nothing
+              KitchenMissedBanner(
+                service: widget.services.kitchenTickets,
+                bootstrap: () => widget.services.session.bootstrap,
+              ),
+              SilentStationBanner(text: _silentStations()),
               KitchenPrintBanner(
                 issues: KitchenPrintIssues.receiptsOf(widget.services.printing),
                 title: 'Chek chop etilmadi',

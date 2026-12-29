@@ -54,3 +54,8 @@ export function getItemModifiers(item: Pick<OrderItem, 'modifiers'>): OrderItemM
 export function formatModifiers(modifiers: readonly OrderItemModifier[]): string {
   return modifiers.map((modifier) => (modifier.quantity > 1 ? `${modifier.name} × ${modifier.quantity}` : modifier.name)).join(', ');
 }
+
+// Review L: an order of the Mini App or the customer app for pickup with cash whose money the store's open till has not
+// taken yet (GET /staff/orders `till_unpaid`; absent everywhere else, and from an older server). Only said: it never
+// holds the hand-over back.
+export const isTillUnpaid = (order: object): boolean => (order as { till_unpaid?: unknown }).till_unpaid === true;

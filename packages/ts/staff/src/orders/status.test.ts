@@ -7,6 +7,7 @@ import {
   FINISHED_STATUSES,
   GROUP_STATUSES,
   getOrderActions,
+  isStoreNews,
   isCancellation,
   isFinishedStatus,
   isOpenStatus,
@@ -111,6 +112,19 @@ describe('the next actions of a role', () => {
     expect(ids({ status: 'courier_assigned', order_type: 'delivery' }, 'manager')).toEqual(['pick_up']);
     expect(ids({ status: 'on_the_way', order_type: 'delivery' }, 'manager')).toEqual(['confirm_delivery']);
     expect(ids({ status: 'delivery', order_type: 'delivery' }, 'manager')).toEqual(['confirm_delivery']);
+  });
+
+  it('does not offer to accept an online order nobody has paid yet, and announces it only once it is paid', () => {
+    expect(ids({ status: 'new', order_type: 'delivery', awaits_payment: true }, 'manager')).toEqual(['reject']);
+    expect(ids({ status: 'new', order_type: 'delivery', awaits_payment: false }, 'manager')).toEqual(['accept', 'reject']);
+    const online = { payment_method: 'click', payment_status: 'pending', channel: 'telegram' };
+    expect(isStoreNews({ ...online, status: 'new', awaits_payment: true })).toBe(false);
+    expect(isStoreNews({ ...online, status: 'accepted', payment_status: 'paid' })).toBe(true);
+    expect(isStoreNews({ ...online, status: 'new', payment_status: 'paid' })).toBe(true); // paid after closing: the store decides
+    expect(isStoreNews({ status: 'new', payment_method: 'cash', payment_status: 'pending' })).toBe(true);
+    // Accepted by a person, or rung up at a till: nothing new
+    expect(isStoreNews({ status: 'accepted', payment_method: 'cash', payment_status: 'pending' })).toBe(false);
+    expect(isStoreNews({ ...online, status: 'accepted', payment_status: 'paid', channel: 'pos_takeaway' })).toBe(false);
   });
 
   it('hands a pickup or dine-in order over at the counter instead of assigning a courier', () => {

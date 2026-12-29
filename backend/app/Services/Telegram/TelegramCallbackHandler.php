@@ -27,6 +27,9 @@ use Illuminate\Support\Facades\Gate;
  */
 class TelegramCallbackHandler
 {
+    /** The buttons of the order's own card. */
+    private const CARD_ACTIONS = ['accept', 'prepare', 'deliver', 'take', 'complete', 'ready', 'handover', 'cancel', 'abort'];
+
     public function __construct(
         protected TelegramMessenger $telegram,
         protected TelegramNotificationService $telegramService,
@@ -72,12 +75,14 @@ class TelegramCallbackHandler
         }
 
         if ($telegramAction->used_at) {
+            $this->refreshCard($telegramAction, $fromUser['id'] ?? null, $chatId, $messageId);
             $this->telegram->answerCallbackQuery($callbackQuery['id'], 'Bu amal allaqachon bajarilgan!', true);
             return ['status' => 'error', 'message' => 'Already used'];
         }
 
         if ($telegramAction->expires_at->isPast()) {
-            $this->telegram->answerCallbackQuery($callbackQuery['id'], 'Amal muddati tugagan!', true);
+            $fresh = $this->refreshCard($telegramAction, $fromUser['id'] ?? null, $chatId, $messageId);
+            $this->telegram->answerCallbackQuery($callbackQuery['id'], $fresh ? 'Tugma muddati tugagan edi, karta yangilandi. Qaytadan bosing.' : 'Amal muddati tugagan!', true);
             return ['status' => 'error', 'message' => 'Expired token'];
         }
 
@@ -107,7 +112,10 @@ class TelegramCallbackHandler
             'prepare' => OrderStatus::PREPARING,
             'deliver' => OrderStatus::COURIER_ASSIGNED,
             'take' => OrderStatus::ON_THE_WAY,
-            'complete' => OrderStatus::DELIVERED,
+            // L1-3: cards sent before `ready` had a button of its own carry `complete` under "Olib ketishga tayyor"
+            'complete' => $order->type === 'delivery' ? OrderStatus::DELIVERED : OrderStatus::READY,
+            'ready' => OrderStatus::READY,
+            'handover' => OrderStatus::DELIVERED,
             'cancel', 'abort' => OrderStatus::CANCELED,
             default => null,
         };
@@ -132,6 +140,8 @@ class TelegramCallbackHandler
         $from = match ($telegramAction->action) {
             'cancel' => [OrderStatus::NEW],
             'abort' => [OrderStatus::ACCEPTED, OrderStatus::PREPARING, OrderStatus::READY],
+            // Called back to the kitchen since (a line recalled): not handed over from a card that says it is ready
+            'handover' => [OrderStatus::READY],
             default => null,
         };
         $reason = null;
@@ -163,6 +173,8 @@ class TelegramCallbackHandler
                 return ['status' => 'forbidden'];
             }
 
+            $this->refreshCard($telegramAction, $fromUser['id'] ?? null, $chatId, $messageId);
+
             if ($newStatus === OrderStatus::CANCELED) {
                 $this->telegram->answerCallbackQuery($callbackQuery['id'], $this->cannotCancelText($telegramAction->action));
                 return ['status' => 'cannot_cancel'];
@@ -176,6 +188,8 @@ class TelegramCallbackHandler
         $telegramAction->update(['used_at' => now()]);
 
         if (!$result->changed) {
+            // Answered at the till, in the panel or on another phone: this card still offered the old button
+            $this->refreshCard($telegramAction, $fromUser['id'] ?? null, $chatId, $messageId);
             $this->telegram->answerCallbackQuery($callbackQuery['id'], "Buyurtma allaqachon bu holatda!");
             return ['status' => 'no_change'];
         }
@@ -184,14 +198,43 @@ class TelegramCallbackHandler
         // Wave X round 2 (R4): in a courier's own chat a finished delivery keeps no customer details
         // Round 2 review: only there. A courier who is also in the store's staff group may press the button under
         // the group's card: that message is the staff's and keeps the staff card (a private chat's id is the user's)
-        $ownChat = is_scalar($chatId) && is_scalar($fromUser['id'] ?? null) && (string) $chatId === (string) $fromUser['id'];
-        $this->telegramService->updateOrderTelegramMessage($result->order, $actorName, $messageId, $chatId, $ownChat && $actor->role === \App\Enums\UserRole::COURIER);
+        $this->telegramService->updateOrderTelegramMessage($result->order, $actorName, $messageId, $chatId, $this->inOwnCourierChat($actor, $fromUser['id'] ?? null, $chatId));
 
         // Answer callback query with success banner
-        $statusLabel = $newStatus->label();
-        $this->telegram->answerCallbackQuery($callbackQuery['id'], "Buyurtma holati: {$statusLabel}!");
+        $statusLabel = $newStatus === OrderStatus::DELIVERED && $result->order->type !== 'delivery' ? 'Mijozga topshirildi' : $newStatus->label();
+        // Review L: handed over, and no till took its cash though one is open: said to who pressed it, never refused
+        if ($newStatus === OrderStatus::DELIVERED && \App\Domain\Pos\Billing\OnlineTillPayment::unpaidAtOpenTill($result->order)) {
+            $this->telegram->answerCallbackQuery($callbackQuery['id'], "Buyurtma holati: {$statusLabel}! Puli kassada olinmagan: kassada «Pulni olish» tugmasini bosing.", true);
+        } else {
+            $this->telegram->answerCallbackQuery($callbackQuery['id'], "Buyurtma holati: {$statusLabel}!");
+        }
 
         return ['status' => 'success'];
+    }
+
+    /**
+     * L1-10: a card whose button no longer fits the order (answered at the till, in the panel, on another phone; or a
+     * day old) is drawn again as the order is now, with the buttons it has now. Only for a presser who may see the
+     * order; nothing of the order changes here. Whether the card was drawn.
+     */
+    private function refreshCard(TelegramAction $telegramAction, mixed $telegramUserId, mixed $chatId, mixed $messageId): bool
+    {
+        // The other notices with buttons (a delivery that failed, a courier's cash) are not the order's card
+        $order = in_array($telegramAction->action, self::CARD_ACTIONS, true) ? $telegramAction->order?->fresh() : null;
+        $actor = $order !== null ? $this->staffActor($telegramUserId, $order) : null;
+        if ($order === null || $actor === null || !$chatId || !$messageId || Gate::forUser($actor)->denies('view', $order)) {
+            return false;
+        }
+
+        $this->telegramService->updateOrderTelegramMessage($order, null, (string) $messageId, (string) $chatId, $this->inOwnCourierChat($actor, $telegramUserId, $chatId));
+
+        return true;
+    }
+
+    /** A courier's private chat with the bot (its id is the user's), never the store's group they may also be in. */
+    private function inOwnCourierChat(User $actor, mixed $telegramUserId, mixed $chatId): bool
+    {
+        return $actor->role === UserRole::COURIER && is_scalar($chatId) && is_scalar($telegramUserId) && (string) $chatId === (string) $telegramUserId;
     }
 
     /**
@@ -248,11 +291,13 @@ class TelegramCallbackHandler
         }
 
         if ($order->status->isCancellation()) {
+            $this->refreshCard($telegramAction, $callbackQuery['from']['id'] ?? null, $chatId, $messageId);
             $this->telegram->answerCallbackQuery($callbackQuery['id'], "Buyurtma allaqachon bu holatda!");
             return ['status' => 'no_change'];
         }
 
         if ($from !== null && !in_array($order->status, $from, true)) {
+            $this->refreshCard($telegramAction, $callbackQuery['from']['id'] ?? null, $chatId, $messageId);
             $this->telegram->answerCallbackQuery($callbackQuery['id'], $this->cannotCancelText($telegramAction->action));
             return ['status' => 'cannot_cancel'];
         }

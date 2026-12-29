@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers\Api\V1\Store;
 
+use App\Domain\Courier\Staff\CourierWork;
 use App\Enums\Permission;
 use App\Enums\UserRole;
+use App\Features\Features;
 use App\Http\Controllers\Controller;
 use Dedoc\Scramble\Attributes\Group;
 use Dedoc\Scramble\Attributes\Response as ApiDocResponse;
@@ -13,9 +15,11 @@ use App\Services\Audit\AuditLogger;
 use App\Services\Auth\PermissionService;
 use App\Services\Auth\RolePermissions;
 use App\Services\Auth\StaffPinService;
+use App\Support\Money;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 /**
@@ -82,7 +86,14 @@ class StaffAccessController extends Controller
 
     /**
      * PUT /owner/staff/{id}/role {role, branch_id?}: owner only (staff.manage); never the owner's own account.
+     *
+     * 409 `data.reason` = `courier_has_deliveries` in a store with `courier_app`, as for a removal: a delivery of theirs is not over,
+     * or the food of a cancelled order is still with them (`cause` `food_not_returned`); `cause` `handover_pending`: the order is another
+     * courier's already (`courier`), who has not said yet that they have the food. Another role ends the courier's shift; what they owe the store stays on
+     * their cash account.
      */
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{id: int, name: string, role: \App\Enums\UserRole, branch_id: int|null}}')]
+    #[ApiDocResponse(409, 'courier_has_deliveries', type: 'array{success: false, message: string, data: array{reason: string, cause?: string, courier?: string}}')]
     public function updateRole(Request $request, int $id): JsonResponse
     {
         $data = $request->validate([
@@ -104,8 +115,29 @@ class StaffAccessController extends Controller
             return $this->error("Noto'g'ri filial tanlandi.", [], 422);
         }
 
-        // The change is written to the audit log by the User observer (App\Providers\AccessServiceProvider)
-        $target->update(['role' => $data['role'], 'branch_id' => $branchId]);
+        $changed = $target->role->value !== $data['role'];
+        // One transaction with the users row locked first, as a removal (OwnerEmployeeController::destroy)
+        $target = DB::transaction(function () use ($target, $data, $branchId, $changed) {
+            $locked = User::query()->whereKey($target->id)->where('store_id', $target->store_id)->lockForUpdate()->first();
+            if ($locked === null || ($changed && CourierWork::foodInHand($locked))) {
+                return $locked === null ? null : false;
+            }
+            // The change is written to the audit log by the User observer (App\Providers\AccessServiceProvider)
+            $locked->update(['role' => $data['role'], 'branch_id' => $branchId]);
+
+            return $locked;
+        });
+        if ($target === null) {
+            return $this->error('Xodim topilmadi', [], 404);
+        }
+        if ($target === false) {
+            ['message' => $message, 'data' => $why] = CourierWork::refusal(User::query()->findOrFail($id));
+
+            return $this->error($message, $why, 409);
+        }
+        if ($changed) {
+            CourierWork::roleChanged($target, $actor);
+        }
 
         return $this->success($target->only(['id', 'name', 'role', 'branch_id']), "Xodim roli o'zgartirildi.");
     }

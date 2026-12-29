@@ -20,7 +20,7 @@ import '../models/put_v1_owner_fiscal_bank_reports_uuid_response.dart';
 import '../models/put_v1_owner_fiscal_devices_uuid_response.dart';
 import '../models/put_v1_owner_fiscal_settings_response.dart';
 import '../models/put_v1_owner_fiscal_uzqr_tills_uuid_response.dart';
-import '../models/status5.dart';
+import '../models/status6.dart';
 import '../models/type6.dart';
 import '../models/v1_owner_branches_branch_terminal_flow_request_body.dart';
 import '../models/v1_owner_fiscal_bank_reports_uuid_request_body.dart';
@@ -124,7 +124,9 @@ abstract class OwnerFiscalApi {
   /// Fiscal receipts.
   ///
   /// Newest first, paginated. Filters: `status`, `type`, `payment_form`, `from`/`to` (days of the store's.
-  /// timezone), `branch_id`, `subject_type` with `subject_id` (e.g. the receipts of one order).
+  /// timezone), `branch_id`, `subject_type` with `subject_id` (e.g. the receipts of one order), `tender_changed`: only.
+  /// the sale receipts whose payment type was put right at the till after they were registered (`tender_marks`: what the.
+  /// receipt says and what was paid; a registered receipt cannot be corrected here: the accountant decides).
   ///
   /// [status] - pending | issued | failed.
   ///
@@ -142,12 +144,14 @@ abstract class OwnerFiscalApi {
   ///
   /// [to] - YYYY-MM-DD (do'kon vaqti).
   ///
+  /// [tenderChanged] - true: faqat to'lov turi keyin o'zgartirilgan sotuv cheklari (hisobchi uchun).
+  ///
   /// [perPage] - 1–100, standart 25.
   ///
   /// [page] - Sahifa raqami, 1 dan (Laravel sahifalari).
   @GET('/v1/owner/fiscal/receipts')
   Future<GetV1OwnerFiscalReceiptsResponse> fiscalReceiptIndex({
-    @Query('status') Status5? status,
+    @Query('status') Status6? status,
     @Query('type') Type6? type,
     @Query('payment_form') PaymentForm? paymentForm,
     @Query('branch_id') int? branchId,
@@ -155,6 +159,7 @@ abstract class OwnerFiscalApi {
     @Query('subject_id') int? subjectId,
     @Query('from') String? from,
     @Query('to') String? to,
+    @Query('tender_changed') bool? tenderChanged,
     @Query('per_page') int? perPage,
     @Query('page') int? page,
   });

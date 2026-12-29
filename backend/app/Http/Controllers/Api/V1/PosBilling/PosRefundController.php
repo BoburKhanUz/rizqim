@@ -14,22 +14,27 @@ use Dedoc\Scramble\Attributes\Response as ApiDocResponse;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /**
- * P3-18: refunds within the shift (POS_SPEC 2.10).
+ * P3-18: refunds (POS_SPEC 2.10): of the open shift's payments and, since review L, of a closed shift's too.
  */
 #[Group('POS: billing', "Kassa: schyot, bo'lish, to'lov, qaytarish, smena, X/Z va menejer tasdig'i (P3-18).")]
 #[HeaderParameter('Idempotency-Key', description: "Required on every change: a new UUID per action, the same one when retrying it (428 without).", type: 'string')]
 class PosRefundController extends PosBillingController
 {
     /**
-     * Refund a payment within the shift
+     * Refund a payment
      *
-     * Gives back `amount` of a payment (`payment_uuid`) of a paid bill, taken in the open shift of this terminal (or
-     * `shift_uuid`): 409 `refund_outside_shift` for another shift's payment, 422 `refund_tender_invalid` for one that
+     * Gives back `amount` of a payment (`payment_uuid`) of a paid bill out of the open shift of this terminal (or
+     * `shift_uuid`). The payment may be of an earlier, closed shift: that shift and its Z stay as they are, and the refund
+     * stands in this one's X/Z under `refunds.late` with the bill's number and date. 409 `refund_outside_shift` when the
+     * payment's own shift is still open on another till (refund it there), 422 `refund_tender_invalid` for one that
      * is not a bill's, 422 `refund_exceeds_payment` beyond what is left of it, 409 `bill_not_fiscalized` before the sale
-     * receipt is issued, 409 `shift_closed` when the shift closed meanwhile, 409 `not_enough_cash` beyond the drawer's
-     * cash. `reason` is required. Needs pos.refund, or a manager's `approval_token` for it (403 `approval_required`).
+     * receipt is issued, 409 `shift_closed` when the shift closed meanwhile. 409 `not_enough_cash` (`expected_cash`) when
+     * the drawer should hold less: ask the cashier, and send the same body with `cash_short_ok: true` to give it anyway.
+     * `method: "cash"` gives a card payment (or a QR confirmed by hand) back in cash; 422 `refund_method_invalid` for any
+     * other tender. `reason` is required. Needs pos.refund, or a manager's `approval_token` for it (403 `approval_required`).
      * Cash leaves the drawer; P3-35: a deposit part (`prepayment`) goes back to the booking's deposit (409
      * `reverse_exceeds_applied`), a nasiya part (`account`) comes off the customer's debt (409 `reverse_exceeds_charge`,
      * `more_than_debt` when it was repaid); neither moves cash. A REFUND receipt naming the sale receipt is asked for
@@ -52,6 +57,9 @@ class PosRefundController extends PosBillingController
             'reason' => 'required|string|min:3|max:500',
             'approval_token' => 'nullable|string|max:100',
             'shift_uuid' => 'nullable|uuid',
+            // Review L (LH 4): back in cash whatever it was paid with; the drawer holds less and the cashier knows
+            'method' => ['nullable', 'string', Rule::in(['cash'])],
+            'cash_short_ok' => 'nullable|boolean',
         ]);
 
         $payment = Payment::where('uuid', $data['payment_uuid'])->first();
@@ -69,6 +77,8 @@ class PosRefundController extends PosBillingController
             $data['shift_uuid'] ?? null,
             $this->terminal($user),
             $this->applied($request),
+            inCash: ($data['method'] ?? null) === 'cash',
+            cashShortOk: (bool) ($data['cash_short_ok'] ?? false),
         );
 
         return $this->success($presenter->refund($refund), 'Pul qaytarildi.', 201);

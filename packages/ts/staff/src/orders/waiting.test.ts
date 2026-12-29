@@ -22,6 +22,13 @@ describe('the waiting time of an order', () => {
     expect(getOrderWaiting(order({ status: 'ready', created_at: ago(90), accepted_at: ago(80), waiting_seconds: 25 * 60 }), NOW)).toEqual({ minutes: 25, tone: 'warning' });
   });
 
+  it('runs from the kitchen time of an accepted pickup for later, and from the creation while nobody accepted it', () => {
+    const later = (minutes: number) => ({ pickup: { kitchen_fire_at: ago(-minutes) } });
+    expect(getOrderWaiting({ ...order({ status: 'accepted', created_at: ago(130), accepted_at: ago(120) }), ...later(60) }, NOW)).toEqual({ minutes: 0, tone: 'calm' });
+    expect(getOrderWaiting({ ...order({ status: 'accepted', created_at: ago(130), accepted_at: ago(120) }), ...later(-25) }, NOW)).toEqual({ minutes: 25, tone: 'warning' });
+    expect(getOrderWaiting({ ...order({ created_at: ago(7) }), ...later(60) }, NOW).minutes).toBe(7);
+  });
+
   it('turns amber and red earlier for a new order than for one in the kitchen', () => {
     expect(WAITING_THRESHOLDS.new).toEqual({ warning: 5, late: 10 });
     expect(WAITING_THRESHOLDS.kitchen).toEqual({ warning: 20, late: 40 });

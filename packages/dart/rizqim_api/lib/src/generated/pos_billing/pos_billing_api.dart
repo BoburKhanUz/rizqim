@@ -8,6 +8,7 @@ import 'package:retrofit/retrofit.dart';
 import '../models/get_v1_pos_bill_print_requests_response.dart';
 import '../models/get_v1_pos_courier_cash_response.dart';
 import '../models/get_v1_pos_fiscal_receipts_uuid_response.dart';
+import '../models/get_v1_pos_order_refunds_response.dart';
 import '../models/get_v1_pos_orders_uuid_bills_response.dart';
 import '../models/get_v1_pos_shifts_current_response.dart';
 import '../models/get_v1_pos_shifts_response.dart';
@@ -24,23 +25,29 @@ import '../models/post_v1_pos_bills_uuid_print_request_response.dart';
 import '../models/post_v1_pos_bills_uuid_print_response.dart';
 import '../models/post_v1_pos_courier_cash_courier_id_payout_response.dart';
 import '../models/post_v1_pos_courier_cash_courier_id_receive_response.dart';
+import '../models/post_v1_pos_order_refunds_uuid_pay_response.dart';
 import '../models/post_v1_pos_orders_uuid_bills_response.dart';
 import '../models/post_v1_pos_orders_uuid_close_response.dart';
+import '../models/post_v1_pos_payments_uuid_tender_response.dart';
 import '../models/post_v1_pos_refunds_response.dart';
 import '../models/post_v1_pos_shifts_response.dart';
 import '../models/post_v1_pos_shifts_uuid_cash_movements_response.dart';
 import '../models/post_v1_pos_shifts_uuid_close_response.dart';
 import '../models/put_v1_pos_shifts_uuid_bank_report_response.dart';
+import '../models/put_v1_pos_shifts_uuid_opening_response.dart';
 import '../models/v1_pos_approvals_request_body.dart';
 import '../models/v1_pos_bills_uuid_payments_request_body.dart';
 import '../models/v1_pos_bills_uuid_print_request_body.dart';
 import '../models/v1_pos_bills_uuid_print_request_request_body.dart';
+import '../models/v1_pos_order_refunds_uuid_pay_request_body.dart';
 import '../models/v1_pos_orders_uuid_bills_request_body.dart';
+import '../models/v1_pos_payments_uuid_tender_request_body.dart';
 import '../models/v1_pos_refunds_request_body.dart';
 import '../models/v1_pos_shifts_request_body.dart';
 import '../models/v1_pos_shifts_uuid_bank_report_request_body.dart';
 import '../models/v1_pos_shifts_uuid_cash_movements_request_body.dart';
 import '../models/v1_pos_shifts_uuid_close_request_body.dart';
+import '../models/v1_pos_shifts_uuid_opening_request_body.dart';
 
 part 'pos_billing_api.g.dart';
 
@@ -57,6 +64,8 @@ abstract class PosBillingApi {
   /// (wrong PIN 422 `pin_invalid`, locked 429 `pin_locked` with Retry-After); a manager without the permission 403.
   /// `approver_not_allowed`. Only from a staff PIN session on a terminal (422 `terminal_required` otherwise). Both.
   /// people are in the audit log (`pos.approval_granted`, and `pos.approval_used` when the action consumes it).
+  /// Wave L: `action` names what the manager is asked for when the permission's name would mislead (now.
+  /// `pos.shift_opening_corrected`); it only goes to the audit log, one not known here is left out.
   ///
   /// [idempotencyKey] - Optional: a new UUID per action, the same one when retrying it; a repeat returns the first answer.
   @POST('/v1/pos/approvals')
@@ -231,6 +240,32 @@ abstract class PosBillingApi {
     @Path('uuid') required String uuid,
   });
 
+  /// Cash to give back to customers.
+  ///
+  /// The marketplace orders of the caller's branches paid in cash whose refund was decided and whose money was not given.
+  /// back yet, the longest waiting first (at most 100). `amount`: what the customer gets now. `customer_name` only for.
+  /// orders.manage. `bill_refund: true`: a till took the order's money (an online pickup paid at the till, cancelled since):.
+  /// it is given back on the order's bill (POST /pos/refunds, today's shift), `pay` answers 409 `till_money` for it; no key.
+  /// otherwise. Needs pos.cash_in_out, pos.open_shift or pos.close_shift.
+  @GET('/v1/pos/order-refunds')
+  Future<GetV1PosOrderRefundsResponse> posOrderRefundIndex();
+
+  /// Give an order's cash back.
+  ///
+  /// `amount` (the sum the list showed) leaves the drawer of the open shift `shift_uuid` as one `cash_out` movement of the.
+  /// category `order_refund` with the order's number, and the refund is recorded as given back; the customer is told. 409.
+  /// `amount_changed` (`amount`: the sum now), `already_returned`, `nothing_to_return`, `not_enough_cash` (`expected_cash`),.
+  /// `shift_closed`, `till_money` (the money is given back on the order's bill); 404 for another store's or branch's order or shift. Needs pos.cash_in_out, or a manager's.
+  /// `approval_token` for it (403 `approval_required`).
+  ///
+  /// [idempotencyKey] - Required: a new UUID per action, the same one when retrying it (428 or 400 without).
+  @POST('/v1/pos/order-refunds/{uuid}/pay')
+  Future<PostV1PosOrderRefundsUuidPayResponse> posOrderRefundPay({
+    @Path('uuid') required String uuid,
+    @Header('Idempotency-Key') required String idempotencyKey,
+    @Body() required V1PosOrderRefundsUuidPayRequestBody body,
+  });
+
   /// An order's bills.
   ///
   /// The order's billing state (`billed_amount`, `paid_amount`, `unbilled_amount`: what no bill carries yet, e.g. a.
@@ -288,13 +323,41 @@ abstract class PosBillingApi {
     @Header('Idempotency-Key') required String idempotencyKey,
   });
 
-  /// Refund a payment within the shift.
+  /// Change a payment's type.
   ///
-  /// Gives back `amount` of a payment (`payment_uuid`) of a paid bill, taken in the open shift of this terminal (or.
-  /// `shift_uuid`): 409 `refund_outside_shift` for another shift's payment, 422 `refund_tender_invalid` for one that.
+  /// A payment of a paid bill entered as the wrong type is moved to the one it was made with, while the shift that took.
+  /// it is open on this terminal (or `shift_uuid`). `from` is the type the till shows (409 `tender_already_changed` with.
+  /// the present `tender` when somebody changed it meanwhile); `to` is cash, card (with `card_type` and `transaction_id`,.
+  /// optional `card_last4`) or qr (a QR or a transfer confirmed by hand, optional `reference`). Only the type changes: not.
+  /// the order, the bill, the sum or the stock. The X, the Z, the drawer, the card totals and the payment's tip follow.
+  ///
+  /// Refused: 409 `tender_change_shift_closed`, 409 `tender_change_other_till` (another till's open shift), 422.
+  /// `tender_change_unsupported` (a deposit, nasiya, keshbek, a certificate), 422 `tender_change_provider` (confirmed by a.
+  /// payment provider), 422 `tender_same`, 409 `bill_not_fiscalized` (the bill is not paid yet), 409 `payment_refunded`,.
+  /// 409 `payment_partly_refunded` (a part went back by its own way), 409 `tips_paid_out` / `tips_period_closed`.
+  /// `reason` is required; needs pos.refund, or a manager's `approval_token` for it (403 `approval_required`). The.
+  /// registered sale receipt is not corrected: the payment's `registered_tender` says what it holds, and the owner's.
+  /// list of receipts marks it for the accountant.
+  ///
+  /// [idempotencyKey] - Required: a new UUID per action, the same one when retrying it (428 or 400 without).
+  @POST('/v1/pos/payments/{uuid}/tender')
+  Future<PostV1PosPaymentsUuidTenderResponse> posPaymentTenderStore({
+    @Path('uuid') required String uuid,
+    @Header('Idempotency-Key') required String idempotencyKey,
+    @Body() required V1PosPaymentsUuidTenderRequestBody body,
+  });
+
+  /// Refund a payment.
+  ///
+  /// Gives back `amount` of a payment (`payment_uuid`) of a paid bill out of the open shift of this terminal (or.
+  /// `shift_uuid`). The payment may be of an earlier, closed shift: that shift and its Z stay as they are, and the refund.
+  /// stands in this one's X/Z under `refunds.late` with the bill's number and date. 409 `refund_outside_shift` when the.
+  /// payment's own shift is still open on another till (refund it there), 422 `refund_tender_invalid` for one that.
   /// is not a bill's, 422 `refund_exceeds_payment` beyond what is left of it, 409 `bill_not_fiscalized` before the sale.
-  /// receipt is issued, 409 `shift_closed` when the shift closed meanwhile, 409 `not_enough_cash` beyond the drawer's.
-  /// cash. `reason` is required. Needs pos.refund, or a manager's `approval_token` for it (403 `approval_required`).
+  /// receipt is issued, 409 `shift_closed` when the shift closed meanwhile. 409 `not_enough_cash` (`expected_cash`) when.
+  /// the drawer should hold less: ask the cashier, and send the same body with `cash_short_ok: true` to give it anyway.
+  /// `method: "cash"` gives a card payment (or a QR confirmed by hand) back in cash; 422 `refund_method_invalid` for any.
+  /// other tender. `reason` is required. Needs pos.refund, or a manager's `approval_token` for it (403 `approval_required`).
   /// Cash leaves the drawer; P3-35: a deposit part (`prepayment`) goes back to the booking's deposit (409.
   /// `reverse_exceeds_applied`), a nasiya part (`account`) comes off the customer's debt (409 `reverse_exceeds_charge`,.
   /// `more_than_debt` when it was repaid); neither moves cash. A REFUND receipt naming the sale receipt is asked for.
@@ -338,6 +401,9 @@ abstract class PosBillingApi {
   /// On this terminal (a staff PIN session on a terminal paired to a branch; 422 `terminal_required` otherwise),.
   /// with the `opening_cash` in the drawer. One open shift per terminal (409 `shift_already_open`). Its business day.
   /// follows the branch's day start (05:00 by default: 02:00 still belongs to the day before). Needs pos.open_shift.
+  /// Wave L: `opening_check` tells the sum against the last count of the drawer (null: its first shift). A difference.
+  /// is never refused; `opening_reason` (owner: handed to the owner, change: change brought, other: see `note`) says.
+  /// why, and the Z message and the panel show both.
   ///
   /// [idempotencyKey] - Required: a new UUID per action, the same one when retrying it (428 or 400 without).
   @POST('/v1/pos/shifts')
@@ -353,7 +419,9 @@ abstract class PosBillingApi {
   /// (default: the caller's own branch; an owner without one names it, else every branch they see is listed in.
   /// `shifts`); `shift`/`report` is then the most recently opened of them. `shifts`: every open shift with its X.
   /// report (a terminal: just its own). Another store's branch: 404; one the caller does not work in: 403. Needs.
-  /// pos.open_shift, pos.close_shift, pos.take_payment or (P3-35, read-only) reports.view.
+  /// pos.open_shift, pos.close_shift, pos.take_payment or (P3-35, read-only) reports.view. Wave L: `last_close`, on a.
+  /// terminal: the last close of its drawer with the cash counted (null: none yet, or a normal sign-in), for the.
+  /// opening form.
   ///
   /// [branchId] - A normal sign-in: the branch (default: the caller's own; an owner without one: every branch).
   @GET('/v1/pos/shifts/current')
@@ -442,6 +510,21 @@ abstract class PosBillingApi {
   @GET('/v1/pos/shifts/{uuid}/courier-cash')
   Future<GetV1PosShiftsUuidCourierCashResponse> posCourierCashShiftSummary({
     @Path('uuid') required String uuid,
+  });
+
+  /// Correct the opening cash.
+  ///
+  /// Wave L: a sum typed wrong at the opening, while the shift is open (409 `shift_closed` after): `opening_cash`.
+  /// replaces it, the expected cash follows, and the audit log keeps the old and the new sum with who approved it.
+  /// `opening_reason` and `note` as at the opening: they replace what was said there. Needs pos.open_shift and.
+  /// orders.cancel, or a manager's `approval_token` for orders.cancel (403 `approval_required`).
+  ///
+  /// [idempotencyKey] - Required: a new UUID per action, the same one when retrying it (428 or 400 without).
+  @PUT('/v1/pos/shifts/{uuid}/opening')
+  Future<PutV1PosShiftsUuidOpeningResponse> posShiftCorrectOpening({
+    @Path('uuid') required String uuid,
+    @Header('Idempotency-Key') required String idempotencyKey,
+    @Body() required V1PosShiftsUuidOpeningRequestBody body,
   });
 
   /// X report.

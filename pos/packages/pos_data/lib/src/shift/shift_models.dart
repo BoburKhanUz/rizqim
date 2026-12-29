@@ -26,6 +26,7 @@ class PosShift {
     this.zNumber,
     this.forceClosed = false,
     this.closeNote,
+    this.openingCheck,
     this.summary,
     this.bankTerminal,
     this.raw = const <String, Object?>{},
@@ -59,6 +60,7 @@ class PosShift {
       zNumber: j.intOrNull('z_number'),
       forceClosed: j.boolean('force_closed'),
       closeNote: j.strOrNull('close_note'),
+      openingCheck: PosOpeningCheck.maybe(j),
       summary: j.objOrNull('summary') == null
           ? null
           : PosShiftReport.fromJson(j.obj('summary')),
@@ -90,6 +92,9 @@ class PosShift {
   final bool forceClosed;
   final String? closeNote;
 
+  /// Wave L: the opening cash against the last count of this drawer; `null`: its first shift, or an older server.
+  final PosOpeningCheck? openingCheck;
+
   /// Yopilgan smenaning Z hisoboti (yopish javobida va `GET /pos/shifts/{uuid}` da).
   final PosShiftReport? summary;
 
@@ -98,6 +103,9 @@ class PosShift {
   final Map<String, Object?> raw;
 
   bool get isOpen => status == 'open';
+
+  /// Wave L: whether the server can correct the opening cash (it tells `opening_check`, if only as `null`).
+  bool get openingCorrectable => raw.containsKey('opening_check');
 
   /// Bootstrap'dagi qisqa ko'rinish (yuqori panel uchun).
   PosShiftSummary toSummary() => PosShiftSummary(
@@ -109,6 +117,97 @@ class PosShift {
     openingCash: openingCash,
     deviceId: deviceUuid,
   );
+}
+
+/// Why a shift opens with another sum than was counted at the last close of its drawer (`opening_reason`).
+enum PosOpeningReason {
+  owner('owner', 'Egasiga berildi'),
+  change('change', 'Maydalash puli keltirildi'),
+  other('other', 'Boshqa');
+
+  const PosOpeningReason(this.wire, this.label);
+
+  final String wire;
+  final String label;
+
+  static PosOpeningReason? fromWire(String? wire) {
+    for (final PosOpeningReason r in values) {
+      if (r.wire == wire) return r;
+    }
+    return null;
+  }
+}
+
+/// `opening_check`: the opening cash against the last count of the drawer. A difference is told, never refused.
+class PosOpeningCheck {
+  const PosOpeningCheck({
+    required this.previousClose,
+    required this.difference,
+    this.reason,
+    this.note,
+  });
+
+  /// From the object [j] that holds the key `opening_check`.
+  static PosOpeningCheck? maybe(PosJson j) {
+    final PosJson? c = j.objOrNull('opening_check');
+    return c == null
+        ? null
+        : PosOpeningCheck(
+            previousClose: c.money('previous_close'),
+            difference: c.money('difference'),
+            reason: PosOpeningReason.fromWire(c.strOrNull('reason')),
+            note: c.strOrNull('note'),
+          );
+  }
+
+  final PosMoney previousClose;
+
+  /// The opening cash less [previousClose].
+  final PosMoney difference;
+  final PosOpeningReason? reason;
+  final String? note;
+
+  bool get differs => !difference.isZero;
+}
+
+/// `last_close` of `GET /pos/shifts/current`: what was counted at the last close of this till's drawer.
+class PosLastClose {
+  const PosLastClose({
+    required this.countedCash,
+    this.zNumber,
+    this.closedAt,
+    this.closedBy,
+  });
+
+  factory PosLastClose.fromJson(PosJson j) => PosLastClose(
+    countedCash: j.money('counted_cash'),
+    zNumber: j.intOrNull('z_number'),
+    closedAt: j.dateOrNull('closed_at'),
+    closedBy: j.objOrNull('closed_by')?.strOrNull('name'),
+  );
+
+  /// The till's own close; `null`: [shift] was not counted.
+  static PosLastClose? ofShift(PosShift shift) => shift.countedCash == null
+      ? null
+      : PosLastClose(
+          countedCash: shift.countedCash!,
+          zNumber: shift.zNumber,
+          closedAt: shift.closedAt,
+          closedBy: shift.closedBy?.name,
+        );
+
+  final PosMoney countedCash;
+  final int? zNumber;
+  final DateTime? closedAt;
+  final String? closedBy;
+
+  /// As the server writes it: [PosLastClose.fromJson] reads it back (the till's own memory).
+  Map<String, Object?> toJson() => <String, Object?>{
+    'counted_cash': countedCash.toApiString(),
+    'z_number': zNumber,
+    'closed_at': closedAt?.toUtc().toIso8601String(),
+    'closed_by': closedBy == null ? null : <String, Object?>{'name': closedBy},
+  };
 }
 
 /// X (yoki Z `summary`) hisobot (docs/API.md "Smena, kassa, X va Z"; backend `ShiftReport`): sotuv, to'lov turlari,
@@ -249,6 +348,15 @@ extension PosShiftReportAuditLines on PosShiftReport {
   /// `refunds.late`: refunds of an earlier (closed) shift's payments, recorded on this shift.
   PosReportTotal get lateRefunds => _part('refunds', 'late');
 
+  /// `refunds.late.items`: the bills those refunds belong to and the day each was sold (an older server or Z: none).
+  List<PosLateRefund> get lateRefundItems => <PosLateRefund>[
+    for (final Object? e
+        in (_raw.objOrNull('refunds')?.objOrNull('late')?.map['items']
+                as List<Object?>?) ??
+            const <Object?>[])
+      PosLateRefund.fromJson(PosJson.of(e)),
+  ];
+
   /// `refunds.pending_qr`: QR refunds asked on this shift the provider has not answered yet. A warning before the Z,
   /// never a refusal.
   PosReportTotal get pendingQrRefunds => _part('refunds', 'pending_qr');
@@ -260,6 +368,9 @@ extension PosShiftReportAuditLines on PosShiftReport {
   /// line: not in `sales`, `by_tender` or the expected cash of this shift.
   PosReportTotal get latePayments => PosReportTotal.of(_raw, 'late_payments');
 
+  /// Review L: `online_orders`, of the takings the money of online pickup orders paid at this till.
+  PosReportTotal get onlineOrders => PosReportTotal.of(_raw, 'online_orders');
+
   PosReportTotal _part(String section, String key) {
     final PosJson? parent = _raw.objOrNull(section);
     return parent == null
@@ -268,18 +379,43 @@ extension PosShiftReportAuditLines on PosShiftReport {
   }
 }
 
+/// Oldingi (yopilgan) smenada sotilgan schyot uchun qaytarilgan pul: schyot raqami (`POSAB12CD-1`), sotilgan ish kuni
+/// (`YYYY-MM-DD`), summa va usul.
+class PosLateRefund {
+  const PosLateRefund({
+    required this.amount,
+    required this.method,
+    this.number,
+    this.saleDate,
+  });
+
+  factory PosLateRefund.fromJson(PosJson j) => PosLateRefund(
+    amount: j.money('amount'),
+    method: j.strOrNull('method') ?? '',
+    number: j.strOrNull('number'),
+    saleDate: j.strOrNull('sale_date'),
+  );
+
+  final PosMoney amount;
+  final String method;
+  final String? number;
+  final String? saleDate;
+}
+
 /// Hisobotdagi soni va summasi (ba'zida naqd qismi bilan).
 class PosReportTotal {
   const PosReportTotal({
     this.count = 0,
     this.amount = PosMoney.zero,
     this.cash = PosMoney.zero,
+    this.tips = PosMoney.zero,
   });
 
   factory PosReportTotal.fromJson(PosJson j) => PosReportTotal(
     count: j.intOrNull('count') ?? 0,
     amount: j.money('amount'),
     cash: j.money('cash'),
+    tips: j.money('tips'),
   );
 
   static PosReportTotal of(PosJson parent, String key) {
@@ -292,6 +428,9 @@ class PosReportTotal {
 
   /// Naqd qismi (avans, qarz to'lovi).
   final PosMoney cash;
+
+  /// `late_payments.tips` (wave L): the cash tips given with late money; not in this shift's expected cash either.
+  final PosMoney tips;
 }
 
 /// Hisobot jadvalining qatori: [key] (to'lov turi, karta turi, kanal, qaytarish usuli), soni va summasi.
@@ -475,6 +614,7 @@ class PosShiftCash {
     this.depositRefunds = PosMoney.zero,
     this.repayments = PosMoney.zero,
     this.expected = PosMoney.zero,
+    this.openingCheck,
   });
 
   factory PosShiftCash.fromJson(PosJson j) => PosShiftCash(
@@ -489,6 +629,7 @@ class PosShiftCash {
     depositRefunds: j.money('deposit_refunds'),
     repayments: j.money('repayments'),
     expected: j.money('expected'),
+    openingCheck: PosOpeningCheck.maybe(j),
   );
 
   final PosMoney opening;
@@ -502,6 +643,9 @@ class PosShiftCash {
   final PosMoney depositRefunds;
   final PosMoney repayments;
   final PosMoney expected;
+
+  /// Wave L: [opening] against the last count of the drawer.
+  final PosOpeningCheck? openingCheck;
 }
 
 class PosCashMovement {
@@ -544,18 +688,33 @@ class PosCashMovement {
 
 /// Smena va uning hisoboti (`current`, `x-report`, `show`).
 class PosShiftWithReport {
-  const PosShiftWithReport({this.shift, this.report});
+  const PosShiftWithReport({
+    this.shift,
+    this.report,
+    this.lastClose,
+    this.lastCloseKnown = false,
+  });
 
   factory PosShiftWithReport.fromJson(PosJson j) => PosShiftWithReport(
     shift: j.has('shift') ? PosShift.fromJson(j.obj('shift')) : null,
     report: j.has('report')
         ? PosShiftReport.fromJson(j.obj('report'))
         : (j.has('summary') ? PosShiftReport.fromJson(j.obj('summary')) : null),
+    lastClose: j.objOrNull('last_close') == null
+        ? null
+        : PosLastClose.fromJson(j.obj('last_close')),
+    lastCloseKnown: j.map.containsKey('last_close'),
   );
 
   /// Ochiq smena yo'q — `null`.
   final PosShift? shift;
   final PosShiftReport? report;
+
+  /// Wave L: the last close of this till's drawer (`GET /pos/shifts/current`).
+  final PosLastClose? lastClose;
+
+  /// The server told it (`null`: there was none); an older server does not.
+  final bool lastCloseKnown;
 }
 
 /// Kassa harakati turi (`type`) — kategoriyalari docs/API.md da.

@@ -307,7 +307,8 @@ final class BillService
     }
 
     /**
-     * The order, locked, open for billing (a POS order not closed or cancelled), at the version the terminal holds.
+     * The order, locked, open for billing (a POS order not closed or cancelled; an online pickup whose cash the till
+     * takes: OnlineTillPayment), at the version the terminal holds.
      *
      * @throws PosActionException
      */
@@ -316,9 +317,9 @@ final class BillService
         $order = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
 
         if (!in_array($order->channel, OrderStamp::CHANNELS, true)) {
-            throw PosActionException::conflict('not_pos_order', "Bu buyurtma kassada hisob-kitob qilinmaydi (POS buyurtmasi emas).");
-        }
-        if ($order->closed_at !== null || !in_array($order->status, [OrderStatus::ACCEPTED, OrderStatus::PREPARING, OrderStatus::READY], true)) {
+            // Review L: a cash pickup of the Mini App or the customer app is paid here; every other online order says why not
+            OnlineTillPayment::assertPayable($order);
+        } elseif ($order->closed_at !== null || !in_array($order->status, [OrderStatus::ACCEPTED, OrderStatus::PREPARING, OrderStatus::READY], true)) {
             throw PosActionException::conflict('order_closed', 'Buyurtma yopilgan yoki bekor qilingan.');
         }
         // Money a payment provider already receipted online (P3-14, subject `order`) never gets a second sale receipt

@@ -15,9 +15,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * P3-18: refunds within the shift: pos.refund or a manager's approval, a reason, cash out of the drawer, a REFUND
- * receipt naming the sale receipt with its lines scaled, never more than the payment, never another shift's payment
- * or a deposit / nasiya part.
+ * P3-18: refunds: pos.refund or a manager's approval, a reason, cash out of the drawer, a REFUND receipt naming the
+ * sale receipt with its lines scaled, never more than the payment. A payment of a closed shift: PosLateRefundTest.
  */
 class PosRefundsTest extends TestCase
 {
@@ -89,7 +88,7 @@ class PosRefundsTest extends TestCase
         $this->assertSame('T9', $this->fiscal->document('pos-refund:' . PosRefund::orderBy('id')->value('uuid'))->payments[0]->transactionId);
     }
 
-    public function test_only_this_shifts_payments_are_refunded(): void
+    public function test_each_tender_goes_back_where_it_came_from_and_a_closed_shifts_payment_too(): void
     {
         $this->advances->deposits = [];
         [$order] = $this->paidOrder();
@@ -116,12 +115,16 @@ class PosRefundsTest extends TestCase
         $cash = Payment::where('order_id', $cashPaid->id)->firstOrFail();
         $this->posAs($this->manager, 'POST', '/refunds', ['payment_uuid' => $cash->uuid, 'amount' => '20000', 'reason' => 'Xato', 'shift_uuid' => $this->shift->uuid])->assertCreated();
 
-        // Another shift's payment: not refunded here
+        // Review L (LH 4), owner's decision: a closed shift's payment is refunded in the shift open now (until then
+        // this was 409 refund_outside_shift)
         $this->pos('POST', "/shifts/{$this->shift->uuid}/close", ['counted_breakdown' => [], 'force' => true, 'reason' => 'Test', 'approval_token' => $this->approval('orders.cancel')])->assertOk();
         $this->openShift('0');
         $qr = Payment::where('provider', 'qr')->firstOrFail();
         $this->pos('POST', '/refunds', ['payment_uuid' => $qr->uuid, 'amount' => '1000', 'reason' => 'Xato', 'approval_token' => $this->approval('pos.refund')])
-            ->assertStatus(409)->assertJsonPath('data.reason', 'refund_outside_shift');
+            ->assertCreated()->assertJsonPath('data.method', 'qr');
+        $refund = PosRefund::where('payment_id', $qr->id)->sole();
+        $this->assertSame($this->shift->id, (int) $refund->origin_shift_id);
+        $this->assertNotSame($this->shift->id, (int) $refund->shift_id);
     }
 
     public function test_cash_beyond_the_drawer_is_refused_and_isolation_holds(): void

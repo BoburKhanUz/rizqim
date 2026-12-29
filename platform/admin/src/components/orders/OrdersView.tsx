@@ -26,7 +26,8 @@ import { ExportButton } from '../ExportButton';
 import { useT } from '../I18nProvider';
 import { RegionSelect, StorePicker } from '../stores/StorePicker';
 import { SlaSettingsDialog } from './OrderDialogs';
-import { clockSkew, exactMoney, GROUP_LABEL, money } from './ordersModel';
+import { clockSkew, exactMoney, GROUP_LABEL, money, orderStatusLabel } from './ordersModel';
+import { RefundsOwedSection } from './RefundsOwedSection';
 import { SlaBadge } from './SlaBadge';
 import { StoreQualityPanel } from './StoreQualityPanel';
 import { useNow } from './useNow';
@@ -179,6 +180,8 @@ export function OrdersView({ initial }: { initial?: Partial<Pick<OrderFilters, '
         </Section>
       )}
 
+      {can('orders.refund_approve') && <RefundsOwedSection onDone={setNotice} />}
+
       <section aria-label={t('orders_filters')} className="mb-4 flex max-w-5xl flex-col gap-3">
         <div role="group" aria-label={t('orders_statusFilter')} className="flex flex-wrap gap-2">
           {STATUS_GROUPS.map((group) => (
@@ -296,7 +299,7 @@ function OrderListRow({ row, now, skew }: { row: OrderRow; now: number; skew: nu
           <span className="flex min-w-0 flex-1 flex-col gap-1.5">
             <span className="flex flex-wrap items-center gap-2">
               <span className="font-mono text-body font-bold text-fg">{code}</span>
-              <StatusBadge status={row.status} label={row.status_label} />
+              <StatusBadge status={row.status} label={orderStatusLabel(row.status, row.status_label, row.type, t)} />
               <SlaBadge sla={row.sla} now={now} skewMs={skew} />
             </span>
             <span className="break-words text-footnote text-fg">{place}</span>

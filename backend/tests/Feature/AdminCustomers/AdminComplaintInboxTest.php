@@ -150,13 +150,10 @@ class AdminComplaintInboxTest extends TestCase
         $this->adminJson('POST', "/complaints/{$complaint->uuid}/reply", $token, ['text' => str_repeat('a', 1001)])->assertStatus(422)->assertJsonValidationErrors('text');
     }
 
-    public function test_reply_without_telegram_or_bot_saves_nothing(): void
+    public function test_a_reply_without_the_bot_saves_nothing(): void
     {
-        $complaint = $this->complaintOf($this->makeCustomer(0, ['telegram_id' => 'temp_abc']));
+        $complaint = $this->complaintOf($this->makeCustomer(0, ['telegram_id' => '777321']));
         $token = $this->signIn($this->makeMember(PlatformRole::SUPPORT));
-
-        $this->adminJson('GET', "/complaints/{$complaint->uuid}", $token)->assertOk()->assertJsonPath('data.actions.reply', false)->assertJsonPath('data.customer.telegram_linked', false);
-        $this->adminJson('POST', "/complaints/{$complaint->uuid}/reply", $token, ['text' => 'Salom'])->assertStatus(422)->assertJsonPath('code', 'no_recipient');
 
         config(['services.telegram.bot_token' => null]);
         $this->adminJson('POST', "/complaints/{$complaint->uuid}/reply", $token, ['text' => 'Salom'])->assertStatus(503)->assertJsonPath('code', 'telegram_not_configured');

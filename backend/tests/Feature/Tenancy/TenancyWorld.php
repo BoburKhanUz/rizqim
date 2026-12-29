@@ -579,6 +579,12 @@ trait TenancyWorld
         $this->own($w['courier_token'], 'POST', "/orders/{$w['failed_order']->uuid}/status", ['status' => 'on_the_way']);
         $w['failed_delivery'] = \App\Domain\Courier\Models\Delivery::query()->where('order_id', $w['failed_order']->id)->firstOrFail();
         $w['failed_delivery']->update(['state' => 'failed', 'failed_at' => now(), 'fail_reason' => 'absent']);
+        // What that courier has earned and nobody has paid
+        \App\Domain\Courier\Models\CourierEarning::create(['store_id' => $w['store']->id, 'branch_id' => $w['branch']->id, 'courier_id' => $w['courier']->id,
+            'kind' => 'adjustment', 'amount' => '7000', 'rule' => ['pay_mode' => 'per_delivery'], 'business_date' => now('Asia/Tashkent')->toDateString()]);
+        // and what the manager marked as paid
+        \App\Domain\Courier\Models\CourierEarning::create(['store_id' => $w['store']->id, 'branch_id' => $w['branch']->id, 'courier_id' => $w['courier']->id,
+            'kind' => 'adjustment', 'amount' => '3000', 'rule' => ['pay_mode' => 'per_delivery'], 'business_date' => now('Asia/Tashkent')->toDateString(), 'paid_at' => '2026-06-01 07:00:00', 'paid_by' => $w['manager']->id]);
         // K2-S3: a delivered cash order on the courier's account, and a second courier whom the store owes
         $w['cash_order'] = Order::create([
             'store_id' => $w['store']->id, 'branch_id' => $w['branch']->id, 'user_id' => $this->customer->id, 'status' => OrderStatus::READY,
@@ -588,6 +594,15 @@ trait TenancyWorld
         $this->own($o, 'POST', "/orders/{$w['cash_order']->uuid}/assign-courier", ['courier_id' => $w['courier']->id]);
         $this->own($w['courier_token'], 'POST', "/orders/{$w['cash_order']->uuid}/status", ['status' => 'on_the_way']);
         $this->own($w['courier_token'], 'POST', "/orders/{$w['cash_order']->uuid}/status", ['status' => 'delivered']);
+        // L wave: a cancelled cash order whose money the store has to give back
+        $w['refund_order'] = Order::create([
+            'store_id' => $w['store']->id, 'branch_id' => $w['branch']->id, 'user_id' => $this->customer->id, 'status' => OrderStatus::CANCELED,
+            'order_type' => 'pickup', 'payment_method' => 'cash', 'payment_status' => 'paid', 'total_price' => $this->n('3000'), 'commission_amount' => 0,
+        ]);
+        Payment::create([
+            'order_id' => $w['refund_order']->id, 'store_id' => $w['store']->id, 'provider' => 'cash', 'amount' => $w['refund_order']->total_price,
+            'status' => 'paid', 'paid_at' => now(), 'payload' => ['manual_refund_required' => true],
+        ]);
         $accounts = app(\App\Domain\Courier\Cash\CashAccounts::class);
         $accounts->quickly(fn () => $accounts->write($accounts->lock((int) $w['store']->id, [(int) $w['owed_courier']->id])[$w['owed_courier']->id],
             \App\Domain\Courier\Enums\CashEntryType::ADJUSTMENT, \App\Support\Money::of('-5000'), (int) $w['owner']->id));
@@ -900,6 +915,15 @@ trait TenancyWorld
 
         $this->own($o, 'POST', "/pos/bills/{$w['bill']->uuid}/print-request");
         $w['print_request'] = (string) DB::table('pos_bill_print_requests')->where('store_id', $w['store']->id)->value('request_id');
+
+        // A kitchen ticket no till printed itself (KitchenTicketRequests), for each of the three things a till does to it
+        foreach (['kitchen_ticket', 'kitchen_ticket_printed', 'kitchen_ticket_closed'] as $key) {
+            $w[$key] = (string) Str::uuid();
+            DB::table('pos_kitchen_ticket_requests')->insert([
+                'request_id' => $w[$key], 'store_id' => $w['store']->id, 'branch_id' => $w['branch']->id, 'order_id' => $w['order']->id,
+                'kind' => 'sent', 'item_ids' => json_encode(OrderItem::where('order_id', $w['order']->id)->pluck('id')->all()), 'created_at' => now(),
+            ]);
+        }
     }
 
     // ---------------------------------------------------------------------------------------------------------------

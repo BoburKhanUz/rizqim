@@ -5,7 +5,7 @@
 import 'package:json_annotation/json_annotation.dart';
 
 import 'sales5.dart';
-import 'repayments2.dart';
+import 'repayments3.dart';
 
 part 'credit5.g.dart';
 
@@ -17,7 +17,7 @@ class Credit5 {
       _$Credit5FromJson(json);
 
   final Sales5 sales;
-  final Repayments2 repayments;
+  final Repayments3 repayments;
 
   Map<String, Object?> toJson() => _$Credit5ToJson(this);
 }

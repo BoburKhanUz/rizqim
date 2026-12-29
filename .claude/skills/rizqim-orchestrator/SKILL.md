@@ -25,6 +25,7 @@ Spending rules (the limit is shared by the session and its agents):
 - A fresh, narrow agent per piece of work; do not keep one agent alive for a whole stage (its context grows and every step costs more). Split the stage into briefs of an hour or two.
 - Agents write changes to disk at once; the supervisor commits and pushes often, without waiting for a report, so a stop loses minutes.
 - Long runs (the full backend suite, e2e stands) run in CI, not locally: locally only the focused tests of the touched folders. A local full run only when CI cannot show the thing (for example a database role setup CI does not have).
+- Owner's rule (29.12.2026): while the work goes on, agents run only the test files that cover their change; the whole suite in every mode runs once, on the joined tree, before the PR. Nothing is dropped from that last run.
 - Measure once: no repeated runs of what is already measured.
 - Do small lookups yourself; never two agents on the same question.
 - Suggest a new conversation to the owner at the start of each wave: this file and `docs/LAUNCH_PLAN.md` carry everything needed to continue.

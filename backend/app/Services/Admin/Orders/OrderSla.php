@@ -2,6 +2,7 @@
 
 namespace App\Services\Admin\Orders;
 
+use App\Domain\Pos\Kitchen\KitchenTargets;
 use App\Enums\OrderStatus;
 use App\Enums\OrderType;
 use App\Enums\PaymentStatus;
@@ -15,8 +16,10 @@ use Illuminate\Support\Collection;
  * P4-14: a marketplace order's SLA, computed on the server from its status, its status history and the limits
  * (OrderSlaSettings). One stage runs at a time:
  *  - accept: a new order the store has to accept (cash or keshbek, or an online order already paid; an unpaid online
- *    order waits for the customer, not the store), from checkout;
- *  - prepare: accepted or preparing, from the first `accepted` in the history;
+ *    order waits for the customer, not the store), from checkout, or from the opening of a store that was closed when
+ *    the money came (`store_decides_from`);
+ *  - prepare: accepted or preparing, from the first `accepted` in the history; a pickup for later from its kitchen's
+ *    time (`kitchen_fire_at`) if that comes after;
  *  - deliver: a delivery order on its way (on_the_way, delivery), from the first of those in the history.
  * Ready, courier_assigned and final orders run no stage (a ready delivery order without a courier is its own attention
  * row). State: `ok`, `warning` from 80% of the limit, `late` from the limit (`late_by_minutes` whole minutes past it).
@@ -53,6 +56,23 @@ final class OrderSla
             && (!in_array((string) $order->payment_method, self::onlineMethods(), true) || $order->payment_status === PaymentStatus::PAID);
     }
 
+    /**
+     * A new online order nobody has paid yet: the customer's to finish, not the store's work. The store is told nothing
+     * of it, nobody can accept it (OrderStatusService) and it ends by itself (CancelUnpaidOnlineOrdersJob).
+     */
+    public static function awaitsPayment(Order $order): bool
+    {
+        return $order->status === OrderStatus::NEW && !self::awaitsStore($order);
+    }
+
+    /**
+     * An order paid online (Click, Payme, Paylov) whose money has come: "To'langan". Cash and keshbek have no such word.
+     */
+    public static function paidOnline(Order $order): bool
+    {
+        return $order->payment_status === PaymentStatus::PAID && in_array((string) $order->payment_method, self::onlineMethods(), true);
+    }
+
     public static function runningStage(Order $order): ?string
     {
         return match (true) {
@@ -61,6 +81,14 @@ final class OrderSla
             in_array($order->status, [OrderStatus::ON_THE_WAY, OrderStatus::DELIVERY], true) && $order->order_type === OrderType::DELIVERY => OrderSlaSettings::DELIVER,
             default => null,
         };
+    }
+
+    /**
+     * When the store had to start cooking: the kitchen display's rule.
+     */
+    private static function kitchenStart(Order $order, ?CarbonInterface $acceptedAt): ?CarbonInterface
+    {
+        return KitchenTargets::orderStart($order->created_at, $acceptedAt, $order->pickup_at !== null ? $order->kitchen_fire_at : null);
     }
 
     /**
@@ -80,8 +108,8 @@ final class OrderSla
 
         $limits ??= $this->settings->limits();
         $start = match ($stage) {
-            OrderSlaSettings::ACCEPT => $order->created_at,
-            OrderSlaSettings::PREPARE => $acceptedAt ?? $order->created_at,
+            OrderSlaSettings::ACCEPT => $order->store_decides_from ?? $order->created_at,
+            OrderSlaSettings::PREPARE => self::kitchenStart($order, $acceptedAt ?? $order->created_at),
             default => $enRouteAt ?? $order->updated_at,
         };
         if ($start === null) {
@@ -123,7 +151,7 @@ final class OrderSla
 
     /**
      * Every stage the order went through (or is in), for the order card: when it started and ended, the limit, how long
-     * it took and whether it was late. The accept stage is left out for online orders (accepted by the payment itself).
+     * it took and whether it was late. The accept stage is left out for online orders (accepted by the payment itself), unless the store had to decide.
      *
      * @param  Collection<int, OrderStatusHistory>  $histories
      * @param  array{accept: int, prepare: int, deliver: int}|null  $limits
@@ -148,11 +176,17 @@ final class OrderSla
         };
 
         $stages = [];
-        if (!in_array((string) $order->payment_method, self::onlineMethods(), true) && $order->created_at !== null) {
-            $stages[] = [OrderSlaSettings::ACCEPT, $order->created_at, $first(['accepted', 'rejected', 'canceled'])];
+        if ((!in_array((string) $order->payment_method, self::onlineMethods(), true) || $order->store_decides_from !== null) && $order->created_at !== null) {
+            $answered = $first(['accepted', 'rejected', 'canceled']);
+            $asked = $order->store_decides_from ?? $order->created_at;
+            // Answered before the store even opened: at once
+            $stages[] = [OrderSlaSettings::ACCEPT, $answered !== null && $answered->lessThan($asked) ? $answered : $asked, $answered];
         }
         if ($accepted = $first(['accepted'])) {
-            $stages[] = [OrderSlaSettings::PREPARE, $accepted, $first(self::PREPARE_ENDS, $accepted)];
+            $cooked = $first(self::PREPARE_ENDS, $accepted);
+            $start = self::kitchenStart($order, $accepted) ?? $accepted;
+            // Cooked before its time: at once
+            $stages[] = [OrderSlaSettings::PREPARE, $cooked !== null && $cooked->lessThan($start) ? $cooked : $start, $cooked];
         }
         if ($order->order_type === OrderType::DELIVERY && ($enRoute = $first(['on_the_way', 'delivery']))) {
             $stages[] = [OrderSlaSettings::DELIVER, $enRoute, $first(['delivered', 'canceled', 'refunded'], $enRoute)];

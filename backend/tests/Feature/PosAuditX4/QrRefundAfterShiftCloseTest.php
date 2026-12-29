@@ -101,7 +101,7 @@ class QrRefundAfterShiftCloseTest extends TestCase
         $x = $this->pos('GET', "/shifts/{$second->uuid}/x-report")->assertOk()->json('data.report');
         $this->assertSame(1, $x['refunds']['count']);
         $this->assertSame('143000.00', $x['sales']['refunded']);
-        $this->assertSame(['count' => 1, 'amount' => '143000.00'], $x['refunds']['late']);
+        $this->assertSame(['count' => 1, 'amount' => '143000.00'], \Illuminate\Support\Arr::only($x['refunds']['late'], ['count', 'amount']));
         $this->assertSame([['method' => 'qr', 'count' => 1, 'amount' => '143000.00']], $x['refunds']['by_method']);
 
         // The sum of the shift reports (the day report, the accountant's workbook) and the reports that read
@@ -127,9 +127,31 @@ class QrRefundAfterShiftCloseTest extends TestCase
         $second = $this->openShift('0');
         $this->assertSame((int) $second->id, (int) $refund->refresh()->shift_id);
         $x = $this->pos('GET', "/shifts/{$second->uuid}/x-report")->assertOk()->json('data.report');
-        $this->assertSame(['count' => 1, 'amount' => '143000.00'], $x['refunds']['late']);
+        $this->assertSame(['count' => 1, 'amount' => '143000.00'], \Illuminate\Support\Arr::only($x['refunds']['late'], ['count', 'amount']));
         $this->assertSame('143000.00', $x['sales']['refunded']);
         // Not cash: the drawer is not touched
         $this->assertSame('0.00', $x['cash']['expected']);
+    }
+
+    /** Review L (LH 4): asked on today's shift for yesterday's QR payment: through the provider, never in cash, on today's report. */
+    public function test_a_closed_shifts_qr_payment_goes_back_through_its_provider_on_the_open_shift(): void
+    {
+        [, $bill] = $this->billed();
+        $qr = $this->qrModel($this->qr($bill, 'click')->json('data.qr.uuid'));
+        $this->click(0, $qr)->assertJsonPath('error', 0);
+        $this->click(1, $qr)->assertJsonPath('error', 0);
+        $payment = Payment::findOrFail($qr->refresh()->payment_id);
+        $this->pos('POST', "/shifts/{$this->first->uuid}/close", ['counted_breakdown' => ['100000' => 1]])->assertOk();
+        $second = $this->openShift('0');
+        $this->fakeHttp(['api.click.uz/*/payment/reversal/*' => Http::response(['error_code' => 0, 'payment_id' => 7700001])]);
+        $data = ['payment_uuid' => $payment->uuid, 'amount' => '143000', 'reason' => 'Mijoz qaytardi', 'approval_token' => $this->approval('pos.refund')];
+
+        $this->pos('POST', '/refunds', $data + ['method' => 'cash'])->assertStatus(422)->assertJsonPath('data.reason', 'refund_method_invalid');
+        $this->pos('POST', '/refunds', $data)->assertCreated()->assertJsonPath('data.method', 'qr');
+
+        $refund = PosRefund::sole();
+        $this->assertSame([(int) $second->id, (int) $this->first->id], [(int) $refund->shift_id, (int) $refund->origin_shift_id]);
+        $this->assertSame(1, app(ShiftReport::class)->build($second)['refunds']['late']['count']);
+        $this->assertSame(0, app(ShiftReport::class)->build($this->first->refresh())['refunds']['count']);
     }
 }

@@ -25,6 +25,7 @@ PosSettings _$PosSettingsFromJson(Map<String, dynamic> json) => PosSettings(
   debtReminders: DebtReminders.fromJson(
     json['debt_reminders'] as Map<String, dynamic>,
   ),
+  splitStep: (json['split_step'] as num).toInt(),
 );
 
 Map<String, dynamic> _$PosSettingsToJson(PosSettings instance) =>
@@ -41,4 +42,5 @@ Map<String, dynamic> _$PosSettingsToJson(PosSettings instance) =>
       'auto_print_bill': instance.autoPrintBill,
       'bill_printer': instance.billPrinter,
       'debt_reminders': instance.debtReminders,
+      'split_step': instance.splitStep,
     };

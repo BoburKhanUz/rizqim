@@ -214,7 +214,7 @@ class _OwnerFinanceHistoryApi implements OwnerFinanceHistoryApi {
 
   @override
   Future<GetV1OwnerPayoutsResponse> financeHistoryPayouts({
-    Status4? status,
+    Status5? status,
     String? from,
     String? to,
     int? perPage,

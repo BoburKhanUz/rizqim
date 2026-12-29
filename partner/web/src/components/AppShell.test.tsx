@@ -98,7 +98,7 @@ describe('AppShell', () => {
     renderShell();
 
     // reports.view also opens the shifts (X and Z reports) and the fiscal receipts
-    expect(await navLabels()).toEqual(['Boshqaruv paneli', 'Buyurtmalar', 'Menyu', 'Stop-list', 'Kombo', 'Bugungi menyu', 'Hosil hisoboti', 'Tayyorlash vaqti', 'Smenalar', 'Choy puli', 'Sertifikatlar', 'Brendlar', 'Kanal tushumi', 'Tadbirlar hisoboti', 'Xodimlar', 'Filiallar', 'Fiskal', 'Hisobotlar', 'Marketing']);
+    expect(await navLabels()).toEqual(['Boshqaruv paneli', 'Buyurtmalar', 'Shikoyatlar', 'Menyu', 'Stop-list', 'Kombo', 'Bugungi menyu', 'Hosil hisoboti', 'Tayyorlash vaqti', 'Smenalar', 'Choy puli', 'Sertifikatlar', 'Brendlar', 'Kanal tushumi', 'Tadbirlar hisoboti', 'Xodimlar', 'Filiallar', 'Fiskal', 'Hisobotlar', 'Marketing']);
     expect(screen.getByText('page content')).toBeInTheDocument();
     expect(screen.getByText('Menejer')).toBeInTheDocument();
   });
@@ -115,7 +115,7 @@ describe('AppShell', () => {
     const { calls } = serve(() => json({ success: false, message: "O'chirilgan", data: { reason: 'courier_app_off' }, errors: {} }, 403));
     const off = renderShell();
     await waitFor(() => expect(calls.some((call) => call.url.includes('/dispatch/issues'))).toBe(true));
-    expect(await navLabels()).toEqual(['Boshqaruv paneli', 'Buyurtmalar']);
+    expect(await navLabels()).toEqual(['Boshqaruv paneli', 'Buyurtmalar', 'Shikoyatlar']);
     off.unmount();
 
     serve(() => ok({ issues: [], next_cursor: null }));
@@ -157,9 +157,31 @@ describe('AppShell', () => {
     });
     renderShell();
     expect(await navLabels()).toEqual([
-      'Boshqaruv paneli', 'Buyurtmalar', 'Bronlar', 'Zal va xonalar', 'Menyu', 'Stop-list', 'Qozon', 'Kombo', 'Bugungi menyu', 'Hosil hisoboti', 'Tayyorlash vaqti', 'Smenalar', 'Choy puli', 'Nasiya', 'Sertifikatlar', 'Brendlar', 'Kanal tushumi', 'Tadbirlar hisoboti', 'Xodimlar', 'Filiallar', 'Yetkazish zonalari', 'Sozlamalar',
+      'Boshqaruv paneli', 'Buyurtmalar', 'Shikoyatlar', 'Bronlar', 'Zal va xonalar', 'Menyu', 'Stop-list', 'Qozon', 'Kombo', 'Bugungi menyu', 'Hosil hisoboti', 'Tayyorlash vaqti', 'Smenalar', 'Choy puli', 'Nasiya', 'Sertifikatlar', 'Brendlar', 'Kanal tushumi', 'Tadbirlar hisoboti', 'Xodimlar', 'Filiallar', 'Yetkazish zonalari', 'Sozlamalar',
       'Kassa sozlamalari', 'Fiskal', 'Hisobotlar', 'Marketing', 'Moliya', "Tarif va to'lov",
     ]);
+  });
+
+  it('counts the complaints that wait for an answer beside "Shikoyatlar", for the owner and the managers only', async () => {
+    const serve = (role: string) =>
+      mockFetch({
+        'POST /api/session/refresh': () => refreshed(1, role),
+        'GET /api/v1/me/permissions': () => access(['orders.view', 'orders.manage'], role),
+        'GET /api/v1/owner/branches': () => ok([branch(2, 'Chilonzor')]),
+        'GET /api/v1/staff/orders': noOrders,
+        // An older server answers with every complaint, whatever the status asked for
+        'GET /api/v1/complaints': () => ok([{ id: 1, status: 'pending' }, { id: 2, status: 'pending' }, { id: 3, status: 'closed' }]),
+      });
+    const { calls } = serve('manager');
+    const manager = renderShell();
+    expect(await screen.findByText('(2 ta javobsiz shikoyat)')).toBeInTheDocument();
+    expect(calls.find((call) => call.url.includes('/complaints'))?.url).toContain('status=pending');
+    manager.unmount();
+
+    const cashier = serve('cashier');
+    renderShell();
+    expect(await navLabels()).toEqual(['Boshqaruv paneli', 'Buyurtmalar']);
+    expect(cashier.calls.some((call) => call.url.includes('/complaints'))).toBe(false);
   });
 
   it('shows the unpaid-invoice banner across the panel, with the link to pay for a person who may open the billing page', async () => {
@@ -309,7 +331,7 @@ describe('new orders in the shell', () => {
       'GET /api/v1/me/permissions': () => access(OWNER, 'owner', { id: null, scoped: false }),
       'GET /api/v1/owner/branches': () => ok([branch(2, 'Chilonzor')]),
       'GET /api/v1/staff/orders': (request) => {
-        expect(new URL(request.url).searchParams.get('status')).toBe('new');
+        expect(new URL(request.url).searchParams.get('status')).toBe('new,accepted');
         return ok([{ uuid: 'a', status: 'new' }, { uuid: 'b', status: 'new' }], { meta: { next_cursor: null, per_page: 100 } });
       },
     });

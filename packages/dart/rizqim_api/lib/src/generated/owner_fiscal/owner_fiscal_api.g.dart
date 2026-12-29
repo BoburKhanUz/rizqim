@@ -218,7 +218,7 @@ class _OwnerFiscalApi implements OwnerFiscalApi {
 
   @override
   Future<GetV1OwnerFiscalReceiptsResponse> fiscalReceiptIndex({
-    Status5? status,
+    Status6? status,
     Type6? type,
     PaymentForm? paymentForm,
     int? branchId,
@@ -226,6 +226,7 @@ class _OwnerFiscalApi implements OwnerFiscalApi {
     int? subjectId,
     String? from,
     String? to,
+    bool? tenderChanged,
     int? perPage,
     int? page,
   }) async {
@@ -239,6 +240,7 @@ class _OwnerFiscalApi implements OwnerFiscalApi {
       r'subject_id': subjectId,
       r'from': from,
       r'to': to,
+      r'tender_changed': tenderChanged,
       r'per_page': perPage,
       r'page': page,
     };

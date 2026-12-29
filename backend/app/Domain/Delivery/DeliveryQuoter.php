@@ -30,6 +30,11 @@ class DeliveryQuoter
             throw DeliveryUnavailableException::branchOutsideZone();
         }
 
+        // Before the zones: the zones of switched off branches catch nobody, and the address would be blamed
+        if ($this->zones->isEveryBranchOff($store)) {
+            throw DeliveryUnavailableException::storeClosed();
+        }
+
         $zone = $this->zones->resolve($store, $lat, $lng, $branch?->id);
         if ($zone === null) {
             if ($branch !== null && $this->zones->resolve($store, $lat, $lng) !== null) {

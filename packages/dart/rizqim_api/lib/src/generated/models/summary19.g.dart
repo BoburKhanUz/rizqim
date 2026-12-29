@@ -18,7 +18,7 @@ Summary19 _$Summary19FromJson(Map<String, dynamic> json) => Summary19(
   byStaff: (json['by_staff'] as List<dynamic>)
       .map((e) => ByStaff8.fromJson(e as Map<String, dynamic>))
       .toList(),
-  corrections: Corrections17.fromJson(
+  corrections: Corrections18.fromJson(
     json['corrections'] as Map<String, dynamic>,
   ),
 );

@@ -159,8 +159,9 @@ final class PosBootstrap
     }
 
     /**
-     * The printing till's uuid while that terminal is still paired to this branch (or to the whole store); null once it
-     * was revoked or moved, so a terminal never waits for a till that is gone.
+     * The printing till's uuid while that terminal is still paired to this branch; null once it was revoked or moved, so a
+     * terminal never waits for a till that is gone. A till paired without a branch prints for none: what is asked of the
+     * tills (kitchen tickets, bills) is read by branch.
      */
     public static function activePrintingDevice(Branch $branch, ?string $uuid): ?string
     {
@@ -172,7 +173,7 @@ final class PosBootstrap
             ->where('uuid', $uuid)
             ->where('store_id', $branch->store_id)
             ->whereNull('revoked_at')
-            ->where(fn ($query) => $query->where('branch_id', $branch->id)->orWhereNull('branch_id'))
+            ->where('branch_id', $branch->id)
             ->exists();
 
         return $exists ? $uuid : null;

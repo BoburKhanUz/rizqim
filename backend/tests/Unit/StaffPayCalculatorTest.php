@@ -112,6 +112,23 @@ class StaffPayCalculatorTest extends TestCase
         $this->assertSame('410000.00', $result['gross']); // 2 × 100 000 + 10% × 2 100 000
     }
 
+    /** L review F3: the money of a sold bill went back on the person's day off. */
+    public function test_a_refund_on_a_day_off_takes_its_percent_off_a_guarantee_plus_percent(): void
+    {
+        $rule = fn (string $mode) => self::rule([['type' => 'guarantee', 'amount' => '100000', 'per' => 'shift', 'mode' => $mode, 'percent' => '10', 'base' => 'sales']]);
+        $days = fn (array $rule, string $back) => [self::day('2026-11-01', $rule, sales: '600000'), self::day('2026-11-02', $rule, sales: '1500000'), self::day('2026-11-03', $rule, worked: false, sales: $back)];
+        $pay = fn (string $mode, string $back) => (new StaffPayCalculator())->calculate($days($rule($mode), $back), 30);
+
+        $result = $pay('plus', '-600000');
+        $this->assertSame('350000.00', $result['gross']); // 2 × 100 000 + 10% × (2 100 000 − 600 000)
+        $this->assertSame(['2', '1500000.00'], [$result['components'][0]['quantity'], $result['components'][0]['base']]);
+        $this->assertStringContainsString("− 10% × 600 000 so'm", $result['components'][0]['detail']);
+        // More went back than was sold in the period (a bill of the month before): the two shifts' guarantee stays
+        $this->assertSame('200000.00', $pay('plus', '-5000000')['gross']);
+        // A guarantee or percent, whichever is more: as it was (the owner has not decided)
+        $this->assertSame('250000.00', $pay('max', '-600000')['gross']);
+    }
+
     public function test_guarantee_per_period_compares_the_whole_period(): void
     {
         $max = self::rule([['type' => 'guarantee', 'amount' => '3000000', 'per' => 'period', 'mode' => 'max', 'percent' => '10', 'base' => 'sales']]);

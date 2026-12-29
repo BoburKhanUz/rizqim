@@ -151,7 +151,9 @@ Buyurtma yopilgan yoki bekor qilingan bo'lsa: "Buyurtma yopilgan: o'zgartirib bo
 6. **Yuborish** (yoki **Saqlash**) ni bosing.
 
 Yuborilgach taomlar sexlar bo'yicha bo'linib, har sexning printeriga yoki oshxona ekraniga tushadi. Birinchi yuborishdan keyin
-buyurtma "oshxonada" bo'ladi.
+buyurtma "oshxonada" bo'ladi. Markani telefon emas, kassa chiqaradi: kassa o'chiq yoki printerda qog'oz tugagan bo'lsa, marka
+chiqmaydi va buni **kassir** o'z ekranida ko'radi. 2 daqiqadan keyin sizda ham "Marka chiqmayapti: kassani tekshiring" qatori
+chiqadi: kassirga ayting, shoshilinch taomni oshxonadan so'rab qo'ying. Marka chiqsa, qator o'zi yo'qoladi.
 
 **Keyinroq yuborish.** Buyurtma ekranida **Yuborilmagan** yoki **Ushlab turilgan** qatorlar bor:
 
@@ -160,7 +162,8 @@ buyurtma "oshxonada" bo'ladi.
 - Hali yuborilmagan qatorni olib tashlash: qator yonidagi chelak belgisi (**Olib tashlash**).
 
 **Yuborilgan taomni o'chirish ofitsiantda yo'q.** Mehmon taomdan voz kechsa yoki xato yuborilgan bo'lsa, kassirga yoki menejerga
-ayting: o'chirish sabab va menejer tasdig'i bilan bajariladi, oshxonaga **O'CHIRILDI** markasi chiqadi.
+ayting: o'chirish sabab va menejer tasdig'i bilan bajariladi, sexning printeri bo'lsa oshxonaga **O'CHIRILDI** markasi chiqadi.
+Buyurtma boshqa stolga ko'chirilsa, pishayotgan taomlar uchun **STOL O'ZGARDI** markasi chiqadi, bitta taom ko'chirilsa — **KO'CHIRILDI**.
 
 ## 6. "Berildi"
 
@@ -213,6 +216,14 @@ Tepada menyu (⋮):
   qo'shilgan qatorlar o'zi olib tashlanmaydi.
 - **Ko'chirish** — mehmonlar boshqa joyga o'tsa, bo'sh xona yoki stolni tanlang ("Faqat bo'sh joylar ko'rsatiladi"). Yangi xonaning
   xona puli va minimal summasi qo'llanadi.
+
+**Bitta taomni boshqa stolga ko'chirish:** taom qatoridagi **Boshqa stolga ko'chirish** tugmasini (narx ostidagi strelka) bosing, bir nechta
+dona bo'lsa qanchasi ko'chishini tanlang, keyin ochiq hisobni yoki bo'sh stolni bosing. Taom oshxona holati, izohi va narxi bilan
+ko'chadi, qayta pishirilmaydi; yangi stolda "Stol 5 dan ko'chirildi" deb turadi. Schyot chop etilgan bo'lsa yoki stol boshqa
+ofitsiantniki bo'lsa, menejer PIN'i so'raladi. Oxirgi taom ko'chsa, bo'shagan hisob yopiladi; qolgan taomlar to'langan bo'lsa ham. Undagi chegirma yoki olib tashlangan
+xizmat haqi yangi hisobga o'tmaydi: ilova buni va yangi jamini oldin aytadi, rozi bo'lsangiz **Baribir ko'chirish** ni bosing
+(mehmon chegirmani so'rasa, kassirga ayting). Internet kerak (kassa orqali mahalliy
+tarmoqda ham ishlamaydi).
 
 Birlashtirish va butun buyurtmani bekor qilish — kassada.
 
@@ -334,7 +345,7 @@ ilova va PIN ([1-bo'lim](#1-telefonni-ulash-va-kirish)).
 - **Schyot so'rash** va **Schyotni ko'rish** (faqat ko'rish).
 - Boshqa ofitsiantning buyurtmasini faqat ko'rasiz.
 
-**Brauzerda yo'q:** to'lov, chek va schyot chiqarish, chegirma, promo-kod, yuborilgan taomni o'chirish, ko'chirish,
+**Brauzerda yo'q:** to'lov, chek va schyot chiqarish, chegirma, promo-kod, yuborilgan taomni o'chirish, ko'chirish (stolni ham, bitta taomni ham),
 birlashtirish, menejer PIN'i, kurslar, mehmon raqami, kombo, og'irligi keyin tortiladigan taom, ish vaqti va choy puli.
 Bular kerak bo'lsa kassaga ayting yoki ilovani ishlating.
 

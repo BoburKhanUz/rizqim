@@ -5,6 +5,7 @@ namespace App\Services\Telegram;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 /**
  * The HTTP side of the Telegram Bot API. Queue jobs call it (SendTelegramRequest, SendOrderReport), and since M3 the
@@ -26,6 +27,10 @@ class TelegramBotApi
     }
 
     /**
+     * A message Telegram refused because of its marks (`_`, `*`, a tag) was not delivered: it goes once more as plain
+     * text, with its buttons, and that answer is the call's. A document is its sender's to repeat (SendOrderReport): its
+     * file was read as it went.
+     *
      * @param array{name: string, contents: string|resource, filename: string}|null $attachment multipart file (sendDocument),
      *     its contents a string or a stream read as it is sent
      * @param  float|null  $timeout seconds; M3: the ops alerts sent at once by the scheduler wait less (AlertNotifier)
@@ -33,6 +38,25 @@ class TelegramBotApi
      * @throws ConnectionException
      */
     public function call(string $method, array $params, ?array $attachment = null, ?float $timeout = null): Response
+    {
+        $response = $this->post($method, $params, $attachment, $timeout);
+        $plain = $attachment === null && $this->refusedForMarks($response) ? TelegramText::withoutMarks($params) : null;
+        if ($plain === null) {
+            return $response;
+        }
+        // No text and no chat: only that some message of ours has marks Telegram cannot read
+        Log::warning("Telegram {$method}: the message's marks were refused, sent again as plain text", ['error' => $response->json('description')]);
+
+        return $this->post($method, $plain, null, $timeout);
+    }
+
+    /** 400 "can't parse entities": the text's bold, italic or links; nothing was delivered. */
+    public function refusedForMarks(Response $response): bool
+    {
+        return $response->status() === 400 && preg_match("/can.t parse.*entit/i", (string) $response->json('description')) === 1;
+    }
+
+    private function post(string $method, array $params, ?array $attachment, ?float $timeout): Response
     {
         $request = Http::timeout($timeout ?? ($attachment ? 30 : 10));
         if ($timeout !== null) {

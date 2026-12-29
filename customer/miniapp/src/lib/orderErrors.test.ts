@@ -36,6 +36,12 @@ describe('describeOrderFailure', () => {
     expect(refusalMessage('branch_closed', null, null)).toContain('Keyinroq');
   });
 
+  it('says that the whole restaurant is closed when none of its branches works, not that the address is', () => {
+    const result = describeOrderFailure(failure(422, { data: { reason: 'branch_closed', store_closed: true } }));
+    expect(result.message).toBe("Restoran hozir yopiq yoki ish vaqtidan tashqari. Keyinroq urinib ko'ring.");
+    expect(refusalMessage('branch_closed', null, null, true)).toBe(result.message);
+  });
+
   it('turns branch_closed and branch_outside_zone into friendly sentences', () => {
     expect(describeOrderFailure(failure(422, { data: { reason: 'branch_closed' } })).message).toContain('filial hozir yopiq');
     expect(describeOrderFailure(failure(422, { data: { reason: 'branch_outside_zone' } })).message).toMatch(/^Bu manzilga yetkazib berilmaydi/);

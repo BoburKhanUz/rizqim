@@ -36,6 +36,11 @@ class _BanquetSettlementPageState extends State<BanquetSettlementPage> {
 
   PosScope get _scope => PosScope.of(context);
 
+  /// Yakunlangandan keyin yakuniy schyot puli qaytarilgan: zaklad bo'shagan va mijozga berilishi kerak (tadbir
+  /// summasidan ortig'i emas).
+  static bool _released(PosBanquetSettlement s) =>
+      s.excess.isPositive && !(s.advances - s.total).isPositive;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -117,9 +122,10 @@ class _BanquetSettlementPageState extends State<BanquetSettlementPage> {
   Future<void> _refundExcess() async {
     final PosScope scope = _scope;
     final PosMoney excess = _s?.excess ?? PosMoney.zero;
+    final bool released = _s != null && _released(_s!);
     final bool ok = await confirmAction(
       context,
-      title: 'Ortiqcha zaklad',
+      title: released ? 'Zakladni mijozga berish' : 'Ortiqcha zaklad',
       message:
           "${excess.format()} mijozga qaytariladi (naqd — shu kassadan). Menejer tasdig'i kerak bo'lishi mumkin.",
       confirmLabel: 'Qaytarish',
@@ -155,7 +161,14 @@ class _BanquetSettlementPageState extends State<BanquetSettlementPage> {
           openDrawer: e.tender == 'cash',
         );
       }
-      if (mounted) showPosMessage(context, 'Ortiqcha zaklad qaytarildi.');
+      if (mounted) {
+        showPosMessage(
+          context,
+          released
+              ? 'Zaklad mijozga qaytarildi.'
+              : 'Ortiqcha zaklad qaytarildi.',
+        );
+      }
     } on PosApprovalCancelled {
       // nothing
     } on Object catch (e) {
@@ -287,6 +300,8 @@ class _BanquetSettlementPageState extends State<BanquetSettlementPage> {
                   key: const ValueKey<String>('banquet-settlement-excess'),
                   label: s.excessStatus == 'refunded'
                       ? 'Ortiqcha zaklad (qaytarildi)'
+                      : _released(s)
+                      ? 'Mijozga beriladigan zaklad'
                       : 'Ortiqcha zaklad (qaytariladi)',
                   amount: s.excess,
                   bold: true,
@@ -349,7 +364,9 @@ class _BanquetSettlementPageState extends State<BanquetSettlementPage> {
           const SizedBox(height: 8),
           RzButton(
             key: const ValueKey<String>('banquet-refund-excess'),
-            label: 'Ortiqcha zakladni qaytarish',
+            label: _released(s)
+                ? 'Zakladni mijozga berish'
+                : 'Ortiqcha zakladni qaytarish',
             icon: Icons.undo_rounded,
             variant: RzButtonVariant.secondary,
             onPressed: _busy ? null : _refundExcess,

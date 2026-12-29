@@ -25,17 +25,31 @@ import 'sync_models.dart';
 
 /// `POST /pos/sync` terminal tokeni bilan ([AuthScope.terminal]).
 class PosSyncTransport implements SyncTransport {
-  PosSyncTransport(this._http);
+  PosSyncTransport(this._http, {this.printedTickets});
 
   final PosHttp _http;
 
+  /// LR review C2: which of these operations' kitchen tickets this hub printed itself after it had queued them
+  /// (`printed_tickets`, `[{op_id, stations}]`): said with the batch, a queued operation is signed as it is. An older
+  /// server passes it over.
+  final Future<List<Map<String, Object?>>> Function(List<String> opIds)?
+  printedTickets;
+
   @override
   Future<SyncBatchResponse> send(SyncBatchRequest request) async {
+    final List<Map<String, Object?>> printed =
+        await printedTickets?.call(<String>[
+          for (final SyncOperation o in request.operations) o.opId,
+        ]) ??
+        const <Map<String, Object?>>[];
     try {
       final PosResponse r = await _http.raw(
         'POST',
         '/v1/pos/sync',
-        body: request.toJson(),
+        body: <String, Object?>{
+          ...request.toJson(),
+          if (printed.isNotEmpty) 'printed_tickets': printed,
+        },
         scope: AuthScope.terminal,
         idempotent: false,
       );
@@ -80,7 +94,14 @@ class PosOffline {
     book = OfflineOrderBook(store: store, settings: () => settings);
     sender = SyncSender(
       store: store,
-      transport: transport ?? PosSyncTransport(http),
+      transport:
+          transport ??
+          PosSyncTransport(
+            http,
+            printedTickets: (List<String> ids) async =>
+                await printedTickets?.call(ids) ??
+                const <Map<String, Object?>>[],
+          ),
       clock: _clock,
       random: random,
       onDrained: _afterDrain,
@@ -185,6 +206,11 @@ class PosOffline {
   }
 
   final SyncStore store;
+
+  /// The hub's kitchen tickets (`LanKitchenTickets` sets it): [PosSyncTransport.printedTickets].
+  Future<List<Map<String, Object?>>> Function(List<String> opIds)?
+  printedTickets;
+
   final PosHttp _http;
   final DateTime Function() _clock;
   final Duration heartbeat;
@@ -584,6 +610,55 @@ class PosOffline {
 
   Future<void> captureOpenOrders(Object? raw) =>
       _put(OfflineOrderBook.openOrdersKey, raw);
+
+  /// Review L, finding 8: today's closed orders, for the hours without internet. Without the online orders' cards (the
+  /// customer's name, phone and address are not kept on the till); written again only when something in it changed or
+  /// the copy is a few minutes old: the list is read after every sale.
+  Future<void> captureClosedOrders(Object? raw) async {
+    if (raw is! List) return;
+    final List<Map<String, Object?>> rows = <Map<String, Object?>>[
+      for (final Object? e in raw)
+        if (e is Map)
+          <String, Object?>{
+            for (final MapEntry<Object?, Object?> x in e.entries)
+              if (x.value != null && x.key != 'online') '${x.key}': x.value,
+          },
+    ];
+    final SyncDoc? kept = store.doc(OfflineOrderBook.closedOrdersKey);
+    final Object? old = kept?.value;
+    String mark(Object? r) => r is Map
+        ? '${r['uuid']}:${r['version']}:${r['status']}:${r['payment_status']}'
+        : '';
+    if (kept != null &&
+        old is List &&
+        kept.age(store.clock.now()) < const Duration(minutes: 5) &&
+        old.map(mark).join(',') == rows.map(mark).join(',')) {
+      return;
+    }
+    await _put(OfflineOrderBook.closedOrdersKey, rows);
+  }
+
+  /// Review L: a bill as the payment left it, into the kept copy of its order's bills.
+  Future<void> captureBillResult(Object? raw) async {
+    if (raw is! Map) return;
+    final Object? bill = raw['bill'];
+    final Object? order = raw['order'];
+    if (bill is! Map || order is! Map || order['uuid'] is! String) return;
+    final String uuid = order['uuid']! as String;
+    final Map<String, Object?>? kept = store
+        .doc(OfflineOrderBook.billingKey(uuid))
+        ?.map;
+    if (kept == null) return;
+    await captureBilling(uuid, <String, Object?>{
+      ...kept,
+      'order': order,
+      'bills': <Object?>[
+        for (final Object? b
+            in (kept['bills'] as List<Object?>?) ?? const <Object?>[])
+          b is Map && b['uuid'] == bill['uuid'] ? bill : b,
+      ],
+    });
+  }
 
   /// Oxirgi bootstrap nusxasi (ilova internetsiz qayta ochilganda). M5 S1: yoshi cheklanmaydi — ochiq buyurtmaning
   /// zali, haqlari va smenasi 24 soatdan keyin ham kerak (schyot va to'lov to'xtamaydi); yangi buyurtma ochishni
@@ -1210,6 +1285,7 @@ class PosOffline {
     // (Owner decision Q1: the bill an open order needs to be paid is allowed past the 12 h too)
     _guard(null, finishing: true);
     final PosOrder current = order(orderUuid);
+    _ownOrder(current);
     // P6-25: no bill while a line waits for its weight (as on the server: 409 weight_pending)
     if (current.items.any((PosOrderItem i) => i.awaitingWeight)) {
       throw const PosOfflineUnavailable(
@@ -1310,6 +1386,20 @@ class PosOffline {
     return order(uuid);
   }
 
+  /// Review L: the money of an online order is taken with the server only. Offline nobody can say that it was not
+  /// cancelled or paid at another till, and the queue carries the till's own orders alone. Nothing is queued.
+  static void _ownOrder(PosOrder o) {
+    if (o.isOnline) {
+      throw const PosOfflineUnavailable(
+        onlineOrderMoney,
+        reason: 'online_order_offline',
+      );
+    }
+  }
+
+  static const String onlineOrderMoney =
+      "Internet yo'q: onlayn buyurtma puli faqat internet bilan olinadi. Internet tiklangach qayta urinib ko'ring.";
+
   /// Schyotni chop etish (pre-check): server bilmaydi, kassada belgilanadi.
   PosBillResult printBill(String billUuid) {
     final (String orderRef, OfflineOrderState state) = _stateOfBill(billUuid);
@@ -1382,6 +1472,9 @@ class PosOffline {
       }
     }
     final (String orderRef, OfflineOrderState state) = _stateOfBill(billUuid);
+    if (book.order(orderRef) case final Map<String, Object?> json) {
+      _ownOrder(PosOrder.fromJson(PosJson(json)));
+    }
     final Map<String, Object?>? bill = state.bill(billUuid);
     final PosMoney due = PosMoney.parse(bill?['due_amount']);
     final PosMoney sum = PosMoney.sum(
@@ -1462,6 +1555,27 @@ class PosOffline {
     for (final Map<String, Object?> o in book.openOrders())
       PosOpenOrder.fromJson(PosJson(o)),
   ];
+
+  /// Review L, finding 8: the closed orders of the last day this till knows of: the server's list as last read, the
+  /// orders paid here since, and those closed without internet.
+  PosClosedOrders closedOrders() {
+    final List<PosOpenOrder> orders = <PosOpenOrder>[
+      for (final Map<String, Object?> o in book.closedOrders(store.clock.now()))
+        PosOpenOrder.fromJson(PosJson(o)),
+    ];
+    return PosClosedOrders(
+      orders: orders,
+      held: true,
+      takenAt: store.doc(OfflineOrderBook.closedOrdersKey)?.takenAt,
+    );
+  }
+
+  /// Whether the paid bills of this order are on this till. A list read from the server also names orders another till
+  /// closed: the copy of their bills here may still say "unpaid", and must not be opened to be paid again.
+  bool holdsReceiptOf(String orderUuid) {
+    final Object? order = book.billing(orderUuid)?['order'];
+    return order is Map && order['closed_at'] != null;
+  }
 
   // --- M5 S1: uzilgan kassaning yuborilmagan amallari --------------------------------------------------------------
 
@@ -1966,10 +2080,11 @@ class PosOffline {
     }
     return store.enqueue(
       type,
-      who.continued
+      who.continued || (a?.ticketsPrinted ?? false)
           ? <String, Object?>{
               ...payload,
-              continuedKey: true,
+              if (a?.ticketsPrinted ?? false) 'printed_on_lan': true,
+              if (who.continued) continuedKey: true,
               if (who.resumed) resumedKey: true,
               if (who.windowOver) windowOverKey: true,
             }
@@ -2068,6 +2183,10 @@ class PosOffline {
               'unit':
                   cat.variantByUuid(part.variantUuid ?? '')?.unit.wire ??
                   'piece',
+              // LR review C1: each part's ticket goes to its own station
+              'station_id': _stationOf(
+                part.productId == null ? null : cat.product(part.productId!),
+              ),
             },
         ],
       },
@@ -2080,12 +2199,7 @@ class PosOffline {
       // P6-34: the dish and its category, for the packaging rules (OfflinePackaging); the server ignores them
       'product_id': p.id,
       'category_id': p.categoryId,
-      'station_id':
-          p.stationId ??
-          bootstrap()?.stationRoutes.stationFor(
-            productId: p.id,
-            categoryId: p.categoryId,
-          ),
+      'station_id': _stationOf(p),
       // P6-25: the till's own view of a dish weighed later (the server decides by the same rule: only with the
       // branch's `weight_later` module — a catalog cached before it was switched off still names the rule)
       if ((input.awaitingWeight ?? p.weighedLater) &&
@@ -2095,6 +2209,14 @@ class PosOffline {
         'weight_basis': (p.weightMode ?? PosWeightBasis.raw).wire,
     };
   }
+
+  int? _stationOf(PosProduct? p) => p == null
+      ? null
+      : p.stationId ??
+            bootstrap()?.stationRoutes.stationFor(
+              productId: p.id,
+              categoryId: p.categoryId,
+            );
 
   /// P6-31: the combo of a line's dish, its picks checked against the cached menu (an option the catalog marked
   /// unavailable is refused, as the server would); `null` for a plain dish.
@@ -2337,6 +2459,7 @@ class PosOfflineActor {
     this.staffName,
     this.role,
     this.opId,
+    this.ticketsPrinted = false,
   }) : permissions = Set<String>.unmodifiable(permissions);
 
   final int staffId;
@@ -2347,6 +2470,10 @@ class PosOfflineActor {
   final String device;
   final Set<String> permissions;
   String? opId;
+
+  /// L review 2 #1: the hub prints the kitchen tickets of this operation itself (it came over the LAN with the till
+  /// offline): the operation is queued with `printed_on_lan: true`, so the server asks no till for them later.
+  final bool ticketsPrinted;
 
   bool can(String permission) => permissions.contains(permission);
 

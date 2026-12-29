@@ -120,7 +120,24 @@ export async function saveFiscalSettings(api: StaffApi, input: FiscalSettingsInp
 export type FiscalReceiptsPage = OkData<'fiscalReceipt.index'>;
 export type FiscalReceipt = FiscalReceiptsPage['data'][number];
 
+// Review L (LH 3): the till put a payment's type right after its sale receipt was registered. A registered receipt is not
+// corrected, so the accountant decides: what the receipt says (`registered`) and how the money really came (`paid`).
+// Read here until the spec is regenerated with it; an older server sends nothing.
+export interface FiscalTenderMark {
+  payment_uuid: string;
+  registered: string;
+  paid: string;
+  amount: string;
+}
+
+export function readTenderMarks(receipt: object): FiscalTenderMark[] {
+  const marks = (receipt as { tender_marks?: unknown }).tender_marks;
+  return Array.isArray(marks) ? (marks as FiscalTenderMark[]) : [];
+}
+
 export interface FiscalReceiptsQuery {
+  // Only the receipts with a tender mark
+  tender_changed?: true;
   status?: (typeof FISCAL_RECEIPT_STATUSES)[number];
   type?: (typeof FISCAL_RECEIPT_TYPES)[number];
   payment_form?: (typeof FISCAL_PAYMENT_FORMS)[number];

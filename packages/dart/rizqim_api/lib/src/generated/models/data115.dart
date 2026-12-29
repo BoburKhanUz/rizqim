@@ -4,18 +4,32 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'branch_status.dart';
+import 'pause5.dart';
+
 part 'data115.g.dart';
 
 @JsonSerializable()
 class Data115 {
-  const Data115({required this.brands, required this.channelsAvailable});
+  const Data115({
+    required this.branchId,
+    required this.status,
+    required this.isOpenNow,
+    required this.pause,
+    required this.serverTime,
+  });
 
   factory Data115.fromJson(Map<String, Object?> json) =>
       _$Data115FromJson(json);
 
-  final List<String> brands;
-  @JsonKey(name: 'channels_available')
-  final List<dynamic> channelsAvailable;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  final BranchStatus status;
+  @JsonKey(name: 'is_open_now')
+  final bool isOpenNow;
+  final Pause5? pause;
+  @JsonKey(name: 'server_time')
+  final String serverTime;
 
   Map<String, Object?> toJson() => _$Data115ToJson(this);
 }

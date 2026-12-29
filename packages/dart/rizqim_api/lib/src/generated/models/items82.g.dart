@@ -7,21 +7,19 @@ part of 'items82.dart';
 // **************************************************************************
 
 Items82 _$Items82FromJson(Map<String, dynamic> json) => Items82(
-  alertId: (json['alert_id'] as num).toInt(),
-  seq: (json['seq'] as num).toInt(),
-  receivedAt: DateTime.parse(json['received_at'] as String),
-  clock: OrderAlertClock.fromJson(json['clock'] as String),
-  shown: json['shown'] as bool,
-  priority: OrderAlertPriority.fromJson(json['priority'] as String),
-  dnd: json['dnd'] as bool,
+  productId: (json['product_id'] as num).toInt(),
+  productName: json['product_name'] as String?,
+  unit: json['unit'] as String,
+  reason: json['reason'] as String,
+  reasonLabel: json['reason_label'] as String,
+  quantity: json['quantity'] as num,
 );
 
 Map<String, dynamic> _$Items82ToJson(Items82 instance) => <String, dynamic>{
-  'alert_id': instance.alertId,
-  'seq': instance.seq,
-  'received_at': instance.receivedAt.toIso8601String(),
-  'clock': instance.clock,
-  'shown': instance.shown,
-  'priority': instance.priority,
-  'dnd': instance.dnd,
+  'product_id': instance.productId,
+  'product_name': instance.productName,
+  'unit': instance.unit,
+  'reason': instance.reason,
+  'reason_label': instance.reasonLabel,
+  'quantity': instance.quantity,
 };

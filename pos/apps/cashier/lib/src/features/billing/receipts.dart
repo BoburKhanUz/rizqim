@@ -374,6 +374,13 @@ FiscalReceipt saleReceiptOf({
                 amount: amount,
               ),
         ];
+  // Review L (LH 3): the payment's type was put right after the receipt was registered: the paper says how the guest
+  // paid, and what the registered receipt holds
+  final List<PosPayment> corrected = <PosPayment>[
+    for (final PosPayment p in bill.payments)
+      if (p.registeredTender != null) p,
+  ];
+  final String? note = _nonFiscalNote(detail);
   return FiscalReceipt(
     type: FiscalReceiptType.sale,
     header: header,
@@ -381,7 +388,7 @@ FiscalReceipt saleReceiptOf({
     issuedAt: (detail?.issuedAt ?? bill.paidAt ?? now).toStoreTime(),
     lines: lines,
     payments:
-        _paymentsOf(detail) ??
+        (corrected.isEmpty ? _paymentsOf(detail) : null) ??
         <ReceiptPayment>[
           for (final PosPayment p in bill.payments)
             _payment(
@@ -400,7 +407,14 @@ FiscalReceipt saleReceiptOf({
       bill.payments.map((PosPayment p) => p.changeAmount ?? PosMoney.zero),
     ),
     fiscal: _fiscalOf(detail),
-    note: _nonFiscalNote(detail),
+    note: corrected.isEmpty
+        ? note
+        : <String>[
+            ?note,
+            for (final PosPayment p in corrected)
+              "To'lov turi o'zgartirilgan: fiskal chekda ${paperAmount(p.amount)} so'm: "
+                  "${PosTender.fromWire(p.registeredTender!)?.label ?? p.registeredTender}.",
+          ].join(' '),
     isCopy: copy,
     // P3-37: the server's lines are after the discount — the receipt tells it once at the end
     discount: bill.discount.abs(),

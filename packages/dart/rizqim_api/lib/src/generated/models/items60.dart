@@ -4,10 +4,10 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'modifiers30.dart';
-import 'added_by18.dart';
-import 'voided_by18.dart';
-import 'weighed_by18.dart';
+import 'modifiers28.dart';
+import 'added_by16.dart';
+import 'voided_by16.dart';
+import 'weighed_by16.dart';
 
 part 'items60.g.dart';
 
@@ -45,6 +45,7 @@ class Items60 {
     required this.weightBasis,
     required this.weighedBy,
     required this.weighedAt,
+    required this.movedFrom,
   });
 
   factory Items60.fromJson(Map<String, Object?> json) =>
@@ -65,7 +66,7 @@ class Items60 {
   final String quantityLabel;
   @JsonKey(name: 'unit_price')
   final String unitPrice;
-  final List<Modifiers30> modifiers;
+  final List<Modifiers28> modifiers;
   @JsonKey(name: 'modifiers_total')
   final String modifiersTotal;
   @JsonKey(name: 'total_price')
@@ -86,13 +87,13 @@ class Items60 {
   @JsonKey(name: 'ready_at')
   final String? readyAt;
   @JsonKey(name: 'added_by')
-  final AddedBy18? addedBy;
+  final AddedBy16? addedBy;
   @JsonKey(name: 'added_at')
   final String? addedAt;
   @JsonKey(name: 'voided_at')
   final String? voidedAt;
   @JsonKey(name: 'voided_by')
-  final VoidedBy18? voidedBy;
+  final VoidedBy16? voidedBy;
   @JsonKey(name: 'void_reason')
   final String? voidReason;
   @JsonKey(name: 'unavailable_reason')
@@ -104,9 +105,11 @@ class Items60 {
   @JsonKey(name: 'weight_basis')
   final String? weightBasis;
   @JsonKey(name: 'weighed_by')
-  final WeighedBy18? weighedBy;
+  final WeighedBy16? weighedBy;
   @JsonKey(name: 'weighed_at')
   final String? weighedAt;
+  @JsonKey(name: 'moved_from')
+  final String? movedFrom;
 
   Map<String, Object?> toJson() => _$Items60ToJson(this);
 }

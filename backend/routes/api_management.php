@@ -90,6 +90,7 @@ Route::middleware(['auth:sanctum', 'staff.store', 'tenant', 'throttle:api'])->gr
     Route::middleware('not-staff-session')->group(function () {
         Route::post('/owner/branches', [BranchController::class, 'store'])->middleware('permission:settings.manage');
         Route::patch('/owner/branches/{id}', [BranchController::class, 'update'])->where('id', RowId::ROUTE_PATTERN)->middleware('permission:branches.manage');
+        Route::get('/owner/branches/{id}/attached', [BranchController::class, 'attached'])->where('id', RowId::ROUTE_PATTERN)->middleware('permission:branches.manage');
         Route::delete('/owner/branches/{id}', [BranchController::class, 'destroy'])->where('id', RowId::ROUTE_PATTERN)->middleware('permission:settings.manage');
 
         Route::middleware('permission:zones.manage')->group(function () {

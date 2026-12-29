@@ -59,14 +59,14 @@ final class ManagerApprovalService implements ManagerApprovals
     }
 
     /**
-     * Checks the manager's PIN on the terminal and issues the token.
+     * Checks the manager's PIN on the terminal and issues the token. $action: what the till says it asked for.
      *
      * @return array{token: string, expires_at: Carbon, manager: User, permission: string}
      *
      * @throws AuthTokenException wrong PIN, unknown person, locked out (StaffPinService)
      * @throws PosActionException the person does not hold the permission here
      */
-    public function grant(User $requester, Device $device, Permission $permission, ?int $userId, ?string $staffCode, string $pin): array
+    public function grant(User $requester, Device $device, Permission $permission, ?int $userId, ?string $staffCode, string $pin, ?ApprovalAction $action = null): array
     {
         if (!in_array($permission->value, self::approvable(), true)) {
             throw PosActionException::invalid('approval_permission_invalid', "Bu amal uchun menejer tasdig'i berilmaydi.");
@@ -82,7 +82,7 @@ final class ManagerApprovalService implements ManagerApprovals
         $token = Str::random(48);
         $expiresAt = now()->addSeconds(self::TTL_SECONDS);
 
-        DB::transaction(function () use ($token, $expiresAt, $device, $permission, $manager, $requester) {
+        DB::transaction(function () use ($token, $expiresAt, $device, $permission, $manager, $requester, $action) {
             PosApproval::create([
                 'token_hash' => hash('sha256', $token),
                 'store_id' => $device->store_id,
@@ -99,15 +99,18 @@ final class ManagerApprovalService implements ManagerApprovals
                 'requested_by' => $requester->id,
                 'requested_by_name' => $requester->name,
                 'approved_by_name' => $manager->name,
-            ], ['actor' => $manager, 'device' => $device, 'store_id' => $device->store_id, 'branch_id' => $device->branch_id]);
+            ] + self::named($action), ['actor' => $manager, 'device' => $device, 'store_id' => $device->store_id, 'branch_id' => $device->branch_id]);
         });
 
         return ['token' => $token, 'expires_at' => $expiresAt, 'manager' => $manager, 'permission' => $permission->value];
     }
 
-    public function consume(string $token, string $permission, ?int $deviceId): int
+    /**
+     * @param  ApprovalAction|null  $action  what it is used for, for the audit log
+     */
+    public function consume(string $token, string $permission, ?int $deviceId, ?ApprovalAction $action = null): int
     {
-        return DB::transaction(function () use ($token, $permission, $deviceId) {
+        return DB::transaction(function () use ($token, $permission, $deviceId, $action) {
             $approval = $token === '' ? null : PosApproval::where('token_hash', hash('sha256', $token))->lockForUpdate()->first();
             $user = Auth::user();
 
@@ -133,7 +136,7 @@ final class ManagerApprovalService implements ManagerApprovals
                 'permission' => $permission,
                 'approved_by' => (int) $approval->manager_id,
                 'requested_by' => $approval->requested_by,
-            ], [
+            ] + self::named($action), [
                 'actor' => $user instanceof User ? $user : null,
                 'device' => Device::find($approval->device_id),
                 'store_id' => (int) $approval->store_id,
@@ -149,7 +152,7 @@ final class ManagerApprovalService implements ManagerApprovals
      *
      * @throws PosActionException 403 when neither (data.reason = approval_required: ask for a manager's PIN)
      */
-    public function authorize(User $user, Permission $permission, ?Model $subject, ?string $token, ?Device $device): ?int
+    public function authorize(User $user, Permission $permission, ?Model $subject, ?string $token, ?Device $device, ?ApprovalAction $action = null): ?int
     {
         if ($this->permissions->allows($user, $permission, $subject)) {
             return null;
@@ -159,6 +162,14 @@ final class ManagerApprovalService implements ManagerApprovals
             throw PosActionException::forbidden('approval_required', "Bu amal uchun menejer tasdig'i kerak.", ['permission' => $permission->value]);
         }
 
-        return $this->consume($token, $permission->value, $device?->id);
+        return $this->consume($token, $permission->value, $device?->id, $action);
+    }
+
+    /**
+     * @return array{action?: string}
+     */
+    private static function named(?ApprovalAction $action): array
+    {
+        return $action === null ? [] : ['action' => $action->value];
     }
 }

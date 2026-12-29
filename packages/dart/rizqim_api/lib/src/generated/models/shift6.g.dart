@@ -32,6 +32,9 @@ Shift6 _$Shift6FromJson(Map<String, dynamic> json) => Shift6(
   zNumber: (json['z_number'] as num?)?.toInt(),
   forceClosed: json['force_closed'] as bool,
   closeNote: json['close_note'] as String?,
+  openingCheck: json['opening_check'] == null
+      ? null
+      : OpeningCheck4.fromJson(json['opening_check'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Shift6ToJson(Shift6 instance) => <String, dynamic>{
@@ -52,4 +55,5 @@ Map<String, dynamic> _$Shift6ToJson(Shift6 instance) => <String, dynamic>{
   'z_number': instance.zNumber,
   'force_closed': instance.forceClosed,
   'close_note': instance.closeNote,
+  'opening_check': instance.openingCheck,
 };

@@ -4,18 +4,24 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'events2.dart';
-
 part 'data348.g.dart';
 
 @JsonSerializable()
 class Data348 {
-  const Data348({required this.events});
+  const Data348({
+    required this.phone,
+    required this.expiresIn,
+    required this.resendIn,
+  });
 
   factory Data348.fromJson(Map<String, Object?> json) =>
       _$Data348FromJson(json);
 
-  final List<Events2> events;
+  final String phone;
+  @JsonKey(name: 'expires_in')
+  final int expiresIn;
+  @JsonKey(name: 'resend_in')
+  final int resendIn;
 
   Map<String, Object?> toJson() => _$Data348ToJson(this);
 }

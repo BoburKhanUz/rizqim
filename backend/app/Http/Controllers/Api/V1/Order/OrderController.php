@@ -35,7 +35,6 @@ use App\Services\Order\OrderTotalChangedException;
 use App\Services\Order\OrderTransitionException;
 use App\Services\Order\PaymentLinkRefusedException;
 use App\Services\Order\PaymentLinkService;
-use App\Services\Notifications\TelegramNotificationService;
 use App\Services\Telegram\TelegramMessenger;
 use Dedoc\Scramble\Attributes\Group;
 use Dedoc\Scramble\Attributes\HeaderParameter;
@@ -126,6 +125,7 @@ class OrderController extends Controller
                 app(\App\Domain\Receipts\CustomerOrderReceipts::class)->attach($orders);
                 // Owner decision 4: a refund the restaurant makes from its own account, until the money is seen back
                 \App\Services\Payment\StoreOwnRefund::attachForCustomer($orders);
+                \App\Services\Notifications\CustomerRefundWords::attach($orders);
             }
         };
 
@@ -667,13 +667,14 @@ class OrderController extends Controller
     /**
      * Cancel own order (customer)
      *
-     * The customer cancels their own order: only while it is new and unpaid (Order::isCancellableByCustomer), always
-     * with the reason customer_request. Stock, promo use and the like come back as with any cancellation; a payment
+     * The customer cancels their own order: while it is new and unpaid, or paid after the store's
+     * closing and not decided yet (Order::isCancellableByCustomer, `can_cancel`), always with the reason customer_request.
+     * Money that was paid goes back as of any cancelled paid order. Stock, promo use and the like come back as with any cancellation; a payment
      * arriving afterwards is refused by the payment webhooks. Returns the order as GET /orders lists it for its
      * customer (wave X round 2: the allowlist `CustomerOrderResource`, with `seller`, `receipts` and `refund`).
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: CustomerOrderResource}')]
-    public function cancel(Request $request, string $uuid, TelegramNotificationService $telegram): JsonResponse
+    public function cancel(Request $request, string $uuid): JsonResponse
     {
         $user = $request->user();
         if (!$user) {
@@ -708,15 +709,19 @@ class OrderController extends Controller
             return $this->error($e->getMessage(), [], $e->status);
         }
 
-        if ($result->changed) {
+        // An order still waiting for its payment was never told to the store: nor is its end
+        $neverTold = $result->from === OrderStatus::NEW && $result->order->store_decides_from === null
+            && in_array((string) $result->order->payment_method, \App\Services\Admin\Orders\OrderSla::onlineMethods(), true);
+        if ($result->changed && !$neverTold) {
             // The customer hears from the OrderCancelled listener; the staff who got the order's card hear from here
-            $telegram->sendCustomerCancelled($result->order);
+            app(\App\Services\Notifications\StoreOrderNews::class)->customerCancelled($result->order);
         }
 
         // Round 2 (R4): the buyer's shape of GET /orders, with the same `seller`, `receipts` and `refund`
         $own = collect([$result->order]);
         app(\App\Domain\Receipts\CustomerOrderReceipts::class)->attach($own);
         \App\Services\Payment\StoreOwnRefund::attachForCustomer($own);
+        \App\Services\Notifications\CustomerRefundWords::attach($own);
 
         return $this->success(new CustomerOrderResource($result->order), 'Buyurtma bekor qilindi.');
     }

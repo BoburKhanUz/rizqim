@@ -4,18 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'event13.dart';
+import 'settlement4.dart';
+import 'bill.dart';
 
 part 'data373.g.dart';
 
 @JsonSerializable()
 class Data373 {
-  const Data373({required this.event});
+  const Data373({required this.settlement, required this.bill});
 
   factory Data373.fromJson(Map<String, Object?> json) =>
       _$Data373FromJson(json);
 
-  final Event13 event;
+  final Settlement4 settlement;
+  final Bill bill;
 
   Map<String, Object?> toJson() => _$Data373ToJson(this);
 }

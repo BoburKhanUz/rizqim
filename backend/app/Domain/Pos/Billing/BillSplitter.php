@@ -2,6 +2,7 @@
 
 namespace App\Domain\Pos\Billing;
 
+use App\Domain\Pos\Setup\PosSettings;
 use App\Models\Order;
 use App\Models\OrderBill;
 use App\Models\OrderBillItem;
@@ -10,8 +11,9 @@ use App\Models\OrderBillItem;
  * Turns what is left to bill of an order (BillableOrder) into bills (POS_SPEC 2.9, R17):
  *
  *  - `single`: one bill for all of it;
- *  - `equal` into N: every bill's total is the same, the remainder tiyin on the first bill; every line's quantity and
- *    amount and every charge is shared out among the bills so each bill can carry its own sale receipt;
+ *  - `equal` into N: every bill's total is the same whole number of steps (PosSettings `split_step`, 100 so'm), what is
+ *    left over is on the first bill (shares()); every line's quantity and amount and every charge is shared out among
+ *    the bills so each bill can carry its own sale receipt;
  *  - `items`: the cashier puts (parts of) lines on each bill, fractions too (0.5 kg of 1.5 kg); each line's amount
  *    and discount follow its quantity shares, the charges and the order discount follow the bills' amounts;
  *  - `by_guest` (P6-24): one bill per guest (`order_items.seat_no`, ascending): a guest's own lines are on their bill;
@@ -130,7 +132,7 @@ final class BillSplitter
         foreach ($billable->charges as $amount) {
             $columns[] = $amount;
         }
-        $cells = Allocation::matrix(Allocation::equal($total, $parts), $columns);
+        $cells = Allocation::matrix($this->shares($billable, $total, $parts), $columns);
 
         $quantities = [];
         $discounts = [];
@@ -154,6 +156,26 @@ final class BillSplitter
         }
 
         return $plans;
+    }
+
+    /**
+     * Wave L, finding 10: the bills' totals of an equal split: every bill in whole steps of the branch's `split_step`
+     * (100 so'm unless set), the rest on the first one, so that a guest can pay a share in banknotes. A total too small
+     * for a step each goes by the so'm, then (a few so'm among many) by the tiyin: no bill is ever empty.
+     *
+     * @return list<int> tiyin
+     */
+    private function shares(BillableOrder $billable, int $total, int $parts): array
+    {
+        $branch = $billable->order->branch;
+        foreach ([PosSettings::resolve($branch?->pos_settings)['split_step'], 1] as $som) {
+            $share = intdiv(intdiv($total, $parts), $som * 100) * $som * 100;
+            if ($share > 0) {
+                return [$total - $share * ($parts - 1), ...array_fill(0, $parts - 1, $share)];
+            }
+        }
+
+        return Allocation::equal($total, $parts);
     }
 
     /**

@@ -70,18 +70,6 @@ class Complaint extends Model
                 $model->uuid = (string) Str::uuid();
             }
         });
-
-        static::updated(function ($model) {
-            if ($model->wasChanged('reply') || $model->wasChanged('resolution_comment') || $model->wasChanged('status')) {
-                \App\Models\NotificationLog::firstOrCreate([
-                    'user_id' => $model->user_id,
-                    'order_id' => $model->order_id,
-                    'type' => 'complaint_reply',
-                    'status' => 'sent',
-                    'sent_at' => now(),
-                ]);
-            }
-        });
     }
 
     /**

@@ -59,6 +59,21 @@ class BranchController extends ManagementController
     }
 
     /**
+     * What hangs on a branch
+     *
+     * Asked before it is made inactive: its staff, terminals not revoked (`devices`), delivery zones and open orders. Nothing of
+     * them is touched by that; its zones stop catching customers. branches.manage: a branch-bound manager their own branch only.
+     */
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{staff: int, devices: int, zones: int, open_orders: int}}')]
+    public function attached(Request $request, int $id, BranchService $branches): JsonResponse
+    {
+        $branch = $this->branchOf($request, $id);
+        $this->authorizeFor($request, Permission::BRANCHES_MANAGE, $branch);
+
+        return $this->success($branches->attached($branch));
+    }
+
+    /**
      * Create a branch
      *
      * Owner only (settings.manage). Required as in the panel: `name`, `address`, `region_id`, `district_id` (of that

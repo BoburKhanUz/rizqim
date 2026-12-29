@@ -41,6 +41,8 @@ export 'src/catalog/quick_items.dart';
 // K2-P: the couriers' cash at the till
 export 'src/courier_cash/courier_cash_models.dart';
 export 'src/courier_cash/courier_cash_repository.dart';
+// L wave: the cash of marketplace orders given back at the till
+export 'src/order_refunds/order_refund_repository.dart';
 export 'src/display/display_feed.dart';
 export 'src/display/display_models.dart';
 export 'src/display/display_repository.dart';
@@ -62,6 +64,8 @@ export 'src/http/connectivity.dart';
 export 'src/http/pos_exceptions.dart';
 export 'src/http/pos_http.dart';
 export 'src/json.dart';
+export 'src/kitchen/kitchen_ticket_models.dart';
+export 'src/kitchen/kitchen_ticket_repository.dart';
 export 'src/lan/pos_lan_route.dart';
 export 'src/menu_day/batch_repository.dart';
 export 'src/menu_day/menu_day_models.dart';

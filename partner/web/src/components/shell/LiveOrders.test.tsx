@@ -55,7 +55,7 @@ function fakeChime(): Chime & { play: ReturnType<typeof vi.fn> } {
 // The tests' pacing: no spread, short windows (the real ones: order reads 3 s window, 0-1 s spread; list reads 30 s, 0-5 s)
 const FAST: BoardPacing = { order: { windowMs: 300, spreadMs: 0 }, list: { windowMs: 300, spreadMs: 0 } };
 
-type TestOrder = { uuid: string; status: string; branch_id?: number | null; created_at?: string; items?: { id: number; kitchen_status: string; ready_at: string | null }[] };
+type TestOrder = { uuid: string; status: string; payment_method?: string; payment_status?: string; awaits_payment?: boolean; branch_id?: number | null; created_at?: string; items?: { id: number; kitchen_status: string; ready_at: string | null }[] };
 const full = (order: TestOrder) => ({
   short_code: order.uuid.toUpperCase(),
   type: 'delivery',
@@ -226,6 +226,26 @@ describe('LiveOrdersProvider', () => {
     await waitFor(() => expect(screen.getByTestId('live')).toHaveTextContent(/ 0$/));
     expect(chime.play).toHaveBeenCalledTimes(1);
     expect(ordersCalls()).toBe(1);
+  });
+
+  it('an online order: silent and uncounted until it is paid, then one chime though it is accepted already', async () => {
+    const { state, echo, chime, ordersCalls, orderCalls } = setup();
+    await waitFor(() => expect(echo.channels).toHaveLength(1));
+    echo.connectAll();
+    await waitFor(() => expect(ordersCalls()).toBe(1));
+
+    const unpaid = { uuid: 'p1', status: 'new', payment_method: 'click', payment_status: 'pending', awaits_payment: true };
+    state.orders = [unpaid];
+    echo.channel('store.3').emit('order.status_changed', { order: { uuid: 'p1', status: 'new' } });
+    await waitFor(() => expect(orderCalls('p1')).toBe(1));
+    await pause(100);
+    expect(screen.getByTestId('live')).toHaveTextContent(/ 0$/);
+    expect(chime.play).not.toHaveBeenCalled();
+
+    state.orders = [{ ...unpaid, status: 'accepted', payment_status: 'paid', awaits_payment: false }];
+    echo.channel('store.3').emit('order.status_changed', { order: { uuid: 'p1', status: 'accepted' } });
+    await waitFor(() => expect(chime.play).toHaveBeenCalledTimes(1));
+    expect(screen.getByTestId('live')).toHaveTextContent(/ 0$/);
   });
 
   it('gives the audio back and takes the count off the tab title when the shell goes away', async () => {
@@ -495,7 +515,7 @@ describe('LiveOrdersProvider', () => {
       await waitFor(() => expect(screen.getByTestId('live')).toHaveTextContent(/ 1$/));
       await pause(300);
       const open = listCalls('');
-      const badge = listCalls('new');
+      const badge = listCalls('new,accepted');
       state.orders = [
         { uuid: 'd1', status: 'new' },
         { uuid: 'd2', status: 'accepted' },
@@ -507,7 +527,7 @@ describe('LiveOrdersProvider', () => {
       await waitFor(() => expect(listCalls('')).toBe(open + 1));
       await waitFor(() => expect(screen.getByTestId('live')).toHaveTextContent(/ 2$/));
       await pause(300);
-      expect(listCalls('new')).toBe(badge);
+      expect(listCalls('new,accepted')).toBe(badge);
     });
 
     it('the gap reads are paced: a second gap inside the window waits for its end', async () => {

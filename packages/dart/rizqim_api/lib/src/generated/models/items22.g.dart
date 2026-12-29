@@ -15,7 +15,7 @@ Items22 _$Items22FromJson(Map<String, dynamic> json) => Items22(
   amount: json['amount'] as String,
   discountAmount: json['discount_amount'] as String,
   comboParts: (json['combo_parts'] as List<dynamic>?)
-      ?.map((e) => ComboParts5.fromJson(e as Map<String, dynamic>))
+      ?.map((e) => ComboParts3.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 

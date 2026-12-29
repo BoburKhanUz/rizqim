@@ -402,7 +402,10 @@ class OrdersRepository {
   /// What cancelling (or, for a new order, rejecting) would do.
   Future<CancelPreview> cancelPreview(String uuid) async {
     final PartnerOrder now = find(uuid) ?? await order(uuid);
-    return _api.cancelPreview(uuid, rejecting: now.isNew);
+    return _api.cancelPreview(
+      uuid,
+      rejecting: now.status == OrderStatus.newOrder,
+    );
   }
 
   /// Does what [preview] said. [held]: the person held the button for two seconds; without it nothing that gives money

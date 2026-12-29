@@ -7,13 +7,17 @@ part of 'data52.dart';
 // **************************************************************************
 
 Data52 _$Data52FromJson(Map<String, dynamic> json) => Data52(
-  issues: (json['issues'] as List<dynamic>)
-      .map((e) => Issues.fromJson(e as Map<String, dynamic>))
+  from: json['from'] as String,
+  to: json['to'] as String,
+  payMode: CourierPayMode.fromJson(json['pay_mode'] as String),
+  couriers: (json['couriers'] as List<dynamic>)
+      .map((e) => Couriers.fromJson(e as Map<String, dynamic>))
       .toList(),
-  nextCursor: json['next_cursor'] as String?,
 );
 
 Map<String, dynamic> _$Data52ToJson(Data52 instance) => <String, dynamic>{
-  'issues': instance.issues,
-  'next_cursor': instance.nextCursor,
+  'from': instance.from,
+  'to': instance.to,
+  'pay_mode': instance.payMode,
+  'couriers': instance.couriers,
 };

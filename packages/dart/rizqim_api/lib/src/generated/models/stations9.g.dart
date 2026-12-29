@@ -7,15 +7,15 @@ part of 'stations9.dart';
 // **************************************************************************
 
 Stations9 _$Stations9FromJson(Map<String, dynamic> json) => Stations9(
-  stationId: (json['station_id'] as num?)?.toInt(),
   name: json['name'] as String,
-  dishes: (json['dishes'] as List<dynamic>)
-      .map((e) => Dishes7.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  kind: json['kind'] as String,
+  kindLabel: json['kind_label'] as String,
+  exists: json['exists'] as bool,
 );
 
 Map<String, dynamic> _$Stations9ToJson(Stations9 instance) => <String, dynamic>{
-  'station_id': instance.stationId,
   'name': instance.name,
-  'dishes': instance.dishes,
+  'kind': instance.kind,
+  'kind_label': instance.kindLabel,
+  'exists': instance.exists,
 };

@@ -53,8 +53,8 @@ abstract class AccountApi {
 
   /// Send the confirmation code.
   ///
-  /// An SMS code to the phone the account proved. 409 `active_orders` (an unfinished order), `staff_account`;.
-  /// 422 `phone_not_verified` (a Telegram account without a proved phone needs no code: it confirms.
+  /// An SMS code to the phone the account proved. 409 `active_orders` (an unfinished order, or money still to be.
+  /// given back to the customer: the message says which), `staff_account`; 422 `phone_not_verified` (a Telegram account without a proved phone needs no code: it confirms.
   /// POST /me/deletion with a sign-in of the last 5 minutes); 429.
   @POST('/v1/me/deletion/code')
   Future<PostV1MeDeletionCodeResponse> accountDeletionCode();

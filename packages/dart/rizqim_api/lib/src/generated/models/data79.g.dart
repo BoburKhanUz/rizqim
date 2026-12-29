@@ -7,35 +7,13 @@ part of 'data79.dart';
 // **************************************************************************
 
 Data79 _$Data79FromJson(Map<String, dynamic> json) => Data79(
-  id: (json['id'] as num).toInt(),
-  action: json['action'] as String,
-  actor: json['actor'] == null
-      ? null
-      : Actor.fromJson(json['actor'] as Map<String, dynamic>),
-  device: json['device'] == null
-      ? null
-      : Device11.fromJson(json['device'] as Map<String, dynamic>),
-  subjectType: json['subject_type'] as String?,
-  subjectId: (json['subject_id'] as num?)?.toInt(),
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  before: json['before'] as Map<String, dynamic>?,
-  after: json['after'] as Map<String, dynamic>?,
-  meta: json['meta'] as Map<String, dynamic>?,
-  ip: json['ip'] as String?,
-  createdAt: json['created_at'] as String,
+  paymentUrl: json['payment_url'] as String,
+  paymentMethod: json['payment_method'] as String,
+  expiresAt: json['expires_at'] as String?,
 );
 
 Map<String, dynamic> _$Data79ToJson(Data79 instance) => <String, dynamic>{
-  'id': instance.id,
-  'action': instance.action,
-  'actor': instance.actor,
-  'device': instance.device,
-  'subject_type': instance.subjectType,
-  'subject_id': instance.subjectId,
-  'branch_id': instance.branchId,
-  'before': instance.before,
-  'after': instance.after,
-  'meta': instance.meta,
-  'ip': instance.ip,
-  'created_at': instance.createdAt,
+  'payment_url': instance.paymentUrl,
+  'payment_method': instance.paymentMethod,
+  'expires_at': instance.expiresAt,
 };

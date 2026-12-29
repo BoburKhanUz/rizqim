@@ -7,23 +7,29 @@ part of 'data214.dart';
 // **************************************************************************
 
 Data214 _$Data214FromJson(Map<String, dynamic> json) => Data214(
-  roles: (json['roles'] as List<dynamic>)
-      .map((e) => Roles.fromJson(e as String))
-      .toList(),
-  permissions: (json['permissions'] as List<dynamic>)
-      .map((e) => Permissions.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  matrix: (json['matrix'] as Map<String, dynamic>).map(
-    (k, e) => MapEntry(k, Map<String, bool>.from(e as Map)),
-  ),
-  defaults: (json['defaults'] as Map<String, dynamic>).map(
-    (k, e) => MapEntry(k, Map<String, bool>.from(e as Map)),
-  ),
+  uuid: json['uuid'] as String,
+  provider: json['provider'] as String,
+  providerTransactionId: json['provider_transaction_id'] as String?,
+  status: json['status'] as String,
+  amount: json['amount'] as String,
+  paidAt: json['paid_at'] as String?,
+  cancelledAt: json['cancelled_at'] as String?,
+  createdAt: json['created_at'] as String,
+  order: Order3.fromJson(json['order'] as Map<String, dynamic>),
+  fiscal: json['fiscal'] == null
+      ? null
+      : Fiscal3.fromJson(json['fiscal'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data214ToJson(Data214 instance) => <String, dynamic>{
-  'roles': instance.roles,
-  'permissions': instance.permissions,
-  'matrix': instance.matrix,
-  'defaults': instance.defaults,
+  'uuid': instance.uuid,
+  'provider': instance.provider,
+  'provider_transaction_id': instance.providerTransactionId,
+  'status': instance.status,
+  'amount': instance.amount,
+  'paid_at': instance.paidAt,
+  'cancelled_at': instance.cancelledAt,
+  'created_at': instance.createdAt,
+  'order': instance.order,
+  'fiscal': instance.fiscal,
 };

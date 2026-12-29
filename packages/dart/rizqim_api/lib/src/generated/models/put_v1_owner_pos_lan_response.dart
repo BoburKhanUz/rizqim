@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data237.dart';
+import 'data242.dart';
 
 part 'put_v1_owner_pos_lan_response.g.dart';
 
@@ -21,7 +21,7 @@ class PutV1OwnerPosLanResponse {
 
   final bool success;
   final String message;
-  final Data237 data;
+  final Data242 data;
 
   Map<String, Object?> toJson() => _$PutV1OwnerPosLanResponseToJson(this);
 }

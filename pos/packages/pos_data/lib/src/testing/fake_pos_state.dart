@@ -1,7 +1,8 @@
 import 'dart:convert';
 import 'dart:math';
 
-import 'package:pos_core/pos_core.dart' show divideHalfUp, percentHundredths;
+import 'package:pos_core/pos_core.dart'
+    show PosMoney, divideHalfUp, percentHundredths;
 import 'package:rizqim_api/rizqim_api.dart' show isConditionalGetPath;
 
 /// Soxta javob.
@@ -321,6 +322,22 @@ class FakePosState {
   /// Schyoti chiqarilgan buyurtmalar (zal xaritasida `bill_printed`).
   final Set<String> billPrinted = <String>{};
 
+  /// Puli olingan (to'langan schyotdagi) qatorlar: oxirgi to'lanmagan taom ketsa buyurtma yopiladi (F1).
+  final Set<Object?> paidItems = <Object?>{};
+
+  bool _endIfPaid(Map<String, Object?> order) {
+    final Iterable<Map<String, Object?>> live = _items(order)
+        .where((Map<String, Object?> i) => i['kitchen_status'] != 'void');
+    if (live.isEmpty ||
+        !live.every((Map<String, Object?> i) => paidItems.contains(i['id']))) {
+      return false;
+    }
+    order
+      ..['status'] = 'delivered'
+      ..['payment_status'] = 'paid';
+    return true;
+  }
+
   /// Buyurtmalar (uuid → to'liq POS ko'rinishi).
   final Map<String, Map<String, Object?>> orders =
       <String, Map<String, Object?>>{};
@@ -344,6 +361,14 @@ class FakePosState {
   /// Review P6 uskunalar/LAN (C2): terminalning o'z tokeni bilan `GET /pos/bill-print-requests` va
   /// `POST /pos/bill-print-requests/{id}/printed` ([FakeCashierBackend] ulaydi); `null` — bo'sh ro'yxat.
   FakeResponse? Function(String method, String path)? printInbox;
+
+  /// L sharh 2 #1: `GET /pos/kitchen-tickets` va uning `claim`, `printed`, `dismiss` amallari ([FakeCashierBackend]
+  /// ulaydi); `null` — eski server (404).
+  FakeResponse? Function(String method, String path, Map<String, Object?> body)?
+  kitchenInbox;
+
+  /// `GET /pos/kitchen-tickets/silent`: marka chiqmayaptimi; `null` — eski server (404).
+  bool? kitchenSilent;
 
   /// Server javob bermaydigan yo'llar (sinash uchun): yo'l qismi → status.
   final Map<String, int> failPaths = <String, int>{};
@@ -661,6 +686,32 @@ class FakePosState {
   }
 
   /// Yangi smena ochadi.
+  /// Wave L: the last close of this till's drawer (`last_close`), set by a close.
+  Map<String, Object?>? lastClose;
+
+  /// `false`: a server from before wave L (no `last_close`, no `opening_check`).
+  bool tellsLastClose = true;
+
+  /// `opening_check` of [shift] for its opening cash: the reason and the note only explain a difference.
+  void checkOpening({Object? reason, Object? note}) {
+    final Map<String, Object?>? s = shift;
+    if (s == null || !tellsLastClose) return;
+    final Object? counted = lastClose?['counted_cash'];
+    if (counted == null) {
+      s['opening_check'] = null;
+      return;
+    }
+    final PosMoney previous = PosMoney.parse('$counted');
+    final PosMoney difference =
+        PosMoney.parse('${s['opening_cash']}') - previous;
+    s['opening_check'] = <String, Object?>{
+      'previous_close': previous.toApiString(),
+      'difference': difference.toApiString(),
+      'reason': difference.isZero ? null : reason,
+      'note': difference.isZero ? null : note,
+    };
+  }
+
   void openShift({String openingCash = '100000.00'}) {
     shift = <String, Object?>{
       'uuid': '33333333-3333-4333-8333-333333333333',
@@ -681,6 +732,7 @@ class FakePosState {
       'force_closed': false,
       'close_note': null,
     };
+    checkOpening();
   }
 
   /// M2: the branch's change token, as the server's `ChangeRevision` (a base far above 2^32): +1 per mutating request
@@ -925,6 +977,11 @@ class FakePosState {
       return printInbox?.call(method, p) ??
           _ok(<String, Object?>{'requests': <Object?>[]});
     }
+    if (p.startsWith('/v1/pos/kitchen-tickets') && token == terminalToken) {
+      if (!paired) return _unauthorized();
+      // No hook: a server older than this list
+      return kitchenInbox?.call(method, p, data) ?? _notFound();
+    }
     if (method == 'GET' && p == '/v1/pos/lan' && token == terminalToken) {
       if (!paired) return _unauthorized();
       return _ok(terminalLan);
@@ -996,11 +1053,20 @@ class FakePosState {
       });
     }
     if (method == 'GET' && p == '/v1/pos/floor') return _ok(_floor());
+    if (method == 'GET' && p == '/v1/pos/kitchen-tickets/silent') {
+      return kitchenSilent == null
+          ? _notFound()
+          : _ok(<String, Object?>{
+              'silent': kitchenSilent,
+              'branches': <Object?>[],
+            });
+    }
     if (method == 'POST' && p == '/v1/pos/approvals') return _approve(data);
     if (method == 'GET' && p == '/v1/pos/shifts/current') {
       return _ok(<String, Object?>{
         'shift': shift,
         'report': shift == null ? null : _xReport(),
+        if (tellsLastClose) 'last_close': lastClose,
       });
     }
     if (method == 'POST' && p == '/v1/pos/shifts') {
@@ -1012,6 +1078,7 @@ class FakePosState {
         );
       }
       openShift(openingCash: '${data['opening_cash'] ?? '0.00'}');
+      checkOpening(reason: data['opening_reason'], note: data['note']);
       emit('shift.changed', <String, Object?>{
         'shift': <String, Object?>{
           'uuid': shift!['uuid'],
@@ -1033,6 +1100,9 @@ class FakePosState {
       ]);
     }
     if (method == 'POST' && p == '/v1/pos/orders') return _open(data, member);
+    if (method == 'GET' && p.endsWith('/merge-preview') && tellsMergeLoss) {
+      return _mergePreview(p.split('/')[4], '${query['source_uuid']}');
+    }
     final RegExpMatch? m = RegExp(r'^/v1/pos/orders/([^/]+)(?:/(.+))?$')
         .firstMatch(p);
     if (m != null) {
@@ -1227,6 +1297,18 @@ class FakePosState {
     Object? approvalToken,
   ) => _authorize(member, permission, approvalToken);
 
+  /// A refused change is rolled back on the server together with the approval it used: the token stands again.
+  void releaseApproval(Object? token) {
+    final ({String permission, bool used, DateTime expires})? a =
+        _approvals['$token'];
+    if (a == null) return;
+    _approvals['$token'] = (
+      permission: a.permission,
+      used: false,
+      expires: a.expires,
+    );
+  }
+
   /// `null` — ruxsat bor yoki tasdiq yaroqli; aks holda rad javobi.
   FakeResponse? _authorize(
     Map<String, Object?> member,
@@ -1304,6 +1386,7 @@ class FakePosState {
             'cashier_discount_max_percent': cashierDiscountMaxPercent,
             'auto_print_bill': autoPrintBill,
             'bill_printer': billPrinter,
+            'split_step': 100,
             'booking_confirmation': <String, Object?>{...bookingConfirmation},
             'debt_reminders': <String, Object?>{
               'enabled': debtReminders,
@@ -1816,6 +1899,63 @@ class FakePosState {
     return ids;
   }
 
+  /// Wave L (finding 5): `false` — an older server without `merge-preview`.
+  bool tellsMergeLoss = true;
+
+  FakeResponse _mergePreview(String uuid, String sourceUuid) {
+    final Map<String, Object?>? order = orders[uuid];
+    final Map<String, Object?>? source = orders[sourceUuid];
+    if (order == null || source == null) return _notFound();
+    // The charges are taken on copies: asking changes nothing
+    Map<String, Object?> copy(
+      Map<String, Object?> o, {
+      List<Map<String, Object?>> also = const <Map<String, Object?>>[],
+      bool full = false,
+    }) {
+      final Map<String, Object?> c = <String, Object?>{
+        ...o,
+        'items': <Map<String, Object?>>[..._items(o), ...also],
+        if (full) ...<String, Object?>{
+          'discount_kind': null,
+          'charges': <String, Object?>{},
+        },
+      };
+      _recompute(c);
+      return c;
+    }
+
+    final Map<String, Object?> after = copy(order, also: _items(source));
+    final Map<String, Object?> full = copy(source, full: true);
+    List<Object?> waived(Map<String, Object?> o) =>
+        (((o['charges'] as Map<String, Object?>?) ??
+                const <String, Object?>{})['waived']
+            as List<Object?>?) ??
+        const <Object?>[];
+    return _ok(<String, Object?>{
+      'total_before': _money(
+        _tiyin(order['total_price']) + _tiyin(source['total_price']),
+      ),
+      'total_after': after['total_price'],
+      'lost': <String, Object?>{
+        'discount': source['discount'] ?? '0.00',
+        'discount_reason': source['discount_reason'],
+        'waived': <Object?>[
+          if (waived(source).contains('service_charge') &&
+              !waived(order).contains('service_charge'))
+            <String, Object?>{
+              'charge': 'service_charge',
+              'label': 'Xizmat haqi',
+              'amount': full['service_charge_amount'],
+            },
+        ],
+      },
+      'discount': <String, Object?>{
+        'before': order['discount'] ?? '0.00',
+        'after': after['discount'],
+      },
+    });
+  }
+
   void _recompute(Map<String, Object?> order) {
     var subtotal = 0;
     for (final Map<String, Object?> i in _items(order)) {
@@ -2206,6 +2346,7 @@ class FakePosState {
           ..['voided_at'] = _iso(now())
           ..['voided_by'] = <String, Object?>{'id': by, 'name': member['name']}
           ..['void_reason'] = data['reason'];
+        _endIfPaid(order);
         _touch(order, 'voided', itemIds: <int>[item['id']! as int]);
         return _ok(order, message: "Taom o'chirildi.");
       case <String>['courses', final String no, 'send']:
@@ -2291,6 +2432,8 @@ class FakePosState {
         order['table_ref'] = t['name'];
         _touch(order, 'moved');
         return _ok(order, message: "Buyurtma ko'chirildi.");
+      case <String>['items', final String id, 'move']:
+        return _moveItem(order, int.parse(id), data, member);
       case <String>['merge']:
         final Map<String, Object?>? source = orders['${data['source_uuid']}'];
         if (source == null ||
@@ -2465,6 +2608,102 @@ class FakePosState {
           field: <String>[message],
         },
       });
+
+  /// L review F5: what the next move to an open bill would lose (the server's MergePreview); asked with `ask_lost`.
+  Map<String, Object?>? moveLoses;
+
+  /// Bitta taom ko'chdi: yangi hisob, undagi qator va oldingi joy (server shu paytda oshxona markasini so'raydi).
+  void Function(String target, int itemId, String from)? onDishMoved;
+
+  /// PosOrderService::moveItem (review L, LH 7), without the money rules the real server has tests of its own for.
+  FakeResponse _moveItem(
+    Map<String, Object?> order,
+    int id,
+    Map<String, Object?> data,
+    Map<String, Object?> member,
+  ) {
+    final Map<String, Object?>? item = _item(order, id);
+    if (item == null) return _fail(404, 'item_not_found', 'Taom topilmadi.');
+    final int? tableId = (data['to_table_id'] as num?)?.toInt();
+    Map<String, Object?>? target = orders['${data['to_order_uuid']}'];
+    final Map<String, Object?>? loses = tableId == null ? moveLoses : null;
+    if (tableId == null && (target == null || target['status'] == 'canceled')) {
+      return _fail(409, 'target_closed', 'Tanlangan hisob yopilgan.');
+    }
+    if (billPrinted.contains(order['uuid']) ||
+        billPrinted.contains(target?['uuid'])) {
+      final FakeResponse? denied = _authorize(
+        member,
+        'orders.void_item',
+        data['approval_token'],
+      );
+      if (denied != null) return denied;
+    }
+    final num has = num.parse('${item['quantity']}');
+    final num part = num.parse('${data['quantity'] ?? has}');
+    if (part <= 0 || part > has) {
+      return _fail(422, 'quantity_invalid', "Miqdor noto'g'ri.");
+    }
+    if (loses != null && data['ask_lost'] == true) {
+      // The server rolls the approval back with the refused move
+      releaseApproval(data['approval_token']);
+      return FakeResponse(409, <String, Object?>{
+        'success': false,
+        'message': "Bu hisobdagi oxirgi taom.",
+        'data': <String, Object?>{'reason': 'move_loses', ...loses},
+      });
+    }
+    final Map<String, Object?>? lost = loses?['lost'] as Map<String, Object?>?;
+    target ??= _newOrder(
+      channel: 'pos_hall',
+      tableId: tableId,
+      guests: 1,
+      openedBy: member['id']! as int,
+      waiterId: ((order['waiter'] as Map<String, Object?>?)?['id'] as num?)
+          ?.toInt(),
+    );
+    final String from =
+        '${(order['table'] as Map<String, Object?>?)?['name'] ?? order['short_code']}';
+    final int round = ((target['rounds'] as int?) ?? 0) + 1;
+    final Map<String, Object?> moved = <String, Object?>{
+      ...item,
+      'round_no': round,
+      'seat_no': null,
+      'moved_from': from,
+    };
+    if (part == has) {
+      _items(order).remove(item);
+    } else {
+      final num total = num.parse('${item['total_price']}');
+      final int share = (total * part / has).round();
+      moved
+        ..['id'] = id + 100000
+        ..['quantity'] = part
+        ..['quantity_label'] = null
+        ..['total_price'] = share.toStringAsFixed(2);
+      item
+        ..['quantity'] = has - part
+        ..['quantity_label'] = null
+        ..['total_price'] = (total - share).toStringAsFixed(2);
+    }
+    _items(target).add(moved);
+    target['rounds'] = round;
+    final bool closed = _items(order)
+        .every((Map<String, Object?> i) => i['kitchen_status'] == 'void');
+    if (closed) order['status'] = 'canceled';
+    final bool ended = closed || _endIfPaid(order);
+    _touch(target, 'item_moved', itemIds: <int>[moved['id']! as int]);
+    _touch(order, 'item_moved', itemIds: <int>[id]);
+    onDishMoved?.call('${target['uuid']}', moved['id']! as int, from);
+    return _ok(<String, Object?>{
+      'source': order,
+      'target': target,
+      'item_id': moved['id'],
+      'source_closed': ended,
+      'lost_discount': lost?['discount'],
+      'lost_waived': lost?['waived'] ?? const <Object?>[],
+    }, message: "Taom ko'chirildi.");
+  }
 
   Map<String, Object?>? _item(Map<String, Object?> order, int id) {
     for (final Map<String, Object?> i in _items(order)) {

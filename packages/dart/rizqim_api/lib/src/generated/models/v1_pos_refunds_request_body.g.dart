@@ -14,6 +14,10 @@ V1PosRefundsRequestBody _$V1PosRefundsRequestBodyFromJson(
   reason: json['reason'] as String,
   approvalToken: json['approval_token'] as String?,
   shiftUuid: json['shift_uuid'] as String?,
+  method: json['method'] == null
+      ? null
+      : Method.fromJson(json['method'] as String?),
+  cashShortOk: json['cash_short_ok'] as bool?,
 );
 
 Map<String, dynamic> _$V1PosRefundsRequestBodyToJson(
@@ -24,4 +28,6 @@ Map<String, dynamic> _$V1PosRefundsRequestBodyToJson(
   'reason': instance.reason,
   'approval_token': instance.approvalToken,
   'shift_uuid': instance.shiftUuid,
+  'method': instance.method,
+  'cash_short_ok': instance.cashShortOk,
 };

@@ -56,6 +56,7 @@ class _PosOrdersApi implements PosOrdersApi {
   Future<GetV1PosOrdersResponse> posOrderIndex({
     Scope2? scope,
     String? businessDate,
+    String? q,
     int? branchId,
     String? ifNoneMatch,
   }) async {
@@ -63,6 +64,7 @@ class _PosOrdersApi implements PosOrdersApi {
     final queryParameters = <String, dynamic>{
       r'scope': scope?.toJson(),
       r'business_date': businessDate,
+      r'q': q,
       r'branch_id': branchId,
     };
     queryParameters.removeWhere((k, v) => v == null);
@@ -406,6 +408,40 @@ class _PosOrdersApi implements PosOrdersApi {
   }
 
   @override
+  Future<PostV1PosOrdersUuidItemsItemMoveResponse> posOrderMoveItem({
+    required String uuid,
+    required String item,
+    required String idempotencyKey,
+    required V1PosOrdersUuidItemsItemMoveRequestBody body,
+  }) async {
+    final _extra = <String, dynamic>{};
+    final queryParameters = <String, dynamic>{};
+    final _headers = <String, dynamic>{r'Idempotency-Key': idempotencyKey};
+    _headers.removeWhere((k, v) => v == null);
+    final _data = <String, dynamic>{};
+    _data.addAll(body.toJson());
+    final _options = _setStreamType<PostV1PosOrdersUuidItemsItemMoveResponse>(
+      Options(method: 'POST', headers: _headers, extra: _extra)
+          .compose(
+            _dio.options,
+            '/v1/pos/orders/${uuid}/items/${item}/move',
+            queryParameters: queryParameters,
+            data: _data,
+          )
+          .copyWith(baseUrl: _combineBaseUrls(_dio.options.baseUrl, baseUrl)),
+    );
+    final _result = await _dio.fetch<Map<String, Object?>>(_options);
+    late PostV1PosOrdersUuidItemsItemMoveResponse _value;
+    try {
+      _value = PostV1PosOrdersUuidItemsItemMoveResponse.fromJson(_result.data!);
+    } on Object catch (e, s) {
+      errorLogger?.logError(e, s, _options, response: _result);
+      rethrow;
+    }
+    return _value;
+  }
+
+  @override
   Future<PostV1PosOrdersUuidItemsItemSeatResponse> posOrderHandoverSeat({
     required String uuid,
     required String item,
@@ -571,6 +607,36 @@ class _PosOrdersApi implements PosOrdersApi {
     late PostV1PosOrdersUuidMergeResponse _value;
     try {
       _value = PostV1PosOrdersUuidMergeResponse.fromJson(_result.data!);
+    } on Object catch (e, s) {
+      errorLogger?.logError(e, s, _options, response: _result);
+      rethrow;
+    }
+    return _value;
+  }
+
+  @override
+  Future<GetV1PosOrdersUuidMergePreviewResponse> posOrderMergePreview({
+    required String uuid,
+    required String sourceUuid,
+  }) async {
+    final _extra = <String, dynamic>{};
+    final queryParameters = <String, dynamic>{r'source_uuid': sourceUuid};
+    final _headers = <String, dynamic>{};
+    const Map<String, dynamic>? _data = null;
+    final _options = _setStreamType<GetV1PosOrdersUuidMergePreviewResponse>(
+      Options(method: 'GET', headers: _headers, extra: _extra)
+          .compose(
+            _dio.options,
+            '/v1/pos/orders/${uuid}/merge-preview',
+            queryParameters: queryParameters,
+            data: _data,
+          )
+          .copyWith(baseUrl: _combineBaseUrls(_dio.options.baseUrl, baseUrl)),
+    );
+    final _result = await _dio.fetch<Map<String, Object?>>(_options);
+    late GetV1PosOrdersUuidMergePreviewResponse _value;
+    try {
+      _value = GetV1PosOrdersUuidMergePreviewResponse.fromJson(_result.data!);
     } on Object catch (e, s) {
       errorLogger?.logError(e, s, _options, response: _result);
       rethrow;

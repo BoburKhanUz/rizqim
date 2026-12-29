@@ -6,17 +6,23 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Ban, CheckCircle2, ClipboardList, ExternalLink, MessageSquare, RefreshCw, ShieldAlert, Undo2, Wrench } from 'lucide-react';
 import { Button, Card, CardSkeletons, cx, EmptyState, formatOrderCode, IconButton, InlineError, Notice, PageHeader, Pill, Section, StatusBadge } from '@rizqim/ui';
 import { ApiError } from '@/lib/api/client';
-import { ORDER_KEYS, useOrder, type OrderCard, type RefundRequest } from '@/lib/api/orders';
+import { ORDER_KEYS, useOrder, type OrderCard, type RefundBy, type RefundRequest } from '@/lib/api/orders';
 import { errorText } from '@/lib/errors';
 import { when } from '@/lib/format';
 import { OPS_EVENTS, usePlatformOps } from '@/lib/realtime';
 import { useCan } from '../AuthProvider';
 import { useT } from '../I18nProvider';
 import { CancelDialog, DecideRefundDialog, MarkStoreRefundedDialog, MessageDialog, RefundRequestDialog, StatusDialog, StoreRefundReviewDialog } from './OrderDialogs';
-import { exactMoney, money, STAGE_LABEL } from './ordersModel';
+import { exactMoney, money, STAGE_LABEL, orderStatusLabel } from './ordersModel';
 import { SlaBadge } from './SlaBadge';
 import { StoreRefundReviewSection, type StoreRefundAction } from './StoreRefundReviewSection';
 import { useNow } from './useNow';
+
+// Who gives a refund by hand back when it is not RIZQIM: the store, from its own payment account or in cash from its till
+const REFUND_WORDS = {
+  store_own_account: { todo: 'orders_refundByStore', hint: 'orders_refundByStoreHint', left: 'orders_refundByStoreLeft', done: 'orders_refundByStoreDone' },
+  store_cash: { todo: 'orders_refundByCash', hint: 'orders_refundByCashHint', left: 'orders_refundByCashLeft', done: 'orders_refundByCashDone' },
+} as const satisfies Record<RefundBy, unknown>;
 
 type Dialog =
   | { kind: 'cancel' }
@@ -94,6 +100,9 @@ export function OrderCardView({ uuid }: { uuid: string }) {
     setNotice(message);
   };
   const actions = order.actions;
+  // Review LR, E1: money a till took is given back at the till; its words stand in place of the general ones
+  const tillDue = order.till_refund_due ?? null;
+  const refundBy = tillDue === null ? order.refund_by : null;
   const anyAction =
     actions.can_cancel || (actions.can_intervene && actions.transitions.length > 0) || actions.message_store || actions.message_customer || actions.can_request_refund || actions.can_decide_store_refund || actions.can_mark_store_refunded;
 
@@ -110,22 +119,29 @@ export function OrderCardView({ uuid }: { uuid: string }) {
       <div className="flex max-w-5xl flex-col gap-5">
         <Card className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2">
-            <StatusBadge status={order.status} label={order.status_label} />
+            <StatusBadge status={order.status} label={orderStatusLabel(order.status, order.status_label, order.type, t)} />
             <SlaBadge sla={order.sla} now={now} />
             {order.refund_pending && <Pill tone="warning">{t('orders_refundPending')}</Pill>}
             {order.manual_refund_required && <Pill tone="danger">{t('orders_manualRefund')}</Pill>}
-            {order.refund_by === 'store_own_account' && order.refund_returned !== true && <Pill tone="warning">{t('orders_refundByStore')}</Pill>}
-            {order.refund_by === 'store_own_account' && order.refund_returned === true && <Pill tone="success">{t('orders_refundByStoreDone')}</Pill>}
+            {tillDue && Number(tillDue) > 0 && <Pill tone="warning">{t('orders_refundTillLeft', { amount: exactMoney(tillDue) })}</Pill>}
+            {tillDue && Number(tillDue) === 0 && <Pill tone="success">{t('orders_refundTillDone')}</Pill>}
+            {refundBy && order.refund_returned !== true && <Pill tone="warning">{t(REFUND_WORDS[refundBy].todo)}</Pill>}
+            {refundBy && order.refund_returned === true && <Pill tone="success">{t(REFUND_WORDS[refundBy].done)}</Pill>}
           </div>
-          {/* Review 5: once the money is seen back the instruction goes: a store that refunded is never told to refund again */}
-          {order.refund_by === 'store_own_account' && order.refund_returned !== true && (
-            <p className="text-footnote text-warning-soft-fg" data-testid="order-refund-by-store">
-              {t('orders_refundByStoreHint')}
+          {tillDue && Number(tillDue) > 0 && (
+            <p className="text-footnote text-warning-soft-fg" data-testid="order-till-refund">
+              {t('orders_refundTill')}
             </p>
           )}
-          {order.refund_by === 'store_own_account' && order.refund_returned === true && (
+          {/* Review 5: once the money is seen back the instruction goes: a store that refunded is never told to refund again */}
+          {refundBy && order.refund_returned !== true && (
+            <p className="text-footnote text-warning-soft-fg" data-testid="order-refund-by-store">
+              {t(REFUND_WORDS[refundBy].hint)}
+            </p>
+          )}
+          {refundBy && order.refund_returned === true && (
             <p className="text-footnote text-success-soft-fg" data-testid="order-refund-by-store-done">
-              {t('orders_refundByStoreDone')}
+              {t(REFUND_WORDS[refundBy].done)}
             </p>
           )}
           <p className="break-words text-footnote text-fg">
@@ -161,7 +177,7 @@ export function OrderCardView({ uuid }: { uuid: string }) {
             )}
             {actions.can_mark_store_refunded && (
               <Button variant="secondary" icon={CheckCircle2} onClick={() => setDialog({ kind: 'store-refunded' })}>
-                {t('orders_markStoreRefunded')}
+                {t(order.refund_by ? 'orders_markStoreRefunded' : 'orders_markRizqimRefunded')}
               </Button>
             )}
           </div>
@@ -201,7 +217,7 @@ function HistorySection({ order }: { order: OrderCard }) {
           {order.history.map((row, index) => (
             <li key={`${row.status}-${row.at}-${index}`} className="flex flex-col gap-0.5 border-l-2 border-line pl-3">
               <span className="flex flex-wrap items-center gap-2">
-                <StatusBadge status={row.status} label={row.status_label} />
+                <StatusBadge status={row.status} label={orderStatusLabel(row.status, row.status_label, order.type, t)} />
                 <span className="text-caption text-fg-muted">{when(row.at)}</span>
               </span>
               <span className="text-footnote text-fg">{row.actor ? `${row.actor.name} (${row.actor.team ? t('orders_historyTeam') : row.actor.role})` : t('orders_historySystem')}</span>
@@ -329,11 +345,14 @@ function MoneySection({ order, onDecide }: { order: OrderCard; onDecide: (reques
                   <span className="text-fg">{exactMoney(payment.amount)}</span>
                   <Pill tone={payment.status === 'paid' ? 'success' : payment.status === 'refunded' ? 'neutral' : 'warning'}>{payment.status}</Pill>
                   {payment.manual_refund_required && <Pill tone="danger">{t('orders_paymentManual')}</Pill>}
-                  {payment.refund_by === 'store_own_account' && payment.refund_returned !== true && <Pill tone="warning">{t('orders_refundByStore')}</Pill>}
-                  {payment.refund_by === 'store_own_account' && payment.refund_returned === true && <Pill tone="success">{t('orders_refundByStoreDone')}</Pill>}
+                  {payment.refund_by && payment.refund_returned !== true && <Pill tone="warning">{t(REFUND_WORDS[payment.refund_by].todo)}</Pill>}
+                  {payment.refund_by && payment.refund_returned === true && <Pill tone="success">{t(REFUND_WORDS[payment.refund_by].done)}</Pill>}
                   {payment.refunded_manually && (
                     <span className="text-caption text-fg-muted">
-                      {t('orders_refundedManually', { name: payment.refunded_manually.by?.name ?? '—', time: when(payment.refunded_manually.at) })}
+                      {t(payment.refunded_manually.via === 'till' ? 'orders_refundedAtTill' : payment.refunded_manually.via === 'store' ? 'orders_refundedByStoreHand' : 'orders_refundedManually', {
+                        name: payment.refunded_manually.by?.name ?? '—',
+                        time: when(payment.refunded_manually.at),
+                      })}
                     </span>
                   )}
                   {payment.confirmation === 'unconfirmed' && <Pill tone="warning">{t('orders_paylovUnconfirmed')}</Pill>}
@@ -370,10 +389,10 @@ function MoneySection({ order, onDecide }: { order: OrderCard; onDecide: (reques
                   )}
                   {request.execution && Number(request.execution.manual_amount) > 0 && (
                     <span className="text-caption font-bold text-warning-soft-fg">
-                      {t(request.refund_by === 'store_own_account' ? 'orders_refundByStoreLeft' : 'orders_refundManualLeft', { amount: exactMoney(request.execution.manual_amount) })}
+                      {t(request.refund_by ? REFUND_WORDS[request.refund_by].left : 'orders_refundManualLeft', { amount: exactMoney(request.execution.manual_amount) })}
                     </span>
                   )}
-                  {request.status === 'pending' && request.refund_by === 'store_own_account' && <span className="text-caption font-bold text-warning-soft-fg">{t('orders_refundByStore')}</span>}
+                  {request.status === 'pending' && request.refund_by && <span className="text-caption font-bold text-warning-soft-fg">{t(REFUND_WORDS[request.refund_by].todo)}</span>}
                   {request.execution && Number(request.execution.automatic_amount) > 0 && <span className="text-caption text-fg-muted">{t('orders_refundAutomatic', { amount: exactMoney(request.execution.automatic_amount) })}</span>}
                   {request.status === 'pending' && request.mine && <span className="text-caption text-fg-muted">{t('orders_refundAwaiting')}</span>}
                   {request.can_decide && (

@@ -39,6 +39,7 @@ describe('a tapped notification', () => {
 
   it('about the number of the account opens the profile', () => {
     expect(pathOfPush({ type: 'phone_proof_shared' })).toBe('/profile');
+    expect(pathOfPush({ type: 'complaint', complaint_uuid: 'c-7' })).toBe('/complaints');
   });
 
   it.each([{}, { type: 'staff_new_order', order_uuid: ORDER }, { type: 'promotions', url: 'https://evil.example' }, { type: '/cart' }, { type: 'constructor' }])('of an unknown type opens nothing, any app can send one: %o', (data) => {

@@ -56,26 +56,26 @@ describe('toOrderRef', () => {
 
 describe('waitingMinutes', () => {
   it('counts from the acceptance, and from the creation until the order is accepted', () => {
-    expect(waitingMinutes({ status: 'preparing', accepted_at: ago(7), created_at: ago(20) }, NOW)).toBe(7);
-    expect(waitingMinutes({ status: 'new', accepted_at: null, created_at: ago(3) }, NOW)).toBe(3);
+    expect(waitingMinutes({ awaits_payment: false, pickup: null, status: 'preparing', accepted_at: ago(7), created_at: ago(20) }, NOW)).toBe(7);
+    expect(waitingMinutes({ awaits_payment: false, pickup: null, status: 'new', accepted_at: null, created_at: ago(3) }, NOW)).toBe(3);
   });
 
   it('takes the server\'s waiting_seconds when it is ahead of the local clock', () => {
-    expect(waitingMinutes({ status: 'preparing', accepted_at: ago(2), created_at: ago(20), waiting_seconds: 9 * 60 }, NOW)).toBe(9);
+    expect(waitingMinutes({ awaits_payment: false, pickup: null, status: 'preparing', accepted_at: ago(2), created_at: ago(20), waiting_seconds: 9 * 60 }, NOW)).toBe(9);
   });
 
   it('is whole minutes and never negative', () => {
-    expect(waitingMinutes({ status: 'accepted', accepted_at: new Date(NOW - 119_000).toISOString(), created_at: ago(5) }, NOW)).toBe(1);
-    expect(waitingMinutes({ status: 'accepted', accepted_at: new Date(NOW + 60_000).toISOString(), created_at: ago(5) }, NOW)).toBe(0);
+    expect(waitingMinutes({ awaits_payment: false, pickup: null, status: 'accepted', accepted_at: new Date(NOW - 119_000).toISOString(), created_at: ago(5) }, NOW)).toBe(1);
+    expect(waitingMinutes({ awaits_payment: false, pickup: null, status: 'accepted', accepted_at: new Date(NOW + 60_000).toISOString(), created_at: ago(5) }, NOW)).toBe(0);
   });
 
   it('is null once the food is made, and without a usable time', () => {
     for (const status of ['ready', 'courier_assigned', 'on_the_way', 'delivered', 'canceled']) {
-      expect(waitingMinutes({ status, accepted_at: ago(9), created_at: ago(9) }, NOW)).toBeNull();
-      expect(isWaiting({ status })).toBe(false);
+      expect(waitingMinutes({ awaits_payment: false, pickup: null, status, accepted_at: ago(9), created_at: ago(9) }, NOW)).toBeNull();
+      expect(isWaiting({ status, awaits_payment: false })).toBe(false);
     }
-    expect(waitingMinutes({ status: 'new', accepted_at: null, created_at: null }, NOW)).toBeNull();
-    expect(waitingMinutes({ status: 'new', accepted_at: null, created_at: 'not a date' }, NOW)).toBeNull();
+    expect(waitingMinutes({ awaits_payment: false, pickup: null, status: 'new', accepted_at: null, created_at: null }, NOW)).toBeNull();
+    expect(waitingMinutes({ awaits_payment: false, pickup: null, status: 'new', accepted_at: null, created_at: 'not a date' }, NOW)).toBeNull();
   });
 });
 

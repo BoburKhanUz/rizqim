@@ -148,8 +148,20 @@ export interface BookingConfirmationSettings {
 }
 export const CANCEL_POLICY_MAX = 300;
 
+// Where a station's dishes come out: a kitchen screen, a printer and the till that prints on it (null: none). `station_id`
+// null: the dishes without a station.
+export interface StationOutput {
+  station_id: number | null;
+  name: string | null;
+  screen: boolean;
+  printer: string | null;
+  till: { uuid: string; name: string | null } | null;
+}
+
 type GeneratedPosSettings = OkData<'branchPosSettings.show'>;
-export type BranchPosSettings = Omit<GeneratedPosSettings, 'pos_settings'> & {
+export type BranchPosSettings = Omit<GeneratedPosSettings, 'pos_settings' | 'kitchen_output'> & {
+  // Written out until the generated client carries it; an older server does not send it
+  kitchen_output?: { stations: StationOutput[] };
   pos_settings: GeneratedPosSettings['pos_settings'] & {
     cashier_discount_max_percent?: string | null;
     alerts: { cash_out_amount?: string | null };
@@ -158,11 +170,14 @@ export type BranchPosSettings = Omit<GeneratedPosSettings, 'pos_settings'> & {
     // `bill_printer`: id of a receipt printer of the branch it comes out on (null: the printing till's receipt printer)
     auto_print_bill?: boolean;
     bill_printer?: number | null;
+    // Wave L: each bill of an equal split goes in whole steps of this many so'm (default 100), the rest on the first bill
+    split_step?: number;
   };
 };
 type GeneratedPosSettingsPatch = NonNullable<JsonRequest<'branchPosSettings.update'>>;
 export type BranchPosSettingsPatch = Omit<GeneratedPosSettingsPatch, 'pos_settings'> & {
-  pos_settings?: NonNullable<GeneratedPosSettingsPatch['pos_settings']> & {
+  // `split_step` is left out of the generated patch: the client types its integer enum as strings, the server takes numbers
+  pos_settings?: Omit<NonNullable<GeneratedPosSettingsPatch['pos_settings']>, 'split_step'> & {
     // 0-100 with up to 2 decimals; null (or 0): the cashier always needs a manager's PIN for a discount
     cashier_discount_max_percent?: number | null;
     alerts?: { cash_out_amount?: number | null };
@@ -170,8 +185,14 @@ export type BranchPosSettingsPatch = Omit<GeneratedPosSettingsPatch, 'pos_settin
     booking_confirmation?: Partial<BookingConfirmationSettings>;
     auto_print_bill?: boolean;
     bill_printer?: number | null;
+    split_step?: SplitStep;
   };
 };
+
+// The steps the server takes for `split_step`, in so'm; 1 is "to the so'm"
+export const SPLIT_STEPS = [1, 100, 500, 1000] as const;
+export type SplitStep = (typeof SPLIT_STEPS)[number];
+export const SPLIT_STEP_DEFAULT: SplitStep = 100;
 
 export const POS_MODES = ['counter', 'table', 'hybrid'] as const;
 export type PosMode = (typeof POS_MODES)[number];
@@ -187,5 +208,5 @@ export async function fetchBranchPosSettings(api: StaffApi, branchId: number): P
 // PUT: only what is sent changes. `holidays` REPLACES the whole list (the room tariff's "holiday" days come from it);
 // an unknown key is a 422 and nothing is saved.
 export async function saveBranchPosSettings(api: StaffApi, branchId: number, patch: BranchPosSettingsPatch): Promise<BranchPosSettings> {
-  return unwrap(await api.client.PUT('/v1/owner/branches/{id}/pos-settings', { params: { path: { id: branchId } }, body: patch })).data;
+  return unwrap(await api.client.PUT('/v1/owner/branches/{id}/pos-settings', { params: { path: { id: branchId } }, body: patch as never })).data;
 }

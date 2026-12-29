@@ -87,6 +87,10 @@ final class TenantRls
         // its settings of the alarm's SMS with the numbers of people outside the store. Written by the partner app's routes
         // (tenant requests, their own store) and by branches:end-pauses and the prune (the login role)
         'branch_pauses', 'partner_alert_settings',
+        // Row LG (migration 2027_01_15_171000_create_staff_departures_table): who left a store and as whom, for the pay of
+        // what they had worked. Written when a job ends (the owner's request; an invite elsewhere or the console: the login
+        // role), read by the pay statements and the tip pool
+        'staff_departures',
     ];
 
     /** The policy's expression, as the migration writes it (setupProblems() compares what the catalog holds with it) */

@@ -175,6 +175,35 @@ class PosSyncLatePaymentTest extends TestCase
         $this->assertSame('59000.00', app(ShiftReport::class)->build($next)['cash']['expected']);
     }
 
+    /** Wave L: the cash tip given with late money was in the closed shift's drawer too: it stands beside the late payments */
+    public function test_the_cash_tip_of_a_late_payment_never_raises_the_next_shifts_expected_cash(): void
+    {
+        $sale = $this->walkInSale();
+        $sale['ops'][0]['payload']['waiter_id'] = $this->waiter->id;
+        $sale['ops'][2]['payload']['tenders'] = [['tender' => 'cash', 'amount' => '41000', 'tendered_amount' => '50000', 'tip_amount' => '4000']];
+        $sale['ops'][2]['payload']['tip_staff_id'] = $this->waiter->id;
+        app(ShiftService::class)->close($this->manager, $this->shift, [], true, "Internet yo'q, kun tugadi", null, $this->till['device']);
+        $next = $this->nextShift();
+        $this->sync($sale['ops'])->assertOk()->assertJsonPath('data.results.2.status', 'applied');
+
+        $report = app(ShiftReport::class)->build($next);
+        $this->assertSame('100000.00', $report['cash']['expected']);
+        $this->assertSame('0.00', $report['cash']['tips']);
+        $this->assertSame(['count' => 1, 'amount' => '41000.00', 'cash' => '41000.00', 'tips' => '4000.00'], $report['late_payments']);
+        $this->assertSame('4000.00', $report['tips']['amount']);
+
+        // The waiter still gets it out of the open till: the drawer goes down by what was paid
+        $approval = (string) $this->tillAs('POST', '/pos/approvals', ['permission' => 'tips.manage', 'user_id' => $this->manager->id, 'pin' => self::MANAGER_PIN])->json('data.token');
+        $this->tillAs('POST', "/pos/shifts/{$next->uuid}/cash-movements", ['type' => 'wage', 'category' => 'tips', 'amount' => '4000', 'employee_id' => $this->waiter->id, 'approval_token' => $approval])->assertCreated();
+        $this->assertSame('96000.00', app(ShiftReport::class)->build($next)['cash']['expected']);
+
+        $closed = app(ShiftService::class)->close($this->manager, $next, ['50000' => 1, '20000' => 2, '5000' => 1, '1000' => 1], false, null, null, $this->till['device']);
+        $this->assertSame('0.00', Money::of($closed->difference)->toString());
+        $text = app(ShiftOwnerSummary::class)->text($closed, $closed->summary);
+        $this->assertStringContainsString("Kechikkan to'lovlar: 1 ta, 41 000 so'm", $text);
+        $this->assertStringContainsString("naqd choy puli 4 000 so'm", $text);
+    }
+
     public function test_unallocated_money_of_a_closed_shift_synced_into_an_open_next_shift_is_late_too(): void
     {
         $sale = $this->walkInSale();
@@ -292,12 +321,12 @@ class PosSyncLatePaymentTest extends TestCase
         $this->assertSame('refunded', $payment->refresh()->status->value);
         $report = app(ShiftReport::class)->build($next);
         $this->assertSame('70000.00', $report['cash']['expected']);
-        $this->assertSame(['count' => 1, 'amount' => '30000.00'], $report['refunds']['late']);
+        $this->assertSame(['count' => 1, 'amount' => '30000.00'], \Illuminate\Support\Arr::only($report['refunds']['late'], ['count', 'amount']));
         // The closed shift's Z is untouched
         $this->assertSame(0, PosRefund::where('shift_id', $first->id)->count());
     }
 
-    public function test_a_closed_shifts_payment_on_a_paid_bill_is_still_refused_outside_its_shift(): void
+    public function test_a_closed_shifts_payment_on_a_paid_bill_is_refunded_in_the_open_shift(): void
     {
         $sale = $this->walkInSale('K1-008');
         $this->sync($sale['ops'])->assertOk();
@@ -307,7 +336,9 @@ class PosSyncLatePaymentTest extends TestCase
 
         $approval = (string) $this->tillAs('POST', '/pos/approvals', ['permission' => 'pos.refund', 'user_id' => $this->manager->id, 'pin' => self::MANAGER_PIN])->assertCreated()->json('data.token');
         $this->tillAs('POST', '/pos/refunds', ['payment_uuid' => $payment->uuid, 'amount' => '41000', 'reason' => 'Sovuq', 'shift_uuid' => $next->uuid, 'approval_token' => $approval])
-            ->assertStatus(409)->assertJsonPath('data.reason', 'refund_outside_shift');
+            ->assertCreated()->assertJsonPath('data.fiscal.status', 'issued');
+        $refund = PosRefund::where('payment_id', $payment->id)->sole();
+        $this->assertSame([$next->id, $this->shift->id], [$refund->shift_id, $refund->origin_shift_id]);
     }
 
     /**
@@ -363,7 +394,7 @@ class PosSyncLatePaymentTest extends TestCase
         $report = app(ShiftReport::class)->build($next);
         $this->assertSame(1, $report['refunds']['count']);
         $this->assertSame('41000.00', $report['refunds']['amount']);
-        $this->assertSame(['count' => 1, 'amount' => '41000.00'], $report['refunds']['late']);
+        $this->assertSame(['count' => 1, 'amount' => '41000.00'], \Illuminate\Support\Arr::only($report['refunds']['late'], ['count', 'amount']));
         $this->assertSame('100000.00', $report['cash']['expected']);
 
         // A later shift takes nothing of it again
@@ -393,7 +424,7 @@ class PosSyncLatePaymentTest extends TestCase
 
         $next = $this->nextShift();
         $this->assertSame($next->id, $refund->refresh()->shift_id);
-        $this->assertSame(['count' => 1, 'amount' => '41000.00'], app(ShiftReport::class)->build($next)['refunds']['late']);
+        $this->assertSame(['count' => 1, 'amount' => '41000.00'], \Illuminate\Support\Arr::only(app(ShiftReport::class)->build($next)['refunds']['late'], ['count', 'amount']));
         // The closed shift's Z is as it was frozen
         $this->assertSame($frozen, $this->shift->refresh()->summary);
     }

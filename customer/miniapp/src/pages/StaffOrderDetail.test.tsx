@@ -128,6 +128,13 @@ describe('StaffOrderDetail', () => {
     expect(screen.queryByText('Xizmat haqi')).not.toBeInTheDocument(); // zero: not a line
   });
 
+  it('names the packaging among the sums', async () => {
+    order = detail({ packaging_amount: '3000.00' });
+    renderDetail();
+    await settle();
+    expect(screen.getByText('Qadoq').parentElement).toHaveTextContent("3 000 so'm");
+  });
+
   it('lists the status history and how long each stage took', async () => {
     renderDetail();
     await settle();
@@ -137,6 +144,19 @@ describe('StaffOrderDetail', () => {
     expect(within(history).getByText('Qabul qilish')).toBeInTheDocument();
     expect(within(history).getByText('5m 0s')).toBeInTheDocument(); // new -> accepted
     expect(within(history).getByText('10m 0s')).toBeInTheDocument(); // accepted -> preparing
+  });
+
+  it.each([
+    ['pickup', 'Topshirildi', 'Yetkazildi'],
+    ['delivery', 'Yetkazildi', 'Topshirildi'],
+  ])('words a finished %s order in the badge and the history', async (type, word, other) => {
+    order = detail({ type, status: 'delivered' });
+    order.status_history = [{ from_status: 'ready', status: 'delivered', created_at: at(1) }];
+    renderDetail();
+    await settle();
+
+    expect(screen.getAllByText(word)).toHaveLength(2);
+    expect(screen.queryByText(other)).not.toBeInTheDocument();
   });
 
   it('hides the customer for a role that may not see them (the cook)', async () => {
@@ -225,5 +245,22 @@ describe('StaffOrderDetail', () => {
     await settle(8_000 + 100);
 
     expect(callsTo(calls, '/staff/orders/o-1').length).toBeGreaterThan(first);
+  });
+
+  // Review L, finding 2: a cash pickup whose money the open till has not taken yet; the hand-over stays offered
+  it('says when the till has not taken the money, and still lets it be handed over', async () => {
+    orderAnswer = success({ ...detail({ status: 'ready', type: 'pickup', payment_method: 'cash', payment_status: 'pending', delivery: null, courier: null }), till_unpaid: true });
+    renderDetail();
+    await settle();
+    expect(screen.getByRole('note')).toHaveTextContent('Puli kassada olinmagan');
+    expect(screen.getByRole('button', { name: 'Mijozga topshirish' })).toBeEnabled();
+    act(() => useLanguageStore.setState({ language: 'en' }));
+    expect(screen.getByRole('note')).toHaveTextContent('Not paid at the till yet');
+  });
+
+  it('says nothing of the till for any other order', async () => {
+    renderDetail();
+    await settle();
+    expect(screen.queryByText('Puli kassada olinmagan')).not.toBeInTheDocument();
   });
 });

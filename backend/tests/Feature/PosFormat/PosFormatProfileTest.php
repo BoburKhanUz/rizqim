@@ -255,7 +255,7 @@ class PosFormatProfileTest extends TestCase
         $created = app(StoreProvisioner::class)->create([
             'name' => 'Yangi osh markazi', 'owner_name' => 'Aziz', 'owner_phone' => '+998901112233',
             'branch_region_id' => (int) $region->id, 'branch_district_id' => (int) $district->id,
-            'branch_address' => 'Chilonzor', 'branch_lat' => 41.3, 'branch_lng' => 69.2, 'format' => 'fast_food',
+            'branch_address' => 'Chilonzor', 'branch_lat' => 41.3, 'branch_lng' => 69.2, 'branch_open_time' => '09:00', 'branch_close_time' => '23:00', 'format' => 'fast_food',
         ]);
         $this->assertSame('fast_food', app(PosModules::class)->profile($created['branch']->fresh())->value);
         $this->assertSame('counter', $created['branch']->fresh()->pos_settings['mode']);

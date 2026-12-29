@@ -7,29 +7,23 @@ part of 'data209.dart';
 // **************************************************************************
 
 Data209 _$Data209FromJson(Map<String, dynamic> json) => Data209(
+  id: (json['id'] as num).toInt(),
   uuid: json['uuid'] as String,
-  provider: json['provider'] as String,
-  providerTransactionId: json['provider_transaction_id'] as String?,
-  status: json['status'] as String,
-  amount: json['amount'] as String,
-  paidAt: json['paid_at'] as String?,
-  cancelledAt: json['cancelled_at'] as String?,
-  createdAt: json['created_at'] as String,
-  order: Order3.fromJson(json['order'] as Map<String, dynamic>),
-  fiscal: json['fiscal'] == null
-      ? null
-      : Fiscal3.fromJson(json['fiscal'] as Map<String, dynamic>),
+  productId: (json['product_id'] as num).toInt(),
+  productName: json['product_name'] as String,
+  prices: (json['prices'] as List<dynamic>).map((e) => e as String).toList(),
+  isActive: json['is_active'] as bool,
+  parts: (json['parts'] as List<dynamic>)
+      .map((e) => Parts3.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data209ToJson(Data209 instance) => <String, dynamic>{
+  'id': instance.id,
   'uuid': instance.uuid,
-  'provider': instance.provider,
-  'provider_transaction_id': instance.providerTransactionId,
-  'status': instance.status,
-  'amount': instance.amount,
-  'paid_at': instance.paidAt,
-  'cancelled_at': instance.cancelledAt,
-  'created_at': instance.createdAt,
-  'order': instance.order,
-  'fiscal': instance.fiscal,
+  'product_id': instance.productId,
+  'product_name': instance.productName,
+  'prices': instance.prices,
+  'is_active': instance.isActive,
+  'parts': instance.parts,
 };

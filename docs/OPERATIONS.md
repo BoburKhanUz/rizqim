@@ -1815,7 +1815,7 @@ Ularni ovqatxonaga qaytarish (masalan Moliya → tuzatish, ikki kishilik) — eg
 
 ### 4-qaror: ovqatxona o'z hisobidan qaytaradigan pul
 
-**«Ovqatxona hisobidagi» buyurtma** (`StoreOwnRefund::isStoreOwned`): `payment_owner: STORE` va to'lov usuli naqd emas — pul ovqatxonaning o'z Click/Payme/Uzum/Paynet/Paylov hisobiga tushgan. Naqd buyurtmalar (POS buyurtmalari ham) bunga kirmaydi va o'zgarmagan.
+**«Ovqatxona hisobidagi» buyurtma** (`StoreOwnRefund::isStoreOwned`): `payment_owner: STORE` va to'lov usuli naqd emas — pul ovqatxonaning o'z Click/Payme/Uzum/Paynet/Paylov hisobiga tushgan. Naqd buyurtmalar (POS buyurtmalari ham) bunga kirmaydi: naqd marketplace buyurtmasi — pastda, «Naqd pulni ovqatxona qaytaradi».
 
 **Belgi.** RIZQIM pulni o'zi qaytara olmasa (Click/Payme/Uzum/Paynet — qaytarish faqat ovqatxona kabinetida; Paylov — RIZQIM'ning `payment/cancel` i butunlay bajarilmagan, `manual_refund_required`) yoki ovqatxona o'z kabinetida qaytargan bo'lsa (`store_refund_review`), qaytarish `refund_by: store_own_account` oladi, matni **«Pulni ovqatxona o'z hisobidan qaytaradi»**:
 
@@ -1840,11 +1840,24 @@ qaytarish tasdig'ini yubormaydi — mijoz abadiy «Qaytarilmoqda» ko'rardi. `PO
 qachon, qaysi to'lovlar): ovqatxona pulni qaytarganini (chek, kabinet) tekshirgan xodim belgilaydi. To'lovga
 `payload.refunded_manually_by` / `_at` / `_covers` yoziladi (to'lovning `status` i provayder aytganicha qoladi — bu
 provayder tasdig'i emas), mijozda «qaytarildi», kartadagi ko'rsatmalar tozalanadi. Ledger va komissiyaga **tegmaydi**
-(ularni ikki kishilik oqim hal qilgan). Qayta bosish hech narsani o'zgartirmaydi (200). Rad etiladi: platforma yig'gan
-pul (422 `not_store_own_refund`) va qaytarishi hal qilinmagan buyurtma (422 `no_approved_refund`: tasdiqlangan so'rov
+(ularni ikki kishilik oqim hal qilgan). Qayta bosish hech narsani o'zgartirmaydi (200). RIZQIM
+hisobiga tushgan pul ham shunday belgilanadi («RIZQIM pulni qaytardi», `refund_by: null`): avval kabinetda qaytaring, keyin
+belgilang. Belgilangan pul qayta so'ralmaydi va hisobni o'chirishni ushlab turmaydi. Rad etiladi: kassa (POS) buyurtmasi
+(422 `not_store_own_refund`), pulini kassa olgan onlayn buyurtma (422 `till_money`: xabarda summa va ovqatxona kassada nima bosishi)
+va qaytarishi hal qilinmagan buyurtma (422 `no_approved_refund`: tasdiqlangan so'rov
 ulushi yoki bekor qilingan/qaytarilgan buyurtmadagi `manual_refund_required` yo'q). Ovqatxona tomonida bunday tugma
-**yo'q** (ovqatxona mijozga «qaytardim» deya olmasin). Admin buyurtma kartasida «Ovqatxona pulni qaytardi» tugmasi
+**yo'q** (ovqatxona mijozga «qaytardim» deya olmasin); naqd pul — bundan mustasno (pastda). Admin buyurtma kartasida «Ovqatxona pulni qaytardi» tugmasi
 (`actions.can_mark_store_refunded`).
+
+**Naqd pulni ovqatxona qaytaradi (L to'lqini, egasining qarori).** Marketplace'dagi naqd buyurtma puli ovqatxona kassasida,
+shuning uchun uni RIZQIM emas, ovqatxona qaytaradi: `refund_by: store_cash`, «Pulni ovqatxona naqd qaytaradi». Tasdiqlanganda
+ovqatxona (buyurtmalar chati, menejerlar, hamkor ilovasi) va mijoz xabar oladi. Pul ochiq smenadan beriladi: kassada
+**Smena → «Mijozga qaytariladigan pul»** (`order_refund` toifali chiqim, buyurtma raqami bilan; X va Z da ko'rinadi).
+Kassasi yo'q filial (ochiq smena yo'q va oxirgi 7 kunda smena ochilmagan) panelda **«Pul qaytarildi»** ni bosadi. Ikkalasi ham
+bo'lmasa, RIZQIM xodimi kartada «Ovqatxona pulni qaytardi» deb belgilaydi. Summa bir marta yoziladi; komissiya va hisob-kitob
+tasdiqda bir marta o'zgargan. **Kassada to'langan** onlayn olib ketish buyurtmasining puli esa faqat kassadan, schyotidan qaytadi: RIZQIM
+qaytarish so'rovini ochmaydi, tasdiqlamaydi va qo'lda belgilamaydi («Bu buyurtmaning puli kassada olingan: uni ovqatxona kassadan
+qaytaradi.»); eski ochiq so'rovni rad eting. Bekor qilinganidan keyin u kassa qaytarguncha «Bugun» da turadi. Internetsiz kassa bu ro'yxatni ko'rmaydi, qolgan ishini davom ettiradi.
 
 **Komissiya faqat ikki kishilik tekshiruvdan keyin qaytadi** (yetkazilgan buyurtma, 50 000 / komissiya 5 000 misolida — testlar `StoreOwnAccountRefundTest`):
 
@@ -3251,7 +3264,7 @@ migratsiyani qayta yurgizing (DEPLOY.md, 7-bo'lim).
 | `ACCOUNT_DELETION_MARKER_KEY` | bo'sh | O'chirilgan hisob belgilarining HMAC kaliti, kamida 32 belgi: `openssl rand -base64 48` |
 | `ACCOUNT_DELETION_WAIT_DAYS` | 14 | So'rovdan o'chirishgacha kutish |
 | `ACCOUNT_DELETION_MARKER_MONTHS` | 12 | Qarz yoki ishlatilgan promokod yozilgan belgi necha oy saqlanadi (faqat naqd taqiqi bo'lsa — taqiq tugaguncha) |
-| `ACCOUNT_DELETION_POSTPONE_DAYS` | 30 | Tugamagan buyurtma, qaytarish so'rovi yoki shikoyat o'chirishni ko'pi bilan necha kun ushlab turadi (mijozga qaytarilmagan pul — cheksiz) |
+| `ACCOUNT_DELETION_POSTPONE_DAYS` | 30 | Tugamagan (to'lanmagan) buyurtma yoki shikoyat o'chirishni ko'pi bilan necha kun ushlab turadi. Pul — cheksiz: mijozga qaytarilmagan pul (buyurtma qaysi holatda bo'lmasin, kim qaytarishi kerak bo'lmasin), hal qilinmagan qaytarish so'rovi, to'langan, lekin yakunlanmagan buyurtma. Keshbek pul hisoblanmaydi |
 | `CUSTOMER_APP_ENABLED` va boshqa `CUSTOMER_APP_*` | `false` | Mijoz ilovasining yo'llari (`config/customer_app.php`; `backend/.env.example` da izohlari bilan) |
 
 Muhitdan o'qilmaydigan, kodda turgan qiymatlar: `account_deletion.run_seconds` (100: kunlik ishning vaqt byudjeti;
@@ -3295,8 +3308,9 @@ Kalit (`MARKER_KEY`) yo'q bo'lsa hisoblar o'chirilmaydi va so'rovlar kutib turad
 docker compose exec -u www-data scheduler php artisan tinker --execute='dispatch_sync(new App\Domain\Account\Deletion\ErasePendingAccounts);'
 ```
 
-Pul qaytarilmagani uchun 30 kundan ortiq to'xtab turgan o'chirish boshqaruv markazining «Diqqat talab qiladi»
-ro'yxatida chiqadi (`account_deletion_held`, buyurtmaga havola bilan): pulni qaytaring, shundan keyin tungi ish yangi
+Pul sababli 30 kundan ortiq to'xtab turgan o'chirish boshqaruv markazining «Diqqat talab qiladi»
+ro'yxatida chiqadi (`account_deletion_held`, buyurtmaga havola bilan; qatorda sababi yozilgan): pulni qaytaring va qaytarilganini
+belgilang, so'rovni hal qiling yoki buyurtmani yakunlang, shundan keyin tungi ish yangi
 kunni belgilaydi (2 kun keyin, mijozga Telegram'da xabar bilan). Do'kon sobiq kuryerga qarz bo'lsa ham shu yerda chiqadi
 (havola do'kon sahifasiga): do'kon pulni bersin va kuryerlar hisobida belgilasin. Kuryer do'konga qarz bo'lsa ro'yxatga chiqmaydi:
 do'kon egasiga xabar boradi va o'sha kundan 30 kun o'tgach hisob o'chadi, qarz va ism do'kon yozuvida qoladi. Har do'konga
@@ -3901,6 +3915,62 @@ kartasidagi tarixda) pul haqiqatan qaytmaganini tekshiring. Keyin:
 
 Kassa buyurtmalari kirmaydi. Bugungi kodda bekor qilinayotgan keshbek buyurtmada boshqa to'langan to'lov uchrasa, `critical`
 log yoziladi: `Keshbek order … has other paid money`. So'rov matnini `RefundCheckSqlTest` shu fayldan o'qib tekshiradi.
+
+## 50.1. Joylashdan oldin: eski «qo'lda qaytarish» belgilarini sanash
+
+Oldingi kodda RIZQIM hisobiga tushgan pulni «qaytarildi» deb belgilab bo'lmasdi. Shuning uchun joylangandan keyingi birinchi
+kuni «Bugun»dagi **Mijozga qaytarilmagan pul** ro'yxatiga puli kabinetda ancha avval qaytarilgan buyurtmalar ham tushadi. So'rov
+**faqat o'qiydi** va ularni kim qaytarishi va to'lov turi bo'yicha sanaydi (rol, kirish buyrug'i va chegaralar 50-bo'limdagidek):
+
+```sql
+BEGIN READ ONLY;
+SET LOCAL statement_timeout = '60s';
+SET LOCAL row_security = off;
+WITH shares AS (  -- tasdiqlangan ulushlar; belgi qaysilarini qoplagani bilan
+    SELECT p.id, sum((s.row->>'amount')::numeric) AS decided,
+           sum((s.row->>'amount')::numeric) FILTER (WHERE s.n <= coalesce((p.payload->>'refunded_manually_covers')::int, 0)) AS covered,
+           min((s.row->>'approved_at')::timestamptz) AS approved_at
+    FROM payments p CROSS JOIN LATERAL jsonb_array_elements(p.payload->'manual_refund_approved') WITH ORDINALITY AS s(row, n)
+    WHERE p.status = 'paid' AND jsonb_typeof(p.payload->'manual_refund_approved') = 'array'
+    GROUP BY p.id
+), owed AS (
+    SELECT o.id AS order_id, p.provider,
+           CASE WHEN p.provider = 'cash' THEN 'ovqatxona, naqd' WHEN o.payment_owner = 'STORE' THEN 'ovqatxona, o''z hisobidan' ELSE 'RIZQIM' END AS kim,
+           CASE WHEN p.payload->>'manual_refund_required' = 'true' THEN p.amount ELSE least(p.amount, coalesce(s.decided, 0)) END
+             - CASE WHEN p.payload->>'refunded_manually_by' IS NULL THEN 0
+                    WHEN p.payload->>'refunded_manually_amount' IS NOT NULL THEN least(p.amount, (p.payload->>'refunded_manually_amount')::numeric)
+                    WHEN coalesce((p.payload->>'refunded_manually_covers')::int, 0) = 0 THEN p.amount
+                    ELSE least(p.amount, coalesce(s.covered, 0)) END AS qolgan,
+           coalesce((p.payload->>'manual_refund_flagged_at')::timestamptz, s.approved_at, o.updated_at AT TIME ZONE 'UTC') AS qachondan
+    FROM payments p JOIN orders o ON o.id = p.order_id LEFT JOIN shares s ON s.id = p.id
+    WHERE p.status = 'paid' AND p.provider <> 'keshbek' AND o.deleted_at IS NULL AND o.channel IN ('telegram', 'mobile')
+      AND p.shift_id IS NULL  -- kassa olgan pulni faqat kassa qaytaradi, belgilanmaydi
+      AND (p.payload->>'manual_refund_required' = 'true' OR p.payload->>'manual_refund_approved' IS NOT NULL)
+      AND p.payload->>'manual_refund_settled' IS NULL
+      AND (o.status IN ('canceled', 'rejected', 'refunded') OR p.payload->>'manual_refund_approved' IS NOT NULL
+           OR p.payload->>'manual_refund_reason' = 'paylov_cancel_failed')
+)
+SELECT kim, provider, count(DISTINCT order_id) AS buyurtma, sum(qolgan) AS jami,
+       to_char(min(qachondan) AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM-DD') AS eng_eski,
+       to_char(max(qachondan) AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM-DD') AS eng_yangi
+FROM owed WHERE qolgan > 0
+GROUP BY kim, provider ORDER BY kim, provider;
+COMMIT;
+```
+
+Bo'sh natija — hech narsa qilinmaydi. Qatorlar chiqsa:
+
+1. **Joylashdan oldin** moliya xodimiga sonini va summasini ayting: birinchi kuni «Bugun»da shuncha qizil qator bo'ladi, bu
+   yangi nosozlik emas. Payme qaytargan pul odatda chiqmaydi (uning o'zi xabar beradi); Click hech qachon xabar bermaydi.
+2. **Joylangandan keyin** boshqaruv markazida **Buyurtmalar → «Qaytarilgani belgilanmagan pul»** ro'yxatini oching va har birini
+   to'lov kabinetidan (ovqatxona qaytaradiganini — ovqatxonadan) tekshiring.
+3. Puli avval qaytganlarini tanlab, **Avval qaytarilgan deb belgilash** ni bosing (bir martada 100 tagacha, sabab va 2FA kodi
+   bilan). Mijozlarga xabar **bormaydi**; har bir buyurtma uchun jurnalga alohida `admin.orders.store_own_refund.settled_earlier`
+   yozuvi tushadi. Belgini qaytarib bo'lmaydi, shuning uchun tekshirilmaganini belgilamang.
+4. Puli hali qaytmagani haqiqiy qarz: qaytaring va buyurtma **kartasida** belgilang (bu mijozga xabar yuboradi).
+
+Bazaga qo'lda yozmang: belgilanmagan pul mijoz hisobini o'chirishni ham ushlab turadi, noto'g'ri yozuv esa bu qarzni yo'qotadi.
+So'rov matnini `RefundsSettledEarlierTest` shu fayldan o'qib, panel ro'yxati bilan solishtiradi.
 
 ## 51. `APP_KEY` almashtirilsa: telefon bog'lanishlari
 

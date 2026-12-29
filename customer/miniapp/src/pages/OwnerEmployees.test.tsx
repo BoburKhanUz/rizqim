@@ -314,6 +314,24 @@ describe('OwnerEmployees: adding, moving and removing', () => {
     expect(callsTo(calls, '/owner/employees/11', 'DELETE')).toHaveLength(1);
   });
 
+  it('says with the question what the member is still owed', async () => {
+    vi.mocked(showConfirm).mockResolvedValue(true);
+    ({ calls } = stubStaffApi((call) => {
+      if (call.path === '/owner/staff' && call.method === 'GET') return success(staff);
+      if (call.path === '/owner/employees/11/unpaid') return success({ statements: '50000.00', not_counted_from: null });
+      return success([]);
+    }));
+    renderStaff();
+    await flush();
+    manage('Bobur');
+
+    fireEvent.click(screen.getByRole('button', { name: "Bobur xodimini o'chirish" }));
+    await flush();
+
+    expect(vi.mocked(showConfirm).mock.lastCall![0]).toMatch(/^Bobur xodimini o'chirmoqchimisiz\?\n\nUnga to'lanmagan ish haqi bor: 50\s000\sso'm\. O'chirilgach ham/);
+    expect(callsTo(calls, '/owner/employees/11', 'DELETE')).toHaveLength(1);
+  });
+
   it('does not remove a member that was not confirmed', async () => {
     vi.mocked(showConfirm).mockResolvedValue(false);
     renderStaff();

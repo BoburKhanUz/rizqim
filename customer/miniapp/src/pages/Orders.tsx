@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { ChevronDown, ChevronUp, CreditCard, MapPin, MessageSquare, PackageOpen, Star, TriangleAlert, Wallet, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, CreditCard, MapPin, MessageSquare, Phone, PackageOpen, Star, TriangleAlert, Wallet, X } from 'lucide-react';
 import { NO_ORDERS, ORDERS_KEY, useOrderHistory, useOrders } from '../hooks/useOrders';
 import { useOffline } from '../platform/hooks';
 import { useLanguageStore } from '../store/languageStore';
@@ -22,10 +22,11 @@ import { toAmount } from '../lib/money';
 import { formatLineQuantity } from '../lib/quantity';
 import { AddressText } from '../features/address/AddressText';
 import { forgetPushedOrder, usePushedOrderStore, type OrderWish } from '../features/orders/pushedOrder';
-import { formatDateTime, formatMoney, formatOrderCode } from '../lib/format';
+import { formatDateTime, formatMoney, formatOrderCode, formatTime } from '../lib/format';
 import { formatPickupTime } from '../lib/pickupTime';
+import { checkoutTexts } from '../i18n/extra/checkout';
 import { getPaymentMethodLabel } from '../lib/paymentMethod';
-import { isAwaitingOnlinePayment, payOrder } from '../lib/orderPayment';
+import { isAwaitingOnlinePayment, isPaidUndecided, payOrder } from '../lib/orderPayment';
 import type { Order, PaymentStatus } from '../types';
 
 // The colour of the payment status text (a *-soft-fg token: readable on the card in both themes)
@@ -73,6 +74,7 @@ const chipClasses = (tone: 'neutral' | 'danger' | 'brand') =>
 
 export default function Orders() {
   const { t, language } = useLanguageStore();
+  const tx = checkoutTexts.use();
   const queryClient = useQueryClient();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const [expandedOrderId, setExpandedOrderId] = useState<number | null>(null);
@@ -220,15 +222,44 @@ export default function Orders() {
     const code = formatOrderCode(order);
     const panelId = `${panelIdPrefix}-${order.id}`;
     const typeLabel = order.type === 'delivery' ? t('delivery') : order.type === 'pickup' ? t('pickup') : t('dineIn');
+    // An older server does not name it
+    const storeName = [order.store_name, order.branch_name].filter((name, index, all) => name && all.indexOf(name) === index).join(' · ');
     const hasReason = (order.status === 'canceled' || order.status === 'rejected') && (order.cancel_reason || order.cancel_note);
-    // Owner decision 4: money paid into the restaurant's own account comes back from there: never "refunded" before it is
-    const refundByStore = order.refund?.refund_by === 'store_own_account' && !order.refund.returned;
+    const payBy = order.payment_expires_at ? formatTime(order.payment_expires_at) : '';
+    // Owner decision 4: money the restaurant holds (its own account, or its till) comes back from there: never "refunded" before it is
+    const refundByStore = order.refund != null && !order.refund.returned;
+    // Said "returned" only of money that is back: a sum still on its way outweighs what came back already
+    const moneyDue = Number(order.refund_due ?? 0) > 0 ? order.refund_due : null;
+    const moneyBack = Number(order.refund_returned ?? 0) > 0 ? order.refund_returned : null;
+    const canceled = order.status === 'canceled' || order.status === 'rejected';
+    // A paid order that was cancelled or rejected: what happens to the money (cash the till never took is not spoken of)
+    const closedPaid = canceled && (order.payment_method !== 'cash' || order.refund?.returned) && !refundByStore;
+    const allBack = !moneyDue && (moneyBack != null || order.payment_status === 'refunded' || order.refund?.returned === true);
+    const moneyKey =
+      (closedPaid || (canceled && moneyBack && !refundByStore)) && allBack
+        ? 'orderMoneyIsBack'
+        : (closedPaid && order.payment_status === 'paid') || (order.status === 'refunded' && moneyDue && !refundByStore)
+          ? 'orderMoneyComesBack'
+          : undefined;
+    // Approved parts: an older server names only their sum
+    const partKnown = moneyDue != null || moneyBack != null;
+    const partOf = order.status !== 'refunded' && order.refund_amount ? order.refund_amount : null;
+    const refundLines = !partOf
+      ? []
+      : ([
+          ['orderRefundApproved', partKnown ? moneyDue : partOf],
+          ['orderRefundReturned', moneyBack],
+        ] as const);
+    // What the status alone would say wrongly: a refund still to come, and a pickup nobody "delivered"
+    const badgeKey =
+      (refundByStore || moneyDue) && order.status === 'refunded' ? 'status_refundByStore' : order.status === 'delivered' && order.type !== 'delivery' ? 'status_handedOver' : undefined;
 
     return (
       <Card key={order.id} padded={false} className="p-4">
         {/* Summary: tapping it toggles the details (the button below does the same for the keyboard and screen readers) */}
         <div ref={isWanted(order) ? wantedCard : undefined} className="flex scroll-mt-4 cursor-pointer flex-wrap items-start gap-3" onClick={() => toggleFromSummary(order.id)}>
           <div className="flex min-w-min flex-1 flex-col gap-0.5">
+            {storeName && <span className="break-words text-body font-bold text-fg" data-testid="order-store">{storeName}</span>}
             <span className="select-text text-footnote font-bold text-fg-muted">{code}</span>
             <span className="text-body font-bold text-fg">{formatDateTime(order.created_at, language)}</span>
             <span className="text-footnote text-fg-muted">{typeLabel}</span>
@@ -249,7 +280,7 @@ export default function Orders() {
 
           {/* Beside the date; under it only when large text leaves no room */}
           <div className="ml-auto flex shrink-0 flex-col items-end gap-2">
-            <StatusBadge status={order.status} audience="customer" labelKey={refundByStore && order.status === 'refunded' ? 'status_refundByStore' : undefined} />
+            <StatusBadge status={order.status} audience="customer" labelKey={badgeKey} />
             <span className="text-body font-bold text-brand">{formatMoney(order.total_price, language)}</span>
           </div>
         </div>
@@ -257,19 +288,42 @@ export default function Orders() {
         {/* Audit au4 F2: an online order nobody paid yet: said on the card itself, with the button that opens the payment page */}
         {isAwaitingOnlinePayment(order) && (
           <div className="mt-3 flex flex-col gap-2 rounded-control bg-warning-soft p-3 text-warning-soft-fg" data-testid="order-awaiting-payment">
-            <p className="text-footnote font-medium">{t('orderAwaitingPaymentShort')}</p>
+            <p className="text-footnote font-medium">
+              {payBy ? `${t('paymentAwaitedShort')} ${t('orderAwaitingPaymentUntil', { time: payBy })}` : t('orderAwaitingPaymentShort')}
+            </p>
             <Button icon={CreditCard} fullWidth loading={payingUuid === order.uuid} disabled={offline || (payingUuid !== null && payingUuid !== order.uuid)} onClick={() => void handlePay(order)}>
               {payingUuid === order.uuid ? t('orderPayOpening') : `${t('orderPay')} · ${formatMoney(order.total_price, language)}`}
             </Button>
           </div>
         )}
 
+        {isPaidUndecided(order) && (
+          <p className="mt-3 rounded-control bg-info-soft p-3 text-footnote font-medium text-info-soft-fg" data-testid="order-paid-undecided">
+            {tx('paidUndecided')}
+            {isCancellableByCustomer(order) && ` ${tx('paidUndecidedCancel')}`}
+          </p>
+        )}
+
         <OrderTracking order={order} />
 
         {refundByStore && (
           <p className="mt-3 rounded-control bg-info-soft p-3 text-footnote font-medium text-info-soft-fg" data-testid="order-refund-by-store">
-            {t('orderRefundByStore')}
+            {t(order.refund?.refund_by === 'store_cash' ? 'orderRefundByStoreCash' : 'orderRefundByStore')}
           </p>
+        )}
+
+        {(moneyKey || refundLines.length > 0) && (
+          <div className="mt-3 flex flex-col gap-1 rounded-control bg-info-soft p-3 text-footnote font-medium text-info-soft-fg" data-testid="order-money">
+            {moneyKey && <p>{t(moneyKey)}</p>}
+            {refundLines.map(
+              ([key, sum]) =>
+                sum && (
+                  <p key={key}>
+                    {t(key)}: <span className="whitespace-nowrap font-bold">{formatMoney(sum, language)}</span>
+                  </p>
+                ),
+            )}
+          </div>
         )}
 
         {/* Why a canceled or rejected order was */}
@@ -321,11 +375,25 @@ export default function Orders() {
               ))}
             </ul>
 
+            {order.store_phone && (
+              <a
+                href={`tel:${order.store_phone}`}
+                onClick={() => hapticFeedback('light')}
+                className="flex min-h-11 items-center gap-2.5 rounded-control bg-surface-2 p-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+              >
+                <Phone aria-hidden="true" className="size-4 shrink-0 text-brand" />
+                <span className="min-w-0">
+                  <span className="block text-caption text-fg-muted">{t('callStore')}</span>
+                  <span className="break-words text-body font-bold text-fg">{order.store_phone}</span>
+                </span>
+              </a>
+            )}
+
             {order.address && (
               <div className="flex items-start gap-2.5 rounded-control bg-surface-2 p-3">
                 <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-brand" />
                 <div className="min-w-0">
-                  <span className="block text-caption text-fg-muted">{t('deliveryAddress')}</span>
+                  <span className="block text-caption text-fg-muted">{t(order.type === 'delivery' ? 'deliveryAddress' : 'pickupAddress')}</span>
                   <span className="select-text break-words text-body text-fg"><AddressText>{order.address}</AddressText></span>
                 </div>
               </div>
@@ -459,6 +527,7 @@ export default function Orders() {
 
       {cancelTarget && (
         <CustomerCancelDialog
+          paid={cancelTarget.payment_status === 'paid'}
           isPending={cancelMutation.isPending}
           error={cancelError}
           onClose={closeCancelDialog}

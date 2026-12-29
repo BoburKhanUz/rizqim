@@ -4,8 +4,10 @@ import { formatLineQuantity, getItemModifiers, formatModifiers, waitingSecondsOf
 // only turn what it sent into what a screen prints.
 
 // The fields getOrderActions() and the cancel reasons read, from the staff shape (`type` there, `order_type` in Order).
-export function toOrderRef(order: Pick<StaffOrder, 'status' | 'type' | 'short_code' | 'channel'>): { status: OrderStatus; order_type: OrderType; short_code: string | null; channel: string } {
-  return { status: order.status as OrderStatus, order_type: order.type as OrderType, short_code: order.short_code, channel: order.channel };
+export function toOrderRef(
+  order: Pick<StaffOrder, 'status' | 'type' | 'short_code' | 'channel' | 'awaits_payment'>,
+): { status: OrderStatus; order_type: OrderType; short_code: string | null; channel: string; awaits_payment?: boolean } {
+  return { status: order.status as OrderStatus, order_type: order.type as OrderType, short_code: order.short_code, channel: order.channel, ...(order.awaits_payment ? { awaits_payment: true } : {}) };
 }
 
 // "x2" for pieces, "1,5 kg" for an item sold by weight (the same words in every list)
@@ -33,14 +35,15 @@ export const KITCHEN_STATUSES: readonly string[] = ['accepted', 'preparing'];
 // Statuses in which a customer (or the courier) is still waiting for the food: the waiting time is shown for these
 const WAITING_STATUSES: readonly string[] = ['new', 'accepted', 'preparing'];
 
-export function isWaiting(order: Pick<StaffOrder, 'status'>): boolean {
-  return WAITING_STATUSES.includes(order.status);
+// An online order nobody has paid yet does not wait for the store
+export function isWaiting(order: Pick<StaffOrder, 'status' | 'awaits_payment'>): boolean {
+  return !order.awaits_payment && WAITING_STATUSES.includes(order.status);
 }
 
 // Whole minutes the order has been waiting, by the server's rule (`waiting_seconds`, ticking on from the acceptance, or
 // the creation until it is accepted, between two refreshes): the same number as the partner web board's
 // (@rizqim/staff waitingSecondsOf). null when the order is not waiting any more or has no usable time.
-export function waitingMinutes(order: Pick<StaffOrder, 'status' | 'accepted_at' | 'created_at'> & { waiting_seconds?: number }, now: number): number | null {
+export function waitingMinutes(order: Pick<StaffOrder, 'status' | 'accepted_at' | 'created_at' | 'awaits_payment' | 'pickup'> & { waiting_seconds?: number }, now: number): number | null {
   if (!isWaiting(order)) return null;
   const since = order.accepted_at ?? order.created_at;
   if (!order.waiting_seconds && (!since || Number.isNaN(new Date(since).getTime()))) return null;

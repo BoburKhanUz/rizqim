@@ -7,11 +7,15 @@ part of 'data72.dart';
 // **************************************************************************
 
 Data72 _$Data72FromJson(Map<String, dynamic> json) => Data72(
-  notice: json['notice'] == null
-      ? null
-      : Notice.fromJson(json['notice'] as Map<String, dynamic>),
+  changeToken: json['change_token'] as String,
+  method: json['method'] as String,
+  expiresIn: (json['expires_in'] as num).toInt(),
+  matchCode: json['match_code'] as String?,
 );
 
 Map<String, dynamic> _$Data72ToJson(Data72 instance) => <String, dynamic>{
-  'notice': instance.notice,
+  'change_token': instance.changeToken,
+  'method': instance.method,
+  'match_code': instance.matchCode,
+  'expires_in': instance.expiresIn,
 };

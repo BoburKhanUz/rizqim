@@ -13,6 +13,7 @@ import 'bookings/booking_repository.dart';
 import 'bootstrap/bootstrap_repository.dart';
 import 'catalog/catalog_repository.dart';
 import 'courier_cash/courier_cash_repository.dart';
+import 'order_refunds/order_refund_repository.dart';
 import 'display/display_feed.dart';
 import 'display/display_repository.dart';
 import 'floor/floor_repository.dart';
@@ -20,6 +21,7 @@ import 'hostess/hostess_repository.dart';
 import 'ingredients/ingredient_repository.dart';
 import 'http/connectivity.dart';
 import 'http/pos_http.dart';
+import 'kitchen/kitchen_ticket_repository.dart';
 import 'lan/pos_lan_route.dart';
 import 'menu_day/batch_repository.dart';
 import 'offline/pos_offline.dart';
@@ -110,6 +112,7 @@ class PosData {
     floor = FloorRepository(http, offline: offline);
     orders = PosOrderRepository(http, offline: offline);
     billing = BillingRepository(http, offline: offline);
+    kitchenTickets = KitchenTicketRepository(http, offline: offline);
     shifts = ShiftRepository(http, offline: offline);
     bookings = BookingRepository(http);
     accounts = CustomerAccountRepository(http);
@@ -126,6 +129,7 @@ class PosData {
     banquetPayments = PosBanquetPaymentRepository(http, offline: offline);
     ingredients = PosIngredientRepository(http);
     courierCash = PosCourierCashRepository(http, offline: offline);
+    orderRefunds = PosOrderRefundRepository(http, offline: offline);
     final PosOffline? o = offline;
     // M5 S3: the journal signs with the key the terminal holds, while the server says it signs (asked at every
     // operation; the store was opened by the app before the terminal was known)
@@ -229,6 +233,7 @@ class PosData {
   late final PosCatalogRepository catalog;
   late final FloorRepository floor;
   late final PosOrderRepository orders;
+  late final KitchenTicketRepository kitchenTickets;
   late final BillingRepository billing;
   late final ShiftRepository shifts;
   late final BookingRepository bookings;
@@ -270,6 +275,9 @@ class PosData {
 
   /// K2-P: taking the couriers' cash and giving it back (online only; [PosFeatures.courierApp]).
   late final PosCourierCashRepository courierCash;
+
+  /// L wave: the cash of marketplace orders the store gives back (online only).
+  late final PosOrderRefundRepository orderRefunds;
 
   AuthSession get auth => client.auth;
   PosConnectivity get connectivity => http.connectivity;

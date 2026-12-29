@@ -22,8 +22,12 @@ export const STAFF_STATUS_LABELS: Record<OrderStatus, Required<Localized>> = {
   refunded: { uz: 'Qaytarildi', ru: 'Возвращен', en: 'Refunded' },
 };
 
-// The staff label of `status`; a status the package does not know is shown as the API sent it.
-export function statusLabel(status: string, language: Language | string): string {
+// A pickup order that is `delivered` was collected at the counter: nobody delivered it (the customer's pages say the same).
+const HANDED_OVER_LABEL: Required<Localized> = { uz: 'Topshirildi', ru: 'Выдан', en: 'Handed over' };
+
+// The staff label of `status`; a status the package does not know is shown as the API sent it. `type`: the order's.
+export function statusLabel(status: string, language: Language | string, type?: string | null): string {
+  if (status === 'delivered' && type === 'pickup') return localize(HANDED_OVER_LABEL, language);
   return Object.hasOwn(STAFF_STATUS_LABELS, status) ? localize(STAFF_STATUS_LABELS[status as OrderStatus], language) : status;
 }
 
@@ -103,6 +107,7 @@ export const STAFF_MESSAGES = {
   tabActive: { uz: 'Faol ({{n}})', ru: 'Активные ({{n}})' },
   paidSuffix: { uz: " · To'langan", ru: ' · Оплачено' },
   paid: { uz: "To'langan", ru: 'Оплачено' },
+  tillUnpaid: { uz: 'Puli kassada olinmagan', ru: 'Деньги на кассе не приняты', en: 'Not paid at the till yet' },
   gpsLocation: { uz: 'GPS lokatsiya', ru: 'GPS локация' },
   truncatedOrders: {
     uz: "Faol buyurtmalar juda ko'p: faqat eng yangi 200 tasi ko'rsatilmoqda.",

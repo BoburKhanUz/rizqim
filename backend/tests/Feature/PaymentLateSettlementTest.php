@@ -21,6 +21,7 @@ use Tests\TestCase;
 
 class PaymentLateSettlementTest extends TestCase
 {
+    use AcceptsUnpaidOrders;
     use RefreshDatabase;
 
     protected Store $store;
@@ -59,7 +60,8 @@ class PaymentLateSettlementTest extends TestCase
     private function deliverUnpaid(Order $order): void
     {
         $service = app(OrderStatusService::class);
-        foreach ([OrderStatus::ACCEPTED, OrderStatus::PREPARING, OrderStatus::DELIVERED] as $status) {
+        $this->acceptUnpaid($order->fresh());
+        foreach ([OrderStatus::PREPARING, OrderStatus::DELIVERED] as $status) {
             $service->transition($order->fresh(), $status, null);
         }
     }

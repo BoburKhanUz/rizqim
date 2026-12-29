@@ -4,19 +4,51 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'writeoff.dart';
+import 'lines32.dart';
 
 part 'data335.g.dart';
 
 @JsonSerializable()
 class Data335 {
-  const Data335({required this.replayed, required this.writeoff});
+  const Data335({
+    required this.uuid,
+    required this.branchId,
+    required this.receivedAt,
+    required this.note,
+    required this.createdByName,
+    required this.cashMovementUuid,
+    required this.cashMovementCategory,
+    required this.voidedAt,
+    required this.voidedByName,
+    required this.voidReason,
+    required this.lines,
+    this.totalAmount,
+  });
 
   factory Data335.fromJson(Map<String, Object?> json) =>
       _$Data335FromJson(json);
 
-  final bool replayed;
-  final Writeoff writeoff;
+  final String uuid;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  @JsonKey(name: 'received_at')
+  final String receivedAt;
+  final String? note;
+  @JsonKey(name: 'created_by_name')
+  final String? createdByName;
+  @JsonKey(name: 'cash_movement_uuid')
+  final String? cashMovementUuid;
+  @JsonKey(name: 'cash_movement_category')
+  final String? cashMovementCategory;
+  @JsonKey(name: 'voided_at')
+  final String? voidedAt;
+  @JsonKey(name: 'voided_by_name')
+  final String? voidedByName;
+  @JsonKey(name: 'void_reason')
+  final String? voidReason;
+  final List<Lines32> lines;
+  @JsonKey(name: 'total_amount')
+  final String? totalAmount;
 
   Map<String, Object?> toJson() => _$Data335ToJson(this);
 }

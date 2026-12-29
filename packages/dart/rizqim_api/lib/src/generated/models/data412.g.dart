@@ -7,15 +7,25 @@ part of 'data412.dart';
 // **************************************************************************
 
 Data412 _$Data412FromJson(Map<String, dynamic> json) => Data412(
-  totalDebt: json['total_debt'] as String,
-  count: (json['count'] as num).toInt(),
-  accounts: (json['accounts'] as List<dynamic>)
-      .map((e) => Accounts3.fromJson(e as Map<String, dynamic>))
+  courier: Courier9.fromJson(json['courier'] as Map<String, dynamic>),
+  balance: json['balance'] as String,
+  held: json['held'] as String,
+  limit: json['limit'] as String,
+  limitOwn: json['limit_own'] as bool,
+  maxReceivable: json['max_receivable'] as String,
+  maxPayout: json['max_payout'] as String,
+  dueOrders: (json['due_orders'] as List<dynamic>)
+      .map((e) => DueOrders2.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data412ToJson(Data412 instance) => <String, dynamic>{
-  'total_debt': instance.totalDebt,
-  'count': instance.count,
-  'accounts': instance.accounts,
+  'courier': instance.courier,
+  'balance': instance.balance,
+  'held': instance.held,
+  'limit': instance.limit,
+  'limit_own': instance.limitOwn,
+  'max_receivable': instance.maxReceivable,
+  'max_payout': instance.maxPayout,
+  'due_orders': instance.dueOrders,
 };

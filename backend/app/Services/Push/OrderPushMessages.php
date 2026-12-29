@@ -2,7 +2,10 @@
 
 namespace App\Services\Push;
 
+use App\Domain\Pos\Takeaway\ScheduledPickup;
 use App\Models\Order;
+use App\Services\Notifications\CustomerRefundWords;
+use App\Services\Payment\StoreOwnRefund;
 
 /**
  * The words of the order pushes (Uzbek) and the data their apps open the order with. Short on purpose: the full text
@@ -18,23 +21,27 @@ class OrderPushMessages
         $status = $this->status($order);
         $code = "#{$order->short_code}";
         $delivery = $order->type === 'delivery';
+        $later = ScheduledPickup::say($order);
 
         [$title, $body] = match ($status) {
             'new' => ['Buyurtma qabul qilindi', "Buyurtmangiz {$code} yuborildi, do'kon tasdiqlashini kuting."],
-            'accepted' => ['Buyurtma tasdiqlandi', "{$code} buyurtmangiz qabul qilindi, tez orada tayyorlanadi."],
+            'accepted' => ['Buyurtma tasdiqlandi', "{$code} buyurtmangiz qabul qilindi, " . ($later ?? 'tez orada') . ' tayyorlanadi.'],
             'preparing' => ['Buyurtma tayyorlanmoqda', "{$code} buyurtmangiz hozir tayyorlanmoqda."],
             'ready' => ['Buyurtma tayyor', $delivery ? "{$code} buyurtmangiz tayyor, kuryer olib chiqadi." : "{$code} buyurtmangiz tayyor, olib ketishingiz mumkin."],
             'courier_assigned' => ['Kuryer tayinlandi', "{$code} buyurtmangizni kuryer olib chiqadi."],
             'delivery', 'on_the_way' => ["Buyurtma yo'lga chiqdi", "{$code} buyurtmangiz yo'lda."],
             'delivered' => $delivery
                 ? ['Buyurtma yetkazildi', "{$code} buyurtmangiz yetkazildi. Yoqimli ishtaha!"]
-                : ['Buyurtma tayyor', "{$code} buyurtmangiz tayyor, olib ketishingiz mumkin."],
-            'canceled', 'rejected' => ['Buyurtma bekor qilindi', "{$code} buyurtmangiz bekor qilindi."],
+                : ['Buyurtma topshirildi', "{$code} buyurtmangiz topshirildi. Yoqimli ishtaha!"],
+            'canceled', 'rejected' => ['Buyurtma bekor qilindi', rtrim("{$code} buyurtmangiz bekor qilindi. " . CustomerRefundWords::closed($order))],
             // Owner decision 4: money paid into the restaurant's own account goes back from there, never "returned"
             // before it is seen back
-            'refunded' => $this->refundedByStore($order)
-                ? ['Pulni ovqatxona qaytaradi', "{$code} buyurtmangiz bo'yicha pulni ovqatxona o'z hisobidan qaytaradi."]
-                : ['Pul qaytarildi', "{$code} buyurtmangiz bo'yicha pul qaytarilmoqda."],
+            'refunded' => match (true) {
+                CustomerRefundWords::storeGivesBack($order) => ['Pulni ovqatxona qaytaradi', "{$code} buyurtmangiz bo'yicha pulni ovqatxona " . (CustomerRefundWords::storeRefundBy($order) === StoreOwnRefund::REFUND_BY_CASH ? 'naqd' : "o'z hisobidan") . ' qaytaradi.'],
+                CustomerRefundWords::fromStoresPaylov($order) => ['Pul qaytariladi', "{$code} buyurtmangiz bo'yicha pul ovqatxonaning Paylov hisobidan qaytariladi."],
+                CustomerRefundWords::isBack($order) => ['Pul qaytarildi', "{$code} buyurtmangiz bo'yicha pul qaytarildi."],
+                default => ['Pul qaytariladi', "{$code} buyurtmangiz bo'yicha pul qaytariladi."],
+            },
             default => ["Buyurtma holati o'zgardi", "{$code} buyurtmangiz holati yangilandi."],
         };
 
@@ -42,17 +49,11 @@ class OrderPushMessages
     }
 
     /**
-     * Whether the order's refund is the restaurant's to make from its own account and not seen back yet.
+     * Paid while the store was closed (StoreOrderNews::customerWaits).
      */
-    protected function refundedByStore(Order $order): bool
+    public function forCustomerWaiting(Order $order, string $wait): PushContent
     {
-        if (!\App\Services\Payment\StoreOwnRefund::isStoreOwned($order)) {
-            return false;
-        }
-        $refund = \App\Services\Payment\StoreOwnRefund::forCustomer($order, \App\Models\Payment::query()->where('order_id', $order->id)
-            ->get(['id', 'order_id', 'provider', 'provider_transaction_id', 'status', 'payload']));
-
-        return $refund !== null && !$refund['returned'];
+        return new PushContent("To'lovingiz keldi", "#{$order->short_code}: {$wait}", $this->data($order, 'order_updates'), $this->collapseKey($order));
     }
 
     /**
@@ -60,15 +61,38 @@ class OrderPushMessages
      */
     public function forNewOrder(Order $order): PushContent
     {
-        $kind = $order->type === 'delivery' ? 'yetkazib berish' : 'olib ketish';
+        $kind = $order->type === 'delivery' ? 'yetkazib berish' : 'olib ketish' . (($later = ScheduledPickup::say($order)) !== null ? " ({$later})" : '');
         $total = number_format((float) $order->total_price, 0, '.', ' ');
 
+        // Paid online: accepted by its payment, or (still new) for the store to decide
+        $paid = \App\Services\Admin\Orders\OrderSla::paidOnline($order);
+        $decide = $this->status($order) === 'new';
+
         return new PushContent(
-            'Yangi buyurtma',
-            "#{$order->short_code} - {$kind}, {$total} UZS. Ilovaga kirib qabul qiling.",
+            $paid ? "Yangi buyurtma, to'langan" : 'Yangi buyurtma',
+            "#{$order->short_code} - {$kind}, {$total} UZS." . ($decide ? ' Ilovaga kirib qabul qiling.' : ''),
             $this->data($order, 'staff_new_order'),
             $this->collapseKey($order),
         );
+    }
+
+    /**
+     * The money for an order the store took on before it was paid.
+     */
+    public function forPaidLater(Order $order, string $sum, string $method): PushContent
+    {
+        return new PushContent(
+            "Buyurtma to'landi",
+            "#{$order->short_code}: {$sum} UZS {$method} orqali keldi. Mijozdan pul olmang.",
+            $this->data($order, 'staff_new_order'),
+            $this->collapseKey($order),
+        );
+    }
+
+    /** News of an order for the store's staff that is not a new order to act on. */
+    public function forStore(Order $order, string $title, string $body): PushContent
+    {
+        return new PushContent($title, $body, $this->data($order, 'staff_new_order'), $this->collapseKey($order));
     }
 
     /**

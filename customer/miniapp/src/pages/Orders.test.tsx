@@ -117,6 +117,17 @@ afterEach(() => {
 });
 
 describe('Orders: status of each order', () => {
+  // L1-2: a pickup is handed over at the counter: nobody delivered it
+  it.each([['uz', 'Topshirildi'], ['ru', 'Выдан'], ['en', 'Handed over']] as const)('says a pickup was handed over, not delivered, in %s', async (language, label) => {
+    useLanguageStore.setState({ language });
+    serveOrders([makeOrder({ id: 1, short_code: codeOf(1), status: 'delivered', order_type: 'pickup', type: 'pickup' })]);
+    renderOrders();
+    await screen.findByText(`#${codeOf(1)}`);
+
+    expect(within(cardOf(1)).getByText(label)).toBeInTheDocument();
+    expect(within(cardOf(1)).queryByText(LABELS[language].delivered)).not.toBeInTheDocument();
+  });
+
   it.each(['uz', 'ru', 'en'] as const)('names every status in %s', async (language) => {
     useLanguageStore.setState({ language });
     serveOrders(ordersOfEveryStatus());

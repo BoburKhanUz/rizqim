@@ -2,6 +2,7 @@
 
 namespace App\Domain\Pos\Sync;
 
+use App\Domain\Pos\Kitchen\Tickets\KitchenTicketRequests;
 use App\Models\Device;
 use App\Models\PosSyncOperation;
 use Illuminate\Contracts\Cache\LockTimeoutException;
@@ -57,11 +58,12 @@ final class PosSyncService
      * @param  array{size?: int|null, oldest_at?: string|null}|null  $queue
      * @param  bool  $imported  wave M5 S4: the batch comes from a rescue file (PosSyncImport), not from the till: the
      *                          device row's `sync_reported_at` (when the till last reported in) is left as it was
+     * @param  array<string, list<int|null>>  $printedTickets  op_id => the stations whose kitchen tickets the hub printed itself after it had queued the operation (LR review C2)
      * @return array{results: list<PosSyncOperation>, duplicates: list<string>, stopped_at: int|null, clock_skew_seconds: int|null, device_clock_skew_seconds: int|null, unreadable: list<array{index: int, op_id: string|null, seq: int|null, reason: string, message: string}>}
      *
      * @throws PosSyncException 409 `sync_in_progress` while another batch of this till is being applied (waited for 10 s)
      */
-    public function sync(Device $device, array $operations, ?Carbon $sentAt, ?array $queue, bool $imported = false, ?int $clockOffset = null): array
+    public function sync(Device $device, array $operations, ?Carbon $sentAt, ?array $queue, bool $imported = false, ?int $clockOffset = null, array $printedTickets = []): array
     {
         $lock = Cache::lock(self::lockName($device), 120);
         try {
@@ -115,6 +117,8 @@ final class PosSyncService
                         }
                         $results[] = $existing;
                         $duplicates[] = $opId;
+                        // The hub printed it after its first sending, whose answer it never got
+                        app(KitchenTicketRequests::class)->printedByHub($device, [$opId], $printedTickets[$opId] ?? []);
                         continue;
                     }
                     if (PosSyncOperation::where('device_id', $device->id)->where('seq', (int) $op['seq'])->exists()) {
@@ -136,6 +140,7 @@ final class PosSyncService
                         $unsigned[] = (int) $op['seq'];
                     }
 
+                    $op['printed_stations'] = $printedTickets[$opId] ?? [];
                     try {
                         $result = $this->applier->apply($device, $op, $skew);
                         $result = $this->policy->mark($result, $verdict, $status);
@@ -164,6 +169,11 @@ final class PosSyncService
             $this->report($device, $results, $queue, $deviceSkew, $chain, count($unreadable), $imported);
             // Wave M5 S2: one message to the owner about the discounts this outage's queue carried (never fails the batch)
             app(OfflineDiscounts::class)->afterBatch($device);
+            // Review LR F1: nothing more of this till is on its way (a till that does not say: a batch not full)
+            $waiting = isset($queue['size']) ? (int) $queue['size'] - count($results) - count($unreadable) : count($operations) - self::MAX_BATCH + 1;
+            if ($recorded !== [] && $stoppedAt === null && $waiting <= 0) {
+                $this->applier->endVoided($device, max(array_map(fn (PosSyncOperation $op) => (int) $op->seq, $recorded)));
+            }
             // Wave M5 S3-d: the owner hears about operations lost from the till's queue (never fails the batch)
             $this->policy->afterBatch($device, $recorded, $unsigned);
 

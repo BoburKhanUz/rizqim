@@ -23,6 +23,9 @@ Cash8 _$Cash8FromJson(Map<String, dynamic> json) => Cash8(
   banquets: json['banquets'] as String,
   banquetRefunds: json['banquet_refunds'] as String,
   expected: json['expected'] as String,
+  openingCheck: json['opening_check'] == null
+      ? null
+      : OpeningCheck15.fromJson(json['opening_check'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Cash8ToJson(Cash8 instance) => <String, dynamic>{
@@ -42,4 +45,5 @@ Map<String, dynamic> _$Cash8ToJson(Cash8 instance) => <String, dynamic>{
   'banquets': instance.banquets,
   'banquet_refunds': instance.banquetRefunds,
   'expected': instance.expected,
+  'opening_check': instance.openingCheck,
 };

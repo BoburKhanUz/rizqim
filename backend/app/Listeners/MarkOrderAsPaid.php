@@ -6,9 +6,12 @@ use App\Events\PaymentPaid;
 use App\Models\Order;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
+use App\Services\Admin\Orders\OrderSla;
 use App\Services\Finance\LedgerService;
+use App\Services\Notifications\StoreOrderNews;
 use App\Services\Order\OrderStatusService;
 use App\Services\Order\OrderTransitionException;
+use App\Services\Order\PaymentWindow;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -19,6 +22,7 @@ class MarkOrderAsPaid
         protected OrderStatusService $orderStatus,
         protected LedgerService $ledger,
         protected \App\Services\Finance\SettlementRecoveryService $settlements,
+        protected StoreOrderNews $store,
     ) {}
 
     /**
@@ -33,8 +37,12 @@ class MarkOrderAsPaid
         }
 
         $bookLate = false;
+        // The order the store took on before it was paid (an older app could): only the money is news to it
+        $paidLater = null;
+        // Paid while the store is closed: nobody promises to cook, the store decides
+        $leftToStore = null;
         try {
-            $order = DB::transaction(function () use ($payment, $event, &$bookLate) {
+            $order = DB::transaction(function () use ($payment, $event, &$bookLate, &$paidLater, &$leftToStore) {
                 $order = Order::whereKey($payment->order_id)->lockForUpdate()->first();
 
                 if (!$order) {
@@ -44,6 +52,9 @@ class MarkOrderAsPaid
                 // 1. Update Order billing status
                 if ($order->payment_status !== PaymentStatus::PAID) {
                     $order->update(['payment_status' => PaymentStatus::PAID->value]);
+                }
+                if ($order->status !== OrderStatus::NEW && !$event->replay && !in_array($order->status, [OrderStatus::CANCELED, OrderStatus::REJECTED, OrderStatus::REFUNDED], true)) {
+                    $paidLater = $order;
                 }
 
                 // Paid only after delivery: delivery skipped the settlement, so credit the store now (idempotent), and it
@@ -65,6 +76,18 @@ class MarkOrderAsPaid
                     return null;
                 }
 
+                if ($order->status === OrderStatus::NEW && ($order->store_decides_from !== null || !PaymentWindow::mayPromise($order))) {
+                    if ($order->store_decides_from === null) {
+                        $now = now();
+                        $from = PaymentWindow::decidesFrom($order, $now);
+                        // Closed by its hours: the alarm waits for the opening (AskStoreAtOpeningJob), the card does not
+                        $order->update(['store_decides_from' => $from, 'store_asked_at' => $from->greaterThan($now) ? null : $now]);
+                        $leftToStore = $order;
+                    }
+
+                    return null;
+                }
+
                 // 2. Only a still-new order is auto-accepted, so a repeated event never regresses or revives an order.
                 try {
                     $result = $this->orderStatus->transition($order, OrderStatus::ACCEPTED, null, [
@@ -79,11 +102,21 @@ class MarkOrderAsPaid
             });
         } catch (Throwable $e) {
             if (!$bookLate) {
+                $this->leaveToTheStore((int) $payment->order_id);
+
                 throw $e;
             }
             // The late payment's transaction failed whole (e.g. its commit): the booking below tries everything again
             Log::warning("Late payment of order {$payment->order_id} could not be settled in its transaction, booked again: {$e->getMessage()}");
             $order = null;
+        }
+
+        if ($leftToStore !== null) {
+            $this->store->arrived($leftToStore);
+            $this->store->customerWaits($leftToStore);
+        }
+        if ($paidLater !== null) {
+            $this->store->paidLater($paidLater);
         }
 
         if ($bookLate) {
@@ -107,17 +140,21 @@ class MarkOrderAsPaid
             return;
         }
 
-        $this->notify($order);
+        // 3. The store hears of the order now, once: it was told nothing of it while it was unpaid
+        $this->store->arrived($order);
     }
 
-    private function notify(Order $order): void
+    /**
+     * The money is in and the order could not be accepted by itself (a database error): the store hears of it as a new,
+     * paid one and accepts it. Nothing else would tell it; the provider got its answer and does not call again.
+     */
+    private function leaveToTheStore(int $orderId): void
     {
-        // 3. Dispatch admin / kitchen telegram notifications
-        try {
-            $telegramService = app(\App\Services\Notifications\TelegramNotificationService::class);
-            $telegramService->sendOrderCreated($order); // Refresh notification card with PAID badge!
-        } catch (\Exception $e) {
-            \Illuminate\Support\Facades\Log::error("Failed to trigger Telegram notification from MarkOrderAsPaid listener: " . $e->getMessage());
-        }
+        rescue(function () use ($orderId) {
+            $order = Order::find($orderId);
+            if ($order !== null && $order->status === OrderStatus::NEW && OrderSla::awaitsStore($order)) {
+                $this->store->arrived($order);
+            }
+        });
     }
 }

@@ -185,13 +185,14 @@ final class AdminOrderQuery
             if (in_array(OrderSlaSettings::ACCEPT, $stages, true)) {
                 $query->orWhere(function (Builder $query) use ($bounds, $between) {
                     $this->whereAwaitsStore($query);
-                    $between($query, 'orders.created_at', $bounds(OrderSlaSettings::ACCEPT));
+                    $between($query, 'coalesce(orders.store_decides_from, orders.created_at)', $bounds(OrderSlaSettings::ACCEPT));
                 });
             }
             if (in_array(OrderSlaSettings::PREPARE, $stages, true)) {
                 $query->orWhere(function (Builder $query) use ($bounds, $between) {
                     $query->whereIn('orders.status', ['accepted', 'preparing']);
-                    $between($query, 'coalesce(' . self::ACCEPTED_AT . ', orders.created_at)', $bounds(OrderSlaSettings::PREPARE));
+                    // A pickup for later: from its kitchen's time (greatest() passes over a null)
+                    $between($query, 'greatest(coalesce(' . self::ACCEPTED_AT . ', orders.created_at), case when orders.pickup_at is not null then orders.kitchen_fire_at end)', $bounds(OrderSlaSettings::PREPARE));
                 });
             }
             if (in_array(OrderSlaSettings::DELIVER, $stages, true)) {

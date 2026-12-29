@@ -7,11 +7,13 @@ part of 'data162.dart';
 // **************************************************************************
 
 Data162 _$Data162FromJson(Map<String, dynamic> json) => Data162(
-  topupUuid: json['topup_uuid'] as String,
-  paymentUrl: json['payment_url'] as String,
+  statements: json['statements'] as String,
+  notCountedFrom: json['not_counted_from'] as String?,
+  courierEarnings: json['courier_earnings'] as String,
 );
 
 Map<String, dynamic> _$Data162ToJson(Data162 instance) => <String, dynamic>{
-  'topup_uuid': instance.topupUuid,
-  'payment_url': instance.paymentUrl,
+  'statements': instance.statements,
+  'not_counted_from': instance.notCountedFrom,
+  'courier_earnings': instance.courierEarnings,
 };

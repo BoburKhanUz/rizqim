@@ -48,8 +48,12 @@ class CashierPrinting extends ChangeNotifier {
   List<PrinterConfig> get configs => _configs;
   List<UnsupportedPrinter> get unsupported => _unsupported;
 
-  /// Bootstrap printerlaridan sozlaydi (har bootstrap'dan keyin).
-  void configure(List<PosPrinterInfo> infos) {
+  int? _stationlessPrinterId;
+
+  /// Bootstrap printerlaridan sozlaydi (har bootstrap'dan keyin). [stationlessPrinterId] — sexsiz taomlarning printeri
+  /// ([PosBootstrap.stationlessPrinterId]): umumiy printer yo'q filialda server aytgani.
+  void configure(List<PosPrinterInfo> infos, {int? stationlessPrinterId}) {
+    _stationlessPrinterId = stationlessPrinterId;
     final List<PrinterConfig> configs = <PrinterConfig>[];
     final List<PosPrinterInfo> used = <PosPrinterInfo>[];
     final List<UnsupportedPrinter> unsupported = <UnsupportedPrinter>[];
@@ -82,10 +86,21 @@ class CashierPrinting extends ChangeNotifier {
   /// P6-32: stiker printeri (birinchi `label`, TSPL); yo'q — `null` (stiker chiqmaydi, to'lov davom etadi).
   PrinterConfig? get labelPrinter => _first((PosPrinterInfo i) => i.isLabel);
 
-  /// Sex markasi printeri: shu sexniki, bo'lmasa sexsiz `kitchen` printeri.
+  /// Sex markasi printeri: shu sexniki, bo'lmasa sexsiz `kitchen` printeri; sexsiz taomniki u ham bo'lmasa — server
+  /// aytgan printer (LR sharhi C1: har sexning o'z printeri bor, umumiysi yo'q filialda ham marka chiqadi).
   PrinterConfig? kitchenPrinterFor(int? stationId) =>
       _first((PosPrinterInfo i) => i.isKitchen && i.stationId == stationId) ??
-      _first((PosPrinterInfo i) => i.isKitchen && i.stationId == null);
+      _first((PosPrinterInfo i) => i.isKitchen && i.stationId == null) ??
+      (stationId == null
+          ? _first(
+              (PosPrinterInfo i) =>
+                  i.isKitchen && i.id == _stationlessPrinterId,
+            )
+          : null);
+
+  /// Bu kassada oshxona markasi chiqadigan printer bormi.
+  bool get hasKitchenPrinter =>
+      _first((PosPrinterInfo i) => i.isKitchen) != null;
 
   /// Server printeriga mos qurilma sozlamasi: [PosPrinterInfo] id'si `server-<id>`.
   PrinterConfig? configFor(int printerId) {

@@ -88,6 +88,7 @@ import 'pos_customer_accounts/pos_customer_accounts_api.dart';
 import 'pos_corporate_accounts/pos_corporate_accounts_api.dart';
 import 'pos_customer_display/pos_customer_display_api.dart';
 import 'pos_orders/pos_orders_api.dart';
+import 'pos_hall_orders/pos_hall_orders_api.dart';
 import 'pos_local_bridge/pos_local_bridge_api.dart';
 import 'pos_queue_numbers/pos_queue_numbers_api.dart';
 import 'pos_vouchers/pos_vouchers_api.dart';
@@ -203,6 +204,7 @@ class RizqimApi {
   PosCorporateAccountsApi? _posCorporateAccounts;
   PosCustomerDisplayApi? _posCustomerDisplay;
   PosOrdersApi? _posOrders;
+  PosHallOrdersApi? _posHallOrders;
   PosLocalBridgeApi? _posLocalBridge;
   PosQueueNumbersApi? _posQueueNumbers;
   PosVouchersApi? _posVouchers;
@@ -468,6 +470,9 @@ class RizqimApi {
 
   PosOrdersApi get posOrders =>
       _posOrders ??= PosOrdersApi(_dio, baseUrl: _baseUrl);
+
+  PosHallOrdersApi get posHallOrders =>
+      _posHallOrders ??= PosHallOrdersApi(_dio, baseUrl: _baseUrl);
 
   PosLocalBridgeApi get posLocalBridge =>
       _posLocalBridge ??= PosLocalBridgeApi(_dio, baseUrl: _baseUrl);

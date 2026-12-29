@@ -9,6 +9,7 @@ import '../models/get_v1_complaints_response.dart';
 import '../models/post_v1_complaints_id_escalate_response.dart';
 import '../models/post_v1_complaints_id_reply_response.dart';
 import '../models/post_v1_complaints_response.dart';
+import '../models/status.dart';
 import '../models/v1_complaints_id_reply_request_body.dart';
 import '../models/v1_complaints_request_body.dart';
 
@@ -18,9 +19,15 @@ part 'complaints_api.g.dart';
 abstract class ComplaintsApi {
   factory ComplaintsApi(Dio dio, {String? baseUrl}) = _ComplaintsApi;
 
-  /// Get list of complaints based on user role
+  /// Get list of complaints based on user role.
+  ///
+  /// The owner's or manager's list needs `orders.view` and is their store's (a manager's: their branch's). `status`.
+  /// keeps one state only (`pending`: waits for the store's answer; the panel's badge counts it). A customer's own.
+  /// complaints carry `replies` (id, body, created_at): what RIZQIM's support wrote to them, oldest first.
   @GET('/v1/complaints')
-  Future<GetV1ComplaintsResponse> complaintIndex();
+  Future<GetV1ComplaintsResponse> complaintIndex({
+    @Query('status') Status? status,
+  });
 
   /// Customer files a complaint
   @POST('/v1/complaints')

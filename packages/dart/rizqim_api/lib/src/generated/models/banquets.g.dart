@@ -7,8 +7,8 @@ part of 'banquets.dart';
 // **************************************************************************
 
 Banquets _$BanquetsFromJson(Map<String, dynamic> json) => Banquets(
-  taken: Taken2.fromJson(json['taken'] as Map<String, dynamic>),
-  refunded: Refunded3.fromJson(json['refunded'] as Map<String, dynamic>),
+  taken: Taken3.fromJson(json['taken'] as Map<String, dynamic>),
+  refunded: Refunded4.fromJson(json['refunded'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$BanquetsToJson(Banquets instance) => <String, dynamic>{

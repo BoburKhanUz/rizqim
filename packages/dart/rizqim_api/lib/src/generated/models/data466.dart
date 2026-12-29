@@ -4,18 +4,29 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'slots10.dart';
+import 'lost.dart';
+import 'discount.dart';
 
 part 'data466.g.dart';
 
 @JsonSerializable()
 class Data466 {
-  const Data466({required this.slots});
+  const Data466({
+    required this.totalBefore,
+    required this.totalAfter,
+    required this.lost,
+    required this.discount,
+  });
 
   factory Data466.fromJson(Map<String, Object?> json) =>
       _$Data466FromJson(json);
 
-  final List<Slots10> slots;
+  @JsonKey(name: 'total_before')
+  final String totalBefore;
+  @JsonKey(name: 'total_after')
+  final String totalAfter;
+  final Lost lost;
+  final Discount discount;
 
   Map<String, Object?> toJson() => _$Data466ToJson(this);
 }

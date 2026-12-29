@@ -112,7 +112,8 @@ export const KITCHEN_ITEM_EVENT = 'kitchen.item_status_changed';
 //   alert.opened, alert.closed     the alerts, if shown     OrderAlertBroadcast ("Ko'rdim", @rizqim/staff rereadAlerts; store and
 //                                                           branch channels only: on pos-branch the next board read)
 //   shift.changed, booking.changed, table.state_changed, waitlist.changed, queue.*, qr.*, display.cart,
-//   bill.print_requested, pos.lan_changed, menu.availability_changed: nothing (pos-branch / branch only, or the menu:
+//   bill.print_requested, kitchen.ticket_requested, pos.lan_changed, menu.availability_changed:
+//                                                           nothing (pos-branch / branch only, or the menu:
 //                                                           no order field of the board)
 // Whatever an omission misses, the 60 s safety poll and every reconnect still read the lists.
 const ORDER_READ_EVENTS = new Set(['order.created', 'order.status_changed', 'order.assigned', 'order.items_changed']);

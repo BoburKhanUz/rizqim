@@ -6,9 +6,22 @@ part of 'data181.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data181 _$Data181FromJson(Map<String, dynamic> json) =>
-    Data181(id: (json['id'] as num).toInt());
+Data181 _$Data181FromJson(Map<String, dynamic> json) => Data181(
+  fiscal: Fiscal2.fromJson(json['fiscal'] as Map<String, dynamic>),
+  cardModes: (json['card_modes'] as List<dynamic>)
+      .map((e) => CardModes.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  checklistItems: (json['checklist_items'] as List<dynamic>)
+      .map((e) => ChecklistItems.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  branches: (json['branches'] as List<dynamic>)
+      .map((e) => Branches3.fromJson(e as Map<String, dynamic>))
+      .toList(),
+);
 
 Map<String, dynamic> _$Data181ToJson(Data181 instance) => <String, dynamic>{
-  'id': instance.id,
+  'fiscal': instance.fiscal,
+  'card_modes': instance.cardModes,
+  'checklist_items': instance.checklistItems,
+  'branches': instance.branches,
 };

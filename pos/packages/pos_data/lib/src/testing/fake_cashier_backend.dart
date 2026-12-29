@@ -21,7 +21,8 @@ class FakeCashierBackend {
   FakeCashierBackend(this.state) {
     state
       ..extraRoutes = handle
-      ..printInbox = _printInbox;
+      ..printInbox = _printInbox
+      ..kitchenInbox = _kitchenInbox;
   }
 
   final FakePosState state;
@@ -150,6 +151,10 @@ class FakeCashierBackend {
       };
     }
     if (m == 'POST' && p == '/v1/pos/refunds') return _refund(r);
+    if (m == 'POST' &&
+        (x = _match(r'^/v1/pos/payments/([^/]+)/tender$', p)) != null) {
+      return _changeTender(x!.group(1)!, r);
+    }
     // P6-43: a store promo code as the order's discount
     if ((m == 'POST' || m == 'DELETE') &&
         (x = _match(r'^/v1/pos/orders/([^/]+)/promo$', p)) != null) {
@@ -195,6 +200,17 @@ class FakeCashierBackend {
         r,
         payout: x.group(2) == 'payout',
       );
+    }
+
+    // L wave: the cash of marketplace orders given back
+    if (m == 'GET' && p == '/v1/pos/order-refunds') {
+      return orderRefunds == null
+          ? _fail(404, null, 'Topilmadi.')
+          : _ok(<Map<String, Object?>>[...orderRefunds!, ..._billRefunds()]);
+    }
+    if (m == 'POST' &&
+        (x = _match(r'^/v1/pos/order-refunds/([^/]+)/pay$', p)) != null) {
+      return _payOrderRefund(x!.group(1)!, r);
     }
 
     // Smena
@@ -316,9 +332,7 @@ class FakeCashierBackend {
     'total_price': o['total_price'],
     'payment_status': _allRefunded(o)
         ? 'refunded'
-        : (o['status'] == 'delivered'
-              ? 'paid'
-              : (_paidOf(o) > 0 ? 'partial' : 'pending')),
+        : (_isClosed(o) ? 'paid' : (_paidOf(o) > 0 ? 'partial' : 'pending')),
     'bill_locked': o['bill_locked'],
     'bill_requested': o['bill_requested_at'] != null,
     'fiscal_pending': _fiscalPending(o),
@@ -328,7 +342,39 @@ class FakeCashierBackend {
     'closed_at': o['closed_at'],
     'updated_at': o['updated_at'],
     'online': null,
+    if (isTillPickup(o) && !_isClosed(o) && o['status'] != 'canceled')
+      'till_payable': true,
+    // Review LR, E3: cancelled after its money was taken: what the till still has to give back
+    if (isTillPickup(o) && o['status'] == 'canceled' && _heldOf(o) > 0)
+      'till_refund_due': _m(_heldOf(o)),
+    'queue': ?o['queue'],
+    'local_number': ?o['local_number'],
   };
+
+  /// Review L: the `q` of every closed list asked for; [closedSearch] false - a server that does not know it.
+  final List<String?> closedQueries = <String?>[];
+  bool closedSearch = true;
+
+  /// Review L: an online cash pickup the till takes the money of ([seedTillPickup]).
+  static bool isTillPickup(Map<String, Object?> o) =>
+      o['channel'] == 'telegram' || o['channel'] == 'mobile';
+
+  /// Paid: a POS order is delivered with it, an online one keeps its status (`closed_at` is set for both).
+  static bool _isClosed(Map<String, Object?> o) =>
+      isTillPickup(o) ? o['closed_at'] != null : o['status'] == 'delivered';
+
+  /// Review L: an accepted pickup of the Mini App or the customer app to be paid in cash at the till. [handed] - given to
+  /// the guest already (then it is among today's closed ones, its money still to be taken).
+  String seedTillPickup({String channel = 'telegram', bool handed = false}) {
+    final String uuid = state.seedOrder(age: const Duration(minutes: 20));
+    state.orders[uuid]!
+      ..['channel'] = channel
+      ..['type'] = 'pickup'
+      ..['guests_count'] = null
+      ..['waiter'] = null
+      ..['status'] = handed ? 'delivered' : 'preparing';
+    return uuid;
+  }
 
   Map<String, Object?> _onlineRow(Map<String, Object?> o) => <String, Object?>{
     'uuid': o['uuid'],
@@ -366,14 +412,43 @@ class FakeCashierBackend {
       for (final Map<String, Object?> o in onlineOrders) {
         if (o['status'] == 'new') rows.add(_onlineRow(o));
       }
+    } else if (scope == 'by_number') {
+      // PaidOrderSearch: the order's number or its start, any day; the queue number
+      final String q = (r.query['q'] ?? '')
+          .toUpperCase()
+          .replaceAll('#', '')
+          .replaceFirst(RegExp(r'-\d{1,3}$'), '');
+      for (final Map<String, Object?> o in state.orders.values) {
+        if (o['closed_at'] != null &&
+            q.isNotEmpty &&
+            '${o['short_code']}'.toUpperCase().startsWith(q)) {
+          rows.add(_posRow(o));
+        }
+      }
+      return _ok(rows, message: rows.isEmpty ? byNumberNote : '');
     } else if (scope == 'closed') {
       for (final Map<String, Object?> o in state.orders.values) {
-        if (o['closed_at'] != null) rows.add(_posRow(o));
+        if (o['closed_at'] != null ||
+            isTillPickup(o) && o['status'] == 'delivered') {
+          rows.add(_posRow(o));
+        }
       }
       rows.sort(
         (Map<String, Object?> a, Map<String, Object?> b) =>
             '${b['closed_at']}'.compareTo('${a['closed_at']}'),
       );
+      closedQueries.add(r.query['q']);
+      final String? q = r.query['q'];
+      if (q != null && closedSearch) {
+        rows.removeWhere(
+          (Map<String, Object?> o) =>
+              !'${o['short_code']}'.contains(q) &&
+              !'${o['local_number'] ?? ''}'.contains(q) &&
+              '${(o['queue'] as Map?)?['number']}' != q,
+        );
+      }
+      // The server gives 300 at once
+      if (rows.length > 300) rows.removeRange(300, rows.length);
       return _ok(rows);
     } else {
       for (final Map<String, Object?> o in state.orders.values) {
@@ -495,7 +570,7 @@ class FakeCashierBackend {
     final int total = _t(order['total_price']);
     final int billed = _billedOf(order);
     final int paid = _paidOf(order);
-    final bool closed = order['status'] == 'delivered';
+    final bool closed = _isClosed(order);
     return <String, Object?>{
       'uuid': order['uuid'],
       'status': order['status'],
@@ -516,6 +591,7 @@ class FakeCashierBackend {
       'fiscal_pending': _fiscalPending(order),
       'booking_uuid': _bookingOf(order)?['uuid'],
       'deposit_available': _bookingOf(order)?['deposit_available'] ?? '0.00',
+      'cancel_after_refund': !_soldInClosedShift(order),
       'bills_out_of_date':
           _live(order).isNotEmpty &&
           order['bills_version'] != null &&
@@ -587,8 +663,10 @@ class FakeCashierBackend {
     if (denied != null) return denied;
     final FakeResponse? banquet = banquetBackend?.settleFirst(order);
     if (banquet != null) return banquet;
-    if (order['status'] == 'delivered' || order['status'] == 'canceled') {
-      return _fail(422, 'order_closed', 'Buyurtma yopilgan.');
+    if (_isClosed(order) || order['status'] == 'canceled') {
+      return isTillPickup(order) && order['status'] != 'canceled'
+          ? _fail(409, 'order_closed', 'Bu buyurtmaning puli kassada olingan.')
+          : _fail(422, 'order_closed', 'Buyurtma yopilgan.');
     }
     if ((r.data['version'] as num?)?.toInt() != order['version']) {
       return FakeResponse(409, <String, Object?>{
@@ -954,6 +1032,135 @@ class FakeCashierBackend {
     return null;
   }
 
+  /// L sharh 2 #1: hech bir kassa o'zi chiqarmagan oshxona markalari: `request_id`, `kind`, `station_id`,
+  /// `target_device`, `target_name`, `source_key`, `requested_at`, `note`, `order_label`, `order_note`, `order` (uuid),
+  /// `item_ids`; `list` — qaysi ro'yxatda (`requests` yoki `missed`), `taken` (qurilma uuid) va `taken_name`, `printed`,
+  /// `dismissed`.
+  final List<Map<String, Object?>> kitchenTicketRows = <Map<String, Object?>>[];
+
+  /// Marka so'rovi saqlanadi va [broadcast] bo'lsa `kitchen.ticket_requested` yuboriladi.
+  String announceTicket(
+    String orderUuid, {
+    required List<int> itemIds,
+    String kind = 'sent',
+    int? stationId,
+    String list = 'requests',
+    String? targetDevice = FakePosState.deviceUuid,
+    String? targetName,
+    String? sourceKey,
+    String? note,
+    String? orderLabel,
+    String? orderNote,
+    DateTime? requestedAt,
+    bool broadcast = true,
+
+    /// Asked for with the change this till made: it holds the ticket already.
+    bool taken = false,
+  }) {
+    final String id = 'ticket-${kitchenTicketRows.length + 1}';
+    kitchenTicketRows.add(<String, Object?>{
+      'request_id': id,
+      'kind': kind,
+      'station_id': stationId,
+      'printer_id': null,
+      'target_device': targetDevice,
+      'target_name': targetName,
+      'source_key': sourceKey,
+      'requested_at': (requestedAt ?? DateTime.now()).toUtc().toIso8601String(),
+      'note': note,
+      'order_label': orderLabel,
+      'order_note': orderNote,
+      'item_ids': itemIds,
+      'order': orderUuid,
+      'list': list,
+      'taken': taken ? FakePosState.deviceUuid : null,
+      'printed': false,
+      'dismissed': false,
+    });
+    if (broadcast) {
+      state.emit('kitchen.ticket_requested', <String, Object?>{
+        'order': <String, Object?>{
+          'uuid': orderUuid,
+          'status': state.orders[orderUuid]?['status'] ?? 'accepted',
+          'store_id': FakePosState.storeId,
+          'branch_id': FakePosState.branchId,
+          'courier_id': null,
+          'updated_at': null,
+        },
+        'kind': kind,
+        'targets': <Object?>[?targetDevice],
+      });
+    }
+    return id;
+  }
+
+  FakeResponse? _kitchenInbox(
+    String method,
+    String path,
+    Map<String, Object?> body,
+  ) {
+    if (method == 'GET' && path == '/v1/pos/kitchen-tickets') {
+      List<Object?> of(String list) => <Object?>[
+        for (final Map<String, Object?> row in kitchenTicketRows)
+          if (row['list'] == list &&
+              row['printed'] == false &&
+              row['dismissed'] == false &&
+              (row['taken'] == null ||
+                  row['taken'] == FakePosState.deviceUuid ||
+                  row['list'] == 'missed') &&
+              state.orders[row['order']] != null)
+            _ticketEntry(row),
+      ];
+      return _ok(<String, Object?>{
+        'requests': of('requests'),
+        'missed': of('missed'),
+      });
+    }
+    final RegExpMatch? x = _match(
+      r'^/v1/pos/kitchen-tickets/([^/]+)/(claim|printed|dismiss)$',
+      path,
+    );
+    if (method != 'POST' || x == null) return null;
+    for (final Map<String, Object?> row in kitchenTicketRows) {
+      if (row['request_id'] != x.group(1)) continue;
+      switch (x.group(2)) {
+        case 'claim':
+          final bool free =
+              row['printed'] == false &&
+              row['dismissed'] == false &&
+              (row['taken'] == null ||
+                  row['taken'] == FakePosState.deviceUuid ||
+                  body['take_over'] == true);
+          if (free) row['taken'] = FakePosState.deviceUuid;
+          return _ok(<String, Object?>{
+            'request_id': x.group(1),
+            'claimed': free,
+            'ticket': free ? _ticketEntry(row) : null,
+          });
+        case 'printed':
+          row['printed'] = true;
+        default:
+          row['dismissed'] = true;
+      }
+      return _ok(<String, Object?>{'request_id': x.group(1)});
+    }
+    return _fail(404, 'request_not_found', "Marka so'rovi topilmadi.");
+  }
+
+  Map<String, Object?> _ticketEntry(Map<String, Object?> row) =>
+      <String, Object?>{
+          ...row,
+          'order': state.orders[row['order']],
+          'taken_device': row['taken'],
+          'taken_name': row['taken'] == FakePosState.deviceUuid
+              ? 'Kassa'
+              : row['taken_name'],
+        }
+        ..remove('list')
+        ..remove('taken')
+        ..remove('printed')
+        ..remove('dismissed');
+
   Map<String, Object?>? _pending(Map<String, Object?> row) {
     final String uuid =
         (row['order']! as Map<String, Object?>)['uuid']! as String;
@@ -1239,14 +1446,14 @@ class FakeCashierBackend {
 
   void _close(Map<String, Object?> order) {
     order
-      ..['status'] = 'delivered'
+      ..['status'] = isTillPickup(order) ? order['status'] : 'delivered'
       ..['closed_at'] = _iso(state.now())
       ..['version'] = (order['version']! as int) + 1
       ..['updated_at'] = _iso(state.now());
     state.emit('order.status_changed', <String, Object?>{
       'order': <String, Object?>{
         'uuid': order['uuid'],
-        'status': 'delivered',
+        'status': order['status'],
         'store_id': FakePosState.storeId,
         'branch_id': FakePosState.branchId,
         'courier_id': null,
@@ -1501,7 +1708,7 @@ class FakeCashierBackend {
   }
 
   FakeResponse _closeOrder(Map<String, Object?> order) {
-    if (order['status'] == 'delivered') return _ok(_billing(order));
+    if (_isClosed(order)) return _ok(_billing(order));
     final bool settled =
         _live(order).isNotEmpty &&
         _live(order).every((Map<String, Object?> b) => b['status'] == 'paid') &&
@@ -1569,13 +1776,26 @@ class FakeCashierBackend {
               "Bu to'lovni kassada qaytarib bo'lmaydi.",
             );
           }
-          if (p['shift_uuid'] != state.shift?['uuid']) {
+          // Review L (LH 4): a closed shift's payment is refunded on the open one; another till's open shift's is not
+          final bool late = p['shift_uuid'] != state.shift?['uuid'];
+          if (late && !closedShifts.containsKey('${p['shift_uuid']}')) {
             return _fail(
               409,
               'refund_outside_shift',
-              "Faqat shu smenada olingan to'lov qaytariladi.",
+              "Bu to'lovni boshqa kassa olgan va uning smenasi hali ochiq: pulni o'sha kassada qaytaring.",
             );
           }
+          final bool inCash = r.data['method'] == 'cash';
+          if (inCash &&
+              (!<Object?>['cash', 'card', 'qr'].contains(p['tender']) ||
+                  p['qr_payment_uuid'] != null)) {
+            return _fail(
+              422,
+              'refund_method_invalid',
+              "Bu to'lov naqd qaytarilmaydi.",
+            );
+          }
+          final Object? method = inCash ? 'cash' : p['tender'];
           final int amount = _t(r.data['amount']);
           final int left = _t(p['amount']) - _t(p['refunded_amount']);
           // RefundService::unpaid (audit au3 M1): a payment on a bill that is still being paid (open or printed,
@@ -1610,17 +1830,22 @@ class FakeCashierBackend {
               },
             });
           }
-          if (p['tender'] == 'cash' &&
-              amount >
-                  _t(
-                    (_report(state.shift!)['cash']!
-                        as Map<String, Object?>)['expected'],
-                  )) {
-            return _fail(
-              409,
-              'not_enough_cash',
-              "Kassada buncha naqd pul yo'q.",
-            );
+          final Object? expected =
+              (_report(state.shift!)['cash']!
+                  as Map<String, Object?>)['expected'];
+          if (method == 'cash' &&
+              r.data['cash_short_ok'] != true &&
+              amount > _t(expected)) {
+            // The server rolls the approval back with the refused refund
+            state.releaseApproval(r.data['approval_token']);
+            return FakeResponse(409, <String, Object?>{
+              'success': false,
+              'message': "Kassada buncha naqd pul yo'q.",
+              'data': <String, Object?>{
+                'reason': 'not_enough_cash',
+                'expected_cash': expected,
+              },
+            });
           }
           // P6-41: a provider-confirmed QR payment is reversed by the provider: whole, or refused
           if (p['tender'] == 'qr' && p['qr_payment_uuid'] != null) {
@@ -1714,7 +1939,7 @@ class FakeCashierBackend {
               'bill_uuid': b['uuid'],
               'payment_uuid': p['uuid'],
               'amount': _m(amount),
-              'method': p['tender'],
+              'method': method,
               'reason': reason,
               'approved_by': null,
               'fiscal': <String, Object?>{
@@ -1754,7 +1979,7 @@ class FakeCashierBackend {
             'bill_uuid': b['uuid'],
             'payment_uuid': p['uuid'],
             'amount': _m(amount),
-            'method': p['tender'],
+            'method': method,
             'reason': reason,
             'approved_by': null,
             'fiscal': <String, Object?>{
@@ -1767,6 +1992,33 @@ class FakeCashierBackend {
             'shift_uuid': state.shift?['uuid'],
           };
           refunds.add(refund);
+          if (late) {
+            lateRefunds = <String, Object?>{
+              'count': (lateRefunds['count']! as int) + 1,
+              'amount': _m(_t(lateRefunds['amount']) + amount),
+              'items': <Object?>[
+                ...(lateRefunds['items'] as List<Object?>?) ??
+                    const <Object?>[],
+                <String, Object?>{
+                  'number': '${order['short_code']}-${b['number']}',
+                  'sale_date': '${p['paid_at']}'.split('T').first,
+                  'amount': _m(amount),
+                  'method': method,
+                },
+              ],
+            };
+          }
+          // Review LR, E5 (OnlineTillPayment::givenBack): an online order not handed over yet is to be paid again
+          if (isTillPickup(order) &&
+              order['status'] != 'delivered' &&
+              order['status'] != 'canceled' &&
+              _paymentsOf(b)
+                  .every((Map<String, Object?> x) => x['status'] != 'paid')) {
+            b['status'] = 'void';
+            order
+              ..['closed_at'] = null
+              ..['version'] = (order['version']! as int) + 1;
+          }
           return _ok(refund, status: 201, message: 'Pul qaytarildi.');
         }
       }
@@ -1774,7 +2026,95 @@ class FakeCashierBackend {
     return _fail(404, null, "To'lov topilmadi.");
   }
 
+  /// Review L (LH 3): `POST /pos/payments/{uuid}/tender`, as PaymentTenderService.
+  FakeResponse _changeTender(String uuid, FakeRequest r) {
+    for (final MapEntry<String, List<Map<String, Object?>>> e
+        in bills.entries) {
+      for (final Map<String, Object?> b in e.value) {
+        for (final Map<String, Object?> p in _paymentsOf(b)) {
+          if (p['uuid'] != uuid) continue;
+          final Object? to = r.data['to'];
+          const List<Object?> byHand = <Object?>['cash', 'card', 'qr'];
+          if (!byHand.contains(p['tender']) || !byHand.contains(to)) {
+            return _fail(
+              422,
+              'tender_change_unsupported',
+              "Bu to'lovning turini o'zgartirib bo'lmaydi.",
+            );
+          }
+          if (p['qr_payment_uuid'] != null) {
+            return _fail(
+              422,
+              'tender_change_provider',
+              "Bu to'lovni to'lov tizimining o'zi tasdiqlagan: turi o'zgarmaydi. Xato bo'lsa, pulni qaytaring.",
+            );
+          }
+          if (to == 'card' && '${r.data['transaction_id'] ?? ''}'.isEmpty) {
+            return _fail(
+              422,
+              'transaction_id_required',
+              'Bank terminali chekidagi tranzaksiya raqamini kiriting.',
+            );
+          }
+          if (p['shift_uuid'] != state.shift?['uuid']) {
+            return _fail(
+              409,
+              'tender_change_shift_closed',
+              "To'lovni olgan smena yopilgan: turi o'zgarmaydi.",
+            );
+          }
+          if (r.data['from'] != p['tender']) {
+            return FakeResponse(409, <String, Object?>{
+              'success': false,
+              'message': "Bu to'lovning turi hozirgina o'zgartirilgan. Schyotni qayta oching.",
+              'data': <String, Object?>{
+                'reason': 'tender_already_changed',
+                'tender': p['tender'],
+              },
+            });
+          }
+          if (b['status'] != 'paid') {
+            return _fail(
+              409,
+              'bill_not_fiscalized',
+              'Schyotning sotuv cheki hali chiqmagan.',
+            );
+          }
+          final FakeResponse? denied = state.authorize(
+            r.member,
+            'pos.refund',
+            r.data['approval_token'],
+          );
+          if (denied != null) return denied;
+          final Object? registered = p['_registered'] ??= p['tender'];
+          p
+            ..['tender'] = to
+            ..['card_type'] = r.data['card_type']
+            ..['transaction_id'] = r.data['transaction_id']
+            ..['card_last4'] = r.data['card_last4']
+            ..['reference'] = r.data['reference']
+            ..['tendered_amount'] = null
+            ..['change_amount'] = null
+            ..['registered_tender'] = registered == to ? null : registered;
+          return _ok(<String, Object?>{
+            'bill': b,
+          }, message: "To'lov turi o'zgartirildi.");
+        }
+      }
+    }
+    return _fail(404, null, "To'lov topilmadi.");
+  }
+
   /// P3-35: the order's every payment is refunded (`payment_status = refunded`; it may be cancelled then).
+  int _heldOf(Map<String, Object?> order) =>
+      <Map<String, Object?>>[
+        for (final Map<String, Object?> b in _live(order)) ..._paymentsOf(b),
+      ].fold(
+        0,
+        (int s, Map<String, Object?> p) =>
+            s + _t(p['amount']) - _t(p['refunded_amount']),
+      );
+
   bool _allRefunded(Map<String, Object?> order) {
     final List<Map<String, Object?>> pays = <Map<String, Object?>>[
       for (final Map<String, Object?> b in _live(order))
@@ -1783,6 +2123,16 @@ class FakeCashierBackend {
     return pays.isNotEmpty &&
         pays.every((Map<String, Object?> p) => p['status'] == 'refunded');
   }
+
+  /// L review F2: the server's `cancel_after_refund` is false (and a cancel is 409 `sale_shift_closed`).
+  bool _soldInClosedShift(Map<String, Object?> order) =>
+      order['closed_at'] != null &&
+      _live(order)
+          .expand(_paymentsOf)
+          .any(
+            (Map<String, Object?> p) =>
+                closedShifts.containsKey('${p['shift_uuid']}'),
+          );
 
   static List<Map<String, Object?>> _paymentsOf(Map<String, Object?> b) =>
       (b['payments']! as List<Object?>).cast<Map<String, Object?>>();
@@ -1882,6 +2232,13 @@ class FakeCashierBackend {
         "Buyurtma yopilgan yoki bekor qilingan: uni o'zgartirib bo'lmaydi.",
       );
     }
+    if (_soldInClosedShift(order)) {
+      return _fail(
+        409,
+        'sale_shift_closed',
+        "Bu buyurtma yopilgan smenada sotilgan: u o'sha kunning sotuvi bo'lib qoladi. Pul qaytarilgan, bekor qilish shart emas.",
+      );
+    }
     final FakeResponse? denied = state.authorize(
       r.member,
       'orders.cancel',
@@ -1933,6 +2290,9 @@ class FakeCashierBackend {
   /// P3-35 (`AdvanceLedger::reverse`): the bill's deposit part back to the booking's deposits, newest first; a deposit
   /// that holds money again is `taken`.
   FakeResponse? _reverseDeposit(Map<String, Object?> order, int amount) {
+    if (banquetBackend?.releaseAdvance('${order['uuid']}', amount) ?? false) {
+      return null;
+    }
     final Map<String, Object?>? booking = _bookingOfOrder(order);
     final List<Map<String, Object?>> deposits = booking == null
         ? const <Map<String, Object?>>[]
@@ -2030,6 +2390,7 @@ class FakeCashierBackend {
   FakeResponse _current() => _ok(<String, Object?>{
     'shift': state.shift,
     'report': state.shift == null ? null : _report(state.shift!),
+    if (state.tellsLastClose) 'last_close': state.lastClose,
   });
 
   List<Map<String, Object?>> _shiftPayments(
@@ -2049,6 +2410,10 @@ class FakeCashierBackend {
     'amount': '0.00',
     'cash': '0.00',
   };
+
+  /// The server's `message` when `scope=by_number` finds nothing here (another branch's receipt).
+  String byNumberNote = '';
+
   Map<String, Object?> lateRefunds = <String, Object?>{
     'count': 0,
     'amount': '0.00',
@@ -2106,6 +2471,15 @@ class FakeCashierBackend {
         sumOf(moves.where((Map<String, Object?> x) => x['type'] == type));
     Iterable<Map<String, Object?>> tender(String t) =>
         pays.where((Map<String, Object?> p) => p['tender'] == t);
+    final List<Map<String, Object?>> onlinePays = <Map<String, Object?>>[
+      for (final MapEntry<String, List<Map<String, Object?>>> e
+          in bills.entries)
+        if (state.orders[e.key] case final Map<String, Object?> o
+            when isTillPickup(o))
+          for (final Map<String, Object?> p in pays)
+            if (e.value.contains(p['_bill']))
+              <String, Object?>{...p, 'order_uuid': e.key},
+    ];
     final int cashSales = sumOf(tender('cash'));
     final int cashRefunds = sumOf(
       refundsIn.where((Map<String, Object?> f) => f['method'] == 'cash'),
@@ -2269,6 +2643,18 @@ class FakeCashierBackend {
           'amount': _m(received),
         },
       ],
+      'online_orders': <String, Object?>{
+        'count': onlinePays
+            .map((Map<String, Object?> p) => p['order_uuid'])
+            .toSet()
+            .length,
+        'amount': _m(sumOf(onlinePays)),
+        'cash': _m(
+          sumOf(
+            onlinePays.where((Map<String, Object?> p) => p['tender'] == 'cash'),
+          ),
+        ),
+      },
       'by_waiter': <Object?>[],
       'discounts': <String, Object?>{
         'count': billSet
@@ -2434,6 +2820,7 @@ class FakeCashierBackend {
     }
     if (m == 'POST' && action == 'cash-movements') return _movement(open, r);
     if (m == 'POST' && action == 'close') return _closeShift(open, r);
+    if (m == 'PUT' && action == 'opening') return _correctOpening(open, r);
     if (m == 'PUT' && action == 'bank-report') return _bankReportPut(open, r);
     return _fail(404, null, 'Topilmadi.');
   }
@@ -2522,6 +2909,96 @@ class FakeCashierBackend {
       status: 201,
       message: 'Yozildi.',
     );
+  }
+
+  // --- L wave: the cash of marketplace orders given back ---------------------------------------------------------------
+
+  /// `GET /pos/order-refunds`; `null`: a server that does not know the route.
+  List<Map<String, Object?>>? orderRefunds = <Map<String, Object?>>[];
+
+  void seedOrderRefund({
+    String uuid = '0c6f1d2e-1111-4a2b-9c3d-4e5f60718293',
+    String code = 'ORD-AB12CD',
+    String amount = '20000.00',
+  }) => (orderRefunds ??= <Map<String, Object?>>[]).add(<String, Object?>{
+    'order_uuid': uuid,
+    'short_code': code,
+    'amount': amount,
+    'order_total': '50000.00',
+    'order_type': 'pickup',
+    'customer_name': null,
+    'decided_at': _iso(state.now()),
+  });
+
+  /// Review LR, E1: online pickups paid at the till and cancelled since; their money goes back on the bill.
+  Iterable<Map<String, Object?>> _billRefunds() => <Map<String, Object?>>[
+    for (final Map<String, Object?> o in state.orders.values)
+      if (isTillPickup(o) && o['status'] == 'canceled' && _heldOf(o) > 0)
+        <String, Object?>{
+          'order_uuid': o['uuid'],
+          'short_code': o['short_code'],
+          'amount': _m(_heldOf(o)),
+          'order_total': o['total_price'],
+          'order_type': 'pickup',
+          'customer_name': null,
+          'decided_at': o['updated_at'],
+          'bill_refund': true,
+        },
+  ];
+
+  FakeResponse _payOrderRefund(String uuid, FakeRequest r) {
+    if (r.idempotencyKey == null) {
+      return _fail(428, 'idempotency_key_required', 'Idempotency-Key yo\'q.');
+    }
+    final Map<String, Object?>? row = orderRefunds
+        ?.where((Map<String, Object?> e) => e['order_uuid'] == uuid)
+        .firstOrNull;
+    if (row == null) {
+      return _fail(
+        409,
+        'already_returned',
+        'Bu buyurtma puli mijozga allaqachon qaytarilgan.',
+      );
+    }
+    final Map<String, Object?>? shift = state.shift;
+    if (shift == null || shift['uuid'] != r.data['shift_uuid']) {
+      return _fail(409, 'shift_closed', 'Smena yopilgan.');
+    }
+    final FakeResponse? denied = state.authorize(
+      r.member,
+      'pos.cash_in_out',
+      r.data['approval_token'],
+    );
+    if (denied != null) return denied;
+    final int amount = _t(row['amount']);
+    final int cash = _t(
+      (_report(shift)['cash']! as Map<String, Object?>)['expected'],
+    );
+    if (amount > cash) {
+      return FakeResponse(409, <String, Object?>{
+        'success': false,
+        'message': "Kassada buncha naqd pul yo'q.",
+        'data': <String, Object?>{
+          'reason': 'not_enough_cash',
+          'expected_cash': _m(cash),
+        },
+      });
+    }
+    orderRefunds!.remove(row);
+    movements.add(<String, Object?>{
+      'uuid': _uuid('m'),
+      'type': 'cash_out',
+      'category': 'order_refund',
+      'amount': _m(amount),
+      'note': '#${row['short_code']}',
+      'employee': null,
+      'user': <String, Object?>{'id': r.member['id'], 'name': r.member['name']},
+      'approved_by': null,
+      'created_at': _iso(state.now()),
+      'shift_uuid': shift['uuid'],
+    });
+    _shiftEvent(shift, 'cash_movement');
+    return _ok(<String, Object?>{'order_uuid': uuid, 'amount': _m(amount)});
   }
 
   // --- K2-P: the couriers' cash ----------------------------------------------------------------------------------------
@@ -2806,6 +3283,20 @@ class FakeCashierBackend {
     }, message: 'OK');
   }
 
+  /// `PUT /pos/shifts/{uuid}/opening` (wave L).
+  FakeResponse _correctOpening(Map<String, Object?> shift, FakeRequest r) {
+    final FakeResponse? needs = state.authorize(
+      r.member,
+      'orders.cancel',
+      r.data['approval_token'],
+    );
+    if (needs != null) return needs;
+    shift['opening_cash'] = _m(_t(r.data['opening_cash']));
+    state.checkOpening(reason: r.data['opening_reason'], note: r.data['note']);
+    _shiftEvent(shift, 'cash_movement');
+    return _ok(shift, message: "Boshlang'ich naqd tuzatildi.");
+  }
+
   FakeResponse _closeShift(Map<String, Object?> shift, FakeRequest r) {
     final FakeResponse? denied = state.authorize(
       r.member,
@@ -2888,6 +3379,13 @@ class FakeCashierBackend {
     };
     shift['summary'] = summary;
     closedShifts['${shift['uuid']}'] = shift;
+    state.lastClose = <String, Object?>{
+      'shift_uuid': shift['uuid'],
+      'z_number': shift['z_number'],
+      'counted_cash': shift['counted_cash'],
+      'closed_at': shift['closed_at'],
+      'closed_by': shift['closed_by'],
+    };
     state.shift = null;
     // P6-16: the bank terminal's day total, compared after the Z is written; it never keeps the shift from closing
     final Object? bank = r.data['bank_terminal'];

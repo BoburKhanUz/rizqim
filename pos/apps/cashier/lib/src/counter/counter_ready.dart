@@ -229,7 +229,12 @@ class CounterReadyBoard extends ChangeNotifier {
       case PosPickupStatus.preparing:
         preparing.add(next);
       case PosPickupStatus.handed || null:
-        break;
+        // Review L: said, never refused: the guest has the food; its cash can still be taken today
+        if (next.tillUnpaid && !_errors.isClosed) {
+          _errors.add(
+            "${next.number}-raqam berildi, puli olinmagan. Uni bugungi yopilgan buyurtmalardan oling.",
+          );
+        }
     }
     _ready = ready;
     _preparing = preparing;

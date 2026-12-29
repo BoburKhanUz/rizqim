@@ -179,6 +179,9 @@ Jadval tagida **Kanallar bo'yicha**, **Brendlar bo'yicha** va **Jami** qatorlari
 Qoidalar:
 
 - hisobga **yetkazilgan** va keyin **qaytarilgan** buyurtmalar kiradi, joylashtirilgan kuni bo'yicha (do'kon vaqti);
+- **qaytarish** pul qaytarilgan kunga yoziladi: kecha sotilgan buyurtmaning puli bugun qaytarilsa, kechagi hisobot o'zgarmaydi, bugungi
+  jadvalda faqat **Qaytarishlar** ustuni to'lgan qator chiqadi; qaytarilib **qayta to'langan** pul (masalan, to'lov turi
+  xato tanlangan) qaytarish hisoblanmaydi, buyurtma bir marta sotuv bo'lib turadi;
 - bir nechta brendli buyurtma brendlar qator summasi ulushida bo'linadi, brend qatorlari buyurtmaga aynan teng bo'ladi.
 
 ### Komissiyalar

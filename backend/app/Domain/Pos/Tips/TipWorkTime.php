@@ -3,6 +3,7 @@
 namespace App\Domain\Pos\Tips;
 
 use App\Domain\Pos\Setup\PosSettings;
+use App\Domain\Staff\FormerStaff;
 use App\Models\Branch;
 use App\Models\PosShift;
 use App\Models\Store;
@@ -18,8 +19,12 @@ use Illuminate\Support\Facades\Schema;
  *  1. the staff's clock-in/out sessions (P6-23 staff_work_sessions; an open one counts until now, one set aside
  *     not at all);
  *  2. the till shifts each cashier opened (open: until now);
+ *     what somebody who left the store did not end themselves counts until they left (FormerStaff::until);
  *  3. someone with neither but who served orders (orders.waiter_id) or took payments (payments.received_by) in the
  *     period: from their first to their last such action.
+ *
+ * Somebody who left and came back with a new account is one person, under the account they have now
+ * (FormerStaff::returned).
  *
  * Each person's pieces are clipped to the period and merged (an overlap counted once). The period: the business day
  * (from the branch's day start, in the store's time zone, 24 hours) or the shift (opened → closed, or now).
@@ -57,9 +62,9 @@ final class TipWorkTime
     }
 
     /**
-     * The minutes in the period's window and the members of the period (for a shift: everyone with a piece in it).
+     * The minutes in the period's window and the members of the period (for a shift: everyone with a piece in it), by person.
      *
-     * @return array{minutes: array<int, int>, members: list<int>}
+     * @return array{minutes: array<int, int>, members: list<int>, intervals: array<int, list<array{0: int, 1: int}>>}
      */
     public function of(Branch $branch, string $date, ?PosShift $shift): array
     {
@@ -68,11 +73,16 @@ final class TipWorkTime
         $ownDay = fn (mixed $businessDate): bool => $shift !== null || ($businessDate !== null && substr((string) $businessDate, 0, 10) === $date);
         $now = CarbonImmutable::now();
         $intervals = [];
-        $clip = function (int $userId, mixed $start, mixed $end) use (&$intervals, $from, $to): void {
-            $s = max(CarbonImmutable::parse($start)->getTimestamp(), $from->getTimestamp());
-            $e = min(CarbonImmutable::parse($end)->getTimestamp(), $to->getTimestamp());
+        $leavings = FormerStaff::leavings((int) $branch->store_id, $from);
+        $returned = FormerStaff::returned((int) $branch->store_id);
+        $person = fn (mixed $userId): int => $returned[(int) $userId] ?? (int) $userId;
+        // $own: the end is one the person (or a manager, for them) gave, not `now` nor another's close of their till
+        $clip = function (int $userId, mixed $start, mixed $end, bool $own = true) use (&$intervals, $from, $to, $leavings, $person): void {
+            [$start, $end] = [CarbonImmutable::parse($start)->getTimestamp(), CarbonImmutable::parse($end)->getTimestamp()];
+            $s = max($start, $from->getTimestamp());
+            $e = min($own ? $end : FormerStaff::until($leavings, $userId, $start, $end), $to->getTimestamp());
             if ($e > $s) {
-                $intervals[$userId][] = [$s, $e];
+                $intervals[$person($userId)][] = [$s, $e];
             }
         };
 
@@ -86,9 +96,9 @@ final class TipWorkTime
                     ->orWhere(fn ($query) => $query->whereNull('clock_out_at')->when($shift === null, fn ($query) => $query->whereDate('business_date', $date))))
                 ->get(['user_id', 'business_date', 'clock_in_at', 'clock_out_at']);
             foreach ($sessions as $session) {
-                $clip((int) $session->user_id, $session->clock_in_at, $session->clock_out_at ?? $now);
+                $clip((int) $session->user_id, $session->clock_in_at, $session->clock_out_at ?? $now, $session->clock_out_at !== null);
                 if ($ownDay($session->business_date)) {
-                    $members[(int) $session->user_id] = true;
+                    $members[$person($session->user_id)] = true;
                 }
             }
         }
@@ -100,9 +110,9 @@ final class TipWorkTime
             ->when($shift !== null, fn ($query) => $query->whereKey($shift->id))
             ->get(['opened_by', 'business_date', 'opened_at', 'closed_at']);
         foreach ($shifts as $row) {
-            $clip((int) $row->getAttribute('opened_by'), $row->opened_at, $row->closed_at ?? $now);
+            $clip((int) $row->getAttribute('opened_by'), $row->opened_at, $row->closed_at ?? $now, false);
             if ($ownDay($row->business_date->toDateString())) {
-                $members[(int) $row->getAttribute('opened_by')] = true;
+                $members[$person($row->getAttribute('opened_by'))] = true;
             }
         }
 
@@ -117,7 +127,7 @@ final class TipWorkTime
         $payments = DB::table('payments')->whereIn('shift_id', $shiftIds)->whereNotNull('received_by')
             ->groupBy('received_by')->selectRaw('received_by as user_id, min(paid_at) as first_at, max(paid_at) as last_at')->get();
         foreach ($orders->merge($payments) as $row) {
-            $userId = (int) $row->user_id;
+            $userId = $person($row->user_id);
             if (isset($members[$userId]) || $row->first_at === null) {
                 continue;
             }
@@ -142,7 +152,7 @@ final class TipWorkTime
         $members = array_keys($members);
         sort($members);
 
-        return ['minutes' => $minutes, 'members' => $members];
+        return ['minutes' => $minutes, 'members' => $members, 'intervals' => $intervals];
     }
 
     /**

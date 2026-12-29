@@ -1,4 +1,4 @@
-import 'package:pos_core/pos_core.dart' show FloorTableStatus;
+import 'package:pos_core/pos_core.dart' show FloorTableStatus, PosQuantity;
 import 'package:pos_data/pos_data.dart';
 import 'package:test/test.dart';
 
@@ -64,6 +64,47 @@ void main() {
       expect(merged.items.last.productName, 'Shashlik');
       expect(merged.items.last.roundNo, 3);
       expect((await h.pos.orders.get(source)).status, 'canceled');
+    },
+  );
+
+  test(
+    'a part of a dish goes to another order, a whole one to a new bill',
+    () async {
+      final Harness h = Harness();
+      final String from = h.state.seedOrder(
+        tableId: 1,
+        lines: const <(int, String)>[(1, '3'), (4, '1')],
+      );
+      final String to = h.state.seedOrder(tableId: 12);
+      await h.signIn();
+      final PosOrder s = await h.pos.orders.get(from);
+      final PosOrderItem tea = s.items.first;
+      expect(tea.divisible, isTrue);
+      expect(s.items.last.divisible, isFalse);
+
+      final PosItemMove part = await h.pos.orders.moveItem(
+        from,
+        tea.id,
+        version: s.version,
+        quantity: PosQuantity.one,
+        toOrderUuid: to,
+      );
+      expect(part.source.item(tea.id)!.quantity, const PosQuantity.whole(2));
+      final PosOrderItem there = part.target.item(part.itemId)!;
+      expect(there.quantity, PosQuantity.one);
+      expect(there.movedFrom, '1-xona');
+      expect(there.kitchenStatus, tea.kitchenStatus);
+      expect(part.sourceClosed, isFalse);
+
+      final PosItemMove whole = await h.pos.orders.moveItem(
+        from,
+        s.items.last.id,
+        version: part.source.version,
+        toTableId: 3,
+      );
+      expect(whole.itemId, s.items.last.id);
+      expect(whole.target.uuid, isNot(to));
+      expect(whole.source.item(s.items.last.id), isNull);
     },
   );
 }

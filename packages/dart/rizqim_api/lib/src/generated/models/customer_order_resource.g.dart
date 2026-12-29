@@ -9,23 +9,26 @@ part of 'customer_order_resource.dart';
 CustomerOrderResource _$CustomerOrderResourceFromJson(
   Map<String, dynamic> json,
 ) => CustomerOrderResource(
-  id: (json['id'] as num).toInt(),
+  currency: json['currency'] as String,
   uuid: json['uuid'] as String,
   shortCode: json['short_code'] as String?,
   storeId: (json['store_id'] as num).toInt(),
   branchId: (json['branch_id'] as num?)?.toInt(),
+  storeName: json['store_name'] as String,
+  branchName: json['branch_name'] as String?,
+  storePhone: json['store_phone'] as String?,
   status: OrderStatus.fromJson(json['status'] as String),
   paymentStatus: PaymentStatus.fromJson(json['payment_status'] as String),
   paymentMethod: json['payment_method'] as String,
   orderType: OrderType.fromJson(json['order_type'] as String),
   type: json['type'] as String,
-  currency: json['currency'] as String,
+  id: (json['id'] as num).toInt(),
   subtotal: json['subtotal'] as String,
   discount: json['discount'] as String,
   deliveryPrice: json['delivery_price'] as String,
   packagingAmount: json['packaging_amount'] as String,
   packagingLines: (json['packaging_lines'] as List<dynamic>)
-      .map((e) => PackagingLines35.fromJson(e as Map<String, dynamic>))
+      .map((e) => PackagingLines41.fromJson(e as Map<String, dynamic>))
       .toList(),
   totalPrice: json['total_price'] as String,
   notes: json['notes'] as String?,
@@ -39,13 +42,15 @@ CustomerOrderResource _$CustomerOrderResourceFromJson(
       : ShippingAddress.fromJson(
           json['shipping_address'] as Map<String, dynamic>,
         ),
-  queueNumber: (json['queue_number'] as num?)?.toInt(),
+  deliveryCode: json['delivery_code'] as String?,
   pickupStatus: json['pickup_status'] as String?,
   pickupAt: json['pickup_at'] as String?,
+  paymentExpiresAt: json['payment_expires_at'] as String?,
+  canCancel: json['can_cancel'] as bool,
   createdAt: json['created_at'] as String?,
   updatedAt: json['updated_at'] as String?,
   items: (json['items'] as List<dynamic>)
-      .map((e) => Items83.fromJson(e as Map<String, dynamic>))
+      .map((e) => Items97.fromJson(e as Map<String, dynamic>))
       .toList(),
   seller: json['seller'] == null
       ? null
@@ -56,7 +61,10 @@ CustomerOrderResource _$CustomerOrderResourceFromJson(
   refund: json['refund'] == null
       ? null
       : Refund2.fromJson(json['refund'] as Map<String, dynamic>),
-  deliveryCode: json['delivery_code'] as String?,
+  refundAmount: json['refund_amount'] as String?,
+  refundDue: json['refund_due'] as String?,
+  refundReturned: json['refund_returned'] as String?,
+  queueNumber: (json['queue_number'] as num?)?.toInt(),
 );
 
 Map<String, dynamic> _$CustomerOrderResourceToJson(
@@ -67,6 +75,9 @@ Map<String, dynamic> _$CustomerOrderResourceToJson(
   'short_code': instance.shortCode,
   'store_id': instance.storeId,
   'branch_id': instance.branchId,
+  'store_name': instance.storeName,
+  'branch_name': instance.branchName,
+  'store_phone': instance.storePhone,
   'status': instance.status,
   'payment_status': instance.paymentStatus,
   'payment_method': instance.paymentMethod,
@@ -87,11 +98,16 @@ Map<String, dynamic> _$CustomerOrderResourceToJson(
   'queue_number': instance.queueNumber,
   'pickup_status': instance.pickupStatus,
   'pickup_at': instance.pickupAt,
+  'payment_expires_at': instance.paymentExpiresAt,
+  'can_cancel': instance.canCancel,
   'created_at': instance.createdAt,
   'updated_at': instance.updatedAt,
   'items': instance.items,
   'seller': instance.seller,
   'receipts': instance.receipts,
   'refund': instance.refund,
+  'refund_amount': instance.refundAmount,
+  'refund_due': instance.refundDue,
+  'refund_returned': instance.refundReturned,
   'delivery_code': instance.deliveryCode,
 };

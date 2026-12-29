@@ -225,6 +225,9 @@ class User extends Authenticatable
                 $user->phone_verified_via = self::PHONE_VIA_SMS;
             }
         });
+
+        // Whichever path ends a job at a store: what they worked for there is still to be paid
+        static::updated(fn (User $user) => \App\Domain\Staff\FormerStaff::remember($user));
     }
 
     /**
@@ -397,7 +400,8 @@ class User extends Authenticatable
      * the audit journal names the actor of nearly everything done at a till or in the panel (audit_logs.user_id), then
      * deliveries (orders.courier_id), work sessions and tips; then the money columns that have no index of their own,
      * within the person's store: orders.waiter_id, pos_shifts.opened_by / closed_by, cash_movements.user_id,
-     * payments.received_by, pos_refunds.user_id. Keshbek (review H1): holdsKeshbek. The first touch of a customer
+     * payments.received_by, pos_refunds.user_id; then what they are paid by (a banquet they served, a share of the tip
+     * pool, a line of a pay statement: these keys are CASCADE or SET NULL, the money would lose its person). Keshbek (review H1): holdsKeshbek. The first touch of a customer
      * account (user_attributions, ON DELETE RESTRICT; a primary-key read). Only "exists" comes back.
      *
      * Reads other stores' rows: a caller inside a tenant transaction asks it as the login role (TenantRls::asApp, the
@@ -422,6 +426,9 @@ class User extends Authenticatable
             || $own('cash_movements')->where('user_id', $id)->exists()
             || $own('payments')->where('received_by', $id)->exists()
             || $own('pos_refunds')->where('user_id', $id)->exists()
+            || $db->table('banquet_event_staff')->where('user_id', $id)->exists()
+            || $db->table('pos_tip_distribution_lines')->where('staff_id', $id)->exists()
+            || $db->table('staff_pay_statement_lines')->where('user_id', $id)->exists()
             // T3 step 4: user_attributions.user_id is ON DELETE RESTRICT (the first touch of a customer account): the
             // delete would fail on it, so such a person is retired from the store, not deleted
             || $db->table('user_attributions')->where('user_id', $id)->exists()
@@ -450,6 +457,11 @@ class User extends Authenticatable
      * nothing (a later order of the friend earns it for the new referrer). Review (merge lock order): a bonus that
      * committed between the read of the stores and the users locks is seen under them, and the merge starts over
      * (mergeInviteAttempt, at most MERGE_ATTEMPTS times), so no store is locked after the users rows.
+     *
+     * An invite to another role is a change of the role as the owner makes it (CourierWork): not while a courier has food in
+     * hand, and their shift ends with it.
+     *
+     * @throws \App\Services\Auth\InviteRefusedException invite_courier_has_deliveries; nothing is changed
      */
     public function mergeInviteInto(self $account, array $attributes): void
     {
@@ -490,7 +502,14 @@ class User extends Authenticatable
             if ((int) $account->referred_by === (int) $this->getKey() && array_diff($ownBonusStores(), $stores) !== []) {
                 return false;
             }
+            $newRole = isset($attributes['role']) && $attributes['role'] !== $account->role;
+            if ($newRole && \App\Domain\Courier\Staff\CourierWork::foodInHand($account)) {
+                throw new \App\Services\Auth\InviteRefusedException(\App\Services\Auth\InviteRefusedException::COURIER_HAS_DELIVERIES);
+            }
             $account->update($attributes);
+            if ($newRole) {
+                \Illuminate\Support\Facades\DB::afterCommit(fn () => rescue(fn () => \App\Domain\Courier\Staff\CourierWork::roleChanged($account, $account)));
+            }
 
             $this->takeBackOwnBonus($account);
             $this->handKeshbekTo($account);

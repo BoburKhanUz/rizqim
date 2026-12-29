@@ -44,9 +44,31 @@ bool hasRefundable(PosBill bill, List<PosRefund> refunds) => bill.payments.any(
 
 /// Qaytarilganda pul qayerga boradi (dialogdagi izoh): naqd kassadan chiqadi, karta va QR o'z yo'li bilan, avans
 /// bronga, nasiya qarzdan ayiriladi (oxirgi ikkisida kassadan pul chiqmaydi).
-String refundEffect(String tender) => switch (tender) {
+///
+/// [inCash] — karta (yoki qo'lda tasdiqlangan QR) to'lovi naqd qaytariladi: bank terminalida hech narsa qilinmaydi.
+String refundEffect(
+  String tender, {
+  bool inCash = false,
+  bool earlierSale = false,
+  bool cashOffered = true,
+  bool banquet = false,
+}) => switch (tender) {
   'cash' => 'Naqd pul kassadan chiqadi (kassa qutisi ochiladi).',
-  'card' || 'qr' => "Pul karta yoki QR to'lovi yo'li bilan mijozga qaytadi: kassadan naqd chiqmaydi.",
+  'card' when inCash =>
+    "Pulni kassadan naqd bering. Bank terminalida bu to'lovni bekor qilmang va qaytarmang: aks holda mijoz pulni "
+        "ikki marta oladi.",
+  'card' =>
+    "Bank terminalida «Qaytarish» amalini o'sha karta bilan bajaring: kassadan naqd chiqmaydi. "
+        "${earlierSale ? "Oldingi kungi to'lovni terminal «Bekor qilish» bilan qaytarmaydi. " : ''}"
+        "${cashOffered ? "Karta yonida bo'lmasa — naqd qaytaring." : ''}",
+  'qr' when inCash =>
+    "Pulni kassadan naqd bering. To'lov tizimi kabinetida bu to'lovni qaytarmang: aks holda mijoz pulni ikki marta "
+        "oladi.",
+  'qr' =>
+    "Pul QR to'lovi yo'li bilan mijozga qaytadi: kassadan naqd chiqmaydi.",
+  'prepayment' when banquet =>
+    "Hozir kassadan pul chiqmaydi: summa tadbir zakladiga qaytadi. Keyin uni «Tadbirlar» → tadbir → «Yakuniy hisob» "
+        "sahifasida mijozga bering.",
   'prepayment' =>
     "Kassadan pul chiqmaydi: summa bron avansiga qaytadi. Keyin uni boshqa schyotga ishlatish, mijozga qaytarish "
         "yoki ushlab qolish mumkin (Bronlar bo'limida).",
@@ -56,7 +78,10 @@ String refundEffect(String tender) => switch (tender) {
   _ => '',
 };
 
-/// Smena ichida pul qaytarish (POS_SPEC 2.10): qaysi to'lovdan (naqd, karta, QR, avans, nasiya), qancha, sabab;
+/// Karta va QR to'lovini naqd qaytarish mumkin (provayder tasdiqlagan QR ni server rad etadi).
+bool canRefundInCash(String tender) => tender == 'card' || tender == 'qr';
+
+/// Pul qaytarish (POS_SPEC 2.10): to'lov yopilgan smenaniki ham bo'lishi mumkin (pul bugungi smenadan chiqadi). Qaysi to'lovdan (naqd, karta, QR, avans, nasiya), qancha, sabab;
 /// `pos.refund` yoki menejer tasdig'i. Qaytarish cheki chop etiladi, naqdda kassa qutisi ochiladi. [refunds] — shu
 /// buyurtmaning avvalgi qaytarishlari (to'lovdan qancha qolganini bilish uchun).
 ///
@@ -124,6 +149,26 @@ class _RefundDialogState extends State<_RefundDialog> {
   /// refund again — the server asks the provider's status first ("already reversed" is recorded as the refund).
   bool _unknown = false;
 
+  /// Review L (LH 4): a card (or hand-confirmed QR) payment given back in cash.
+  bool _inCash = false;
+
+  /// The server's drawer holds less than the refund (409 `not_enough_cash`): what it should hold. A warning — the
+  /// cashier who has the money presses once more; the manager's approval of the refused try still stands.
+  PosMoney? _short;
+  String? _shortToken;
+
+  /// Bill paid before this till's shift was opened: the money goes out of today's shift.
+  bool get _earlierSale {
+    final DateTime? paid = widget.bill.paidAt;
+    final DateTime? opened = PosScope.of(context).session.shift?.openedAt;
+    return paid != null && opened != null && paid.isBefore(opened);
+  }
+
+  void _forgetShort() {
+    _short = null;
+    _shortToken = null;
+  }
+
   static const List<String> _presets = <String>[
     'Taom sifatsiz',
     "Xato to'lov",
@@ -163,20 +208,34 @@ class _RefundDialogState extends State<_RefundDialog> {
       _unknown = false;
     });
     final PosScope scope = PosScope.of(context);
+    final bool inCash = _inCash && canRefundInCash(p!.tender);
+    final bool shortOk = _short != null;
+    String? used;
     try {
       final PosRefund refund = await _lost.run<PosRefund>(
         context,
-        '${p!.uuid}|${amount!.toApiString()}|$reason',
-        (String? token, String? key) => scope.data.billing.refund(
-          paymentUuid: p.uuid,
-          amount: amount,
-          reason: reason,
-          shiftUuid: scope.session.shift?.uuid,
-          approvalToken: token,
-          idempotencyKey: key,
-        ),
+        '${p!.uuid}|${amount!.toApiString()}|$reason|$inCash|$shortOk',
+        (String? token, String? key) {
+          used = token;
+          return scope.data.billing.refund(
+            paymentUuid: p.uuid,
+            amount: amount,
+            reason: reason,
+            shiftUuid: scope.session.shift?.uuid,
+            inCash: inCash,
+            cashShortOk: shortOk,
+            approvalToken: token,
+            idempotencyKey: key,
+          );
+        },
+        approvalToken: _shortToken,
       );
       if (!mounted) return;
+      if (inCash && refund.method != 'cash') {
+        // A server of before knows no cash refund of a card payment: it wrote a card refund, so cash must stay
+        await _notInCash(refund);
+        if (!mounted) return;
+      }
       if (refund.fiscal.status == 'not_required') {
         // Wave X: a payment reversed on an unpaid bill: no refund receipt exists or will come. Cash leaves the
         // drawer all the same
@@ -220,6 +279,8 @@ class _RefundDialogState extends State<_RefundDialog> {
       );
       if (!mounted) return;
       showPosMessage(context, switch (refund.method ?? p.tender) {
+        'prepayment' when widget.bill.isBanquet =>
+          '${refund.amount.format()} tadbir zakladiga qaytdi. Mijozga «Tadbirlar» → tadbir → «Yakuniy hisob» sahifasida bering.',
         'prepayment' =>
           '${refund.amount.format()} bron avansiga qaytdi: kassadan pul chiqmadi.',
         'account' =>
@@ -254,6 +315,12 @@ class _RefundDialogState extends State<_RefundDialog> {
             final PosMoney? left = PosMoney.tryParse(e.data['left']);
             if (left != null) _amount.text = moneyText(left);
           }
+          // Review L (LH 4): a warning, never a dead end
+          if (e is PosConflict && e.reason == 'not_enough_cash' && !shortOk) {
+            _short = PosMoney.tryParse(e.data['expected_cash']);
+            _shortToken = _short == null ? null : used;
+            if (_short != null) return;
+          }
           // Kept in the dialog: the cashier reads why (reverse_exceeds_*...) and picks another amount
           // P6-41: a QR payment is reversed by the provider (whole only; a refusal keeps it blocked, never cash)
           _error = switch (e) {
@@ -269,9 +336,25 @@ class _RefundDialogState extends State<_RefundDialog> {
     }
   }
 
+  Future<void> _notInCash(PosRefund refund) => showDialog<void>(
+    context: context,
+    builder: (BuildContext context) => AlertDialog(
+      title: const Text('Naqd bermang'),
+      content: Text(
+        "Server bu qaytarishni «${tenderLabel(refund.method ?? '')}» deb yozdi (${refund.amount.format()}). Pulni naqd "
+        "bermang: o'sha to'lov yo'li bilan (bank terminali) qaytaring.",
+      ),
+      actions: <Widget>[
+        RzButton(label: 'Tushundim', onPressed: () => Navigator.pop(context)),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final RzColors c = context.rz;
+    final PosPayment? chosen = _payment;
+    final PosMoney? short = _short;
     return AlertDialog(
       title: Text(widget.reversal ? "To'lovni qaytarish" : 'Pulni qaytarish'),
       content: SizedBox(
@@ -286,8 +369,11 @@ class _RefundDialogState extends State<_RefundDialog> {
                     ? "Schyot hali to'liq to'lanmagan: undagi to'lov faqat to'liq qaytariladi. Qaytarish cheki "
                           "chiqmaydi (sotuv cheki hali yo'q). To'lovsiz qolgan schyot bekor bo'ladi va buyurtmani "
                           "qayta hisoblash, o'zgartirish yoki bekor qilish mumkin."
-                    : "Faqat shu smenada olingan to'lov qaytariladi: naqd, karta, QR, bron avansi yoki nasiya. "
-                          "Qaytarish cheki asl sotuv chekiga bog'lanadi.",
+                    : _earlierSale
+                    ? "Bu schyot oldingi smenada to'langan. Pul bugungi ochiq smenadan qaytariladi; yopilgan smena va "
+                          "uning Z hisoboti o'zgarmaydi. Qaytarish cheki asl sotuv chekiga bog'lanadi."
+                    : "Naqd, karta, QR, bron avansi yoki nasiya to'lovi qaytariladi. Qaytarish cheki asl sotuv "
+                          "chekiga bog'lanadi.",
                 key: const ValueKey<String>('refund-intro'),
                 style: RzType.body.copyWith(color: c.fgMuted),
               ),
@@ -308,13 +394,42 @@ class _RefundDialogState extends State<_RefundDialog> {
                     _payment = p;
                     _amount.text = moneyText(_left(p));
                     _error = null;
+                    _inCash = false;
+                    _forgetShort();
                   }),
                 ),
+              // (a payment into a bill not paid yet was made just now: the guest and the card are here)
+              if (chosen != null &&
+                  !widget.reversal &&
+                  canRefundInCash(chosen.tender)) ...<Widget>[
+                const SizedBox(height: 12),
+                ChoiceRow<bool>(
+                  key: const ValueKey<String>('refund-how'),
+                  options: <bool, String>{
+                    false: chosen.tender == 'card'
+                        ? 'Kartaga qaytarish'
+                        : 'QR orqali qaytarish',
+                    true: 'Naqd qaytarish',
+                  },
+                  selected: _inCash,
+                  onSelected: (bool cash) => setState(() {
+                    _inCash = cash;
+                    _error = null;
+                    _forgetShort();
+                  }),
+                ),
+              ],
               if (_payment != null) ...<Widget>[
                 const SizedBox(height: 12),
                 NoticeBanner(
                   key: const ValueKey<String>('refund-effect'),
-                  message: refundEffect(_payment!.tender),
+                  message: refundEffect(
+                    _payment!.tender,
+                    inCash: _inCash,
+                    earlierSale: _earlierSale,
+                    cashOffered: !widget.reversal,
+                    banquet: widget.bill.isBanquet,
+                  ),
                   icon: _payment!.tenderKind?.isMoneyReceived ?? true
                       ? Icons.info_outline_rounded
                       : Icons.money_off_rounded,
@@ -330,7 +445,13 @@ class _RefundDialogState extends State<_RefundDialog> {
                   bold: true,
                 )
               else
-                MoneyField(controller: _amount, label: 'Qaytariladigan summa'),
+                MoneyField(
+                  controller: _amount,
+                  label: 'Qaytariladigan summa',
+                  onChanged: short == null
+                      ? null
+                      : (_) => setState(_forgetShort),
+                ),
               const SizedBox(height: 12),
               Wrap(
                 spacing: 8,
@@ -358,6 +479,17 @@ class _RefundDialogState extends State<_RefundDialog> {
                   style: RzType.body.copyWith(color: c.dangerSoftFg),
                 ),
               ],
+              if (short != null) ...<Widget>[
+                const SizedBox(height: 12),
+                NoticeBanner(
+                  key: const ValueKey<String>('refund-short'),
+                  icon: Icons.warning_amber_rounded,
+                  tone: StatusTone.warning,
+                  message:
+                      "Hisob bo'yicha kassada ${short.format()} naqd bor. Pul haqiqatan bo'lsa, yana bir marta bosing: "
+                      "qaytarish yoziladi, farq smena hisobotida ko'rinadi. Pul bo'lmasa, avval «Kirim» qiling.",
+                ),
+              ],
               if (_unknown) ...<Widget>[
                 const SizedBox(height: 8),
                 Align(
@@ -382,7 +514,7 @@ class _RefundDialogState extends State<_RefundDialog> {
           onPressed: () => Navigator.pop(context),
         ),
         RzButton(
-          label: 'Qaytarish',
+          label: short == null ? 'Qaytarish' : 'Baribir qaytarish',
           variant: RzButtonVariant.danger,
           onPressed: _payments.isEmpty || _busy ? null : _submit,
         ),

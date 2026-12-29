@@ -4,46 +4,24 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'actor.dart';
-import 'device11.dart';
-
 part 'data79.g.dart';
 
 @JsonSerializable()
 class Data79 {
   const Data79({
-    required this.id,
-    required this.action,
-    required this.actor,
-    required this.device,
-    required this.subjectType,
-    required this.subjectId,
-    required this.branchId,
-    required this.before,
-    required this.after,
-    required this.meta,
-    required this.ip,
-    required this.createdAt,
+    required this.paymentUrl,
+    required this.paymentMethod,
+    required this.expiresAt,
   });
 
   factory Data79.fromJson(Map<String, Object?> json) => _$Data79FromJson(json);
 
-  final int id;
-  final String action;
-  final Actor? actor;
-  final Device11? device;
-  @JsonKey(name: 'subject_type')
-  final String? subjectType;
-  @JsonKey(name: 'subject_id')
-  final int? subjectId;
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
-  final Map<String, dynamic>? before;
-  final Map<String, dynamic>? after;
-  final Map<String, dynamic>? meta;
-  final String? ip;
-  @JsonKey(name: 'created_at')
-  final String createdAt;
+  @JsonKey(name: 'payment_url')
+  final String paymentUrl;
+  @JsonKey(name: 'payment_method')
+  final String paymentMethod;
+  @JsonKey(name: 'expires_at')
+  final String? expiresAt;
 
   Map<String, Object?> toJson() => _$Data79ToJson(this);
 }

@@ -9,7 +9,7 @@ part of 'receipt3.dart';
 Receipt3 _$Receipt3FromJson(Map<String, dynamic> json) => Receipt3(
   uuid: json['uuid'] as String,
   type: Type6.fromJson(json['type'] as String),
-  status: Status5.fromJson(json['status'] as String),
+  status: Status6.fromJson(json['status'] as String),
   paymentForm: PaymentForm.fromJson(json['payment_form'] as String),
   nonFiscal: json['non_fiscal'] as bool,
   total: json['total'] as String,
@@ -27,7 +27,7 @@ Receipt3 _$Receipt3FromJson(Map<String, dynamic> json) => Receipt3(
       .map((e) => Lines44.fromJson(e as Map<String, dynamic>))
       .toList(),
   payments: (json['payments'] as List<dynamic>)
-      .map((e) => Payments8.fromJson(e as Map<String, dynamic>))
+      .map((e) => Payments9.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 

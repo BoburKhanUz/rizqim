@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Check, ChevronDown, Copy, KeyRound, MessageSquare, Phone, Share2, Shield, Trash2, UserPlus, Users } from 'lucide-react';
 import {
+  fetchUnpaidWork,
+  unpaidWorkText,
   useClearManagedStaffPin,
   useCreateManagedStaff,
   useMenuBranches,
   useManagedStaff,
   useRemoveManagedStaff,
+  useStaffApi,
   useUpdateManagedStaff,
   type Localized,
   type StaffMember,
@@ -16,6 +19,7 @@ import { notificationOccurred, selectionChanged } from '../lib/twa';
 import { showAlert, showConfirm } from '../lib/dialogs';
 import { getApiErrorMessage, getApiFieldError, getApiFieldErrors, logApiError } from '../lib/apiError';
 import { useStaffText } from '../hooks/useStaffText';
+import { useLanguageStore } from '../store/languageStore';
 import { Button, Card, CardSkeletons, EmptyState, Field, IconButton, InlineError, PageHeader, Section, cx, fieldClass } from '../components/ui';
 import { Pill } from '../components/staff/Pill';
 import { LoginPhoneDialog, PinDialog } from '../components/staff/StaffDialogs';
@@ -227,6 +231,8 @@ function StaffCard({
 
 export default function OwnerEmployees() {
   const tx = useStaffText(TEXT);
+  const language = useLanguageStore((state) => state.language);
+  const api = useStaffApi();
   const { data: staff, isLoading, refetch, isRefetching } = useManagedStaff();
   const { data: branches = [] } = useMenuBranches();
 
@@ -306,7 +312,12 @@ export default function OwnerEmployees() {
   };
 
   const handleRemove = async (member: StaffMember) => {
-    const confirmed = await showConfirm(tx('removeAsk', { name: member.name }), { title: tx('removeTitle'), confirmText: tx('removeConfirm'), destructive: true });
+    // What they are still owed is said with the question; an answer that does not come holds no removal back
+    setWorkingId(member.id);
+    const owed = await fetchUnpaidWork(api, member.id).then((work) => unpaidWorkText(work, language), () => null);
+    setWorkingId(null);
+    const ask = tx('removeAsk', { name: member.name });
+    const confirmed = await showConfirm(owed ? `${ask}\n\n${owed}` : ask, { title: tx('removeTitle'), confirmText: tx('removeConfirm'), destructive: true });
     if (!confirmed) return;
     hapticFeedback('heavy');
     setWorkingId(member.id);

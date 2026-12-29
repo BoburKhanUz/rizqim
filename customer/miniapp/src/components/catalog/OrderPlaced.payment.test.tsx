@@ -68,6 +68,13 @@ describe('OrderPlaced: an order that waits for its payment', () => {
     expect(post).not.toHaveBeenCalled();
   });
 
+  it('paid while the store was closed: does not say the store took it', async () => {
+    order = { ...order, status: 'new', payment_status: 'paid' };
+    await show();
+    expect(await screen.findByRole('heading', { name: "To'lov qabul qilindi" })).toBeInTheDocument();
+    expect(screen.getByText(/hali tasdiqlamadi/)).toBeInTheDocument();
+  });
+
   it('is read again when the app says so (the payment tab was closed, rizqim://pay)', async () => {
     await show();
     order = { ...order, payment_status: 'paid' };

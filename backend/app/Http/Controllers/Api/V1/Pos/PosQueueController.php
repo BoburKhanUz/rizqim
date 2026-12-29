@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Pos;
 
+use App\Domain\Pos\Billing\OnlineTillPayment;
 use App\Domain\Pos\Orders\PickupQueue;
 use App\Domain\Pos\Orders\PickupStatus;
 use App\Domain\Pos\Orders\PosOrderException;
@@ -37,7 +38,7 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 class PosQueueController extends PosHallController
 {
     /** One number on the pickup board. */
-    public const ENTRY = 'array{order_uuid: string, number: int, business_date: string|null, status: \\App\\Domain\\Pos\\Orders\\PickupStatus|null, channel: string, order_status: string, ready_at: string|null, called_at: string|null, call_count: int, handed_at: string|null, opened_at: string|null}';
+    public const ENTRY = 'array{order_uuid: string, number: int, business_date: string|null, status: \\App\\Domain\\Pos\\Orders\\PickupStatus|null, channel: string, order_status: string, ready_at: string|null, called_at: string|null, call_count: int, handed_at: string|null, opened_at: string|null, till_unpaid?: true}';
 
     /** The till's blocks (GET /pos/bootstrap `queue`). */
     public const STATE = 'array{numbers: bool, calling: bool, business_date: string, block_size: int, low_water: int, blocks: list<array{start: int, end: int, next: int}>, next_number: int|null}';
@@ -47,7 +48,8 @@ class PosQueueController extends PosHallController
      *
      * Today's numbers of the branch (its business day) still waiting: `preparing` (oldest first) and `ready` (the
      * longest waiting first), at most 200 each: the customer display's "Tayyorlanmoqda / Tayyor" and the till's
-     * calling list. Refetch on `queue.*` events of `pos-branch.{id}`. Needs orders.view; `branch_id` defaults to the
+     * calling list. `till_unpaid`: an online pickup order whose cash is still to be taken at the till (the branch has an
+     * open shift); handing it over is never refused for that. Refetch on `queue.*` events of `pos-branch.{id}`. Needs orders.view; `branch_id` defaults to the
      * caller's (or their terminal's) branch.
      */
     #[QueryParameter('branch_id', description: "The branch; default: the caller's (or their terminal's).", type: 'integer', required: false)]
@@ -60,19 +62,21 @@ class PosQueueController extends PosHallController
         // Wave M2: the board is the business day's: it empties at the next day start with no write
         \App\Http\Middleware\ConditionalGet::validUntil($request, BusinessDay::nextStart($branch));
 
-        return $this->success(self::boardOf($branch));
+        return $this->success(self::boardOf($branch, OnlineTillPayment::tillOpen((int) $branch->id)));
     }
 
     /**
      * The branch's board for its business day (also served to the paired customer display, P6-14).
      *
+     * @param  bool  $tillOpen  staff only: say which cash pickups were not paid at the open till (`till_unpaid`)
      * @return array{business_date: string, preparing: list<array<string, mixed>>, ready: list<array<string, mixed>>}
      */
-    public static function boardOf(Branch $branch): array
+    public static function boardOf(Branch $branch, bool $tillOpen = false): array
     {
         $date = BusinessDay::of($branch);
 
         $list = fn (PickupStatus $status, string $order) => Order::query()
+            ->when($tillOpen, OnlineTillPayment::withHeld(...))
             ->where('store_id', $branch->store_id)
             ->where('branch_id', $branch->id)
             ->where('business_date', $date)
@@ -81,7 +85,7 @@ class PosQueueController extends PosHallController
             ->orderBy($order)->orderBy('id')
             ->limit(200)
             ->get()
-            ->map(fn (Order $order) => self::entry($order))
+            ->map(fn (Order $order) => self::entry($order, $tillOpen))
             ->values()
             ->all();
 
@@ -167,7 +171,8 @@ class PosQueueController extends PosHallController
      * Mark a number handed over
      *
      * The customer took the order: `queue.handed`, the number leaves the board; a POS order's lines are served (its
-     * bill and payment are not touched), an online pickup order is delivered. Already handed: unchanged. Works for
+     * bill and payment are not touched), an online pickup order is delivered (`till_unpaid` in the answer when its cash
+     * was not taken at the open till: it still can be, the same day). Already handed: unchanged. Works for
      * an order already in the queue after `queue_calling` was switched off; one not in it: 403 `module_disabled`
      * without the module, else 422 `not_in_queue`. Needs orders.manage or kitchen.manage.
      */
@@ -181,7 +186,7 @@ class PosQueueController extends PosHallController
     /**
      * @return array<string, mixed>
      */
-    public static function entry(Order $order): array
+    public static function entry(Order $order, bool $tillOpen = false): array
     {
         $queue = PickupQueue::present($order);
 
@@ -197,7 +202,7 @@ class PosQueueController extends PosHallController
             'call_count' => (int) ($queue['call_count'] ?? 0),
             'handed_at' => $queue['handed_at'] ?? null,
             'opened_at' => $order->created_at?->toJSON(),
-        ];
+        ] + ($tillOpen && OnlineTillPayment::due($order) ? ['till_unpaid' => true] : []);
     }
 
     /**
@@ -227,6 +232,8 @@ class PosQueueController extends PosHallController
             return $this->error($e->getMessage(), ['reason' => 'idempotency_conflict'], 409);
         }
 
-        return $this->success(self::entry($order->fresh() ?? $order), $message);
+        $order = $order->fresh() ?? $order;
+
+        return $this->success(self::entry($order, OnlineTillPayment::unpaidAtOpenTill($order)), $message);
     }
 }

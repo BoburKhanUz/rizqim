@@ -117,13 +117,14 @@ class AdminComplaintController extends AdminController
     /**
      * Reply to the customer
      *
-     * `text` (1–1000 characters, plain text) goes to the customer's Telegram through the RIZQIM bot, queued; kept in
-     * the complaint's `replies`; the complaint becomes `answered` (and yours, if nobody had it). `canned_reply_id`: the
-     * tayyor javob it started from (optional). 422 `no_recipient` (no Telegram), 503 `telegram_not_configured`, 409
-     * `already_resolved`. Answers the card.
+     * `text` (1–1000 characters, plain text) goes to the customer's Telegram through the RIZQIM bot, queued, and to
+     * their app as a push; kept in the complaint's `replies`, where the customer reads it too. A customer without
+     * Telegram gets the push and reads it in the app (`replies[].channel` `app`). The complaint becomes `answered` (and
+     * yours, if nobody had it). `canned_reply_id`: the tayyor javob it started from (optional). 422 `no_recipient` (the
+     * account is gone), 503 `telegram_not_configured`, 409 `already_resolved`. Answers the card.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array<string, mixed>}')]
-    #[ApiDocResponse(422, 'The customer has no Telegram (no_recipient)', type: self::ERROR)]
+    #[ApiDocResponse(422, 'The account of the customer is gone (no_recipient)', type: self::ERROR)]
     #[ApiDocResponse(409, 'Already resolved (already_resolved)', type: self::ERROR)]
     public function reply(Request $request, string $uuid): JsonResponse
     {

@@ -7,17 +7,19 @@ part of 'data344.dart';
 // **************************************************************************
 
 Data344 _$Data344FromJson(Map<String, dynamic> json) => Data344(
-  branchId: (json['branch_id'] as num).toInt(),
-  smsEnabled: json['sms_enabled'] as bool,
-  smsPhones: (json['sms_phones'] as List<dynamic>)
-      .map((e) => SmsPhones3.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  maxSmsPhones: (json['max_sms_phones'] as num).toInt(),
+  subscription: json['subscription'] == null
+      ? null
+      : Subscription.fromJson(json['subscription'] as Map<String, dynamic>),
+  commissionRate: json['commission_rate'] as num,
+  terminals: Terminals.fromJson(json['terminals'] as Map<String, dynamic>),
+  nextInvoice: json['next_invoice'] == null
+      ? null
+      : NextInvoice.fromJson(json['next_invoice'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data344ToJson(Data344 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'sms_enabled': instance.smsEnabled,
-  'sms_phones': instance.smsPhones,
-  'max_sms_phones': instance.maxSmsPhones,
+  'subscription': instance.subscription,
+  'commission_rate': instance.commissionRate,
+  'terminals': instance.terminals,
+  'next_invoice': instance.nextInvoice,
 };

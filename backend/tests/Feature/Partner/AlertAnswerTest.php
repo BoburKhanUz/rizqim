@@ -44,6 +44,7 @@ use Tests\TestCase;
  */
 class AlertAnswerTest extends TestCase
 {
+    use \Tests\Feature\AcceptsUnpaidOrders;
     use AccessFixtures;
     use AlertEngineFixtures;
     use RefreshDatabase;
@@ -81,7 +82,7 @@ class AlertAnswerTest extends TestCase
     public function test_an_order_a_person_accepted_before_it_was_paid_never_rings(): void
     {
         $order = $this->placed(['payment_method' => 'click']);
-        $this->setStatus($order, $this->manager, 'accepted')->assertOk();
+        $this->acceptUnpaid($order, $this->manager);
         $this->pay($order);
         $this->assertSame([PaymentStatus::PAID, null], [$order->refresh()->payment_status, $this->alertOf($order)]);
         $this->artisan('alerts:sweep')->assertSuccessful();

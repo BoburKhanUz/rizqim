@@ -10,7 +10,7 @@ V1OwnerStockThresholdsRequestBody _$V1OwnerStockThresholdsRequestBodyFromJson(
   Map<String, dynamic> json,
 ) => V1OwnerStockThresholdsRequestBody(
   items: (json['items'] as List<dynamic>)
-      .map((e) => Items16.fromJson(e as Map<String, dynamic>))
+      .map((e) => Items18.fromJson(e as Map<String, dynamic>))
       .toList(),
   branchId: (json['branch_id'] as num?)?.toInt(),
 );

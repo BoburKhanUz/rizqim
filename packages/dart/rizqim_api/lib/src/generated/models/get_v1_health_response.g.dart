@@ -8,7 +8,7 @@ part of 'get_v1_health_response.dart';
 
 GetV1HealthResponse _$GetV1HealthResponseFromJson(Map<String, dynamic> json) =>
     GetV1HealthResponse(
-      status: Status.fromJson(json['status'] as String),
+      status: Status2.fromJson(json['status'] as String),
       checks: (json['checks'] as Map<String, dynamic>).map(
         (k, e) => MapEntry(k, Checks.fromJson(e as Map<String, dynamic>)),
       ),

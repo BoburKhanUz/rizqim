@@ -36,15 +36,19 @@ class ShiftRepository {
     (Object? data) => PosShiftWithReport.fromJson(dataObject(data)),
   );
 
-  /// `POST /pos/shifts`: shu terminalda smena ochish. Ochiq bo'lsa — [PosConflict] `shift_already_open`.
+  /// `POST /pos/shifts`: shu terminalda smena ochish. Ochiq bo'lsa — [PosConflict] `shift_already_open`. Wave L:
+  /// [openingReason] — oxirgi yopishda sanalganidan farqning sababi (farq hech qachon rad etilmaydi; eski server
+  /// sababni e'tiborsiz qoldiradi).
   Future<PosShift> open({
     required PosMoney openingCash,
+    PosOpeningReason? openingReason,
     String? note,
     String? idempotencyKey,
   }) async {
     _guard('smena ochish');
     return _open(
       openingCash: openingCash,
+      openingReason: openingReason,
       note: note,
       idempotencyKey: idempotencyKey,
     );
@@ -52,6 +56,7 @@ class ShiftRepository {
 
   Future<PosShift> _open({
     required PosMoney openingCash,
+    PosOpeningReason? openingReason,
     String? note,
     String? idempotencyKey,
   }) => _http.mutate(
@@ -61,9 +66,35 @@ class ShiftRepository {
     idempotencyKey: idempotencyKey,
     body: <String, Object?>{
       'opening_cash': openingCash.toApiString(),
+      'opening_reason': ?openingReason?.wire,
       'note': ?note,
     },
   );
+
+  /// `PUT /pos/shifts/{uuid}/opening` (wave L): a mistyped opening sum, while the shift is open; `orders.cancel` or a
+  /// manager's approval for it. [openingReason] and [note] replace what was said at the opening.
+  Future<PosShift> correctOpening(
+    String shiftUuid, {
+    required PosMoney openingCash,
+    PosOpeningReason? openingReason,
+    String? note,
+    String? approvalToken,
+    String? idempotencyKey,
+  }) async {
+    _guard("boshlang'ich naqdni tuzatish");
+    return _http.mutate(
+      'PUT',
+      '/v1/pos/shifts/$shiftUuid/opening',
+      _shift,
+      idempotencyKey: idempotencyKey,
+      body: <String, Object?>{
+        'opening_cash': openingCash.toApiString(),
+        'opening_reason': ?openingReason?.wire,
+        'note': ?note,
+        'approval_token': ?approvalToken,
+      },
+    );
+  }
 
   /// `GET /pos/shifts/{uuid}`: smena (yopilgan bo'lsa Z ma'lumotlari bilan).
   Future<PosShift> get(String uuid) =>

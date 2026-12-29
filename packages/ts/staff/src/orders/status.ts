@@ -126,11 +126,14 @@ const action = (id: OrderActionId, to: OrderStatus, flags: Partial<Omit<OrderAct
 const CANCEL = action('cancel', 'canceled', { needsReason: true, destructive: true });
 
 // The buttons a manager (or the owner) sees on an order, the next step first and the way out last.
-function managerActions(order: Pick<Order, 'status' | 'order_type'>): OrderAction[] {
+// A new online order nobody has paid yet is not the store's to accept (the server refuses it): it can only be rejected.
+function managerActions(order: Pick<Order, 'status' | 'order_type'> & { awaits_payment?: boolean }): OrderAction[] {
   const delivery = order.order_type === 'delivery';
   switch (order.status) {
-    case 'new':
-      return [action('accept', 'accepted'), action('reject', 'rejected', { needsReason: true, destructive: true })];
+    case 'new': {
+      const reject = action('reject', 'rejected', { needsReason: true, destructive: true });
+      return order.awaits_payment ? [reject] : [action('accept', 'accepted'), reject];
+    }
     case 'accepted':
       return [action('start_preparing', 'preparing'), CANCEL];
     case 'preparing':
@@ -166,7 +169,17 @@ export const isPosChannel = (channel: string | null | undefined): boolean => cha
 // The next actions the screen of `role` offers on `order`. An empty list for a finished order and for a role this
 // package has no screen for (the kitchen and cashier roles come with the kitchen display). A POS order ends only at the
 // till (the backend answers 422 `pos_order`), so it gets no action that would hand it over, cancel or reject it.
-export function getOrderActions(order: Pick<Order, 'status' | 'order_type'> & { channel?: string | null }, role: OrderActionRole | string): OrderAction[] {
+export function getOrderActions(order: Pick<Order, 'status' | 'order_type'> & { channel?: string | null; awaits_payment?: boolean }, role: OrderActionRole | string): OrderAction[] {
   const actions = role === 'owner' || role === 'manager' ? managerActions(order) : role === 'courier' ? courierActions(order) : [];
   return isPosChannel(order.channel) ? actions.filter((action) => !isFinishedStatus(action.to)) : actions;
+}
+
+// Paid at the checkout or in cash: such an order comes to the store as `new`; every other method is paid online.
+const NOT_ONLINE: readonly string[] = ['cash', 'keshbek'];
+
+// Whether the order is one the store has to hear of (the new-order chime, once per order): a new one, or one paid online,
+// which its payment has accepted by itself. An online order nobody has paid yet is not: it is heard when it is paid.
+export function isStoreNews(order: { status: string; channel?: string | null; payment_method?: string | null; payment_status?: string; awaits_payment?: boolean }): boolean {
+  if (order.status === 'new') return !order.awaits_payment;
+  return order.status === 'accepted' && order.payment_status === 'paid' && !!order.payment_method && !NOT_ONLINE.includes(order.payment_method) && !isPosChannel(order.channel);
 }

@@ -18,6 +18,7 @@ export 'lost_request_memory.dart';
 Future<ApprovalToken?> showManagerApproval(
   BuildContext context, {
   required String permission,
+  PosApprovalAction? asked,
   String? reason,
   ApprovalService? approvals,
   DateTime Function()? clock,
@@ -30,6 +31,7 @@ Future<ApprovalToken?> showManagerApproval(
     builder: (BuildContext context) => ManagerApprovalDialog(
       approvals: service,
       permission: permission,
+      asked: asked,
       reason: reason,
       clock: clock,
     ),
@@ -38,7 +40,7 @@ Future<ApprovalToken?> showManagerApproval(
 
 /// Amalni bajaradi; server menejer tasdig'ini talab qilsa ([PosApprovalRequired]) oynani ochadi va amalni token bilan
 /// qayta yuboradi ([runWithApproval]: yangi `Idempotency-Key`, token eskirsa yana so'raydi). Oyna yopilsa —
-/// [PosApprovalCancelled].
+/// [PosApprovalCancelled]. [asked] — oynada (va jurnalda) ruxsat nomi o'rniga amalning o'z nomi.
 ///
 /// ```dart
 /// final order = await withApproval(context, (token) =>
@@ -47,6 +49,7 @@ Future<ApprovalToken?> showManagerApproval(
 Future<T> withApproval<T>(
   BuildContext context,
   Future<T> Function(String? approvalToken) action, {
+  PosApprovalAction? asked,
   ApprovalService? approvals,
 }) {
   final ApprovalService service =
@@ -58,6 +61,7 @@ Future<T> withApproval<T>(
       return showManagerApproval(
         context,
         permission: permission,
+        asked: asked,
         approvals: service,
         reason: cause is PosApprovalRejected ? cause.message : null,
       );
@@ -125,6 +129,7 @@ class LostRequest {
     String signature,
     Future<T> Function(String? approvalToken, String? idempotencyKey) action, {
     String? approvalToken,
+    PosApprovalAction? asked,
   }) async {
     if (_signature != signature) clear();
     _signature = signature;
@@ -139,7 +144,7 @@ class LostRequest {
               sentToken = token ?? granted;
               granted = null;
               return action(sentToken, lostKey);
-            });
+            }, asked: asked);
       clear();
       return result;
     } on PosNetworkException catch (e) {
@@ -159,12 +164,16 @@ class ManagerApprovalDialog extends StatefulWidget {
     super.key,
     required this.approvals,
     required this.permission,
+    this.asked,
     this.reason,
     this.clock,
   });
 
   final ApprovalService approvals;
   final String permission;
+
+  /// Aynan nima so'ralgani; `null` — ruxsatning nomi ko'rsatiladi.
+  final PosApprovalAction? asked;
 
   /// Qo'shimcha izoh (masalan, oldingi tasdiq muddati o'tgani).
   final String? reason;
@@ -229,6 +238,7 @@ class _ManagerApprovalDialogState extends State<ManagerApprovalDialog> {
         permission: widget.permission,
         userId: member.id,
         pin: pin,
+        action: widget.asked,
       );
       // Pop only while this dialog is on top: a payment result may already have closed it.
       if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
@@ -269,7 +279,7 @@ class _ManagerApprovalDialogState extends State<ManagerApprovalDialog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               Text(
-                PosPermissions.label(widget.permission),
+                widget.asked?.label ?? PosPermissions.label(widget.permission),
                 style: RzType.headline.copyWith(color: c.fg),
               ),
               const SizedBox(height: 4),

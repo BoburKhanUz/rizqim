@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:rizqim_api/rizqim_api.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
+
+/// Review L (LH 7): boshqa stoldan ko'chirilgan taom: "Stol 5 dan ko'chirildi" (qayta pishirilmaydi).
+String movedFromLabel(KitchenLine line) => "${line.movedFrom} dan ko'chirildi";
 
 /// Qizil "O'CHIRILDI" belgisi (rang bilan birga yozuv va ikonka: faqat rangga tayanmaydi).
 class VoidBadge extends StatelessWidget {

@@ -289,6 +289,11 @@ $pos = [
     'GET api/v1/pos/display/state' => ['ok' => ['device' => 200], 'device' => 'display'],
     'GET api/v1/pos/fiscal-receipts/{uuid}' => ['params' => fn (array $s) => ['uuid' => $s['fiscal_receipt']->uuid], 'ok' => $o(200)],
     'GET api/v1/pos/floor' => ['body' => $branch, 'ok' => $o(200)],
+    'GET api/v1/pos/kitchen-tickets' => ['ok' => ['device' => 200]],
+    'GET api/v1/pos/kitchen-tickets/silent' => ['body' => $branch, 'ok' => $o(200)],
+    'POST api/v1/pos/kitchen-tickets/{requestId}/claim' => ['params' => fn (array $s) => ['requestId' => $s['kitchen_ticket']], 'ok' => ['device' => 200]],
+    'POST api/v1/pos/kitchen-tickets/{requestId}/dismiss' => ['params' => fn (array $s) => ['requestId' => $s['kitchen_ticket_closed']], 'ok' => ['device' => 200]],
+    'POST api/v1/pos/kitchen-tickets/{requestId}/printed' => ['params' => fn (array $s) => ['requestId' => $s['kitchen_ticket_printed']], 'ok' => ['device' => 200]],
     'GET api/v1/pos/lan' => ['ok' => ['device' => 200]],
 
     'GET api/v1/pos/orders' => ['body' => $branch, 'ok' => $o(200)],
@@ -352,6 +357,11 @@ $pos = [
         'body' => fn (array $s) => ['version' => $v($s['order'])],
         'ok' => $o(200),
     ],
+    'POST api/v1/pos/orders/{uuid}/items/{item}/move' => [
+        'params' => fn (array $s) => ['uuid' => $s['order']->uuid, 'item' => $s['held_item']->id],
+        'body' => fn (array $s) => ['version' => $v($s['order']), 'to_order_uuid' => $s['order2']->uuid],
+        'ok' => $o(200),
+    ],
     'POST api/v1/pos/orders/{uuid}/items/{item}/void' => [
         'params' => fn (array $s) => ['uuid' => $s['order']->uuid, 'item' => $s['held_item']->id],
         'body' => fn (array $s) => ['version' => $v($s['order']), 'reason' => 'Xato'],
@@ -360,6 +370,11 @@ $pos = [
     'POST api/v1/pos/orders/{uuid}/items/{item}/weight' => [
         'params' => fn (array $s) => ['uuid' => $s['order']->uuid, 'item' => $s['weight_item']->id],
         'body' => fn (array $s) => ['version' => $v($s['order']), 'quantity' => '1.2'],
+        'ok' => $o(200),
+    ],
+    'GET api/v1/pos/orders/{uuid}/merge-preview' => [
+        'params' => fn (array $s) => ['uuid' => $s['order']->uuid],
+        'body' => fn (array $s) => ['source_uuid' => $s['order2']->uuid],
         'ok' => $o(200),
     ],
     'POST api/v1/pos/orders/{uuid}/merge' => [
@@ -434,6 +449,13 @@ $pos = [
     'POST api/v1/pos/qr/{uuid}/simulate-paid' => ['params' => fn (array $s) => ['uuid' => $s['qr']->uuid], 'ok' => $o(200, 200, 200)],
     'GET api/v1/pos/queue' => ['body' => $branch, 'ok' => $o(200)],
     'POST api/v1/pos/queue/blocks' => ['body' => $branch, 'self_refused' => ['owner', 'manager'], 'ok' => $o(422, 422, 200)],
+    'GET api/v1/pos/order-refunds' => ['ok' => $o(200)],
+    'POST api/v1/pos/order-refunds/{uuid}/pay' => ['params' => fn (array $s) => ['uuid' => $s['refund_order']->uuid], 'body' => fn (array $s) => ['shift_uuid' => $s['shift']->uuid, 'amount' => (string) $s['refund_order']->total_price], 'ok' => $o(200)],
+    'POST api/v1/pos/payments/{uuid}/tender' => [
+        'params' => fn (array $s) => ['uuid' => $s['payment']->uuid],
+        'body' => fn (array $s) => ['from' => 'cash', 'to' => 'qr', 'reason' => 'Karta edi', 'approval_token' => $s['approval']['pos.refund']],
+        'ok' => $o(409, 409, 200),
+    ],
     'POST api/v1/pos/refunds' => [
         'body' => fn (array $s) => ['payment_uuid' => $s['payment']->uuid, 'amount' => '500', 'reason' => 'Qaytarish', 'approval_token' => $s['approval']['pos.refund']],
         'ok' => $o(409, 409, 201),
@@ -442,6 +464,11 @@ $pos = [
     'GET api/v1/pos/shifts' => ['body' => $branch, 'filter' => true, 'ok' => $o(200)],
     'GET api/v1/pos/shifts/current' => ['body' => $branch, 'filter' => true, 'ok' => $o(200)],
     'GET api/v1/pos/shifts/{uuid}' => ['params' => fn (array $s) => ['uuid' => $s['shift']->uuid], 'ok' => $o(200)],
+    'PUT api/v1/pos/shifts/{uuid}/opening' => [
+        'params' => fn (array $s) => ['uuid' => $s['shift']->uuid],
+        'body' => fn (array $s) => ['opening_cash' => '1000', 'approval_token' => $s['approval']['orders.cancel']],
+        'ok' => $o(200),
+    ],
     'PUT api/v1/pos/shifts/{uuid}/bank-report' => [
         'params' => fn (array $s) => ['uuid' => $s['shift']->uuid],
         'body' => fn (array $s) => ['source' => 'manual', 'bank_total' => '0', 'bank_count' => 0],
@@ -586,6 +613,7 @@ $owner = [
     'GET api/v1/owner/branches/{id}' => ['params' => $id('branch'), 'ok' => $o(200)],
     'PATCH api/v1/owner/branches/{id}' => ['params' => $id('branch'), 'body' => fn (array $s) => ['phone' => '+998901112233'], 'ok' => $o(200, 200, 403)],
     'DELETE api/v1/owner/branches/{id}' => ['params' => $id('spare_branch'), 'ok' => $o(200, 403, 403)],
+    'GET api/v1/owner/branches/{id}/attached' => ['params' => $id('branch'), 'ok' => $o(200, 200, 403)],
     'GET api/v1/owner/branches/{id}/booking-rules' => ['params' => $id('branch'), 'ok' => $o(200, 403, 403)],
     'PUT api/v1/owner/branches/{id}/booking-rules' => ['params' => $id('branch'), 'body' => fn (array $s) => ['table_slot_minutes' => 120], 'ok' => $o(200, 403, 403)],
     'GET api/v1/owner/branches/{id}/label-settings' => ['params' => $id('branch'), 'ok' => $o(200, 403, 403)],
@@ -640,6 +668,7 @@ $owner = [
     'DELETE api/v1/owner/dining-tables/{id}' => ['params' => $id('free_table'), 'ok' => $o(200, 200, 403)],
     'GET api/v1/owner/employees' => ['ok' => $o(200, 403, 403)],
     'POST api/v1/owner/employees/invite' => ['body' => fn (array $s) => ['role' => 'waiter', 'name' => 'Yangi ofitsiant', 'branch_id' => $s['branch']->id], 'ok' => $o(200, 403, 403)],
+    'GET api/v1/owner/employees/{id}/unpaid' => ['params' => $id('cook'), 'ok' => $o(200, 403, 403)],
     'DELETE api/v1/owner/employees/{id}' => ['params' => $id('cook'), 'ok' => $o(200, 403, 403)],
     'POST api/v1/owner/employees/{id}/transfer' => ['params' => $id('cook'), 'body' => fn (array $s) => ['branch_id' => $s['branch']->id], 'ok' => $o(200, 403, 403)],
     'GET api/v1/owner/finance' => ['ok' => $o(200, 403, 403)],
@@ -943,6 +972,7 @@ $rest = [
     'POST api/v1/staff/orders/{uuid}/assembled' => ['params' => $uuid('order'), 'ok' => $o(422, 422, 403)],
     'POST api/v1/staff/orders/{uuid}/items/{item}/ready' => ['params' => fn (array $s) => ['uuid' => $s['order']->uuid, 'item' => $s['item']->id], 'ok' => $o(200, 200, 403)],
     'POST api/v1/staff/orders/{uuid}/items/{item}/recall' => ['params' => fn (array $s) => ['uuid' => $s['order']->uuid, 'item' => $s['item']->id], 'ok' => $o(200, 200, 403)],
+    'POST api/v1/staff/orders/{uuid}/cash-refunded' => ['params' => $uuid('refund_order'), 'ok' => $o(409, 409, 403)],
     'POST api/v1/staff/orders/{uuid}/status' => ['params' => $uuid('online_order'), 'body' => fn (array $s) => ['status' => 'accepted'], 'ok' => $o(200)],
     'GET api/v1/devices' => ['ok' => $o(200, 200, 403)],
     'POST api/v1/devices' => ['body' => fn (array $s) => ['type' => 'partner_mobile', 'name' => 'Telefon', 'platform' => 'android'], 'ok' => $o(201, 201, 403)],
@@ -1118,6 +1148,9 @@ $paidOut = fn (array $s) => ['amount' => '1000', 'note' => 'Yetkazish haqi'];
 $owed = fn (array $s) => ['courier_id' => $s['owed_courier']->id];
 $courierCash = [
     'GET api/v1/courier/cash' => ['phone' => true, 'ok' => $o(200, 200, 403)],
+    'GET api/v1/dispatch/earnings' => ['ok' => $o(200, 200, 403)],
+    'POST api/v1/dispatch/earnings/{courier_id}/paid' => ['params' => $cashOf, 'body' => fn (array $s) => ['from' => now('Asia/Tashkent')->toDateString(), 'to' => now('Asia/Tashkent')->toDateString(), 'amount' => '7000'], 'ok' => $o(200, 200, 403)],
+    'POST api/v1/dispatch/earnings/{courier_id}/unpaid' => ['params' => $cashOf, 'body' => fn (array $s) => ['paid_at' => '2026-06-01T07:00:00Z', 'amount' => '3000', 'reason' => "Boshqa kuryer o'rniga"], 'ok' => $o(200, 200, 403)],
     'GET api/v1/dispatch/cash' => ['ok' => $o(200, 200, 403)],
     'GET api/v1/dispatch/cash/{courier_id}/entries' => ['params' => $cashOf, 'ok' => $o(200, 200, 403)],
     'PUT api/v1/dispatch/cash/{courier_id}/limit' => ['params' => $cashOf, 'body' => fn (array $s) => ['cash_limit' => '200000'], 'ok' => $o(200, 403, 403)],
@@ -1184,6 +1217,7 @@ return [
         'POST api/v1/pos/banquets/{uuid}/settlement/refund-excess' => 'needs a settled banquet paid beyond its final total (404 without a settlement)',
         'POST api/v1/pos/bookings/{uuid}/confirmation/send' => 'needs an SMS or Telegram confirmation channel configured for the branch (422 no_channel)',
         'POST api/v1/pos/customer-accounts/{uuid}/reminder' => 'needs a customer of the bot with the debtor\'s phone (422 no_telegram: the account is found, nothing is sent). Another store\'s and another branch\'s account are 404 in tests/Feature/Pos/DebtReminderTest.php',
+        'POST api/v1/staff/orders/{uuid}/cash-refunded' => 'only a branch without a till marks it, and the world\'s has an open shift (409 use_till). Another store\'s order is 404 in tests/Feature/AdminOrders/StoreCashRefundTest.php',
         'POST api/v1/staff/orders/{uuid}/assembled' => 'needs an expo station and an order every station has finished (422 assembly_not_required)',
         'POST api/v1/orders/{uuid}/cancel' => 'the customer\'s own cancel: staff of the store are refused (403) for its own orders too; the customer is not a store actor',
         'POST api/v1/owner/stock/counts' => 'one open count per branch: the world keeps a draft count open for the other count routes (A\'s call answers 409 count_open). Another store\'s branch is 404 in tests/Feature/Stock/Api/StockControlPermissionsTest.php',

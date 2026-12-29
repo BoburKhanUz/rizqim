@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { Button, Dialog, Field, fieldClass, FormError } from '@rizqim/ui';
+import { Button, Dialog, Field, fieldClass, FormError, sumAmounts } from '@rizqim/ui';
 import {
   idempotencyKey,
   useCancelOrder,
@@ -11,15 +11,17 @@ import {
   useMarkStoreRefunded,
   useMessageOrder,
   useRequestRefund,
+  useSettleEarlier,
   useUpdateSla,
   type OrderCard,
+  type OwedRefund,
   type RefundRequest,
   type SlaSettings,
 } from '@/lib/api/orders';
 import { ApiError } from '@/lib/api/client';
 import { errorText, fieldError } from '@/lib/errors';
 import { useT } from '../I18nProvider';
-import { exactMoney, parseAmountInput } from './ordersModel';
+import { exactMoney, parseAmountInput, orderStatusLabel } from './ordersModel';
 import { providerName, type StoreRefundAction } from './StoreRefundReviewSection';
 
 // The action dialogs of Buyurtmalar. Each asks for a reason (3–500 characters, it goes into the audit log); the step-up
@@ -141,7 +143,7 @@ export function StatusDialog({ order, onDone, onClose }: { order: OrderCard; onD
             <select {...control} data-autofocus className={fieldClass} value={status} onChange={(event) => setStatus(event.target.value)}>
               {order.actions.transitions.map((option) => (
                 <option key={option.status} value={option.status}>
-                  {option.label}
+                  {orderStatusLabel(option.status, option.label, order.type, t)}
                 </option>
               ))}
             </select>
@@ -282,21 +284,50 @@ export function StoreRefundReviewDialog({ order, action, onDone, onClose }: { or
   );
 }
 
-// Review 5: the store gave the money back from its own account; Click / Uzum / Paynet never confirm a refund to RIZQIM
+const MARK_WORDS = {
+  store_own_account: { title: 'orders_markStoreRefunded', text: 'orders_markStoreRefundedText', done: 'orders_markStoreRefundedDone' },
+  store_cash: { title: 'orders_markStoreRefunded', text: 'orders_markCashRefundedText', done: 'orders_markStoreRefundedDone' },
+  rizqim: { title: 'orders_markRizqimRefunded', text: 'orders_markRizqimRefundedText', done: 'orders_markRizqimRefundedDone' },
+} as const;
+
+// Review 5: the money was given back by hand (by the store, or by RIZQIM from its cabinet); Click / Uzum / Paynet never confirm a refund to RIZQIM
 export function MarkStoreRefundedDialog({ order, onDone, onClose }: { order: OrderCard; onDone: (message: string) => void; onClose: () => void }) {
   const t = useT();
   const mark = useMarkStoreRefunded();
   const [key] = useState(idempotencyKey);
+  // No `refund_by`: RIZQIM collected the money and gives it back itself
+  const words = MARK_WORDS[order.refund_by ?? 'rizqim'];
   return (
     <ReasonForm
-      title={t('orders_markStoreRefunded')}
-      text={t('orders_markStoreRefundedText')}
+      title={t(words.title)}
+      text={t(words.text)}
       submitLabel={t('orders_markStoreRefundedSubmit')}
       busy={mark.isPending}
       error={mark.error ? errorText(mark.error, t) : null}
       reasonError={fieldError(mark.error, 'reason')}
       onClose={onClose}
-      onSubmit={(reason) => mark.mutate({ uuid: order.uuid, reason, key }, { onSuccess: () => onDone(t('orders_markStoreRefundedDone')) })}
+      onSubmit={(reason) => mark.mutate({ uuid: order.uuid, reason, key }, { onSuccess: () => onDone(t(words.done)) })}
+    />
+  );
+}
+
+// L review, D4: refunds given back before RIZQIM could write them down. No customer is told
+export function SettledEarlierDialog({ orders, onDone, onClose }: { orders: OwedRefund[]; onDone: (message: string) => void; onClose: () => void }) {
+  const t = useT();
+  const settle = useSettleEarlier();
+  const [key] = useState(idempotencyKey);
+  // What the member saw when the dialog opened, also when the list refetches behind it
+  const [seen] = useState(() => orders.map(({ uuid, amount }) => ({ uuid, amount })));
+  return (
+    <ReasonForm
+      title={t('orders_settleEarlierTitle', { count: seen.length })}
+      text={t('orders_settleEarlierText', { amount: exactMoney(sumAmounts(seen.map((order) => order.amount))) })}
+      submitLabel={t('orders_markStoreRefundedSubmit')}
+      busy={settle.isPending}
+      error={settle.error ? errorText(settle.error, t) : null}
+      reasonError={fieldError(settle.error, 'reason')}
+      onClose={onClose}
+      onSubmit={(reason) => settle.mutate({ orders: seen, reason, key }, { onSuccess: (answer) => onDone(answer.message) })}
     />
   );
 }

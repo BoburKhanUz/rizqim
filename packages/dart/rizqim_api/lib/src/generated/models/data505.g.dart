@@ -6,9 +6,16 @@ part of 'data505.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data505 _$Data505FromJson(Map<String, dynamic> json) =>
-    Data505(alertReadyAt: json['alert_ready_at'] as String);
+Data505 _$Data505FromJson(Map<String, dynamic> json) => Data505(
+  id: (json['id'] as num).toInt(),
+  name: json['name'] as String,
+  serviceState: json['service_state'] as String?,
+  serviceStateAt: json['service_state_at'] as String?,
+);
 
 Map<String, dynamic> _$Data505ToJson(Data505 instance) => <String, dynamic>{
-  'alert_ready_at': instance.alertReadyAt,
+  'id': instance.id,
+  'name': instance.name,
+  'service_state': instance.serviceState,
+  'service_state_at': instance.serviceStateAt,
 };

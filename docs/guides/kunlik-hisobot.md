@@ -56,10 +56,30 @@ sotuvsiz kunga bu xabar kelmaydi. Retsept va narxlar haqida: [tannarx.md](tannar
 
 ## 5. Raqamlarni qanday o'qish
 
-- **Tushum** — kassada olingan pul (qaytarishdan oldin). U kunning **smenalar** hisobotlari (Z) yig'indisiga tiyingacha teng; yopilgan smena — Z, ochiq smena — X.
+- **Tushum** — shu kuni yopilgan schyotlarning summasi, hamma to'lov turi bilan (qaytarishdan oldin): naqd, karta, QR, **nasiya**,
+  avansdan va sertifikatdan yopilgani ham. Demak bu "bugun kassaga tushgan pul" emas: nasiyaga sotilgan taom tushumda bor, lekin
+  puli hali kelmagan. Eski qarz qaytarilsa yoki bron avansi olinsa, pul keladi, lekin tushumga **qo'shilmaydi**. U kunning **smenalar** hisobotlari (Z) yig'indisiga tiyingacha teng; yopilgan smena — Z, ochiq smena — X.
   Smena hali ochiq bo'lsa hisobotda "Smena hali ochiq — raqamlar yakuniy emas" turadi.
 - **Qaytarish** va **chegirma** alohida qatorda; chegirmada "internetsiz" qismi ko'rsatiladi. O'chirilgan taomlar tushumga va "Eng ko'p sotilgan" ga kirmaydi.
-- **Onlayn (RIZQIM)** — kassadan o'tmagan yetkazilgan buyurtmalar; «Jami (kassa + onlayn)» ikkalasining yig'indisi.
+  Ikki kunga bo'lib to'langan buyurtma taomlari har kunda faqat o'sha kuni to'langan ulushida turadi; puli qaytarilib yana to'langani birinchi to'langan kunida qoladi.
+- **Qarz qaytarildi** — mijozlar bugun qaytargan eski qarzlar (soni, summasi, shundan naqdi). **Bron avanslari** — bugun olingan va
+  qaytarilgan bo'naklar. Ikkalasi ham olingan pul, lekin tushum emas.
+- **Naqd pul hisobi** — kassadagi naqdni qog'ozda qo'shib tekshirish uchun: **Smena boshida** + **Kirdi** qatorlari − **Chiqdi** qatorlari =
+  **Kassada bo'lishi kerak**. Nol qatorlar yozilmaydi.
+  - Bitta kassada kunda bir necha smena bo'lsa, qo'ldan-qo'lga o'tgan pul **bir marta** sanaladi: boshida — kunning birinchi smenasi
+    ochilgan summa, oxirida — oxirgi smenada bo'lishi kerak bo'lgan pul. Bir necha kassa bo'lsa, ular qo'shiladi ("2 kassa jami").
+  - **Smenalar orasida olindi / qo'yildi** — bir smena yopilib, keyingisi ochilguncha kassadagi pul o'zgargan.
+    **Sanoqda kam / ortiqcha chiqdi** — yopishda sanalgan naqd kutilganidan farq qilgan. Kunning oxirgi smenasidagi sanoq farqi bu
+    yerda yo'q, u o'sha smenaning Z xabarida.
+  - **Kassadan chiqim** — haqiqiy xarajat: bozorlik, ish haqi, kommunal va boshqalar.
+  - **Egasiga berildi, xarajat emas** va **Inkassatsiya, xarajat emas** — kassadan olingan, lekin sarflanmagan pul. Kuryerlarga
+    qaytarilgan pul ham xarajat emas.
+  - **Smena boshidagi farq** — smena oldingi yopishda sanalganidan boshqa summa bilan ochilgan: qancha va kassir aytgan sababi. Farq
+    bo'lmasa, bu qator yo'q.
+  - Smena yopilganda egaga boradigan Z xabarida ham xuddi shu hisob bor, oxirida sanalgan naqd va farq.
+- **Onlayn (RIZQIM)** — kassadan o'tmagan yetkazilgan buyurtmalar; «Jami (kassa + onlayn)» ikkalasining yig'indisi. Puli **kassada olingan**
+  onlayn olib ketish buyurtmasi **Tushum** da turadi, bu yerda ikkinchi marta sanalmaydi. Smena xabarida u "Onlayn buyurtma puli" qatorida.
+  Naqd olib ketish buyurtmasi **mijozga berilgan kun**ga yoziladi (kecha bugunga buyurtma qilingan bo'lsa, bugunga); boshqalari buyurtma berilgan kunga.
 - **Smenaga tushmagan to'lovlar** — kassada olingan, lekin hech bir smenaga yozilmagan to'lov: tushumga kirmaydi, menejer tekshirsin.
 - **Tuzatish xabari.** Internetsiz olingan savdolar hisobotdan keyin kelishi mumkin. Keyingi kun ertalab tizim yana tekshiradi va farq bo'lsa
   **bitta** "Tuzatish: ... hisoboti yuborilgandan keyin N ta chek qo'shildi" xabarini yuboradi.
@@ -73,7 +93,7 @@ chiqadi: bir necha soniya kuting. Fayl nomi: `rizqim_buxgalteriya_<dan>_<gacha>.
 Varaqlar:
 - **Kunlar** — har kun va filial bo'yicha: tushum, qaytarish, chegirma, onlayn. Filialsiz onlayn buyurtmalar "Filialsiz" qatorida.
 - **Sotuv** — taomlar (MXIK kodi bilan), soni va summasi; pastida jami bloki: chek jami, chegirma va boshqalar.
-- **Chiqimlar** — kassadan naqd chiqqan pul (xarid, boshqa chiqim, ish haqi).
+- **Chiqimlar** — kassadan naqd chiqqan hamma pul (xarid, boshqa chiqim, ish haqi); egaga berilgani va inkassatsiya ham shu yerda, o'z nomi bilan (ular xarajat emas).
 - **Qozon hosili**, **Hisobdan chiqarish** — faqat partiya moduli yoqilgan filiallar uchun.
 - **Ma'lumot** — do'kon, davr va cheklovlar ro'yxati.
 

@@ -23,6 +23,7 @@ use App\Models\Store;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Support\Money;
+use App\Support\StoreTimezone;
 use Closure;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -815,7 +816,7 @@ final class QrPaymentService
         app(\App\Domain\Pos\Accounts\PosOwnerAlerts::class)->send((int) $qr->store_id, implode("\n", array_filter([
             '⚠️ UzQR to\'lovi holati aniqlanmadi: ' . \App\Domain\Pos\Accounts\PosOwnerAlerts::sum($qr->amount),
             $branch?->name ? "Filial: {$branch->name}" : null,
-            'QR ' . ($qr->cancelled_at ?? $qr->expires_at)->format('d.m.Y H:i') . ' da yopilgan, operator ' . ($failures > 0 ? "{$failures} marta javob bermadi" : "uni hali yopmadi") . '.',
+            'QR ' . ($qr->cancelled_at ?? $qr->expires_at)->copy()->setTimezone(StoreTimezone::of(Store::find($qr->store_id)))->format('d.m.Y H:i') . ' da yopilgan, operator ' . ($failures > 0 ? "{$failures} marta javob bermadi" : "uni hali yopmadi") . '.',
             "Mijoz to'lagan bo'lishi mumkin: Rizqim so'rashda davom etadi va to'lov bo'lsa o'zi yozadi. uzqr.uz kabinetida invoys {$qr->gateway_reference} ni tekshiring.",
         ])));
     }

@@ -37,7 +37,7 @@ function serve({ permissions = CASH, deliveries = [] as Delivery[], held = [] as
     [`GET ${D}/deliveries`]: (request) => ok({ deliveries: new URL(request.url).searchParams.get('held') ? held : deliveries, next_cursor: null }),
     [`GET ${D}/issues`]: answer('dispatch.issues'),
     [`GET ${D}/settings`]: answer('dispatch.settings'),
-    ...(permissions.includes('courier_cash.manage') ? { [`GET ${D}/cash`]: () => ok(state.accounts) } : {}),
+    ...(permissions.includes('courier_cash.manage') ? { [`GET ${D}/cash`]: () => ok(state.accounts), [`GET ${D}/earnings`]: () => ok({ from: '2027-01-01', to: '2027-01-14', couriers: [] }) } : {}),
     ...extra,
   });
   return { state, ...net };
@@ -95,7 +95,7 @@ describe('who sees the couriers’ money', () => {
     expect(within(dialog).queryByLabelText('Buyurtma raqami (ixtiyoriy)')).not.toBeInTheDocument();
     const paths = new Set(calls.map((call) => new URL(call.url).pathname));
     paths.delete('/api/session/refresh');
-    expect([...paths].sort()).toEqual([`${D}/cash`, `${D}/cash/42/entries`, '/api/v1/me/permissions'].sort());
+    expect([...paths].sort()).toEqual([`${D}/cash`, `${D}/cash/42/entries`, `${D}/earnings`, '/api/v1/me/permissions'].sort());
   });
 
   it('says that the store left the courier app when the money itself says so', async () => {

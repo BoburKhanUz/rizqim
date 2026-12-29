@@ -33,9 +33,20 @@ class SplitLine {
       : PosMoney((amount.tiyin * share.milli / quantity.milli).round());
 }
 
-/// Teng bo'lish: hamma ulush teng, qoldiq tiyin birinchi schyotga (backend qoidasi).
-List<PosMoney> equalShares(PosMoney total, int parts) {
-  final int base = total.tiyin ~/ parts;
+/// Teng bo'lish: hamma ulush teng, qoldiq birinchi schyotga (backend qoidasi, BillSplitter::shares). [stepSom] —
+/// filialning qadami (`split_step`, standart 100 so'm): ulush shu qadamning butun soni; ulush qadamdan kichik bo'lsa
+/// so'mgacha, undan ham kichik bo'lsa tiyingacha. `null` (qadamni bilmaydigan eski server) — tiyingacha.
+List<PosMoney> equalShares(PosMoney total, int parts, {int? stepSom}) {
+  var base = total.tiyin ~/ parts;
+  if (stepSom != null) {
+    for (final int step in <int>[stepSom * 100, 100]) {
+      final int share = base ~/ step * step;
+      if (share > 0) {
+        base = share;
+        break;
+      }
+    }
+  }
   return <PosMoney>[
     PosMoney(total.tiyin - base * (parts - 1)),
     for (var i = 1; i < parts; i++) PosMoney(base),
@@ -106,6 +117,7 @@ class SplitBuilder extends StatefulWidget {
     this.onCancel,
     this.byGuest = false,
     this.blocked,
+    this.stepSom,
   });
 
   final List<SplitLine> lines;
@@ -124,6 +136,9 @@ class SplitBuilder extends StatefulWidget {
 
   /// Schyot tuzib bo'lmaydi: sababi (P6-25: og'irlik kutilmoqda); `null` — mumkin.
   final String? blocked;
+
+  /// Teng bo'lish qadami, so'm (`pos_settings.split_step`); `null` — server uni bilmaydi.
+  final int? stepSom;
 
   @override
   State<SplitBuilder> createState() => _SplitBuilderState();
@@ -358,7 +373,11 @@ class _SplitBuilderState extends State<SplitBuilder> {
   }
 
   Widget _equal(RzColors c) {
-    final List<PosMoney> shares = equalShares(widget.total, _parts);
+    final List<PosMoney> shares = equalShares(
+      widget.total,
+      _parts,
+      stepSom: widget.stepSom,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -385,7 +404,7 @@ class _SplitBuilderState extends State<SplitBuilder> {
         const Divider(height: 20),
         AmountRow(label: 'Jami', amount: widget.total, bold: true),
         Text(
-          "Qoldiq tiyin birinchi schyotga qo'shiladi. Har schyot alohida to'lanadi va alohida chek oladi.",
+          "Qoldiq birinchi schyotga qo'shiladi. Har schyot alohida to'lanadi va alohida chek oladi.",
           style: RzType.footnote.copyWith(color: c.fgMuted),
         ),
       ],

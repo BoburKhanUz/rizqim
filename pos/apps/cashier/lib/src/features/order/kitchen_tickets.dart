@@ -10,7 +10,8 @@ import '../../printing/printing_service.dart';
 import 'order_format.dart';
 
 /// Sex markalari: oshxonaga yuborilgan qatorlar sex (`station_id`) va bosqich bo'yicha markaga bo'linib, shu sexning
-/// printeriga ([CashierPrinting.kitchenPrinterFor]) chiqadi; yuborilgan qator o'chirilsa — "O'CHIRILDI" markasi.
+/// printeriga ([CashierPrinting.kitchenPrinterFor]) chiqadi; yuborilgan qator o'chirilsa — "O'CHIRILDI" markasi. Kombo
+/// qatorining o'z sexi yo'q: u har tarkibi pishadigan sexning markasida, faqat o'sha sexning tarkibi bilan (LR sharhi C1).
 ///
 /// Chop etish sotuvni hech qachon to'xtatmaydi: navbatga qo'yiladi, xato bo'lsa [issues] ga tushadi (ekranda
 /// "Qayta urinish" bilan banner). Sexning printeri bo'lmasa marka chiqmaydi (taom KDS'da ko'rinadi).
@@ -39,25 +40,66 @@ class KitchenTickets {
       for (final PosOrderItem i in after.items)
         if (i.wasSent && !i.isVoid && !alreadySent.contains(i.id)) i,
     ];
-    return _print(after, fresh, isVoid: false);
+    return _count(_print(after, fresh, isVoid: false));
   }
 
   /// Yuborilgan qator o'chirildi: o'sha sexga "O'CHIRILDI".
   Future<int> printVoid(PosOrder after, PosOrderItem voided) =>
-      _print(after, <PosOrderItem>[voided], isVoid: true);
+      _count(_print(after, <PosOrderItem>[voided], isVoid: true));
 
-  Future<int> _print(
+  /// L sharh 2 #1: ofitsiantning LAN orqali kelgan, internetsiz yuborilgan qatorlari; [printed] — shu kassadan allaqachon
+  /// chiqqan sexlar. Qaytaradi: markasi printerga ketgan sexlar.
+  Future<Set<int?>> printLines(
+    PosOrder order,
+    List<PosOrderItem> items, [
+    Set<int?> printed = const <int?>{},
+  ]) async => <int?>{
+    for (final (int? station, _) in await _print(
+      order,
+      items,
+      isVoid: false,
+      except: printed,
+    ))
+      station,
+  };
+
+  /// L sharh 2 #1: hech bir kassa o'zi chiqarmagan marka ([KitchenTicketRequest]): sexi so'rovda aytilgan. Qaytaradi:
+  /// navbatdagi hujjatlar (bo'sh — bu kassada shu sexga printer yo'q yoki chizib bo'lmadi).
+  Future<List<PrintJob>> printRequest(KitchenTicketRequest request) async =>
+      <PrintJob>[
+        for (final (_, PrintJob job) in await _print(
+          request.order,
+          request.items,
+          isVoid: request.kind == KitchenTicketKind.voided,
+          request: request,
+        ))
+          job,
+      ];
+
+  static Future<int> _count(Future<List<(int?, PrintJob)>> printed) async =>
+      (await printed).length;
+
+  Future<List<(int?, PrintJob)>> _print(
     PosOrder order,
     List<PosOrderItem> items, {
     required bool isVoid,
+    KitchenTicketRequest? request,
+    Set<int?> except = const <int?>{},
   }) async {
-    if (items.isEmpty) return 0;
+    final List<(int?, PrintJob)> queued = <(int?, PrintJob)>[];
+    if (items.isEmpty) return queued;
     final Map<(int?, int?), List<PosOrderItem>> groups =
         <(int?, int?), List<PosOrderItem>>{};
     for (final PosOrderItem i in items) {
-      (groups[(i.stationId, i.roundNo)] ??= <PosOrderItem>[]).add(i);
+      // An online order's line has no station of its own: the request says where it cooks
+      final Set<int?> stations = request != null
+          ? <int?>{request.stationId}
+          : _stationsOf(i);
+      for (final int? station in stations) {
+        if (except.contains(station)) continue;
+        (groups[(station, i.roundNo)] ??= <PosOrderItem>[]).add(i);
+      }
     }
-    var queued = 0;
     for (final MapEntry<(int?, int?), List<PosOrderItem>> g in groups.entries) {
       final PrinterConfig? printer = printing.kitchenPrinterFor(g.key.$1);
       if (printer == null) continue;
@@ -67,6 +109,8 @@ class KitchenTickets {
         stationName: _stationName(g.key.$1),
         sentAt: now(),
         isVoid: isVoid,
+        request: request,
+        partsOf: (PosOrderItem i) => _partsAt(i, g.key.$1),
       );
       try {
         final PrintJob job = await printing.printers.print(
@@ -74,13 +118,32 @@ class KitchenTickets {
           layoutStationTicket(ticket, printer.paper),
         );
         issues.watch(printing.printers.queue, job);
-        queued++;
+        queued.add((g.key.$1, job));
       } on Object catch (e) {
         // Chizib bo'lmadi (masalan, rasm rejimi): sotuv davom etadi, xato bannerda
         issues.reportRender(ticket.stationName, '$e');
       }
     }
     return queued;
+  }
+
+  /// Where a line cooks: its own station; a combo's parts, each at its own (an older server does not say where).
+  static Set<int?> _stationsOf(PosOrderItem i) {
+    final List<PosComboPart> parts = i.comboParts ?? const <PosComboPart>[];
+    return parts.any((PosComboPart p) => p.stationKnown)
+        ? <int?>{for (final PosComboPart p in parts) p.stationId}
+        : <int?>{i.stationId};
+  }
+
+  /// The combo's parts on this station's ticket; all of them when none is said to cook there (its dishes were routed
+  /// elsewhere meanwhile, an older server): rather too much on the paper than a dish nobody cooks.
+  static List<PosComboPart> _partsAt(PosOrderItem i, int? stationId) {
+    final List<PosComboPart> parts = i.comboParts ?? const <PosComboPart>[];
+    final List<PosComboPart> here = <PosComboPart>[
+      for (final PosComboPart p in parts)
+        if (p.stationKnown && p.stationId == stationId) p,
+    ];
+    return here.isEmpty ? parts : here;
   }
 
   String _stationName(int? stationId) {
@@ -97,6 +160,8 @@ StationTicket buildStationTicket(
   required String stationName,
   required DateTime sentAt,
   bool isVoid = false,
+  KitchenTicketRequest? request,
+  List<PosComboPart> Function(PosOrderItem item)? partsOf,
 }) {
   final PosChannel? channel = order.posChannel;
   final DateTime? due = items
@@ -117,17 +182,27 @@ StationTicket buildStationTicket(
             ? 'Stol ${order.tableLabel!.trim()}'
             : null),
     orderLabel: order.table == null
-        ? (channel == PosChannel.takeaway ? 'Olib ketish' : 'Zalda, stolsiz')
+        ? request?.orderLabel ??
+              (channel == PosChannel.takeaway
+                  ? 'Olib ketish'
+                  : 'Zalda, stolsiz')
         : null,
+    orderNote: request?.orderNote,
+    movedFrom: request?.kind == KitchenTicketKind.moved
+        ? request!.note ?? 'Stolsiz'
+        : null,
+    dishMoved: request?.dishMoved ?? false,
     orderCode: order.shortCode,
     waiter: order.waiter?.name,
     round: first.roundNo,
     guests: order.guestsCount == null || order.guestsCount == 0
         ? null
         : order.guestsCount,
-    dueAt: due?.toStoreTime(),
+    // An order taken for later says when the guest comes
+    dueAt: (due ?? (request == null ? null : order.pickup?.pickupAt))
+        ?.toStoreTime(),
     isVoid: isVoid,
-    voidReason: isVoid ? first.voidReason : null,
+    voidReason: isVoid ? first.voidReason ?? request?.note : null,
     voidedBy: isVoid ? first.voidedBy?.name : null,
     items: <StationTicketItem>[
       for (final PosOrderItem i in items)
@@ -143,9 +218,10 @@ StationTicket buildStationTicket(
           seat: i.seatNo,
           // P6-55: the brand the line was sold under (a short code on the paper ticket)
           brandCode: i.brand?.code,
-          // P6-31: a combo's parts (each goes to its own station on the KDS; the paper ticket lists them)
+          // P6-31: a combo's parts: the ones this station cooks ([partsOf])
           parts: <String>[
-            for (final PosComboPart p in i.comboParts ?? const <PosComboPart>[])
+            for (final PosComboPart p
+                in partsOf?.call(i) ?? i.comboParts ?? const <PosComboPart>[])
               p.label.isNotEmpty ? p.label : p.name,
           ],
         ),

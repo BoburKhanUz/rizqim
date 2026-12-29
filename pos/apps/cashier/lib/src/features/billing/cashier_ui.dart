@@ -8,7 +8,9 @@ import 'package:rizqim_api/rizqim_api.dart';
 import 'package:rizqim_core/rizqim_core.dart';
 import 'package:rizqim_ui/rizqim_ui.dart';
 
+import '../../shell/limited_mode.dart';
 import '../../shell/pos_scope.dart';
+import '../../shell/routes.dart';
 
 /// P3-22 bo'limlari (schyot, smena, bron, nasiya, navbat, sozlamalar) uchun umumiy kichik vidjetlar va yordamchilar.
 
@@ -356,6 +358,16 @@ void showPosError(BuildContext context, Object error) {
   ScaffoldMessenger.maybeOf(context)
     ?..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(text)));
+}
+
+/// Review L: "Pulni olish" of an online pickup paid in cash: its bill and payment, like any other. Offline nothing is
+/// opened and nothing is queued: the server alone knows whether the order still stands and its money is not taken.
+Future<void> takeOnlineMoney(BuildContext context, String orderUuid) async {
+  if (limitedMode(context)) {
+    showPosMessage(context, PosOffline.onlineOrderMoney);
+    return;
+  }
+  await CashierRoutes.openBilling<void>(context, orderUuid: orderUuid);
 }
 
 /// P3-35: smena shu orada yopildi (`shift_closed`): terminalning joriy smenasi serverdan qayta o'qiladi (yuqori panel

@@ -1,17 +1,19 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 
-part of 'to.dart';
+part of 'table29.dart';
 
 // **************************************************************************
 // JsonSerializableGenerator
 // **************************************************************************
 
-To _$ToFromJson(Map<String, dynamic> json) => To(
-  target: RecipeTarget.fromJson(json['target'] as String),
+Table29 _$Table29FromJson(Map<String, dynamic> json) => Table29(
   id: (json['id'] as num).toInt(),
+  name: json['name'] as String,
+  kind: json['kind'] as String,
 );
 
-Map<String, dynamic> _$ToToJson(To instance) => <String, dynamic>{
-  'target': instance.target,
+Map<String, dynamic> _$Table29ToJson(Table29 instance) => <String, dynamic>{
   'id': instance.id,
+  'name': instance.name,
+  'kind': instance.kind,
 };

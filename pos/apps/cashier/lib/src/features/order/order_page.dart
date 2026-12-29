@@ -10,6 +10,7 @@ import '../../counter/counter_format.dart';
 import '../../shell/approval_dialog.dart';
 import '../../shell/limited_mode.dart';
 import '../../shell/pos_scope.dart';
+import '../../printing/kitchen_ticket_service.dart';
 import '../../printing/label_printing.dart';
 import '../../shell/routes.dart';
 import '../banquets/banquet_settlement_page.dart';
@@ -19,6 +20,7 @@ import 'frequent_items.dart';
 import 'kitchen_tickets.dart';
 import 'line_dialogs.dart';
 import 'menu_panel.dart';
+import 'merge_dialog.dart';
 import 'order_controller.dart';
 import 'order_dialogs.dart';
 import 'order_draft.dart';
@@ -422,6 +424,8 @@ class _OrderPageState extends State<OrderPage> {
       seat:
           session.hasModule(PosModule.guestSplit) &&
           ctl.channel == PosChannel.hall,
+      // Review L (LH 7): a line the server knows, of a hall order
+      move: ctl.channel == PosChannel.hall && item.id > 0,
     );
     if (a == null || !mounted) return;
     switch (a) {
@@ -431,6 +435,8 @@ class _OrderPageState extends State<OrderPage> {
         await ctl.markServed(item, approve: _approve);
       case LineAction.voidLine:
         await _void(item);
+      case LineAction.move:
+        await _moveItem(item);
       case LineAction.weigh:
         final PosQuantity? q = await showWeightDialog(context, item: item);
         if (q == null || !mounted) return;
@@ -444,6 +450,36 @@ class _OrderPageState extends State<OrderPage> {
         if (picked == null || !mounted || picked.$1 == item.seatNo) return;
         await ctl.setSeat(item, picked.$1, approve: _approve);
     }
+  }
+
+  /// Review L (LH 7): one dish (or a part of it) to another table. The two bills are the server's, so without it the
+  /// cashier is told at once, before choosing a table.
+  Future<void> _moveItem(PosOrderItem item) async {
+    final OrderController ctl = _ctl!;
+    if (ctl.refuseMoveOffline()) return;
+    final MoveItemChoice? to = await showMoveItemDialog(
+      context,
+      item: item,
+      orderUuid: ctl.uuid!,
+      currentTableId: ctl.order?.table?.id,
+      loadFloor: _scope.data.floor.load,
+    );
+    if (to == null || !mounted) return;
+    final KitchenTicketService paper = _scope.services.kitchenTickets;
+    final PosItemMove? moved = await ctl.moveItem(
+      item,
+      to,
+      approve: _approve,
+      confirmLost: (PosMergePreview lost) async =>
+          mounted &&
+          await confirmMoveLoses(context, item: item, to: to, lost: lost),
+    );
+    // The kitchen's "KO'CHIRILDI": the server knows which stations have the dish on paper, and this till prints them
+    // now rather than when the live channel says so
+    if (moved != null) unawaited(paper.catchUp());
+    if (moved == null || !moved.sourceClosed || !mounted) return;
+    // The emptied (or, F1, already paid) bill is closed: nothing left to do on this page (a new round not sent yet is kept)
+    if (ctl.draft.isEmpty) unawaited(Navigator.of(context).maybePop());
   }
 
   Future<void> _void(PosOrderItem item) async {
@@ -477,7 +513,12 @@ class _OrderPageState extends State<OrderPage> {
       restock: r.restock == true ? true : null,
       approve: _approve,
     );
-    if (!ok || !mounted || !ctl.readyWithNothingLeft) return;
+    if (!ok || !mounted) return;
+    if (ctl.paidOut) {
+      if (ctl.draft.isEmpty) unawaited(Navigator.of(context).maybePop());
+      return;
+    }
+    if (!ctl.readyWithNothingLeft) return;
     // Wave S: the last line of a ready, unpaid counter order is gone. The order would stay `ready` with a total of 0:
     // its number on the customers' board, nothing to bill (409 nothing_to_bill). Offer the ordinary cancel: one
     // dialog (the cancel flow's reason dialog asks the question), not a question and then a second dialog
@@ -625,13 +666,10 @@ class _OrderPageState extends State<OrderPage> {
       now: _scope.services.now(),
     );
     if (src == null || !mounted) return;
-    final bool ok = await confirmDialog(
+    final bool ok = await confirmMerge(
       context,
-      title: 'Birlashtirilsinmi?',
-      message:
-          "${src.shortCode ?? 'Buyurtma'} (${src.totalPrice.format()}) shu buyurtmaga qo'shiladi va yopiladi.",
-      confirmLabel: 'Birlashtirish',
-      cancelLabel: 'Bekor qilish',
+      source: src,
+      preview: _scope.data.orders.mergePreview(ctl.uuid!, sourceUuid: src.uuid),
     );
     if (!ok || !mounted) return;
     await ctl.merge(src, approve: _approve);

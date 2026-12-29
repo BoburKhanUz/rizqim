@@ -26,7 +26,7 @@ export function columnOf(status: string): BoardColumnId | null {
   return group === 'canceled' ? 'done' : group;
 }
 
-// Open orders oldest first (the one waiting longest on top); finished ones newest first. An order that is in both lists
+// Open orders oldest first (the one waiting longest on top; one nobody has paid yet waits for nobody and stands last); finished ones newest first. An order that is in both lists
 // (it finished between the two requests) is shown once, where its newest copy puts it.
 export function groupBoard(active: readonly StaffOrder[], finished: readonly StaffOrder[]): BoardGroups {
   const groups: BoardGroups = { new: [], preparing: [], ready: [], courier: [], done: [] };
@@ -39,7 +39,7 @@ export function groupBoard(active: readonly StaffOrder[], finished: readonly Sta
     const column = columnOf(order.status);
     if (column) groups[column].push(order);
   }
-  for (const id of ['new', 'preparing', 'ready', 'courier'] as const) groups[id].sort((a, b) => time(a.created_at) - time(b.created_at));
+  for (const id of ['new', 'preparing', 'ready', 'courier'] as const) groups[id].sort((a, b) => Number(a.awaits_payment ?? false) - Number(b.awaits_payment ?? false) || time(a.created_at) - time(b.created_at));
   groups.done.sort((a, b) => time(b.closed_at ?? b.updated_at) - time(a.closed_at ?? a.updated_at));
   return groups;
 }
@@ -48,10 +48,10 @@ export type { WaitTone } from '@rizqim/staff';
 
 // How long the order has waited and how worrying that is, by the rule the Mini App's staff screens share
 // (@rizqim/staff getOrderWaiting: the server's `waiting_seconds`, ticking on while the clock runs; the thresholds of
-// WAITING_THRESHOLDS). Finished orders show none.
-export function waitingOf(order: Pick<StaffOrder, 'status' | 'created_at' | 'accepted_at' | 'waiting_seconds'>, now: number): { minutes: number; tone: WaitTone } | null {
+// WAITING_THRESHOLDS). Finished orders show none, nor does one the customer has yet to pay for.
+export function waitingOf(order: Pick<StaffOrder, 'status' | 'created_at' | 'accepted_at' | 'waiting_seconds' | 'awaits_payment' | 'pickup'>, now: number): { minutes: number; tone: WaitTone } | null {
   const column = columnOf(order.status);
-  if (column === null || column === 'done') return null;
+  if (column === null || column === 'done' || order.awaits_payment) return null;
   return getOrderWaiting(order, now);
 }
 

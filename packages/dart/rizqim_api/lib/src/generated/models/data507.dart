@@ -4,44 +4,63 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'user35.dart';
-import 'store7.dart';
-import 'branches6.dart';
-import 'linked_stores.dart';
-import 'features.dart';
-import 'alert.dart';
-import 'app.dart';
+import 'staff34.dart';
+import 'holders13.dart';
+import 'recorded_by13.dart';
+import 'corrections20.dart';
 
 part 'data507.g.dart';
 
 @JsonSerializable()
 class Data507 {
   const Data507({
-    required this.user,
-    required this.store,
-    required this.branches,
-    required this.linkedStores,
-    required this.permissions,
-    required this.features,
-    required this.alert,
-    required this.app,
-    required this.serverTime,
+    required this.uuid,
+    required this.method,
+    required this.source,
+    required this.amount,
+    required this.originalAmount,
+    required this.mode,
+    required this.staff,
+    required this.holders,
+    required this.businessDate,
+    required this.orderUuid,
+    required this.billUuid,
+    required this.paymentUuid,
+    required this.shiftUuid,
+    required this.recordedBy,
+    required this.closed,
+    required this.corrections,
+    required this.createdAt,
   });
 
   factory Data507.fromJson(Map<String, Object?> json) =>
       _$Data507FromJson(json);
 
-  final User35 user;
-  final Store7 store;
-  final List<Branches6> branches;
-  @JsonKey(name: 'linked_stores')
-  final List<LinkedStores> linkedStores;
-  final List<String> permissions;
-  final Features features;
-  final Alert alert;
-  final App app;
-  @JsonKey(name: 'server_time')
-  final String serverTime;
+  final String uuid;
+  final String method;
+  final String? source;
+  final String amount;
+  @JsonKey(name: 'original_amount')
+  final String originalAmount;
+  final String mode;
+  final Staff34? staff;
+  final List<Holders13> holders;
+  @JsonKey(name: 'business_date')
+  final String businessDate;
+  @JsonKey(name: 'order_uuid')
+  final String? orderUuid;
+  @JsonKey(name: 'bill_uuid')
+  final String? billUuid;
+  @JsonKey(name: 'payment_uuid')
+  final String? paymentUuid;
+  @JsonKey(name: 'shift_uuid')
+  final String? shiftUuid;
+  @JsonKey(name: 'recorded_by')
+  final RecordedBy13? recordedBy;
+  final bool closed;
+  final List<Corrections20> corrections;
+  @JsonKey(name: 'created_at')
+  final String? createdAt;
 
   Map<String, Object?> toJson() => _$Data507ToJson(this);
 }

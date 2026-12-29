@@ -603,7 +603,7 @@ class _PartnerAppApi implements PartnerAppApi {
   @override
   Future<GetV1StaffOrdersUuidCancelPreviewResponse> partnerOrderCancelPreview({
     required String uuid,
-    required Status6 status,
+    required Status7 status,
   }) async {
     final _extra = <String, dynamic>{};
     final queryParameters = <String, dynamic>{r'status': status.toJson()};

@@ -76,7 +76,13 @@ Rangli belgilar:
 
 - **Kutmoqda: 12 daq** — serverdagi kutish vaqti (oshxona ekrani bilan bir xil hisob). Ranglar panel doskasidagi bilan bir xil:
   yangi buyurtma 5 daqiqadan sariq, 10 daqiqadan qizil; qabul qilingan yoki oshxonadagi buyurtma 20 daqiqadan sariq, 40 daqiqadan qizil.
+- **To'lov kutilmoqda** — mijoz Click yoki Payme'da hali to'lamagan. Kartochka kulrang, **Qabul qilish** yo'q. To'lansa, signal chalinadi
+  va buyurtma o'zi qabul bo'ladi; to'lanmasa, o'zi bekor bo'ladi.
+  Siz yopilgach to'langan bo'lsa, o'zi qabul bo'lmaydi: qabul qilish yoki rad etishni o'zingiz tanlaysiz.
+- **Bugun 17:00 ga · Tayyorlashni 16:30 da boshlang** — mijoz keyinroq olib ketadi. Hozir qabul qiling, vaqtida pishiring.
 - **Oshxona: 2/5 tayyor** — oshxonada taomlar qancha tayyor. Hammasi tayyor bo'lsa yashil.
+- **Puli kassada olinmagan** — naqd olib ketish buyurtmasi, filialda kassa smenasi ochiq, pulni kassir hali olmagan. Topshirish to'xtamaydi,
+  lekin avval pul olinganini kassirdan so'rang. Telegramdagi buyurtma xabarida ham topshirilganda shu aytiladi.
 - Holat belgisi: sariq — **Yangi**; ko'k — jarayonda; yashil — **Yetkazildi**; qizil — **Bekor qilindi** yoki **Rad etildi**.
 
 ### Tugmalar
@@ -109,6 +115,9 @@ Sababsiz tasdiqlab bo'lmaydi. Yakunlangan buyurtmada sabab kartochkada ko'rinadi
 
 Ro'yxat bo'sh bo'lsa, kuryer qo'shilmagan: **Xodimlar** bo'limidan qo'shing.
 
+**Kuryerlar puli** sahifasining oxirida **Kuryerlar haqi** turadi: tanlangan kunlarda kim qancha yetkazgani va haqi. Pulni berib, **To'landi deb belgilash** ni
+bosing; bu belgi, kassadan pul yozilmaydi.
+
 ### Buyurtma tafsiloti
 
 Kartochkadagi **Batafsil** ni bosing. Ochiladi: mijoz (ism, telefon, **Qo'ng'iroq qilish**), yetkazish manzili (**Xaritada ochish**),
@@ -116,6 +125,27 @@ zona, kuryer, **Taomlar**, **Hisob** (taomlar summasi, chegirma, yetkazish, xizm
 **Holatlar tarixi** va **Har bir bosqich vaqti**. Ba'zi rollar uchun mijoz ma'lumoti yashirilgan.
 
 Yakunlangan buyurtmalar **Yakunlangan** yorlig'ida; ro'yxat oxirida yana yuklash tugmasi bor.
+
+### Telegramga kelgan buyurtma kartasi
+
+Yangi buyurtma do'kon chatiga va menejerlarga bot xabari bo'lib ham keladi. Uni shu xabarning tugmalari bilan yuritsa bo'ladi:
+
+| Holat | Tugma |
+|---|---|
+| Yangi | **Qabul qilish**, **Rad etish** |
+| Qabul qilindi | **Tayyorlashni boshlash**, **Bekor qilish** |
+| Tayyorlanmoqda (yetkazish) | **Yetkazishga berish**, **Bekor qilish** |
+| Tayyorlanmoqda (olib ketish) | **Olib ketishga tayyor**, **Bekor qilish** |
+| Tayyor (yetkazish) | **Yetkazishga berish**, **Bekor qilish** |
+| Tayyor (olib ketish) | **Mijozga topshirildi**, **Bekor qilish** |
+| Kuryer biriktirildi | **Yo'lga chiqdi** |
+| Yo'lda | **Yetkazildi** |
+
+**Olib ketishga tayyor** buyurtmani yakunlamaydi: mijozga "tayyor, olib ketishingiz mumkin" xabari boradi. Mijoz taomni olgach
+**Mijozga topshirildi** ni bosing.
+
+Buyurtmaga kassada, panelda yoki boshqa telefonda javob berilgan bo'lsa, eski kartadagi tugma hech narsani buzmaydi: bosganingizda
+karta yangilanadi va hozirgi holatga mos tugmalar chiqadi. Bir nechta filialingiz bo'lsa, kartada filial nomi ham bor.
 
 ## 5. Stop-list va qozon (ega va menejer)
 
@@ -165,7 +195,8 @@ Pastga qaragan strelkani (**Boshqarish**) bossangiz, amallar ochiladi:
 - **Terminal PIN kodi**: **PIN o'rnatish** / **PIN almashtirish** — 4 dan 6 gacha raqam; oddiy kodlar (0000, 1234) qabul qilinmaydi.
   **Kod: 1234** (raqam har xodimda boshqa) — xodimning terminal kodi. **PIN ni o'chirish** — xodim yangi PIN qo'yilguncha terminalga kira olmaydi.
 - **Filialni o'zgartirish** — ro'yxatdan yangi filial.
-- **Xodimni o'chirish** — tasdiqlashdan keyin xodim ilovalarga kira olmaydi.
+- **Xodimni o'chirish** — tasdiqlashdan keyin xodim ilovalarga kira olmaydi. To'lanmagan ish haqi bo'lsa, savolda aytiladi; uni
+  o'chirgandan keyin ham hamkor panelida to'laysiz.
 
 "Bu xodimni faqat ko'rishingiz mumkin." yozuvi bo'lsa, bu xodim bilan ishlash huquqingiz yo'q.
 
@@ -220,7 +251,8 @@ Kartochkada **Hozir ochiq** yoki **Hozir yopiq** ko'rinadi. Manzil, hudud va rad
   [Moliya bo'limida](hamkor-panel.md#12-moliya).
 - **Profil** → **Tizim va ish vaqti sozlamalari**: **Do'kon sozlamalari** (logo, banner, **Do'kon ochiq**, **Ish vaqti**, **Yetkazib berish**,
   **Olib ketish**, **To'lov tizimlari**).
-- **Profil** → **Shikoyatlar va e'tirozlar**: mijoz shikoyatlariga javob yozish.
+- **Profil** → **Shikoyatlar va e'tirozlar**: mijoz shikoyatlariga javob yozish. Yangi shikoyat kelganda ovqatxonaning buyurtmalar
+  chatiga va menejerlarga xabar boradi; javobingiz mijozga darhol yetib boradi.
 
 ## 10. Kuryer: yetkazish qadamlari
 

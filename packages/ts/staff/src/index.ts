@@ -22,6 +22,7 @@ export {
   statusGroup,
   statusTone,
   WITH_COURIER_STATUSES,
+  isStoreNews,
   type OrderAction,
   type OrderActionId,
   type OrderActionRole,
@@ -29,7 +30,7 @@ export {
 } from './orders/status';
 export { CANCEL_NOTE_MAX_LENGTH, getStaffCancelReasons, STAFF_CANCEL_REASONS } from './orders/cancel';
 export { formatDuration, getStageDurations, stageRows, type StageDurations } from './orders/stages';
-export { formatModifiers, getItemModifiers, getShippingAddress, type OrderItemModifier, type ShippingAddress } from './orders/display';
+export { formatModifiers, getItemModifiers, getShippingAddress, isTillUnpaid, type OrderItemModifier, type ShippingAddress } from './orders/display';
 // P2-33: the new-order chime and the waiting-time thresholds of the staff screens (partner web and Mini App alike)
 export { createChime, type Chime } from './orders/chime';
 export {
@@ -40,6 +41,7 @@ export {
   waitingToneOf,
   type WaitTone,
 } from './orders/waiting';
+export { pickupForLaterWords, type PickupForLater, type PickupWords } from './orders/pickup';
 export {
   applyFinishedOrderChange,
   mergeOrders,
@@ -117,6 +119,9 @@ export * from './hooks/menuAdmin';
 // P2-23: staff, branches and working hours, delivery zones, store settings, service fees and terminals of the partner web management screens
 export * from './api/management';
 export * from './hooks/management';
+export * from './api/unpaidWork';
+export * from './hooks/unpaidWork';
+export { unpaidWorkText } from './i18n/unpaidWork';
 
 // P2-21: the live orders board (GET /staff/orders*, POST /staff/orders/{uuid}/status, branch list for the picker)
 export * from './api/board';
@@ -135,6 +140,12 @@ export * from './orders/courierCash';
 export * from './hooks/courierCash';
 export { setCashKept } from './hooks/cashKept';
 export * from './i18n/courierCash';
+// What the couriers earned, as the staff read it and mark it paid (/dispatch/earnings)
+export * from './api/courierEarnings';
+export * from './api/branchAttached';
+export * from './hooks/branchAttached';
+export * from './hooks/courierEarnings';
+export * from './i18n/courierEarnings';
 
 // Phase 8 (H1-W): the partner app's part of the web: "Ko'rdim" on the order cards, the branches without a ready phone
 export * from './api/partner';
@@ -190,6 +201,8 @@ export * from './hooks/syncErrors';
 export * from './api/fiscalTerminal';
 export * from './hooks/fiscalTerminal';
 // Wave U-2: a waiter in the browser (the floor, the POS menu, hall orders with a normal staff sign-in; no payments)
+export * from './api/kitchenSilence';
+export * from './hooks/kitchenSilence';
 export * from './api/posOrders';
 export * from './hooks/posOrders';
 

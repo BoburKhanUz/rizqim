@@ -106,6 +106,10 @@ export interface Order {
   uuid: string;
   short_code: string | null;
   store_id: number;
+  // The customer's own orders only: whose order it is and whom to call (the branch's phone, else the store's)
+  store_name?: string | null;
+  branch_name?: string | null;
+  store_phone?: string | null;
   user_id: number;
   courier_id: number | null;
   manager_id: number | null;
@@ -134,6 +138,10 @@ export interface Order {
   pickup_status?: 'preparing' | 'ready' | 'handed' | null;
   // P6-34: a pickup for later (the time the customer comes) and the packaging lines added by the branch's rules
   pickup_at?: string | null;
+  // Until when an online order waits for its payment (30 minutes, or the branch's closing when that is sooner); null when it does not
+  payment_expires_at?: string | null;
+  // Whether the customer may cancel the order themselves now (a customer's own orders only)
+  can_cancel?: boolean;
   packaging_amount?: Decimal;
   packaging_lines?: OrderPackagingLine[] | null;
   // Phase 7 (K1): the 4 digits the customer tells the courier; null unless the order is on its way and the store hands over by code
@@ -151,13 +159,18 @@ export interface Order {
   // Wave P (receipts), the customer's own orders only: the seller when the order was placed and its fiscal receipts
   seller?: StoreSeller | null;
   receipts?: OrderReceipt[];
-  // Owner decision 4, the customer's own orders only: a refund of money paid into the restaurant's own account — the
-  // restaurant gives it back; `returned` once the payment provider shows it back. Null otherwise
+  // Owner decision 4, the customer's own orders only: a refund of money the restaurant holds (paid into its own account,
+  // or in cash) — the restaurant gives it back; `returned` once the payment provider shows it back. Null otherwise
   refund?: OrderStoreRefund | null;
+  // What was approved to go back of a paid order in parts, in all; null when there is none (older servers send nothing)
+  refund_amount?: string | null;
+  // What is still on its way back and what the customer has again; null when no refund was decided (older servers send nothing)
+  refund_due?: string | null;
+  refund_returned?: string | null;
 }
 
 export interface OrderStoreRefund {
-  refund_by: 'store_own_account';
+  refund_by: 'store_own_account' | 'store_cash';
   returned: boolean;
 }
 

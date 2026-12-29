@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:pos_core/pos_core.dart';
 import 'package:pos_data/pos_data.dart';
+import 'package:pos_ui/pos_ui.dart' show MoveItemChoice;
 
 import '../../printing/label_printing.dart';
 import 'frequent_items.dart';
@@ -80,6 +81,10 @@ class OrderController extends ChangeNotifier {
   // A round whose answer was lost (network): the version it carried, so the retry is the very same request
   String? _lostRoundFor;
   int? _lostRoundVersion;
+
+  /// The order as it was before that round (LR review C7): read again meanwhile, it shows the lines as sent already,
+  /// and their ticket never came out.
+  PosOrder? _lostRoundBefore;
   // P3-37: a discount whose answer was lost (network): the retry is the very same request (key, version, body, token)
   String? _lostDiscountFor;
   int? _lostDiscountVersion;
@@ -114,6 +119,10 @@ class OrderController extends ChangeNotifier {
   int get draftGuests => _draftGuests;
 
   bool get isOpen => _order == null ? _uuid == null : _order!.isOpen;
+
+  /// Review LR F1: everything left on the order was paid already, so the change that took the last unpaid dish away
+  /// ended it (the server closes it as any paid order).
+  bool get paidOut => _order?.status == 'delivered';
 
   /// The till works from its copies and its queue right now (no server).
   bool get offline => data.offline?.active ?? false;
@@ -404,6 +413,7 @@ class OrderController extends ChangeNotifier {
             return next;
           } on PosNetworkException {
             if (t == null) {
+              if (_lostRoundFor != what) _lostRoundBefore = _order;
               _lostRoundFor = what;
               _lostRoundVersion = version;
             }
@@ -417,6 +427,7 @@ class OrderController extends ChangeNotifier {
         },
         approve: approve,
         reapply: true,
+        printsAfter: _lostRoundFor == what ? _lostRoundBefore : null,
         success: send && !_holdRound ? 'Oshxonaga yuborildi' : 'Saqlandi',
       );
     }
@@ -525,6 +536,9 @@ class OrderController extends ChangeNotifier {
       final PosOrderItem? voided = _order?.item(item.id);
       if (voided != null) unawaited(tickets.printVoid(_order!, voided));
     }
+    if (ok && paidOut) {
+      _emit("Qolgan taomlar to'langan edi: buyurtma yopildi, stol bo'sh.");
+    }
     if (ok && offline && readyWithNothingLeft) {
       // Wave V: online the order page offers the cancel now; offline nothing can cancel it (no queued operation)
       _emit(
@@ -631,6 +645,49 @@ class OrderController extends ChangeNotifier {
         success: "Buyurtma ko'chirildi: ${table.name}",
       );
 
+  /// Review L (LH 7): internetsiz taom ko'chirilmaydi (ikkinchi hisobning hozirgi holatini faqat server biladi). Rad
+  /// etilsa xabar beriladi va `true`.
+  bool refuseMoveOffline() {
+    if (!(data.offline?.active ?? false)) return false;
+    _emit(
+      "Internet yo'q: taomni boshqa stolga internet tiklangach ko'chiring. Hozircha taom shu hisobda turadi.",
+      error: true,
+    );
+    return true;
+  }
+
+  /// Review L (LH 7): [item] (yoki uning bir qismi) boshqa hisobga. Oshxonaga hech narsa qayta yuborilmaydi. `null` —
+  /// ko'chmadi (sababi aytilgan).
+  Future<PosItemMove?> moveItem(
+    PosOrderItem item,
+    MoveItemChoice to, {
+    required ApprovalRunner approve,
+    Future<bool> Function(PosMergePreview lost)? confirmLost,
+  }) async {
+    if (refuseMoveOffline()) return null;
+    PosItemMove? moved;
+    final bool ok = await _mutate((int v, String? t) async {
+      final PosItemMove m = await data.orders.moveItem(
+        _uuid!,
+        item.id,
+        version: v,
+        quantity: to.quantity,
+        toOrderUuid: to.order?.uuid,
+        toTableId: to.table?.id,
+        approvalToken: t,
+        confirmLost: confirmLost,
+      );
+      moved = m;
+      return m.source;
+    }, approve: approve);
+    final PosItemMove? m = moved;
+    if (!ok || m == null) return null;
+    final String what =
+        '${item.displayName} (${(to.quantity ?? item.quantity).label(item.unit)})';
+    _emit("$what ko'chirildi: ${to.place}.${m.aftermath}");
+    return m;
+  }
+
   Future<bool> merge(FloorOrder source, {required ApprovalRunner approve}) =>
       _mutate(
         (int v, String? t) => data.orders.merge(
@@ -641,6 +698,8 @@ class OrderController extends ChangeNotifier {
           approvalToken: t,
         ),
         approve: approve,
+        // The other table's dishes are at the kitchen already (L review 2 #1: the server tells it the new table)
+        prints: false,
         success: 'Buyurtmalar birlashtirildi',
       );
 
@@ -830,14 +889,18 @@ class OrderController extends ChangeNotifier {
       );
 
   /// Bitta amal: `version` bilan, tasdiq so'ralsa [approve], versiya to'qnashuvida qayta yuklash (va [reapply] bo'lsa
-  /// yangi versiya bilan takrorlash). Oshxonaga yangi ketgan qatorlar markasi chiqadi.
+  /// yangi versiya bilan takrorlash). Oshxonaga yangi ketgan qatorlar markasi chiqadi ([prints]); [printsAfter] — amal
+  /// birinchi marta (javobsiz) yuborilgandagi buyurtma, yangi qatorlar shunga nisbatan.
   Future<bool> _mutate(
     Future<PosOrder> Function(int version, String? approvalToken) call, {
     required ApprovalRunner approve,
     bool reapply = false,
+    bool prints = true,
+    PosOrder? printsAfter,
     String? success,
   }) async {
     PosOrder? before = _order;
+    PosOrder? paperFrom = printsAfter;
     final String? id = _uuid;
     if (_busy || before == null || id == null) return false;
     _busy = true;
@@ -860,6 +923,7 @@ class OrderController extends ChangeNotifier {
         _order = fresh;
         // Lines another device sent meanwhile are its tickets, not this one's
         before = fresh;
+        paperFrom = null;
         _notify();
         if (!reapply || !fresh.isOpen) {
           _emit(
@@ -871,8 +935,10 @@ class OrderController extends ChangeNotifier {
         next = await approve<PosOrder>((String? t) => call(fresh.version, t));
       }
       _order = next;
-      unawaited(tickets.printSent(before, next));
-      labels?.printSent(before, next);
+      if (prints) {
+        unawaited(tickets.printSent(paperFrom ?? before, next));
+        labels?.printSent(paperFrom ?? before, next);
+      }
       if (success != null) _emit(success);
       return true;
     } on PosApprovalCancelled {

@@ -7,21 +7,23 @@ part of 'data176.dart';
 // **************************************************************************
 
 Data176 _$Data176FromJson(Map<String, dynamic> json) => Data176(
-  fiscal: Fiscal2.fromJson(json['fiscal'] as Map<String, dynamic>),
-  cardModes: (json['card_modes'] as List<dynamic>)
-      .map((e) => CardModes.fromJson(e as Map<String, dynamic>))
+  data: (json['data'] as List<dynamic>)
+      .map((e) => Data175.fromJson(e as Map<String, dynamic>))
       .toList(),
-  checklistItems: (json['checklist_items'] as List<dynamic>)
-      .map((e) => ChecklistItems.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  branches: (json['branches'] as List<dynamic>)
-      .map((e) => Branches3.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  currentPage: (json['current_page'] as num).toInt(),
+  lastPage: (json['last_page'] as num).toInt(),
+  perPage: (json['per_page'] as num).toInt(),
+  total: (json['total'] as num).toInt(),
+  from: (json['from'] as num?)?.toInt(),
+  to: (json['to'] as num?)?.toInt(),
 );
 
 Map<String, dynamic> _$Data176ToJson(Data176 instance) => <String, dynamic>{
-  'fiscal': instance.fiscal,
-  'card_modes': instance.cardModes,
-  'checklist_items': instance.checklistItems,
-  'branches': instance.branches,
+  'data': instance.data,
+  'current_page': instance.currentPage,
+  'last_page': instance.lastPage,
+  'per_page': instance.perPage,
+  'total': instance.total,
+  'from': instance.from,
+  'to': instance.to,
 };

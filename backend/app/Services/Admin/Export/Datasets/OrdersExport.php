@@ -85,7 +85,7 @@ final class OrdersExport extends ExportDataset
 
         return [
             $cells->text($order->short_code),
-            $order->status->label(),
+            $order->status->label($order->order_type),
             $order->channel->label(),
             match ($order->order_type) {
                 OrderType::DELIVERY => 'Yetkazish',

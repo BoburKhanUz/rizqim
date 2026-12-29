@@ -297,6 +297,7 @@ class StaffLoginPhoneSecurityTest extends TestCase
             'branch_address' => 'Bunyodkor 1',
             'branch_lat' => 41.3,
             'branch_lng' => 69.2,
+            'branch_open_time' => '09:00', 'branch_close_time' => '23:00',
         ])['owner'];
 
         $this->assertSame(User::PHONE_VIA_VOUCHED, $wizardOwner->fresh()->phone_verified_via);

@@ -167,6 +167,7 @@ export const shift = (over: Partial<Shift> = {}): Shift => ({
   z_number: 12,
   force_closed: false,
   close_note: null,
+  opening_check: null,
   ...over,
 });
 

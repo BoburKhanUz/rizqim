@@ -330,7 +330,7 @@ class PosBillController extends PosBillingController
     private function state(Order $order, BillPresenter $presenter, bool $all): array
     {
         $bills = OrderBill::where('order_id', $order->id)
-            ->when(!$all, fn ($query) => $query->where('status', '!=', BillStatus::VOID->value))
+            ->when(!$all, fn ($query) => $query->current())
             ->orderBy('number')
             ->get();
 

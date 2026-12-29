@@ -3,6 +3,7 @@
 namespace App\Domain\Delivery;
 
 use App\Domain\Marketplace\BranchHours;
+use App\Enums\BranchStatus;
 use App\Models\Branch;
 use App\Models\DeliveryZone;
 use App\Models\Store;
@@ -25,7 +26,9 @@ class ZoneResolver
      * The indexed bounding box narrows the candidates in SQL; the exact test (ray casting, holes and edges handled) runs in PHP.
      *
      * With $branchId (checkout with a branch the customer chose, P1-32): only the zones that branch may serve, i.e. the
-     * zones bound to it and the zones bound to no branch; the same order applies among them.
+     * zones bound to it and the zones bound to no branch; the same order applies among them. Without it the zone of a branch
+     * that is out of business (switched off or "Faol emas") catches nobody: the zone under it does, or none. A paused branch, one
+     * closed by hand and one outside its hours keep theirs: the customer reads that it is closed now.
      */
     public function resolve(Store|int $store, float $lat, float $lng, ?int $branchId = null): ?DeliveryZone
     {
@@ -33,6 +36,10 @@ class ZoneResolver
             ->where('store_id', $store instanceof Store ? $store->id : $store)
             ->where('active', true)
             ->when($branchId !== null, fn ($query) => $query->where(fn ($query) => $query->whereNull('branch_id')->orWhere('branch_id', $branchId)))
+            ->when($branchId === null, fn ($query) => $query->where(fn ($query) => $query->whereNull('branch_id')->orWhereIn('branch_id', Branch::query()->select('id')
+                ->where('store_id', $store instanceof Store ? $store->id : $store)
+                ->where('status', '!=', BranchStatus::INACTIVE->value)
+                ->where(fn ($query) => $query->whereNull('is_active')->orWhere('is_active', true)))))
             ->where('min_lat', '<=', $lat)->where('max_lat', '>=', $lat)
             ->where('min_lng', '<=', $lng)->where('max_lng', '>=', $lng)
             ->orderByDesc('priority')
@@ -88,6 +95,14 @@ class ZoneResolver
     public function isBranchOpen(Branch $branch, CarbonInterface $at, ?Store $store = null): bool
     {
         return BranchHours::works($branch) && BranchHours::cover(BranchHours::own($branch), BranchHours::ofStore($store), StoreTimezone::of($store), $at);
+    }
+
+    /** None of the store's branches works (switched off, "Faol emas", closed by hand, paused): BranchHours::works. */
+    public function isEveryBranchOff(Store $store): bool
+    {
+        $branches = Branch::query()->where('store_id', $store->id)->get();
+
+        return $branches->isNotEmpty() && $branches->every(fn (Branch $branch) => !BranchHours::works($branch));
     }
 
     /**

@@ -586,10 +586,11 @@ export interface paths {
         put?: never;
         /**
          * Reply to the customer
-         * @description `text` (1–1000 characters, plain text) goes to the customer's Telegram through the RIZQIM bot, queued; kept in
-         *     the complaint's `replies`; the complaint becomes `answered` (and yours, if nobody had it). `canned_reply_id`: the
-         *     tayyor javob it started from (optional). 422 `no_recipient` (no Telegram), 503 `telegram_not_configured`, 409
-         *     `already_resolved`. Answers the card.
+         * @description `text` (1–1000 characters, plain text) goes to the customer's Telegram through the RIZQIM bot, queued, and to
+         *     their app as a push; kept in the complaint's `replies`, where the customer reads it too. A customer without
+         *     Telegram gets the push and reads it in the app (`replies[].channel` `app`). The complaint becomes `answered` (and
+         *     yours, if nobody had it). `canned_reply_id`: the tayyor javob it started from (optional). 422 `no_recipient` (the
+         *     account is gone), 503 `telegram_not_configured`, 409 `already_resolved`. Answers the card.
          */
         post: operations["admin.support.complaint_replied"];
         delete?: never;
@@ -2672,6 +2673,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/orders/refunds-owed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Refunds not given back yet
+         * @description The orders whose money has to be returned by hand (by RIZQIM: `refund_by` null; by the store: `store_own_account`,
+         *     `store_cash`), the oldest first, with the sum still owed and since when. `count` is all of them; cursor pages
+         *     (`per_page` 1–100, default 100). Nothing of the customer is shown.
+         */
+        get: operations["admin.orders.refunds_owed"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/orders/refunds-owed/settled-earlier": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark several refunds as given back earlier
+         * @description For money that went back before it could be written down here: each order's refund is marked done as
+         *     POST /admin/orders/{uuid}/store-own-refund/returned does it, but NO customer is told (they got their money long ago).
+         *     A refund made today is marked on its order's card, which tells the customer. Up to 100 orders, each with the `amount`
+         *     the member saw as owed: an order that owes another sum now is left as it is. `reason` is required; every marked order
+         *     has its own line in the audit log. `skipped` names the orders left as they are: `already`, `amount_changed`,
+         *     `no_approved_refund`, `not_store_own_refund`, `till_money` (a till took it and gives it back) or `not_found`. Send an Idempotency-Key; marking again changes nothing.
+         */
+        post: operations["admin.orders.refunds_owed.settled_earlier"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/orders/sla": {
         parameters: {
             query?: never;
@@ -2781,7 +2829,7 @@ export interface paths {
         /**
          * Message the store or the customer
          * @description `to`: `store` (the store's order chats: its admin chat and the managers who get order cards) or `customer` (the
-         *     RIZQIM bot); `text` (1–1000 characters, sent as plain text); `reason`. Queued like every Telegram message. 422
+         *     RIZQIM bot; without Telegram a push of their app); `text` (1–1000 characters, sent as plain text); `reason`. Queued like every Telegram message. 422
          *     `no_recipient` when there is nobody to send it to; 503 `telegram_not_configured` without the bot.
          */
         post: operations["admin.orders.messaged"];
@@ -2846,16 +2894,20 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Mark a store's own refund as done
+         * Mark a refund made by hand as done
          * @description "Ovqatxona pulni qaytardi": the store returned the customer's money from its own Click / Payme / Uzum / Paynet /
-         *     Paylov account (checked with the store: a receipt, the store's cabinet). Each such payment of the order whose refund
+         *     Paylov account (checked with the store: a receipt, the store's cabinet), or the cash of its till (`store_cash`: the
+         *     store records that itself at the till; this is for the one that could not). Each such payment of the order whose refund
          *     was decided (an approved refund request's share, or a refund flagged by the order's cancel or refund) is marked done
          *     by hand (`payments[].refunded_manually`), never as the provider's confirmation (its `status` stays). The customer's
          *     order then reads refunded (`refund.returned` true), the admin card and the partner order detail
          *     `refund_returned: true`. The ledger and the commission are not touched: the two-person flow decided them. One
-         *     member is enough; marking again changes nothing (200). 422 `not_store_own_refund` for money RIZQIM collected (it
-         *     refunds that itself), 422 `no_approved_refund` when no refund of the store's money was decided yet. `reason` is
-         *     required. Answers the order card. Stores have no such action.
+         *     member is enough; marking again changes nothing (200). "RIZQIM pulni qaytardi" (the card's `refund_by` null, L wave):
+         *     money RIZQIM collected and gave back from its own provider cabinet is marked by the same call. The money recorded
+         *     so cannot be asked for again and no longer holds the customer's account deletion; the customer is told. 422
+         *     `not_store_own_refund` for a POS order (its till refunds it), 422 `till_money` when a till took the money (`data.amount`:
+         *     what it still gives back, or holds of an order that stands; it goes back on the order's bill at the till, no refund request is needed), 422
+         *     `no_approved_refund` when no refund by hand was decided yet. `reason` is required. Answers the order card.
          */
         post: operations["admin.orders.store_own_refund.returned"];
         delete?: never;
@@ -3908,12 +3960,14 @@ export interface paths {
          * Create the store from the application
          * @description The store, its owner (a vouched SMS login phone and a Telegram invite) and the main branch, through the same
          *     path as every other store creation (StoreProvisioner). Store `pending` and hidden from the marketplace until the application
-         *     reaches `faol`. Fields: `branch_district_id`, `branch_address`, `branch_lat`, `branch_lng` (required);
-         *     `branch_region_id` (default: the application's region), `branch_radius` (5), `branch_phone`,
-         *     `branch_open_time`/`branch_close_time` (HH:MM), `name`, `owner_name`, `owner_phone` (+998XXXXXXXXX; default: the
+         *     reaches `faol`. Fields: `branch_district_id`, `branch_address`, `branch_lat`, `branch_lng`,
+         *     `branch_open_time`/`branch_close_time` (HH:MM; the same time twice: round the clock) (required);
+         *     `branch_region_id` (default: the application's region), `branch_radius` (5), `branch_phone`, `name`, `owner_name`, `owner_phone` (+998XXXXXXXXX; default: the
          *     application's), `phone`, `tin`, `legal_name`, `commission_rate` (a flat rate; none: the channel rates of Billing v2),
          *     `payment_account_type`; `reason`. Step-up.
-         *     409 `already_converted`, 409 `owner_phone_taken` (another staff account has it), 422 `owner_phone_invalid`.
+         *     409 `already_converted`, 409 `owner_phone_taken` (another owner or a platform account has it), 409
+         *     `owner_phone_employee` (an employee of another store has it: the same request with `owner_is_employee: true` says it is
+         *     the same person), 422 `owner_phone_invalid`.
          *     Answers the card and `invite_link` (only here).
          */
         post: operations["admin.stores.applications.converted"];
@@ -5507,7 +5561,8 @@ export interface paths {
          *     (`c_<code>`, `s_<uuid>`) never reads it: only the `start_param` Telegram signed inside `initData` counts.
          *
          *     A staff invite is never applied to somebody who is the owner or staff of another store, or the owner of the
-         *     inviting store: 409 with `data.reason` `invite_account_in_another_store` / `invite_owner_account`, nothing is
+         *     inviting store, nor to a courier of it whose food is not delivered or brought back yet, when it gives another role: 409
+         *     with `data.reason` `invite_account_in_another_store` / `invite_owner_account` / `invite_courier_has_deliveries`, nothing is
          *     changed. The client then repeats the call with `skip_invite: true` to sign in as the account the person has.
          */
         post: operations["telegramAuth.authenticate"];
@@ -5654,7 +5709,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get list of complaints based on user role */
+        /**
+         * Get list of complaints based on user role
+         * @description The owner's or manager's list needs `orders.view` and is their store's (a manager's: their branch's). `status`
+         *     keeps one state only (`pending`: waits for the store's answer; the panel's badge counts it). A customer's own
+         *     complaints carry `replies` (id, body, created_at): what RIZQIM's support wrote to them, oldest first.
+         */
         get: operations["complaint.index"];
         put?: never;
         /** Customer files a complaint */
@@ -6549,6 +6609,79 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dispatch/earnings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kuryerlar haqi: what each courier earned
+         * @description For the days `from`..`to` of the store's time zone (left out: the last 30; 90 at most: 422): the store's couriers, with nothing earned
+         *     too, whoever else delivered or earned something then, and whoever has anything not paid from any day; former couriers too
+         *     (`active: false`). `total`: the very sum the courier reads
+         *     (GET /courier/earnings) = `in_cash_account` (delivery fees the courier keeps, settled in their cash account) + `paid`
+         *     + `unpaid`. `unpaid_all`: not paid, of any day. `payments`: the "paid" marks of these days, each of which can be undone
+         *     (POST /dispatch/earnings/{courier_id}/unpaid). `without_pay`: how many of `deliveries` brought no pay; `app_off`: how many more were
+         *     delivered while the store had no courier app, where no pay is written. `pay_mode`: what the store pays by now. Permission: courier_cash.manage.
+         */
+        get: operations["dispatchEarnings.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dispatch/earnings/{courier_id}/paid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Haq to'landi: mark the days' earnings paid
+         * @description Says that the store has paid them; no money moves and no till is asked. `amount` is the days' `unpaid` as it was seen: 409
+         *     `earnings_changed` (`unpaid`: what it is now) when it is another sum by now, 409 `already_paid` when nothing is left. An
+         *     earning is paid once, whatever is sent. 422 `self_pay`: nobody marks their own. 404 `not_found`: nobody who ever earned here.
+         *     Permission: courier_cash.manage.
+         */
+        post: operations["dispatchEarnings.paid"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dispatch/earnings/{courier_id}/unpaid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Belgini bekor qilish: a "paid" mark put by mistake
+         * @description Takes one mark off (`paid_at` and `amount` of one of the courier's `payments`): what it named is owed again and can be marked
+         *     paid once more. No money moves and no till shift changes, open or closed: cash that came back goes into the open shift as a
+         *     `cash_in`. 409 `not_paid`: the mark is gone already; 409 `earnings_changed` (`paid`: what it is) when the sum is another one.
+         *     422 `self_pay`: nobody undoes their own. 404 `not_found`: nobody who ever earned here. Audited with the reason. Permission:
+         *     courier_cash.manage.
+         */
+        post: operations["dispatchEarnings.unpaid"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dispatch/issues": {
         parameters: {
             query?: never;
@@ -6821,8 +6954,8 @@ export interface paths {
         put?: never;
         /**
          * Send the confirmation code
-         * @description An SMS code to the phone the account proved. 409 `active_orders` (an unfinished order), `staff_account`;
-         *     422 `phone_not_verified` (a Telegram account without a proved phone needs no code: it confirms
+         * @description An SMS code to the phone the account proved. 409 `active_orders` (an unfinished order, or money still to be
+         *     given back to the customer: the message says which), `staff_account`; 422 `phone_not_verified` (a Telegram account without a proved phone needs no code: it confirms
          *     POST /me/deletion with a sign-in of the last 5 minutes); 429.
          */
         post: operations["accountDeletion.code"];
@@ -7227,8 +7360,9 @@ export interface paths {
         put?: never;
         /**
          * Cancel own order (customer)
-         * @description The customer cancels their own order: only while it is new and unpaid (Order::isCancellableByCustomer), always
-         *     with the reason customer_request. Stock, promo use and the like come back as with any cancellation; a payment
+         * @description The customer cancels their own order: while it is new and unpaid, or paid after the store's
+         *     closing and not decided yet (Order::isCancellableByCustomer, `can_cancel`), always with the reason customer_request.
+         *     Money that was paid goes back as of any cancelled paid order. Stock, promo use and the like come back as with any cancellation; a payment
          *     arriving afterwards is refused by the payment webhooks. Returns the order as GET /orders lists it for its
          *     customer (wave X round 2: the allowlist `CustomerOrderResource`, with `seller`, `receipts` and `refund`).
          */
@@ -7869,6 +8003,27 @@ export interface paths {
         patch: operations["branch.update"];
         trace?: never;
     };
+    "/v1/owner/branches/{id}/attached": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What hangs on a branch
+         * @description Asked before it is made inactive: its staff, terminals not revoked (`devices`), delivery zones and open orders. Nothing of
+         *     them is touched by that; its zones stop catching customers. branches.manage: a branch-bound manager their own branch only.
+         */
+        get: operations["branch.attached"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/owner/branches/{id}/booking-rules": {
         parameters: {
             query?: never;
@@ -7979,7 +8134,11 @@ export interface paths {
          *     `auto_print_bill` (true by default — the waiter's "Schyot so'rash" makes the bill and the till prints the pre-check
          *     by itself), `bill_printer` (id of a receipt printer of the branch it is printed on; null: the receipt printer of the
          *     printing till), `debt_reminders` (wave U-1: `enabled` false by default — a manager may send a debtor the nasiya
-         *     reminder on Telegram; `cooldown_days` 3 by default — one reminder per account in this many days).
+         *     reminder on Telegram; `cooldown_days` 3 by default — one reminder per account in this many days), `split_step` (100
+         *     by default: each bill of an equal split goes in whole steps of this many so'm, the rest on the first bill).
+         *     `kitchen_output` (read only): where each station's dishes come out: `screen` (a kitchen screen), `printer` and the
+         *     `till` that prints on it (null: none); neither: nothing tells that station of an order. `station_id` null: the
+         *     dishes without a station.
          */
         get: operations["branchPosSettings.show"];
         /**
@@ -7992,7 +8151,7 @@ export interface paths {
          *     time holds its room; null: the server default); `booking_confirmation` merges key by key (`auto_send`, `sms`
          *     booleans, `cancel_policy` text up to 300 characters or null); `auto_print_bill` boolean; `bill_printer` (id of an
          *     active receipt printer of this branch, or null); `debt_reminders` merges key by key (`enabled` boolean,
-         *     `cooldown_days` 1-30). An unknown key is 422.
+         *     `cooldown_days` 1-30); `split_step` 1, 100, 500 or 1000. An unknown key is 422.
          */
         put: operations["branchPosSettings.update"];
         post?: never;
@@ -8916,13 +9075,37 @@ export interface paths {
         /**
          * Delete an employee
          * @description 409 `data.reason` = `courier_has_deliveries` in a store with `courier_app`: a delivery of theirs is not over, or
-         *     they still hold the food of one that went to somebody else.
+         *     they still hold the food of one that went to somebody else (`data.cause` `handover_pending`, and `data.courier`: who has not
+         *     said yet that they have it).
          *     409 `data.reason` = `courier_has_cash`, whether the store has `courier_app` or not: the courier and the store still owe
          *     each other. `data.balance` (what the courier owes, the cash of a delivered order that is not booked yet included; below
          *     zero: the store owes them) and `data.held` (goods in their hands: the store says first what became of them). Blocking
          *     the person stays possible.
          */
         delete: operations["ownerEmployee.destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner/employees/{id}/unpaid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the employee is still owed
+         * @description For the question before a removal, which it does not hold back: whoever leaves stays on the pay statements of the days
+         *     they worked, with the role they had, and is paid from there. `statements`: the unpaid lines of closed pay statements.
+         *     `not_counted_from`: the first day of paid work on no closed statement yet (null: none). `courier_earnings`: earned by
+         *     delivering and not marked paid (GET /dispatch/earnings).
+         */
+        get: operations["ownerEmployee.unpaid"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -9209,7 +9392,9 @@ export interface paths {
         /**
          * Fiscal receipts
          * @description Newest first, paginated. Filters: `status`, `type`, `payment_form`, `from`/`to` (days of the store's
-         *     timezone), `branch_id`, `subject_type` with `subject_id` (e.g. the receipts of one order).
+         *     timezone), `branch_id`, `subject_type` with `subject_id` (e.g. the receipts of one order), `tender_changed`: only
+         *     the sale receipts whose payment type was put right at the till after they were registered (`tender_marks`: what the
+         *     receipt says and what was paid; a registered receipt cannot be corrected here: the accountant decides).
          */
         get: operations["fiscalReceipt.index"];
         put?: never;
@@ -12275,7 +12460,13 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** PUT /owner/staff/{id}/role {role, branch_id?}: owner only (staff.manage); never the owner's own account */
+        /**
+         * PUT /owner/staff/{id}/role {role, branch_id?}: owner only (staff.manage); never the owner's own account
+         * @description 409 `data.reason` = `courier_has_deliveries` in a store with `courier_app`, as for a removal: a delivery of theirs is not over,
+         *     or the food of a cancelled order is still with them (`cause` `food_not_returned`); `cause` `handover_pending`: the order is another
+         *     courier's already (`courier`), who has not said yet that they have the food. Another role ends the courier's shift; what they owe the store stays on
+         *     their cash account.
+         */
         put: operations["staffAccess.updateRole"];
         post?: never;
         delete?: never;
@@ -13204,6 +13395,8 @@ export interface paths {
          *     (wrong PIN 422 `pin_invalid`, locked 429 `pin_locked` with Retry-After); a manager without the permission 403
          *     `approver_not_allowed`. Only from a staff PIN session on a terminal (422 `terminal_required` otherwise). Both
          *     people are in the audit log (`pos.approval_granted`, and `pos.approval_used` when the action consumes it).
+         *     Wave L: `action` names what the manager is asked for when the permission's name would mislead (now
+         *     `pos.shift_opening_corrected`); it only goes to the audit log, one not known here is left out.
          */
         post: operations["posApproval.store"];
         delete?: never;
@@ -14366,6 +14559,8 @@ export interface paths {
          *     P6 local bridge: `lan`, this terminal's LAN keys (its device key, the beacon key, the branch's hub and port; the
          *     hub also its secret and the terminals it lets in) and the signed offline grant of this PIN session; null for a
          *     normal staff or owner sign-in and outside a terminal of the branch (pos/packages/pos_lan/README.md).
+         *     `kitchen_output`: where each station's dishes come out: `screen` (a kitchen screen), `printer` and the `till` that
+         *     prints on it (null: none), `station_id` null: the dishes without a station; GET /pos/kitchen-tickets.
          *     P6-11: `format`, the branch's format profile: `profile`, `profile_label`, `mode`, `first_screen` one of hall_map,
          *     quick_counter, booking_calendar, online_orders; `modules`, the effective modules: the profile's with the owner's
          *     switches, minus the law's locks and what the plan lacks; the apps show screens and buttons from this list only;
@@ -15004,6 +15199,128 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/pos/kitchen-tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kitchen tickets waiting for this till
+         * @description Tickets of orders no till printed itself: a waiter's phone, an online order accepted anywhere, an order for later at
+         *     its kitchen time, a void or a moved table made elsewhere. `requests`: this till prints them now (it is the one the
+         *     station's printer belongs to, else the branch's printing till; at most 20 minutes old, or its food due less than 20
+         *     minutes ago or later; also those it claimed and did not confirm), oldest first, at most 20. `missed`: did not come out by themselves (older than 20 minutes, for 3
+         *     hours; named to another till that has not taken them for 2 minutes; or taken by another till that has not confirmed
+         *     them for a minute or is not paired any more, `taken_name`: whether they came out there is not known): shown to the
+         *     cashier, who prints them (the claim with `take_over`) or closes them. Each entry: `kind` (`sent`; `void`: "O'CHIRILDI"; `moved`: `note` is the table the
+         *     food was meant for), `station_id` (null: the general kitchen printer), `printer_id` and the till it is meant for,
+         *     `source_key` (what names the request it came from: the op_id of a synced operation, the Idempotency-Key of an online one), `order_label` and `order_note` (an online
+         *     order), the order (as GET /pos/orders/{uuid}) and `item_ids`, its lines that are on the ticket. A till reads it on
+         *     start, after reconnecting, on `kitchen.ticket_requested` and every minute.
+         */
+        get: operations["posKitchenTicket.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pos/kitchen-tickets/silent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kitchen tickets nobody prints
+         * @description For the people who send food without a printer of their own (the waiter's phone and browser, the panel): `silent`:
+         *     a kitchen ticket has waited for 2 minutes and no till took it, or the till that took it says nothing: "Marka
+         *          * chiqmayapti: kassani tekshiring". `branches`: which ones and since when; empty while all is well, and again once
+         *     the tickets are printed or closed at a till (a ticket older than 3 hours is forgotten). Read once a minute. Needs
+         *     orders.view; `branch_id` defaults to the caller's (a terminal's) branch, or every branch of the store for someone
+         *     who works in all of them.
+         */
+        get: operations["posKitchenSilence.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pos/kitchen-tickets/{requestId}/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take a kitchen ticket
+         * @description Before printing it. `claimed: true`: this till prints `ticket`, the entry as it is at this moment (a dish voided or
+         *     served meanwhile is not on it, the table is the present one). `false`: nothing to print (another till took it, the
+         *     order was cancelled, every dish is off it, or this till cannot reach the printer). The same till may take it again
+         *     until it confirms it. `take_over` (the cashier pressed "print" on a `missed` entry): also when another till took it
+         *     and has said nothing for a minute; that till then does not get it again. Unknown in this branch: 404
+         *     `request_not_found`.
+         */
+        post: operations["posKitchenTicket.claim"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pos/kitchen-tickets/{requestId}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close a kitchen ticket that did not print
+         * @description The cashier told the kitchen: it leaves the lists of every till unprinted. Repeating changes nothing. Unknown in
+         *     this branch: 404 `request_not_found`.
+         */
+        post: operations["posKitchenTicket.dismiss"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pos/kitchen-tickets/{requestId}/printed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm a printed kitchen ticket
+         * @description The ticket is on paper: it leaves every till's lists. Repeating changes nothing. Unknown in this branch: 404
+         *     `request_not_found`.
+         */
+        post: operations["posKitchenTicket.printed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/pos/lan": {
         parameters: {
             query?: never;
@@ -15048,6 +15365,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/pos/order-refunds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cash to give back to customers
+         * @description The marketplace orders of the caller's branches paid in cash whose refund was decided and whose money was not given
+         *     back yet, the longest waiting first (at most 100). `amount`: what the customer gets now. `customer_name` only for
+         *     orders.manage. `bill_refund: true`: a till took the order's money (an online pickup paid at the till, cancelled since):
+         *     it is given back on the order's bill (POST /pos/refunds, today's shift), `pay` answers 409 `till_money` for it; no key
+         *     otherwise. Needs pos.cash_in_out, pos.open_shift or pos.close_shift.
+         */
+        get: operations["posOrderRefund.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pos/order-refunds/{uuid}/pay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give an order's cash back
+         * @description `amount` (the sum the list showed) leaves the drawer of the open shift `shift_uuid` as one `cash_out` movement of the
+         *     category `order_refund` with the order's number, and the refund is recorded as given back; the customer is told. 409
+         *     `amount_changed` (`amount`: the sum now), `already_returned`, `nothing_to_return`, `not_enough_cash` (`expected_cash`),
+         *     `shift_closed`, `till_money` (the money is given back on the order's bill); 404 for another store's or branch's order or shift. Needs pos.cash_in_out, or a manager's
+         *     `approval_token` for it (403 `approval_required`).
+         */
+        post: operations["posOrderRefund.pay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/pos/orders": {
         parameters: {
             query?: never;
@@ -15062,15 +15427,27 @@ export interface paths {
          *      - `open` (the default): one queue for the till (POS_SPEC 2.5): every POS order still open (accepted, preparing,
          *        ready, not closed — paid ones still waiting for their receipt included, `fiscal_pending`) and every accepted
          *        online order (Telegram, mobile, aggregator: accepted, preparing, ready), oldest first, at most 300;
-         *      - `incoming` (P3-26): the online orders waiting to be accepted (`new`), oldest first: accept or reject them with
+         *      - `incoming` (P3-26): the online orders waiting to be accepted (`new`; one paid online only once it is paid), oldest first: accept or reject them with
          *        POST /pos/orders/{uuid}/accept|reject;
          *      - `closed` (P3-26): the POS orders closed (paid) on one business day (`business_date`, YYYY-MM-DD; default: the
-         *        branch's business day now), newest first, at most 300: the till's list to refund from.
+         *        branch's business day now), newest first, at most 300: the till's list to refund from. With them the online
+         *        pickup orders whose cash the till took that day (cancelled since or not: its receipt and refund), and first of
+         *        all those handed over that day without the money (`till_payable`). `q`: the number on the guest's paper — the
+         *        order's code (with or without `#`, any part of it), its queue number, or the number an offline till printed
+         *        (`local_number`) — is looked up in the whole day, not in the 300; exact ones first;
+         *      - `by_number` (review L): the paid orders of any day a guest's receipt names (`q`): the order's number or the start
+         *        of it (`POSAB12CD`, with or without `#` and the bill's `-1`), the fiscal receipt's number, or the queue number of
+         *        the last 60 days; newest first, at most 50. Nothing in this branch, but the whole number is another branch's:
+         *        an empty list, `message` names that branch (its money goes back there).
          *
+         *     `till_payable`: an online order whose cash is still to be taken at the till (a pickup of the Mini App or the
+         *     customer app, paid in cash): bill and pay it like the till's own (POST /pos/orders/{uuid}/bills); no key otherwise.
+         *     `till_refund_due`: money the till took for an online order that was cancelled, rejected or refunded since, and has not
+         *     given back yet (a decimal string: what is left of it); no key otherwise.
          *     `bill_requested`: a waiter asked for the bill. `online`: an online order's board card (customer, address, lines,
          *     payment; contact details for orders.manage), null for a POS order. `awaits_seen` (`open` only): true while the partner
          *     app's alarm of an order paid online waits for somebody's "Ko'rdim" (POST /pos/order-alerts/{order_uuid}/ack); no key
-         *     otherwise. `branch_id`: the caller's branch by default (a terminal PIN
+         *     otherwise. `local_number`: the number an offline till printed for the order; no key otherwise. `branch_id`: the caller's branch by default (a terminal PIN
          *     session: its terminal's). Needs orders.view in the branch.
          */
         get: operations["posOrder.index"];
@@ -15112,6 +15489,9 @@ export interface paths {
          * @description The order as the till shows it: place, guests, waiter, `version` (send it back with the next change), the
          *     charge lines (`charges`: service charge %, room fee by day type, minimum spend and its top-up, waived lines) and
          *     every line with its round, firing and kitchen state. Needs orders.view in the order's branch.
+         *
+         *     An online order is shown here only when the till takes or took its money (a cash pickup of the Mini App or the
+         *     customer app: `till_payable` of the list); any other is 422 `not_pos_order`.
          */
         get: operations["posOrder.show"];
         put?: never;
@@ -15228,7 +15608,8 @@ export interface paths {
          *     `taken`, to refund or retain). Audited; the owner is alerted. P3-37: a closed order whose every payment was
          *     refunded in full (`payment_status` refunded) is cancelled too, with the same permission: it becomes `canceled`,
          *     keeps `closed_at`, its lines and paid bills stay, no receipt is issued (the refund receipts already reverse the
-         *     sale). Any other closed or cancelled order: 422 `order_closed`. 409 `version_conflict`.
+         *     sale). 409 `sale_shift_closed`: it was paid in a shift that is closed since; that day keeps its sale and the
+         *     order stays refunded. Any other closed or cancelled order: 422 `order_closed`. 409 `version_conflict`.
          */
         post: operations["posOrder.cancel"];
         delete?: never;
@@ -15390,11 +15771,52 @@ export interface paths {
         /**
          * Mark a number handed over
          * @description The customer took the order: `queue.handed`, the number leaves the board; a POS order's lines are served (its
-         *     bill and payment are not touched), an online pickup order is delivered. Already handed: unchanged. Works for
+         *     bill and payment are not touched), an online pickup order is delivered (`till_unpaid` in the answer when its cash
+         *     was not taken at the open till: it still can be, the same day). Already handed: unchanged. Works for
          *     an order already in the queue after `queue_calling` was switched off; one not in it: 403 `module_disabled`
          *     without the module, else 422 `not_in_queue`. Needs orders.manage or kitchen.manage.
          */
         post: operations["posQueue.handed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pos/orders/{uuid}/items/{item}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a dish to another table
+         * @description Review L (LH 7): one line, or `quantity` of it, to another open hall order of the branch (`to_order_uuid`) or to
+         *     a new bill at a free table (`to_table_id`, with `guests_count` of the guests who go there, 1 by default). The
+         *     dish keeps its kitchen state, times, course, note, modifiers and price; nothing is sent to the kitchen or taken
+         *     from the stock again. The kitchen display shows it under the new table (`moved_from`).
+         *
+         *     Free until a guest bill of either order is printed, then orders.void_item or a manager's `approval_token` for it;
+         *     another waiter's order needs orders.manage approved, one approval covers both orders. `source` and `target` are
+         *     the two orders as they are now: the same one when it was the only dish and went to a free table (the whole order
+         *     moved); `source_closed` when the emptied order was closed, or when the rest had been paid and it ended as a paid
+         *     order (`source.status` is `delivered`; a void of the last unpaid line ends it too). An emptied order's
+         *     discount and waived charges are not carried over: `lost_discount` (of either kind) and `lost_waived` name them.
+         *
+         *     With `ask_lost: true` a move that would lose them changes nothing and answers 409 `move_loses` with what
+         *     merge-preview says (`total_before`, `total_after`, `lost`, `discount`): name it, then send the move again without
+         *     the flag under a new Idempotency-Key; an `approval_token` stays valid for it.
+         *
+         *     409 `version_conflict` (the source's `version`), `table_has_order` (somebody opened a bill there: choose it),
+         *     `target_closed`, `paid_bill_affected` (the dish is on a bill being paid); 422 `quantity_invalid`
+         *     (`available`), `weight_pending`, `not_divisible`, `same_order`, `same_table`, `table_occupied`, `table_inactive`,
+         *     `already_void`, `banquet_order`, `move_not_allowed`. Needs tables.manage. Online only: a till without the server
+         *     cannot know both orders.
+         */
+        post: operations["posOrder.moveItem"];
         delete?: never;
         options?: never;
         head?: never;
@@ -15508,9 +15930,33 @@ export interface paths {
          * @description `source_uuid`'s lines move to this order (after its rounds), its guests are added and it is closed as merged.
          *     Both open hall orders of one branch, no printed bill, no payment; both versions are checked. Needs tables.manage.
          *     P3-35: a booking's order hands its booking and deposits to this order; orders of two different bookings are 422
-         *     `merge_bookings_conflict`.
+         *     `merge_bookings_conflict`. The source's discount and waived charges are not carried over: `merge-preview` tells
+         *     what is lost and the new total.
          */
         post: operations["posOrder.merge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pos/orders/{uuid}/merge-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What a merge takes away
+         * @description Wave L: before merging `source_uuid` into this order: `lost` — the source's discount (not carried over) and its
+         *     waived charges that are charged again; `discount` — this order's own, before and after (a percent covers the
+         *     added dishes too); `total_before` — both orders as they stand, `total_after` — the merged order. Changes nothing.
+         *     Needs tables.manage.
+         */
+        get: operations["posOrder.mergePreview"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -15813,6 +16259,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/pos/payments/{uuid}/tender": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change a payment's type
+         * @description A payment of a paid bill entered as the wrong type is moved to the one it was made with, while the shift that took
+         *     it is open on this terminal (or `shift_uuid`). `from` is the type the till shows (409 `tender_already_changed` with
+         *     the present `tender` when somebody changed it meanwhile); `to` is cash, card (with `card_type` and `transaction_id`,
+         *     optional `card_last4`) or qr (a QR or a transfer confirmed by hand, optional `reference`). Only the type changes: not
+         *     the order, the bill, the sum or the stock. The X, the Z, the drawer, the card totals and the payment's tip follow.
+         *
+         *     Refused: 409 `tender_change_shift_closed`, 409 `tender_change_other_till` (another till's open shift), 422
+         *     `tender_change_unsupported` (a deposit, nasiya, keshbek, a certificate), 422 `tender_change_provider` (confirmed by a
+         *     payment provider), 422 `tender_same`, 409 `bill_not_fiscalized` (the bill is not paid yet), 409 `payment_refunded`,
+         *     409 `payment_partly_refunded` (a part went back by its own way), 409 `tips_paid_out` / `tips_period_closed`.
+         *     `reason` is required; needs pos.refund, or a manager's `approval_token` for it (403 `approval_required`). The
+         *     registered sale receipt is not corrected: the payment's `registered_tender` says what it holds, and the owner's
+         *     list of receipts marks it for the accountant.
+         */
+        post: operations["posPaymentTender.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/pos/pickup-slots": {
         parameters: {
             query?: never;
@@ -15897,7 +16375,8 @@ export interface paths {
          * The pickup board
          * @description Today's numbers of the branch (its business day) still waiting: `preparing` (oldest first) and `ready` (the
          *     longest waiting first), at most 200 each: the customer display's "Tayyorlanmoqda / Tayyor" and the till's
-         *     calling list. Refetch on `queue.*` events of `pos-branch.{id}`. Needs orders.view; `branch_id` defaults to the
+         *     calling list. `till_unpaid`: an online pickup order whose cash is still to be taken at the till (the branch has an
+         *     open shift); handing it over is never refused for that. Refetch on `queue.*` events of `pos-branch.{id}`. Needs orders.view; `branch_id` defaults to the
          *     caller's (or their terminal's) branch.
          */
         get: operations["posQueue.board"];
@@ -15943,12 +16422,16 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Refund a payment within the shift
-         * @description Gives back `amount` of a payment (`payment_uuid`) of a paid bill, taken in the open shift of this terminal (or
-         *     `shift_uuid`): 409 `refund_outside_shift` for another shift's payment, 422 `refund_tender_invalid` for one that
+         * Refund a payment
+         * @description Gives back `amount` of a payment (`payment_uuid`) of a paid bill out of the open shift of this terminal (or
+         *     `shift_uuid`). The payment may be of an earlier, closed shift: that shift and its Z stay as they are, and the refund
+         *     stands in this one's X/Z under `refunds.late` with the bill's number and date. 409 `refund_outside_shift` when the
+         *     payment's own shift is still open on another till (refund it there), 422 `refund_tender_invalid` for one that
          *     is not a bill's, 422 `refund_exceeds_payment` beyond what is left of it, 409 `bill_not_fiscalized` before the sale
-         *     receipt is issued, 409 `shift_closed` when the shift closed meanwhile, 409 `not_enough_cash` beyond the drawer's
-         *     cash. `reason` is required. Needs pos.refund, or a manager's `approval_token` for it (403 `approval_required`).
+         *     receipt is issued, 409 `shift_closed` when the shift closed meanwhile. 409 `not_enough_cash` (`expected_cash`) when
+         *     the drawer should hold less: ask the cashier, and send the same body with `cash_short_ok: true` to give it anyway.
+         *     `method: "cash"` gives a card payment (or a QR confirmed by hand) back in cash; 422 `refund_method_invalid` for any
+         *     other tender. `reason` is required. Needs pos.refund, or a manager's `approval_token` for it (403 `approval_required`).
          *     Cash leaves the drawer; P3-35: a deposit part (`prepayment`) goes back to the booking's deposit (409
          *     `reverse_exceeds_applied`), a nasiya part (`account`) comes off the customer's debt (409 `reverse_exceeds_charge`,
          *     `more_than_debt` when it was repaid); neither moves cash. A REFUND receipt naming the sale receipt is asked for
@@ -16011,6 +16494,9 @@ export interface paths {
          * @description On this terminal (a staff PIN session on a terminal paired to a branch; 422 `terminal_required` otherwise),
          *     with the `opening_cash` in the drawer. One open shift per terminal (409 `shift_already_open`). Its business day
          *     follows the branch's day start (05:00 by default: 02:00 still belongs to the day before). Needs pos.open_shift.
+         *     Wave L: `opening_check` tells the sum against the last count of the drawer (null: its first shift). A difference
+         *     is never refused; `opening_reason` (owner: handed to the owner, change: change brought, other: see `note`) says
+         *     why, and the Z message and the panel show both.
          */
         post: operations["posShift.store"];
         delete?: never;
@@ -16033,7 +16519,9 @@ export interface paths {
          *     (default: the caller's own branch; an owner without one names it, else every branch they see is listed in
          *     `shifts`); `shift`/`report` is then the most recently opened of them. `shifts`: every open shift with its X
          *     report (a terminal: just its own). Another store's branch: 404; one the caller does not work in: 403. Needs
-         *     pos.open_shift, pos.close_shift, pos.take_payment or (P3-35, read-only) reports.view.
+         *     pos.open_shift, pos.close_shift, pos.take_payment or (P3-35, read-only) reports.view. Wave L: `last_close`, on a
+         *     terminal: the last close of its drawer with the cash counted (null: none yet, or a normal sign-in), for the
+         *     opening form.
          */
         get: operations["posShift.current"];
         put?: never;
@@ -16168,6 +16656,29 @@ export interface paths {
          */
         get: operations["posCourierCash.shiftSummary"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pos/shifts/{uuid}/opening": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Correct the opening cash
+         * @description Wave L: a sum typed wrong at the opening, while the shift is open (409 `shift_closed` after): `opening_cash`
+         *     replaces it, the expected cash follows, and the audit log keeps the old and the new sum with who approved it.
+         *     `opening_reason` and `note` as at the opening: they replace what was said there. Needs pos.open_shift and
+         *     orders.cancel, or a manager's `approval_token` for orders.cancel (403 `approval_required`).
+         */
+        put: operations["posShift.correctOpening"];
         post?: never;
         delete?: never;
         options?: never;
@@ -16938,9 +17449,12 @@ export interface paths {
          * @description Items with modifiers, weights and kitchen state, notes, every timestamp and the status history. 404 for an order
          *     of another store or of a branch the caller does not work in. Owner decision 4: `refund_by` is `store_own_account`
          *     once a refund of money paid into the store's own provider account was recorded (the store gives it back from its
-         *     own cabinet: RIZQIM holds none of it), else null; `refund_returned` whether that refund is done (the provider's
+         *     own cabinet: RIZQIM holds none of it), `store_cash` for the cash of its till (L wave; `refund_due`: how much is
+         *     still to be given back, `can_mark_cash_refunded`: this person may record it here), else null; `refund_returned` whether that refund is done (the provider's
          *     cancel arrived, or a RIZQIM team member recorded the store's refund: show "refunded", never "refund it" again),
-         *     null when there is no such refund. Phase 8: `accepted_by`: the member of the store's staff who accepted the order
+         *     null when there is no such refund. `till_refund_due`: money a till took for the order (an online pickup paid at the till,
+         *     cancelled since) goes back at the till, on its bill: what is left of it ("0.00": all of it went back); null: no such
+         *     money. Phase 8: `accepted_by`: the member of the store's staff who accepted the order
          *     (null: nobody yet, or not one of them), and `next_statuses`: what this person may set now (draw a button
          *     for each; empty: none) with POST /staff/orders/{uuid}/status, `courier_assigned` with POST
          *     /orders/{uuid}/assign-courier; both only in a store with the partner app.
@@ -16998,6 +17512,29 @@ export interface paths {
         get: operations["partnerOrder.cancelPreview"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/staff/orders/{uuid}/cash-refunded": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The cash was given back (a store without a till)
+         * @description L wave: records that the store handed the customer the cash of this marketplace order (`refund_by: store_cash`,
+         *     `refund_due` above zero; shown when `can_mark_cash_refunded`), once and for the whole sum; the customer is told. A
+         *     branch with a till pays from its open shift instead (POST /pos/order-refunds/{uuid}/pay): 409 `use_till`. 409
+         *     `already_returned`, `nothing_to_return`, `till_money` (a till took it: it goes back on its bill). Needs pos.refund; not for a staff PIN session. Answers the order's detail.
+         */
+        post: operations["staffOrder.cashRefunded"];
         delete?: never;
         options?: never;
         head?: never;
@@ -17074,6 +17611,7 @@ export interface paths {
          *     A POS order (pos_hall, pos_takeaway) is only moved through the kitchen here (accepted, preparing, ready): it ends
          *     at the till (POST /pos/orders/{uuid}/close or /cancel), so `delivered`, `canceled`, `rejected` and `on_the_way`
          *     are a 422 with `data.reason` `pos_order`.
+         *     An online order nobody has paid yet (`awaits_payment`) cannot be accepted: 422 with `data.reason` `awaiting_payment`.
          *     Phase 8: `expect_status` (optional): the status the person saw when they decided. The order has another one by
          *     now: 409 with `data.reason` `stale` and the `status` it has, nothing changed. The status it already has asked for
          *     again is still the unchanged 200. Left out: nothing is compared.
@@ -17990,7 +18528,6 @@ export interface components {
         /** ComplaintReply */
         ComplaintReply: {
             id: number;
-            complaint_id: number;
             author_id: number | null;
             body: string;
             canned_reply_id: number | null;
@@ -18284,6 +18821,10 @@ export interface components {
             /** @description The rating form and the complaint form name the store and the order by these */
             store_id: number;
             branch_id: number | null;
+            /** @description Whose order it is and whom to call: the branch's phone, else the store's */
+            store_name: string;
+            branch_name: string | null;
+            store_phone: string | null;
             status: components["schemas"]["OrderStatus"];
             payment_status: components["schemas"]["PaymentStatus"];
             payment_method: string;
@@ -18321,6 +18862,10 @@ export interface components {
             queue_number: number | null;
             pickup_status: string | null;
             pickup_at: string | null;
+            /** @description Until when an online order waits for its payment; null when it does not */
+            payment_expires_at: string | null;
+            /** @description Whether POST /orders/{uuid}/cancel is open to them now */
+            can_cancel: boolean;
             created_at: string | null;
             updated_at: string | null;
             items: {
@@ -18372,6 +18917,21 @@ export interface components {
                 refund_by: string;
                 returned: boolean;
             } | null;
+            /**
+             * @description What was approved to go back of a paid order in parts, in all; null when there is none (the refund of the
+             *     whole delivered order is its status, `refunded`)
+             */
+            refund_amount: string | null;
+            /**
+             * @description What is still on its way back to the customer of a cancelled, rejected, refunded or partly refunded order;
+             *     null when no refund was decided
+             */
+            refund_due: string | null;
+            /**
+             * @description What the customer has again: seen back at the provider, on the keshbek balance, or written down as given back
+             *     by the restaurant or RIZQIM; null when no refund was decided
+             */
+            refund_returned: string | null;
             /**
              * @description Phase 7 (K1): the 4 digits the customer tells the courier at the door; null unless the order is on its way
              *     and the store hands over by code
@@ -18601,6 +19161,39 @@ export interface components {
             /** @description The part of the debt, a decimal string in whole so'm; with tiyin only the exact debt (the rest of an old price). */
             amount: string;
             /** @description Kept as the note of the line. The audit log has the sums, not these words. */
+            reason: string;
+        };
+        /**
+         * DispatchEarningsPaidRequest
+         * @description POST /dispatch/earnings/{courier_id}/paid: the store has paid the courier for the days.
+         */
+        DispatchEarningsPaidRequest: {
+            /**
+             * Format: date
+             * @description The first day that was paid (YYYY-MM-DD, the store's time zone)
+             */
+            from: string;
+            /**
+             * Format: date
+             * @description The last one, included; at most 90 days after `from`
+             */
+            to: string;
+            /** @description What was handed over: exactly the days' `unpaid` as the page showed it, a decimal string. */
+            amount: string;
+        };
+        /**
+         * DispatchEarningsUnpaidRequest
+         * @description POST /dispatch/earnings/{courier_id}/unpaid: a "paid" mark was a mistake.
+         */
+        DispatchEarningsUnpaidRequest: {
+            /**
+             * Format: date-time
+             * @description Which mark: the `paid_at` of one of the courier's `payments` (GET /dispatch/earnings), as it was read
+             */
+            paid_at: string;
+            /** @description The sum of that mark as the page showed it, a decimal string. */
+            amount: string;
+            /** @description Why; kept in the audit log */
             reason: string;
         };
         /**
@@ -18958,6 +19551,17 @@ export interface components {
          */
         KitchenStationKind: "osh" | "mangal" | "salad_bar" | "tea" | "kitchen" | "other" | "grill" | "fryer" | "drinks" | "barista" | "expo";
         /**
+         * KitchenTicketKind
+         * @description What a kitchen ticket a till is asked to print says (pos_kitchen_ticket_requests.kind).
+         *     | |
+         *     |---|
+         *     | `sent` <br/> Dishes to cook. |
+         *     | `void` <br/> "O'CHIRILDI": dishes of a printed ticket that are not to be cooked. |
+         *     | `moved` <br/> "STOL O'ZGARDI": dishes of a printed ticket that go to another table now. |
+         * @enum {string}
+         */
+        KitchenTicketKind: "sent" | "void" | "moved";
+        /**
          * LabelScope
          * @description P6-32 (B7): which items of an order get a cup sticker (branch_label_settings.scope): every item, or only the dishes of the categories the owner picked (the drinks category of a coffee shop).
          * @enum {string}
@@ -19246,6 +19850,10 @@ export interface components {
             promo_note: string | null;
             banquet_amount: string;
             banquet_lines: string | null;
+            /** Format: date-time */
+            payment_due_at: string | null;
+            /** Format: date-time */
+            store_decides_from: string | null;
             type: string;
             address: string | null;
             store?: components["schemas"]["Store"];
@@ -19406,6 +20014,8 @@ export interface components {
             waiter_id: number | null;
             packaging_amount: string;
             banquet_amount: string;
+            /** Format: date-time */
+            reopened_at: string | null;
             order?: components["schemas"]["Order"];
             items?: components["schemas"]["OrderBillItem"][];
             payments?: components["schemas"]["Payment"][];
@@ -19731,6 +20341,9 @@ export interface components {
             created_at: string | null;
             /** Format: date-time */
             updated_at: string | null;
+            previous_counted_cash: string | null;
+            opening_reason: string | null;
+            opening_note: string | null;
             store?: components["schemas"]["Store"];
             branch?: components["schemas"]["Branch"];
             device?: components["schemas"]["Device"] | null;
@@ -22137,7 +22750,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The customer has no Telegram (no_recipient) */
+            /** @description The account of the customer is gone (no_recipient) */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -28362,6 +28975,98 @@ export interface operations {
             422: components["responses"]["ValidationException"];
         };
     };
+    "admin.orders.refunds_owed": {
+        parameters: {
+            query?: {
+                per_page?: number | null;
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            data: {
+                                uuid: string;
+                                short_code: string | null;
+                                status: string;
+                                status_label: string;
+                                payment_method: string | null;
+                                store: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                                amount: string;
+                                refund_by: string | null;
+                                since: string | null;
+                                created_at: string | null;
+                            }[];
+                            count: number;
+                            next_cursor: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.orders.refunds_owed.settled_earlier": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional: a new UUID per action, the same one when retrying it; a repeat returns the first answer. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    orders: {
+                        /** Format: uuid */
+                        uuid: string;
+                        amount: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            marked: string[];
+                            skipped: {
+                                uuid: string;
+                                reason: string;
+                            }[];
+                            amount: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
     "admin.orders.sla": {
         parameters: {
             query?: never;
@@ -28848,7 +29553,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Not the store's money (not_store_own_refund) or no refund decided (no_approved_refund) */
+            /** @description A POS order (not_store_own_refund), money a till holds (till_money, data.amount) or no refund by hand decided (no_approved_refund) */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -32014,6 +32719,7 @@ export interface operations {
                     payment_account_type?: components["schemas"]["PaymentAccountType"] | null;
                     owner_name?: string | null;
                     owner_phone?: string | null;
+                    owner_is_employee?: boolean | null;
                     branch_region_id?: number | null;
                     branch_district_id: number;
                     branch_address: string;
@@ -32021,8 +32727,8 @@ export interface operations {
                     branch_lat: number;
                     branch_lng: number;
                     branch_radius?: number | null;
-                    branch_open_time?: string | null;
-                    branch_close_time?: string | null;
+                    branch_open_time: string;
+                    branch_close_time: string;
                     reason: string;
                 };
             };
@@ -32063,7 +32769,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Already converted or the phone is taken (already_converted, owner_phone_taken) */
+            /** @description Already converted or the phone is taken (already_converted, owner_phone_taken, owner_phone_employee) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -36802,7 +37508,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Xodim taklifi (`invite_…`) qabul qilinmadi, hech narsa o'zgarmadi: bu Telegram hisobi boshqa do'konda ega yoki xodim (`reason: invite_account_in_another_store`), yoki shu do'konning egasi (`reason: invite_owner_account`) */
+            /** @description Xodim taklifi (`invite_…`) qabul qilinmadi, hech narsa o'zgarmadi: bu Telegram hisobi boshqa do'konda ega yoki xodim (`reason: invite_account_in_another_store`), shu do'konning egasi (`reason: invite_owner_account`), yoki shu do'konning qo'lida yakunlanmagan yetkazishi bor kuryeri, taklif esa boshqa rolga (`reason: invite_courier_has_deliveries`) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -37070,7 +37776,9 @@ export interface operations {
     };
     "complaint.index": {
         parameters: {
-            query?: never;
+            query?: {
+                status?: "pending" | "owner_replied" | "in_review" | "closed" | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -37098,6 +37806,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            422: components["responses"]["ValidationException"];
         };
     };
     "complaint.store": {
@@ -39809,6 +40518,198 @@ export interface operations {
                 };
             };
             /** @description invalid_state, busy, version_conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "dispatchEarnings.index": {
+        parameters: {
+            query?: {
+                /** @description The first day (YYYY-MM-DD, the store's time zone). Left out: 30 days up to `to`. */
+                from?: string | null;
+                /** @description The last day, included; at most 90 days after `from`. Left out: today. */
+                to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            from: string;
+                            to: string;
+                            pay_mode: components["schemas"]["CourierPayMode"];
+                            couriers: {
+                                courier: {
+                                    id: number;
+                                    name: string;
+                                    active: boolean;
+                                };
+                                deliveries: number;
+                                total: string;
+                                in_cash_account: string;
+                                paid: string;
+                                unpaid: string;
+                                unpaid_all: string;
+                                without_pay: number;
+                                app_off: number;
+                                payments: {
+                                    paid_at: string;
+                                    paid_by: string | null;
+                                    amount: string;
+                                    deliveries: number;
+                                    from: string;
+                                    to: string;
+                                }[];
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description courier_app_off (data.reason), or the permission is missing (no reason) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "dispatchEarnings.paid": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required: a new UUID per action, the same one when retrying it (428 or 400 without). */
+                "Idempotency-Key": string;
+            };
+            path: {
+                courier_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DispatchEarningsPaidRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            paid: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description courier_app_off (data.reason), or the permission is missing (no reason) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description already_paid, earnings_changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "dispatchEarnings.unpaid": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required: a new UUID per action, the same one when retrying it (428 or 400 without). */
+                "Idempotency-Key": string;
+            };
+            path: {
+                courier_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DispatchEarningsUnpaidRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            unpaid: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description courier_app_off (data.reason), or the permission is missing (no reason) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_paid, earnings_changed */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -43334,6 +44235,37 @@ export interface operations {
             422: components["responses"]["ValidationException"];
         };
     };
+    "branch.attached": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            staff: number;
+                            devices: number;
+                            zones: number;
+                            open_orders: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+        };
+    };
     "branchBookingRules.show": {
         parameters: {
             query?: never;
@@ -43692,6 +44624,20 @@ export interface operations {
                                     enabled: boolean;
                                     cooldown_days: number;
                                 };
+                                split_step: number;
+                            };
+                            kitchen_output: {
+                                stations: {
+                                    station_id: number | null;
+                                    name: string | null;
+                                    screen: boolean;
+                                    printer: string | null;
+                                    printer_id: number | null;
+                                    till: {
+                                        uuid: string;
+                                        name: string | null;
+                                    } | null;
+                                }[];
                             };
                         };
                     };
@@ -43741,6 +44687,8 @@ export interface operations {
                             enabled?: boolean;
                             cooldown_days?: number;
                         };
+                        /** @enum {integer} */
+                        split_step?: "1" | "100" | "500" | "1000";
                     };
                 };
             };
@@ -43784,6 +44732,20 @@ export interface operations {
                                     enabled: boolean;
                                     cooldown_days: number;
                                 };
+                                split_step: number;
+                            };
+                            kitchen_output: {
+                                stations: {
+                                    station_id: number | null;
+                                    name: string | null;
+                                    screen: boolean;
+                                    printer: string | null;
+                                    printer_id: number | null;
+                                    till: {
+                                        uuid: string;
+                                        name: string | null;
+                                    } | null;
+                                }[];
                             };
                         };
                     };
@@ -46620,7 +47582,8 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            404: {
+            404: components["responses"]["ModelNotFoundException"];
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -46628,7 +47591,45 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            409: {
+        };
+    };
+    "ownerEmployee.unpaid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            statements: string;
+                            not_counted_from: string | null;
+                            courier_earnings: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -47441,6 +48442,8 @@ export interface operations {
                 from?: string;
                 /** @description YYYY-MM-DD (do'kon vaqti). */
                 to?: string;
+                /** @description true: faqat to'lov turi keyin o'zgartirilgan sotuv cheklari (hisobchi uchun). */
+                tender_changed?: boolean;
                 /** @description 1–100, standart 25. */
                 per_page?: number;
                 /** @description Sahifa raqami, 1 dan (Laravel sahifalari). */
@@ -47512,6 +48515,12 @@ export interface operations {
                                     card_type: string | null;
                                     transaction_id: string | null;
                                     card_last4: string | null;
+                                }[];
+                                tender_marks: {
+                                    payment_uuid: string;
+                                    registered: string;
+                                    paid: string;
+                                    amount: string;
                                 }[];
                             }[];
                             current_page: number;
@@ -47599,6 +48608,12 @@ export interface operations {
                                 transaction_id: string | null;
                                 card_last4: string | null;
                             }[];
+                            tender_marks: {
+                                payment_uuid: string;
+                                registered: string;
+                                paid: string;
+                                amount: string;
+                            }[];
                         };
                     };
                 };
@@ -47676,6 +48691,12 @@ export interface operations {
                                 card_type: string | null;
                                 transaction_id: string | null;
                                 card_last4: string | null;
+                            }[];
+                            tender_marks: {
+                                payment_uuid: string;
+                                registered: string;
+                                paid: string;
+                                amount: string;
                             }[];
                         };
                     };
@@ -54550,6 +55571,16 @@ export interface operations {
                                     count: number;
                                     amount: string;
                                 }[];
+                                late: {
+                                    count: number;
+                                    amount: string;
+                                    items: {
+                                        number: string | null;
+                                        sale_date: string | null;
+                                        amount: string;
+                                        method: string;
+                                    }[];
+                                };
                             };
                             cash: {
                                 purchases: string;
@@ -54561,6 +55592,48 @@ export interface operations {
                                     category: string | null;
                                     amount: string;
                                 }[];
+                                tills: number;
+                                drawer: {
+                                    opening: string;
+                                    sales: string;
+                                    repayments: string;
+                                    deposits: string;
+                                    vouchers: string;
+                                    banquets: string;
+                                    tips: string;
+                                    couriers_in: string;
+                                    cash_in: string;
+                                    refunds: string;
+                                    deposit_refunds: string;
+                                    banquet_refunds: string;
+                                    tip_payouts: string;
+                                    expenses: string;
+                                    couriers_out: string;
+                                    owner: string;
+                                    collection: string;
+                                    count_over: string;
+                                    between_in: string;
+                                    count_short: string;
+                                    between_out: string;
+                                    expected: string;
+                                };
+                            };
+                            repayments: {
+                                count: number;
+                                amount: string;
+                                cash: string;
+                            };
+                            deposits: {
+                                taken: {
+                                    count: number;
+                                    amount: string;
+                                    cash: string;
+                                };
+                                refunded: {
+                                    count: number;
+                                    amount: string;
+                                    cash: string;
+                                };
                             };
                             batch_writeoffs: {
                                 count: number;
@@ -54587,6 +55660,12 @@ export interface operations {
                                 received: string;
                                 refunded: string;
                                 net: string;
+                                opening_check: {
+                                    previous_close: string;
+                                    difference: string;
+                                    reason: string | null;
+                                    note: string | null;
+                                } | null;
                             }[];
                             branches: {
                                 branch_id: number;
@@ -54607,6 +55686,7 @@ export interface operations {
                                 count: number;
                                 amount: string;
                                 cash: string;
+                                tips?: string;
                             };
                             grand_total: string;
                             unassigned_payments: {
@@ -55085,6 +56165,21 @@ export interface operations {
                                 discount: string;
                                 costed_discount: string;
                                 profit_after_discount: string;
+                            };
+                            refunds: {
+                                count: number;
+                                amount: string;
+                                taken_again: string;
+                                earlier: {
+                                    count: number;
+                                    amount: string;
+                                    items: {
+                                        number: string | null;
+                                        sale_date: string | null;
+                                        amount: string;
+                                        method: string;
+                                    }[];
+                                };
                             };
                             rows: {
                                 key: string;
@@ -57634,7 +58729,9 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: {
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description courier_has_deliveries */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -60165,6 +61262,7 @@ export interface operations {
                     user_id?: number | null;
                     staff_code?: string | null;
                     pin: string;
+                    action?: string | null;
                 };
             };
         };
@@ -62603,6 +63701,7 @@ export interface operations {
                                     status: string;
                                     paid_at: string | null;
                                     tip_amount: string;
+                                    registered_tender: string | null;
                                 }[];
                                 tips_amount: string;
                                 tips: {
@@ -63337,6 +64436,7 @@ export interface operations {
                                             name: string | null;
                                         } | null;
                                         weighed_at: string | null;
+                                        moved_from: string | null;
                                     }[];
                                 };
                                 billing: {
@@ -63363,6 +64463,7 @@ export interface operations {
                                         bills_out_of_date: boolean;
                                         booking_uuid: string | null;
                                         deposit_available: string;
+                                        cancel_after_refund: boolean;
                                     };
                                     bills: {
                                         uuid: string;
@@ -63480,6 +64581,7 @@ export interface operations {
                                             status: string;
                                             paid_at: string | null;
                                             tip_amount: string;
+                                            registered_tender: string | null;
                                         }[];
                                         tips_amount: string;
                                         tips: {
@@ -63783,6 +64885,7 @@ export interface operations {
                                     status: string;
                                     paid_at: string | null;
                                     tip_amount: string;
+                                    registered_tender: string | null;
                                 }[];
                                 tips_amount: string;
                                 tips: {
@@ -63860,6 +64963,7 @@ export interface operations {
                                 bills_out_of_date: boolean;
                                 booking_uuid: string | null;
                                 deposit_available: string;
+                                cancel_after_refund: boolean;
                             };
                         };
                     };
@@ -64039,6 +65143,7 @@ export interface operations {
                                     status: string;
                                     paid_at: string | null;
                                     tip_amount: string;
+                                    registered_tender: string | null;
                                 }[];
                                 tips_amount: string;
                                 tips: {
@@ -64116,6 +65221,7 @@ export interface operations {
                                 bills_out_of_date: boolean;
                                 booking_uuid: string | null;
                                 deposit_available: string;
+                                cancel_after_refund: boolean;
                             };
                         };
                     };
@@ -64271,6 +65377,7 @@ export interface operations {
                                     status: string;
                                     paid_at: string | null;
                                     tip_amount: string;
+                                    registered_tender: string | null;
                                 }[];
                                 tips_amount: string;
                                 tips: {
@@ -64349,6 +65456,7 @@ export interface operations {
                                 bills_out_of_date: boolean;
                                 booking_uuid: string | null;
                                 deposit_available: string;
+                                cancel_after_refund: boolean;
                             };
                         };
                     };
@@ -66570,6 +67678,7 @@ export interface operations {
                                         enabled: boolean;
                                         cooldown_days: number;
                                     };
+                                    split_step: number;
                                 };
                             };
                             device: {
@@ -66902,6 +68011,19 @@ export interface operations {
                                 window_end: string;
                                 quote_currency: string | null;
                             } | null;
+                            kitchen_output: {
+                                stations: {
+                                    station_id: number | null;
+                                    name: string | null;
+                                    screen: boolean;
+                                    printer: string | null;
+                                    printer_id: number | null;
+                                    till: {
+                                        uuid: string;
+                                        name: string | null;
+                                    } | null;
+                                }[];
+                            };
                         };
                     };
                 };
@@ -68619,6 +69741,7 @@ export interface operations {
                                 call_count: number;
                                 handed_at: string | null;
                                 opened_at: string | null;
+                                till_unpaid?: boolean;
                             }[];
                             ready: {
                                 order_uuid: string;
@@ -68632,6 +69755,7 @@ export interface operations {
                                 call_count: number;
                                 handed_at: string | null;
                                 opened_at: string | null;
+                                till_unpaid?: boolean;
                             }[];
                         };
                     };
@@ -68948,6 +70072,770 @@ export interface operations {
             422: components["responses"]["ValidationException"];
         };
     };
+    "posKitchenTicket.index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            requests: {
+                                request_id: string;
+                                kind: components["schemas"]["KitchenTicketKind"];
+                                station_id: number | null;
+                                printer_id: number | null;
+                                target_device: string | null;
+                                target_name: string | null;
+                                taken_device: string | null;
+                                taken_name: string | null;
+                                source_key: string | null;
+                                requested_at: string;
+                                note: string | null;
+                                order_label: string | null;
+                                order_note: string | null;
+                                item_ids: number[];
+                                order: {
+                                    uuid: string;
+                                    short_code: string | null;
+                                    status: string;
+                                    channel: string;
+                                    type: string;
+                                    store_id: number;
+                                    branch_id: number | null;
+                                    version: number;
+                                    hall: {
+                                        id: number;
+                                        name: string | null;
+                                    } | null;
+                                    table: {
+                                        id: number;
+                                        name: string;
+                                        kind: string;
+                                    } | null;
+                                    hall_ref: string | null;
+                                    table_ref: string | null;
+                                    table_label: string | null;
+                                    guests_count: number | null;
+                                    waiter: {
+                                        id: number;
+                                        name: string | null;
+                                    } | null;
+                                    opened_by: number;
+                                    device_id: number | null;
+                                    booking_id: number | null;
+                                    booking_uuid: string | null;
+                                    deposit_available: string;
+                                    bill_locked: boolean;
+                                    bill_requested_at: string | null;
+                                    notes: string | null;
+                                    opened_at: string | null;
+                                    updated_at: string | null;
+                                    subtotal: string;
+                                    discount: string;
+                                    /** @enum {string|null} */
+                                    discount_kind: "percent" | "amount" | null;
+                                    discount_value: string | null;
+                                    discount_reason: string | null;
+                                    discount_by: number | null;
+                                    discount_promo: boolean;
+                                    promo_note: string | null;
+                                    service_charge_amount: string;
+                                    place_fee_amount: string;
+                                    room_fee_amount: string;
+                                    min_spend_topup_amount: string;
+                                    packaging_amount: string;
+                                    pickup: {
+                                        pickup_at: string;
+                                        kitchen_fire_at: string | null;
+                                        kitchen_fired_at: string | null;
+                                        waiting: boolean;
+                                        local_time: string;
+                                    } | null;
+                                    total_price: string;
+                                    charges: {
+                                        items_subtotal: string;
+                                        discount: string;
+                                        service_charge_percent: string;
+                                        service_charge_amount: string;
+                                        place_fee_amount: string;
+                                        room_fee_amount: string;
+                                        room_tariff_id: number | null;
+                                        business_date: string | null;
+                                        day_type: string | null;
+                                        min_spend: string;
+                                        min_spend_topup_amount: string;
+                                        waived: string[];
+                                        total: string;
+                                        service_charge_rule: string;
+                                        place_fee_kind: string;
+                                        service_charge_notice: string | null;
+                                        packaging_amount: string;
+                                        packaging_lines: {
+                                            rule_id: number;
+                                            name: string;
+                                            basis: string;
+                                            quantity: number;
+                                            unit: string;
+                                            unit_price: string;
+                                            amount: string;
+                                            mxik: string | null;
+                                            package_code: string | null;
+                                            removed: boolean;
+                                            removed_reason: string | null;
+                                        }[];
+                                        waivers: {
+                                            charge: string;
+                                            reason: string;
+                                            waived_by: number | null;
+                                            approved_by: number | null;
+                                            waived_at: string | null;
+                                        }[];
+                                    };
+                                    offline: {
+                                        local_number: string | null;
+                                        created_at: string | null;
+                                        synced_at: string | null;
+                                        flags: {
+                                            flag: string;
+                                            op_id: string | null;
+                                            amount: string | null;
+                                            name: string | null;
+                                        }[];
+                                    } | null;
+                                    queue: {
+                                        number: number;
+                                        business_date: string | null;
+                                        status: components["schemas"]["PickupStatus"] | null;
+                                        ready_at: string | null;
+                                        called_at: string | null;
+                                        call_count: number;
+                                        handed_at: string | null;
+                                    } | null;
+                                    rounds: number;
+                                    courses: {
+                                        course_no: number;
+                                        status: string;
+                                        items: number;
+                                        sent: number;
+                                        ready: number;
+                                        served: number;
+                                    }[];
+                                    weight_pending: number;
+                                    items: {
+                                        id: number;
+                                        round_no: number | null;
+                                        product_variant_id: number | null;
+                                        product_name: string;
+                                        variant_name: string | null;
+                                        quantity: number;
+                                        unit: string;
+                                        quantity_label: string;
+                                        unit_price: string;
+                                        modifiers: {
+                                            id: number;
+                                            name: string;
+                                            group_name: string | null;
+                                            quantity: number;
+                                            price_delta: string;
+                                        }[];
+                                        modifiers_total: string;
+                                        total_price: string;
+                                        note: string | null;
+                                        seat_no: number | null;
+                                        fire_mode: string | null;
+                                        due_at: string | null;
+                                        kitchen_status: string;
+                                        station_id: number | null;
+                                        sent_at: string | null;
+                                        ready_at: string | null;
+                                        added_by: {
+                                            id: number;
+                                            name: string | null;
+                                        } | null;
+                                        added_at: string | null;
+                                        voided_at: string | null;
+                                        voided_by: {
+                                            id: number;
+                                            name: string | null;
+                                        } | null;
+                                        void_reason: string | null;
+                                        unavailable_reason: string | null;
+                                        course_no: number | null;
+                                        weight_status: string | null;
+                                        weight_basis: string | null;
+                                        weighed_by: {
+                                            id: number;
+                                            name: string | null;
+                                        } | null;
+                                        weighed_at: string | null;
+                                        moved_from: string | null;
+                                    }[];
+                                };
+                            }[];
+                            missed: {
+                                request_id: string;
+                                kind: components["schemas"]["KitchenTicketKind"];
+                                station_id: number | null;
+                                printer_id: number | null;
+                                target_device: string | null;
+                                target_name: string | null;
+                                taken_device: string | null;
+                                taken_name: string | null;
+                                source_key: string | null;
+                                requested_at: string;
+                                note: string | null;
+                                order_label: string | null;
+                                order_note: string | null;
+                                item_ids: number[];
+                                order: {
+                                    uuid: string;
+                                    short_code: string | null;
+                                    status: string;
+                                    channel: string;
+                                    type: string;
+                                    store_id: number;
+                                    branch_id: number | null;
+                                    version: number;
+                                    hall: {
+                                        id: number;
+                                        name: string | null;
+                                    } | null;
+                                    table: {
+                                        id: number;
+                                        name: string;
+                                        kind: string;
+                                    } | null;
+                                    hall_ref: string | null;
+                                    table_ref: string | null;
+                                    table_label: string | null;
+                                    guests_count: number | null;
+                                    waiter: {
+                                        id: number;
+                                        name: string | null;
+                                    } | null;
+                                    opened_by: number;
+                                    device_id: number | null;
+                                    booking_id: number | null;
+                                    booking_uuid: string | null;
+                                    deposit_available: string;
+                                    bill_locked: boolean;
+                                    bill_requested_at: string | null;
+                                    notes: string | null;
+                                    opened_at: string | null;
+                                    updated_at: string | null;
+                                    subtotal: string;
+                                    discount: string;
+                                    /** @enum {string|null} */
+                                    discount_kind: "percent" | "amount" | null;
+                                    discount_value: string | null;
+                                    discount_reason: string | null;
+                                    discount_by: number | null;
+                                    discount_promo: boolean;
+                                    promo_note: string | null;
+                                    service_charge_amount: string;
+                                    place_fee_amount: string;
+                                    room_fee_amount: string;
+                                    min_spend_topup_amount: string;
+                                    packaging_amount: string;
+                                    pickup: {
+                                        pickup_at: string;
+                                        kitchen_fire_at: string | null;
+                                        kitchen_fired_at: string | null;
+                                        waiting: boolean;
+                                        local_time: string;
+                                    } | null;
+                                    total_price: string;
+                                    charges: {
+                                        items_subtotal: string;
+                                        discount: string;
+                                        service_charge_percent: string;
+                                        service_charge_amount: string;
+                                        place_fee_amount: string;
+                                        room_fee_amount: string;
+                                        room_tariff_id: number | null;
+                                        business_date: string | null;
+                                        day_type: string | null;
+                                        min_spend: string;
+                                        min_spend_topup_amount: string;
+                                        waived: string[];
+                                        total: string;
+                                        service_charge_rule: string;
+                                        place_fee_kind: string;
+                                        service_charge_notice: string | null;
+                                        packaging_amount: string;
+                                        packaging_lines: {
+                                            rule_id: number;
+                                            name: string;
+                                            basis: string;
+                                            quantity: number;
+                                            unit: string;
+                                            unit_price: string;
+                                            amount: string;
+                                            mxik: string | null;
+                                            package_code: string | null;
+                                            removed: boolean;
+                                            removed_reason: string | null;
+                                        }[];
+                                        waivers: {
+                                            charge: string;
+                                            reason: string;
+                                            waived_by: number | null;
+                                            approved_by: number | null;
+                                            waived_at: string | null;
+                                        }[];
+                                    };
+                                    offline: {
+                                        local_number: string | null;
+                                        created_at: string | null;
+                                        synced_at: string | null;
+                                        flags: {
+                                            flag: string;
+                                            op_id: string | null;
+                                            amount: string | null;
+                                            name: string | null;
+                                        }[];
+                                    } | null;
+                                    queue: {
+                                        number: number;
+                                        business_date: string | null;
+                                        status: components["schemas"]["PickupStatus"] | null;
+                                        ready_at: string | null;
+                                        called_at: string | null;
+                                        call_count: number;
+                                        handed_at: string | null;
+                                    } | null;
+                                    rounds: number;
+                                    courses: {
+                                        course_no: number;
+                                        status: string;
+                                        items: number;
+                                        sent: number;
+                                        ready: number;
+                                        served: number;
+                                    }[];
+                                    weight_pending: number;
+                                    items: {
+                                        id: number;
+                                        round_no: number | null;
+                                        product_variant_id: number | null;
+                                        product_name: string;
+                                        variant_name: string | null;
+                                        quantity: number;
+                                        unit: string;
+                                        quantity_label: string;
+                                        unit_price: string;
+                                        modifiers: {
+                                            id: number;
+                                            name: string;
+                                            group_name: string | null;
+                                            quantity: number;
+                                            price_delta: string;
+                                        }[];
+                                        modifiers_total: string;
+                                        total_price: string;
+                                        note: string | null;
+                                        seat_no: number | null;
+                                        fire_mode: string | null;
+                                        due_at: string | null;
+                                        kitchen_status: string;
+                                        station_id: number | null;
+                                        sent_at: string | null;
+                                        ready_at: string | null;
+                                        added_by: {
+                                            id: number;
+                                            name: string | null;
+                                        } | null;
+                                        added_at: string | null;
+                                        voided_at: string | null;
+                                        voided_by: {
+                                            id: number;
+                                            name: string | null;
+                                        } | null;
+                                        void_reason: string | null;
+                                        unavailable_reason: string | null;
+                                        course_no: number | null;
+                                        weight_status: string | null;
+                                        weight_basis: string | null;
+                                        weighed_by: {
+                                            id: number;
+                                            name: string | null;
+                                        } | null;
+                                        weighed_at: string | null;
+                                        moved_from: string | null;
+                                    }[];
+                                };
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+        };
+    };
+    "posKitchenSilence.show": {
+        parameters: {
+            query?: {
+                /** @description The branch; defaults to the caller's branches. */
+                branch_id?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            silent: boolean;
+                            branches: {
+                                id: number;
+                                name: string;
+                                since: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "posKitchenTicket.claim": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional and not needed: the same till gets the ticket again. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    take_over?: boolean;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            request_id: string;
+                            claimed: boolean;
+                            ticket: {
+                                request_id: string;
+                                kind: components["schemas"]["KitchenTicketKind"];
+                                station_id: number | null;
+                                printer_id: number | null;
+                                target_device: string | null;
+                                target_name: string | null;
+                                taken_device: string | null;
+                                taken_name: string | null;
+                                source_key: string | null;
+                                requested_at: string;
+                                note: string | null;
+                                order_label: string | null;
+                                order_note: string | null;
+                                item_ids: number[];
+                                order: {
+                                    uuid: string;
+                                    short_code: string | null;
+                                    status: string;
+                                    channel: string;
+                                    type: string;
+                                    store_id: number;
+                                    branch_id: number | null;
+                                    version: number;
+                                    hall: {
+                                        id: number;
+                                        name: string | null;
+                                    } | null;
+                                    table: {
+                                        id: number;
+                                        name: string;
+                                        kind: string;
+                                    } | null;
+                                    hall_ref: string | null;
+                                    table_ref: string | null;
+                                    table_label: string | null;
+                                    guests_count: number | null;
+                                    waiter: {
+                                        id: number;
+                                        name: string | null;
+                                    } | null;
+                                    opened_by: number;
+                                    device_id: number | null;
+                                    booking_id: number | null;
+                                    booking_uuid: string | null;
+                                    deposit_available: string;
+                                    bill_locked: boolean;
+                                    bill_requested_at: string | null;
+                                    notes: string | null;
+                                    opened_at: string | null;
+                                    updated_at: string | null;
+                                    subtotal: string;
+                                    discount: string;
+                                    /** @enum {string|null} */
+                                    discount_kind: "percent" | "amount" | null;
+                                    discount_value: string | null;
+                                    discount_reason: string | null;
+                                    discount_by: number | null;
+                                    discount_promo: boolean;
+                                    promo_note: string | null;
+                                    service_charge_amount: string;
+                                    place_fee_amount: string;
+                                    room_fee_amount: string;
+                                    min_spend_topup_amount: string;
+                                    packaging_amount: string;
+                                    pickup: {
+                                        pickup_at: string;
+                                        kitchen_fire_at: string | null;
+                                        kitchen_fired_at: string | null;
+                                        waiting: boolean;
+                                        local_time: string;
+                                    } | null;
+                                    total_price: string;
+                                    charges: {
+                                        items_subtotal: string;
+                                        discount: string;
+                                        service_charge_percent: string;
+                                        service_charge_amount: string;
+                                        place_fee_amount: string;
+                                        room_fee_amount: string;
+                                        room_tariff_id: number | null;
+                                        business_date: string | null;
+                                        day_type: string | null;
+                                        min_spend: string;
+                                        min_spend_topup_amount: string;
+                                        waived: string[];
+                                        total: string;
+                                        service_charge_rule: string;
+                                        place_fee_kind: string;
+                                        service_charge_notice: string | null;
+                                        packaging_amount: string;
+                                        packaging_lines: {
+                                            rule_id: number;
+                                            name: string;
+                                            basis: string;
+                                            quantity: number;
+                                            unit: string;
+                                            unit_price: string;
+                                            amount: string;
+                                            mxik: string | null;
+                                            package_code: string | null;
+                                            removed: boolean;
+                                            removed_reason: string | null;
+                                        }[];
+                                        waivers: {
+                                            charge: string;
+                                            reason: string;
+                                            waived_by: number | null;
+                                            approved_by: number | null;
+                                            waived_at: string | null;
+                                        }[];
+                                    };
+                                    offline: {
+                                        local_number: string | null;
+                                        created_at: string | null;
+                                        synced_at: string | null;
+                                        flags: {
+                                            flag: string;
+                                            op_id: string | null;
+                                            amount: string | null;
+                                            name: string | null;
+                                        }[];
+                                    } | null;
+                                    queue: {
+                                        number: number;
+                                        business_date: string | null;
+                                        status: components["schemas"]["PickupStatus"] | null;
+                                        ready_at: string | null;
+                                        called_at: string | null;
+                                        call_count: number;
+                                        handed_at: string | null;
+                                    } | null;
+                                    rounds: number;
+                                    courses: {
+                                        course_no: number;
+                                        status: string;
+                                        items: number;
+                                        sent: number;
+                                        ready: number;
+                                        served: number;
+                                    }[];
+                                    weight_pending: number;
+                                    items: {
+                                        id: number;
+                                        round_no: number | null;
+                                        product_variant_id: number | null;
+                                        product_name: string;
+                                        variant_name: string | null;
+                                        quantity: number;
+                                        unit: string;
+                                        quantity_label: string;
+                                        unit_price: string;
+                                        modifiers: {
+                                            id: number;
+                                            name: string;
+                                            group_name: string | null;
+                                            quantity: number;
+                                            price_delta: string;
+                                        }[];
+                                        modifiers_total: string;
+                                        total_price: string;
+                                        note: string | null;
+                                        seat_no: number | null;
+                                        fire_mode: string | null;
+                                        due_at: string | null;
+                                        kitchen_status: string;
+                                        station_id: number | null;
+                                        sent_at: string | null;
+                                        ready_at: string | null;
+                                        added_by: {
+                                            id: number;
+                                            name: string | null;
+                                        } | null;
+                                        added_at: string | null;
+                                        voided_at: string | null;
+                                        voided_by: {
+                                            id: number;
+                                            name: string | null;
+                                        } | null;
+                                        void_reason: string | null;
+                                        unavailable_reason: string | null;
+                                        course_no: number | null;
+                                        weight_status: string | null;
+                                        weight_basis: string | null;
+                                        weighed_by: {
+                                            id: number;
+                                            name: string | null;
+                                        } | null;
+                                        weighed_at: string | null;
+                                        moved_from: string | null;
+                                    }[];
+                                };
+                            } | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "posKitchenTicket.dismiss": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional: closing twice changes nothing. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            request_id: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "posKitchenTicket.printed": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional: confirming twice changes nothing. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            request_id: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "posLan.show": {
         parameters: {
             query?: never;
@@ -69069,13 +70957,99 @@ export interface operations {
             };
         };
     };
+    "posOrderRefund.index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            order_uuid: string;
+                            short_code: string | null;
+                            amount: string;
+                            order_total: string;
+                            order_type: string;
+                            customer_name: string | null;
+                            decided_at: string | null;
+                            bill_refund?: boolean;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+        };
+    };
+    "posOrderRefund.pay": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required: a new UUID per action, the same one when retrying it (428 or 400 without). */
+                "Idempotency-Key": string;
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    shift_uuid: string;
+                    amount: number;
+                    approval_token?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            order_uuid: string;
+                            amount: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description amount_changed, already_returned, nothing_to_return, not_enough_cash, shift_closed, till_money (data.reason) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
     "posOrder.index": {
         parameters: {
             query?: {
-                /** @description open (default) | incoming | closed */
-                scope?: "open" | "incoming" | "closed";
+                /** @description open (default) | incoming | closed | by_number */
+                scope?: "open" | "incoming" | "closed" | "by_number";
                 /** @description scope=closed: the business day (YYYY-MM-DD); default: the branch's business day now. */
                 business_date?: string;
+                /** @description The number on the paper. scope=closed: order code, queue number or offline number, at most 32 characters. scope=by_number (required there): 1-24 letters, digits, dashes, a leading #. */
+                q?: string;
                 /** @description The branch; default: the caller's (or their terminal's). */
                 branch_id?: number;
             };
@@ -69161,11 +71135,20 @@ export interface operations {
                                 branch_name: string | null;
                                 payment_method: string;
                                 payment_status: string;
+                                awaits_payment: boolean;
+                                pickup: {
+                                    pickup_at: string;
+                                    kitchen_fire_at: string | null;
+                                    kitchen_fired_at: string | null;
+                                    waiting: boolean;
+                                    local_time: string;
+                                } | null;
                                 subtotal: string;
                                 discount: string;
                                 delivery_price: string;
                                 service_charge_amount: string;
                                 place_fee_amount: string;
+                                packaging_amount: string;
                                 total_price: string;
                                 notes: string | null;
                                 guests_count: number | null;
@@ -69219,6 +71202,8 @@ export interface operations {
                                     course_no?: number | null;
                                     weight_status?: string | null;
                                     wait_minutes?: number | null;
+                                    moved_from?: string | null;
+                                    split_from_id?: number | null;
                                     target_seconds?: number | null;
                                     late?: boolean;
                                     unit_price?: string;
@@ -69232,8 +71217,12 @@ export interface operations {
                                 ready_at: string | null;
                                 closed_at: string | null;
                                 waiting_seconds: number;
+                                till_unpaid?: boolean;
                             } | null;
                             awaits_seen?: boolean;
+                            till_payable?: boolean;
+                            till_refund_due?: string;
+                            local_number?: string;
                         }[];
                     };
                 };
@@ -69498,6 +71487,7 @@ export interface operations {
                                     name: string | null;
                                 } | null;
                                 weighed_at: string | null;
+                                moved_from: string | null;
                             }[];
                         };
                     };
@@ -69711,6 +71701,7 @@ export interface operations {
                                     name: string | null;
                                 } | null;
                                 weighed_at: string | null;
+                                moved_from: string | null;
                             }[];
                         };
                     };
@@ -69821,11 +71812,20 @@ export interface operations {
                                 branch_name: string | null;
                                 payment_method: string;
                                 payment_status: string;
+                                awaits_payment: boolean;
+                                pickup: {
+                                    pickup_at: string;
+                                    kitchen_fire_at: string | null;
+                                    kitchen_fired_at: string | null;
+                                    waiting: boolean;
+                                    local_time: string;
+                                } | null;
                                 subtotal: string;
                                 discount: string;
                                 delivery_price: string;
                                 service_charge_amount: string;
                                 place_fee_amount: string;
+                                packaging_amount: string;
                                 total_price: string;
                                 notes: string | null;
                                 guests_count: number | null;
@@ -69879,6 +71879,8 @@ export interface operations {
                                     course_no?: number | null;
                                     weight_status?: string | null;
                                     wait_minutes?: number | null;
+                                    moved_from?: string | null;
+                                    split_from_id?: number | null;
                                     target_seconds?: number | null;
                                     late?: boolean;
                                     unit_price?: string;
@@ -69892,8 +71894,12 @@ export interface operations {
                                 ready_at: string | null;
                                 closed_at: string | null;
                                 waiting_seconds: number;
+                                till_unpaid?: boolean;
                             } | null;
                             awaits_seen?: boolean;
+                            till_payable?: boolean;
+                            till_refund_due?: string;
+                            local_number?: string;
                         };
                     };
                 };
@@ -69959,6 +71965,7 @@ export interface operations {
                                 bills_out_of_date: boolean;
                                 booking_uuid: string | null;
                                 deposit_available: string;
+                                cancel_after_refund: boolean;
                             };
                             bills: {
                                 uuid: string;
@@ -70076,6 +72083,7 @@ export interface operations {
                                     status: string;
                                     paid_at: string | null;
                                     tip_amount: string;
+                                    registered_tender: string | null;
                                 }[];
                                 tips_amount: string;
                                 tips: {
@@ -70270,6 +72278,7 @@ export interface operations {
                                 bills_out_of_date: boolean;
                                 booking_uuid: string | null;
                                 deposit_available: string;
+                                cancel_after_refund: boolean;
                             };
                             bills: {
                                 uuid: string;
@@ -70387,6 +72396,7 @@ export interface operations {
                                     status: string;
                                     paid_at: string | null;
                                     tip_amount: string;
+                                    registered_tender: string | null;
                                 }[];
                                 tips_amount: string;
                                 tips: {
@@ -70544,6 +72554,7 @@ export interface operations {
                             call_count: number;
                             handed_at: string | null;
                             opened_at: string | null;
+                            till_unpaid?: boolean;
                         };
                     };
                 };
@@ -70763,6 +72774,7 @@ export interface operations {
                                     name: string | null;
                                 } | null;
                                 weighed_at: string | null;
+                                moved_from: string | null;
                             }[];
                         };
                     };
@@ -70984,6 +72996,7 @@ export interface operations {
                                     name: string | null;
                                 } | null;
                                 weighed_at: string | null;
+                                moved_from: string | null;
                             }[];
                         };
                     };
@@ -71206,6 +73219,7 @@ export interface operations {
                                     name: string | null;
                                 } | null;
                                 weighed_at: string | null;
+                                moved_from: string | null;
                             }[];
                         };
                     };
@@ -71269,6 +73283,7 @@ export interface operations {
                                 bills_out_of_date: boolean;
                                 booking_uuid: string | null;
                                 deposit_available: string;
+                                cancel_after_refund: boolean;
                             };
                             bills: {
                                 uuid: string;
@@ -71386,6 +73401,7 @@ export interface operations {
                                     status: string;
                                     paid_at: string | null;
                                     tip_amount: string;
+                                    registered_tender: string | null;
                                 }[];
                                 tips_amount: string;
                                 tips: {
@@ -71712,6 +73728,7 @@ export interface operations {
                                     name: string | null;
                                 } | null;
                                 weighed_at: string | null;
+                                moved_from: string | null;
                             }[];
                         };
                     };
@@ -71936,6 +73953,7 @@ export interface operations {
                                     name: string | null;
                                 } | null;
                                 weighed_at: string | null;
+                                moved_from: string | null;
                             }[];
                         };
                     };
@@ -72157,6 +74175,7 @@ export interface operations {
                                     name: string | null;
                                 } | null;
                                 weighed_at: string | null;
+                                moved_from: string | null;
                             }[];
                         };
                     };
@@ -72208,6 +74227,7 @@ export interface operations {
                             call_count: number;
                             handed_at: string | null;
                             opened_at: string | null;
+                            till_unpaid?: boolean;
                         };
                     };
                 };
@@ -72221,6 +74241,429 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+        };
+    };
+    "posOrder.moveItem": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required: a new UUID per action, the same one when retrying it (428 or 400 without). */
+                "Idempotency-Key": string;
+            };
+            path: {
+                uuid: string;
+                item: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: number;
+                    quantity?: number | null;
+                    /** Format: uuid */
+                    to_order_uuid?: string | null;
+                    to_table_id?: number | null;
+                    guests_count?: number | null;
+                    approval_token?: string | null;
+                    ask_lost?: boolean | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            source: {
+                                uuid: string;
+                                short_code: string | null;
+                                status: string;
+                                channel: string;
+                                type: string;
+                                store_id: number;
+                                branch_id: number | null;
+                                version: number;
+                                hall: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                table: {
+                                    id: number;
+                                    name: string;
+                                    kind: string;
+                                } | null;
+                                hall_ref: string | null;
+                                table_ref: string | null;
+                                table_label: string | null;
+                                guests_count: number | null;
+                                waiter: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                opened_by: number;
+                                device_id: number | null;
+                                booking_id: number | null;
+                                booking_uuid: string | null;
+                                deposit_available: string;
+                                bill_locked: boolean;
+                                bill_requested_at: string | null;
+                                notes: string | null;
+                                opened_at: string | null;
+                                updated_at: string | null;
+                                subtotal: string;
+                                discount: string;
+                                /** @enum {string|null} */
+                                discount_kind: "percent" | "amount" | null;
+                                discount_value: string | null;
+                                discount_reason: string | null;
+                                discount_by: number | null;
+                                discount_promo: boolean;
+                                promo_note: string | null;
+                                service_charge_amount: string;
+                                place_fee_amount: string;
+                                room_fee_amount: string;
+                                min_spend_topup_amount: string;
+                                packaging_amount: string;
+                                pickup: {
+                                    pickup_at: string;
+                                    kitchen_fire_at: string | null;
+                                    kitchen_fired_at: string | null;
+                                    waiting: boolean;
+                                    local_time: string;
+                                } | null;
+                                total_price: string;
+                                charges: {
+                                    items_subtotal: string;
+                                    discount: string;
+                                    service_charge_percent: string;
+                                    service_charge_amount: string;
+                                    place_fee_amount: string;
+                                    room_fee_amount: string;
+                                    room_tariff_id: number | null;
+                                    business_date: string | null;
+                                    day_type: string | null;
+                                    min_spend: string;
+                                    min_spend_topup_amount: string;
+                                    waived: string[];
+                                    total: string;
+                                    service_charge_rule: string;
+                                    place_fee_kind: string;
+                                    service_charge_notice: string | null;
+                                    packaging_amount: string;
+                                    packaging_lines: {
+                                        rule_id: number;
+                                        name: string;
+                                        basis: string;
+                                        quantity: number;
+                                        unit: string;
+                                        unit_price: string;
+                                        amount: string;
+                                        mxik: string | null;
+                                        package_code: string | null;
+                                        removed: boolean;
+                                        removed_reason: string | null;
+                                    }[];
+                                    waivers: {
+                                        charge: string;
+                                        reason: string;
+                                        waived_by: number | null;
+                                        approved_by: number | null;
+                                        waived_at: string | null;
+                                    }[];
+                                };
+                                offline: {
+                                    local_number: string | null;
+                                    created_at: string | null;
+                                    synced_at: string | null;
+                                    flags: {
+                                        flag: string;
+                                        op_id: string | null;
+                                        amount: string | null;
+                                        name: string | null;
+                                    }[];
+                                } | null;
+                                queue: {
+                                    number: number;
+                                    business_date: string | null;
+                                    status: components["schemas"]["PickupStatus"] | null;
+                                    ready_at: string | null;
+                                    called_at: string | null;
+                                    call_count: number;
+                                    handed_at: string | null;
+                                } | null;
+                                rounds: number;
+                                courses: {
+                                    course_no: number;
+                                    status: string;
+                                    items: number;
+                                    sent: number;
+                                    ready: number;
+                                    served: number;
+                                }[];
+                                weight_pending: number;
+                                items: {
+                                    id: number;
+                                    round_no: number | null;
+                                    product_variant_id: number | null;
+                                    product_name: string;
+                                    variant_name: string | null;
+                                    quantity: number;
+                                    unit: string;
+                                    quantity_label: string;
+                                    unit_price: string;
+                                    modifiers: {
+                                        id: number;
+                                        name: string;
+                                        group_name: string | null;
+                                        quantity: number;
+                                        price_delta: string;
+                                    }[];
+                                    modifiers_total: string;
+                                    total_price: string;
+                                    note: string | null;
+                                    seat_no: number | null;
+                                    fire_mode: string | null;
+                                    due_at: string | null;
+                                    kitchen_status: string;
+                                    station_id: number | null;
+                                    sent_at: string | null;
+                                    ready_at: string | null;
+                                    added_by: {
+                                        id: number;
+                                        name: string | null;
+                                    } | null;
+                                    added_at: string | null;
+                                    voided_at: string | null;
+                                    voided_by: {
+                                        id: number;
+                                        name: string | null;
+                                    } | null;
+                                    void_reason: string | null;
+                                    unavailable_reason: string | null;
+                                    course_no: number | null;
+                                    weight_status: string | null;
+                                    weight_basis: string | null;
+                                    weighed_by: {
+                                        id: number;
+                                        name: string | null;
+                                    } | null;
+                                    weighed_at: string | null;
+                                    moved_from: string | null;
+                                }[];
+                            };
+                            target: {
+                                uuid: string;
+                                short_code: string | null;
+                                status: string;
+                                channel: string;
+                                type: string;
+                                store_id: number;
+                                branch_id: number | null;
+                                version: number;
+                                hall: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                table: {
+                                    id: number;
+                                    name: string;
+                                    kind: string;
+                                } | null;
+                                hall_ref: string | null;
+                                table_ref: string | null;
+                                table_label: string | null;
+                                guests_count: number | null;
+                                waiter: {
+                                    id: number;
+                                    name: string | null;
+                                } | null;
+                                opened_by: number;
+                                device_id: number | null;
+                                booking_id: number | null;
+                                booking_uuid: string | null;
+                                deposit_available: string;
+                                bill_locked: boolean;
+                                bill_requested_at: string | null;
+                                notes: string | null;
+                                opened_at: string | null;
+                                updated_at: string | null;
+                                subtotal: string;
+                                discount: string;
+                                /** @enum {string|null} */
+                                discount_kind: "percent" | "amount" | null;
+                                discount_value: string | null;
+                                discount_reason: string | null;
+                                discount_by: number | null;
+                                discount_promo: boolean;
+                                promo_note: string | null;
+                                service_charge_amount: string;
+                                place_fee_amount: string;
+                                room_fee_amount: string;
+                                min_spend_topup_amount: string;
+                                packaging_amount: string;
+                                pickup: {
+                                    pickup_at: string;
+                                    kitchen_fire_at: string | null;
+                                    kitchen_fired_at: string | null;
+                                    waiting: boolean;
+                                    local_time: string;
+                                } | null;
+                                total_price: string;
+                                charges: {
+                                    items_subtotal: string;
+                                    discount: string;
+                                    service_charge_percent: string;
+                                    service_charge_amount: string;
+                                    place_fee_amount: string;
+                                    room_fee_amount: string;
+                                    room_tariff_id: number | null;
+                                    business_date: string | null;
+                                    day_type: string | null;
+                                    min_spend: string;
+                                    min_spend_topup_amount: string;
+                                    waived: string[];
+                                    total: string;
+                                    service_charge_rule: string;
+                                    place_fee_kind: string;
+                                    service_charge_notice: string | null;
+                                    packaging_amount: string;
+                                    packaging_lines: {
+                                        rule_id: number;
+                                        name: string;
+                                        basis: string;
+                                        quantity: number;
+                                        unit: string;
+                                        unit_price: string;
+                                        amount: string;
+                                        mxik: string | null;
+                                        package_code: string | null;
+                                        removed: boolean;
+                                        removed_reason: string | null;
+                                    }[];
+                                    waivers: {
+                                        charge: string;
+                                        reason: string;
+                                        waived_by: number | null;
+                                        approved_by: number | null;
+                                        waived_at: string | null;
+                                    }[];
+                                };
+                                offline: {
+                                    local_number: string | null;
+                                    created_at: string | null;
+                                    synced_at: string | null;
+                                    flags: {
+                                        flag: string;
+                                        op_id: string | null;
+                                        amount: string | null;
+                                        name: string | null;
+                                    }[];
+                                } | null;
+                                queue: {
+                                    number: number;
+                                    business_date: string | null;
+                                    status: components["schemas"]["PickupStatus"] | null;
+                                    ready_at: string | null;
+                                    called_at: string | null;
+                                    call_count: number;
+                                    handed_at: string | null;
+                                } | null;
+                                rounds: number;
+                                courses: {
+                                    course_no: number;
+                                    status: string;
+                                    items: number;
+                                    sent: number;
+                                    ready: number;
+                                    served: number;
+                                }[];
+                                weight_pending: number;
+                                items: {
+                                    id: number;
+                                    round_no: number | null;
+                                    product_variant_id: number | null;
+                                    product_name: string;
+                                    variant_name: string | null;
+                                    quantity: number;
+                                    unit: string;
+                                    quantity_label: string;
+                                    unit_price: string;
+                                    modifiers: {
+                                        id: number;
+                                        name: string;
+                                        group_name: string | null;
+                                        quantity: number;
+                                        price_delta: string;
+                                    }[];
+                                    modifiers_total: string;
+                                    total_price: string;
+                                    note: string | null;
+                                    seat_no: number | null;
+                                    fire_mode: string | null;
+                                    due_at: string | null;
+                                    kitchen_status: string;
+                                    station_id: number | null;
+                                    sent_at: string | null;
+                                    ready_at: string | null;
+                                    added_by: {
+                                        id: number;
+                                        name: string | null;
+                                    } | null;
+                                    added_at: string | null;
+                                    voided_at: string | null;
+                                    voided_by: {
+                                        id: number;
+                                        name: string | null;
+                                    } | null;
+                                    void_reason: string | null;
+                                    unavailable_reason: string | null;
+                                    course_no: number | null;
+                                    weight_status: string | null;
+                                    weight_basis: string | null;
+                                    weighed_by: {
+                                        id: number;
+                                        name: string | null;
+                                    } | null;
+                                    weighed_at: string | null;
+                                    moved_from: string | null;
+                                }[];
+                            };
+                            item_id: number;
+                            source_closed: boolean;
+                            lost_discount: string | null;
+                            lost_waived: {
+                                charge: string;
+                                label: string;
+                                amount: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
         };
     };
     "posOrderHandover.seat": {
@@ -72428,6 +74871,7 @@ export interface operations {
                                     name: string | null;
                                 } | null;
                                 weighed_at: string | null;
+                                moved_from: string | null;
                             }[];
                         };
                     };
@@ -72657,6 +75101,7 @@ export interface operations {
                                     name: string | null;
                                 } | null;
                                 weighed_at: string | null;
+                                moved_from: string | null;
                             }[];
                         };
                     };
@@ -72888,6 +75333,7 @@ export interface operations {
                                     name: string | null;
                                 } | null;
                                 weighed_at: string | null;
+                                moved_from: string | null;
                             }[];
                         };
                     };
@@ -73118,6 +75564,7 @@ export interface operations {
                                     name: string | null;
                                 } | null;
                                 weighed_at: string | null;
+                                moved_from: string | null;
                             }[];
                         };
                     };
@@ -73349,6 +75796,7 @@ export interface operations {
                                     name: string | null;
                                 } | null;
                                 weighed_at: string | null;
+                                moved_from: string | null;
                             }[];
                         };
                     };
@@ -73363,6 +75811,52 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "posOrder.mergePreview": {
+        parameters: {
+            query: {
+                /** @description The order to merge into this one. */
+                source_uuid: string;
+            };
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            total_before: string;
+                            total_after: string;
+                            lost: {
+                                discount: string;
+                                discount_reason: string | null;
+                                waived: {
+                                    charge: string;
+                                    label: string;
+                                    amount: string;
+                                }[];
+                            };
+                            discount: {
+                                before: string;
+                                after: string;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -73570,6 +76064,7 @@ export interface operations {
                                     name: string | null;
                                 } | null;
                                 weighed_at: string | null;
+                                moved_from: string | null;
                             }[];
                         };
                     };
@@ -73792,6 +76287,7 @@ export interface operations {
                                     name: string | null;
                                 } | null;
                                 weighed_at: string | null;
+                                moved_from: string | null;
                             }[];
                         };
                     };
@@ -74013,6 +76509,7 @@ export interface operations {
                                     name: string | null;
                                 } | null;
                                 weighed_at: string | null;
+                                moved_from: string | null;
                             }[];
                         };
                     };
@@ -74235,6 +76732,7 @@ export interface operations {
                                     name: string | null;
                                 } | null;
                                 weighed_at: string | null;
+                                moved_from: string | null;
                             }[];
                         };
                     };
@@ -74455,6 +76953,7 @@ export interface operations {
                                     name: string | null;
                                 } | null;
                                 weighed_at: string | null;
+                                moved_from: string | null;
                             }[];
                         };
                     };
@@ -74671,6 +77170,7 @@ export interface operations {
                                     name: string | null;
                                 } | null;
                                 weighed_at: string | null;
+                                moved_from: string | null;
                             }[];
                         };
                     };
@@ -74722,6 +77222,7 @@ export interface operations {
                             call_count: number;
                             handed_at: string | null;
                             opened_at: string | null;
+                            till_unpaid?: boolean;
                         };
                     };
                 };
@@ -74834,11 +77335,20 @@ export interface operations {
                                 branch_name: string | null;
                                 payment_method: string;
                                 payment_status: string;
+                                awaits_payment: boolean;
+                                pickup: {
+                                    pickup_at: string;
+                                    kitchen_fire_at: string | null;
+                                    kitchen_fired_at: string | null;
+                                    waiting: boolean;
+                                    local_time: string;
+                                } | null;
                                 subtotal: string;
                                 discount: string;
                                 delivery_price: string;
                                 service_charge_amount: string;
                                 place_fee_amount: string;
+                                packaging_amount: string;
                                 total_price: string;
                                 notes: string | null;
                                 guests_count: number | null;
@@ -74892,6 +77402,8 @@ export interface operations {
                                     course_no?: number | null;
                                     weight_status?: string | null;
                                     wait_minutes?: number | null;
+                                    moved_from?: string | null;
+                                    split_from_id?: number | null;
                                     target_seconds?: number | null;
                                     late?: boolean;
                                     unit_price?: string;
@@ -74905,8 +77417,12 @@ export interface operations {
                                 ready_at: string | null;
                                 closed_at: string | null;
                                 waiting_seconds: number;
+                                till_unpaid?: boolean;
                             } | null;
                             awaits_seen?: boolean;
+                            till_payable?: boolean;
+                            till_refund_due?: string;
+                            local_number?: string;
                         };
                     };
                 };
@@ -75126,6 +77642,7 @@ export interface operations {
                                     name: string | null;
                                 } | null;
                                 weighed_at: string | null;
+                                moved_from: string | null;
                             }[];
                         };
                     };
@@ -75374,6 +77891,7 @@ export interface operations {
                                     name: string | null;
                                 } | null;
                                 weighed_at: string | null;
+                                moved_from: string | null;
                             }[];
                         };
                     };
@@ -75595,6 +78113,7 @@ export interface operations {
                                     name: string | null;
                                 } | null;
                                 weighed_at: string | null;
+                                moved_from: string | null;
                             }[];
                         };
                     };
@@ -75816,6 +78335,7 @@ export interface operations {
                                     name: string | null;
                                 } | null;
                                 weighed_at: string | null;
+                                moved_from: string | null;
                             }[];
                         };
                     };
@@ -76038,6 +78558,7 @@ export interface operations {
                                     name: string | null;
                                 } | null;
                                 weighed_at: string | null;
+                                moved_from: string | null;
                             }[];
                         };
                     };
@@ -76052,6 +78573,224 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "posPaymentTender.store": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required: a new UUID per action, the same one when retrying it (428 or 400 without). */
+                "Idempotency-Key": string;
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    from: string;
+                    /** @enum {string} */
+                    to: "cash" | "card" | "qr";
+                    card_type?: string | null;
+                    transaction_id?: string | null;
+                    card_last4?: string | null;
+                    reference?: string | null;
+                    reason: string;
+                    approval_token?: string | null;
+                    /** Format: uuid */
+                    shift_uuid?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            bill: {
+                                uuid: string;
+                                order_uuid: string;
+                                number: number;
+                                status: string;
+                                split_mode: string;
+                                subtotal: string;
+                                discount: string;
+                                room_fee_amount: string;
+                                min_spend_topup_amount: string;
+                                service_charge_amount: string;
+                                place_fee_amount: string;
+                                packaging_amount: string;
+                                packaging_lines: {
+                                    rule_id: number;
+                                    name: string;
+                                    quantity: number;
+                                    unit: string;
+                                    amount: string;
+                                }[];
+                                banquet_amount: string;
+                                banquet_lines: {
+                                    kind: string;
+                                    name: string;
+                                    quantity: string;
+                                    unit: string;
+                                    amount: string;
+                                }[];
+                                total: string;
+                                paid_amount: string;
+                                due_amount: string;
+                                guests_share: number | null;
+                                seat_no: number | null;
+                                per_guest_amount: string | null;
+                                printed_count: number;
+                                printed_at: string | null;
+                                paid_at: string | null;
+                                fiscal: {
+                                    status: string | null;
+                                    receipt_uuid: string | null;
+                                    error: string | null;
+                                    receipt: {
+                                        uuid: string;
+                                        /** @enum {string} */
+                                        type: "sale" | "refund" | "advance" | "credit";
+                                        /** @enum {string} */
+                                        status: "pending" | "issued" | "failed";
+                                        /** @enum {string} */
+                                        payment_form: "cash" | "card" | "qr" | "mixed";
+                                        non_fiscal: boolean;
+                                        total: string;
+                                        vat_total: string;
+                                        fiscal_sign: string | null;
+                                        receipt_number: string | null;
+                                        qr_url: string | null;
+                                        terminal_id: string | null;
+                                        error: string | null;
+                                        issued_at: string | null;
+                                        created_at: string | null;
+                                        branch_id: number | null;
+                                        original_receipt_uuid: string | null;
+                                        lines: {
+                                            name: string;
+                                            mxik_code: string;
+                                            package_code: string | null;
+                                            unit: string;
+                                            quantity: string;
+                                            unit_price: string;
+                                            amount: string;
+                                            vat_rate: string;
+                                            vat_amount: string;
+                                            no_vat: boolean;
+                                            commissioner_tin: string | null;
+                                            marking_code: string | null;
+                                        }[];
+                                        payments: {
+                                            /** @enum {string} */
+                                            form: "cash" | "card" | "qr";
+                                            amount: string;
+                                            prepayment: boolean;
+                                            credit: boolean;
+                                            card_type: string | null;
+                                            transaction_id: string | null;
+                                            card_last4: string | null;
+                                        }[];
+                                    } | null;
+                                };
+                                items: {
+                                    order_item_id: number;
+                                    product_name: string;
+                                    variant_name: string | null;
+                                    unit: string;
+                                    quantity: number;
+                                    amount: string;
+                                    discount_amount: string;
+                                    combo_parts: {
+                                        slot_name: string;
+                                        name: string;
+                                        variant_name: string | null;
+                                        quantity: number;
+                                        label: string;
+                                    }[] | null;
+                                }[];
+                                payments: {
+                                    uuid: string;
+                                    tender: string;
+                                    amount: string;
+                                    tendered_amount: string | null;
+                                    change_amount: string | null;
+                                    card_type: string | null;
+                                    transaction_id: string | null;
+                                    card_last4: string | null;
+                                    reference: string | null;
+                                    status: string;
+                                    paid_at: string | null;
+                                    tip_amount: string;
+                                    registered_tender: string | null;
+                                }[];
+                                tips_amount: string;
+                                tips: {
+                                    uuid: string;
+                                    method: string;
+                                    source: string | null;
+                                    amount: string;
+                                    original_amount: string;
+                                    mode: string;
+                                    staff: {
+                                        id: number;
+                                        name: string | null;
+                                    } | null;
+                                    holders: {
+                                        mode: string;
+                                        staff: {
+                                            id: number;
+                                            name: string | null;
+                                        } | null;
+                                        amount: string;
+                                    }[];
+                                    business_date: string;
+                                    order_uuid: string | null;
+                                    bill_uuid: string | null;
+                                    payment_uuid: string | null;
+                                    shift_uuid: string | null;
+                                    recorded_by: {
+                                        id: number;
+                                        name: string | null;
+                                    } | null;
+                                    closed: boolean;
+                                    corrections: {
+                                        amount: string;
+                                        mode: string;
+                                        staff_id: number | null;
+                                        reason: string | null;
+                                        by: {
+                                            id: number;
+                                            name: string | null;
+                                        } | null;
+                                        approved_by: number | null;
+                                        created_at: string | null;
+                                    }[];
+                                    created_at: string | null;
+                                }[];
+                                service_charge_notice: string | null;
+                                ticket: {
+                                    number: number;
+                                    business_date: string | null;
+                                    order_label: string;
+                                    message: string;
+                                } | null;
+                                created_at: string | null;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -76288,6 +79027,7 @@ export interface operations {
                                 call_count: number;
                                 handed_at: string | null;
                                 opened_at: string | null;
+                                till_unpaid?: boolean;
                             }[];
                             ready: {
                                 order_uuid: string;
@@ -76301,6 +79041,7 @@ export interface operations {
                                 call_count: number;
                                 handed_at: string | null;
                                 opened_at: string | null;
+                                till_unpaid?: boolean;
                             }[];
                         };
                     };
@@ -76394,6 +79135,12 @@ export interface operations {
                     approval_token?: string | null;
                     /** Format: uuid */
                     shift_uuid?: string | null;
+                    /**
+                     * @description Review L (LH 4): back in cash whatever it was paid with; the drawer holds less and the cashier knows
+                     * @enum {string|null}
+                     */
+                    method?: "cash" | null;
+                    cash_short_ok?: boolean | null;
                 };
             };
         };
@@ -76567,6 +79314,12 @@ export interface operations {
                             z_number: number | null;
                             force_closed: boolean;
                             close_note: string | null;
+                            opening_check: {
+                                previous_close: string;
+                                difference: string;
+                                reason: string | null;
+                                note: string | null;
+                            } | null;
                         }[];
                     };
                 };
@@ -76598,6 +79351,8 @@ export interface operations {
                 "application/json": {
                     opening_cash: number;
                     note?: string | null;
+                    /** @description Wave L: owner, change or other; one this server does not know counts as `other` */
+                    opening_reason?: string | null;
                 };
             };
         };
@@ -76639,6 +79394,12 @@ export interface operations {
                             z_number: number | null;
                             force_closed: boolean;
                             close_note: string | null;
+                            opening_check: {
+                                previous_close: string;
+                                difference: string;
+                                reason: string | null;
+                                note: string | null;
+                            } | null;
                         };
                     };
                 };
@@ -76697,6 +79458,12 @@ export interface operations {
                                 z_number: number | null;
                                 force_closed: boolean;
                                 close_note: string | null;
+                                opening_check: {
+                                    previous_close: string;
+                                    difference: string;
+                                    reason: string | null;
+                                    note: string | null;
+                                } | null;
                             } | null;
                             report: {
                                 shift_uuid: string;
@@ -76740,6 +79507,11 @@ export interface operations {
                                     orders: number;
                                     amount: string;
                                 }[];
+                                online_orders?: {
+                                    count: number;
+                                    amount: string;
+                                    cash: string;
+                                };
                                 by_waiter: {
                                     waiter_id: number | null;
                                     name: string | null;
@@ -76764,10 +79536,15 @@ export interface operations {
                                     count: number;
                                     amount: string;
                                 };
+                                tender_changes?: {
+                                    count: number;
+                                    amount: string;
+                                };
                                 late_payments?: {
                                     count: number;
                                     amount: string;
                                     cash: string;
+                                    tips?: string;
                                 };
                                 voids: {
                                     count: number;
@@ -76795,6 +79572,12 @@ export interface operations {
                                     late?: {
                                         count: number;
                                         amount: string;
+                                        items?: {
+                                            number: string | null;
+                                            sale_date: string | null;
+                                            amount: string;
+                                            method: string;
+                                        }[];
                                     };
                                     pending_qr?: {
                                         count: number;
@@ -76893,6 +79676,12 @@ export interface operations {
                                     banquets: string;
                                     banquet_refunds: string;
                                     expected: string;
+                                    opening_check?: {
+                                        previous_close: string;
+                                        difference: string;
+                                        reason: string | null;
+                                        note: string | null;
+                                    } | null;
                                 };
                                 movements: {
                                     uuid: string;
@@ -76946,6 +79735,12 @@ export interface operations {
                                     z_number: number | null;
                                     force_closed: boolean;
                                     close_note: string | null;
+                                    opening_check: {
+                                        previous_close: string;
+                                        difference: string;
+                                        reason: string | null;
+                                        note: string | null;
+                                    } | null;
                                 };
                                 report: {
                                     shift_uuid: string;
@@ -76989,6 +79784,11 @@ export interface operations {
                                         orders: number;
                                         amount: string;
                                     }[];
+                                    online_orders?: {
+                                        count: number;
+                                        amount: string;
+                                        cash: string;
+                                    };
                                     by_waiter: {
                                         waiter_id: number | null;
                                         name: string | null;
@@ -77013,10 +79813,15 @@ export interface operations {
                                         count: number;
                                         amount: string;
                                     };
+                                    tender_changes?: {
+                                        count: number;
+                                        amount: string;
+                                    };
                                     late_payments?: {
                                         count: number;
                                         amount: string;
                                         cash: string;
+                                        tips?: string;
                                     };
                                     voids: {
                                         count: number;
@@ -77044,6 +79849,12 @@ export interface operations {
                                         late?: {
                                             count: number;
                                             amount: string;
+                                            items?: {
+                                                number: string | null;
+                                                sale_date: string | null;
+                                                amount: string;
+                                                method: string;
+                                            }[];
                                         };
                                         pending_qr?: {
                                             count: number;
@@ -77142,6 +79953,12 @@ export interface operations {
                                         banquets: string;
                                         banquet_refunds: string;
                                         expected: string;
+                                        opening_check?: {
+                                            previous_close: string;
+                                            difference: string;
+                                            reason: string | null;
+                                            note: string | null;
+                                        } | null;
                                     };
                                     movements: {
                                         uuid: string;
@@ -77166,6 +79983,16 @@ export interface operations {
                                     }[];
                                 };
                             }[];
+                            last_close: {
+                                shift_uuid: string;
+                                z_number: number | null;
+                                counted_cash: string;
+                                closed_at: string | null;
+                                closed_by: {
+                                    id: number;
+                                    name: string;
+                                } | null;
+                            } | null;
                         };
                     };
                 };
@@ -77238,6 +80065,12 @@ export interface operations {
                             z_number: number | null;
                             force_closed: boolean;
                             close_note: string | null;
+                            opening_check: {
+                                previous_close: string;
+                                difference: string;
+                                reason: string | null;
+                                note: string | null;
+                            } | null;
                             summary: {
                                 shift_uuid: string;
                                 generated_at: string;
@@ -77280,6 +80113,11 @@ export interface operations {
                                     orders: number;
                                     amount: string;
                                 }[];
+                                online_orders?: {
+                                    count: number;
+                                    amount: string;
+                                    cash: string;
+                                };
                                 by_waiter: {
                                     waiter_id: number | null;
                                     name: string | null;
@@ -77304,10 +80142,15 @@ export interface operations {
                                     count: number;
                                     amount: string;
                                 };
+                                tender_changes?: {
+                                    count: number;
+                                    amount: string;
+                                };
                                 late_payments?: {
                                     count: number;
                                     amount: string;
                                     cash: string;
+                                    tips?: string;
                                 };
                                 voids: {
                                     count: number;
@@ -77335,6 +80178,12 @@ export interface operations {
                                     late?: {
                                         count: number;
                                         amount: string;
+                                        items?: {
+                                            number: string | null;
+                                            sale_date: string | null;
+                                            amount: string;
+                                            method: string;
+                                        }[];
                                     };
                                     pending_qr?: {
                                         count: number;
@@ -77433,6 +80282,12 @@ export interface operations {
                                     banquets: string;
                                     banquet_refunds: string;
                                     expected: string;
+                                    opening_check?: {
+                                        previous_close: string;
+                                        difference: string;
+                                        reason: string | null;
+                                        note: string | null;
+                                    } | null;
                                 };
                                 movements: {
                                     uuid: string;
@@ -77735,6 +80590,12 @@ export interface operations {
                                 z_number: number | null;
                                 force_closed: boolean;
                                 close_note: string | null;
+                                opening_check: {
+                                    previous_close: string;
+                                    difference: string;
+                                    reason: string | null;
+                                    note: string | null;
+                                } | null;
                             };
                         };
                     };
@@ -77811,6 +80672,12 @@ export interface operations {
                             z_number: number | null;
                             force_closed: boolean;
                             close_note: string | null;
+                            opening_check: {
+                                previous_close: string;
+                                difference: string;
+                                reason: string | null;
+                                note: string | null;
+                            } | null;
                             summary: {
                                 shift_uuid: string;
                                 generated_at: string;
@@ -77853,6 +80720,11 @@ export interface operations {
                                     orders: number;
                                     amount: string;
                                 }[];
+                                online_orders?: {
+                                    count: number;
+                                    amount: string;
+                                    cash: string;
+                                };
                                 by_waiter: {
                                     waiter_id: number | null;
                                     name: string | null;
@@ -77877,10 +80749,15 @@ export interface operations {
                                     count: number;
                                     amount: string;
                                 };
+                                tender_changes?: {
+                                    count: number;
+                                    amount: string;
+                                };
                                 late_payments?: {
                                     count: number;
                                     amount: string;
                                     cash: string;
+                                    tips?: string;
                                 };
                                 voids: {
                                     count: number;
@@ -77908,6 +80785,12 @@ export interface operations {
                                     late?: {
                                         count: number;
                                         amount: string;
+                                        items?: {
+                                            number: string | null;
+                                            sale_date: string | null;
+                                            amount: string;
+                                            method: string;
+                                        }[];
                                     };
                                     pending_qr?: {
                                         count: number;
@@ -78006,6 +80889,12 @@ export interface operations {
                                     banquets: string;
                                     banquet_refunds: string;
                                     expected: string;
+                                    opening_check?: {
+                                        previous_close: string;
+                                        difference: string;
+                                        reason: string | null;
+                                        note: string | null;
+                                    } | null;
                                 };
                                 movements: {
                                     uuid: string;
@@ -78162,6 +81051,80 @@ export interface operations {
             };
         };
     };
+    "posShift.correctOpening": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required: a new UUID per action, the same one when retrying it (428 or 400 without). */
+                "Idempotency-Key": string;
+            };
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    opening_cash: number;
+                    opening_reason?: string | null;
+                    note?: string | null;
+                    approval_token?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            uuid: string;
+                            status: string;
+                            branch_id: number;
+                            device: {
+                                uuid: string;
+                                name: string;
+                            } | null;
+                            business_date: string;
+                            opened_at: string;
+                            opened_by: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            opening_cash: string;
+                            closed_at: string | null;
+                            closed_by: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            expected_cash: string | null;
+                            counted_cash: string | null;
+                            counted_breakdown: {
+                                [key: string]: number;
+                            } | null;
+                            difference: string | null;
+                            z_number: number | null;
+                            force_closed: boolean;
+                            close_note: string | null;
+                            opening_check: {
+                                previous_close: string;
+                                difference: string;
+                                reason: string | null;
+                                note: string | null;
+                            } | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
     "posShift.xReport": {
         parameters: {
             query?: never;
@@ -78211,6 +81174,12 @@ export interface operations {
                                 z_number: number | null;
                                 force_closed: boolean;
                                 close_note: string | null;
+                                opening_check: {
+                                    previous_close: string;
+                                    difference: string;
+                                    reason: string | null;
+                                    note: string | null;
+                                } | null;
                             };
                             report: {
                                 shift_uuid: string;
@@ -78254,6 +81223,11 @@ export interface operations {
                                     orders: number;
                                     amount: string;
                                 }[];
+                                online_orders?: {
+                                    count: number;
+                                    amount: string;
+                                    cash: string;
+                                };
                                 by_waiter: {
                                     waiter_id: number | null;
                                     name: string | null;
@@ -78278,10 +81252,15 @@ export interface operations {
                                     count: number;
                                     amount: string;
                                 };
+                                tender_changes?: {
+                                    count: number;
+                                    amount: string;
+                                };
                                 late_payments?: {
                                     count: number;
                                     amount: string;
                                     cash: string;
+                                    tips?: string;
                                 };
                                 voids: {
                                     count: number;
@@ -78309,6 +81288,12 @@ export interface operations {
                                     late?: {
                                         count: number;
                                         amount: string;
+                                        items?: {
+                                            number: string | null;
+                                            sale_date: string | null;
+                                            amount: string;
+                                            method: string;
+                                        }[];
                                     };
                                     pending_qr?: {
                                         count: number;
@@ -78407,6 +81392,12 @@ export interface operations {
                                     banquets: string;
                                     banquet_refunds: string;
                                     expected: string;
+                                    opening_check?: {
+                                        previous_close: string;
+                                        difference: string;
+                                        reason: string | null;
+                                        note: string | null;
+                                    } | null;
                                 };
                                 movements: {
                                     uuid: string;
@@ -78459,6 +81450,13 @@ export interface operations {
                         /** Format: date-time */
                         oldest_at?: string | null;
                     };
+                    /** @description The hub's word about operations of the batch (LR review C2): it printed their kitchen tickets itself after it had queued them, so no till is asked for them. An entry that says nothing readable is passed over. */
+                    printed_tickets?: {
+                        /** @description The operation. */
+                        op_id?: string | null;
+                        /** @description The stations whose tickets came out of its printers (null: the dishes without a station). */
+                        stations?: (number | null)[];
+                    }[] | null;
                     operations: {
                         /**
                          * Format: uuid
@@ -80468,6 +83466,8 @@ export interface operations {
                                 course_no?: number | null;
                                 weight_status?: string | null;
                                 wait_minutes?: number | null;
+                                moved_from?: string | null;
+                                split_from_id?: number | null;
                                 target_seconds?: number | null;
                                 late?: boolean;
                                 unit_price?: string;
@@ -80578,11 +83578,20 @@ export interface operations {
                             branch_name: string | null;
                             payment_method: string;
                             payment_status: string;
+                            awaits_payment: boolean;
+                            pickup: {
+                                pickup_at: string;
+                                kitchen_fire_at: string | null;
+                                kitchen_fired_at: string | null;
+                                waiting: boolean;
+                                local_time: string;
+                            } | null;
                             subtotal: string;
                             discount: string;
                             delivery_price: string;
                             service_charge_amount: string;
                             place_fee_amount: string;
+                            packaging_amount: string;
                             total_price: string;
                             notes: string | null;
                             guests_count: number | null;
@@ -80636,6 +83645,8 @@ export interface operations {
                                 course_no?: number | null;
                                 weight_status?: string | null;
                                 wait_minutes?: number | null;
+                                moved_from?: string | null;
+                                split_from_id?: number | null;
                                 target_seconds?: number | null;
                                 late?: boolean;
                                 unit_price?: string;
@@ -80649,6 +83660,7 @@ export interface operations {
                             ready_at: string | null;
                             closed_at: string | null;
                             waiting_seconds: number;
+                            till_unpaid?: boolean;
                         }[];
                         meta: {
                             next_cursor: string | null;
@@ -80704,11 +83716,20 @@ export interface operations {
                             branch_name: string | null;
                             payment_method: string;
                             payment_status: string;
+                            awaits_payment: boolean;
+                            pickup: {
+                                pickup_at: string;
+                                kitchen_fire_at: string | null;
+                                kitchen_fired_at: string | null;
+                                waiting: boolean;
+                                local_time: string;
+                            } | null;
                             subtotal: string;
                             discount: string;
                             delivery_price: string;
                             service_charge_amount: string;
                             place_fee_amount: string;
+                            packaging_amount: string;
                             total_price: string;
                             notes: string | null;
                             guests_count: number | null;
@@ -80762,6 +83783,8 @@ export interface operations {
                                 course_no?: number | null;
                                 weight_status?: string | null;
                                 wait_minutes?: number | null;
+                                moved_from?: string | null;
+                                split_from_id?: number | null;
                                 target_seconds?: number | null;
                                 late?: boolean;
                                 unit_price?: string;
@@ -80775,6 +83798,7 @@ export interface operations {
                             ready_at: string | null;
                             closed_at: string | null;
                             waiting_seconds: number;
+                            till_unpaid?: boolean;
                             status_history: {
                                 from_status: string | null;
                                 status: string;
@@ -80782,6 +83806,9 @@ export interface operations {
                             }[];
                             refund_by: string | null;
                             refund_returned: boolean | null;
+                            refund_due: string | null;
+                            can_mark_cash_refunded: boolean;
+                            till_refund_due: string | null;
                             accepted_by?: {
                                 id: number;
                                 name: string;
@@ -80868,6 +83895,8 @@ export interface operations {
                                 course_no?: number | null;
                                 weight_status?: string | null;
                                 wait_minutes?: number | null;
+                                moved_from?: string | null;
+                                split_from_id?: number | null;
                                 target_seconds?: number | null;
                                 late?: boolean;
                                 unit_price?: string;
@@ -80982,6 +84011,151 @@ export interface operations {
             422: components["responses"]["ValidationException"];
         };
     };
+    "staffOrder.cashRefunded": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        message: string;
+                        data: {
+                            uuid: string;
+                            short_code: string | null;
+                            status: string;
+                            status_label: string;
+                            type: string;
+                            channel: string;
+                            store_id: number;
+                            branch_id: number | null;
+                            branch_name: string | null;
+                            payment_method: string;
+                            payment_status: string;
+                            awaits_payment: boolean;
+                            pickup: {
+                                pickup_at: string;
+                                kitchen_fire_at: string | null;
+                                kitchen_fired_at: string | null;
+                                waiting: boolean;
+                                local_time: string;
+                            } | null;
+                            subtotal: string;
+                            discount: string;
+                            delivery_price: string;
+                            service_charge_amount: string;
+                            place_fee_amount: string;
+                            packaging_amount: string;
+                            total_price: string;
+                            notes: string | null;
+                            guests_count: number | null;
+                            hall_ref: string | null;
+                            table_ref: string | null;
+                            cancel_reason: string | null;
+                            cancel_note: string | null;
+                            customer: {
+                                name: string | null;
+                                phone: string | null;
+                            } | null;
+                            delivery: {
+                                address: string | null;
+                                latitude: number | null;
+                                longitude: number | null;
+                                zone_name: string | null;
+                            } | null;
+                            courier: {
+                                id: number;
+                                name: string | null;
+                                phone: string | null;
+                            } | null;
+                            items_total: number;
+                            items_ready: number;
+                            items: {
+                                id: number;
+                                product_name: string;
+                                variant_name: string | null;
+                                quantity: number;
+                                unit: string;
+                                quantity_label: string;
+                                modifiers: {
+                                    name: string;
+                                    group_name?: string;
+                                    quantity: number;
+                                    price_delta?: string;
+                                }[];
+                                kitchen_status: string;
+                                ready_at: string | null;
+                                round_no?: number | null;
+                                fire_mode?: string;
+                                station_id?: number | null;
+                                product_id?: number | null;
+                                category_id?: number | null;
+                                sent_at?: string | null;
+                                due_at?: string | null;
+                                seat_no?: number | null;
+                                note?: string | null;
+                                voided_at?: string | null;
+                                void_reason?: string | null;
+                                course_no?: number | null;
+                                weight_status?: string | null;
+                                wait_minutes?: number | null;
+                                moved_from?: string | null;
+                                split_from_id?: number | null;
+                                target_seconds?: number | null;
+                                late?: boolean;
+                                unit_price?: string;
+                                modifiers_total?: string;
+                                total_price?: string;
+                            }[];
+                            created_at: string | null;
+                            updated_at: string | null;
+                            accepted_at: string | null;
+                            preparing_at: string | null;
+                            ready_at: string | null;
+                            closed_at: string | null;
+                            waiting_seconds: number;
+                            till_unpaid?: boolean;
+                            status_history: {
+                                from_status: string | null;
+                                status: string;
+                                created_at: string | null;
+                            }[];
+                            refund_by: string | null;
+                            refund_returned: boolean | null;
+                            refund_due: string | null;
+                            can_mark_cash_refunded: boolean;
+                            till_refund_due: string | null;
+                            accepted_by?: {
+                                id: number;
+                                name: string;
+                            } | null;
+                            next_statuses?: string[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description use_till, already_returned, nothing_to_return, till_money (data.reason) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "staffOrder.bumpItem": {
         parameters: {
             query?: never;
@@ -81045,6 +84219,8 @@ export interface operations {
                                 course_no?: number | null;
                                 weight_status?: string | null;
                                 wait_minutes?: number | null;
+                                moved_from?: string | null;
+                                split_from_id?: number | null;
                                 target_seconds?: number | null;
                                 late?: boolean;
                                 unit_price?: string;
@@ -81158,6 +84334,8 @@ export interface operations {
                                 course_no?: number | null;
                                 weight_status?: string | null;
                                 wait_minutes?: number | null;
+                                moved_from?: string | null;
+                                split_from_id?: number | null;
                                 target_seconds?: number | null;
                                 late?: boolean;
                                 unit_price?: string;
@@ -81254,11 +84432,20 @@ export interface operations {
                             branch_name: string | null;
                             payment_method: string;
                             payment_status: string;
+                            awaits_payment: boolean;
+                            pickup: {
+                                pickup_at: string;
+                                kitchen_fire_at: string | null;
+                                kitchen_fired_at: string | null;
+                                waiting: boolean;
+                                local_time: string;
+                            } | null;
                             subtotal: string;
                             discount: string;
                             delivery_price: string;
                             service_charge_amount: string;
                             place_fee_amount: string;
+                            packaging_amount: string;
                             total_price: string;
                             notes: string | null;
                             guests_count: number | null;
@@ -81312,6 +84499,8 @@ export interface operations {
                                 course_no?: number | null;
                                 weight_status?: string | null;
                                 wait_minutes?: number | null;
+                                moved_from?: string | null;
+                                split_from_id?: number | null;
                                 target_seconds?: number | null;
                                 late?: boolean;
                                 unit_price?: string;
@@ -81325,6 +84514,7 @@ export interface operations {
                             ready_at: string | null;
                             closed_at: string | null;
                             waiting_seconds: number;
+                            till_unpaid?: boolean;
                             status_history: {
                                 from_status: string | null;
                                 status: string;
@@ -81332,6 +84522,9 @@ export interface operations {
                             }[];
                             refund_by: string | null;
                             refund_returned: boolean | null;
+                            refund_due: string | null;
+                            can_mark_cash_refunded: boolean;
+                            till_refund_due: string | null;
                             accepted_by?: {
                                 id: number;
                                 name: string;

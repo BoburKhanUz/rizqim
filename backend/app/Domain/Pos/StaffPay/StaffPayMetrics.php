@@ -6,6 +6,7 @@ use App\Domain\Pos\Billing\BillStatus;
 use App\Domain\Pos\Booking\BookingStatus;
 use App\Domain\Pos\Setup\PosSettings;
 use App\Domain\Pos\Shifts\CashMovementType;
+use App\Domain\Staff\FormerStaff;
 use App\Models\Branch;
 use App\Models\Store;
 use App\Support\Money;
@@ -13,7 +14,7 @@ use App\Support\StoreTimezone;
 use Illuminate\Support\Facades\DB;
 
 /**
- * P6-23: the work and sales behind a pay statement, per person and business day of the branch:
+ * P6-23: the work and sales behind a pay statement, per person (FormerStaff::returned) and business day of the branch:
  *
  *  - worked: the person clocked in that day, opened a till shift of it, or had a paid bill attributed to them;
  *  - minutes: their work time (WorkTime::byDay);
@@ -36,11 +37,20 @@ use Illuminate\Support\Facades\DB;
  *  - tip_payouts: tips given to them from the branch's tills in the period (cash movements `wage`, category tips);
  *    StaffPayStatements takes them off a line whose rule pays the `tips` part, never off one without it (that money
  *    was the guest's tip, not a wage).
+ *
+ * `parts`: the same of those whose role was changed or who came back, each day by the job it belongs to
+ * (StoreWorker::stintsOn): a bill by the moment it was paid, a refund by the bill it gives back, work by the clock, a
+ * booking by its start; UNPLACED is what has only a date on a day of several roles (tips, banquets).
+ *
+ * @phpstan-type Day array{worked: bool, minutes: int, sales: Money, service_charge: Money, events: array<string, int>, tips: Money, bills: int}
  */
 final class StaffPayMetrics
 {
     /** Wage categories taken off a statement line as paid in advance. */
     public const ADVANCE_CATEGORIES = ['advance', 'daily_wage'];
+
+    /** In `parts`, in place of the number of a job */
+    public const UNPLACED = -1;
 
     public function __construct(
         private readonly WorkTime $workTime,
@@ -50,7 +60,8 @@ final class StaffPayMetrics
 
     /**
      * @return array{
-     *     days: array<int, array<string, array{worked: bool, minutes: int, sales: Money, service_charge: Money, events: array<string, int>, tips: Money, bills: int}>>,
+     *     days: array<int, array<string, Day>>,
+     *     parts: array<int, array<string, array<int, Day>>>,
      *     advances: array<int, Money>,
      *     tip_payouts: array<int, Money>,
      *     uncounted_sessions: array<int, int>
@@ -58,25 +69,40 @@ final class StaffPayMetrics
      */
     public function collect(Branch $branch, string $from, string $to): array
     {
-        $empty = fn () => ['worked' => false, 'minutes' => 0, 'sales' => Money::zero(), 'service_charge' => Money::zero(), 'events' => [], 'tips' => Money::zero(), 'bills' => 0];
+        // Whoever left and came back with a new account is one person here, under the account they have now
+        $returned = FormerStaff::returned((int) $branch->store_id);
+        $person = fn (int $userId): int => $returned[$userId] ?? $userId;
+        $history = FormerStaff::withHistory((int) $branch->store_id, $branch);
         $days = [];
-        $touch = function (int $userId, string $date) use (&$days, $empty) {
-            $days[$userId][$date] ??= $empty();
+        $parts = [];
+        // One thing of a person's day, for the day and, where the person had more than one job, for the job it belongs to
+        $add = function (int $userId, string $date, ?int $job, callable $change) use (&$days, &$parts, $history) {
+            $days[$userId][$date] = $change($days[$userId][$date] ?? self::emptyDay());
+            if (isset($history[$userId])) {
+                $job ??= $history[$userId]->jobAt($date, null) ?? self::UNPLACED;
+                $parts[$userId][$date][$job] = $change($parts[$userId][$date][$job] ?? self::emptyDay());
+            }
         };
+        $jobAt = fn (int $userId, string $date, ?string $moment): ?int => isset($history[$userId]) && $moment !== null
+            ? $history[$userId]->jobAt($date, (new \DateTimeImmutable($moment, new \DateTimeZone('UTC')))->getTimestamp()) : null;
 
-        $work = $this->workTime->byDay($branch, $from, $to);
+        $work = $this->workTime->byDay($branch, $from, $to, $returned);
         foreach ($work['days'] as $userId => $dates) {
             foreach (array_keys($dates) as $date) {
-                $touch($userId, $date);
-                $days[$userId][$date]['worked'] = true;
-                $days[$userId][$date]['minutes'] = $work['minutes'][$userId][$date] ?? 0;
+                $days[$userId][$date] = ['worked' => true, 'minutes' => $work['minutes'][$userId][$date] ?? 0] + self::emptyDay();
+                $counted = 0;
+                foreach (isset($history[$userId]) ? $history[$userId]->stintsOn($date) : [] as $job => $stint) {
+                    $until = WorkTime::minutesBetween($work['intervals'][$userId][$date] ?? [], null, $stint['to']);
+                    $parts[$userId][$date][$job] = ['minutes' => $until - $counted] + self::emptyDay();
+                    $counted = $until;
+                }
             }
         }
 
         $businessDate = $this->businessDateOf($branch);
         $atPayment = $this->settings->salesAttribution($branch) === SalesAttribution::AT_PAYMENT;
         // The person of a bill: its waiter (at payment, else the order's now), else the bill's maker
-        $personOf = fn (object $row) => (int) (($atPayment ? ($row->bill_waiter_id ?? $row->waiter_id) : $row->waiter_id) ?? $row->created_by ?? 0);
+        $personOf = fn (object $row) => $person((int) (($atPayment ? ($row->bill_waiter_id ?? $row->waiter_id) : $row->waiter_id) ?? $row->created_by ?? 0));
 
         // Paid bills: the shift's business day (a bill paid outside a shift: its paid_at's)
         $bills = DB::table('order_bills')
@@ -93,23 +119,25 @@ final class StaffPayMetrics
             if ($userId === 0 || $date === null || $date < $from || $date > $to) {
                 continue;
             }
-            $touch($userId, $date);
-            $day = &$days[$userId][$date];
-            $day['worked'] = true;
-            $day['bills']++;
-            $day['sales'] = $day['sales']->plus(Money::of($bill->subtotal)->minus($bill->discount));
-            $day['service_charge'] = $day['service_charge']->plus($bill->service_charge_amount);
-            unset($day);
+            $add($userId, $date, $jobAt($userId, $date, $bill->paid_at), fn (array $day) => [
+                'worked' => true,
+                'bills' => $day['bills'] + 1,
+                'sales' => $day['sales']->plus(Money::of($bill->subtotal)->minus($bill->discount)),
+                'service_charge' => $day['service_charge']->plus($bill->service_charge_amount),
+            ] + $day);
         }
 
-        // Refunds of those bills, on the refund's business day, in the refunded bill's proportions
+        // Refunds of those bills, on the refund's business day, in the refunded bill's proportions; not of a voided bill
+        // (its payments all went back and it is billed again): its sales are in nobody's either
         $refunds = DB::table('pos_refunds')
             ->join('orders', 'orders.id', '=', 'pos_refunds.order_id')
             ->leftJoin('order_bills', 'order_bills.id', '=', 'pos_refunds.bill_id')
             ->join('pos_shifts', 'pos_shifts.id', '=', 'pos_refunds.shift_id')
+            ->leftJoin('pos_shifts as sold_in', 'sold_in.id', '=', 'order_bills.shift_id')
             ->where('pos_refunds.branch_id', $branch->id)
+            ->where(fn ($query) => $query->whereNull('order_bills.status')->orWhere('order_bills.status', '!=', BillStatus::VOID->value))
             ->whereBetween('pos_shifts.business_date', [$from, $to])
-            ->get(['pos_refunds.amount', 'orders.waiter_id', 'order_bills.waiter_id as bill_waiter_id', 'order_bills.created_by', 'order_bills.subtotal', 'order_bills.discount', 'order_bills.service_charge_amount', 'order_bills.total', 'pos_shifts.business_date']);
+            ->get(['pos_refunds.amount', 'orders.waiter_id', 'order_bills.waiter_id as bill_waiter_id', 'order_bills.created_by', 'order_bills.subtotal', 'order_bills.discount', 'order_bills.service_charge_amount', 'order_bills.total', 'order_bills.paid_at', 'sold_in.business_date as sold_on', 'pos_shifts.business_date']);
         foreach ($refunds as $refund) {
             $userId = $personOf($refund);
             if ($userId === 0) {
@@ -124,9 +152,11 @@ final class StaffPayMetrics
             } else {
                 [$salesPart, $servicePart] = [$amount, Money::zero()];
             }
-            $touch($userId, $date);
-            $days[$userId][$date]['sales'] = $days[$userId][$date]['sales']->minus($salesPart);
-            $days[$userId][$date]['service_charge'] = $days[$userId][$date]['service_charge']->minus($servicePart);
+            $soldOn = $refund->sold_on !== null ? substr((string) $refund->sold_on, 0, 10) : ($refund->paid_at !== null ? $businessDate((string) $refund->paid_at) : $date);
+            $add($userId, $date, $jobAt($userId, $soldOn, $refund->paid_at), fn (array $day) => [
+                'sales' => $day['sales']->minus($salesPart),
+                'service_charge' => $day['service_charge']->minus($servicePart),
+            ] + $day);
         }
 
         // Events: completed bookings the person served
@@ -142,9 +172,8 @@ final class StaffPayMetrics
             if ($date < $from || $date > $to) {
                 continue;
             }
-            $userId = (int) $booking->waiter_id;
-            $touch($userId, $date);
-            $days[$userId][$date]['events'][(string) $booking->event_type] = ($days[$userId][$date]['events'][(string) $booking->event_type] ?? 0) + 1;
+            $userId = $person((int) $booking->waiter_id);
+            $add($userId, $date, $jobAt($userId, $date, (string) $booking->starts_at), self::oneEvent((string) $booking->event_type));
         }
 
         // P6-54: settled banquet events, once for each staff member assigned (none assigned: the event order's waiter), on
@@ -162,19 +191,18 @@ final class StaffPayMetrics
             if ($staff === [] && $banquet->waiter_id !== null) {
                 $staff = [(int) $banquet->waiter_id];
             }
-            foreach (array_unique($staff) as $userId) {
-                $touch($userId, $date);
-                $days[$userId][$date]['events'][PayComponents::BANQUET_EVENT] = ($days[$userId][$date]['events'][PayComponents::BANQUET_EVENT] ?? 0) + 1;
+            foreach (array_unique(array_map($person, $staff)) as $userId) {
+                $add($userId, $date, null, self::oneEvent(PayComponents::BANQUET_EVENT));
             }
         }
 
         foreach ($this->tips->tipsByDay($branch, $from, $to) as $userId => $byDate) {
+            $userId = $person((int) $userId);
             foreach ($byDate as $date => $amount) {
                 if ($date < $from || $date > $to) {
                     continue;
                 }
-                $touch((int) $userId, $date);
-                $days[$userId][$date]['tips'] = $days[$userId][$date]['tips']->plus($amount);
+                $add($userId, $date, null, fn (array $day) => ['tips' => $day['tips']->plus($amount)] + $day);
             }
         }
 
@@ -192,7 +220,7 @@ final class StaffPayMetrics
             ->whereBetween('pos_shifts.business_date', [$from, $to])
             ->get(['cash_movements.employee_id', 'cash_movements.category', 'cash_movements.amount']);
         foreach ($movements as $movement) {
-            $employeeId = (int) $movement->employee_id;
+            $employeeId = $person((int) $movement->employee_id);
             if ($movement->category === 'tips') {
                 $tipPayouts[$employeeId] = ($tipPayouts[$employeeId] ?? Money::zero())->plus($movement->amount);
             } else {
@@ -200,7 +228,37 @@ final class StaffPayMetrics
             }
         }
 
-        return ['days' => $days, 'advances' => $advances, 'tip_payouts' => $tipPayouts, 'uncounted_sessions' => $work['uncounted']];
+        return ['days' => $days, 'parts' => $parts, 'advances' => $advances, 'tip_payouts' => $tipPayouts, 'uncounted_sessions' => $work['uncounted']];
+    }
+
+    /** @return Day */
+    public static function emptyDay(): array
+    {
+        return ['worked' => false, 'minutes' => 0, 'sales' => Money::zero(), 'service_charge' => Money::zero(), 'events' => [], 'tips' => Money::zero(), 'bills' => 0];
+    }
+
+    /**
+     * Two parts of one day together.
+     *
+     * @param  Day  $a
+     * @param  Day  $b
+     * @return Day
+     */
+    public static function sum(array $a, array $b): array
+    {
+        $events = $a['events'];
+        foreach ($b['events'] as $kind => $count) {
+            $events[$kind] = ($events[$kind] ?? 0) + $count;
+        }
+
+        return ['worked' => $a['worked'] || $b['worked'], 'minutes' => $a['minutes'] + $b['minutes'], 'sales' => $a['sales']->plus($b['sales']),
+            'service_charge' => $a['service_charge']->plus($b['service_charge']), 'events' => $events, 'tips' => $a['tips']->plus($b['tips']), 'bills' => $a['bills'] + $b['bills']];
+    }
+
+    /** @return \Closure(Day): Day */
+    private static function oneEvent(string $kind): \Closure
+    {
+        return fn (array $day) => ['events' => [$kind => ($day['events'][$kind] ?? 0) + 1] + $day['events']] + $day;
     }
 
     /**

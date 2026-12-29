@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\PosBilling;
 
+use App\Domain\Pos\Billing\ApprovalAction;
 use App\Domain\Pos\Billing\ManagerApprovalService;
 use App\Enums\Permission;
 use App\Services\Auth\AuthTokenException;
@@ -27,6 +28,8 @@ class PosApprovalController extends PosBillingController
      * (wrong PIN 422 `pin_invalid`, locked 429 `pin_locked` with Retry-After); a manager without the permission 403
      * `approver_not_allowed`. Only from a staff PIN session on a terminal (422 `terminal_required` otherwise). Both
      * people are in the audit log (`pos.approval_granted`, and `pos.approval_used` when the action consumes it).
+     * Wave L: `action` names what the manager is asked for when the permission's name would mislead (now
+     * `pos.shift_opening_corrected`); it only goes to the audit log, one not known here is left out.
      */
     #[ApiDocResponse(201, type: 'array{success: true, message: string, data: array{token: string, permission: string, expires_at: string, approved_by: array{id: int, name: string, role: string}}}')]
     public function store(Request $request, ManagerApprovalService $approvals): JsonResponse
@@ -37,6 +40,7 @@ class PosApprovalController extends PosBillingController
             'user_id' => 'required_without:staff_code|nullable|integer|min:1|max:999999999999',
             'staff_code' => 'required_without:user_id|nullable|string|max:8',
             'pin' => 'required|string|max:16',
+            'action' => 'nullable|string|max:64',
         ]);
 
         $device = $this->terminal($user);
@@ -52,6 +56,7 @@ class PosApprovalController extends PosBillingController
                 isset($data['user_id']) ? (int) $data['user_id'] : null,
                 $data['staff_code'] ?? null,
                 (string) $data['pin'],
+                ApprovalAction::tryFrom((string) ($data['action'] ?? '')),
             );
         } catch (AuthTokenException $e) {
             $response = $this->error($e->getMessage(), $e->data(), $e->status);

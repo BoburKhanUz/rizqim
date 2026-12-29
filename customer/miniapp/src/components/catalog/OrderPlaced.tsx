@@ -8,7 +8,7 @@ import { checkoutTexts } from '../../i18n/extra/checkout';
 import { loadOrders } from '../../lib/customerPages';
 import { showAlert } from '../../lib/dialogs';
 import { formatTime } from '../../lib/format';
-import { isAwaitingOnlinePayment, payOrder } from '../../lib/orderPayment';
+import { isAwaitingOnlinePayment, isPaidUndecided, payOrder } from '../../lib/orderPayment';
 import { hapticFeedback } from '../../lib/telegram';
 import { useBackLayer } from '../../platform/hooks';
 import { useLanguageStore } from '../../store/languageStore';
@@ -52,13 +52,14 @@ function AwaitedOrder({ orderNumber, awaitedPayment }: { orderNumber?: string; a
 
   // Not read yet: it was placed a moment ago and is not paid
   const state = order === null || isAwaitingOnlinePayment(order) ? 'awaiting' : isClosed(order.status) ? 'closed' : order.payment_status === 'paid' ? 'paid' : 'placed';
+  const undecided = state === 'paid' && order !== null && isPaidUndecided(order) ? tx('paidUndecided') : undefined;
   const money = state !== 'closed' ? undefined : order?.payment_status === 'paid' ? tx('closedPaid') : order?.payment_status === 'refunded' ? tx('closedRefunded') : undefined;
   const payBy = awaitedPayment.expiresAt ? formatTime(awaitedPayment.expiresAt) : '';
   return (
     <Confirmation
       orderNumber={orderNumber}
       state={state}
-      note={money}
+      note={money ?? undecided}
       payment={
         state === 'awaiting'
           ? {

@@ -2,6 +2,7 @@
 
 namespace App\Domain\Pos\StaffPay;
 
+use App\Domain\Staff\StoreWorker;
 use App\Enums\UserRole;
 use App\Models\Branch;
 use App\Models\StaffPayRule;
@@ -64,18 +65,30 @@ final class StaffPayRules
     }
 
     /**
-     * The version in force for a person on a business date: their own, else their role's; null: none.
+     * Whether any role they had on a business date (their own rule, too) has a version in force.
      *
      * @param  Collection<int, StaffPayRule>  $rules  forBranch()
      */
-    public static function effective(Collection $rules, User $user, string $date): ?StaffPayRule
+    public static function anyEffective(Collection $rules, StoreWorker $worker, string $date): bool
     {
+        return array_filter(array_keys($worker->stintsOn($date)), fn (int $job) => self::effective($rules, $worker, $date, $job) !== null) !== [];
+    }
+
+    /**
+     * The version in force on a business date for a person in one of their jobs (StoreWorker::stintsOn): their own, else
+     * that of the role they had in it; null: none.
+     *
+     * @param  Collection<int, StaffPayRule>  $rules  forBranch()
+     */
+    public static function effective(Collection $rules, StoreWorker $worker, string $date, int $job): ?StaffPayRule
+    {
+        ['role' => $role, 'account' => $account] = $worker->job($job);
         $latest = fn (string $subject) => $rules
             ->filter(fn (StaffPayRule $rule) => $rule->subject === $subject && $rule->effective_from->toDateString() <= $date)
             ->sortBy(fn (StaffPayRule $rule) => $rule->effective_from->toDateString())
             ->last();
 
-        return $latest('user:' . $user->id) ?? $latest('role:' . $user->role->value);
+        return $latest('user:' . $account) ?? $latest('role:' . $role->value);
     }
 
     /**

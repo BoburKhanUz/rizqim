@@ -479,11 +479,44 @@ void main() {
     },
   );
 
+  testWidgets('"Hozir" on a sale opened for a later time prints its ticket', (
+    WidgetTester tester,
+  ) async {
+    final (P22 p, FakeQueueBackend _, FastFoodBackend f) = await fastFoodTill();
+    for (final Map<String, Object?> dish in p.state.products) {
+      dish['station_id'] = 1;
+    }
+    await pumpHome(tester, p.h);
+    await tester.tap(menuTile(lavashId));
+    await tester.pumpAndSettle();
+    await tester.tap(key('pickup-open'));
+    await tester.pumpAndSettle();
+    await tester.tap(key('pickup-slot-13:45'));
+    await tester.pumpAndSettle();
+    await tester.tap(key('counter-pay'));
+    await tester.pumpAndSettle();
+    Navigator.of(tester.element(find.byType(PaymentPage))).pop();
+    await tester.pumpAndSettle();
+    // Held for its time
+    expect(p.h.printerFor('server-2').documents, isEmpty);
+
+    await tester.tap(key('pickup-open'));
+    await tester.pumpAndSettle();
+    await tester.tap(key('pickup-now'));
+    await tester.pumpAndSettle();
+    expect(f.pickupChanges.last, isNull);
+    expect(p.h.printerFor('server-2').documents, hasLength(1));
+  });
+
   testWidgets('offline: a combo is sold through the till\'s own pricing', (
     WidgetTester tester,
   ) async {
     final (P22 p, FakeQueueBackend _, FastFoodBackend _) = await fastFoodTill();
     FakeSyncBackend(p.state);
+    // LR review C1: every dish cooks at station 1; the combo itself has none
+    for (final Map<String, Object?> dish in p.state.products) {
+      dish['station_id'] = dish['id'] == comboId ? null : 1;
+    }
     await pumpHome(tester, p.h);
     p.h.adapter.offline = true;
     await tester.tap(menuTile(comboId));
@@ -512,6 +545,11 @@ void main() {
     );
     await tester.tap(key('payment-submit'));
     await tester.pumpAndSettle();
+    // The combo reached the paper of the station that cooks its parts
+    expect(
+      p.h.printerFor('server-2').documents.single.text,
+      contains('    - '),
+    );
     p.h.adapter.offline = false;
     await drive(tester, p.h.data.offline!.syncNow());
     expect(p.h.data.offline!.store.pendingCount, 0);

@@ -47,6 +47,14 @@ describe('OrderCardView', () => {
     expect(within(screen.getByRole('region', { name: 'Jurnal' })).getByText('admin.orders.status_fixed')).toBeInTheDocument();
   });
 
+  it('says a collected pickup order was handed over, in its badge and history', async () => {
+    setup({ [`GET /orders/${UUID}`]: () => ok(card({ type: 'pickup', courier: null })) });
+    const history = await screen.findByRole('region', { name: 'Holatlar tarixi' });
+    expect(within(history).getByText('Topshirildi')).toBeInTheDocument();
+    expect(screen.getAllByText('Topshirildi')).toHaveLength(2);
+    expect(screen.queryByText('Yetkazildi')).not.toBeInTheDocument();
+  });
+
   it('messages the store with a reason', async () => {
     const { user, callsTo } = setup({ [`POST /orders/${UUID}/message`]: () => ok({ recipients: 2 }) });
     await user.click(await screen.findByRole('button', { name: 'Ovqatxonaga yozish' }));
@@ -232,6 +240,49 @@ describe('OrderCardView', () => {
     expect(await screen.findByText("Belgilandi: ovqatxona pulni mijozga qaytardi.")).toBeInTheDocument();
     expect(await screen.findByTestId('order-refund-by-store-done')).toBeInTheDocument();
     expect(screen.getByText(/Qo'lda belgilandi: Operator 1/)).toBeInTheDocument();
+  });
+
+  // L wave: the cash is in the store's till
+  const cashPayment = { uuid: 'p1', provider: 'cash', amount: '50000.00', status: 'paid', paid_at: null, manual_refund_required: false, manual_refund_approved: [{ refund_request_id: 7, amount: '20000.00', approved_at: null }], refund_by: 'store_cash' as const, refund_returned: false, refund_due: '20000.00', refunded_manually: null, created_at: null };
+
+  it('says the store gives the cash of a cash order back', async () => {
+    setup({ [`GET /orders/${UUID}`]: () => ok(card({ refund_by: 'store_cash', refund_returned: false, payments: [cashPayment] })) });
+    expect(await screen.findByTestId('order-refund-by-store')).toHaveTextContent('uni ovqatxona kassasidan qaytaradi');
+    expect(screen.getAllByText('Pulni ovqatxona naqd qaytaradi')).toHaveLength(2);
+  });
+
+  it('says who gave that cash back at the till', async () => {
+    const paid = { ...cashPayment, refund_returned: true, refund_due: '0.00', refunded_manually: { by: { id: 9, name: 'Kassir 1', role: 'Kassir', team: false }, at: new Date(NOW).toISOString(), amount: '20000.00', via: 'till' as const } };
+    setup({ [`GET /orders/${UUID}`]: () => ok(card({ refund_by: 'store_cash', refund_returned: true, payments: [paid] })) });
+    expect(await screen.findByTestId('order-refund-by-store-done')).toHaveTextContent('Pulni ovqatxona naqd qaytardi');
+    expect(screen.getByText(/Kassadan berildi: Kassir 1/)).toBeInTheDocument();
+  });
+
+  // Review LR, E1: a till took the money of an online pickup cancelled since; an older server sends no `till_refund_due`
+  it('says the store gives the money its till took back from the till, in the words the store reads', async () => {
+    setup({ [`GET /orders/${UUID}`]: () => ok(card({ refund_by: 'store_cash', refund_returned: false, till_refund_due: '50000.00' })) });
+    expect(await screen.findByTestId('order-till-refund')).toHaveTextContent('Bu buyurtmaning puli kassada olingan: uni ovqatxona kassadan qaytaradi.');
+    expect(screen.getByText(/Kassadan qaytariladi: 50.000/)).toBeInTheDocument();
+    expect(screen.queryByTestId('order-refund-by-store')).not.toBeInTheDocument();
+  });
+
+  it('says the till gave it back', async () => {
+    setup({ [`GET /orders/${UUID}`]: () => ok(card({ refund_by: null, refund_returned: null, till_refund_due: '0.00' })) });
+    expect(await screen.findByText('Pul mijozga kassadan qaytarildi')).toBeInTheDocument();
+    expect(screen.queryByTestId('order-till-refund')).not.toBeInTheDocument();
+  });
+
+  // L wave: RIZQIM collected it, so RIZQIM gives it back and says so
+  it('lets a member mark that RIZQIM gave the money back', async () => {
+    const owed = card({ status: 'rejected', status_label: 'Rad etildi', refund_by: null, refund_returned: null, actions: { ...card().actions, can_mark_store_refunded: true } });
+    const { user, callsTo } = setup({ [`GET /orders/${UUID}`]: () => ok(owed), [`POST /orders/${UUID}/store-own-refund/returned`]: () => ok(owed) });
+    await user.click(await screen.findByRole('button', { name: 'RIZQIM pulni qaytardi' }));
+    const dialog = await screen.findByRole('dialog', { name: 'RIZQIM pulni qaytardi' });
+    expect(within(dialog).getByText(/Avval qaytaring, keyin belgilang/)).toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText('Sabab'), 'Click kabinetidan qaytdi');
+    await user.click(within(dialog).getByRole('button', { name: 'Belgilash' }));
+    await vi.waitFor(() => expect(callsTo('POST', `/orders/${UUID}/store-own-refund/returned`)[0]?.body).toEqual({ reason: 'Click kabinetidan qaytdi' }));
+    expect(await screen.findByText('Belgilandi: RIZQIM pulni mijozga qaytardi.')).toBeInTheDocument();
   });
 
   it('says nothing of it on an order the platform collected', async () => {

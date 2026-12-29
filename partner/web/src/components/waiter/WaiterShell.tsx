@@ -9,6 +9,7 @@ import { Button, IconButton, InlineError } from '@rizqim/ui';
 import { useAuth } from '../AuthProvider';
 import { FullPageStatus } from '../FullPageStatus';
 import { useT } from '../I18nProvider';
+import { KitchenSilence } from '../shell/KitchenSilence';
 import { useOnline } from './useOnline';
 import { useWaiterLive, type ConnectWaiterEcho } from './useWaiterLive';
 
@@ -112,7 +113,10 @@ function WaiterFrame({ branchId, connect, onLogout, children }: { branchId: numb
           </p>
           <IconButton icon={LogOut} label={t('waiter_logout')} onClick={onLogout} />
         </header>
-        <main className="flex min-w-0 flex-1 flex-col gap-3 p-3">{children}</main>
+        <main className="flex min-w-0 flex-1 flex-col gap-3 p-3">
+          <KitchenSilence />
+          {children}
+        </main>
       </div>
     </WaiterContext.Provider>
   );

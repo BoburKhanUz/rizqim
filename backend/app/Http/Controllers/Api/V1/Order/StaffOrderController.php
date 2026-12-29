@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Order;
 
+use App\Domain\Pos\Billing\OnlineTillPayment;
 use App\Enums\CancelReason;
 use App\Enums\OrderChannel;
 use App\Enums\OrderStatus;
@@ -50,11 +51,11 @@ class StaffOrderController extends Controller
 {
     use ApiResponse;
 
-    public const ITEM = 'array{id: int, product_name: string, variant_name: string|null, quantity: int|float, unit: string, quantity_label: string, modifiers: list<array{name: string, group_name?: string, quantity: int, price_delta?: string}>, kitchen_status: string, ready_at: string|null, round_no?: int|null, fire_mode?: string, station_id?: int|null, product_id?: int|null, category_id?: int|null, sent_at?: string|null, due_at?: string|null, seat_no?: int|null, note?: string|null, voided_at?: string|null, void_reason?: string|null, course_no?: int|null, weight_status?: string|null, wait_minutes?: int|null, target_seconds?: int|null, late?: bool, unit_price?: string, modifiers_total?: string, total_price?: string}';
+    public const ITEM = 'array{id: int, product_name: string, variant_name: string|null, quantity: int|float, unit: string, quantity_label: string, modifiers: list<array{name: string, group_name?: string, quantity: int, price_delta?: string}>, kitchen_status: string, ready_at: string|null, round_no?: int|null, fire_mode?: string, station_id?: int|null, product_id?: int|null, category_id?: int|null, sent_at?: string|null, due_at?: string|null, seat_no?: int|null, note?: string|null, voided_at?: string|null, void_reason?: string|null, course_no?: int|null, weight_status?: string|null, wait_minutes?: int|null, moved_from?: string|null, split_from_id?: int|null, target_seconds?: int|null, late?: bool, unit_price?: string, modifiers_total?: string, total_price?: string}';
 
-    public const ORDER = 'array{uuid: string, short_code: string|null, status: string, status_label: string, type: string, channel: string, store_id: int, branch_id: int|null, branch_name: string|null, payment_method: string, payment_status: string, subtotal: string, discount: string, delivery_price: string, service_charge_amount: string, place_fee_amount: string, total_price: string, notes: string|null, guests_count: int|null, hall_ref: string|null, table_ref: string|null, cancel_reason: string|null, cancel_note: string|null, customer: array{name: string|null, phone: string|null}|null, delivery: array{address: string|null, latitude: float|null, longitude: float|null, zone_name: string|null}|null, courier: array{id: int, name: string|null, phone: string|null}|null, items_total: int, items_ready: int, items: list<' . self::ITEM . '>, created_at: string|null, updated_at: string|null, accepted_at: string|null, preparing_at: string|null, ready_at: string|null, closed_at: string|null, waiting_seconds: int}';
+    public const ORDER = 'array{uuid: string, short_code: string|null, status: string, status_label: string, type: string, channel: string, store_id: int, branch_id: int|null, branch_name: string|null, payment_method: string, payment_status: string, awaits_payment: bool, pickup: ' . \App\Domain\Pos\Takeaway\ScheduledPickup::PICKUP . '|null, subtotal: string, discount: string, delivery_price: string, service_charge_amount: string, place_fee_amount: string, packaging_amount: string, total_price: string, notes: string|null, guests_count: int|null, hall_ref: string|null, table_ref: string|null, cancel_reason: string|null, cancel_note: string|null, customer: array{name: string|null, phone: string|null}|null, delivery: array{address: string|null, latitude: float|null, longitude: float|null, zone_name: string|null}|null, courier: array{id: int, name: string|null, phone: string|null}|null, items_total: int, items_ready: int, items: list<' . self::ITEM . '>, created_at: string|null, updated_at: string|null, accepted_at: string|null, preparing_at: string|null, ready_at: string|null, closed_at: string|null, waiting_seconds: int, till_unpaid?: true}';
 
-    private const DETAIL = 'array{uuid: string, short_code: string|null, status: string, status_label: string, type: string, channel: string, store_id: int, branch_id: int|null, branch_name: string|null, payment_method: string, payment_status: string, subtotal: string, discount: string, delivery_price: string, service_charge_amount: string, place_fee_amount: string, total_price: string, notes: string|null, guests_count: int|null, hall_ref: string|null, table_ref: string|null, cancel_reason: string|null, cancel_note: string|null, customer: array{name: string|null, phone: string|null}|null, delivery: array{address: string|null, latitude: float|null, longitude: float|null, zone_name: string|null}|null, courier: array{id: int, name: string|null, phone: string|null}|null, items_total: int, items_ready: int, items: list<' . self::ITEM . '>, created_at: string|null, updated_at: string|null, accepted_at: string|null, preparing_at: string|null, ready_at: string|null, closed_at: string|null, waiting_seconds: int, status_history: list<array{from_status: string|null, status: string, created_at: string|null}>, refund_by: string|null, refund_returned: bool|null, accepted_by?: array{id: int, name: string}|null, next_statuses?: list<string>}';
+    private const DETAIL = 'array{uuid: string, short_code: string|null, status: string, status_label: string, type: string, channel: string, store_id: int, branch_id: int|null, branch_name: string|null, payment_method: string, payment_status: string, awaits_payment: bool, pickup: ' . \App\Domain\Pos\Takeaway\ScheduledPickup::PICKUP . '|null, subtotal: string, discount: string, delivery_price: string, service_charge_amount: string, place_fee_amount: string, packaging_amount: string, total_price: string, notes: string|null, guests_count: int|null, hall_ref: string|null, table_ref: string|null, cancel_reason: string|null, cancel_note: string|null, customer: array{name: string|null, phone: string|null}|null, delivery: array{address: string|null, latitude: float|null, longitude: float|null, zone_name: string|null}|null, courier: array{id: int, name: string|null, phone: string|null}|null, items_total: int, items_ready: int, items: list<' . self::ITEM . '>, created_at: string|null, updated_at: string|null, accepted_at: string|null, preparing_at: string|null, ready_at: string|null, closed_at: string|null, waiting_seconds: int, till_unpaid?: true, status_history: list<array{from_status: string|null, status: string, created_at: string|null}>, refund_by: string|null, refund_returned: bool|null, refund_due: string|null, can_mark_cash_refunded: bool, till_refund_due: string|null, accepted_by?: array{id: int, name: string}|null, next_statuses?: list<string>}';
 
     protected const TICKET = 'array{uuid: string, short_code: string|null, status: string, type: string, channel: string, branch_id: int|null, hall_ref: string|null, table_ref: string|null, table_label: string|null, guests_count: int|null, notes: string|null, items_total: int, items_ready: int, items: list<' . self::ITEM . '>, created_at: string|null, accepted_at: string|null, preparing_at: string|null, ready_at: string|null, canceled_at: string|null, waiting_seconds: int, queue_number: int|null, pickup_status: \\App\\Domain\\Pos\\Orders\\PickupStatus|null, assembly: ' . \App\Domain\Pos\Kitchen\KitchenAssembly::SHAPE . '|null, pickup: ' . \App\Domain\Pos\Takeaway\ScheduledPickup::PICKUP . '|null}';
 
@@ -186,7 +187,7 @@ class StaffOrderController extends Controller
         }
 
         $left = $perPage - ($exact !== null ? 1 : 0);
-        $rows = $query->with($this->presenter->relationsFor($user))
+        $rows = $query->tap(OnlineTillPayment::withHeld(...))->with($this->presenter->relationsFor($user))
             ->orderByDesc('orders.created_at')
             ->orderByDesc('orders.id')
             ->limit($left + 1)
@@ -216,9 +217,12 @@ class StaffOrderController extends Controller
      * Items with modifiers, weights and kitchen state, notes, every timestamp and the status history. 404 for an order
      * of another store or of a branch the caller does not work in. Owner decision 4: `refund_by` is `store_own_account`
      * once a refund of money paid into the store's own provider account was recorded (the store gives it back from its
-     * own cabinet: RIZQIM holds none of it), else null; `refund_returned` whether that refund is done (the provider's
+     * own cabinet: RIZQIM holds none of it), `store_cash` for the cash of its till (L wave; `refund_due`: how much is
+     * still to be given back, `can_mark_cash_refunded`: this person may record it here), else null; `refund_returned` whether that refund is done (the provider's
      * cancel arrived, or a RIZQIM team member recorded the store's refund: show "refunded", never "refund it" again),
-     * null when there is no such refund. Phase 8: `accepted_by`: the member of the store's staff who accepted the order
+     * null when there is no such refund. `till_refund_due`: money a till took for the order (an online pickup paid at the till,
+     * cancelled since) goes back at the till, on its bill: what is left of it ("0.00": all of it went back); null: no such
+     * money. Phase 8: `accepted_by`: the member of the store's staff who accepted the order
      * (null: nobody yet, or not one of them), and `next_statuses`: what this person may set now (draw a button
      * for each; empty: none) with POST /staff/orders/{uuid}/status, `courier_assigned` with POST
      * /orders/{uuid}/assign-courier; both only in a store with the partner app.
@@ -230,6 +234,25 @@ class StaffOrderController extends Controller
         $order = $this->find($user, $uuid, Permission::ORDERS_VIEW);
 
         return $this->success($this->presenter->order($order, $user, true));
+    }
+
+    /**
+     * The cash was given back (a store without a till)
+     *
+     * L wave: records that the store handed the customer the cash of this marketplace order (`refund_by: store_cash`,
+     * `refund_due` above zero; shown when `can_mark_cash_refunded`), once and for the whole sum; the customer is told. A
+     * branch with a till pays from its open shift instead (POST /pos/order-refunds/{uuid}/pay): 409 `use_till`. 409
+     * `already_returned`, `nothing_to_return`, `till_money` (a till took it: it goes back on its bill). Needs pos.refund; not for a staff PIN session. Answers the order's detail.
+     */
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . self::DETAIL . '}')]
+    #[ApiDocResponse(409, 'use_till, already_returned, nothing_to_return, till_money (data.reason)', type: 'array{success: false, message: string, data: array{reason: string}}')]
+    public function cashRefunded(Request $request, string $uuid): JsonResponse
+    {
+        $user = $this->user($request);
+        $order = $this->find($user, $uuid, Permission::POS_REFUND);
+        app(\App\Services\Payment\StoreCashRefunds::class)->markByStore($order, $user);
+
+        return $this->success($this->presenter->order($order->refresh(), $user, true), 'Belgilandi: pul mijozga qaytarildi.');
     }
 
     /**
@@ -245,6 +268,7 @@ class StaffOrderController extends Controller
      * A POS order (pos_hall, pos_takeaway) is only moved through the kitchen here (accepted, preparing, ready): it ends
      * at the till (POST /pos/orders/{uuid}/close or /cancel), so `delivered`, `canceled`, `rejected` and `on_the_way`
      * are a 422 with `data.reason` `pos_order`.
+     * An online order nobody has paid yet (`awaits_payment`) cannot be accepted: 422 with `data.reason` `awaiting_payment`.
      * Phase 8: `expect_status` (optional): the status the person saw when they decided. The order has another one by
      * now: 409 with `data.reason` `stale` and the `status` it has, nothing changed. The status it already has asked for
      * again is still the unchanged 200. Left out: nothing is compared.
@@ -305,7 +329,7 @@ class StaffOrderController extends Controller
             }
 
             // Phase 7 (K0): a 409 (a DeliveryTracker's refusal) with its reason and data, as PUT /orders/{uuid}/status
-            return $this->error($e->getMessage(), $e->reason === 'pos_order' ? ['reason' => $e->reason] : $e->answerData(), $e->status);
+            return $this->error($e->getMessage(), in_array($e->reason, ['pos_order', 'awaiting_payment'], true) ? ['reason' => $e->reason] : $e->answerData(), $e->status);
         }
 
         // P2-33: not for a quiet kitchen correction (ready again after a recall)

@@ -11,6 +11,7 @@ use App\Enums\OrderType;
 use App\Features\Features;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Services\Order\PaymentLinkService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -27,7 +28,7 @@ use Illuminate\Support\Collection;
  * rather than CourierOrderPresenter's plain array, so the API spec has a schema of its own for it (`CustomerOrderResource`)
  * instead of the 100-field `Order`.
  *
- * `seller`, `receipts` and `refund` are what App\Domain\Receipts\CustomerOrderReceipts and StoreOwnRefund attached
+ * `seller`, `receipts`, `refund` and `refund_*` are what CustomerOrderReceipts, StoreOwnRefund and CustomerRefundWords attached
  * (null, [] and null when they were not).
  *
  * @property Order $resource
@@ -35,7 +36,7 @@ use Illuminate\Support\Collection;
 class CustomerOrderResource extends JsonResource
 {
     /** The relations the shape reads: a fixed number of queries per list, and no menu rows. */
-    public const RELATIONS = ['items'];
+    public const RELATIONS = ['items', 'store:id,name,phone', 'branch:id,name,phone'];
 
     /** An attribute of withCodes(): the order's delivery asks for the customer's code. Never in an answer. */
     private const HAS_CODE = 'delivery_has_code';
@@ -65,6 +66,9 @@ class CustomerOrderResource extends JsonResource
      *     short_code: string|null,
      *     store_id: int,
      *     branch_id: int|null,
+     *     store_name: string|null,
+     *     branch_name: string|null,
+     *     store_phone: string|null,
      *     status: \App\Enums\OrderStatus,
      *     payment_status: \App\Enums\PaymentStatus,
      *     payment_method: string,
@@ -85,12 +89,17 @@ class CustomerOrderResource extends JsonResource
      *     queue_number: int|null,
      *     pickup_status: string|null,
      *     pickup_at: string|null,
+     *     payment_expires_at: string|null,
+     *     can_cancel: bool,
      *     created_at: string|null,
      *     updated_at: string|null,
      *     items: list<array{id: int, product_name: string, variant_name: string|null, quantity: float, unit: \App\Enums\MenuUnit, unit_price: string, modifiers: list<array{id: int, uuid: string, group_id: int|null, group_name: string|null, name: string, price_delta: string, quantity: int, total: string}>, modifiers_total: string, total_price: string, combo_parts: list<array{slot_name: string, name: string, variant_name: string|null, quantity: int, label: string}>|null}>,
      *     seller: array{legal_name: string|null, tin: string|null, legal_address: string|null, phone: string|null, complaint_contact: string|null}|null,
      *     receipts: list<array{uuid: string|null, type: string, status: string, provider: string|null, url: string|null, issued_at: string|null}>,
      *     refund: array{refund_by: string, returned: bool}|null,
+     *     refund_amount: string|null,
+     *     refund_due: string|null,
+     *     refund_returned: string|null,
      *     delivery_code: string|null,
      * }
      */
@@ -107,6 +116,10 @@ class CustomerOrderResource extends JsonResource
             // The rating form and the complaint form name the store and the order by these
             'store_id' => $order->store_id,
             'branch_id' => $order->branch_id,
+            // Whose order it is and whom to call: the branch's phone, else the store's
+            'store_name' => $order->store?->name,
+            'branch_name' => $order->branch?->name,
+            'store_phone' => self::phone($order->branch?->phone) ?? self::phone($order->store?->phone),
             'status' => $order->status,
             'payment_status' => $order->payment_status,
             'payment_method' => $order->payment_method,
@@ -132,6 +145,10 @@ class CustomerOrderResource extends JsonResource
             'queue_number' => $order->queue_number,
             'pickup_status' => $order->pickup_status,
             'pickup_at' => $order->pickup_at?->toJSON(),
+            // Until when an online order waits for its payment; null when it does not
+            'payment_expires_at' => PaymentLinkService::expiresAt($order)?->toIso8601String(),
+            // Whether POST /orders/{uuid}/cancel is open to them now
+            'can_cancel' => $order->isCancellableByCustomer(),
             'created_at' => $order->created_at?->toJSON(),
             'updated_at' => $order->updated_at?->toJSON(),
             'items' => $order->items
@@ -158,6 +175,27 @@ class CustomerOrderResource extends JsonResource
              * @var array{refund_by: string, returned: bool}|null
              */
             'refund' => self::attached($order, 'refund'),
+            /**
+             * What was approved to go back of a paid order in parts, in all; null when there is none (the refund of the
+             * whole delivered order is its status, `refunded`)
+             *
+             * @var string|null
+             */
+            'refund_amount' => self::attached($order, 'refund_approved')['amount'] ?? null,
+            /**
+             * What is still on its way back to the customer of a cancelled, rejected, refunded or partly refunded order;
+             * null when no refund was decided
+             *
+             * @var string|null
+             */
+            'refund_due' => self::attached($order, 'refund_sums')['due'] ?? null,
+            /**
+             * What the customer has again: seen back at the provider, on the keshbek balance, or written down as given back
+             * by the restaurant or RIZQIM; null when no refund was decided
+             *
+             * @var string|null
+             */
+            'refund_returned' => self::attached($order, 'refund_sums')['returned'] ?? null,
             /**
              * Phase 7 (K1): the 4 digits the customer tells the courier at the door; null unless the order is on its way
              * and the store hands over by code
@@ -198,6 +236,13 @@ class CustomerOrderResource extends JsonResource
         return self::mayHaveCode($order) && Features::enabledInRequest(Features::COURIER_APP, (int) $order->store_id)
             ? app(DeliveryConfirmation::class)->codeFor($order)
             : null;
+    }
+
+    private static function phone(?string $phone): ?string
+    {
+        $phone = trim((string) $phone);
+
+        return $phone !== '' ? $phone : null;
     }
 
     /**

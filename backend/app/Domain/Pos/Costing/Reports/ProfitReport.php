@@ -3,6 +3,9 @@
 namespace App\Domain\Pos\Costing\Reports;
 
 use App\Domain\Pos\Billing\BillStatus;
+use App\Domain\Pos\Billing\HandOver;
+use App\Domain\Pos\Billing\LateRefundLines;
+use App\Domain\Pos\Billing\SoldOnce;
 use App\Domain\Pos\Costing\CostBook;
 use App\Domain\Pos\Costing\CostBooks;
 use App\Domain\Pos\Costing\CostCalculator;
@@ -13,6 +16,7 @@ use App\Domain\Pos\Setup\PosSettings;
 use App\Domain\Pos\Shifts\ShiftStatus;
 use App\Enums\CostStatus;
 use App\Models\Branch;
+use App\Models\PosRefund;
 use App\Models\Store;
 use App\Support\Money;
 use App\Support\StoreTimezone;
@@ -50,7 +54,8 @@ use Illuminate\Support\Facades\DB;
  * taken from the profit of those that are (their revenue is not in it either).
  *
  * A line voided after its bill was paid (a refunded order that was then cancelled while still cooking) is not a
- * sale here: it was not served and the sweeper never costs it. Refunds themselves are not subtracted (LIMITS), nor
+ * sale here: it was not served and the sweeper never costs it (voided after that shift was closed: the closed day
+ * keeps it, L review F2). Refunds themselves are not subtracted (LIMITS), nor
  * is channel commission; charges of a bill that are not lines (service charge, room and place fees, packaging,
  * banquet packages) are not revenue here.
  *
@@ -97,7 +102,16 @@ final class ProfitReport
 
     public const COST_SOURCE = 'array{cost: string, share: string|null}';
 
-    public const SHAPE = 'array{period: array{from: string, to: string, days: int, timezone: string, basis: string}, branch_id: int|null, group_by: string, basis: string, basis_label: string, estimate: bool, has_recipes: bool, totals: array{' . self::FIGURES . ', uncosted: array{no_recipe: string, price_missing: string, pending: string}, cost_sources: array{ledger_average: ' . self::COST_SOURCE . ', mixed: ' . self::COST_SOURCE . ', recipe_price: ' . self::COST_SOURCE . '}, discount: string, costed_discount: string, profit_after_discount: string}, rows: list<' . self::ROW . '>, limits: list<string>, generated_at: string}';
+    /**
+     * The money the till gave back in the period (LIMITS: not taken off the profit); `earlier`: of it, for bills sold on an
+     * earlier day; `taken_again`: money given back before the period and taken again in it (no second sale).
+     */
+    public const REFUNDS = 'array{count: int, amount: string, taken_again: string, earlier: array{count: int, amount: string, items: list<' . LateRefundLines::LINE . '>}}';
+
+    /** The bills `refunds.earlier` names at most (the newest; its count and amount are of them all). */
+    private const EARLIER_REFUNDS = 50;
+
+    public const SHAPE = 'array{period: array{from: string, to: string, days: int, timezone: string, basis: string}, branch_id: int|null, group_by: string, basis: string, basis_label: string, estimate: bool, has_recipes: bool, totals: array{' . self::FIGURES . ', uncosted: array{no_recipe: string, price_missing: string, pending: string}, cost_sources: array{ledger_average: ' . self::COST_SOURCE . ', mixed: ' . self::COST_SOURCE . ', recipe_price: ' . self::COST_SOURCE . '}, discount: string, costed_discount: string, profit_after_discount: string}, refunds: ' . self::REFUNDS . ', rows: list<' . self::ROW . '>, limits: list<string>, generated_at: string}';
 
     public const LIMITS = [
         "Foyda faqat tannarxi ma'lum sotuvlar bo'yicha hisoblanadi: retseptsiz yoki narxi kiritilmagan sotuvlarning tushumi alohida ko'rsatiladi va foydaga qo'shilmaydi. Qamrov % — tushumning tannarxi ma'lum qismi.",
@@ -105,7 +119,7 @@ final class ProfitReport
         "\"Bugungi narxda\" (taxminiy): sotilgan miqdor × bugungi retsept va bugungi narxdagi tannarx; qo'shimchalar (modifikator) hisobga olinmaydi, kombo va komplekslar qamrovga kirmaydi.",
         "Chegirma taomlar bo'yicha ko'rsatilmaydi: qatordagi foyda — chegirmadan oldin. Jami blokida foydadan faqat tannarxi ma'lum sotuvlarga to'g'ri kelgan chegirma bir marta ayiriladi; tannarxi noma'lum sotuvlarning chegirmasi foydaga ta'sir qilmaydi.",
         "Kanal (agregator) komissiyasi, ish haqi, ijara va boshqa xarajatlar ayirilmagan: bu taom tannarxidan keyingi foyda.",
-        "Qaytarilgan to'lovlar (vozvrat) ayirilmagan: to'langan schyot sotuv bo'lib qoladi, chunki taom berilgan. Qaytarilgan summani kunlik hisobot va buxgalteriya faylidan ko'ring. To'lovdan keyin bekor qilinib o'chirilgan taomlar bu hisobotga kirmaydi.",
+        "Qaytarilgan to'lovlar (vozvrat) ayirilmagan: to'langan schyot sotuv bo'lib qoladi, chunki taom berilgan. Qaytarilgan summa alohida qatorda ko'rsatiladi; oldingi kunda sotilgan schyot uchun qaytarilgan pul qaytarilgan kunga yoziladi, sotuv kuni o'zgarmaydi. Qaytarilgan schyot keyin yana to'lansa, taom ikkinchi marta sotilgan hisoblanmaydi: sotuv va tannarx birinchi to'langan kunida qoladi. To'lovdan keyin, o'sha smena yopilmasdan bekor qilinib o'chirilgan taomlar bu hisobotga kirmaydi.",
         "Xizmat haqi, xona va joy haqi, qadoq hamda banket paketlari tushumga kirmaydi: bu yerda faqat taom qatorlari.",
         "Kun — biznes kun (filialning kun boshi bo'yicha): kassadagi sotuv to'langan smena kuniga, onlayn buyurtma berilgan kuniga yoziladi.",
         "Masalliq narxi: omborga kirim qilingan masalliqlar sotuv paytidagi filialning o'rtacha xarid narxida, kirim qilinmaganlari qo'lda yozilgan narxda hisoblanadi. \"Haqiqiy xarid narxida\" ulushi — tannarxning to'liq o'rtacha xarid narxidan chiqqan qismi.",
@@ -207,10 +221,109 @@ final class ProfitReport
                 'costed_discount' => $total['costed_discount']->toString(),
                 'profit_after_discount' => Money::of($figures['profit'])->minus($total['costed_discount'])->toString(),
             ],
+            'refunds' => $this->refunds($store, $branches->pluck('id')->all(), $from, $to),
             'rows' => $rows,
             'limits' => self::LIMITS,
             'generated_at' => CarbonImmutable::now($zone)->format('Y-m-d H:i'),
         ];
+    }
+
+    /**
+     * Review L (LH 4): the refunds of the period's shifts, and of them those of bills sold on an earlier business day:
+     * they belong to the day the money went back, never to the day of the sale. Not a refund this report's sales do not know
+     * of: of a bill voided since (given back and billed again within its shift), and of money that was taken again by the
+     * period's end (SoldOnce: that payment is no sale of this report either). Taken again on a later day, the refund stays in
+     * the closed day it was made, and that later day says `taken_again`: so revenue - amount + taken_again is what the dishes
+     * brought in, of one day and of the days added up.
+     *
+     * @param  array<int, mixed>  $branchIds
+     * @return array{count: int, amount: string, taken_again: string, earlier: array{count: int, amount: string, items: list<array{number: string|null, sale_date: string|null, amount: string, method: string}>}}
+     */
+    private function refunds(Store $store, array $branchIds, string $from, string $to): array
+    {
+        $refunds = fn () => DB::table('pos_refunds as r')
+            ->join('pos_shifts as s', 's.id', '=', 'r.shift_id')
+            ->leftJoin('order_bills as b', 'b.id', '=', 'r.bill_id')
+            ->where('r.store_id', $store->id)
+            ->where('s.store_id', $store->id);
+        $rows = $refunds()
+            ->leftJoin('payments as p', 'p.id', '=', 'r.payment_id')
+            ->leftJoin('pos_shifts as sold', 'sold.id', '=', 'p.shift_id')
+            ->whereIn('s.branch_id', $branchIds)
+            ->whereBetween('s.business_date', [$from, $to])
+            ->whereRaw('not (b.id is not null and b.status = ? and b.paid_at is not null)', [BillStatus::VOID->value])
+            ->orderByDesc('r.id')
+            ->selectRaw('r.id, r.amount, (sold.business_date < s.business_date) as earlier')
+            ->get();
+
+        [$left, $takenAgain] = $this->takenAgain($store, $refunds, $branchIds, $from, $to);
+        $rows = $rows->map(fn (object $row) => (object) ['id' => (int) $row->id, 'amount' => $left[(int) $row->id] ?? Money::of($row->amount), 'earlier' => (bool) $row->earlier])
+            ->filter(fn (object $row) => $row->amount->isPositive() || !isset($left[$row->id]))->values();
+        $earlier = $rows->filter(fn (object $row) => $row->earlier);
+        $sum = fn (\Illuminate\Support\Collection $of) => Money::sum('0', ...$of->pluck('amount')->all())->toString();
+        $named = $earlier->take(self::EARLIER_REFUNDS)->mapWithKeys(fn (object $row) => [$row->id => $row->amount->toString()])->all();
+
+        return [
+            'count' => $rows->count(),
+            'amount' => $sum($rows),
+            'taken_again' => $takenAgain->toString(),
+            'earlier' => [
+                'count' => $earlier->count(),
+                'amount' => $sum($earlier),
+                'items' => $named === [] ? [] : LateRefundLines::of(PosRefund::where('store_id', $store->id)->whereIn('id', array_keys($named))->get(['id', 'store_id']), $named),
+            ],
+        ];
+    }
+
+    /**
+     * Of the refunds of bills reopened since (OrderBill::$reopened_at), what is still given back at the period's end: the
+     * bills that repeat a sale (SoldOnce::bills) take the money back, the last refund first. And the money such bills of this
+     * period took again of refunds made before it.
+     *
+     * @param  \Closure(): \Illuminate\Database\Query\Builder  $refunds  r = pos_refunds, s = their shifts, b = their bills
+     * @param  array<int, mixed>  $branchIds
+     * @return array{0: array<int, Money>, 1: Money} refund id => left
+     */
+    private function takenAgain(Store $store, \Closure $refunds, array $branchIds, string $from, string $to): array
+    {
+        $given = $refunds()
+            ->where('s.business_date', '<=', $to)
+            ->whereNotNull('b.reopened_at')
+            ->orderBy('r.created_at')->orderBy('r.id')
+            ->get(['r.id', 'r.order_id', 'r.amount', 'r.created_at', 's.business_date']);
+        $left = [];
+        $takenAgain = Money::zero();
+        if ($given->isEmpty()) {
+            return [$left, $takenAgain];
+        }
+        $bills = SoldOnce::bills((int) $store->id, $given->pluck('order_id')->map(fn ($id) => (int) $id)->unique()->values()->all());
+        $days = DB::table('pos_shifts')->where('store_id', $store->id)->whereIn('branch_id', $branchIds)
+            ->whereIn('id', array_values(array_unique(array_filter(array_column($bills, 'shift_id')))))
+            ->pluck('business_date', 'id')->map(fn ($date) => substr((string) $date, 0, 10))->all();
+        $byOrder = $given->groupBy('order_id');
+        foreach ($given as $refund) {
+            $left[(int) $refund->id] = Money::of($refund->amount);
+        }
+        foreach ($bills as $bill) {
+            $day = $days[(int) $bill->shift_id] ?? null;
+            if ($day === null || $day > $to) {
+                continue;
+            }
+            $money = $bill->money;
+            foreach ($byOrder[$bill->order_id]->reverse() as $refund) {
+                if ((string) $refund->created_at > $bill->at || !$money->isPositive()) {
+                    continue;
+                }
+                $taken = Money::min($money, $left[(int) $refund->id]);
+                $left[(int) $refund->id] = $left[(int) $refund->id]->minus($taken);
+                $money = $money->minus($taken);
+                if ($day >= $from && substr((string) $refund->business_date, 0, 10) < $from) {
+                    $takenAgain = $takenAgain->plus($taken);
+                }
+            }
+        }
+
+        return [$left, $takenAgain];
     }
 
     /**
@@ -321,8 +434,14 @@ final class ProfitReport
             ->whereIn('b.shift_id', array_keys($shifts))
             // The parts of a combo are zero-priced kitchen lines: the combo line carries the money and the cost
             ->whereNull('oi.combo_parent_id')
-            // Voided after its bill was paid (a refunded order cancelled while cooking): not served, not a sale
-            ->whereNull('oi.voided_at')
+            // Voided after its bill was paid (a refunded order cancelled while cooking): not served, not a sale. L review
+            // F2: voided after the bill's shift was closed, it stays that day's sale (the refund is the later day's)
+            ->where(fn ($query) => $query->whereNull('oi.voided_at')->orWhereExists(fn ($query) => $query->selectRaw('1')->from('pos_shifts as sold')
+                ->whereColumn('sold.id', 'b.shift_id')->where('sold.store_id', $store->id)
+                ->where('sold.status', '!=', ShiftStatus::OPEN->value)->whereColumn('sold.closed_at', '<=', 'oi.voided_at')))
+            // Paid again after an earlier bill was given back: sold and costed on that bill's day, here only what goes over it
+            ->leftJoinSub(SoldOnce::lines((int) $store->id), 'again', 'again.bill_item_id', '=', 'bi.id')
+            ->whereRaw(SoldOnce::SOLD)
             ->when($byDay, fn ($query) => $query->groupBy('b.shift_id')->addSelect('b.shift_id'));
 
         if (!$daySums) {
@@ -330,7 +449,7 @@ final class ProfitReport
                 ->groupBy('oi.product_variant_id', 'oi.product_name', 'oi.variant_name', 'oi.unit')
                 ->groupByRaw('(oi.combo_parts is not null or oi.set_parts is not null)')
                 ->selectRaw('oi.product_variant_id, oi.product_name, oi.variant_name, oi.unit, (oi.combo_parts is not null or oi.set_parts is not null) as composite, '
-                    . self::sums('bi.quantity', 'bi.amount', 'coalesce(bi.discount_amount, 0)', $pending))
+                    . self::sums(SoldOnce::QUANTITY, SoldOnce::AMOUNT, SoldOnce::DISCOUNT, $pending))
                 ->get()->map(fn (object $row) => self::lineOf($row, $byDay ? $shifts[(int) $row->shift_id] : null))->all();
         }
 
@@ -340,13 +459,13 @@ final class ProfitReport
         // lines billed in part keep their dish in the grouping; a month is then a few hundred groups, not one per
         // dish and shift (10 000). The equation needs shares that are not negative: `odd` reports a negative
         // quantity (no code path bills one), and such a period is added up the long way
-        $part = "c.status = 'costed' and bi.quantity is distinct from c.quantity";
+        $part = "c.status = 'costed' and " . SoldOnce::QUANTITY . ' is distinct from c.quantity';
         $dish = array_map(
             fn (string $key) => "(case when {$part} then {$key} end)",
             ['oi.product_variant_id', 'oi.product_name', 'oi.variant_name', 'oi.unit', '(oi.combo_parts is not null or oi.set_parts is not null)'],
         );
         $query->groupByRaw(implode(', ', $dish))->selectRaw(
-            self::sums('bi.quantity', 'bi.amount', 'coalesce(bi.discount_amount, 0)', $pending)
+            self::sums(SoldOnce::QUANTITY, SoldOnce::AMOUNT, SoldOnce::DISCOUNT, $pending)
             . ", coalesce(bool_or(c.status = 'costed' and (bi.quantity < 0 or c.quantity < 0)), false) as odd",
         );
         $rows = DB::query()->fromSub($query, 'l')->groupBy('l.shift_id')->selectRaw('l.shift_id, bool_or(l.odd) as odd, ' . self::SUMMED)->get();
@@ -394,10 +513,10 @@ final class ProfitReport
                 ->selectRaw('oi.product_variant_id, oi.product_name, oi.variant_name, oi.unit, oi.composite, '
                     . self::sums('oi.quantity', 'oi.total_price', $discount, $pending));
             if ($byDay) {
-                // The business day an order was placed on: its local moment minus the branch's day start. The zone
+                // The business day an order counts on: its local moment (HandOver) minus the branch's day start. The zone
                 // is one PHP knows (StoreTimezone) and the start is HH:MM (PosSettings::timeOf): written into the
                 // statement, because SELECT and GROUP BY must hold the very same expression
-                $day = sprintf("((((orders.created_at at time zone 'UTC') at time zone '%s') - interval '%s:00')::date)::text", str_replace("'", "''", $zone), preg_replace('/[^0-9:]/', '', $starts[$branchId]));
+                $day = sprintf("((((%s at time zone 'UTC') at time zone '%s') - interval '%s:00')::date)::text", HandOver::AT, str_replace("'", "''", $zone), preg_replace('/[^0-9:]/', '', $starts[$branchId]));
                 $query->selectRaw("{$day} as day")->groupByRaw($day);
             }
             $rows = $daySums
@@ -541,7 +660,8 @@ final class ProfitReport
                 ->where('s.store_id', $store->id)
                 ->whereIn('s.branch_id', array_map(fn (Branch $branch) => (int) $branch->id, $branches))
                 ->whereBetween('s.business_date', [$from, $to])
-                ->sum('b.discount'));
+                ->leftJoinSub(DB::query()->fromSub(SoldOnce::lines((int) $store->id), 'l')->groupBy('l.bill_id')->selectRaw('l.bill_id, sum(l.discount) as discount'), 'again', 'again.bill_id', '=', 'b.id')
+                ->sum(DB::raw('b.discount - coalesce(again.discount, 0)')));
         }
         foreach ($this->days->onlineScopes($store, $branches, $from, $to, $wholeStore) as $scope) {
             $discount = $discount->plus($scope(DB::table('orders'))->sum('orders.discount'));

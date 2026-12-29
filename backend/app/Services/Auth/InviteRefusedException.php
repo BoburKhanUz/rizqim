@@ -22,6 +22,9 @@ use Illuminate\Http\JsonResponse;
  *   (InviteSeats::release).
  * - `invite_owner_account`: the Telegram id is the owner of the inviting store itself. An invite never changes an
  *   owner's role (ownership moves with POST /owner/employees/transfer).
+ * - `invite_courier_has_deliveries`: the person is a courier of the inviting store and the invite gives another role, while
+ *   a delivery of theirs is not over or food is still with them: as when the owner changes the role (CourierWork). They
+ *   go on as a courier, and open the invite again when it is delivered or brought back.
  *
  * K2 (I-13): a blocked courier's seat that is live only because the cash is not settled there is refused with the same
  * reason (the Mini App signs the person in without the invite on a reason `invite_…` only), its own message, and
@@ -33,6 +36,7 @@ class InviteRefusedException extends \RuntimeException
 {
     public const ANOTHER_STORE = 'invite_account_in_another_store';
     public const OWNER_ACCOUNT = 'invite_owner_account';
+    public const COURIER_HAS_DELIVERIES = 'invite_courier_has_deliveries';
 
     /**
      * @param  array{balance: string, held: string}|null  $cash  what is open between the person and the other store, when only that refuses
@@ -41,6 +45,7 @@ class InviteRefusedException extends \RuntimeException
     {
         parent::__construct(match (true) {
             $reason === self::OWNER_ACCOUNT => "Siz bu do'konning egasisiz: taklif havolasi ega rolini o'zgartira olmaydi.",
+            $reason === self::COURIER_HAS_DELIVERIES => "Qo'lingizda yakunlanmagan yetkazish bor, shuning uchun bu taklif qabul qilinmadi. Avval uni topshiring yoki ovqatni do'konga qaytaring, keyin havolani qayta oching.",
             $cash !== null => "Siz kuryer bo'lib ishlagan do'kon bilan hisob-kitob yopilmagan (" . OpenCash::words($cash) . "), shuning uchun bu taklif qabul qilinmadi. "
                 . (Money::of($cash['held'])->isZero() ? "Avval o'sha do'kon bilan hisobni yoping" : "Avval o'sha do'kon qo'lingizdagi buyurtma nima bo'lganini belgilasin va siz bilan hisobni yopsin") . ', keyin havolani qayta oching.',
             default => "Siz boshqa do'konda xodim yoki ega sifatida ro'yxatdan o'tgansiz, shuning uchun bu taklif qabul qilinmadi. Avval o'sha do'kon egasi sizni xodimlar ro'yxatidan chiqarsin, keyin havolani qayta oching.",

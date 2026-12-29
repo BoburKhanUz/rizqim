@@ -242,7 +242,8 @@ class CreateOrderAction
                     ->filter(fn (Branch $b) => BranchHours::works($b));
                     
                 if ($branches->isEmpty()) {
-                    throw new Exception("Ushbu restoranning faol filiallari mavjud emas.");
+                    // Nobody works: closed, in the words of a store closed at this hour (with zones: DeliveryQuoter)
+                    throw new Exception("Uzr, ushbu restoran hozir yopiq yoki ish vaqtidan tashqari.");
                 }
 
                 $closestBranch = null;
@@ -588,6 +589,7 @@ class CreateOrderAction
                 'packaging_lines' => $packaging['lines'] !== [] ? $packaging['lines'] : null,
                 'pickup_at' => $pickup['pickup_at'] ?? null,
                 'kitchen_fire_at' => $pickup['kitchen_fire_at'] ?? null,
+                'payment_due_at' => \App\Services\Order\PaymentWindow::cutAt($branch, $store, $paymentMethod, $pickup['pickup_at'] ?? null, now()),
                 // Wave P (receipts): the seller as it is now, for the customer's history (consumer law art. 28-1)
                 'seller_snapshot' => \App\Domain\Receipts\SellerDetails::of($store, $branch->phone),
             ]);
@@ -657,8 +659,11 @@ class CreateOrderAction
             // Each announcement on its own: one that fails is reported, and silences neither the next nor the order
             DB::afterCommit(function () use ($order) {
                 rescue(fn () => event(new \App\Events\OrderCreated($order)));
-                // Real-time hint for the store's staff (Reverb; queued, ids and status only)
-                rescue(fn () => event(new \App\Events\Broadcast\OrderCreatedBroadcast($order)));
+                // Real-time hint for the store's staff (Reverb; queued, ids and status only). Not of an order that waits for
+                // its payment: the store hears of it when it is paid (StoreOrderNews)
+                if (!\App\Services\Admin\Orders\OrderSla::awaitsPayment($order)) {
+                    rescue(fn () => event(new \App\Events\Broadcast\OrderCreatedBroadcast($order)));
+                }
             });
 
             // Create notification logs for the customer
@@ -670,19 +675,8 @@ class CreateOrderAction
                 'sent_at' => now(),
             ]);
 
-            // Create notification logs for store owners and managers
-            $storeUsers = \App\Models\User::where('store_id', $storeId)
-                ->whereIn('role', ['owner', 'manager'])
-                ->get();
-            foreach ($storeUsers as $su) {
-                \App\Models\NotificationLog::create([
-                    'user_id' => $su->id,
-                    'order_id' => $order->id,
-                    'type' => 'new_order',
-                    'status' => 'sent',
-                    'sent_at' => now(),
-                ]);
-            }
+            // Create notification logs for store owners and managers (an unpaid online order's come with its payment)
+            \App\Services\Notifications\StoreOrderNews::remember($order);
  
             return $order;
         });

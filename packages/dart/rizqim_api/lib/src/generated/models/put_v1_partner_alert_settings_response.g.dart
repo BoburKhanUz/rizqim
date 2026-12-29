@@ -11,7 +11,7 @@ PutV1PartnerAlertSettingsResponse _$PutV1PartnerAlertSettingsResponseFromJson(
 ) => PutV1PartnerAlertSettingsResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data342.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data347.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PutV1PartnerAlertSettingsResponseToJson(

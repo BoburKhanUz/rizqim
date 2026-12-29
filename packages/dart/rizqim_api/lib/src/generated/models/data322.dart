@@ -4,9 +4,9 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'count7.dart';
-import 'lines26.dart';
-import 'after_count.dart';
+import 'count2.dart';
+import 'lines23.dart';
+import 'ingredients5.dart';
 
 part 'data322.g.dart';
 
@@ -15,16 +15,15 @@ class Data322 {
   const Data322({
     required this.count,
     required this.lines,
-    required this.afterCount,
+    required this.ingredients,
   });
 
   factory Data322.fromJson(Map<String, Object?> json) =>
       _$Data322FromJson(json);
 
-  final Count7 count;
-  final List<Lines26> lines;
-  @JsonKey(name: 'after_count')
-  final AfterCount afterCount;
+  final Count2 count;
+  final List<Lines23> lines;
+  final List<Ingredients5> ingredients;
 
   Map<String, Object?> toJson() => _$Data322ToJson(this);
 }

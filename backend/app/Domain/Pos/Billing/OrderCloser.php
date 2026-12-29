@@ -5,8 +5,10 @@ namespace App\Domain\Pos\Billing;
 use App\Domain\Pos\Shifts\OrderStamp;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
+use App\Events\Broadcast\OrderStatusChangedBroadcast;
 use App\Models\Order;
 use App\Models\OrderBill;
+use App\Models\Payment;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Order\OrderStatusService;
@@ -31,6 +33,9 @@ final class OrderCloser
     {
         if (!$this->isSettled($order)) {
             return false;
+        }
+        if (!$order->channel->isPos()) {
+            return $this->settleOnline($order, $actor);
         }
 
         $order->forceFill([
@@ -57,11 +62,37 @@ final class OrderCloser
     }
 
     /**
+     * Review L: the money of an online pickup is taken (OnlineTillPayment). It is not handed over by that: the kitchen
+     * may still cook it, so its status stays and the queue, the panel or Telegram delivers it (the commission with it).
+     * The payment the checkout wrote for it (`cash`, pending) is closed: the till's payments are the order's money.
+     */
+    private function settleOnline(Order $order, ?User $actor): bool
+    {
+        $order->forceFill(['payment_status' => PaymentStatus::PAID->value, 'closed_at' => now()]);
+        self::bumpVersion($order);
+        $order->save();
+        Payment::where('order_id', $order->id)->whereNull('bill_id')->where('provider', 'cash')->where('status', PaymentStatus::PENDING->value)
+            ->update(['status' => PaymentStatus::CANCELLED->value, 'cancelled_at' => now(), 'updated_at' => now()]);
+
+        $this->audit->record('pos.online_order_paid', $order, [], [], [
+            'short_code' => $order->short_code,
+            'bills' => OrderBill::where('order_id', $order->id)->where('status', BillStatus::PAID->value)->pluck('uuid')->all(),
+            'total' => $order->total_price,
+        ], ['actor' => $actor]);
+        event(new OrderStatusChangedBroadcast($order));
+
+        return true;
+    }
+
+    /**
      * Whether everything of the order is on paid bills (and there is at least one).
      */
     public function isSettled(Order $order): bool
     {
-        if ($order->closed_at !== null || !in_array($order->channel, OrderStamp::CHANNELS, true)) {
+        if (!in_array($order->channel, OrderStamp::CHANNELS, true)) {
+            return OnlineTillPayment::isSettled($order);
+        }
+        if ($order->closed_at !== null) {
             return false;
         }
         if (!in_array($order->status, [OrderStatus::ACCEPTED, OrderStatus::PREPARING, OrderStatus::READY], true)) {

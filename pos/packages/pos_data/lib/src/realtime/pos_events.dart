@@ -37,6 +37,12 @@ sealed class PosEvent {
           data,
           BillPrintRequest.fromJson(data),
         ),
+        'kitchen.ticket_requested' => PosKitchenTicketRequested._(
+          name,
+          data,
+          _order(j),
+          j,
+        ),
         'order.course_ready' => PosCourseReady._(name, data, _order(j), j),
         'order.transferred' => PosOrderTransferred._(name, data, _order(j), j),
         'waitlist.changed' => PosWaitlistChanged._(name, data, j),
@@ -136,6 +142,27 @@ class PosBillPrintRequested extends PosEvent {
 
   @override
   String? get orderUuid => request.orderUuid;
+}
+
+/// `kitchen.ticket_requested` (L sharh 2 #1): hech bir kassa o'zi chiqarmagan oshxona markasi kutmoqda. Kassa
+/// `GET /pos/kitchen-tickets` ni o'qiydi.
+class PosKitchenTicketRequested extends PosEvent {
+  PosKitchenTicketRequested._(super.name, super.data, this.order, PosJson j)
+    : targets = <String>[
+        for (final Object? t
+            in (j.map['targets'] as List<Object?>?) ?? const <Object?>[])
+          if (t is String) t,
+      ];
+
+  final PosEventOrder order;
+
+  /// Chiqaradigan kassalar; bo'sh — hech biri nomlanmagan, hammasi qaraydi.
+  final List<String> targets;
+
+  bool isFor(String? device) => targets.isEmpty || targets.contains(device);
+
+  @override
+  String? get orderUuid => order.uuid;
 }
 
 /// `pos.lan_changed` (P6 review S5): filialning lokal ko'prigi o'zgardi — qurilma uzildi (`device_revoked`), kalit

@@ -133,6 +133,8 @@ export class FakeBackend {
   terminal: FakeTerminal
   staffPay: FakeStaffPay
   tips: FakeTips
+  // The store's complaints (GET /complaints, the sidebar's number and "Shikoyatlar")
+  complaints: Array<{ id: number; status: string; reply: string | null; [key: string]: unknown }> = []
   // P6-44: customer accounts with a corporate one ("Korxona hisobi")
   corporate: FakeCorporate
   // Phase 7 (K1): the courier app's staff side (/v1/dispatch/*), off as in every store until a test switches it on
@@ -383,6 +385,19 @@ export class FakeBackend {
         return { ...reply, headers: { ...reply.headers, 'X-Revision': this.revisionOf(branchId), 'X-Revision-Scope': `branch:${branchId}` } }
       }
       if (reply) return reply
+    }
+
+    // Every page asks whether the kitchen's tickets are printed: here they are
+    if (req.method === 'GET' && req.path === '/v1/pos/kitchen-tickets/silent') return ok({ silent: false, branches: [] })
+    if (req.method === 'GET' && req.path === '/v1/complaints') {
+      return ok(this.complaints.filter((complaint) => !req.query.status || complaint.status === req.query.status))
+    }
+    const answered = /^\/v1\/complaints\/(\d+)\/reply$/.exec(req.path)
+    if (req.method === 'POST' && answered) {
+      const complaint = this.complaints.find((one) => one.id === Number(answered[1]))
+      if (!complaint) return fail(404, 'Topilmadi')
+      Object.assign(complaint, { status: 'owner_replied', reply: String(json?.reply ?? '') })
+      return ok(complaint)
     }
 
     const dispatched = this.couriers.handleRequest(req, json)

@@ -8,62 +8,48 @@ part of 'data508.dart';
 
 Data508 _$Data508FromJson(Map<String, dynamic> json) => Data508(
   uuid: json['uuid'] as String,
-  shortCode: json['short_code'] as String?,
+  code: json['code'] as String,
+  kind: json['kind'] as String,
+  faceValue: json['face_value'] as String,
+  balance: json['balance'] as String,
+  currency: json['currency'] as String,
+  validFrom: json['valid_from'] as String,
+  validUntil: json['valid_until'] as String?,
   status: json['status'] as String,
-  type: json['type'] as String,
-  channel: json['channel'] as String,
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  hallRef: json['hall_ref'] as String?,
-  tableRef: json['table_ref'] as String?,
-  tableLabel: json['table_label'] as String?,
-  guestsCount: (json['guests_count'] as num?)?.toInt(),
-  notes: json['notes'] as String?,
-  itemsTotal: (json['items_total'] as num).toInt(),
-  itemsReady: (json['items_ready'] as num).toInt(),
-  items: (json['items'] as List<dynamic>)
-      .map((e) => Items75.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  statusLabel: json['status_label'] as String,
+  branch: json['branch'] == null
+      ? null
+      : Branch21.fromJson(json['branch'] as Map<String, dynamic>),
+  sale: Sale5.fromJson(json['sale'] as Map<String, dynamic>),
+  buyer: Buyer5.fromJson(json['buyer'] as Map<String, dynamic>),
+  note: json['note'] as String?,
+  fiscal: Fiscal41.fromJson(json['fiscal'] as Map<String, dynamic>),
+  blocked: json['blocked'] == null
+      ? null
+      : Blocked6.fromJson(json['blocked'] as Map<String, dynamic>),
+  print: json['print'] == null
+      ? null
+      : Print5.fromJson(json['print'] as Map<String, dynamic>),
   createdAt: json['created_at'] as String?,
-  acceptedAt: json['accepted_at'] as String?,
-  preparingAt: json['preparing_at'] as String?,
-  readyAt: json['ready_at'] as String?,
-  canceledAt: json['canceled_at'] as String?,
-  waitingSeconds: (json['waiting_seconds'] as num).toInt(),
-  queueNumber: (json['queue_number'] as num?)?.toInt(),
-  pickupStatus: json['pickup_status'] == null
-      ? null
-      : PickupStatus.fromJson(json['pickup_status'] as String),
-  assembly: json['assembly'] == null
-      ? null
-      : Assembly.fromJson(json['assembly'] as Map<String, dynamic>),
-  pickup: json['pickup'] == null
-      ? null
-      : Pickup35.fromJson(json['pickup'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data508ToJson(Data508 instance) => <String, dynamic>{
   'uuid': instance.uuid,
-  'short_code': instance.shortCode,
+  'code': instance.code,
+  'kind': instance.kind,
+  'face_value': instance.faceValue,
+  'balance': instance.balance,
+  'currency': instance.currency,
+  'valid_from': instance.validFrom,
+  'valid_until': instance.validUntil,
   'status': instance.status,
-  'type': instance.type,
-  'channel': instance.channel,
-  'branch_id': instance.branchId,
-  'hall_ref': instance.hallRef,
-  'table_ref': instance.tableRef,
-  'table_label': instance.tableLabel,
-  'guests_count': instance.guestsCount,
-  'notes': instance.notes,
-  'items_total': instance.itemsTotal,
-  'items_ready': instance.itemsReady,
-  'items': instance.items,
+  'status_label': instance.statusLabel,
+  'branch': instance.branch,
+  'sale': instance.sale,
+  'buyer': instance.buyer,
+  'note': instance.note,
+  'fiscal': instance.fiscal,
+  'blocked': instance.blocked,
+  'print': instance.print,
   'created_at': instance.createdAt,
-  'accepted_at': instance.acceptedAt,
-  'preparing_at': instance.preparingAt,
-  'ready_at': instance.readyAt,
-  'canceled_at': instance.canceledAt,
-  'waiting_seconds': instance.waitingSeconds,
-  'queue_number': instance.queueNumber,
-  'pickup_status': instance.pickupStatus,
-  'assembly': instance.assembly,
-  'pickup': instance.pickup,
 };

@@ -446,7 +446,7 @@ export default function Cart() {
   // is routed by its zones, whatever its branches' radius (CreateOrderAction): the quote answers for it. A store
   // without zones delivers by the radius, which is what the list answered by. While the quote is not known (still
   // asked, failed, no pin) delivery is not taken away: the server has the last word when the order is placed
-  const isOutOfArea = unlistedStore !== null && (quote.status === 'refused' || quote.status === 'unconfigured');
+  const isOutOfArea = unlistedStore !== null && ((quote.status === 'refused' && !quote.storeClosed) || quote.status === 'unconfigured');
   const availableOrderTypes = useMemo<CartOrderType[]>(
     () => storeOrderTypes.filter(type => !isOutOfArea || type !== 'delivery'),
     [storeOrderTypes, isOutOfArea]
@@ -928,7 +928,7 @@ export default function Cart() {
         : priceChanges.length > 0
           ? t('cartConfirmPricesButton')
           : isQuoteBlocking && quote.status === 'refused'
-          ? t('cartNoDeliveryButton')
+          ? quote.storeClosed ? tx('notAccepting') : t('cartNoDeliveryButton')
           // The total is only ever the server's: without it the button names no sum (and cannot be pressed)
           : total === null ? t('cartOrderButtonPlain') : t('cartOrderButton', { total: formatMoney(total) }),
     onClick: handlePlaceOrder,

@@ -6,15 +6,24 @@ import '../../l10n/l10n.dart';
 // How the order screens word what the server sends: codes to words in the three languages, money, times. The app works
 // out no sum: an amount is the server's string, only its digits are grouped.
 
-/// A status in the app's language; one this build does not know as the server words it.
-String statusWord(AppL10n tr, String code, {String fallback = ''}) {
-  final String key = 'orders.status.$code';
+/// A status in the app's language; one this build does not know as the server words it. [type]: the order's, since a
+/// pickup order that is `delivered` was handed over, not delivered.
+String statusWord(
+  AppL10n tr,
+  String code, {
+  String fallback = '',
+  OrderType? type,
+}) {
+  final String key = code == 'delivered' && type == OrderType.pickup
+      ? 'orders.status.handedOver'
+      : 'orders.status.$code';
   if (tr.has(key)) return tr.t(key);
   return fallback.isEmpty ? code : fallback;
 }
 
-String orderStatusWord(AppL10n tr, PartnerOrder o) =>
-    statusWord(tr, o.statusCode, fallback: o.statusLabel);
+String orderStatusWord(AppL10n tr, PartnerOrder o) => o.awaitsPayment
+    ? tr.t('orders.paid.awaited')
+    : statusWord(tr, o.statusCode, fallback: o.statusLabel, type: o.type);
 
 String _wordOr(AppL10n tr, String prefix, String code) {
   final String key = '$prefix.${code.toLowerCase()}';
@@ -120,12 +129,48 @@ String spanWord(AppL10n tr, Duration d) {
 }
 
 /// Since when the order waits for the store; `null`: its clock has stopped (it is cooked, on its way or finished).
-/// The rule of the partner web's board: a new order from its creation, one in the kitchen from its acceptance.
+/// The rule of the partner web's board: a new order from its creation, one in the kitchen from its acceptance (a
+/// later pickup: from its kitchen's time). One that is not paid yet does not wait for the store.
 DateTime? waitsSince(PartnerOrder o) => switch (o.status) {
+  _ when o.awaitsPayment => null,
   OrderStatus.newOrder => o.createdAt,
-  OrderStatus.accepted || OrderStatus.preparing => o.acceptedAt ?? o.createdAt,
+  OrderStatus.accepted ||
+  OrderStatus.preparing => _cooksSince(o, o.acceptedAt ?? o.createdAt),
   _ => null,
 };
+
+DateTime? _cooksSince(PartnerOrder o, DateTime? taken) {
+  final DateTime? kitchen = o.pickup?.kitchenAt;
+  return kitchen != null && (taken == null || kitchen.isAfter(taken))
+      ? kitchen
+      : taken;
+}
+
+/// "Keyinroq olib ketadi: 29.12 17:00" on the list's tile, which must read the same at any moment; `null`: for now.
+String? laterPickupTileWord(AppL10n tr, PartnerOrder o) => o.pickup == null
+    ? null
+    : tr.t('orders.pickupLater', <String, Object?>{
+        'time': o.pickup!.localTime,
+      });
+
+/// For when a later pickup is and, while it waits, when to start cooking, a line each; empty: an order for now.
+List<String> laterPickupWords(AppL10n tr, PartnerOrder o, DateTime now) {
+  final OrderPickup? p = o.pickup;
+  if (p == null) return const <String>[];
+  final DateTime? cook = p.kitchenAt;
+  final bool waits =
+      !p.started &&
+      (o.status == OrderStatus.newOrder || o.status == OrderStatus.accepted);
+  return <String>[
+    tr.t('orders.pickupLater', <String, Object?>{
+      'time': momentWord(p.at, now),
+    }),
+    if (waits && cook != null && cook.isAfter(now))
+      tr.t('orders.pickupLater.cook', <String, Object?>{
+        'time': momentWord(cook, now),
+      }),
+  ];
+}
 
 enum WaitTone { calm, warning, late }
 
@@ -166,6 +211,7 @@ String changeErrorText(AppL10n tr, PartnerException e, {PartnerOrder? order}) {
         tr,
         e.currentStatus ?? '',
         fallback: e.currentStatusLabel ?? '—',
+        type: order?.type,
       ),
     });
   }

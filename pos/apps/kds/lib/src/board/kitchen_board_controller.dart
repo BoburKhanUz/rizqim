@@ -452,7 +452,11 @@ class KitchenBoardController extends ChangeNotifier {
       for (final KitchenTicket t in live) {
         for (final KitchenLine l in t.lines) {
           // Birinchi yuklashdagilar "yangi" emas
-          _lineSeen.putIfAbsent(l.id, () => firstLoad ? _longAgo : now);
+          // Review L (LH 7): boshqa stolga ko'chirilgan taomning ajralgan qismi ham yangi emas: oshpaz uni ko'rgan
+          _lineSeen.putIfAbsent(
+            l.id,
+            () => firstLoad ? _longAgo : (_lineSeen[l.splitFromId] ?? now),
+          );
         }
       }
       final Set<int> present = <int>{
@@ -503,7 +507,9 @@ class KitchenBoardController extends ChangeNotifier {
         for (final KitchenLine l in e.ticket.lines) {
           if (l.isVoid) {
             if (voidedLines.contains(l.id)) voided = true;
-          } else if (!firstLoad && !visibleBefore.contains(l.id)) {
+          } else if (!firstLoad &&
+              !visibleBefore.contains(l.id) &&
+              !visibleBefore.contains(l.splitFromId)) {
             fresh = true;
           }
         }

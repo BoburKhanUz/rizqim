@@ -385,7 +385,7 @@ abstract final class PosReasons {
     'order_not_settled': "Buyurtma hali to'liq to'lanmagan.",
     'order_receipted_online':
         "Buyurtmaga onlayn to'lovda chek chiqqan: kassada qayta hisoblanmaydi.",
-    'refund_outside_shift': 'Faqat shu smenadagi to\'lovni qaytarish mumkin.',
+    'refund_outside_shift': "Bu to'lovni boshqa kassa olgan va uning smenasi hali ochiq: pulni o'sha kassada qaytaring.",
     'refund_tender_invalid': "Bu to'lov turini bu yerda qaytarib bo'lmaydi.",
     'refund_exceeds_payment': "Qaytariladigan summa to'lovdan ko'p.",
     'bill_not_fiscalized': 'Schyotning sotuv cheki hali chiqmagan.',

@@ -153,6 +153,7 @@ Route::prefix('v1')->group(function () {
                 Route::get('/owner/employees', [\App\Http\Controllers\Api\V1\Store\OwnerEmployeeController::class, 'index']);
                 Route::post('/owner/employees/invite', [\App\Http\Controllers\Api\V1\Store\OwnerEmployeeController::class, 'generateInvite']);
                 Route::post('/owner/employees/{id}/transfer', [\App\Http\Controllers\Api\V1\Store\OwnerEmployeeController::class, 'updateBranch']);
+                Route::get('/owner/employees/{id}/unpaid', [\App\Http\Controllers\Api\V1\Store\OwnerEmployeeController::class, 'unpaid']);
                 Route::delete('/owner/employees/{id}', [\App\Http\Controllers\Api\V1\Store\OwnerEmployeeController::class, 'destroy']);
 
                 // Owner Finance Routes (P2-30: GET /owner/finance is finance.view, below; payouts and top-up stay the owner's)

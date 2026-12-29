@@ -7,13 +7,19 @@ part of 'data116.dart';
 // **************************************************************************
 
 Data116 _$Data116FromJson(Map<String, dynamic> json) => Data116(
-  rates: (json['rates'] as List<dynamic>)
-      .map((e) => Rates.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  channels: json['channels'] as List<dynamic>,
+  branchId: (json['branch_id'] as num).toInt(),
+  status: BranchStatus.fromJson(json['status'] as String),
+  isOpenNow: json['is_open_now'] as bool,
+  pause: json['pause'] == null
+      ? null
+      : Pause6.fromJson(json['pause'] as Map<String, dynamic>),
+  serverTime: json['server_time'] as String,
 );
 
 Map<String, dynamic> _$Data116ToJson(Data116 instance) => <String, dynamic>{
-  'rates': instance.rates,
-  'channels': instance.channels,
+  'branch_id': instance.branchId,
+  'status': instance.status,
+  'is_open_now': instance.isOpenNow,
+  'pause': instance.pause,
+  'server_time': instance.serverTime,
 };

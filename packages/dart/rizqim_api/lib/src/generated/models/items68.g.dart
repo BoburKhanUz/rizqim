@@ -17,7 +17,7 @@ Items68 _$Items68FromJson(Map<String, dynamic> json) => Items68(
   quantityLabel: json['quantity_label'] as String,
   unitPrice: json['unit_price'] as String,
   modifiers: (json['modifiers'] as List<dynamic>)
-      .map((e) => Modifiers37.fromJson(e as Map<String, dynamic>))
+      .map((e) => Modifiers36.fromJson(e as Map<String, dynamic>))
       .toList(),
   modifiersTotal: json['modifiers_total'] as String,
   totalPrice: json['total_price'] as String,
@@ -46,6 +46,7 @@ Items68 _$Items68FromJson(Map<String, dynamic> json) => Items68(
       ? null
       : WeighedBy24.fromJson(json['weighed_by'] as Map<String, dynamic>),
   weighedAt: json['weighed_at'] as String?,
+  movedFrom: json['moved_from'] as String?,
 );
 
 Map<String, dynamic> _$Items68ToJson(Items68 instance) => <String, dynamic>{
@@ -80,4 +81,5 @@ Map<String, dynamic> _$Items68ToJson(Items68 instance) => <String, dynamic>{
   'weight_basis': instance.weightBasis,
   'weighed_by': instance.weighedBy,
   'weighed_at': instance.weighedAt,
+  'moved_from': instance.movedFrom,
 };

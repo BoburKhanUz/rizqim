@@ -39,7 +39,7 @@ export function BoardSummary() {
         <div className="flex flex-col gap-3">
           <div className="grid grid-cols-2 gap-4 max-sm:grid-cols-[repeat(auto-fit,minmax(max(8rem,40%),1fr))] xl:grid-cols-4">
             {OPEN_COLUMNS.map((column) => {
-              const count = groups[column.id].length;
+              const count = groups[column.id].filter((order) => !order.awaits_payment).length;
               return (
                 <Card key={column.id} className="flex flex-col gap-1" data-column={column.id}>
                   <p className="text-footnote font-bold text-fg-muted">{t(column.label)}</p>

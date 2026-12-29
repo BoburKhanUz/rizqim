@@ -26,6 +26,7 @@ Order8 _$Order8FromJson(Map<String, dynamic> json) => Order8(
   billsOutOfDate: json['bills_out_of_date'] as bool,
   bookingUuid: json['booking_uuid'] as String?,
   depositAvailable: json['deposit_available'] as String,
+  cancelAfterRefund: json['cancel_after_refund'] as bool,
 );
 
 Map<String, dynamic> _$Order8ToJson(Order8 instance) => <String, dynamic>{
@@ -46,4 +47,5 @@ Map<String, dynamic> _$Order8ToJson(Order8 instance) => <String, dynamic>{
   'bills_out_of_date': instance.billsOutOfDate,
   'booking_uuid': instance.bookingUuid,
   'deposit_available': instance.depositAvailable,
+  'cancel_after_refund': instance.cancelAfterRefund,
 };

@@ -223,7 +223,7 @@ class HooksCourierReleaseTest extends TestCase
         $order = $this->assign($this->deliveryOrder(OrderStatus::PREPARING), $this->courier);
         $this->bump($order)->assertOk()->assertJsonPath('data.status', 'courier_assigned');
         $this->assertSame(['ready'], $this->kitchenStatuses($order));
-        $this->assertSame(0, $this->told('9001', 'READY'));
+        $this->assertSame(0, $this->told('9001', 'Buyurtmangiz tayyor!'));
 
         $result = $this->statuses()->releaseCourier($order, $this->manager);
 
@@ -235,7 +235,7 @@ class HooksCourierReleaseTest extends TestCase
         $this->assertSame(['ready'], $this->kitchenStatuses($order));
         // The "ready" nobody heard: the customer now (the listener), the staff from the caller (result->quiet false)
         $this->assertFalse($result->quiet);
-        $this->assertSame(1, $this->told('9001', 'READY'));
+        $this->assertSame(1, $this->told('9001', 'Buyurtmangiz tayyor!'));
         $history = OrderStatusHistory::where('order_id', $order->id)->orderByDesc('id')->first();
         $this->assertStringContainsString("Kuryer bo'shatildi", (string) $history->notes);
         $this->assertStringContainsString('tayyorlab', (string) $history->notes);
@@ -243,7 +243,7 @@ class HooksCourierReleaseTest extends TestCase
         // Exactly once: a repeated release, a "ready" press and a bump say nothing more
         $this->assertFalse($this->statuses()->releaseCourier($order, $this->manager)->changed);
         $this->setStatus($order, $this->manager, 'ready');
-        $this->assertSame(1, $this->told('9001', 'READY'));
+        $this->assertSame(1, $this->told('9001', 'Buyurtmangiz tayyor!'));
         $this->assertSame(1, OrderStatusHistory::where('order_id', $order->id)->where('status', 'ready')->count());
     }
 
@@ -256,13 +256,13 @@ class HooksCourierReleaseTest extends TestCase
         $this->bump($order, 'recall')->assertOk()->assertJsonPath('data.status', 'preparing');
         $order = $this->assign($order->refresh(), $this->courier);
         $this->bump($order)->assertOk()->assertJsonPath('data.status', 'courier_assigned');
-        $this->assertSame(1, $this->told('9001', 'READY'));
+        $this->assertSame(1, $this->told('9001', 'Buyurtmangiz tayyor!'));
 
         $result = $this->statuses()->releaseCourier($order, $this->manager);
 
         $this->assertSame(OrderStatus::READY, $order->refresh()->status);
         $this->assertTrue($result->quiet);
-        $this->assertSame(1, $this->told('9001', 'READY'));
+        $this->assertSame(1, $this->told('9001', 'Buyurtmangiz tayyor!'));
     }
 
     public function test_a_release_while_a_line_still_cooks_goes_back_to_preparing_and_the_last_bump_makes_it_ready(): void
@@ -279,11 +279,11 @@ class HooksCourierReleaseTest extends TestCase
         $this->assertTrue($result->quiet);
         $this->assertSame(OrderStatus::PREPARING, $order->refresh()->status);
         $this->assertSame(['ready', 'pending'], $this->kitchenStatuses($order));
-        $this->assertSame(0, $this->told('9001', 'READY'));
+        $this->assertSame(0, $this->told('9001', 'Buyurtmangiz tayyor!'));
 
         $last = $order->items()->orderByDesc('id')->value('id');
         $this->actingAs($this->cook, 'sanctum')->postJson("/api/v1/staff/orders/{$order->uuid}/items/{$last}/ready")->assertOk()->assertJsonPath('data.status', 'ready');
-        $this->assertSame(1, $this->told('9001', 'READY'));
+        $this->assertSame(1, $this->told('9001', 'Buyurtmangiz tayyor!'));
     }
 
     public function test_a_line_recalled_while_the_courier_waited_takes_a_ready_order_back_to_the_kitchen(): void
@@ -304,7 +304,7 @@ class HooksCourierReleaseTest extends TestCase
         // The cook's bump makes it ready again, quietly: everyone heard "ready" once
         $this->bump($order)->assertOk()->assertJsonPath('data.status', 'ready');
         $this->assertSame(['ready'], $this->kitchenStatuses($order));
-        $this->assertSame(1, $this->told('9001', 'READY'));
+        $this->assertSame(1, $this->told('9001', 'Buyurtmangiz tayyor!'));
     }
 
     public function test_the_from_option_refuses_a_release_offered_for_a_status_the_order_left(): void

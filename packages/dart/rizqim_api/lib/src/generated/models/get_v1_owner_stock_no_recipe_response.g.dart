@@ -11,7 +11,7 @@ GetV1OwnerStockNoRecipeResponse _$GetV1OwnerStockNoRecipeResponseFromJson(
 ) => GetV1OwnerStockNoRecipeResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data326.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data331.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1OwnerStockNoRecipeResponseToJson(

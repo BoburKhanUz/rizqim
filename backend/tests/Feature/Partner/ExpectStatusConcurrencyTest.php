@@ -120,6 +120,29 @@ class ExpectStatusConcurrencyTest extends TestCase
         }
     }
 
+    /** The store decides about an order paid after its closing in the same second its customer cancels it. */
+    public function test_an_accept_and_the_customers_own_cancel_of_a_paid_order_one_wins(): void
+    {
+        for ($round = 0; $round < 5; $round++) {
+            $order = $this->orderWithMoney(OrderStatus::NEW, $this->moneyStates()['click, paid'], ['order_type' => 'delivery'], 'STORE');
+            $order->forceFill(['store_decides_from' => now()->subMinute()])->save();
+            $cancel = function () use ($order): string {
+                $response = $this->actingAs($this->customer, 'sanctum')->postJson("/api/v1/orders/{$order->uuid}/cancel", ['reason' => 'customer_request']);
+
+                return "{$response->status()} {$response->json('data.status')}";
+            };
+            $results = $this->race(2, fn (int $i) => $i === 0 ? $this->decide($order, $this->manager, ['status' => 'accepted']) : $cancel(),
+                fn () => Order::whereKey($order->id)->lockForUpdate()->first());
+
+            $accepted = $order->fresh()->status === OrderStatus::ACCEPTED;
+            $this->assertStringStartsWith($accepted ? '200' : '422', $results[0], implode(' | ', $results));
+            $this->assertSame($accepted ? '422' : '200 canceled', $results[1], implode(' | ', $results));
+            // The money is marked to go back exactly when the order was cancelled
+            $this->assertSame(!$accepted, !empty($order->payments()->sole()->payload['manual_refund_required']));
+            $this->assertSame(1, OrderStatusHistory::where('order_id', $order->id)->where('from_status', 'new')->count());
+        }
+    }
+
     public function test_two_accepts_from_the_same_screen_are_one_accept(): void
     {
         $order = $this->makeOrder(OrderStatus::NEW);

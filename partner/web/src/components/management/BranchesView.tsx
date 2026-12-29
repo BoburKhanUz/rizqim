@@ -6,6 +6,7 @@ import { Button, Card, CardSkeletons, EmptyState, IconButton, InlineError, PageH
 import { isPaused, pauseReadInterval, pauseText, useDeleteBranch, useMenuBranches, useUpdateBranch, type ManagedBranch } from '@rizqim/staff';
 import { useI18n } from '../I18nProvider';
 import { useCan } from './access';
+import { BranchAttached } from './BranchAttached';
 import { BranchFormDialog } from './BranchFormDialog';
 import { BranchPause, PauseDialog } from './BranchPause';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -162,6 +163,7 @@ export function BranchesView() {
             deleteError?.inUse && canEdit ? (
               <div className="flex flex-col gap-2 rounded-control bg-surface-2 p-3">
                 <p className="text-footnote text-fg-muted">{t('branches_inUseHint')}</p>
+                <BranchAttached id={dialog.branch.id} />
                 <Button
                   variant="secondary"
                   loading={deactivate.isPending}

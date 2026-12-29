@@ -110,6 +110,34 @@ void main() {
     quantity: PosQuantity.parse(qty),
   );
 
+  test(
+    'offline: a dish is not moved to another table, and nothing is queued',
+    () async {
+      final String room = h.state.seedOrder(tableId: 1, guests: 4);
+      final String other = h.state.seedOrder(tableId: 12);
+      await h.warmUp();
+      final PosOrder o = await h.pos.orders.get(room);
+      await h.goOffline();
+      await expectLater(
+        h.pos.orders.moveItem(
+          room,
+          o.items.first.id,
+          version: o.version,
+          toOrderUuid: other,
+        ),
+        throwsA(
+          isA<PosOfflineUnavailable>().having(
+            (PosOfflineUnavailable e) => e.message,
+            'message',
+            contains("taomni boshqa stolga ko'chirish"),
+          ),
+        ),
+      );
+      expect(h.offline.store.pendingCount, 0);
+      expect((await h.pos.orders.get(room)).items, hasLength(o.items.length));
+    },
+  );
+
   test('offline: a walk-in sale and a room round are sold, paid in cash, and synced once on reconnect', () async {
     final String room = h.state.seedOrder(tableId: 1, guests: 4);
     await h.warmUp();

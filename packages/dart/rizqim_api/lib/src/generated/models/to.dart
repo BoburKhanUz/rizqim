@@ -4,18 +4,39 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'recipe_target.dart';
+@JsonEnum()
+enum To {
+  @JsonValue('cash')
+  cash('cash'),
+  @JsonValue('card')
+  card('card'),
+  @JsonValue('qr')
+  qr('qr'),
 
-part 'to.g.dart';
+  /// Default value for all unparsed values, allows backward compatibility when adding new values on the backend.
+  $unknown(null);
 
-@JsonSerializable()
-class To {
-  const To({required this.target, required this.id});
+  const To(this.json);
 
-  factory To.fromJson(Map<String, Object?> json) => _$ToFromJson(json);
+  factory To.fromJson(String json) =>
+      values.firstWhere((e) => e.json == json, orElse: () => $unknown);
 
-  final RecipeTarget target;
-  final int id;
+  final String? json;
+  String toJson() {
+    final value = json;
+    if (value == null) {
+      throw StateError(
+        'Cannot convert enum value with null JSON representation to String. '
+        'This usually happens for \$unknown or @JsonValue(null) entries.',
+      );
+    }
+    return value as String;
+  }
 
-  Map<String, Object?> toJson() => _$ToToJson(this);
+  @override
+  String toString() => json?.toString() ?? super.toString();
+
+  /// Returns all defined enum values excluding the $unknown value.
+  static List<To> get $valuesDefined =>
+      values.where((value) => value != $unknown).toList();
 }

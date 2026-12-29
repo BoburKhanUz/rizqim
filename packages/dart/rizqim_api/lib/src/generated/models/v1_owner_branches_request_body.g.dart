@@ -22,7 +22,7 @@ V1OwnerBranchesRequestBody _$V1OwnerBranchesRequestBodyFromJson(
   isActive: json['is_active'] as bool?,
   status: json['status'] == null
       ? null
-      : Status3.fromJson(json['status'] as String),
+      : Status4.fromJson(json['status'] as String),
 );
 
 Map<String, dynamic> _$V1OwnerBranchesRequestBodyToJson(

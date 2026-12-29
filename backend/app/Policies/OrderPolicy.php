@@ -82,7 +82,7 @@ class OrderPolicy
     /**
      * Owners/managers run the whole lifecycle of their store's (branch's) orders; a courier only moves
      * the order assigned to them through the delivery phase; the customer may only cancel their own order while it is
-     * new and unpaid (Order::isCancellableByCustomer), and only for customer_request: $reason is the cancel reason asked
+     * new and unpaid, or paid and undecided (Order::isCancellableByCustomer), and only for customer_request: $reason is the cancel reason asked
      * for, so no caller can let a customer cancel with a store's reason. Refunds are super_admin only (before()).
      */
     public function changeStatus(User $user, Order $order, OrderStatus $to, ?CancelReason $reason = null): bool

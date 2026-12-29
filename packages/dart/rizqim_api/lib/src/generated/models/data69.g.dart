@@ -7,15 +7,13 @@ part of 'data69.dart';
 // **************************************************************************
 
 Data69 _$Data69FromJson(Map<String, dynamic> json) => Data69(
-  changeToken: json['change_token'] as String,
-  method: json['method'] as String,
-  expiresIn: (json['expires_in'] as num).toInt(),
-  matchCode: json['match_code'] as String?,
+  subscriptions: (json['subscriptions'] as List<dynamic>)
+      .map((e) => Subscriptions.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  awayUntil: json['away_until'] as String?,
 );
 
 Map<String, dynamic> _$Data69ToJson(Data69 instance) => <String, dynamic>{
-  'change_token': instance.changeToken,
-  'method': instance.method,
-  'match_code': instance.matchCode,
-  'expires_in': instance.expiresIn,
+  'subscriptions': instance.subscriptions,
+  'away_until': instance.awayUntil,
 };

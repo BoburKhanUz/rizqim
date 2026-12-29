@@ -4,7 +4,8 @@ import 'dart:io' show Directory;
 import 'package:pos_core/pos_core.dart' show ReceiptHeader, receiptZone;
 import 'package:pos_data/pos_data.dart';
 import 'package:pos_hardware/pos_hardware.dart' show openLink;
-import 'package:pos_lan/pos_lan.dart' show LanBillPrints, LanRemoteOp;
+import 'package:pos_lan/pos_lan.dart'
+    show LanBillPrints, LanKitchenTickets, LanRemoteOp;
 import 'package:rizqim_api/rizqim_api.dart';
 
 import 'app_config.dart';
@@ -16,7 +17,9 @@ import 'hardware/cashier_hardware.dart';
 import 'lan/cashier_lan_hub.dart';
 import 'lan/lan_bill_prints.dart';
 import 'lan/lan_publisher.dart';
+import 'features/order/kitchen_tickets.dart';
 import 'printing/bill_print_service.dart';
+import 'printing/kitchen_ticket_service.dart';
 import 'printing/printing_service.dart';
 import 'shell/lost_request_memory.dart';
 import 'shell/sync_remainders.dart';
@@ -149,6 +152,7 @@ class CashierServices {
     offline: data.offline,
     store: lanStore,
     printsBill: (LanRemoteOp op) async => await lanBills?.decide(op) ?? false,
+    kitchenTickets: () => lanTickets,
     // Review P6 S5: a revoked phone or a rotated key reaches the hub without waiting for the next bootstrap
     fetchLan: data.display.lan,
   );
@@ -205,6 +209,33 @@ class CashierServices {
       );
     },
     adjust: CashierPrefs.instance.apply,
+  );
+
+  /// L sharh 2 #1: internetsiz paytda ofitsiant LAN orqali yuborgan taomlarning markasini shu markaz kassa chiqaradi
+  /// (`null`: oflayn rejim yo'q).
+  late final LanKitchenTickets? lanTickets = data.offline == null
+      ? null
+      : LanKitchenTickets(
+          offline: data.offline!,
+          print: _tickets.printLines,
+          canPrint: () => printing.hasKitchenPrinter,
+        );
+
+  /// L sharh 2 #1: hech bir kassa o'zi chiqarmagan oshxona markalari (`kitchen.ticket_requested`,
+  /// `GET /pos/kitchen-tickets`): ofitsiant, onlayn buyurtma, vaqti kelgan buyurtma, o'chirish va ko'chirish.
+  late final KitchenTicketService kitchenTickets = KitchenTicketService(
+    data: data,
+    tickets: _tickets,
+    printedOnLan: (String opId, int? stationId) =>
+        lanTickets?.printed(opId, stationId) ?? false,
+    onPaper: (String key, int? stationId) =>
+        lanTickets?.remember(key, stationId),
+  );
+
+  late final KitchenTickets _tickets = KitchenTickets(
+    printing: printing,
+    bootstrap: () => session.bootstrap ?? data.offline?.storedBootstrap(),
+    now: now,
   );
 
   /// POS ma'lumot qatlami: sessiya, tasdiq, repozitoriylar.

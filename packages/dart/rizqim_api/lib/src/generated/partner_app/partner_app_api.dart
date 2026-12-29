@@ -32,7 +32,7 @@ import '../models/put_v1_me_order_alert_away_response.dart';
 import '../models/put_v1_me_order_alert_subscriptions_response.dart';
 import '../models/put_v1_partner_alert_settings_response.dart';
 import '../models/sms_phone_request.dart';
-import '../models/status6.dart';
+import '../models/status7.dart';
 import '../models/update_alert_settings_request.dart';
 
 part 'partner_app_api.g.dart';
@@ -268,6 +268,6 @@ abstract class PartnerAppApi {
   @GET('/v1/staff/orders/{uuid}/cancel-preview')
   Future<GetV1StaffOrdersUuidCancelPreviewResponse> partnerOrderCancelPreview({
     @Path('uuid') required String uuid,
-    @Query('status') required Status6 status,
+    @Query('status') required Status7 status,
   });
 }

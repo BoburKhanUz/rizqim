@@ -7,25 +7,31 @@ part of 'data276.dart';
 // **************************************************************************
 
 Data276 _$Data276FromJson(Map<String, dynamic> json) => Data276(
-  period: Period7.fromJson(json['period'] as Map<String, dynamic>),
+  period: Period6.fromJson(json['period'] as Map<String, dynamic>),
+  branchId: (json['branch_id'] as num?)?.toInt(),
   collecting: json['collecting'] as bool,
-  dataSince: json['data_since'] as String?,
-  minGroup: (json['min_group'] as num).toInt(),
-  suppressedWeeks: (json['suppressed_weeks'] as num).toInt(),
-  steps: (json['steps'] as List<dynamic>)
-      .map((e) => Steps.fromJson(e as Map<String, dynamic>))
+  computedAt: json['computed_at'] as String?,
+  summary: Summary6.fromJson(json['summary'] as Map<String, dynamic>),
+  anonymous: Anonymous.fromJson(json['anonymous'] as Map<String, dynamic>),
+  months: (json['months'] as List<dynamic>)
+      .map((e) => Months.fromJson(e as Map<String, dynamic>))
       .toList(),
-  weeks: (json['weeks'] as List<dynamic>)
-      .map((e) => Weeks.fromJson(e as Map<String, dynamic>))
+  histogram: (json['histogram'] as List<dynamic>)
+      .map((e) => Histogram.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  top: (json['top'] as List<dynamic>?)
+      ?.map((e) => Top.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data276ToJson(Data276 instance) => <String, dynamic>{
   'period': instance.period,
+  'branch_id': instance.branchId,
   'collecting': instance.collecting,
-  'data_since': instance.dataSince,
-  'min_group': instance.minGroup,
-  'suppressed_weeks': instance.suppressedWeeks,
-  'steps': instance.steps,
-  'weeks': instance.weeks,
+  'computed_at': instance.computedAt,
+  'summary': instance.summary,
+  'anonymous': instance.anonymous,
+  'months': instance.months,
+  'histogram': instance.histogram,
+  'top': instance.top,
 };

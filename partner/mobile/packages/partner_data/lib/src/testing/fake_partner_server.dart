@@ -191,6 +191,12 @@ class FakeOrder {
   final DateTime createdAt;
   DateTime updatedAt;
   FakeStaff? courier;
+
+  /// Part of [total]; the lines cost the rest.
+  String packaging = '0.00';
+
+  /// A pickup for later; the kitchen starts half an hour before.
+  DateTime? pickupAt;
   String? cancelReason;
   String? cancelNote;
   String customerName = 'Malika Karimova';
@@ -198,7 +204,18 @@ class FakeOrder {
   final List<({OrderStatus? from, OrderStatus to, DateTime at, int? by})>
   history = <({OrderStatus? from, OrderStatus to, DateTime at, int? by})>[];
 
+  /// `till_unpaid`: a cash pickup the store's open till has not taken the money of.
+  bool tillUnpaid = false;
+
+  /// `till_refund_due`: what the store's till still gives back of the money it took; `null`: an older server.
+  String? tillRefundDue;
+
   bool get paid => paymentStatus == 'paid';
+  bool get awaitsPayment =>
+      status == OrderStatus.newOrder &&
+      !paid &&
+      paymentMethod != 'cash' &&
+      paymentMethod != 'keshbek';
   bool get finished => switch (status) {
     OrderStatus.delivered ||
     OrderStatus.canceled ||
@@ -593,6 +610,8 @@ class FakePartnerServer {
     }
     orders[o.uuid] = o;
     _changed(o);
+    // Told to nobody until it is paid
+    if (o.awaitsPayment) return o;
     _emitOrder('order.created', o);
     if (o.channel.startsWith('pos_')) return o;
     if (first == OrderStatus.newOrder) {
@@ -1762,6 +1781,12 @@ class FakePartnerServer {
     OrderStatus.refunded: 'Qaytarildi',
   };
 
+  /// A collected pickup was handed over, not delivered.
+  static String? _labelOf(FakeOrder o) =>
+      o.type == OrderType.pickup && o.status == OrderStatus.delivered
+      ? 'Topshirildi'
+      : _labels[o.status];
+
   static String _illegal(OrderStatus from, OrderStatus to) =>
       'Buyurtmani «${_labels[from]}» holatidan «${_labels[to]}» holatiga '
       "o'tkazib bo'lmaydi.";
@@ -1811,6 +1836,7 @@ class FakePartnerServer {
       ])
         if (o.status.canTransitionTo(to, o.type) &&
             !_tillOnly(o, to) &&
+            !(to == OrderStatus.accepted && o.awaitsPayment) &&
             (to != OrderStatus.onTheWay || o.courier != null && couriers) &&
             (to != OrderStatus.courierAssigned || couriers) &&
             _may(me, o, to))
@@ -1828,7 +1854,7 @@ class FakePartnerServer {
     stale['data'] = <String, Object?>{
       'reason': 'stale',
       'status': order.status.wire,
-      'status_label': _labels[order.status],
+      'status_label': _labelOf(order),
     };
     return FakeResponse(409, stale);
   }
@@ -1916,7 +1942,7 @@ class FakePartnerServer {
           reason: 'stale',
           data: <String, Object?>{
             'status': order.status.wire,
-            'status_label': _labels[order.status],
+            'status_label': _labelOf(order),
             'preview': now,
           },
         );
@@ -2056,7 +2082,7 @@ class FakePartnerServer {
       'uuid': o.uuid,
       'short_code': o.shortCode,
       'status': o.status.wire,
-      'status_label': _labels[o.status],
+      'status_label': _labelOf(o),
       'type': o.type.wire,
       'channel': o.channel,
       'store_id': o.storeId,
@@ -2064,11 +2090,26 @@ class FakePartnerServer {
       'branch_name': branches[o.branchId]?.name,
       'payment_method': o.paymentMethod,
       'payment_status': o.paymentStatus,
+      'awaits_payment': o.awaitsPayment,
+      'pickup': switch (o.pickupAt) {
+        null => null,
+        final DateTime at => <String, Object?>{
+          'pickup_at': at.toUtc().toIso8601String(),
+          'kitchen_fire_at': at
+              .toUtc()
+              .subtract(const Duration(minutes: 30))
+              .toIso8601String(),
+          'kitchen_fired_at': null,
+          'waiting': true,
+          'local_time': _localTime(at),
+        },
+      },
       'subtotal': o.total,
       'discount': '0.00',
       'delivery_price': '0.00',
       'service_charge_amount': '0.00',
       'place_fee_amount': '0.00',
+      'packaging_amount': o.packaging,
       'total_price': o.total,
       'notes': null,
       'guests_count': null,
@@ -2127,6 +2168,7 @@ class FakePartnerServer {
       'ready_at': at(OrderStatus.ready),
       'closed_at': o.finished ? isoUtc(o.history.last.at) : null,
       'waiting_seconds': _now.difference(o.createdAt).inSeconds,
+      if (o.tillUnpaid) 'till_unpaid': true,
       if (reader != null) ...<String, Object?>{
         'status_history': <Json>[
           for (final ({OrderStatus? from, OrderStatus to, DateTime at, int? by})
@@ -2138,13 +2180,29 @@ class FakePartnerServer {
               'created_at': isoUtc(h.at),
             },
         ],
-        'refund_by': o.refund == RefundRoute.storeOwn && o.status.isCancellation
-            ? 'store_own_account'
-            : null,
-        'refund_returned':
-            o.refund == RefundRoute.storeOwn && o.status.isCancellation
-            ? false
-            : null,
+        // Money the store holds is the store's to give back: its own account, or the cash of its till
+        ...switch ((o.refund, o.paymentMethod)) {
+          (RefundRoute.storeOwn, _) when o.status.isCancellation =>
+            <String, Object?>{
+              'refund_by': 'store_own_account',
+              'refund_returned': false,
+              'refund_due': o.total,
+            },
+          (RefundRoute.manual, 'cash') when o.status.isCancellation =>
+            <String, Object?>{
+              'refund_by': 'store_cash',
+              'refund_returned': false,
+              'refund_due': o.total,
+            },
+          _ => const <String, Object?>{
+            'refund_by': null,
+            'refund_returned': null,
+            'refund_due': null,
+          },
+        },
+        // The mark of the panel, which the app does not have
+        'can_mark_cash_refunded': false,
+        'till_refund_due': o.tillRefundDue,
         if (stores[o.storeId]!.appOn) ...<String, Object?>{
           'accepted_by': _person(acceptedBy()),
           'next_statuses': _nextStatuses(o, reader),
@@ -2188,4 +2246,11 @@ class FakePartnerAdapter implements HttpClientAdapter {
 
   @override
   void close({bool force = false}) {}
+}
+
+/// `29.12 17:00` in Tashkent, as the server writes `local_time`.
+String _localTime(DateTime at) {
+  final DateTime t = at.toUtc().add(const Duration(hours: 5));
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${two(t.day)}.${two(t.month)} ${two(t.hour)}:${two(t.minute)}';
 }

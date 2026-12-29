@@ -167,6 +167,7 @@ class StoreOwnAccountRefundTest extends TestCase
         $admin = $this->makeStaff(UserRole::SUPER_ADMIN, null, null, ['store_id' => null]);
         $this->assertTrue(app(OrderStatusService::class)->refund($order->fresh(), $admin, 'Mijoz shikoyati')->changed);
         $this->assertSame('0.00', $this->debt());
+        // One admin is still enough. L wave: nothing was paid by a provider, so there is no recorded refund to name a payer of
         $this->assertNull($this->card($order, $this->confirmedSession($this->makeMember()))['refund_by']);
     }
 
@@ -353,7 +354,7 @@ class StoreOwnAccountRefundTest extends TestCase
             ->assertCreated()->assertJsonPath('data.refund_by', null)->json('data.id');
         $this->adminJson('POST', "/refund-requests/{$id}/approve", $approver, ['reason' => 'Tasdiq'])->assertOk()
             ->assertJsonPath('data.refund_by', null)->assertJsonPath('data.execution.refund_by', null)
-            ->assertJsonPath('message', "Tasdiqlandi. 50 000 so'mni mijozga to'lov tizimi kabinetida yoki naqd qaytaring.");
+            ->assertJsonPath('message', "Tasdiqlandi. 50 000 so'mni mijozga to'lov tizimi kabinetida o'zingiz qaytaring.");
 
         $this->assertSame(['0.00', '0.00'], [(string) $this->store->fresh()->debt_balance, (string) $this->store->fresh()->wallet_balance]);
         $this->assertNull($this->card($order, $approver)['refund_by']);
@@ -549,11 +550,9 @@ class StoreOwnAccountRefundTest extends TestCase
         $this->adminJson('POST', "/orders/{$delivered->uuid}/refund-requests", $this->confirmedSession($this->makeMember()), ['amount' => '50000', 'reason' => 'Taom kelmadi'])->assertCreated();
         $mark($delivered)->assertStatus(422)->assertJsonPath('code', 'no_approved_refund');
 
-        // A platform-collected order, refunded: RIZQIM returns that money itself
+        // Money RIZQIM collected, no refund decided (a decided one is marked too: RefundOwedTest)
         $platform = $this->deliveredOrder('click', 'PLATFORM');
-        $admin = $this->makeStaff(UserRole::SUPER_ADMIN, null, null, ['store_id' => null]);
-        app(OrderStatusService::class)->refund($platform, $admin, 'Mijoz shikoyati');
-        $mark($platform)->assertStatus(422)->assertJsonPath('code', 'not_store_own_refund');
+        $mark($platform)->assertStatus(422)->assertJsonPath('code', 'no_approved_refund');
 
         foreach ([$delivered, $platform] as $order) {
             $this->assertNull(Payment::where('order_id', $order->id)->sole()->payload['refunded_manually_by'] ?? null);

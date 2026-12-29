@@ -68,6 +68,44 @@ describe('Kassa sozlamalari: access', () => {
 });
 
 describe('Sexlar', () => {
+  it("says where each station hears of an order, and warns of one with neither a screen nor a till's printer", async () => {
+    const till = { uuid: 'dev-1', name: 'Kassa 1' };
+    const row = (over: Record<string, unknown>) => ({ station_id: 1, name: 'Osh sexi', screen: false, printer: null, till: null, ...over });
+    await open('Sexlar', {
+      'GET /api/v1/owner/branches/1/pos-settings': () =>
+        ok(
+          posSettings({
+            kitchen_output: {
+              stations: [
+                row({ screen: true, printer: 'Oshxona', till }),
+                row({ station_id: 3, name: 'Bar', screen: true }),
+                row({ station_id: 4, name: 'Choyxona' }),
+                row({ station_id: null, name: null, printer: 'Umumiy' }),
+              ],
+            },
+          }),
+        ),
+    });
+    const heading = await screen.findByRole('heading', { name: 'Oshxona buyurtmani qayerdan biladi' });
+    const lines = within(heading.closest('div')!.parentElement!).getAllByRole('listitem');
+    expect(lines).toHaveLength(4);
+    expect(lines[0]).toHaveTextContent("Oshxona ekranida ko'rinadi. Marka: «Oshxona» printeri, «Kassa 1» kassasidan.");
+    expect(lines[0]).not.toHaveTextContent('Buyurtma bormaydi');
+    expect(lines[1]).toHaveTextContent("Oshxona ekranida ko'rinadi.");
+    expect(lines[1]).not.toHaveTextContent('Marka');
+    expect(lines[2]).toHaveTextContent('Buyurtma bormaydi');
+    expect(lines[2]).toHaveTextContent("Ekran ham, printer ham yo'q");
+    expect(lines[3]).toHaveTextContent('Sexsiz taomlar');
+    expect(lines[3]).toHaveTextContent('Buyurtma bormaydi');
+    expect(lines[3]).toHaveTextContent("«Umumiy» printeriga chiqaradigan kassa yo'q");
+  });
+
+  it('an older server does not say where the tickets come out: nothing is claimed', async () => {
+    await open('Sexlar');
+    expect(await screen.findByText('Osh sexi')).toBeInTheDocument();
+    expect(screen.queryByText('Oshxona buyurtmani qayerdan biladi')).not.toBeInTheDocument();
+  });
+
   it('lists the stations, the inactive one marked by its switch', async () => {
     const { typing } = await open('Sexlar');
     expect(await screen.findByText('Osh sexi')).toBeInTheDocument();
@@ -279,6 +317,26 @@ describe('Kassa sozlamalari (filial)', () => {
         holidays: ['2026-11-05', '2026-12-31'],
       },
     });
+  });
+
+  it('says that a till paired without a branch prints nothing, and shows the refusal beside the field', async () => {
+    const { typing } = await open('Kassa sozlamalari', {
+      'GET /api/v1/owner/devices': () => ok([device(), device({ uuid: 'dev-9', name: 'Zaxira', branch_id: null })]),
+      'PUT /api/v1/owner/branches/1/pos-settings': () => json({ success: false, message: 'Xato', errors: { 'pos_settings.printing_device_id': ['Bu kassa filialsiz ulangan.'] } }, 422),
+    });
+    await typing.selectOptions(await screen.findByLabelText('Chop etuvchi kassa'), 'Zaxira (filialsiz ulangan: marka chiqarmaydi)');
+    await typing.click(screen.getByRole('button', { name: 'Saqlash' }));
+    expect(await screen.findByText('Bu kassa filialsiz ulangan.')).toBeInTheDocument();
+  });
+
+  it('shows the step of an equal split (100 when the server does not say) and sends the chosen one', async () => {
+    const { calls, typing } = await open('Kassa sozlamalari', { 'PUT /api/v1/owner/branches/1/pos-settings': () => ok(posSettings()) });
+    const step = await screen.findByLabelText("Schyotni teng bo'lish qadami");
+    expect(step).toHaveValue('100');
+    await typing.selectOptions(step, '1000');
+    await typing.click(screen.getByRole('button', { name: 'Saqlash' }));
+    await waitFor(() => expect(calls.some((call) => call.method === 'PUT')).toBe(true));
+    expect(await last(calls, 'PUT').json()).toEqual({ pos_settings: { split_step: 1000 } });
   });
 
   it('can only be saved once something changed, and then sends only that', async () => {

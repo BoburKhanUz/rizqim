@@ -1,4 +1,5 @@
 import type { operations } from '@rizqim/api-client';
+import type { PickupForLater } from '../orders/pickup';
 import { getOrderActions, type OrderAction, type OrderActionId } from '../orders/status';
 import type { OrderStatus, OrderType, StaffCancelReason } from '../types';
 import type { StaffApi } from './client';
@@ -10,11 +11,21 @@ import type { JsonRequest, OkData } from './types';
 // GET /staff/orders (filters, keyset cursor), GET /staff/orders/{uuid} (the detail), POST /staff/orders/{uuid}/status
 // (the role-checked status change, docs/API.md §9.1). The shapes are the generated ones.
 
+// Fields an older server does not send
+export interface StaffOrderExtras {
+  // A new online order nobody has paid yet: shown greyed ("To'lov kutilmoqda"), never offered to accept, never announced
+  awaits_payment?: boolean;
+  // The time a customer of a later pickup comes, and the kitchen's; null: an ordinary order
+  pickup?: PickupForLater | null;
+  // Bags and boxes, part of the total; an older server does not send it
+  packaging_amount?: string;
+}
+
 // An order as GET /staff/orders lists it (customer, delivery and courier are null without orders.manage)
-export type StaffOrder = OkData<'staffOrder.index'>[number];
+export type StaffOrder = OkData<'staffOrder.index'>[number] & StaffOrderExtras;
 export type StaffOrderItem = StaffOrder['items'][number];
 // An order as GET /staff/orders/{uuid} sends it: the list fields plus the status history
-export type StaffOrderDetail = OkData<'staffOrder.show'>;
+export type StaffOrderDetail = OkData<'staffOrder.show'> & StaffOrderExtras;
 export type StaffOrderHistoryEntry = StaffOrderDetail['status_history'][number];
 
 // The filters of GET /staff/orders (every one optional; send the same ones on every page)
@@ -117,8 +128,8 @@ export const BOARD_ACTION_PERMISSIONS: Record<OrderActionId, readonly string[]> 
 
 // The next actions of a board card for someone holding `permissions`: the staff screens' actions (orders/status.ts) less
 // the ones their permissions do not open.
-export function getBoardActions(order: { status: string; type: string; channel?: string | null }, permissions: readonly string[]): OrderAction[] {
-  const actions = getOrderActions({ status: order.status as OrderStatus, order_type: order.type as OrderType, channel: order.channel }, 'manager');
+export function getBoardActions(order: { status: string; type: string; channel?: string | null; awaits_payment?: boolean }, permissions: readonly string[]): OrderAction[] {
+  const actions = getOrderActions({ status: order.status as OrderStatus, order_type: order.type as OrderType, channel: order.channel, awaits_payment: order.awaits_payment }, 'manager');
   return actions.filter((action) => BOARD_ACTION_PERMISSIONS[action.id].some((permission) => permissions.includes(permission)));
 }
 

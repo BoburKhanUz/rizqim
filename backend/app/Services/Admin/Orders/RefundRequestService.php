@@ -2,6 +2,7 @@
 
 namespace App\Services\Admin\Orders;
 
+use App\Domain\Pos\Billing\TillMoney;
 use App\Enums\AdminPermission;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
@@ -12,6 +13,7 @@ use App\Models\User;
 use App\Services\Admin\AdminPermissionService;
 use App\Services\Order\OrderStatusService;
 use App\Services\Order\OrderTransitionException;
+use App\Services\Payment\StoreOwnRefund;
 use App\Support\Money;
 use Illuminate\Support\Facades\DB;
 
@@ -27,8 +29,8 @@ use Illuminate\Support\Facades\DB;
  *  - anything else (a part of a delivered order, the rest after an earlier part, a cancelled order whose money was
  *    flagged for a manual refund) is spread over the payments still paid, oldest first: a keshbek payment's share goes
  *    back to the customer's balance at once (as OrderStatusService::refundKeshbek does it; once a keshbek payment is
- *    given back in full it is `refunded`), any other share is a manual refund the approver makes in the provider's
- *    cabinet or in cash — mode `balance` when all of it went to the balance, `manual` otherwise. No Click/Payme refund
+ *    given back in full it is `refunded`), any other share is a manual refund: the store's to make when it holds the
+ *    money (StoreOwnRefund: its own account, or the cash of its till), else the approver's in the provider's cabinet — mode `balance` when all of it went to the balance, `manual` otherwise. No Click/Payme refund
  *    API is called: the code base has none (Payme's refunds arrive as its CancelTransaction webhook, Click and Uzum have
  *    no refund call here), see docs/API.md "Buyurtmalar".
  * Wave P: Paylov refunds only a whole transaction (payment/cancel has no amount): a request for a Paylov order must be
@@ -74,7 +76,7 @@ class RefundRequestService
     public function balance(Order $order): array
     {
         return self::balanceOf(
-            Payment::query()->where('order_id', $order->id)->get(['id', 'provider', 'amount', 'status', 'payload', 'cancelled_at']),
+            StoreOwnRefund::withCash($order, Payment::query()->where('order_id', $order->id)->get(['id', 'provider', 'amount', 'status', 'payload', 'cancelled_at'])),
             self::approvedRequests([(int) $order->id])->get(),
         );
     }
@@ -100,7 +102,7 @@ class RefundRequestService
      * payment refunded since is covered by that payment's refund and not counted again. An approval without
      * allocations (written before they were recorded) counts in full, and so does a share on a payment that is neither
      * paid nor refunded: never less than what really went back. `allocated` — the approved shares per payment still
-     * paid.
+     * paid, or what was recorded as returned by hand where that is more.
      *
      * @param  iterable<Payment>  $payments  the order's payments (any status)
      * @param  iterable<OrderRefundRequest>  $approved  the order's approved requests
@@ -141,6 +143,20 @@ class RefundRequestService
                 if ($payment !== null) {
                     $allocated[$share['payment_id']] = ($allocated[$share['payment_id']] ?? Money::zero())->plus($share['amount']);
                 }
+            }
+        }
+
+        // L wave: money recorded as given back by hand (StoreOwnRefund::markReturned) went back, approved share or not: a
+        // cancelled order's money returned at the till or in the cabinet cannot be asked for a second time
+        foreach ($counted as $id => $payment) {
+            if ($payment->status !== PaymentStatus::PAID) {
+                continue;
+            }
+            $marked = StoreOwnRefund::returnedByHand($payment);
+            $share = $allocated[$id] ?? Money::zero();
+            if ($marked->isGreaterThan($share)) {
+                $refunded = $refunded->plus($marked->minus($share));
+                $allocated[$id] = $marked;
             }
         }
 
@@ -259,6 +275,11 @@ class RefundRequestService
                 throw new AdminOrderException("Bu buyurtma bo'yicha qaytarish so'rovi allaqachon tasdiq kutmoqda.", 'refund_request_pending', 409);
             }
 
+            // Review L: a till took it: the till gives it back, out of its drawer and with a refund receipt
+            if (\App\Domain\Pos\Billing\OnlineTillPayment::held($order)->isPositive()) {
+                throw new AdminOrderException(TillMoney::GIVEN_BACK_BY, TillMoney::REASON);
+            }
+
             $money = Money::of($amount);
             $refundable = $this->balance($order)['refundable'];
             $this->assertPaylovRefundable($order, $money, $refundable);
@@ -291,16 +312,20 @@ class RefundRequestService
      */
     public function approve(OrderRefundRequest $refund, User $approver, ?string $note): array
     {
-        return DB::transaction(function () use ($refund, $approver, $note) {
+        $result = DB::transaction(function () use ($refund, $approver, $note) {
             $refund = $this->lockForDecision($refund, $approver, OrderRefundRequest::APPROVED);
             if (!$refund->isPending()) {
                 return ['request' => $refund, 'replayed' => true];
             }
 
             $order = Order::whereKey($refund->order_id)->lockForUpdate()->firstOrFail();
+            // Review LR, E2: the till took the money after the request was made: it has its own road back
+            if (\App\Domain\Pos\Billing\OnlineTillPayment::held($order)->isPositive()) {
+                throw new AdminOrderException(TillMoney::GIVEN_BACK_BY . " So'rovni rad eting.", TillMoney::REASON);
+            }
             // Review finding 7: a delivered store-owned order's commission goes back only after two people; an asker
             // whose account was deleted is nobody (whole or partial request alike: make a new request)
-            if ($refund->requested_by === null && $order->status === OrderStatus::DELIVERED && \App\Services\Payment\StoreOwnRefund::isStoreOwned($order)) {
+            if ($refund->requested_by === null && $order->status === OrderStatus::DELIVERED && StoreOwnRefund::isStoreOwned($order)) {
                 $missing = \App\Services\Order\OrderStatusService::requesterMissing();
                 throw new AdminOrderException($missing->getMessage(), $missing->reason, 422);
             }
@@ -312,6 +337,7 @@ class RefundRequestService
             \App\Models\Store::whereKey($order->store_id)->lock(\App\Models\Store::ledgerLock())->first();
             $amount = Money::of($refund->amount);
             $payments = Payment::where('order_id', $order->id)->orderBy('id')->lockForUpdate()->get();
+            StoreOwnRefund::recordCash($order, $payments);
             $balance = self::balanceOf($payments, self::approvedRequests([(int) $order->id])->get());
             if ($amount->isGreaterThan($balance['refundable'])) {
                 throw new AdminOrderException(
@@ -386,6 +412,7 @@ class RefundRequestService
                         'approved_by' => (int) $approver->id,
                         'approved_at' => $now->toIso8601String(),
                     ]];
+                    unset($payload[StoreOwnRefund::SETTLED]); // this share is still to be given back
                 }
                 $payment->update(['payload' => $payload]);
             }
@@ -403,10 +430,11 @@ class RefundRequestService
                     'payment_method' => $order->payment_method,
                     'automatic_amount' => $automatic->toString(),
                     'manual_amount' => $manual->toString(),
-                    // Owner decision 4: who returns the manual part — the store from its own account (RIZQIM holds none
-                    // of that money), or null (the approver, as before)
-                    'refund_by' => collect($shares)->contains(fn (array $share) => $share['kind'] === self::KIND_MANUAL
-                        && \App\Services\Payment\StoreOwnRefund::isStores($order, $share['payment'])) ? \App\Services\Payment\StoreOwnRefund::REFUND_BY : null,
+                    // Owner decision 4: who returns the manual part — the store from its own account (`store_own_account`)
+                    // or, of a cash order, from its till (`store_cash`): RIZQIM holds none of that money; null: the
+                    // approver, in the provider's cabinet of RIZQIM's account
+                    'refund_by' => collect($shares)->where('kind', self::KIND_MANUAL)
+                        ->map(fn (array $share) => StoreOwnRefund::refundBy($order, $share['payment']))->filter()->first(),
                     // Provider refunds are not automated for Click/Payme: the money is returned by hand; wave P: Paylov's
                     // are (payment/cancel, the whole payment)
                     'provider_refund' => match (true) {
@@ -430,6 +458,12 @@ class RefundRequestService
 
             return ['request' => $refund->refresh(), 'replayed' => false];
         });
+        if (!$result['replayed']) {
+            // The store and the customer hear the sum and who gives it back, once, after the commit
+            $result['request']->getConnection()->afterCommit(fn () => app(\App\Services\Notifications\RefundNotices::class)->approved($result['request']));
+        }
+
+        return $result;
     }
 
     /**

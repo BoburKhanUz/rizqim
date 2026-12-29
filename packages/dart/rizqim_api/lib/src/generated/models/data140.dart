@@ -4,41 +4,41 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'products2.dart';
+import 'recipe3.dart';
+import 'inherited3.dart';
+import 'versions3.dart';
 
 part 'data140.g.dart';
 
 @JsonSerializable()
 class Data140 {
   const Data140({
-    required this.branchId,
-    required this.date,
-    required this.businessDate,
-    required this.enforced,
-    required this.setValue,
-    required this.productIds,
-    required this.previousDate,
-    required this.products,
+    required this.saved,
+    required this.target,
+    required this.targetId,
+    required this.name,
+    required this.yieldUnit,
+    required this.yieldInBatchUnits,
+    required this.recipe,
+    required this.inherited,
+    required this.versions,
   });
 
   factory Data140.fromJson(Map<String, Object?> json) =>
       _$Data140FromJson(json);
 
-  @JsonKey(name: 'branch_id')
-  final int branchId;
-  final String? date;
-  @JsonKey(name: 'business_date')
-  final String businessDate;
-  final bool enforced;
-
-  /// The name has been replaced because it contains a keyword. Original name: `set`.
-  @JsonKey(name: 'set')
-  final bool setValue;
-  @JsonKey(name: 'product_ids')
-  final Map<String, int> productIds;
-  @JsonKey(name: 'previous_date')
-  final String? previousDate;
-  final List<Products2> products;
+  final bool saved;
+  final String target;
+  @JsonKey(name: 'target_id')
+  final int targetId;
+  final String name;
+  @JsonKey(name: 'yield_unit')
+  final String yieldUnit;
+  @JsonKey(name: 'yield_in_batch_units')
+  final bool yieldInBatchUnits;
+  final Recipe3? recipe;
+  final Inherited3? inherited;
+  final List<Versions3> versions;
 
   Map<String, Object?> toJson() => _$Data140ToJson(this);
 }

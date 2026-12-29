@@ -4,35 +4,43 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'by_method4.dart';
-import 'late_value.dart';
-import 'pending_qr.dart';
+import 'fiscal38.dart';
 
 part 'refunds7.g.dart';
 
 @JsonSerializable()
 class Refunds7 {
   const Refunds7({
-    required this.count,
+    required this.uuid,
+    required this.orderUuid,
+    required this.billUuid,
+    required this.paymentUuid,
     required this.amount,
-    required this.byMethod,
-    this.lateValue,
-    this.pendingQr,
+    required this.method,
+    required this.reason,
+    required this.approvedBy,
+    required this.fiscal,
+    required this.createdAt,
   });
 
   factory Refunds7.fromJson(Map<String, Object?> json) =>
       _$Refunds7FromJson(json);
 
-  final int count;
+  final String uuid;
+  @JsonKey(name: 'order_uuid')
+  final String? orderUuid;
+  @JsonKey(name: 'bill_uuid')
+  final String? billUuid;
+  @JsonKey(name: 'payment_uuid')
+  final String? paymentUuid;
   final String amount;
-  @JsonKey(name: 'by_method')
-  final List<ByMethod4> byMethod;
-
-  /// The name has been replaced because it contains a keyword. Original name: `late`.
-  @JsonKey(name: 'late')
-  final LateValue? lateValue;
-  @JsonKey(name: 'pending_qr')
-  final PendingQr? pendingQr;
+  final String method;
+  final String reason;
+  @JsonKey(name: 'approved_by')
+  final int? approvedBy;
+  final Fiscal38 fiscal;
+  @JsonKey(name: 'created_at')
+  final String? createdAt;
 
   Map<String, Object?> toJson() => _$Refunds7ToJson(this);
 }

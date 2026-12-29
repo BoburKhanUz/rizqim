@@ -4,26 +4,26 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'session2.dart';
+
 part 'data409.g.dart';
 
 @JsonSerializable()
 class Data409 {
   const Data409({
-    required this.handoverUuid,
-    required this.cashMovementUuid,
-    required this.balance,
-    required this.held,
+    required this.session,
+    required this.todayMinutes,
+    required this.businessDate,
   });
 
   factory Data409.fromJson(Map<String, Object?> json) =>
       _$Data409FromJson(json);
 
-  @JsonKey(name: 'handover_uuid')
-  final String handoverUuid;
-  @JsonKey(name: 'cash_movement_uuid')
-  final String cashMovementUuid;
-  final String balance;
-  final String held;
+  final Session2? session;
+  @JsonKey(name: 'today_minutes')
+  final int todayMinutes;
+  @JsonKey(name: 'business_date')
+  final String businessDate;
 
   Map<String, Object?> toJson() => _$Data409ToJson(this);
 }

@@ -16,6 +16,8 @@ keyin qizil ("menejerga ayting"). Bu normal: **savdo to'xtamaydi**.
 5. **Sozlamalar → Zaxira → Qisqa hisobotni chop etish**. Qog'ozni menejerga bering va saqlang (kassa 2 soatdan keyin o'zi ham chiqaradi).
 6. Ilova aloqa uzilganini aytsa ("Aloqa yo'q: to'lov holati noma'lum"): **xuddi shu amalni qayta bosing** — ikki marta yozilmaydi.
 
+7. Mehmon chek nusxasini so'rasa: **Navbat → Bugun yopilgan**, raqami bilan toping. Faqat kassada saqlangani ko'rinadi; nusxa shu kassada to'langaniga chiqadi.
+
 ## QILMANG
 
 - Ilovani **yopmang**, **o'chirmang**, ma'lumotlarini **tozalamang**, qayta o'rnatmang.
@@ -25,8 +27,8 @@ keyin qizil ("menejerga ayting"). Bu normal: **savdo to'xtamaydi**.
 
 ## Ishlamaydi (internet qaytgach)
 
-Hisobni bo'lish, QR, nasiya, bron avansi, pulni qaytarish, ko'chirish va birlashtirish, buyurtmani bekor qilish, yuborilgan taomni
-o'chirish, kirim-chiqim, smena ochish va **Z**. Katta chegirma ham (kichigi, filial chegarasigacha, ishlashi mumkin). Yangi buyurtma
+Hisobni bo'lish, QR, nasiya, bron avansi, pulni qaytarish, to'lov turini o'zgartirish, ko'chirish (bitta taomni ham) va birlashtirish, buyurtmani bekor qilish, yuborilgan taomni
+o'chirish, Mini App va ilova buyurtmasining pulini olish, kirim-chiqim, smena ochish va **Z**. Katta chegirma ham (kichigi, filial chegarasigacha, ishlashi mumkin). Yangi buyurtma
 kassa 24 soatdan ortiq serverga ulanmagan bo'lsa ochilmaydi; **to'lov va ochiq buyurtmani yopish baribir ishlaydi**.
 
 ## Ilova qayta ochilib qolsa

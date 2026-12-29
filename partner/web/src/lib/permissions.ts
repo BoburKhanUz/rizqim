@@ -19,6 +19,7 @@ import {
   LayoutDashboard,
   Map,
   Megaphone,
+  MessageSquareWarning,
   PackageX,
   PiggyBank,
   Printer,
@@ -51,6 +52,7 @@ import type { MessageKey } from '@/i18n';
 //   zones      draw delivery zones (zones.manage, owner only)
 //   floor      halls, places, the floor map, room tariffs, per-guest items (tables.manage; tariffs and guest items inside need
 //              settings.manage, changing halls the owner or manager role)
+//   complaints the customers' complaints and the store's answers (orders.view; answering needs orders.manage), owner and managers
 //   couriers   who is on shift, deliveries, issues, the courier settings and the couriers' money (orders.assign_courier /
 //              orders.cancel / staff.manage / courier_cash.manage), only in a store that uses the courier app (feature
 //              `courierApp`; Phase 7 K1, K2)
@@ -75,6 +77,7 @@ import type { MessageKey } from '@/i18n';
 export type NavKey =
   | 'dashboard'
   | 'orders'
+  | 'complaints'
   | 'couriers'
   | 'bookings'
   | 'banquets'
@@ -123,12 +126,14 @@ export interface NavItem {
   feature?: NavFeature;
 }
 
-export type NavFeature = 'courierApp';
+// 'complaints' is on for the owner and the managers: the server lists the store's complaints to these two roles only
+export type NavFeature = 'courierApp' | 'complaints';
 const NO_FEATURES: readonly NavFeature[] = [];
 
 export const NAV_ITEMS: readonly NavItem[] = [
   { key: 'dashboard', href: '/dashboard', label: 'nav_dashboard', anyOf: ['orders.view', 'reports.view'], icon: LayoutDashboard },
   { key: 'orders', href: '/orders', label: 'nav_orders', anyOf: ['orders.view'], icon: ClipboardList },
+  { key: 'complaints', href: '/complaints', label: 'cmpl_nav', anyOf: ['orders.view'], icon: MessageSquareWarning, feature: 'complaints' },
   { key: 'couriers', href: '/couriers', label: 'cour_nav', anyOf: ['orders.assign_courier', 'orders.cancel', 'staff.manage', 'courier_cash.manage'], icon: Bike, feature: 'courierApp' },
   { key: 'bookings', href: '/bookings', label: 'nav_bookings', anyOf: ['bookings.manage'], icon: CalendarDays },
   // P6-51/P6-52: the to'yxona's events (halls × dates × slots), packages and prices

@@ -11,10 +11,12 @@ use App\Events\OrderCreated;
 use App\Features\Features;
 use App\Models\Order;
 use App\Models\User;
+use App\Services\Admin\Orders\OrderSla;
 use App\Services\Notifications\NotificationMessage;
 use App\Services\Notifications\NotificationRouter;
 use App\Services\Push\OrderPushMessages;
 use App\Services\Push\PushSender;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -36,24 +38,42 @@ class SendStaffNewOrderPush
 
     public function handle(OrderCreated $event): void
     {
-        $this->alarm->created($event); // first: whom it rings gets no push (peopleWithTheAlarm)
+        $this->tell($event->order);
+    }
+
+    /**
+     * Whom the new order's push goes to.
+     *
+     * @return Collection<int, User>
+     */
+    public static function staffOf(Order $order): Collection
+    {
+        $staff = User::where('store_id', $order->store_id)
+            ->where('role', UserRole::MANAGER->value)
+            ->where(fn ($query) => $query->whereNull('branch_id')
+                ->when($order->branch_id, fn ($query) => $query->orWhere('branch_id', $order->branch_id)))
+            ->get();
+
+        return $staff->isNotEmpty() ? $staff : User::where('store_id', $order->store_id)->where('role', UserRole::OWNER->value)->get();
+    }
+
+    /**
+     * The alarm and the push of an order that is the store's now: at the checkout, or with its payment (StoreOrderNews).
+     * An online order nobody has paid yet is told to nobody.
+     */
+    public function tell(Order $order): void
+    {
+        if (OrderSla::awaitsPayment($order)) {
+            return;
+        }
+        $this->alarm->created(new OrderCreated($order)); // first: whom it rings gets no push (peopleWithTheAlarm)
 
         try {
             if (!$this->push->isConfigured()) {
                 return;
             }
 
-            $order = $event->order;
-            $staff = User::where('store_id', $order->store_id)
-                ->where('role', UserRole::MANAGER->value)
-                ->where(fn ($query) => $query->whereNull('branch_id')
-                    ->when($order->branch_id, fn ($query) => $query->orWhere('branch_id', $order->branch_id)))
-                ->get();
-
-            if ($staff->isEmpty()) {
-                $staff = User::where('store_id', $order->store_id)->where('role', UserRole::OWNER->value)->get();
-            }
-
+            $staff = self::staffOf($order);
             $content = $this->messages->forNewOrder($order);
             $alarmed = $staff->isNotEmpty() ? $this->peopleWithTheAlarm($order) : [];
 

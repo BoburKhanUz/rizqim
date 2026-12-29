@@ -8,6 +8,7 @@ import 'mode.dart';
 import 'alerts3.dart';
 import 'booking_confirmation3.dart';
 import 'debt_reminders3.dart';
+import 'split_step.dart';
 
 part 'pos_settings3.g.dart';
 
@@ -26,6 +27,7 @@ class PosSettings3 {
     this.billPrinter,
     this.bookingConfirmation,
     this.debtReminders,
+    this.splitStep,
   });
 
   factory PosSettings3.fromJson(Map<String, Object?> json) =>
@@ -52,6 +54,8 @@ class PosSettings3 {
   final BookingConfirmation3? bookingConfirmation;
   @JsonKey(name: 'debt_reminders')
   final DebtReminders3? debtReminders;
+  @JsonKey(name: 'split_step')
+  final SplitStep? splitStep;
 
   Map<String, Object?> toJson() => _$PosSettings3ToJson(this);
 }

@@ -4,10 +4,11 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'pickup37.dart';
 import 'customer7.dart';
 import 'delivery7.dart';
-import 'courier11.dart';
-import 'items63.dart';
+import 'courier12.dart';
+import 'items70.dart';
 
 part 'online4.g.dart';
 
@@ -25,19 +26,22 @@ class Online4 {
     required this.branchName,
     required this.paymentMethod,
     required this.paymentStatus,
+    required this.awaitsPayment,
+    required this.pickup,
     required this.uuid,
     required this.discount,
     required this.deliveryPrice,
     required this.serviceChargeAmount,
     required this.placeFeeAmount,
+    required this.packagingAmount,
     required this.totalPrice,
     required this.notes,
     required this.guestsCount,
     required this.hallRef,
     required this.tableRef,
     required this.cancelReason,
-    required this.cancelNote,
     required this.waitingSeconds,
+    required this.customer,
     required this.delivery,
     required this.courier,
     required this.itemsTotal,
@@ -49,7 +53,8 @@ class Online4 {
     required this.preparingAt,
     required this.readyAt,
     required this.closedAt,
-    required this.customer,
+    required this.cancelNote,
+    this.tillUnpaid,
   });
 
   factory Online4.fromJson(Map<String, Object?> json) =>
@@ -73,6 +78,9 @@ class Online4 {
   final String paymentMethod;
   @JsonKey(name: 'payment_status')
   final String paymentStatus;
+  @JsonKey(name: 'awaits_payment')
+  final bool awaitsPayment;
+  final Pickup37? pickup;
   final String subtotal;
   final String discount;
   @JsonKey(name: 'delivery_price')
@@ -81,6 +89,8 @@ class Online4 {
   final String serviceChargeAmount;
   @JsonKey(name: 'place_fee_amount')
   final String placeFeeAmount;
+  @JsonKey(name: 'packaging_amount')
+  final String packagingAmount;
   @JsonKey(name: 'total_price')
   final String totalPrice;
   final String? notes;
@@ -96,12 +106,12 @@ class Online4 {
   final String? cancelNote;
   final Customer7? customer;
   final Delivery7? delivery;
-  final Courier11? courier;
+  final Courier12? courier;
   @JsonKey(name: 'items_total')
   final int itemsTotal;
   @JsonKey(name: 'items_ready')
   final int itemsReady;
-  final List<Items63> items;
+  final List<Items70> items;
   @JsonKey(name: 'created_at')
   final String? createdAt;
   @JsonKey(name: 'updated_at')
@@ -116,6 +126,8 @@ class Online4 {
   final String? closedAt;
   @JsonKey(name: 'waiting_seconds')
   final int waitingSeconds;
+  @JsonKey(name: 'till_unpaid')
+  final bool? tillUnpaid;
 
   Map<String, Object?> toJson() => _$Online4ToJson(this);
 }

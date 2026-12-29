@@ -386,6 +386,18 @@ final class BillFiscalizer
         if ($payment->provider === PosTender::QR->value && ($card = $this->uzqrCard($payment, $amount)) !== null) {
             return $card;
         }
+        // Review L (LH 3): the payment's type was put right after the sale receipt was registered: the refund names
+        // that receipt and goes in its form
+        $registered = ((array) ($payment->payload ?? []))[PaymentTenderService::FISCAL] ?? null;
+        if (is_array($registered)) {
+            return new FiscalPayment(
+                form: $this->formOf((string) ($registered['tender'] ?? '')),
+                amount: $amount,
+                cardType: $registered['card_type'] ?? null,
+                transactionId: $registered['transaction_id'] ?? null,
+                cardLast4: $registered['card_last4'] ?? null,
+            );
+        }
 
         return match (PosTender::tryFrom((string) $payment->provider)) {
             PosTender::PREPAYMENT => new FiscalPayment($this->depositForm($bill), $amount, prepayment: true),

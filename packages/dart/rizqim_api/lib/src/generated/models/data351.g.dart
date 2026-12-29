@@ -7,25 +7,35 @@ part of 'data351.dart';
 // **************************************************************************
 
 Data351 _$Data351FromJson(Map<String, dynamic> json) => Data351(
-  packages: (json['packages'] as List<dynamic>)
-      .map((e) => Packages2.fromJson(e as Map<String, dynamic>))
+  date: json['date'] as String,
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  ordersCount: (json['orders_count'] as num).toInt(),
+  deliveredCount: (json['delivered_count'] as num).toInt(),
+  canceledCount: (json['canceled_count'] as num).toInt(),
+  refundedCount: (json['refunded_count'] as num).toInt(),
+  activeCount: (json['active_count'] as num).toInt(),
+  revenue: json['revenue'] as String,
+  averageCheck: json['average_check'] as String,
+  byStatus: (json['by_status'] as List<dynamic>)
+      .map((e) => ByStatus2.fromJson(e as Map<String, dynamic>))
       .toList(),
-  extras: (json['extras'] as List<dynamic>)
-      .map((e) => Extras3.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  halls: (json['halls'] as List<dynamic>)
-      .map((e) => Halls6.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  settings: Settings7.fromJson(json['settings'] as Map<String, dynamic>),
-  eventTypes: (json['event_types'] as List<dynamic>)
-      .map((e) => EventTypes2.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  alarm: Alarm.fromJson(json['alarm'] as Map<String, dynamic>),
+  computedAt: json['computed_at'] as String,
+  serverTime: json['server_time'] as String,
 );
 
 Map<String, dynamic> _$Data351ToJson(Data351 instance) => <String, dynamic>{
-  'packages': instance.packages,
-  'extras': instance.extras,
-  'halls': instance.halls,
-  'settings': instance.settings,
-  'event_types': instance.eventTypes,
+  'date': instance.date,
+  'branch_id': instance.branchId,
+  'orders_count': instance.ordersCount,
+  'delivered_count': instance.deliveredCount,
+  'canceled_count': instance.canceledCount,
+  'refunded_count': instance.refundedCount,
+  'active_count': instance.activeCount,
+  'revenue': instance.revenue,
+  'average_check': instance.averageCheck,
+  'by_status': instance.byStatus,
+  'alarm': instance.alarm,
+  'computed_at': instance.computedAt,
+  'server_time': instance.serverTime,
 };

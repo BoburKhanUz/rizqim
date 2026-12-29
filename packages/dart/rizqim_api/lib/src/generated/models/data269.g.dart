@@ -7,27 +7,15 @@ part of 'data269.dart';
 // **************************************************************************
 
 Data269 _$Data269FromJson(Map<String, dynamic> json) => Data269(
-  period: Period5.fromJson(json['period'] as Map<String, dynamic>),
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  summary: Summary5.fromJson(json['summary'] as Map<String, dynamic>),
-  byReason: (json['by_reason'] as List<dynamic>)
-      .map((e) => ByReason.fromJson(e as Map<String, dynamic>))
+  productId: (json['product_id'] as num).toInt(),
+  channels: json['channels'] as List<dynamic>,
+  prices: (json['prices'] as List<dynamic>)
+      .map((e) => Prices5.fromJson(e as Map<String, dynamic>))
       .toList(),
-  byActor: (json['by_actor'] as List<dynamic>)
-      .map((e) => ByActor.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  unpaidExpired: UnpaidExpired.fromJson(
-    json['unpaid_expired'] as Map<String, dynamic>,
-  ),
-  refunds: Refunds.fromJson(json['refunds'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data269ToJson(Data269 instance) => <String, dynamic>{
-  'period': instance.period,
-  'branch_id': instance.branchId,
-  'summary': instance.summary,
-  'by_reason': instance.byReason,
-  'by_actor': instance.byActor,
-  'unpaid_expired': instance.unpaidExpired,
-  'refunds': instance.refunds,
+  'product_id': instance.productId,
+  'channels': instance.channels,
+  'prices': instance.prices,
 };

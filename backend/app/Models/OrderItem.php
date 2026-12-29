@@ -48,6 +48,9 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property array{id: int, name: string, code: string, color: string}|null $brand P6-55: the brand snapshot
  * @property numeric-string|null $stock_taken what the line took from its variant's stock (null: none)
  *
+ * @property string|null $moved_from review L (LH 7): the place the dish was moved from (PosOrderService::moveItem)
+ * @property int|null $split_from_id the line this part was taken off
+ *
  * Wave T1: the dish's fiscal fields as sold (fiscalSnapshot); NULL on a line sold before them and on a combo's part lines; '' mxik_code: sold while the dish had no code
  * @property string|null $mxik_code
  * @property string|null $package_code
@@ -66,14 +69,14 @@ class OrderItem extends Model
         'added_by', 'voided_at', 'voided_by', 'void_reason', 'seat_no', 'note', 'client_line_id', 'price_source',
         'set_parts', 'course_no', 'weight_status', 'weight_basis', 'weighed_by', 'weighed_at', 'combo_parts',
         'combo_parent_id', 'brand_id', 'brand', 'stock_taken', 'void_restock', 'mxik_code', 'package_code', 'vat_rate', 'unavailable_reason',
-        'auto_guest',
+        'auto_guest', 'moved_from', 'split_from_id',
     ];
 
     /**
      * Not part of any response: the variant stock the line took (PosLineBuilder, CreateOrderAction) and the fiscal
      * snapshot (read by AccountingExport only).
      */
-    protected $hidden = ['stock_taken', 'void_restock', 'auto_guest', 'mxik_code', 'package_code', 'vat_rate'];
+    protected $hidden = ['moved_from', 'split_from_id', 'stock_taken', 'void_restock', 'auto_guest', 'mxik_code', 'package_code', 'vat_rate'];
 
     protected $casts = [
         'unit' => \App\Enums\MenuUnit::class,
@@ -93,6 +96,7 @@ class OrderItem extends Model
         'voided_at' => 'datetime',
         'void_restock' => 'boolean',
         'auto_guest' => 'boolean',
+        'split_from_id' => 'integer',
         'voided_by' => 'integer',
         'seat_no' => 'integer',
         // P6-21 / P6-25

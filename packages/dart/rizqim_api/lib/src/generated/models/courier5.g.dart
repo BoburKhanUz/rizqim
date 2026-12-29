@@ -6,10 +6,14 @@ part of 'courier5.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Courier5 _$Courier5FromJson(Map<String, dynamic> json) =>
-    Courier5(id: (json['id'] as num).toInt(), name: json['name'] as String);
+Courier5 _$Courier5FromJson(Map<String, dynamic> json) => Courier5(
+  id: (json['id'] as num).toInt(),
+  name: json['name'] as String,
+  active: json['active'] as bool,
+);
 
 Map<String, dynamic> _$Courier5ToJson(Courier5 instance) => <String, dynamic>{
   'id': instance.id,
   'name': instance.name,
+  'active': instance.active,
 };

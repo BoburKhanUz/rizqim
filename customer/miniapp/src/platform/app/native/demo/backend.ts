@@ -223,7 +223,7 @@ export class DemoApi {
       .slice(0, 20)
       .map((order) => {
         const read = order.updated_at <= this.kept.readUntil;
-        return { id: order.id, title: `Buyurtma ${formatOrderCode(order)}`, message: NEWS[order.status], type: `telegram_customer_${order.status}`, status: 'sent', is_read: read, read_at: read ? this.kept.readUntil : null, sent_at: order.updated_at };
+        return { id: order.id, title: `Buyurtma ${formatOrderCode(order)}`, message: order.status === 'delivered' && order.order_type === 'pickup' ? 'Buyurtma topshirildi. Yoqimli ishtaha!' : NEWS[order.status], type: `telegram_customer_${order.status}`, status: 'sent', is_read: read, read_at: read ? this.kept.readUntil : null, sent_at: order.updated_at };
       });
     return ok({ items, unread_count: items.filter((item) => !item.is_read).length, pagination: { current_page: 1, last_page: 1, per_page: 20, total: items.length } });
   }

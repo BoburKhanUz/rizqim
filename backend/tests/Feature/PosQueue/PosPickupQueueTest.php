@@ -6,6 +6,7 @@ use App\Domain\Pos\Orders\PosOrderService;
 use App\Enums\OrderStatus;
 use App\Events\Broadcast\QueueNumberBroadcast;
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Services\Telegram\TelegramMessenger;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
@@ -132,6 +133,32 @@ class PosPickupQueueTest extends TestCase
         $hall = (string) $this->tillAs('POST', '/pos/orders', ['channel' => 'pos_hall', 'table_id' => $this->room->id, 'guests_count' => 2, 'items' => [['variant_id' => $this->tea->uuid, 'quantity' => 1]], 'send' => true])
             ->assertCreated()->assertJsonPath('data.queue.status', null)->json('data.uuid');
         $this->tillAs('POST', "/pos/orders/{$hall}/ready")->assertStatus(422)->assertJsonPath('data.reason', 'not_in_queue');
+    }
+
+    /** Review L, finding 2: its cash is taken at the till; the number says so until it is, and is handed over anyway. */
+    public function test_a_cash_pickup_not_paid_at_the_till_says_so_on_its_number(): void
+    {
+        $this->app->instance(TelegramMessenger::class, new FakeTelegramMessenger());
+        \App\Models\Product::query()->update(['mxik_code' => '10202001001000000']);
+        $uuids = [];
+        foreach (['paid', 'unpaid'] as $which) {
+            $order = $this->orderWithItems(OrderStatus::NEW, ['order_type' => 'pickup', 'payment_method' => 'cash', 'payment_status' => 'pending', 'subtotal' => '226000', 'total_price' => '226000']);
+            // A fiscal till asks every line for its product's MXIK
+            OrderItem::where('order_id', $order->id)->update(['product_variant_id' => $order->items()->whereNotNull('product_variant_id')->value('product_variant_id')]);
+            $uuids[$which] = (string) $order->uuid;
+            $this->tillAs('POST', "/pos/orders/{$order->uuid}/accept")->assertOk();
+            $this->tillAs('POST', "/pos/orders/{$order->uuid}/ready")->assertOk()->assertJsonPath('data.till_unpaid', true);
+        }
+        $version = (int) Order::where('uuid', $uuids['paid'])->value('version');
+        $bill = $this->tillAs('POST', "/pos/orders/{$uuids['paid']}/bills", ['version' => $version, 'mode' => 'single'])->assertCreated();
+        $this->tillAs('POST', "/pos/bills/{$bill->json('data.bills.0.uuid')}/payments", ['shift_uuid' => $this->shift->uuid, 'tenders' => [['tender' => 'cash', 'amount' => $bill->json('data.bills.0.total')]]])->assertSuccessful();
+
+        $ready = collect($this->tillAs('GET', '/pos/queue')->assertOk()->json('data.ready'))->keyBy('order_uuid');
+        $this->assertArrayNotHasKey('till_unpaid', $ready[$uuids['paid']]);
+        $this->assertTrue($ready[$uuids['unpaid']]['till_unpaid']);
+        $paid = $this->tillAs('POST', "/pos/orders/{$uuids['paid']}/handed")->assertOk()->assertJsonPath('data.order_status', 'delivered');
+        $this->assertArrayNotHasKey('till_unpaid', $paid->json('data'));
+        $this->tillAs('POST', "/pos/orders/{$uuids['unpaid']}/handed")->assertOk()->assertJsonPath('data.order_status', 'delivered')->assertJsonPath('data.till_unpaid', true);
     }
 
     public function test_a_telegram_pickup_order_is_called_by_its_number(): void

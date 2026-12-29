@@ -302,6 +302,9 @@ class PosOrder {
 
   bool get isOpen => status != 'delivered' && status != 'canceled';
 
+  /// Review L: an order of the Mini App or the customer app (a pickup paid at the till), not the till's own.
+  bool get isOnline => posChannel == null;
+
   /// Buyurtmada chegirma bor.
   bool get hasDiscount => discountKind != null || !discount.isZero;
 
@@ -453,6 +456,7 @@ class PosOrderItem {
     this.weighedAt,
     this.comboParts,
     this.brand,
+    this.movedFrom,
   });
 
   factory PosOrderItem.fromJson(PosJson j) => PosOrderItem(
@@ -490,6 +494,7 @@ class PosOrderItem {
     weighedAt: j.dateOrNull('weighed_at'),
     comboParts: PosComboPart.listOf(j['combo_parts']),
     brand: PosBrand.maybe(j['brand']),
+    movedFrom: j.strOrNull('moved_from'),
   );
 
   final int id;
@@ -553,6 +558,15 @@ class PosOrderItem {
   /// P6-55 (`multi_brand`): qator sotilgan brend (sotuv paytidagi nusxa; asosiy brendda `null`): chipta va yorliqda kod va rang.
   final PosBrand? brand;
 
+  /// Review L (LH 7): taom qaysi joydan ko'chirilgan ("Stol 5"); shu yerda buyurtma qilingan bo'lsa — `null`.
+  final String? movedFrom;
+
+  /// Bir qismini ajratib ko'chirish mumkin: donali taomdan birdan ko'p bo'lsa; vazndan sotilgani tortilgan va
+  /// qo'shimchasiz bo'lsa (qo'shimcha butun vaznga bitta: server ham shunday).
+  bool get divisible => unit.isMeasured
+      ? !awaitingWeight && modifiers.isEmpty
+      : quantity > PosQuantity.one;
+
   bool get isCombo => comboParts != null && comboParts!.isNotEmpty;
 
   /// Og'irligi hali kiritilmagan (miqdor taxminiy).
@@ -595,6 +609,40 @@ class PosOrderItemModifier {
   final String? groupName;
   final int quantity;
   final PosMoney priceDelta;
+}
+
+/// Review L, finding 8: today's closed orders as the till shows them ([PosOrderRepository.closedToday]).
+class PosClosedOrders {
+  const PosClosedOrders({
+    this.orders = const <PosOpenOrder>[],
+    this.held = false,
+    this.takenAt,
+  });
+
+  /// The server gives no more in one answer; the rest is found by its number.
+  static const int limit = 300;
+
+  /// Newest first (a search: the exact numbers first).
+  final List<PosOpenOrder> orders;
+
+  /// What this till holds, not the server's answer (no internet).
+  final bool held;
+
+  /// [held]: when the server's list was last read ([held] with none: only this till's own orders are known).
+  final DateTime? takenAt;
+
+  /// There may be more than these today.
+  bool get cut => !held && orders.length >= limit;
+
+  /// The orders with this number, the exact ones first; an empty [typed] is all of them.
+  List<PosOpenOrder> byNumber(String typed) {
+    if (PosOpenOrder.numberKey(typed).isEmpty) return orders;
+    return <PosOpenOrder>[
+      for (final int want in const <int>[2, 1])
+        for (final PosOpenOrder o in orders)
+          if (o.matchesNumber(typed) == want) o,
+    ];
+  }
 }
 
 /// `GET /pos/orders?scope=open`: navbatdagi buyurtma (POS va qabul qilingan onlayn buyurtmalar).
@@ -707,6 +755,49 @@ class PosOpenOrder {
   final Map<String, Object?> raw;
 
   bool get isPos => PosChannel.fromWire(channel) != null;
+
+  /// P6-13: the number of the talon.
+  int? get queueNumber => switch (raw['queue']) {
+    {'number': final num n} => n.toInt(),
+    _ => null,
+  };
+
+  /// Review L: the number an offline till printed for it (`local_number`; an older server sends no key).
+  String? get localNumber => raw['local_number'] as String?;
+
+  /// Review L, finding 8: what a guest reads from the receipt or the talon, as it is compared.
+  static String numberKey(String typed) =>
+      typed.replaceAll(RegExp(r'[\s#]+'), '').toUpperCase();
+
+  /// How well [typed] names this order: 2 - exactly its talon number, code or offline number; 1 - a part of the code or
+  /// of the offline number; 0 - not at all.
+  int matchesNumber(String typed) {
+    final String q = numberKey(typed);
+    if (q.isEmpty) return 0;
+    final List<String> codes = <String>[
+      ?shortCode?.toUpperCase(),
+      ?localNumber?.toUpperCase(),
+    ];
+    if ('${queueNumber ?? ''}' == q || codes.contains(q)) return 2;
+    return codes.any((String c) => c.contains(q)) ? 1 : 0;
+  }
+
+  /// Review L: an online pickup whose cash is still to be taken at the till (`till_payable`). An older server sends no
+  /// key: it cannot bill such an order, so nothing is offered.
+  bool get tillPayable => raw['till_payable'] == true;
+
+  /// Review L: an online pickup the till took the money of (`closed_at` of an online order says only that).
+  bool get paidAtTill => !isPos && closedAt != null;
+
+  /// Review LR, E3: what the till still has to give back of an online order cancelled after its money was taken
+  /// (`till_refund_due`). An older server sends no key: a cancelled order it calls paid is due whole.
+  PosMoney? get tillRefundDue {
+    final Object? due = raw['till_refund_due'];
+    if (due != null) return PosMoney.parse('$due');
+    return paidAtTill && status == 'canceled' && paymentStatus == 'paid'
+        ? totalPrice
+        : null;
+  }
 }
 
 /// Bosqichdagi yangi qator (`items[]`).
@@ -778,4 +869,119 @@ class PosModifierChoice {
     'id': modifierUuid,
     'quantity': quantity,
   };
+}
+
+/// Wave L (finding 5): birlashtirishdan oldingi savol uchun: qo'shiladigan buyurtma nimani yo'qotadi va yangi jami.
+class PosMergePreview {
+  const PosMergePreview({
+    this.totalBefore,
+    this.totalAfter,
+    this.lostDiscount = PosMoney.zero,
+    this.lostDiscountReason,
+    this.lostWaivers = const <({String label, PosMoney? amount})>[],
+    this.discountBefore = PosMoney.zero,
+    this.discountAfter = PosMoney.zero,
+  });
+
+  factory PosMergePreview.fromJson(PosJson j) {
+    final PosJson? lost = j.objOrNull('lost');
+    final PosJson? own = j.objOrNull('discount');
+    return PosMergePreview(
+      totalBefore: j.moneyOrNull('total_before'),
+      totalAfter: j.moneyOrNull('total_after'),
+      lostDiscount: lost?.money('discount') ?? PosMoney.zero,
+      lostDiscountReason: lost?.strOrNull('discount_reason'),
+      lostWaivers:
+          lost?.objects(
+            'waived',
+            (PosJson w) =>
+                (label: w.str('label'), amount: w.moneyOrNull('amount')),
+          ) ??
+          const <({String label, PosMoney? amount})>[],
+      discountBefore: own?.money('before') ?? PosMoney.zero,
+      discountAfter: own?.money('after') ?? PosMoney.zero,
+    );
+  }
+
+  /// Eski server: faqat manbaning chegirmasi va olib tashlangan qatorlari ma'lum.
+  factory PosMergePreview.ofSource(PosOrder source) => PosMergePreview(
+    lostDiscount: source.charges.discount,
+    lostDiscountReason: source.discountReason,
+    lostWaivers: <({String label, PosMoney? amount})>[
+      for (final PosChargeKind k in const <PosChargeKind>[
+        PosChargeKind.serviceCharge,
+        PosChargeKind.placeFee,
+      ])
+        if (source.charges.waived.contains(k)) (label: k.label, amount: null),
+    ],
+  );
+
+  /// Ikkala buyurtma hozirgi holida; `null` — eski server.
+  final PosMoney? totalBefore;
+
+  /// Birlashtirilgan buyurtmaning jamisi; `null` — eski server.
+  final PosMoney? totalAfter;
+  final PosMoney lostDiscount;
+  final String? lostDiscountReason;
+
+  /// Olib tashlangan, birlashgach yana hisoblanadigan qatorlar.
+  final List<({String label, PosMoney? amount})> lostWaivers;
+
+  /// Qabul qiluvchi buyurtmaning o'z chegirmasi (foiz qo'shilgan taomlarga ham tegishli).
+  final PosMoney discountBefore;
+  final PosMoney discountAfter;
+
+  bool get losesSomething => lostDiscount.isPositive || lostWaivers.isNotEmpty;
+}
+
+/// `POST /pos/orders/{uuid}/items/{id}/move` javobi (review L, LH 7): ikkala buyurtmaning hozirgi holati.
+class PosItemMove {
+  const PosItemMove({
+    required this.source,
+    required this.target,
+    required this.itemId,
+    this.sourceClosed = false,
+    this.lostDiscount,
+    this.lostWaivers = const <String>[],
+  });
+
+  factory PosItemMove.fromJson(PosJson j) => PosItemMove(
+    source: PosOrder.fromJson(j.obj('source')),
+    target: PosOrder.fromJson(j.obj('target')),
+    itemId: j.integer('item_id'),
+    sourceClosed: j.boolean('source_closed'),
+    lostDiscount: j.moneyOrNull('lost_discount'),
+    lostWaivers: j.has('lost_waived')
+        ? j.objects('lost_waived', (PosJson w) => w.str('label'))
+        : const <String>[],
+  );
+
+  /// Taom olingan buyurtma. Yagona taom bo'sh stolga o'tsa — butun buyurtma ko'chadi: [target] bilan bir xil.
+  final PosOrder source;
+  final PosOrder target;
+
+  /// Taomning yangi hisobdagi qatori (butun qator ko'chsa id o'zgarmaydi).
+  final int itemId;
+
+  /// Oxirgi taom ketdi va eski hisob yopildi: bo'shagan hisob yoki ([sourcePaid]) qolgani to'langan hisob.
+  final bool sourceClosed;
+
+  /// Eski hisobda qolgan taomlarning puli olingan edi: u to'langan buyurtma bo'lib yopildi.
+  bool get sourcePaid => sourceClosed && source.status == 'delivered';
+
+  /// Yopilgan hisobdagi chegirma, foizlisi ham (yangi hisobga o'tmaydi).
+  final PosMoney? lostDiscount;
+
+  /// Eski hisobda olib tashlangan, yangi hisobda yana hisoblanadigan haqlar (eski serverda bo'sh).
+  final List<String> lostWaivers;
+
+  /// Xabarning davomi: nima yo'qoldi va eski hisob nima bo'ldi; hech narsa bo'lmasa bo'sh.
+  String get aftermath => <String>[
+    if (lostDiscount != null)
+      ' Eski hisobdagi ${lostDiscount!.format()} chegirma u bilan yopildi.',
+    if (lostWaivers.isNotEmpty)
+      ' Yana hisoblanadi: ${lostWaivers.join(', ').toLowerCase()}.',
+    if (sourcePaid)
+      " Eski hisobda qolgani to'langan edi: u yopildi, stol bo'sh.",
+  ].join();
 }

@@ -7,13 +7,11 @@ part of 'data67.dart';
 // **************************************************************************
 
 Data67 _$Data67FromJson(Map<String, dynamic> json) => Data67(
-  subscriptions: (json['subscriptions'] as List<dynamic>)
-      .map((e) => Subscriptions2.fromJson(e as Map<String, dynamic>))
+  preferences: (json['preferences'] as List<dynamic>)
+      .map((e) => Preferences2.fromJson(e as Map<String, dynamic>))
       .toList(),
-  awayUntil: json['away_until'] as String?,
 );
 
 Map<String, dynamic> _$Data67ToJson(Data67 instance) => <String, dynamic>{
-  'subscriptions': instance.subscriptions,
-  'away_until': instance.awayUntil,
+  'preferences': instance.preferences,
 };

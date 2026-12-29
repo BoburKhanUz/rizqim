@@ -4,18 +4,49 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'fire_mode.dart';
+import 'combo3.dart';
+
 part 'items44.g.dart';
 
 @JsonSerializable()
 class Items44 {
-  const Items44({required this.orderItemId, required this.quantity});
+  const Items44({
+    required this.variantId,
+    required this.quantity,
+    this.modifiers,
+    this.note,
+    this.seatNo,
+    this.fireMode,
+    this.dueAt,
+    this.courseNo,
+    this.awaitingWeight,
+    this.combo,
+  });
 
   factory Items44.fromJson(Map<String, Object?> json) =>
       _$Items44FromJson(json);
 
-  @JsonKey(name: 'order_item_id')
-  final int orderItemId;
+  @JsonKey(name: 'variant_id')
+  final String variantId;
   final num quantity;
+  final List<String>? modifiers;
+  final String? note;
+  @JsonKey(name: 'seat_no')
+  final int? seatNo;
+  @JsonKey(name: 'fire_mode')
+  final FireMode? fireMode;
+  @JsonKey(name: 'due_at')
+  final DateTime? dueAt;
+
+  /// P6-21: the line's course (module courses); P6-25: a dish weighed later (module weight_later)
+  @JsonKey(name: 'course_no')
+  final int? courseNo;
+  @JsonKey(name: 'awaiting_weight')
+  final bool? awaitingWeight;
+
+  /// P6-31: a combo's picks ({option_id, quantity?, modifiers?}; docs/MENU.md "Kombo")
+  final List<Combo3>? combo;
 
   Map<String, Object?> toJson() => _$Items44ToJson(this);
 }

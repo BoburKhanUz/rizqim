@@ -43,6 +43,9 @@ begona havolaga bir marta bosgan ega o'z do'konidan chiqib qolardi. Endi:
   (`App\Services\Auth\InviteSeats`).
 - Shu do'konning **egasi** o'z do'koni taklifini ochsa, roli o'zgarmaydi: 409 `invite_owner_account` (egalik
   `POST /owner/employees/transfer` bilan o'tadi).
+- Shu do'konning **kuryeri** boshqa rolga taklifni ochsa, bu ega rolni o'zgartirgani bilan bir xil: yakunlanmagan yetkazishi yoki
+  qaytarilmagan taomi bo'lsa 409 `invite_courier_has_deliveries` (hech narsa o'zgarmaydi, taklif kuchda qoladi), bo'lmasa rol o'zgaradi va
+  kuryer smenasi yopiladi (`App\Domain\Courier\Staff\CourierWork`).
 - Mijoz hisobi (do'konsiz) bo'lgan odam taklifni avvalgidek qabul qiladi; mijoz hisobi o'ziniki bo'lib qoladi.
 - Havola shu ishga tushirishning imzolangan ma'lumotida qoladi, shuning uchun Mini App 409 dan keyin so'rovni
   `skip_invite: true` bilan takrorlaydi: odam bor hisobi bilan kiradi va serverning xabarini ko'radi. `skip_invite`
@@ -421,7 +424,7 @@ superadmin uchun.
 | `orders.refund` | Pulni qaytarish |  |  |  |  |  |  |
 | `kitchen.manage` | Oshxona ekrani: taom qatorini "tayyor" deb belgilash va qaytarish, buyurtmani `accepted → preparing → ready` (P2-11); P2-30: tayyor bo'lgan buyurtmadan taomni qaytarish (`ready → preparing`, faqat `.../recall` orqali, kuryer biriktirilmaguncha) | ✓ | ✓ |  |  | ✓ |  |
 | `deliveries.manage` | Yetkazib berish (kuryer) | ✓ |  |  |  |  | ✓ |
-| `tables.manage` | Stollarni boshqarish: POS'da stol tanlash, ko'chirish, birlashtirish; zal xaritasini (zal va stollarni yaratish, o'zgartirish, o'chirish) faqat ega va menejer o'zgartiradi — `tables.manage` + rol (P3 integratsiya tuzatishi) | ✓ | ✓ | ✓ | ✓ |  |  |
+| `tables.manage` | Stollarni boshqarish: POS'da stol tanlash, ko'chirish (bitta taomni ham), birlashtirish; zal xaritasini (zal va stollarni yaratish, o'zgartirish, o'chirish) faqat ega va menejer o'zgartiradi — `tables.manage` + rol (P3 integratsiya tuzatishi) | ✓ | ✓ | ✓ | ✓ |  |  |
 | `menu.view` | Menyuni ko'rish (P2-30: `GET /owner/products`, `GET /owner/categories` ham) | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | `menu.manage` | Menyu va narxlarni tahrirlash (P2-30: `/owner/products*` ham) | ✓ |  |  |  |  |  |
 | `stoplist.manage` | Stop-list (tugadi belgisi); P2-30: ro'yxatda kim qo'shgani (`created_by_name`) | ✓ | ✓ |  |  |  |  |
@@ -446,7 +449,7 @@ superadmin uchun.
 | `pos.reprint_bill` | Schyotni qayta chiqarish ("NUSXA"; P3-37: kassir ham, menejersiz) | ✓ | ✓ | ✓ |  |  |  |
 | `bookings.manage` | Bron daftari: taqvim, bron, oldindan buyurtma, avans olish, "Keldi" (P3-17: `/pos/bookings*`; avansni qaytarish — `pos.refund`, ushlab qolish — `orders.cancel` yoki menejer PIN tasdig'i) | ✓ | ✓ | ✓ |  |  |  |
 | `customer_accounts.manage` | Nasiya hisoblari: ochish, limit, bloklash, qarzni tuzatish (P3-17); ko'rish va qarz to'lovini qabul qilish `pos.take_payment` bilan ham | ✓ | ✓ |  |  |  |  |
-| `pos.refund` | Smena ichida pulni qaytarish (P3-18: `POST /pos/refunds` — shu smenada olingan naqd, karta yoki QR to'lov, qaytarish cheki bilan); kassir menejer PIN tasdig'i bilan | ✓ | ✓ |  |  |  |  |
+| `pos.refund` | Pulni qaytarish (P3-18: `POST /pos/refunds` — naqd, karta yoki QR to'lov, yopilgan smenaniki ham, qaytarish cheki bilan) va to'lov turini o'zgartirish (`POST /pos/payments/{uuid}/tender`); kassir menejer PIN tasdig'i bilan | ✓ | ✓ |  |  |  |  |
 | `orders.transfer` | Ochiq stolni boshqa ofitsiantga berish (P6-24: `POST /pos/orders/{uuid}/transfer`); kassir va ofitsiant menejer PIN tasdig'i bilan; eski va yangi ofitsiantga xabar, audit | ✓ | ✓ |  |  |  |  |
 | `hostess.manage` | Hostes stoli: kutish ro'yxati, stolning "tozalanmoqda" belgisi (P6-24, P6-26: `/pos/waitlist*`, `PUT /pos/tables/{id}/state`); stol broni `bookings.manage` bilan. Hostes roli ikkalasiga ham ega | ✓ | ✓ |  |  |  |  |
 | `tips.manage` | Choy pulini sabab bilan tuzatish, umumiy qozonni bo'lish va yopish (P6-22: `POST /owner/pos/tips/{uuid}/corrections`, `/owner/pos/tips/distributions*`, `POST /pos/tips/{uuid}/corrections`); kassir menejer PIN tasdig'i bilan | ✓ | ✓ |  |  |  |  |
@@ -531,8 +534,8 @@ yoziladi (mijozning manzili saqlanmaydi) va faqat ega hamda superadminga ko'rsat
 | `staff.role_changed`, `staff.branch_changed` | xodim roli yoki filiali o'zgarsa |
 | `staff.pin_set`, `staff.pin_changed`, `staff.pin_reset` | PIN qo'yilsa, almashtirilsa, o'chirilsa |
 | `staff.session_started` | xodim terminalga PIN bilan kirsa |
-| `pos.approval_granted`, `pos.approval_used` | P3-18: menejer terminalda PIN bilan bir martalik tasdiq bersa (kim tasdiqladi, kim so'radi, qaysi ruxsat) va tasdiq ishlatilsa (`POST /pos/approvals`, 60 soniya, bitta ruxsat va bitta terminal; PIN bloklash qoidasi kirish bilan bir xil) |
-| `pos.bills_created`, `pos.bill_printed`, `pos.bill_reprinted`, `pos.payment`, `pos.order_closed`, `pos.refund`, `pos.shift_opened`, `pos.cash_movement`, `pos.shift_closed` | P3-18: schyot tuzish/bo'lish, chiqarish va nusxa, to'lov, buyurtmani yopish, qaytarish, smena ochish, kassaga kirim/chiqim, Z (majburan yopish sababi bilan) |
+| `pos.approval_granted`, `pos.approval_used` | P3-18: menejer terminalda PIN bilan bir martalik tasdiq bersa (kim tasdiqladi, kim so'radi, qaysi ruxsat; L to'lqini: `action` — ruxsat nomi chalg'itsa, aynan qaysi amal) va tasdiq ishlatilsa (`POST /pos/approvals`, 60 soniya, bitta ruxsat va bitta terminal; PIN bloklash qoidasi kirish bilan bir xil) |
+| `pos.bills_created`, `pos.bill_printed`, `pos.bill_reprinted`, `pos.payment`, `pos.order_closed`, `pos.refund`, `pos.shift_opened`, `pos.shift_opening_corrected`, `pos.cash_movement`, `pos.shift_closed` | P3-18: schyot tuzish/bo'lish, chiqarish va nusxa, to'lov, buyurtmani yopish, qaytarish, smena ochish, boshlang'ich naqdni tuzatish (L to'lqini: eski va yangi summa), kassaga kirim/chiqim, Z (majburan yopish sababi bilan) |
 | `staff.signed_in` | xodim hamkor paneli yoki xodim ilovasiga SMS kod bilan kirsa (`account = staff`; qurilma bilan); `via: review` bo'lsa — do'kon tekshiruvchisi doimiy kod bilan kirgan |
 | `staff.login_phone_set`, `staff.login_phone_changed`, `staff.login_phone_cleared` | xodimning kirish raqami qo'yilsa, o'zgartirilsa yoki o'chirilsa (raqam niqoblangan; `via`: `sms`/`vouched`) |
 | `permissions.changed` | do'kon ruxsatlari o'zgarsa |

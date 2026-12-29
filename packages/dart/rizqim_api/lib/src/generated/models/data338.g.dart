@@ -7,33 +7,35 @@ part of 'data338.dart';
 // **************************************************************************
 
 Data338 _$Data338FromJson(Map<String, dynamic> json) => Data338(
-  id: (json['id'] as num).toInt(),
   branchId: (json['branch_id'] as num).toInt(),
-  type: StopListSubject.fromJson(json['type'] as String),
-  subjectId: (json['subject_id'] as num).toInt(),
-  subjectUuid: json['subject_uuid'] as String?,
-  name: json['name'] as String?,
-  reason: json['reason'] as String?,
-  until: json['until'] as String?,
-  createdBy: (json['created_by'] as num?)?.toInt(),
-  createdByName: json['created_by_name'] as String?,
-  createdAt: json['created_at'] as String?,
-  closes: json['closes'] == null
-      ? null
-      : Closes2.fromJson(json['closes'] as Map<String, dynamic>),
+  seesMoney: json['sees_money'] as bool,
+  from: json['from'] as String,
+  to: json['to'] as String,
+  ingredients: (json['ingredients'] as List<dynamic>)
+      .map((e) => Ingredients6.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  dishes: (json['dishes'] as List<dynamic>)
+      .map((e) => Dishes5.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  ingredientsAmount: json['ingredients_amount'] as String?,
+  ingredientsAmountPartial: json['ingredients_amount_partial'] as bool?,
+  dishesAmount: json['dishes_amount'] as String?,
+  dishesAmountPartial: json['dishes_amount_partial'] as bool?,
+  unsoldAmount: json['unsold_amount'] as String?,
+  unsoldAmountPartial: json['unsold_amount_partial'] as bool?,
 );
 
 Map<String, dynamic> _$Data338ToJson(Data338 instance) => <String, dynamic>{
-  'id': instance.id,
   'branch_id': instance.branchId,
-  'type': instance.type,
-  'subject_id': instance.subjectId,
-  'subject_uuid': instance.subjectUuid,
-  'name': instance.name,
-  'reason': instance.reason,
-  'until': instance.until,
-  'created_by': instance.createdBy,
-  'created_by_name': instance.createdByName,
-  'created_at': instance.createdAt,
-  'closes': instance.closes,
+  'sees_money': instance.seesMoney,
+  'from': instance.from,
+  'to': instance.to,
+  'ingredients': instance.ingredients,
+  'dishes': instance.dishes,
+  'ingredients_amount': instance.ingredientsAmount,
+  'ingredients_amount_partial': instance.ingredientsAmountPartial,
+  'dishes_amount': instance.dishesAmount,
+  'dishes_amount_partial': instance.dishesAmountPartial,
+  'unsold_amount': instance.unsoldAmount,
+  'unsold_amount_partial': instance.unsoldAmountPartial,
 };

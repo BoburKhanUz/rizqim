@@ -4,6 +4,8 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'opening_check15.dart';
+
 part 'cash8.g.dart';
 
 @JsonSerializable()
@@ -25,6 +27,7 @@ class Cash8 {
     required this.banquets,
     required this.banquetRefunds,
     required this.expected,
+    this.openingCheck,
   });
 
   factory Cash8.fromJson(Map<String, Object?> json) => _$Cash8FromJson(json);
@@ -50,6 +53,8 @@ class Cash8 {
   @JsonKey(name: 'banquet_refunds')
   final String banquetRefunds;
   final String expected;
+  @JsonKey(name: 'opening_check')
+  final OpeningCheck15? openingCheck;
 
   Map<String, Object?> toJson() => _$Cash8ToJson(this);
 }

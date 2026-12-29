@@ -12,6 +12,7 @@ export function readLink(url: string): 'payReturn' | null {
 // docs/PUSH.md, section 5
 const PAGES = new Map<string, string>([
   ['order_updates', '/orders'],
+  ['complaint', '/complaints'],
   ['phone_proof_shared', '/profile'],
 ]);
 

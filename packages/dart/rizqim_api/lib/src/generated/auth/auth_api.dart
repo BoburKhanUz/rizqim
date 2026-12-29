@@ -95,7 +95,8 @@ abstract class AuthApi {
   /// (`c_<code>`, `s_<uuid>`) never reads it: only the `start_param` Telegram signed inside `initData` counts.
   ///
   /// A staff invite is never applied to somebody who is the owner or staff of another store, or the owner of the.
-  /// inviting store: 409 with `data.reason` `invite_account_in_another_store` / `invite_owner_account`, nothing is.
+  /// inviting store, nor to a courier of it whose food is not delivered or brought back yet, when it gives another role: 409.
+  /// with `data.reason` `invite_account_in_another_store` / `invite_owner_account` / `invite_courier_has_deliveries`, nothing is.
   /// changed. The client then repeats the call with `skip_invite: true` to sign in as the account the person has.
   @POST('/v1/auth/telegram')
   Future<PostV1AuthTelegramResponse> telegramAuthAuthenticate({

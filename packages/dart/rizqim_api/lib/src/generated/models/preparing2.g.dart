@@ -20,6 +20,7 @@ Preparing2 _$Preparing2FromJson(Map<String, dynamic> json) => Preparing2(
   callCount: (json['call_count'] as num).toInt(),
   handedAt: json['handed_at'] as String?,
   openedAt: json['opened_at'] as String?,
+  tillUnpaid: json['till_unpaid'] as bool?,
 );
 
 Map<String, dynamic> _$Preparing2ToJson(Preparing2 instance) =>
@@ -35,4 +36,5 @@ Map<String, dynamic> _$Preparing2ToJson(Preparing2 instance) =>
       'call_count': instance.callCount,
       'handed_at': instance.handedAt,
       'opened_at': instance.openedAt,
+      'till_unpaid': instance.tillUnpaid,
     };

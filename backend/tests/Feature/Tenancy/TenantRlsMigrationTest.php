@@ -44,6 +44,8 @@ class TenantRlsMigrationTest extends TestCase
         'order_alerts', 'order_alert_deliveries', 'order_alert_subscriptions',
         // Phase 8, H2 (2027_01_13_100100): a branch's pauses and its SMS settings
         'branch_pauses', 'partner_alert_settings',
+        // 2027_01_15_171000: who left a store
+        'staff_departures',
     ];
 
     private function state(): array

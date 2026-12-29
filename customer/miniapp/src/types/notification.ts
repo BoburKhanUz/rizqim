@@ -41,6 +41,8 @@ export interface Complaint {
   status: ComplaintStatus;
   reply: string | null;
   resolution_comment: string | null;
+  // What RIZQIM's support wrote, oldest first; only in the customer's own list (missing from an older server)
+  replies?: { id: number; body: string; created_at: string }[];
   resolved_by: number | null;
   created_at: string;
   updated_at: string;

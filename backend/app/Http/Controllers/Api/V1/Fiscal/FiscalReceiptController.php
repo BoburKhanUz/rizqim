@@ -6,6 +6,7 @@ use App\Domain\Fiscal\FiscalPaymentForm;
 use App\Domain\Fiscal\FiscalReceiptStatus;
 use App\Domain\Fiscal\FiscalReceiptType;
 use App\Domain\Fiscal\FiscalService;
+use App\Domain\Pos\Billing\ReceiptTenderMarks;
 use App\Enums\Permission;
 use App\Http\Controllers\Api\V1\Management\ManagementController;
 use App\Models\FiscalReceipt;
@@ -37,13 +38,15 @@ class FiscalReceiptController extends ManagementController
 
     public const PAYMENT = 'array{form: \'cash\'|\'card\'|\'qr\', amount: string, prepayment: bool, credit: bool, card_type: string|null, transaction_id: string|null, card_last4: string|null}';
 
-    public const RECEIPT = 'array{uuid: string, type: \'sale\'|\'refund\'|\'advance\'|\'credit\', status: \'pending\'|\'issued\'|\'failed\', payment_form: \'cash\'|\'card\'|\'qr\'|\'mixed\', driver: string, provider: string|null, non_fiscal: bool, tax_regime: string|null, total: string, vat_total: string, fiscal_sign: string|null, receipt_number: string|null, qr_url: string|null, terminal_id: string|null, error: string|null, attempts: int, next_attempt_at: string|null, issued_at: string|null, created_at: string, branch_id: int|null, device_id: int|null, subject_type: string|null, subject_id: int|null, original_receipt_uuid: string|null, lines: list<' . self::LINE . '>, payments: list<' . self::PAYMENT . '>}';
+    public const RECEIPT = 'array{uuid: string, type: \'sale\'|\'refund\'|\'advance\'|\'credit\', status: \'pending\'|\'issued\'|\'failed\', payment_form: \'cash\'|\'card\'|\'qr\'|\'mixed\', driver: string, provider: string|null, non_fiscal: bool, tax_regime: string|null, total: string, vat_total: string, fiscal_sign: string|null, receipt_number: string|null, qr_url: string|null, terminal_id: string|null, error: string|null, attempts: int, next_attempt_at: string|null, issued_at: string|null, created_at: string, branch_id: int|null, device_id: int|null, subject_type: string|null, subject_id: int|null, original_receipt_uuid: string|null, lines: list<' . self::LINE . '>, payments: list<' . self::PAYMENT . '>, tender_marks: list<' . ReceiptTenderMarks::MARK . '>}';
 
     /**
      * Fiscal receipts
      *
      * Newest first, paginated. Filters: `status`, `type`, `payment_form`, `from`/`to` (days of the store's
-     * timezone), `branch_id`, `subject_type` with `subject_id` (e.g. the receipts of one order).
+     * timezone), `branch_id`, `subject_type` with `subject_id` (e.g. the receipts of one order), `tender_changed`: only
+     * the sale receipts whose payment type was put right at the till after they were registered (`tender_marks`: what the
+     * receipt says and what was paid; a registered receipt cannot be corrected here: the accountant decides).
      */
     #[QueryParameter('status', description: 'pending | issued | failed.', type: "'pending'|'issued'|'failed'", required: false)]
     #[QueryParameter('type', description: 'sale | refund | advance | credit.', type: "'sale'|'refund'|'advance'|'credit'", required: false)]
@@ -53,6 +56,7 @@ class FiscalReceiptController extends ManagementController
     #[QueryParameter('subject_id', description: 'subject_type bilan birga.', type: 'int', required: false)]
     #[QueryParameter('from', description: 'YYYY-MM-DD (do\'kon vaqti).', type: 'string', required: false)]
     #[QueryParameter('to', description: 'YYYY-MM-DD (do\'kon vaqti).', type: 'string', required: false)]
+    #[QueryParameter('tender_changed', description: "true: faqat to'lov turi keyin o'zgartirilgan sotuv cheklari (hisobchi uchun).", type: 'bool', required: false)]
     #[QueryParameter('per_page', description: '1–100, standart 25.', type: 'int', required: false)]
     #[QueryParameter('page', description: 'Sahifa raqami, 1 dan (Laravel sahifalari).', type: 'int', required: false)]
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{data: list<' . self::RECEIPT . '>, ' . self::PAGE . '}}')]
@@ -67,6 +71,7 @@ class FiscalReceiptController extends ManagementController
             'subject_id' => UzValidation::rowId(),
             'from' => 'nullable|date_format:Y-m-d',
             'to' => 'nullable|date_format:Y-m-d|after_or_equal:from',
+            'tender_changed' => 'nullable|in:0,1,true,false',
             'per_page' => 'nullable|integer|between:1,100',
             'page' => 'nullable|integer|between:1,100000',
         ], UzValidation::messages([
@@ -88,11 +93,13 @@ class FiscalReceiptController extends ManagementController
             ->when($request->filled('payment_form'), fn (Builder $query) => $query->where('payment_form', $request->input('payment_form')))
             ->when($request->filled('subject_type'), fn (Builder $query) => $query->where('subject_type', $request->input('subject_type')))
             ->when($request->filled('subject_id'), fn (Builder $query) => $query->where('subject_id', (int) $request->input('subject_id')))
+            ->when($request->boolean('tender_changed'), fn (Builder $query) => ReceiptTenderMarks::only($query))
             ->when($request->filled('from'), fn (Builder $query) => $query->where('created_at', '>=', CarbonImmutable::createFromFormat('!Y-m-d', (string) $request->input('from'), $timezone)->utc()->format('Y-m-d H:i:s')))
             ->when($request->filled('to'), fn (Builder $query) => $query->where('created_at', '<', CarbonImmutable::createFromFormat('!Y-m-d', (string) $request->input('to'), $timezone)->addDay()->utc()->format('Y-m-d H:i:s')));
 
         $page = $query->orderByDesc('id')->paginate($request->integer('per_page', 25));
-        $page->getCollection()->transform(fn (FiscalReceipt $receipt): array => self::present($receipt));
+        $marks = ReceiptTenderMarks::of($page->getCollection());
+        $page->getCollection()->transform(fn (FiscalReceipt $receipt): array => self::present($receipt, $marks[(int) $receipt->id] ?? []));
 
         return $this->success($page);
     }
@@ -135,9 +142,10 @@ class FiscalReceiptController extends ManagementController
     }
 
     /**
+     * @param  list<array{payment_uuid: string, registered: string, paid: string, amount: string}>|null  $marks  null: read here
      * @return array<string, mixed>
      */
-    public static function present(FiscalReceipt $receipt): array
+    public static function present(FiscalReceipt $receipt, ?array $marks = null): array
     {
         return [
             'uuid' => $receipt->uuid,
@@ -167,6 +175,7 @@ class FiscalReceiptController extends ManagementController
             'lines' => $receipt->lines ?? [],
             // Through the snapshot, so a receipt stored before a flag existed answers in today's shape (credit: false)
             'payments' => \App\Domain\Fiscal\FiscalSnapshot::paymentsView($receipt->payments),
+            'tender_marks' => $marks ?? (ReceiptTenderMarks::of([$receipt])[(int) $receipt->id] ?? []),
         ];
     }
 

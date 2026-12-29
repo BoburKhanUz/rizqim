@@ -125,14 +125,14 @@ class AdminSearchController extends AdminController
             })
             ->orderByDesc('id')
             ->limit(self::LIMIT)
-            ->get(['id', 'uuid', 'short_code', 'store_id', 'status', 'total_price', 'created_at'])
+            ->get(['id', 'uuid', 'short_code', 'store_id', 'status', 'order_type', 'total_price', 'created_at'])
             ->map(fn (Order $order) => [
                 'type' => 'order',
                 'id' => (string) $order->uuid,
                 'title' => '#' . ($order->short_code ?? substr((string) $order->uuid, 0, 8)),
                 'subtitle' => $this->join([
                     $order->store?->name,
-                    $order->status->label(),
+                    $order->status->label($order->order_type),
                     number_format((float) $order->total_price, 0, '.', ' ') . " so'm",
                 ]),
                 'href' => '/orders/' . $order->uuid,

@@ -14,6 +14,8 @@ Cash2 _$Cash2FromJson(Map<String, dynamic> json) => Cash2(
   byCategory: (json['by_category'] as List<dynamic>)
       .map((e) => ByCategory.fromJson(e as Map<String, dynamic>))
       .toList(),
+  tills: (json['tills'] as num).toInt(),
+  drawer: Drawer.fromJson(json['drawer'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Cash2ToJson(Cash2 instance) => <String, dynamic>{
@@ -22,4 +24,6 @@ Map<String, dynamic> _$Cash2ToJson(Cash2 instance) => <String, dynamic>{
   'wages': instance.wages,
   'total': instance.total,
   'by_category': instance.byCategory,
+  'tills': instance.tills,
+  'drawer': instance.drawer,
 };

@@ -63,6 +63,48 @@ class PosBackendGapsOrdersTest extends TestCase
         $this->pos($this->cashier, 'GET', '/pos/orders?scope=bogus')->assertUnprocessable()->assertJsonPath('data.reason', 'validation');
     }
 
+    /** Review L, finding 8: a guest comes back with a receipt; the till finds the order by the number on it. */
+    public function test_a_closed_order_is_found_by_its_number_even_beyond_the_first_300(): void
+    {
+        $day = \App\Domain\Pos\Shifts\BusinessDay::of($this->branch);
+        // The branch numbers its orders itself when they are made: the number under test is written afterwards
+        $closed = fn (array $attributes) => tap(
+            $this->makeOrder(OrderStatus::DELIVERED, $attributes + ['channel' => 'pos_takeaway', 'business_date' => $day, 'closed_at' => now()]),
+            fn (Order $order) => Order::whereKey($order->id)->update(['queue_number' => $attributes['queue_number'], 'business_date' => $attributes['business_date'] ?? $day]),
+        );
+        $find = fn (string $q) => array_column($this->pos($this->cashier, 'GET', '/pos/orders?scope=closed&q=' . urlencode($q))->assertOk()->json('data'), 'uuid');
+
+        $old = $closed(['short_code' => 'AF00D1', 'queue_number' => 17, 'closed_at' => now()->subHours(3)]);
+        $offline = $closed(['short_code' => 'AF00D2', 'queue_number' => 117, 'local_number' => 'K1-017', 'closed_at' => now()->subHours(2)]);
+        $yesterday = $closed(['short_code' => 'AF00D3', 'queue_number' => 17, 'business_date' => now()->subDays(2)->toDateString()]);
+        $elsewhere = $closed(['short_code' => 'AF00D4', 'queue_number' => 17, 'branch_id' => $this->otherBranch->id]);
+        $open = $this->orderWithItems(OrderStatus::ACCEPTED, ['channel' => 'pos_takeaway', 'short_code' => 'AF00D5', 'queue_number' => 17]);
+        for ($i = 0; $i < 301; $i++) {
+            $closed(['short_code' => 'AB' . strtr(sprintf('%04d', $i), '0123456789', 'GHIJKLMNOP'), 'queue_number' => 1000 + $i]);
+        }
+
+        $rows = $this->pos($this->cashier, 'GET', '/pos/orders?scope=closed')->assertOk()->json('data');
+        $this->assertCount(300, $rows);
+        $this->assertNotContains($old->uuid, array_column($rows, 'uuid'));
+
+        // The talon number (the exact one first), the code of the receipt with or without its #, the number an offline
+        // till printed; other days, branches and open orders never
+        $this->assertSame([$old->uuid, $offline->uuid], $find('17'));
+        $this->assertSame([$old->uuid], $find('#af00d1'));
+        $this->assertSame([$offline->uuid], $find(' k1-017 '));
+        $this->assertSame([$offline->uuid, $old->uuid], $find('F00D'));
+        $this->assertSame([], $find('%'));
+        $this->assertSame([], $find('AF00D3'));
+        $row = collect($this->pos($this->cashier, 'GET', '/pos/orders?scope=closed&q=K1-017')->json('data'))->sole();
+        $this->assertSame('K1-017', $row['local_number']);
+        $this->assertArrayNotHasKey('local_number', $rows[0]);
+
+        // Only the closed list is searched; an empty field is the whole list
+        $this->assertContains($open->uuid, array_column($this->pos($this->cashier, 'GET', '/pos/orders?scope=open&q=zzz')->assertOk()->json('data'), 'uuid'));
+        $this->assertCount(300, $find(''));
+        $this->pos($this->cashier, 'GET', '/pos/orders?scope=closed&q=' . str_repeat('1', 33))->assertUnprocessable();
+    }
+
     public function test_accept_moves_a_new_online_order_to_accepted_once(): void
     {
         $order = $this->onlineNew();

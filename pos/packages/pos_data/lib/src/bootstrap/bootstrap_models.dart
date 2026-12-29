@@ -2,6 +2,7 @@ import 'package:pos_core/pos_core.dart';
 
 import '../entitlements/entitlements_models.dart';
 import '../json.dart';
+import '../kitchen/kitchen_ticket_models.dart';
 
 /// `GET /pos/bootstrap`: terminal ishga tushganda (PIN bilan kirilgandan keyin) kerak bo'ladigan hamma narsa
 /// (docs/API.md, "POS sozlamalari (P3-13)").
@@ -86,6 +87,27 @@ class PosBootstrap {
   /// eski server yoki o'qib bo'lmadi: hamma narsa ochiq ([PosEntitlements.open]).
   final PosEntitlements? entitlements;
   final Map<String, Object?> raw;
+
+  /// L sharh 2 #1: har sexning taomlari qayerda chiqadi (`kitchen_output`); eski server bermaydi — bo'sh.
+  List<PosStationOutput> get kitchenOutput {
+    final Object? output = raw['kitchen_output'];
+    final Object? stations = output is Map ? output['stations'] : null;
+    return <PosStationOutput>[
+      if (stations is List)
+        for (final Object? s in stations)
+          if (s is Map)
+            PosStationOutput.fromJson(PosJson(s.cast<String, Object?>())),
+    ];
+  }
+
+  /// LR sharhi C1: sexsiz taomlarning markasi chiqadigan printer (umumiy printer yo'q, lekin har sexning o'ziniki bor
+  /// filialda — birinchi sexniki); `null` — hech qaysisi yoki eski server.
+  int? get stationlessPrinterId {
+    for (final PosStationOutput o in kitchenOutput) {
+      if (o.stationId == null) return o.printerId;
+    }
+    return null;
+  }
 
   /// K2-P: what is switched on for the store (`features`); an older server sends none: everything off.
   PosFeatures get features => PosFeatures.of(raw['features']);
@@ -245,6 +267,7 @@ class PosSettings {
     this.autoPrintBill = true,
     this.billPrinter,
     this.debtReminders = false,
+    this.splitStep,
   });
 
   factory PosSettings.fromJson(PosJson j) => PosSettings(
@@ -265,6 +288,7 @@ class PosSettings {
     billPrinter: j.intOrNull('bill_printer'),
     debtReminders:
         j.has('debt_reminders') && j.obj('debt_reminders').boolean('enabled'),
+    splitStep: j.intOrNull('split_step'),
   );
 
   final PosMode mode;
@@ -291,6 +315,9 @@ class PosSettings {
 
   /// U-1: `pos_settings.debt_reminders.enabled` — qarzdorga qo'lda nasiya eslatmasi yuborish (standart: o'chiq).
   final bool debtReminders;
+
+  /// Schyotni teng bo'lish qadami, so'm (`split_step`, standart 100); `null` — uni bilmaydigan eski server.
+  final int? splitStep;
 
   /// Schyot chiqadigan printerning serverdagi id'si; `null` — chop etuvchi kassaning chek printeri.
   final int? billPrinter;

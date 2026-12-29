@@ -84,11 +84,12 @@ enum StoreApplicationStage: string
 
     /**
      * The checklist of the stage. `detect`: the item is also done when the store shows it (products, a paired till,
-     * fiscal mode, a first order); `required`: moving past the stage needs it.
+     * fiscal mode, a first order); `required`: moving past the stage needs it. $till: the store has a till. One that lives
+     * on marketplace orders alone has none, and no order either before `active` (it is hidden until then): neither holds it.
      *
      * @return list<array{key: string, label: string, required: bool, detect: bool}>
      */
-    public function checklist(): array
+    public function checklist(bool $till = false): array
     {
         $item = fn (string $key, string $label, bool $required = true, bool $detect = false) => ['key' => $key, 'label' => $label, 'required' => $required, 'detect' => $detect];
 
@@ -106,9 +107,11 @@ enum StoreApplicationStage: string
                 $item('menu_entered', 'Menyu kiritildi', true, true),
                 $item('photos', "Taom rasmlari qo'yildi", false),
                 $item('prices', 'Narxlar tekshirildi'),
+                $item('working_hours', 'Ish vaqti', true, true),
             ],
             self::DEVICES => [
-                $item('pos_paired', 'Kassa ulandi', true, true),
+                $item('pos_paired', 'Kassa ulandi', false, true),
+                $item('tariff', 'Tarif', $till, true),
                 $item('kds_paired', 'Oshxona ekrani ulandi', false, true),
                 $item('printer', 'Printer sozlandi', false),
                 $item('fiscal', 'Fiskal chek sozlandi', false, true),
@@ -118,7 +121,7 @@ enum StoreApplicationStage: string
                 $item('owner_panel', 'Egasi hamkor paneliga kirdi', true, true),
             ],
             self::TRIAL => [
-                $item('first_order', 'Birinchi buyurtma', true, true),
+                $item('first_order', 'Birinchi buyurtma', $till, true),
                 $item('owner_confirmed', 'Egasi ishga tushirishni tasdiqladi'),
             ],
             self::ACTIVE, self::REJECTED => [],

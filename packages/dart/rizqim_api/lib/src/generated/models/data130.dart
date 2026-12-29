@@ -4,33 +4,48 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'rows.dart';
-import 'modifiers4.dart';
-import 'summary2.dart';
-import 'missing_ingredients.dart';
-
 part 'data130.g.dart';
 
 @JsonSerializable()
 class Data130 {
   const Data130({
-    required this.rows,
-    required this.modifiers,
-    required this.summary,
-    required this.missingIngredients,
-    required this.generatedAt,
+    required this.id,
+    required this.uuid,
+    required this.name,
+    required this.baseUnit,
+    required this.kind,
+    required this.supplierNote,
+    required this.archived,
+    required this.price,
+    required this.priceSince,
+    required this.priceMissing,
+    required this.hasRecipe,
+    required this.usedIn,
+    required this.locked,
   });
 
   factory Data130.fromJson(Map<String, Object?> json) =>
       _$Data130FromJson(json);
 
-  final List<Rows> rows;
-  final List<Modifiers4> modifiers;
-  final Summary2 summary;
-  @JsonKey(name: 'missing_ingredients')
-  final List<MissingIngredients> missingIngredients;
-  @JsonKey(name: 'generated_at')
-  final String generatedAt;
+  final int id;
+  final String uuid;
+  final String name;
+  @JsonKey(name: 'base_unit')
+  final String? baseUnit;
+  final String kind;
+  @JsonKey(name: 'supplier_note')
+  final String? supplierNote;
+  final bool archived;
+  final String? price;
+  @JsonKey(name: 'price_since')
+  final String? priceSince;
+  @JsonKey(name: 'price_missing')
+  final bool priceMissing;
+  @JsonKey(name: 'has_recipe')
+  final bool hasRecipe;
+  @JsonKey(name: 'used_in')
+  final int usedIn;
+  final bool locked;
 
   Map<String, Object?> toJson() => _$Data130ToJson(this);
 }

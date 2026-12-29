@@ -11,7 +11,7 @@ _$PutV1OwnerBranchesIdBookingRulesResponseFromJson(Map<String, dynamic> json) =>
     PutV1OwnerBranchesIdBookingRulesResponse(
       success: json['success'] as bool,
       message: json['message'] as String,
-      data: Data108.fromJson(json['data'] as Map<String, dynamic>),
+      data: Data112.fromJson(json['data'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$PutV1OwnerBranchesIdBookingRulesResponseToJson(

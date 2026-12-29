@@ -14,6 +14,8 @@ use App\Http\Controllers\Api\V1\PosHall\PosCourseController;
 use App\Http\Controllers\Api\V1\PosHall\DiningTableController;
 use App\Http\Controllers\Api\V1\PosHall\HallController;
 use App\Http\Controllers\Api\V1\PosHall\PosFloorController;
+use App\Http\Controllers\Api\V1\PosHall\PosKitchenSilenceController;
+use App\Http\Controllers\Api\V1\PosHall\PosKitchenTicketController;
 use App\Http\Controllers\Api\V1\PosHall\PosOrderController;
 use App\Http\Controllers\Api\V1\PosHall\RoomTariffController;
 use App\Http\Middleware\EnsureIdempotency;
@@ -66,6 +68,9 @@ Route::middleware(['auth:sanctum', 'staff.store', 'tenant', 'throttle:api'])->gr
     Route::prefix('pos')->group(function () {
         Route::get('/floor', [PosFloorController::class, 'show'])->middleware(['permission:orders.view', \App\Http\Middleware\ConditionalGet::using('branch', 120)]);
         // P3 integration fix: the open orders of every channel (one queue for the till)
+        // LR review: "Marka chiqmayapti" on the waiter's phone and in the panel. Not a conditional GET: it turns true with time
+        Route::get('/kitchen-tickets/silent', [PosKitchenSilenceController::class, 'show'])->middleware('permission:orders.view');
+
         Route::get('/orders', [PosOrderController::class, 'index'])->middleware(['permission:orders.view', \App\Http\Middleware\ConditionalGet::using('branch', 120)]);
         Route::get('/orders/{uuid}', [PosOrderController::class, 'show'])->whereUuid('uuid')->middleware(['permission:orders.view', \App\Http\Middleware\ConditionalGet::using('order', 120)]);
 
@@ -105,7 +110,20 @@ Route::middleware(['auth:sanctum', 'staff.store', 'tenant', 'throttle:api'])->gr
 
         Route::middleware('permission:tables.manage')->group(function () use ($idempotent) {
             Route::post('/orders/{uuid}/move', [PosOrderController::class, 'move'])->whereUuid('uuid')->middleware($idempotent('pos.orders.move'));
+            // Wave L: what the merge takes away (a discount, a waived charge) and the new total, asked before it
+            Route::get('/orders/{uuid}/merge-preview', [PosOrderController::class, 'mergePreview'])->whereUuid('uuid');
+            // Review L (LH 7): one dish, or a part of it, to another table
+            Route::post('/orders/{uuid}/items/{item}/move', [PosOrderController::class, 'moveItem'])->whereUuid('uuid')->where('item', RowId::ROUTE_PATTERN)->middleware($idempotent('pos.orders.move_item'));
             Route::post('/orders/{uuid}/merge', [PosOrderController::class, 'merge'])->whereUuid('uuid')->middleware($idempotent('pos.orders.merge'));
         });
     });
+});
+
+// L review 2 #1: the kitchen tickets no till printed itself, for the till that prints them, with its own token (it prints
+// them while its screen is locked too); App\Domain\Pos\Kitchen\Tickets\KitchenTicketInbox
+Route::middleware(['auth:device', 'tenant', 'throttle:pos-sync'])->prefix('pos/kitchen-tickets')->group(function () {
+    Route::get('/', [PosKitchenTicketController::class, 'index']);
+    Route::post('/{requestId}/claim', [PosKitchenTicketController::class, 'claim'])->whereUuid('requestId');
+    Route::post('/{requestId}/printed', [PosKitchenTicketController::class, 'printed'])->whereUuid('requestId');
+    Route::post('/{requestId}/dismiss', [PosKitchenTicketController::class, 'dismiss'])->whereUuid('requestId');
 });

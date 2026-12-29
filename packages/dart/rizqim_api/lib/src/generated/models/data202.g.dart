@@ -7,15 +7,17 @@ part of 'data202.dart';
 // **************************************************************************
 
 Data202 _$Data202FromJson(Map<String, dynamic> json) => Data202(
-  links: Links7.fromJson(json['links'] as Map<String, dynamic>),
-  counts: Counts5.fromJson(json['counts'] as Map<String, dynamic>),
-  totals: Totals2.fromJson(json['totals'] as Map<String, dynamic>),
+  data: (json['data'] as List<dynamic>)
+      .map((e) => Data201.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  limit: (json['limit'] as num).toInt(),
+  totalLimit: (json['total_limit'] as num).toInt(),
   collecting: json['collecting'] as bool,
 );
 
 Map<String, dynamic> _$Data202ToJson(Data202 instance) => <String, dynamic>{
-  'links': instance.links,
-  'counts': instance.counts,
-  'totals': instance.totals,
+  'data': instance.data,
+  'limit': instance.limit,
+  'total_limit': instance.totalLimit,
   'collecting': instance.collecting,
 };

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rizqim_partner/src/features/order_detail/order_actions.dart';
 import 'package:rizqim_partner/src/l10n/l10n.dart';
@@ -24,6 +25,35 @@ void main() {
       expect(byKey('detail-reject'), findsNothing);
       expect(byKey('detail-step-preparing'), findsOneWidget);
       expect(textIn(tester, 'detail-accepted-by'), 'Qabul qilgan: Ali');
+    });
+
+    testWidgets('not paid yet: grey, "To\'lov kutilmoqda", nothing to accept', (
+      WidgetTester tester,
+    ) async {
+      final OrdersWorld w = OrdersWorld();
+      final FakeOrder o = w.server.addOrder(
+        paymentMethod: 'click',
+        paid: false,
+      );
+      await open(tester, w);
+      // Not the store's work: no new order waits and nothing rings
+      expect(w.data.orders.newOrders, isEmpty);
+      expect(w.server.alertOf(o.uuid), isNull);
+      await tapKey(tester, 'orders-tab-active');
+      expect(
+        textIn(tester, 'orders-tile-${o.uuid}'),
+        contains("To'lov kutilmoqda"),
+      );
+      // Also from the list's row alone, before the server says what may follow
+      expect(
+        OrderActions.of(w.data.orders.find(o.uuid)!, w.data.session.can).accept,
+        isFalse,
+      );
+      await tapKey(tester, 'orders-tile-${o.uuid}');
+      expect(byKey('detail-accept'), findsNothing);
+      expect(byKey('detail-cancel'), findsNothing);
+      // It may be turned down all the same
+      expect(byKey('detail-reject'), findsOneWidget);
     });
 
     testWidgets('a double tap is one request', (WidgetTester tester) async {
@@ -92,6 +122,31 @@ void main() {
       await settle(tester);
       expect(byKey('detail-notice'), findsNothing);
       expect(textIn(tester, 'detail-accepted-by'), 'Qabul qilgan: Nodira');
+    });
+
+    testWidgets('the packaging is one of the sums', (
+      WidgetTester tester,
+    ) async {
+      final OrdersWorld w = OrdersWorld();
+      final FakeOrder o = w.server.addOrder()..packaging = '3000.00';
+      await open(tester, w);
+      await openDetail(tester, o.uuid);
+      expect(find.text('Qadoq'), findsOneWidget);
+    });
+
+    testWidgets('a pickup for later says for when, on its tile too', (
+      WidgetTester tester,
+    ) async {
+      final OrdersWorld w = OrdersWorld();
+      final FakeOrder o = w.server.addOrder(type: OrderType.pickup);
+      o.pickupAt = o.createdAt.add(const Duration(hours: 5));
+      await open(tester, w);
+      expect(find.textContaining('Keyinroq olib ketadi: '), findsOneWidget);
+      await openDetail(tester, o.uuid);
+      expect(
+        textIn(tester, 'detail-pickup-later'),
+        allOf(contains('Keyinroq olib ketadi: '), contains('boshlash vaqti: ')),
+      );
     });
 
     testWidgets('a colleague was first: named', (WidgetTester tester) async {
@@ -672,6 +727,36 @@ void main() {
     });
   });
 
+  group('a finished order', () {
+    for (final (OrderType type, String word, String other)
+        in <(OrderType, String, String)>[
+          (OrderType.pickup, 'Topshirildi', 'Yetkazildi'),
+          (OrderType.delivery, 'Yetkazildi', 'Topshirildi'),
+        ]) {
+      testWidgets('${type.wire}: its badge and its history say $word', (
+        WidgetTester tester,
+      ) async {
+        final OrdersWorld w = OrdersWorld();
+        final FakeOrder o = w.server.addOrder(
+          type: type,
+          status: OrderStatus.ready,
+        );
+        w.server.move(o.uuid, OrderStatus.delivered);
+        await open(tester, w);
+        await openDetail(tester, o.uuid);
+        await settleLarge(tester);
+        // The history is below the first screenful
+        await tester.scrollUntilVisible(
+          find.text("Buyurtma yo'li"),
+          400,
+          scrollable: find.byType(Scrollable).last,
+        );
+        expect(find.text(word), findsWidgets);
+        expect(find.text(other), findsNothing);
+      });
+    }
+  });
+
   group('the customer', () {
     testWidgets('is called by the number the server gave', (
       WidgetTester tester,
@@ -784,6 +869,86 @@ void main() {
       await openDetail(tester, own.uuid);
       expect(textIn(tester, 'detail-refund'), contains('само заведение'));
       expect(find.textContaining('Нет в наличии'), findsOneWidget);
+    },
+  );
+
+  testWidgets("a cash order's money is given back in cash, from the till", (
+    WidgetTester tester,
+  ) async {
+    final OrdersWorld w = OrdersWorld();
+    final FakeOrder paid = w.server.addOrder(
+      paid: true,
+      refund: RefundRoute.manual,
+    );
+    w.server.move(paid.uuid, OrderStatus.canceled, reason: 'out_of_stock');
+    await open(tester, w);
+    await openDetail(tester, paid.uuid);
+    expect(
+      textIn(tester, 'detail-refund'),
+      contains('Mijozga qaytariladigan pul'),
+    );
+  });
+
+  testWidgets(
+    'money the till took goes back at the till: its own words, until it is back',
+    (WidgetTester tester) async {
+      final OrdersWorld w = OrdersWorld();
+      final FakeOrder held = w.server.addOrder(
+        paid: true,
+        refund: RefundRoute.manual,
+      )..tillRefundDue = '226000.00';
+      final FakeOrder returned = w.server.addOrder(
+        paid: true,
+        refund: RefundRoute.manual,
+      )..tillRefundDue = '0.00';
+      for (final FakeOrder o in <FakeOrder>[held, returned]) {
+        w.server.move(o.uuid, OrderStatus.canceled, reason: 'out_of_stock');
+      }
+      await open(tester, w);
+      await openDetail(tester, held.uuid);
+      expect(
+        textIn(tester, 'detail-refund-till'),
+        allOf(
+          contains(
+            'Bu buyurtmaning puli kassada olingan: uni ovqatxona kassadan qaytaradi.',
+          ),
+          contains('226'),
+        ),
+      );
+      expect(byKey('detail-refund'), findsNothing);
+      await back(tester);
+      await openDetail(tester, returned.uuid);
+      expect(
+        textIn(tester, 'detail-refund-till'),
+        contains('Pul mijozga qaytarilgan'),
+      );
+    },
+  );
+
+  testWidgets(
+    'a cash pickup not paid at the till: it is said, and it can be handed over',
+    (WidgetTester tester) async {
+      final OrdersWorld w = OrdersWorld();
+      final FakeOrder o = w.server.addOrder(
+        status: OrderStatus.ready,
+        type: OrderType.pickup,
+        paymentMethod: 'cash',
+      )..tillUnpaid = true;
+      final FakeOrder other = w.server.addOrder(
+        status: OrderStatus.ready,
+        type: OrderType.pickup,
+        paymentMethod: 'cash',
+      );
+      await open(tester, w);
+      await openDetail(tester, o.uuid);
+      expect(
+        textIn(tester, 'detail-till-unpaid'),
+        contains('Puli kassada olinmagan'),
+      );
+      expect(find.text('Mijozga topshirish'), findsOneWidget);
+      await back(tester);
+      await openDetail(tester, other.uuid);
+      expect(byKey('detail-till-unpaid'), findsNothing);
     },
   );
 }

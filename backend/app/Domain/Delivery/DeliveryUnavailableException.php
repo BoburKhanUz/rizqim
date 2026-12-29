@@ -55,6 +55,15 @@ class DeliveryUnavailableException extends RuntimeException
         return new self(self::BRANCH_CLOSED, "Bu hududga xizmat ko'rsatadigan filial hozir yopiq." . ($hours !== null ? " Filial {$hours} ishlaydi." : ''), $hours !== null ? ['hours' => $hours] : []);
     }
 
+    /**
+     * No branch of the store works: closed for everybody, whatever their address. The reason clients know, the words of a
+     * store that is closed (CreateOrderAction), and `store_closed`, by which a client does not blame the address.
+     */
+    public static function storeClosed(): self
+    {
+        return new self(self::BRANCH_CLOSED, 'Uzr, ushbu restoran hozir yopiq yoki ish vaqtidan tashqari.', ['store_closed' => true]);
+    }
+
     public static function branchOutsideZone(): self
     {
         return new self(self::BRANCH_OUTSIDE_ZONE, "Tanlangan filial bu manzilga yetkazib bermaydi. Boshqa filialni tanlang yoki filialni tanlamasdan buyurtma bering.");
