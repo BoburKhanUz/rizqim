@@ -82,6 +82,20 @@ abstract final class PosPermissions {
   };
 }
 
+/// Wave L: menejerdan aynan nima so'ralgani, ruxsatning o'z nomi chalg'itadigan joyda (boshlang'ich naqdni tuzatish
+/// `orders.cancel` ni talab qiladi). Tasdiq oynasining sarlavhasi va jurnaldagi nomi; tekshiriladigan ruxsat o'zgarmaydi.
+enum PosApprovalAction {
+  openingCorrection(
+    'pos.shift_opening_corrected',
+    "Boshlang'ich naqdni tuzatish",
+  );
+
+  const PosApprovalAction(this.wire, this.label);
+
+  final String wire;
+  final String label;
+}
+
 /// `POST /pos/approvals` natijasi: bir martalik token — faqat shu ruxsat va shu terminal uchun, 60 soniya.
 class ApprovalToken {
   const ApprovalToken({
@@ -146,12 +160,14 @@ class ApprovalService {
     scope: AuthScope.terminal,
   );
 
-  /// `POST /pos/approvals {permission, user_id | staff_code, pin}`.
+  /// `POST /pos/approvals {permission, user_id | staff_code, pin, action?}` ([action] faqat jurnal uchun; eski server
+  /// uni e'tiborsiz qoldiradi).
   Future<ApprovalToken> request({
     required String permission,
     int? userId,
     String? staffCode,
     required String pin,
+    PosApprovalAction? action,
   }) {
     assert(
       userId != null || staffCode != null,
@@ -166,6 +182,7 @@ class ApprovalService {
         'user_id': ?userId,
         'staff_code': ?staffCode,
         'pin': pin,
+        'action': ?action?.wire,
       },
     );
   }

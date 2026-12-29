@@ -3,6 +3,7 @@
 namespace App\Domain\Pos\Shifts;
 
 use App\Domain\Fiscal\FiscalIssuer;
+use App\Domain\Pos\Billing\ApprovalAction;
 use App\Domain\Pos\Billing\BillFiscalizer;
 use App\Domain\Pos\Billing\BillStatus;
 use App\Domain\Pos\Billing\ManagerApprovalService;
@@ -181,7 +182,7 @@ final class ShiftService
             if (!$shift->isOpen()) {
                 throw PosActionException::conflict('shift_closed', 'Smena yopilgan.');
             }
-            $approvedBy = $this->approvals->authorize($user, Permission::ORDERS_CANCEL, $shift, $approvalToken, $device);
+            $approvedBy = $this->approvals->authorize($user, Permission::ORDERS_CANCEL, $shift, $approvalToken, $device, ApprovalAction::SHIFT_OPENING_CORRECTED);
 
             $from = Money::of($shift->opening_cash)->toString();
             $shift->forceFill(OpeningCheck::columns($openingCash, $shift->previous_counted_cash, $reason, $note))->save();

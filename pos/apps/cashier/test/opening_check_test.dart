@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pos_data/pos_data.dart';
 import 'package:pos_data/testing.dart';
 import 'package:rizqim_cashier/src/features/settings/cashier_prefs.dart';
+import 'package:rizqim_cashier/src/shell/approval_dialog.dart';
 
 import 'support/harness.dart';
 import 'support/p22.dart';
@@ -174,10 +175,25 @@ void main() {
     await enter(tester, 'opening-fix-amount', '200000');
     await tapKey(tester, 'opening-fix-submit');
     expect(find.text("Menejer tasdig'i"), findsOneWidget);
+    // The manager reads what they approve, not the name of the permission behind it
+    final Finder asked = find.byType(ManagerApprovalDialog);
+    expect(
+      find.descendant(
+        of: asked,
+        matching: find.text("Boshlang'ich naqdni tuzatish"),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Buyurtmani bekor qilish'), findsNothing);
     expect(p.state.shift!['opening_cash'], '2000000.00');
     await typePin(tester, '5926');
     await tester.pumpAndSettle();
     expect(p.state.shift!['opening_cash'], '200000.00');
+    final Object? approval = p.h.adapter.requests
+        .lastWhere((RequestOptions o) => o.path.endsWith('/pos/approvals'))
+        .data;
+    expect(approval, containsPair('permission', 'orders.cancel'));
+    expect(approval, containsPair('action', 'pos.shift_opening_corrected'));
     expect(key('opening-check'), findsNothing);
     expect(find.text(uzs(200000)), findsWidgets);
   });

@@ -168,6 +168,7 @@ class _OpeningCorrectionDialogState extends State<_OpeningCorrectionDialog> {
           approvalToken: token,
           idempotencyKey: key,
         ),
+        asked: PosApprovalAction.openingCorrection,
       );
       if (!mounted) return;
       showPosMessage(

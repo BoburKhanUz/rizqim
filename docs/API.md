@@ -2128,7 +2128,7 @@ joriy `version`). Rad javoblari `data.reason` bilan.
 
 ### Menejer tasdig'i
 
-`POST /pos/approvals {permission, user_id | staff_code, pin}` — terminaldagi xodimda ruxsat yo'q bo'lsa, menejer
+`POST /pos/approvals {permission, user_id | staff_code, pin, action?}` — terminaldagi xodimda ruxsat yo'q bo'lsa, menejer
 shu terminalda o'z PIN'ini teradi. Javob: bir martalik `token` — faqat shu `permission` va shu terminal uchun,
 **60 soniya**. Amal so'rovida `approval_token` sifatida yuboriladi. PIN tekshiruvi va bloklash xodim kirishi bilan bir
 xil (noto'g'ri — 422 `pin_invalid`, bloklangan — 429 `pin_locked`); menejerda ruxsat bo'lmasa 403
@@ -2137,7 +2137,9 @@ xil (noto'g'ri — 422 `pin_invalid`, bloklangan — 429 `pin_locked`); menejerd
 `customer_accounts.manage`, `batches.manage` (P6-19: kassada qozonni hisobdan chiqarish). Token yo'q bo'lsa amal 403 `approval_required` (`data.permission`), muddati o'tgan,
 ishlatilgan, boshqa terminal yoki boshqa ruxsat uchun bo'lsa 403 `approval_expired` / `approval_used` /
 `approval_wrong_device` / `approval_wrong_permission`. Jurnalda ikkalasi: `pos.approval_granted` (kim tasdiqladi,
-kim so'radi), `pos.approval_used`.
+kim so'radi), `pos.approval_used`. L to'lqini: ruxsat nomi chalg'itadigan amalda kassa `action` ni ham yuboradi (hozircha
+`pos.shift_opening_corrected` — boshlang'ich naqdni tuzatish, ruxsati `orders.cancel`): oyna sarlavhasi va jurnalning ikkala
+qatori (`action`) amalni o'z nomi bilan aytadi; tekshiriladigan ruxsat o'zgarmaydi, notanish qiymat tashlab ketiladi.
 
 ### Schyot va bo'lish
 

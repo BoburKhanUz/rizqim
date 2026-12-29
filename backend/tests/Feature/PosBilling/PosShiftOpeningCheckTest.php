@@ -119,7 +119,8 @@ class PosShiftOpeningCheckTest extends TestCase
             ->assertJsonPath('data.permission', 'orders.cancel');
         $this->assertSame('2000000.00', $shift->refresh()->opening_cash);
 
-        $token = $this->approval('orders.cancel');
+        // The till says what the manager is asked for; the permission stays orders.cancel
+        $token = (string) $this->pos('POST', '/approvals', ['permission' => 'orders.cancel', 'action' => 'pos.shift_opening_corrected', 'user_id' => $this->manager->id, 'pin' => '5926'])->assertCreated()->json('data.token');
         $key = (string) Str::uuid();
         $body = ['opening_cash' => '200000', 'approval_token' => $token];
         $this->pos('PUT', "/shifts/{$shift->uuid}/opening", $body, key: $key)->assertOk()
@@ -137,6 +138,26 @@ class PosShiftOpeningCheckTest extends TestCase
         $audit = AuditLog::where('action', 'pos.shift_opening_corrected')->get();
         $this->assertCount(1, $audit);
         $this->assertSame(['from' => '2000000.00', 'to' => '200000.00', 'approved_by' => $this->manager->id], array_intersect_key((array) $audit[0]->payload_json, ['from' => 1, 'to' => 1, 'approved_by' => 1]));
+
+        // Both lines of the approval name the correction, not only the permission
+        foreach (['pos.approval_granted', 'pos.approval_used'] as $line) {
+            $meta = (array) AuditLog::where('action', $line)->latest('id')->firstOrFail()->payload_json;
+            $this->assertSame(['orders.cancel', 'pos.shift_opening_corrected'], [$meta['permission'], $meta['action'] ?? null], $line);
+        }
+    }
+
+    public function test_an_older_till_or_an_unknown_action_is_approved_as_before(): void
+    {
+        $this->closeWith(2);
+        $this->pos('POST', '/shifts', ['opening_cash' => '2000000'])->assertCreated();
+        $shift = PosShift::latest('id')->firstOrFail();
+        foreach ([[], ['action' => 'something.newer']] as $extra) {
+            $token = (string) $this->pos('POST', '/approvals', ['permission' => 'orders.cancel', 'user_id' => $this->manager->id, 'pin' => '5926'] + $extra)->assertCreated()->json('data.token');
+            $this->assertArrayNotHasKey('action', (array) AuditLog::where('action', 'pos.approval_granted')->latest('id')->firstOrFail()->payload_json);
+            $this->pos('PUT', "/shifts/{$shift->uuid}/opening", ['opening_cash' => '200000', 'approval_token' => $token])->assertOk();
+            // What it was used for is the server's own knowledge
+            $this->assertSame('pos.shift_opening_corrected', ((array) AuditLog::where('action', 'pos.approval_used')->latest('id')->firstOrFail()->payload_json)['action'] ?? null);
+        }
     }
 
     public function test_a_manager_corrects_it_themselves_and_a_closed_shift_stays_as_it_was(): void
