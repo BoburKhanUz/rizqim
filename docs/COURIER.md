@@ -48,7 +48,7 @@ Telefon sinovi — [COURIER_FIELD_TEST.md](COURIER_FIELD_TEST.md).
 Kelishuv: [PHASE7_PLAN.md](PHASE7_PLAN.md), «K3-S0 da aniqlangan». Server `gps` va `ingest` bermasa ilova bularning birortasini qilmaydi va
 hech narsa so'ramaydi.
 
-- **Kuryer joylashuvsiz ham ishlaydi.** Buyurtma, pul va smenani yopish joylashuvni kutmaydi. Faqat `tracking_required` do'konda smena
+- **Kuryer joylashuvsiz ham ishlaydi.** Buyurtma, pul va smenani yopish joylashuvni kutmaydi. Faqat egasi `tracking_required` ni yoqqan (standart o'chiq) do'konda smena
   joylashuvsiz **boshlanmaydi** (422 `tracking_required`), boshlangani esa davom etadi.
 - **Avval tushuntirish, keyin tizim so'rovi.** `/onboarding/location` sahifasi nima olinishini, kimga ko'rinishini va qachon to'xtashini aytadi.
   «Roziman» bosilmaguncha ruxsat bor bo'lsa ham hech narsa olinmaydi. Orqaga qaytish rozilik emas. Rozilik telefonda, har kuryer uchun alohida saqlanadi.
@@ -70,12 +70,13 @@ kuryer smenani boshlay olmaydi (`tracking_required`), buyurtmasiz paytda joy oli
 
 | Kim | Nimani ko'radi |
 |---|---|
-| Xodim | «Hozir» ro'yxatida kuryer aloqadami va oxirgi aloqa qachon bo'lgani; panelda xarita. Joy smenadagi kuryerniki, oxirgi 3 daqiqadagisi. Yurgan yo'li saqlanmaydi, o'tgan kunni ko'rib bo'lmaydi |
+| Xodim | «Hozir» ro'yxatida kuryer aloqadami va oxirgi aloqa qachon bo'lgani; panelda xarita. Joy smenadagi kuryerniki, oxirgi 3 daqiqadagisi (server telefonlarni sekinlatgan paytda 12 gacha). Yurgan yo'li saqlanmaydi, o'tgan kunni ko'rib bo'lmaydi |
 | Mijoz | Faqat o'z buyurtmasi yo'lda va navbat unikida: kuryer ismi, xaritadagi joyi, taxminiy vaqt. Kuryer avval boshqa mijozga borsa faqat shu aytiladi. Topshirilgach darhol yo'qoladi. Familiya va telefon raqami ko'rinmaydi |
 | Kuryer | O'z telefonida doimiy bildirishnoma: joylashuv hozir yuborilyapti. Smena tugasa to'xtaydi |
 
 - **«Aloqa yo'q»**: telefon jim (internet yo'q, batareya tugagan, ilova yopilgan). Qo'ng'iroq qiling. Buyurtma, pul va topshirish joylashuvsiz ham ishlayveradi.
-- **Smena o'zi yopilishi**: qo'lida ovqat yo'q kuryer 30 daqiqa jim tursa smenasi yopiladi, olib ketmagan buyurtmalari boshqasiga o'tadi. Yo'lda ovqati bori hech qachon yopilmaydi.
+- **Smena o'zi yopilishi**: birorta buyurtmasi yo'q kuryer 30 daqiqa jim tursa smenasi yopiladi. Buyurtma qabul qilgan yoki yo'lda ovqati bori hech qachon yopilmaydi: do'kon xabar oladi va
+  olib ketilmaganini o'zi boshqa kuryerga beradi.
   Do'kon puli kuryerda qolgan bo'lsa Telegram'da xabar keladi (summasiz); hisob o'zgarmaydi, pul odatdagidek topshiriladi.
 - **«Soxta joylashuv yoqilgan»**: telefonda joyni o'zgartiradigan ilova ishlayapti. Bunday nuqta hech kimga ko'rsatilmaydi. Tizim hech kimni jazolamaydi.
 

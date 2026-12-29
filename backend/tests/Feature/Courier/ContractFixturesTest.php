@@ -513,6 +513,8 @@ class ContractFixturesTest extends TestCase
         $this->assertSame(config('courier.settings'), $settings, 'GET /dispatch/settings of a store that saved nothing is the config');
         $this->assertSame(CourierSettings::FIELDS, array_keys($settings));
         CourierContract::assertMatches('dispatch.settings', CourierContract::response('dispatch.settings_update'));
+        // K3: a key of its own, only where the couriers are tracked
+        $this->assertSame($settings + ['courier_gps' => true], CourierContract::response('dispatch.settings.tracking')['data']);
         $this->assertSame([], array_values(array_diff(array_keys(CourierContract::fixture('dispatch.settings_update')['request']['body']), CourierSettings::FIELDS)));
 
         // K2: the reasons about cash, in a list of their own

@@ -53,6 +53,21 @@ class ShiftKey
         return self::read($this->store()->get(self::name($shiftId)));
     }
 
+    /**
+     * Of these shifts, those that have a key, in either place.
+     *
+     * @param  list<int>  $shiftIds
+     * @return list<int>
+     */
+    public function left(array $shiftIds): array
+    {
+        $names = array_map(self::name(...), $shiftIds);
+        $found = array_filter($this->store()->many($names), fn (mixed $value) => $value !== null)
+            + array_filter($this->movedFrom()?->many($names) ?? [], fn (mixed $value) => $value !== null);
+
+        return array_values(array_filter($shiftIds, fn (int $id) => isset($found[self::name($id)])));
+    }
+
     public function forget(int $shiftId): void
     {
         rescue(fn () => $this->store()->forget(self::name($shiftId)));

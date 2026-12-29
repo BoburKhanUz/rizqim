@@ -1,0 +1,26 @@
+{
+  "name": "order.tracking.arrived.withheld",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/orders/5f0c7a52-8d1b-4a53-9a55-1c2f6f1a0001/tracking",
+    "query": null,
+    "headers": {},
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "success": true,
+    "message": "OK",
+    "data": {
+      "state": "arrived",
+      "courier": {
+        "first_name": "Sardor"
+      },
+      "position": null,
+      "pickup": null,
+      "eta_minutes": null,
+      "next_poll_s": 15
+    }
+  },
+  "note": "At this customer's door, which is near the door of another customer of the same trip: the words without a map."
+}

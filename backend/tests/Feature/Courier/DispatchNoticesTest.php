@@ -266,20 +266,31 @@ class DispatchNoticesTest extends TestCase
     }
 
     /** K3: what is said when a phone goes silent; who calls these and when is K3-S5's */
-    public function test_a_silent_phone_is_told_to_open_the_app_and_the_staff_only_with_food_out(): void
+    public function test_a_silent_phone_is_told_to_open_the_app_and_the_staff_only_with_an_order(): void
     {
         $this->manager->update(['telegram_id' => '5001']);
         $shift = $this->shiftOf($this->courier) ?? $this->fail('no shift');
         $notifier = app(CourierNotifier::class);
-        $delivery = $this->bring($this->phone, $this->assigned(), 'accepted');
         $this->forgetMessages();
 
         $notifier->locationLost($shift);
         $this->assertPush(self::TOKEN, CourierPushEvent::LOCATION_LOST, null);
 
-        // Nothing on the way: nobody to worry about
+        // No order: nobody to worry about
         $notifier->courierSilent($shift);
         $this->assertSame([], $this->telegram('sendMessage', '5001'));
+
+        // Accepted and not collected: the store may give it to somebody else, and is told so
+        $accepted = $this->bring($this->phone, $this->assigned(), 'accepted');
+        $this->forgetMessages();
+        $notifier->courierSilent($shift);
+        $said = $this->telegram('sendMessage', '5001');
+        $this->assertCount(1, $said);
+        $this->assertStringContainsString($this->courier->name, $said[0]['text']);
+        $this->assertStringContainsString("Hali olib ketilmagan buyurtmalari: #{$accepted->order->short_code}.", $said[0]['text']);
+        $this->assertStringContainsString('boshqa kuryerga berishingiz mumkin', $said[0]['text']);
+        $this->assertStringNotContainsString("Yo'ldagi", $said[0]['text']);
+        $this->assertNamesNoCustomer($accepted->order, $said);
 
         $this->bring($this->phone, $this->assigned(), 'picked_up');
         $away = Delivery::query()->where('courier_id', $this->courier->id)->whereNotNull('picked_up_at')->firstOrFail();
@@ -287,9 +298,8 @@ class DispatchNoticesTest extends TestCase
         $notifier->courierSilent($shift);
         $said = $this->telegram('sendMessage', '5001');
         $this->assertCount(1, $said);
-        $this->assertStringContainsString($this->courier->name, $said[0]['text']);
-        $this->assertStringContainsString("#{$away->order->short_code}", $said[0]['text']);
-        $this->assertStringNotContainsString("#{$delivery->order->short_code}", $said[0]['text']);
+        $this->assertStringContainsString("Yo'ldagi buyurtmalari: #{$away->order->short_code}.", $said[0]['text']);
+        $this->assertStringContainsString("Hali olib ketilmagan buyurtmalari: #{$accepted->order->short_code}.", $said[0]['text']);
         $this->assertNamesNoCustomer($away->order, $said);
     }
 

@@ -3,6 +3,7 @@
 namespace App\Domain\Courier\Staff;
 
 use App\Domain\Courier\Models\CourierSettings;
+use App\Domain\Courier\Tracking\Gps;
 use App\Models\Store;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
@@ -16,13 +17,14 @@ class StoreCourierSettings
     public function __construct(private readonly AuditLogger $audit) {}
 
     /**
-     * Every field in the order of CourierSettings::FIELDS; money as decimal strings.
+     * Every field in the order of CourierSettings::FIELDS; money as decimal strings. A store whose couriers are tracked is told
+     * so beside them.
      *
      * @return array<string, mixed>
      */
     public function read(int $storeId): array
     {
-        return $this->shape(CourierSettings::forStore($storeId));
+        return $this->shape(CourierSettings::forStore($storeId)) + $this->tracked($storeId);
     }
 
     /**
@@ -48,8 +50,14 @@ class StoreCourierSettings
                 $this->audit->record('courier.settings_updated', $store, $before, $after, [], ['actor' => $staff]);
             }
 
-            return $after;
+            return $after + $this->tracked($storeId);
         });
+    }
+
+    /** @return array{courier_gps?: true} */
+    private function tracked(int $storeId): array
+    {
+        return Gps::enabledFor($storeId) ? ['courier_gps' => true] : [];
     }
 
     /**

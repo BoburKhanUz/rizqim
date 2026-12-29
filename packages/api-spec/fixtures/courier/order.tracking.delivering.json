@@ -19,7 +19,8 @@
       "position": {
         "lat": 41.28433,
         "lng": 69.20518,
-        "age_s": 14
+        "age_s": 14,
+        "visible_s": 120
       },
       "pickup": {
         "lat": 41.2756,
@@ -29,5 +30,5 @@
       "next_poll_s": 15
     }
   },
-  "note": "On the way to this customer next. The ETag is weak and covers all but age_s and next_poll_s: a 304 means the same point, and the page counts its age on. `pickup`: the branch the order left from, so the page needs no other answer for its map."
+  "note": "On the way to this customer next. The ETag is weak and covers all but age_s: a 304 means the same point and the same pace, and the page counts its age on. `visible_s`: when the age is above it the page hides the point by itself; it follows the pace the courier's phone was told. `pickup`: the branch the order left from, so the page needs no other answer for its map."
 }

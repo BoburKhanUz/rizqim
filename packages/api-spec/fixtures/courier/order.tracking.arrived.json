@@ -19,7 +19,8 @@
       "position": {
         "lat": 41.28433,
         "lng": 69.20518,
-        "age_s": 14
+        "age_s": 14,
+        "visible_s": 120
       },
       "pickup": {
         "lat": 41.2756,

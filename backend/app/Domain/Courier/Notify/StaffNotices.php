@@ -25,6 +25,7 @@ use App\Services\Notifications\TelegramContent;
 use App\Services\Push\PushContent;
 use App\Services\Telegram\TelegramMessenger;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
@@ -118,7 +119,8 @@ class StaffNotices
     }
 
     /**
-     * K3: no signal from the phone of a courier who is on the way, or who has the store's money and whose shift ended for it
+     * K3: no signal from the phone of a courier who is on the way or has accepted an order (it stays theirs until the staff
+     * give it to somebody: the food may be with them already, unsent), or who has the store's money and whose shift ended for it
      * (`stale`). Silent about it when neither is so any more. That there is money is said, never how much: not everybody who hands
      * out couriers may see the cash.
      */
@@ -137,13 +139,17 @@ class StaffNotices
 
             return;
         }
-        $away = Delivery::query()->with('order:id,short_code')->where('store_id', $shift->store_id)->where('courier_id', $shift->courier_id)->taken()
-            ->orderBy('id')->get()->filter(fn (Delivery $delivery) => $delivery->isOnTheWay());
-        if ($away->isEmpty()) {
+        [$away, $waiting] = Delivery::query()->with('order:id,short_code')->where('store_id', $shift->store_id)->where('courier_id', $shift->courier_id)->taken()
+            ->orderBy('id')->get()->partition(fn (Delivery $delivery) => $delivery->isOnTheWay());
+        if ($away->isEmpty() && $waiting->isEmpty()) {
             return;
         }
-        $codes = $away->map(fn (Delivery $delivery) => $this->code($delivery))->implode(', ');
-        $text = "{$name} telefonidan signal kelmayapti. Yo'ldagi buyurtmalari: {$codes}." . ($money ? " Unda do'kon puli bor." : '') . " Kuryerga qo'ng'iroq qiling.";
+        $codes = fn (Collection $deliveries): string => $deliveries->map(fn (Delivery $delivery) => $this->code($delivery))->implode(', ');
+        $text = "{$name} telefonidan signal kelmayapti."
+            . ($away->isNotEmpty() ? " Yo'ldagi buyurtmalari: {$codes($away)}." : '')
+            . ($waiting->isNotEmpty() ? " Hali olib ketilmagan buyurtmalari: {$codes($waiting)}." : '')
+            . ($money ? " Unda do'kon puli bor." : '')
+            . " Kuryerga qo'ng'iroq qiling." . ($waiting->isNotEmpty() ? " Buyurtma hali do'konda bo'lsa, uni boshqa kuryerga berishingiz mumkin." : '');
         $this->silent($shift, $text);
     }
 

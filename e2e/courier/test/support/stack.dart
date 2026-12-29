@@ -97,7 +97,7 @@ class MiniApp {
   ]) => _server.call(token, method, path, body);
 
   /// A delivery order of two burgers, paid in cash at the door.
-  Future<String> order(int store) async {
+  Future<String> order(int store, {double latitude = 41.312}) async {
     final Json s = _server.stores[store]!;
     final ({int status, Json body}) r = await call(
       'POST',
@@ -109,7 +109,7 @@ class MiniApp {
         'address': 'Amir Temur 1',
         'apartment': '14',
         'floor': '3',
-        'latitude': 41.312,
+        'latitude': latitude,
         'longitude': 69.241,
         'items': <Json>[
           <String, Object?>{'variant_id': s['variant'], 'quantity': 2},

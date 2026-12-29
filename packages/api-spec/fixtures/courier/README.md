@@ -95,9 +95,13 @@ Hodisa: `{name, channels[], event, data}`. Push: `{name, channel_id, ttl_s, data
     balanslar shu formuladan (`docs/PHASE7_PLAN.md` 5.4); yangi namuna ham shunga mos bo'lsin.
 25. **Joylashuv** (`courier.locations*`): sessiya emas, `ingest.token`; `Idempotency-Key` yo'q. Yaroqsiz nuqta rad emas, `accepted` ga kirmaydi; ilova har 200 da to'plamni unutadi.
     nginx'ning 429 va 503 ida `data` yo'q, `error` bor: ilova bu yo'lda faqat holat kodiga qaraydi. `still: true` = oxirgi nuqta hozir ham to'g'ri.
-26. **Kuzatuv** (`order.tracking.*`): ekran `state` ga qarab chiziladi, har holatga bitta fayl. `position` faqat `delivering` va `arrived` da; `pickup` = buyurtma chiqqan filial joyi, faqat `position` bilan birga
+26. **Kuzatuv** (`order.tracking.*`): ekran `state` ga qarab chiziladi, har holatga bitta fayl. `position` faqat `delivering` va `arrived` da, u yerda ham `null` bo'lishi mumkin
+    (`*.withheld`: kuryer boshqa mijozning eshigi yaqinida; bu "signal yo'q" emas, sahifa so'zlarni xaritasiz yozadi); `pickup` = buyurtma chiqqan filial joyi, faqat `position` bilan birga
     (filialning joyi kiritilmagan bo'lsa u paytda ham `null`): sahifa xarita uchun `/catalog` ni o'qimaydi. Noma'lum `state` = `unavailable` dek.
+    `position.visible_s`: yoshi shundan oshgan nuqtani sahifa o'zi yashiradi (odatda 120; server telefonlarni sekinlatsa kattaroq). ETag `age_s` dan boshqa hammasini va bosim darajasini qamraydi.
 27. `couriers_live[].mock_location`: 1-qoidadan ikkinchi istisno, kalit faqat `true` bo'lganda bor (`dispatch.couriers_live.tracking`).
+28. `/dispatch/settings` dagi `courier_gps`: 1-qoidadan uchinchi istisno, kalit faqat `true` bo'lganda bor (`dispatch.settings.tracking`); faqat o'qiladi. Panel `tracking_required` va
+    `track_idle` ni shunda taklif qiladi. `tracking_required` standart `false`.
 
 ## Shaklni solishtirish (testlar)
 

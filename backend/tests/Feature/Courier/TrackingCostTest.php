@@ -32,6 +32,31 @@ class TrackingCostTest extends TestCase
         $this->assertSame(['shift/start' => 2, 'live' => 1, 'board' => 1], array_filter(array_combine(array_keys($on), array_map(fn (int $now, int $before) => $now - $before, $on, $off))));
     }
 
+    /** The server's switch on, this store's off: a poll that hears "nothing changed" costs what it did before, and locks nothing. */
+    public function test_a_store_that_is_not_tracked_pays_nothing(): void
+    {
+        $poll = function (): array {
+            $phone = $this->phone($this->courier);
+            $this->startShift($phone, ['takeover' => true])->assertOk();
+            $etag = $this->api($phone, 'GET', 'me')->assertOk()->headers->get('ETag');
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $this->api($phone, 'GET', 'me', [], ['If-None-Match' => $etag])->assertStatus(304);
+            $log = array_column(DB::getQueryLog(), 'query');
+            DB::disableQueryLog();
+
+            return $log;
+        };
+        $this->gps(false, false);
+        $poll();
+        $off = $poll();
+        $this->gps(true, false);
+        $poll();
+        $on = $poll();
+        $this->assertSame([], array_filter($on, fn (string $query) => str_contains($query, 'for update')));
+        $this->assertCount(count($off), $on);
+    }
+
     /** @return array<string, int> request => statements */
     private function day(): array
     {

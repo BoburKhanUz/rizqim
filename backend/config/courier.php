@@ -9,7 +9,8 @@
 return [
     // The defaults of courier_settings (the same figures as the column defaults of migration 2027_01_10_100100:
     // tests/Feature/Courier/ContractSchemaTest compares them). Owner answers of 27.12.2026: Q1 (a) offer with decline,
-    // Q2 (a) no code, Q4 (a) no idle tracking, Q5 (a) warn, Q8 trust limit 0
+    // Q2 (a) no code, Q4 (a) no idle tracking, Q5 (a) warn, Q8 trust limit 0. A phone without the location works too: the owner
+    // may require it (`tracking_required`)
     'settings' => [
         'offer_mode' => 'offer',
         'offer_timeout_s' => 180,
@@ -20,7 +21,7 @@ return [
         'fail_wait_s' => 600,
         'fail_return_after_s' => 1200,
         'arrival_radius_m' => 150,
-        'tracking_required' => true,
+        'tracking_required' => false,
         'track_idle' => false,
         'end_shift_with_cash' => 'warn',
         'pay_mode' => 'none',
@@ -126,6 +127,9 @@ return [
         'online' => ['on_delivery_s' => 180, 'waiting_s' => 720],
         'lost' => ['on_delivery_s' => 300, 'waiting_s' => 900, 'push_every_s' => 1800, 'staff_after_s' => 600],
         'stale_after_s' => 1800,
+        // Nobody at all heard for after_s: our outage, not theirs, when so many `couriers` fell silent together, for max_s at
+        // most; of fewer, when no till, panel or customer got through either, for alone_max_s at most (Staff\OurOutage)
+        'outage' => ['after_s' => 180, 'couriers' => 3, 'max_s' => 21600, 'alone_max_s' => 3600],
 
         // `geo:pressure`: the steps of upload_s
         'pressure_upload_s' => [30, 60, 120, 300],
@@ -133,6 +137,8 @@ return [
         // GET /orders/{uuid}/tracking
         'tracking' => [
             'visible_s' => 120,
+            // No customer sees the courier within this of the door of another order of the same trip
+            'door_radius_m' => 300,
             'poll_s' => 15,
             'poll_pressure_s' => 60,
             'rate_per_minute' => 20,

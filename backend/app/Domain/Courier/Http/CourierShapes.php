@@ -169,8 +169,11 @@ final class CourierShapes
     /** K3: POST /courier/locations. `shift`: `ended` means the same as a 401: stop. */
     public const LOCATIONS = 'array{accepted: int, upload_s: int, sample_s: int, rev: string|null, shift: ' . self::E . '\IngestShift}';
 
-    /** K3: GET /orders/{uuid}/tracking. `courier`: null until the food has left and after the end. */
-    public const TRACKING = 'array{state: ' . self::E . '\TrackingState, courier: array{first_name: string}|null, position: array{lat: float, lng: float, age_s: int}|null, '
+    /**
+     * K3: GET /orders/{uuid}/tracking. `courier`: null until the food has left and after the end. `position.visible_s`: the page
+     * hides the point by itself when its age is above it (it follows the pace the courier's phone was told).
+     */
+    public const TRACKING = 'array{state: ' . self::E . '\TrackingState, courier: array{first_name: string}|null, position: array{lat: float, lng: float, age_s: int, visible_s: int}|null, '
         . 'pickup: array{lat: float, lng: float}|null, eta_minutes: int|null, next_poll_s: int}';
 
     public const STAFF_DELIVERIES = 'array{deliveries: list<' . self::STAFF_DELIVERY . '>, next_cursor: string|null}';
@@ -181,10 +184,13 @@ final class CourierShapes
 
     public const ISSUES = 'array{issues: list<' . self::ISSUE . '>, next_cursor: string|null}';
 
-    /** The whole of courier_settings a store may change (GET and PUT /dispatch/settings). */
+    /**
+     * The whole of courier_settings a store may change (GET and PUT /dispatch/settings). `courier_gps` (K3): there, and true,
+     * only while the couriers of the store are tracked: `tracking_required` and `track_idle` mean something then. Read only.
+     */
     public const SETTINGS = 'array{offer_mode: ' . self::E . '\OfferMode, offer_timeout_s: int, decline_enabled: bool, confirmation: ' . self::E . '\ConfirmationMode, '
         . 'pickup_requires_ready: bool, max_active: int, fail_wait_s: int, fail_return_after_s: int, arrival_radius_m: int, tracking_required: bool, track_idle: bool, '
-        . 'end_shift_with_cash: ' . self::E . '\EndShiftWithCash, pay_mode: ' . self::E . '\CourierPayMode, pay_amount: string, cash_limit: string}';
+        . 'end_shift_with_cash: ' . self::E . '\EndShiftWithCash, pay_mode: ' . self::E . '\CourierPayMode, pay_amount: string, cash_limit: string, courier_gps?: true}';
 
     // --- refusals: `data.reason` names each (the fixtures hold one of every reason)
 

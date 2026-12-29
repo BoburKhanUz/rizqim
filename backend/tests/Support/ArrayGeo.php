@@ -8,6 +8,7 @@ use App\Domain\Courier\Tracking\GeoPoint;
 use App\Domain\Courier\Tracking\GeoRecord;
 use App\Domain\Courier\Tracking\GeoState;
 use App\Domain\Courier\Tracking\GeoStore;
+use App\Domain\Courier\Tracking\Gps;
 use App\Domain\Courier\Tracking\IngestClaims;
 
 /**
@@ -22,13 +23,13 @@ final class ArrayGeo implements GeoStore
     /** How often anything was asked of it */
     public int $asked = 0;
 
-    /** @var array<int, array{until: int, s: int, d: int, loc: int|null, seen: int|null, mock: bool, pushed: int|null, told: int|null}> */
+    /** @var array<int, array{until: int, s: int, d: int, loc: int|null, seen: int|null, mock: bool, pace: int|null, pushed: int|null, told: int|null}> */
     private array $signals = [];
 
     /** @var array<int, array{until: int, s: int, point: GeoPoint}> */
     private array $positions = [];
 
-    /** @var array<int, int> */
+    /** @var array<int, array{until: int, device: int}> the one phone of the shift that is heard; 0: none */
     private array $over = [];
 
     /** @var array<int, int> */
@@ -50,7 +51,7 @@ final class ArrayGeo implements GeoStore
                 continue;
             }
             $pos = $this->positions[$id] ?? null;
-            $records[$id] = new GeoRecord($hb['s'], $hb['loc'], $hb['seen'], $hb['mock'], $pos !== null && $pos['s'] === $hb['s'] ? $pos['point'] : null);
+            $records[$id] = new GeoRecord($hb['s'], $hb['loc'], $hb['seen'], $hb['mock'], $pos !== null && $pos['s'] === $hb['s'] ? $pos['point'] : null, $hb['pace']);
         }
 
         return new GeoState($records, $this->pressure !== null && $this->pressure[1] > $now ? $this->pressure[0] : null);
@@ -58,8 +59,7 @@ final class ArrayGeo implements GeoStore
 
     public function begin(int $courierId, int $shiftId, int $deviceId, int $now): void
     {
-        $this->now();
-        unset($this->over[$shiftId]);
+        $this->admit($shiftId, $deviceId);
         $hb = $this->signals[$courierId] ?? null;
         if ($hb === null || $hb['s'] !== $shiftId || $hb['d'] !== $deviceId) {
             unset($this->positions[$courierId]);
@@ -68,12 +68,17 @@ final class ArrayGeo implements GeoStore
         $this->signals[$courierId] = ['loc' => $now, 'until' => $this->now() + 86400] + $hb;
     }
 
-    public function batch(IngestClaims $claims, int $now, ?bool $mock, ?GeoPoint $point, bool $still): bool
+    public function admit(int $shiftId, int $deviceId): void
+    {
+        $this->over[$shiftId] = ['until' => $this->now() + 60, 'device' => $deviceId];
+    }
+
+    public function batch(IngestClaims $claims, int $now, ?bool $mock, ?GeoPoint $point, bool $still, ?int $pace = null): bool
     {
         $clock = $this->now();
         $this->batches[intdiv($now, 60)] = ($this->batches[intdiv($now, 60)] ?? 0) + 1;
         $id = $claims->courierId;
-        if (isset($this->over[$claims->shiftId])) {
+        if (($this->over[$claims->shiftId]['device'] ?? $claims->deviceId) !== $claims->deviceId) {
             return false;
         }
         $hb = $this->signals[$id] ?? null;
@@ -85,14 +90,14 @@ final class ArrayGeo implements GeoStore
             $hb = null;
         }
         $hb ??= $this->blank($claims->shiftId, $claims->deviceId);
-        $this->signals[$id] = ['d' => $claims->deviceId, 'loc' => $now, 'mock' => $mock ?? $hb['mock'], 'until' => $clock + 86400] + $hb;
-        $keep = (int) config('courier.gps.position_ttl_s');
-        if ($point !== null && $keep - $point->ageSeconds($now) > 0 && ($this->positions[$id]['point']->at ?? 0) < $point->at) {
+        $this->signals[$id] = ['d' => $claims->deviceId, 'loc' => $now, 'mock' => $mock ?? $hb['mock'], 'pace' => $pace ??= (int) config('courier.gps.active.upload_s'), 'until' => $clock + 86400] + $hb;
+        $keep = Gps::keepSeconds($pace);
+        if ($point !== null && $keep - $point->ageSeconds($now) > 0 && ($this->positions[$id]['point']->measuredAt ?? 0) < $point->at) {
             $this->positions[$id] = ['until' => $clock + $keep - $point->ageSeconds($now), 's' => $claims->shiftId, 'point' => $point];
         }
         if ($still && isset($this->positions[$id])) {
             $at = $this->positions[$id]['point'];
-            $this->positions[$id] = ['until' => $clock + $keep, 's' => $claims->shiftId, 'point' => new GeoPoint($at->lat, $at->lng, $at->accuracy, $now * 1000)];
+            $this->positions[$id] = ['until' => $clock + $keep, 's' => $claims->shiftId, 'point' => new GeoPoint($at->lat, $at->lng, $at->accuracy, $now * 1000, $at->measuredAt)];
         }
 
         return true;
@@ -110,7 +115,7 @@ final class ArrayGeo implements GeoStore
     {
         $clock = $this->now();
         if ($shiftId !== null) {
-            $this->over[$shiftId] = $clock + 60;
+            $this->over[$shiftId] = ['until' => $clock + 60, 'device' => 0];
         }
         if ($shiftId === null || ($this->signals[$courierId]['s'] ?? null) === $shiftId) {
             unset($this->signals[$courierId]);
@@ -143,6 +148,12 @@ final class ArrayGeo implements GeoStore
         return $this->since;
     }
 
+    public function listenAnew(int $now): void
+    {
+        $this->now();
+        $this->since = $now;
+    }
+
     public function press(?int $uploadSeconds, int $seconds): void
     {
         $now = $this->now();
@@ -162,10 +173,10 @@ final class ArrayGeo implements GeoStore
         ];
     }
 
-    /** @return array{until: int, s: int, d: int, loc: int|null, seen: int|null, mock: bool, pushed: int|null, told: int|null} */
+    /** @return array{until: int, s: int, d: int, loc: int|null, seen: int|null, mock: bool, pace: int|null, pushed: int|null, told: int|null} */
     private function blank(int $shiftId, int $deviceId): array
     {
-        return ['until' => 0, 's' => $shiftId, 'd' => $deviceId, 'loc' => null, 'seen' => null, 'mock' => false, 'pushed' => null, 'told' => null];
+        return ['until' => 0, 's' => $shiftId, 'd' => $deviceId, 'loc' => null, 'seen' => null, 'mock' => false, 'pace' => null, 'pushed' => null, 'told' => null];
     }
 
     /** Every question starts here: down, or what ran out goes. */
@@ -178,7 +189,7 @@ final class ArrayGeo implements GeoStore
         $now = now()->getTimestamp();
         $this->signals = array_filter($this->signals, fn (array $row) => $row['until'] > $now);
         $this->positions = array_filter($this->positions, fn (array $row) => $row['until'] > $now);
-        $this->over = array_filter($this->over, fn (int $until) => $until > $now);
+        $this->over = array_filter($this->over, fn (array $row) => $row['until'] > $now);
 
         return $now;
     }

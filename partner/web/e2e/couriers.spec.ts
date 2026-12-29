@@ -234,6 +234,8 @@ for (const { width, theme } of [
     api.couriers.addDelivery({ order_code: 'QAYTAR1', state: 'canceled', courier: JASUR, flags: { disputed: false, far_from_dropoff: false, handover_pending: false, return_pending: true, unpaid_online: false } })
     api.couriers.addDelivery({ order_code: 'BOSH01', state: 'released', courier: null })
     api.couriers.addIssue({ reason: 'order_canceled', order_code: 'MUAMMO1', decisions: ['cash_kept', 'cash_returned', 'dismiss'] })
+    // A store whose couriers are tracked: the settings with the two switches of the location
+    api.couriers.settings = courierFixture('dispatch.settings.tracking').response.data as unknown as typeof api.couriers.settings
     await page.setViewportSize({ width, height: 900 })
     await page.emulateMedia({ colorScheme: theme })
     await openSignedIn(page, signIn, '/couriers')
@@ -257,6 +259,7 @@ for (const { width, theme } of [
     await shot('issues')
     await page.getByRole('tab', { name: 'Sozlamalar' }).click()
     await expect(page.getByRole('button', { name: 'Saqlash' })).toBeVisible()
+    await expect(page.getByRole('checkbox', { name: /^Joylashuvsiz smena boshlanmaydi/ })).toBeVisible()
     await shot('settings')
   })
 }

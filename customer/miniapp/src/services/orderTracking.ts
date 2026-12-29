@@ -15,6 +15,8 @@ export interface OrderTracking {
   position: LatLng | null;
   /** When the point was measured, by this phone's clock (epoch ms): the server only sends its age. */
   measuredAt: number | null;
+  /** How long after that the point may be shown: the server follows the pace of the courier's phone. */
+  visibleMs: number;
   /** The branch the food left from; sent with a position only. */
   pickup: LatLng | null;
   etaMinutes: number | null;
@@ -22,11 +24,13 @@ export interface OrderTracking {
   etag: string | null;
 }
 
-// A point older than this is nobody's place any more (gps.visible_s of the server)
+// A point older than this is nobody's place any more, unless the answer says so (`position.visible_s`: a busy server has the
+// phones send less often)
 export const VISIBLE_MS = 120_000;
+const MAX_VISIBLE_S = 3600;
 const DEFAULT_POLL_S = 15;
 
-const NOTHING: OrderTracking = { state: 'unavailable', courierName: null, position: null, measuredAt: null, pickup: null, etaMinutes: null, nextPollMs: DEFAULT_POLL_S * 1000, etag: null };
+const NOTHING: OrderTracking = { state: 'unavailable', courierName: null, position: null, measuredAt: null, visibleMs: VISIBLE_MS, pickup: null, etaMinutes: null, nextPollMs: DEFAULT_POLL_S * 1000, etag: null };
 
 /** Nothing more will come: never asked again. */
 export const isOver = (tracking: OrderTracking): boolean => tracking.state === 'finished' || tracking.state === 'unavailable';
@@ -48,11 +52,13 @@ function read(body: unknown, etag: string | null): OrderTracking {
   const name = (data.courier as Loose)?.first_name;
   const age = number((data.position as Loose)?.age_s);
   const position = age !== null ? placeOf(data.position) : null;
+  const visible = number((data.position as Loose)?.visible_s);
   return {
     state,
     courierName: typeof name === 'string' && name.trim() !== '' ? name.trim() : null,
     position,
     measuredAt: position && age !== null ? Date.now() - Math.max(0, age) * 1000 : null,
+    visibleMs: visible !== null && visible > 0 && visible <= MAX_VISIBLE_S ? visible * 1000 : VISIBLE_MS,
     pickup: position ? placeOf(data.pickup) : null,
     etaMinutes: number(data.eta_minutes),
     nextPollMs: Math.min(Math.max(number(data.next_poll_s) ?? DEFAULT_POLL_S, 5), 300) * 1000,
@@ -64,7 +70,7 @@ function read(body: unknown, etag: string | null): OrderTracking {
 // still). Before the point would disappear here, the answer is asked for in full.
 function tagFor(previous: OrderTracking | undefined): string | null {
   if (!previous?.etag) return null;
-  const growsOld = previous.measuredAt !== null && Date.now() - previous.measuredAt + 2 * previous.nextPollMs >= VISIBLE_MS;
+  const growsOld = previous.measuredAt !== null && Date.now() - previous.measuredAt + 2 * previous.nextPollMs >= previous.visibleMs;
   return growsOld ? null : previous.etag;
 }
 

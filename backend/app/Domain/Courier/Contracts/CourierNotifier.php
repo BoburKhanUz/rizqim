@@ -50,7 +50,7 @@ interface CourierNotifier
     /** K3 `location_lost`: the courier's phone went silent during a shift (config courier.gps.lost): open the app. */
     public function locationLost(CourierShift $shift): void;
 
-    /** K3, to the staff: silent for longer (`lost.staff_after_s`) with a delivery on the way: call them. Once per silence. */
+    /** K3, to the staff: silent for longer (`lost.staff_after_s`) with a delivery on the way (call them) or accepted (it can be given to somebody else). Once per silence. */
     public function courierSilent(CourierShift $shift): void;
 
     /** To the staff: a delivery failed at the door and waits for their decision (retry or cancel). */

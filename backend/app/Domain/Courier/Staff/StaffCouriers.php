@@ -58,7 +58,7 @@ class StaffCouriers
             $shift = $open->get($courier->id);
             $needsReassign = (bool) $shift?->needs_reassign;
             $record = $shift !== null ? $state?->of((int) $courier->id, (int) $shift->id) : null;
-            $online = $state === null || CourierSignals::online($record, isset($withOrder[(int) $courier->id]), $state);
+            $online = $state === null || CourierSignals::online($record, $withOrder[(int) $courier->id] ?? null, $state);
 
             return [
                 'courier' => ['id' => (int) $courier->id, 'name' => (string) $courier->name],

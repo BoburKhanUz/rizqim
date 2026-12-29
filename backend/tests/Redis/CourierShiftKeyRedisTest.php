@@ -5,6 +5,7 @@ namespace Tests\Redis;
 use App\Domain\Courier\Enums\CourierShiftEndReason;
 use App\Domain\Courier\Shifts\CourierShifts;
 use App\Domain\Courier\Shifts\ShiftKey;
+use App\Domain\Courier\Tracking\GeoStore;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 
@@ -53,5 +54,25 @@ class CourierShiftKeyRedisTest extends CourierRedisTestCase
         app(CourierShifts::class)->end($shift, CourierShiftEndReason::FORCED);
         $this->assertNull($this->shiftKeys()->get((int) $shift->id));
         $this->assertNull(Cache::get(ShiftKey::name((int) $shift->id)));
+    }
+
+    /** The shared Redis restarts with its data while a shift ends: the delete is lost, and the key would let the phone go on for a day. */
+    public function test_a_key_that_outlived_its_shift_is_dropped_by_the_sweep(): void
+    {
+        [$shift, $token] = $this->tracked();
+        $this->artisan('courier:signals-sweep')->assertSuccessful();
+        $value = $this->shiftKeys()->get((int) $shift->id);
+        $this->assertNotNull($value, 'an open shift keeps its key');
+        app(CourierShifts::class)->end($shift, CourierShiftEndReason::FORCED);
+        foreach ([Cache::store('courier_keys'), Cache::store()] as $place) {
+            $place->put(ShiftKey::name((int) $shift->id), $value, 86400);
+            // The mark of the end is gone after a minute
+            app(GeoStore::class)->admit((int) $shift->id, (int) $shift->device_id);
+            $this->artisan('courier:signals-sweep')->assertSuccessful();
+            $this->assertNull($this->shiftKeys()->get((int) $shift->id));
+            $this->app['auth']->forgetGuards();
+            $at = now()->utc()->format('Y-m-d\TH:i:s.v\Z');
+            $this->withToken($token)->postJson('/api/v1/courier/locations', ['sent_at' => $at, 'points' => [['t' => $at, 'lat' => 41.2995, 'lng' => 69.2401, 'acc' => 10]]])->assertStatus(401);
+        }
     }
 }

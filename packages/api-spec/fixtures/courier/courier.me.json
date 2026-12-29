@@ -59,7 +59,7 @@
         "fail_return_after_s": 1200,
         "arrival_radius_m": 150,
         "max_active": 3,
-        "tracking_required": true,
+        "tracking_required": false,
         "end_shift_with_cash": "warn",
         "pay_mode": "none"
       },

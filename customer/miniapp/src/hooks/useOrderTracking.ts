@@ -25,14 +25,15 @@ export interface TrackingView {
 }
 
 // What may be said at `now`. Between two answers the page itself counts: a point disappears when it grows old, and so does
-// everything else when the server has not confirmed it for as long.
+// everything else when the server has not confirmed it for two minutes (one that is busy is asked once a minute: one request
+// it refused is not yet a lost connection).
 function viewAt(now: number, tracking: OrderTracking, confirmedAt: number, asking: boolean): TrackingView | null {
   if (tracking.state === 'unavailable') return null;
   const words = (state: TrackingView['state'], courierName = tracking.courierName): TrackingView => ({ state, courierName, position: null, positionAgeS: null, pickup: null, etaMinutes: null });
   if (tracking.state === 'finished') return words('finished');
-  if (now - confirmedAt > VISIBLE_MS) return words(asking ? 'updating' : 'stale', null);
+  if (now - confirmedAt > Math.max(VISIBLE_MS, 3 * tracking.nextPollMs)) return words(asking ? 'updating' : 'stale', null);
   const age = tracking.measuredAt === null ? null : Math.max(0, now - tracking.measuredAt);
-  if (age !== null && age > VISIBLE_MS) return words(tracking.state === 'delivering' ? 'no_signal' : tracking.state);
+  if (age !== null && age > tracking.visibleMs) return words(tracking.state === 'delivering' ? 'no_signal' : tracking.state);
   return { ...words(tracking.state), position: tracking.position, positionAgeS: age === null ? null : Math.floor(age / 1000), pickup: tracking.pickup, etaMinutes: tracking.etaMinutes };
 }
 

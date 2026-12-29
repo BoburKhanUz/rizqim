@@ -11,7 +11,8 @@ import { moneyToType, signOf, typedMoney } from './cash/money';
 import { Part } from './parts';
 
 // The courier settings of the store (staff.manage). The money settings (cash limit, courier pay, ending a shift with cash) are
-// shown to somebody who also manages the couriers' cash (courier_cash.manage); the live map comes with its own stage.
+// shown to somebody who also manages the couriers' cash (courier_cash.manage), the two about the location only where the couriers
+// are tracked now (`courier_gps` of the answer: anywhere else they change nothing).
 
 // Bounds of config/courier.php (the server checks them again), times shown in minutes
 const NUMBERS = {
@@ -30,6 +31,8 @@ interface Form {
   decline_enabled: boolean;
   confirmation: DispatchSettings['confirmation'];
   pickup_requires_ready: boolean;
+  tracking_required: boolean;
+  track_idle: boolean;
   numbers: Record<NumberKey, string>;
   end_shift_with_cash: DispatchSettings['end_shift_with_cash'];
   pay_mode: DispatchSettings['pay_mode'];
@@ -46,6 +49,8 @@ const formOf = (settings: DispatchSettings): Form => ({
   decline_enabled: settings.decline_enabled,
   confirmation: settings.confirmation,
   pickup_requires_ready: settings.pickup_requires_ready,
+  tracking_required: settings.tracking_required,
+  track_idle: settings.track_idle,
   // A value set elsewhere may not be whole minutes: it is shown with its fraction and stays as it is until it is edited
   numbers: Object.fromEntries(NUMBER_KEYS.map((key) => [key, String(Math.round((settings[key] / NUMBERS[key].per) * 100) / 100)])) as Record<NumberKey, string>,
   end_shift_with_cash: settings.end_shift_with_cash,
@@ -69,6 +74,8 @@ function changesOf(form: Form, saved: DispatchSettings): { change: DispatchSetti
   if (form.decline_enabled !== before.decline_enabled) change.decline_enabled = form.decline_enabled;
   if (form.confirmation !== before.confirmation) change.confirmation = form.confirmation;
   if (form.pickup_requires_ready !== before.pickup_requires_ready) change.pickup_requires_ready = form.pickup_requires_ready;
+  if (form.tracking_required !== before.tracking_required) change.tracking_required = form.tracking_required;
+  if (form.track_idle !== before.track_idle) change.track_idle = form.track_idle;
   const invalid: InvalidKey[] = [];
   // Those of $invalid that are amounts, only not in whole so'm
   const tiyin: InvalidKey[] = [];
@@ -114,6 +121,7 @@ function SettingsForm({ saved, manageCash, onDone }: { saved: DispatchSettings; 
   const before = formOf(saved);
   const form: Form = { ...before, ...edited, numbers: { ...before.numbers, ...edited.numbers } };
   const { change, invalid, tiyin } = changesOf(form, saved);
+  const tracked = 'courier_gps' in saved && saved.courier_gps === true;
   const dirty = invalid.length > 0 || Object.keys(change).length > 0;
 
   const set = (part: Edits) => {
@@ -178,6 +186,14 @@ function SettingsForm({ saved, manageCash, onDone }: { saved: DispatchSettings; 
           {number('fail_return_after_s', 'cour_set_failReturn', 'cour_set_failReturnHint')}
         </Card>
       </Part>
+      {tracked && (
+        <Part title={t('cour_set_location')}>
+          <Card className="flex flex-col gap-4">
+            <Check checked={form.tracking_required} onChange={(value) => set({ tracking_required: value })} label={t('cour_set_trackRequired')} hint={t('cour_set_trackRequiredText')} />
+            <Check checked={form.track_idle} onChange={(value) => set({ track_idle: value })} label={t('cour_set_trackIdle')} hint={t('cour_set_trackIdleText')} />
+          </Card>
+        </Part>
+      )}
       {manageCash && (
         <Part title={t('cour_set_cash')}>
           <Card className="flex flex-col gap-6">

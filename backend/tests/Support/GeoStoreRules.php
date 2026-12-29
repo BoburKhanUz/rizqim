@@ -67,6 +67,53 @@ trait GeoStoreRules
         $this->assertSame([41.28433, $now * 1000], [$this->geo()->read([5])->of(5, 10)->point->lat, $this->geo()->read([5])->of(5, 10)->point->at]);
     }
 
+    /** The time of a `still` is a claim: a place that was measured after the stored one replaces it all the same. */
+    public function test_a_place_measured_while_a_still_was_on_its_way_is_taken(): void
+    {
+        $now = time();
+        $this->geo()->batch($this->claims(), $now, false, $this->point($now - 100), false);
+        $this->geo()->batch($this->claims(), $now, null, null, true);
+        $point = $this->geo()->read([5])->of(5, 10)->point;
+        $this->assertSame([$now * 1000, ($now - 100) * 1000], [$point->at, $point->measuredAt]);
+        $this->geo()->batch($this->claims(), $now, false, $this->point($now - 120, 41.1), false);
+        $this->assertSame(41.28433, $this->geo()->read([5])->of(5, 10)->point->lat);
+        $this->geo()->batch($this->claims(), $now, false, $this->point($now - 5, 41.3), false);
+        $point = $this->geo()->read([5])->of(5, 10)->point;
+        $this->assertSame([41.3, ($now - 5) * 1000, ($now - 5) * 1000], [$point->lat, $point->at, $point->measuredAt]);
+    }
+
+    /** The pace the phone was told is remembered with it, and its point is kept for as long as that takes. */
+    public function test_a_phone_that_was_slowed_down_keeps_its_point_for_longer(): void
+    {
+        $now = time();
+        $this->geo()->batch($this->claims(), $now, false, $this->point($now - 200), false, 300);
+        $record = $this->geo()->read([5])->of(5, 10);
+        $this->assertSame([300, ($now - 200) * 1000], [$record->pace, $record->point?->at]);
+        $this->geo()->batch($this->claims(), $now, null, null, false, 30);
+        $this->assertSame(30, $this->geo()->read([5])->of(5, 10)->pace);
+    }
+
+    public function test_only_the_phone_a_shift_is_open_on_is_heard(): void
+    {
+        $now = time();
+        // Taken over: by a phone that tracks, and by one that says nothing
+        foreach ([fn () => $this->geo()->begin(5, 10, 71, $now), fn () => [$this->geo()->wipe(5, null), $this->geo()->admit(10, 71)]] as $takeover) {
+            $this->geo()->begin(5, 10, 70, $now - 60);
+            $this->assertTrue($this->geo()->batch($this->claims(), $now, false, $this->point($now), false));
+            $takeover();
+            $this->assertFalse($this->geo()->batch($this->claims(), $now, false, $this->point($now + 1, 41.1), true), 'late, of the old phone');
+            $this->assertNull($this->geo()->read([5])->of(5, 10)?->point);
+            $this->assertTrue($this->geo()->batch($this->claims(device: 71), $now, false, $this->point($now, 41.2), false));
+            $this->assertSame(41.2, $this->geo()->read([5])->of(5, 10)->point->lat);
+        }
+        // Ended is ended for every phone, until the same shift is let in again
+        $this->geo()->wipe(5, 10);
+        $this->assertFalse($this->geo()->batch($this->claims(device: 71), $now, null, null, false));
+        $this->geo()->admit(10, 71);
+        $this->assertSame([], $this->geo()->read([5])->records, 'being let in says nothing of the phone');
+        $this->assertTrue($this->geo()->batch($this->claims(device: 71), $now, null, null, false));
+    }
+
     public function test_a_mock_place_is_remembered_until_a_real_one(): void
     {
         $now = time();
@@ -135,6 +182,9 @@ trait GeoStoreRules
         $this->assertSame($now - 1000, $this->geo()->listeningSince($now - 760, 180));
         $this->assertSame($now - 500, $this->geo()->listeningSince($now - 500, 180));
         $this->assertSame($now - 500, $this->geo()->listeningSince($now - 440, 180));
+        // Nobody got through: said by who runs the sweep
+        $this->geo()->listenAnew($now - 440);
+        $this->assertSame($now - 440, $this->geo()->listeningSince($now - 380, 180));
     }
 
     public function test_the_pressure_and_what_monitoring_reads(): void

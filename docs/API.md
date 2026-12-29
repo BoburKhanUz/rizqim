@@ -7442,7 +7442,7 @@ namunalar va har rad javobi `packages/api-spec/fixtures/courier/*.json` da (shar
 | `GET /dispatch/couriers/live`, `POST /dispatch/couriers/{id}/shift/end` | xodim: kim smenada |
 | `GET /dispatch/deliveries` (`state`, `held=1`, `order_uuid`), `POST …/{uuid}/reassign`, `/pickup`, `/release`, `/override-confirm`, `/returned`, `/resolve-failure` | xodim: yetkazishlar; `version` eskirgan bo'lsa 409 `version_conflict` |
 | `GET /dispatch/issues`, `POST …/{uuid}/resolve` | server qabul qilmagan oflayn amallar |
-| `GET`, `PUT /dispatch/settings` | do'kon sozlamalari (`staff.manage`) |
+| `GET`, `PUT /dispatch/settings` | do'kon sozlamalari (`staff.manage`); `courier_gps: true` kaliti faqat kuryerlari hozir kuzatiladigan do'konda (`tracking_required` va `track_idle` shunda ma'noli) |
 
 - `Idempotency-Key` `/courier/sync` va `/courier/locations` dan boshqa har yozuvda majburiy. Rad javobida `data` doim obyekt, sabab `data.reason` da.
 - Mijoz: `GET /orders` da `delivery_code` (4 raqam) faqat buyurtma yo'lda va topshirish kod bilan bo'lsa, aks holda `null`.
@@ -7454,12 +7454,12 @@ namunalar va har rad javobi `packages/api-spec/fixtures/courier/*.json` da (shar
 ### Joylashuv (K3)
 
 Qoidalar: [PHASE7_PLAN.md](PHASE7_PLAN.md), «K3-S0 da aniqlangan». Server (`COURIER_GPS_ENABLED`, `COURIER_INGEST_KEY`) va do'kon (`courier_gps` bayrog'i) yoqmaguncha
-`ingest` va `gps` `null`. **Ikkala yo'l hozircha 501** (K3-S5 quradi).
+`ingest` va `gps` `null`.
 
 | Yo'l | Kim | Nima uchun |
 |---|---|---|
 | `POST /courier/locations` | telefon, `Authorization: Bearer <ingest.token>` (sessiya emas) | nuqtalar (≤ 50, tana ≤ 16 KB, gzip mumkin) va signal; 401 `ingest_invalid` = to'xta; 413, 422 = to'plamni tashla; 429, 503 = keyinroq |
-| `GET /orders/{uuid}/tracking` | mijoz, faqat o'z buyurtmasi (aks holda 404) | `state`, kuryer ismi, nuqta, filialning joyi (`pickup`), taxminiy vaqt, `next_poll_s`; ETag; 20/daqiqa |
+| `GET /orders/{uuid}/tracking` | mijoz, faqat o'z buyurtmasi (aks holda 404) | `state`, kuryer ismi, nuqta, filialning joyi (`pickup`), taxminiy vaqt, `next_poll_s`; nuqta yoshi `position.visible_s` dan oshsa sahifa uni yashiradi, boshqa mijozning eshigi yaqinida nuqta `null` (holat rost qoladi); ETag (bosim ham ichida); 20/daqiqa |
 
 ### Kuryer puli va daromadi (K2)
 

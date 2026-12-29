@@ -3694,7 +3694,8 @@ koordinata ham, token ham tushmaydi. Standart holatda **o'chiq**, hech kimdan jo
    ```
 3. **Do'konga yoqing**: boshqaruv markazi → Tizim → Funksiyalar → «Kuryer joylashuvi» (`courier_gps`), avval faqat sinov do'koni. Ilova buni 2 daqiqa ichida
    biladi, smenani qayta boshlash shart emas.
-4. **Ruxsat bermagan telefon.** Do'kon sozlamasida joylashuv majburiy bo'lsa (standart), ruxsatsiz kuryer yangi smena boshlay olmaydi va ilova sababini aytadi.
+4. **Ruxsat bermagan telefon.** Standart holatda u ham ishlayveradi, faqat joyi ko'rinmaydi. Ega panelda «Kuryerlar → Sozlamalar → Kuryerning joylashuvi» da «Joylashuvsiz smena boshlanmaydi» ni
+   yoqsa, ruxsatsiz kuryer yangi smena boshlay olmaydi va ilova sababini aytadi. O'sha joyda «Buyurtmasiz paytda ham ko'rinsin» ham bor; ikkalasi faqat bayroq yoqilgan do'konda chiqadi.
    Bayroqdan oldin boshlangan smenalarga tegilmaydi.
 
 **Nimani kuzatish kerak**
@@ -3707,14 +3708,17 @@ koordinata ham, token ham tushmaydi. Standart holatda **o'chiq**, hech kimdan jo
 | `docker compose logs backend`: `geo ... "POST /api/v1/courier/locations"` | 200, ~10–30 ms | 503 — `redis-geo`; 429 — chegara; 401 ko'p — smena tugagan yoki kalit almashgan (telefon o'zi to'xtaydi) |
 
 **Kuryerdan xabar kelmay qolsa** (`courier:signals-sweep`, har daqiqa). Telefonga bir marta «joylashuv kelmayapti» pushi, uzoq cho'zilsa xodimga bir marta xabar boradi.
-30 daqiqa jim turgan va qo'lida **hech narsasi yo'q** kuryerning smenasi o'zi yopiladi (sababi `stale`); yo'lda ovqati bori hech qachon yopilmaydi. Yopilish pul
+30 daqiqa jim turgan va **birorta buyurtmasi yo'q** kuryerning smenasi o'zi yopiladi (sababi `stale`); buyurtma qabul qilgani yoki yo'lda ovqati bori hech qachon yopilmaydi
+(ovqat allaqachon unda, telefoni esa aloqasiz bo'lishi mumkin): do'kon xabar oladi va kerak bo'lsa buyurtmani o'zi boshqa kuryerga beradi. Yopilish pul
 hisobiga tegmaydi: kuryerda do'kon puli bo'lsa xabarda shu yoziladi. Yangi takliflar jim kuryerga eng oxirida boradi. `redis-geo` yoki `scheduler` to'xtab turgan
-vaqt hech kimga jimlik deb yozilmaydi: sanash qayta boshlanadi.
+vaqt hech kimga jimlik deb yozilmaydi: sanash qayta boshlanadi. Server tashqaridan yopilib qolsa ham (Caddy, nginx, tarmoq, uzoq deploy) shunday: 3 daqiqadan beri **hech bir**
+kuryer eshitilmasa va kamida uchtasi birga jim bo'lgan bo'lsa, bu bizning uzilish (6 soatgacha). Smenada bir-ikki kuryergina bo'lsa kassa, panel yoki mijoz sahifasi so'rov yubora olganiga
+qaraladi: olgan bo'lsa telefonning o'zi jim, olmagan bo'lsa ko'pi bilan 1 soat kutiladi. Sonlar: `config/courier.php`, `gps.outage`.
 
 | Kim | Nimani oladi | Qachon |
 |---|---|---|
 | Kuryer | «joylashuv kelmayapti» pushi | buyurtma bilan 5 daqiqa, buyurtmasiz 15 daqiqa jimlikdan keyin; bir jimlikda bir marta, 30 daqiqada ko'pi bilan bitta |
-| Menejer va ega (Telegram) | «… telefonidan signal kelmayapti» | qo'lida ovqat bor kuryer 10 daqiqa jim; bir jimlikda bir marta |
+| Menejer va ega (Telegram) | «… telefonidan signal kelmayapti»: yo'ldagi va hali olib ketilmagan buyurtmalari | buyurtmasi bor kuryer 10 daqiqa jim; bir jimlikda bir marta |
 | Menejer va ega (Telegram) | «… signal kelmadi, smenasi yopildi. Unda do'kon puli bor» | smena `stale` bilan yopildi va kuryerda pul bor. Puli yo'q bo'lsa xabar bormaydi |
 
 Kuryer aybdor degani emas: internet yo'q joy, batareya tejash yoki ilovani telefon o'zi yopgani. Avval qo'ng'iroq qiling. Shu xabarlar ko'paysa kuryerning telefoni
@@ -3724,9 +3728,8 @@ sozlanmagan (ilovada «Telefonni sozlash»).
 
 | Nima deyishadi | Nima bo'lgan | Nima qilinadi |
 |---|---|---|
-| Mijoz: «xaritada kuryer yo'q» | Kuryer hali olib ketmagan; undan oldin boshqa mijoz bor; 2 daqiqadan beri nuqta yo'q; nuqta noaniq (100 m dan qo'pol) yoki soxta | Xodim «Hozir» ro'yxatida oxirgi aloqani ko'radi. Buyurtmaning o'ziga ta'siri yo'q |
-| Kuryer: «buyurtma berilishi bilan joylashuv yo'qoldi dedi» | Buyurtmasiz telefon 5 daqiqada bir xabar beradi, buyurtma bilan esa 3–5 daqiqalik jimlik ham «aloqa yo'q» sanaladi: xodim o'zi biriktirsa, chegara eski jimlikka darhol qo'llanadi | Hech narsa: keyingi to'plam bilan o'tadi |
-| Kuryer: «joylashuv qayta yoqilmayapti» | Bayroq o'chirilib bir daqiqa ichida qayta yoqilgan: server shu smenaga yana 60 soniya `ended` deydi, ilova ikki rad javobidan keyin 5 daqiqa kutadi | Smena kartasida «Qayta yoqish». Bayroqni o'chirsangiz, qayta yoqishdan oldin **2 daqiqa** kuting |
+| Mijoz: «xaritada kuryer yo'q» | Kuryer hali olib ketmagan; undan oldin boshqa mijoz bor; kuryer shu safardagi boshqa mijozning uyidan 300 m ichida (uning manzili ko'rinmasligi uchun; «sizga olib kelyapti» yozuvi turadi); 2 daqiqadan beri (telefonlar sekinlatilgan bo'lsa ko'proq, pastda) nuqta yo'q; nuqta noaniq (100 m dan qo'pol) yoki soxta | Xodim «Hozir» ro'yxatida oxirgi aloqani ko'radi. Buyurtmaning o'ziga ta'siri yo'q |
+| Kuryer: «joylashuv qayta yoqilmayapti» | Bayroq o'chirilib yoqilganda telefon buni keyingi so'rovida biladi (2 daqiqagacha); server tomonda kutish yo'q | Smena kartasida «Qayta yoqish» darhol ishlaydi |
 
 **Yuk ko'p bo'lsa** (`geo` 429/503 doimiy, protsessor band): telefonlardan siyrakroq yuborishni so'rang. Muddati tugagach o'zi avvalgi holiga qaytadi:
 
@@ -3735,15 +3738,14 @@ docker compose exec -u www-data backend php artisan courier:geo-pressure 120 --m
 docker compose exec -u www-data backend php artisan courier:geo-pressure off
 ```
 
-Narxi: mijoz faqat 2 daqiqadan yangi nuqtani ko'radi. 60 da farqi sezilmaydi; **120 va 300 da xaritadagi kuryer goh ko'rinib, goh «aloqa yo'q» bo'lib turadi**, shuning uchun
-ular faqat server ko'tarolmayotganda. Ochiq turgan mijoz sahifasi sekinlashishni o'z holati o'zgarganda biladi (kutayotgan sahifa 15 soniyada so'rashda davom etadi);
-mijoz sahifalari ko'p yuk bersa bu buyruq yetmaydi, `market` chegarasi ishlaydi (14-bo'lim).
+Narxi: mijoz kuryerning **eskiroq joyini** ko'radi. Odatda nuqta 2 daqiqagacha ko'rsatiladi, 60/120/300 da 3, 5 va 11 daqiqagacha (kuryer xaritada goh ko'rinib, goh yo'qolib turmasligi uchun);
+yoshi sahifada yozilgan. Shuning uchun 120 va 300 faqat server ko'tarolmayotganda. Ochiq turgan mijoz sahifasi sekinlashishni keyingi so'rovida biladi va o'zi ham daqiqada bir so'raydi, kutayotgani ham.
 
 **O'chirish** (istalgan paytda, buyurtma yo'lda bo'lsa ham; smena yopilmaydi, pul va yetkazishga ta'siri yo'q):
 
 - **Bitta do'kon**: `courier_gps` bayrog'ini o'chiring. Kuryerlarning nuqtalari shu zahoti o'chadi, tokenlari ishlamaydi.
 - **Hamma do'kon**: `backend/.env` da `COURIER_GPS_ENABLED=false`, so'ng 2-qadamdagi `up -d --force-recreate`. Telefonlar 401 olib o'zi to'xtaydi. Qolgan nuqtalar 3
-  daqiqada, signallar bir kunda o'zi yo'qoladi; darhol kerak bo'lsa `docker compose restart redis-geo`.
+  daqiqada (sekinlatilgan bo'lsa ko'pi bilan 12), signallar bir kunda o'zi yo'qoladi; darhol kerak bo'lsa `docker compose restart redis-geo`.
 - **Shoshilinch**: `docker compose stop redis-geo`. Mijoz va xodim nuqtani ko'rmaydi, telefon 503 oladi, boshqa hamma narsa ishlaydi.
 
 Eski kodga qaytish: avval bayroq, keyin kod. K3 dan oldingi kod `redis-geo` ni bilmaydi, konteyner qolsa zarari yo'q.

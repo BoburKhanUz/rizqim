@@ -108,7 +108,8 @@ void main() {
     expect(seen['last_seen_s'], lessThan(5));
 
     final String first = await malika.order(office.store);
-    final String second = await aziz.order(office.store);
+    // Aziz lives 900 metres further: near his door Malika would see nothing
+    final String second = await aziz.order(office.store, latitude: 41.32);
     expect((await page.look(malika, first)).state, 'waiting');
     await office.cookAndAssign(first, sardor);
     await office.cookAndAssign(second, sardor);
@@ -245,7 +246,12 @@ void main() {
       <Object?>[hers.status, hers.state, hers.courier, hers.position],
       <Object?>[200, 'finished', isNull, isNull],
     );
-    expect((await page.look(aziz, second)).state, 'delivering');
+    // Aziz is next, and the courier is still at Malika's door: Aziz hears the words and gets no point
+    PageView next = await page.look(aziz, second);
+    expect(
+      <Object?>[next.state, next.position],
+      <Object?>['delivering', isNull],
+    );
 
     // Given to Botir on the road: Sardor is gone from the page at once, Botir comes with the food in their hands
     final (CheckPhone other, LocationService hisService) = await onShift(botir);
@@ -253,7 +259,7 @@ void main() {
     await office.decide(second, 'reassign', <String, Object?>{
       'courier_id': botir.id,
     });
-    PageView next = await page.look(aziz, second, again: true);
+    next = await page.look(aziz, second, again: true);
     expect(
       <Object?>[next.state, next.courier, next.position],
       <Object?>['waiting', isNull, isNull],
@@ -356,9 +362,20 @@ void main() {
     expect((await office.live(sardor))['position'], isNotNull);
   });
 
-  test('a store that wants the place refuses a phone that does not give it, '
-      'and an app that says nothing starts as before', () async {
+  test('a phone that does not give its place works, but for a store that wants '
+      'it; an app that says nothing starts as before', () async {
+    // As a store begins: nobody is shut out
     await storeWith();
+    final CheckPhone free = await run.phone();
+    await free.signIn(sardor);
+    expect(free.store.settings!.trackingRequired, isFalse);
+    await free.store.startShift(
+      notificationsEnabled: true,
+      locationEnabled: false,
+    );
+    expect(free.store.onShift, isTrue);
+
+    await storeWith(const <String, Object?>{'tracking_required': true});
     final CheckPhone phone = await run.phone();
     await phone.signIn(sardor);
     await expectLater(
@@ -474,8 +491,7 @@ void main() {
     );
     await run.applied(phone, app.arrived(d));
 
-    // For a minute more the server says `ended` to that shift's token
-    await pass(sardor, const Duration(seconds: 61));
+    // At once: the shift was never over
     await office.flag('courier_gps', on: true);
     // The phone learns it with the next news of the courier's: an order
     final String next = await server.give(sardor);
@@ -494,13 +510,34 @@ void main() {
     final (CheckPhone phone, LocationService service) = await onShift(sardor);
     final String order = await malika.order(office.store);
     await office.cookAndAssign(order, sardor);
-    await taken(phone, order);
+    final String d = await taken(phone, order);
     addTearDown(() => geo.artisan('courier:geo-pressure off'));
+    final String cooking = await malika.order(office.store);
+    expect((await page.look(malika, cooking)).nextPollMs, 15000);
     await geo.artisan('courier:geo-pressure 60 --minutes=5');
+    // A page that waits hears of it with its next question, and then nothing new
+    PageView waiting = await page.look(malika, cooking, again: true);
+    expect(
+      <Object?>[waiting.status, waiting.state, waiting.nextPollMs],
+      <Object?>[200, 'waiting', 60000],
+    );
+    waiting = await page.look(malika, cooking, again: true);
+    expect((waiting.status, waiting.nextPollMs), (304, 60000));
     final Reply r = await service.send(const <Fix>[Fix(41.3111, 69.2406)]);
     expect((r.data['accepted'], r.data['upload_s']), (1, 60));
     final PageView hers = await page.look(malika, order);
     expect((hers.state, hers.nextPollMs), ('delivering', 60000));
+    // Shown for as long as a phone that sends once a minute needs, and no longer
+    expect(hers.tracking['visibleMs'], 180000);
+    await pass(sardor, const Duration(seconds: 170), <String>[d]);
+    PageView later = await page.look(malika, order);
+    expect(
+      <Object?>[later.state, later.position],
+      <Object?>['delivering', isNotNull],
+    );
+    await pass(sardor, const Duration(seconds: 15), <String>[d]);
+    later = await page.look(malika, order);
+    expect((later.state, later.position), ('no_signal', null));
     await geo.artisan('courier:geo-pressure off');
     expect((await service.send(const <Fix>[])).data['upload_s'], 30);
   });
@@ -588,8 +625,9 @@ void main() {
       expect((await malika.sees(order))!['status'], 'delivered');
     });
 
-    test('without food: half an hour, and the shift ends; the money stays '
-        'where it was, and the staff hear that there is some', () async {
+    test('with nothing but an accepted order the shift waits for the store; '
+        'given to somebody else, it ends; the money stays where it was, and '
+        'the staff hear that there is some', () async {
       await begin(const <String, Object?>{
         'cash_limit': '1000000.00',
         'end_shift_with_cash': 'block',
@@ -611,18 +649,26 @@ void main() {
 
       await pass(sardor, const Duration(minutes: 29), <String>[waiting]);
       await geo.sweep();
-      expect(((await pushes()).length, told()), (1, 0));
-      expect((await shift())['open'], isTrue);
+      expect(((await pushes()).length, told()), (1, 1));
+      expect(
+        telegram.message(manager, 'telefonidan signal')!.text,
+        contains('Hali olib ketilmagan buyurtmalari'),
+      );
       await pass(sardor, const Duration(minutes: 2), <String>[waiting]);
       await geo.sweep();
+      await geo.sweep();
+      expect((await shift())['open'], isTrue, reason: 'it may be picked up');
+      expect(told(), 1);
+      await onShift(botir);
+      await server.reassign(waiting, botir);
       await geo.sweep();
       expect(await shift(), <String, Object?>{
         'open': false,
         'end_reason': 'stale',
         'needs_reassign': false,
       });
-      expect(((await pushes()).length, told()), (1, 1));
-      final String said = telegram.message(manager, 'telefonidan signal')!.text;
+      expect(((await pushes()).length, told()), (1, 2));
+      final String said = telegram.message(manager, 'signal kelmadi')!.text;
       expect(said, contains("do'kon puli bor"));
       expect(said, isNot(contains('50')), reason: 'never how much');
       expect(await geo.keysOf(sardor), isEmpty);

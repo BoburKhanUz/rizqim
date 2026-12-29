@@ -14,6 +14,8 @@ final readonly class GeoRecord
         /** The newest point the phone sent came from a mock provider */
         public bool $mock,
         public ?GeoPoint $point,
+        /** The pace the phone was told with its last batch (upload_s); null: not known */
+        public ?int $pace = null,
     ) {}
 
     /** When the phone was last heard of (unix seconds); null: nothing is known, which is never "silent". */

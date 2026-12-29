@@ -30,6 +30,26 @@ final class Gps
     }
 
     /**
+     * How old a point may be shown to a customer, from a phone that was told to send every $pace seconds (upload_s): two of
+     * its batches and one poll of the page. A phone slowed down by the pressure would else come and go on the map.
+     */
+    public static function visibleSeconds(int $pace): int
+    {
+        return (int) config('courier.gps.tracking.visible_s') + self::slowed($pace);
+    }
+
+    /** How long such a point is stored: a little longer than it may be shown. */
+    public static function keepSeconds(int $pace): int
+    {
+        return (int) config('courier.gps.position_ttl_s') + self::slowed($pace);
+    }
+
+    private static function slowed(int $pace): int
+    {
+        return 2 * max(0, $pace - (int) config('courier.gps.active.upload_s'));
+    }
+
+    /**
      * `gps` of GET /courier/me and POST /courier/shift/start.
      *
      * @return array{active: array{sample_s: int, min_distance_m: int, upload_s: int}, idle: array{sample_s: int, min_distance_m: int, upload_s: int}|null, paused: array{sample_s: int, heartbeat_s: int}, max_batch: int, max_age_s: int}

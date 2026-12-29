@@ -14,9 +14,10 @@ use Throwable;
  * Phase 7, K3-S5: the GeoStore in `redis-geo` (config database.redis.geo): a small Redis that keeps nothing on disk and may
  * drop any key.
  *
- *     courier:pos:{courier}   hash s(hift) lat lng acc at(ms)                    180 seconds after the point
- *     courier:hb:{courier}    hash s(hift) d(evice) loc seen mock pushed told    24 hours
- *     courier:over:{shift}    a shift that ended a moment ago                    60 seconds
+ *     courier:pos:{courier}   hash s(hift) lat lng acc at(ms) m(easured, ms)          Gps::keepSeconds() after the point
+ *     courier:hb:{courier}    hash s(hift) d(evice) loc seen mock pace pushed told    24 hours
+ *     courier:over:{shift}    a shift that ended a moment ago: 0; or moved: the       60 seconds
+ *                             one device that is heard
  *     geo:pressure            upload_s under pressure
  *     geo:swept, geo:since    GeoStore::listeningSince
  *     geo:batches:{minute}    how many batches came
@@ -33,11 +34,11 @@ final class RedisGeo implements GeoStore
 
     private const DOWN_SECONDS = 10;
 
-    /** The end of a shift and a batch that passed the guard before it: longer than any request of the pool */
+    /** The end of a shift (or its move to another phone) and a batch that passed the guard before it: longer than any request of the pool */
     private const OVER_SECONDS = 60;
 
     private const BEGIN = <<<'LUA'
-        redis.call('DEL', KEYS[3])
+        redis.call('SET', KEYS[3], ARGV[2], 'EX', ARGV[5])
         local hb = redis.call('HMGET', KEYS[2], 's', 'd')
         if hb[1] ~= ARGV[1] or hb[2] ~= ARGV[2] then
             redis.call('DEL', KEYS[1], KEYS[2])
@@ -50,7 +51,8 @@ final class RedisGeo implements GeoStore
     private const BATCH = <<<'LUA'
         redis.call('INCR', KEYS[4])
         redis.call('EXPIRE', KEYS[4], 900)
-        if redis.call('EXISTS', KEYS[3]) == 1 then
+        local heard = redis.call('GET', KEYS[3])
+        if heard and heard ~= ARGV[2] then
             return 0
         end
         local shift = redis.call('HGET', KEYS[2], 's')
@@ -60,15 +62,15 @@ final class RedisGeo implements GeoStore
             end
             redis.call('DEL', KEYS[1], KEYS[2])
         end
-        redis.call('HSET', KEYS[2], 's', ARGV[1], 'd', ARGV[2], 'loc', ARGV[3])
+        redis.call('HSET', KEYS[2], 's', ARGV[1], 'd', ARGV[2], 'loc', ARGV[3], 'pace', ARGV[13])
         if ARGV[5] ~= '' then
             redis.call('HSET', KEYS[2], 'mock', ARGV[5])
         end
         redis.call('EXPIRE', KEYS[2], ARGV[4])
         if ARGV[8] ~= '' then
-            local at = redis.call('HGET', KEYS[1], 'at')
-            if not at or tonumber(at) < tonumber(ARGV[11]) then
-                redis.call('HSET', KEYS[1], 's', ARGV[1], 'lat', ARGV[8], 'lng', ARGV[9], 'acc', ARGV[10], 'at', ARGV[11])
+            local measured = redis.call('HGET', KEYS[1], 'm') or redis.call('HGET', KEYS[1], 'at')
+            if not measured or tonumber(measured) < tonumber(ARGV[11]) then
+                redis.call('HSET', KEYS[1], 's', ARGV[1], 'lat', ARGV[8], 'lng', ARGV[9], 'acc', ARGV[10], 'at', ARGV[11], 'm', ARGV[11])
                 redis.call('EXPIRE', KEYS[1], ARGV[12])
             end
         end
@@ -88,7 +90,7 @@ final class RedisGeo implements GeoStore
 
     private const WIPE = <<<'LUA'
         if ARGV[1] ~= '' then
-            redis.call('SET', KEYS[3], '1', 'EX', ARGV[2])
+            redis.call('SET', KEYS[3], '0', 'EX', ARGV[2])
         end
         for i = 1, 2 do
             local shift = redis.call('HGET', KEYS[i], 's')
@@ -145,7 +147,8 @@ final class RedisGeo implements GeoStore
                 isset($hb['seen']) ? (int) $hb['seen'] : null,
                 ($hb['mock'] ?? '0') === '1',
                 is_array($pos) && isset($pos['at']) && ($pos['s'] ?? null) === $hb['s']
-                    ? new GeoPoint((float) $pos['lat'], (float) $pos['lng'], (float) $pos['acc'], (int) $pos['at']) : null,
+                    ? new GeoPoint((float) $pos['lat'], (float) $pos['lng'], (float) $pos['acc'], (int) $pos['at'], isset($pos['m']) ? (int) $pos['m'] : null) : null,
+                isset($hb['pace']) ? (int) $hb['pace'] : null,
             );
         }
 
@@ -154,18 +157,24 @@ final class RedisGeo implements GeoStore
 
     public function begin(int $courierId, int $shiftId, int $deviceId, int $now): void
     {
-        $this->script(self::BEGIN, [self::position($courierId), self::signal($courierId), self::over($shiftId)], [$shiftId, $deviceId, $now, self::signalTtl()]);
+        $this->script(self::BEGIN, [self::position($courierId), self::signal($courierId), self::over($shiftId)], [$shiftId, $deviceId, $now, self::signalTtl(), self::OVER_SECONDS]);
     }
 
-    public function batch(IngestClaims $claims, int $now, ?bool $mock, ?GeoPoint $point, bool $still): bool
+    public function admit(int $shiftId, int $deviceId): void
     {
-        $keep = (int) config('courier.gps.position_ttl_s');
+        $this->ask(fn (PhpRedisConnection $redis) => $redis->command('setex', [self::over($shiftId), self::OVER_SECONDS, (string) $deviceId]));
+    }
+
+    public function batch(IngestClaims $claims, int $now, ?bool $mock, ?GeoPoint $point, bool $still, ?int $pace = null): bool
+    {
+        $pace ??= (int) config('courier.gps.active.upload_s');
+        $keep = Gps::keepSeconds($pace);
         $left = $point !== null ? $keep - $point->ageSeconds($now) : 0;
         $place = $point !== null && $left > 0 ? [self::exact($point->lat), self::exact($point->lng), self::exact($point->accuracy), $point->at, $left] : ['', '', '', '', ''];
 
         return $this->script(self::BATCH,
             [self::position($claims->courierId), self::signal($claims->courierId), self::over($claims->shiftId), self::batches($now)],
-            [$claims->shiftId, $claims->deviceId, $now, self::signalTtl(), $mock === null ? '' : (int) $mock, (int) $still, $keep, ...$place]) === 1;
+            [$claims->shiftId, $claims->deviceId, $now, self::signalTtl(), $mock === null ? '' : (int) $mock, (int) $still, $keep, ...$place, $pace]) === 1;
     }
 
     public function seen(int $courierId, int $deviceId, int $now): void
@@ -186,6 +195,11 @@ final class RedisGeo implements GeoStore
     public function listeningSince(int $now, int $gap): int
     {
         return $this->script(self::LISTENING, ['geo:swept', 'geo:since'], [$now, $gap]);
+    }
+
+    public function listenAnew(int $now): void
+    {
+        $this->ask(fn (PhpRedisConnection $redis) => $redis->command('setex', ['geo:since', 172800, (string) $now]));
     }
 
     public function press(?int $uploadSeconds, int $seconds): void

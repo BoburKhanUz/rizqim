@@ -9,6 +9,7 @@ use App\Domain\Courier\Enums\DeliveryState;
 use App\Domain\Courier\Shifts\ShiftKey;
 use App\Enums\OrderStatus;
 use App\Enums\UserRole;
+use App\Models\Device;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\CourierContract;
@@ -26,6 +27,9 @@ class SilentCouriersTest extends TestCase
     /** @var \ArrayObject<int, string> */
     private \ArrayObject $told;
 
+    /** Somebody else gets through to the server: a till of the store that is on */
+    private bool $till = true;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -41,6 +45,9 @@ class SilentCouriersTest extends TestCase
         $before = count($this->told);
         foreach (range(1, intdiv($seconds, 60)) as $_) {
             $this->travel(60)->seconds();
+            if ($this->till) {
+                Device::query()->updateOrCreate(['uuid' => '0b7f2c1e-55b1-4b0e-9d6c-3a1f6f0d7a11'], ['store_id' => $this->store->id, 'type' => 'pos', 'name' => 'Kassa', 'last_seen_at' => now()]);
+            }
             $this->artisan('courier:signals-sweep')->assertSuccessful();
         }
 
@@ -106,20 +113,59 @@ class SilentCouriersTest extends TestCase
         $this->assertSame([], $this->geo->read([(int) $id])->records);
     }
 
-    public function test_what_was_not_picked_up_goes_to_somebody_else(): void
+    /** Its food may be with the courier already, `picked_up` unsent: the store is told once, and decides by hand. */
+    public function test_an_accepted_order_keeps_the_shift_and_the_staff_are_told(): void
+    {
+        $id = $this->courier->id;
+        $phone = $this->onShift();
+        $delivery = $this->bring($phone, $this->assigned(), 'accepted');
+        $other = $this->staffMember();
+        $this->artisan('courier:signals-sweep');
+        $this->assertSame(["locationLost:{$id}", "courierSilent:{$id}"], $this->silent(600));
+        $this->onShift($other);
+        $this->assertNotContains("courierSilent:{$id}", $this->silent(3000), 'once');
+        $this->assertTrue($this->open());
+        $delivery->refresh();
+        $this->assertSame([(int) $id, DeliveryState::ACCEPTED], [$delivery->courier_id, $delivery->state]);
+
+        // The store gives it to somebody else: nothing holds the shift any more
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($this->manager, 'sanctum')->postJson("/api/v1/dispatch/deliveries/{$delivery->uuid}/reassign", ['courier_id' => $other->id],
+            ['Idempotency-Key' => (string) \Illuminate\Support\Str::uuid()])->assertOk();
+        $this->assertContains("shiftEnded:{$id}:stale", $this->silent(60));
+        $this->assertSame((int) $other->id, $delivery->refresh()->courier_id);
+    }
+
+    public function test_an_offer_nobody_accepted_goes_back_with_the_end(): void
+    {
+        $this->onShift();
+        $offered = $this->assigned();
+        $offered->forceFill(['state' => DeliveryState::OFFERED, 'accepted_at' => null, 'offer_expires_at' => now()->addDay()])->save();
+        $this->artisan('courier:signals-sweep');
+        $this->silent(1800);
+        $this->assertFalse($this->open());
+        $this->assertNotSame((int) $this->courier->id, $offered->refresh()->courier_id);
+    }
+
+    /** Accepted, then the whole of it without a connection: picked up, brought, paid for. All of it counts when the phone is back. */
+    public function test_food_picked_up_and_handed_over_offline(): void
     {
         $phone = $this->onShift();
         $delivery = $this->bring($phone, $this->assigned(), 'accepted');
         $other = $this->staffMember();
         $this->artisan('courier:signals-sweep');
-        $this->silent(1500);
+        $this->silent(120);
+        $ops = [$this->op('picked_up', $delivery, [], now(), true)];
         $this->onShift($other);
-        $this->assertTrue($this->open());
-        $this->silent(300);
-        $this->assertFalse($this->open());
+        $this->silent(1380);
+        $ops[] = $this->op('arrived', $delivery, [], now(), true);
+        $ops[] = $this->op('delivered', $delivery, [], now()->addSecond(), true);
+        $this->silent(900);
+        $this->startShift($phone, ['location_enabled' => true])->assertOk();
+        $this->assertSame(['applied', 'applied', 'applied'], array_column($this->sync($phone, $ops)->assertOk()->json('data.results'), 'status'));
         $delivery->refresh();
-        $this->assertNotSame((int) $this->courier->id, $delivery->courier_id);
-        $this->assertTrue($delivery->state->isBeforePickup() || $delivery->state === DeliveryState::RELEASED);
+        $this->assertSame([(int) $this->courier->id, OrderStatus::DELIVERED], [$delivery->courier_id, $delivery->order->refresh()->status]);
+        $this->assertSame('50000.00', $this->row()['cash_balance'] ?? null);
     }
 
     /** Failed at the door and not brought back; handed over and not confirmed; cancelled and with the courier: food all the same. */
@@ -172,6 +218,194 @@ class SilentCouriersTest extends TestCase
         $this->artisan('courier:signals-sweep');
         $this->assertTrue($this->open());
         $this->assertSame([], $this->silent(600));
+    }
+
+    /** @return list<User> five couriers on shift */
+    private function five(): array
+    {
+        $couriers = [$this->courier, ...array_map(fn () => $this->staffMember(), range(1, 4))];
+        foreach ($couriers as $one) {
+            $this->onShift($one);
+        }
+        $this->artisan('courier:signals-sweep');
+
+        return $couriers;
+    }
+
+    /** The way from the phones to the server is shut (the edge, the network, a deploy); the scheduler and redis-geo work. */
+    public function test_nobody_heard_at_all_is_our_outage(): void
+    {
+        $couriers = $this->five();
+        $this->bring($this->phone($this->courier), $this->assigned(), 'accepted');
+        foreach (range(1, 5) as $_) {
+            $this->silent(60);
+            array_map(fn (User $one) => $this->locate($this->ingest($one), [])->assertOk(), $couriers);
+        }
+        $this->till = false;
+        $this->assertSame([], $this->silent(3 * 3600));
+        foreach ($couriers as $one) {
+            $this->assertTrue($this->shiftOf($one)?->isOpen(), 'punished by our outage');
+        }
+        // One is heard again, and with that the count starts for the others, from nothing
+        $this->till = true;
+        $this->locate($this->ingest($couriers[1]), [])->assertOk();
+        $said = [];
+        foreach (range(1, 14) as $minute) {
+            $said = [...$said, ...$this->silent(60)];
+            $this->locate($this->ingest($couriers[1]), [])->assertOk();
+            if ($minute === 4) {
+                $this->assertSame([], $said);
+            }
+        }
+        $this->assertSame(["locationLost:{$this->courier->id}", "courierSilent:{$this->courier->id}"], $said, 'the one with an order');
+        $this->assertCount(3, array_filter($this->silent(120), fn (string $line) => str_starts_with($line, 'locationLost')));
+    }
+
+    /** Only the route of the positions is shut: the tills get through, and five phones still do not die in the same minute. */
+    public function test_the_route_of_the_positions_alone_is_shut(): void
+    {
+        $this->five();
+        $this->assertSame([], $this->silent(3600));
+    }
+
+    /** One courier in the whole network and nothing else that gets through: nobody can tell. It is held against us for an hour, not for ever. */
+    public function test_one_phone_does_not_hide_behind_an_outage_for_ever(): void
+    {
+        $id = $this->courier->id;
+        $phone = $this->onShift();
+        $this->bring($phone, $this->assigned(), 'picked_up');
+        $this->artisan('courier:signals-sweep');
+        $this->till = false;
+        $this->assertSame([], $this->silent(3600));
+        $this->assertSame(["locationLost:{$id}", "courierSilent:{$id}"], $this->silent(720));
+    }
+
+    public function test_one_phone_is_missed_as_soon_as_somebody_else_gets_through(): void
+    {
+        $id = $this->courier->id;
+        $phone = $this->onShift();
+        $this->bring($phone, $this->assigned(), 'picked_up');
+        $this->artisan('courier:signals-sweep');
+        $this->till = false;
+        $this->assertSame([], $this->silent(1200));
+        // A customer's page is as good as a till
+        $page = $this->customer->createToken('page')->accessToken;
+        $said = [];
+        foreach (range(1, 6) as $minute) {
+            $page->forceFill(['last_used_at' => now()])->save();
+            $said[$minute] = $this->silent(60);
+        }
+        $this->assertSame([], array_merge(...array_slice($said, 0, 4)));
+        $this->assertSame(["locationLost:{$id}"], array_merge(...array_slice($said, 4)));
+    }
+
+    /** Three phones that died and one that dozes: nobody is heard for minutes on end, and the dead ones are missed all the same. */
+    public function test_dead_phones_do_not_hide_behind_one_that_seldom_speaks(): void
+    {
+        $couriers = array_slice($this->five(), 0, 4);
+        app(\App\Domain\Courier\Shifts\CourierShifts::class)->end($this->shiftOf($this->lastCourier()), CourierShiftEndReason::FORCED);
+        foreach (range(1, 5) as $_) {
+            $this->silent(540);
+            $this->locate($this->ingest($couriers[0]), [])->assertOk();
+        }
+        $this->assertSame([true, false, false, false], array_map(fn (User $one) => $this->shiftOf($one)?->isOpen(), $couriers));
+    }
+
+    private function lastCourier(): User
+    {
+        return User::query()->where('role', UserRole::COURIER)->orderByDesc('id')->firstOrFail();
+    }
+
+    /** The shared Redis was not there when a shift ended: its key is found and dropped, and the phone is told to stop. */
+    public function test_the_key_of_an_ended_shift_does_not_stay(): void
+    {
+        $this->onShift();
+        $token = $this->ingest();
+        $shift = $this->shiftOf($this->courier) ?? $this->fail('no shift');
+        app(\App\Domain\Courier\Shifts\CourierShifts::class)->end($shift, CourierShiftEndReason::FORCED);
+        app(ShiftKey::class)->put($shift);
+        $this->travel(61)->seconds();
+        $this->artisan('courier:signals-sweep');
+        $this->locate($token, [$this->at(41.2)])->assertStatus(401);
+        $this->assertSame([], $this->geo->read([(int) $this->courier->id])->records);
+    }
+
+    /** A phone without an order gives a sign every five minutes: an order given to it changes what is asked of it from then on. */
+    public function test_an_order_given_to_a_waiting_courier_does_not_make_them_lost(): void
+    {
+        $id = $this->courier->id;
+        $this->onShift();
+        $this->artisan('courier:signals-sweep');
+        $this->silent(360);
+        $this->travel(40)->seconds();
+        $delivery = $this->assigned();
+        $this->assertSame(DeliveryState::ACCEPTED, $delivery->state);
+        $this->artisan('courier:signals-sweep');
+        $this->assertNotContains("locationLost:{$id}", $this->told->getArrayCopy());
+        $this->assertSame([true, 400], [$this->row()['online'], $this->row()['last_seen_s']]);
+        // The short clocks run from the acceptance: 180 and 300 seconds
+        $this->assertSame([], $this->silent(180));
+        $this->assertTrue($this->row()['online']);
+        $this->travel(1)->seconds();
+        $this->assertFalse($this->row()['online']);
+        $this->assertSame([], $this->silent(60));
+        $this->assertSame(["locationLost:{$id}"], $this->silent(60));
+    }
+
+    /** Whoever was silent for too long already is not heard of because an order was given to them. */
+    public function test_an_order_does_not_bring_a_silent_courier_back(): void
+    {
+        $id = $this->courier->id;
+        $this->onShift();
+        $this->artisan('courier:signals-sweep');
+        $this->silent(780);
+        $this->assertFalse($this->row()['online']);
+        $this->assigned();
+        $this->assertFalse($this->row()['online']);
+        $this->assertSame([], $this->silent(60));
+        $this->assertSame(["locationLost:{$id}", "courierSilent:{$id}"], $this->silent(60), 'fifteen minutes, as without the order; and there is an order');
+    }
+
+    /** Food handed over on the way: the new courier's clocks run from the hand-over, those of one with an order already do not start anew. */
+    public function test_the_clocks_of_a_hand_over_and_of_a_second_order(): void
+    {
+        $phone = $this->onShift();
+        $delivery = $this->bring($phone, $this->assigned(), 'picked_up');
+        $other = $this->staffMember();
+        $this->onShift($other);
+        $this->artisan('courier:signals-sweep');
+        $this->silent(420);
+        $before = count($this->told);
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($this->manager, 'sanctum')->postJson("/api/v1/dispatch/deliveries/{$delivery->uuid}/reassign", ['courier_id' => $other->id],
+            ['Idempotency-Key' => (string) \Illuminate\Support\Str::uuid()])->assertOk();
+        $this->artisan('courier:signals-sweep');
+        $this->assertTrue($this->row($other)['online']);
+        $this->assertNotContains("locationLost:{$other->id}", array_slice($this->told->getArrayCopy(), $before));
+        $this->assertSame(["locationLost:{$other->id}"], array_values(array_filter($this->silent(300), fn (string $line) => str_ends_with($line, ":{$other->id}"))));
+
+        // Heard of, and silent with that order in hand: another one given to them now changes nothing
+        $this->locate($this->ingest($other), [])->assertOk();
+        $this->travel(181)->seconds();
+        $this->assertFalse($this->row($other)['online']);
+        $this->assigned($other);
+        $this->assertFalse($this->row($other)['online']);
+    }
+
+    /** The pressure is taken off: a phone hears of it with its next batch, which may be five minutes away. */
+    public function test_a_phone_that_was_slowed_down_is_not_lost_when_the_pressure_ends(): void
+    {
+        $phone = $this->onShift();
+        $this->bring($phone, $this->assigned(), 'picked_up');
+        $this->artisan('courier:signals-sweep');
+        $this->geo->press(300, 600);
+        $this->locate($this->ingest(), [])->assertOk()->assertJsonPath('data.upload_s', 300);
+        $this->geo->press(null, 0);
+        $this->assertSame([], $this->silent(360));
+        $this->assertTrue($this->row()['online']);
+        $this->locate($this->ingest(), [])->assertOk()->assertJsonPath('data.upload_s', 30);
+        $this->travel(181)->seconds();
+        $this->assertFalse($this->row()['online'], 'told the usual pace again');
     }
 
     public function test_under_pressure_the_slower_phones_are_not_lost(): void
@@ -293,6 +527,7 @@ class SilentCouriersTest extends TestCase
         $this->app->instance(\App\Services\Notifications\NotificationRouter::class, $router);
         app(\App\Domain\Courier\Notify\StaffNotices::class)->courierSilent((int) $shift->id);
         $this->assertStringContainsString("Unda do'kon puli bor", $said[0]);
+        $this->assertStringNotContainsString('olib ketilmagan', $said[0]);
         $this->assertDoesNotMatchRegularExpression('/50.?000/', $said[0]);
 
         // Ended for the silence, with the money: said as well. Ended by themselves: nobody's business here
@@ -303,6 +538,35 @@ class SilentCouriersTest extends TestCase
         $shift->update(['end_reason' => CourierShiftEndReason::MANUAL]);
         app(\App\Domain\Courier\Notify\StaffNotices::class)->courierSilent((int) $shift->id);
         $this->assertCount(2, $said);
+    }
+
+    /** Nothing on the way but an order they said yes to: which one, and that it can go to somebody else. */
+    public function test_the_notice_about_an_order_that_was_not_collected(): void
+    {
+        $this->app->forgetInstance(CourierNotifier::class);
+        $phone = $this->onShift();
+        $waiting = $this->bring($phone, $this->assigned(), 'accepted');
+        $said = [];
+        $router = \Mockery::mock(\App\Services\Notifications\NotificationRouter::class)->shouldIgnoreMissing();
+        $router->shouldReceive('withoutBlocked')->andReturnUsing(fn ($query) => $query);
+        $router->shouldReceive('send')->andReturnUsing(function ($user, $message) use (&$said) {
+            $said[] = $message->push->body;
+
+            return ['push'];
+        });
+        $this->app->instance(\App\Services\Notifications\NotificationRouter::class, $router);
+        $shift = $this->shiftOf($this->courier) ?? $this->fail('no shift');
+        $notices = app(\App\Domain\Courier\Notify\StaffNotices::class);
+        $notices->courierSilent((int) $shift->id);
+        $this->assertStringContainsString("Hali olib ketilmagan buyurtmalari: #{$waiting->order->short_code}", $said[0]);
+        $this->assertStringContainsString("boshqa kuryerga berishingiz mumkin", $said[0]);
+        // Beside food on the way both are said, once
+        $away = $this->bring($phone, $this->assigned(), 'picked_up');
+        $said = [];
+        $notices->courierSilent((int) $shift->id);
+        $this->assertCount(1, $said);
+        $this->assertStringContainsString("Yo'ldagi buyurtmalari: #{$away->order->short_code}", $said[0]);
+        $this->assertStringContainsString((string) $waiting->order->short_code, $said[0]);
     }
 
     private function staffMember(): User

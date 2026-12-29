@@ -93,9 +93,15 @@ class LocationsTest extends TestCase
     public function test_a_store_that_requires_tracking_refuses_a_phone_that_does_not_allow_it(): void
     {
         $phone = $this->phone($this->courier);
+        // Off by default (decided in K3-F): whoever refuses the location works all the same
+        $this->startShift($phone, ['location_enabled' => false])->assertOk();
+        $this->api($phone, 'POST', 'shift/end')->assertOk();
+
+        $this->settings(['tracking_required' => true]);
+        $phone = $this->phone($this->courier);
         $refused = $this->startShift($phone, ['location_enabled' => false])->assertStatus(422);
         $this->assertSame(CourierContract::response('courier.shift_start.422.tracking_required'), $refused->json());
-        $this->assertNull($this->shiftOf($this->courier));
+        $this->assertFalse($this->shiftOf($this->courier)?->isOpen());
 
         // An app from before K3 says nothing: not refused, and nothing is known of it
         $this->startShift($phone)->assertOk();
@@ -181,6 +187,39 @@ class LocationsTest extends TestCase
         $this->travel(60)->seconds();
         $this->locate($token, [$this->at(41.5, more: ['mock' => true])], ['still' => true])->assertOk();
         $this->assertSame([true, 60], [$this->record()?->mock, $this->point()?->ageSeconds(now()->getTimestamp())]);
+    }
+
+    /** `still` is what the phone last saw, up to a sample ago: the way begins before it, and its points must not wait. */
+    public function test_a_courier_who_sets_off_after_standing_still_is_followed_at_once(): void
+    {
+        $this->onShift();
+        $token = $this->ingest();
+        $stand = function () use ($token) {
+            $this->travel(600)->seconds();
+            $this->locate($token, [$this->at(41.28)])->assertOk()->assertJsonPath('data.accepted', 1);
+            foreach (range(1, 3) as $_) {
+                $this->travel(60)->seconds();
+                $this->locate($token, [], ['still' => true])->assertOk();
+            }
+        };
+        // Left right after the phone's last look at 40 km/h: 670 metres in the minute before the next one
+        $stand();
+        $this->travel(5)->seconds();
+        $this->locate($token, [$this->at(41.286)])->assertOk()->assertJsonPath('data.accepted', 1);
+        $this->assertSame(41.286, $this->point()?->lat);
+
+        // Measured while the `still` was on its way to us
+        $stand();
+        $this->travel(5)->seconds();
+        $this->locate($token, [$this->at(41.2805, ago: 8)])->assertOk()->assertJsonPath('data.accepted', 1);
+        $this->assertSame([41.2805, 8], [$this->point()?->lat, $this->point()?->ageSeconds(now()->getTimestamp())]);
+
+        // Still nobody flies, however long they stood; and what was measured before they stood says nothing
+        $stand();
+        $this->travel(5)->seconds();
+        $this->locate($token, [$this->at(41.33)])->assertOk()->assertJsonPath('data.accepted', 0);
+        $this->locate($token, [$this->at(41.2805, ago: 90)])->assertOk()->assertJsonPath('data.accepted', 0);
+        $this->assertSame(41.28, $this->point()?->lat);
     }
 
     public function test_under_pressure_the_phone_is_asked_for_less(): void
@@ -276,17 +315,39 @@ class LocationsTest extends TestCase
         // On again: the next question brings the token back
         app(FeatureFlagAdmin::class)->set($this->store, Features::COURIER_GPS, true);
         $this->app->forgetScopedInstances();
-        $this->locate($this->api($phone, 'GET', 'me')->assertOk()->json('data.ingest.token'), [])->assertOk();
+        // At once: the mark of a shift that is over does not outlive the switch, and the point is taken
+        $this->locate($this->api($phone, 'GET', 'me')->assertOk()->json('data.ingest.token'), [$this->at(41.28)])->assertOk()
+            ->assertJsonPath('data.shift', 'open')->assertJsonPath('data.accepted', 1);
+        $this->assertSame(41.28, $this->point()?->lat);
+
+        // The same for a phone that hears only 304 (RestoreShiftKey)
+        app(FeatureFlagAdmin::class)->set($this->store, Features::COURIER_GPS, false);
+        app(FeatureFlagAdmin::class)->set($this->store, Features::COURIER_GPS, true);
+        $this->app->forgetScopedInstances();
+        app(CourierShifts::class)->restoreKey((int) $this->courier->id, (int) $this->store->id, (int) $phone['device']->id);
+        $this->locate($token, [])->assertOk()->assertJsonPath('data.shift', 'open');
     }
 
     /** A batch that passed the guard before the shift ended writes nothing after it. */
     public function test_a_batch_that_meets_the_end_of_the_shift(): void
     {
-        $this->onShift();
+        $phone = $this->onShift();
         $token = $this->ingest();
         $shift = $this->shiftOf($this->courier) ?? $this->fail('no shift');
         $key = app(ShiftKey::class)->get((int) $shift->id);
         app(CourierShifts::class)->end($shift, CourierShiftEndReason::FORCED);
+        // The app asks, and somebody plays with the switch: the shift stays ended
+        $this->api($phone, 'GET', 'me')->assertOk()->assertJsonPath('data.ingest', null);
+        app(FeatureFlagAdmin::class)->set($this->store, Features::COURIER_GPS, true);
+        app(CourierShifts::class)->keepKey($shift, (int) $phone['device']->id);
+        $this->passed($key);
+        $this->locate($token, [$this->at(41.28)])->assertOk()->assertJsonPath('data.shift', 'ended')->assertJsonPath('data.accepted', 0);
+        $this->assertSame([], $this->geo->read([(int) $this->courier->id])->records);
+    }
+
+    /** The shared Redis answers what it answered before: the request passed the guard, and is written only now. */
+    private function passed(?array $key): void
+    {
         $this->app->instance(ShiftKey::class, new class($key) extends ShiftKey
         {
             public function __construct(private ?array $key) {}
@@ -296,8 +357,34 @@ class LocationsTest extends TestCase
                 return $this->key;
             }
         });
-        $this->locate($token, [$this->at(41.28)])->assertOk()->assertJsonPath('data.shift', 'ended')->assertJsonPath('data.accepted', 0);
-        $this->assertSame([], $this->geo->read([(int) $this->courier->id])->records);
+    }
+
+    /** A batch of the old phone that passed the guard before the takeover: nothing of the new phone is touched, not even once. */
+    public function test_a_late_batch_of_the_old_phone_after_a_takeover(): void
+    {
+        foreach ([true, null, false] as $located) {
+            $this->onShift();
+            $old = $this->ingest();
+            $shift = $this->shiftOf($this->courier) ?? $this->fail('no shift');
+            $this->locate($old, [$this->at(41.28)])->assertOk();
+            $key = app(ShiftKey::class)->get((int) $shift->id);
+            $this->startShift($this->phone($this->courier), ['takeover' => true] + ($located === null ? [] : ['location_enabled' => $located]))->assertOk();
+            $new = $this->ingest();
+            if ($located === true) {
+                $this->locate($new, [$this->at(41.30)])->assertOk()->assertJsonPath('data.accepted', 1);
+            }
+            $this->travel(20)->seconds();
+            $this->passed($key);
+            $this->locate($old, [$this->at(41.281)])->assertOk()->assertJsonPath('data.shift', 'ended')->assertJsonPath('data.accepted', 0);
+            $this->app->forgetInstance(ShiftKey::class);
+            if ($located === true) {
+                $this->assertSame([41.30, 20], [$this->point()?->lat, CourierSignals::silence($this->record())]);
+                $this->locate($new, [$this->at(41.301)])->assertOk()->assertJsonPath('data.shift', 'open')->assertJsonPath('data.accepted', 1);
+            } else {
+                $this->assertNull($this->record(), 'a phone that does not track is not known, and so never silent');
+            }
+            app(CourierShifts::class)->end($shift, CourierShiftEndReason::FORCED);
+        }
     }
 
     public function test_a_takeover_starts_a_clean_record_on_the_new_phone(): void

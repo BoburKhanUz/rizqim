@@ -300,6 +300,7 @@ $commands = [
         if ($geo->exists($pos)) {
             $left = $geo->ttl($pos) - $seconds;
             $geo->hincrby($pos, 'at', -1000 * $seconds);
+            $geo->hincrby($pos, 'm', -1000 * $seconds);
             $left > 0 ? $geo->expire($pos, $left) : $geo->del($pos);
         }
         $over = 'courier:over:' . CourierShift::query()->where('courier_id', $c['courier'])->max('id');

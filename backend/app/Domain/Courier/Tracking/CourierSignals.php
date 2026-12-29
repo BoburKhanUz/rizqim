@@ -35,6 +35,14 @@ class CourierSignals
         });
     }
 
+    /** The shift is open on its phone (CourierShifts::keepKey): that phone is heard again, and no other one. */
+    public function admitted(CourierShift $shift): void
+    {
+        if ($shift->device_id !== null && Gps::serverEnabled()) {
+            $this->quietly(fn () => $this->geo->admit((int) $shift->id, (int) $shift->device_id));
+        }
+    }
+
     /** A request of the courier's app: the phone lives, whether its location service does or not. */
     public function seen(int $courierId, int $deviceId): void
     {
@@ -106,7 +114,7 @@ class CourierSignals
         $offline = [];
         foreach (CourierShift::query()->where('store_id', $storeId)->whereIn('courier_id', $courierIds)->open()->get(['id', 'courier_id']) as $shift) {
             $id = (int) $shift->courier_id;
-            if (!self::online($state->of($id, (int) $shift->id), isset($withOrder[$id]), $state)) {
+            if (!self::online($state->of($id, (int) $shift->id), $withOrder[$id] ?? null, $state)) {
                 $offline[$id] = true;
             }
         }
@@ -115,17 +123,25 @@ class CourierSignals
     }
 
     /**
-     * Which of these couriers have an order from `accepted` to `at_customer`: their phones send every minute, the others'
-     * every five (`gps.active`, `gps.paused`), so they are missed sooner.
+     * Which of these couriers have an order from `accepted` to `at_customer`, and since when (unix seconds; the first of
+     * several, a hand-over counts as an acceptance): their phones send every minute, the others' every five (`gps.active`,
+     * `gps.paused`), so they are missed sooner.
      *
      * @param  list<int>  $courierIds
-     * @return array<int, true>
+     * @return array<int, int>
      */
     public static function withOrder(int $storeId, array $courierIds): array
     {
-        return $courierIds === [] ? [] : array_fill_keys(array_map('intval', Delivery::query()->where('store_id', $storeId)->whereIn('courier_id', $courierIds)
+        $since = [];
+        $taken = $courierIds === [] ? [] : Delivery::query()->where('store_id', $storeId)->whereIn('courier_id', $courierIds)
             ->whereIn('state', [DeliveryState::ACCEPTED->value, DeliveryState::PICKED_UP->value, DeliveryState::AT_CUSTOMER->value])
-            ->distinct()->pluck('courier_id')->all()), true);
+            ->get(['id', 'courier_id', 'accepted_at']);
+        foreach ($taken as $delivery) {
+            $id = (int) $delivery->courier_id;
+            $since[$id] = min($since[$id] ?? PHP_INT_MAX, $delivery->accepted_at?->getTimestamp() ?? 0);
+        }
+
+        return $since;
     }
 
     /** Seconds since the phone was last heard of; null: not known. */
@@ -136,28 +152,43 @@ class CourierSignals
         return $last === null ? null : max(0, now()->getTimestamp() - $last);
     }
 
-    /** Online: heard of lately enough for what the courier has in hand, or not known (then on shift is all there is). */
-    public static function online(?GeoRecord $record, bool $withOrder, GeoState $state): bool
+    /**
+     * Online: heard of lately enough for what the courier has in hand, or not known (then on shift is all there is).
+     *
+     * @param  int|null  $since  withOrder() of this courier
+     */
+    public static function online(?GeoRecord $record, ?int $since, GeoState $state): bool
     {
-        $silence = self::silence($record);
+        $heard = $record?->lastHeard();
 
-        return $silence === null || $silence <= self::limit('online', $withOrder, $state);
+        return $heard === null || self::silence($record) <= self::limit('online', $since, $heard, $state, $record->pace);
     }
 
     /**
-     * After how many seconds of silence: `online` (offline then) or `lost` (the push). Under pressure the server itself slowed
-     * the phones down: three of the batches it asks for may go missing.
+     * After how many seconds of silence: `online` (offline then), `lost` (the push) or `staff` (the notice).
+     *
+     * With an order ($since: withOrder()) the short clock runs from its acceptance at the earliest: until then the phone was
+     * asked for a sign every five minutes only, and $heard, the last one, may be as old. It never outlives the clock of a
+     * courier who waits: whoever was silent for that long is not brought back by an order.
+     *
+     * Under pressure the server itself slowed the phones down: three of the batches it asks for may go missing. $pace is what
+     * this phone was told last: once the pressure ends it goes on slowly until its next batch.
+     *
+     * @param  'online'|'lost'|'staff'  $which
      */
-    public static function limit(string $which, bool $withOrder, GeoState $state): int
+    public static function limit(string $which, ?int $since, int $heard, GeoState $state, ?int $pace): int
     {
-        return $withOrder
-            ? self::underPressure((int) config("courier.gps.{$which}.on_delivery_s"), $state)
-            : (int) config("courier.gps.{$which}.waiting_s");
-    }
+        [$short, $waiting] = match ($which) {
+            'online' => [(int) config('courier.gps.online.on_delivery_s'), (int) config('courier.gps.online.waiting_s')],
+            'lost' => [(int) config('courier.gps.lost.on_delivery_s'), (int) config('courier.gps.lost.waiting_s')],
+            'staff' => [(int) config('courier.gps.lost.staff_after_s'), (int) config('courier.gps.lost.waiting_s')],
+        };
+        if ($since === null) {
+            return $waiting;
+        }
+        $short = max($short, 3 * max($state->uploadSeconds(), $pace ?? 0));
 
-    public static function underPressure(int $seconds, GeoState $state): int
-    {
-        return $state->pressure === null ? $seconds : max($seconds, 3 * $state->uploadSeconds());
+        return max($short, min($waiting, $short + max(0, $since - $heard)));
     }
 
     /**

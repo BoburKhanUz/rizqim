@@ -78,6 +78,9 @@ describe('what the customer reads in each state', () => {
     ['no_signal', "Kuryer bilan hozir aloqa yo'q", null],
     ['arrived', 'Sardor eshigingiz oldida', null],
     ['finished', 'Buyurtma yakunlandi', null],
+    // Near another customer's door the place is kept back: the words stay, and nothing about a lost connection
+    ['delivering.withheld', 'Sardor sizga olib kelyapti', 'Taxminan 10 daqiqa'],
+    ['arrived.withheld', 'Sardor eshigingiz oldida', null],
   ])('%s', async (name, title, eta) => {
     await show(reply(dataOf(name)));
     expect(screen.getByRole('status')).toHaveTextContent(title);
@@ -246,6 +249,55 @@ describe('an old place is never shown', () => {
     await after(200);
     expect(screen.getByTestId('map')).toBeInTheDocument();
     expect(asked().filter(([, sent]) => !(sent as Sent).headers).length).toBeLessThan(5);
+  });
+
+  it('shows the point of a phone the server slowed down for as long as the server says', async () => {
+    const slowed = (over: Data) => ({ ...dataOf('delivering'), position: { ...(dataOf('delivering').position as Data), ...over } });
+    await show(reply(slowed({ age_s: 0, visible_s: 300 })));
+    // Every answer in full says the same place again: the next batch is minutes away
+    const from = Date.now();
+    answer = () => reply(slowed({ age_s: Math.round((Date.now() - from) / 1000), visible_s: 300 }))();
+    await after(290);
+    expect(screen.getByTestId('map')).toBeInTheDocument();
+    answer = same;
+    await after(16);
+    expect(screen.queryByTestId('map')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent("Kuryer bilan hozir aloqa yo'q");
+  });
+
+  it('does not come and go while the server is busy: a point of a minute ago, asked for once a minute', async () => {
+    const from = Date.now();
+    // A batch every 60 seconds, half a minute after the page asked, one of them lost; the tag changes with every point
+    const batch = () => { const last = Math.floor((Date.now() - from + 30_000) / 60_000); return last === 4 ? 3 : last; };
+    const now: Answer = () => reply({ ...dataOf('pressure'), position: { ...(dataOf('pressure').position as Data), age_s: Math.round((Date.now() - from) / 1000) + 30 - batch() * 60 } }, `W/"${batch()}"`)();
+    await show(now);
+    answer = () => (lastSent().headers?.['If-None-Match'] === `W/"${batch()}"` ? same() : now());
+    for (let s = 0; s < 420; s += 5) {
+      await after(5);
+      expect(screen.queryByTestId('map'), `${s} s`).toBeInTheDocument();
+    }
+  });
+
+  it('one refused request of a busy server says nothing about the connection yet', async () => {
+    await show(reply({ ...dataOf('waiting'), next_poll_s: 60 }));
+    answer = refused(503);
+    await after(150);
+    expect(screen.getByRole('status')).toHaveTextContent('Kuryer kutilmoqda');
+    await after(40);
+    expect(screen.getByRole('status')).not.toHaveTextContent('Kuryer kutilmoqda');
+  });
+
+  it('takes two minutes for a server that does not say how long, and for a senseless number', async () => {
+    for (const visible_s of [undefined, 'x', -1, 1e9]) {
+      const view = await show(reply({ ...dataOf('delivering'), position: { ...(dataOf('delivering').position as Data), visible_s } }));
+      answer = same;
+      await after(100);
+      expect(screen.getByTestId('map')).toBeInTheDocument();
+      await after(12);
+      expect(screen.queryByTestId('map')).not.toBeInTheDocument();
+      view.unmount();
+      client.clear();
+    }
   });
 
   it('keeps "at your door" without the map when only the point is old', async () => {

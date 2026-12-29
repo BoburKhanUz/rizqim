@@ -33,6 +33,11 @@ class CourierGeoRedisTest extends CourierRedisTestCase
         $this->assertEqualsWithDelta(900, $redis->ttl('geo:pressure'), 2);
         $this->geo()->batch($this->claims(), $now, null, null, true);
         $this->assertEqualsWithDelta(180, $redis->ttl('courier:pos:5'), 2);
+        // A phone that was slowed down: as long as its point may be shown, and a minute
+        $this->geo()->batch($this->claims(), $now, null, null, true, 300);
+        $this->assertEqualsWithDelta(720, $redis->ttl('courier:pos:5'), 2);
+        $this->geo()->admit(10, 70);
+        $this->assertEqualsWithDelta(60, $redis->ttl('courier:over:10'), 2);
         $this->geo()->listeningSince($now, 180);
         foreach ($redis->keys('*') as $key) {
             $this->assertGreaterThan(0, $redis->client()->rawCommand('ttl', $key), $key . ' would stay for ever');

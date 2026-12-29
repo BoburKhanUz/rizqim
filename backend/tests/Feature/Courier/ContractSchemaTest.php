@@ -160,9 +160,29 @@ class ContractSchemaTest extends TestCase
         $this->assertTrue($saved->decline_enabled);
         $this->assertSame(ConfirmationMode::NONE, $saved->confirmation);
         $this->assertFalse($saved->track_idle);
+        $this->assertFalse($saved->tracking_required, 'K3-F: a courier who refuses the location can work until the owner decides otherwise');
         $this->assertSame(EndShiftWithCash::WARN, $saved->end_shift_with_cash);
         $this->assertSame(CourierPayMode::NONE, $saved->pay_mode);
         $this->assertSame('0.00', $saved->cash_limit);
+    }
+
+    /** K3-F: no screen ever offered `tracking_required`, so a row that has it on got it from the old default. */
+    #[\Tests\Concerns\AsSchemaOwner]
+    public function test_the_stores_that_saved_their_settings_do_not_require_the_location_any_more(): void
+    {
+        $migration = require database_path('migrations/2027_01_14_100100_make_courier_tracking_optional.php');
+        $migration->down();
+        $row = CourierSettings::create(['store_id' => $this->store->id, 'max_active' => 5])->refresh();
+        $this->assertTrue($row->tracking_required, 'the default is back');
+        $migration->up();
+        $this->assertSame([false, 5], [$row->refresh()->tracking_required, $row->max_active]);
+        $row->delete();
+        $this->assertFalse(CourierSettings::create(['store_id' => $this->store->id])->refresh()->tracking_required);
+
+        // Down again: what an owner decided since is not known to be the default's, and stays
+        $migration->down();
+        $this->assertFalse(CourierSettings::forStore($this->store->id)->tracking_required);
+        $migration->up();
     }
 
     public function test_one_settings_row_per_store_and_the_bounds_hold(): void

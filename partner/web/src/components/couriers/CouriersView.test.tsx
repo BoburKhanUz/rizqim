@@ -331,6 +331,38 @@ describe('settings', () => {
     expect(screen.getByRole('checkbox', { name: /Mijozdan kod so'raladi/ })).toBeChecked();
   });
 
+  it.each([
+    ['uz', 'Sozlamalar', 'Kuryerning joylashuvi', /^Joylashuvsiz smena boshlanmaydi/, /^Buyurtmasiz paytda ham ko'rinsin/],
+    ['ru', 'Настройки', 'Геолокация курьера', /^Без геолокации смена не начинается/, /^Видеть курьера и без заказа/],
+    ['en', 'Settings', "The courier's location", /^No shift without the location/, /^See the courier without an order too/],
+  ] as const)('offers the two switches of the location only where the couriers are tracked (%s)', async (language, tab, title, required, idle) => {
+    serve();
+    const { unmount } = renderPage(<CouriersView />, language);
+    await userEvent.click(await screen.findByRole('tab', { name: tab }));
+    await screen.findAllByRole('checkbox');
+    expect(screen.queryByText(title)).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: required })).not.toBeInTheDocument();
+    unmount();
+
+    let saved = courierFixture('dispatch.settings.tracking').response.data as unknown as DispatchSettings;
+    const { calls } = serve({ extra: { [`GET ${D}/settings`]: () => ok(saved), [`PUT ${D}/settings`]: async (request) => ok((saved = { ...saved, ...((await request.json()) as object) })) } });
+    renderPage(<CouriersView />, language);
+    await userEvent.click(await screen.findByRole('tab', { name: tab }));
+    expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument();
+    // Nobody is shut out unless the owner decides so
+    expect(screen.getByRole('checkbox', { name: required })).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: idle })).not.toBeChecked();
+    await userEvent.click(screen.getByRole('checkbox', { name: required }));
+    await userEvent.click(screen.getByRole('button', { name: language === 'uz' ? 'Saqlash' : language === 'ru' ? 'Сохранить' : 'Save' }));
+    await waitFor(() => expect(writes(calls)).toHaveLength(1));
+    expect(await writes(calls)[0]!.json()).toEqual({ tracking_required: true });
+    await userEvent.click(screen.getByRole('checkbox', { name: idle }));
+    await userEvent.click(screen.getByRole('button', { name: language === 'uz' ? 'Saqlash' : language === 'ru' ? 'Сохранить' : 'Save' }));
+    await waitFor(() => expect(writes(calls)).toHaveLength(2));
+    expect(await writes(calls)[1]!.json()).toEqual({ track_idle: true });
+    expect(screen.getByRole('checkbox', { name: required })).toBeChecked();
+  });
+
   it('takes the limit and the pay in whole so\'m only, and leaves an old one with tiyin alone', async () => {
     const saved = { ...(courierFixture('dispatch.settings').response.data as unknown as DispatchSettings), pay_mode: 'per_delivery', pay_amount: '7000.50', cash_limit: '200000.50' } as DispatchSettings;
     const { calls } = serve({ permissions: ['staff.manage', 'courier_cash.manage'], extra: { [`GET ${D}/settings`]: () => ok(saved), [`PUT ${D}/settings`]: async (request) => ok({ ...saved, ...((await request.json()) as object) }) } });

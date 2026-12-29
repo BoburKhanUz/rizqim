@@ -31,13 +31,22 @@ interface GeoStore
     public function begin(int $courierId, int $shiftId, int $deviceId, int $now): void;
 
     /**
-     * A batch of the phone came. $mock: the newest point was a mock one or not (null: no point said). $still: the stored
-     * point is true now. The point is stored only if it is newer than the stored one. False: this shift is over (wipe()
-     * was here a moment ago), nothing was written.
+     * The shift is open on this phone: a mark of wipe() that is left from before (the store was not tracked for a moment) goes,
+     * and a batch of another phone that is on its way right now writes nothing any more. Creates no record.
      *
      * @throws GeoDown
      */
-    public function batch(IngestClaims $claims, int $now, ?bool $mock, ?GeoPoint $point, bool $still): bool;
+    public function admit(int $shiftId, int $deviceId): void;
+
+    /**
+     * A batch of the phone came. $mock: the newest point was a mock one or not (null: no point said). $still: the stored
+     * point is true now. The point is stored only if it was measured after the stored one. $pace: the upload_s the phone is
+     * told in the answer (null: the usual one); its point is kept for as long as that takes. False: this shift is over, or
+     * another phone's (wipe(), begin() or admit() was here a moment ago), nothing was written.
+     *
+     * @throws GeoDown
+     */
+    public function batch(IngestClaims $claims, int $now, ?bool $mock, ?GeoPoint $point, bool $still, ?int $pace = null): bool;
 
     /**
      * Another request of the courier came from the phone of their shift. Creates no record.
@@ -69,6 +78,13 @@ interface GeoStore
      * @throws GeoDown
      */
     public function listeningSince(int $now, int $gap): int;
+
+    /**
+     * Nobody could be heard until now, by another sign than a gap between the runs: listeningSince() counts from $now.
+     *
+     * @throws GeoDown
+     */
+    public function listenAnew(int $now): void;
 
     /**
      * `geo:pressure`: the pace the phones are asked for (upload_s) for $seconds; null takes it off.

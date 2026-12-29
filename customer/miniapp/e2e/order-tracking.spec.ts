@@ -9,7 +9,7 @@ import { serverFixture } from './serverFixtures'
 // Phase 7 (K3): the customer follows the courier on the order (components/OrderTracking.tsx), in both builds. The answers are
 // the frozen ones of the contract, with a weak ETag and 304s as the server sends them. TRACKING_SHOTS=<dir> also saves pictures.
 
-type State = 'waiting' | 'delivering' | 'delivering_other' | 'no_signal' | 'arrived' | 'finished' | 'unavailable'
+type State = 'waiting' | 'delivering' | 'delivering_other' | 'no_signal' | 'arrived' | 'finished' | 'unavailable' | 'delivering.withheld'
 interface Asked { ifNoneMatch: string | null; status: number }
 
 const ADDRESS = { address: 'Chilonzor 9, 14-uy', latitude: 41.2902, longitude: 69.2113 }
@@ -39,7 +39,7 @@ class Tracking {
       const request = route.request()
       if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
       const { position, ...rest } = this.data as { position: { lat: number; lng: number } | null }
-      const etag = `W/"${Buffer.from(JSON.stringify([{ ...rest, next_poll_s: undefined }, position?.lat, position?.lng])).toString('base64url').slice(-40)}"`
+      const etag = `W/"${Buffer.from(JSON.stringify([rest, position?.lat, position?.lng])).toString('base64url').slice(-40)}"`
       const ifNoneMatch = await request.headerValue('if-none-match')
       const status = ifNoneMatch === etag ? 304 : 200
       this.asked.push({ ifNoneMatch, status })
@@ -111,6 +111,13 @@ test('every state in plain words, the map only where the server gives a place', 
   await expect(block).toContainText("Xaritada kuryer, do'kon va manzilingiz ko'rsatilgan.")
   await expect(page.getByRole('button', { name: 'Kattalashtirish' })).toBeVisible()
   await look(page, 'delivering')
+
+  // Near the door of another customer: the words stay, the map goes, and nothing is said of a lost connection
+  await next('delivering.withheld')
+  await expect(title).toHaveText('Sardor sizga olib kelyapti')
+  await expect(map).toHaveCount(0)
+  await expect(block).toContainText('Taxminan')
+  await look(page, 'withheld')
 
   await next('no_signal')
   await expect(title).toHaveText("Kuryer bilan hozir aloqa yo'q")

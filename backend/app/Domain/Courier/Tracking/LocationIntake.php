@@ -46,11 +46,12 @@ class LocationIntake
         $mock = $points !== [] ? $points[count($points) - 1][1] : null;
         $still = filter_var($batch['still'] ?? false, FILTER_VALIDATE_BOOLEAN) && $mock !== true;
 
-        $open = $this->geo->batch($claims, intdiv($now, 1000), $mock, $newest, $still);
+        $pace = $state->uploadSeconds();
+        $open = $this->geo->batch($claims, intdiv($now, 1000), $mock, $newest, $still, $pace);
 
         return [
             'accepted' => $open ? $accepted : 0,
-            'upload_s' => $state->uploadSeconds(),
+            'upload_s' => $pace,
             'sample_s' => (int) config('courier.gps.active.sample_s'),
             'rev' => $this->revisions->peekUser($claims->courierId),
             'shift' => ($open ? IngestShift::OPEN : IngestShift::ENDED)->value,
@@ -87,7 +88,8 @@ class LocationIntake
         if ($last === null) {
             return true;
         }
-        $seconds = (min($at, $now) - $last->at) / 1000;
+        // Not since the time of a `still`: the way began before it, and its first points would wait until the speed fits
+        $seconds = (min($at, $now) - $last->mayHaveLeftAt()) / 1000;
         if ($seconds <= 0) {
             return false;
         }

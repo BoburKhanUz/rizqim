@@ -329,6 +329,12 @@ class TrackingContractTest extends TestCase
         $this->assertGreaterThan($gps['stale_after_s'], $gps['signal_ttl_hours'] * 3600);
         $this->assertGreaterThan(60 / $gps['tracking']['poll_s'], $gps['tracking']['rate_per_minute']);
         $this->assertSame($gps['active']['upload_s'], $gps['pressure_upload_s'][0]);
+        // How long a point is shown follows the pace: two batches and a poll of the page, at every step of the pressure
+        $this->assertSame([120, 180, 300, 660], array_map(fn (int $pace) => Gps::visibleSeconds($pace), $gps['pressure_upload_s']));
+        foreach ($gps['pressure_upload_s'] as $pace) {
+            $this->assertGreaterThanOrEqual($pace + $gps['active']['sample_s'] + $gps['tracking']['poll_pressure_s'], Gps::visibleSeconds($pace));
+            $this->assertGreaterThan(Gps::visibleSeconds($pace), Gps::keepSeconds($pace));
+        }
         // The positions never share the keys nobody may drop
         $this->assertNotSame('default', $gps['connection']);
         $this->assertNotSame('cache', $gps['connection']);
@@ -346,15 +352,18 @@ class TrackingContractTest extends TestCase
             $this->assertSame(['state', 'courier', 'position', 'pickup', 'eta_minutes', 'next_poll_s'], array_keys($data), $name);
             $state = TrackingState::from($data['state']);
             $states[$state->value] = true;
-            $this->assertSame(in_array($state, [TrackingState::DELIVERING, TrackingState::ARRIVED], true), $data['position'] !== null, $name);
+            // Near somebody else's door the state is said, and the place is not
+            $withheld = str_ends_with($name, '.withheld');
+            $this->assertSame(!$withheld && in_array($state, [TrackingState::DELIVERING, TrackingState::ARRIVED], true), $data['position'] !== null, $name);
             $this->assertSame(!in_array($state, [TrackingState::UNAVAILABLE, TrackingState::WAITING, TrackingState::FINISHED], true), $data['courier'] !== null, $name);
             if ($data['courier'] !== null) {
                 $this->assertSame(['first_name'], array_keys($data['courier']), $name);
                 $this->assertStringNotContainsString(' ', $data['courier']['first_name'], 'no surname');
             }
             if ($data['position'] !== null) {
-                $this->assertSame(['lat', 'lng', 'age_s'], array_keys($data['position']), $name);
-                $this->assertLessThanOrEqual(config('courier.gps.tracking.visible_s'), $data['position']['age_s']);
+                $this->assertSame(['lat', 'lng', 'age_s', 'visible_s'], array_keys($data['position']), $name);
+                $this->assertLessThanOrEqual($data['position']['visible_s'], $data['position']['age_s']);
+                $this->assertContains($data['position']['visible_s'], array_map(fn (int $pace) => Gps::visibleSeconds($pace), config('courier.gps.pressure_upload_s')), $name);
             }
             $this->assertSame($data['position'] !== null, $data['pickup'] !== null, "{$name}: the store's place comes with the courier's");
             if ($data['pickup'] !== null) {

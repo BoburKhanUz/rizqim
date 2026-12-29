@@ -133,12 +133,15 @@ void main() {
           ..tracked = true
           ..shift = null;
         await w.start();
+        w.server.couriers[sardor]!.settings['tracking_required'] = true;
         await expectLater(
           w.store.startShift(locationEnabled: false),
           refusal(RefusalReason.trackingRequired),
         );
-        // not known is never refused, and a store that does not insist neither
-        w.server.couriers[sardor]!.settings['tracking_required'] = false;
+        // A store that does not insist refuses nobody, and that is how a store begins
+        w.server.couriers[sardor]!.settings.remove('tracking_required');
+        await w.store.refresh(unconditional: true);
+        expect(w.store.settings!.trackingRequired, isFalse);
         await w.store.startShift(locationEnabled: false);
         expect(w.store.onShift, isTrue);
       },
