@@ -5,6 +5,7 @@ namespace App\Services\Auth;
 use App\Enums\UserRole;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
+use App\Support\RedisAway\StandIn;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -73,7 +74,7 @@ class StaffPhoneLoginService
     {
         $ticket = 'sel_' . Str::random(48);
 
-        Cache::put($this->ticketKey($ticket), [
+        StandIn::memory()->put($this->ticketKey($ticket), [
             'phone' => $phone,
             'user_ids' => $accounts->modelKeys(),
         ], self::TICKET_TTL_SECONDS);
@@ -89,7 +90,7 @@ class StaffPhoneLoginService
     {
         // Read and forget under a lock: Cache::pull is not atomic on every store, two concurrent redeems get one entry
         $key = $this->ticketKey($ticket);
-        $entry = Cache::lock($key . ':redeem', 10)->get(fn () => Cache::pull($key));
+        $entry = Cache::lock($key . ':redeem', 10)->get(fn () => StandIn::memory()->pull($key));
 
         if (!is_array($entry) || !in_array($userId, array_map('intval', (array) ($entry['user_ids'] ?? [])), true)) {
             return null;

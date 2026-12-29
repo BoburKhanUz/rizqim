@@ -6,6 +6,7 @@ use App\Models\Alert;
 use App\Models\AlertRule;
 use App\Models\MonitoringMarker;
 use App\Services\Telegram\TelegramBotApi;
+use App\Support\RedisAway\StandIn;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -488,7 +489,7 @@ class AlertNotifier
     private function breakerOpen(): bool
     {
         try {
-            return Cache::has(self::BREAKER_KEY);
+            return StandIn::memory()->has(self::BREAKER_KEY);
         } catch (Throwable $e) {
             $this->cacheFailed($e);
 
@@ -499,7 +500,7 @@ class AlertNotifier
     private function trip(string $error): void
     {
         try {
-            Cache::put(self::BREAKER_KEY, true, max(10, (int) config('monitoring.telegram.breaker_seconds', 120)));
+            StandIn::memory()->put(self::BREAKER_KEY, true, max(10, (int) config('monitoring.telegram.breaker_seconds', 120)));
         } catch (Throwable $e) {
             $this->cacheFailed($e);
         }
@@ -510,7 +511,7 @@ class AlertNotifier
     private function cacheAdd(string $key, int $seconds): bool
     {
         try {
-            return Cache::add($key, true, $seconds);
+            return StandIn::memory()->add($key, true, $seconds);
         } catch (Throwable $e) {
             $this->cacheFailed($e);
 

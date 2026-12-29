@@ -203,6 +203,15 @@ return [
     |
     */
 
+    // The shared Redis is away (App\Support\RedisAway, docs/OPERATIONS.md section 53): how long a connection with `guard`
+    // waits for it, and how often one process asks whether it is back. While it is away nobody else waits at all.
+    'redis_away' => [
+        'connect_timeout' => (float) env('REDIS_CONNECT_TIMEOUT', 0.5),
+        'read_timeout' => (float) env('REDIS_READ_TIMEOUT', 1.0), // web requests
+        'command_read_timeout' => (float) env('REDIS_COMMAND_READ_TIMEOUT', 5.0), // workers and commands; a queue's block_for is added
+        'retry_seconds' => (int) env('REDIS_AWAY_RETRY_SECONDS', 5),
+    ],
+
     'redis' => [
 
         'client' => env('REDIS_CLIENT', 'phpredis'),
@@ -220,6 +229,7 @@ return [
             'password' => env('REDIS_PASSWORD'),
             'port' => env('REDIS_PORT', '6379'),
             'database' => env('REDIS_DB', '0'),
+            'guard' => env('REDIS_AWAY_GUARD', true),
             'max_retries' => env('REDIS_MAX_RETRIES', 3),
             'backoff_algorithm' => env('REDIS_BACKOFF_ALGORITHM', 'decorrelated_jitter'),
             'backoff_base' => env('REDIS_BACKOFF_BASE', 100),
@@ -233,6 +243,7 @@ return [
             'password' => env('REDIS_PASSWORD'),
             'port' => env('REDIS_PORT', '6379'),
             'database' => env('REDIS_CACHE_DB', '1'),
+            'guard' => env('REDIS_AWAY_GUARD', true),
             'max_retries' => env('REDIS_MAX_RETRIES', 3),
             'backoff_algorithm' => env('REDIS_BACKOFF_ALGORITHM', 'decorrelated_jitter'),
             'backoff_base' => env('REDIS_BACKOFF_BASE', 100),

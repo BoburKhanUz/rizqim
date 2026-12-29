@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Redis;
 use Tests\Feature\MonitoringFixtures;
+use Tests\Feature\RedisAway\WithoutRedis;
 use Tests\TestCase;
 use Throwable;
 
@@ -42,6 +43,7 @@ abstract class RedisTestCase extends TestCase
 {
     use MonitoringFixtures;
     use RefreshDatabase;
+    use WithoutRedis;
 
     /** The Redis connections (config/database.php) the suite owns and flushes */
     private const CONNECTIONS = ['default', 'cache'];
@@ -53,6 +55,8 @@ abstract class RedisTestCase extends TestCase
     {
         parent::setUp();
 
+        // A test that made this Redis refuse writes has left the mark of an outage
+        $this->forgetOutage();
         $this->useRedis();
         $this->flushRedis();
 
@@ -71,6 +75,7 @@ abstract class RedisTestCase extends TestCase
         try {
             $this->travelBack();
             if ($this->redisReady) {
+                $this->forgetOutage();
                 $this->flushRedis();
                 foreach (self::CONNECTIONS as $name) {
                     Redis::connection($name)->disconnect();

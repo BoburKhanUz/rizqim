@@ -2,6 +2,8 @@
 
 namespace App\Domain\Realtime;
 
+use App\Support\RedisAway\RedisAway;
+use App\Support\RedisAway\StandIn;
 use Illuminate\Cache\RedisStore;
 use Illuminate\Container\Attributes\Singleton;
 use Illuminate\Contracts\Cache\Repository;
@@ -33,9 +35,10 @@ use Throwable;
  *   `maxmemory`, a timeout) the keys are deleted (DEL is allowed even under `noeviction`), so the next read issues an
  *   unrelated token. If even the delete fails, the scopes stay "unsettled" in this process: every read of them returns
  *   a fresh random token (and peek returns null) until a later flush, read or the end of the request deletes them.
- *   What this cannot cover: a short-lived PHP-FPM request that ends while Redis refuses both the increment and the
- *   delete, after which Redis comes back with the old key intact; that token then lasts until the next touch of the
- *   scope or its TTL, and the clients' unconditional safety poll (60 s) and the ETag max ages bound the stale screen.
+ *   With the application's own Redis the deletion is also owed to it in the database (StandIn), and paid before anybody
+ *   reads it again: a PHP-FPM request that ends while Redis is away leaves no old token behind. For another store the
+ *   token then lasts until the next touch of the scope or its TTL, and the clients' unconditional safety poll (60 s)
+ *   and the ETag max ages bound the stale screen.
  * - touchStore() also touches every branch of the store (their tills and KDS show the store's menu and stop-list).
  *   touchStoreAlone() moves only the store token (marketplace-only data, RevisionMap::NARROW_COLUMNS), touchBranch()
  *   only the branch, touchStoreBranches() every branch of the store but not the store token, touchAllStores() every
@@ -429,6 +432,8 @@ LUA;
         foreach ($scopes as $scope) {
             $this->unsettled[$scope] = true;
         }
+        // Redis away for longer than this process lives: whoever finds it back deletes them first
+        StandIn::oweForgetting((string) config('realtime.revision_store', 'redis'), array_map(fn (string $scope): string => self::PREFIX.$scope, $scopes));
         if (!$this->settleAtTerminate) {
             $this->settleAtTerminate = true;
             try {
@@ -492,7 +497,9 @@ LUA;
     private function markDown(Throwable $e): void
     {
         $this->downUntil = microtime(true) + self::DOWN_BACKOFF_SECONDS;
-        Log::warning('ChangeRevision: revision store unavailable, clients will re-read', ['error' => $e->getMessage()]);
+        if (!$e instanceof RedisAway) { // said once for everybody (Outage)
+            Log::warning('ChangeRevision: revision store unavailable, clients will re-read', ['error' => $e->getMessage()]);
+        }
     }
 
     private function ttl(): int

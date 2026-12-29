@@ -2,6 +2,7 @@
 
 namespace App\Services\Admin\Monitoring;
 
+use App\Support\RedisAway\StandInStore;
 use Illuminate\Support\Facades\Cache;
 use Throwable;
 
@@ -17,7 +18,10 @@ final class CacheProbe
         try {
             Cache::get('monitoring:cache-probe');
 
-            return true;
+            $store = Cache::getStore();
+
+            // Redis away: the database has only the beats since then (App\Support\RedisAway)
+            return !$store instanceof StandInStore || $store->outage()->state() === null;
         } catch (Throwable) {
             return false;
         }

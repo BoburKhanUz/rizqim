@@ -3,6 +3,8 @@
 namespace App\Domain\Marketplace;
 
 use App\Domain\Realtime\ChangeRevision;
+use App\Support\RedisAway\RedisAway;
+use App\Support\RedisAway\StandIn;
 use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -96,14 +98,16 @@ final class MarketplaceRevision
     {
         DB::afterCommit(function () use ($scope) {
             $store = $this->cache();
-            if ($store === null) {
-                return;
-            }
             try {
-                $store->put(self::PREFIX.$scope, self::fresh(), $this->ttl());
+                if ($store?->put(self::PREFIX.$scope, self::fresh(), $this->ttl()) === true) {
+                    return;
+                }
             } catch (Throwable $e) {
                 $this->markDown($e);
             }
+            // The old token must not be read again: a full Redis still deletes, and one that is away does when it is back
+            rescue(fn () => $store?->forget(self::PREFIX.$scope), report: false);
+            StandIn::oweForgetting((string) config('realtime.revision_store', 'redis'), [self::PREFIX.$scope]);
         });
     }
 
@@ -125,7 +129,9 @@ final class MarketplaceRevision
     private function markDown(Throwable $e): void
     {
         $this->downUntil = microtime(true) + self::DOWN_BACKOFF_SECONDS;
-        Log::warning('MarketplaceRevision: revision store unavailable, documents are rebuilt', ['error' => $e->getMessage()]);
+        if (!$e instanceof RedisAway) { // said once for everybody (Outage)
+            Log::warning('MarketplaceRevision: revision store unavailable, documents are rebuilt', ['error' => $e->getMessage()]);
+        }
     }
 
     private function ttl(): int

@@ -3,6 +3,7 @@
 namespace App\Domain\CustomerApp\Identity;
 
 use App\Models\User;
+use App\Support\RedisAway\StandIn;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -22,7 +23,7 @@ class AccountClaim
         $ttl = max(60, (int) config('customer_app.claim.ttl', 600));
         $token = Tokens::secret();
 
-        Cache::put(self::key($token), Tokens::sealed(['user_id' => (int) $user->id, 'phone' => $phone, 'device' => $device->toArray(), 'approved' => $approved]), $ttl);
+        StandIn::memory()->put(self::key($token), Tokens::sealed(['user_id' => (int) $user->id, 'phone' => $phone, 'device' => $device->toArray(), 'approved' => $approved]), $ttl);
 
         return ['claim_token' => $token, 'opened_month' => self::openedMonth($user), 'expires_in' => $ttl];
     }
@@ -38,7 +39,7 @@ class AccountClaim
     {
         // Read and forget under a lock: two requests with one token get one entry
         $key = self::key($token);
-        $entry = Tokens::opened(Cache::lock($key . ':redeem', 10)->block(5, fn () => Cache::pull($key)));
+        $entry = Tokens::opened(Cache::lock($key . ':redeem', 10)->block(5, fn () => StandIn::memory()->pull($key)));
 
         if ($entry === null) {
             throw new IdentityRefusal('claim_expired', 410);

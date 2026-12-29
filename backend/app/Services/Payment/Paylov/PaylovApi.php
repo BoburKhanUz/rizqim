@@ -5,10 +5,10 @@ namespace App\Services\Payment\Paylov;
 use App\Models\Payment;
 use App\Services\Payment\PaymentProviderSwitch;
 use App\Support\Money;
+use App\Support\RedisAway\StandIn;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -139,7 +139,7 @@ class PaylovApi
             }
 
             if ($response->status() === 401 && !$fresh) {
-                Cache::forget($account->tokenCacheKey($this->baseUrl()));
+                StandIn::memory()->forget($account->tokenCacheKey($this->baseUrl()));
 
                 continue;
             }
@@ -159,11 +159,11 @@ class PaylovApi
     private function token(PaylovAccount $account, bool $fresh): string|PaylovResult
     {
         $key = $account->tokenCacheKey($this->baseUrl());
-        if (!$fresh && is_string($cached = Cache::get($key))) {
+        if (!$fresh && is_string($cached = StandIn::memory()->get($key))) {
             try {
                 return Crypt::decryptString($cached);
             } catch (\Throwable) {
-                Cache::forget($key);
+                StandIn::memory()->forget($key);
             }
         }
 
@@ -194,7 +194,7 @@ class PaylovApi
         }
 
         $ttl = max(60, (int) ($response->json('expires_in') ?? 3600) - 60);
-        Cache::put($key, Crypt::encryptString($token), $ttl);
+        StandIn::memory()->put($key, Crypt::encryptString($token), $ttl);
 
         return $token;
     }

@@ -27,7 +27,7 @@ M3 («Ishonchlilik») bo'limlari: 17 (uzluksiz zaxira, PITR), 18 (vaqtga qaytari
 
 ## 2. Salomatlik tekshiruvi: `GET /health`
 
-Autentifikatsiyasiz va rate-limit'siz: limiter Redis keshida turadi, Redis ishlamay qolsa throttle 500 qaytarib, hisobot (`redis: fail`, 503) ko'rinmay qolardi. Backend portida `/health`, Mini App portida (nginx orqali) `/api/v1/health`: ikkalasi bir xil hisobot.
+Autentifikatsiyasiz va rate-limit'siz: hisobot (`redis: fail`, 503) limiter va kesh qanday ishlayotganiga bog'liq bo'lmasin. Backend portida `/health`, Mini App portida (nginx orqali) `/api/v1/health`: ikkalasi bir xil hisobot.
 
 Ommaga (tashqi so'rovga) faqat umumiy holat va har bir komponent uchun bitta xulosa (`ok` / `degraded` / `fail`) qaytadi, raqamlarsiz:
 
@@ -55,7 +55,7 @@ Token `backend/.env` dagi `HEALTH_TOKEN` (bo'sh = o'chiq; uzun tasodifiy qiymat 
 |---|---|---|
 | `ok` | 200 | Hammasi joyida |
 | `degraded` | 200 | Ilova ishlaydi, lekin fon ishi muammoli: scheduler yurak urishi yo'q yoki 180 s dan eski (`stale`/`missing`), navbat muammoli (`backlog`: `default` > 500 ta vazifa; `reports` navbatining eng eski tayyor vazifasi 30 daqiqadan, `sweep` niki 15 daqiqadan ko'p kutmoqda: 45.5-bo'lim) yoki navbat hajmini o'qib bo'lmadi (`unknown`). Ommaviy javobda bu komponentlar `degraded` deb ko'rinadi, aniq sabab (`stale`, `backlog`...) faqat batafsil javobda |
-| `fail` | 503 | Baza yoki Redis (Redis ishlatilsa) javob bermayapti: ilova so'rovga xizmat qila olmaydi |
+| `fail` | 503 | Baza yoki Redis (Redis ishlatilsa) javob bermayapti. Baza yo'q bo'lsa ilova so'rovga xizmat qila olmaydi; faqat Redis yo'q bo'lsa savdo davom etadi (53-bo'lim), lekin uni darhol tiklash kerak |
 
 Eslatmalar:
 - Javobda parol, versiya, xost yoki istisno matni yo'q; tafsilot faqat logda (`Health: ... check failed`).
@@ -174,7 +174,7 @@ Sozlash va kanallar: `docs/DEPLOY.md`, 9-bo'lim. Reverb ixtiyoriy qatlam: ishlam
 
 - **Oddiy savdo faqat sotgan filialni o'zgartiradi** (review M2 R3-1, `RevisionMap::NARROW_COLUMNS` da har ekran bo'yicha sabab). Hisob-kitob ustunlari (`stores.debt_balance`, `wallet_balance`, `subscription_debt`) va `store_transactions` / `store_wallet_transactions` qatorlari hech qaysi tokenni o'zgartirmaydi; faqat qarz qulfi (`is_order_locked`, market do'kon hujjatida) almashsa do'kon va hamma filial o'zgaradi (status o'zgarishi — doim). Qoldiq (`product_variants.stock`) hech qaysi filial ekranida ko'rinmaydi (POS menyusida yo'q): qoldiq oldin yoki keyin `REALTIME_EXACT_STOCK_BELOW` (20) yoki undan kam bo'lsa faqat do'kon tokeni o'zgaradi (Mini App menyusidagi qoldiq shu chegaragacha aniq, "tugadi" va "yana bor" darhol); undan yuqorida menyu ko'rsatgan qoldiq haqiqiydan katta bo'lishi mumkin (savat chegarasi; checkout jonli qatorni tekshiradi). Qozon (`menu_batches.quantity_left`): sotgan filial, chegarada esa do'kon ham. Natija: 3 filialli do'konda sotuv boshqa filiallarning 304 ulushiga ta'sir qilmaydi; sotuv boshiga Redis'ga 1–2 skript chaqiruv (oldin 5–10 INCR).
 - **Arzon yozish.** Tranzaksiyaga bitta after-commit chaqiruv; kutilayotgan doiralar takrorsiz to'plam; filiallar ro'yxati flush'da bitta SQL; inkrementlar Redis'ga bitta Lua skriptda (5 000 kalitgacha). Platforma ma'lumoti (`categories`, `regions`, `settings` ...) 1 000 do'kon × 2 filialda: yozuv boshiga 1 SQL va 1 Redis chaqiruv (oldin 2 006 SQL, 6 003 buyruq); 300 ta yozuvli tranzaksiya xotirada bitta bayroq saqlaydi.
-- **Redis yozuvni rad etsa ham eski token qaytmaydi** (review M2 R1-2). INCR rad etilsa (`maxmemory` + `noeviction`, timeout) kalitlar o'chiriladi (`DEL` to'la Redis'da ham ishlaydi): keyingi o'qish yangi tasodifiy token, klient to'liq o'qiydi. `DEL` ham o'tmasa doira shu jarayonda "hal qilinmagan" bo'lib qoladi: har o'qish yangi token beradi, keyingi flush, o'qish yoki so'rov oxiri kalitni o'chiradi. Qoplanmaydigan holat: qisqa PHP-FPM so'rovi INCR ham, DEL ham o'tmay tugasa va Redis keyin eski kalit bilan qaytsa — token shu doiraga keyingi yozuvgacha yoki TTL gacha qoladi; buni klientlarning `If-None-Match` siz xavfsizlik so'rovi (live: 60 s) va ETag umri chegaralaydi.
+- **Redis yozuvni rad etsa ham eski token qaytmaydi** (review M2 R1-2). INCR rad etilsa (`maxmemory` + `noeviction`, timeout) kalitlar o'chiriladi (`DEL` to'la Redis'da ham ishlaydi): keyingi o'qish yangi tasodifiy token, klient to'liq o'qiydi. `DEL` ham o'tmasa doira shu jarayonda "hal qilinmagan" bo'lib qoladi: har o'qish yangi token beradi, keyingi flush, o'qish yoki so'rov oxiri kalitni o'chiradi. So'rov INCR ham, DEL ham o'tmay tugasa, o'chirish bazaga qarz bo'lib yoziladi va Redis qaytgach birinchi bo'lib bajariladi (53-bo'lim). Bu yozuv ham o'tmasa, eski tokenni klientlarning `If-None-Match` siz xavfsizlik so'rovi (live: 60 s) va ETag umri chegaralaydi.
 - Token yo'q bo'lsa (TTL 7 kun, Redis tozalangan) tasodifiy yangisi beriladi: klient bir marta to'liq o'qiydi. Redis ishlamasa har o'qish yangi token (hamma to'liq o'qiydi, eski ekran yo'q; yuk vaqtincha M2 dan oldingidek). Ekran eskirgan deb shubha bo'lsa: `CONDITIONAL_GET_ENABLED=false` (yuqoridagi jadval) va `RevisionMap` dagi qoidani tekshiring.
 - **Do'kon tokeni nimani oshkor qiladi** (review M2 R2-2). Buyurtma va hisob-kitob uni o'zgartirmaydi. Hali o'zgartiradi: menyu/stop-list/sozlama tahriri, har sharh (`store_ratings`, sharhlar soni baribir ochiq), qarz qulfi almashishi, chegaradagi qoldiq va qozon sotuvlari (variant/qozon boshiga to'ldirishgacha eng ko'pi ~20 ta) va qozon tugashi. Mijozga do'kon doirasining xom tokeni berilmaydi ([API.md](API.md) 7.1); menyu hujjatidagi `stock` raqamining o'zi esa sotuvni ko'rsatadi (mijoz kontrakti, o'zgartirilmagan).
 
@@ -593,7 +593,7 @@ beriladi (`backend/app/Domain/Marketplace`, `config/marketplace.php`); iliq kesh
 - **Redis `maxmemory`.** `docker-compose.yml` dagi `redis` `--maxmemory ${REDIS_MAXMEMORY:-1gb}` bilan ishlaydi
   (staging'da konteyner chegarasi 256 MB, shuning uchun `.env` da `REDIS_MAXMEMORY=200mb`); siyosat standart `noeviction` qolsin (yuqoridagi izoh: navbat va
   sessiya kalitlari o'chmasin). Ogohlantirish: `used_memory` > 80 % `maxmemory`. To'lib qolsa Redis yozuvni rad etadi
-  (navbat, rate limit) — shuning uchun so'rovdagi hech narsa (masalan soxta `If-None-Match`) imzosiz Redis kaliti
+  (navbat va limitlar bazaga o'tadi, 53-bo'lim) — shuning uchun so'rovdagi hech narsa (masalan soxta `If-None-Match`) imzosiz Redis kaliti
   yarata olmaydi (`ConditionalGet`, review M2 R2-1).
 - **Kuzatish.** Redis `used_memory`, `mkt:*` kalitlar soni (`redis-cli --scan --pattern '*mkt:*' | wc -l`), loglarda
   `Marketplace read model: cache unavailable`. nginx'da market pulining `304` ulushi.
@@ -886,7 +886,7 @@ Muammo hal bo'lganda ham xabar keladi. Yuborish qoidalari:
 | Buyurtma signallariga javob berilmayapti (`alerts_expired_spike`, 8-bosqich) | Yangi buyurtma signali 10 daqiqa chalindi (telefonlar, Telegram, SMS), hech kim javob bermadi | oxirgi 60 daqiqada 3 ta DIQQAT; ular 3 ta va undan ko'p ovqatxonada bo'lsa KRITIK | DIQQAT / KRITIK | Tafsilotdagi ovqatxonaga qo'ng'iroq qiling. Bir nechta ovqatxona birdan bo'lsa signalning o'zi yetmayapti: `queue` xizmati, Firebase, SMS ([PARTNER_APP.md](PARTNER_APP.md), «Signal eshitilmadi»). |
 | Signal navbati kechikmoqda (`alerts_queue_age`, 8-bosqich) | Signalni telefonlarga yuboradigan vazifalar (`PARTNER_ALERTS_QUEUE` navbati) kutib qoldi: telefonlar jim. Birorta ovqatxonada ilova yoqilmagan bo'lsa tekshirilmaydi | eng eski vazifa 2 daqiqa DIQQAT; 5 daqiqa KRITIK | DIQQAT / KRITIK | `docker compose ps queue`; buyrug'ida `--queue=alerts,default,broadcasts` borligi; `docker compose logs --tail=100 queue`; `docker compose up -d queue`. Tuzalguncha pilot ovqatxonalarni telefonda ogohlantiring. |
 | Ma'lumotlar bazasi javob bermayapti (qoida emas, har doim yoqiq) | Baza ishlamayapti: ilova va qolgan ogohlantirishlar ham ishlamaydi. Scheduler bazaga murojaat qilmasdan to'g'ridan-to'g'ri Telegram'ga yozadi; baza uzilib-ulanib tursa ham 15 daqiqada bitta xabar (necha marta uzilgani bilan); baza 3 daqiqa barqaror ishlagach «yana javob bermoqda» xabari keladi. Disk to'lgan bo'lsa ham takrorlanib ketmaydi (holat xotirada saqlanadi; u ham bo'lmasa soatda bir marta) | har 15 daqiqada bir marta | KRITIK | Serverda `docker compose ps postgres`, `docker compose logs --tail=50 postgres`; disk to'lmaganini tekshiring (`df -h`). |
-| Redis xotirasi to'lib bormoqda: Redis javob bermayapti | Redis ishlamayapti: navbat (Telegram xabarlari, fon vazifalari), kesh va real vaqt to'xtagan. Bu vaqtda scheduler va navbat ishchisi qoidalari «noma'lum» deydi (ular Redis'da yozadi), xabar bitta: Redis | javob yo'q | KRITIK | `docker compose ps redis`, `docker compose logs --tail=50 redis`; kerak bo'lsa `docker compose restart redis`. |
+| Redis xotirasi to'lib bormoqda: Redis javob bermayapti | Redis ishlamayapti. Savdo davom etadi, navbat va limitlar bazada ishlaydi, hammasi sekinroq (53-bo'lim). Bu vaqtda scheduler va navbat ishchisi qoidalari «noma'lum» deydi (ular Redis'da yozadi), xabar bitta: Redis | javob yo'q | KRITIK | `docker compose ps redis`, `docker compose logs --tail=50 redis`; kerak bo'lsa `docker compose restart redis`. |
 | HTTPS sertifikati muddati tugayapti | Sertifikat tugashiga oz qoldi: tugasa mijozlar ilovani ocholmaydi | 14 kun DIQQAT; 3 kun KRITIK | DIQQAT / KRITIK | Sertifikatni yangilang (masalan `certbot renew`) va proksi serverni qayta yuklang. |
 | Fiskal cheklar yiqilishi: 30 kundan eski chek | Savdoning fiskal cheki qayta urinish muddati (`FISCAL_RETRY_MAX_AGE_DAYS`, 30 kun) ichida ro'yxatdan o'tmadi: savdo soliqda ko'rinmaydi va chek endi o'zi qayta yuborilmaydi. Chek `failed` holatidan chiqmaguncha (qo'lda qayta yuborilib ro'yxatdan o'tmaguncha) ogohlantirish ochiq turadi; matnda soni va eng eski sana | 1 ta | KRITIK | Kassalar bo'limida yiqilgan cheklarni ko'ring va «Qayta yuborish» bilan qo'lda qayta yuboring. |
 | Fiskal cheklar yiqilishi: 30 kundan ortiq kutayotgan chek | Chek 30 kundan ortiq `pending` holatida turibdi: bunday chek bo'lmasligi kerak (qayta yuborish ishi uni o'zi `failed` qiladi), demak bu ish to'xtagan | 1 ta | KRITIK | `scheduler` ishlayotganini tekshiring (`docker compose ps scheduler`) va cheklarni Kassalar bo'limida qo'lda qayta yuboring. |
@@ -4069,3 +4069,91 @@ Shu qatorda `branch_hours` ham yozilgan bo'lsa, vaqtni ham so'rang: filial yoqil
 > qalam → **Ish vaqti** ni to'g'rilang; sutka bo'yi ochiq bo'lsa **24 soat** ni belgilang; do'kon vaqti bo'yicha ishlasa ikkala vaqtni bo'sh qoldiring.»
 
 Deploydan keyin «buyurtma tushmay qoldi» desa: panelda **Filial yoqilgan** belgilanganmi, filial **Hozir yopiq** deb turibdimi va ish vaqti to'g'rimi, avval shuni qarang.
+
+## 53. Redis ishlamay qolganda: savdo davom etadi
+
+Umumiy Redis (`redis` xizmati: kesh, limitlar, qulflar, navbat) bir necha daqiqa yo'q bo'lsa, kassalar buyurtma va to'lov oladi, smena ochadi va
+yopadi, chek chiqaradi, pul qaytaradi; mijozlar buyurtma beradi. Kodi bitta joyda: `backend/app/Support/RedisAway`.
+Kuryerlar joylashuvining `redis-geo` si boshqa server, unga bu bo'lim tegishli emas (49.6).
+
+**Qanday ishlaydi.** Redis'ga ulana olmagan birinchi so'rov belgi qo'yadi (`backend/storage/framework/redis-*.away`, har konteynerda o'ziniki). Belgi
+turgan paytda hech kim Redis'ni kutmaydi. Kutish faqat birinchi so'rovda: Redis o'chiq bo'lsa sezilmaydi, host javob bermasa 0,5 s,
+ulanib jim tursa 1–2 s (bir vaqtda kelgan bir nechta so'rov birga kutishi mumkin). Redis yozuvni rad etsa ham (`maxmemory` to'lgan, disk
+xatosi) shu yo'l ishlaydi. Har 5 soniyada bitta so'rov javobini berib bo'lgach (yoki bo'sh turgan navbat ishchisi, yoki har daqiqadagi
+`redis:catch-up`) Redis'ga yozib ko'radi. Yozildi: avval qarzlar to'lanadi, keyin belgi olinadi. Qarzni bir vaqtda bitta jarayon to'laydi (qaysi konteynerda bo'lsa ham); qolganlari
+belgisini saqlab, navbatini kutadi. Jarayon yarmida o'lsa, uning qatorlari bazada qoladi va keyingisi qaytadan olib boradi: yo'qolmaydi, ikki marta ham qo'shilmaydi.
+
+### 53.1. Nima ishlaydi, nima kechikadi
+
+| Narsa | Redis yo'q paytda | Redis qaytgach |
+|---|---|---|
+| Kassa, smena, Z, chek, qaytarish, oshxona, Mini App va mijoz ilovasi buyurtmasi | ishlaydi | — |
+| Takror yuborilgan to'lov, qaytarish, oflayn paket | bir marta yoziladi: kalitlar bazada (`idempotency_keys`, `pos_sync_operations.op_id`) | — |
+| Kesh (ruxsatlar, sozlamalar, menyu, hisobotlar) | bazadan o'qiladi: sekinroq, lekin to'g'ri. Olib qo'yilgan ruxsat darhol kuchda | shu paytda o'zgargan kalitlar Redis'dan o'chiriladi: belgisi bor konteyner **o'qishdan oldin**, yangi konteyner xizmatni boshlashdan oldin (`entrypoint.sh`). Uzilishni sezmagan konteyner eskisini bir daqiqagacha o'qishi mumkin (53.3) |
+| Navbat: Telegram, SMS, push, signal (`alerts`), hisobot, sweep, real vaqt xabarlari | `jobs` jadvaliga yoziladi (`queue` = `parked:default:...`), o'sha ishchilar 3 soniya ichida oladi | qolgani Redis navbatiga o'tadi |
+| Uzilishdan **oldin** Redis navbatida turgan vazifalar | kutadi | bajariladi. Redis ma'lumotini yo'qotgan bo'lsa ular ham yo'qoladi: 53.3 |
+| PIN, admin paroli, SMS kodi urinishlari va qulflari | bazada sanaladi. Redis'dagi oldingi qulf ko'rinmaydi: urinishlar noldan | faqat sanoqlar Redis'dagisiga qo'shiladi; yozilgan qiymat (qulf, chipta, taklif qilganning raqami) o'zgarmay eskisining o'rnini oladi, tegilmagani joyida |
+| Mijoz ilovasiga kirishning yarim qolgan qadami (hisob tanlash, tasdiqlash, raqam almashtirish) | uzilishdan oldin boshlangani topilmaydi: qaytadan boshlanadi | — |
+| Qulflar, scheduler'ning `withoutOverlapping` i | `cache_locks` jadvalida | olishda bir soat davomida ikkala joy tekshiriladi (faqat uzilishni sezgan konteynerda); bo'shatishda bazadagi qator har doim o'chiriladi, belgi yo'q va `REDIS_AWAY_GUARD=false` bo'lsa ham |
+| Jonli ekranlar (kassa, oshxona, panel) | ilovalar tez-tez so'raydi va to'liq o'qiydi: bazaga yuk oshadi | o'zi qaytadi |
+| Web sessiya | ishlatilmaydi (kirish tokenlari bazada) | — |
+| Monitoring: SMS va mijoz xatolari hisobi, navbat yoshi | ko'rinmaydi («noma'lum») | shu paytdagi hisob qo'shiladi |
+| `cache:clear`, `queue:clear`, `queue:restart` | ishlamaydi | qayta bering |
+
+**`/health` bu paytda 503 qaytaradi** (`redis: fail`): bu ataylab, tashqi kuzatuvchi shundan xabar beradi. `docker compose ps` da `backend` va `frontend`
+`unhealthy` ko'rinadi: savdo to'xtagani emas, Redis'ni tiklash kerakligi. Shu sababli hech narsa qayta ishga tushmaydi va trafikdan chiqarilmaydi:
+Docker `unhealthy` konteynerga tegmaydi (`restart: unless-stopped` faqat jarayon tugasa ishlaydi), autoheal yoki Swarm yo'q, Caddy va nginx'da
+sog'liqni tekshirib uzib qo'yish sozlanmagan. Bularni qo'shsangiz, `/health` ga emas, `/up` ga bog'lang. Ta'siri faqat ikki joyda:
+
+- `docker compose up` sog'lom Redis va `backend` ni kutadi (`service_healthy`): to'xtagan xizmat shu buyruq bilan ko'tarilmaydi;
+- `infra/deploy/deploy.sh` relizni yaroqsiz deb orqaga qaytaradi. **Uzilish paytida deploy qilmang**.
+
+Navbat ishchilari uzilish boshida va oxirida bir martadan qayta ishga tushishi mumkin (`queue:restart` belgisi ko'rinmay qoladi): bu xato emas.
+Redis ulanib jim tursa, ishchi javobni 5 soniya kutadi, keyin bazadan ishlaydi: signal shuncha kechikadi (birinchi marta 10 soniyagacha).
+
+Bir vazifa ikki marta bajarilishi mumkin (Redis aynan vazifa tugayotganda yoki navbatga qo'yilayotganda to'xtasa): navbatda avvaldan shunday, pul va
+qaytarish vazifalari bazadagi holatga qaraydi, lekin xabar ikki marta borishi mumkin.
+
+### 53.2. So'rov limitlari
+
+| Redis yo'q paytda | Limitlar |
+|---|---|
+| **O'tkaziladi** (faqat yukni tekislaydi). Logda daqiqasiga bir marta: `Redis is still away: requests pass without their limit`, soni bilan | `api`, `terminal`, `devices`, `pos-sync`, `pos-releases`, `payment-webhooks`, `order-preview`, `order-payment-link`, `order-cancel`, `store-ratings`, `pickup-slots`, `delivery-zones`, `delivery-quote`, `geocode`, `checkout-attempts`, `customer-app-config`, `courier`, `order-tracking`, `broadcast-auth`, `analytics-events`, `landing-visits`, `client-errors`, `pos-client-errors`, `statement-view`, `audit-logs`, `admin-api`, `admin-search`; raqam bilan yozilgan, daqiqasiga 60 va undan ko'p (mijoz ekrani) |
+| **Bazada sanaladi**: kirish, kod, PIN | `telegram-auth`, `otp-send`, `otp-verify`, `auth-refresh`, `auth-logout`, `admin-auth`, `device-pair`, `pairing-code`, `staff-session`, `pos-approvals`, `staff-admin`, `account-deletion-code`, `customer-phone-change` |
+| **Bazada sanaladi**: topib olsa bo'ladigan kod va raqamlar | `promo`, `pos-promo`, `orders`, `pos-banquet-search` |
+| **Bazada sanaladi**: odamlarga xabar, ochiq formalar, eksport | `partner-alert-test`, `store-applications`, `complaints`, `admin-store-broadcast`, `admin-complaint-reply`, `report-export`, `report-csv`, `admin-export`; raqam bilan yozilgan, daqiqasiga 60 dan kam |
+| **Bazada sanaladi**: koddagi alohida hisoblagichlar | SMS umumiy va kunlik chegaralari, kunlik kod urinishlari, kirishni tasdiqlash, promokod ko'rish, to'lov kalitlarini saqlash, test SMS, analitika kunlik chegarasi |
+
+Yangi limit qo'shilsa `ThrottleWithoutRedis` dagi ikki ro'yxatdan biriga yoziladi (`LimitersWithoutRedisTest` talab qiladi); yozilmagani bazada sanaladi.
+Nginx'dagi limitlar Redis'ga bog'liq emas va ishlayveradi.
+
+### 53.3. Nima qilish
+
+1. `docker compose ps redis`, `docker compose logs --tail=50 redis`; `docker compose restart redis` yoki `docker compose up -d redis`. To'lgan bo'lsa: `REDIS_MAXMEMORY` ni oshiring.
+2. Qaytganini tekshiring. Logda `Redis is back` (necha soniya yo'q bo'lgani bilan). Kutmasdan:
+
+   ```bash
+   docker compose exec -u www-data backend php artisan redis:catch-up     # "Redis ishlayapti; navbatga o'tkazildi: N"
+   docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT queue, count(*), to_timestamp(min(created_at)) FROM jobs WHERE queue LIKE '"'parked:%'"' GROUP BY 1"'   # bo'sh bo'lishi kerak
+   ```
+
+   Buyruqni takror ishlatsa zarari yo'q. `scheduler` uni har daqiqada o'zi ishlatadi.
+3. Redis **ma'lumotini yo'qotib** qaytgan bo'lsa (`redis-data` o'chgan), undan oldin navbatda turgan xabarlar yo'qolgan. Pul yo'qolmaydi: to'lov va
+   qaytarishlar bazada, ularni scheduler'dagi tekshiruvlar davom ettiradi. Yuborilmay qolgan Telegram xabarlari tiklanmaydi.
+
+Har konteyner (`backend`, ishchilar, `scheduler`) belgini o'zi qo'yadi va oladi. Shuning uchun Redis'ni faqat bittasi bir lahza yo'qotsa yoki biri uni qaytgan deb
+bilib, boshqasi hali bazada ishlayotgan bo'lsa, keshdagi qiymat (olib qo'yilgan ruxsat ham) boshqalarida bir daqiqagacha eskirgan bo'lishi mumkin: qarz
+`scheduler` ning keyingi `redis:catch-up` ida to'lanadi. Shu paytda bir limit yoki qulf ikki joyda alohida yurishi ham mumkin.
+
+### 53.4. Sozlamalar (`backend/.env`)
+
+| O'zgaruvchi | Standart | Ma'nosi |
+|---|---|---|
+| `REDIS_CONNECT_TIMEOUT` | `0.5` | ulanishni kutish, soniya |
+| `REDIS_READ_TIMEOUT` | `1.0` | javobni kutish, soniya (veb so'rovlar) |
+| `REDIS_COMMAND_READ_TIMEOUT` | `5.0` | ishchilar va buyruqlar uchun xuddi shu; navbatning `block_for` i bo'lsa, u ustiga qo'shiladi. Har bir buyruqqa alohida: bo'sh turgan ulanish uzilmaydi. `cache:clear` 5 soniyadan uzoq cho'zilsa oshiring |
+| `REDIS_AWAY_RETRY_SECONDS` | `5` | qaytganini necha soniyada bir tekshirish |
+| `REDIS_AWAY_GUARD` | `true` | `false`: belgi va qisqa kutish o'chadi. Har so'rov Redis'ni o'zi kutadi (javob bermasa 60 soniyagacha), limitlarning hammasi bazada sanaladi. Faqat belgi noto'g'ri qo'yilayotgan bo'lsa |
+
+O'zgartirgach: `docker compose up -d --force-recreate backend queue queue-reports queue-sweep scheduler`. Sinovlar: `tests/Feature/RedisAway` (Redis kerak emas) va
+`tests/Redis/RedisAwayRecoveryRedisTest.php` (haqiqiy Redis bilan, `--testsuite=Redis`).

@@ -2,10 +2,10 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\RedisAway\StandIn;
 use Closure;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
@@ -47,8 +47,8 @@ class CountPromoPreview
 
         $lastKey = 'promo-preview-last:' . sha1($limit->key);
         $fingerprint = sha1($code);
-        if (Cache::get($lastKey) === $fingerprint) {
-            Cache::put($lastKey, $fingerprint, self::REMEMBER_SECONDS);
+        if (StandIn::memory()->get($lastKey) === $fingerprint) {
+            StandIn::memory()->put($lastKey, $fingerprint, self::REMEMBER_SECONDS);
 
             return $next($request);
         }
@@ -61,7 +61,7 @@ class CountPromoPreview
             ]);
         }
         RateLimiter::hit($counter, $limit->decaySeconds);
-        Cache::put($lastKey, $fingerprint, self::REMEMBER_SECONDS);
+        StandIn::memory()->put($lastKey, $fingerprint, self::REMEMBER_SECONDS);
 
         return $next($request);
     }

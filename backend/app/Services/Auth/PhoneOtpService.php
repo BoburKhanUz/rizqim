@@ -6,8 +6,8 @@ use App\Domain\ClientErrors\ClientErrorLimits;
 use App\Models\PhoneVerification;
 use App\Services\Sms\SmsFailures;
 use App\Services\Sms\SmsServiceInterface;
+use App\Support\RedisAway\StandIn;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 
@@ -214,7 +214,7 @@ class PhoneOtpService
     {
         $refused = $this->check($phone, $code);
         if ($refused === null) {
-            Cache::forget(self::askKey($phone));
+            StandIn::memory()->forget(self::askKey($phone));
         } else {
             $this->countRefusal($phone);
         }
@@ -255,12 +255,12 @@ class PhoneOtpService
      */
     public function refusalReason(string $phone): string
     {
-        $askedAt = Cache::get(self::askKey($phone));
+        $askedAt = StandIn::memory()->get(self::askKey($phone));
         if (!is_int($askedAt)) {
             return self::CODE_INVALID;
         }
 
-        $usedUp = (int) Cache::get(self::refusalsKey($phone), 0) >= (int) config('auth.phone_verification.max_attempts', 5);
+        $usedUp = (int) StandIn::memory()->get(self::refusalsKey($phone), 0) >= (int) config('auth.phone_verification.max_attempts', 5);
 
         return $usedUp || now()->getTimestamp() - $askedAt >= self::CODE_TTL_SECONDS ? self::CODE_EXPIRED : self::CODE_INVALID;
     }
@@ -271,8 +271,8 @@ class PhoneOtpService
      */
     public function countRefusal(string $phone): void
     {
-        Cache::add(self::refusalsKey($phone), 0, self::ASK_MEMORY_SECONDS);
-        Cache::increment(self::refusalsKey($phone));
+        StandIn::memory()->add(self::refusalsKey($phone), 0, self::ASK_MEMORY_SECONDS);
+        StandIn::memory()->increment(self::refusalsKey($phone));
     }
 
     /**
@@ -280,8 +280,8 @@ class PhoneOtpService
      */
     private function rememberAsk(string $phone): void
     {
-        Cache::put(self::askKey($phone), now()->getTimestamp(), self::ASK_MEMORY_SECONDS);
-        Cache::put(self::refusalsKey($phone), 0, self::ASK_MEMORY_SECONDS);
+        StandIn::memory()->put(self::askKey($phone), now()->getTimestamp(), self::ASK_MEMORY_SECONDS);
+        StandIn::memory()->put(self::refusalsKey($phone), 0, self::ASK_MEMORY_SECONDS);
     }
 
     private static function askKey(string $phone): string

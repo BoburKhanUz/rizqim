@@ -118,6 +118,12 @@ if [ "$RUN_MIGRATIONS" = "true" ]; then
         || echo "OGOHLANTIRISH: queue:restart bajarilmadi — Redis/kesh ulanishini tekshiring, so'ng 'docker compose restart queue queue-reports queue-sweep' ni ishga tushiring." >&2
 fi
 
+# A new container does not know that Redis was away: what was forgotten meanwhile (a permission taken away) is deleted
+# there before this one reads it (docs/OPERATIONS.md, section 53). Never stops the start: bounded, and a Redis or a
+# database that does not answer is only said
+as_app timeout 30 php artisan redis:catch-up --seconds=5 \
+    || echo "OGOHLANTIRISH: redis:catch-up bajarilmadi; scheduler uni har daqiqada takrorlaydi (docs/OPERATIONS.md, 53-bo'lim)." >&2
+
 # M4: php-fpm keeps the container's environment (clear_env = no): the owner's credentials, needed above for the
 # migrations only, must not reach a request. The scheduler keeps them (its partition commands run as the owner).
 if [ "$(basename "${1:-}")" = "supervisord" ]; then

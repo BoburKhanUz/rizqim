@@ -9,6 +9,7 @@ use App\Services\Audit\AuditLogger;
 use App\Services\Audit\AuditRedactor;
 use App\Services\Auth\AccountLinkingService;
 use App\Services\Auth\PhoneOtpService;
+use App\Support\RedisAway\StandIn;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -107,7 +108,7 @@ class PhoneChange
                     return 'pending';
                 }
                 if ($state !== SignInApproval::APPROVED) {
-                    Cache::forget(self::key($token));
+                    StandIn::memory()->forget(self::key($token));
                     throw new IdentityRefusal($state === SignInApproval::DENIED ? 'change_denied' : 'change_expired', 410);
                 }
             } elseif ($code === null || $this->otp->verify((string) $entry['old_phone'], $code) !== null) {
@@ -142,7 +143,7 @@ class PhoneChange
             }
 
             // Spent with the code, whatever follows
-            Cache::forget(self::key($token));
+            StandIn::memory()->forget(self::key($token));
 
             return $this->linking->withPhoneLock($newPhone, fn () => DB::transaction(function () use ($user, $device, $newPhone) {
                 $fresh = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
@@ -193,7 +194,7 @@ class PhoneChange
      */
     private function entry(User $user, ?Device $device, string $token): array
     {
-        $entry = Tokens::opened(Cache::get(self::key($token)), ['old_phone', 'new_phone']);
+        $entry = Tokens::opened(StandIn::memory()->get(self::key($token)), ['old_phone', 'new_phone']);
 
         if ($entry === null || ($entry['expires_at'] ?? 0) <= now()->getTimestamp() || $device === null
             || (int) $entry['user_id'] !== (int) $user->id || (int) $entry['device_id'] !== (int) $device->id) {
@@ -208,7 +209,7 @@ class PhoneChange
      */
     private function put(string $token, array $entry): void
     {
-        Cache::put(self::key($token), Tokens::sealed($entry, ['old_phone', 'new_phone']), max(1, (int) $entry['expires_at'] - now()->getTimestamp()));
+        StandIn::memory()->put(self::key($token), Tokens::sealed($entry, ['old_phone', 'new_phone']), max(1, (int) $entry['expires_at'] - now()->getTimestamp()));
     }
 
     /**

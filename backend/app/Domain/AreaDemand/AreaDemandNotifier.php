@@ -16,6 +16,7 @@ use App\Services\Notifications\NotificationPreferenceService;
 use App\Services\Notifications\NotificationRouter;
 use App\Services\Notifications\TelegramContent;
 use App\Services\Telegram\TelegramMessenger;
+use App\Support\RedisAway\StandIn;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
@@ -219,12 +220,12 @@ final class AreaDemandNotifier
     private function capped(int $storeId): bool
     {
         $cap = $this->cap();
-        if ((int) Cache::get($this->counter($storeId), 0) < $cap) {
+        if ((int) StandIn::memory()->get($this->counter($storeId), 0) < $cap) {
             return false;
         }
 
         // Cache::add is the "once": only the first caller of the day writes the line
-        if (Cache::add($this->counter($storeId) . ':alerted', 1, now()->addDays(2))) {
+        if (StandIn::memory()->add($this->counter($storeId) . ':alerted', 1, now()->addDays(2))) {
             Log::critical('area demand: a store reached its daily cap of fulfilled requests; the rest stay open (a branch radius far wider than the area it serves?)', [
                 'store_id' => $storeId,
                 'cap' => $cap,
@@ -237,7 +238,7 @@ final class AreaDemandNotifier
     private function count(int $storeId): void
     {
         $key = $this->counter($storeId);
-        Cache::add($key, 0, now()->addDays(2));
-        Cache::increment($key);
+        StandIn::memory()->add($key, 0, now()->addDays(2));
+        StandIn::memory()->increment($key);
     }
 }

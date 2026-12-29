@@ -5,7 +5,7 @@ namespace App\Services\Admin\Monitoring\Checks;
 use App\Domain\Realtime\Health\RealtimeHealth;
 use App\Models\AlertRule;
 use App\Services\Admin\Monitoring\AlertFinding;
-use Illuminate\Support\Facades\Cache;
+use App\Support\RedisAway\StandIn;
 
 /**
  * M3: real-time is switched on (BROADCAST_CONNECTION=reverb) but RealtimeHealth has not called it live for
@@ -24,13 +24,13 @@ class RealtimeDownCheck implements AlertCheck
     {
         $status = $this->realtime->status();
         if ($status['status'] === 'off' || $status['live']) {
-            Cache::forget(self::SINCE_KEY);
+            StandIn::memory()->forget(self::SINCE_KEY);
 
             return [];
         }
 
-        Cache::add(self::SINCE_KEY, now()->getTimestamp(), 86400);
-        $since = (int) Cache::get(self::SINCE_KEY, now()->getTimestamp());
+        StandIn::memory()->add(self::SINCE_KEY, now()->getTimestamp(), 86400);
+        $since = (int) StandIn::memory()->get(self::SINCE_KEY, now()->getTimestamp());
         $seconds = max(0, now()->getTimestamp() - $since);
         if ($seconds < $rule->threshold * 60) {
             return [];

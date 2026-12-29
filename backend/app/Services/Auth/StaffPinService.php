@@ -7,6 +7,7 @@ use App\Enums\UserRole;
 use App\Models\Device;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
+use App\Support\RedisAway\StandIn;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
@@ -307,7 +308,7 @@ class StaffPinService
      */
     private function state(string $key): array
     {
-        $stored = Cache::get($key);
+        $stored = StandIn::memory()->get($key);
         $failures = is_array($stored) ? ($stored['failures'] ?? []) : [];
         $now = now()->getTimestamp();
         // A count kept before the window existed (a plain number): its failures count as just made
@@ -357,7 +358,7 @@ class StaffPinService
         }
 
         $state = ['failures' => $failures, 'locked_until' => $lockedUntil];
-        Cache::put($key, $state, now()->addSeconds(max($this->failureWindow(), $maxLockout) + 60));
+        StandIn::memory()->put($key, $state, now()->addSeconds(max($this->failureWindow(), $maxLockout) + 60));
 
         return $state;
     }

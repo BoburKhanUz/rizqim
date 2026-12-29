@@ -2,10 +2,10 @@
 
 namespace App\Jobs;
 
+use App\Support\RedisAway\StandIn;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -35,7 +35,7 @@ class QueueHeartbeatJob implements ShouldQueue
     {
         // A job that waited in the queue longer than a rule would allow still proves the worker runs, but the wait is
         // kept so the page can show it
-        Cache::put(self::KEY, ['at' => now()->getTimestamp(), 'waited' => max(0, now()->getTimestamp() - $this->dispatchedAt)], 3600);
+        StandIn::memory()->put(self::KEY, ['at' => now()->getTimestamp(), 'waited' => max(0, now()->getTimestamp() - $this->dispatchedAt)], 3600);
     }
 
     /**
@@ -44,7 +44,7 @@ class QueueHeartbeatJob implements ShouldQueue
     public static function last(): ?array
     {
         try {
-            $beat = Cache::get(self::KEY);
+            $beat = StandIn::memory()->get(self::KEY);
         } catch (Throwable $e) {
             Log::warning('Monitoring: queue heartbeat could not be read', ['exception' => $e::class]);
 

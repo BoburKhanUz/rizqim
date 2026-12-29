@@ -2,7 +2,7 @@
 
 namespace App\Services\Admin;
 
-use Illuminate\Support\Facades\Cache;
+use App\Support\RedisAway\StandIn;
 
 /**
  * P4-11: brute-force guard of the admin sign-in. 5 bad passwords, or 5 bad 2FA / recovery / step-up codes, from one
@@ -24,8 +24,8 @@ class AdminLoginLockout
     public function lockedFor(string $kind, string $account, ?string $ip): int
     {
         $until = max(
-            (int) Cache::get($this->key('lock', $kind, $account, self::addressKey($ip)), 0),
-            (int) Cache::get($this->key('lock', $kind, $account, null), 0),
+            (int) StandIn::memory()->get($this->key('lock', $kind, $account, self::addressKey($ip)), 0),
+            (int) StandIn::memory()->get($this->key('lock', $kind, $account, null), 0),
         );
 
         return max(0, $until - now()->getTimestamp());
@@ -48,7 +48,7 @@ class AdminLoginLockout
 
     public function clear(string $kind, string $account, ?string $ip): void
     {
-        Cache::forget($this->key('fails', $kind, $account, self::addressKey($ip)));
+        StandIn::memory()->forget($this->key('fails', $kind, $account, self::addressKey($ip)));
     }
 
     public static function accountForEmail(string $email): string
@@ -90,15 +90,15 @@ class AdminLoginLockout
     private function count(string $kind, string $account, ?string $address, int $max, int $decay): bool
     {
         $key = $this->key('fails', $kind, $account, $address);
-        Cache::add($key, 0, $decay);
-        $fails = (int) Cache::increment($key);
+        StandIn::memory()->add($key, 0, $decay);
+        $fails = (int) StandIn::memory()->increment($key);
 
         if ($fails < $max) {
             return false;
         }
 
-        Cache::put($this->key('lock', $kind, $account, $address), now()->getTimestamp() + $decay, $decay);
-        Cache::forget($key);
+        StandIn::memory()->put($this->key('lock', $kind, $account, $address), now()->getTimestamp() + $decay, $decay);
+        StandIn::memory()->forget($key);
 
         return true;
     }
