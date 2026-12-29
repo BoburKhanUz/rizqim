@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Services\Order\OrderReportService;
 use App\Services\Telegram\TelegramBotApi;
+use App\Services\Telegram\TelegramText;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\Response;
 
@@ -35,16 +36,22 @@ class SendOrderReport extends SendTelegramRequest
 
     protected function send(TelegramBotApi $telegram): Response
     {
+        $response = $this->document($telegram, marks: true);
+
+        // Not delivered for its caption's marks: once more without them (the file is written anew, it was read as it went)
+        return $telegram->refusedForMarks($response) ? $this->document($telegram, marks: false) : $response;
+    }
+
+    private function document(TelegramBotApi $telegram, bool $marks): Response
+    {
         $reports = app(OrderReportService::class);
         $report = $reports->build($this->storeId, $this->branchId, $this->timeframe, $this->startDate, $this->endDate, $this->asOf, $this->withCustomer);
 
         // The CSV stream is read as the request is sent; PHP closes it (and drops its temporary file) once the request
         // no longer holds it
-        return $telegram->call('sendDocument', [
-            'chat_id' => $this->params['chat_id'],
-            'caption' => $report['caption'],
-            'parse_mode' => 'Markdown',
-        ], [
+        $params = $report['caption']->options(['chat_id' => $this->params['chat_id'], 'caption' => (string) $report['caption']]);
+
+        return $telegram->call('sendDocument', $marks ? $params : TelegramText::withoutMarks($params) ?? $params, [
             'name' => 'document',
             'contents' => $report['csv'],
             'filename' => $reports->filename($this->timeframe, $this->asOf),

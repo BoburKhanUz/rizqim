@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\Order;
 use App\Models\Store;
 use App\Models\User;
+use App\Services\Telegram\TelegramText;
 use App\Support\StoreTimezone;
 use Carbon\CarbonImmutable;
 use App\Support\Money;
@@ -96,7 +97,7 @@ class OrderReportService
      * orders at a time, so a long period never sits in memory at once; and the caption with its totals.
      *
      * @param bool $withCustomer customer name and phone columns: only for the requester's private chat
-     * @return array{csv: resource, caption: string}
+     * @return array{csv: resource, caption: TelegramText}
      */
     public function build(int $storeId, ?int $branchId, string $timeframe, ?string $startDate, ?string $endDate, CarbonInterface $asOf, bool $withCustomer = false): array
     {
@@ -106,6 +107,7 @@ class OrderReportService
         $orders = $this->query($storeId, $branchId, $timeframe, $startDate, $endDate, $asOf)
             ->with(['items.variant.product.category', 'user', 'courier'])
             ->lazyByIdDesc(self::CHUNK);
+        $store = Store::find($storeId);
 
         $this->writeCsv($csv, $orders, function (Order $order) use (&$totals) {
             $status = $order->status->value;
@@ -115,12 +117,12 @@ class OrderReportService
             } elseif ($status === 'canceled') {
                 $totals['canceled']++;
             }
-        }, $withCustomer);
+        }, $withCustomer, StoreTimezone::of($store));
         rewind($csv);
 
         return [
             'csv' => $csv,
-            'caption' => $this->caption(Store::find($storeId)?->name, $timeframe, $startDate, $endDate, $totals),
+            'caption' => $this->caption($store?->name, $timeframe, $startDate, $endDate, $totals),
         ];
     }
 
@@ -131,8 +133,9 @@ class OrderReportService
      * @param iterable<Order> $orders
      * @param callable(Order): void $each called with every order written
      * @param bool $withCustomer false (the default) leaves out the customer name and phone: personal data
+     * @param string|null $timezone the store's, for the time an order was placed at; null: Asia/Tashkent
      */
-    public function writeCsv($file, iterable $orders, callable $each, bool $withCustomer = false): void
+    public function writeCsv($file, iterable $orders, callable $each, bool $withCustomer = false, ?string $timezone = null): void
     {
         fprintf($file, chr(0xEF).chr(0xBB).chr(0xBF)); // UTF-8 BOM
 
@@ -166,7 +169,7 @@ class OrderReportService
                 $row[] = $order->user->name ?? 'Mijoz';
                 $row[] = $order->user->phone ?? '-';
             }
-            $row[] = $order->created_at->format('Y-m-d H:i');
+            $row[] = $order->created_at->copy()->setTimezone(StoreTimezone::orDefault($timezone))->format('Y-m-d H:i');
 
             // For each category, collect the items of the order belonging to it
             foreach ($categories as $category) {
@@ -203,18 +206,20 @@ class OrderReportService
      *
      * @param array{delivered: int, canceled: int, revenue: Money} $totals
      */
-    public function caption(?string $storeName, string $timeframe, ?string $startDate, ?string $endDate, array $totals): string
+    public function caption(?string $storeName, string $timeframe, ?string $startDate, ?string $endDate, array $totals): TelegramText
     {
-        $timeframeLabel = $timeframe === 'custom'
-            ? $startDate . " dan " . $endDate . " gacha"
-            : strtoupper($timeframe);
-
-        return "📊 *" . ($storeName ?? 'Restoran') . " - Hisoboti*\n\n"
-            . "📅 *Davr:* {$timeframeLabel}\n"
-            . "💰 *Jami tushum:* " . number_format($totals['revenue']->toFloat(), 0, '.', ' ') . " UZS\n"
-            . "✅ *Muvaffaqiyatli:* {$totals['delivered']} ta\n"
-            . "❌ *Bekor qilingan:* {$totals['canceled']} ta\n\n"
-            . "📁 _Barcha ma'lumotlar CSV (Excel'da ochiladi) faylida biriktirildi._";
+        return TelegramText::markdown("📊 *{store} - Hisoboti*\n\n"
+            . "📅 *Davr:* {period}\n"
+            . "💰 *Jami tushum:* {revenue} UZS\n"
+            . "✅ *Muvaffaqiyatli:* {delivered} ta\n"
+            . "❌ *Bekor qilingan:* {canceled} ta\n\n"
+            . "📁 _Barcha ma'lumotlar CSV (Excel'da ochiladi) faylida biriktirildi._", [
+                'store' => $storeName ?? 'Restoran',
+                'period' => $timeframe === 'custom' ? $startDate . " dan " . $endDate . " gacha" : strtoupper($timeframe),
+                'revenue' => number_format($totals['revenue']->toFloat(), 0, '.', ' '),
+                'delivered' => $totals['delivered'],
+                'canceled' => $totals['canceled'],
+            ]);
     }
 
     public function filename(string $timeframe, CarbonInterface $asOf): string

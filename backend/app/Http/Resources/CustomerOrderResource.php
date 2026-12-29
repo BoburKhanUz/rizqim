@@ -27,7 +27,7 @@ use Illuminate\Support\Collection;
  * rather than CourierOrderPresenter's plain array, so the API spec has a schema of its own for it (`CustomerOrderResource`)
  * instead of the 100-field `Order`.
  *
- * `seller`, `receipts` and `refund` are what App\Domain\Receipts\CustomerOrderReceipts and StoreOwnRefund attached
+ * `seller`, `receipts`, `refund` and `refund_amount` are what CustomerOrderReceipts, StoreOwnRefund and CustomerRefundWords attached
  * (null, [] and null when they were not).
  *
  * @property Order $resource
@@ -91,6 +91,7 @@ class CustomerOrderResource extends JsonResource
      *     seller: array{legal_name: string|null, tin: string|null, legal_address: string|null, phone: string|null, complaint_contact: string|null}|null,
      *     receipts: list<array{uuid: string|null, type: string, status: string, provider: string|null, url: string|null, issued_at: string|null}>,
      *     refund: array{refund_by: string, returned: bool}|null,
+     *     refund_amount: string|null,
      *     delivery_code: string|null,
      * }
      */
@@ -158,6 +159,13 @@ class CustomerOrderResource extends JsonResource
              * @var array{refund_by: string, returned: bool}|null
              */
             'refund' => self::attached($order, 'refund'),
+            /**
+             * What was approved to go back of a paid order in parts, in all; null when there is none (the refund of the
+             * whole delivered order is its status, `refunded`)
+             *
+             * @var string|null
+             */
+            'refund_amount' => self::attached($order, 'refund_approved')['amount'] ?? null,
             /**
              * Phase 7 (K1): the 4 digits the customer tells the courier at the door; null unless the order is on its way
              * and the store hands over by code

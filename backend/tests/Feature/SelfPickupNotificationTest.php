@@ -139,7 +139,7 @@ class SelfPickupNotificationTest extends TestCase
             'store_id' => $this->store->id,
             'branch_id' => $branch->id,
             'user_id' => $this->customer->id,
-            'status' => OrderStatus::DELIVERED,
+            'status' => OrderStatus::READY,
             'order_type' => 'pickup',
             'total_price' => 30000,
             'commission_amount' => 3000,

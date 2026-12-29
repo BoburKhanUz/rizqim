@@ -12,6 +12,7 @@ use App\Models\Store;
 use App\Models\User;
 use App\Services\Auth\StaffPhoneLoginService;
 use App\Services\Telegram\TelegramMessenger;
+use App\Services\Telegram\TelegramText;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -154,14 +155,23 @@ class StoreProvisioner
             return;
         }
 
+        $text = TelegramText::html("🏢 <b>Yangi do'kon qo'shildi{channel}!</b>\n\n"
+            . "Nomi: <b>{store}</b>\n"
+            . "Komissiya: <b>{commission}</b>\n"
+            . "Egasi: <b>{owner}</b> ({phone})\n"
+            . "Filial: <b>{branch}</b>\n\n"
+            . "🔗 <b>Egasi uchun taklifnoma havolasi:</b>\n{link}", [
+                'channel' => $channel ? " ({$channel})" : '',
+                'store' => $store->name,
+                'commission' => $store->commission_rate !== null ? "{$store->commission_rate}%" : "kanal bo'yicha (10/10/10/0%)",
+                'owner' => $owner->name,
+                'phone' => $owner->phone,
+                'branch' => $branch->address,
+                'link' => $link,
+            ]);
         $superAdmins = User::where('role', UserRole::SUPER_ADMIN)->whereNotNull('telegram_id')->get(['id', 'telegram_id']);
         foreach ($superAdmins as $admin) {
-            $this->telegram->sendMessage($admin->telegram_id, "🏢 <b>Yangi do'kon qo'shildi" . ($channel ? " ({$channel})" : '') . "!</b>\n\n" .
-                'Nomi: <b>' . htmlspecialchars($store->name) . "</b>\n" .
-                'Komissiya: <b>' . ($store->commission_rate !== null ? "{$store->commission_rate}%" : "kanal bo'yicha (10/10/10/0%)") . "</b>\n" .
-                'Egasi: <b>' . htmlspecialchars($owner->name) . '</b> (' . htmlspecialchars((string) $owner->phone) . ")\n" .
-                'Filial: <b>' . htmlspecialchars((string) $branch->address) . "</b>\n\n" .
-                "🔗 <b>Egasi uchun taklifnoma havolasi:</b>\n{$link}", ['parse_mode' => 'HTML']);
+            $this->telegram->sendMessage($admin->telegram_id, (string) $text, $text->options());
         }
     }
 }

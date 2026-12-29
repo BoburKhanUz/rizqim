@@ -12,6 +12,7 @@ use App\Models\Order;
 use App\Models\User;
 use App\Services\Notifications\TelegramNotificationService;
 use App\Services\Order\OrderQueryService;
+use App\Services\Telegram\TelegramText;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Bus;
 
@@ -85,7 +86,7 @@ class CourierCards
     }
 
     /** What the message says from now on; null while the order is still that courier's. */
-    public function textFor(TelegramOrderMessage $row): ?string
+    public function textFor(TelegramOrderMessage $row): ?TelegramText
     {
         $order = $row->order;
         if ($order === null) {
@@ -95,7 +96,7 @@ class CourierCards
             return $this->texts->finishedCourierMessage($order);
         }
 
-        return (int) $order->courier_id === $row->user_id ? null : "*Buyurtma #{$order->short_code}* endi sizda emas.";
+        return (int) $order->courier_id === $row->user_id ? null : TelegramText::markdown('*Buyurtma #{code}* endi sizda emas.', ['code' => $order->short_code]);
     }
 
     /** @return Builder<TelegramOrderMessage> */

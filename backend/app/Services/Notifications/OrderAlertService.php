@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Services\Push\OrderPushMessages;
 use App\Services\Push\PushContent;
 use App\Services\Telegram\TelegramMessenger;
+use App\Services\Telegram\TelegramText;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -48,11 +49,11 @@ class OrderAlertService
             foreach ($managers as $manager) {
                 if ($manager->telegram_id) {
                     $typeText = $order->type === 'delivery' ? 'ETKAZIB BERISH' : 'OLIB KETISH';
-                    $text = "🔔 *Yangi buyurtma keldi!*\n\n"
-                          . "🔢 *Buyurtma ID:* #{$order->short_code}\n"
-                          . "📍 *Yetkazish turi:* {$typeText}\n"
-                          . "💰 *Jami Summa:* " . number_format((float) $order->total_price, 0, '.', ' ') . " UZS\n\n"
-                          . "Ilovaga kirib qabul qiling.";
+                    $text = TelegramText::markdown("🔔 *Yangi buyurtma keldi!*\n\n"
+                        . "🔢 *Buyurtma ID:* #{code}\n"
+                        . "📍 *Yetkazish turi:* {type}\n"
+                        . "💰 *Jami Summa:* {total} UZS\n\n"
+                        . "Ilovaga kirib qabul qiling.", ['code' => $order->short_code, 'type' => $typeText, 'total' => $this->sum($order)]);
                     // One manager who cannot be told does not keep it from the next
                     rescue(fn () => $this->send($manager, NotificationType::STAFF_NEW_ORDER, $text, $order->id, 'telegram_manager_new_order'));
                 }
@@ -71,14 +72,14 @@ class OrderAlertService
             // READY -> notify branch manager OR courier. P2-33: only a delivery order needs a courier (a pickup or hall
             // order is handed over at the counter: the customer hears from SendCustomerStatusAlert)
             if ($status === 'ready' && $order->order_type === OrderType::DELIVERY) {
-                list($displayAddress, $keyboard) = $this->addressAndKeyboard($order->delivery_address, $order->shipping_address);
+                [$displayAddress, $keyboard] = $this->addressAndKeyboard($order);
 
                 // If a courier is assigned, notify that specific courier
                 if ($order->courier_id && $order->courier && $this->router->reachable($order->courier)) {
-                    $text = "📦 *Buyurtma tayyor!*\n\n"
-                          . "🔢 *Buyurtma ID:* #{$order->short_code}\n"
-                          . "📍 *Manzil:* {$displayAddress}\n"
-                          . "Yetkazib berishni boshlashingiz mumkin.";
+                    $text = TelegramText::markdown("📦 *Buyurtma tayyor!*\n\n"
+                        . "🔢 *Buyurtma ID:* #{code}\n"
+                        . "📍 *Manzil:* {address}\n"
+                        . "Yetkazib berishni boshlashingiz mumkin.", ['code' => $order->short_code, 'address' => $displayAddress]);
                     $this->send($order->courier, NotificationType::COURIER_TASKS, $text, $order->id, 'telegram_courier_ready', $keyboard, $this->pushMessages->forCourier($order, assigned: false), CourierCards::remembered($order, $order->courier));
                 } else {
                     // Otherwise notify all couriers in this branch
@@ -92,10 +93,11 @@ class OrderAlertService
                         // gets the order reads the full address in the assignment message and in the app
                         $area = $this->roughArea($order);
                         foreach ($couriers as $courier) {
-                            $text = "🔔 *Yangi tayyor buyurtma! (Kuryer biriktirilmagan)*\n\n"
-                                  . "🔢 *Buyurtma ID:* #{$order->short_code}\n"
-                                  . ($area !== null ? "📍 *Hudud:* {$area}\n" : '')
-                                  . "Menejer orqali o'zingizni biriktirishingizni so'rang.";
+                            $text = TelegramText::markdown("🔔 *Yangi tayyor buyurtma! (Kuryer biriktirilmagan)*\n\n🔢 *Buyurtma ID:* #{code}\n", ['code' => $order->short_code]);
+                            if ($area !== null) {
+                                $text->say("📍 *Hudud:* {area}\n", ['area' => $area]);
+                            }
+                            $text->say("Menejer orqali o'zingizni biriktirishingizni so'rang.");
                             $this->send($courier, NotificationType::COURIER_TASKS, $text, $order->id, 'telegram_branch_couriers_ready', [], $this->pushMessages->forCourier($order, assigned: false));
                         }
                     } else {
@@ -109,10 +111,10 @@ class OrderAlertService
                             ->get();
 
                         foreach ($fallback as $staff) {
-                            $text = "📦 *Buyurtma tayyor! (Kuryer yo'qligi sababli sizga yuborildi)*\n\n"
-                                  . "🔢 *Buyurtma ID:* #{$order->short_code}\n"
-                                  . "📍 *Manzil:* {$displayAddress}\n"
-                                  . "Yetkazib berishni boshlashingiz mumkin.";
+                            $text = TelegramText::markdown("📦 *Buyurtma tayyor! (Kuryer yo'qligi sababli sizga yuborildi)*\n\n"
+                                . "🔢 *Buyurtma ID:* #{code}\n"
+                                . "📍 *Manzil:* {address}\n"
+                                . "Yetkazib berishni boshlashingiz mumkin.", ['code' => $order->short_code, 'address' => $displayAddress]);
                             $this->send($staff, NotificationType::COURIER_TASKS, $text, $order->id, 'telegram_courier_ready', $keyboard, $this->pushMessages->forCourier($order, assigned: false));
                         }
                     }
@@ -131,17 +133,22 @@ class OrderAlertService
     {
         try {
             if ($courier !== null && $this->router->reachable($courier)) {
-                list($displayAddress, $keyboard) = $this->addressAndKeyboard($order->delivery_address, $order->shipping_address);
+                [$displayAddress, $keyboard] = $this->addressAndKeyboard($order);
 
                 // Phase 7 (K1): in a store with the courier app the push is the CourierNotifier's (offer or assigned)
                 $card = CourierCards::remembered($order, $courier);
                 $offered = $card !== null && Delivery::query()->where('order_id', $order->id)->where('courier_id', $courier->id)->where('state', DeliveryState::OFFERED->value)->exists();
 
-                $text = ($offered ? "🚚 *Yangi buyurtma taklif qilindi!*\n\n" : "🚚 *Yangi buyurtma biriktirildi!*\n\n")
-                      . "🔢 *Buyurtma ID:* #{$order->short_code}\n"
-                      . "📍 *Manzil:* {$displayAddress}\n"
-                      . "💰 *Jami summa:* " . number_format((float) $order->total_price, 0, '.', ' ') . " UZS\n\n"
-                      . "Ilovadan buyurtmani qabul qiling va yo'lga chiqing! 🚀";
+                $text = TelegramText::markdown("🚚 *{title}*\n\n"
+                    . "🔢 *Buyurtma ID:* #{code}\n"
+                    . "📍 *Manzil:* {address}\n"
+                    . "💰 *Jami summa:* {total} UZS\n\n"
+                    . "Ilovadan buyurtmani qabul qiling va yo'lga chiqing! 🚀", [
+                        'title' => $offered ? 'Yangi buyurtma taklif qilindi!' : 'Yangi buyurtma biriktirildi!',
+                        'code' => $order->short_code,
+                        'address' => $displayAddress,
+                        'total' => $this->sum($order),
+                    ]);
 
                 $this->send($courier, NotificationType::COURIER_TASKS, $text, $order->id, 'telegram_courier_assigned', $keyboard, $card === null ? $this->pushMessages->forCourier($order, assigned: true) : null, $card);
             }
@@ -155,11 +162,11 @@ class OrderAlertService
      *
      * @param array{store_id: int, order_id: int, user_id: int}|null $card CourierCards::remembered()
      */
-    protected function send(User $recipient, NotificationType $type, string $text, int $orderId, string $logType, array $replyMarkup = [], ?PushContent $push = null, ?array $card = null): void
+    protected function send(User $recipient, NotificationType $type, TelegramText $text, int $orderId, string $logType, array $replyMarkup = [], ?PushContent $push = null, ?array $card = null): void
     {
         $this->router->send($recipient, new NotificationMessage(
             $type,
-            telegram: new TelegramContent($text, ['parse_mode' => 'Markdown', 'reply_markup' => $replyMarkup], [
+            telegram: new TelegramContent((string) $text, $text->options(['reply_markup' => $replyMarkup]), [
                 'user_id' => $recipient->id,
                 'order_id' => $orderId,
                 'type' => $logType,
@@ -177,8 +184,7 @@ class OrderAlertService
     {
         $parts = [];
 
-        // Markdown control characters in a zone's name would break the message
-        $zone = trim(str_replace(['*', '_', '`', '[', ']'], '', (string) $order->delivery_zone_name));
+        $zone = trim((string) $order->delivery_zone_name);
         if ($zone !== '') {
             $parts[] = $zone;
         }
@@ -196,45 +202,20 @@ class OrderAlertService
     }
 
     /**
-     * The address line for a message and a "Yandex Navigator" button: GPS point, a map link inside the text, or a search.
+     * The address line of a message and its "Yandex Navigator" button.
+     *
+     * @return array{0: string, 1: array<string, mixed>}
      */
-    protected function addressAndKeyboard(?string $addressText, ?array $shippingAddress = null): array
+    protected function addressAndKeyboard(Order $order): array
     {
-        $displayAddress = $addressText ?: "Ko'rsatilmagan";
-        $keyboard = [];
+        $place = DeliveryPlace::of($order->delivery_address, $order->shipping_address);
+        $row = $place->buttonRow();
 
-        $lat = $shippingAddress['latitude'] ?? null;
-        $lng = $shippingAddress['longitude'] ?? null;
+        return [$place->text ?? "Ko'rsatilmagan", $row === [] ? [] : ['inline_keyboard' => $row]];
+    }
 
-        if ($lat && $lng) {
-            $url = "https://yandex.com/maps/?pt={$lng},{$lat}&z=16&l=map";
-            $keyboard = [
-                'inline_keyboard' => [
-                    [
-                        ['text' => '🗺️ Yandex Navigatorda ochish', 'url' => $url]
-                    ]
-                ]
-            ];
-        } elseif ($addressText) {
-            if (preg_match('/(https?:\/\/[^\s]+)/', $addressText, $matches)) {
-                $url = $matches[1];
-                $cleanAddress = trim(str_replace(['📍 Lokatsiya:', 'Lokatsiya:', $url], '', $addressText));
-                $cleanAddress = trim(preg_replace('/\s+/', ' ', $cleanAddress));
-                $displayAddress = $cleanAddress ?: "GPS lokatsiya";
-            } else {
-                $url = "https://yandex.com/maps/?text=" . urlencode($addressText);
-                $displayAddress = $addressText;
-            }
-
-            $keyboard = [
-                'inline_keyboard' => [
-                    [
-                        ['text' => '🗺️ Yandex Navigatorda ochish', 'url' => $url]
-                    ]
-                ]
-            ];
-        }
-
-        return [$displayAddress, $keyboard];
+    private function sum(Order $order): string
+    {
+        return number_format((float) $order->total_price, 0, '.', ' ');
     }
 }

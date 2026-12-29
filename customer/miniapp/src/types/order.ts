@@ -154,6 +154,8 @@ export interface Order {
   // Owner decision 4, the customer's own orders only: a refund of money paid into the restaurant's own account — the
   // restaurant gives it back; `returned` once the payment provider shows it back. Null otherwise
   refund?: OrderStoreRefund | null;
+  // What was approved to go back of a paid order in parts, in all; null when there is none (older servers send nothing)
+  refund_amount?: string | null;
 }
 
 export interface OrderStoreRefund {

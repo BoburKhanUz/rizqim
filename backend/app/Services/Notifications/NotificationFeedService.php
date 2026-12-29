@@ -59,6 +59,7 @@ class NotificationFeedService
 
         if ($log->order) {
             $short = $log->order->short_code;
+            $delivery = $log->order->type === 'delivery';
 
             if ($normalizedType === 'new_order') {
                 $title = 'Yangi buyurtma 🛍';
@@ -71,7 +72,15 @@ class NotificationFeedService
                 $message = "Buyurtmangiz #{$short} tayyorlanmoqda.";
             } elseif ($normalizedType === 'ready') {
                 $title = 'Tayyor bo\'ldi 📦';
-                $message = "Buyurtmangiz #{$short} tayyor bo'ldi.";
+                $message = match (true) {
+                    // The couriers' own rows (telegram_courier_ready, telegram_branch_couriers_ready)
+                    !str_starts_with($log->type, 'telegram_customer_') => "Buyurtma #{$short} tayyor, uni yetkazish kerak.",
+                    $delivery => "Buyurtmangiz #{$short} tayyor, uni kuryer olib chiqadi.",
+                    default => "Buyurtmangiz #{$short} tayyor, olib ketishingiz mumkin.",
+                };
+            } elseif ($log->type === 'telegram_courier_assigned') {
+                $title = 'Sizga biriktirildi 🚚';
+                $message = "Buyurtma #{$short} sizga biriktirildi.";
             } elseif ($normalizedType === 'courier_assigned') {
                 $title = 'Kuryer tayinlandi 🚚';
                 $message = "Buyurtmangiz #{$short} uchun kuryer tayinlandi.";
@@ -79,11 +88,16 @@ class NotificationFeedService
                 $title = 'Yo\'lda 🚀';
                 $message = "Buyurtmangiz #{$short} yo'lda.";
             } elseif ($normalizedType === 'delivered') {
-                $title = 'Yetkazib berildi 🎉';
-                $message = "Buyurtmangiz #{$short} muvaffaqiyatli yetkazildi. Yoqimli ishtaha!";
+                $title = $delivery ? 'Yetkazib berildi 🎉' : 'Topshirildi 🎉';
+                $message = $delivery
+                    ? "Buyurtmangiz #{$short} muvaffaqiyatli yetkazildi. Yoqimli ishtaha!"
+                    : "Buyurtmangiz #{$short} topshirildi. Yoqimli ishtaha!";
             } elseif ($normalizedType === 'canceled' || $normalizedType === 'rejected') {
                 $title = 'Bekor qilindi ❌';
                 $message = "Buyurtmangiz #{$short} bekor qilindi.";
+            } elseif ($normalizedType === 'refund_approved') {
+                $title = 'Pul qaytarish tasdiqlandi 💸';
+                $message = "Buyurtmangiz #{$short} bo'yicha pul qaytarish tasdiqlandi.";
             }
         } elseif ($normalizedType === 'complaint_reply') {
             $title = 'Shikoyatga javob ✍️';

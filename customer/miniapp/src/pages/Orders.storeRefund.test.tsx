@@ -74,3 +74,36 @@ describe('Orders: a refund the restaurant makes from its own account', () => {
     expect(await screen.findByText('The restaurant refunds the money from its own account')).toBeInTheDocument();
   });
 });
+
+describe('Orders: the money of a paid order that was closed or given back in part', () => {
+  it('says it comes back, and that it is back once the server says so', async () => {
+    await showOrders([
+      orderAt(5, { status: 'canceled', payment_method: 'click', payment_status: 'paid', refund: null }),
+      orderAt(6, { status: 'rejected', payment_method: 'payme', payment_status: 'refunded', refund: null }),
+    ]);
+
+    expect(screen.getAllByTestId('order-money').map((line) => line.textContent)).toEqual(["To'lovingiz qaytariladi", "To'lovingiz qaytarildi"]);
+  });
+
+  it('says nothing of money for cash, for an unpaid order, and leaves the restaurant’s own refund to its own line', async () => {
+    await showOrders([
+      orderAt(7, { status: 'canceled', payment_method: 'cash', payment_status: 'pending' }),
+      orderAt(8, { status: 'canceled', payment_method: 'click', payment_status: 'pending' }),
+      orderAt(9, { status: 'canceled', payment_method: 'click', payment_status: 'paid', refund: { refund_by: 'store_own_account', returned: false } }),
+      orderAt(10, { status: 'delivered', payment_method: 'click', payment_status: 'paid', refund_amount: null }),
+    ]);
+
+    expect(screen.queryByTestId('order-money')).not.toBeInTheDocument();
+    expect(screen.getByTestId('order-refund-by-store')).toBeInTheDocument();
+  });
+
+  it('shows the part that was approved to go back, in the three languages', async () => {
+    await showOrders([orderAt(11, { status: 'delivered', payment_method: 'click', payment_status: 'paid', refund_amount: '20000.00' })]);
+
+    expect(screen.getByTestId('order-money')).toHaveTextContent(/^Pul qaytarish tasdiqlandi: 20.000/);
+    useLanguageStore.setState({ language: 'ru' });
+    expect(await screen.findByText(/Возврат одобрен/)).toBeInTheDocument();
+    useLanguageStore.setState({ language: 'en' });
+    expect(await screen.findByText(/Refund approved/)).toBeInTheDocument();
+  });
+});

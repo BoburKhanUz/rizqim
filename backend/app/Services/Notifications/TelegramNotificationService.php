@@ -6,8 +6,12 @@ use App\Enums\CancelReason;
 use App\Enums\NotificationChannel;
 use App\Enums\NotificationType;
 use App\Models\Order;
+use App\Models\OrderRefundRequest;
+use App\Services\Payment\StoreOwnRefund;
 use App\Services\Push\OrderPushMessages;
 use App\Services\Telegram\TelegramMessenger;
+use App\Services\Telegram\TelegramText;
+use App\Support\StoreTimezone;
 
 /**
  * Order cards (with one-time action buttons), customer status alerts and employee invites. Messages and their
@@ -34,7 +38,7 @@ class TelegramNotificationService
             return;
         }
 
-        list($message, $keyboard) = $this->buildMessageAndKeyboard($order);
+        [$message, $keyboard] = $this->card($order);
 
         // The store's order chat, and the managers who may act on the order (else its owners), so no button answers
         // "ruxsat yo'q"
@@ -82,15 +86,18 @@ class TelegramNotificationService
         $botUsername = config('services.telegram.bot_username');
         $inviteLink = "https://t.me/{$botUsername}?start=invite_{$employee->telegram_invite_token}";
 
-        $message = "👤 <b>Yangi xodim qo'shildi!</b>\n\n" .
-                   "Ismi: <b>" . htmlspecialchars($employee->name) . "</b>\n" .
-                   "Roli: <b>" . htmlspecialchars(strtoupper($employee->role->value ?? $employee->role)) . "</b>\n" .
-                   "Filial: <b>" . htmlspecialchars($employee->branch->name ?? 'Biriktirilmagan') . "</b>\n\n" .
-                   "🔗 <b>Ushbu linkni xodimga yuboring:</b>\n" .
-                   "{$inviteLink}\n\n" .
-                   "<i>Xodim ushbu link ustiga bosib botga kirishi bilan tizimga ulanadi.</i>";
-
-        $this->sendMessage($chatId, $message, [], 'HTML');
+        $this->sendMessage($chatId, TelegramText::html("👤 <b>Yangi xodim qo'shildi!</b>\n\n"
+            . "Ismi: <b>{name}</b>\n"
+            . "Roli: <b>{role}</b>\n"
+            . "Filial: <b>{branch}</b>\n\n"
+            . "🔗 <b>Ushbu linkni xodimga yuboring:</b>\n"
+            . "{link}\n\n"
+            . "<i>Xodim ushbu link ustiga bosib botga kirishi bilan tizimga ulanadi.</i>", [
+                'name' => $employee->name,
+                'role' => strtoupper($employee->role->value ?? $employee->role),
+                'branch' => $employee->branch->name ?? 'Biriktirilmagan',
+                'link' => $inviteLink,
+            ]));
     }
     
     /**
@@ -107,61 +114,8 @@ class TelegramNotificationService
         if (!$tellCustomer) {
             // Nothing for the customer
         } elseif ($order->user && $order->user->telegram_id && $telegramReady) {
-            $canceledText = $this->cancelledText($order);
+            $customerMsg = $this->customerText($order, $statusValue);
 
-            if ($order->type !== 'delivery') {
-                $statusTexts = [
-                    'new' => "🆕 *Buyurtmangiz muvaffaqiyatli qabul qilindi!*\n🆔 ID: #{$order->short_code}",
-                    'accepted' => "✅ *Buyurtmangiz qabul qilindi!*\n🆔 ID: #{$order->short_code}\n👨‍🍳 Oshxonamiz tez orada uni tayyorlashni boshlaydi.",
-                    'preparing' => "🍳 *Buyurtmangiz tayyorlanmoqda!*\n🆔 ID: #{$order->short_code}\n🔥 Oshpazlarimiz siz uchun eng shirin taomlarni tayyorlashmoqda.",
-                    'delivered' => "🎉 *Buyurtmangiz tayyor, olib ketishingiz mumkin!*\n🆔 ID: #{$order->short_code}\n🏪 Biz sizni kutmoqdamiz!",
-                    'canceled' => $canceledText,
-                    'rejected' => $canceledText,
-                    'refunded' => $this->refundText($order),
-                ];
-                // P6-13: a pickup order with a queue number is called by it (again on every call from the till)
-                if ($order->queue_number !== null) {
-                    $statusTexts['ready'] = "🔔 *Buyurtmangiz tayyor, raqam {$order->queue_number}!*\n🆔 ID: #{$order->short_code}\n🏪 Kassaga kelib, raqamingizni ayting.";
-                }
-            } else {
-                $courier = in_array($statusValue, ['delivery', 'on_the_way'], true) ? $order->courier : null;
-                $onTheWay = "🚚 *Buyurtmangiz yo'lga chiqdi!*\n🆔 ID: #{$order->short_code}\n🚴 Kuryerimiz uni sizga yetkazish uchun tezlikda yo'lga chiqdi."
-                    . ($courier ? "\n👤 *Kuryer:* {$courier->name}" . ($courier->phone ? " ({$courier->phone})" : '') : '');
-
-                $statusTexts = [
-                    'new' => "🆕 *Buyurtmangiz muvaffaqiyatli qabul qilindi!*\n🆔 ID: #{$order->short_code}",
-                    'accepted' => "✅ *Buyurtmangiz qabul qilindi!*\n🆔 ID: #{$order->short_code}\n👨‍🍳 Oshxonamiz tez orada uni tayyorlashni boshlaydi.",
-                    'preparing' => "🍳 *Buyurtmangiz tayyorlanmoqda!*\n🆔 ID: #{$order->short_code}\n🔥 Oshpazlarimiz siz uchun eng shirin taomlarni tayyorlashmoqda.",
-                    'delivery' => $onTheWay,
-                    'on_the_way' => $onTheWay,
-                    'delivered' => "🎉 *Buyurtmangiz muvaffaqiyatli yetkazildi!*\n🆔 ID: #{$order->short_code}\n😋 Yoqimli ishtaha tilaymiz! Bizni tanlaganingiz uchun rahmat!",
-                    'canceled' => $canceledText,
-                    'rejected' => $canceledText,
-                    'refunded' => $this->refundText($order),
-                ];
-            }
-
-            $customerMsg = $statusTexts[$statusValue] ?? "🔔 *Buyurtmangiz holati o'zgardi:* " . strtoupper($statusValue);
-
-            if ($order->type !== 'delivery' && !in_array($statusValue, ['canceled', 'rejected', 'refunded'], true)) {
-                $cafeName = $order->branch?->name ?: ($order->store->name ?? 'Kafe');
-                $cafeAddress = $order->branch?->address ?: ($order->store?->address ?: 'Ko\'rsatilmagan');
-                // The branch's number, else the store's own, else a manager's/owner's
-                $cafePhone = $order->branch?->phone ?: $order->store?->phone;
-                if (!$cafePhone) {
-                    $manager = \App\Models\User::where('store_id', $order->store_id)
-                        ->whereIn('role', [\App\Enums\UserRole::MANAGER->value, \App\Enums\UserRole::OWNER->value])
-                        ->whereNotNull('phone')
-                        ->first();
-                    $cafePhone = $manager?->phone ?: 'Ko\'rsatilmagan';
-                }
-
-                $customerMsg .= "\n\n🏪 *Olib ketish manzili:*\n";
-                $customerMsg .= "🏢 Kafe: *{$cafeName}*\n";
-                $customerMsg .= "📍 Manzil: {$cafeAddress}\n";
-                $customerMsg .= "📞 Tel: {$cafePhone}";
-            }
-            
             // A button to open the Mini App to track or view the order (none without a configured Mini App URL)
             $appButton = $this->telegram->webAppButton('📱 Buyurtmani ko\'rish (Ilova)');
             $customerKeyboard = $appButton ? ['inline_keyboard' => [[$appButton]]] : [];
@@ -169,6 +123,8 @@ class TelegramNotificationService
             // These statuses also land in the customer's in-app feed, under the types it has always shown
             $feedType = match ($statusValue) {
                 'accepted' => 'telegram_customer_accepted',
+                'ready' => 'telegram_customer_ready',
+                'courier_assigned' => 'telegram_customer_courier_assigned',
                 'delivery', 'on_the_way' => 'telegram_customer_on_the_way',
                 'delivered' => 'telegram_customer_delivered',
                 'canceled', 'rejected' => 'telegram_customer_canceled',
@@ -179,8 +135,8 @@ class TelegramNotificationService
             $this->router->send($order->user, new NotificationMessage(
                 NotificationType::ORDER_UPDATES,
                 telegram: new TelegramContent(
-                    $customerMsg,
-                    ['parse_mode' => 'Markdown', 'reply_markup' => $customerKeyboard],
+                    (string) $customerMsg,
+                    $customerMsg->options(['reply_markup' => $customerKeyboard]),
                     $feedType ? ['user_id' => $order->user->id, 'order_id' => $order->id, 'type' => $feedType] : null
                 ),
                 push: $this->pushMessages->forCustomer($order),
@@ -234,57 +190,32 @@ class TelegramNotificationService
 
                 foreach ($recipients as $recipient) {
                     $isFallback = !($courier && $courier->id === $recipient->id);
-                    $message = "🚚 *Buyurtma yo'lda!* " .
-                        ($isFallback ? "_(Kuryer yo'qligi sababli sizga yuborildi)_" : "") . "\n\n";
-                    $message .= "🆔 *Buyurtma:* #{$order->short_code}\n";
-                    $message .= "👤 *Mijoz:* " . ($order->user->name ?? 'Mijoz') . "\n";
-                    $message .= "📞 *Telefon:* " . ($order->user->phone ?? 'Kiritilmagan') . "\n";
-                    $message .= "💰 *Jami summa:* " . number_format((float) $order->total_price, 0, '.', ' ') . " UZS\n";
-                    
-                    $paymentMethodText = match(strtolower($order->payment_method ?? 'cash')) {
-                        'cash' => 'Naqd pul 💵',
-                        'card', 'terminal' => 'Plastik karta 💳',
-                        'click' => 'Click 📱',
-                        'payme' => 'Payme 📱',
-                        'paynet' => 'Paynet 📱',
-                        'uzum' => 'Uzum Bank 📱',
-                        'paylov' => 'Paylov 📱',
-                        default => strtoupper($order->payment_method)
-                    };
-                    $message .= "💳 *To'lov usuli:* {$paymentMethodText}\n";
-
-                    $buttons = [];
-
-                    if ($order->shipping_address) {
-                        $addressText = $order->shipping_address['address'] ?? "Ko'rsatilmagan";
-                        $lat = $order->shipping_address['latitude'] ?? null;
-                        $lng = $order->shipping_address['longitude'] ?? null;
-
-                        if ($lat && $lng) {
-                            $url = "https://yandex.com/maps/?pt={$lng},{$lat}&z=16&l=map";
-                            $displayAddress = $addressText ?: "GPS lokatsiya 📍";
-                        } elseif (preg_match('/(https?:\/\/[^\s]+)/', $addressText, $matches)) {
-                            $url = $matches[1];
-                            $cleanAddress = trim(str_replace(['📍 Lokatsiya:', 'Lokatsiya:', $url], '', $addressText));
-                            $cleanAddress = trim(preg_replace('/\s+/', ' ', $cleanAddress));
-                            $displayAddress = $cleanAddress ?: "GPS lokatsiya 📍";
-                        } else {
-                            $url = "https://yandex.com/maps/?text=" . urlencode($addressText);
-                            $displayAddress = $addressText;
-                        }
-
-                        $message .= "📍 *Manzil:* {$displayAddress}\n\n";
-                        $buttons[] = [
-                            ['text' => '🗺️ Yandex Navigatorda ochish', 'url' => $url]
-                        ];
-                    } else {
-                        $message .= "📍 *Manzil:* Ko'rsatilmagan\n\n";
-                    }
-
+                    $place = DeliveryPlace::of($order->shipping_address['address'] ?? null, $order->shipping_address, 'GPS lokatsiya 📍');
+                    $message = $isFallback
+                        ? TelegramText::markdown("🚚 *Buyurtma yo'lda!* _(Kuryer yo'qligi sababli sizga yuborildi)_\n\n")
+                        : TelegramText::markdown("🚚 *Buyurtma yo'lda!* \n\n");
+                    $message->say("🆔 *Buyurtma:* #{code}\n👤 *Mijoz:* {name}\n📞 *Telefon:* {phone}\n💰 *Jami summa:* {total} UZS\n💳 *To'lov usuli:* {method}\n📍 *Manzil:* {address}\n\n", [
+                        'code' => $order->short_code,
+                        'name' => $order->user->name ?? 'Mijoz',
+                        'phone' => $order->user->phone ?? 'Kiritilmagan',
+                        'total' => $this->sum($order->total_price),
+                        'method' => match(strtolower($order->payment_method ?? 'cash')) {
+                            'cash' => 'Naqd pul 💵',
+                            'card', 'terminal' => 'Plastik karta 💳',
+                            'click' => 'Click 📱',
+                            'payme' => 'Payme 📱',
+                            'paynet' => 'Paynet 📱',
+                            'uzum' => 'Uzum Bank 📱',
+                            'paylov' => 'Paylov 📱',
+                            default => strtoupper($order->payment_method)
+                        },
+                        'address' => $place->text ?? "Ko'rsatilmagan",
+                    ]);
                     if ($order->notes) {
-                        $message .= "📝 *Izoh:* {$order->notes}\n\n";
+                        $message->say("📝 *Izoh:* {notes}\n\n", ['notes' => $order->notes]);
                     }
 
+                    $buttons = $place->buttonRow();
                     $buttons[] = [
                         ['text' => '✅ Yetkazildi / Topshirdim', 'callback_data' => $token]
                     ];
@@ -294,7 +225,7 @@ class TelegramNotificationService
                     // Phase 7 (K1): the courier's own card is remembered and rewritten when the order is over
                     $card = $isFallback ? null : \App\Domain\Courier\Notify\CourierCards::remembered($order, $recipient);
                     if ($card !== null) {
-                        $this->telegram->sendCard($card, $recipient->telegram_id, $message, ['parse_mode' => 'Markdown', 'reply_markup' => $keyboard]);
+                        $this->telegram->sendCard($card, $recipient->telegram_id, (string) $message, $message->options(['reply_markup' => $keyboard]));
                     } else {
                         $this->sendMessage(
                             $recipient->telegram_id,
@@ -320,97 +251,97 @@ class TelegramNotificationService
         }
 
         if ($forCourier && in_array($order->status, \App\Services\Order\OrderQueryService::TERMINAL_STATUSES, true)) {
-            $this->telegram->editMessageText($chatId, $messageId, $this->finishedCourierMessage($order), [
-                'parse_mode' => 'Markdown',
-                'reply_markup' => ['inline_keyboard' => []],
-            ]);
+            $message = $this->finishedCourierMessage($order);
+            $this->telegram->editMessageText($chatId, $messageId, (string) $message, $message->options(['reply_markup' => ['inline_keyboard' => []]]));
 
             return;
         }
 
-        list($message, $keyboard) = $this->buildMessageAndKeyboard($order, $actorName);
+        [$message, $keyboard] = $this->card($order, $actorName);
 
-        $this->telegram->editMessageText($chatId, $messageId, $message, [
-            'parse_mode' => 'Markdown',
-            'reply_markup' => $keyboard,
-        ]);
+        $this->telegram->editMessageText($chatId, $messageId, (string) $message, $message->options(['reply_markup' => $keyboard]));
     }
 
     /**
      * What is left of a courier's delivery message once the order is final: no customer, address or comment.
      */
-    public function finishedCourierMessage(Order $order): string
+    public function finishedCourierMessage(Order $order): TelegramText
     {
-        $header = match ($order->status->value) {
-            'delivered' => "🎉 *Yetkazildi #{$order->short_code}*",
-            'canceled' => "❌ *Bekor qilindi #{$order->short_code}*",
-            'rejected' => "❌ *Rad etildi #{$order->short_code}*",
-            'refunded' => "↩️ *Pul qaytarildi #{$order->short_code}*",
-            default => "*Buyurtma #{$order->short_code}*",
+        [$sign, $words] = match ($order->status->value) {
+            'delivered' => ['🎉 ', 'Yetkazildi'],
+            'canceled' => ['❌ ', 'Bekor qilindi'],
+            'rejected' => ['❌ ', 'Rad etildi'],
+            'refunded' => ['↩️ ', 'Pul qaytarildi'],
+            default => ['', 'Buyurtma'],
         };
 
-        return "{$header}\n\n"
-            . '💰 *' . number_format((float) $order->total_price, 0, '.', ' ') . " UZS*\n"
-            . '⏰ ' . ($order->updated_at ?? now())->copy()->setTimezone('Asia/Tashkent')->format('d.m.Y H:i') . "\n\n"
-            . "Mijoz ma'lumotlari yetkazish tugagach ko'rsatilmaydi.";
+        return TelegramText::markdown("{sign}*{words} #{code}*\n\n💰 *{total} UZS*\n⏰ {time}\n\nMijoz ma'lumotlari yetkazish tugagach ko'rsatilmaydi.", [
+            'sign' => $sign,
+            'words' => $words,
+            'code' => $order->short_code,
+            'total' => $this->sum($order->total_price),
+            'time' => ($order->updated_at ?? now())->copy()->setTimezone(StoreTimezone::of($order->store))->format('d.m.Y H:i'),
+        ]);
     }
 
+    /** @return array{0: string, 1: array<string, mixed>} the staff's card of an order: its text and its buttons */
     public function buildMessageAndKeyboard(Order $order, ?string $actorName = null): array
+    {
+        [$message, $keyboard] = $this->card($order, $actorName);
+
+        return [(string) $message, $keyboard];
+    }
+
+    /** @return array{0: TelegramText, 1: array<string, mixed>} */
+    protected function card(Order $order, ?string $actorName = null): array
     {
         $statusValue = $order->status->value ?? $order->status;
 
-        $statusHeader = match($statusValue) {
-            'new' => "🆕 *Yangi buyurtma #{$order->short_code}*",
-            'accepted' => "✅ *Buyurtma qabul qilindi #{$order->short_code}*",
-            'preparing' => "🍳 *Tayyorlanmoqda #{$order->short_code}*",
-            'courier_assigned' => "🚴 *Kuryer biriktirildi #{$order->short_code}*",
-            'delivery' => "🚚 *Yo'lga chiqdi #{$order->short_code}*",
-            'on_the_way' => "🚚 *Yo'lga chiqdi #{$order->short_code}*",
-            'delivered' => "🎉 *Yetkazildi #{$order->short_code}*",
-            'canceled' => "❌ *Bekor qilindi #{$order->short_code}*",
-            'rejected' => "❌ *Rad etildi #{$order->short_code}*",
-            default => "*Buyurtma #{$order->short_code}*",
+        [$sign, $words] = match($statusValue) {
+            'new' => ['🆕 ', 'Yangi buyurtma'],
+            'accepted' => ['✅ ', 'Buyurtma qabul qilindi'],
+            'preparing' => ['🍳 ', 'Tayyorlanmoqda'],
+            'ready' => ['📦 ', 'Buyurtma tayyor'],
+            'courier_assigned' => ['🚴 ', 'Kuryer biriktirildi'],
+            'delivery', 'on_the_way' => ['🚚 ', "Yo'lga chiqdi"],
+            'delivered' => ['🎉 ', $order->type === 'delivery' ? 'Yetkazildi' : 'Mijozga topshirildi'],
+            'canceled' => ['❌ ', 'Bekor qilindi'],
+            'rejected' => ['❌ ', 'Rad etildi'],
+            'refunded' => ['↩️ ', 'Pul qaytarildi'],
+            default => ['', 'Buyurtma'],
         };
 
-        $message = "{$statusHeader}\n\n";
-        $message .= "👤 {$order->user->name}\n";
-        $message .= "💰 *" . number_format((float) $order->total_price, 0, '.', ' ') . " UZS*\n";
-        $message .= $order->type === 'delivery' ? "🚚 Yetkazib berish\n" : "🏪 Olib ketish\n";
-        
-        // The address line; a pin without an address text (GPS only) still shows as one
-        if ($order->type === 'delivery') {
-            $addressText = (string) $order->delivery_address;
-            $lat = $order->shipping_address['latitude'] ?? null;
-            $lng = $order->shipping_address['longitude'] ?? null;
-            $displayAddress = null;
+        $message = TelegramText::markdown("{sign}*{words} #{code}*\n\n👤 {name}\n💰 *{total} UZS*\n{type}\n", [
+            'sign' => $sign,
+            'words' => $words,
+            'code' => $order->short_code,
+            'name' => $order->user->name ?? 'Mijoz',
+            'total' => $this->sum($order->total_price),
+            'type' => $order->type === 'delivery' ? '🚚 Yetkazib berish' : '🏪 Olib ketish',
+        ]);
 
-            if ($lat && $lng) {
-                $displayAddress = $addressText !== '' ? $addressText : "GPS lokatsiya";
-            } elseif (preg_match('/(https?:\/\/[^\s]+)/', $addressText, $matches)) {
-                $cleanAddress = trim(str_replace(['📍 Lokatsiya:', 'Lokatsiya:', $matches[1]], '', $addressText));
-                $cleanAddress = trim(preg_replace('/\s+/', ' ', $cleanAddress));
-                $displayAddress = $cleanAddress ?: "GPS lokatsiya";
-            } elseif ($addressText !== '') {
-                $displayAddress = $addressText;
-            }
-
-            if ($displayAddress !== null) {
-                $message .= "📍 {$displayAddress}\n";
-            }
+        // L1-10: the store's one chat gets the cards of all its branches
+        if ($order->branch !== null && $order->store->branches()->count() > 1) {
+            $message->say("🏢 Filial: {branch}\n", ['branch' => $order->branch->name]);
         }
-        
+
+        $place = $order->type === 'delivery' ? DeliveryPlace::of($order->delivery_address, $order->shipping_address) : null;
+        if ($place?->text !== null) {
+            $message->say("📍 {address}\n", ['address' => $place->text]);
+        }
+
         if ($order->notes) {
-            $message .= "📝 {$order->notes}\n";
+            $message->say("📝 {notes}\n", ['notes' => $order->notes]);
         }
-        
-        $message .= "\n";
-        
+
+        $message->say("\n");
+
         foreach ($order->items as $item) {
             // P1-21: "2x Osh (Qazi)", "1.5 kg Somsa": weight and modifiers as sold
-            $message .= "🍔 {$item->displayLine()}\n";
+            $message->say("🍔 {line}\n", ['line' => $item->displayLine()]);
             // P6-31: a combo's parts under it, without prices
             foreach (\App\Domain\Pos\Menu\Combos::receiptParts($item->combo_parts) as $part) {
-                $message .= "   • {$part['label']}\n";
+                $message->say("   • {part}\n", ['part' => $part['label']]);
             }
         }
 
@@ -418,19 +349,19 @@ class TelegramNotificationService
         foreach (['service_charge_amount' => '🧾 Xizmat haqi', 'place_fee_amount' => '🪑 Joy narxi'] as $column => $label) {
             $amount = \App\Support\Money::of($order->{$column} ?? 0);
             if ($amount->isPositive()) {
-                $message .= "{$label}: " . number_format($amount->toFloat(), 0, '.', ' ') . " UZS\n";
+                $message->say("{label}: {amount} UZS\n", ['label' => $label, 'amount' => $this->sum($amount->toString())]);
             }
         }
-        
-        $message .= "\n⏰ " . $order->created_at->format('H:i');
+
+        $message->say("\n⏰ {time}", ['time' => $order->created_at->copy()->setTimezone(StoreTimezone::of($order->store))->format('H:i')]);
 
         if ($order->status->isCancellation() && $order->cancel_reason) {
-            $message .= "\n🚫 *Sabab:* {$order->cancel_reason->label()}"
-                . ($order->cancel_note ? "\n💬 " . $this->escapeMarkdown($order->cancel_note) : '');
+            $message->say("\n🚫 *Sabab:* {reason}", ['reason' => $order->cancel_reason->label()]);
+            $this->sayNote($message, $order);
         }
-        
+
         if ($actorName) {
-            $message .= "\n\n👤 *Last Action by:* {$actorName}";
+            $message->say("\n\n👤 *Last Action by:* {actor}", ['actor' => $actorName]);
         }
 
         // Inline Keyboard builder with one-time tokens
@@ -470,9 +401,19 @@ class TelegramNotificationService
                     ];
                 } else {
                     $buttons[] = [
-                        ['text' => '✅ Olib ketishga tayyor', 'callback_data' => $createToken('complete')]
+                        ['text' => '✅ Olib ketishga tayyor', 'callback_data' => $createToken('ready')]
                     ];
                 }
+                $buttons[] = [
+                    ['text' => '❌ Bekor qilish', 'callback_data' => $createToken('abort')]
+                ];
+                break;
+            case 'ready':
+                $buttons[] = [
+                    $order->type === 'delivery'
+                        ? ['text' => '🚚 Yetkazishga berish', 'callback_data' => $createToken('deliver')]
+                        : ['text' => '✅ Mijozga topshirildi', 'callback_data' => $createToken('handover')]
+                ];
                 $buttons[] = [
                     ['text' => '❌ Bekor qilish', 'callback_data' => $createToken('abort')]
                 ];
@@ -490,26 +431,7 @@ class TelegramNotificationService
                 break;
         }
 
-        if ($order->type === 'delivery') {
-            $addressText = $order->delivery_address;
-            $lat = $order->shipping_address['latitude'] ?? null;
-            $lng = $order->shipping_address['longitude'] ?? null;
-            $url = null;
-
-            if ($lat && $lng) {
-                $url = "https://yandex.com/maps/?pt={$lng},{$lat}&z=16&l=map";
-            } elseif ($addressText && preg_match('/(https?:\/\/[^\s]+)/', $addressText, $matches)) {
-                $url = $matches[1];
-            } elseif ($addressText) {
-                $url = "https://yandex.com/maps/?text=" . urlencode($addressText);
-            }
-
-            if ($url) {
-                $buttons[] = [
-                    ['text' => '🗺️ Yandex Navigatorda ochish', 'url' => $url]
-                ];
-            }
-        }
+        array_push($buttons, ...($place?->buttonRow() ?? []));
 
         // Open in the Mini App, at the bottom (left out without a configured Mini App URL)
         $appButton = $this->telegram->webAppButton('📱 Mini ilovada ochish', 'manager');
@@ -582,11 +504,13 @@ class TelegramNotificationService
             return;
         }
 
-        $message = "❌ *Mijoz buyurtmani bekor qildi #{$order->short_code}*\n\n"
-            . "👤 " . $this->escapeMarkdown((string) ($order->user->name ?? 'Mijoz')) . "\n"
-            . "💰 *" . number_format((float) $order->total_price, 0, '.', ' ') . " UZS*\n"
-            . "🚫 *Sabab:* " . ($order->cancel_reason?->label() ?? CancelReason::CUSTOMER_REQUEST->label())
-            . ($order->cancel_note ? "\n💬 " . $this->escapeMarkdown($order->cancel_note) : '');
+        $message = TelegramText::markdown("❌ *Mijoz buyurtmani bekor qildi #{code}*\n\n👤 {name}\n💰 *{total} UZS*\n🚫 *Sabab:* {reason}", [
+            'code' => $order->short_code,
+            'name' => $order->user->name ?? 'Mijoz',
+            'total' => $this->sum($order->total_price),
+            'reason' => $order->cancel_reason?->label() ?? CancelReason::CUSTOMER_REQUEST->label(),
+        ]);
+        $this->sayNote($message, $order);
 
         foreach ($this->orderCardChatIds($order) as $chatId) {
             $this->sendMessage($chatId, $message);
@@ -594,36 +518,124 @@ class TelegramNotificationService
     }
 
     /**
+     * What the customer is told when their order reaches $status, by its kind (delivery, or taken at the counter).
+     */
+    protected function customerText(Order $order, string $status): TelegramText
+    {
+        if (in_array($status, ['canceled', 'rejected'], true)) {
+            return $this->cancelledText($order);
+        }
+        if ($status === 'refunded') {
+            return $this->refundText($order);
+        }
+
+        $code = ['code' => $order->short_code];
+        $delivery = $order->type === 'delivery';
+        $message = match (true) {
+            $status === 'new' => TelegramText::markdown("🆕 *Buyurtmangiz muvaffaqiyatli qabul qilindi!*\n🆔 ID: #{code}", $code),
+            $status === 'accepted' => TelegramText::markdown("✅ *Buyurtmangiz qabul qilindi!*\n🆔 ID: #{code}\n👨‍🍳 Oshxonamiz tez orada uni tayyorlashni boshlaydi.", $code),
+            $status === 'preparing' => TelegramText::markdown("🍳 *Buyurtmangiz tayyorlanmoqda!*\n🆔 ID: #{code}\n🔥 Oshpazlarimiz siz uchun eng shirin taomlarni tayyorlashmoqda.", $code),
+            $delivery && in_array($status, ['delivery', 'on_the_way'], true) => TelegramText::markdown("🚚 *Buyurtmangiz yo'lga chiqdi!*\n🆔 ID: #{code}\n🚴 Kuryerimiz uni sizga yetkazish uchun tezlikda yo'lga chiqdi.", $code),
+            // P6-13: a pickup order with a queue number is called by it (again on every call from the till)
+            !$delivery && $status === 'ready' && $order->queue_number !== null => TelegramText::markdown("🔔 *Buyurtmangiz tayyor, raqam {number}!*\n🆔 ID: #{code}\n🏪 Kassaga kelib, raqamingizni ayting.", $code + ['number' => $order->queue_number]),
+            !$delivery && $status === 'ready' => TelegramText::markdown("🔔 *Buyurtmangiz tayyor, olib ketishingiz mumkin!*\n🆔 ID: #{code}\n🏪 Biz sizni kutmoqdamiz!", $code),
+            $status === 'ready' => TelegramText::markdown("📦 *Buyurtmangiz tayyor!*\n🆔 ID: #{code}\n🚴 Uni kuryer olib chiqadi.", $code),
+            $status === 'courier_assigned' => TelegramText::markdown("🚴 *Kuryer biriktirildi!*\n🆔 ID: #{code}\n📦 Buyurtmangizni kuryer olib chiqadi.", $code),
+            $delivery && $status === 'delivered' => TelegramText::markdown("🎉 *Buyurtmangiz muvaffaqiyatli yetkazildi!*\n🆔 ID: #{code}\n😋 Yoqimli ishtaha tilaymiz! Bizni tanlaganingiz uchun rahmat!", $code),
+            $status === 'delivered' => TelegramText::markdown("🎉 *Buyurtmangiz topshirildi!*\n🆔 ID: #{code}\n😋 Yoqimli ishtaha tilaymiz! Bizni tanlaganingiz uchun rahmat!", $code),
+            default => TelegramText::markdown("🔔 *Buyurtmangiz holati o'zgardi:* {status}\n🆔 ID: #{code}", $code + ['status' => $order->status->label()]),
+        };
+
+        if ($delivery) {
+            $courier = in_array($status, ['delivery', 'on_the_way'], true) ? $order->courier : null;
+            if ($courier) {
+                $message->say("\n👤 *Kuryer:* {courier}", ['courier' => $courier->name . ($courier->phone ? " ({$courier->phone})" : '')]);
+            }
+
+            return $message;
+        }
+
+        // Taken already: nobody is sent to the counter again
+        return $status === 'delivered' ? $message : $this->sayPickupPlace($message, $order);
+    }
+
+    /** Where a pickup is taken from, and whom to call. */
+    private function sayPickupPlace(TelegramText $message, Order $order): TelegramText
+    {
+        // The branch's number, else the store's own, else a manager's/owner's
+        $phone = $order->branch?->phone ?: $order->store?->phone;
+        if (!$phone) {
+            $manager = \App\Models\User::where('store_id', $order->store_id)
+                ->whereIn('role', [\App\Enums\UserRole::MANAGER->value, \App\Enums\UserRole::OWNER->value])
+                ->whereNotNull('phone')
+                ->first();
+            $phone = $manager?->phone ?: 'Ko\'rsatilmagan';
+        }
+
+        return $message->say("\n\n🏪 *Olib ketish manzili:*\n🏢 Kafe: *{cafe}*\n📍 Manzil: {address}\n📞 Tel: {phone}", [
+            'cafe' => $order->branch?->name ?: ($order->store->name ?? 'Kafe'),
+            'address' => $order->branch?->address ?: ($order->store?->address ?: 'Ko\'rsatilmagan'),
+            'phone' => $phone,
+        ]);
+    }
+
+    /**
      * The customer's cancellation message, with the reason (and the store's note) when one was recorded.
      */
-    protected function cancelledText(Order $order): string
+    protected function cancelledText(Order $order): TelegramText
     {
         $reason = $order->cancel_reason;
+        $message = TelegramText::markdown("❌ *Buyurtmangiz bekor qilindi.*\n🆔 ID: #{code}", ['code' => $order->short_code]);
+        if ($reason) {
+            $message->say("\n📝 *Sabab:* {reason}", ['reason' => $reason->customerLabel()]);
+        }
+        if ($reason !== CancelReason::CUSTOMER_REQUEST) {
+            $this->sayNote($message, $order);
+            $message->say("\n😔 Agar xatolik bo'lgan bo'lsa, iltimos biz bilan bog'laning.");
+        }
 
-        return "❌ *Buyurtmangiz bekor qilindi.*\n🆔 ID: #{$order->short_code}"
-            . ($reason ? "\n📝 *Sabab:* {$reason->customerLabel()}" : '')
-            . ($order->cancel_note && $reason !== CancelReason::CUSTOMER_REQUEST ? "\n💬 " . $this->escapeMarkdown($order->cancel_note) : '')
-            . ($reason === CancelReason::CUSTOMER_REQUEST ? '' : "\n😔 Agar xatolik bo'lgan bo'lsa, iltimos biz bilan bog'laning.")
-            . $this->storeRefundLine($order);
+        // L1-7: the money of a paid order, right after the news that there will be no food
+        $money = CustomerRefundWords::closed($order);
+
+        return $money !== null ? $message->say("\n{icon} {money}", ['icon' => CustomerRefundWords::storeGivesBack($order) ? '🏪' : '💸', 'money' => $money]) : $message;
+    }
+
+    private function sayNote(TelegramText $message, Order $order): void
+    {
+        if ($order->cancel_note) {
+            $message->say("\n💬 {note}", ['note' => $order->cancel_note]);
+        }
     }
 
     /**
-     * Owner decision 4: money paid into the restaurant's own account goes back from there (RIZQIM holds none of it):
-     * said for as long as it is not seen back.
+     * L1-7: a part of a paid order was approved to go back (OrderRefundRequest, TellCustomerOfRefund).
      */
-    protected function storeRefundLine(Order $order): string
+    public function sendRefundApproved(OrderRefundRequest $refund): void
     {
-        $refund = \App\Services\Payment\StoreOwnRefund::forCustomer($order, $order->payments()->get(['id', 'order_id', 'provider', 'provider_transaction_id', 'status', 'payload']));
+        $order = $refund->order;
+        if ($order?->user === null || $order->channel->isPos()) {
+            return;
+        }
 
-        return $refund !== null && !$refund['returned'] ? "\n🏪 " . \App\Services\Payment\StoreOwnRefund::LABEL . '.' : '';
-    }
+        $message = null;
+        if ($order->user->telegram_id && $this->telegram->isConfigured()) {
+            $toBalance = ($refund->execution['mode'] ?? null) === 'balance';
+            $values = ['code' => $order->short_code, 'sum' => $this->sum($refund->amount)];
+            $message = $toBalance
+                ? TelegramText::markdown("💸 *Buyurtmangiz bo'yicha pul qaytarildi*\n🆔 ID: #{code}\n💰 Summa: *{sum} UZS*\n👛 Mablag' keshbek balansingizga qaytarildi.", $values)
+                : TelegramText::markdown("💸 *Buyurtmangiz bo'yicha pul qaytariladi*\n🆔 ID: #{code}\n💰 Summa: *{sum} UZS*", $values);
+            if (($refund->execution['refund_by'] ?? null) === StoreOwnRefund::REFUND_BY) {
+                $message->say("\n🏪 {label}.", ['label' => StoreOwnRefund::LABEL]);
+            }
+        }
 
-    /**
-     * Free text inside a (legacy) Markdown message: its markup characters are escaped so it cannot break the message.
-     */
-    protected function escapeMarkdown(string $text): string
-    {
-        return str_replace(['_', '*', '`', '['], ['\\_', '\\*', '\\`', '\\['], $text);
+        $this->router->send($order->user, new NotificationMessage(
+            NotificationType::ORDER_UPDATES,
+            telegram: $message !== null ? new TelegramContent((string) $message, $message->options(), [
+                'user_id' => $order->user->id, 'order_id' => $order->id, 'type' => 'telegram_customer_refund_approved',
+            ]) : null,
+            push: $this->pushMessages->forRefundApproved($order, $refund),
+        ));
     }
 
     /**
@@ -631,22 +643,29 @@ class TelegramNotificationService
      * balance, both leaving the payment refunded. Cash, and a card payment flagged for a manual refund, are still to
      * be returned; owner decision 4: by the restaurant from its own account when it was paid there.
      */
-    protected function refundText(Order $order): string
+    protected function refundText(Order $order): TelegramText
     {
-        $amount = (float) $order->total_price;
-        $returned = $order->payment_method !== 'cash' && $order->payment_status === \App\Enums\PaymentStatus::REFUNDED;
+        $returned = CustomerRefundWords::isBack($order);
+        $message = $returned
+            ? TelegramText::markdown("💸 *Buyurtmangiz bo'yicha pul qaytarildi*\n🆔 ID: #{code}", ['code' => $order->short_code])
+            : TelegramText::markdown("💸 *Buyurtmangiz bo'yicha pul qaytariladi*\n🆔 ID: #{code}", ['code' => $order->short_code]);
+        if ((float) $order->total_price > 0) {
+            $message->say("\n💰 Summa: *{total} UZS*", ['total' => $this->sum($order->total_price)]);
+        }
+        if ($returned && $order->payment_method === 'keshbek') {
+            $message->say("\n👛 Mablag' keshbek balansingizga qaytarildi.");
+        }
 
-        return "💸 *Buyurtmangiz bo'yicha pul " . ($returned ? 'qaytarildi' : 'qaytariladi') . "*\n🆔 ID: #{$order->short_code}"
-            . ($amount > 0 ? "\n💰 Summa: *" . number_format($amount, 0, '.', ' ') . " UZS*" : '')
-            . ($returned && $order->payment_method === 'keshbek' ? "\n👛 Mablag' keshbek balansingizga qaytarildi." : '')
-            . (!$returned ? $this->storeRefundLine($order) : '');
+        return CustomerRefundWords::storeGivesBack($order) ? $message->say("\n🏪 {label}.", ['label' => StoreOwnRefund::LABEL]) : $message;
     }
 
-    protected function sendMessage(string $chatId, string $text, array $replyMarkup = [], string $parseMode = 'Markdown'): void
+    private function sum(mixed $amount): string
     {
-        $this->telegram->sendMessage($chatId, $text, [
-            'parse_mode' => $parseMode,
-            'reply_markup' => $replyMarkup,
-        ]);
+        return number_format((float) $amount, 0, '.', ' ');
+    }
+
+    protected function sendMessage(string $chatId, TelegramText $text, array $replyMarkup = []): void
+    {
+        $this->telegram->sendMessage($chatId, (string) $text, $text->options(['reply_markup' => $replyMarkup]));
     }
 }

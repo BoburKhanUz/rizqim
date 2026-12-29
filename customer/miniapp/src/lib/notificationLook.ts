@@ -8,6 +8,7 @@ export type NotificationTone = 'success' | 'danger' | 'info' | 'brand' | 'warnin
 const LOOK: Record<string, { icon: LucideIcon; tone: NotificationTone }> = {
   delivered: { icon: CheckCircle2, tone: 'success' },
   accepted: { icon: CheckCircle2, tone: 'success' },
+  ready: { icon: PackageCheck, tone: 'success' },
   store_payment_required: { icon: ShieldAlert, tone: 'danger' },
   complaint_reply: { icon: MessageSquare, tone: 'info' },
   new_order: { icon: Sparkles, tone: 'brand' },

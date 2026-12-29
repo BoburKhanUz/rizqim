@@ -276,6 +276,28 @@ nomi va filialdan taxminiy masofa, 0,5 km gacha yaxlitlangan). To'liq manzilni b
 ("biriktirildi" xabari va ilova). Kuryer "Yetkazildi" tugmasini bosib yakunlagan xabar buyurtma kodi, summa va natija
 bilan almashtiriladi (mijoz, manzil, izoh qolmaydi).
 
+**Telegram xabaridagi odam yozgan matn.** Ism, izoh, manzil, taom nomi xabarda qanday yozilgan bo'lsa, shunday chiqadi
+(`_`, `*`, `[` ham): belgilash (Markdown, HTML) faqat `App\Services\Telegram\TelegramText` da — matn o'zgarmas andaza,
+qiymatlar `{joy}` orqali beriladi; qo'lda `parse_mode` qo'yilgan xabarni `TelegramTextGuardTest` o'tkazmaydi. Telegram
+shunda ham «can't parse entities» (400) desa, xabar o'sha zahoti belgisiz, tugmalari bilan bir marta yana yuboriladi.
+
+**Mijozga holat xabarlari.** Telegram, push va `GET /notifications` bir xil so'z aytadi: olib ketishda `ready` — «tayyor,
+olib ketishingiz mumkin» (manzil bilan), `delivered` — «topshirildi» (manzilsiz); yetkazishda `ready` — «tayyor, uni
+kuryer olib chiqadi», `courier_assigned` — «Kuryer biriktirildi». Holatning inglizcha kodi hech qaysi xabarda chiqmaydi.
+`GET /notifications` turlariga `telegram_customer_ready` va `telegram_customer_courier_assigned` qo'shildi. Mini App olib
+ketish buyurtmasining `delivered` holatini «Topshirildi» / «Выдан» / «Handed over» deb ko'rsatadi.
+
+**Telegramdagi buyurtma kartasi (tugmalar).** Olib ketish ikki bosqich: «Olib ketishga tayyor» (`ready`) buyurtmani
+`ready` qiladi, keyin «Mijozga topshirildi» (`handover`, faqat `ready` dan) `delivered` qiladi. `ready` yetkazish
+buyurtmasida «Yetkazishga berish» bor. Avval yuborilgan kartalardagi eski tugma (`complete`) yetkazishda `delivered`,
+olib ketishda — yozuvi aytganidek — `ready` qiladi.
+Buyurtmaga boshqa joyda (kassa, panel, boshqa telefon) javob berilgan yoki tugmaning 24 soati o'tgan bo'lsa, bosish hech
+narsani o'zgartirmaydi, lekin karta bugungi holati va tugmalari bilan qayta chiziladi (faqat shu buyurtmani ko'ra oladigan
+xodimga). Bir nechta filiali bor do'konda kartada filial nomi yoziladi.
+
+**Xabarlardagi vaqt.** Karta, kechikkan kuryer ogohlantirishi, kuryerning yakunlangan xabari va buyurtmalar hisoboti
+(CSV, «Sana») vaqtni do'konning vaqt mintaqasida yozadi (`StoreTimezone`), server vaqtida (UTC) emas.
+
 ## 7. So'rovlar cheklovi (rate limit)
 
 Umumiy: kirgan foydalanuvchiga daqiqasiga 300 ta (`api`). Oshsa 429 va `Retry-After`. Maxsus cheklovlar:
@@ -1595,6 +1617,14 @@ qaytarish yozilgan (bekor qilingan to'langan buyurtma, tasdiqlangan qaytarish so
 belgilagan bo'lsa (`POST /admin/orders/{uuid}/store-own-refund/returned`) `true`. Boshqa hollarda `null`. `returned: false`
 bo'lsa Mini App «Pulni ovqatxona o'z hisobidan qaytaradi» deb yozadi; Telegram xabari va ilova push'i ham «qaytarildi»
 demaydi.
+
+**Bekor qilingan to'langan buyurtma va qisman qaytarish.** Onlayn yoki keshbek bilan to'langan buyurtma `canceled` yoki
+`rejected` bo'lsa, mijozga Telegram, push va «Buyurtmalarim»da puli haqida ham aytiladi (`CustomerRefundWords`):
+«To'lovingiz qaytariladi», keshbekda «Mablag' keshbek balansingizga qaytarildi», ovqatxona hisobidagi pulda «Pulni ovqatxona
+o'z hisobidan qaytaradi». Muddat va'da qilinmaydi; «qaytarildi» faqat pul qaytgach aytiladi. Naqd va to'lanmagan buyurtmada pul
+haqida gap yo'q. Qaytarish so'rovi **qisman** (yoki yetkazilmagan buyurtma bo'yicha) tasdiqlansa, mijozga summasi bilan bitta
+xabar boradi (`telegram_customer_refund_approved`), `GET /orders` esa `refund_amount: string|null` — shunday tasdiqlangan
+summalar jami — qaytaradi. Yetkazilgan buyurtmaning to'liq qaytarilishi `refunded` holatining o'zi, `refund_amount` unda `null`.
 
 **Buyurtma cheklari (`receipts`).** `GET /orders` (barcha scope'lar) mijozning **o'z** buyurtmalarida `seller` va
 `receipts` qaytaradi (`App\Domain\Receipts\CustomerOrderReceipts`), faqat `customer` roli uchun; xodim ro'yxatlarida

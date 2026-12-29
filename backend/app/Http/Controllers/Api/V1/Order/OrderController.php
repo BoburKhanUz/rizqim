@@ -126,6 +126,7 @@ class OrderController extends Controller
                 app(\App\Domain\Receipts\CustomerOrderReceipts::class)->attach($orders);
                 // Owner decision 4: a refund the restaurant makes from its own account, until the money is seen back
                 \App\Services\Payment\StoreOwnRefund::attachForCustomer($orders);
+                \App\Services\Notifications\CustomerRefundWords::attach($orders);
             }
         };
 
@@ -717,6 +718,7 @@ class OrderController extends Controller
         $own = collect([$result->order]);
         app(\App\Domain\Receipts\CustomerOrderReceipts::class)->attach($own);
         \App\Services\Payment\StoreOwnRefund::attachForCustomer($own);
+        \App\Services\Notifications\CustomerRefundWords::attach($own);
 
         return $this->success(new CustomerOrderResource($result->order), 'Buyurtma bekor qilindi.');
     }

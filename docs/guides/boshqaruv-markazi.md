@@ -306,6 +306,7 @@ Tasdiq kutayotgan so'rovlar Moliya xodimiga Buyurtmalar sahifasining tepasida ko
 Tasdiqlanganda: yetkazilgan buyurtma to'liq qaytarilsa, holati "Qaytarildi" bo'ladi, ovqatxona komissiyasi va unga
 o'tkazilgan pul qaytariladi, keshbek mijozga o'zi qaytadi. **Click, Payme va naqd pulni tasdiqlagan xodim o'zi qaytaradi**
 (to'lov tizimi kabinetida yoki naqd) — kartada "... mijozga to'lov tizimi kabinetida yoki naqd qaytariladi" deb yoziladi.
+Mijozga tasdiq haqida xabar (Telegram va push) summasi bilan o'zi boradi va "Buyurtmalarim"da ko'rinadi; muddat aytilmaydi.
 Markaz hozircha to'lov tizimiga o'zi murojaat qilmaydi.
 
 **Ovqatxona sifati (30 kun)** — sahifa pastidagi tugma: har bir ovqatxona uchun buyurtmalar soni, qabul qilish ulushi,

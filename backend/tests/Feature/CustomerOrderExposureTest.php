@@ -24,7 +24,7 @@ class CustomerOrderExposureTest extends TestCase
         'id', 'uuid', 'short_code', 'store_id', 'branch_id', 'status', 'payment_status', 'payment_method', 'order_type',
         'type', 'currency', 'subtotal', 'discount', 'delivery_price', 'packaging_amount', 'packaging_lines',
         'total_price', 'notes', 'cancel_reason', 'cancel_note', 'address', 'shipping_address', 'queue_number',
-        'pickup_status', 'pickup_at', 'created_at', 'updated_at', 'items', 'seller', 'receipts', 'refund', 'delivery_code',
+        'pickup_status', 'pickup_at', 'created_at', 'updated_at', 'items', 'seller', 'receipts', 'refund', 'refund_amount', 'delivery_code',
     ];
 
     private const ITEM_KEYS = [

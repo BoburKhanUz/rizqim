@@ -140,10 +140,8 @@ class TelegramMessageHandler
         // A store link brought them: the button opens that store's page
         $orderButton = $this->telegram->webAppButton('🍔 Buyurtma berish', $this->storePath(($touch ?? null)?->storeUuid));
         if ($orderButton) {
-            $messages[] = ["Buyurtma berishni boshlash uchun quyidagi tugmani bosing 👇", [
-                'parse_mode' => 'Markdown',
-                'reply_markup' => ['inline_keyboard' => [[$orderButton]]],
-            ]];
+            $text = TelegramText::markdown('Buyurtma berishni boshlash uchun quyidagi tugmani bosing 👇');
+            $messages[] = [(string) $text, $text->options(['reply_markup' => ['inline_keyboard' => [[$orderButton]]]])];
         }
         $this->telegram->sendMessagesInOrder($chatId, $messages);
 
@@ -242,9 +240,8 @@ class TelegramMessageHandler
             $this->telegram->sendMessage($previousChatId, "⚠️ {$store->name} restorani buyurtmalari endi boshqa chatga yuboriladi: bu chat restorandan uzildi. Agar buni siz qilmagan bo'lsangiz, restoran egasiga xabar bering.");
         }
 
-        $this->telegram->sendMessage($chatId, "✅ *{$store->name}* restorani ushbu chatga muvaffaqiyatli bog'landi!\n\nEndi barcha yangi buyurtmalar va bildirishnomalar shu yerga keladi.", [
-            'parse_mode' => 'Markdown',
-        ]);
+        $linked = TelegramText::markdown("✅ *{store}* restorani ushbu chatga muvaffaqiyatli bog'landi!\n\nEndi barcha yangi buyurtmalar va bildirishnomalar shu yerga keladi.", ['store' => $store->name]);
+        $this->telegram->sendMessage($chatId, (string) $linked, $linked->options());
 
         return 'store_linked';
     }
@@ -322,20 +319,22 @@ class TelegramMessageHandler
 
         if ($account !== null) {
             if ($this->telegram->isConfigured()) {
-                $roleLabel = $account->role->label();
-                $this->telegram->sendMessage($chatId, "✅ *Rolingiz yangilandi!*\n\nSiz muvaffaqiyatli *{$roleLabel}* roliga o'tdingiz!\nDo'kon: " . ($account->store->name ?? 'Noma\'lum'), [
-                    'parse_mode' => 'Markdown',
+                $welcome = TelegramText::markdown("✅ *Rolingiz yangilandi!*\n\nSiz muvaffaqiyatli *{role}* roliga o'tdingiz!\nDo'kon: {store}", [
+                    'role' => $account->role->label(),
+                    'store' => $account->store->name ?? "Noma'lum",
                 ]);
+                $this->telegram->sendMessage($chatId, (string) $welcome, $welcome->options());
             }
 
             return 'employee_linked';
         }
 
         if ($this->telegram->isConfigured()) {
-            $roleLabel = $employee->role->label();
-            $this->telegram->sendMessage($chatId, "✅ *Tabriklaymiz!*\n\nSiz muvaffaqiyatli *{$roleLabel}* sifatida ro'yxatdan o'tdingiz!\nDo'kon: " . ($employee->store->name ?? 'Noma\'lum'), [
-                'parse_mode' => 'Markdown',
+            $welcome = TelegramText::markdown("✅ *Tabriklaymiz!*\n\nSiz muvaffaqiyatli *{role}* sifatida ro'yxatdan o'tdingiz!\nDo'kon: {store}", [
+                'role' => $employee->role->label(),
+                'store' => $employee->store->name ?? "Noma'lum",
             ]);
+            $this->telegram->sendMessage($chatId, (string) $welcome, $welcome->options());
         }
 
         return 'employee_linked';
@@ -357,8 +356,8 @@ class TelegramMessageHandler
         $role = $existingUser ? $existingUser->role->value : 'customer';
 
         if ($role === 'customer' && (!$existingUser || !$existingUser->phone)) {
-            $welcomeText = "👋 *Assalomu alaykum!*\n\nBizning mazali taomlarimizga buyurtma berish uchun iltimos, pastdagi tugmani bosib telefon raqamingizni tasdiqlang 👇"
-                . "\n\n" . $this->consentNotice();
+            $welcomeText = TelegramText::markdown("👋 *Assalomu alaykum!*\n\nBizning mazali taomlarimizga buyurtma berish uchun iltimos, pastdagi tugmani bosib telefon raqamingizni tasdiqlang 👇\n\n")
+                ->with($this->consentNotice());
             $keyboard = [
                 'keyboard' => [
                     [
@@ -369,27 +368,23 @@ class TelegramMessageHandler
                 'one_time_keyboard' => true
             ];
 
-            $this->telegram->sendMessage($chatId, $welcomeText, [
-                'parse_mode' => 'Markdown',
+            $this->telegram->sendMessage($chatId, (string) $welcomeText, $welcomeText->options([
                 'reply_markup' => $keyboard,
                 // Two links in the text: their previews would push the prompt away
                 'link_preview_options' => ['is_disabled' => true],
-            ]);
+            ]));
             return 'request_contact_sent';
         }
 
         if (in_array($role, [UserRole::OWNER->value, UserRole::MANAGER->value, UserRole::SUPER_ADMIN->value])) {
-            $welcomeText = "👋 *Assalomu alaykum, {$existingUser->name}!*\n\n";
-            $welcomeText .= "Tizimga xush kelibsiz. Boshqaruv paneliga kirish uchun quyidagi tugmani bosing 👇";
+            $welcomeText = TelegramText::markdown("👋 *Assalomu alaykum, {name}!*\n\nTizimga xush kelibsiz. Boshqaruv paneliga kirish uchun quyidagi tugmani bosing 👇", ['name' => $existingUser->name]);
             $buttonText = '⚙️ Boshqaruv paneli';
         } elseif ($role === UserRole::COURIER->value) {
-            $welcomeText = "👋 *Assalomu alaykum, {$existingUser->name}!*\n\n";
-            $welcomeText .= "Yangi buyurtmalarni qabul qilish va yetkazib berish holatini boshqarish uchun quyidagi tugmani bosing 👇";
+            $welcomeText = TelegramText::markdown("👋 *Assalomu alaykum, {name}!*\n\nYangi buyurtmalarni qabul qilish va yetkazib berish holatini boshqarish uchun quyidagi tugmani bosing 👇", ['name' => $existingUser->name]);
             $buttonText = '🛵 Kuryer paneli';
         } else {
             // Customer with phone
-            $welcomeText = "👋 *Assalomu alaykum!*\n\n";
-            $welcomeText .= "Bizning o'ta mazali va issiqqina fast-foodlarimizdan buyurtma berish uchun quyidagi tugmani bosing va ilovani ishga tushiring! 👇";
+            $welcomeText = TelegramText::markdown("👋 *Assalomu alaykum!*\n\nBizning o'ta mazali va issiqqina fast-foodlarimizdan buyurtma berish uchun quyidagi tugmani bosing va ilovani ishga tushiring! 👇");
             $buttonText = '🍔 Buyurtma berish';
             $path = $this->storePath($storeUuid);
         }
@@ -401,7 +396,7 @@ class TelegramMessageHandler
             return 'webapp_url_missing';
         }
 
-        $this->telegram->sendMessage($chatId, $welcomeText, ['parse_mode' => 'Markdown', 'reply_markup' => ['inline_keyboard' => [[$button]]]]);
+        $this->telegram->sendMessage($chatId, (string) $welcomeText, $welcomeText->options(['reply_markup' => ['inline_keyboard' => [[$button]]]]));
         return 'welcome_sent';
     }
 
@@ -413,16 +408,16 @@ class TelegramMessageHandler
 
     /**
      * "Click = consent": sending the phone number accepts the Terms of Use and the Privacy Policy on the public site
-     * (services.site.url). Legacy Markdown, like the message it is added to; a ")" or space in the URL would end the
-     * link early, so both are percent-encoded. The bot speaks Uzbek only.
+     * (services.site.url). The bot speaks Uzbek only.
      */
-    protected function consentNotice(): string
+    protected function consentNotice(): TelegramText
     {
         // An empty SITE_URL= line still means the public site, never a relative link
         $base = rtrim((string) (config('services.site.url') ?: 'https://rizqim.uz'), '/');
-        $link = fn (string $label, string $path) => '[' . $label . '](' . str_replace([')', ' '], ['%29', '%20'], $base . $path) . ')';
 
-        return 'Telefon raqamingizni yuborib, siz ' . $link('Foydalanish shartlari', '/shartlar')
-            . ' va ' . $link('Maxfiylik siyosati', '/maxfiylik') . 'ga rozilik bildirasiz.';
+        return TelegramText::markdown('Telefon raqamingizni yuborib, siz [Foydalanish shartlari]({terms}) va [Maxfiylik siyosati]({privacy})ga rozilik bildirasiz.', [
+            'terms' => $base . '/shartlar',
+            'privacy' => $base . '/maxfiylik',
+        ]);
     }
 }

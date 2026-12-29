@@ -272,18 +272,18 @@ class OrderLifecycleTelegramTest extends TestCase
         $this->assertSame($this->courier->id, StoreTransaction::where('order_id', $order->id)->value('performed_by'));
     }
 
-    public function test_deliver_button_auto_assigns_and_pickup_ready_button_completes(): void
+    public function test_deliver_button_auto_assigns_and_pickup_ready_button_makes_ready(): void
     {
         $delivery = $this->makeOrder(OrderStatus::PREPARING);
         $pickup = $this->makeOrder(OrderStatus::PREPARING, ['order_type' => 'pickup']);
 
         $this->press($this->button($delivery, 'deliver'), '5001')->assertJsonPath('status', 'success');
-        $this->press($this->button($pickup, 'complete'), '5001')->assertJsonPath('status', 'success');
+        $this->press($this->button($pickup, 'ready'), '5001')->assertJsonPath('status', 'success');
 
         $delivery->refresh();
         $this->assertSame(OrderStatus::COURIER_ASSIGNED, $delivery->status);
         $this->assertSame($this->courier->id, $delivery->courier_id);
-        $this->assertSame(OrderStatus::DELIVERED, $pickup->fresh()->status);
+        $this->assertSame(OrderStatus::READY, $pickup->fresh()->status);
     }
 
     public function test_order_cards_only_reach_managers_who_may_act_on_the_order(): void

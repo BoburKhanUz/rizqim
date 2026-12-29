@@ -80,7 +80,7 @@ class CustomerOrderAlertTest extends TestCase
             'handed to a courier in the app' => [
                 fn () => $this->actingAs($this->manager, 'sanctum')
                     ->postJson("/api/v1/orders/{$order->uuid}/assign-courier", ['courier_id' => $this->courier->id])->assertOk(),
-                "Buyurtmangiz holati o'zgardi",
+                "🚴 *Kuryer biriktirildi!*\n🆔 ID: #{$order->short_code}",
             ],
             // The courier line used to come only with the second, Mini App message
             'on the way, set by the courier' => [
@@ -111,7 +111,7 @@ class CustomerOrderAlertTest extends TestCase
         $this->assertSame(OrderStatus::REFUNDED, $order->fresh()->status);
         // One feed entry per status the in-app feed has always shown
         $this->assertSame(
-            ['telegram_customer_accepted', 'telegram_customer_on_the_way', 'telegram_customer_delivered'],
+            ['telegram_customer_accepted', 'telegram_customer_courier_assigned', 'telegram_customer_on_the_way', 'telegram_customer_delivered'],
             NotificationLog::where('user_id', $this->customer->id)->where('order_id', $order->id)->orderBy('id')->pluck('type')->all()
         );
     }

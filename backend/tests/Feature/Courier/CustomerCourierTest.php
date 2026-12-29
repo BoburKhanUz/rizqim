@@ -196,7 +196,7 @@ class CustomerCourierTest extends TestCase
         $this->assertSame(['away:Aziz'], $this->told());
     }
 
-    /** Word for word what the code before the courier app sent (the same test passes on it). */
+    /** What the code before the courier app sent; L1-2: its "assigned" in words, no longer the raw COURIER_ASSIGNED. */
     public function test_with_the_flag_off_the_customer_hears_what_they_always_did(): void
     {
         $this->courierApp(false);
@@ -204,7 +204,6 @@ class CustomerCourierTest extends TestCase
         $this->assign($order, $this->courier);
         $this->assign($order, $this->second);
         $this->setStatus($order, $this->second, 'on_the_way')->assertOk();
-        $assigned = "🔔 *Buyurtmangiz holati o'zgardi:* COURIER_ASSIGNED";
-        $this->assertSame([$assigned, $assigned, 'away:Botir'], $this->told());
+        $this->assertSame(['courier', 'courier', 'away:Botir'], $this->told());
     }
 }

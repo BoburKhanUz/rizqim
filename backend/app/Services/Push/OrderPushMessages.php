@@ -3,6 +3,9 @@
 namespace App\Services\Push;
 
 use App\Models\Order;
+use App\Models\OrderRefundRequest;
+use App\Services\Notifications\CustomerRefundWords;
+use App\Services\Payment\StoreOwnRefund;
 
 /**
  * The words of the order pushes (Uzbek) and the data their apps open the order with. Short on purpose: the full text
@@ -28,31 +31,33 @@ class OrderPushMessages
             'delivery', 'on_the_way' => ["Buyurtma yo'lga chiqdi", "{$code} buyurtmangiz yo'lda."],
             'delivered' => $delivery
                 ? ['Buyurtma yetkazildi', "{$code} buyurtmangiz yetkazildi. Yoqimli ishtaha!"]
-                : ['Buyurtma tayyor', "{$code} buyurtmangiz tayyor, olib ketishingiz mumkin."],
-            'canceled', 'rejected' => ['Buyurtma bekor qilindi', "{$code} buyurtmangiz bekor qilindi."],
+                : ['Buyurtma topshirildi', "{$code} buyurtmangiz topshirildi. Yoqimli ishtaha!"],
+            'canceled', 'rejected' => ['Buyurtma bekor qilindi', rtrim("{$code} buyurtmangiz bekor qilindi. " . CustomerRefundWords::closed($order))],
             // Owner decision 4: money paid into the restaurant's own account goes back from there, never "returned"
             // before it is seen back
-            'refunded' => $this->refundedByStore($order)
-                ? ['Pulni ovqatxona qaytaradi', "{$code} buyurtmangiz bo'yicha pulni ovqatxona o'z hisobidan qaytaradi."]
-                : ['Pul qaytarildi', "{$code} buyurtmangiz bo'yicha pul qaytarilmoqda."],
+            'refunded' => match (true) {
+                CustomerRefundWords::storeGivesBack($order) => ['Pulni ovqatxona qaytaradi', "{$code} buyurtmangiz bo'yicha pulni ovqatxona o'z hisobidan qaytaradi."],
+                CustomerRefundWords::isBack($order) => ['Pul qaytarildi', "{$code} buyurtmangiz bo'yicha pul qaytarildi."],
+                default => ['Pul qaytariladi', "{$code} buyurtmangiz bo'yicha pul qaytariladi."],
+            },
             default => ["Buyurtma holati o'zgardi", "{$code} buyurtmangiz holati yangilandi."],
         };
 
         return new PushContent($title, $body, $this->data($order, 'order_updates'), $this->collapseKey($order));
     }
 
-    /**
-     * Whether the order's refund is the restaurant's to make from its own account and not seen back yet.
-     */
-    protected function refundedByStore(Order $order): bool
+    /** A part of a paid order was approved to go back. */
+    public function forRefundApproved(Order $order, OrderRefundRequest $refund): PushContent
     {
-        if (!\App\Services\Payment\StoreOwnRefund::isStoreOwned($order)) {
-            return false;
-        }
-        $refund = \App\Services\Payment\StoreOwnRefund::forCustomer($order, \App\Models\Payment::query()->where('order_id', $order->id)
-            ->get(['id', 'order_id', 'provider', 'provider_transaction_id', 'status', 'payload']));
+        $sum = number_format((float) $refund->amount, 0, '.', ' ') . ' UZS';
+        $code = "#{$order->short_code}";
+        [$title, $body] = match (true) {
+            ($refund->execution['refund_by'] ?? null) === StoreOwnRefund::REFUND_BY => ['Pulni ovqatxona qaytaradi', "{$code} buyurtmangiz bo'yicha {$sum} ni ovqatxona o'z hisobidan qaytaradi."],
+            ($refund->execution['mode'] ?? null) === 'balance' => ['Pul qaytarildi', "{$code} buyurtmangiz bo'yicha {$sum} keshbek balansingizga qaytarildi."],
+            default => ['Pul qaytariladi', "{$code} buyurtmangiz bo'yicha {$sum} qaytariladi."],
+        };
 
-        return $refund !== null && !$refund['returned'];
+        return new PushContent($title, $body, $this->data($order, 'order_updates'), $this->collapseKey($order));
     }
 
     /**

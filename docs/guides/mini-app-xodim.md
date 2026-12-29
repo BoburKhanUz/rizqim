@@ -117,6 +117,27 @@ zona, kuryer, **Taomlar**, **Hisob** (taomlar summasi, chegirma, yetkazish, xizm
 
 Yakunlangan buyurtmalar **Yakunlangan** yorlig'ida; ro'yxat oxirida yana yuklash tugmasi bor.
 
+### Telegramga kelgan buyurtma kartasi
+
+Yangi buyurtma do'kon chatiga va menejerlarga bot xabari bo'lib ham keladi. Uni shu xabarning tugmalari bilan yuritsa bo'ladi:
+
+| Holat | Tugma |
+|---|---|
+| Yangi | **Qabul qilish**, **Rad etish** |
+| Qabul qilindi | **Tayyorlashni boshlash**, **Bekor qilish** |
+| Tayyorlanmoqda (yetkazish) | **Yetkazishga berish**, **Bekor qilish** |
+| Tayyorlanmoqda (olib ketish) | **Olib ketishga tayyor**, **Bekor qilish** |
+| Tayyor (yetkazish) | **Yetkazishga berish**, **Bekor qilish** |
+| Tayyor (olib ketish) | **Mijozga topshirildi**, **Bekor qilish** |
+| Kuryer biriktirildi | **Yo'lga chiqdi** |
+| Yo'lda | **Yetkazildi** |
+
+**Olib ketishga tayyor** buyurtmani yakunlamaydi: mijozga "tayyor, olib ketishingiz mumkin" xabari boradi. Mijoz taomni olgach
+**Mijozga topshirildi** ni bosing.
+
+Buyurtmaga kassada, panelda yoki boshqa telefonda javob berilgan bo'lsa, eski kartadagi tugma hech narsani buzmaydi: bosganingizda
+karta yangilanadi va hozirgi holatga mos tugmalar chiqadi. Bir nechta filialingiz bo'lsa, kartada filial nomi ham bor.
+
 ## 5. Stop-list va qozon (ega va menejer)
 
 Menejer: pastki menyuda **Stop-list**. Ega: **Profil** → **Stop-list va qozon** (yoki **Menyu** ichidagi **Stop-list va qozon** tugmasi).

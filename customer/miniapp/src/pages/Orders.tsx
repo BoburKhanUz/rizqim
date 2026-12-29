@@ -223,6 +223,13 @@ export default function Orders() {
     const hasReason = (order.status === 'canceled' || order.status === 'rejected') && (order.cancel_reason || order.cancel_note);
     // Owner decision 4: money paid into the restaurant's own account comes back from there: never "refunded" before it is
     const refundByStore = order.refund?.refund_by === 'store_own_account' && !order.refund.returned;
+    // A paid order that was cancelled or rejected: what happens to the money (cash was never taken)
+    const closedPaid = (order.status === 'canceled' || order.status === 'rejected') && order.payment_method !== 'cash' && !refundByStore;
+    const moneyKey = !closedPaid ? undefined : order.payment_status === 'refunded' || order.refund?.returned ? 'orderMoneyIsBack' : order.payment_status === 'paid' ? 'orderMoneyComesBack' : undefined;
+    const refundAmount = order.status !== 'refunded' && order.refund_amount ? order.refund_amount : null;
+    // What the status alone would say wrongly: a refund still to come, and a pickup nobody "delivered"
+    const badgeKey =
+      refundByStore && order.status === 'refunded' ? 'status_refundByStore' : order.status === 'delivered' && order.type !== 'delivery' ? 'status_handedOver' : undefined;
 
     return (
       <Card key={order.id} padded={false} className="p-4">
@@ -249,7 +256,7 @@ export default function Orders() {
 
           {/* Beside the date; under it only when large text leaves no room */}
           <div className="ml-auto flex shrink-0 flex-col items-end gap-2">
-            <StatusBadge status={order.status} audience="customer" labelKey={refundByStore && order.status === 'refunded' ? 'status_refundByStore' : undefined} />
+            <StatusBadge status={order.status} audience="customer" labelKey={badgeKey} />
             <span className="text-body font-bold text-brand">{formatMoney(order.total_price, language)}</span>
           </div>
         </div>
@@ -270,6 +277,17 @@ export default function Orders() {
           <p className="mt-3 rounded-control bg-info-soft p-3 text-footnote font-medium text-info-soft-fg" data-testid="order-refund-by-store">
             {t('orderRefundByStore')}
           </p>
+        )}
+
+        {(moneyKey || refundAmount) && (
+          <div className="mt-3 flex flex-col gap-1 rounded-control bg-info-soft p-3 text-footnote font-medium text-info-soft-fg" data-testid="order-money">
+            {moneyKey && <p>{t(moneyKey)}</p>}
+            {refundAmount && (
+              <p>
+                {t('orderRefundApproved')}: <span className="whitespace-nowrap font-bold">{formatMoney(refundAmount, language)}</span>
+              </p>
+            )}
+          </div>
         )}
 
         {/* Why a canceled or rejected order was */}

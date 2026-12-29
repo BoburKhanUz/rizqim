@@ -229,7 +229,7 @@ class PosQueueReviewFixesTest extends TestCase
         $this->assertCount(3, $texts);
         $this->assertStringContainsString('qabul qilindi', $texts[0]);
         $this->assertStringContainsString('tayyorlanmoqda', $texts[1]);
-        $this->assertStringContainsString('olib ketishingiz mumkin', $texts[2]);
+        $this->assertStringContainsString('topshirildi', $texts[2]);
         $this->assertSame(OrderStatus::DELIVERED, $order->refresh()->status);
     }
 
