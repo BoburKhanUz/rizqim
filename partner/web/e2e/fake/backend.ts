@@ -387,6 +387,8 @@ export class FakeBackend {
       if (reply) return reply
     }
 
+    // Every page asks whether the kitchen's tickets are printed: here they are
+    if (req.method === 'GET' && req.path === '/v1/pos/kitchen-tickets/silent') return ok({ silent: false, branches: [] })
     if (req.method === 'GET' && req.path === '/v1/complaints') {
       return ok(this.complaints.filter((complaint) => !req.query.status || complaint.status === req.query.status))
     }

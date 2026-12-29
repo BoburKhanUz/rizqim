@@ -13,6 +13,7 @@ use App\Enums\PaymentStatus;
 use App\Models\Branch;
 use App\Models\Order;
 use App\Models\OrderBill;
+use App\Models\OrderBillItem;
 use App\Models\OrderItem;
 use App\Models\Payment;
 use App\Models\PosRefund;
@@ -192,7 +193,7 @@ final class OnlineTillPayment
      * again, a wrong tender most often: once a bill's payments are all back the bill is voided, whatever receipts it had,
      * so its lines are billed, sold and costed once, and the money is due. A bill of a shift closed since is not voided but
      * reopened (OrderBill::$reopened_at): the closed day's report, profit and staff pay keep that sale, today has the refund,
-     * and paid again it is no second sale (OrderBill::REPEAT_SQL). One handed over stays as it is. Of one cancelled
+     * and paid again it is no second sale (SoldOnce). One handed over stays as it is. Of one cancelled
      * or refunded the customer was promised the money: they hear that it is back (queued, once the refund is committed).
      */
     public static function givenBack(Order $order, OrderBill $bill, PosRefund $refund): void
@@ -289,7 +290,10 @@ final class OnlineTillPayment
     /**
      * The order was cancelled (OrderStatusService, its row locked): a bill nobody paid is voided, so no till takes money
      * for it; and once a bill of it was paid, the lines the kitchen had not finished are voided, as a till's own order
-     * refunded and cancelled has them (PosOrderService::cancelRefunded): not a sale of the profit report.
+     * refunded and cancelled has them (PosOrderService::cancelRefunded): not a sale of the profit report. Not a line on a
+     * paid bill of a shift closed since (soldOnClosedShifts; review G, G1): that day sold it, whatever happens to the order.
+     * What the food needs does not read this mark: the portions are back already (OrderStatusService::restoreStock), and
+     * the board and the kitchen's paper go by the order's status and the lines' kitchen_status.
      */
     public static function cancelled(Order $order, ?User $actor): void
     {
@@ -301,10 +305,26 @@ final class OnlineTillPayment
             ->whereNotExists(fn ($payments) => $payments->selectRaw('1')->from('payments')->whereColumn('payments.bill_id', 'order_bills.id'))
             ->update(['status' => BillStatus::VOID->value, 'voided_at' => now(), 'updated_at' => now()]);
         if (OrderBill::where('order_id', $order->id)->current()->exists()) {
+            $sold = self::soldOnClosedShifts($order);
             OrderItem::withComboParts()->where('order_id', $order->id)->whereNull('voided_at')
                 ->whereIn('kitchen_status', KitchenItemStatus::cookingValues())
+                ->whereNotIn('id', $sold)
+                ->where(fn ($line) => $line->whereNull('combo_parent_id')->orWhereNotIn('combo_parent_id', $sold))
                 ->update(['voided_at' => now(), 'voided_by' => $actor?->id, 'void_reason' => 'Buyurtma bekor qilindi']);
         }
+    }
+
+    /**
+     * The order's lines on its paid bills of shifts closed since, given back or not (a combo by its own line).
+     *
+     * @return list<int>
+     */
+    private static function soldOnClosedShifts(Order $order): array
+    {
+        $closed = OrderBill::where('order_id', $order->id)->where('status', BillStatus::PAID->value)->get(['id', 'shift_id'])
+            ->filter(fn (OrderBill $bill) => self::onClosedShift($bill))->pluck('id');
+
+        return OrderBillItem::whereIn('bill_id', $closed)->distinct()->pluck('order_item_id')->map(fn ($id) => (int) $id)->values()->all();
     }
 
     /** Unpaid, and of a status and a day the till may still take money for. */

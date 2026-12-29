@@ -163,6 +163,34 @@ class KitchenTicketRoadsTest extends TestCase
         $this->assertSame('Buyurtma bekor qilindi', $tickets[0]['note']);
     }
 
+    /** Review G (G1): paid at the till yesterday, that shift closed, nothing cooked yet; the dish stays that day's sale. */
+    public function test_a_pickup_paid_on_a_closed_day_and_cancelled_still_reaches_the_board_the_paper_and_the_stock(): void
+    {
+        $order = $this->onlineOrder(['payment_method' => 'cash', 'payment_owner' => 'STORE']);
+        \App\Models\Payment::create(['order_id' => $order->id, 'store_id' => $this->store->id, 'provider' => 'cash', 'amount' => '18000', 'status' => 'pending']);
+        $this->shashlik->forceFill(['stock' => 999])->save();
+        $line = OrderItem::where('order_id', $order->id)->sole();
+        $line->forceFill(['stock_taken' => '1'])->save();
+        app(OrderStatusService::class)->transition($order, OrderStatus::ACCEPTED, null);
+        $this->assertCount(1, $this->printAll());
+        $bill = $this->tillAs('POST', "/pos/orders/{$order->uuid}/bills", ['version' => (int) $order->refresh()->version, 'mode' => 'single'])->assertCreated()->json('data.bills.0.uuid');
+        $this->tillAs('POST', "/pos/bills/{$bill}/payments", ['tenders' => [['tender' => 'cash', 'amount' => '18000']]])->assertOk();
+        $this->shift->forceFill(['status' => 'closed', 'closed_at' => now()])->save();
+        Carbon::setTestNow(now()->addHours(12));
+
+        app(OrderStatusService::class)->transition($order->refresh(), OrderStatus::CANCELED, $this->manager, ['cancel_reason' => 'other']);
+
+        $this->assertNull($line->refresh()->voided_at);
+        $this->till['device']->forceFill(['last_seen_at' => now()])->save();
+        $tickets = $this->printAll();
+        $this->assertSame([['void', (int) $this->grill->id, ['Shashlik']]], array_map(self::says(...), $tickets));
+        $this->assertSame('Buyurtma bekor qilindi', $tickets[0]['note']);
+        $board = collect($this->actingAs($this->manager, 'sanctum')->getJson('/api/v1/staff/kitchen/tickets?canceled_within=10')->assertOk()->json('data'))->keyBy('uuid');
+        $this->assertSame('canceled', $board[$order->uuid]['status']);
+        $this->assertNotNull($board[$order->uuid]['canceled_at']);
+        $this->assertSame(1000.0, (float) $this->shashlik->refresh()->stock);
+    }
+
     public function test_a_moved_table_changes_the_waiting_ticket_or_prints_a_note_after_it(): void
     {
         $table = DiningTable::create(['store_id' => $this->store->id, 'branch_id' => $this->branch->id, 'hall_id' => $this->hall->id, 'name' => 'Stol 8', 'kind' => 'table', 'seats' => 4]);

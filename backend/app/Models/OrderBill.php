@@ -83,16 +83,6 @@ class OrderBill extends Model
     }
 
     /**
-     * Review LR, E1: as SQL, for a bill `b` made after another bill of its order was reopened (`reopened_at`): the same sale
-     * paid again. A report that counts dishes, cost or profit counts them on the first bill's day only; the money of both.
-     */
-    public const REPEAT_SQL = 'exists (select 1 from order_bills as rb where rb.order_id = b.order_id and rb.reopened_at is not null and rb.reopened_at <= b.created_at and rb.id < b.id)';
-
-    /** REPEAT_SQL of one line `bi` of the bill `b`: it was on the reopened bill (another part of a split order was not). */
-    public const REPEAT_LINE_SQL = 'exists (select 1 from order_bills as rb join order_bill_items as ri on ri.bill_id = rb.id and ri.order_item_id = bi.order_item_id'
-        . ' where rb.order_id = b.order_id and rb.reopened_at is not null and rb.reopened_at <= b.created_at and rb.id < b.id)';
-
-    /**
      * The bills the order stands on now: neither voided nor given back whole after their shift was closed.
      *
      * @param  Builder<OrderBill>  $query

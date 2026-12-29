@@ -61,6 +61,7 @@ sotuvsiz kunga bu xabar kelmaydi. Retsept va narxlar haqida: [tannarx.md](tannar
   puli hali kelmagan. Eski qarz qaytarilsa yoki bron avansi olinsa, pul keladi, lekin tushumga **qo'shilmaydi**. U kunning **smenalar** hisobotlari (Z) yig'indisiga tiyingacha teng; yopilgan smena — Z, ochiq smena — X.
   Smena hali ochiq bo'lsa hisobotda "Smena hali ochiq — raqamlar yakuniy emas" turadi.
 - **Qaytarish** va **chegirma** alohida qatorda; chegirmada "internetsiz" qismi ko'rsatiladi. O'chirilgan taomlar tushumga va "Eng ko'p sotilgan" ga kirmaydi.
+  Ikki kunga bo'lib to'langan buyurtma taomlari har kunda faqat o'sha kuni to'langan ulushida turadi; puli qaytarilib yana to'langani birinchi to'langan kunida qoladi.
 - **Qarz qaytarildi** — mijozlar bugun qaytargan eski qarzlar (soni, summasi, shundan naqdi). **Bron avanslari** — bugun olingan va
   qaytarilgan bo'naklar. Ikkalasi ham olingan pul, lekin tushum emas.
 - **Naqd pul hisobi** — kassadagi naqdni qog'ozda qo'shib tekshirish uchun: **Smena boshida** + **Kirdi** qatorlari − **Chiqdi** qatorlari =

@@ -124,7 +124,15 @@ final class StoreOwnRefundReturned
                 );
             }
             if ($markable['reason'] === TillMoney::REASON) {
-                throw new AdminOrderException(TillMoney::GIVEN_BACK_BY, TillMoney::REASON);
+                // Of an order that stands and has no refund decided: what the till holds of it
+                [$due, $held] = [TillMoney::due($order, $payments), TillMoney::on($order)];
+                $sum = ($due->isPositive() ? 'Qaytariladigan summa: ' : 'Kassadagi summa: ') . number_format(($due->isPositive() ? $due : $held)->toFloat(), 0, '.', ' ') . " so'm.";
+                throw new AdminOrderException(
+                    TillMoney::GIVEN_BACK_BY . " {$sum} Ovqatxonaga ayting: kassada #{$order->short_code} buyurtmasini raqami bilan topib, «Pulni qaytarish»ni bossin.",
+                    TillMoney::REASON,
+                    422,
+                    ['amount' => ($due->isPositive() ? $due : $held)->toString()],
+                );
             }
             if ($markable['reason'] !== null) {
                 throw new AdminOrderException(

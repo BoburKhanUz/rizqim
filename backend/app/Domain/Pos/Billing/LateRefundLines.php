@@ -21,9 +21,10 @@ final class LateRefundLines
 
     /**
      * @param  Collection<int, PosRefund>  $refunds
+     * @param  array<int, string>  $amounts  refund id => what to name of it, when not all (money taken again since: ProfitReport)
      * @return list<array{number: string|null, sale_date: string|null, amount: string, method: string}>
      */
-    public static function of(Collection $refunds): array
+    public static function of(Collection $refunds, array $amounts = []): array
     {
         if ($refunds->isEmpty()) {
             return [];
@@ -36,12 +37,12 @@ final class LateRefundLines
             ->leftJoin('payments', 'payments.id', '=', 'pos_refunds.payment_id')
             ->leftJoin('pos_shifts', 'pos_shifts.id', '=', 'payments.shift_id')
             ->orderBy('pos_refunds.id')
-            ->get(['pos_refunds.amount', 'pos_refunds.method', 'orders.short_code', 'orders.business_date as order_date', 'order_bills.number', 'pos_shifts.business_date']);
+            ->get(['pos_refunds.id', 'pos_refunds.amount', 'pos_refunds.method', 'orders.short_code', 'orders.business_date as order_date', 'order_bills.number', 'pos_shifts.business_date']);
 
         return array_values($rows->map(fn (object $row) => [
             'number' => $row->short_code !== null ? $row->short_code . ($row->number !== null ? '-' . (int) $row->number : '') : null,
             'sale_date' => ($date = $row->business_date ?? $row->order_date) !== null ? substr((string) $date, 0, 10) : null,
-            'amount' => Money::of($row->amount)->toString(),
+            'amount' => Money::of($amounts[(int) $row->id] ?? $row->amount)->toString(),
             'method' => (string) $row->method,
         ])->all());
     }

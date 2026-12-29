@@ -45,11 +45,12 @@ class AdminStoreOwnRefundController extends AdminController
      * member is enough; marking again changes nothing (200). "RIZQIM pulni qaytardi" (the card's `refund_by` null, L wave):
      * money RIZQIM collected and gave back from its own provider cabinet is marked by the same call. The money recorded
      * so cannot be asked for again and no longer holds the customer's account deletion; the customer is told. 422
-     * `not_store_own_refund` for a POS order (its till refunds it), 422 `no_approved_refund` when no refund by hand was
-     * decided yet. `reason` is required. Answers the order card.
+     * `not_store_own_refund` for a POS order (its till refunds it), 422 `till_money` when a till took the money (`data.amount`:
+     * what it still gives back, or holds of an order that stands; it goes back on the order's bill at the till, no refund request is needed), 422
+     * `no_approved_refund` when no refund by hand was decided yet. `reason` is required. Answers the order card.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array<string, mixed>}')]
-    #[ApiDocResponse(422, 'A POS order (not_store_own_refund) or no refund by hand decided (no_approved_refund)', type: 'array{success: false, message: string, code: string, data: array{reason: string}}')]
+    #[ApiDocResponse(422, 'A POS order (not_store_own_refund), money a till holds (till_money, data.amount) or no refund by hand decided (no_approved_refund)', type: 'array{success: false, message: string, code: string, data: array{reason: string, amount?: string}}')]
     #[ApiDocResponse(404, 'No such order (not_found)', type: 'array{success: false, message: string, code: string, data: array{reason: string}}')]
     public function returned(Request $request, string $uuid): JsonResponse
     {

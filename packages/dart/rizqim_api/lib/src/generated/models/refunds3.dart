@@ -13,6 +13,7 @@ class Refunds3 {
   const Refunds3({
     required this.count,
     required this.amount,
+    required this.takenAgain,
     required this.earlier,
   });
 
@@ -21,6 +22,8 @@ class Refunds3 {
 
   final int count;
   final String amount;
+  @JsonKey(name: 'taken_again')
+  final String takenAgain;
   final Earlier earlier;
 
   Map<String, Object?> toJson() => _$Refunds3ToJson(this);

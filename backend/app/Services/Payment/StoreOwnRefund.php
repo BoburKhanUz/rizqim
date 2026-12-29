@@ -379,7 +379,7 @@ final class StoreOwnRefund
      * by a cancel or a refund of the order (manual_refund_required on a cancelled, rejected or refunded order; Paylov's
      * cancel that failed for good) — and they are not seen back yet. `reason`: null (some to mark), `already` (all done),
      * `not_store_own_refund` (a POS order: its refunds are the till's own), `till_money` (a till took it: given back on its
-     * bill, never by a mark; TillMoney) or `no_approved_refund` (no refund by hand
+     * bill, never by a mark, whether or not a refund was asked for; TillMoney) or `no_approved_refund` (no refund by hand
      * decided for it yet; keshbek goes back to the balance by itself).
      *
      * @param  iterable<Payment>  $payments  the order's payments
@@ -394,7 +394,10 @@ final class StoreOwnRefund
         $decided = collect($payments)->filter(fn (Payment $payment) => $payment->provider !== 'keshbek' && (!empty($payment->payload['manual_refund_approved'])
             || (!empty($payment->payload['manual_refund_required']) && ($closed || ($payment->payload['manual_refund_reason'] ?? null) === 'paylov_cancel_failed'))))->values()->all();
         if ($decided === []) {
-            return ['reason' => 'no_approved_refund', 'payments' => []];
+            // Review G (G4): "ask for a refund first" is no answer when the till holds the money: such a request is refused too
+            $atTill = collect($payments)->contains(fn (Payment $payment) => TillMoney::took($payment) && TillMoney::left($payment)->isPositive());
+
+            return ['reason' => $atTill ? TillMoney::REASON : 'no_approved_refund', 'payments' => []];
         }
         $open = array_values(array_filter($decided, fn (Payment $payment) => !self::returned($payment)));
         $marked = array_values(array_filter($open, fn (Payment $payment) => !TillMoney::took($payment)));

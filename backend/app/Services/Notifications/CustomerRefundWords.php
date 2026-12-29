@@ -2,6 +2,7 @@
 
 namespace App\Services\Notifications;
 
+use App\Domain\Pos\Billing\BillStatus;
 use App\Domain\Pos\Billing\TillMoney;
 use App\Enums\OrderStatus;
 use App\Enums\OrderType;
@@ -120,7 +121,12 @@ final class CustomerRefundWords
                 ->get(['id', 'order_id', 'amount', 'status', 'execution'])->filter(fn (OrderRefundRequest $refund) => self::isTold($refund))->groupBy('order_id');
             // L review, D7: only an order whose money was decided to go back has sums to read
             $decided = $chunk->filter(fn (Order $order) => in_array($order->id, $ids, true) && ($parts->has($order->id) || self::isClosed($order)))->map(fn (Order $order) => (int) $order->id)->values()->all();
-            $payments = $decided === [] ? collect() : Payment::query()->whereIn('order_id', $decided)->get(self::PAYMENT)->groupBy('order_id');
+            // Not what the till gave back while the order went on (OnlineTillPayment::givenBack leaves that bill void or
+            // reopened): it was taken again, or nothing was promised (OnlineTillPayment::refundForCustomer)
+            $payments = $decided === [] ? collect() : Payment::query()->whereIn('order_id', $decided)
+                ->whereNotExists(fn ($bill) => $bill->selectRaw('1')->from('order_bills')->whereColumn('order_bills.id', 'payments.bill_id')->where('payments.status', PaymentStatus::REFUNDED->value)
+                    ->where(fn ($bill) => $bill->where('order_bills.status', BillStatus::VOID->value)->orWhereNotNull('order_bills.reopened_at')))
+                ->get(self::PAYMENT)->groupBy('order_id');
             foreach ($chunk as $order) {
                 $sums = self::sums($order, $payments->get($order->id, collect()));
                 $order->setRelation('refund_sums', $sums === null ? null : collect($sums));

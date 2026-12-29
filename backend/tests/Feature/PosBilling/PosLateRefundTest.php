@@ -115,8 +115,8 @@ class PosLateRefundTest extends TestCase
         $this->assertStringContainsString($told, app(DayReportText::class)->render($day));
         $this->assertStringContainsString($told, app(ShiftOwnerSummary::class)->text($this->today, $x));
         $profit = fn (string $date) => app(ProfitReport::class)->build($this->store, null, $date, $date)['refunds'];
-        $this->assertSame(['count' => 1, 'amount' => '50000.00', 'earlier' => ['count' => 1, 'amount' => '50000.00', 'items' => [$line]]], $profit('2026-12-15'));
-        $this->assertSame(['count' => 0, 'amount' => '0.00', 'earlier' => ['count' => 0, 'amount' => '0.00', 'items' => []]], $profit('2026-12-14'));
+        $this->assertSame(['count' => 1, 'amount' => '50000.00', 'taken_again' => '0.00', 'earlier' => ['count' => 1, 'amount' => '50000.00', 'items' => [$line]]], $profit('2026-12-15'));
+        $this->assertSame(['count' => 0, 'amount' => '0.00', 'taken_again' => '0.00', 'earlier' => ['count' => 0, 'amount' => '0.00', 'items' => []]], $profit('2026-12-14'));
 
         // Today's Z keeps it
         $this->posAs($this->manager, 'POST', "/shifts/{$this->today->uuid}/close", ['counted_breakdown' => ['50000' => 3]])->assertOk()->assertJsonPath('data.difference', '0.00');

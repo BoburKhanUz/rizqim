@@ -331,6 +331,7 @@ o'rtacha qabul qilish va tayyorlash vaqti, bekor qilish ulushi va reyting. Eng z
 |---|---|
 | "Pulni qaytarishni faqat yakunlangan buyurtma uchun so'rash mumkin" | Avval buyurtmani bekor qiling yoki yetkazilishini kuting |
 | "Bu buyurtma bo'yicha qaytarish so'rovi allaqachon tasdiq kutmoqda" | Birinchisi ko'rib chiqilguncha yangisini yaratib bo'lmaydi |
+| "Bu buyurtmaning puli kassada olingan: uni ovqatxona kassadan qaytaradi" | So'rov ham, belgi ham kerak emas. Xabardagi summa va buyurtma raqamini ovqatxonaga ayting: kassada buyurtmani topib, **Pulni qaytarish** ni bosadi |
 | "O'zingiz yaratgan so'rovni tasdiqlay ... olmaysiz" | Boshqa xodimdan (Moliya) tasdiqlashni so'rang |
 | "Mijozning Telegram akkaunti yo'q" | Mijozga bot orqali yozib bo'lmaydi; ovqatxonaga yozing |
 | "Buyurtmani «...» holatidan «...» holatiga o'tkazib bo'lmaydi" | Buyurtma shu orada o'zgargan: sahifani yangilang |

@@ -2905,8 +2905,9 @@ export interface paths {
          *     member is enough; marking again changes nothing (200). "RIZQIM pulni qaytardi" (the card's `refund_by` null, L wave):
          *     money RIZQIM collected and gave back from its own provider cabinet is marked by the same call. The money recorded
          *     so cannot be asked for again and no longer holds the customer's account deletion; the customer is told. 422
-         *     `not_store_own_refund` for a POS order (its till refunds it), 422 `no_approved_refund` when no refund by hand was
-         *     decided yet. `reason` is required. Answers the order card.
+         *     `not_store_own_refund` for a POS order (its till refunds it), 422 `till_money` when a till took the money (`data.amount`:
+         *     what it still gives back, or holds of an order that stands; it goes back on the order's bill at the till, no refund request is needed), 422
+         *     `no_approved_refund` when no refund by hand was decided yet. `reason` is required. Answers the order card.
          */
         post: operations["admin.orders.store_own_refund.returned"];
         delete?: never;
@@ -29552,7 +29553,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A POS order (not_store_own_refund) or no refund by hand decided (no_approved_refund) */
+            /** @description A POS order (not_store_own_refund), money a till holds (till_money, data.amount) or no refund by hand decided (no_approved_refund) */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -56168,6 +56169,7 @@ export interface operations {
                             refunds: {
                                 count: number;
                                 amount: string;
+                                taken_again: string;
                                 earlier: {
                                     count: number;
                                     amount: string;

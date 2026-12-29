@@ -4,6 +4,7 @@ namespace App\Domain\Pos\Reports;
 
 use App\Domain\Pos\Billing\BillStatus;
 use App\Domain\Pos\Billing\HandOver;
+use App\Domain\Pos\Billing\SoldOnce;
 use App\Domain\Pos\Contracts\PosTender;
 use App\Domain\Pos\Setup\PosSettings;
 use App\Domain\Pos\Shifts\CashMovementType;
@@ -12,11 +13,9 @@ use App\Domain\Pos\Shifts\OpeningCheck;
 use App\Enums\OrderChannel;
 use App\Enums\OrderStatus;
 use App\Models\Branch;
-use App\Models\OrderBill;
 use App\Models\PosShift;
 use App\Models\Store;
 use App\Models\User;
-use App\Services\Order\OwnerAnalyticsService;
 use App\Support\Money;
 use App\Support\Quantity;
 use App\Support\StoreTimezone;
@@ -48,9 +47,9 @@ use Illuminate\Support\Facades\DB;
  *   after its shift was closed: PosSyncApplier, until the till's next shift adopts it — then it is that day's
  *   `late_payments`). On their own line, never in the takings: the equality with the Z
  *   reports stays. A payment of an order the online part counts is not here: an order is in one of the two;
- * - `top_products`: the best sellers among the orders with a bill paid on the day's shifts and the online orders
- *   (OwnerAnalyticsService::topProductRows; voided lines left out). An order split between two days' shifts counts
- *   whole on both;
+ * - `top_products`: the best sellers among the dishes on the bills paid on the day's shifts, whatever became of the order
+ *   since, and the online orders (voided lines left out). A dish split between two days' shifts counts on each by the part
+ *   its bill sold (SoldOnce);
  * - `repayments`, `deposits` (wave L): debts returned and booking advances taken on the day's shifts: money that is
  *   not takings; `cash.drawer`: the drawers of the day line by line, opening + in - out = expected. Not a sum of the
  *   shifts: cash handed on from one shift to the next on the same till is counted once (DrawerLedger::ofDay);
@@ -78,7 +77,6 @@ final class DayReport
 
     public function __construct(
         private readonly ReportShifts $shifts,
-        private readonly OwnerAnalyticsService $analytics,
     ) {}
 
     /**
@@ -736,48 +734,64 @@ final class DayReport
     }
 
     /**
+     * The dishes the paid bills of the day's shifts sold (SoldOnce: a dish split over two days counts on each by its part,
+     * one paid again on the day it was sold first) and those of the online orders. By the bill, not by what became of the
+     * order since: a closed day's list stays. A combo counts as the combo.
+     *
      * @param  list<Branch>  $branches
      * @param  list<int>  $shiftIds
      * @return list<array{name: string, quantity: int|float, revenue: string, orders: int}>
      */
     private function topProducts(Store $store, array $branches, string $businessDate, bool $wholeStore, array $shiftIds): array
     {
+        $dishes = [];
+        if ($shiftIds !== []) {
+            $dishes[] = DB::table('order_bill_items as bi')
+                ->join('order_bills as b', 'b.id', '=', 'bi.bill_id')
+                ->join('pos_shifts as sold_shift', 'sold_shift.id', '=', 'b.shift_id')
+                ->join('order_items as oi', 'oi.id', '=', 'bi.order_item_id')
+                ->leftJoinSub(SoldOnce::lines((int) $store->id), 'again', 'again.bill_item_id', '=', 'bi.id')
+                ->where('b.store_id', $store->id)
+                ->whereIn('b.shift_id', $shiftIds)
+                ->where('b.status', BillStatus::PAID->value)
+                ->whereRaw(SoldOnce::SOLD)
+                ->whereNull('oi.deleted_at')
+                ->whereNull('oi.combo_parent_id')
+                // A line voided on the POS keeps its row and its price. L review F2: voided after the shift its bill was
+                // paid in was closed, it stays in that closed day
+                ->where(fn (Builder $query) => $query->whereNull('oi.voided_at')->orWhere(fn (Builder $query) => $query
+                    ->where('sold_shift.status', '!=', \App\Domain\Pos\Shifts\ShiftStatus::OPEN->value)
+                    ->whereColumn('sold_shift.closed_at', '<=', 'oi.voided_at')))
+                ->selectRaw('oi.product_name as name, ' . SoldOnce::QUANTITY . ' as quantity, ' . SoldOnce::AMOUNT . ' as revenue, b.order_id');
+        }
         $online = $this->onlineScopes($store, $branches, $businessDate, $businessDate, $wholeStore);
-        if ($shiftIds === [] && $online === []) {
+        if ($online !== []) {
+            $dishes[] = DB::table('orders')
+                ->join('order_items as oi', 'oi.order_id', '=', 'orders.id')
+                ->where(function (Builder $query) use ($online) {
+                    foreach ($online as $scope) {
+                        $query->orWhere(fn (Builder $query) => $scope($query));
+                    }
+                })
+                ->whereNull('oi.deleted_at')->whereNull('oi.combo_parent_id')->whereNull('oi.voided_at')
+                ->selectRaw('oi.product_name as name, oi.quantity, oi.total_price as revenue, orders.id as order_id');
+        }
+        if ($dishes === []) {
             return [];
         }
 
-        $orders = DB::table('orders')
-            ->where('orders.store_id', $store->id)
-            ->where(function (Builder $query) use ($shiftIds, $online) {
-                if ($shiftIds !== []) {
-                    $query->orWhereIn('orders.id', fn (Builder $bills) => $bills->select('b.order_id')->from('order_bills as b')
-                        ->whereIn('b.shift_id', $shiftIds)
-                        ->where('b.status', BillStatus::PAID->value)
-                        // Paid again: sold on the day of the first bill
-                        ->whereRaw('not ' . OrderBill::REPEAT_SQL));
-                }
-                foreach ($online as $scope) {
-                    $query->orWhere(fn (Builder $query) => $scope($query));
-                }
-            })
-            // topProductRows() leaves out deleted lines only: a line voided on the POS keeps its row and its price. L
-            // review F2: voided after the shift its order was paid in was closed, it stays in that closed day
-            ->where(fn (Builder $query) => $query->whereNull('order_items.voided_at')
-                ->when($shiftIds !== [], fn (Builder $query) => $query->orWhereExists(fn (Builder $sold) => $sold->selectRaw('1')->from('order_bills as sold_bill')
-                    ->join('pos_shifts as sold_shift', 'sold_shift.id', '=', 'sold_bill.shift_id')
-                    ->whereColumn('sold_bill.order_id', 'order_items.order_id')
-                    ->whereIn('sold_bill.shift_id', $shiftIds)
-                    ->where('sold_bill.status', BillStatus::PAID->value)
-                    ->where('sold_shift.status', '!=', \App\Domain\Pos\Shifts\ShiftStatus::OPEN->value)
-                    ->whereColumn('sold_shift.closed_at', '<=', 'order_items.voided_at'))));
-
-        return array_map(fn (array $row) => [
-            'name' => $row['name'],
-            'quantity' => $row['quantity']->toNumber(),
-            'revenue' => $row['revenue']->toString(),
-            'orders' => $row['orders'],
-        ], $this->analytics->topProductRows($orders, self::TOP_LIMIT));
+        return array_values(DB::query()->fromSub(isset($dishes[1]) ? $dishes[0]->unionAll($dishes[1]) : $dishes[0], 'd')
+            ->groupBy('d.name')
+            ->selectRaw('d.name, sum(d.quantity) as quantity, sum(d.revenue) as revenue, count(distinct d.order_id) as orders')
+            ->orderByRaw('sum(d.quantity) desc')->orderBy('d.name')
+            ->limit(self::TOP_LIMIT)
+            ->get()
+            ->map(fn (object $row) => [
+                'name' => (string) $row->name,
+                'quantity' => Quantity::of((string) $row->quantity)->toNumber(),
+                'revenue' => Money::of($row->revenue)->toString(),
+                'orders' => (int) $row->orders,
+            ])->all());
     }
 
     /**

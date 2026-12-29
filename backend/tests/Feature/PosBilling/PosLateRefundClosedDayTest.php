@@ -72,6 +72,8 @@ class PosLateRefundClosedDayTest extends TestCase
     {
         $this->app['auth']->forgetGuards();
         $this->flushHeaders();
+        // The reports are kept for a minute: the clock stands still here, and an answer kept would compare with itself
+        \Illuminate\Support\Facades\Cache::flush();
         $query = $name === 'day' ? "date={$day}&branch_id={$this->branch->id}" : "from={$day}&to={$day}";
 
         return Arr::except((array) $this->actingAs($this->owner, 'sanctum')->getJson("/api/v1/owner/reports/{$name}?{$query}")->assertOk()->json('data'), ['generated_at', 'as_of']);
@@ -137,9 +139,10 @@ class PosLateRefundClosedDayTest extends TestCase
         $this->refund((string) Payment::firstOrFail()->amount);
         $this->cancel($order)->assertOk();
         $this->assertSame('canceled', $order->refresh()->status->value);
-        // Only the count of orders by their status now (it was open, it is cancelled), no money and no dish
+        // Only the count of orders by their status now (it was open, it is cancelled) and what the cancelled ones were worth
+        // (`lost_revenue`), no money of the day and no dish
         $status = '/^(sales|cancellations|branches)\./';
-        $money = fn (array $rows) => array_filter($rows, fn (string $key) => !preg_match($status, $key) || preg_match('/revenue|amount|average/', $key), ARRAY_FILTER_USE_KEY);
+        $money = fn (array $rows) => array_filter($rows, fn (string $key) => !preg_match($status, $key) || preg_match('/(?<!lost_)revenue|amount|average/', $key), ARRAY_FILTER_USE_KEY);
         $this->assertSame($money($was), $money($this->reports()));
     }
 

@@ -171,7 +171,10 @@ texnik qaror, egasi uchun farqi yo'q.
   sotilgan kuni bilan ko'rsatadi: `refunds.late.items[] = {number, sale_date, amount, method}` (foyda hisobotida
   `refunds.earlier`; qaytarilgan pul foydadan ayirilmaydi, faqat aytiladi). Qaytarilib yana to'langan onlayn buyurtma
   (`order_bills.reopened_at`) hisobotlarda bitta sotuv: kanal hisoboti bunday qaytarishni ayirmaydi, foyda hisoboti uni davr
-  ichida qayta to'langan bo'lsagina aytmaydi (keyingi kuni to'langan bo'lsa, qaytarish yopilgan kunida qoladi).
+  ichida qayta to'langan bo'lsagina aytmaydi (keyingi kuni to'langan bo'lsa, qaytarish yopilgan kunida qoladi, qayta olingan
+  kun esa `refunds.taken_again` da aytadi). Schyot bo'lingan bo'lsa ham qoida bitta (`SoldOnce`): har to'lovdan keyin do'konda turgan
+  ulush oldingi eng ko'pidan qancha oshsa, o'sha schyot shuncha sotgan, qolgani oldin sotilganning takrori. Foyda (tushum, tannarx,
+  chegirma), buxgalter faylidagi tannarx va kun hisobotidagi taomlar shu qoidadan; pul ustunlari hamma to'lov va qaytarishni sanaydi.
 - **Javobsiz QR qaytarish haqida ogohlantirish.** X va Z da `refunds.pending_qr` (soni, summasi): shu smenada
   so'ralgan, provayder hali javob bermagan QR qaytarishlar. Bu **ogohlantirish**, smenani yopishga to'sqinlik
   qilmaydi (pul qaytgan bo'lsa qaytarish keyin o'zi yoziladi, yuqoridagi qoida bo'yicha).
@@ -238,7 +241,8 @@ birida kanal belgisi, turi (zal, olib ketish, yetkazish), holati va vaqti.
   qaytariladi: mijozga Telegram, push, bildirishnomalar va "Buyurtmalarim" da pulni ovqatxona qaytarishi (naqd yoki o'z hisobidan) aytiladi, "qaytardi"
   faqat kassa qaytargach; kassa ro'yxatida "Pul qaytarilmagan". Hali topshirilmagan buyurtmaning puli to'liq qaytarilsa (xato to'lov turi), schyot bekor bo'ladi va pul qaytadan olinadi (`payment_status =
   pending`, `closed_at` yo'q). Pulni olgan smena yopilgan bo'lsa, schyot bekor bo'lmaydi (`order_bills.reopened_at`): yopilgan kunning hisoboti,
-  foydasi va ish haqi o'zgarmaydi, qaytarish va yangi to'lov bugun yoziladi, taom ikkinchi marta sotilmaydi va tannarxi ikkinchi marta olinmaydi. Pul olinmasdan topshirish **to'xtatilmaydi**: smenasi ochiq filialda kassa, panel, Mini App, hamkor ilovasi va Telegram buni aytadi, buyurtma
+  foydasi va ish haqi o'zgarmaydi, qaytarish va yangi to'lov bugun yoziladi, taom ikkinchi marta sotilmaydi va tannarxi ikkinchi marta olinmaydi. Buyurtma keyin bekor qilinsa ham yopilgan kunda sotilgan taom shu kunning sotuvi va tannarxi bo'lib qoladi
+  (`order_items.voided_at` yozilmaydi; porsiya qoldiqqa qaytadi, oshxonaga "O'CHIRILDI" boradi). Pul olinmasdan topshirish **to'xtatilmaydi**: smenasi ochiq filialda kassa, panel, Mini App, hamkor ilovasi va Telegram buni aytadi, buyurtma
   topshirilgan biznes kuni "Bugun yopilgan" da pulini olish uchun turadi (qachon buyurtma qilingani farqsiz; kun almashganda filialning hamma ochiq
   smenasi o'sha kunniki bo'lsa, ular yopilguncha). Hisobotning onlayn qismi ham naqd olib ketishni topshirilgan kunga yozadi (`HandOver`), boshqasini
   buyurtma berilgan kunga: yuborilgan kun hisoboti keyin o'zgarmaydi. Yetkazish buyurtmasining naqdi kuryer yo'li (PHASE7 K2). **Offlayn olinmaydi**:

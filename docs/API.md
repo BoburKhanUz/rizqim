@@ -1156,8 +1156,9 @@ PIN sessiyasidan emas (`not-staff-session`); filialga biriktirilgan menejer doim
   (keyingi smena ochilgan yopilishdagi sanoq farqi) va `between_in`/`between_out` (yopilish va keyingi ochilish orasida qo'yilgan yoki
   olingan pul). `cash.tills` — nechta kassa qo'shilgan. `expenses` —
   haqiqiy xarajat (egaga berilgan va inkassatsiya kirmaydi); `cash.cash_out`, `cash.total` avvalgidek hammasi.
-  `compare.previous_day|previous_week.percent` — o'zgarish, o'sha kunda tushum bo'lmasa `null`. `top_products` — bekor qilingan
-  qatorlarsiz. Javob 60 soniya keshlanadi.
+  `compare.previous_day|previous_week.percent` — o'zgarish, o'sha kunda tushum bo'lmasa `null`. `top_products` — kun smenalarida to'langan
+  schyotlardagi taomlar (buyurtmaning keyingi holatidan qat'i nazar; ikki kunga bo'lib to'langan taom har kunda o'z ulushida, qayta to'langani
+  birinchi kunida) va topshirilgan onlayn buyurtmalar, bekor qilingan qatorlarsiz. Javob 60 soniya keshlanadi.
 - `GET /owner/reports/hourly?from&to&branch_id` (`reports.view`) — soatlar bo'yicha savdo; `from`, `to` biznes kunlar, ko'pi
   bilan 93 kun. `hours` — 24 ta (05, 06 … 04): `payments`, `bills`, `revenue`, `online_orders`, `online_revenue`,
   `average_per_day`; soatlar yig'indisi smenalarning `received` iga teng, qaytarishlar `totals` da. Internetsiz olingan to'lov —
@@ -4114,8 +4115,8 @@ Paynet; Paylov — `manual_refund_required` dan keyin) qaytarilganini bitta xodi
 bir shunday to'lovga `payload.refunded_manually_by` / `refunded_manually_at` / `refunded_manually_covers` yoziladi —
 to'lov `status` i o'zgarmaydi (provayder tasdig'i emas). Ledger va komissiyaga tegmaydi. Javob — buyurtma kartasi, xabar
 «Belgilandi: ovqatxona pulni mijozga qaytardi.»; qayta yuborilsa hech narsa o'zgarmaydi («Allaqachon belgilangan …»,
-200). Mijozga «pul qaytarildi» xabari boradi. 422 `not_store_own_refund` (kassa buyurtmasi), 422
-`no_approved_refund`, 404 `not_found`. Jurnal: `admin.orders.store_own_refund.returned` (xodim, vaqt, `payment_ids`,
+200). Mijozga «pul qaytarildi» xabari boradi. 422 `not_store_own_refund` (kassa buyurtmasi), 422 `till_money` (pulni kassa olgan:
+`data.amount` — qaytariladigan summa, amaldagi buyurtmada kassada turgani; xabar ovqatxona nima qilishini aytadi, so'rov kerak emas), 422 `no_approved_refund`, 404 `not_found`. Jurnal: `admin.orders.store_own_refund.returned` (xodim, vaqt, `payment_ids`,
 `refund_by`, `amount`, `reason`). RIZQIM yig'gan pul (`refund_by: null`) ham shu yo'l bilan belgilanadi: «RIZQIM pulni
 qaytardi». Belgilangan summa qayta so'ralmaydi va mijoz hisobini o'chirishni ushlab turmaydi. Ovqatxona tomonida faqat naqd pulniki bor (kassa va `cash-refunded`, yuqorida).
 
@@ -7367,6 +7368,10 @@ shakllari OpenAPI spetsifikatsiyasida ("Owner: stock").
   yuboriladi. 409 `stock_busy` — birozdan keyin qayta urinish; 409 `idempotency_key_reused`.
 - Bekor qilishni takrorlash xavfsiz (`already: true`).
 - `GET /owner/reports/profit` javobida `totals.cost_sources` qo'shildi (`ledger_average`, `mixed`, `recipe_price`).
+- `GET /owner/reports/profit` javobida `refunds.taken_again` (o'nlik satr): davrdan oldin qaytarilib, shu davrda yana olingan pul. Taom
+  ikkinchi marta sotilgan hisoblanmaydi (sotuv va tannarx birinchi to'langan kunida), shuning uchun kunlar bo'yicha
+  `revenue − refunds.amount + refunds.taken_again` yig'indisi davr hisobotiga teng. `refunds.amount` va `earlier` dagi summa — davr oxirida
+  hali qaytarilgan qismi (bo'lingan schyotning yarmi qayta to'lansa, qolgan yarmi).
 
 ## Ombor nazorati (A3)
 

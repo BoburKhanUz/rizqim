@@ -177,6 +177,26 @@ class OnlinePickupLateRefundTest extends TestCase
         $this->assertSame($closed['sales'], $afterCancel['sales']);
     }
 
+    /** Review G: given back for a wrong tender and taken again before the cancel, the customer is told of one sum, once. */
+    #[\PHPUnit\Framework\Attributes\TestWith([false])]
+    #[\PHPUnit\Framework\Attributes\TestWith([true])]
+    public function test_money_taken_again_before_the_cancel_is_not_told_as_returned(bool $nextDay): void
+    {
+        $order = $this->pickup();
+        $first = $this->openShift('100000');
+        $payment = $this->take($order);
+        if ($nextDay) {
+            $this->nextDay($first);
+        }
+        $this->giveBack($payment, '226000')->assertCreated();
+        $again = $this->take($order);
+        $this->to($order, OrderStatus::CANCELED);
+        $this->assertSame(['due' => '226000.00', 'returned' => '0.00'], $this->customer($order));
+
+        $this->giveBack($again, '226000')->assertCreated();
+        $this->assertSame(['due' => '0.00', 'returned' => '226000.00'], $this->customer($order));
+    }
+
     public function test_a_complaint_the_next_day_is_paid_back_from_todays_shift_and_rizqim_makes_no_debt_of_it(): void
     {
         $order = $this->pickup(OrderStatus::READY);

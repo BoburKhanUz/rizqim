@@ -1843,7 +1843,8 @@ provayder tasdig'i emas), mijozda «qaytarildi», kartadagi ko'rsatmalar tozalan
 (ularni ikki kishilik oqim hal qilgan). Qayta bosish hech narsani o'zgartirmaydi (200). RIZQIM
 hisobiga tushgan pul ham shunday belgilanadi («RIZQIM pulni qaytardi», `refund_by: null`): avval kabinetda qaytaring, keyin
 belgilang. Belgilangan pul qayta so'ralmaydi va hisobni o'chirishni ushlab turmaydi. Rad etiladi: kassa (POS) buyurtmasi
-(422 `not_store_own_refund`) va qaytarishi hal qilinmagan buyurtma (422 `no_approved_refund`: tasdiqlangan so'rov
+(422 `not_store_own_refund`), pulini kassa olgan onlayn buyurtma (422 `till_money`: xabarda summa va ovqatxona kassada nima bosishi)
+va qaytarishi hal qilinmagan buyurtma (422 `no_approved_refund`: tasdiqlangan so'rov
 ulushi yoki bekor qilingan/qaytarilgan buyurtmadagi `manual_refund_required` yo'q). Ovqatxona tomonida bunday tugma
 **yo'q** (ovqatxona mijozga «qaytardim» deya olmasin); naqd pul — bundan mustasno (pastda). Admin buyurtma kartasida «Ovqatxona pulni qaytardi» tugmasi
 (`actions.can_mark_store_refunded`).

@@ -27313,7 +27313,7 @@
         "/v1/admin/orders/{uuid}/store-own-refund/returned": {
             "post": {
                 "operationId": "admin.orders.store_own_refund.returned",
-                "description": "\"Ovqatxona pulni qaytardi\": the store returned the customer's money from its own Click / Payme / Uzum / Paynet /\nPaylov account (checked with the store: a receipt, the store's cabinet), or the cash of its till (`store_cash`: the\nstore records that itself at the till; this is for the one that could not). Each such payment of the order whose refund\nwas decided (an approved refund request's share, or a refund flagged by the order's cancel or refund) is marked done\nby hand (`payments[].refunded_manually`), never as the provider's confirmation (its `status` stays). The customer's\norder then reads refunded (`refund.returned` true), the admin card and the partner order detail\n`refund_returned: true`. The ledger and the commission are not touched: the two-person flow decided them. One\nmember is enough; marking again changes nothing (200). \"RIZQIM pulni qaytardi\" (the card's `refund_by` null, L wave):\nmoney RIZQIM collected and gave back from its own provider cabinet is marked by the same call. The money recorded\nso cannot be asked for again and no longer holds the customer's account deletion; the customer is told. 422\n`not_store_own_refund` for a POS order (its till refunds it), 422 `no_approved_refund` when no refund by hand was\ndecided yet. `reason` is required. Answers the order card.",
+                "description": "\"Ovqatxona pulni qaytardi\": the store returned the customer's money from its own Click / Payme / Uzum / Paynet /\nPaylov account (checked with the store: a receipt, the store's cabinet), or the cash of its till (`store_cash`: the\nstore records that itself at the till; this is for the one that could not). Each such payment of the order whose refund\nwas decided (an approved refund request's share, or a refund flagged by the order's cancel or refund) is marked done\nby hand (`payments[].refunded_manually`), never as the provider's confirmation (its `status` stays). The customer's\norder then reads refunded (`refund.returned` true), the admin card and the partner order detail\n`refund_returned: true`. The ledger and the commission are not touched: the two-person flow decided them. One\nmember is enough; marking again changes nothing (200). \"RIZQIM pulni qaytardi\" (the card's `refund_by` null, L wave):\nmoney RIZQIM collected and gave back from its own provider cabinet is marked by the same call. The money recorded\nso cannot be asked for again and no longer holds the customer's account deletion; the customer is told. 422\n`not_store_own_refund` for a POS order (its till refunds it), 422 `till_money` when a till took the money (`data.amount`:\nwhat it still gives back, or holds of an order that stands; it goes back on the order's bill at the till, no refund request is needed), 422\n`no_approved_refund` when no refund by hand was decided yet. `reason` is required. Answers the order card.",
                 "summary": "Mark a refund made by hand as done",
                 "tags": [
                     "Admin"
@@ -27395,7 +27395,7 @@
                         }
                     },
                     "422": {
-                        "description": "A POS order (not_store_own_refund) or no refund by hand decided (no_approved_refund)",
+                        "description": "A POS order (not_store_own_refund), money a till holds (till_money, data.amount) or no refund by hand decided (no_approved_refund)",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -107172,6 +107172,9 @@
                                                         "amount": {
                                                             "type": "string"
                                                         },
+                                                        "taken_again": {
+                                                            "type": "string"
+                                                        },
                                                         "earlier": {
                                                             "type": "object",
                                                             "properties": {
@@ -107224,6 +107227,7 @@
                                                     "required": [
                                                         "count",
                                                         "amount",
+                                                        "taken_again",
                                                         "earlier"
                                                     ]
                                                 },

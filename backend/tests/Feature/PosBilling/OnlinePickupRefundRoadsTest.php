@@ -175,7 +175,8 @@ class OnlinePickupRefundRoadsTest extends TestCase
         $this->payFromList($order, $shift, '50000')->assertStatus(409)->assertJsonPath('data.reason', 'till_money')
             ->assertJsonPath('message', TillMoney::GIVEN_BACK_BY . " #{$order->short_code} buyurtmasini raqami bilan toping va «Pulni qaytarish»ni bosing.");
         $this->storeMark($order)->assertStatus(409)->assertJsonPath('data.reason', 'till_money');
-        $this->platformMark($order)->assertStatus(422)->assertJsonPath('data.reason', 'till_money')->assertJsonPath('message', TillMoney::GIVEN_BACK_BY);
+        $this->platformMark($order)->assertStatus(422)->assertJsonPath('data.reason', 'till_money')->assertJsonPath('data.amount', '50000.00')
+            ->assertJsonPath('message', TillMoney::GIVEN_BACK_BY . " Qaytariladigan summa: 50 000 so'm. Ovqatxonaga ayting: kassada #{$order->short_code} buyurtmasini raqami bilan topib, «Pulni qaytarish»ni bossin.");
         $this->asPlatform(fn () => $this->adminJson('POST', '/orders/refunds-owed/settled-earlier', $this->confirmedSession($this->makeMember()), ['reason' => 'Avval qaytarilgan', 'orders' => [['uuid' => $order->uuid, 'amount' => '50000.00']]]))
             ->assertOk()->assertJsonPath('data.skipped.0.reason', 'till_money');
         $this->assertArrayNotHasKey(StoreOwnRefund::MANUAL_BY, $payment->refresh()->payload);
@@ -184,6 +185,28 @@ class OnlinePickupRefundRoadsTest extends TestCase
         $this->assertNull(AccountDeletion::owedOrder((int) $order->user_id), 'the till gave the share back');
         $this->assertSame('676000.00', $this->drawer($shift));
         $this->pos('GET', '/order-refunds')->assertOk()->assertJsonCount(0, 'data');
+    }
+
+    /** Review G (G4): nobody approved a refund of it; "ask for one first" would send the member to a request that is refused too. */
+    public function test_a_mark_of_money_the_till_holds_says_so_when_no_refund_was_approved(): void
+    {
+        $shift = $this->openShift('500000');
+        $order = $this->pickup();
+        $payment = $this->take($order);
+        $told = fn (string $sum) => TillMoney::GIVEN_BACK_BY . " {$sum} so'm. Ovqatxonaga ayting: kassada #{$order->short_code} buyurtmasini raqami bilan topib, «Pulni qaytarish»ni bossin.";
+
+        // Still being cooked: nothing is owed, the money is in the till
+        $this->platformMark($order)->assertStatus(422)->assertJsonPath('code', 'till_money')->assertJsonPath('data.amount', '226000.00')->assertJsonPath('message', $told('Kassadagi summa: 226 000'));
+        $this->to($order, OrderStatus::CANCELED);
+        $this->refund($payment, '100000')->assertCreated();
+        $this->platformMark($order)->assertStatus(422)->assertJsonPath('code', 'till_money')->assertJsonPath('data.amount', '126000.00')->assertJsonPath('message', $told('Qaytariladigan summa: 126 000'));
+        $this->asPlatform(fn () => $this->adminJson('POST', '/orders/refunds-owed/settled-earlier', $this->confirmedSession($this->makeMember()), ['reason' => 'Avval qaytarilgan', 'orders' => [['uuid' => $order->uuid, 'amount' => '126000.00']]]))
+            ->assertOk()->assertJsonPath('data.skipped.0.reason', 'till_money');
+        $this->assertSame('626000.00', $this->drawer($shift));
+
+        // All of it back: there is nothing a till holds, and nothing to mark
+        $this->refund($payment, '126000')->assertCreated();
+        $this->platformMark($order)->assertStatus(422)->assertJsonPath('code', 'no_approved_refund');
     }
 
     /** A mark by hand of before this change: the money went back once already, so the till gives back only the rest. */

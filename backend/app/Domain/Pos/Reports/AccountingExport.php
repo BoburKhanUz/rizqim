@@ -2,13 +2,13 @@
 
 namespace App\Domain\Pos\Reports;
 
+use App\Domain\Pos\Billing\SoldOnce;
 use App\Domain\Pos\Costing\Reports\ProfitReport;
 use App\Domain\Pos\Menu\BatchYieldReport;
 use App\Domain\Pos\Menu\WriteOffReason;
 use App\Domain\Pos\Setup\PosModule;
 use App\Domain\Pos\Setup\PosModules;
 use App\Models\Branch;
-use App\Models\OrderBill;
 use App\Models\Store;
 use App\Models\User;
 use App\Support\Money;
@@ -318,10 +318,11 @@ final class AccountingExport
                     . self::SOLD_MXIK . ' as mxik_code, ' . self::SOLD_PACKAGE . ' as package_code, ' . self::SOLD_VAT . ' as vat_rate, '
                     . 'sum(bi.quantity) as quantity, sum(bi.amount) as amount')
                 ->when($withCosts, fn ($query) => $query
+                    // Paid again after an earlier bill was given back: the receipt is here, the cost is on the day it was sold
+                    ->leftJoinSub(SoldOnce::lines((int) $store->id), 'again', 'again.bill_item_id', '=', 'bi.id')
                     ->leftJoin('order_item_costs as c', fn ($join) => $join->on('c.order_item_id', '=', 'oi.id')->where('c.store_id', '=', $store->id)
-                        // Paid again after its first bill was given back on a later day: the receipt is here, the cost is on that day
-                        ->whereRaw('not ' . OrderBill::REPEAT_LINE_SQL))
-                    ->selectRaw(sprintf(ProfitReport::COSTED_AMOUNT, 'bi.amount') . ' as costed_amount, ' . sprintf(ProfitReport::COST_SHARE, 'bi.quantity') . " as cost, count(*) filter (where c.status = 'costed') as costed_lines"))
+                        ->whereRaw(SoldOnce::SOLD))
+                    ->selectRaw(sprintf(ProfitReport::COSTED_AMOUNT, SoldOnce::AMOUNT) . ' as costed_amount, ' . sprintf(ProfitReport::COST_SHARE, SoldOnce::QUANTITY) . " as cost, count(*) filter (where c.status = 'costed') as costed_lines"))
                 ->get();
 
             foreach ($lines as $line) {
