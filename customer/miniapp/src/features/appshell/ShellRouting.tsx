@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { usePushedOrder } from '../orders/pushedOrder';
 import { platform } from '../../platform';
 import { usePullToRefresh, useResumeRefresh } from '../../platform/hooks';
 import { nextBackStep, setPageBack } from './back';
@@ -27,6 +28,7 @@ export function ShellRouting({ tabs }: { tabs: ReadonlySet<string> }) {
   usePullToRefresh(() => queryClient.refetchQueries({ type: 'active' }, { cancelRefetch: false }), { enabled: PULL_PAGES.has(pathname) });
   useResumeRefresh(ON_RETURN);
   useResumeRefresh(AFTER_A_WHILE, A_WHILE_MS);
+  usePushedOrder();
 
   useEffect(() => {
     if (!platform.features.systemBack) return;

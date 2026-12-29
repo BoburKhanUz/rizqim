@@ -1,4 +1,5 @@
 import { lazy, Suspense } from 'react';
+import { useAddressTexts } from '../../i18n/extra/orders';
 import { Spinner } from '../ui';
 import MapErrorBoundary from './MapErrorBoundary';
 import type { MapPickerProps } from './MapPicker';
@@ -9,6 +10,7 @@ const MapPicker = lazy(() => import('./MapPicker'));
 const DEFAULT_HEIGHT = 220;
 
 export default function LazyMapPicker(props: MapPickerProps) {
+  const t = useAddressTexts();
   const height = props.height ?? DEFAULT_HEIGHT;
 
   return (
@@ -21,7 +23,7 @@ export default function LazyMapPicker(props: MapPickerProps) {
             style={{ height }}
           >
             <Spinner className="size-4" />
-            Xarita yuklanmoqda...
+            {t('mapLoading')}
           </div>
         }
       >

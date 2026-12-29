@@ -86,6 +86,8 @@ function whenDrawn(then: () => void): void {
 
 function createPush({ shell, push }: ShellPlugins, effects: () => Promise<Effects>) {
   const opened = new Set<(data: Record<string, string>) => void>();
+  // Tapped while nobody listened (the app was closed, or nobody was signed in): kept for the first who does
+  let unheard: Record<string, string> | null = null;
   const waiting = new Set<(token: string | null) => void>();
   let token: string | null = null;
   // Whose phone the server knows this token for
@@ -119,6 +121,7 @@ function createPush({ shell, push }: ShellPlugins, effects: () => Promise<Effect
     void push.addListener('pushNotificationActionPerformed', ({ notification }) => {
       if (isRepeatedTap(notification.id)) return;
       const data = textsOf(notification.data);
+      if (opened.size === 0) unheard = data;
       for (const listener of [...opened]) listener(data);
       const path = pathOfPush(data);
       if (path !== null) void effects().then(({ openPath }) => openPath(path));
@@ -172,6 +175,11 @@ function createPush({ shell, push }: ShellPlugins, effects: () => Promise<Effect
       token: getToken,
       onOpen: (listener) => {
         opened.add(listener);
+        if (unheard) {
+          const data = unheard;
+          unheard = null;
+          listener(data);
+        }
         return () => opened.delete(listener);
       },
     } satisfies NativeBridge['push'],

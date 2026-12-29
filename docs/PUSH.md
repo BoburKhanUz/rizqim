@@ -97,7 +97,7 @@ chaqirilmaydi.
 | Kalit | Qiymat |
 |---|---|
 | `type` | `order_updates`, `staff_new_order`, `courier_tasks`, `pos_alerts`; mijoz ilovasining hisob xabarlari: `new_device_sign_in`, `phone_proof_shared` (5-bo'lim oxiri) |
-| `order_uuid` | Buyurtma uuid'i: bosilganda ilova shu buyurtma ekranini ochadi (mijoz ilovasi — "Buyurtmalar" ro'yxatini) |
+| `order_uuid` | Buyurtma uuid'i: bosilganda ilova shu buyurtma ekranini ochadi (mijoz ilovasi — "Buyurtmalar" ro'yxatida shu buyurtmani; ro'yxatda bo'lmasa, faqat ro'yxatni) |
 | `status` | Buyurtmaning joriy holati (`accepted`, `preparing`, `courier_assigned`, `on_the_way`, `delivered`, `canceled`…) |
 
 Bitta buyurtma haqidagi yangi push eskisini almashtiradi (Android `collapse_key`/`tag`, iOS `apns-collapse-id` =

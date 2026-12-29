@@ -3,7 +3,9 @@ import './mapPicker.css';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import type { LatLngTuple, LeafletEvent, LeafletMouseEvent, Marker as LeafletMarker } from 'leaflet';
-import { MapContainer, Marker, TileLayer, useMap, useMapEvents } from 'react-leaflet';
+import { MapContainer, Marker, TileLayer, useMap, useMapEvents, ZoomControl } from 'react-leaflet';
+import { useAddressTexts } from '../../i18n/extra/orders';
+import { platform } from '../../platform';
 import { openAttributionLink } from './attributionLink';
 import { roundCoordinate } from './geo';
 import { KeepSized } from './KeepSized';
@@ -50,6 +52,8 @@ function FollowPosition({ lat, lng, lastPickRef }: { lat: number | null; lng: nu
 }
 
 export default function MapPicker({ position, onPick, fallbackCenter = null, height = 220 }: MapPickerProps) {
+  const t = useAddressTexts();
+  const inApp = platform.kind === 'app';
   // MapContainer reads these once, on mount; FollowPosition moves the view afterwards
   const [initialView] = useState(() => ({
     center: position ?? fallbackCenter ?? DEFAULT_MAP_CENTER,
@@ -83,9 +87,12 @@ export default function MapPicker({ position, onPick, fallbackCenter = null, hei
         zoom={initialView.zoom}
         maxZoom={MAP_MAX_ZOOM}
         scrollWheelZoom={false}
+        zoomControl={!inApp}
         className="h-full w-full"
       >
         <TileLayer url={MAP_TILE_URL} attribution={MAP_ATTRIBUTION} maxZoom={MAP_MAX_ZOOM} />
+        {/* Leaflet's own buttons are named in English */}
+        {inApp && <ZoomControl zoomInTitle={t('zoomIn')} zoomOutTitle={t('zoomOut')} />}
         <PickOnTap onPick={handlePick} />
         <FollowPosition lat={lat} lng={lng} lastPickRef={lastPickRef} />
         <KeepSized />

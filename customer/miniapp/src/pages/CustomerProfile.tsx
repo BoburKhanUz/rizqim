@@ -476,7 +476,7 @@ export default function CustomerProfile() {
             </select>}
 
             {/* Where exactly: find yourself, look an address up or drop a pin on the map */}
-            <AddressLocationField key={editingAddressId ?? 'new'} value={location} onChange={patchLocation} onPlaceNames={setPlaceNames} required />
+            <AddressLocationField key={editingAddressId ?? 'new'} value={location} onChange={patchLocation} onPlaceNames={setPlaceNames} onClose={resetAddressForm} required />
 
             <input
               type="text"

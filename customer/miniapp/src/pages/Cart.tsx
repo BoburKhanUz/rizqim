@@ -1089,6 +1089,7 @@ export default function Cart() {
                   value={addressDraft}
                   onChange={patchAddressDraft}
                   fallbackCenter={mapFallbackCenter}
+                  onClose={closeAddressForm}
                 />
                 <div className="grid grid-cols-2 gap-3">
                   <input

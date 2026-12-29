@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { ChevronDown, ChevronUp, CreditCard, MapPin, MessageSquare, PackageOpen, Star, TriangleAlert, Wallet, X } from 'lucide-react';
@@ -21,6 +21,7 @@ import { getApiErrorMessage, logApiError } from '../lib/apiError';
 import { toAmount } from '../lib/money';
 import { formatLineQuantity } from '../lib/quantity';
 import { AddressText } from '../features/address/AddressText';
+import { forgetPushedOrder, usePushedOrderStore, type OrderWish } from '../features/orders/pushedOrder';
 import { formatDateTime, formatMoney, formatOrderCode } from '../lib/format';
 import { formatPickupTime } from '../lib/pickupTime';
 import { getPaymentMethodLabel } from '../lib/paymentMethod';
@@ -79,13 +80,36 @@ export default function Orders() {
   const { offline } = useOffline(); // the installed app keeps this page without a connection: nothing can be sent then
 
   // The open orders (polled / pushed) and, below them, the finished ones a page at a time
-  const { data: active, isLoading: isLoadingActive, error, refetch: refetchActive, isRefetching: isRefetchingActive } = useOrders();
+  const { data: active, isLoading: isLoadingActive, error, refetch: refetchActive, isRefetching: isRefetchingActive, isFetching: isFetchingActive, dataUpdatedAt: activeReadAt } = useOrders();
   const history = useOrderHistory('customer', { enabled: isAuthenticated });
   const activeOrders = active?.orders ?? NO_ORDERS;
   const historyOrders = history.orders;
   const hasOrders = activeOrders.length > 0 || historyOrders.length > 0;
   const isLoading = isLoadingActive || history.isLoading;
   const failed = !!error || history.isError;
+
+  // The order of a tapped notification (the installed app): opened once and brought into sight, again when the fresh lists
+  // move it to the history. Not in the lists read after the tap (somebody else's, or long ago): only the lists are shown
+  const wish = usePushedOrderStore((state) => state.wish);
+  const [openedWish, setOpenedWish] = useState<OrderWish | null>(null);
+  const isWanted = (order: Order) => order.uuid.toLowerCase() === wish?.uuid;
+  const activeWanted = wish ? activeOrders.find(isWanted) : undefined;
+  const wanted = activeWanted ?? (wish ? historyOrders.find(isWanted) : undefined);
+  if (wish && wanted && openedWish !== wish) {
+    setOpenedWish(wish);
+    setExpandedOrderId(wanted.id);
+  }
+  const wantedCard = useRef<HTMLDivElement>(null);
+  const wantedIn = wanted && (activeWanted ? 'active' : 'history');
+  useEffect(() => {
+    if (wish && wantedIn) wantedCard.current?.scrollIntoView({ block: 'start' });
+  }, [wish, wantedIn]);
+  const isReadSince = (at: number) =>
+    !isFetchingActive && !history.isFetching && (activeReadAt >= at || !!error) && (history.dataUpdatedAt >= at || history.isError);
+  const wishIsDone = wish !== null && isReadSince(wish.at);
+  useEffect(() => {
+    if (wish && wishIsDone) forgetPushedOrder(wish);
+  }, [wish, wishIsDone]);
 
   // Cancelling an order of one's own
   const [cancelTarget, setCancelTarget] = useState<Order | null>(null);
@@ -203,8 +227,8 @@ export default function Orders() {
     return (
       <Card key={order.id} padded={false} className="p-4">
         {/* Summary: tapping it toggles the details (the button below does the same for the keyboard and screen readers) */}
-        <div className="flex cursor-pointer items-start justify-between gap-3" onClick={() => toggleFromSummary(order.id)}>
-          <div className="flex min-w-0 flex-col gap-0.5">
+        <div ref={isWanted(order) ? wantedCard : undefined} className="flex scroll-mt-4 cursor-pointer flex-wrap items-start gap-3" onClick={() => toggleFromSummary(order.id)}>
+          <div className="flex min-w-min flex-1 flex-col gap-0.5">
             <span className="select-text text-footnote font-bold text-fg-muted">{code}</span>
             <span className="text-body font-bold text-fg">{formatDateTime(order.created_at, language)}</span>
             <span className="text-footnote text-fg-muted">{typeLabel}</span>
@@ -223,7 +247,8 @@ export default function Orders() {
             )}
           </div>
 
-          <div className="flex shrink-0 flex-col items-end gap-2">
+          {/* Beside the date; under it only when large text leaves no room */}
+          <div className="ml-auto flex shrink-0 flex-col items-end gap-2">
             <StatusBadge status={order.status} audience="customer" labelKey={refundByStore && order.status === 'refunded' ? 'status_refundByStore' : undefined} />
             <span className="text-body font-bold text-brand">{formatMoney(order.total_price, language)}</span>
           </div>
