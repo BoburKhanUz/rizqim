@@ -16,6 +16,7 @@ use App\Domain\Courier\Models\CourierCashAccount;
 use App\Domain\Courier\Models\CourierCashEntry;
 use App\Domain\Courier\Models\CourierSettings;
 use App\Domain\Courier\Models\CourierSyncIssue;
+use App\Domain\Courier\Models\Delivery;
 use App\Enums\OrderStatus;
 use App\Models\AuditLog;
 use App\Services\Order\OrderTransitionException;
@@ -200,7 +201,7 @@ class CashLimitTest extends TestCase
             $this->settings(['pay_mode' => $mode->value]);
             foreach ([[50000, 12000, 'cash'], [9000, 12000, 'cash'], [50000, 0, 'cash'], [50000, 12000, 'paylov']] as [$total, $fee, $method]) {
                 $order = $this->deliveryOrder(OrderStatus::READY, ['total_price' => $total, 'delivery_price' => $fee, 'payment_method' => $method]);
-                $this->assertSame(app(DeliveryWriter::class)->goodsWith($order, $this->courier->id)['cash_held_amount'], CashOfDelivery::goods($order, $mode)->toString(), "{$mode->value} {$total} {$fee} {$method}");
+                $this->assertSame(app(DeliveryWriter::class)->goodsWith($order, new Delivery(), $this->courier->id)['cash_held_amount'], CashOfDelivery::goods($order, $mode)->toString(), "{$mode->value} {$total} {$fee} {$method}");
             }
         }
     }
@@ -288,37 +289,34 @@ class CashLimitTest extends TestCase
 
         // It was handed over after all: asked for once, and no limit is broken by the same food
         $this->act($this->phone, 'delivered', $delivery, [], null, true);
-        $this->assertSame(['goods_lost:50000.00'], $this->lines());
+        $this->assertSame([['goods_lost:50000.00', 'adjustment:-50000.00', 'collected:50000.00'], '50000.00'], [$this->lines(), $this->balance()]);
         $this->assertNotContains('over_limit:picked_up', $this->issues($delivery));
         $this->proven();
     }
 
-    /** The pickup filled in for a courier who was charged for this very food; the same courier at the counter gets another one. */
+    /** The pickup filled in for a courier whose food was written off: nobody took other food, and no limit is asked. At the counter it is. */
     public function test_food_on_the_balance_is_not_counted_in_the_hand_again(): void
     {
         $this->settings(['cash_limit' => '60000']);
-        $delivery = $this->accepted();
-        $this->writeLine(CashEntryType::GOODS_LOST, '50000', $delivery->id);
-        $book = app(CourierCashBook::class);
-        // A pickup at the store is of food that nobody has lost yet, whatever is on the account: as due_at_pickup says
-        $this->assertSame('40000.00', $book->dueAtPickup($delivery->order, $delivery, $this->courier->id));
-        try {
-            $book->beforePickup($delivery->order, $delivery, $this->courier->id, null, false);
-            $this->fail('not asked for');
-        } catch (OrderTransitionException $e) {
-            $this->assertSame(['cash_limit', '40000.00'], [$e->reason, $e->data['due']]);
-        }
-        // Out already, and handed over by whoever lost it
-        $delivery->forceFill(['state' => 'at_customer', 'picked_up_at' => now()])->save();
-        $delivery->order->forceFill(['status' => OrderStatus::ON_THE_WAY])->save();
-        $book->beforePickup($delivery->order, $delivery, $this->courier->id, DeliveryOp::unseen(), false);
-        $this->assertSame([], $this->issues($delivery));
-        // And delivered: an issue in place of a second line
+        $delivery = $this->away();
+        $this->applied($this->phone, 'arrived', $delivery);
+        $this->travel(601)->seconds();
+        $this->applied($this->phone, 'failed', $delivery, ['reason' => 'absent']);
+        $this->dispatch($this->manager, 'POST', "deliveries/{$delivery->uuid}/returned", ['result' => 'lost', 'note' => 'Yiqilib tushgan'])->assertOk();
+        $this->dispatch($this->manager, 'POST', "deliveries/{$delivery->uuid}/reassign", ['courier_id' => $this->courier->id])->assertOk();
+        // What is picked up at the store is of food that nobody has lost yet, whatever is on the account: as due_at_pickup says
+        $this->assertSame('40000.00', app(CourierCashBook::class)->dueAtPickup($delivery->order, $delivery->refresh(), $this->courier->id));
+        $this->assertSame(['cash_limit', ['due' => '40000.00']], array_values(array_intersect_key($this->act($this->phone, 'picked_up', $delivery), array_flip(['reason', 'data']))));
+        // At the door with no word of a pickup: no food is put into their hand
+        $this->applied($this->phone, 'arrived', $delivery);
+        $this->assertSame([[], '0.00', false], [$this->issues($delivery), $this->held(), $delivery->refresh()->handover_pending]);
+        // And delivered: the cash in place of the loss, and a person says whether it was another food
         $this->applied($this->phone, 'delivered', $delivery);
-        $this->assertSame([['goods_lost:50000.00'], ['lost_then_delivered:delivered'], null], [$this->lines(), $this->issues($delivery), $delivery->refresh()->cash_booking]);
+        $this->assertSame([['goods_lost:50000.00', 'adjustment:-50000.00', 'collected:50000.00'], ['lost_then_delivered:delivered']], [$this->lines(), $this->issues($delivery)]);
         $issue = CourierSyncIssue::query()->sole();
-        $this->dispatch($this->manager, 'POST', "issues/{$issue->uuid}/resolve", ['decision' => 'cash_kept'])->assertStatus(409)->assertJsonPath('data.reason', 'already_charged');
-        $this->assertSame([['goods_lost:50000.00'], null], [$this->lines(), $issue->refresh()->resolved_at], 'it is on the account, and that is said');
+        $this->dispatch($this->manager, 'POST', "issues/{$issue->uuid}/resolve", ['decision' => 'cash_kept'])->assertOk();
+        $this->assertSame(['100000.00', 1], [$this->balance(), CourierSyncIssue::query()->whereNotNull('resolved_at')->count()]);
+        $this->proven();
     }
 
     // --- the app was off (I-12)
@@ -356,22 +354,22 @@ class CashLimitTest extends TestCase
         app(CourierCashBook::class)->closedUnseen($delivery, $this->second->id, '50000.00');
         $this->assertSame([null, ['cash_unsettled:delivered']], [$delivery->refresh()->cash_booking, $this->issues($delivery)]);
         app(CourierCashBook::class)->closedUnseen($delivery, $this->second->id, '0.00');
-        // Another holder of the same food joins the question: the row forgets both, the issue neither
+        // Another holder is another question: the row forgets both, the issues neither
         app(CourierCashBook::class)->closedUnseen($delivery, $this->courier->id, '50000');
-        $this->assertSame([$this->second->id, [['amount' => '50000.00', 'courier_id' => $this->second->id], ['amount' => '50000.00', 'courier_id' => $this->courier->id]]],
-            [CourierSyncIssue::query()->sole()->courier_id, $this->vanished()]);
+        $this->assertSame([[['amount' => '50000.00', 'courier_id' => $this->second->id]], [['amount' => '50000.00', 'courier_id' => $this->courier->id]]], $this->vanished());
         // What is decided about the one leaves the food of the other alone
         $this->receive($this->courier, '50000')->assertOk();
         $this->applied($this->phone, 'picked_up', $delivery);
-        $issue = CourierSyncIssue::query()->sole();
-        $this->dispatch($this->manager, 'POST', "issues/{$issue->uuid}/resolve", ['decision' => 'cash_settled'])->assertOk();
+        foreach (CourierSyncIssue::query()->get() as $issue) {
+            $this->dispatch($this->manager, 'POST', "issues/{$issue->uuid}/resolve", ['decision' => 'cash_settled'])->assertOk();
+        }
         $this->assertSame(['50000.00', [], 'picked_up'], [$this->held(), $this->lines($this->second), $delivery->refresh()->state->value]);
         $this->applied($this->phone, 'delivered', $delivery);
         $this->assertSame('0.00', $this->balance());
         $this->proven();
     }
 
-    /** The row ended: the cash asked about is the last holder's, whoever the open issue was of. */
+    /** The row ended: the cash asked about is the last holder's, an issue of their own, whoever else has one. */
     public function test_the_issue_of_a_row_that_ended_is_the_last_holders(): void
     {
         $delivery = $this->away();
@@ -380,15 +378,14 @@ class CashLimitTest extends TestCase
         $writer = ['state' => 'canceled', 'cash_held_by' => null, 'cash_held_amount' => null, 'ended_at' => now()];
         $delivery->forceFill($writer)->save();
         $book->closedUnseen($delivery, $this->courier->id, '50000');
-        $issue = CourierSyncIssue::query()->sole();
-        $this->assertSame([$this->courier->id, CashBooking::REVIEW, [$this->second->id, $this->courier->id]], [$issue->courier_id, $delivery->refresh()->cash_booking, array_column($this->vanished(), 'courier_id')]);
+        $issue = CourierSyncIssue::query()->where('courier_id', $this->courier->id)->sole();
+        $this->assertSame([CashBooking::REVIEW, [$this->second->id, $this->courier->id]], [$delivery->refresh()->cash_booking, array_column(array_merge(...$this->vanished()), 'courier_id')]);
 
-        // Charged by hand before anybody decided: not asked for twice, only settled
+        // Charged by hand before anybody decided: that was the answer, and the sum is not asked for twice
         app(CashOffice::class)->charge($this->store->id, $this->courier->id, Money::of('50000'), 'Pul unda', $delivery->order->uuid, $this->manager);
         $lines = $this->lines();
-        $this->dispatch($this->manager, 'POST', "issues/{$issue->uuid}/resolve", ['decision' => 'cash_kept'])->assertStatus(409)->assertJsonPath('data.reason', 'already_charged');
-        $this->dispatch($this->manager, 'POST', "issues/{$issue->uuid}/resolve", ['decision' => 'cash_settled'])->assertOk();
-        $this->assertSame([$lines, null], [$this->lines(), $delivery->refresh()->cash_booking]);
+        $this->dispatch($this->manager, 'POST', "issues/{$issue->uuid}/resolve", ['decision' => 'cash_kept'])->assertOk();
+        $this->assertSame([[...$lines, 'adjustment:-50000.00', 'collected:50000.00'], CashBooking::BOOKED], [$this->lines(), $delivery->refresh()->cash_booking]);
         $this->proven();
     }
 
@@ -406,17 +403,17 @@ class CashLimitTest extends TestCase
     }
 
     /**
-     * What the open issue remembers of the goods.
+     * What the open issues remember of the goods, each of its courier's.
      *
-     * @return list<array<string, mixed>>
+     * @return list<list<array<string, mixed>>>
      */
     private function vanished(): array
     {
-        return array_map(function (array $one) {
+        return CourierSyncIssue::query()->orderBy('id')->get()->map(fn (CourierSyncIssue $issue) => array_map(function (array $one) {
             ksort($one);
 
             return $one;
-        }, CourierSyncIssue::query()->sole()->payload['held']);
+        }, $issue->payload['held']))->all();
     }
 
     // --- a refund (I-10)

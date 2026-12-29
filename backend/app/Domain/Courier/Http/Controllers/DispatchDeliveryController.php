@@ -49,9 +49,10 @@ class DispatchDeliveryController extends Controller
      * Yetkazishlar: the store's deliveries
      *
      * Left without `state`: every delivery that is not final (released ones included: they wait for a courier).
-     * `held=1`: those whose goods a courier still holds. `order_uuid`: the delivery of that order, final or not (at most
+     * `held=1`: those whose goods a courier still holds (final ones too: cancelled, or `delivered` with another food of the
+     * order still out). `order_uuid`: the delivery of that order, final or not (at most
      * one; an empty list when it has none, or the order is another store's or branch's). `handover` while a hand-over on the way is not confirmed: the
-     * former courier, who holds the food (`role` from). Newest first, 50 a page. Permission: orders.assign_courier.
+     * former courier, who holds the food (`role` from); of a final delivery, whoever still holds food if it is not its courier. Newest first, 50 a page. Permission: orders.assign_courier.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . CourierShapes::STAFF_DELIVERIES . '}')]
     #[ApiDocResponse(403, 'courier_app_off (data.reason), or the permission is missing (no reason)', type: CourierShapes::ERROR)]
@@ -73,7 +74,7 @@ class DispatchDeliveryController extends Controller
         $contacts = app(CourierSignals::class)->lastContacts((int) $user->store_id, array_values($current->map(fn (Delivery $delivery) => (int) $delivery->courier_id)->unique()->all()));
 
         return $this->success([
-            'deliveries' => $page['deliveries']->map(fn (Delivery $delivery) => $presenter->shape($delivery, true, true, $presenter->handover($delivery)) + [
+            'deliveries' => $page['deliveries']->map(fn (Delivery $delivery) => $presenter->shape($delivery, true, true, $presenter->heldBy($delivery)) + [
                 'courier' => $delivery->courier !== null ? ['id' => (int) $delivery->courier->id, 'name' => (string) $delivery->courier->name] : null,
                 'last_contact_s' => $delivery->isActive() ? $contacts[(int) $delivery->courier_id] ?? null : null,
             ])->values(),
@@ -86,6 +87,8 @@ class DispatchDeliveryController extends Controller
      *
      * Hands the delivery to `courier_id`. Before the pickup it is a new offer (or assignment) to them; on the way
      * (picked up, at the customer, failed) it is a hand-over: `flags.handover_pending` until the new courier confirms.
+     * Once the staff have said what became of the food (`returned`: received or lost), the next food is taken from the store,
+     * by the same courier too: `picked_up` with `flags.handover_pending` and no `handover`, and the limit is asked at that pickup.
      * 422 `courier_unavailable`: not assignable staff of the store or branch, blocked, at the store's max_active, or
      * a courier who declined this order. 409 `final_state`, `version_conflict`. Permission: orders.assign_courier.
      */

@@ -112,7 +112,7 @@ Hammasi `feature:courier_app` ortida. Yozuvchilar `Idempotency-Key` majburiy; pu
   bo'shatish), `courier_cash_outstanding` (admin: bayroqni o'chirish). K1 da muzlagan, endi qaytadigan: `cash_limit`,
   `cash_in_hand`.
 - Muammo sabablari: `over_limit` (qarorlar: `dismiss`), `cash_unsettled` (`cash_kept`, `cash_settled`),
-  `lost_then_delivered` (`dismiss`, `cash_kept`).
+  `lost_then_delivered` (`dismiss`, `cash_kept`; mijozning puli qaytarilgan bo'lsa `cash_kept` o'rniga `cash_returned`).
 - Hodisa `courier.cash_changed {courier_id}`: `private-courier.{userId}`, `store.{id}` va `pos-branch.{id}` (do'konning har filiali);
   sinf `Events/CourierCashChanged` (yo'q, S0 yaratadi). Har yozuvdan keyin, commit'dan so'ng.
 - Push (`type = courier_tasks`): `cash_received {amount, balance}`, `cash_paid_out {amount, balance}`, kanal `orders`, 1 soat
@@ -378,16 +378,7 @@ bo'lsa birinchi qadamdan oldin rad etadi.
 ## Ko'rikdan keyin (K2-FM, K2-FN, K2-FF, 28.12.2026; yuqoridagilardan ustun)
 
 Ikki mustaqil ko'rik (pul mag'zi; ilovalar, panel va Telegram) topgan xatolar va ulardan keyingi qoidalar. Pul mag'zining ikkinchi ko'rigi yana
-holatlar topdi: bir ovqatni boshqasidan ajratish qoidasi va muammolarning aniq qarorlari K2-FM2 da yoziladi.
-
-**Yo'qolgan ovqat.** Bitta buyurtmaga bir necha ovqat ketishi mumkin: yo'qolgani qayta pishiriladi. Har biri bir marta hisoblanadi.
-- Yo'qolgan ovqat uni yo'qotgan kuryerning qarzi (`goods_lost`), har yo'qotishga alohida.
-- Mijozning naqdi bir yetkazishga **bir marta** (`collected`), uni olgan kuryerga, avval kim yo'qotganidan qat'i nazar.
-- Bitta ovqat uchun ikki marta undirilmaydi: kuryer o'zi yo'qotgan ovqatni topib topshirsa, puli hisobida allaqachon bor va odam qarab chiqadigan muammo ochiladi.
-
-**`cash_kept` javobi.** Yozuv qo'shadi yoki rad etadi, hech qachon bo'sh "bo'ldi" demaydi:
-- 409 `already_charged`: bu pul hisobda allaqachon bor. Muammo ochiq qoladi;
-- 422 `decision_not_allowed`: buyurtmada naqd ham, kuryerda qoladigan haq ham yo'q.
+holatlar topdi: qaysi ovqat ekani endi bazada yoziladi (K2-FM2). Yo'qolgan ovqat va muammo qarorlari oxirgi bo'limda: «Ovqat va pul modeli».
 
 **Kechikib yoziladigan pul va daromad.** Topshirish paytida yozilmay qolsa, keyin **topshirilgan paytdagi holat** bilan yoziladi: kuryer shu orada menejer
 bo'lgan (yoki menejer kuryer bo'lgan) bo'lsa ham. Kim bo'lgani jurnalning `delivered` qatorida (`cash_due`, `earning_due`). Belgining o'zi ham yozilmay qolgan
@@ -410,3 +401,58 @@ qayta ko'riladi (`ReviewCashNotices`): kassa ochiq bo'lsa tugma yo'q.
 | Yozilmay qolgan daromad kuryer menejer bo'lsa yo'qolardi; pul ham boshqa qoida bilan yozilardi | K2-FN, K2-FF |
 | Kassada javobi yo'qolgan qabul ilova yopilsa unutilardi, qayta bossa ikki marta yozilishi mumkin edi | K2-FT |
 | O'sha xato Mini App va panelda; chalg'ituvchi qaror nomlari; qisman to'lovda «ovqatni bersangiz bo'ladi» | K2-W3 |
+| Qaysi ovqat ekani jurnaldan taxmin qilinardi: pul yo'q kuryerga yozilardi, bitta ovqat ikki marta undirilardi, qaror 409 bilan yopilib qolardi | K2-FM2 |
+| Bir kuryerli do'konda qayta pishgan ovqat limitni so'ramas, puli yozilmasdi; ovqati chiqib ketgan buyurtma bekor bo'lsa qoldiq qaytardi | K2-FM2 |
+
+## Ovqat va pul modeli (K2-FM2, 28.12.2026; yuqoridagilardan ustun)
+
+**Raqam.** Bitta buyurtmaga do'kondan bir necha ovqat ketishi mumkin. Ular 1, 2, 3... deb raqamlanadi, raqam bazada turadi, keyin taxmin qilinmaydi.
+
+| Qayerda | Nima |
+|---|---|
+| `deliveries.food_no` | oxirgi chiqqan ovqat; `cash_held_by` aynan shuni ushlab turgan kuryer |
+| `deliveries.food_gone_at` | u yo'qolgan deb yozilgan: endi chiqadigani keyingi raqam. Bo'sh: qaytgan ovqatning o'zi yana chiqadi |
+| `delivery_events.food_no` | olib ketish, qaytish va topshirish qaysi ovqat haqida; hozirgi biriktirishdan oldin aytilgan olib ketishda `payload.said_at` = haqiqiy vaqti |
+| `courier_cash_entries.food_no`, `reverses_id` | yozuv qaysi ovqat haqida; qaysi yozuvni bekor qiladi |
+
+**Qoidalar**
+1. Har ovqat bitta joyda: bitta kuryer hisobida, do'konda yoki mijoz to'lagan. Mijozning naqdi bitta hisobda, bir marta.
+2. Raqam ikki holda oshadi: yo'qotishdan keyin do'kondan olib ketilganda; topshirilgani hozirgi egasidagi ovqat emasligi ma'lum bo'lganda (unikiga keyingi raqam).
+3. Boshqa kuryerdagi ikkinchi ovqat buyurtma topshirilgandan keyin ham **uning qo'lida qoladi** (`held=1` ro'yxatida, `handover` da ismi), xodim «qaytdi» yoki «yo'qoldi»
+   demaguncha. Uning ilovasida bu buyurtma «bekor qilindi, ovqatni qaytaring» bo'lib ko'rinadi (`canceled`, `return_pending`).
+4. Kech kelgan amal **haqiqiy vaqti** bo'yicha joylanadi: o'sha paytda buyurtma kimga berilgan, u qaysi ovqatni olgan edi (`DeliveryFoods::toldBy`).
+   Kech so'z rad etilgandan keyin kuryer yana «olib ketdim» bosgan bo'lsa, xodim qarori **avvalgi** ovqat haqida, yangisi kuryerning qo'lida qoladi.
+5. Yo'qolgan ovqat (`goods_lost`) topshirilgani ma'lum bo'lsa, qarz `reverses_id` li `adjustment` bilan qaytariladi va `collected` odatdagidek yoziladi. Yozuvlar o'chmaydi.
+6. Bilib bo'lmaydigani so'raladi: yo'qotgan kuryer topshirdi, olib ketish aytilmagan. Avval **topilgan ovqat** deb yoziladi va `lost_then_delivered` ochiladi.
+   Yopish, chek, smena va kuryer ishi javobni kutmaydi.
+7. Limit har yangi ovqatda so'raladi, o'sha kuryer yana olsa ham: ovqat yo'qolgan (yoki qaytgan) buyurtmani o'sha kuryerga qayta biriktirish haqiqiy biriktirish.
+   Uning ilovasi «Filialdan oling» ni ko'rsatadi (`picked_up`, `handover_pending: true`, `handover: null`).
+8. Chiqib ketgan ovqatning masallig'i qoldiqqa qaytmaydi, bekor qilish sababi qanday bo'lsa ham. Ombor yozuvi: `docs/STOCK.md` 10-bo'lim.
+
+**Nima bo'ldi, kimning hisobi, qaysi qaror** (naqd buyurtma, A va B kuryer)
+
+| Nima bo'ldi | Kimning hisobida | Xodim qarori |
+|---|---|---|
+| A yo'qotdi | A: ovqat puli | «Ovqat yo'qoldi» |
+| A yo'qotdi, B yangisini olib topshirdi | A: yo'qolgani; B: mijoz puli | kerak emas |
+| A yo'qotdi, yangisini A ning o'zi olib topshirdi | A: ikkalasi | kerak emas |
+| A yo'qotdi, keyin olib ketishsiz «topshirdim» dedi | A: bitta summa (qarz qaytarildi, mijoz puli yozildi) | `dismiss` = topilgan; `cash_kept` = boshqa ovqat, yo'qolgani qarzga qaytadi |
+| A yo'qotdi, B yangisi bilan yo'lda, A «topshirdim» dedi | A: mijoz puli; B: qo'lidagi ovqat | `mark_delivered`; keyin B dagisi: qaytdi yoki yo'qoldi |
+| «Qaytdi» deyilgan ovqatni A topshirgan ekan | A: mijoz puli | `mark_delivered` yoki `cash_kept` |
+| B ga berilgan, B hech narsa olmagan, A topshirgan | A: mijoz puli; B: hech narsa | `mark_delivered` |
+| Boshqasi topshirgan, A ham «topshirdim» dedi | hozircha o'zgarmaydi | `cash_kept` = pul A da (boshqa hisobdagisi qaytariladi); `dismiss` = yo'q |
+| Bekor qilingan, kuryer pulni olgan | qaror bilan | `cash_kept` = kuryerda; `cash_returned` = mijozga qaytarildi, hech kimda emas; `cash_settled` = do'konda |
+| Bekor qilingan, B ovqat olmagan edi | hech kimda | kerak emas: undan ovqat so'ralmaydi |
+| Topilgan ovqat do'konga olib kelindi | qarz turibdi | «Qarzdan kechish» |
+
+**Qarorlar yozadi, rad etmaydi.** `cash_kept` va `cash_returned` buyurtmaning naqdi haqida oxirgi so'z: avvalgi yozuv boshqa hisobda bo'lsa ham qaytariladi. 409 `already_charged`
+endi faqat `charge` da. `cash_kept` 422 `decision_not_allowed`: buyurtmada naqd ham, kuryerda qoladigan haq ham yo'q.
+
+**Rad etilgan yechimlar.** Har ovqatga alohida jadval (`cash_held_*` yonida ikkinchi manba, har ilovaga yangi maydon); jurnal tartibidan keyin taxmin qilish (ikki marta
+xato bergan); raqamni yo'qotishda oshirish; yangi sabab yoki qaror kodi.
+
+**Tekshiruv.** `CashOracleTest`: kodning jadvallaridan mustaqil «ko'cha» ovqat va pul kimdaligini o'zi biladi (`CourierWorld`), tasodifiy kunlar har qadamda hisob bilan
+solishtiriladi. Uzunroq: `RIZQIM_CASH_SEED`, `RIZQIM_CASH_DAYS`, `RIZQIM_CASH_STEPS`, to'liq tarix uchun `RIZQIM_CASH_DIARY`. Aniq holatlar: `WhichFoodTest`.
+
+**Chegaralar.** Kuryer topgan ovqati uchun «olib ketdim» bossa, bu yangi ovqat deb hisoblanadi. Olib ketilgani hech qachon aytilmagan ovqat (oflayn olingan, keyin bekor
+qilingan, muammosi `dismiss`) raqam olmaydi va omborda alohida chiqit bo'lmaydi.

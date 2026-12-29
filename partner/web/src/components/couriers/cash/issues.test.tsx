@@ -45,7 +45,7 @@ describe('issues about money', () => {
     await openIssues();
     const labels = () => screen.getAllByRole('group', { name: 'K7M2QX: qaror' }).map((group) => within(group).queryAllByRole('button').map((button) => button.textContent));
     await screen.findAllByRole('group', { name: 'K7M2QX: qaror' });
-    expect(labels()).toEqual([["Hech narsa o'zgartirmaslik"], ["Pul kuryerda: hisobiga yozish", 'Kuryer pulni bergan'], ["Hech narsa o'zgartirmaslik", "Pul kuryerda: hisobiga yozish"]]);
+    expect(labels()).toEqual([["Hech narsa o'zgartirmaslik"], ["Pul kuryerda: hisobiga yozish", 'Kuryer pulni bergan'], ["Yo'qolgan ovqat topilgan", 'Boshqa ovqat olib borgan']]);
     await userEvent.click(screen.getByRole('button', { name: 'Kuryer pulni bergan' }));
     await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Kuryer pulni bergan' }));
     expect(await screen.findByText('K7M2QX: hal qilindi.')).toBeInTheDocument();

@@ -127,10 +127,14 @@ describe('nonCashEntries', () => {
 
   it('offers the cash of an order until it is taken off, as a transfer or by a correction', () => {
     expect(nonCashEntries([collected, of('fee_kept')]).map((entry) => entry.uuid)).toEqual([collected.uuid]);
+    const amount = `-${collected.amount}`;
     for (const type of ['non_cash', 'adjustment']) {
-      expect(nonCashEntries([of(type), collected])).toEqual([]);
-      expect(nonCashEntries([of(type, { order_uuid: null }), of(type, { order_uuid: 'another' }), collected])).toHaveLength(1);
+      expect(nonCashEntries([of(type, { amount }), collected])).toEqual([]);
+      expect(nonCashEntries([of(type, { amount, order_uuid: null }), of(type, { amount, order_uuid: 'another' }), collected])).toHaveLength(1);
     }
+    // Lost food that was found and delivered, and a dish the customer kept: the cash of the order is still theirs
+    expect(nonCashEntries([collected, of('adjustment', { amount }), of('goods_lost')])).toEqual([collected]);
+    expect(nonCashEntries([of('adjustment', { amount: '7000.00' }), collected])).toEqual([collected]);
   });
 
   it('needs the order the server wants', () => {

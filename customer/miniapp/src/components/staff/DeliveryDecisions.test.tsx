@@ -149,6 +149,18 @@ describe('DeliveryDecisions', () => {
     await waitFor(() => expect(writes().map((call) => call.body)).toEqual([{ result: 'lost', note: 'Tushib ketgan', version: 7 }]));
   });
 
+  it('sends another food with the same courier once the first is lost', async () => {
+    dispatch.cash = true;
+    const delivery = dispatch.addDelivery({ state: 'failed', version: 7, held: false, courier: { id: 41, name: 'Sardor Aliyev' } });
+    delivery.times = { ...delivery.times, returned_at: '2027-01-15T10:00:00Z' };
+    show(delivery.order_uuid);
+    fireEvent.click(await screen.findByRole('button', { name: "Boshqa ovqat jo'natish" }));
+    const dialog = screen.getByRole('alertdialog');
+    fireEvent.click(await within(dialog).findByRole('radio', { name: /Sardor Aliyev/ }));
+    press("Boshqa ovqat jo'natish", dialog);
+    await waitFor(() => expect(writes().map((call) => call.body)).toEqual([{ courier_id: 41, version: 7 }]));
+  });
+
   it('hides the decisions a person has no permission for', async () => {
     permissions = ['orders.assign_courier'];
     show(dispatch.addDelivery({ state: 'failed' }).order_uuid);

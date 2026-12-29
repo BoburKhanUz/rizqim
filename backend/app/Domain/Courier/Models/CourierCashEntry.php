@@ -30,6 +30,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int|null $handover_id
  * @property int|null $issue_id
  * @property int|null $performed_by
+ * @property int|null $food_no which food of the order (Delivery::$food_no)
+ * @property int|null $reverses_id the line this one takes back (CashLines)
  * @property string|null $note
  * @property \Illuminate\Support\Carbon $created_at
  */
@@ -42,7 +44,7 @@ class CourierCashEntry extends Model
 
     protected $fillable = [
         'uuid', 'store_id', 'branch_id', 'courier_id', 'seq', 'type', 'amount', 'balance_before', 'balance_after', 'order_id', 'delivery_id',
-        'handover_id', 'issue_id', 'performed_by', 'note', 'created_at',
+        'handover_id', 'issue_id', 'performed_by', 'food_no', 'reverses_id', 'note', 'created_at',
     ];
 
     protected function casts(): array
@@ -61,6 +63,8 @@ class CourierCashEntry extends Model
             'handover_id' => 'integer',
             'issue_id' => 'integer',
             'performed_by' => 'integer',
+            'food_no' => 'integer',
+            'reverses_id' => 'integer',
         ];
     }
 

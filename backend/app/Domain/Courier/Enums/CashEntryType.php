@@ -22,7 +22,7 @@ enum CashEntryType: string
     case SHORTAGE = 'shortage';
     /** − an order booked as cash whose customer paid by transfer */
     case NON_CASH = 'non_cash';
-    /** ± a correction by hand; above zero a charge (POST /dispatch/cash/{courier_id}/charge). One per delivery, `non_cash` counted in */
+    /** ± a correction by hand; above zero a charge (POST /dispatch/cash/{courier_id}/charge). Or a line taken back: `reverses_id` names it, once each */
     case ADJUSTMENT = 'adjustment';
 
     /**

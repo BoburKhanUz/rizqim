@@ -447,7 +447,7 @@ The cancellation itself writes nothing to the ledger, so a failure here never to
 is not part of this either.
 
 - Taken: orders in `canceled` whose `order.cancelled` audit line (written in the cancellation's transaction) says
-  `no_restock`: a `delivery_failed_*` reason, or any reason once the delivery had failed. The reason and the delivery
+  `no_restock`: a `delivery_failed_*` reason, or any reason once food of the order had left the store with a courier (K2-FM2). The reason and the delivery
   row are not asked: only that line says what the cancellation did. A cancelled order never becomes a sale.
 - Not taken: a cancellation that restocked; a voided line; a till line never sent; a line on a paid bill (it is that
   bill's `sale`); a line with a `sale` or `waste` row. A qozon portion gives its modifiers only and is not given back.
@@ -455,6 +455,21 @@ is not part of this either.
   instant, as for a delivered line (§4). No `order_item_costs` row: the profit report is untouched.
 - No cursor: every run reads the cancellations of its window (72 h; nightly 35 days; `--from`) that the ledger does not
   know. Never before the floor above (A3's go-live for the store).
+
+**Food cooked again (K2-FM2).** An order may see more than one food: the first is lost and the kitchen cooks another. As many
+foods as were cooked leave the store room, each once:
+
+| Food | Row |
+|---|---|
+| the order's end, delivered | `sale`, seq 0 |
+| the order's end, cancelled | `waste`, seq 0, at the cancellation |
+| food n, after which another one left the store | `waste`, seq n (1, 2, ...), at the moment it was lost |
+
+- The record is the audit line `delivery.food_replaced` (`food_no`, `gone_at`), written by the move that took the next food, in its
+  transaction. The courier's journal is not read, and it does not matter which of the foods the customer got.
+- Lost and not cooked again: only the order's end. Lost, found and delivered: one food, one `sale`.
+- Not known, so no row: food nobody ever told of (taken offline, the order cancelled, the issue dismissed).
+- The stock check and the floor are the same as above. Only seq 0 competes with the `sale`.
 
 ## 11. Low stock and the nightly stock message
 

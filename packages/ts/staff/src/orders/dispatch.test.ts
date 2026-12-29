@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Delivery, DeliveryState } from '../api/dispatch';
 import { StaffApiError } from '../api/errors';
 import { courierFixture } from '../test/courierFixtures';
-import { conflictState, courierCancelActions, courierOnCancel, deliveryChanges, deliveryWarnings, foodToReturn, getDeliveryDecisions, isStaleDecision, isUnansweredDecision, mainDecision, mergeDeliveries, moneyOnCancel, paymentOfOrder, type DeliveryRow } from './dispatch';
+import { conflictState, courierCancelActions, courierNotOffered, courierOnCancel, deliveryChanges, deliveryWarnings, foodToReturn, getDeliveryDecisions, isStaleDecision, isUnansweredDecision, mainDecision, mergeDeliveries, moneyOnCancel, paymentOfOrder, type DeliveryRow } from './dispatch';
 
 const [SAMPLE] = courierFixture('dispatch.deliveries').response.data.deliveries as Delivery[];
 const refusal = (name: string) => {
@@ -149,12 +149,39 @@ describe('courierCancelActions', () => {
   });
 });
 
+describe('the next food of an order', () => {
+  const lost = row('failed', { held: false, times: back });
+
+  it('is offered once the first is off the courier, to that courier too', () => {
+    expect(getDeliveryDecisions(lost, ALL, null, { cashKept: true })).toEqual(['reassign', 'cancel']);
+    expect(getDeliveryDecisions(lost, ALL, null, { sendAgain: true })).toEqual(['reassign', 'cancel']);
+    expect(courierNotOffered(lost)).toBeNull();
+    // Not while the courier has it on paper, and not where no cash is kept
+    expect(getDeliveryDecisions({ ...lost, held: true }, ALL, null, { sendAgain: true })).toEqual(['returned', 'cancel']);
+    expect(getDeliveryDecisions(lost, ALL)).toEqual(['cancel']);
+    for (const other of [{ ...lost, held: true }, row('failed', { held: true }), row('accepted')]) expect(courierNotOffered(other)).toBe(other.courier!.id);
+  });
+});
+
+describe('food left out by a delivered order', () => {
+  it('is asked back first, and is nothing once it is back', () => {
+    const [left, over] = [row('delivered', { uuid: 'left', held: true }), row('delivered', { uuid: 'over' })];
+    expect(getDeliveryDecisions(left, ['orders.assign_courier', 'courier_cash.manage'], null, { cashKept: true })).toEqual(['returned', 'lost']);
+    expect(mainDecision(left, ['returned', 'lost'])).toBe('returned');
+    expect(getDeliveryDecisions(over, ['orders.assign_courier'])).toEqual([]);
+    expect(mergeDeliveries([left], [row('released'), left]).map((one) => one.uuid)[0]).toBe('left');
+  });
+});
+
 describe('deliveryWarnings', () => {
   it('names what needs a second look, and nothing on an ordinary delivery', () => {
     expect(deliveryWarnings(row('picked_up'))).toEqual([]);
     expect(deliveryWarnings(row('picked_up', { code_attempts_left: 0 }))).toEqual(['codeLocked']);
     expect(deliveryWarnings(row('failed', { held: true }))).toEqual(['heldFood']);
     expect(deliveryWarnings(row('canceled', { held: true, times: { ...SAMPLE!.times, returned_at: '2027-01-15T09:40:00Z' } }))).toEqual(['heldSaysBack']);
+    // Another courier is still out with food of an order that was delivered (K2)
+    expect(deliveryWarnings(row('delivered', { held: true }))).toEqual(['heldFood']);
+    expect(deliveryWarnings(row('delivered'))).toEqual([]);
     expect(deliveryWarnings(row('accepted', { flags: { ...SAMPLE!.flags, unpaid_online: true } }))).toEqual(['unpaidOnline']);
   });
 });

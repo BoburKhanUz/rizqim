@@ -243,6 +243,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     }
     if (d.isHandingOver) return _givingAway(tr, store, d);
     if (d.mustReturnFood) return _bringBack(tr, store, d);
+    if (d.startsAgain) return _atBranch(tr, store, d);
     return switch (d.state) {
       DeliveryState.accepted => _atBranch(tr, store, d),
       DeliveryState.pickedUp ||
@@ -325,7 +326,9 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
       icon: Icons.shopping_bag_outlined,
       busy: _busy,
       onMain: _pickedUp,
-      lessLabel: store.settings?.declineEnabled ?? false
+      lessLabel:
+          d.state == DeliveryState.accepted &&
+              (store.settings?.declineEnabled ?? false)
           ? tr.t('orderDetail.decline')
           : null,
       onLess: _decline,

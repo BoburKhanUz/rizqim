@@ -35,6 +35,7 @@ class DeliveryMoves
         private readonly DeliveryWriter $writer,
         private readonly DeliveryHandBack $handBack,
         private readonly DeliveryAdoption $adoption,
+        private readonly DeliveryFoods $foods,
     ) {}
 
     /**
@@ -159,25 +160,59 @@ class DeliveryMoves
     public function takeOver(Order $order, Delivery $delivery, User $courier, DeliveryOp $op): void
     {
         $former = $delivery->handoverFromId();
+        $word = $this->foods->toldBy($delivery, (int) $courier->id, $op->saidAt(), !$op->filled);
+        if ($op->filled && $word->writtenOff) {
+            // They go on without having said that they took any food, and the last they had is written off as theirs: found, or another
+            // one? It is not put into their hands a second time; asked when it is delivered (CourierDeliveryTracker::deliver)
+            $this->writer->save($delivery, ['handover_pending' => false]);
+
+            return;
+        }
         app(CourierCashBook::class)->beforePickup($order, $delivery, (int) $courier->id, $op, false);
-        $this->writer->save($delivery, ['handover_pending' => false, 'picked_up_at' => $op->occurredAt] + $this->writer->goodsWith($order, (int) $courier->id));
+        $goods = $this->writer->goodsWith($order, $delivery, (int) $courier->id);
+        $theirs = $former !== null && $word->othersStays ? (string) $delivery->cash_held_amount : null;
+        if ($theirs !== null) {
+            // Taken before the holder had theirs: two foods are out, and the row has room for one
+            $goods['food_no'] = DeliveryFoods::last($delivery) + 1;
+        } elseif ($delivery->cash_held_by === null && !$word->writtenOff) {
+            // Told late, it may be another one than what left the store last
+            $goods['food_no'] = $word->food;
+        }
+        $this->writer->save($delivery, ['handover_pending' => false, 'picked_up_at' => $op->occurredAt] + $goods);
         $this->writer->journal($delivery, DeliveryEventType::PICKED_UP, DeliveryEventSource::APP, (int) $courier->id, $op, ['handover' => true]);
         event(new DeliveryUpdated($delivery));
         if ($former !== null) {
             event(new DeliveryReleased($delivery, $former));
         }
+        if ($former !== null && $theirs !== null) {
+            app(CourierCashBook::class)->closedUnseen($delivery, $former, $theirs);
+        }
     }
 
     /**
-     * A `picked_up` that came after the cancellation: the order stays cancelled, but the food is with this courier.
+     * A `picked_up` that came after the cancellation: the order stays cancelled, but the food is with this courier. Not where the staff
+     * have had it back, or written it off, since: then it is not in their hands again, and nobody is asked for it twice. On a cancelled
+     * order nothing is cooked, so what a courier takes after a loss is the lost food, unless they were given the order after it.
      */
     public function tookCancelledFood(Order $order, Delivery $delivery, User $courier, DeliveryOp $op): void
     {
+        $former = $delivery->cash_held_by;
+        if ($former === (int) $courier->id) {
+            return;
+        }
+        $word = $this->foods->toldBy($delivery, (int) $courier->id, $op->saidAt(), $former === null);
+        if ($former !== null ? $word->othersStays : $this->foods->isBackSince($delivery, (int) $courier->id, $word->food, $op->saidAt())) {
+            return;
+        }
         // The food is out whatever the limit says
         app(CourierCashBook::class)->beforePickup($order, $delivery, (int) $courier->id, $op->filled(), false);
-        $this->writer->save($delivery, ['return_pending' => true, 'picked_up_at' => $op->occurredAt] + $this->writer->goodsWith($order, (int) $courier->id));
+        $this->writer->save($delivery, ['return_pending' => true, 'picked_up_at' => $op->occurredAt]
+            + ($former === null && !$word->writtenOff ? ['food_no' => $word->food] : []) + $this->writer->goodsWith($order, $delivery, (int) $courier->id));
         $this->writer->journal($delivery, DeliveryEventType::PICKED_UP, DeliveryEventSource::APP, (int) $courier->id, $op, ['late' => true], (int) $courier->id);
         event(new DeliveryUpdated($delivery));
+        if ($former !== null) {
+            event(new DeliveryReleased($delivery, $former));
+        }
     }
 
     /**
@@ -204,6 +239,20 @@ class DeliveryMoves
     }
 
     /**
+     * K2: given again to the courier it is with, who has no food of it any more (written off as lost, or back in the store): an assignment as
+     * to any other courier on the way. They say when they have food, and are asked about their cash limit then.
+     */
+    public function giveAgain(Delivery $delivery, User $staff): void
+    {
+        $this->writer->save($delivery, ['handover_pending' => true] + $this->writer->given((int) $delivery->courier_id, (int) $staff->id));
+        app(CustomerCourier::class)->certain($delivery);
+        $this->writer->journal($delivery, DeliveryEventType::ASSIGNED, DeliveryEventSource::DISPATCH, (int) $staff->id);
+        event(new DeliveryUpdated($delivery));
+        $this->notifier()?->assigned($delivery);
+        app(CourierShifts::class)->lockOpen((int) $delivery->courier_id, (int) $delivery->store_id);
+    }
+
+    /**
      * Move 12 and 5.4 (K1-S2): the staff have the food of a failed or cancelled delivery. Only this lets go of the courier
      * who held it (`cash_held_*`), whether or not the courier said they brought it back. $note: the staff's words. K2: `lost`
      * closes the delivery the same way, once CourierCashBook::lost() has booked it.
@@ -217,7 +266,7 @@ class DeliveryMoves
             'handover_pending' => false,
             'cash_held_by' => null,
             'cash_held_amount' => null,
-        ]);
+        ] + ($result === ReturnResult::LOST ? ['food_no' => DeliveryFoods::last($delivery), 'food_gone_at' => now()] : []));
         $this->writer->journal($delivery, DeliveryEventType::RETURN_CONFIRMED, DeliveryEventSource::DISPATCH, (int) $staff->id, null,
             ['result' => $result->value] + (filled($note) ? ['note' => $note] : []), $holder);
         event(new DeliveryUpdated($delivery));

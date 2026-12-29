@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   cashLimitRefusal,
+  courierNotOffered,
   deliveryChangeTexts,
   DeliveryChangedError,
   deliveryDecisionWords,
@@ -126,7 +127,7 @@ export function DeliveryDecisionDialog({
           <p>{words.money}</p>
         </div>
       )}
-      {kind === 'reassign' && <CourierChoice except={row.courier?.id ?? null} value={courierId} missing={missing} onChange={setCourierId} />}
+      {kind === 'reassign' && <CourierChoice except={courierNotOffered(row)} value={courierId} missing={missing} onChange={setCourierId} />}
       {(kind === 'confirm' || kind === 'returned' || kind === 'lost') && (
         <Field label={tx(kind === 'returned' ? 'note' : 'reason')} hint={kind !== 'returned' ? tx('reasonHint') : undefined} error={missing ? tx('reasonShort') : undefined}>
           {(control) => <textarea {...control} rows={2} maxLength={NOTE_MAX} className={`${fieldClass} text-body`} value={text} onChange={(event) => setText(event.target.value)} />}

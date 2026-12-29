@@ -17,6 +17,7 @@ use App\Models\User;
 use App\Support\Money;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /**
@@ -25,6 +26,7 @@ use Tests\TestCase;
 class CashConcurrencyTest extends TestCase
 {
     use CashRaces;
+    use FoodFixtures;
 
     protected function setUp(): void
     {
@@ -213,5 +215,142 @@ class CashConcurrencyTest extends TestCase
             return implode(',', [...$waits, 'later']);
         }, fn () => app(CashAccounts::class)->lock($this->store->id, [$this->courier->id]), 2_000_000);
         $this->assertSame(['busy:waited,busy,busy,0,later'], $results);
+    }
+
+    /**
+     * K2-FM2: whichever of two comes first, each food and the customer's cash end on one account.
+     *
+     * @param  callable(): Delivery  $before
+     * @param  list<callable(Delivery): TestResponse>  $two
+     * @param  callable(list<int>, Delivery): void  $after
+     */
+    private function whicheverIsFirst(callable $before, array $two, callable $after): void
+    {
+        $this->settings(['cash_limit' => '900000']);
+        $deadlocks = $this->deadlocks();
+        foreach (range(1, 5) as $round) {
+            $delivery = $before()->refresh();
+            $results = $this->race(2, function (int $i) use ($two, $delivery, $round) {
+                // Now the one is a little earlier, now the other
+                usleep(($i + $round) % 2 * 15_000 * intdiv($round, 2));
+
+                return (string) $two[$i]($delivery)->getStatusCode();
+            });
+            $after(array_map(intval(...), $results), $delivery->refresh());
+            foreach ([$this->courier, $this->second] as $courier) {
+                if (($owed = $this->balance($courier)) !== '0.00') {
+                    $this->receive($courier, $owed)->assertOk();
+                }
+            }
+        }
+        usleep(1_200_000);
+        $this->assertSame($deadlocks, $this->deadlocks());
+        $this->proven();
+    }
+
+    /** @return array<string, string> what holds on the account of each */
+    private function owed(): array
+    {
+        return ['first' => $this->balance(), 'second' => $this->balance($this->second), 'held' => $this->held($this->second)];
+    }
+
+    /** The staff write down that the first one delivered, while the second one takes food. */
+    public function test_the_word_of_one_and_the_pickup_of_another(): void
+    {
+        $this->whicheverIsFirst(function () {
+            $delivery = $this->away();
+            $delivered = $this->op('delivered', $delivery, [], now()->addSecond(), true);
+            $this->giveTo($this->second, $delivery);
+            $this->sync($this->phone, [$delivered])->assertOk()->assertJsonPath('data.results.0.reason', 'not_assigned');
+
+            return $delivery;
+        }, [
+            fn (Delivery $one) => $this->decide($one, 'mark_delivered', $this->courier),
+            fn (Delivery $one) => $this->sync($this->theirs, [$this->op('picked_up', $one)]),
+        ], function (array $said, Delivery $one) {
+            $this->assertSame([200, 200], $said);
+            $this->assertSame([$this->courier->id, 'delivered'], [$one->courier_id, $one->state->value]);
+            $left = $one->cash_held_by !== null;
+            $this->assertSame(['first' => '50000.00', 'second' => '0.00', 'held' => $left ? '50000.00' : '0.00'], $this->owed());
+            if ($left) {
+                $this->assertSame($this->second->id, $one->cash_held_by);
+                $this->dispatch($this->manager, 'POST', "deliveries/{$one->uuid}/returned", ['result' => 'received'])->assertOk();
+            }
+            $this->assertSame('0.00', $this->held($this->second));
+        });
+    }
+
+    /** Sent again for the food they had lost, and already at the counter. */
+    public function test_the_same_courier_is_sent_again_and_takes_food(): void
+    {
+        $this->whicheverIsFirst(function () {
+            $delivery = $this->away();
+            $this->lose($this->phone, $delivery);
+
+            return $delivery;
+        }, [
+            fn (Delivery $one) => $this->dispatch($this->manager, 'POST', "deliveries/{$one->uuid}/reassign", ['courier_id' => $this->courier->id]),
+            fn (Delivery $one) => $this->sync($this->phone, [$this->op('picked_up', $one)]),
+        ], function (array $said, Delivery $one) {
+            $this->assertSame([200, 200], $said);
+            if ($one->cash_held_by === null) {
+                $this->applied($this->phone, 'picked_up', $one);
+            }
+            $this->assertSame([2, '50000.00', '50000.00'], [$one->refresh()->food_no, $this->balance(), $this->held()]);
+            $this->applied($this->phone, 'delivered', $one);
+            $this->assertSame(['100000.00', '0.00'], [$this->balance(), $this->held()]);
+        });
+    }
+
+    /** Two couriers say that they delivered one cancelled order, and both are believed: the last word stands. */
+    public function test_two_decisions_about_one_customers_cash(): void
+    {
+        $this->whicheverIsFirst(function () {
+            $delivery = $this->away();
+            $mine = $this->op('delivered', $delivery, [], now()->addSecond(), true);
+            $this->giveTo($this->second, $delivery);
+            $this->sync($this->phone, [$mine])->assertOk();
+            $this->applied($this->theirs, 'picked_up', $delivery);
+            $theirs = $this->op('delivered', $delivery, [], now()->addSecond(), true);
+            $this->setStatus($delivery->order, $this->owner, 'canceled')->assertOk();
+            $this->travel(3)->seconds();
+            $this->sync($this->theirs, [$theirs])->assertOk()->assertJsonPath('data.results.0.reason', 'order_canceled');
+
+            return $delivery;
+        }, [
+            fn (Delivery $one) => $this->decide($one, 'cash_kept', $this->courier),
+            fn (Delivery $one) => $this->decide($one, 'cash_kept', $this->second),
+        ], function (array $said, Delivery $one) {
+            $this->assertSame([200, 200], $said);
+            $owed = [$this->balance(), $this->balance($this->second)];
+            sort($owed);
+            $this->assertSame(['0.00', '50000.00'], $owed);
+            if ($one->cash_held_by !== null) {
+                $this->dispatch($this->manager, 'POST', "deliveries/{$one->uuid}/returned", ['result' => 'received'])->assertOk();
+            }
+            $this->assertSame('0.00', $this->held($this->second));
+        });
+    }
+
+    /** Written off at the very moment it is handed over. */
+    public function test_lost_and_delivered_at_once(): void
+    {
+        $this->whicheverIsFirst(function () {
+            $delivery = $this->away();
+            $this->applied($this->phone, 'arrived', $delivery);
+            $this->travel(601)->seconds();
+            $this->applied($this->phone, 'failed', $delivery, ['reason' => 'absent']);
+
+            return $delivery;
+        }, [
+            fn (Delivery $one) => $this->dispatch($this->manager, 'POST', "deliveries/{$one->uuid}/returned", ['result' => 'lost', 'note' => 'Yiqilib tushgan']),
+            fn (Delivery $one) => $this->sync($this->phone, [$this->op('delivered', $one)]),
+        ], function (array $said, Delivery $one) {
+            $this->assertSame(200, $said[1]);
+            $this->assertContains($said[0], [200, 409]);
+            $this->assertSame(['delivered', null], [$one->state->value, $one->cash_held_by]);
+            $this->assertSame($said[0] === 200 ? ['lost_then_delivered:delivered'] : [], $this->issues($one));
+            $this->assertSame(['50000.00', '0.00'], [$this->balance(), $this->held()]);
+        });
     }
 }

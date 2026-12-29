@@ -3,7 +3,12 @@
 namespace App\Domain\Courier\Http\Requests;
 
 use App\Domain\Courier\Cash\CashAccounts;
+use App\Domain\Courier\Cash\CashPositions;
+use App\Domain\Courier\Cash\RequestKey;
 use App\Domain\Courier\Models\CourierCashAccount;
+use App\Domain\Courier\Models\CourierCashHandover;
+use App\Services\Idempotency\IdempotencyService;
+use App\Support\Money;
 use App\Support\RowId;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -41,6 +46,34 @@ abstract class CourierRequest extends FormRequest
         $storeId = $this->user()?->store_id;
 
         return $courierId !== null && $storeId !== null ? app(CashAccounts::class)->find((int) $storeId, $courierId) : null;
+    }
+
+    /**
+     * The sums the courier may be asked for now, to the tiyin: their debt, what a pickup they wait for is refused without, and everything; and
+     * what this very request (its key) has received already, so that it is answered again. Asked only when there are tiyin in the sum.
+     *
+     * @return list<string>
+     */
+    protected function dueNow(): array
+    {
+        $courierId = RowId::parse($this->route('courier_id'));
+        $storeId = (int) $this->user()?->store_id;
+        $sum = $this->input('counted_amount');
+        if ($courierId === null || $storeId === 0 || !is_scalar($sum) || !str_contains((string) $sum, '.')) {
+            return [];
+        }
+        $positions = app(CashPositions::class);
+        $position = $positions->of($storeId, $courierId, $this->cashAccount());
+        $goods = array_column($positions->awaited($storeId, $courierId), 'goods');
+        $before = CourierCashHandover::query()->where('store_id', $storeId)->where('courier_id', $courierId)
+            ->where('request_key', RequestKey::of((string) $this->header(IdempotencyService::HEADER)))->value('counted_amount');
+
+        return array_values(array_filter([
+            $position->balance->toString(),
+            $position->maxReceivable(Money::sum(...$goods))->toString(),
+            ...array_map(fn (Money $one) => $position->missingFor($one)->toString(), $goods),
+            $before !== null ? (string) $before : null,
+        ], fn (?string $sum) => $sum !== null));
     }
 
     /** The `version` of the body; null when it was left out (not checked). */

@@ -2,8 +2,7 @@
 
 namespace App\Domain\Pos\Stock\Sweep;
 
-use App\Domain\Courier\Enums\DeliveryEventType;
-use App\Domain\Courier\Enums\ReturnResult;
+use App\Domain\Courier\Deliveries\DeliveryWriter;
 use App\Domain\Pos\Billing\BillStatus;
 use App\Domain\Pos\Costing\CostBooks;
 use App\Domain\Pos\Costing\Sweep\CostSweeper;
@@ -45,11 +44,11 @@ use Illuminate\Support\Facades\DB;
  * cancellation that committed late, or a line the database refused, is simply the next run's. The floor is that of the
  * cooked voids (CookedVoids::liveSince): nothing cancelled before the ledger's control went live for the store.
  *
- * FOOD LOST AND COOKED AGAIN (lost()): the staff wrote a courier's food off (`courier_cash.goods_lost` in the audit, `return_confirmed`
- * with `lost` in the delivery's journal) and somebody picked food up after that. The kitchen made it twice, while the order has one end:
- * its sale, or the seq 0 above, is the LAST food. Each one lost before it is a `waste` of its own under the same line: seq = which loss
- * of the delivery it was (1, 2, ...), occurred_at = the loss. Without a pickup after it there was no other food (found again, or
- * cancelled): the order's end covers it. The journal is only added to, so a loss keeps its number.
+ * FOOD COOKED AGAIN (replaced()): an order may see more than one food (App\Domain\Courier\Deliveries\DeliveryFoods), and it has one end:
+ * its sale, or the seq 0 above. That is one food. Each time another one left the store after food n (it was lost, or turned out to be with
+ * another courier), the move wrote so in its own transaction: the audit line `delivery.food_replaced` with `food_no` n and `gone_at`. Food n is
+ * a `waste` of its own under the same line: seq = n, occurred_at = when it was gone. That record alone says it: no journal is read, and which
+ * of the foods the customer got in the end changes nothing, for as many were cooked.
  */
 final class WastedDeliveries
 {
@@ -61,18 +60,16 @@ final class WastedDeliveries
 
     private const CANCELLED = 'order.cancelled';
 
-    private const LOST = 'courier_cash.goods_lost';
-
     public function __construct(
         private readonly CostBooks $books,
         private readonly CookedVoids $voids,
     ) {}
 
     /**
-     * The orders of this pass: cancelled since $since with nothing given back, and those whose food a courier lost since then. The audit
-     * of the window is read once for both (store_id, created_at).
+     * The orders of this pass: cancelled since $since with nothing given back, and those that got another food since then (when each former
+     * one was gone, by its number and the order's id). The audit of the window is read once for both (store_id, created_at).
      *
-     * @return array{cancelled: list<int>, lost: list<int>}
+     * @return array{cancelled: list<int>, replaced: array<int, array<int, CarbonImmutable>>}
      */
     public function orders(int $storeId, CarbonImmutable $since): array
     {
@@ -80,11 +77,16 @@ final class WastedDeliveries
             ->where('a.store_id', $storeId)
             ->where('a.created_at', '>=', $since->format('Y-m-d H:i:s'))
             ->where('a.model_type', (new Order())->getMorphClass())
-            ->where(fn (Builder $either) => $either->where('a.action', self::LOST)->orWhere(self::cancelledForNothing(...)))
-            ->distinct()->orderBy('a.model_id')->get(['a.action', 'a.model_id']));
-        $of = fn (string $action) => array_values($rows->where('action', $action)->map(fn (object $row) => (int) $row->model_id)->all());
+            ->where(fn (Builder $either) => $either->where('a.action', DeliveryWriter::REPLACED)->orWhere(self::cancelledForNothing(...)))
+            ->distinct()->orderBy('a.model_id')->selectRaw("a.action, a.model_id, a.payload_json->>'food_no' as food_no, a.payload_json->>'gone_at' as gone_at")->get());
+        [$replaced, $cancelled] = $rows->partition(fn (object $row) => $row->action === DeliveryWriter::REPLACED);
+        $foods = [];
+        foreach ($replaced as $row) {
+            $foods[(int) $row->food_no][(int) $row->model_id] = CarbonImmutable::parse((string) $row->gone_at)->utc()->startOfSecond();
+        }
+        ksort($foods);
 
-        return ['cancelled' => $of(self::CANCELLED), 'lost' => $of(self::LOST)];
+        return ['cancelled' => array_values($cancelled->map(fn (object $row) => (int) $row->model_id)->unique()->all()), 'replaced' => $foods];
     }
 
     /** The audit lines (alias a) of a cancellation that restocked nothing. */
@@ -121,58 +123,25 @@ final class WastedDeliveries
     }
 
     /**
-     * The food of these orders (orders()) that was lost and cooked again: the postings by order item id, under their seq.
+     * The foods of the orders (orders()) that were cooked for nothing: the postings by order item id, under their seq.
      *
-     * @param  list<int>  $orders
+     * @param  array<int, array<int, CarbonImmutable>>  $replaced
      * @return \Generator<int, array<int, list<StockPosting>>>
      */
-    public function lost(int $storeId, array $orders): \Generator
+    public function replaced(int $storeId, array $replaced): \Generator
     {
-        if ($orders === [] || ($floor = $this->voids->liveSince($storeId)) === null) {
+        if ($replaced === [] || ($floor = $this->voids->liveSince($storeId)) === null) {
             return;
         }
-        foreach (array_chunk($orders, self::BATCH) as $some) {
-            foreach (CostSweeper::reading(fn () => $this->losses($storeId, $some)) as $seq => $lostAt) {
-                $live = array_filter($lostAt, fn (CarbonImmutable $at) => !$at->lessThan($floor));
-                $lines = $live === [] ? collect() : CostSweeper::reading(fn () => $this->lostLines($storeId, $live, $seq));
+        foreach ($replaced as $seq => $goneAt) {
+            foreach (array_chunk(array_filter($goneAt, fn (CarbonImmutable $at) => !$at->lessThan($floor)), self::BATCH, true) as $some) {
+                $lines = CostSweeper::reading(fn () => $this->lostLines($storeId, $some, $seq));
                 $plan = $lines->isEmpty() ? [] : CostSweeper::reading(fn () => $this->plan($storeId, $lines, $seq));
                 if ($plan !== []) {
                     yield $seq => $plan;
                 }
             }
         }
-    }
-
-    /**
-     * When the food of these orders was lost, where another food was picked up after it: by which loss it was, then by order id.
-     *
-     * @param  list<int>  $orders
-     * @return array<int, array<int, CarbonImmutable>>
-     */
-    private function losses(int $storeId, array $orders): array
-    {
-        $events = DB::table('delivery_events as e')->join('deliveries as d', 'd.id', '=', 'e.delivery_id')
-            ->where('d.store_id', $storeId)->whereIn('d.order_id', $orders)
-            ->whereIn('e.type', [DeliveryEventType::PICKED_UP->value, DeliveryEventType::RETURN_CONFIRMED->value])
-            ->orderBy('e.id')->selectRaw("d.order_id, e.type, e.occurred_at, e.payload->>'result' as result")->get();
-        $losses = [];
-        foreach ($events->groupBy('order_id') as $orderId => $journal) {
-            $waiting = [];
-            $seq = 0;
-            foreach ($journal as $event) {
-                if ($event->type === DeliveryEventType::PICKED_UP->value) {
-                    foreach ($waiting as $which => $at) {
-                        $losses[$which][(int) $orderId] = $at;
-                    }
-                    $waiting = [];
-                } elseif ($event->result === ReturnResult::LOST->value) {
-                    $waiting[++$seq] = CarbonImmutable::parse((string) $event->occurred_at, 'UTC')->startOfSecond();
-                }
-            }
-        }
-        ksort($losses);
-
-        return $losses;
     }
 
     /**

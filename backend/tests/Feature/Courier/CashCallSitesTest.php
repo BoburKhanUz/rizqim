@@ -106,7 +106,7 @@ class CashCallSitesTest extends TestCase
 
             public function moved(Delivery $delivery, ?int $from, ?int $to): void { $this->tell('moved:' . ($from ?? '-') . ':' . ($to ?? '-')); }
 
-            public function delivered(Order $order, Delivery $delivery, ?User $actor): void
+            public function delivered(Order $order, Delivery $delivery, ?User $actor, bool $writtenOff = false): void
             {
                 $this->tell("delivered:{$delivery->courier_id}:{$delivery->cash_to_collect}:held=" . ($delivery->cash_held_by ?? '-'));
                 $delivery->update(['cash_booking' => CashBooking::BOOKED, 'cash_booked_at' => now()]);
@@ -514,13 +514,14 @@ class CashCallSitesTest extends TestCase
             }
             $name = basename($file->getPathname());
             $writers[] = $name;
-            if ($name !== 'Delivery.php' && $name !== 'DeliveryWriter.php') {
+            // DeliveryFoods says what the row should read; whoever asked it saves that
+            if (!in_array($name, ['Delivery.php', 'DeliveryWriter.php', 'DeliveryFoods.php'], true)) {
                 $this->assertDoesNotMatchRegularExpression('/->(update|forceFill|fill)\(\[[^;]*cash_held_/s', $source, $name);
                 $this->assertStringContainsString('writer->save(', $source, $name);
             }
         }
         sort($writers);
-        $this->assertSame(['CourierCash.php', 'CourierDeliveryTracker.php', 'Delivery.php', 'DeliveryAdoption.php', 'DeliveryMoves.php', 'DeliveryWriter.php'], $writers);
+        $this->assertSame(['CourierDeliveryTracker.php', 'Delivery.php', 'DeliveryAdoption.php', 'DeliveryFoods.php', 'DeliveryMoves.php', 'DeliveryWriter.php'], $writers);
     }
 
     /** Every place that asks a book is named in its doc comment, and nobody else asks. */

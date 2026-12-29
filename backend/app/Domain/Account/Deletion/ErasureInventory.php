@@ -93,7 +93,7 @@ final class ErasureInventory
         'deliveries.done_lng' => 'set NULL with deliveries.arrived_lat: the point of the hand-over, or of the failure',
         'deliveries.fail_note' => "set NULL with deliveries.arrived_lat: the courier's own words about a customer who was not there",
         'delivery_declines.note' => "set NULL on the deliveries of the account's own orders and on the person's own declines as a courier: free text",
-        'delivery_events.payload' => "the key `note` (the staff's words about food that came back) is removed on the deliveries of the account's own orders and on the person's own rows as a courier; the rest is states, reasons, counts and ids (never a code, a coordinate, a phone or an address)",
+        'delivery_events.payload' => "the key `note` (the staff's words about food that came back) is removed on the deliveries of the account's own orders and on the person's own rows as a courier; the rest is states, reasons, counts, times and ids (never a code, a coordinate, a phone or an address)",
         'courier_sync_issues.payload' => "the key `note` (the staff's words about their decision) is removed on the deliveries of the account's own orders and on the person's own rows as a courier; the rest is codes",
         'courier_cash_entries.note' => "set NULL on the entries of the account's own orders and on the person's own account as a courier: the staff's words about a correction; the append-only trigger lets this one change through (the figures stay: the store's books)",
         'courier_cash_handovers.note' => "set NULL on the person's own hand-overs as a courier: the staff's words; the figures stay",

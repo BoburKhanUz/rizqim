@@ -85,7 +85,7 @@ class DeliveryAdoption
             'fail_reason' => null,
             'fail_note' => null,
             'sequence' => $this->writer->nextSequence($courierId),
-        ] + ($away ? $this->writer->goodsWith($order, $courierId) : ['cash_held_by' => null, 'cash_held_amount' => null]));
+        ] + ($away ? $this->writer->goodsWith($order, $delivery, $courierId) : ['cash_held_by' => null, 'cash_held_amount' => null]));
         $this->letGo($delivery, $holder, $held);
         if ($former !== null) {
             $this->writer->journal($delivery, DeliveryEventType::REASSIGNED, DeliveryEventSource::LEGACY, null, null, ['from' => $former, 'to' => $courierId, 'on_the_way' => $away], $former);
@@ -106,7 +106,7 @@ class DeliveryAdoption
             'offer_expires_at' => null,
             'accepted_at' => $delivery->accepted_at ?? now(),
             'picked_up_at' => now(),
-        ] + $this->writer->goodsWith($order, $courierId));
+        ] + $this->writer->goodsWith($order, $delivery, $courierId));
         $this->writer->journal($delivery, DeliveryEventType::PICKED_UP, DeliveryEventSource::LEGACY, null, null, ['filled' => true]);
     }
 

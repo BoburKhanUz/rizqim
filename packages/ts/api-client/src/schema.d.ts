@@ -6393,9 +6393,10 @@ export interface paths {
         /**
          * Yetkazishlar: the store's deliveries
          * @description Left without `state`: every delivery that is not final (released ones included: they wait for a courier).
-         *     `held=1`: those whose goods a courier still holds. `order_uuid`: the delivery of that order, final or not (at most
+         *     `held=1`: those whose goods a courier still holds (final ones too: cancelled, or `delivered` with another food of the
+         *     order still out). `order_uuid`: the delivery of that order, final or not (at most
          *     one; an empty list when it has none, or the order is another store's or branch's). `handover` while a hand-over on the way is not confirmed: the
-         *     former courier, who holds the food (`role` from). Newest first, 50 a page. Permission: orders.assign_courier.
+         *     former courier, who holds the food (`role` from); of a final delivery, whoever still holds food if it is not its courier. Newest first, 50 a page. Permission: orders.assign_courier.
          */
         get: operations["dispatchDelivery.index"];
         put?: never;
@@ -6464,6 +6465,8 @@ export interface paths {
          * Boshqa kuryerga berish: reassign
          * @description Hands the delivery to `courier_id`. Before the pickup it is a new offer (or assignment) to them; on the way
          *     (picked up, at the customer, failed) it is a hand-over: `flags.handover_pending` until the new courier confirms.
+         *     Once the staff have said what became of the food (`returned`: received or lost), the next food is taken from the store,
+         *     by the same courier too: `picked_up` with `flags.handover_pending` and no `handover`, and the limit is asked at that pickup.
          *     422 `courier_unavailable`: not assignable staff of the store or branch, blocked, at the store's max_active, or
          *     a courier who declined this order. 409 `final_state`, `version_conflict`. Permission: orders.assign_courier.
          */
@@ -6582,6 +6585,8 @@ export interface paths {
          *     delivers the order (an ordinary move, with everything that follows); dismiss only closes the issue; cash_kept (the
          *     courier has it for the store), cash_returned (to the customer) and cash_settled (with the store, outside the system)
          *     say what became of the cash, and need courier_cash.manage once the server keeps the couriers' cash (403 without).
+         *     `lost_then_delivered`: booked as the lost food, found. dismiss: so it was; cash_kept and cash_returned: it was another
+         *     food, and the loss is owed again.
          *     409 `already_resolved`, `busy`; 404 `not_found`. Permission: orders.cancel.
          */
         post: operations["dispatchIssue.resolve"];
@@ -6600,7 +6605,8 @@ export interface paths {
         };
         /**
          * Sozlamalar: the courier settings
-         * @description A store that never saved them reads the defaults. Permission: staff.manage.
+         * @description A store that never saved them reads the defaults. `courier_gps` is there, and true, only while the couriers of the store
+         *     are tracked (read only): `tracking_required` and `track_idle` change nothing in any other store. Permission: staff.manage.
          */
         get: operations["dispatchSettings.show"];
         /**
@@ -7314,13 +7320,16 @@ export interface paths {
         };
         /**
          * Kuryer qayerda: follow the courier of an own order (customer)
-         * @description `position` only while the courier is on the way to this customer next (`delivering`, `arrived`) and was heard of in
-         *     the last two minutes; else null, and `state` says why. `delivering_other`: another customer comes first, `eta_minutes` counts that stop. No surname and no phone number.
+         * @description `position` only while the courier is on the way to this customer next (`delivering`, `arrived`) and the
+         *     point is not older than `visible_s`; else null, and `state` says why. `visible_s`: two minutes, and more while the server
+         *     slows the phones down; the page hides the point by itself when its age is above it. Near the door of another customer of
+         *     the same trip it is null too, and the state stays: say the words without a map. `delivering_other`: another customer
+         *     comes first, `eta_minutes` counts that stop. No surname and no phone number.
          *     `pickup`: the branch the order left from, beside `position` only; null as well when the branch has no place.
          *     `eta_minutes`: a rough one, in steps of five; null when unknown.
          *
          *     Ask again after `next_poll_s`; stop at `finished` and `unavailable`. The ETag is weak and covers everything but
-         *     `age_s` and `next_poll_s`: after a 304 the page goes on counting the age itself.
+         *     `age_s`: after a 304 the page goes on counting the age itself, and asks at the pace of the last 200.
          *
          *     404 `not_found` for an order that is not the caller's.
          */
@@ -17845,7 +17854,7 @@ export interface components {
          *     | `goods_lost` <br/> + food that did not come back |
          *     | `shortage` <br/> − a debt the store gives up (audited) |
          *     | `non_cash` <br/> − an order booked as cash whose customer paid by transfer |
-         *     | `adjustment` <br/> ± a correction by hand; above zero a charge (POST /dispatch/cash/{courier_id}/charge). One per delivery, `non_cash` counted in |
+         *     | `adjustment` <br/> ± a correction by hand; above zero a charge (POST /dispatch/cash/{courier_id}/charge). Or a line taken back: `reverses_id` names it, once each |
          * @enum {string}
          */
         CashEntryType: "collected" | "handover" | "payout" | "fee_kept" | "goods_lost" | "shortage" | "non_cash" | "adjustment";
@@ -18570,7 +18579,7 @@ export interface components {
          * @description POST /dispatch/cash/{courier_id}/receive (K2): cash the courier handed over, without a till.
          */
         DispatchCashReceiveRequest: {
-            /** @description The cash that was counted, a decimal string in whole so'm. */
+            /** @description The cash that was counted, a decimal string in whole so'm; with tiyin only a sum that is due to the tiyin (an old price). */
             counted_amount: string;
             note?: string | null;
         };
@@ -19667,7 +19676,7 @@ export interface components {
          * @description POST /pos/courier-cash/{courier_id}/receive (K2): cash the courier handed over at the till.
          */
         PosCourierCashReceiveRequest: {
-            /** @description The cash that was counted, a decimal string in whole so'm. */
+            /** @description The cash that was counted, a decimal string in whole so'm; with tiyin only a sum that is due to the tiyin (an old price). */
             counted_amount: string;
             /**
              * Format: uuid
@@ -39957,6 +39966,7 @@ export interface operations {
                             pay_mode: components["schemas"]["CourierPayMode"];
                             pay_amount: string;
                             cash_limit: string;
+                            courier_gps?: boolean;
                         };
                     };
                 };
@@ -40013,6 +40023,7 @@ export interface operations {
                             pay_mode: components["schemas"]["CourierPayMode"];
                             pay_amount: string;
                             cash_limit: string;
+                            courier_gps?: boolean;
                         };
                     };
                 };
@@ -41572,6 +41583,7 @@ export interface operations {
                                 lat: number;
                                 lng: number;
                                 age_s: number;
+                                visible_s: number;
                             } | null;
                             pickup: {
                                 lat: number;

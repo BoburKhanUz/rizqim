@@ -94,6 +94,15 @@ describe('the dispatch texts', () => {
     expect(cashEntryLabel('handover', 'uz')).toBe("Kuryer pul to'ladi");
   });
 
+  it('ask which food it was where lost food was delivered', () => {
+    const issues = courierFixture('dispatch.issues.cash').response.data.issues as CourierIssue[];
+    const { decisions } = issues.find((issue) => issue.reason === 'lost_then_delivered')!;
+    const words = decisions.map((decision) => issueDecisionText(decision, 'uz', 'lost_then_delivered').label);
+    expect(words).toEqual(["Yo'qolgan ovqat topilgan", 'Boshqa ovqat olib borgan']);
+    expect(issueDecisionText('cash_returned', 'uz', 'lost_then_delivered').label).toBe(words[1]);
+    expect(issueDecisionText('cash_kept', 'uz', 'order_canceled')).toEqual(issueDecisionText('cash_kept', 'uz'));
+  });
+
   it('say what a refusal about cash means, with the amount', () => {
     const amount = (name: string, field: 'due' | 'max', language: 'uz' | 'ru' | 'en' = 'uz') => formatMoney(String(courierFixture(name).response.data[field]), language).replace(/\u00a0/g, ' ');
     expect(refused('dispatch.pickup.409.cash_limit')).toBe(`Kuryer avval ${amount('dispatch.pickup.409.cash_limit', 'due')} to'lashi kerak. Pulni oling, keyin ovqatni bering.`);

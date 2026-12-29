@@ -27,7 +27,7 @@ return new class extends Migration
     /** When {table}_store_match fires: on insert, and when one of the columns it checks is changed */
     private const STORE_MATCH_EVENTS = [
         'courier_cash_handovers' => 'BEFORE INSERT OR UPDATE OF store_id, branch_id, shift_id, cash_movement_id',
-        'courier_cash_entries' => 'BEFORE INSERT OR UPDATE OF store_id, branch_id, order_id, delivery_id, handover_id, issue_id',
+        'courier_cash_entries' => 'BEFORE INSERT OR UPDATE OF store_id, branch_id, order_id, delivery_id, handover_id, issue_id, reverses_id',
         'courier_earnings' => 'BEFORE INSERT OR UPDATE OF store_id, branch_id, delivery_id, courier_shift_id',
     ];
 
@@ -45,14 +45,17 @@ return new class extends Migration
      * - courier_earnings: what a courier earned with a delivery, once per delivery.
      * - deliveries.cash_booking: where the cash of a delivered order stands: `due` (to be booked again by the job),
      *   `booked`, `review` (a person decides); null: nothing is to be booked. A delivery from before this wave stays null.
-     * - courier_sync_issues: one more decision, `cash_settled`.
+     * - which food (docs/PHASE7_K2_PLAN.md, the last section): deliveries.food_no and food_gone_at, delivery_events.food_no,
+     *   courier_cash_entries.food_no and reverses_id. A row on its way from before this wave has 0, which reads as its first food.
+     * - courier_sync_issues: one more decision, `cash_settled`; one open issue per delivery, reason and courier (K1: per delivery and
+     *   reason), for the word of a second courier is another question.
      *
      * All four tables are a store's rows: NOT NULL store_id, under the policy `tenant` (TenantRls::TABLES), every key
      * ON DELETE NO ACTION, and courier_row_store_match() (K1) refuses a row that points at another store's branch, order,
      * delivery, hand-over, issue or shift (23514).
      *
-     * On a live database: the tables are new and empty; `deliveries` gets one nullable column without a default (no
-     * rewrite); the CHECKs of the tables that exist are added NOT VALID and validated apart (no write waits); nothing is
+     * On a live database: the tables are new and empty; `deliveries` and `delivery_events` get columns that are nullable or have a
+     * constant default (no rewrite); the CHECKs of the tables that exist are added NOT VALID and validated apart (no write waits); nothing is
      * added to orders, users, pos_shifts, cash_movements, stores or courier_settings. Code from before this wave never
      * names what is new here. Can be run again: a step already done is skipped.
      */
@@ -144,6 +147,10 @@ return new class extends Migration
                     $table->foreignId('handover_id')->nullable()->constrained('courier_cash_handovers')->noActionOnDelete();
                     $table->foreignId('issue_id')->nullable()->constrained('courier_sync_issues')->noActionOnDelete();
                     $table->foreignId('performed_by')->nullable()->constrained('users')->noActionOnDelete();
+                    // Which food of the order (deliveries.food_no)
+                    $table->unsignedSmallInteger('food_no')->nullable();
+                    // The line this one takes back, to the tiyin
+                    $table->foreignId('reverses_id')->nullable()->constrained('courier_cash_entries')->noActionOnDelete();
                     $table->string('note', 255)->nullable();
                     $table->timestamp('created_at');
 
@@ -163,12 +170,17 @@ return new class extends Migration
                     DB::statement('ALTER TABLE courier_cash_entries ADD CONSTRAINT courier_cash_entries_seq_check CHECK (seq >= 1)');
                     // What goes back to an order, or is charged for one, names its delivery: the unique index below counts by it
                     DB::statement("ALTER TABLE courier_cash_entries ADD CONSTRAINT courier_cash_entries_reversed_check CHECK (type NOT IN ('non_cash', 'adjustment') OR order_id IS NULL OR delivery_id IS NOT NULL)");
-                    // A delivery's cash is booked once, its fee kept once, a courier corrected for it once; a hand-over is one entry. Not
-                    // `goods_lost`: food that was lost is cooked again, may be lost again, and the customer pays for the last one
-                    // (App\Domain\Courier\Cash\CashOfDelivery; one line per loss: the lock of the delivery and its `cash_held_by`)
-                    DB::statement("CREATE UNIQUE INDEX courier_cash_entries_collected_unique ON courier_cash_entries (delivery_id) WHERE type = 'collected'");
-                    DB::statement("CREATE UNIQUE INDEX courier_cash_entries_reversed_unique ON courier_cash_entries (delivery_id, courier_id) WHERE type IN ('non_cash', 'adjustment') AND delivery_id IS NOT NULL");
+                    DB::statement("ALTER TABLE courier_cash_entries ADD CONSTRAINT courier_cash_entries_reverses_check CHECK (reverses_id IS NULL OR (type = 'adjustment' AND delivery_id IS NOT NULL AND reverses_id <> id))");
+                    DB::statement("ALTER TABLE courier_cash_entries ADD CONSTRAINT courier_cash_entries_food_check CHECK (CASE WHEN food_no IS NULL THEN type <> 'goods_lost' OR delivery_id IS NULL ELSE food_no >= 1 AND delivery_id IS NOT NULL END)");
+                    // A line is taken back once; what took it back may be taken back in turn, and the line holds again. So each of these is
+                    // written once: a courier's cash of a delivery, its fee, the loss of one food, a courier's non-cash, and one charge by
+                    // hand per order, whoever it is of (App\Domain\Courier\Cash\CashLines)
+                    DB::statement('CREATE UNIQUE INDEX courier_cash_entries_reverses_id_unique ON courier_cash_entries (reverses_id) WHERE reverses_id IS NOT NULL');
+                    DB::statement("CREATE UNIQUE INDEX courier_cash_entries_collected_unique ON courier_cash_entries (delivery_id, courier_id) WHERE type = 'collected'");
                     DB::statement("CREATE UNIQUE INDEX courier_cash_entries_fee_kept_unique ON courier_cash_entries (delivery_id) WHERE type = 'fee_kept'");
+                    DB::statement("CREATE UNIQUE INDEX courier_cash_entries_goods_lost_unique ON courier_cash_entries (delivery_id, food_no) WHERE type = 'goods_lost'");
+                    DB::statement("CREATE UNIQUE INDEX courier_cash_entries_non_cash_unique ON courier_cash_entries (delivery_id, courier_id) WHERE type = 'non_cash'");
+                    DB::statement("CREATE UNIQUE INDEX courier_cash_entries_charged_unique ON courier_cash_entries (delivery_id) WHERE type = 'adjustment' AND reverses_id IS NULL AND delivery_id IS NOT NULL");
                     DB::statement('CREATE UNIQUE INDEX courier_cash_entries_handover_id_unique ON courier_cash_entries (handover_id) WHERE handover_id IS NOT NULL');
                 } else {
                     Schema::table('courier_cash_entries', fn (Blueprint $table) => $table->unique('handover_id'));
@@ -212,6 +224,19 @@ return new class extends Migration
             $this->locked(fn () => Schema::table('deliveries', fn (Blueprint $table) => $table->string('cash_booking', 8)->nullable()));
         }
 
+        if (!Schema::hasColumn('deliveries', 'food_no')) {
+            $this->locked(fn () => Schema::table('deliveries', function (Blueprint $table) {
+                // Which food of the order left the store last; 0: none yet
+                $table->unsignedSmallInteger('food_no')->default(0);
+                // When that food was written off: what leaves next is another
+                $table->timestamp('food_gone_at')->nullable();
+            }));
+        }
+        if (!Schema::hasColumn('delivery_events', 'food_no')) {
+            // Which food a pickup, a return and a `delivered` were about
+            $this->locked(fn () => Schema::table('delivery_events', fn (Blueprint $table) => $table->unsignedSmallInteger('food_no')->nullable()));
+        }
+
         if (DB::getDriverName() !== 'pgsql') {
             Schema::table('deliveries', fn (Blueprint $table) => $table->index('cash_booking', 'deliveries_cash_due_index'));
 
@@ -226,6 +251,9 @@ return new class extends Migration
         // RetryCourierCashBookings: only what is due. K1's index held every delivered row for good
         ConcurrentIndex::create('deliveries_cash_due_index', 'deliveries', ['id'], "cash_booking = 'due'");
         ConcurrentIndex::drop('deliveries_cash_unbooked_index', 'deliveries');
+        // Under a name of its own: K1's holds until this one stands
+        ConcurrentIndex::create('courier_sync_issues_open_courier_unique', 'courier_sync_issues', ['delivery_id', 'reason', 'courier_id'], 'resolved_at IS NULL', unique: true);
+        ConcurrentIndex::drop('courier_sync_issues_open_unique', 'courier_sync_issues');
 
         $this->storeMatch(true);
         DB::unprepared(<<<'SQL'
@@ -262,7 +290,7 @@ return new class extends Migration
     /**
      * Refused, before anything is changed, once the wave holds money: an entry of an account, an issue decided with `cash_settled`
      * (which the CHECK of K1 does not know), what a courier earned, a delivery whose cash is still to be booked or decided about, a
-     * courier's own limit. None of it is thrown away or rewritten here.
+     * courier's own limit, two couriers' open issues where K1 has room for one. None of it is thrown away or rewritten here.
      */
     public function down(): void
     {
@@ -275,6 +303,10 @@ return new class extends Migration
             ConcurrentIndex::create('deliveries_cash_unbooked_index', 'deliveries', ['id'], "state = 'delivered' AND cash_booked_at IS NULL");
         }
         ConcurrentIndex::drop('deliveries_cash_due_index', 'deliveries');
+        if ($pgsql) {
+            ConcurrentIndex::create('courier_sync_issues_open_unique', 'courier_sync_issues', ['delivery_id', 'reason'], 'resolved_at IS NULL', unique: true);
+            ConcurrentIndex::drop('courier_sync_issues_open_courier_unique', 'courier_sync_issues');
+        }
 
         foreach (self::TABLES as $table) {
             $this->locked(fn () => Schema::dropIfExists($table));
@@ -283,9 +315,13 @@ return new class extends Migration
             DB::unprepared('DROP FUNCTION IF EXISTS courier_cash_append_only();');
             $this->storeMatch(false);
         }
-        if (Schema::hasColumn('deliveries', 'cash_booking')) {
-            // Its CHECK goes with it
-            $this->locked(fn () => Schema::table('deliveries', fn (Blueprint $table) => $table->dropColumn('cash_booking')));
+        foreach (['deliveries' => ['cash_booking', 'food_no', 'food_gone_at'], 'delivery_events' => ['food_no']] as $table => $columns) {
+            foreach ($columns as $column) {
+                if (Schema::hasColumn($table, $column)) {
+                    // Its CHECK goes with it
+                    $this->locked(fn () => Schema::table($table, fn (Blueprint $blueprint) => $blueprint->dropColumn($column)));
+                }
+            }
         }
     }
 
@@ -297,9 +333,10 @@ return new class extends Migration
         $earnings = Schema::hasTable('courier_earnings') ? DB::table('courier_earnings')->count() : 0;
         $limits = Schema::hasTable('courier_cash_accounts') ? DB::table('courier_cash_accounts')->whereNotNull('cash_limit')->count() : 0;
         $open = Schema::hasColumn('deliveries', 'cash_booking') ? DB::table('deliveries')->whereIn('cash_booking', ['due', 'review'])->count() : 0;
-        if ($settled + $entries + $earnings + $limits + $open > 0) {
+        $issues = DB::query()->fromSub(DB::table('courier_sync_issues')->whereNull('resolved_at')->groupBy('delivery_id', 'reason')->havingRaw('count(*) > 1')->select('delivery_id'), 'twice')->count();
+        if ($settled + $entries + $earnings + $limits + $open + $issues > 0) {
             throw new RuntimeException("Wave K2 is not rolled back: courier_cash_entries has {$entries} row(s) and {$settled} issue(s) were decided with cash_settled; "
-                . "courier_earnings has {$earnings} row(s); there are {$open} delivery(s) whose cash is to be booked or decided about and {$limits} courier(s) with a limit of their own. "
+                . "courier_earnings has {$earnings} row(s); there are {$open} delivery(s) whose cash is to be booked or decided about, {$limits} courier(s) with a limit of their own and {$issues} delivery(s) with open issues of two couriers. "
                 . 'That is money between couriers and stores. Nothing was changed; go forward with a new migration (docs/OPERATIONS.md).');
         }
     }
@@ -344,6 +381,11 @@ return new class extends Migration
                     END IF;
                     IF NEW.issue_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM courier_sync_issues i WHERE i.id = NEW.issue_id AND i.store_id = NEW.store_id) THEN
                         RAISE EXCEPTION '%: issue % is not an issue of store %', TG_TABLE_NAME, NEW.issue_id, NEW.store_id
+                            USING ERRCODE = 'check_violation';
+                    END IF;
+                    IF NEW.reverses_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM courier_cash_entries e WHERE e.id = NEW.reverses_id AND e.store_id = NEW.store_id
+                        AND e.courier_id = NEW.courier_id AND e.delivery_id = NEW.delivery_id AND e.amount = -NEW.amount) THEN
+                        RAISE EXCEPTION '%: line % is not one of this courier and delivery, or not the same sum', TG_TABLE_NAME, NEW.reverses_id
                             USING ERRCODE = 'check_violation';
                     END IF;
                 END IF;

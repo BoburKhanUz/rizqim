@@ -19,7 +19,7 @@ class PosCourierCashReceiveRequest {
   factory PosCourierCashReceiveRequest.fromJson(Map<String, Object?> json) =>
       _$PosCourierCashReceiveRequestFromJson(json);
 
-  /// The cash that was counted, a decimal string in whole so'm.
+  /// The cash that was counted, a decimal string in whole so'm; with tiyin only a sum that is due to the tiyin (an old price).
   @JsonKey(name: 'counted_amount')
   final String countedAmount;
 

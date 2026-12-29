@@ -53,8 +53,8 @@ use Illuminate\Support\Facades\DB;
  *  - CODE_OK (`delivery_code_ok`, true): the courier's code was checked under this order's lock (HandoverCode);
  *  - OVERRIDE_LIMIT (`delivery_override_limit`, true): the staff hand the food over above the courier's cash limit
  *    (StaffDeliveries::pickup, which checked their permission; K2);
- *  - SAME_FOOD (`delivery_same_food`, true): with `reassign_on_the_way`: back to the courier who has had the food all along, also when
- *    it was written off meanwhile (StaffIssues, "mark delivered"): there is no hand-over to confirm (K2).
+ *  - FoodWord::OPTION: whose food the customer got, as a person decided (StaffIssues, "mark delivered"; K2). With `reassign_on_the_way`:
+ *    the order is that courier's again and there is no hand-over to confirm; then the same option with the move to `delivered`.
  */
 class CourierDeliveryTracker implements DeliveryTracker
 {
@@ -68,12 +68,11 @@ class CourierDeliveryTracker implements DeliveryTracker
 
     public const OVERRIDE_LIMIT = 'delivery_override_limit';
 
-    public const SAME_FOOD = 'delivery_same_food';
-
     public function __construct(
         private readonly DeliveryWriter $writer,
         private readonly DeliveryAdoption $adoption,
         private readonly SyncIssues $issues,
+        private readonly DeliveryFoods $foods,
     ) {}
 
     public function guard(DeliveryMove $move): void
@@ -84,8 +83,9 @@ class CourierDeliveryTracker implements DeliveryTracker
         $delivery = Delivery::query()->where('order_id', $move->order->id)->first();
 
         if ($move->cancels()) {
-            // The food of a failed delivery is gone, whatever reason the cancellation gives and wherever it comes from
-            if ($delivery?->state === DeliveryState::FAILED) {
+            // Food that has left the store is gone, whatever reason the cancellation gives and wherever it comes from; also food that only
+            // a courier's late word tells of (an issue nobody has decided)
+            if ($delivery !== null && ($delivery->state->hasLeftStore() || $delivery->food_no > 0 || $this->issues->tellOfFood($delivery))) {
                 $move->withholdRestock();
             }
 
@@ -290,7 +290,7 @@ class CourierDeliveryTracker implements DeliveryTracker
             // Taken with the food in the same move, or never accepted: the pickup is the accept
             'accepted_at' => $offered || $move->courier !== null ? $at : $delivery->accepted_at,
             'picked_up_at' => $at,
-        ] + ($offered ? ['sequence' => $this->writer->nextSequence($courierId)] : []) + $this->writer->goodsWith($move->order, $courierId));
+        ] + ($offered ? ['sequence' => $this->writer->nextSequence($courierId)] : []) + $this->writer->goodsWith($move->order, $delivery, $courierId));
         $this->writer->journal($delivery, DeliveryEventType::PICKED_UP, $this->source($move), $move->actor?->id, $op);
         event(new DeliveryUpdated($delivery));
         // Meets an end of the shift on the shift's row (CourierShifts::end)
@@ -327,9 +327,13 @@ class CourierDeliveryTracker implements DeliveryTracker
         $order = $move->order;
         $op = DeliveryOp::in($move->options);
         $at = $op !== null ? $op->occurredAt : now();
-        $holder = $delivery->handoverFromId();
-        if ($delivery->handover_pending) {
-            $this->writer->journal($delivery, DeliveryEventType::PICKED_UP, $this->source($move), $move->actor?->id, $op?->filled(), ['handover' => true, 'filled' => true]);
+        // Which food the customer got: the one its courier holds on paper, or what is known of one they do not
+        $decided = FoodWord::in($move->options);
+        $word = $decided ?? ($delivery->cash_held_by === $delivery->courier_id ? new FoodWord(DeliveryFoods::last($delivery))
+            : $this->foods->toldBy($delivery, (int) $delivery->courier_id, $op !== null ? $op->saidAt() : now()));
+        $holder = $delivery->cash_held_by !== $delivery->courier_id ? $delivery->cash_held_by : null;
+        if ($delivery->handover_pending && !$word->writtenOff) {
+            $this->writer->journal($delivery, DeliveryEventType::PICKED_UP, $this->source($move), $move->actor?->id, $op?->filled(), ['handover' => true, 'filled' => true], null, $word->food);
         }
 
         $confirm = match (true) {
@@ -340,8 +344,9 @@ class CourierDeliveryTracker implements DeliveryTracker
         };
         $unpaid = DeliveryWriter::unpaidOnline($order);
         $cash = app(CourierCashBook::class);
-        if ($delivery->cash_held_by !== $delivery->courier_id) {
-            // They have the food although nobody said so: a pickup, or a confirmed hand-over, that was skipped
+        if ($delivery->cash_held_by !== $delivery->courier_id && !$word->writtenOff) {
+            // They have the food although nobody said so: a pickup, or a confirmed hand-over, that was skipped. Not where it was written
+            // off as theirs: its worth is on their account already
             $cash->beforePickup($order, $delivery, $delivery->courier_id, $op?->filled() ?? DeliveryOp::unseen(), false);
         }
 
@@ -356,13 +361,13 @@ class CourierDeliveryTracker implements DeliveryTracker
             'disputed' => $confirm === ConfirmResult::CODE_MISMATCH,
             'unpaid_online' => $unpaid,
             'cash_to_collect' => DeliveryWriter::cashToCollect($order)->toString(),
-            // The food is the customer's; its cash is the account's from here on (CourierCashBook::delivered)
-            'cash_held_by' => null,
-            'cash_held_amount' => null,
-        ] + ($op !== null ? DeliveryWriter::donePoint($order, $op) : []));
+        ] + $this->foods->handedOver($delivery, $word) + ($op !== null ? DeliveryWriter::donePoint($order, $op) : []));
         // Before the cash: what cannot be booked is marked on this line (CashOfDelivery::DUE)
-        $this->writer->journal($delivery, DeliveryEventType::DELIVERED, $this->source($move), $move->actor?->id, $op, ['confirm_result' => $confirm->value]);
-        $cash->delivered($order, $delivery, $move->actor);
+        $this->writer->journal($delivery, DeliveryEventType::DELIVERED, $this->source($move), $move->actor?->id, $op, ['confirm_result' => $confirm->value]
+            // Lost, and here after all: said to the staff (CashOfDelivery::book). They who say that it was delivered are asked only where it
+            // may have been another food
+            + ($word->writtenOff && ($decided === null || $decided->unsure) ? [DeliveryFoods::FOUND => $word->opId ?? $op->opId ?? true] : []), null, $word->food);
+        $cash->delivered($order, $delivery, $move->actor, $word->writtenOff);
 
         if ($confirm === ConfirmResult::OVERRIDE) {
             app(AuditLogger::class)->record('delivery.confirmed_without_code', $order, [], ['confirm_result' => $confirm->value], [
@@ -406,7 +411,8 @@ class CourierDeliveryTracker implements DeliveryTracker
         }
         $this->writer->save($delivery, [
             'state' => DeliveryState::CANCELED,
-            'return_pending' => $delivery->isOnTheWay(),
+            // Whoever holds it: a courier who never took over what another one lost has nothing to bring
+            'return_pending' => $delivery->isOnTheWay() && $delivery->cash_held_by !== null,
             'handover_pending' => false,
             'offer_expires_at' => null,
             'ended_at' => now(),
@@ -439,32 +445,23 @@ class CourierDeliveryTracker implements DeliveryTracker
         if ($delivery === null || $delivery->state->isFinal()) {
             return;
         }
-        $back = $delivery->handover_pending && ($delivery->cash_held_by === (int) $courier->id || ($delivery->cash_held_by === null && !empty($move->options[self::SAME_FOOD])));
+        $decided = FoodWord::in($move->options);
+        $back = $decided !== null || $delivery->handoverFromId() === (int) $courier->id;
 
         $this->writer->save($delivery, [
-            'courier_id' => $courier->id,
-            'state' => DeliveryState::PICKED_UP,
-            // Given back to the one who still holds the food, or had it all along (SAME_FOOD): nothing is left to hand over
+            // Given back to the one who still holds the food, or who has handed it over already: nothing is left to hand over
             'handover_pending' => !$back,
-            'offers_count' => 0,
-            'code_attempts' => 0,
-            'assigned_by' => $move->actor?->id,
-            'assigned_at' => now(),
-            'accepted_at' => now(),
-            'arrived_at' => null,
-            'failed_at' => null,
-            'returned_at' => null,
-            'fail_reason' => null,
-            'fail_note' => null,
-            'sequence' => $this->writer->nextSequence((int) $courier->id),
-        ]);
+        ] + $this->writer->given((int) $courier->id, $move->actor?->id));
         app(CustomerCourier::class)->certain($delivery);
         $this->writer->journal($delivery, DeliveryEventType::REASSIGNED, $this->source($move), $move->actor?->id, null, ['from' => $former, 'to' => (int) $courier->id, 'on_the_way' => true], $former);
         $this->writer->journal($delivery, DeliveryEventType::ASSIGNED, $this->source($move), $move->actor?->id);
         event(new DeliveryUpdated($delivery));
         event(new DeliveryReleased($delivery, $former));
-        $this->tell(fn (CourierNotifier $notifier, User $from) => $notifier->reassigned($delivery, $from), $former);
-        $this->notifier()?->assigned($delivery);
+        // Decided: it is delivered in the next move, nobody has to give or take anything
+        $this->tell(fn (CourierNotifier $notifier, User $from) => $decided !== null ? $notifier->released($delivery, $from) : $notifier->reassigned($delivery, $from), $former);
+        if ($decided === null) {
+            $this->notifier()?->assigned($delivery);
+        }
 
         // Both shifts, the lower courier id first (two hand-overs that cross never wait for each other)
         $shifts = app(CourierShifts::class);

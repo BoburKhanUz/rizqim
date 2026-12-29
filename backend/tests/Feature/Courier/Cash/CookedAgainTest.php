@@ -5,13 +5,9 @@ namespace Tests\Feature\Courier\Cash;
 use App\Domain\Courier\Cash\RetryCourierCashBookings;
 use App\Domain\Courier\Contracts\CourierCashBook;
 use App\Domain\Courier\Enums\CashBooking;
-use App\Domain\Courier\Models\CourierSyncIssue;
-use App\Domain\Courier\Models\Delivery;
-use App\Models\User;
 use App\Support\Money;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /**
@@ -20,7 +16,7 @@ use Tests\TestCase;
  */
 class CookedAgainTest extends TestCase
 {
-    use CashFixtures;
+    use FoodFixtures;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -107,8 +103,8 @@ class CookedAgainTest extends TestCase
         $this->proven();
     }
 
-    /** The pickup was skipped: the food of now is still not the food that was lost. */
-    public function test_a_skipped_pickup_is_another_food_too(): void
+    /** The pickup was skipped: the lost food was found, or the next one taken without a word. Booked once, and a person says which. */
+    public function test_a_skipped_pickup_is_for_a_person_to_say(): void
     {
         $this->settings(['cash_limit' => '60000']);
         $delivery = $this->away();
@@ -116,7 +112,9 @@ class CookedAgainTest extends TestCase
         $this->giveTo($this->second, $delivery);
         $this->giveTo($this->courier, $delivery);
         $this->applied($this->phone, 'delivered', $delivery);
-        $this->assertSame([['goods_lost:50000.00', 'collected:50000.00'], ['over_limit:picked_up']], [$this->lines(), $this->issues($delivery)]);
+        $this->assertSame([['goods_lost:50000.00', 'adjustment:-50000.00', 'collected:50000.00'], ['lost_then_delivered:delivered']], [$this->lines(), $this->issues($delivery)]);
+        $this->decide($delivery, 'cash_kept')->assertOk();
+        $this->assertSame([['goods_lost:50000.00', 'adjustment:-50000.00', 'collected:50000.00', 'adjustment:50000.00'], '100000.00', []], [$this->lines(), $this->balance(), $this->issues($delivery)]);
         $this->proven();
     }
 
@@ -146,13 +144,13 @@ class CookedAgainTest extends TestCase
         $delivery = $this->away();
         $this->lose($this->phone, $delivery);
         $this->applied($this->phone, 'delivered', $delivery);
-        $this->assertSame([['goods_lost:50000.00'], ['lost_then_delivered:delivered'], null], [$this->lines(), $this->issues($delivery), $delivery->refresh()->cash_booking]);
+        // The loss is taken back, and the customer's cash is on the account as of any other delivery
+        $lines = ['goods_lost:50000.00', 'adjustment:-50000.00', 'collected:50000.00'];
+        $this->assertSame([$lines, '50000.00', ['lost_then_delivered:delivered'], CashBooking::BOOKED], [$this->lines(), $this->balance(), $this->issues($delivery), $delivery->refresh()->cash_booking]);
 
-        // Nothing to write, and it is said so: the issue is closed with the other word
-        $this->decide($delivery, 'cash_kept')->assertStatus(409)->assertJsonPath('data.reason', 'already_charged');
         $this->cash("{$this->courier->id}/charge", ['amount' => '50000', 'reason' => 'Pul unda', 'order_uuid' => $delivery->order->uuid])->assertStatus(409)->assertJsonPath('data.reason', 'already_charged');
         $this->decide($delivery, 'dismiss')->assertOk();
-        $this->assertSame(['goods_lost:50000.00'], $this->lines());
+        $this->assertSame($lines, $this->lines());
         $this->proven();
     }
 
@@ -171,7 +169,9 @@ class CookedAgainTest extends TestCase
         }
         app(RetryCourierCashBookings::class)->run();
         $this->assertSame([['collected:50000.00'], [], CashBooking::BOOKED], [$this->lines($this->second), $this->issues($again), $again->refresh()->cash_booking]);
-        $this->assertSame([['goods_lost:50000.00', 'goods_lost:50000.00'], ['lost_then_delivered:delivered'], null], [$this->lines(), $this->issues($found), $found->refresh()->cash_booking]);
+        // Written off as the food that is on the row still: it was that one, whoever books it
+        $this->assertSame([['goods_lost:50000.00', 'goods_lost:50000.00', 'adjustment:-50000.00', 'collected:50000.00'], CashBooking::BOOKED], [$this->lines(), $found->refresh()->cash_booking]);
+        $this->assertSame(['100000.00', '50000.00'], [$this->balance(), $this->balance($this->second)]);
         $this->proven();
     }
 
@@ -224,9 +224,9 @@ class CookedAgainTest extends TestCase
         $this->take($this->theirs, $delivery);
         $this->setStatus($delivery->order, $this->owner, 'canceled')->assertOk();
         $this->act($this->phone, 'delivered', $delivery, [], null, true);
-        $this->decide($delivery, 'cash_kept')->assertStatus(409)->assertJsonPath('data.reason', 'already_charged');
+        // Found and handed over, and the customer has the money back: nobody owes for it
         $this->decide($delivery, 'cash_returned')->assertOk();
-        $this->assertSame(['50000.00', true, ['goods_lost:50000.00'], []], [$this->held($this->second), $delivery->refresh()->return_pending, $this->lines(), $this->lines($this->second)]);
+        $this->assertSame(['50000.00', true, ['goods_lost:50000.00', 'adjustment:-50000.00'], []], [$this->held($this->second), $delivery->refresh()->return_pending, $this->lines(), $this->lines($this->second)]);
         $this->proven();
     }
 
@@ -240,8 +240,11 @@ class CookedAgainTest extends TestCase
         $this->act($this->phone, 'delivered', $delivery, [], null, true);
         $this->assertSame(['not_assigned:delivered'], $this->issues($delivery));
         $this->decide($delivery, 'mark_delivered')->assertOk();
-        $this->assertSame(['delivered', $this->courier->id, ['goods_lost:50000.00'], []], [$delivery->refresh()->state->value, $delivery->courier_id, $this->lines(), $this->lines($this->second)]);
-        $this->assertContains('lost_then_delivered:delivered', $this->issues($delivery));
+        $this->assertSame(['delivered', $this->courier->id, ['goods_lost:50000.00', 'adjustment:-50000.00', 'collected:50000.00'], []], [$delivery->refresh()->state->value, $delivery->courier_id, $this->lines(), $this->lines($this->second)]);
+        // Delivered, the staff say; which food it was, nobody has said yet
+        $this->assertSame(['lost_then_delivered:delivered'], $this->issues($delivery));
+        $this->decide($delivery, 'dismiss')->assertOk();
+        $this->assertSame(['goods_lost:50000.00', 'adjustment:-50000.00', 'collected:50000.00'], $this->lines());
         $this->proven();
     }
 
@@ -259,47 +262,8 @@ class CookedAgainTest extends TestCase
         $this->act($this->phone, 'picked_up', $delivery, [], $at, true);
         $this->act($this->phone, 'delivered', $delivery, [], $at->copy()->addSecond(), true);
         $this->assertSame(['0.00', ['goods_lost:50000.00'], false], [$this->held(), $this->lines(), $delivery->refresh()->return_pending]);
-        $this->decide($delivery, 'cash_kept')->assertStatus(409);
-        $this->assertSame('50000.00', $this->balance());
+        $this->decide($delivery, 'cash_kept')->assertOk();
+        $this->assertSame(['50000.00', ['goods_lost:50000.00', 'adjustment:-50000.00', 'collected:50000.00']], [$this->balance(), $this->lines()]);
         $this->proven();
-    }
-
-    // --- helpers
-
-    /** Could not be handed over, and never came back. */
-    private function lose(array $phone, Delivery $delivery): void
-    {
-        $this->applied($phone, 'arrived', $delivery);
-        $this->travel(601)->seconds();
-        $this->applied($phone, 'failed', $delivery, ['reason' => 'absent']);
-        $this->dispatch($this->manager, 'POST', "deliveries/{$delivery->uuid}/returned", ['result' => 'lost', 'note' => 'Yiqilib tushgan'])->assertOk();
-    }
-
-    private function giveTo(User $courier, Delivery $delivery): void
-    {
-        $this->travel(2)->seconds();
-        $this->dispatch($this->manager, 'POST', "deliveries/{$delivery->uuid}/reassign", ['courier_id' => $courier->id])->assertOk();
-    }
-
-    private function due(array $phone, Delivery $delivery): string
-    {
-        return (string) $this->api($phone, 'GET', "deliveries/{$delivery->uuid}")->assertOk()->json('data.payment.due_at_pickup');
-    }
-
-    /** The pickup, paid for first where the limit asks for it. */
-    private function take(array $phone, Delivery $delivery): void
-    {
-        if (($due = $this->due($phone, $delivery)) !== '0.00') {
-            $this->receive($phone['user'], $due)->assertOk();
-        }
-        $this->applied($phone, 'picked_up', $delivery);
-    }
-
-    private function decide(Delivery $delivery, string $decision): TestResponse
-    {
-        $issue = CourierSyncIssue::query()->where('delivery_id', $delivery->id)->open()->where('type', 'delivered')->first()
-            ?? CourierSyncIssue::query()->where('delivery_id', $delivery->id)->open()->firstOrFail();
-
-        return $this->dispatch($this->manager, 'POST', "issues/{$issue->uuid}/resolve", ['decision' => $decision]);
     }
 }

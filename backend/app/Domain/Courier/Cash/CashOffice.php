@@ -6,9 +6,8 @@ use App\Domain\Courier\Deliveries\DeliveryWriter;
 use App\Domain\Courier\Enums\CashEntryType;
 use App\Domain\Courier\Enums\DeliveryEventType;
 use App\Domain\Courier\Enums\DeliveryState;
-use App\Domain\Courier\Enums\HandoverSource;
 use App\Domain\Courier\Http\CourierRefusal;
-use App\Domain\Courier\Models\CourierCashHandover;
+use App\Domain\Courier\Models\CourierSyncIssue;
 use App\Domain\Courier\Models\Delivery;
 use App\Domain\Courier\Models\DeliveryEvent;
 use App\Domain\Courier\Staff\StaffDeliveries;
@@ -62,18 +61,18 @@ class CashOffice
 
             return $this->accounts->quicklyOrBusy(function () use ($storeId, $courierId, $order, $delivery, $note, $staff, $commit) {
                 $account = $this->accounts->lock($storeId, [$courierId])[$courierId];
-                $collected = $delivery !== null ? $this->cash->collected($delivery) : null;
+                $lines = $delivery !== null ? CashLines::of($delivery) : null;
+                $collected = $lines?->holding([CashEntryType::COLLECTED], $courierId)->first();
                 // Delivered by a manager: the hand-over of it is on the books already, nothing of it is owed
-                if ($delivery === null || $collected === null || $collected->courier_id !== $courierId
-                    || CourierCashHandover::query()->where('store_id', $storeId)->where('source', HandoverSource::SELF->value)->where('request_key', "self:{$delivery->uuid}")->exists()) {
+                if ($lines === null || $collected === null || $lines->holding([CashEntryType::HANDOVER], $courierId)->isNotEmpty()) {
                     throw new CourierRefusal('Bu buyurtma puli kuryer hisobiga yozilmagan.', 422, 'not_collected');
                 }
                 // Their own: what another courier was charged with by hand is not this cash
-                if ($this->cash->reversal($delivery, $courierId) !== null) {
+                if ($lines->holding([CashEntryType::NON_CASH], $courierId)->isNotEmpty()) {
                     throw new CourierRefusal(self::REVERSED_TEXT, 409, 'already_reversed');
                 }
                 $amount = Money::of($collected->amount);
-                $entry = $this->accounts->write($account, CashEntryType::NON_CASH, $amount->negated(), (int) $staff->id, ['note' => $note] + $this->cash->about($delivery));
+                $entry = $this->accounts->write($account, CashEntryType::NON_CASH, $amount->negated(), (int) $staff->id, ['note' => $note, 'food_no' => $collected->food_no] + $this->cash->about($delivery));
                 // Not the note: it may name the customer, and nothing can be taken out of this journal
                 $this->audit->record('courier_cash.non_cash', $order, ['balance' => $entry->balance_before], ['balance' => $entry->balance_after],
                     ['short_code' => $order->short_code, 'courier_id' => $courierId, 'amount' => $amount->toString()], ['actor' => $staff]);
@@ -119,7 +118,7 @@ class CashOffice
 
     /**
      * "Qarz yozish": a sum the courier owes that no line of theirs says: food that another account was charged with, a mistake. With
-     * an order it is that order's one correction, whoever's. $commit as in shortage().
+     * an order it is that order's one charge by hand, whoever's; what else there is to ask is a charge without the order. $commit as in shortage().
      *
      * @param  (\Closure(): void)|null  $commit
      * @return Money the balance
@@ -137,8 +136,9 @@ class CashOffice
 
         $write = fn (?Delivery $delivery) => $this->accounts->quicklyOrBusy(function () use ($storeId, $courierId, $amount, $reason, $staff, $commit, $order, $delivery) {
             $account = $this->accounts->lock($storeId, [$courierId])[$courierId];
-            // Their own `collected`, or `goods_lost` of the food they had last, already asks this courier for it
-            if ($delivery !== null && ($this->cash->reversal($delivery) !== null || $this->cash->collected($delivery)?->courier_id === $courierId || $this->cash->isTheLostFood($delivery, $courierId))) {
+            // A line of their own already asks this courier for it: the customer's cash, or food they lost
+            $lines = $delivery !== null ? CashLines::of($delivery) : null;
+            if ($lines !== null && ($lines->charge() !== null || $lines->holding([CashEntryType::COLLECTED, CashEntryType::GOODS_LOST], $courierId)->isNotEmpty())) {
                 throw new CourierRefusal(self::CHARGED_TEXT, 409, 'already_charged');
             }
             $entry = $this->accounts->write($account, CashEntryType::ADJUSTMENT, $amount, (int) $staff->id, ['note' => $reason]
@@ -162,12 +162,13 @@ class CashOffice
         }));
     }
 
-    /** Whether the order is this courier's now, or its food was once: an offer alone is not enough. */
+    /** Whether the order is this courier's now, or its food was once, or they said so when it was not theirs any more: an offer alone is not enough. */
     private function carried(Delivery $delivery, int $courierId): bool
     {
         return ($delivery->courier_id === $courierId && $delivery->state !== DeliveryState::OFFERED)
             || DeliveryEvent::query()->where('delivery_id', $delivery->id)->where('courier_id', $courierId)
-                ->whereIn('type', [DeliveryEventType::PICKED_UP->value, DeliveryEventType::DELIVERED->value])->exists();
+                ->whereIn('type', [DeliveryEventType::PICKED_UP->value, DeliveryEventType::DELIVERED->value])->exists()
+            || CourierSyncIssue::query()->where('delivery_id', $delivery->id)->where('courier_id', $courierId)->exists();
     }
 
     /**

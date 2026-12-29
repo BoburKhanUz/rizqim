@@ -1286,6 +1286,39 @@ serverScenarios = <String, Future<void> Function(CheckRun)>{
         expect(app.cashEntries.first.type, CashEntryType.goodsLost);
         expect(app.cashEntries.first.amount, orderTotal);
       },
+  'the food was lost: the same courier takes the next one, and pays in for it again':
+      (CheckRun run) async {
+        final CheckCourier sardor = await run.courierWith(
+          const <String, Object?>{'cash_limit': '0.00'},
+        );
+        final CheckPhone phone = await run.onShift(sardor);
+        final CourierStore app = phone.store;
+        final String d = await run.offered(phone, sardor);
+        await app.accept(d);
+        await run.server.receiveCash(sardor, orderTotal);
+        await run.applied(phone, app.pickedUp(d));
+        await run.applied(phone, app.arrived(d));
+        await run.server.pass(d, _wait);
+        await run.applied(
+          phone,
+          app.failed(d, reason: 'absent', callAttempts: 1),
+        );
+        await run.server.foodBack(d, lost: true);
+        await run.server.reassign(d, sardor);
+        await phone.refresh();
+        // On its way as before, but the food is taken from the store, and nobody has it to give away
+        expect(app.delivery(d)!.startsAgain, isTrue);
+        expect(app.cashDue(d), orderTotal);
+        await run.rejected(phone, app.pickedUp(d), SyncRejectReason.cashLimit);
+        await run.server.receiveCash(sardor, orderTotal);
+        await run.applied(phone, app.pickedUp(d));
+        expect(app.delivery(d)!.startsAgain, isFalse);
+        await run.applied(phone, app.arrived(d));
+        await run.applied(phone, app.delivered(d, cashCollected: true));
+        await phone.refresh();
+        // Two foods, and both are paid for
+        expect((app.cash!.balance, app.cash!.held), ('0.00', '0.00'));
+      },
   'given on the way, limit 0: the next one pays in first, the former has theirs back':
       (CheckRun run) async {
         final CheckCourier sardor = await run.courierWith(
