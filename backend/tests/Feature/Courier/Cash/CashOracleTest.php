@@ -16,7 +16,7 @@ class CashOracleTest extends TestCase
     use RefreshDatabase;
 
     /** These days have every kind of step and nearly every decision in them (see the end of the test) */
-    private const SEED = 60168;
+    private const SEED = 63007;
 
     protected function setUp(): void
     {
@@ -58,7 +58,7 @@ class CashOracleTest extends TestCase
             return;
         }
         // Days that no longer do these prove less: another seed then
-        foreach (['take', 'takeSilently', 'failsAtTheDoor', 'deliver', 'find', 'goOn', 'again', 'cancel', 'backOrLost', 'bringFound', 'transfer', 'paysIn', 'writeOff', 'daysLater',
+        foreach (['take', 'takeSilently', 'failsAtTheDoor', 'deliver', 'find', 'goOn', 'again', 'cancel', 'backOrLost', 'bringFound', 'transfer', 'paysIn', 'writeOff', 'daysLater', 'cashGoesAstray', 'foundAndTakenAgain',
             'lost_then_delivered: cash_kept', 'lost_then_delivered: dismiss', 'not_assigned: mark_delivered', 'too_old: mark_delivered', 'order_canceled: cash_kept', 'order_canceled: cash_returned'] as $action) {
             $this->assertGreaterThan(0, $this->did[$action] ?? 0, $action);
         }

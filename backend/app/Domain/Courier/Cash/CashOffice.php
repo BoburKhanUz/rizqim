@@ -67,12 +67,10 @@ class CashOffice
                 if ($lines === null || $collected === null || $lines->holding([CashEntryType::HANDOVER], $courierId)->isNotEmpty()) {
                     throw new CourierRefusal('Bu buyurtma puli kuryer hisobiga yozilmagan.', 422, 'not_collected');
                 }
-                // Their own: what another courier was charged with by hand is not this cash
-                if ($lines->holding([CashEntryType::NON_CASH], $courierId)->isNotEmpty()) {
-                    throw new CourierRefusal(self::REVERSED_TEXT, 409, 'already_reversed');
-                }
                 $amount = Money::of($collected->amount);
-                $entry = $this->accounts->write($account, CashEntryType::NON_CASH, $amount->negated(), (int) $staff->id, ['note' => $note, 'food_no' => $collected->food_no] + $this->cash->about($delivery));
+                // Their own: what another courier was charged with by hand is not this cash. Said before, and the cash went to another account and came back: put back
+                $entry = $this->cash->put($account, $lines, CashEntryType::NON_CASH, $amount->negated(), (int) $staff->id, ['note' => $note, 'food_no' => $collected->food_no] + $this->cash->about($delivery))
+                    ?? throw new CourierRefusal(self::REVERSED_TEXT, 409, 'already_reversed');
                 // Not the note: it may name the customer, and nothing can be taken out of this journal
                 $this->audit->record('courier_cash.non_cash', $order, ['balance' => $entry->balance_before], ['balance' => $entry->balance_after],
                     ['short_code' => $order->short_code, 'courier_id' => $courierId, 'amount' => $amount->toString()], ['actor' => $staff]);

@@ -37,6 +37,20 @@ final class DeliveryFoods
     }
 
     /**
+     * The number of what $courierId says they took ($word), where nobody holds food of the order: told late, it may be another one than what
+     * leaves the store now, but never one that was written off, nor, on an order that is over, one that was written off as another
+     * courier's and turned out to be with the customer. So a food is lost once, by one courier (courier_cash_entries_goods_lost_unique).
+     */
+    public function taken(Delivery $delivery, int $courierId, FoodWord $word): int
+    {
+        $food = max($word->writtenOff ? 0 : $word->food, self::next($delivery));
+        $others = $food === self::last($delivery) && DeliveryEvent::query()->where('delivery_id', $delivery->id)->where('type', DeliveryEventType::RETURN_CONFIRMED->value)
+            ->where('courier_id', '!=', $courierId)->get()->contains(fn (DeliveryEvent $line) => ($line->payload['result'] ?? null) === ReturnResult::LOST->value && $line->foodNo() === $food);
+
+        return $others ? $food + 1 : $food;
+    }
+
+    /**
      * Which food a word of $courierId's is about that they said at $at (their phone's time on the server's clock, not clamped; it may be of
      * long ago, and the order somebody else's by now). Couriers take food from the store or from the one who has it on the way.
      *

@@ -70,6 +70,10 @@ class CashButton
 
         $now = $this->asks->review((int) $order->id, TelegramOrderMessageKind::CASH_DUE);
         if ($now === null || (int) $now->id !== (int) $button->id) {
+            // Another press of this very button may have booked its money since it was asked for above
+            if ($this->messages->handover($button) !== null) {
+                return $this->alreadyTaken($callbackId, $ask, $now !== null ? CashAsk::of((string) $now->action) : null);
+            }
             // Their message still shows this button: an edit was lost, or two crossed
             $this->asks->edit((int) $order->id, TelegramOrderMessageKind::CASH_DUE);
 
@@ -80,7 +84,11 @@ class CashButton
             $result = $this->desk->receive(new CashHandover((int) $order->store_id, $ask->courierId, $ask->sum, $staff, CashMessages::key($button)));
         } catch (CourierRefusal $e) {
             // Somebody else took the money, or a part of it, this very moment: the message follows
-            $this->asks->review((int) $order->id, TelegramOrderMessageKind::CASH_DUE);
+            $now = $this->asked($order);
+            // `busy`: this very button's, by a press that had the account until now
+            if ($this->messages->handover($button) !== null) {
+                return $this->alreadyTaken($callbackId, $ask, $now);
+            }
 
             return $this->answer($callbackId, 'invalid_transition', $e->getMessage() . self::NOTHING);
         }

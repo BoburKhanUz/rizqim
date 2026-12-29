@@ -446,8 +446,8 @@ class EarningsTest extends TestCase
             $this->startShift($this->phone)->assertOk();
             $this->settings(['pay_amount' => $amount]);
             $delivery = $this->handedOver(['total_price' => $total, 'payment_method' => $method, 'payment_status' => $method === 'cash' ? 'pending' : 'paid']);
-            // K2-S3's side: the account took it, or will
-            $delivery->update($method === 'cash' ? ['cash_booking' => 'due'] : []);
+            // The account took it
+            $this->assertSame($method === 'cash' ? 'booked' : null, $delivery->refresh()->cash_booking?->value);
         }
         $answer = $this->api($this->phone, 'GET', 'earnings?' . http_build_query($fixture['request']['query']))->assertOk();
         CourierContract::assertMatches('courier.earnings', $answer->json());
