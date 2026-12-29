@@ -128469,6 +128469,12 @@
                                                                     "null"
                                                                 ]
                                                             },
+                                                            "shift_uuid": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
                                                             "user": {
                                                                 "type": [
                                                                     "object",
@@ -128550,6 +128556,7 @@
                                                             "reference",
                                                             "business_date",
                                                             "shift_id",
+                                                            "shift_uuid",
                                                             "user",
                                                             "approved_by",
                                                             "reason",
@@ -130168,6 +130175,12 @@
                                                                     "null"
                                                                 ]
                                                             },
+                                                            "shift_uuid": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
                                                             "user": {
                                                                 "type": [
                                                                     "object",
@@ -130249,6 +130262,7 @@
                                                             "reference",
                                                             "business_date",
                                                             "shift_id",
+                                                            "shift_uuid",
                                                             "user",
                                                             "approved_by",
                                                             "reason",
@@ -130749,6 +130763,12 @@
                                                                     "null"
                                                                 ]
                                                             },
+                                                            "shift_uuid": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
                                                             "user": {
                                                                 "type": [
                                                                     "object",
@@ -130830,6 +130850,7 @@
                                                             "reference",
                                                             "business_date",
                                                             "shift_id",
+                                                            "shift_uuid",
                                                             "user",
                                                             "approved_by",
                                                             "reason",
@@ -131293,6 +131314,12 @@
                                                                     "null"
                                                                 ]
                                                             },
+                                                            "shift_uuid": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
                                                             "user": {
                                                                 "type": [
                                                                     "object",
@@ -131374,6 +131401,7 @@
                                                             "reference",
                                                             "business_date",
                                                             "shift_id",
+                                                            "shift_uuid",
                                                             "user",
                                                             "approved_by",
                                                             "reason",
@@ -131865,6 +131893,12 @@
                                                                             "null"
                                                                         ]
                                                                     },
+                                                                    "shift_uuid": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
                                                                     "user": {
                                                                         "type": [
                                                                             "object",
@@ -131946,6 +131980,7 @@
                                                                     "reference",
                                                                     "business_date",
                                                                     "shift_id",
+                                                                    "shift_uuid",
                                                                     "user",
                                                                     "approved_by",
                                                                     "reason",
@@ -132082,6 +132117,12 @@
                                                                 "null"
                                                             ]
                                                         },
+                                                        "shift_uuid": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
                                                         "user": {
                                                             "type": [
                                                                 "object",
@@ -132163,6 +132204,7 @@
                                                         "reference",
                                                         "business_date",
                                                         "shift_id",
+                                                        "shift_uuid",
                                                         "user",
                                                         "approved_by",
                                                         "reason",
@@ -132605,6 +132647,12 @@
                                                                             "null"
                                                                         ]
                                                                     },
+                                                                    "shift_uuid": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
                                                                     "user": {
                                                                         "type": [
                                                                             "object",
@@ -132686,6 +132734,7 @@
                                                                     "reference",
                                                                     "business_date",
                                                                     "shift_id",
+                                                                    "shift_uuid",
                                                                     "user",
                                                                     "approved_by",
                                                                     "reason",
@@ -132822,6 +132871,12 @@
                                                                 "null"
                                                             ]
                                                         },
+                                                        "shift_uuid": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
                                                         "user": {
                                                             "type": [
                                                                 "object",
@@ -132903,6 +132958,7 @@
                                                         "reference",
                                                         "business_date",
                                                         "shift_id",
+                                                        "shift_uuid",
                                                         "user",
                                                         "approved_by",
                                                         "reason",
@@ -134901,6 +134957,12 @@
                                                                     "null"
                                                                 ]
                                                             },
+                                                            "shift_uuid": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
                                                             "user": {
                                                                 "type": [
                                                                     "object",
@@ -134982,6 +135044,7 @@
                                                             "reference",
                                                             "business_date",
                                                             "shift_id",
+                                                            "shift_uuid",
                                                             "user",
                                                             "approved_by",
                                                             "reason",
@@ -135763,6 +135826,12 @@
                                                                     "null"
                                                                 ]
                                                             },
+                                                            "shift_uuid": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
                                                             "user": {
                                                                 "type": [
                                                                     "object",
@@ -135844,6 +135913,7 @@
                                                             "reference",
                                                             "business_date",
                                                             "shift_id",
+                                                            "shift_uuid",
                                                             "user",
                                                             "approved_by",
                                                             "reason",

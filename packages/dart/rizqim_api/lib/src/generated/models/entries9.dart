@@ -22,6 +22,7 @@ class Entries9 {
     required this.reference,
     required this.businessDate,
     required this.shiftId,
+    required this.shiftUuid,
     required this.user,
     required this.approvedBy,
     required this.reason,
@@ -49,6 +50,8 @@ class Entries9 {
   final String? businessDate;
   @JsonKey(name: 'shift_id')
   final int? shiftId;
+  @JsonKey(name: 'shift_uuid')
+  final String? shiftUuid;
   final User18? user;
   @JsonKey(name: 'approved_by')
   final int? approvedBy;

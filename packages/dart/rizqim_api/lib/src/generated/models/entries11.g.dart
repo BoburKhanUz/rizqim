@@ -17,6 +17,7 @@ Entries11 _$Entries11FromJson(Map<String, dynamic> json) => Entries11(
   reference: json['reference'] as String?,
   businessDate: json['business_date'] as String?,
   shiftId: (json['shift_id'] as num?)?.toInt(),
+  shiftUuid: json['shift_uuid'] as String?,
   user: json['user'] == null
       ? null
       : User21.fromJson(json['user'] as Map<String, dynamic>),
@@ -39,6 +40,7 @@ Map<String, dynamic> _$Entries11ToJson(Entries11 instance) => <String, dynamic>{
   'reference': instance.reference,
   'business_date': instance.businessDate,
   'shift_id': instance.shiftId,
+  'shift_uuid': instance.shiftUuid,
   'user': instance.user,
   'approved_by': instance.approvedBy,
   'reason': instance.reason,

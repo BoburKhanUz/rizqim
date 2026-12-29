@@ -62305,6 +62305,7 @@ export interface operations {
                                 reference: string | null;
                                 business_date: string | null;
                                 shift_id: number | null;
+                                shift_uuid: string | null;
                                 user: {
                                     id: number;
                                     name: string | null;
@@ -62739,6 +62740,7 @@ export interface operations {
                                 reference: string | null;
                                 business_date: string | null;
                                 shift_id: number | null;
+                                shift_uuid: string | null;
                                 user: {
                                     id: number;
                                     name: string | null;
@@ -62873,6 +62875,7 @@ export interface operations {
                                 reference: string | null;
                                 business_date: string | null;
                                 shift_id: number | null;
+                                shift_uuid: string | null;
                                 user: {
                                     id: number;
                                     name: string | null;
@@ -62997,6 +63000,7 @@ export interface operations {
                                 reference: string | null;
                                 business_date: string | null;
                                 shift_id: number | null;
+                                shift_uuid: string | null;
                                 user: {
                                     id: number;
                                     name: string | null;
@@ -63128,6 +63132,7 @@ export interface operations {
                                     reference: string | null;
                                     business_date: string | null;
                                     shift_id: number | null;
+                                    shift_uuid: string | null;
                                     user: {
                                         id: number;
                                         name: string | null;
@@ -63167,6 +63172,7 @@ export interface operations {
                                 reference: string | null;
                                 business_date: string | null;
                                 shift_id: number | null;
+                                shift_uuid: string | null;
                                 user: {
                                     id: number;
                                     name: string | null;
@@ -63289,6 +63295,7 @@ export interface operations {
                                     reference: string | null;
                                     business_date: string | null;
                                     shift_id: number | null;
+                                    shift_uuid: string | null;
                                     user: {
                                         id: number;
                                         name: string | null;
@@ -63328,6 +63335,7 @@ export interface operations {
                                 reference: string | null;
                                 business_date: string | null;
                                 shift_id: number | null;
+                                shift_uuid: string | null;
                                 user: {
                                     id: number;
                                     name: string | null;
@@ -63789,6 +63797,7 @@ export interface operations {
                                 reference: string | null;
                                 business_date: string | null;
                                 shift_id: number | null;
+                                shift_uuid: string | null;
                                 user: {
                                     id: number;
                                     name: string | null;
@@ -64007,6 +64016,7 @@ export interface operations {
                                 reference: string | null;
                                 business_date: string | null;
                                 shift_id: number | null;
+                                shift_uuid: string | null;
                                 user: {
                                     id: number;
                                     name: string | null;
