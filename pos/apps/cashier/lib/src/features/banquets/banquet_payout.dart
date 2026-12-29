@@ -77,6 +77,8 @@ Future<String?> _notDone(
       );
     } on PosConflict {
       return '${kept['words']}'; // it cannot be cancelled any more: sent, it is refused in words
+    } on PosRejected {
+      return '${kept['words']}'; // less is paid now than the sum it keeps: refused the same way
     }
   }
   if (kept['op'] == 'excess') {
