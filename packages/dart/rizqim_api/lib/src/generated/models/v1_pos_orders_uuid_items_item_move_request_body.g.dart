@@ -15,6 +15,7 @@ _$V1PosOrdersUuidItemsItemMoveRequestBodyFromJson(Map<String, dynamic> json) =>
       toTableId: (json['to_table_id'] as num?)?.toInt(),
       guestsCount: (json['guests_count'] as num?)?.toInt(),
       approvalToken: json['approval_token'] as String?,
+      askLost: json['ask_lost'] as bool?,
     );
 
 Map<String, dynamic> _$V1PosOrdersUuidItemsItemMoveRequestBodyToJson(
@@ -26,4 +27,5 @@ Map<String, dynamic> _$V1PosOrdersUuidItemsItemMoveRequestBodyToJson(
   'to_table_id': instance.toTableId,
   'guests_count': instance.guestsCount,
   'approval_token': instance.approvalToken,
+  'ask_lost': instance.askLost,
 };

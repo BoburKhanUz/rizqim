@@ -311,18 +311,27 @@ class OrderController extends ChangeNotifier {
   }
 
   /// Yuborilmagan qatorni o'chirish (yuborilganini faqat kassir/menejer o'chiradi).
-  Future<bool> voidPending(Approving approving, int itemId) => _change(
-    approving,
-    'void:$itemId',
-    (String? token, int version, String? key) => data.orders.voidItem(
-      uuid,
-      itemId,
-      version: version,
-      approvalToken: token,
-      idempotencyKey: key,
-    ),
-    success: "Taom o'chirildi.",
-  );
+  Future<bool> voidPending(Approving approving, int itemId) async {
+    final bool ok = await _change(
+      approving,
+      'void:$itemId',
+      (String? token, int version, String? key) => data.orders.voidItem(
+        uuid,
+        itemId,
+        version: version,
+        approvalToken: token,
+        idempotencyKey: key,
+      ),
+    );
+    if (!ok) return false;
+    // F1: everything left was paid already: the server ended the order
+    onNotice?.call(
+      order?.status == 'delivered'
+          ? "Taom o'chirildi. Qolgani to'langan edi: buyurtma yopildi."
+          : "Taom o'chirildi.",
+    );
+    return true;
+  }
 
   Future<bool> setGuests(Approving approving, int guests) => _change(
     approving,
@@ -354,31 +363,53 @@ class OrderController extends ChangeNotifier {
   Future<PosItemMove?> moveItem(
     Approving approving,
     PosOrderItem item,
-    MoveItemChoice to,
-  ) async {
+    MoveItemChoice to, {
+    Future<bool> Function(PosMergePreview lost)? confirmLost,
+  }) async {
     if (refuseMoveOffline()) return null;
     PosItemMove? moved;
-    final bool ok = await _change(
-      approving,
-      'move-item:${item.id}:${to.order?.uuid ?? to.table?.id}:${to.quantity?.milli}',
-      (String? token, int version, String? key) async {
-        final PosItemMove m = await data.orders.moveItem(
-          uuid,
-          item.id,
-          version: version,
-          quantity: to.quantity,
-          toOrderUuid: to.order?.uuid,
-          toTableId: to.table?.id,
-          approvalToken: token,
-          idempotencyKey: key,
-        );
-        moved = m;
-        return m.source;
-      },
+    final String signature =
+        'move-item:${item.id}:${to.order?.uuid ?? to.table?.id}:${to.quantity?.milli}';
+    // L review F5: a "yes" whose answer was lost is sent again as it was, without the question
+    final bool agreed =
+        _retryKeys.containsKey(signature) && _agreedMoves.contains(signature);
+    if (!agreed) _agreedMoves.remove(signature);
+    final bool ok = await _change(approving, signature, (
+      String? token,
+      int version,
+      String? key,
+    ) async {
+      final PosItemMove m = await data.orders.moveItem(
+        uuid,
+        item.id,
+        version: version,
+        quantity: to.quantity,
+        toOrderUuid: to.order?.uuid,
+        toTableId: to.table?.id,
+        approvalToken: token,
+        idempotencyKey: key,
+        confirmLost: confirmLost == null || agreed
+            ? null
+            : (PosMergePreview lost) async {
+                final bool yes = await confirmLost(lost);
+                if (yes) _agreedMoves.add(signature);
+                return yes;
+              },
+      );
+      moved = m;
+      return m.source;
+    });
+    final PosItemMove? m = moved;
+    if (!ok || m == null) return null;
+    _agreedMoves.remove(signature);
+    onNotice?.call(
+      "${item.displayName} ko'chirildi: ${to.place}.${m.aftermath}",
     );
-    if (ok) onNotice?.call("${item.displayName} ko'chirildi: ${to.place}.");
-    return ok ? moved : null;
+    return m;
   }
+
+  /// Yo'qotishga rozi bo'lingan ko'chirishlar (javobi yo'qolsa qayta so'ralmaydi).
+  final Set<String> _agreedMoves = <String>{};
 
   bool refuseMoveOffline() {
     if (online && !(data.orders.lan?.active ?? false)) return false;

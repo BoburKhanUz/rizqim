@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:pos_core/pos_core.dart';
 import 'package:pos_data/pos_data.dart';
-import 'package:pos_ui/pos_ui.dart' show MoveItemChoice;
+import 'package:pos_ui/pos_ui.dart' show MoveItemChoice, confirmMoveLoses;
 import 'package:rizqim_ui/rizqim_ui.dart';
 
 import '../../common/connection_banner.dart';
@@ -200,7 +200,15 @@ class _OrderPageState extends State<OrderPage> {
       currentTableId: o.table?.id,
       loadFloor: () => _ctl.data.floor.load(),
     );
-    if (to != null) await _ctl.moveItem(_approving, item, to);
+    if (to == null) return;
+    await _ctl.moveItem(
+      _approving,
+      item,
+      to,
+      confirmLost: (PosMergePreview lost) async =>
+          mounted &&
+          await confirmMoveLoses(context, item: item, to: to, lost: lost),
+    );
   }
 
   /// P6-24: qatorning mehmoni.

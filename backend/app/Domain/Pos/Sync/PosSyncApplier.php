@@ -815,7 +815,8 @@ final class PosSyncApplier
 
     /**
      * order.send: {order, lines?} — the lines still waiting (the device's line ids or the server's item ids); without
-     * lines every unsent `now` line. Lines the kitchen already has are skipped.
+     * lines every unsent `now` line. Lines the kitchen already has are skipped. One moved to another table meanwhile and
+     * not sent there either is not done (L review F7): `line_moved`, rejected when nothing was sent, else a conflict.
      *
      * @param  array<string, mixed>  $payload
      * @return array<string, mixed>
@@ -824,19 +825,34 @@ final class PosSyncApplier
     {
         $order = $this->openOrder($device, $payload);
         $ids = null;
+        $moved = [];
         if (isset($payload['lines']) && is_array($payload['lines'])) {
             $ids = [];
             foreach ($payload['lines'] as $ref) {
                 $item = $this->item($order, $ref, false);
+                if ($item === null && ($away = $this->movedLine($order, $ref)) !== null && $this->waitsToBeSent($away)) {
+                    $moved[] = $away;
+                }
                 if ($item !== null && $item->kitchen_status === KitchenItemStatus::PENDING && $item->sent_at === null) {
                     $ids[] = (int) $item->id;
                 }
             }
             if ($ids === []) {
+                if ($moved !== []) {
+                    throw $this->lineMoved($moved[0]);
+                }
                 // Sent from another device meanwhile, or voided: nothing left to do
                 return $this->finish($order, [], $payload, ['sent' => []]);
             }
         } elseif (!OrderItem::where('order_id', $order->id)->where('kitchen_status', KitchenItemStatus::PENDING->value)->whereNull('sent_at')->where('fire_mode', FireMode::NOW->value)->exists()) {
+            // The device saw an unsent dish here: it may be at another table now
+            $gone = AuditLog::where('action', 'pos.item_moved_out')->where('model_type', $order->getMorphClass())->where('model_id', $order->id)
+                ->get()->map(fn (AuditLog $row) => (int) ($row->payload_json['moved_item_id'] ?? 0))->all();
+            $away = OrderItem::with('order')->whereKey($gone)->where('fire_mode', FireMode::NOW->value)->orderBy('id')->get()->first(fn (OrderItem $item) => $this->waitsToBeSent($item));
+            if ($away !== null) {
+                throw $this->lineMoved($away);
+            }
+
             return $this->finish($order, [], $payload, ['sent' => []]);
         }
 
@@ -858,6 +874,9 @@ final class PosSyncApplier
             // Every line asked for was refused: nothing sent (the send rolled back whole), the error is kept
             $sent = [];
         }
+        foreach ($moved as $item) {
+            $flags[] = ['flag' => 'line_moved', 'item_id' => (int) $item->id, 'line' => $item->getAttribute('client_line_id'), 'name' => (string) $item->product_name, 'message' => $this->lineMoved($item)->getMessage()];
+        }
 
         return $this->finish($order, $flags, $payload, ['sent' => $sent]);
     }
@@ -868,7 +887,8 @@ final class PosSyncApplier
      * number is `ready` and that is not paid yet (PosOrderService::isReadyUnpaidCounterOrder; a ready dine-in order,
      * a banquet's opened again for its settlement, is not that). Paid, closed or cancelled: `order_closed`. No
      * `restock` is ever passed: an unsent line goes back by default, and a line the kitchen has (so every cooked one)
-     * is refused before it (`line_sent`), never given back.
+     * is refused before it (`line_sent`), never given back. An order it leaves with nothing but paid bills is not ended
+     * here: the queue may hold another round for it (endVoided()).
      *
      * @param  array<string, mixed>  $payload
      * @return array<string, mixed>
@@ -884,9 +904,36 @@ final class PosSyncApplier
             throw new PosSyncException('line_sent', "Taom shu orada oshxonaga yuborilgan: uni o'chirishni menejer onlayn qilsin.", ['item_id' => (int) $item->id]);
         }
 
-        $order = $this->orders->void($order, (int) $order->version, $staff, (int) $item->id, $this->text($payload['reason'] ?? null, 255), null);
+        $order = $this->orders->void($order, (int) $order->version, $staff, (int) $item->id, $this->text($payload['reason'] ?? null, 255), null, endPaid: false);
 
         return $this->finish($order, [], $payload);
+    }
+
+    /**
+     * Review LR F1: the till's queue is empty: the orders whose last unpaid dish it voided end as the online void ends
+     * them (PosOrderService::endIfPaid), nothing more is coming for them. $lastSeq: the batch's last number (a long
+     * queue came in several batches: its last thousand operations are looked at). Never fails the batch.
+     */
+    public function endVoided(Device $device, int $lastSeq): void
+    {
+        $orders = PosSyncOperation::where('device_id', $device->id)
+            ->where('seq', '>', $lastSeq - 1000)
+            ->where('type', PosSyncOperationType::ORDER_VOID->value)
+            ->where('received_at', '>=', now()->subDay())
+            ->whereNotNull('order_id')
+            ->distinct()
+            ->pluck('order_id');
+        $open = $orders->isEmpty() ? $orders : Order::whereIn('id', $orders)->whereNull('closed_at')
+            ->whereIn('status', array_map(fn (OrderStatus $status) => $status->value, [...PosOrderService::OPEN_STATUSES, OrderStatus::READY]))
+            ->whereHas('bills', fn ($bills) => $bills->where('status', '!=', \App\Domain\Pos\Billing\BillStatus::VOID->value))
+            ->orderBy('id')->pluck('id');
+        foreach ($open as $id) {
+            try {
+                DB::transaction(fn () => $this->orders->endIfPaid(Order::whereKey($id)->lockForUpdate()->firstOrFail(), null));
+            } catch (Throwable $e) {
+                report($e);
+            }
+        }
     }
 
     /**
@@ -1555,6 +1602,7 @@ final class PosSyncApplier
             'stock_short' => "Qoldiqdan ko'p sotilgan: '{$flag['name']}' — {$flag['quantity']}.",
             'sold_while_unavailable' => "'{$flag['name']}' offlayn sotilgan, lekin serverda u hozir sotilmaydi (stop-list yoki yashirilgan).",
             'item_unavailable' => "'{$flag['name']}' oshxonaga yuborilmadi: {$flag['message']} Qolgan taomlar yuborildi; bu qatorni menejer hal qilsin (almashtirish yoki o'chirish).",
+            'line_moved' => "'{$flag['name']}' oshxonaga yuborilmadi: {$flag['message']} Qolgan taomlar yuborildi.",
             'stale_menu' => "Narxlar 24 soatdan eski menyu nusxasidan olingan: menejer ko'rib chiqsin.",
             'table_occupied', 'table_inactive' => "Joy ({$flag['table']}) serverda band yoki yopilgan edi: buyurtma joysiz ochildi, menejer joyini tanlasin.",
             'table_missing' => 'Stol yoki xona serverda topilmadi: buyurtma joysiz ochildi.',
@@ -1730,14 +1778,26 @@ final class PosSyncApplier
         if ($item === null && $required) {
             $moved = $this->movedLine($order, $ref);
             if ($moved !== null) {
-                $to = $moved->order;
-                $place = $to === null ? '' : ' (' . ($to->table_ref ?? '#' . $to->short_code) . ')';
-                throw new PosSyncException('line_moved', "Taom shu orada boshqa hisobga ko'chirilgan{$place}: amalni o'sha hisobda bajaring.", ['item_id' => (int) $moved->id, 'order_uuid' => $to?->uuid]);
+                throw $this->lineMoved($moved);
             }
             throw new PosSyncException('line_not_found', "Taom qatori serverda topilmadi.");
         }
 
         return $item;
+    }
+
+    private function lineMoved(OrderItem $item): PosSyncException
+    {
+        $to = $item->order;
+        $place = $to === null ? '' : ' (' . ($to->table_ref ?? '#' . $to->short_code) . ')';
+
+        return new PosSyncException('line_moved', "Taom shu orada boshqa hisobga ko'chirilgan{$place}: amalni o'sha hisobda bajaring.", ['item_id' => (int) $item->id, 'order_uuid' => $to?->uuid]);
+    }
+
+    private function waitsToBeSent(OrderItem $item): bool
+    {
+        return $item->kitchen_status === KitchenItemStatus::PENDING && $item->sent_at === null
+            && in_array($item->order?->status, PosOrderService::OPEN_STATUSES, true);
     }
 
     /**

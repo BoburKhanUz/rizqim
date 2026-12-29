@@ -236,3 +236,69 @@ class _Place extends StatelessWidget {
     );
   }
 }
+
+/// L review F5: hisobdagi oxirgi taom ko'chishidan oldin — hisob yopiladi, chegirmasi va olib tashlangan haqlari yangi
+/// hisobga o'tmaydi. Kassa va ofitsiant ilovasi bir xil so'raydi (birlashtirishdagidek).
+Future<bool> confirmMoveLoses(
+  BuildContext context, {
+  required PosOrderItem item,
+  required MoveItemChoice to,
+  required PosMergePreview lost,
+}) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: const Text("Oxirgi taom ko'chirilsinmi?"),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                "${item.displayName} — ${to.place}. Bu hisob bo'shab yopiladi.",
+              ),
+              for (final String line in moveLosesLines(lost))
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text(line),
+                ),
+              if (lost.totalAfter case final PosMoney total)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text(
+                    '${to.place}, yangi jami: ${total.format()}',
+                    key: const ValueKey<String>('move-loses-total'),
+                    style: RzType.headline,
+                  ),
+                ),
+            ],
+          ),
+        ),
+        actions: <Widget>[
+          RzButton(
+            label: 'Bekor qilish',
+            variant: RzButtonVariant.ghost,
+            onPressed: () => Navigator.of(context).pop(false),
+          ),
+          RzButton(
+            key: const ValueKey<String>('move-loses-yes'),
+            label: "Baribir ko'chirish",
+            variant: RzButtonVariant.danger,
+            onPressed: () => Navigator.of(context).pop(true),
+          ),
+        ],
+      ),
+    ) ??
+    false;
+
+List<String> moveLosesLines(PosMergePreview p) {
+  final String? reason = p.lostDiscountReason;
+  return <String>[
+    if (p.lostDiscount.isPositive)
+      "Uning chegirmasi bekor bo'ladi: ${p.lostDiscount.format()}${reason == null ? '' : ' (${reason.startsWith('promo:') ? 'promo-kod ${reason.substring(6)}' : reason})'}.",
+    for (final ({String label, PosMoney? amount}) w in p.lostWaivers)
+      "Olib tashlangan ${w.label.toLowerCase()} yana hisoblanadi${w.amount == null ? '' : ': ${w.amount!.format()}'}.",
+    if (p.totalBefore != null)
+      'Hozir ikki hisob birga: ${p.totalBefore!.format()}.',
+  ];
+}

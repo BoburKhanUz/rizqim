@@ -498,8 +498,12 @@ chegirma qayta hisoblanadi, summali chegirma o'z hisobida qoladi.
 - Taom turgan schyotga **to'lov boshlangan** bo'lsa, taom ko'chmaydi: avval to'lovni qaytaring ([14-bo'lim](#14-pulni-qaytarish)).
 - Kompleks va kombo butunligicha ko'chadi. Og'irligi hali kiritilmagan taom avval tortiladi. Vazndan sotilgan, qo'shimchali taom
   bo'linmaydi: hammasi ko'chadi.
-- **Oxirgi taom** ochiq hisobga ko'chsa, bo'shagan hisob yopiladi va stol bo'shaydi; undagi summali chegirma bilan yopilsa, kassa buni
-  aytadi. Bronli, xona puli yoki minimal summasi bor hisob ochiq qoladi. Oxirgi taom bo'sh stolga ko'chsa, butun buyurtma ko'chadi.
+- **Oxirgi taom** ochiq hisobga ko'chsa, bo'shagan hisob yopiladi va stol bo'shaydi. Unda chegirma (foizli ham, summali ham) yoki olib
+  tashlangan xizmat haqi bo'lsa, ular yangi hisobga o'tmaydi: kassa ko'chirishdan oldin nima yo'qolishini va yangi jamini aytadi,
+  rozi bo'lsangiz **Baribir ko'chirish** ni bosing. Jurnalda ham yoziladi. Kerak bo'lsa chegirmani yangi hisobda qayta bering. Bronli, xona puli yoki minimal summasi bor hisob ochiq qoladi. Oxirgi taom bo'sh stolga ko'chsa, butun buyurtma ko'chadi.
+- Hisobning bir qismi **to'langan** bo'lib, oxirgi to'lanmagan taom ko'chsa, eski hisob to'langan buyurtma bo'lib yopiladi va stol
+  bo'shaydi ("Eski hisobda qolgani to'langan edi: u yopildi"). Shu taom ko'chmay o'chirilsa ham shunday. Internetsiz o'chirilgan
+  bo'lsa, hisob internet tiklanib, kassaning hamma amali serverga yetgach yopiladi.
 - Internet kerak: internetsiz "Internet yo'q: taomni boshqa stolga internet tiklangach ko'chiring" deb yoziladi, taom joyida qoladi.
 
 ## 11. Schyot, chegirma va hisobni bo'lish
@@ -672,7 +676,7 @@ bog'liq — dialogda to'lovni tanlaganda shu yozib turiladi:
 | **Karta**, kartaga | Bank terminalida **o'sha karta** bilan «Qaytarish» amalini bajaring. Kassadan naqd chiqmaydi. Oldingi kungi to'lovni terminal «Bekor qilish» bilan qaytarmaydi |
 | **Karta**, naqd | Pulni kassadan bering. Bank terminalida bu to'lovni **bekor qilmang va qaytarmang**, aks holda mijoz pulni ikki marta oladi |
 | **QR** | Pul QR yo'li bilan qaytadi, kassadan naqd chiqmaydi. Kassir qo'lda tasdiqlagan QR ni naqd qaytarish mumkin; to'lov tizimi tasdiqlaganini — yo'q |
-| **Bron avansi** (bo'nak) | Kassadan pul chiqmaydi: summa bron avansiga qaytadi. Keyin uni boshqa schyotga ishlatish, mijozga qaytarish yoki ushlab qolish mumkin ([15-bo'lim](#15-bron-avans-va-keldi)) |
+| **Bron avansi** (bo'nak) | Kassadan pul chiqmaydi: summa bron avansiga qaytadi. Keyin uni boshqa schyotga ishlatish, mijozga qaytarish yoki ushlab qolish mumkin ([15-bo'lim](#15-bron-avans-va-keldi)). Banketning yakuniy schyoti bo'lsa — tadbir zakladiga qaytadi va **Yakuniy hisob** sahifasida mijozga beriladi ([toyxona.md](toyxona.md#yakunlangandan-keyin-pul-qaytarilsa)) |
 | **Nasiya** | Kassadan pul chiqmaydi: summa mijozning qarzidan ayiriladi ([16-bo'lim](#16-nasiya-va-qarz-tolovi)) |
 
 Bitta schyotda bir nechta to'lov bo'lsa (masalan, avans + nasiya), har birini alohida qaytaring. Ro'yxatda har to'lovdan hali
@@ -720,6 +724,8 @@ to'g'ri bo'ladi. Shu to'lov bilan olingan choy puli ham yangi turga o'tadi.
   buyurtmani bosing. Ro'yxatda u **Pul qaytarilgan** belgisi bilan turadi. **Buyurtmani bekor qilish** → sabab → menejer PIN'i.
   Buyurtma **Bekor qilingan** bo'ladi: oshxonaga marka chiqmaydi, yangi chek chiqmaydi (qaytarish cheklari allaqachon bor).
   Bu shunchaki hisobotda buyurtma "sotilgan" bo'lib qolmasligi uchun.
+- Buyurtma to'langan **smena yopilgan** bo'lsa (masalan, kechagi chek), **Buyurtmani bekor qilish** tugmasi chiqmaydi va kerak emas: sotuv
+  o'sha kunning hisobotida qoladi, qaytarish bugungi smenaga yoziladi. Buyurtma **Pul qaytarilgan** bo'lib turadi.
 
 Pulning bir qismi qaytarilgan bo'lsa, buyurtmani bekor qilib bo'lmaydi.
 
@@ -729,7 +735,7 @@ Qoidalar:
 - To'lovni **boshqa kassa** olgan va uning smenasi hali ochiq bo'lsa, pulni o'sha kassada qaytaring.
 - Chek chiqmagan ("Fiskal kutmoqda") schyotni qaytarib bo'lmaydi: avval chek chiqishini kuting.
 - Hisob bo'yicha kassada pul yetmasa, ilova ogohlantiradi. Pul haqiqatan bo'lsa, **Baribir qaytarish** ni bosing: farq Z da
-  ko'rinadi. Bo'lmasa, avval **Kirim** qiling.
+  ko'rinadi, jurnalga hisob bo'yicha qancha naqd bo'lishi kerakligi yoziladi. Bo'lmasa, avval **Kirim** qiling.
 - Avansdan schyotga ayirilganidan, nasiyadan schyotga yozilganidan ko'p qaytarib bo'lmaydi.
 - Mijoz nasiyani to'lab bo'lgan bo'lsa ham qaytarish rad etilmaydi: summa uning qarzidan ayriladi, qarzdan ortgani hisobida
   **mijoz foydasiga** turadi ("Ortiqcha to'lov") va keyingi nasiyasida ishlatiladi. Kassadan naqd berilmaydi.
@@ -1274,6 +1280,7 @@ Ro'yxatda uchraydigan sabablar:
 |---|---|
 | "Offlayn sotilgan narx menyuda bo'lmagan: server narxi qo'yildi" | Kassadagi menyu nusxasidagi narx serverda o'sha paytda bo'lmagan. Taom **server narxida** yozildi, buyurtma jami kassada ko'ringanidan boshqacha bo'lishi mumkin |
 | "Amal ma'lumotlari serverda saqlanmadi" | Amalda noto'g'ri yoki juda katta qiymat bor. Menejer qo'lda tekshiradi; navbat to'xtamaydi |
+| "Taom shu orada boshqa hisobga ko'chirilgan (Stol 7)" | Internetsiz turgan qurilma eski stoldan yuborgan, o'chirgan yoki berildi degan taom boshqa stolda. Oshxonaga **yuborilmagan** bo'lsa, o'sha stolning hisobini ochib yuboring |
 | "Qo'shimcha menyuda topilmadi" | Taomning qo'shimchasi menyudan o'chirilgan. Amal qo'llanmadi |
 
 **Narx serverda boshqacha bo'lsa.** Internet qaytgach tepada sariq lenta chiqadi: "Narx serverda boshqacha: offlayn sotuv server

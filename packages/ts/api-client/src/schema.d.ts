@@ -15607,7 +15607,8 @@ export interface paths {
          *     `taken`, to refund or retain). Audited; the owner is alerted. P3-37: a closed order whose every payment was
          *     refunded in full (`payment_status` refunded) is cancelled too, with the same permission: it becomes `canceled`,
          *     keeps `closed_at`, its lines and paid bills stay, no receipt is issued (the refund receipts already reverse the
-         *     sale). Any other closed or cancelled order: 422 `order_closed`. 409 `version_conflict`.
+         *     sale). 409 `sale_shift_closed`: it was paid in a shift that is closed since; that day keeps its sale and the
+         *     order stays refunded. Any other closed or cancelled order: 422 `order_closed`. 409 `version_conflict`.
          */
         post: operations["posOrder.cancel"];
         delete?: never;
@@ -15800,7 +15801,13 @@ export interface paths {
          *     Free until a guest bill of either order is printed, then orders.void_item or a manager's `approval_token` for it;
          *     another waiter's order needs orders.manage approved, one approval covers both orders. `source` and `target` are
          *     the two orders as they are now: the same one when it was the only dish and went to a free table (the whole order
-         *     moved); `source_closed` when the emptied order was closed; `lost_discount`: the amount discount it held.
+         *     moved); `source_closed` when the emptied order was closed, or when the rest had been paid and it ended as a paid
+         *     order (`source.status` is `delivered`; a void of the last unpaid line ends it too). An emptied order's
+         *     discount and waived charges are not carried over: `lost_discount` (of either kind) and `lost_waived` name them.
+         *
+         *     With `ask_lost: true` a move that would lose them changes nothing and answers 409 `move_loses` with what
+         *     merge-preview says (`total_before`, `total_after`, `lost`, `discount`): name it, then send the move again without
+         *     the flag under a new Idempotency-Key; an `approval_token` stays valid for it.
          *
          *     409 `version_conflict` (the source's `version`), `table_has_order` (somebody opened a bill there: choose it),
          *     `target_closed`, `paid_bill_affected` (the dish is on a bill being paid); 422 `quantity_invalid`
@@ -64454,6 +64461,7 @@ export interface operations {
                                         bills_out_of_date: boolean;
                                         booking_uuid: string | null;
                                         deposit_available: string;
+                                        cancel_after_refund: boolean;
                                     };
                                     bills: {
                                         uuid: string;
@@ -64953,6 +64961,7 @@ export interface operations {
                                 bills_out_of_date: boolean;
                                 booking_uuid: string | null;
                                 deposit_available: string;
+                                cancel_after_refund: boolean;
                             };
                         };
                     };
@@ -65210,6 +65219,7 @@ export interface operations {
                                 bills_out_of_date: boolean;
                                 booking_uuid: string | null;
                                 deposit_available: string;
+                                cancel_after_refund: boolean;
                             };
                         };
                     };
@@ -65444,6 +65454,7 @@ export interface operations {
                                 bills_out_of_date: boolean;
                                 booking_uuid: string | null;
                                 deposit_available: string;
+                                cancel_after_refund: boolean;
                             };
                         };
                     };
@@ -71952,6 +71963,7 @@ export interface operations {
                                 bills_out_of_date: boolean;
                                 booking_uuid: string | null;
                                 deposit_available: string;
+                                cancel_after_refund: boolean;
                             };
                             bills: {
                                 uuid: string;
@@ -72264,6 +72276,7 @@ export interface operations {
                                 bills_out_of_date: boolean;
                                 booking_uuid: string | null;
                                 deposit_available: string;
+                                cancel_after_refund: boolean;
                             };
                             bills: {
                                 uuid: string;
@@ -73268,6 +73281,7 @@ export interface operations {
                                 bills_out_of_date: boolean;
                                 booking_uuid: string | null;
                                 deposit_available: string;
+                                cancel_after_refund: boolean;
                             };
                             bills: {
                                 uuid: string;
@@ -74250,6 +74264,7 @@ export interface operations {
                     to_table_id?: number | null;
                     guests_count?: number | null;
                     approval_token?: string | null;
+                    ask_lost?: boolean | null;
                 };
             };
         };
@@ -74620,6 +74635,11 @@ export interface operations {
                             item_id: number;
                             source_closed: boolean;
                             lost_discount: string | null;
+                            lost_waived: {
+                                charge: string;
+                                label: string;
+                                amount: string;
+                            }[];
                         };
                     };
                 };

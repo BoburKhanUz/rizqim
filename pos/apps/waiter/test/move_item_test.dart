@@ -73,6 +73,57 @@ void main() {
     expect(items(h, uuid), hasLength(1));
   });
 
+  testWidgets('the last dish: what is lost is named before it goes', (
+    WidgetTester tester,
+  ) async {
+    final WaiterHarness h = WaiterHarness();
+    final String uuid = await open(tester, h);
+    final String to = seedWaiterOrder(h, tableId: 3);
+    h.state.moveLoses = <String, Object?>{
+      'total_before': '94400.00',
+      'total_after': '103400.00',
+      'lost': <String, Object?>{
+        'discount': '18000.00',
+        'discount_reason': 'Doimiy mijoz',
+        'waived': <Object?>[
+          <String, Object?>{
+            'charge': 'service_charge',
+            'label': 'Xizmat haqi',
+            'amount': '9000.00',
+          },
+        ],
+      },
+      'discount': <String, Object?>{'before': '0.00', 'after': '0.00'},
+    };
+    final Object? id = items(h, uuid).first['id'];
+    final Finder target = find.byKey(ValueKey<String>('move-to-order-$to'));
+
+    await tapMove(tester, id);
+    await tester.ensureVisible(target);
+    await tester.tap(target);
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining("chegirmasi bekor bo'ladi: 18\u00a0000"),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Bekor qilish').last);
+    await tester.pumpAndSettle();
+    expect(items(h, uuid), hasLength(2));
+
+    await tapMove(tester, id);
+    await tester.ensureVisible(target);
+    await tester.tap(target);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey<String>('move-loses-yes')));
+    await tester.pumpAndSettle();
+    expect(items(h, uuid), hasLength(1));
+    expect(
+      bodies(h, 'POST', '/move').map((Map<String, Object?> b) => b['ask_lost']),
+      <Object?>[true, true, null],
+    );
+    expect(find.textContaining('chegirma u bilan yopildi'), findsOneWidget);
+  });
+
   testWidgets('without the internet the button is off', (
     WidgetTester tester,
   ) async {

@@ -15,6 +15,7 @@ class V1PosOrdersUuidItemsItemMoveRequestBody {
     this.toTableId,
     this.guestsCount,
     this.approvalToken,
+    this.askLost,
   });
 
   factory V1PosOrdersUuidItemsItemMoveRequestBody.fromJson(
@@ -31,6 +32,8 @@ class V1PosOrdersUuidItemsItemMoveRequestBody {
   final int? guestsCount;
   @JsonKey(name: 'approval_token')
   final String? approvalToken;
+  @JsonKey(name: 'ask_lost')
+  final bool? askLost;
 
   Map<String, Object?> toJson() =>
       _$V1PosOrdersUuidItemsItemMoveRequestBodyToJson(this);

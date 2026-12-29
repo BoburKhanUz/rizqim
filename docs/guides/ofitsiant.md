@@ -220,7 +220,9 @@ Tepada menyu (⋮):
 **Bitta taomni boshqa stolga ko'chirish:** taom qatoridagi **Boshqa stolga ko'chirish** tugmasini (narx ostidagi strelka) bosing, bir nechta
 dona bo'lsa qanchasi ko'chishini tanlang, keyin ochiq hisobni yoki bo'sh stolni bosing. Taom oshxona holati, izohi va narxi bilan
 ko'chadi, qayta pishirilmaydi; yangi stolda "Stol 5 dan ko'chirildi" deb turadi. Schyot chop etilgan bo'lsa yoki stol boshqa
-ofitsiantniki bo'lsa, menejer PIN'i so'raladi. Oxirgi taom ko'chsa, bo'shagan hisob yopiladi. Internet kerak (kassa orqali mahalliy
+ofitsiantniki bo'lsa, menejer PIN'i so'raladi. Oxirgi taom ko'chsa, bo'shagan hisob yopiladi; qolgan taomlar to'langan bo'lsa ham. Undagi chegirma yoki olib tashlangan
+xizmat haqi yangi hisobga o'tmaydi: ilova buni va yangi jamini oldin aytadi, rozi bo'lsangiz **Baribir ko'chirish** ni bosing
+(mehmon chegirmani so'rasa, kassirga ayting). Internet kerak (kassa orqali mahalliy
 tarmoqda ham ishlamaydi).
 
 Birlashtirish va butun buyurtmani bekor qilish — kassada.

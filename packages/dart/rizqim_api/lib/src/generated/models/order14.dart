@@ -28,6 +28,7 @@ class Order14 {
     required this.billsOutOfDate,
     required this.bookingUuid,
     required this.depositAvailable,
+    required this.cancelAfterRefund,
   });
 
   factory Order14.fromJson(Map<String, Object?> json) =>
@@ -63,6 +64,8 @@ class Order14 {
   final String? bookingUuid;
   @JsonKey(name: 'deposit_available')
   final String depositAvailable;
+  @JsonKey(name: 'cancel_after_refund')
+  final bool cancelAfterRefund;
 
   Map<String, Object?> toJson() => _$Order14ToJson(this);
 }

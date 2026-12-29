@@ -8,6 +8,7 @@ import '../json.dart';
 import '../lan/pos_lan_route.dart';
 import '../offline/pos_offline.dart';
 import '../offline/sync_models.dart';
+import '../session/approvals.dart' show PosApprovalCancelled;
 import 'order_models.dart';
 
 /// POS buyurtmalari (docs/API.md, "Zal va xona hisobi (P3-12)").
@@ -555,6 +556,10 @@ class PosOrderRepository {
   ///
   /// Faqat internet bilan: ikkala hisobni server bir vaqtda qulflaydi, qurilma ikkinchi hisobning hozirgi holatini
   /// bilmaydi.
+  ///
+  /// L review F5: oxirgi taom ketsa eski hisobning chegirmasi va olib tashlangan haqlari yo'qoladi. [confirmLost]
+  /// berilsa server buni ko'chirishdan oldin aytadi (409 `move_loses`, hech narsa o'zgarmaydi): rozi bo'linsa so'rov
+  /// yangi kalit bilan qayta ketadi, rad etilsa — [PosApprovalCancelled]. Eski server so'ramaydi.
   Future<PosItemMove> moveItem(
     String uuid,
     int itemId, {
@@ -564,9 +569,10 @@ class PosOrderRepository {
     int? toTableId,
     String? approvalToken,
     String? idempotencyKey,
+    Future<bool> Function(PosMergePreview lost)? confirmLost,
   }) async {
     _onlineOnly("taomni boshqa stolga ko'chirish");
-    return _http.mutate(
+    Future<PosItemMove> send(String? key, {bool ask = false}) => _http.mutate(
       'POST',
       '/v1/pos/orders/${_id(uuid)}/items/$itemId/move',
       (Object? data) => PosItemMove.fromJson(dataObject(data)),
@@ -576,9 +582,20 @@ class PosOrderRepository {
         'to_order_uuid': ?(toOrderUuid == null ? null : _id(toOrderUuid)),
         'to_table_id': ?toTableId,
         'approval_token': ?approvalToken,
+        if (ask) 'ask_lost': true,
       },
-      idempotencyKey: idempotencyKey,
+      idempotencyKey: key,
     );
+    if (confirmLost == null) return send(idempotencyKey);
+    try {
+      return await send(idempotencyKey, ask: true);
+    } on PosConflict catch (e) {
+      if (e.reason != 'move_loses') rethrow;
+      if (!await confirmLost(PosMergePreview.fromJson(PosJson(e.data)))) {
+        throw const PosApprovalCancelled();
+      }
+    }
+    return send(null);
   }
 
   /// `POST /pos/orders/{uuid}/merge`: [sourceUuid] buyurtmasini shu buyurtmaga qo'shish (manba bekor bo'ladi).

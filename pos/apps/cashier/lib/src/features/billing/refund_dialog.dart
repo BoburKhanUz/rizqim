@@ -51,6 +51,7 @@ String refundEffect(
   bool inCash = false,
   bool earlierSale = false,
   bool cashOffered = true,
+  bool banquet = false,
 }) => switch (tender) {
   'cash' => 'Naqd pul kassadan chiqadi (kassa qutisi ochiladi).',
   'card' when inCash =>
@@ -65,6 +66,9 @@ String refundEffect(
         "oladi.",
   'qr' =>
     "Pul QR to'lovi yo'li bilan mijozga qaytadi: kassadan naqd chiqmaydi.",
+  'prepayment' when banquet =>
+    "Hozir kassadan pul chiqmaydi: summa tadbir zakladiga qaytadi. Keyin uni «Tadbirlar» → tadbir → «Yakuniy hisob» "
+        "sahifasida mijozga bering.",
   'prepayment' =>
     "Kassadan pul chiqmaydi: summa bron avansiga qaytadi. Keyin uni boshqa schyotga ishlatish, mijozga qaytarish "
         "yoki ushlab qolish mumkin (Bronlar bo'limida).",
@@ -275,6 +279,8 @@ class _RefundDialogState extends State<_RefundDialog> {
       );
       if (!mounted) return;
       showPosMessage(context, switch (refund.method ?? p.tender) {
+        'prepayment' when widget.bill.isBanquet =>
+          '${refund.amount.format()} tadbir zakladiga qaytdi. Mijozga «Tadbirlar» → tadbir → «Yakuniy hisob» sahifasida bering.',
         'prepayment' =>
           '${refund.amount.format()} bron avansiga qaytdi: kassadan pul chiqmadi.',
         'account' =>
@@ -422,6 +428,7 @@ class _RefundDialogState extends State<_RefundDialog> {
                     inCash: _inCash,
                     earlierSale: _earlierSale,
                     cashOffered: !widget.reversal,
+                    banquet: widget.bill.isBanquet,
                   ),
                   icon: _payment!.tenderKind?.isMoneyReceived ?? true
                       ? Icons.info_outline_rounded

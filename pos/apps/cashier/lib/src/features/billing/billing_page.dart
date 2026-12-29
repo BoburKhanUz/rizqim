@@ -522,7 +522,21 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
 
   /// P3-35: buyurtmaning hamma to'lovi qaytarilgan (`payment_status = refunded`) — endi uni bekor qilish mumkin
   /// (server `has_payments` demaydi). P3-37: yopilgan buyurtma ham (to'lovi to'liq qaytarilgan bo'lsa).
-  bool get _cancellableAfterRefund {
+  bool get _cancellableAfterRefund =>
+      _refundedInFull && _billing!.order.cancelAfterRefund;
+
+  /// Sotuv smenasi yopilgan: pul qaytarilgan, buyurtma esa o'sha kunning sotuvi bo'lib qoladi.
+  bool get _saleStays => _refundedInFull && !_billing!.order.cancelAfterRefund;
+
+  static const Widget _saleStaysNotice = NoticeBanner(
+    key: ValueKey<String>('sale-stays'),
+    message:
+        "Buyurtmaning hamma to'lovi qaytarildi. Sotuv yopilgan smenada qoladi, qaytarish bugungi smenaga yozildi: "
+        "buyurtmani bekor qilish shart emas.",
+    tone: StatusTone.info,
+  );
+
+  bool get _refundedInFull {
     final PosBillingOrder? state = _billing?.order;
     return state != null &&
         !_online &&
@@ -931,6 +945,10 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
                     ],
                   ),
                 ),
+              if (_saleStays) ...<Widget>[
+                _saleStaysNotice,
+                const SizedBox(height: 8),
+              ],
               if (_cancellableAfterRefund && !limitedMode(context)) ...<Widget>[
                 const NoticeBanner(
                   message: "Buyurtmaning hamma to'lovi qaytarildi: endi uni bekor qilish mumkin.",
@@ -1108,6 +1126,11 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
                 tone: StatusTone.info,
               ),
             ),
+          if (_saleStays)
+            const Padding(
+              padding: EdgeInsets.only(top: 12),
+              child: _saleStaysNotice,
+            ),
           if (_cancellableAfterRefund && !limitedMode(context))
             Padding(
               padding: const EdgeInsets.only(top: 12),
@@ -1132,7 +1155,7 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
           if (billing.bills.isNotEmpty &&
               billing.bills.every((PosBill b) => b.isPaid) &&
               !billing.order.isClosed &&
-              !_cancellableAfterRefund)
+              !_refundedInFull)
             Padding(
               padding: const EdgeInsets.only(top: 12),
               child: RzButton(

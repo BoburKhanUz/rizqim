@@ -28,7 +28,7 @@ final class BillPresenter
 
     public const REFUND = 'array{uuid: string, order_uuid: string|null, bill_uuid: string|null, payment_uuid: string|null, amount: string, method: string, reason: string, approved_by: int|null, fiscal: ' . PosFiscalReceipt::FISCAL . ', created_at: string|null}';
 
-    public const ORDER = 'array{uuid: string, status: string, payment_status: string, version: int, queue_number: int|null, ticket: ' . PickupQueue::TICKET . '|null, business_date: string|null, bill_locked_at: string|null, closed_at: string|null, total_price: string, billed_amount: string, paid_amount: string, unbilled_amount: string|null, fiscal_pending: bool, bills_out_of_date: bool, booking_uuid: string|null, deposit_available: string}';
+    public const ORDER = 'array{uuid: string, status: string, payment_status: string, version: int, queue_number: int|null, ticket: ' . PickupQueue::TICKET . '|null, business_date: string|null, bill_locked_at: string|null, closed_at: string|null, total_price: string, billed_amount: string, paid_amount: string, unbilled_amount: string|null, fiscal_pending: bool, bills_out_of_date: bool, booking_uuid: string|null, deposit_available: string, cancel_after_refund: bool}';
 
     /**
      * @return array<string, mixed>
@@ -199,6 +199,8 @@ final class BillPresenter
             // P3-26: the booking the order was opened from and what its deposits still hold (PosTender::PREPAYMENT)
             'booking_uuid' => self::bookingUuid($order),
             'deposit_available' => self::depositAvailable($order)->toString(),
+            // L review F2: false when the money went back after the sale's shift was closed (the sale stays that day's)
+            'cancel_after_refund' => $order->closed_at === null || !\App\Domain\Pos\Orders\PosOrderService::soldInClosedShift($order),
         ];
     }
 

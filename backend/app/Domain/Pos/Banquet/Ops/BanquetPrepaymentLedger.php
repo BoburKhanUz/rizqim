@@ -103,6 +103,14 @@ final class BanquetPrepaymentLedger implements AdvanceLedger
 
             $applications = $settlement->applications ?? [];
             $applications[] = ['bill_uuid' => $billUuid, 'amount' => $amount->negated()->toString(), 'at' => now()->toJSON(), 'reversed' => true];
+            if ($settlement->status === BanquetSettlement::SETTLED) {
+                // L review F4: a refund after the event was settled: the advance is free again, for the guest
+                // (BanquetSettlementService::refundExcess); nothing else of the event can take it any more
+                $settlement->forceFill([
+                    'excess_amount' => Money::of($settlement->excess_amount)->plus($amount)->toString(),
+                    'excess_status' => 'pending',
+                ]);
+            }
             $settlement->forceFill([
                 'applied_amount' => Money::of($settlement->applied_amount)->minus($amount)->toString(),
                 'applications' => $applications,

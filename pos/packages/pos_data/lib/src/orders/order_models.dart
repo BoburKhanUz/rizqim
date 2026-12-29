@@ -942,6 +942,7 @@ class PosItemMove {
     required this.itemId,
     this.sourceClosed = false,
     this.lostDiscount,
+    this.lostWaivers = const <String>[],
   });
 
   factory PosItemMove.fromJson(PosJson j) => PosItemMove(
@@ -950,6 +951,9 @@ class PosItemMove {
     itemId: j.integer('item_id'),
     sourceClosed: j.boolean('source_closed'),
     lostDiscount: j.moneyOrNull('lost_discount'),
+    lostWaivers: j.has('lost_waived')
+        ? j.objects('lost_waived', (PosJson w) => w.str('label'))
+        : const <String>[],
   );
 
   /// Taom olingan buyurtma. Yagona taom bo'sh stolga o'tsa — butun buyurtma ko'chadi: [target] bilan bir xil.
@@ -959,9 +963,25 @@ class PosItemMove {
   /// Taomning yangi hisobdagi qatori (butun qator ko'chsa id o'zgarmaydi).
   final int itemId;
 
-  /// Oxirgi taom ketdi va bo'shagan hisob yopildi.
+  /// Oxirgi taom ketdi va eski hisob yopildi: bo'shagan hisob yoki ([sourcePaid]) qolgani to'langan hisob.
   final bool sourceClosed;
 
-  /// Yopilgan hisobdagi summali chegirma (yangi hisobga o'tmaydi).
+  /// Eski hisobda qolgan taomlarning puli olingan edi: u to'langan buyurtma bo'lib yopildi.
+  bool get sourcePaid => sourceClosed && source.status == 'delivered';
+
+  /// Yopilgan hisobdagi chegirma, foizlisi ham (yangi hisobga o'tmaydi).
   final PosMoney? lostDiscount;
+
+  /// Eski hisobda olib tashlangan, yangi hisobda yana hisoblanadigan haqlar (eski serverda bo'sh).
+  final List<String> lostWaivers;
+
+  /// Xabarning davomi: nima yo'qoldi va eski hisob nima bo'ldi; hech narsa bo'lmasa bo'sh.
+  String get aftermath => <String>[
+    if (lostDiscount != null)
+      ' Eski hisobdagi ${lostDiscount!.format()} chegirma u bilan yopildi.',
+    if (lostWaivers.isNotEmpty)
+      ' Yana hisoblanadi: ${lostWaivers.join(', ').toLowerCase()}.',
+    if (sourcePaid)
+      " Eski hisobda qolgani to'langan edi: u yopildi, stol bo'sh.",
+  ].join();
 }

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Domain\Pos\Orders\PosChargesCalculator;
 use App\Domain\Pos\Orders\WeightStatus;
 use App\Enums\OrderStatus;
 use App\Enums\Permission;
@@ -13,6 +14,7 @@ use App\Models\OrderBill;
 use App\Models\OrderBillItem;
 use App\Models\OrderItem;
 use App\Models\Payment;
+use App\Support\Money;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
@@ -189,6 +191,63 @@ class PosMoveItemTest extends TestCase
         // Its four guests sit at the tapchan now: the place fee follows them, 10% is of the dishes there
         $this->assertSame(6, $data['target']['guests_count']);
         $this->assertSame(['6000.00', '5800.00'], [$data['target']['place_fee_amount'], $data['target']['service_charge_amount']]);
+    }
+
+    /**
+     * L review F5: a percent discount or a waived charge goes with the emptied order as an amount does. The device is
+     * told before it happens (`ask_lost`), as a merge is asked, and the journal keeps what was lost.
+     */
+    public function test_the_last_dish_names_the_lost_percent_and_the_waived_charge_before_it_goes(): void
+    {
+        $this->serviceFee('10');
+        OrderItem::where('order_id', $this->from->id)->where('id', '!=', $this->item->id)->update(['kitchen_status' => 'void', 'voided_at' => now()]);
+        $this->from->refresh()->forceFill(['discount_kind' => 'percent', 'discount_value' => '20', 'discount_reason' => 'Doimiy mijoz'])->save();
+        \App\Models\OrderChargeWaiver::create(['order_id' => $this->from->id, 'charge' => 'service_charge', 'reason' => 'Uzr', 'waived_by' => $this->manager->id, 'approved_by' => $this->manager->id]);
+        app(PosChargesCalculator::class)->recalculate($this->from->refresh());
+        app(PosChargesCalculator::class)->recalculate($this->to->refresh());
+        $gross = (string) $this->item->refresh()->total_price;
+        $discount = Money::of($gross)->percent('20')->toString();
+        $version = (int) $this->from->refresh()->version;
+        $owed = Money::of($this->from->total_price)->plus((string) $this->to->total_price);
+
+        $asked = $this->moveItem(['ask_lost' => true])->assertStatus(409)
+            ->assertJsonPath('data.reason', 'move_loses')
+            ->assertJsonPath('data.lost.discount', $discount)
+            ->assertJsonPath('data.lost.discount_reason', 'Doimiy mijoz')
+            ->assertJsonPath('data.lost.waived.0.charge', 'service_charge')
+            ->assertJsonPath('data.total_before', $owed->toString())
+            ->json('data');
+        $this->assertSame([$version, $this->from->id], [(int) $this->from->refresh()->version, (int) $this->item->refresh()->order_id]);
+        $this->assertSame([], $this->audits('pos.item_moved_out', $this->from));
+
+        $data = $this->moveItem()->assertOk()->json('data');
+
+        $this->assertTrue($data['source_closed']);
+        $this->assertSame($asked['total_after'], $data['target']['total_price']);
+        $this->assertSame($discount, $data['lost_discount']);
+        $this->assertSame($asked['lost']['waived'], $data['lost_waived']);
+        $audit = $this->audits('pos.item_moved_out', $this->from)[0];
+        $this->assertSame([$discount, 'Doimiy mijoz'], [$audit['lost_discount'], $audit['lost_discount_reason']]);
+        $this->assertEquals($asked['lost']['waived'], $audit['lost_waived']);
+    }
+
+    public function test_nothing_is_asked_when_nothing_is_lost(): void
+    {
+        // Not the last dish: the discount stays with what is left
+        $this->from->refresh()->forceFill(['discount_kind' => 'percent', 'discount_value' => '20', 'discount_reason' => 'Doimiy mijoz'])->save();
+        $data = $this->moveItem(['ask_lost' => true])->assertOk()->json('data');
+        $this->assertSame([false, null, []], [$data['source_closed'], $data['lost_discount'], $data['lost_waived']]);
+
+        // The last one to a free table: the whole order goes, with its discount
+        $tea = OrderItem::where('order_id', $this->from->id)->firstOrFail();
+        $data = $this->moveItem(['ask_lost' => true, 'to_table_id' => $this->room->id], null, $tea)->assertOk()->json('data');
+        $this->assertSame([false, null, []], [$data['source_closed'], $data['lost_discount'], $data['lost_waived']]);
+        $this->assertSame('1000.00', $data['target']['discount']);
+
+        // The last one of an order without any
+        $this->from->refresh()->forceFill(['discount_kind' => null, 'discount_value' => null, 'discount_reason' => null, 'discount' => '0'])->save();
+        $data = $this->moveItem(['ask_lost' => true], null, $tea)->assertOk()->json('data');
+        $this->assertSame([true, null, []], [$data['source_closed'], $data['lost_discount'], $data['lost_waived']]);
     }
 
     public function test_an_emptied_booking_stays_open(): void

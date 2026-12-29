@@ -74,7 +74,8 @@ use Throwable;
  * paid by them in full and the difference is refunded against the advance receipts, newest first (refundExcess: cash
  * from the open shift's drawer with pos.refund or a manager's approval, card/QR the way they came, a bank transfer
  * marked "to be returned by transfer"); without the approval it stays `pending` for the manager. A split final bill is
- * out of scope.
+ * out of scope. L review F4: a refund of the bill's prepayment after the event was settled frees the advances again
+ * (BanquetPrepaymentLedger::reverse); they are given back to the guest the same way.
  *
  * Retrying settle() before any money is on the bill recomputes it (more guests, more drinks); once the bill carries a
  * payment it stays as it is (the till goes on paying it).
@@ -113,6 +114,9 @@ final class BanquetSettlementService
         $order = $event->order_id !== null ? Order::find($event->order_id) : null;
         $advances = BanquetAdvances::of($event);
         $advanceTotal = Money::sum(...array_column($advances, 'amount'));
+        // Settled: what is owed to the guest is what the advances hold beyond what the final bill took of them
+        $settled = $settlement?->status === BanquetSettlement::SETTLED;
+        $excess = Money::max(Money::zero(), $advanceTotal->minus($settled ? $settlement->applied_amount : $parts['total']));
 
         return [
             'event' => ['uuid' => (string) $event->uuid, 'status' => $event->status->value, 'version' => (int) $event->version, 'order_uuid' => $order?->uuid],
@@ -128,9 +132,10 @@ final class BanquetSettlementService
                 'applied' => Money::of($settlement->applied_amount ?? '0')->toString(),
                 'rows' => array_map(fn (array $row) => ['uuid' => $row['uuid'], 'tender' => $row['tender'], 'amount' => $row['amount']->toString(), 'paid_at' => $row['paid_at']], $advances),
             ],
-            'due' => Money::max(Money::zero(), $parts['total']->minus($advanceTotal))->toString(),
-            'excess' => Money::max(Money::zero(), $advanceTotal->minus($parts['total']))->toString(),
-            'settlement' => $settlement !== null ? self::settlementView($settlement) : null,
+            'due' => $settled ? Money::zero()->toString() : Money::max(Money::zero(), $parts['total']->minus($advanceTotal))->toString(),
+            'excess' => $excess->toString(),
+            // Money freed by a refund before `reverse` marked it (excess_status none) waits for the guest too
+            'settlement' => $settlement !== null ? ($settled && $excess->isPositive() ? ['excess_status' => 'pending'] : []) + self::settlementView($settlement) : null,
             'warnings' => $this->warnings->of($event),
         ];
     }
@@ -436,7 +441,7 @@ final class BanquetSettlementService
             $held = Money::sum(...$rows->map(fn (BanquetPayment $row) => Money::of($row->amount)->minus($row->refunded_amount)->minus($row->retained_amount))->all());
             // Only once the final bill is covered: what the advances hold beyond what it offset
             $bill = $settlement->bill_id !== null ? OrderBill::find($settlement->bill_id) : null;
-            $covered = $bill !== null && Money::sum(...Payment::where('bill_id', $bill->id)->where('status', 'paid')->pluck('amount')->all())->isGreaterThanOrEqualTo($bill->total);
+            $covered = $bill !== null && ($bill->status === BillStatus::PAID || Money::sum(...Payment::where('bill_id', $bill->id)->where('status', 'paid')->pluck('amount')->all())->isGreaterThanOrEqualTo($bill->total));
             if (!$covered) {
                 return [];
             }
@@ -467,6 +472,8 @@ final class BanquetSettlementService
             $nonTransfer = collect($plan)->contains(fn (array $item) => $item[0]->tender !== BanquetPaymentService::BANK_TRANSFER);
             $approver = $nonTransfer ? app(ApprovalGate::class)->approver($actor, 'pos.refund', $approvalToken, $deviceId, $event) : null;
 
+            // Freed by a refund of the settled bill, not an advance over the total
+            $released = $settlement->status === BanquetSettlement::SETTLED && collect($settlement->applications ?? [])->contains(fn (array $item) => ($item['reversed'] ?? false) && ($settlement->settled_at?->lte($item['at']) ?? false));
             $entries = [];
             foreach ($plan as [$row, $part]) {
                 $transfer = $row->tender === BanquetPaymentService::BANK_TRANSFER;
@@ -485,7 +492,7 @@ final class BanquetSettlementService
                     'device_id' => $transfer ? null : $deviceId,
                     'user_id' => $actor->id,
                     'approved_by' => $approver,
-                    'reason' => "Yakuniy hisob: zaklad tadbir summasidan ko'p",
+                    'reason' => $released ? "Yakuniy hisobdan keyin mijozga qaytarilgan zaklad" : "Yakuniy hisob: zaklad tadbir summasidan ko'p",
                     'transfer_pending' => $transfer,
                     'original_receipt_uuid' => $row->fiscal_receipt_uuid,
                 ]);

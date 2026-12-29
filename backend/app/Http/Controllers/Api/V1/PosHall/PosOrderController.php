@@ -386,7 +386,13 @@ class PosOrderController extends PosHallController
      * Free until a guest bill of either order is printed, then orders.void_item or a manager's `approval_token` for it;
      * another waiter's order needs orders.manage approved, one approval covers both orders. `source` and `target` are
      * the two orders as they are now: the same one when it was the only dish and went to a free table (the whole order
-     * moved); `source_closed` when the emptied order was closed; `lost_discount`: the amount discount it held.
+     * moved); `source_closed` when the emptied order was closed, or when the rest had been paid and it ended as a paid
+     * order (`source.status` is `delivered`; a void of the last unpaid line ends it too). An emptied order's
+     * discount and waived charges are not carried over: `lost_discount` (of either kind) and `lost_waived` name them.
+     *
+     * With `ask_lost: true` a move that would lose them changes nothing and answers 409 `move_loses` with what
+     * merge-preview says (`total_before`, `total_after`, `lost`, `discount`): name it, then send the move again without
+     * the flag under a new Idempotency-Key; an `approval_token` stays valid for it.
      *
      * 409 `version_conflict` (the source's `version`), `table_has_order` (somebody opened a bill there: choose it),
      * `target_closed`, `paid_bill_affected` (the dish is on a bill being paid); 422 `quantity_invalid`
@@ -394,7 +400,7 @@ class PosOrderController extends PosHallController
      * `already_void`, `banquet_order`, `move_not_allowed`. Needs tables.manage. Online only: a till without the server
      * cannot know both orders.
      */
-    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{source: ' . self::ORDER . ', target: ' . self::ORDER . ', item_id: int, source_closed: bool, lost_discount: string|null}}')]
+    #[ApiDocResponse(200, type: 'array{success: true, message: string, data: array{source: ' . self::ORDER . ', target: ' . self::ORDER . ', item_id: int, source_closed: bool, lost_discount: string|null, lost_waived: list<array{charge: string, label: string, amount: string}>}}')]
     #[HeaderParameter('Idempotency-Key', description: 'Required: a new UUID per action, the same one when retrying it (428 without).', type: 'string')]
     public function moveItem(Request $request, string $uuid, string $item, PosOrderService $orders): JsonResponse
     {
@@ -407,6 +413,7 @@ class PosOrderController extends PosHallController
             'to_table_id' => 'nullable|integer|min:1|required_without:to_order_uuid',
             'guests_count' => 'nullable|integer|min:1|max:500',
             'approval_token' => 'nullable|string|max:255',
+            'ask_lost' => 'nullable|boolean',
         ]);
 
         $order = $this->order($user, $uuid, Permission::TABLES_MANAGE);
@@ -425,7 +432,7 @@ class PosOrderController extends PosHallController
         }
         $moved = null;
         $response = $this->change($request, function () use ($orders, $order, $data, $user, $itemId, $target, $table, &$moved) {
-            $moved = $orders->moveItem($order, (int) $data['version'], $user, $itemId, isset($data['quantity']) ? Quantity::of((string) $data['quantity']) : null, $target, $table, isset($data['guests_count']) ? (int) $data['guests_count'] : null, $data['approval_token'] ?? null);
+            $moved = $orders->moveItem($order, (int) $data['version'], $user, $itemId, isset($data['quantity']) ? Quantity::of((string) $data['quantity']) : null, $target, $table, isset($data['guests_count']) ? (int) $data['guests_count'] : null, $data['approval_token'] ?? null, (bool) ($data['ask_lost'] ?? false));
 
             return $moved['source'];
         }, "Taom ko'chirildi.");
@@ -439,6 +446,7 @@ class PosOrderController extends PosHallController
             'item_id' => (int) $moved['item']->id,
             'source_closed' => $moved['source_closed'],
             'lost_discount' => $moved['lost_discount'],
+            'lost_waived' => $moved['lost_waived'],
         ], "Taom ko'chirildi.");
     }
 
@@ -928,7 +936,8 @@ class PosOrderController extends PosHallController
      * `taken`, to refund or retain). Audited; the owner is alerted. P3-37: a closed order whose every payment was
      * refunded in full (`payment_status` refunded) is cancelled too, with the same permission: it becomes `canceled`,
      * keeps `closed_at`, its lines and paid bills stay, no receipt is issued (the refund receipts already reverse the
-     * sale). Any other closed or cancelled order: 422 `order_closed`. 409 `version_conflict`.
+     * sale). 409 `sale_shift_closed`: it was paid in a shift that is closed since; that day keeps its sale and the
+     * order stays refunded. Any other closed or cancelled order: 422 `order_closed`. 409 `version_conflict`.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . self::ORDER . '}')]
     #[HeaderParameter('Idempotency-Key', description: 'Required: a new UUID per action, the same one when retrying it (428 without).', type: 'string')]

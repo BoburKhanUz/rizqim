@@ -466,12 +466,19 @@ class _OrderPageState extends State<OrderPage> {
     );
     if (to == null || !mounted) return;
     final KitchenTicketService paper = _scope.services.kitchenTickets;
-    final PosItemMove? moved = await ctl.moveItem(item, to, approve: _approve);
+    final PosItemMove? moved = await ctl.moveItem(
+      item,
+      to,
+      approve: _approve,
+      confirmLost: (PosMergePreview lost) async =>
+          mounted &&
+          await confirmMoveLoses(context, item: item, to: to, lost: lost),
+    );
     // The kitchen's "KO'CHIRILDI": the server knows which stations have the dish on paper, and this till prints them
     // now rather than when the live channel says so
     if (moved != null) unawaited(paper.catchUp());
     if (moved == null || !moved.sourceClosed || !mounted) return;
-    // The emptied bill is closed: nothing left to do on this page (a new round not sent yet is kept)
+    // The emptied (or, F1, already paid) bill is closed: nothing left to do on this page (a new round not sent yet is kept)
     if (ctl.draft.isEmpty) unawaited(Navigator.of(context).maybePop());
   }
 
@@ -506,7 +513,12 @@ class _OrderPageState extends State<OrderPage> {
       restock: r.restock == true ? true : null,
       approve: _approve,
     );
-    if (!ok || !mounted || !ctl.readyWithNothingLeft) return;
+    if (!ok || !mounted) return;
+    if (ctl.paidOut) {
+      if (ctl.draft.isEmpty) unawaited(Navigator.of(context).maybePop());
+      return;
+    }
+    if (!ctl.readyWithNothingLeft) return;
     // Wave S: the last line of a ready, unpaid counter order is gone. The order would stay `ready` with a total of 0:
     // its number on the customers' board, nothing to bill (409 nothing_to_bill). Offer the ordinary cancel: one
     // dialog (the cancel flow's reason dialog asks the question), not a question and then a second dialog

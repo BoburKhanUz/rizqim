@@ -52,7 +52,8 @@ use Illuminate\Support\Facades\DB;
  * taken from the profit of those that are (their revenue is not in it either).
  *
  * A line voided after its bill was paid (a refunded order that was then cancelled while still cooking) is not a
- * sale here: it was not served and the sweeper never costs it. Refunds themselves are not subtracted (LIMITS), nor
+ * sale here: it was not served and the sweeper never costs it (voided after that shift was closed: the closed day
+ * keeps it, L review F2). Refunds themselves are not subtracted (LIMITS), nor
  * is channel commission; charges of a bill that are not lines (service charge, room and place fees, packaging,
  * banquet packages) are not revenue here.
  *
@@ -113,7 +114,7 @@ final class ProfitReport
         "\"Bugungi narxda\" (taxminiy): sotilgan miqdor × bugungi retsept va bugungi narxdagi tannarx; qo'shimchalar (modifikator) hisobga olinmaydi, kombo va komplekslar qamrovga kirmaydi.",
         "Chegirma taomlar bo'yicha ko'rsatilmaydi: qatordagi foyda — chegirmadan oldin. Jami blokida foydadan faqat tannarxi ma'lum sotuvlarga to'g'ri kelgan chegirma bir marta ayiriladi; tannarxi noma'lum sotuvlarning chegirmasi foydaga ta'sir qilmaydi.",
         "Kanal (agregator) komissiyasi, ish haqi, ijara va boshqa xarajatlar ayirilmagan: bu taom tannarxidan keyingi foyda.",
-        "Qaytarilgan to'lovlar (vozvrat) ayirilmagan: to'langan schyot sotuv bo'lib qoladi, chunki taom berilgan. Qaytarilgan summa alohida qatorda ko'rsatiladi; oldingi kunda sotilgan schyot uchun qaytarilgan pul qaytarilgan kunga yoziladi, sotuv kuni o'zgarmaydi. To'lovdan keyin bekor qilinib o'chirilgan taomlar bu hisobotga kirmaydi.",
+        "Qaytarilgan to'lovlar (vozvrat) ayirilmagan: to'langan schyot sotuv bo'lib qoladi, chunki taom berilgan. Qaytarilgan summa alohida qatorda ko'rsatiladi; oldingi kunda sotilgan schyot uchun qaytarilgan pul qaytarilgan kunga yoziladi, sotuv kuni o'zgarmaydi. To'lovdan keyin, o'sha smena yopilmasdan bekor qilinib o'chirilgan taomlar bu hisobotga kirmaydi.",
         "Xizmat haqi, xona va joy haqi, qadoq hamda banket paketlari tushumga kirmaydi: bu yerda faqat taom qatorlari.",
         "Kun — biznes kun (filialning kun boshi bo'yicha): kassadagi sotuv to'langan smena kuniga, onlayn buyurtma berilgan kuniga yoziladi.",
         "Masalliq narxi: omborga kirim qilingan masalliqlar sotuv paytidagi filialning o'rtacha xarid narxida, kirim qilinmaganlari qo'lda yozilgan narxda hisoblanadi. \"Haqiqiy xarid narxida\" ulushi — tannarxning to'liq o'rtacha xarid narxidan chiqqan qismi.",
@@ -225,7 +226,8 @@ final class ProfitReport
     /**
      * Review L (LH 4): the refunds of the period's shifts, and of them those of bills sold on an earlier business day:
      * they belong to the day the money went back, never to the day of the sale. Not the refund of a bill that was paid again
-     * since (OrderBill::$reopened_at): that payment is no sale of this report either.
+     * by the period's end (OrderBill::$reopened_at): that payment is no sale of this report either. Paid again on a later
+     * day, the refund stays in the closed day it was made.
      *
      * @param  array<int, mixed>  $branchIds
      * @return array{count: int, amount: string, earlier: array{count: int, amount: string, items: list<array{number: string|null, sale_date: string|null, amount: string, method: string}>}}
@@ -242,6 +244,7 @@ final class ProfitReport
             ->whereBetween('s.business_date', [$from, $to])
             ->whereNotExists(fn ($paid) => $paid->selectRaw('1')->from('order_bills as back')
                 ->join('order_bills as again', fn ($join) => $join->on('again.order_id', '=', 'back.order_id')->on('again.id', '>', 'back.id')->where('again.status', '=', BillStatus::PAID->value))
+                ->join('pos_shifts as retaken', fn ($join) => $join->on('retaken.id', '=', 'again.shift_id')->where('retaken.business_date', '<=', $to))
                 ->whereColumn('back.id', 'r.bill_id')->whereNotNull('back.reopened_at'))
             ->orderByDesc('r.id')
             ->selectRaw('r.id, r.amount, (sold.business_date < s.business_date) as earlier')
@@ -369,8 +372,11 @@ final class ProfitReport
             ->whereIn('b.shift_id', array_keys($shifts))
             // The parts of a combo are zero-priced kitchen lines: the combo line carries the money and the cost
             ->whereNull('oi.combo_parent_id')
-            // Voided after its bill was paid (a refunded order cancelled while cooking): not served, not a sale
-            ->whereNull('oi.voided_at')
+            // Voided after its bill was paid (a refunded order cancelled while cooking): not served, not a sale. L review
+            // F2: voided after the bill's shift was closed, it stays that day's sale (the refund is the later day's)
+            ->where(fn ($query) => $query->whereNull('oi.voided_at')->orWhereExists(fn ($query) => $query->selectRaw('1')->from('pos_shifts as sold')
+                ->whereColumn('sold.id', 'b.shift_id')->where('sold.store_id', $store->id)
+                ->where('sold.status', '!=', ShiftStatus::OPEN->value)->whereColumn('sold.closed_at', '<=', 'oi.voided_at')))
             // Paid again after its first bill was given back on a later day: sold and costed on that bill's day
             ->whereRaw('not ' . OrderBill::REPEAT_LINE_SQL)
             ->when($byDay, fn ($query) => $query->groupBy('b.shift_id')->addSelect('b.shift_id'));

@@ -169,6 +169,11 @@ final class PosSyncService
             $this->report($device, $results, $queue, $deviceSkew, $chain, count($unreadable), $imported);
             // Wave M5 S2: one message to the owner about the discounts this outage's queue carried (never fails the batch)
             app(OfflineDiscounts::class)->afterBatch($device);
+            // Review LR F1: nothing more of this till is on its way (a till that does not say: a batch not full)
+            $waiting = isset($queue['size']) ? (int) $queue['size'] - count($results) - count($unreadable) : count($operations) - self::MAX_BATCH + 1;
+            if ($recorded !== [] && $stoppedAt === null && $waiting <= 0) {
+                $this->applier->endVoided($device, max(array_map(fn (PosSyncOperation $op) => (int) $op->seq, $recorded)));
+            }
             // Wave M5 S3-d: the owner hears about operations lost from the till's queue (never fails the batch)
             $this->policy->afterBatch($device, $recorded, $unsigned);
 

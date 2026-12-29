@@ -79,6 +79,26 @@ void main() {
   }
 
   testWidgets(
+    "yesterday's bill refunded in full stays that day's sale: no cancel button, the page says why",
+    (WidgetTester tester) async {
+      final (P22 p, String uuid, PosBill bill) = await paidYesterday(tester);
+      await findAndRefund(tester, p, uuid);
+      await tapText(tester, 'Taom sifatsiz');
+      await tapButton(tester, 'Qaytarish');
+      await typePin(tester, '5926');
+      await tester.pumpAndSettle();
+      expect(p.backend.refunds.single['amount'], bill.total.toApiString());
+
+      expect(find.byKey(const ValueKey<String>('sale-stays')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('cancel-after-refund')),
+        findsNothing,
+      );
+      await tester.pump(const Duration(seconds: 6));
+    },
+  );
+
+  testWidgets(
     "yesterday's bill is found by its number and refunded from today's shift; a short drawer warns once",
     (WidgetTester tester) async {
       final (P22 p, String uuid, PosBill _) = await paidYesterday(

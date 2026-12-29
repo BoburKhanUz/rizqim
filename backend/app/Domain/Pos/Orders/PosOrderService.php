@@ -357,8 +357,11 @@ class PosOrderService implements PosOrderOpener
      *
      * A counter order whose number is already `ready` but that is not paid (not closed) takes a void by the same
      * rules: it is neither closed nor cancelled, and a wrong line must not force the whole order to be cancelled.
+     *
+     * The last dish nobody paid for, beside paid bills: the order ends (endIfPaid()). $endPaid false: the offline queue,
+     * whose next operation may add a dish to this very order (PosSyncService ends it once the queue is empty).
      */
-    public function void(Order $order, int $version, User $actor, int $itemId, ?string $reason, ?string $approvalToken, ?bool $restock = null): Order
+    public function void(Order $order, int $version, User $actor, int $itemId, ?string $reason, ?string $approvalToken, ?bool $restock = null, bool $endPaid = true): Order
     {
         return $this->mutate($order, $version, $actor, function (Order $order) use ($actor, $itemId, $reason, $approvalToken, $restock) {
             $item = OrderItem::where('order_id', $order->id)->whereKey($itemId)->lockForUpdate()->first();
@@ -434,7 +437,7 @@ class PosOrderService implements PosOrderOpener
             }
 
             return ['voided', [(int) $item->id]];
-        }, null, false, true);
+        }, null, false, true, $endPaid);
     }
 
     /**
@@ -514,20 +517,25 @@ class PosOrderService implements PosOrderOpener
      * - The last dish to a free table: the whole order moves (move()), with its guests, discount and booking.
      * - The last dish to another order: the emptied order is closed quietly, as merge does, and its guests go along,
      *   unless something is still owed or kept there (a booking, a payment, the room's fee or minimum spend).
+     * - The last dish nobody paid for, beside paid bills: the order ends as a paid one (endIfPaid()).
      * - Both orders' charges and percent discounts are worked out again; an amount discount stays where it was given.
      *
      * No version of the target: a dish added there overwrites nothing. The source's version stops two devices moving
      * the same dish (409 `version_conflict`).
      *
-     * @return array{source: Order, target: Order, item: OrderItem, source_closed: bool, lost_discount: string|null}
+     * L review F5: the emptied order's discount (of either kind) and its waived charges do not go along, as with a
+     * merge. With $askLost that is refused before it happens (409 `move_loses` with MergePreview's answer; all is
+     * rolled back, the approval still stands), so the device can name them and send the move again without it.
+     *
+     * @return array{source: Order, target: Order, item: OrderItem, source_closed: bool, lost_discount: string|null, lost_waived: list<array{charge: string, label: string, amount: string}>}
      */
-    public function moveItem(Order $source, int $version, User $actor, int $itemId, ?Quantity $quantity, ?Order $to, ?DiningTable $table, ?int $guests = null, ?string $approvalToken = null): array
+    public function moveItem(Order $source, int $version, User $actor, int $itemId, ?Quantity $quantity, ?Order $to, ?DiningTable $table, ?int $guests = null, ?string $approvalToken = null, bool $askLost = false): array
     {
         if ($to !== null && (int) $to->id === (int) $source->id) {
             throw new PosOrderException('Taom allaqachon shu buyurtmada.', 422, 'same_order');
         }
 
-        return DB::transaction(function () use ($source, $version, $actor, $itemId, $quantity, $to, $table, $guests, $approvalToken) {
+        return DB::transaction(function () use ($source, $version, $actor, $itemId, $quantity, $to, $table, $guests, $approvalToken, $askLost) {
             // Both rows in id order, so two moves the other way round (or a merge) cannot deadlock
             $locked = Order::whereIn('id', array_filter([$source->id, $to?->id]))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             /** @var Order $first */
@@ -549,12 +557,12 @@ class PosOrderService implements PosOrderOpener
                 if ($this->isWholeOrder($first, $itemId, $quantity)) {
                     $moved = $this->move($first, $version, $actor, $table, $approvalToken);
 
-                    return ['source' => $moved, 'target' => $moved, 'item' => OrderItem::whereKey($itemId)->firstOrFail(), 'source_closed' => false, 'lost_discount' => null];
+                    return ['source' => $moved, 'target' => $moved, 'item' => OrderItem::whereKey($itemId)->firstOrFail(), 'source_closed' => false, 'lost_discount' => null, 'lost_waived' => []];
                 }
             }
 
             $result = null;
-            $after = $this->mutate($first, $version, $actor, function (Order $source) use ($actor, $itemId, $quantity, &$target, $table, $guests, $approvalToken, &$result) {
+            $after = $this->mutate($first, $version, $actor, function (Order $source) use ($actor, $itemId, $quantity, &$target, $table, $guests, $approvalToken, $askLost, &$result) {
                 $item = OrderItem::where('order_id', $source->id)->whereKey($itemId)->lockForUpdate()->first();
                 if ($item === null) {
                     throw new PosOrderException('Taom topilmadi.', 404, 'item_not_found');
@@ -564,6 +572,8 @@ class PosOrderService implements PosOrderOpener
                 }
                 $this->assertMovable($source, $item, $target);
                 $part = $this->movedPart($item, $quantity);
+                // What the source would lose, while its last dish still stands on it
+                $loses = $target !== null && $this->isWholeOrder($source, $itemId, $quantity) ? app(MergePreview::class)->of($target, $source) : null;
 
                 // The bill-lock rule of a void: printed for the guest, so a manager decides
                 $approvedBy = null;
@@ -616,6 +626,12 @@ class PosOrderService implements PosOrderOpener
                     app(PosCourses::class)->lineVoided($source, $item, $was);
                 }
                 $this->charges->recalculate($source);
+                $closed = $part === null && $this->closeEmptied($source, $target, $actor);
+                $lost = $closed && $loses !== null ? $loses['lost'] : null;
+                $lostDiscount = $lost !== null && Money::of($lost['discount'])->isPositive() ? $lost['discount'] : null;
+                if ($askLost && $loses !== null && $lost !== null && ($lostDiscount !== null || $lost['waived'] !== [])) {
+                    throw new PosOrderException("Bu hisobdagi oxirgi taom: u ko'chsa hisob yopiladi, chegirmasi va olib tashlangan haqlari yangi hisobga o'tmaydi.", 409, 'move_loses', $loses);
+                }
                 $this->audit->record('pos.item_moved_out', $source, [], [], array_filter([
                     'item_id' => $itemId,
                     'moved_item_id' => (int) $moved->id,
@@ -625,17 +641,21 @@ class PosOrderService implements PosOrderOpener
                     'to_order' => $target->uuid,
                     'to_place' => $place,
                     'approved_by' => $approvedBy,
+                    'lost_discount' => $lostDiscount,
+                    'lost_discount_reason' => $lostDiscount !== null ? $lost['discount_reason'] : null,
+                    'lost_waived' => ($lost['waived'] ?? []) ?: null,
                 ], fn ($value) => $value !== null), ['actor' => $actor]);
 
-                $lost = Money::zero();
-                $closed = $part === null && $this->closeEmptied($source, $target, $actor, $lost);
-                $result = ['item' => $moved, 'source_closed' => $closed, 'lost_discount' => $closed && $lost->isPositive() ? $lost->toString() : null];
+                $result = ['item' => $moved, 'source_closed' => $closed, 'lost_discount' => $lostDiscount, 'lost_waived' => $lost['waived'] ?? []];
 
                 app(KitchenTicketRequests::class)->dishMoved($source, $target, $itemId, $moved, $from, $place, $actor);
                 \App\Events\OrderItemMoved::dispatch((int) $source->store_id, (int) $source->branch_id, (int) $source->id, (int) $target->id, $itemId, (int) $moved->id, (string) $moved->getRawOriginal('quantity'), $sent, $source->table_ref, $target->table_ref, (int) $actor->id);
 
                 return ['item_moved', [$itemId]];
             }, null, false);
+
+            // Nothing left there either when the rest had been paid: mutate() ended it as a paid order (endIfPaid)
+            $result['source_closed'] = $result['source_closed'] || $after->getAttribute('closed_at') !== null;
 
             /** @var Order $target */
             return ['source' => $after, 'target' => $target->refresh()] + $result;
@@ -787,10 +807,10 @@ class PosOrderService implements PosOrderOpener
 
     /**
      * Closes an order whose last dish went to $target, as merge closes its source, its guests with it. It stays open
-     * when something is still owed or kept there: a booking, a payment, the room's fee, the minimum spend. $lost: the
-     * amount discount it held.
+     * when something is still owed or kept there: a booking, a payment, the room's fee, the minimum spend. Its discount
+     * and waived charges end with it (moveItem() names them: MergePreview).
      */
-    private function closeEmptied(Order $source, Order $target, User $actor, Money &$lost): bool
+    private function closeEmptied(Order $source, Order $target, User $actor): bool
     {
         $charged = fn (string $column) => Money::of($source->getAttribute($column) ?? '0')->isPositive();
         if (OrderItem::where('order_id', $source->id)->where('kitchen_status', '!=', KitchenItemStatus::VOID->value)->exists()
@@ -799,9 +819,6 @@ class PosOrderService implements PosOrderOpener
             return false;
         }
 
-        if ($source->getAttribute('discount_kind') === 'amount') {
-            $lost = Money::of((string) $source->getAttribute('discount_value'));
-        }
         OrderBill::where('order_id', $source->id)
             ->whereIn('status', [BillStatus::OPEN->value, BillStatus::PRINTED->value])
             ->update(['status' => BillStatus::VOID->value, 'voided_at' => now(), 'updated_at' => now()]);
@@ -1381,6 +1398,13 @@ class PosOrderService implements PosOrderOpener
                 if ((int) $locked->version !== $version) {
                     throw PosOrderException::versionConflict((int) $locked->version);
                 }
+                if (self::soldInClosedShift($locked)) {
+                    throw new PosOrderException(
+                        "Bu buyurtma yopilgan smenada sotilgan: u o'sha kunning sotuvi bo'lib qoladi. Pul qaytarilgan, bekor qilish shart emas.",
+                        409,
+                        'sale_shift_closed',
+                    );
+                }
 
                 return $this->cancelRefunded($locked, $actor, $reason, $approvalToken);
             }
@@ -1502,6 +1526,18 @@ class PosOrderService implements PosOrderOpener
     }
 
     /**
+     * L review F2: whether the order was paid in a shift that is closed since. A closed shift and its day do not change:
+     * the sale stays theirs, the refund is the later day's, and the order is not cancelled any more.
+     */
+    public static function soldInClosedShift(Order $order): bool
+    {
+        return Payment::where('order_id', $order->id)
+            ->whereIn('status', [PaymentStatus::PAID->value, PaymentStatus::REFUNDED->value])
+            ->whereIn('shift_id', \App\Models\PosShift::where('store_id', $order->store_id)->where('status', '!=', \App\Domain\Pos\Shifts\ShiftStatus::OPEN->value)->select('id'))
+            ->exists();
+    }
+
+    /**
      * P3-37: cancels a closed order refunded in full (the guests got their money back; the refund receipts already
      * reverse its sale receipts): the same permission (orders.cancel or a manager's approval token) and waiter rule as
      * any cancel; the order becomes `canceled` and keeps `closed_at`, its served lines and paid bills stay as they
@@ -1607,12 +1643,14 @@ class PosOrderService implements PosOrderOpener
      * and, optionally, further changes announced after it at the same version ([[change, item ids], ...]: a round sent
      * at once is `round_added`, then `sent`). $whenReady: the change is also taken by a counter order that is `ready`
      * and not closed yet (a line void, isReadyUnpaidCounterOrder); every other change of such an order stays refused.
+     * A change that takes away the last of what nobody paid for ends an order paid in part (endIfPaid; not with
+     * $endPaid false).
      *
      * @param  Closure(Order): array{0: string, 1: list<int>, 2?: list<array{0: string, 1: list<int>}>}  $change
      */
-    protected function mutate(Order $order, int $version, User $actor, Closure $change, ?string $approvalToken = null, bool $guardWaiter = true, bool $whenReady = false): Order
+    protected function mutate(Order $order, int $version, User $actor, Closure $change, ?string $approvalToken = null, bool $guardWaiter = true, bool $whenReady = false, bool $endPaid = true): Order
     {
-        return DB::transaction(function () use ($order, $version, $actor, $change, $approvalToken, $guardWaiter, $whenReady) {
+        return DB::transaction(function () use ($order, $version, $actor, $change, $approvalToken, $guardWaiter, $whenReady, $endPaid) {
             $locked = Order::whereKey($order->getKey())->lockForUpdate()->firstOrFail();
             if (!$whenReady || !$this->isReadyUnpaidCounterOrder($locked)) {
                 $this->assertMutable($locked);
@@ -1628,7 +1666,8 @@ class PosOrderService implements PosOrderOpener
             $basis = $this->hasTakenBills($locked) ? BillableOrder::fingerprint($locked) : null;
             $result = $change($locked);
             [$what, $itemIds] = $result;
-            if ($basis !== null && BillableOrder::fingerprint($locked) !== $basis) {
+            $billsMoved = $basis !== null && BillableOrder::fingerprint($locked) !== $basis;
+            if ($billsMoved) {
                 $this->assertPaidBillsFit($locked);
             }
 
@@ -1639,9 +1678,35 @@ class PosOrderService implements PosOrderOpener
             foreach ($result[2] ?? [] as [$also, $alsoIds]) {
                 event(new OrderItemsChangedBroadcast($locked, $also, $alsoIds));
             }
+            if ($billsMoved && $endPaid) {
+                $this->endIfPaid($locked, $actor);
+            }
 
             return $locked;
         });
+    }
+
+    /**
+     * Review LR F1: an order whose bills were paid in part and that has nothing left to bill, because the rest was moved
+     * to another table, voided or waived, was settled by that: its bills nobody paid are voided (what they carry is
+     * gone, they could be neither paid nor made again) and it closes as any paid order does (OrderCloser). A sale
+     * receipt still awaited closes it when it comes. An order whose money all went back is not paid: it is cancelled
+     * by hand. Runs under the order's lock; false when it stays open.
+     */
+    public function endIfPaid(Order $order, ?User $actor): bool
+    {
+        if ($order->getAttribute('closed_at') !== null || $order->payment_status === PaymentStatus::REFUNDED
+            || !$order->channel->isPos() || !$this->hasTakenBills($order) || !BillableOrder::of($order)->isEmpty()) {
+            return false;
+        }
+        OrderBill::where('order_id', $order->id)
+            ->whereIn('status', [BillStatus::OPEN->value, BillStatus::PRINTED->value])
+            ->whereNotExists(fn ($payments) => $payments->selectRaw('1')->from('payments')->whereColumn('payments.bill_id', 'order_bills.id'))
+            ->update(['status' => BillStatus::VOID->value, 'voided_at' => now(), 'updated_at' => now()]);
+        $closed = app(\App\Domain\Pos\Billing\OrderCloser::class)->closeIfSettled($order, $actor);
+        $order->refresh();
+
+        return $closed;
     }
 
     /**

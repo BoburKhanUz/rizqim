@@ -322,6 +322,22 @@ class FakePosState {
   /// Schyoti chiqarilgan buyurtmalar (zal xaritasida `bill_printed`).
   final Set<String> billPrinted = <String>{};
 
+  /// Puli olingan (to'langan schyotdagi) qatorlar: oxirgi to'lanmagan taom ketsa buyurtma yopiladi (F1).
+  final Set<Object?> paidItems = <Object?>{};
+
+  bool _endIfPaid(Map<String, Object?> order) {
+    final Iterable<Map<String, Object?>> live = _items(order)
+        .where((Map<String, Object?> i) => i['kitchen_status'] != 'void');
+    if (live.isEmpty ||
+        !live.every((Map<String, Object?> i) => paidItems.contains(i['id']))) {
+      return false;
+    }
+    order
+      ..['status'] = 'delivered'
+      ..['payment_status'] = 'paid';
+    return true;
+  }
+
   /// Buyurtmalar (uuid → to'liq POS ko'rinishi).
   final Map<String, Map<String, Object?>> orders =
       <String, Map<String, Object?>>{};
@@ -2330,6 +2346,7 @@ class FakePosState {
           ..['voided_at'] = _iso(now())
           ..['voided_by'] = <String, Object?>{'id': by, 'name': member['name']}
           ..['void_reason'] = data['reason'];
+        _endIfPaid(order);
         _touch(order, 'voided', itemIds: <int>[item['id']! as int]);
         return _ok(order, message: "Taom o'chirildi.");
       case <String>['courses', final String no, 'send']:
@@ -2592,6 +2609,9 @@ class FakePosState {
         },
       });
 
+  /// L review F5: what the next move to an open bill would lose (the server's MergePreview); asked with `ask_lost`.
+  Map<String, Object?>? moveLoses;
+
   /// Bitta taom ko'chdi: yangi hisob, undagi qator va oldingi joy (server shu paytda oshxona markasini so'raydi).
   void Function(String target, int itemId, String from)? onDishMoved;
 
@@ -2606,6 +2626,7 @@ class FakePosState {
     if (item == null) return _fail(404, 'item_not_found', 'Taom topilmadi.');
     final int? tableId = (data['to_table_id'] as num?)?.toInt();
     Map<String, Object?>? target = orders['${data['to_order_uuid']}'];
+    final Map<String, Object?>? loses = tableId == null ? moveLoses : null;
     if (tableId == null && (target == null || target['status'] == 'canceled')) {
       return _fail(409, 'target_closed', 'Tanlangan hisob yopilgan.');
     }
@@ -2623,6 +2644,16 @@ class FakePosState {
     if (part <= 0 || part > has) {
       return _fail(422, 'quantity_invalid', "Miqdor noto'g'ri.");
     }
+    if (loses != null && data['ask_lost'] == true) {
+      // The server rolls the approval back with the refused move
+      releaseApproval(data['approval_token']);
+      return FakeResponse(409, <String, Object?>{
+        'success': false,
+        'message': "Bu hisobdagi oxirgi taom.",
+        'data': <String, Object?>{'reason': 'move_loses', ...loses},
+      });
+    }
+    final Map<String, Object?>? lost = loses?['lost'] as Map<String, Object?>?;
     target ??= _newOrder(
       channel: 'pos_hall',
       tableId: tableId,
@@ -2660,6 +2691,7 @@ class FakePosState {
     final bool closed = _items(order)
         .every((Map<String, Object?> i) => i['kitchen_status'] == 'void');
     if (closed) order['status'] = 'canceled';
+    final bool ended = closed || _endIfPaid(order);
     _touch(target, 'item_moved', itemIds: <int>[moved['id']! as int]);
     _touch(order, 'item_moved', itemIds: <int>[id]);
     onDishMoved?.call('${target['uuid']}', moved['id']! as int, from);
@@ -2667,8 +2699,9 @@ class FakePosState {
       'source': order,
       'target': target,
       'item_id': moved['id'],
-      'source_closed': closed,
-      'lost_discount': null,
+      'source_closed': ended,
+      'lost_discount': lost?['discount'],
+      'lost_waived': lost?['waived'] ?? const <Object?>[],
     }, message: "Taom ko'chirildi.");
   }
 

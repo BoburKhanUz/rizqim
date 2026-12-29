@@ -169,7 +169,9 @@ texnik qaror, egasi uchun farqi yo'q.
   qaytarish shu smenaga yoziladi (`pos_refunds.shift_id`), `origin_shift_id` — to'lovni olgan smena. Yopilgan smena,
   uning Z si va kun hisoboti **o'zgarmaydi**. Bugungi X, Z, kun va foyda hisoboti uni alohida qatorda, schyot raqami va
   sotilgan kuni bilan ko'rsatadi: `refunds.late.items[] = {number, sale_date, amount, method}` (foyda hisobotida
-  `refunds.earlier`; qaytarilgan pul foydadan ayirilmaydi, faqat aytiladi).
+  `refunds.earlier`; qaytarilgan pul foydadan ayirilmaydi, faqat aytiladi). Qaytarilib yana to'langan onlayn buyurtma
+  (`order_bills.reopened_at`) hisobotlarda bitta sotuv: kanal hisoboti bunday qaytarishni ayirmaydi, foyda hisoboti uni davr
+  ichida qayta to'langan bo'lsagina aytmaydi (keyingi kuni to'langan bo'lsa, qaytarish yopilgan kunida qoladi).
 - **Javobsiz QR qaytarish haqida ogohlantirish.** X va Z da `refunds.pending_qr` (soni, summasi): shu smenada
   so'ralgan, provayder hali javob bermagan QR qaytarishlar. Bu **ogohlantirish**, smenani yopishga to'sqinlik
   qilmaydi (pul qaytgan bo'lsa qaytarish keyin o'zi yoziladi, yuqoridagi qoida bo'yicha).
@@ -202,6 +204,12 @@ texnik qaror, egasi uchun farqi yo'q.
   ikkala buyurtmaga ham (bitta tasdiq yetadi). Taom to'lanayotgan schyotda bo'lsa — 409 `paid_bill_affected`. Foizli chegirma va
   xizmat haqi ikkalasida qayta hisoblanadi, summali chegirma ko'chmaydi. Bo'shagan buyurtma jimgina yopiladi (birlashtirishdagidek),
   bron, to'lov, xona puli yoki minimal summa bo'lsa ochiq qoladi; yagona taom bo'sh stolga ketsa butun buyurtma ko'chadi.
+  Hisobning bir qismi to'langan bo'lib, to'lanmagan qoldig'i ko'chsa yoki o'chirilsa, to'lanmagan schyotlar `void` bo'ladi va buyurtma
+  odatdagidek to'langan bo'lib yopiladi (`OrderCloser`; chek kutilayotgan bo'lsa — chek kelgach). Oflayn o'chirilganda — kassaning
+  navbati bo'shagach.
+  Bo'shab yopilgan hisobning chegirmasi (foizlisi ham) va olib tashlangan haqlari yangi hisobga o'tmaydi: birlashtirishdagidek
+  kassa va ofitsiant ilovasi buni yangi jami bilan oldin aytadi (`ask_lost`, 409 `move_loses`), jurnalda `lost_discount`,
+  `lost_waived` qoladi.
   Jurnal: `pos.item_moved_out` va `pos.item_moved_in`. Faqat onlayn (LAN'da ham yo'q): ikkinchi hisobning holatini faqat server biladi.
 - Zal yoki zona xizmat haqi va joy narxini o'zgartira oladi (masalan, VIP yoki kabinkada boshqa foiz, o'z-o'ziga xizmat
   zonasida 0%; `service_fee_settings.hall_id`).
@@ -508,7 +516,7 @@ birida kanal belgisi, turi (zal, olib ketish, yetkazish), holati va vaqti.
 | To'lovi olingan schyotga tegadigan o'zgarish (qatorni o'chirish yoki boshqa stolga berish, mehmon soni, ko'chirish, xizmat haqini olib tashlash) | rad etiladi (409 `paid_bill_affected`): avval to'lovni qaytarish (P3-35) | — |
 | **To'liq to'lanmagan schyotdagi to'lovni qaytarish** (X to'lqini, audit M1: mijoz qisman to'lab ketdi yoki xato to'lov turi) | o'sha so'rov (`POST /pos/refunds`), sabab; faqat to'lovning **hammasi** (422 `reversal_must_be_full`); pul to'lov turi bo'yicha qaytadi (naqd — kassadan, karta va QR — provayder orqali, avans / nasiya / sertifikat — o'z joyiga); **fiskal qaytarish cheki chiqmaydi** (sotuv cheki hali yo'q; `fiscal.status` = `not_required`); jurnalda `pos.payment_reversed`. To'lovsiz qolgan schyot bekor bo'ladi (`void`), buyurtma yana "to'lanmagan": uni qayta hisoblash, o'zgartirish yoki bekor qilish odatdagidek ishlaydi. To'liq to'langan, cheki kutilayotgan schyot ("fiskal kutmoqda") — avvalgidek 409 `bill_not_fiscalized` (chek provayderda bo'lishi mumkin) | `pos.refund` (yo'q bo'lsa menejer PIN) |
 | **100% chegirmali (nol summali) schyotni yopish** (X to'lqini, audit M2) | schyot summasi 0 bo'lsa kassir uni **to'lovsiz** yopadi (`POST /pos/bills/{uuid}/payments`, `tenders: []`): to'lov yozilmaydi, **fiskal chek chiqmaydi** (4.5), schyot `paid`, buyurtma yopiladi; ochiq smena kerak (X/Z da chegirma sifatida, `discounts.complimentary`); jurnalda `pos.bill_complimentary`. Nol schyotga to'lov turi yuborilsa 422 `nothing_to_pay`; summasi bor schyotga `tenders: []` — 422 `tenders_required` | `pos.take_payment` (chegirmaning o'zi — `orders.discount`) |
-| To'langan buyurtmani bekor qilish | faqat qaytarish cheki bilan: avval har bir to'lov to'liq qaytariladi, keyin yopilgan buyurtma bekor qilinadi (P3-37: holati `canceled`, `closed_at` qoladi, yangi chek chiqmaydi); qisman qaytarilgan yoki qaytarilmagan yopiq buyurtma — 422 `order_closed` | `orders.cancel` (yo'q bo'lsa menejer PIN) + `pos.refund` |
+| To'langan buyurtmani bekor qilish | faqat qaytarish cheki bilan: avval har bir to'lov to'liq qaytariladi, keyin yopilgan buyurtma bekor qilinadi (faqat o'sha smena ochiq bo'lsa: yopilgan smena va kunning sotuvi o'zgarmaydi, 409 `sale_shift_closed`; P3-37: holati `canceled`, `closed_at` qoladi, yangi chek chiqmaydi); qisman qaytarilgan yoki qaytarilmagan yopiq buyurtma — 422 `order_closed` | `orders.cancel` (yo'q bo'lsa menejer PIN) + `pos.refund` |
 | Bron avansini qaytarish (bron bekor) | sabab; hujjatlar: ariza, shaxsni tasdiqlovchi hujjat nusxasi, qaytarish dalolatnomasi, naqd bo'lsa chiqim orderi, asl bo'nak cheki. Chek chiqmaydi (4.4) | `bookings.manage` |
 | Bron avansini ushlab qolish (mehmon kelmadi yoki kech bekor qildi) | sabab; menejer tasdig'i; chek turi buxgalter bilan tekshiriladi (T3) | `bookings.manage` + menejer tasdig'i |
 | Onlayn to'langan / yetkazilgan buyurtmani platforma hisobida qaytarish | mavjud tartib | `orders.refund` (faqat superadmin, o'zgarmaydi) |

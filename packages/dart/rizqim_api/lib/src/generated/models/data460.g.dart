@@ -12,6 +12,9 @@ Data460 _$Data460FromJson(Map<String, dynamic> json) => Data460(
   itemId: (json['item_id'] as num).toInt(),
   sourceClosed: json['source_closed'] as bool,
   lostDiscount: json['lost_discount'] as String?,
+  lostWaived: (json['lost_waived'] as List<dynamic>)
+      .map((e) => LostWaived.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data460ToJson(Data460 instance) => <String, dynamic>{
@@ -20,4 +23,5 @@ Map<String, dynamic> _$Data460ToJson(Data460 instance) => <String, dynamic>{
   'item_id': instance.itemId,
   'source_closed': instance.sourceClosed,
   'lost_discount': instance.lostDiscount,
+  'lost_waived': instance.lostWaived,
 };

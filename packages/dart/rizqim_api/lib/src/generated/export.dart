@@ -3178,6 +3178,7 @@ export 'models/voided_by14.dart';
 export 'models/weighed_by14.dart';
 export 'models/items58.dart';
 export 'models/target.dart';
+export 'models/lost_waived.dart';
 export 'models/data460.dart';
 export 'models/post_v1_pos_orders_uuid_items_item_move_response.dart';
 export 'models/v1_pos_orders_uuid_items_item_move_request_body.dart';

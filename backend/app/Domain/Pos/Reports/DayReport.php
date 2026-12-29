@@ -761,8 +761,16 @@ final class DayReport
                     $query->orWhere(fn (Builder $query) => $scope($query));
                 }
             })
-            // topProductRows() leaves out deleted lines only: a line voided on the POS keeps its row and its price
-            ->whereNull('order_items.voided_at');
+            // topProductRows() leaves out deleted lines only: a line voided on the POS keeps its row and its price. L
+            // review F2: voided after the shift its order was paid in was closed, it stays in that closed day
+            ->where(fn (Builder $query) => $query->whereNull('order_items.voided_at')
+                ->when($shiftIds !== [], fn (Builder $query) => $query->orWhereExists(fn (Builder $sold) => $sold->selectRaw('1')->from('order_bills as sold_bill')
+                    ->join('pos_shifts as sold_shift', 'sold_shift.id', '=', 'sold_bill.shift_id')
+                    ->whereColumn('sold_bill.order_id', 'order_items.order_id')
+                    ->whereIn('sold_bill.shift_id', $shiftIds)
+                    ->where('sold_bill.status', BillStatus::PAID->value)
+                    ->where('sold_shift.status', '!=', \App\Domain\Pos\Shifts\ShiftStatus::OPEN->value)
+                    ->whereColumn('sold_shift.closed_at', '<=', 'order_items.voided_at'))));
 
         return array_map(fn (array $row) => [
             'name' => $row['name'],

@@ -118,11 +118,13 @@ final class RefundService
             // A warning, not a refusal: the cashier who has the money in hand (change not entered, the owner's own) says
             // so and sends the same refund with `cash_short_ok`; the transaction is rolled back, so the manager's
             // token still stands. A till of before knows no such flag and is told as it always was
-            if ($method === PosTender::CASH && !$cashShortOk && $amount->isGreaterThan($expected = $this->report->expectedCash($shift))) {
+            $expected = $method === PosTender::CASH ? $this->report->expectedCash($shift) : null;
+            $short = $expected !== null && $amount->isGreaterThan($expected);
+            if ($short && !$cashShortOk) {
                 throw PosActionException::conflict('not_enough_cash', "Kassada buncha naqd pul yo'q.", ['expected_cash' => $expected->toString()]);
             }
 
-            return $this->record($user, $payment, $order, $bill, $shift, $tender, $amount, $left, $reason, $approvedBy, $device, $applied, originShiftId: $foreign && $payment->shift_id !== null ? (int) $payment->shift_id : null, reversal: $reversal, method: $method);
+            return $this->record($user, $payment, $order, $bill, $shift, $tender, $amount, $left, $reason, $approvedBy, $device, $applied, originShiftId: $foreign && $payment->shift_id !== null ? (int) $payment->shift_id : null, reversal: $reversal, method: $method, shortOf: $short ? $expected : null);
         });
 
         return $this->finish($refund);
@@ -325,10 +327,11 @@ final class RefundService
      * money goes back, the payment's (and order's) status, the audit and the owner's message.
      *
      * @param  (Closure(PosRefund): void)|null  $reversed  a QR refund's provider part (QrRefunds::settle)
+     * @param  Money|null  $shortOf  the drawer should hold only this much and the cashier went on (`cash_short_ok`)
      *
      * @throws PosActionException
      */
-    private function record(User $user, Payment $payment, Order $order, OrderBill $bill, ?PosShift $shift, PosTender $tender, Money $amount, Money $left, string $reason, ?int $approvedBy, ?Device $device, ?Closure $applied, ?Closure $reversed = null, ?string $uuid = null, ?int $originShiftId = null, bool $reversal = false, ?PosTender $method = null): PosRefund
+    private function record(User $user, Payment $payment, Order $order, OrderBill $bill, ?PosShift $shift, PosTender $tender, Money $amount, Money $left, string $reason, ?int $approvedBy, ?Device $device, ?Closure $applied, ?Closure $reversed = null, ?string $uuid = null, ?int $originShiftId = null, bool $reversal = false, ?PosTender $method = null, ?Money $shortOf = null): PosRefund
     {
         // Only a late QR refund has no shift (audit au1 F3): every other tender is refunded within its open shift
         if ($shift === null && $tender !== PosTender::QR) {
@@ -411,6 +414,9 @@ final class RefundService
             'origin_shift' => $originShiftId !== null ? PosShift::whereKey($originShiftId)->value('uuid') : null,
             'reason' => $reason,
             'approved_by' => $approvedBy,
+            // L review F6: the till warned that the drawer should not hold this much; the refund was made all the same
+            'cash_short' => $shortOf !== null ? true : null,
+            'expected_cash' => $shortOf?->toString(),
         ], fn ($value) => $value !== null), ['actor' => $user, 'device' => $device]);
 
         $this->owner->refund($refund, $user, $approvedBy);

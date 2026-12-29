@@ -184,6 +184,16 @@ class PosLateRefundTest extends TestCase
         // The same approval still stands: the manager is not asked twice
         $this->pos('POST', '/refunds', $data + ['cash_short_ok' => true])->assertCreated();
         $this->assertSame('-30000.00', app(ShiftReport::class)->build($this->today)['cash']['expected']);
+        // The journal says the drawer should not have held it (L review F6)
+        $payload = (array) \App\Models\AuditLog::where('action', 'pos.refund')->sole()->payload_json;
+        $this->assertSame([true, '20000.00'], [$payload['cash_short'] ?? null, $payload['expected_cash'] ?? null]);
+
+        // The flag sent with enough money in the drawer is no short drawer
+        $this->posAs($this->manager, 'POST', "/shifts/{$this->today->uuid}/cash-movements", ['type' => 'cash_in', 'amount' => '100000', 'category' => 'change_fund'])->assertCreated();
+        $this->refund(Payment::firstOrFail(), '1000', ['cash_short_ok' => true])->assertCreated();
+        $payload = (array) \App\Models\AuditLog::where('action', 'pos.refund')->latest('id')->first()->payload_json;
+        $this->assertArrayNotHasKey('cash_short', $payload);
+        $this->assertArrayNotHasKey('expected_cash', $payload);
     }
 
     public function test_a_payment_of_a_shift_still_open_on_another_till_is_refunded_there(): void

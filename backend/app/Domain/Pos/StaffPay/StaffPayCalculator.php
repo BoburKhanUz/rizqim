@@ -20,7 +20,9 @@ use Carbon\CarbonImmutable;
  *   service_charge_percent  % × service charge collected
  *   event_rate              rate × events of the counted kinds
  *   tips                    the tips of those days
- *   guarantee per shift     Σ over shifts worked: max(guarantee, % × that day's base) or guarantee + % × that day's base
+ *   guarantee per shift     Σ over shifts worked: max(guarantee, % × that day's base) or guarantee + % × that day's base;
+ *                           in the second mode a refund that fell on a day not worked takes its percent off as well
+ *                           (L review F3), the sum never below the guarantee of the shifts worked
  *   guarantee per period    G = guarantee × days of the part / days of the period (the whole guarantee when one
  *                           version covers the period); max(G, % × base) or G + % × base. It does not depend on the
  *                           number of shifts worked. A day the person was not on the staff (`employed` false: a bill
@@ -143,7 +145,7 @@ final class StaffPayCalculator
                     $guarantee = Money::fromTiyin(intdiv($rate->toTiyin() * $covered * 2 + $periodDays, 2 * $periodDays));
                     $baseMoney = $sum($field);
                     $share = $baseMoney->percent($percent, 0);
-                    $amount = $mode === GuaranteeMode::MAX ? Money::max($guarantee, $share) : $guarantee->plus($share);
+                    $amount = Money::max($guarantee, $mode === GuaranteeMode::MAX ? $share : $guarantee->plus($share));
                     $base = $baseMoney->toString();
                     $quantity = (string) $covered;
                     $detail = ($mode === GuaranteeMode::MAX ? 'max(' : '') . 'garant ' . self::sum($guarantee)
@@ -172,6 +174,19 @@ final class StaffPayCalculator
                         $amount = $amount->plus(Money::sum('0', ...array_map(fn (array $day) => $day[$field]->percent($percent, 0), $shared)));
                         $base = $baseMoney->plus($sharedBase)->toString();
                         $detail .= ' + ' . self::percentText($percent) . ' × ' . self::sum($sharedBase) . " (rol o'zgargan kun)";
+                    }
+                    if ($mode === GuaranteeMode::PLUS) {
+                        $returned = array_values(array_filter($days, fn (array $day) => !$day['worked'] && $day[$field]->isNegative()));
+                        if ($returned !== []) {
+                            $amount = $amount->plus(Money::sum('0', ...array_map(fn (array $day) => $day[$field]->percent($percent, 0), $returned)));
+                            $base = Money::of($base)->plus($sum($field, $returned))->toString();
+                            $detail .= ' − ' . self::percentText($percent) . ' × ' . self::sum($sum($field, $returned)->negated()) . " (ishlamagan kuni qaytarilgan)";
+                        }
+                        $guaranteed = $rate->times(count($worked));
+                        if ($amount->isLessThan($guaranteed)) {
+                            $amount = $guaranteed;
+                            $detail .= ', garantdan kam emas';
+                        }
                     }
                 }
                 break;

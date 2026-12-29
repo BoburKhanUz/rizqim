@@ -591,6 +591,7 @@ class FakeCashierBackend {
       'fiscal_pending': _fiscalPending(order),
       'booking_uuid': _bookingOf(order)?['uuid'],
       'deposit_available': _bookingOf(order)?['deposit_available'] ?? '0.00',
+      'cancel_after_refund': !_soldInClosedShift(order),
       'bills_out_of_date':
           _live(order).isNotEmpty &&
           order['bills_version'] != null &&
@@ -2123,6 +2124,16 @@ class FakeCashierBackend {
         pays.every((Map<String, Object?> p) => p['status'] == 'refunded');
   }
 
+  /// L review F2: the server's `cancel_after_refund` is false (and a cancel is 409 `sale_shift_closed`).
+  bool _soldInClosedShift(Map<String, Object?> order) =>
+      order['closed_at'] != null &&
+      _live(order)
+          .expand(_paymentsOf)
+          .any(
+            (Map<String, Object?> p) =>
+                closedShifts.containsKey('${p['shift_uuid']}'),
+          );
+
   static List<Map<String, Object?>> _paymentsOf(Map<String, Object?> b) =>
       (b['payments']! as List<Object?>).cast<Map<String, Object?>>();
 
@@ -2221,6 +2232,13 @@ class FakeCashierBackend {
         "Buyurtma yopilgan yoki bekor qilingan: uni o'zgartirib bo'lmaydi.",
       );
     }
+    if (_soldInClosedShift(order)) {
+      return _fail(
+        409,
+        'sale_shift_closed',
+        "Bu buyurtma yopilgan smenada sotilgan: u o'sha kunning sotuvi bo'lib qoladi. Pul qaytarilgan, bekor qilish shart emas.",
+      );
+    }
     final FakeResponse? denied = state.authorize(
       r.member,
       'orders.cancel',
@@ -2272,6 +2290,9 @@ class FakeCashierBackend {
   /// P3-35 (`AdvanceLedger::reverse`): the bill's deposit part back to the booking's deposits, newest first; a deposit
   /// that holds money again is `taken`.
   FakeResponse? _reverseDeposit(Map<String, Object?> order, int amount) {
+    if (banquetBackend?.releaseAdvance('${order['uuid']}', amount) ?? false) {
+      return null;
+    }
     final Map<String, Object?>? booking = _bookingOfOrder(order);
     final List<Map<String, Object?>> deposits = booking == null
         ? const <Map<String, Object?>>[]

@@ -250,6 +250,11 @@ davr. Aziz 5 smena ishladi, sotuvi 12 000 000, xizmat haqi (15%) 1 800 000.
 Xuddi shu qoida **Garant + foiz** rejimida: 3 × 150 000 + 5% × 7 000 000 = 450 000 + 350 000 = **800 000**. Har kun alohida
 taqqoslanadi: yomon kun garantiga tushadi, yaxshi kun foizga qarab oshadi.
 
+**Pul keyin qaytarilsa.** **Garant + foiz** rejimida qaytarilgan schyotning foizi xodimning dam olish kunida qaytarilgan bo'lsa ham bir marta
+ayriladi: yuqoridagi xodimning 1 000 000 lik schyoti ishlamagan kuni qaytarilsa, 450 000 + 5% × 6 000 000 = **750 000**. Ishlagan
+smenalar garantidan (450 000) kam bo'lmaydi. **Garant yoki foiz** (har smena uchun) rejimida ishlamagan kuni qaytarilgan pul hozircha
+ayrilmaydi: kerak bo'lsa qoralamada **Tuzatish** bilan kiriting.
+
 **Garant, butun davr uchun.** Oylik davr (30 kun), garant 3 000 000, 4% sotuvdan, bitta qoida butun oy kuchda. Sotuv 60 000 000 →
 foiz 2 400 000. **Garant yoki foiz**: max(3 000 000; 2 400 000) = **3 000 000**; **Garant + foiz**: 3 000 000 + 2 400 000 = **5 400 000**. Garant
 **ishlagan smenalar soniga bog'liq emas**. Davr o'rtasida qoida o'zgarsa, garant qoida kuchda bo'lgan kunlar ulushida olinadi

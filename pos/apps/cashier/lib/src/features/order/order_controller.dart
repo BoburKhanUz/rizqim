@@ -120,6 +120,10 @@ class OrderController extends ChangeNotifier {
 
   bool get isOpen => _order == null ? _uuid == null : _order!.isOpen;
 
+  /// Review LR F1: everything left on the order was paid already, so the change that took the last unpaid dish away
+  /// ended it (the server closes it as any paid order).
+  bool get paidOut => _order?.status == 'delivered';
+
   /// The till works from its copies and its queue right now (no server).
   bool get offline => data.offline?.active ?? false;
 
@@ -532,6 +536,9 @@ class OrderController extends ChangeNotifier {
       final PosOrderItem? voided = _order?.item(item.id);
       if (voided != null) unawaited(tickets.printVoid(_order!, voided));
     }
+    if (ok && paidOut) {
+      _emit("Qolgan taomlar to'langan edi: buyurtma yopildi, stol bo'sh.");
+    }
     if (ok && offline && readyWithNothingLeft) {
       // Wave V: online the order page offers the cancel now; offline nothing can cancel it (no queued operation)
       _emit(
@@ -655,6 +662,7 @@ class OrderController extends ChangeNotifier {
     PosOrderItem item,
     MoveItemChoice to, {
     required ApprovalRunner approve,
+    Future<bool> Function(PosMergePreview lost)? confirmLost,
   }) async {
     if (refuseMoveOffline()) return null;
     PosItemMove? moved;
@@ -667,6 +675,7 @@ class OrderController extends ChangeNotifier {
         toOrderUuid: to.order?.uuid,
         toTableId: to.table?.id,
         approvalToken: t,
+        confirmLost: confirmLost,
       );
       moved = m;
       return m.source;
@@ -675,10 +684,7 @@ class OrderController extends ChangeNotifier {
     if (!ok || m == null) return null;
     final String what =
         '${item.displayName} (${(to.quantity ?? item.quantity).label(item.unit)})';
-    final String lost = m.lostDiscount == null
-        ? ''
-        : " Eski hisobdagi ${m.lostDiscount!.format()} chegirma u bilan yopildi.";
-    _emit("$what ko'chirildi: ${to.place}.$lost");
+    _emit("$what ko'chirildi: ${to.place}.${m.aftermath}");
     return m;
   }
 

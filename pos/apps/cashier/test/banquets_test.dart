@@ -381,6 +381,62 @@ void main() {
     },
   );
 
+  testWidgets(
+    'the settled bill refunded later: the money waits on the event page and is handed over once',
+    (WidgetTester tester) async {
+      final BanquetTill t = BanquetTill();
+      final String a = t.b.seedEvent(date: '2026-10-22', status: 'confirmed');
+      await pumpHome(tester, t.p.h);
+      for (final Map<String, Object?> r in t.rows(a).skip(1).toList()) {
+        await settle(
+          tester,
+          t.p.h.data.banquetPayments.pay(
+            a,
+            '${r['uuid']}',
+            const PosBanquetPayInput(tender: PosTender.cash),
+          ),
+        );
+      }
+      await openBanquets(tester);
+      await openEvent(tester, a);
+      await tapKey(tester, 'banquet-settlement');
+      await tapKey(tester, 'banquet-settle');
+      expect(find.byType(BillingPage), findsOneWidget);
+      expect(t.b.events[a]!['status'], 'settled');
+
+      // The guest is not satisfied: the whole prepayment goes back, and the till says where the money waits
+      await tapOn(tester, find.text('Pulni qaytarish').first);
+      expect(
+        find.textContaining('summa tadbir zakladiga qaytadi'),
+        findsOneWidget,
+      );
+      await tapText(tester, 'Taom sifatsiz');
+      await tapButton(tester, 'Qaytarish');
+      await typePin(tester, '5926');
+      await tester.pumpAndSettle();
+      expect(t.p.backend.refunds.single['amount'], '40000000.00');
+      await tester.pump(const Duration(seconds: 6));
+
+      Navigator.of(tester.element(find.byType(BillingPage))).pop();
+      await tester.pumpAndSettle();
+      expect(find.text('Mijozga beriladigan zaklad'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('banquet-settlement-due')),
+        findsNothing,
+      );
+      await tapKey(tester, 'banquet-refund-excess');
+      await tapButton(tester, 'Qaytarish');
+      await typePin(tester, '5926');
+      expect(find.text('Zaklad mijozga qaytarildi.'), findsOneWidget);
+      expect(t.receipts.last, contains('QAYTARISH CHEKI'));
+      expect(t.b.settlements[a]!['excess_status'], 'refunded');
+      expect(
+        find.byKey(const ValueKey<String>('banquet-refund-excess')),
+        findsNothing,
+      );
+    },
+  );
+
   group('cancellation at the till', () {
     testWidgets(
       '20 days before: the rule, 30 % retained, the cash back from the drawer; the refund and the retained receipts',

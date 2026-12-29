@@ -137638,6 +137638,9 @@
                                                                             },
                                                                             "deposit_available": {
                                                                                 "type": "string"
+                                                                            },
+                                                                            "cancel_after_refund": {
+                                                                                "type": "boolean"
                                                                             }
                                                                         },
                                                                         "required": [
@@ -137657,7 +137660,8 @@
                                                                             "fiscal_pending",
                                                                             "bills_out_of_date",
                                                                             "booking_uuid",
-                                                                            "deposit_available"
+                                                                            "deposit_available",
+                                                                            "cancel_after_refund"
                                                                         ]
                                                                     },
                                                                     "bills": {
@@ -140038,6 +140042,9 @@
                                                         },
                                                         "deposit_available": {
                                                             "type": "string"
+                                                        },
+                                                        "cancel_after_refund": {
+                                                            "type": "boolean"
                                                         }
                                                     },
                                                     "required": [
@@ -140057,7 +140064,8 @@
                                                         "fiscal_pending",
                                                         "bills_out_of_date",
                                                         "booking_uuid",
-                                                        "deposit_available"
+                                                        "deposit_available",
+                                                        "cancel_after_refund"
                                                     ]
                                                 }
                                             },
@@ -141276,6 +141284,9 @@
                                                         },
                                                         "deposit_available": {
                                                             "type": "string"
+                                                        },
+                                                        "cancel_after_refund": {
+                                                            "type": "boolean"
                                                         }
                                                     },
                                                     "required": [
@@ -141295,7 +141306,8 @@
                                                         "fiscal_pending",
                                                         "bills_out_of_date",
                                                         "booking_uuid",
-                                                        "deposit_available"
+                                                        "deposit_available",
+                                                        "cancel_after_refund"
                                                     ]
                                                 }
                                             },
@@ -142383,6 +142395,9 @@
                                                         },
                                                         "deposit_available": {
                                                             "type": "string"
+                                                        },
+                                                        "cancel_after_refund": {
+                                                            "type": "boolean"
                                                         }
                                                     },
                                                     "required": [
@@ -142402,7 +142417,8 @@
                                                         "fiscal_pending",
                                                         "bills_out_of_date",
                                                         "booking_uuid",
-                                                        "deposit_available"
+                                                        "deposit_available",
+                                                        "cancel_after_refund"
                                                     ]
                                                 }
                                             },
@@ -169140,6 +169156,9 @@
                                                         },
                                                         "deposit_available": {
                                                             "type": "string"
+                                                        },
+                                                        "cancel_after_refund": {
+                                                            "type": "boolean"
                                                         }
                                                     },
                                                     "required": [
@@ -169159,7 +169178,8 @@
                                                         "fiscal_pending",
                                                         "bills_out_of_date",
                                                         "booking_uuid",
-                                                        "deposit_available"
+                                                        "deposit_available",
+                                                        "cancel_after_refund"
                                                     ]
                                                 },
                                                 "bills": {
@@ -170651,6 +170671,9 @@
                                                         },
                                                         "deposit_available": {
                                                             "type": "string"
+                                                        },
+                                                        "cancel_after_refund": {
+                                                            "type": "boolean"
                                                         }
                                                     },
                                                     "required": [
@@ -170670,7 +170693,8 @@
                                                         "fiscal_pending",
                                                         "bills_out_of_date",
                                                         "booking_uuid",
-                                                        "deposit_available"
+                                                        "deposit_available",
+                                                        "cancel_after_refund"
                                                     ]
                                                 },
                                                 "bills": {
@@ -172068,7 +172092,7 @@
         "/v1/pos/orders/{uuid}/cancel": {
             "post": {
                 "operationId": "posOrder.cancel",
-                "description": "`reason` is required. orders.cancel, or a manager's one-time `approval_token` for orders.cancel (POST\n/pos/approvals; 403 `approval_required`). An order with a payment is refused: 409 `has_payments` (refund the\npayments first, POST /pos/refunds). Every line still on the order is voided — lines already sent get a kitchen\nvoid (\"O'CHIRILDI\"), unsent lines give their stock and kazan portion back — open or printed bills are voided, the\norder becomes `canceled` and its table free; a booking's order completes the booking (its deposits stay\n`taken`, to refund or retain). Audited; the owner is alerted. P3-37: a closed order whose every payment was\nrefunded in full (`payment_status` refunded) is cancelled too, with the same permission: it becomes `canceled`,\nkeeps `closed_at`, its lines and paid bills stay, no receipt is issued (the refund receipts already reverse the\nsale). Any other closed or cancelled order: 422 `order_closed`. 409 `version_conflict`.",
+                "description": "`reason` is required. orders.cancel, or a manager's one-time `approval_token` for orders.cancel (POST\n/pos/approvals; 403 `approval_required`). An order with a payment is refused: 409 `has_payments` (refund the\npayments first, POST /pos/refunds). Every line still on the order is voided — lines already sent get a kitchen\nvoid (\"O'CHIRILDI\"), unsent lines give their stock and kazan portion back — open or printed bills are voided, the\norder becomes `canceled` and its table free; a booking's order completes the booking (its deposits stay\n`taken`, to refund or retain). Audited; the owner is alerted. P3-37: a closed order whose every payment was\nrefunded in full (`payment_status` refunded) is cancelled too, with the same permission: it becomes `canceled`,\nkeeps `closed_at`, its lines and paid bills stay, no receipt is issued (the refund receipts already reverse the\nsale). 409 `sale_shift_closed`: it was paid in a shift that is closed since; that day keeps its sale and the\norder stays refunded. Any other closed or cancelled order: 422 `order_closed`. 409 `version_conflict`.",
                 "summary": "Cancel the whole order",
                 "tags": [
                     "POS: orders"
@@ -175396,6 +175420,9 @@
                                                         },
                                                         "deposit_available": {
                                                             "type": "string"
+                                                        },
+                                                        "cancel_after_refund": {
+                                                            "type": "boolean"
                                                         }
                                                     },
                                                     "required": [
@@ -175415,7 +175442,8 @@
                                                         "fiscal_pending",
                                                         "bills_out_of_date",
                                                         "booking_uuid",
-                                                        "deposit_available"
+                                                        "deposit_available",
+                                                        "cancel_after_refund"
                                                     ]
                                                 },
                                                 "bills": {
@@ -180005,7 +180033,7 @@
         "/v1/pos/orders/{uuid}/items/{item}/move": {
             "post": {
                 "operationId": "posOrder.moveItem",
-                "description": "Review L (LH 7): one line, or `quantity` of it, to another open hall order of the branch (`to_order_uuid`) or to\na new bill at a free table (`to_table_id`, with `guests_count` of the guests who go there, 1 by default). The\ndish keeps its kitchen state, times, course, note, modifiers and price; nothing is sent to the kitchen or taken\nfrom the stock again. The kitchen display shows it under the new table (`moved_from`).\n\nFree until a guest bill of either order is printed, then orders.void_item or a manager's `approval_token` for it;\nanother waiter's order needs orders.manage approved, one approval covers both orders. `source` and `target` are\nthe two orders as they are now: the same one when it was the only dish and went to a free table (the whole order\nmoved); `source_closed` when the emptied order was closed; `lost_discount`: the amount discount it held.\n\n409 `version_conflict` (the source's `version`), `table_has_order` (somebody opened a bill there: choose it),\n`target_closed`, `paid_bill_affected` (the dish is on a bill being paid); 422 `quantity_invalid`\n(`available`), `weight_pending`, `not_divisible`, `same_order`, `same_table`, `table_occupied`, `table_inactive`,\n`already_void`, `banquet_order`, `move_not_allowed`. Needs tables.manage. Online only: a till without the server\ncannot know both orders.",
+                "description": "Review L (LH 7): one line, or `quantity` of it, to another open hall order of the branch (`to_order_uuid`) or to\na new bill at a free table (`to_table_id`, with `guests_count` of the guests who go there, 1 by default). The\ndish keeps its kitchen state, times, course, note, modifiers and price; nothing is sent to the kitchen or taken\nfrom the stock again. The kitchen display shows it under the new table (`moved_from`).\n\nFree until a guest bill of either order is printed, then orders.void_item or a manager's `approval_token` for it;\nanother waiter's order needs orders.manage approved, one approval covers both orders. `source` and `target` are\nthe two orders as they are now: the same one when it was the only dish and went to a free table (the whole order\nmoved); `source_closed` when the emptied order was closed, or when the rest had been paid and it ended as a paid\norder (`source.status` is `delivered`; a void of the last unpaid line ends it too). An emptied order's\ndiscount and waived charges are not carried over: `lost_discount` (of either kind) and `lost_waived` name them.\n\nWith `ask_lost: true` a move that would lose them changes nothing and answers 409 `move_loses` with what\nmerge-preview says (`total_before`, `total_after`, `lost`, `discount`): name it, then send the move again without\nthe flag under a new Idempotency-Key; an `approval_token` stays valid for it.\n\n409 `version_conflict` (the source's `version`), `table_has_order` (somebody opened a bill there: choose it),\n`target_closed`, `paid_bill_affected` (the dish is on a bill being paid); 422 `quantity_invalid`\n(`available`), `weight_pending`, `not_divisible`, `same_order`, `same_table`, `table_occupied`, `table_inactive`,\n`already_void`, `banquet_order`, `move_not_allowed`. Needs tables.manage. Online only: a till without the server\ncannot know both orders.",
                 "summary": "Move a dish to another table",
                 "tags": [
                     "POS: orders"
@@ -180084,6 +180112,12 @@
                                             "null"
                                         ],
                                         "maxLength": 255
+                                    },
+                                    "ask_lost": {
+                                        "type": [
+                                            "boolean",
+                                            "null"
+                                        ]
                                     }
                                 },
                                 "required": [
@@ -182037,6 +182071,28 @@
                                                         "string",
                                                         "null"
                                                     ]
+                                                },
+                                                "lost_waived": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "charge": {
+                                                                "type": "string"
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "amount": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "charge",
+                                                            "label",
+                                                            "amount"
+                                                        ]
+                                                    }
                                                 }
                                             },
                                             "required": [
@@ -182044,7 +182100,8 @@
                                                 "target",
                                                 "item_id",
                                                 "source_closed",
-                                                "lost_discount"
+                                                "lost_discount",
+                                                "lost_waived"
                                             ]
                                         }
                                     },
