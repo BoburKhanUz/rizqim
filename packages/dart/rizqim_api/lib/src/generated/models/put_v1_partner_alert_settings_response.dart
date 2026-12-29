@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data342.dart';
+import 'data346.dart';
 
 part 'put_v1_partner_alert_settings_response.g.dart';
 
@@ -22,7 +22,7 @@ class PutV1PartnerAlertSettingsResponse {
 
   final bool success;
   final String message;
-  final Data342 data;
+  final Data346 data;
 
   Map<String, Object?> toJson() =>
       _$PutV1PartnerAlertSettingsResponseToJson(this);

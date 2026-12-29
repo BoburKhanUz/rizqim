@@ -81,6 +81,8 @@ Rangli belgilar:
   Siz yopilgach to'langan bo'lsa, o'zi qabul bo'lmaydi: qabul qilish yoki rad etishni o'zingiz tanlaysiz.
 - **Bugun 17:00 ga · Tayyorlashni 16:30 da boshlang** — mijoz keyinroq olib ketadi. Hozir qabul qiling, vaqtida pishiring.
 - **Oshxona: 2/5 tayyor** — oshxonada taomlar qancha tayyor. Hammasi tayyor bo'lsa yashil.
+- **Puli kassada olinmagan** — naqd olib ketish buyurtmasi, filialda kassa smenasi ochiq, pulni kassir hali olmagan. Topshirish to'xtamaydi,
+  lekin avval pul olinganini kassirdan so'rang. Telegramdagi buyurtma xabarida ham topshirilganda shu aytiladi.
 - Holat belgisi: sariq — **Yangi**; ko'k — jarayonda; yashil — **Yetkazildi**; qizil — **Bekor qilindi** yoki **Rad etildi**.
 
 ### Tugmalar

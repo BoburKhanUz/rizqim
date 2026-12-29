@@ -4,30 +4,49 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'sms_phones2.dart';
+import 'stop_list_subject.dart';
+import 'closes2.dart';
 
 part 'data342.g.dart';
 
 @JsonSerializable()
 class Data342 {
   const Data342({
+    required this.id,
     required this.branchId,
-    required this.smsEnabled,
-    required this.smsPhones,
-    required this.maxSmsPhones,
+    required this.type,
+    required this.subjectId,
+    required this.subjectUuid,
+    required this.name,
+    required this.reason,
+    required this.until,
+    required this.createdBy,
+    required this.createdByName,
+    required this.createdAt,
+    this.closes,
   });
 
   factory Data342.fromJson(Map<String, Object?> json) =>
       _$Data342FromJson(json);
 
+  final int id;
   @JsonKey(name: 'branch_id')
   final int branchId;
-  @JsonKey(name: 'sms_enabled')
-  final bool smsEnabled;
-  @JsonKey(name: 'sms_phones')
-  final List<SmsPhones2> smsPhones;
-  @JsonKey(name: 'max_sms_phones')
-  final int maxSmsPhones;
+  final StopListSubject type;
+  @JsonKey(name: 'subject_id')
+  final int subjectId;
+  @JsonKey(name: 'subject_uuid')
+  final String? subjectUuid;
+  final String? name;
+  final String? reason;
+  final String? until;
+  @JsonKey(name: 'created_by')
+  final int? createdBy;
+  @JsonKey(name: 'created_by_name')
+  final String? createdByName;
+  @JsonKey(name: 'created_at')
+  final String? createdAt;
+  final Closes2? closes;
 
   Map<String, Object?> toJson() => _$Data342ToJson(this);
 }

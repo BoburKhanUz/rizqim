@@ -4,20 +4,17 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'ingredient2.dart';
-import 'prices2.dart';
-
 part 'data128.g.dart';
 
 @JsonSerializable()
 class Data128 {
-  const Data128({required this.ingredient, required this.prices});
+  const Data128({required this.deleted, required this.archived});
 
   factory Data128.fromJson(Map<String, Object?> json) =>
       _$Data128FromJson(json);
 
-  final Ingredient2 ingredient;
-  final List<Prices2> prices;
+  final bool deleted;
+  final bool archived;
 
   Map<String, Object?> toJson() => _$Data128ToJson(this);
 }

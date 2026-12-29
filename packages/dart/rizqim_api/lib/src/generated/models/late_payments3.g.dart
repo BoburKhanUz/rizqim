@@ -11,6 +11,7 @@ LatePayments3 _$LatePayments3FromJson(Map<String, dynamic> json) =>
       count: (json['count'] as num).toInt(),
       amount: json['amount'] as String,
       cash: json['cash'] as String,
+      tips: json['tips'] as String?,
     );
 
 Map<String, dynamic> _$LatePayments3ToJson(LatePayments3 instance) =>
@@ -18,4 +19,5 @@ Map<String, dynamic> _$LatePayments3ToJson(LatePayments3 instance) =>
       'count': instance.count,
       'amount': instance.amount,
       'cash': instance.cash,
+      'tips': instance.tips,
     };

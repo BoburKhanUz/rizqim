@@ -7,25 +7,15 @@ part of 'data351.dart';
 // **************************************************************************
 
 Data351 _$Data351FromJson(Map<String, dynamic> json) => Data351(
-  packages: (json['packages'] as List<dynamic>)
-      .map((e) => Packages2.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  extras: (json['extras'] as List<dynamic>)
-      .map((e) => Extras3.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  halls: (json['halls'] as List<dynamic>)
-      .map((e) => Halls6.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  settings: Settings7.fromJson(json['settings'] as Map<String, dynamic>),
-  eventTypes: (json['event_types'] as List<dynamic>)
-      .map((e) => EventTypes2.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  token: json['token'] as String,
+  permission: json['permission'] as String,
+  expiresAt: json['expires_at'] as String,
+  approvedBy: ApprovedBy.fromJson(json['approved_by'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data351ToJson(Data351 instance) => <String, dynamic>{
-  'packages': instance.packages,
-  'extras': instance.extras,
-  'halls': instance.halls,
-  'settings': instance.settings,
-  'event_types': instance.eventTypes,
+  'token': instance.token,
+  'permission': instance.permission,
+  'expires_at': instance.expiresAt,
+  'approved_by': instance.approvedBy,
 };

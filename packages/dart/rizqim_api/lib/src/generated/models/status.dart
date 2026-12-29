@@ -6,29 +6,37 @@ import 'package:json_annotation/json_annotation.dart';
 
 @JsonEnum()
 enum Status {
-  @JsonValue('ok')
-  ok('ok'),
-  @JsonValue('degraded')
-  degraded('degraded'),
+  @JsonValue('pending')
+  pending('pending'),
+  @JsonValue('owner_replied')
+  ownerReplied('owner_replied'),
+  @JsonValue('in_review')
+  inReview('in_review'),
+  @JsonValue('closed')
+  closed('closed'),
+
+  /// The name has been replaced because it contains a keyword. Original name: `null`.
+  @JsonValue(null)
+  valueNull(null),
 
   /// Default value for all unparsed values, allows backward compatibility when adding new values on the backend.
   $unknown(null);
 
   const Status(this.json);
 
-  factory Status.fromJson(String json) =>
+  factory Status.fromJson(String? json) =>
       values.firstWhere((e) => e.json == json, orElse: () => $unknown);
 
   final String? json;
-  String toJson() {
+  String? toJson() {
     final value = json;
     if (value == null) {
       throw StateError(
-        'Cannot convert enum value with null JSON representation to String. '
+        'Cannot convert enum value with null JSON representation to String?. '
         'This usually happens for \$unknown or @JsonValue(null) entries.',
       );
     }
-    return value as String;
+    return value as String?;
   }
 
   @override

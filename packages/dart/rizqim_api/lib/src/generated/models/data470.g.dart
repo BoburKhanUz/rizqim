@@ -7,17 +7,33 @@ part of 'data470.dart';
 // **************************************************************************
 
 Data470 _$Data470FromJson(Map<String, dynamic> json) => Data470(
-  businessDate: json['business_date'] as String,
-  preparing: (json['preparing'] as List<dynamic>)
-      .map((e) => Preparing2.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  ready: (json['ready'] as List<dynamic>)
-      .map((e) => Ready2.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  orderUuid: json['order_uuid'] as String,
+  number: (json['number'] as num).toInt(),
+  businessDate: json['business_date'] as String?,
+  status: json['status'] == null
+      ? null
+      : PickupStatus.fromJson(json['status'] as String),
+  channel: json['channel'] as String,
+  orderStatus: json['order_status'] as String,
+  readyAt: json['ready_at'] as String?,
+  calledAt: json['called_at'] as String?,
+  callCount: (json['call_count'] as num).toInt(),
+  handedAt: json['handed_at'] as String?,
+  openedAt: json['opened_at'] as String?,
+  tillUnpaid: json['till_unpaid'] as bool?,
 );
 
 Map<String, dynamic> _$Data470ToJson(Data470 instance) => <String, dynamic>{
+  'order_uuid': instance.orderUuid,
+  'number': instance.number,
   'business_date': instance.businessDate,
-  'preparing': instance.preparing,
-  'ready': instance.ready,
+  'status': instance.status,
+  'channel': instance.channel,
+  'order_status': instance.orderStatus,
+  'ready_at': instance.readyAt,
+  'called_at': instance.calledAt,
+  'call_count': instance.callCount,
+  'handed_at': instance.handedAt,
+  'opened_at': instance.openedAt,
+  'till_unpaid': instance.tillUnpaid,
 };

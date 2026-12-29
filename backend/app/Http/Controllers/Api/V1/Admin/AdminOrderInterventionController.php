@@ -74,6 +74,8 @@ class AdminOrderInterventionController extends AdminController
         $stores = \App\Services\Payment\StoreOwnRefund::label(\App\Services\Payment\StoreOwnRefund::of($order, $order->payments()->get()));
 
         return $this->success($this->card($request, $order), match (true) {
+            // Review L: a till took the money and gives it back
+            \App\Domain\Pos\Billing\OnlineTillPayment::held($order)->isPositive() => 'Buyurtma bekor qilindi. Puli kassada olingan: uni ovqatxona kassadan qaytaradi.',
             !$result->manualRefundRequired => 'Buyurtma bekor qilindi.',
             $stores !== null => "Buyurtma bekor qilindi. {$stores}: ovqatxonaga xabar bering.",
             default => "Buyurtma bekor qilindi. To'lov mijozga qaytarilishi kerak: qaytarish so'rovini yarating.",

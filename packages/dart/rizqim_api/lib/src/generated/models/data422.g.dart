@@ -7,27 +7,13 @@ part of 'data422.dart';
 // **************************************************************************
 
 Data422 _$Data422FromJson(Map<String, dynamic> json) => Data422(
-  text: json['text'] as String?,
-  channels: Channels5.fromJson(json['channels'] as Map<String, dynamic>),
-  enabled: json['enabled'] as bool,
-  cooldownDays: (json['cooldown_days'] as num).toInt(),
-  canSend: json['can_send'] as bool,
-  reason: json['reason'] == null
-      ? null
-      : DebtReminderRefusal.fromJson(json['reason'] as String),
-  reasonText: json['reason_text'] as String?,
-  lastRemindedAt: json['last_reminded_at'] as String?,
-  nextAllowedAt: json['next_allowed_at'] as String?,
+  members: (json['members'] as List<dynamic>)
+      .map((e) => Members.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  activeCount: (json['active_count'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data422ToJson(Data422 instance) => <String, dynamic>{
-  'text': instance.text,
-  'channels': instance.channels,
-  'enabled': instance.enabled,
-  'cooldown_days': instance.cooldownDays,
-  'can_send': instance.canSend,
-  'reason': instance.reason,
-  'reason_text': instance.reasonText,
-  'last_reminded_at': instance.lastRemindedAt,
-  'next_allowed_at': instance.nextAllowedAt,
+  'members': instance.members,
+  'active_count': instance.activeCount,
 };

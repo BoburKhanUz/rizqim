@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'items72.dart';
+import 'items75.dart';
 
 part 'batch_writeoffs4.g.dart';
 
@@ -16,7 +16,7 @@ class BatchWriteoffs4 {
       _$BatchWriteoffs4FromJson(json);
 
   final int count;
-  final List<Items72> items;
+  final List<Items75> items;
 
   Map<String, Object?> toJson() => _$BatchWriteoffs4ToJson(this);
 }

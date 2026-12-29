@@ -5,7 +5,7 @@
 import 'package:json_annotation/json_annotation.dart';
 
 import 'type6.dart';
-import 'status5.dart';
+import 'status6.dart';
 import 'payment_form.dart';
 import 'lines66.dart';
 import 'payments44.dart';
@@ -40,7 +40,7 @@ class Receipt17 {
 
   final String uuid;
   final Type6 type;
-  final Status5 status;
+  final Status6 status;
   @JsonKey(name: 'payment_form')
   final PaymentForm paymentForm;
   @JsonKey(name: 'non_fiscal')

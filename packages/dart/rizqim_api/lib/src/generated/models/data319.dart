@@ -4,20 +4,26 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'count4.dart';
-import 'lines24.dart';
+import 'counts6.dart';
 
 part 'data319.g.dart';
 
 @JsonSerializable()
 class Data319 {
-  const Data319({required this.count, required this.lines});
+  const Data319({
+    required this.branchId,
+    required this.counts,
+    required this.nextCursor,
+  });
 
   factory Data319.fromJson(Map<String, Object?> json) =>
       _$Data319FromJson(json);
 
-  final Count4 count;
-  final List<Lines24> lines;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  final List<Counts6> counts;
+  @JsonKey(name: 'next_cursor')
+  final String? nextCursor;
 
   Map<String, Object?> toJson() => _$Data319ToJson(this);
 }

@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data134.dart';
+import 'data137.dart';
 
 part 'post_v1_owner_costing_recipes_import_osh_preview_response.g.dart';
 
@@ -22,7 +22,7 @@ class PostV1OwnerCostingRecipesImportOshPreviewResponse {
 
   final bool success;
   final String message;
-  final Data134 data;
+  final Data137 data;
 
   Map<String, Object?> toJson() =>
       _$PostV1OwnerCostingRecipesImportOshPreviewResponseToJson(this);

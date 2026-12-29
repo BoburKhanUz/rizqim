@@ -4,69 +4,42 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'type6.dart';
-import 'status5.dart';
-import 'payment_form.dart';
-import 'lines62.dart';
-import 'payments38.dart';
+import 'account6.dart';
+import 'entries13.dart';
 
 part 'data429.g.dart';
 
 @JsonSerializable()
 class Data429 {
   const Data429({
-    required this.uuid,
-    required this.type,
-    required this.status,
-    required this.paymentForm,
-    required this.nonFiscal,
-    required this.total,
-    required this.vatTotal,
-    required this.fiscalSign,
-    required this.receiptNumber,
-    required this.qrUrl,
-    required this.terminalId,
-    required this.error,
-    required this.issuedAt,
-    required this.createdAt,
-    required this.branchId,
-    required this.originalReceiptUuid,
-    required this.lines,
-    required this.payments,
+    required this.account,
+    required this.from,
+    required this.to,
+    required this.openingBalance,
+    required this.closingBalance,
+    required this.chargesTotal,
+    required this.repaymentsTotal,
+    required this.adjustmentsTotal,
+    required this.entries,
   });
 
   factory Data429.fromJson(Map<String, Object?> json) =>
       _$Data429FromJson(json);
 
-  final String uuid;
-  final Type6 type;
-  final Status5 status;
-  @JsonKey(name: 'payment_form')
-  final PaymentForm paymentForm;
-  @JsonKey(name: 'non_fiscal')
-  final bool nonFiscal;
-  final String total;
-  @JsonKey(name: 'vat_total')
-  final String vatTotal;
-  @JsonKey(name: 'fiscal_sign')
-  final String? fiscalSign;
-  @JsonKey(name: 'receipt_number')
-  final String? receiptNumber;
-  @JsonKey(name: 'qr_url')
-  final String? qrUrl;
-  @JsonKey(name: 'terminal_id')
-  final String? terminalId;
-  final String? error;
-  @JsonKey(name: 'issued_at')
-  final String? issuedAt;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
-  @JsonKey(name: 'branch_id')
-  final int? branchId;
-  @JsonKey(name: 'original_receipt_uuid')
-  final String? originalReceiptUuid;
-  final List<Lines62> lines;
-  final List<Payments38> payments;
+  final Account6 account;
+  final String from;
+  final String to;
+  @JsonKey(name: 'opening_balance')
+  final String openingBalance;
+  @JsonKey(name: 'closing_balance')
+  final String closingBalance;
+  @JsonKey(name: 'charges_total')
+  final String chargesTotal;
+  @JsonKey(name: 'repayments_total')
+  final String repaymentsTotal;
+  @JsonKey(name: 'adjustments_total')
+  final String adjustmentsTotal;
+  final List<Entries13> entries;
 
   Map<String, Object?> toJson() => _$Data429ToJson(this);
 }

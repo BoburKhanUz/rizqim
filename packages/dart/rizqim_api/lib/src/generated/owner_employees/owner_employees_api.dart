@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:retrofit/retrofit.dart';
 
 import '../models/delete_v1_owner_employees_id_response.dart';
+import '../models/get_v1_owner_employees_id_unpaid_response.dart';
 import '../models/get_v1_owner_employees_response.dart';
 import '../models/post_v1_owner_employees_employee_id_transfer_response.dart';
 import '../models/post_v1_owner_employees_invite_response.dart';
@@ -49,6 +50,17 @@ abstract class OwnerEmployeesApi {
   /// the person stays possible.
   @DELETE('/v1/owner/employees/{id}')
   Future<DeleteV1OwnerEmployeesIdResponse> ownerEmployeeDestroy({
+    @Path('id') required String id,
+  });
+
+  /// What the employee is still owed.
+  ///
+  /// For the question before a removal, which it does not hold back: whoever leaves stays on the pay statements of the days.
+  /// they worked, with the role they had, and is paid from there. `statements`: the unpaid lines of closed pay statements.
+  /// `not_counted_from`: the first day of paid work on no closed statement yet (null: none). `courier_earnings`: earned by.
+  /// delivering and not marked paid (GET /dispatch/earnings).
+  @GET('/v1/owner/employees/{id}/unpaid')
+  Future<GetV1OwnerEmployeesIdUnpaidResponse> ownerEmployeeUnpaid({
     @Path('id') required String id,
   });
 }

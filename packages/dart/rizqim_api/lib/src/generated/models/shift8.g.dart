@@ -22,7 +22,7 @@ Shift8 _$Shift8FromJson(Map<String, dynamic> json) => Shift8(
   closedAt: json['closed_at'] as String?,
   closedBy: json['closed_by'] == null
       ? null
-      : ClosedBy9.fromJson(json['closed_by'] as Map<String, dynamic>),
+      : ClosedBy10.fromJson(json['closed_by'] as Map<String, dynamic>),
   expectedCash: json['expected_cash'] as String?,
   countedCash: json['counted_cash'] as String?,
   countedBreakdown: (json['counted_breakdown'] as Map<String, dynamic>?)?.map(
@@ -32,6 +32,9 @@ Shift8 _$Shift8FromJson(Map<String, dynamic> json) => Shift8(
   zNumber: (json['z_number'] as num?)?.toInt(),
   forceClosed: json['force_closed'] as bool,
   closeNote: json['close_note'] as String?,
+  openingCheck: json['opening_check'] == null
+      ? null
+      : OpeningCheck10.fromJson(json['opening_check'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Shift8ToJson(Shift8 instance) => <String, dynamic>{
@@ -52,4 +55,5 @@ Map<String, dynamic> _$Shift8ToJson(Shift8 instance) => <String, dynamic>{
   'z_number': instance.zNumber,
   'force_closed': instance.forceClosed,
   'close_note': instance.closeNote,
+  'opening_check': instance.openingCheck,
 };

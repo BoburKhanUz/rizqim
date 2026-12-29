@@ -20,7 +20,7 @@ Bills3 _$Bills3FromJson(Map<String, dynamic> json) => Bills3(
   placeFeeAmount: json['place_fee_amount'] as String,
   packagingAmount: json['packaging_amount'] as String,
   packagingLines: (json['packaging_lines'] as List<dynamic>)
-      .map((e) => PackagingLines11.fromJson(e as Map<String, dynamic>))
+      .map((e) => PackagingLines14.fromJson(e as Map<String, dynamic>))
       .toList(),
   banquetAmount: json['banquet_amount'] as String,
   banquetLines: (json['banquet_lines'] as List<dynamic>)
@@ -37,7 +37,7 @@ Bills3 _$Bills3FromJson(Map<String, dynamic> json) => Bills3(
   paidAt: json['paid_at'] as String?,
   fiscal: Fiscal35.fromJson(json['fiscal'] as Map<String, dynamic>),
   items: (json['items'] as List<dynamic>)
-      .map((e) => Items43.fromJson(e as Map<String, dynamic>))
+      .map((e) => Items46.fromJson(e as Map<String, dynamic>))
       .toList(),
   payments: (json['payments'] as List<dynamic>)
       .map((e) => Payments43.fromJson(e as Map<String, dynamic>))
@@ -49,7 +49,7 @@ Bills3 _$Bills3FromJson(Map<String, dynamic> json) => Bills3(
   serviceChargeNotice: json['service_charge_notice'] as String?,
   ticket: json['ticket'] == null
       ? null
-      : Ticket13.fromJson(json['ticket'] as Map<String, dynamic>),
+      : Ticket14.fromJson(json['ticket'] as Map<String, dynamic>),
   createdAt: json['created_at'] as String?,
 );
 

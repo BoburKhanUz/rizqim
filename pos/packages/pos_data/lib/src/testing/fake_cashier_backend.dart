@@ -328,9 +328,7 @@ class FakeCashierBackend {
     'total_price': o['total_price'],
     'payment_status': _allRefunded(o)
         ? 'refunded'
-        : (o['status'] == 'delivered'
-              ? 'paid'
-              : (_paidOf(o) > 0 ? 'partial' : 'pending')),
+        : (_isClosed(o) ? 'paid' : (_paidOf(o) > 0 ? 'partial' : 'pending')),
     'bill_locked': o['bill_locked'],
     'bill_requested': o['bill_requested_at'] != null,
     'fiscal_pending': _fiscalPending(o),
@@ -340,7 +338,36 @@ class FakeCashierBackend {
     'closed_at': o['closed_at'],
     'updated_at': o['updated_at'],
     'online': null,
+    if (isTillPickup(o) && !_isClosed(o) && o['status'] != 'canceled')
+      'till_payable': true,
+    'queue': ?o['queue'],
+    'local_number': ?o['local_number'],
   };
+
+  /// Review L: the `q` of every closed list asked for; [closedSearch] false - a server that does not know it.
+  final List<String?> closedQueries = <String?>[];
+  bool closedSearch = true;
+
+  /// Review L: an online cash pickup the till takes the money of ([seedTillPickup]).
+  static bool isTillPickup(Map<String, Object?> o) =>
+      o['channel'] == 'telegram' || o['channel'] == 'mobile';
+
+  /// Paid: a POS order is delivered with it, an online one keeps its status (`closed_at` is set for both).
+  static bool _isClosed(Map<String, Object?> o) =>
+      isTillPickup(o) ? o['closed_at'] != null : o['status'] == 'delivered';
+
+  /// Review L: an accepted pickup of the Mini App or the customer app to be paid in cash at the till. [handed] - given to
+  /// the guest already (then it is among today's closed ones, its money still to be taken).
+  String seedTillPickup({String channel = 'telegram', bool handed = false}) {
+    final String uuid = state.seedOrder(age: const Duration(minutes: 20));
+    state.orders[uuid]!
+      ..['channel'] = channel
+      ..['type'] = 'pickup'
+      ..['guests_count'] = null
+      ..['waiter'] = null
+      ..['status'] = handed ? 'delivered' : 'preparing';
+    return uuid;
+  }
 
   Map<String, Object?> _onlineRow(Map<String, Object?> o) => <String, Object?>{
     'uuid': o['uuid'],
@@ -380,12 +407,27 @@ class FakeCashierBackend {
       }
     } else if (scope == 'closed') {
       for (final Map<String, Object?> o in state.orders.values) {
-        if (o['closed_at'] != null) rows.add(_posRow(o));
+        if (o['closed_at'] != null ||
+            isTillPickup(o) && o['status'] == 'delivered') {
+          rows.add(_posRow(o));
+        }
       }
       rows.sort(
         (Map<String, Object?> a, Map<String, Object?> b) =>
             '${b['closed_at']}'.compareTo('${a['closed_at']}'),
       );
+      closedQueries.add(r.query['q']);
+      final String? q = r.query['q'];
+      if (q != null && closedSearch) {
+        rows.removeWhere(
+          (Map<String, Object?> o) =>
+              !'${o['short_code']}'.contains(q) &&
+              !'${o['local_number'] ?? ''}'.contains(q) &&
+              '${(o['queue'] as Map?)?['number']}' != q,
+        );
+      }
+      // The server gives 300 at once
+      if (rows.length > 300) rows.removeRange(300, rows.length);
       return _ok(rows);
     } else {
       for (final Map<String, Object?> o in state.orders.values) {
@@ -507,7 +549,7 @@ class FakeCashierBackend {
     final int total = _t(order['total_price']);
     final int billed = _billedOf(order);
     final int paid = _paidOf(order);
-    final bool closed = order['status'] == 'delivered';
+    final bool closed = _isClosed(order);
     return <String, Object?>{
       'uuid': order['uuid'],
       'status': order['status'],
@@ -599,8 +641,10 @@ class FakeCashierBackend {
     if (denied != null) return denied;
     final FakeResponse? banquet = banquetBackend?.settleFirst(order);
     if (banquet != null) return banquet;
-    if (order['status'] == 'delivered' || order['status'] == 'canceled') {
-      return _fail(422, 'order_closed', 'Buyurtma yopilgan.');
+    if (_isClosed(order) || order['status'] == 'canceled') {
+      return isTillPickup(order) && order['status'] != 'canceled'
+          ? _fail(409, 'order_closed', 'Bu buyurtmaning puli kassada olingan.')
+          : _fail(422, 'order_closed', 'Buyurtma yopilgan.');
     }
     if ((r.data['version'] as num?)?.toInt() != order['version']) {
       return FakeResponse(409, <String, Object?>{
@@ -1362,14 +1406,14 @@ class FakeCashierBackend {
 
   void _close(Map<String, Object?> order) {
     order
-      ..['status'] = 'delivered'
+      ..['status'] = isTillPickup(order) ? order['status'] : 'delivered'
       ..['closed_at'] = _iso(state.now())
       ..['version'] = (order['version']! as int) + 1
       ..['updated_at'] = _iso(state.now());
     state.emit('order.status_changed', <String, Object?>{
       'order': <String, Object?>{
         'uuid': order['uuid'],
-        'status': 'delivered',
+        'status': order['status'],
         'store_id': FakePosState.storeId,
         'branch_id': FakePosState.branchId,
         'courier_id': null,
@@ -1624,7 +1668,7 @@ class FakeCashierBackend {
   }
 
   FakeResponse _closeOrder(Map<String, Object?> order) {
-    if (order['status'] == 'delivered') return _ok(_billing(order));
+    if (_isClosed(order)) return _ok(_billing(order));
     final bool settled =
         _live(order).isNotEmpty &&
         _live(order).every((Map<String, Object?> b) => b['status'] == 'paid') &&
@@ -2230,6 +2274,15 @@ class FakeCashierBackend {
         sumOf(moves.where((Map<String, Object?> x) => x['type'] == type));
     Iterable<Map<String, Object?>> tender(String t) =>
         pays.where((Map<String, Object?> p) => p['tender'] == t);
+    final List<Map<String, Object?>> onlinePays = <Map<String, Object?>>[
+      for (final MapEntry<String, List<Map<String, Object?>>> e
+          in bills.entries)
+        if (state.orders[e.key] case final Map<String, Object?> o
+            when isTillPickup(o))
+          for (final Map<String, Object?> p in pays)
+            if (e.value.contains(p['_bill']))
+              <String, Object?>{...p, 'order_uuid': e.key},
+    ];
     final int cashSales = sumOf(tender('cash'));
     final int cashRefunds = sumOf(
       refundsIn.where((Map<String, Object?> f) => f['method'] == 'cash'),
@@ -2393,6 +2446,18 @@ class FakeCashierBackend {
           'amount': _m(received),
         },
       ],
+      'online_orders': <String, Object?>{
+        'count': onlinePays
+            .map((Map<String, Object?> p) => p['order_uuid'])
+            .toSet()
+            .length,
+        'amount': _m(sumOf(onlinePays)),
+        'cash': _m(
+          sumOf(
+            onlinePays.where((Map<String, Object?> p) => p['tender'] == 'cash'),
+          ),
+        ),
+      },
       'by_waiter': <Object?>[],
       'discounts': <String, Object?>{
         'count': billSet

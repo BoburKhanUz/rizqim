@@ -6,7 +6,7 @@ import 'package:json_annotation/json_annotation.dart';
 
 import 'courier_op_type.dart';
 import 'courier_issue_reason.dart';
-import 'courier5.dart';
+import 'courier6.dart';
 import 'courier_issue_decision.dart';
 import 'resolved_by.dart';
 
@@ -37,7 +37,7 @@ class Issues {
   final CourierIssueReason reason;
   @JsonKey(name: 'created_at')
   final String createdAt;
-  final Courier5 courier;
+  final Courier6 courier;
   @JsonKey(name: 'delivery_uuid')
   final String? deliveryUuid;
   @JsonKey(name: 'order_uuid')

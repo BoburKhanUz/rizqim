@@ -4,43 +4,34 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'rows10.dart';
+import 'ingredients7.dart';
+import 'kazans.dart';
 
 part 'data356.g.dart';
 
 @JsonSerializable()
 class Data356 {
   const Data356({
-    required this.daysBefore,
-    required this.rulePercent,
-    required this.paid,
-    required this.computedRetained,
-    required this.retained,
-    required this.refund,
-    required this.overridden,
-    required this.cashRefund,
-    required this.transferRefund,
-    required this.rows,
+    required this.persons,
+    required this.personsPerKg,
+    required this.oshKg,
+    required this.ingredients,
+    required this.kazans,
+    required this.kazanCapacityKg,
   });
 
   factory Data356.fromJson(Map<String, Object?> json) =>
       _$Data356FromJson(json);
 
-  @JsonKey(name: 'days_before')
-  final int daysBefore;
-  @JsonKey(name: 'rule_percent')
-  final String rulePercent;
-  final String paid;
-  @JsonKey(name: 'computed_retained')
-  final String computedRetained;
-  final String retained;
-  final String refund;
-  final bool overridden;
-  @JsonKey(name: 'cash_refund')
-  final String cashRefund;
-  @JsonKey(name: 'transfer_refund')
-  final String transferRefund;
-  final List<Rows10> rows;
+  final int persons;
+  @JsonKey(name: 'persons_per_kg')
+  final String personsPerKg;
+  @JsonKey(name: 'osh_kg')
+  final String oshKg;
+  final List<Ingredients7> ingredients;
+  final List<Kazans> kazans;
+  @JsonKey(name: 'kazan_capacity_kg')
+  final String kazanCapacityKg;
 
   Map<String, Object?> toJson() => _$Data356ToJson(this);
 }

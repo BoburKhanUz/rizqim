@@ -4,49 +4,29 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'stop_list_subject.dart';
-import 'closes2.dart';
+import 'writeoffs2.dart';
 
 part 'data338.g.dart';
 
 @JsonSerializable()
 class Data338 {
   const Data338({
-    required this.id,
     required this.branchId,
-    required this.type,
-    required this.subjectId,
-    required this.subjectUuid,
-    required this.name,
-    required this.reason,
-    required this.until,
-    required this.createdBy,
-    required this.createdByName,
-    required this.createdAt,
-    this.closes,
+    required this.seesMoney,
+    required this.writeoffs,
+    required this.nextCursor,
   });
 
   factory Data338.fromJson(Map<String, Object?> json) =>
       _$Data338FromJson(json);
 
-  final int id;
   @JsonKey(name: 'branch_id')
   final int branchId;
-  final StopListSubject type;
-  @JsonKey(name: 'subject_id')
-  final int subjectId;
-  @JsonKey(name: 'subject_uuid')
-  final String? subjectUuid;
-  final String? name;
-  final String? reason;
-  final String? until;
-  @JsonKey(name: 'created_by')
-  final int? createdBy;
-  @JsonKey(name: 'created_by_name')
-  final String? createdByName;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
-  final Closes2? closes;
+  @JsonKey(name: 'sees_money')
+  final bool seesMoney;
+  final List<Writeoffs2> writeoffs;
+  @JsonKey(name: 'next_cursor')
+  final String? nextCursor;
 
   Map<String, Object?> toJson() => _$Data338ToJson(this);
 }

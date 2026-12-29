@@ -7,15 +7,15 @@ part of 'data409.dart';
 // **************************************************************************
 
 Data409 _$Data409FromJson(Map<String, dynamic> json) => Data409(
-  handoverUuid: json['handover_uuid'] as String,
-  cashMovementUuid: json['cash_movement_uuid'] as String,
-  balance: json['balance'] as String,
-  held: json['held'] as String,
+  session: json['session'] == null
+      ? null
+      : Session3.fromJson(json['session'] as Map<String, dynamic>),
+  todayMinutes: (json['today_minutes'] as num).toInt(),
+  businessDate: json['business_date'] as String,
 );
 
 Map<String, dynamic> _$Data409ToJson(Data409 instance) => <String, dynamic>{
-  'handover_uuid': instance.handoverUuid,
-  'cash_movement_uuid': instance.cashMovementUuid,
-  'balance': instance.balance,
-  'held': instance.held,
+  'session': instance.session,
+  'today_minutes': instance.todayMinutes,
+  'business_date': instance.businessDate,
 };

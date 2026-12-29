@@ -5,9 +5,9 @@
 import 'package:json_annotation/json_annotation.dart';
 
 import 'modifiers13.dart';
-import 'added_by2.dart';
-import 'voided_by2.dart';
-import 'weighed_by2.dart';
+import 'added_by3.dart';
+import 'voided_by3.dart';
+import 'weighed_by3.dart';
 
 part 'items38.g.dart';
 
@@ -86,13 +86,13 @@ class Items38 {
   @JsonKey(name: 'ready_at')
   final String? readyAt;
   @JsonKey(name: 'added_by')
-  final AddedBy2? addedBy;
+  final AddedBy3? addedBy;
   @JsonKey(name: 'added_at')
   final String? addedAt;
   @JsonKey(name: 'voided_at')
   final String? voidedAt;
   @JsonKey(name: 'voided_by')
-  final VoidedBy2? voidedBy;
+  final VoidedBy3? voidedBy;
   @JsonKey(name: 'void_reason')
   final String? voidReason;
   @JsonKey(name: 'unavailable_reason')
@@ -104,7 +104,7 @@ class Items38 {
   @JsonKey(name: 'weight_basis')
   final String? weightBasis;
   @JsonKey(name: 'weighed_by')
-  final WeighedBy2? weighedBy;
+  final WeighedBy3? weighedBy;
   @JsonKey(name: 'weighed_at')
   final String? weighedAt;
 

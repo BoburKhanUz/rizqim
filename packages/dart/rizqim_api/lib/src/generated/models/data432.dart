@@ -4,42 +4,38 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'order_alert_state.dart';
-import 'acked_by.dart';
-import 'order_alert_ack_via.dart';
-import 'order_alert_ack_reason.dart';
+import 'branch20.dart';
+import 'store6.dart';
+import 'device14.dart';
+import 'modules2.dart';
+import 'cart.dart';
 
 part 'data432.g.dart';
 
 @JsonSerializable()
 class Data432 {
   const Data432({
-    required this.id,
-    required this.orderUuid,
-    required this.state,
-    required this.ackedAt,
-    required this.ackedBy,
-    required this.ackVia,
-    required this.ackReason,
-    required this.version,
+    required this.branch,
+    required this.store,
+    required this.device,
+    required this.tillUuid,
+    required this.modules,
+    required this.serverTime,
+    required this.cart,
   });
 
   factory Data432.fromJson(Map<String, Object?> json) =>
       _$Data432FromJson(json);
 
-  final int id;
-  @JsonKey(name: 'order_uuid')
-  final String orderUuid;
-  final OrderAlertState state;
-  @JsonKey(name: 'acked_at')
-  final String? ackedAt;
-  @JsonKey(name: 'acked_by')
-  final AckedBy? ackedBy;
-  @JsonKey(name: 'ack_via')
-  final OrderAlertAckVia? ackVia;
-  @JsonKey(name: 'ack_reason')
-  final OrderAlertAckReason? ackReason;
-  final int version;
+  final Branch20 branch;
+  final Store6? store;
+  final Device14 device;
+  @JsonKey(name: 'till_uuid')
+  final String? tillUuid;
+  final Modules2 modules;
+  @JsonKey(name: 'server_time')
+  final String serverTime;
+  final Cart? cart;
 
   Map<String, Object?> toJson() => _$Data432ToJson(this);
 }

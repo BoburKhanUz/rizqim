@@ -7,25 +7,29 @@ part of 'data77.dart';
 // **************************************************************************
 
 Data77 _$Data77FromJson(Map<String, dynamic> json) => Data77(
-  state: TrackingState.fromJson(json['state'] as String),
-  courier: json['courier'] == null
-      ? null
-      : Courier7.fromJson(json['courier'] as Map<String, dynamic>),
-  position: json['position'] == null
-      ? null
-      : Position2.fromJson(json['position'] as Map<String, dynamic>),
-  pickup: json['pickup'] == null
-      ? null
-      : Pickup5.fromJson(json['pickup'] as Map<String, dynamic>),
-  etaMinutes: (json['eta_minutes'] as num?)?.toInt(),
-  nextPollS: (json['next_poll_s'] as num).toInt(),
+  subtotal: json['subtotal'] as String,
+  discount: json['discount'] as String,
+  deliveryPrice: json['delivery_price'] as String,
+  packagingAmount: json['packaging_amount'] as String,
+  packagingLines: (json['packaging_lines'] as List<dynamic>)
+      .map((e) => PackagingLines.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  total: json['total'] as String,
+  branchId: (json['branch_id'] as num).toInt(),
+  minOrderAmount: json['min_order_amount'] as String,
+  meetsMinOrder: json['meets_min_order'] as bool,
+  keshbekHeldUntil: json['keshbek_held_until'] as String?,
 );
 
 Map<String, dynamic> _$Data77ToJson(Data77 instance) => <String, dynamic>{
-  'state': instance.state,
-  'courier': instance.courier,
-  'position': instance.position,
-  'pickup': instance.pickup,
-  'eta_minutes': instance.etaMinutes,
-  'next_poll_s': instance.nextPollS,
+  'subtotal': instance.subtotal,
+  'discount': instance.discount,
+  'delivery_price': instance.deliveryPrice,
+  'packaging_amount': instance.packagingAmount,
+  'packaging_lines': instance.packagingLines,
+  'total': instance.total,
+  'branch_id': instance.branchId,
+  'min_order_amount': instance.minOrderAmount,
+  'meets_min_order': instance.meetsMinOrder,
+  'keshbek_held_until': instance.keshbekHeldUntil,
 };

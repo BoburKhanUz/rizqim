@@ -7,6 +7,7 @@ import 'package:json_annotation/json_annotation.dart';
 import 'device17.dart';
 import 'opened_by3.dart';
 import 'closed_by6.dart';
+import 'opening_check4.dart';
 
 part 'shift6.g.dart';
 
@@ -30,6 +31,7 @@ class Shift6 {
     required this.zNumber,
     required this.forceClosed,
     required this.closeNote,
+    required this.openingCheck,
   });
 
   factory Shift6.fromJson(Map<String, Object?> json) => _$Shift6FromJson(json);
@@ -64,6 +66,8 @@ class Shift6 {
   final bool forceClosed;
   @JsonKey(name: 'close_note')
   final String? closeNote;
+  @JsonKey(name: 'opening_check')
+  final OpeningCheck4? openingCheck;
 
   Map<String, Object?> toJson() => _$Shift6ToJson(this);
 }

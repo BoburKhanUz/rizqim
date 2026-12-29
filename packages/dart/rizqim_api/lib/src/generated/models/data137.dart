@@ -4,39 +4,47 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'recipe4.dart';
-import 'inherited4.dart';
-import 'versions4.dart';
+import 'lines2.dart';
 
 part 'data137.g.dart';
 
 @JsonSerializable()
 class Data137 {
   const Data137({
-    required this.target,
-    required this.targetId,
-    required this.name,
+    required this.productId,
+    required this.productName,
+    required this.inCalculator,
+    required this.personsPerKg,
+    required this.yieldQuantity,
     required this.yieldUnit,
-    required this.yieldInBatchUnits,
-    required this.recipe,
-    required this.inherited,
-    required this.versions,
+    required this.yieldMissing,
+    required this.portionGrams,
+    required this.currentVersion,
+    required this.lines,
   });
 
   factory Data137.fromJson(Map<String, Object?> json) =>
       _$Data137FromJson(json);
 
-  final String target;
-  @JsonKey(name: 'target_id')
-  final int targetId;
-  final String name;
+  @JsonKey(name: 'product_id')
+  final int productId;
+  @JsonKey(name: 'product_name')
+  final String productName;
+  @JsonKey(name: 'in_calculator')
+  final bool inCalculator;
+  @JsonKey(name: 'persons_per_kg')
+  final String personsPerKg;
+  @JsonKey(name: 'yield_quantity')
+  final String? yieldQuantity;
   @JsonKey(name: 'yield_unit')
   final String yieldUnit;
-  @JsonKey(name: 'yield_in_batch_units')
-  final bool yieldInBatchUnits;
-  final Recipe4? recipe;
-  final Inherited4? inherited;
-  final List<Versions4> versions;
+  @JsonKey(name: 'yield_missing')
+  final bool yieldMissing;
+  @JsonKey(name: 'portion_grams')
+  final int? portionGrams;
+  @JsonKey(name: 'current_version')
+  final int currentVersion;
+  final List<Lines2> lines;
 
   Map<String, Object?> toJson() => _$Data137ToJson(this);
 }

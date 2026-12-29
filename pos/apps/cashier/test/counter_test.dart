@@ -5,6 +5,7 @@ import 'package:pos_data/pos_data.dart';
 import 'package:pos_data/testing.dart';
 import 'package:pos_ui/pos_ui.dart';
 import 'package:rizqim_cashier/src/counter/counter_page.dart';
+import 'package:rizqim_cashier/src/features/billing/billing_page.dart';
 import 'package:rizqim_cashier/src/features/billing/payment_page.dart';
 import 'package:rizqim_cashier/src/features/floor/floor_page.dart';
 import 'package:rizqim_cashier/src/features/order/order_page.dart';
@@ -241,6 +242,54 @@ void main() {
       expect(
         find.byKey(const ValueKey<String>('ready-announcement')),
         findsNothing,
+      );
+    },
+  );
+
+  testWidgets(
+    'review L: a cash pickup of the Mini App is paid from the «Tayyor» list; handed over without it, it is said',
+    (WidgetTester tester) async {
+      final (P22 p, FakeQueueBackend q) = await oshMarkazi();
+      final List<String> uuids = <String>[
+        for (var i = 0; i < 2; i++) p.backend.seedTillPickup(),
+      ];
+      for (final (int i, String uuid) in uuids.indexed) {
+        q.entries[uuid] = <String, Object?>{
+          'order_uuid': uuid,
+          'number': 7 + i,
+          'business_date': q.businessDate,
+          'status': 'ready',
+          'channel': 'telegram',
+          'order_status': 'ready',
+          'call_count': 0,
+          'till_unpaid': true,
+        };
+      }
+      await pumpHome(tester, p.h);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      await tapKey(tester, 'ready-pay-7');
+      expect(find.byType(BillingPage), findsOneWidget);
+      // Paid: the server sends no `till_unpaid` for it any more
+      q.entries[uuids.first]!.remove('till_unpaid');
+      await tapKey(tester, 'take-online-money');
+      await tapKey(tester, 'payment-submit');
+      expect(p.state.orders[uuids.first]!['closed_at'], isNotNull);
+      expect(find.byType(CounterPage), findsOneWidget);
+      expect(find.byKey(const ValueKey<String>('ready-pay-7')), findsNothing);
+      expect(find.byKey(const ValueKey<String>('ready-pay-8')), findsOneWidget);
+
+      await tapOn(
+        tester,
+        find.descendant(
+          of: find.byKey(const ValueKey<String>('ready-8')),
+          matching: find.text('Berildi'),
+        ),
+      );
+      expect(q.entries[uuids.last]!['status'], 'handed');
+      expect(
+        find.textContaining('8-raqam berildi, puli olinmagan'),
+        findsOneWidget,
       );
     },
   );

@@ -4,6 +4,8 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'opening_check.dart';
+
 part 'shifts4.g.dart';
 
 @JsonSerializable()
@@ -22,6 +24,7 @@ class Shifts4 {
     required this.received,
     required this.refunded,
     required this.net,
+    required this.openingCheck,
   });
 
   factory Shifts4.fromJson(Map<String, Object?> json) =>
@@ -47,6 +50,8 @@ class Shifts4 {
   final String received;
   final String refunded;
   final String net;
+  @JsonKey(name: 'opening_check')
+  final OpeningCheck? openingCheck;
 
   Map<String, Object?> toJson() => _$Shifts4ToJson(this);
 }

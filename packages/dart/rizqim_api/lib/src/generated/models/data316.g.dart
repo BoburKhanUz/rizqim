@@ -7,11 +7,13 @@ part of 'data316.dart';
 // **************************************************************************
 
 Data316 _$Data316FromJson(Map<String, dynamic> json) => Data316(
-  replayed: json['replayed'] as bool,
-  count: Count.fromJson(json['count'] as Map<String, dynamic>),
+  userId: (json['user_id'] as num).toInt(),
+  staffCode: json['staff_code'] as String?,
+  pinSetAt: json['pin_set_at'] as String?,
 );
 
 Map<String, dynamic> _$Data316ToJson(Data316 instance) => <String, dynamic>{
-  'replayed': instance.replayed,
-  'count': instance.count,
+  'user_id': instance.userId,
+  'staff_code': instance.staffCode,
+  'pin_set_at': instance.pinSetAt,
 };

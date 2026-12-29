@@ -4,42 +4,28 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'order_alert_state.dart';
-import 'acked_by2.dart';
-import 'order_alert_ack_via.dart';
-import 'order_alert_ack_reason.dart';
+import 'entries15.dart';
+import 'summary20.dart';
 
 part 'data506.g.dart';
 
 @JsonSerializable()
 class Data506 {
   const Data506({
-    required this.id,
-    required this.orderUuid,
-    required this.state,
-    required this.ackedAt,
-    required this.ackedBy,
-    required this.ackVia,
-    required this.ackReason,
-    required this.version,
+    required this.branchId,
+    required this.date,
+    required this.entries,
+    required this.summary,
   });
 
   factory Data506.fromJson(Map<String, Object?> json) =>
       _$Data506FromJson(json);
 
-  final int id;
-  @JsonKey(name: 'order_uuid')
-  final String orderUuid;
-  final OrderAlertState state;
-  @JsonKey(name: 'acked_at')
-  final String? ackedAt;
-  @JsonKey(name: 'acked_by')
-  final AckedBy2? ackedBy;
-  @JsonKey(name: 'ack_via')
-  final OrderAlertAckVia? ackVia;
-  @JsonKey(name: 'ack_reason')
-  final OrderAlertAckReason? ackReason;
-  final int version;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  final String date;
+  final List<Entries15> entries;
+  final Summary20 summary;
 
   Map<String, Object?> toJson() => _$Data506ToJson(this);
 }

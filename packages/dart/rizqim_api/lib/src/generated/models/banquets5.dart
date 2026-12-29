@@ -4,8 +4,8 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'taken10.dart';
-import 'refunded11.dart';
+import 'taken11.dart';
+import 'refunded12.dart';
 
 part 'banquets5.g.dart';
 
@@ -16,8 +16,8 @@ class Banquets5 {
   factory Banquets5.fromJson(Map<String, Object?> json) =>
       _$Banquets5FromJson(json);
 
-  final Taken10 taken;
-  final Refunded11 refunded;
+  final Taken11 taken;
+  final Refunded12 refunded;
 
   Map<String, Object?> toJson() => _$Banquets5ToJson(this);
 }

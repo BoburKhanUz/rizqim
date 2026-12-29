@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'status4.dart';
+import 'status5.dart';
 
 part 'payout_requests.g.dart';
 
@@ -31,7 +31,7 @@ class PayoutRequests {
   final int id;
   final String amount;
   final String card;
-  final Status4 status;
+  final Status5 status;
   final String? notes;
   @JsonKey(name: 'resolution_notes')
   final String? resolutionNotes;

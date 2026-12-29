@@ -168,6 +168,39 @@ class PosOrderRepository {
     },
   );
 
+  /// Review L, finding 8: today's closed orders for the till's list. [number] - the number on the guest's paper: the
+  /// server looks it up in the whole day (an older server answers with its usual list; the caller filters by
+  /// [PosClosedOrders.byNumber] either way). Without internet - what this till holds ([PosClosedOrders.held]).
+  Future<PosClosedOrders> closedToday({String? number, int? branchId}) async {
+    final PosOffline? o = offline;
+    if (o != null && _limited) return o.closedOrders();
+    final String q = PosOpenOrder.numberKey(number ?? '');
+    try {
+      Object? raw;
+      final List<PosOpenOrder> orders = await _http.get(
+        '/v1/pos/orders',
+        (Object? data) {
+          raw = data;
+          return <PosOpenOrder>[
+            for (final Object? e
+                in (data as List<Object?>?) ?? const <Object?>[])
+              PosOpenOrder.fromJson(PosJson.of(e)),
+          ];
+        },
+        query: <String, Object?>{
+          'scope': 'closed',
+          'branch_id': branchId,
+          if (q.isNotEmpty) 'q': q,
+        },
+      );
+      if (o != null && q.isEmpty) await o.captureClosedOrders(raw);
+      return PosClosedOrders(orders: orders);
+    } on PosNetworkException {
+      if (o != null) return o.closedOrders();
+      rethrow;
+    }
+  }
+
   /// `POST /pos/orders/{uuid}/request-bill`: ofitsiant kassadan schyot so'raydi (P3-26). Kassaga
   /// `order.bill_requested` boradi, zal xaritasida "Schyot so'raldi". Takroriy so'rov o'zgarishsiz qaytadi.
   Future<PosOrder> requestBill(

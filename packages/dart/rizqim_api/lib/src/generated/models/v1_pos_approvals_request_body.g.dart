@@ -13,6 +13,7 @@ V1PosApprovalsRequestBody _$V1PosApprovalsRequestBodyFromJson(
   pin: json['pin'] as String,
   userId: (json['user_id'] as num?)?.toInt(),
   staffCode: json['staff_code'] as String?,
+  action: json['action'] as String?,
 );
 
 Map<String, dynamic> _$V1PosApprovalsRequestBodyToJson(
@@ -22,4 +23,5 @@ Map<String, dynamic> _$V1PosApprovalsRequestBodyToJson(
   'user_id': instance.userId,
   'staff_code': instance.staffCode,
   'pin': instance.pin,
+  'action': instance.action,
 };

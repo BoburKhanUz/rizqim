@@ -8,12 +8,16 @@ part of 'data332.dart';
 
 Data332 _$Data332FromJson(Map<String, dynamic> json) => Data332(
   branchId: (json['branch_id'] as num).toInt(),
-  changed: (json['changed'] as List<dynamic>)
-      .map((e) => Changed.fromJson(e as Map<String, dynamic>))
+  seesMoney: json['sees_money'] as bool,
+  receipts: (json['receipts'] as List<dynamic>)
+      .map((e) => Receipts2.fromJson(e as Map<String, dynamic>))
       .toList(),
+  nextCursor: json['next_cursor'] as String?,
 );
 
 Map<String, dynamic> _$Data332ToJson(Data332 instance) => <String, dynamic>{
   'branch_id': instance.branchId,
-  'changed': instance.changed,
+  'sees_money': instance.seesMoney,
+  'receipts': instance.receipts,
+  'next_cursor': instance.nextCursor,
 };

@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'status3.dart';
+import 'status4.dart';
 
 part 'v1_owner_branches_id_request_body.g.dart';
 
@@ -45,7 +45,7 @@ class V1OwnerBranchesIdRequestBody {
   final String? closeTime;
   @JsonKey(name: 'is_active')
   final bool? isActive;
-  final Status3? status;
+  final Status4? status;
 
   Map<String, Object?> toJson() => _$V1OwnerBranchesIdRequestBodyToJson(this);
 }

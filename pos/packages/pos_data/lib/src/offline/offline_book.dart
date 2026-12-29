@@ -25,6 +25,7 @@ class OfflineOrderBook {
   static String billingKey(String uuid) => 'billing:$uuid';
   static const String floorKey = 'floor';
   static const String openOrdersKey = 'open_orders';
+  static const String closedOrdersKey = 'closed_orders';
 
   /// Hamma lokal buyurtmalar (kalit — qurilma bilgan id: oflayn ochilganniki qurilma uuid'si).
   Map<String, OfflineOrderState> build() {
@@ -164,10 +165,55 @@ class OfflineOrderBook {
             store.resolve(s.ref) == o['uuid'],
       ),
     );
+    // Review L: paid here after the list was read - its kept bills know it
+    base.removeWhere((Map<String, Object?> o) {
+      final Object? paid = store.doc(billingKey('${o['uuid']}'))?.map?['order'];
+      return paid is Map && paid['closed_at'] != null;
+    });
     for (final OfflineOrderState s in states.values) {
       if (s.isOpen) base.add(s.queueRow());
     }
     return base;
+  }
+
+  /// Review L, finding 8: orders closed within a day of [now], newest first (`GET /pos/orders?scope=closed` rows): the
+  /// server's list as last read, those whose paid bills are kept here, and those closed without internet.
+  List<Map<String, Object?>> closedOrders(DateTime now) {
+    final Map<String, Map<String, Object?>> rows =
+        <String, Map<String, Object?>>{};
+    final SyncDoc? list = store.doc(closedOrdersKey);
+    bool lately(DateTime? at) =>
+        at != null && now.difference(at) < const Duration(hours: 24);
+    DateTime? closedAt(Map<String, Object?> r) =>
+        DateTime.tryParse('${r['closed_at']}');
+    for (final Map<String, Object?> r in _list(list?.value)) {
+      // Handed over without the money (no `closed_at`): as old as the list
+      if (lately(closedAt(r) ?? list?.takenAt)) rows['${r['uuid']}'] = r;
+    }
+    for (final String key in store.docKeys(prefix: 'billing:')) {
+      final Object? bill = store.doc(key)?.map?['order'];
+      if (bill is! Map || bill['closed_at'] == null) continue;
+      final String uuid = key.substring('billing:'.length);
+      final Map<String, Object?>? order = store.doc(orderKey(uuid))?.map;
+      if (order == null || rows.containsKey(uuid)) continue;
+      final Map<String, Object?> row = OfflineOrderState.closedRow(
+        order,
+        bill.cast<String, Object?>(),
+      );
+      if (lately(closedAt(row))) rows[uuid] = row;
+    }
+    for (final OfflineOrderState s in build().values) {
+      final Object? bill = s.billingJson()['order'];
+      if (s.isOpen || bill is! Map || bill['closed_at'] == null) continue;
+      rows[store.resolve(s.ref)] = OfflineOrderState.closedRow(
+        s.order,
+        bill.cast<String, Object?>(),
+      );
+    }
+    return rows.values.toList()..sort(
+      (Map<String, Object?> a, Map<String, Object?> b) =>
+          (closedAt(b) ?? now).compareTo(closedAt(a) ?? now),
+    );
   }
 
   OfflineOrderState? _initial(String ref, SyncDoc? base, SyncOperation op) {
@@ -350,6 +396,7 @@ class OfflineOrderState {
       },
       'offline': <String, Object?>{
         'local_number': local,
+        'queue_number': ?p['queue_number'],
         'created_at': opened,
         'synced_at': null,
         'flags': <Object?>[],
@@ -1255,6 +1302,37 @@ class OfflineOrderState {
     'closed_at': null,
     'updated_at': order['updated_at'],
     'online': null,
+  };
+
+  /// Review L: a closed order's row, from the kept order and the order part of its bills.
+  static Map<String, Object?> closedRow(
+    Map<String, Object?> order,
+    Map<String, Object?> bill,
+  ) => <String, Object?>{
+    for (final String k in const <String>[
+      'uuid',
+      'short_code',
+      'channel',
+      'type',
+      'branch_id',
+      'hall',
+      'table',
+      'hall_ref',
+      'table_ref',
+      'waiter',
+      'queue',
+      'opened_at',
+    ])
+      k: order[k],
+    'status': bill['status'],
+    'version': bill['version'],
+    'total_price': bill['total_price'],
+    'payment_status': bill['payment_status'],
+    'closed_at': bill['closed_at'],
+    if (order['offline'] case {'local_number': final String n})
+      'local_number': n,
+    if (order['offline'] case {'queue_number': final int n})
+      'queue': <String, Object?>{'number': n},
   };
 
   static List<Map<String, Object?>> _maps(Object? v) => <Map<String, Object?>>[

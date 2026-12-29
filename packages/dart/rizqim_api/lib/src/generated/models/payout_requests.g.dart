@@ -11,7 +11,7 @@ PayoutRequests _$PayoutRequestsFromJson(Map<String, dynamic> json) =>
       id: (json['id'] as num).toInt(),
       amount: json['amount'] as String,
       card: json['card'] as String,
-      status: Status4.fromJson(json['status'] as String),
+      status: Status5.fromJson(json['status'] as String),
       notes: json['notes'] as String?,
       resolutionNotes: json['resolution_notes'] as String?,
       processedAt: json['processed_at'] as String?,

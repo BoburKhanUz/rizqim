@@ -19,6 +19,7 @@ import {
   statusLabel,
   useBoardAction,
   useStaffOrder,
+  isTillUnpaid,
   type DeliveryCodeProblem,
   type OrderAction,
   type StaffOrderDetail as StaffOrderDetailData,
@@ -255,6 +256,11 @@ function OrderDetailBody({ order, updatedAt }: { order: StaffOrderDetailData; up
               {paymentMethodLabel(order.payment_method, language)}
               {order.payment_status === 'paid' && <span className="font-bold text-success-soft-fg">{staffText('paidSuffix', language)}</span>}
             </Row>
+            {isTillUnpaid(order) && (
+              <p role="note" className="rounded-control bg-warning-soft px-3 py-2 text-footnote font-bold text-warning-soft-fg">
+                {staffText('tillUnpaid', language)}
+              </p>
+            )}
             {channel && <Row label={tx('channel')}>{localize(channel, language)}</Row>}
           </dl>
         </Card>

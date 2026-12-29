@@ -208,9 +208,16 @@ describe('the Z report', () => {
     expect(late).toHaveTextContent("Oldingi smenada olingan: bu smenaning tushumi va kassadagi naqdiga kirmaydi.");
   });
 
+  // Review L, finding 2
+  it('names the money of online orders taken at the till, only when there is some', async () => {
+    const summary = report({ ...({ online_orders: { count: 2, amount: '96000.00', cash: '40000.00' } } as object) });
+    const { article } = await openZ({ [`GET /api/v1/pos/shifts/${Z.uuid}`]: () => ok({ ...Z, summary }) });
+    expect(within(article).getByText('shundan onlayn buyurtma puli').closest('div')).toHaveTextContent("96 000 so'm (2) · naqd 40 000 so'm");
+  });
+
   it('leaves those lines out of a report without the keys', async () => {
     const old = await openZ();
-    for (const label of ['shundan mehmon hisobidan (100% chegirma)', "shundan oldingi smena to'lovlari bo'yicha", 'QR qaytarish javobi kutilmoqda']) {
+    for (const label of ['shundan onlayn buyurtma puli', 'shundan mehmon hisobidan (100% chegirma)', "shundan oldingi smena to'lovlari bo'yicha", 'QR qaytarish javobi kutilmoqda']) {
       expect(within(old.article).queryByText(label)).not.toBeInTheDocument();
     }
     expect(within(old.article).queryByRole('group', { name: "Kechikib kelgan to'lovlar" })).not.toBeInTheDocument();

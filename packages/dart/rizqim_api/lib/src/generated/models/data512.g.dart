@@ -7,27 +7,19 @@ part of 'data512.dart';
 // **************************************************************************
 
 Data512 _$Data512FromJson(Map<String, dynamic> json) => Data512(
-  status: OrderStatus.fromJson(json['status'] as String),
-  allowed: json['allowed'] as bool,
-  reasons: (json['reasons'] as List<dynamic>)
-      .map((e) => Reasons.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  paidAmount: json['paid_amount'] as String,
-  refund: RefundRoute.fromJson(json['refund'] as String),
-  refunds: (json['refunds'] as List<dynamic>)
-      .map((e) => Refunds12.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  text: json['text'] as String,
-  holdRequired: json['hold_required'] as bool,
+  id: (json['id'] as num).toInt(),
+  code: json['code'] as String,
+  type: Type10.fromJson(json['type'] as String),
+  amount: json['amount'] as num,
+  discountAmount: json['discount_amount'] as num?,
+  description: json['description'] as String,
 );
 
 Map<String, dynamic> _$Data512ToJson(Data512 instance) => <String, dynamic>{
-  'status': instance.status,
-  'allowed': instance.allowed,
-  'reasons': instance.reasons,
-  'paid_amount': instance.paidAmount,
-  'refund': instance.refund,
-  'refunds': instance.refunds,
-  'text': instance.text,
-  'hold_required': instance.holdRequired,
+  'id': instance.id,
+  'code': instance.code,
+  'type': instance.type,
+  'amount': instance.amount,
+  'discount_amount': instance.discountAmount,
+  'description': instance.description,
 };

@@ -4,20 +4,16 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'user.dart';
-
 part 'data157.g.dart';
 
 @JsonSerializable()
 class Data157 {
-  const Data157({required this.employee, required this.inviteLink});
+  const Data157({required this.id});
 
   factory Data157.fromJson(Map<String, Object?> json) =>
       _$Data157FromJson(json);
 
-  final User employee;
-  @JsonKey(name: 'invite_link')
-  final String inviteLink;
+  final int id;
 
   Map<String, Object?> toJson() => _$Data157ToJson(this);
 }

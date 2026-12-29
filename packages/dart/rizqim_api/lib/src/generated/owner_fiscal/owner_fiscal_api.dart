@@ -20,7 +20,7 @@ import '../models/put_v1_owner_fiscal_bank_reports_uuid_response.dart';
 import '../models/put_v1_owner_fiscal_devices_uuid_response.dart';
 import '../models/put_v1_owner_fiscal_settings_response.dart';
 import '../models/put_v1_owner_fiscal_uzqr_tills_uuid_response.dart';
-import '../models/status5.dart';
+import '../models/status6.dart';
 import '../models/type6.dart';
 import '../models/v1_owner_branches_branch_terminal_flow_request_body.dart';
 import '../models/v1_owner_fiscal_bank_reports_uuid_request_body.dart';
@@ -147,7 +147,7 @@ abstract class OwnerFiscalApi {
   /// [page] - Sahifa raqami, 1 dan (Laravel sahifalari).
   @GET('/v1/owner/fiscal/receipts')
   Future<GetV1OwnerFiscalReceiptsResponse> fiscalReceiptIndex({
-    @Query('status') Status5? status,
+    @Query('status') Status6? status,
     @Query('type') Type6? type,
     @Query('payment_form') PaymentForm? paymentForm,
     @Query('branch_id') int? branchId,

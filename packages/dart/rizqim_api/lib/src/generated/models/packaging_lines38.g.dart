@@ -1,0 +1,29 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+
+part of 'packaging_lines38.dart';
+
+// **************************************************************************
+// JsonSerializableGenerator
+// **************************************************************************
+
+PackagingLines38 _$PackagingLines38FromJson(Map<String, dynamic> json) =>
+    PackagingLines38(
+      ruleId: (json['rule_id'] as num?)?.toInt(),
+      name: json['name'] as String,
+      quantity: (json['quantity'] as num).toInt(),
+      unit: json['unit'] as String?,
+      unitPrice: json['unit_price'] as String?,
+      amount: json['amount'] as String,
+      removed: json['removed'] as bool,
+    );
+
+Map<String, dynamic> _$PackagingLines38ToJson(PackagingLines38 instance) =>
+    <String, dynamic>{
+      'rule_id': instance.ruleId,
+      'name': instance.name,
+      'quantity': instance.quantity,
+      'unit': instance.unit,
+      'unit_price': instance.unitPrice,
+      'amount': instance.amount,
+      'removed': instance.removed,
+    };

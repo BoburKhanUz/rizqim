@@ -302,6 +302,9 @@ class PosOrder {
 
   bool get isOpen => status != 'delivered' && status != 'canceled';
 
+  /// Review L: an order of the Mini App or the customer app (a pickup paid at the till), not the till's own.
+  bool get isOnline => posChannel == null;
+
   /// Buyurtmada chegirma bor.
   bool get hasDiscount => discountKind != null || !discount.isZero;
 
@@ -597,6 +600,40 @@ class PosOrderItemModifier {
   final PosMoney priceDelta;
 }
 
+/// Review L, finding 8: today's closed orders as the till shows them ([PosOrderRepository.closedToday]).
+class PosClosedOrders {
+  const PosClosedOrders({
+    this.orders = const <PosOpenOrder>[],
+    this.held = false,
+    this.takenAt,
+  });
+
+  /// The server gives no more in one answer; the rest is found by its number.
+  static const int limit = 300;
+
+  /// Newest first (a search: the exact numbers first).
+  final List<PosOpenOrder> orders;
+
+  /// What this till holds, not the server's answer (no internet).
+  final bool held;
+
+  /// [held]: when the server's list was last read ([held] with none: only this till's own orders are known).
+  final DateTime? takenAt;
+
+  /// There may be more than these today.
+  bool get cut => !held && orders.length >= limit;
+
+  /// The orders with this number, the exact ones first; an empty [typed] is all of them.
+  List<PosOpenOrder> byNumber(String typed) {
+    if (PosOpenOrder.numberKey(typed).isEmpty) return orders;
+    return <PosOpenOrder>[
+      for (final int want in const <int>[2, 1])
+        for (final PosOpenOrder o in orders)
+          if (o.matchesNumber(typed) == want) o,
+    ];
+  }
+}
+
 /// `GET /pos/orders?scope=open`: navbatdagi buyurtma (POS va qabul qilingan onlayn buyurtmalar).
 class PosOpenOrder {
   const PosOpenOrder({
@@ -707,6 +744,39 @@ class PosOpenOrder {
   final Map<String, Object?> raw;
 
   bool get isPos => PosChannel.fromWire(channel) != null;
+
+  /// P6-13: the number of the talon.
+  int? get queueNumber => switch (raw['queue']) {
+    {'number': final num n} => n.toInt(),
+    _ => null,
+  };
+
+  /// Review L: the number an offline till printed for it (`local_number`; an older server sends no key).
+  String? get localNumber => raw['local_number'] as String?;
+
+  /// Review L, finding 8: what a guest reads from the receipt or the talon, as it is compared.
+  static String numberKey(String typed) =>
+      typed.replaceAll(RegExp(r'[\s#]+'), '').toUpperCase();
+
+  /// How well [typed] names this order: 2 - exactly its talon number, code or offline number; 1 - a part of the code or
+  /// of the offline number; 0 - not at all.
+  int matchesNumber(String typed) {
+    final String q = numberKey(typed);
+    if (q.isEmpty) return 0;
+    final List<String> codes = <String>[
+      ?shortCode?.toUpperCase(),
+      ?localNumber?.toUpperCase(),
+    ];
+    if ('${queueNumber ?? ''}' == q || codes.contains(q)) return 2;
+    return codes.any((String c) => c.contains(q)) ? 1 : 0;
+  }
+
+  /// Review L: an online pickup whose cash is still to be taken at the till (`till_payable`). An older server sends no
+  /// key: it cannot bill such an order, so nothing is offered.
+  bool get tillPayable => raw['till_payable'] == true;
+
+  /// Review L: an online pickup the till took the money of (`closed_at` of an online order says only that).
+  bool get paidAtTill => !isPos && closedAt != null;
 }
 
 /// Bosqichdagi yangi qator (`items[]`).

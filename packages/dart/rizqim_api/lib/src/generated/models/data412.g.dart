@@ -7,15 +7,13 @@ part of 'data412.dart';
 // **************************************************************************
 
 Data412 _$Data412FromJson(Map<String, dynamic> json) => Data412(
-  totalDebt: json['total_debt'] as String,
-  count: (json['count'] as num).toInt(),
-  accounts: (json['accounts'] as List<dynamic>)
-      .map((e) => Accounts3.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  handoverUuid: json['handover_uuid'] as String,
+  cashMovementUuid: json['cash_movement_uuid'] as String,
+  balance: json['balance'] as String,
 );
 
 Map<String, dynamic> _$Data412ToJson(Data412 instance) => <String, dynamic>{
-  'total_debt': instance.totalDebt,
-  'count': instance.count,
-  'accounts': instance.accounts,
+  'handover_uuid': instance.handoverUuid,
+  'cash_movement_uuid': instance.cashMovementUuid,
+  'balance': instance.balance,
 };

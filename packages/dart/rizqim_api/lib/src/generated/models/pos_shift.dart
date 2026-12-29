@@ -38,6 +38,9 @@ class PosShift {
     required this.summary,
     required this.createdAt,
     required this.updatedAt,
+    required this.previousCountedCash,
+    required this.openingReason,
+    required this.openingNote,
     this.store,
     this.branch,
     this.device,
@@ -88,6 +91,12 @@ class PosShift {
   final DateTime? createdAt;
   @JsonKey(name: 'updated_at')
   final DateTime? updatedAt;
+  @JsonKey(name: 'previous_counted_cash')
+  final String? previousCountedCash;
+  @JsonKey(name: 'opening_reason')
+  final String? openingReason;
+  @JsonKey(name: 'opening_note')
+  final String? openingNote;
   final Store? store;
   final Branch? branch;
   final Device? device;

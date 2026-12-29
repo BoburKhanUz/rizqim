@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'status.dart';
+import 'status2.dart';
 import 'checks.dart';
 
 part 'get_v1_health_response.g.dart';
@@ -16,7 +16,7 @@ class GetV1HealthResponse {
   factory GetV1HealthResponse.fromJson(Map<String, Object?> json) =>
       _$GetV1HealthResponseFromJson(json);
 
-  final Status status;
+  final Status2 status;
   final Map<String, Checks> checks;
 
   Map<String, Object?> toJson() => _$GetV1HealthResponseToJson(this);

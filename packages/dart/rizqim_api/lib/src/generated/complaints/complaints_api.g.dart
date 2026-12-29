@@ -21,9 +21,10 @@ class _ComplaintsApi implements ComplaintsApi {
   final ParseErrorLogger? errorLogger;
 
   @override
-  Future<GetV1ComplaintsResponse> complaintIndex() async {
+  Future<GetV1ComplaintsResponse> complaintIndex({Status? status}) async {
     final _extra = <String, dynamic>{};
-    final queryParameters = <String, dynamic>{};
+    final queryParameters = <String, dynamic>{r'status': status?.toJson()};
+    queryParameters.removeWhere((k, v) => v == null);
     final _headers = <String, dynamic>{};
     const Map<String, dynamic>? _data = null;
     final _options = _setStreamType<GetV1ComplaintsResponse>(

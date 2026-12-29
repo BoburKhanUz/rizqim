@@ -11,7 +11,7 @@ Discounts4 _$Discounts4FromJson(Map<String, dynamic> json) => Discounts4(
   amount: json['amount'] as String,
   offline: json['offline'] == null
       ? null
-      : Offline30.fromJson(json['offline'] as Map<String, dynamic>),
+      : Offline33.fromJson(json['offline'] as Map<String, dynamic>),
   complimentary: json['complimentary'] == null
       ? null
       : Complimentary4.fromJson(json['complimentary'] as Map<String, dynamic>),

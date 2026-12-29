@@ -3,6 +3,7 @@
 namespace App\Services\Order;
 
 use App\Domain\Partner\Orders\NextStatuses;
+use App\Domain\Pos\Billing\OnlineTillPayment;
 use App\Domain\Pos\Kitchen\KitchenAssembly;
 use App\Domain\Pos\Kitchen\KitchenTargets;
 use App\Domain\Pos\Orders\PickupQueue;
@@ -119,6 +120,10 @@ class StaffOrderPresenter
             // P2-30: the kitchen tickets' rule, so a board shows the same wait as the kitchen display
             'waiting_seconds' => $this->waitingSeconds($order, $times),
         ];
+        // Review L: a cash pickup whose money no till took, in a branch with an open till: said at the hand-over
+        if ($this->tillUnpaid($order)) {
+            $data['till_unpaid'] = true;
+        }
 
         if ($detail) {
             $data['status_history'] = $order->statusHistories->sortBy('id')->values()
@@ -151,6 +156,15 @@ class StaffOrderPresenter
         }
 
         return $data;
+    }
+
+    /** @var array<int, bool> whether a till is open, by branch: one question for a whole listing */
+    private array $openTills = [];
+
+    private function tillUnpaid(Order $order): bool
+    {
+        return $order->branch_id !== null && OnlineTillPayment::due($order)
+            && ($this->openTills[(int) $order->branch_id] ??= OnlineTillPayment::tillOpen((int) $order->branch_id));
     }
 
     /**

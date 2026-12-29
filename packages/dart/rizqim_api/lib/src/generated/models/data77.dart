@@ -4,34 +4,44 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'tracking_state.dart';
-import 'courier7.dart';
-import 'position2.dart';
-import 'pickup5.dart';
+import 'packaging_lines.dart';
 
 part 'data77.g.dart';
 
 @JsonSerializable()
 class Data77 {
   const Data77({
-    required this.state,
-    required this.courier,
-    required this.position,
-    required this.pickup,
-    required this.etaMinutes,
-    required this.nextPollS,
+    required this.subtotal,
+    required this.discount,
+    required this.deliveryPrice,
+    required this.packagingAmount,
+    required this.packagingLines,
+    required this.total,
+    required this.branchId,
+    required this.minOrderAmount,
+    required this.meetsMinOrder,
+    this.keshbekHeldUntil,
   });
 
   factory Data77.fromJson(Map<String, Object?> json) => _$Data77FromJson(json);
 
-  final TrackingState state;
-  final Courier7? courier;
-  final Position2? position;
-  final Pickup5? pickup;
-  @JsonKey(name: 'eta_minutes')
-  final int? etaMinutes;
-  @JsonKey(name: 'next_poll_s')
-  final int nextPollS;
+  final String subtotal;
+  final String discount;
+  @JsonKey(name: 'delivery_price')
+  final String deliveryPrice;
+  @JsonKey(name: 'packaging_amount')
+  final String packagingAmount;
+  @JsonKey(name: 'packaging_lines')
+  final List<PackagingLines> packagingLines;
+  final String total;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  @JsonKey(name: 'min_order_amount')
+  final String minOrderAmount;
+  @JsonKey(name: 'meets_min_order')
+  final bool meetsMinOrder;
+  @JsonKey(name: 'keshbek_held_until')
+  final String? keshbekHeldUntil;
 
   Map<String, Object?> toJson() => _$Data77ToJson(this);
 }

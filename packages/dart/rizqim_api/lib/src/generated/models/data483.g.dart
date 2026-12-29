@@ -7,25 +7,27 @@ part of 'data483.dart';
 // **************************************************************************
 
 Data483 _$Data483FromJson(Map<String, dynamic> json) => Data483(
-  serverTime: json['server_time'] as String,
-  clockSkewSeconds: (json['clock_skew_seconds'] as num?)?.toInt(),
-  clockWarning: json['clock_warning'] as bool,
-  stoppedAt: (json['stopped_at'] as num?)?.toInt(),
-  results: (json['results'] as List<dynamic>)
-      .map((e) => Results3.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  unreadable: (json['unreadable'] as List<dynamic>)
-      .map((e) => Unreadable.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  device: Device23.fromJson(json['device'] as Map<String, dynamic>),
+  uuid: json['uuid'] as String,
+  orderUuid: json['order_uuid'] as String?,
+  billUuid: json['bill_uuid'] as String?,
+  paymentUuid: json['payment_uuid'] as String?,
+  amount: json['amount'] as String,
+  method: json['method'] as String,
+  reason: json['reason'] as String,
+  approvedBy: (json['approved_by'] as num?)?.toInt(),
+  fiscal: Fiscal39.fromJson(json['fiscal'] as Map<String, dynamic>),
+  createdAt: json['created_at'] as String?,
 );
 
 Map<String, dynamic> _$Data483ToJson(Data483 instance) => <String, dynamic>{
-  'server_time': instance.serverTime,
-  'clock_skew_seconds': instance.clockSkewSeconds,
-  'clock_warning': instance.clockWarning,
-  'stopped_at': instance.stoppedAt,
-  'results': instance.results,
-  'unreadable': instance.unreadable,
-  'device': instance.device,
+  'uuid': instance.uuid,
+  'order_uuid': instance.orderUuid,
+  'bill_uuid': instance.billUuid,
+  'payment_uuid': instance.paymentUuid,
+  'amount': instance.amount,
+  'method': instance.method,
+  'reason': instance.reason,
+  'approved_by': instance.approvedBy,
+  'fiscal': instance.fiscal,
+  'created_at': instance.createdAt,
 };

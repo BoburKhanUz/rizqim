@@ -54,6 +54,8 @@ export interface ShiftExtras {
   lateRefunds: ShiftCountAmount | null;
   pendingQrRefunds: ShiftCountAmount | null;
   latePayments: ShiftLatePayments | null;
+  // Review L: money of online cash pickups taken at this till; it IS part of `sales`, `by_tender` and `cash`
+  onlineOrders: ShiftLatePayments | null;
 }
 
 // A {count, amount} line with something in it; null for a missing, empty or malformed one
@@ -65,14 +67,17 @@ function countAmount(raw: unknown): ShiftCountAmount | null {
 
 /** The optional lines of an X or Z report that have something in them (null: absent or zero, so not shown). */
 export function readShiftExtras(report: ShiftReport): ShiftExtras {
-  const loose = report as unknown as { discounts?: { complimentary?: unknown }; refunds?: { late?: unknown; pending_qr?: unknown }; late_payments?: unknown };
+  const loose = report as unknown as { discounts?: { complimentary?: unknown }; refunds?: { late?: unknown; pending_qr?: unknown }; late_payments?: unknown; online_orders?: unknown };
   const late = countAmount(loose.late_payments);
   const { cash, tips } = (loose.late_payments ?? {}) as { cash?: unknown; tips?: unknown };
+  const online = countAmount(loose.online_orders);
+  const onlineCash = (loose.online_orders as { cash?: unknown } | null | undefined)?.cash;
   return {
     complimentary: countAmount(loose.discounts?.complimentary),
     lateRefunds: countAmount(loose.refunds?.late),
     pendingQrRefunds: countAmount(loose.refunds?.pending_qr),
     latePayments: late ? { ...late, cash: typeof cash === 'string' ? cash : '0.00', ...(typeof tips === 'string' && Number(tips) > 0 ? { tips } : {}) } : null,
+    onlineOrders: online ? { ...online, cash: typeof onlineCash === 'string' ? onlineCash : '0.00' } : null,
   };
 }
 

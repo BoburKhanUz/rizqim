@@ -4,9 +4,10 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'device22.dart';
-import 'opened_by8.dart';
-import 'closed_by11.dart';
+import 'device23.dart';
+import 'opened_by9.dart';
+import 'closed_by13.dart';
+import 'opening_check14.dart';
 
 part 'shift9.g.dart';
 
@@ -30,6 +31,7 @@ class Shift9 {
     required this.zNumber,
     required this.forceClosed,
     required this.closeNote,
+    required this.openingCheck,
   });
 
   factory Shift9.fromJson(Map<String, Object?> json) => _$Shift9FromJson(json);
@@ -38,19 +40,19 @@ class Shift9 {
   final String status;
   @JsonKey(name: 'branch_id')
   final int branchId;
-  final Device22? device;
+  final Device23? device;
   @JsonKey(name: 'business_date')
   final String businessDate;
   @JsonKey(name: 'opened_at')
   final String openedAt;
   @JsonKey(name: 'opened_by')
-  final OpenedBy8? openedBy;
+  final OpenedBy9? openedBy;
   @JsonKey(name: 'opening_cash')
   final String openingCash;
   @JsonKey(name: 'closed_at')
   final String? closedAt;
   @JsonKey(name: 'closed_by')
-  final ClosedBy11? closedBy;
+  final ClosedBy13? closedBy;
   @JsonKey(name: 'expected_cash')
   final String? expectedCash;
   @JsonKey(name: 'counted_cash')
@@ -64,6 +66,8 @@ class Shift9 {
   final bool forceClosed;
   @JsonKey(name: 'close_note')
   final String? closeNote;
+  @JsonKey(name: 'opening_check')
+  final OpeningCheck14? openingCheck;
 
   Map<String, Object?> toJson() => _$Shift9ToJson(this);
 }

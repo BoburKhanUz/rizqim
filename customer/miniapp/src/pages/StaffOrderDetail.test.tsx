@@ -233,4 +233,21 @@ describe('StaffOrderDetail', () => {
 
     expect(callsTo(calls, '/staff/orders/o-1').length).toBeGreaterThan(first);
   });
+
+  // Review L, finding 2: a cash pickup whose money the open till has not taken yet; the hand-over stays offered
+  it('says when the till has not taken the money, and still lets it be handed over', async () => {
+    orderAnswer = success({ ...detail({ status: 'ready', type: 'pickup', payment_method: 'cash', payment_status: 'pending', delivery: null, courier: null }), till_unpaid: true });
+    renderDetail();
+    await settle();
+    expect(screen.getByRole('note')).toHaveTextContent('Puli kassada olinmagan');
+    expect(screen.getByRole('button', { name: 'Mijozga topshirish' })).toBeEnabled();
+    act(() => useLanguageStore.setState({ language: 'en' }));
+    expect(screen.getByRole('note')).toHaveTextContent('Not paid at the till yet');
+  });
+
+  it('says nothing of the till for any other order', async () => {
+    renderDetail();
+    await settle();
+    expect(screen.queryByText('Puli kassada olinmagan')).not.toBeInTheDocument();
+  });
 });

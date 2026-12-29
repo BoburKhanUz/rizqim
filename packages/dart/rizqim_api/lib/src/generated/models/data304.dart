@@ -4,9 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'warnings6.dart';
-import 'lines19.dart';
-import 'open_shifts4.dart';
+import 'warnings2.dart';
 
 part 'data304.g.dart';
 
@@ -30,8 +28,6 @@ class Data304 {
     required this.closedAt,
     required this.version,
     required this.createdAt,
-    required this.lines,
-    required this.openShifts,
   });
 
   factory Data304.fromJson(Map<String, Object?> json) =>
@@ -58,7 +54,7 @@ class Data304 {
   final String paidTotal;
   @JsonKey(name: 'lines_count')
   final int linesCount;
-  final List<Warnings6> warnings;
+  final List<Warnings2> warnings;
   @JsonKey(name: 'computed_at')
   final String? computedAt;
   @JsonKey(name: 'closed_at')
@@ -66,9 +62,6 @@ class Data304 {
   final int version;
   @JsonKey(name: 'created_at')
   final String? createdAt;
-  final List<Lines19> lines;
-  @JsonKey(name: 'open_shifts')
-  final List<OpenShifts4> openShifts;
 
   Map<String, Object?> toJson() => _$Data304ToJson(this);
 }

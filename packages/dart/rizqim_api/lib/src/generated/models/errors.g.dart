@@ -21,7 +21,7 @@ Errors _$ErrorsFromJson(Map<String, dynamic> json) => Errors(
       : Staff27.fromJson(json['staff'] as Map<String, dynamic>),
   device: json['device'] == null
       ? null
-      : Device24.fromJson(json['device'] as Map<String, dynamic>),
+      : Device25.fromJson(json['device'] as Map<String, dynamic>),
   originDevice: json['origin_device'] == null
       ? null
       : OriginDevice.fromJson(json['origin_device'] as Map<String, dynamic>),
@@ -31,7 +31,7 @@ Errors _$ErrorsFromJson(Map<String, dynamic> json) => Errors(
   clockSkewSeconds: (json['clock_skew_seconds'] as num?)?.toInt(),
   order: json['order'] == null
       ? null
-      : Order13.fromJson(json['order'] as Map<String, dynamic>),
+      : Order16.fromJson(json['order'] as Map<String, dynamic>),
   payload: json['payload'] as Map<String, dynamic>,
   refs: json['refs'] as Map<String, dynamic>,
   unallocatedPayments: (json['unallocated_payments'] as List<dynamic>)

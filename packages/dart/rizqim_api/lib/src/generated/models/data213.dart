@@ -4,49 +4,43 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'status4.dart';
+import 'order3.dart';
+import 'fiscal3.dart';
 
 part 'data213.g.dart';
 
 @JsonSerializable()
 class Data213 {
   const Data213({
-    required this.id,
-    required this.amount,
-    required this.card,
+    required this.uuid,
+    required this.provider,
+    required this.providerTransactionId,
     required this.status,
-    required this.notes,
-    required this.resolutionNotes,
-    required this.processedAt,
+    required this.amount,
+    required this.paidAt,
+    required this.cancelledAt,
     required this.createdAt,
-    required this.storeId,
-    required this.cardNumber,
-    required this.processedBy,
-    required this.updatedAt,
+    required this.order,
+    required this.fiscal,
   });
 
   factory Data213.fromJson(Map<String, Object?> json) =>
       _$Data213FromJson(json);
 
-  final int id;
+  final String uuid;
+  final String provider;
+  @JsonKey(name: 'provider_transaction_id')
+  final String? providerTransactionId;
+  final String status;
   final String amount;
-  final String card;
-  final Status4 status;
-  final String? notes;
-  @JsonKey(name: 'resolution_notes')
-  final String? resolutionNotes;
-  @JsonKey(name: 'processed_at')
-  final String? processedAt;
+  @JsonKey(name: 'paid_at')
+  final String? paidAt;
+  @JsonKey(name: 'cancelled_at')
+  final String? cancelledAt;
   @JsonKey(name: 'created_at')
   final String createdAt;
-  @JsonKey(name: 'store_id')
-  final int storeId;
-  @JsonKey(name: 'card_number')
-  final String cardNumber;
-  @JsonKey(name: 'processed_by')
-  final int? processedBy;
-  @JsonKey(name: 'updated_at')
-  final String? updatedAt;
+  final Order3 order;
+  final Fiscal3? fiscal;
 
   Map<String, Object?> toJson() => _$Data213ToJson(this);
 }

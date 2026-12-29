@@ -31,12 +31,12 @@ Items38 _$Items38FromJson(Map<String, dynamic> json) => Items38(
   readyAt: json['ready_at'] as String?,
   addedBy: json['added_by'] == null
       ? null
-      : AddedBy2.fromJson(json['added_by'] as Map<String, dynamic>),
+      : AddedBy3.fromJson(json['added_by'] as Map<String, dynamic>),
   addedAt: json['added_at'] as String?,
   voidedAt: json['voided_at'] as String?,
   voidedBy: json['voided_by'] == null
       ? null
-      : VoidedBy2.fromJson(json['voided_by'] as Map<String, dynamic>),
+      : VoidedBy3.fromJson(json['voided_by'] as Map<String, dynamic>),
   voidReason: json['void_reason'] as String?,
   unavailableReason: json['unavailable_reason'] as String?,
   courseNo: (json['course_no'] as num?)?.toInt(),
@@ -44,7 +44,7 @@ Items38 _$Items38FromJson(Map<String, dynamic> json) => Items38(
   weightBasis: json['weight_basis'] as String?,
   weighedBy: json['weighed_by'] == null
       ? null
-      : WeighedBy2.fromJson(json['weighed_by'] as Map<String, dynamic>),
+      : WeighedBy3.fromJson(json['weighed_by'] as Map<String, dynamic>),
   weighedAt: json['weighed_at'] as String?,
 );
 

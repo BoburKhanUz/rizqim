@@ -7,13 +7,19 @@ part of 'data502.dart';
 // **************************************************************************
 
 Data502 _$Data502FromJson(Map<String, dynamic> json) => Data502(
-  alerts: (json['alerts'] as List<dynamic>)
-      .map((e) => Alerts5.fromJson(e as Map<String, dynamic>))
+  shiftUuid: json['shift_uuid'] as String?,
+  businessDate: json['business_date'] as String,
+  ownOnly: json['own_only'] as bool,
+  summary: Summary19.fromJson(json['summary'] as Map<String, dynamic>),
+  tips: (json['tips'] as List<dynamic>)
+      .map((e) => Tips16.fromJson(e as Map<String, dynamic>))
       .toList(),
-  serverTime: json['server_time'] as String,
 );
 
 Map<String, dynamic> _$Data502ToJson(Data502 instance) => <String, dynamic>{
-  'alerts': instance.alerts,
-  'server_time': instance.serverTime,
+  'shift_uuid': instance.shiftUuid,
+  'business_date': instance.businessDate,
+  'own_only': instance.ownOnly,
+  'summary': instance.summary,
+  'tips': instance.tips,
 };

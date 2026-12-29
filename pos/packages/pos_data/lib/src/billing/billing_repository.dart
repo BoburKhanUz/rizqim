@@ -248,10 +248,14 @@ class BillingRepository {
         tipStaffId: tipStaffId,
       );
     }
-    return _http.mutate(
+    Object? raw;
+    final PosBillResult paid = await _http.mutate(
       'POST',
       '/v1/pos/bills/${_id(billUuid)}/payments',
-      _result,
+      (Object? data) {
+        raw = data;
+        return _result(data);
+      },
       idempotencyKey: idempotencyKey,
       body: <String, Object?>{
         'tenders': <Map<String, Object?>>[
@@ -266,6 +270,9 @@ class BillingRepository {
         'tip_approval_token': ?tipApprovalToken,
       },
     );
+    // Review L: the receipt can be copied without internet too
+    if (o != null) await o.captureBillResult(raw);
+    return paid;
   }
 
   /// `POST /pos/bills/{uuid}/fiscal-retry`: kutilayotgan sotuv chekini qayta so'rash (yangi chek chiqmaydi).

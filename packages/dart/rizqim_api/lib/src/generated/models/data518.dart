@@ -4,28 +4,42 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'slots11.dart';
+import 'order_alert_state.dart';
+import 'acked_by2.dart';
+import 'order_alert_ack_via.dart';
+import 'order_alert_ack_reason.dart';
 
 part 'data518.g.dart';
 
 @JsonSerializable()
 class Data518 {
   const Data518({
-    required this.enabled,
-    required this.minLeadMinutes,
-    required this.slotMinutes,
-    required this.slots,
+    required this.id,
+    required this.orderUuid,
+    required this.state,
+    required this.ackedAt,
+    required this.ackedBy,
+    required this.ackVia,
+    required this.ackReason,
+    required this.version,
   });
 
   factory Data518.fromJson(Map<String, Object?> json) =>
       _$Data518FromJson(json);
 
-  final bool enabled;
-  @JsonKey(name: 'min_lead_minutes')
-  final int minLeadMinutes;
-  @JsonKey(name: 'slot_minutes')
-  final int slotMinutes;
-  final List<Slots11> slots;
+  final int id;
+  @JsonKey(name: 'order_uuid')
+  final String orderUuid;
+  final OrderAlertState state;
+  @JsonKey(name: 'acked_at')
+  final String? ackedAt;
+  @JsonKey(name: 'acked_by')
+  final AckedBy2? ackedBy;
+  @JsonKey(name: 'ack_via')
+  final OrderAlertAckVia? ackVia;
+  @JsonKey(name: 'ack_reason')
+  final OrderAlertAckReason? ackReason;
+  final int version;
 
   Map<String, Object?> toJson() => _$Data518ToJson(this);
 }

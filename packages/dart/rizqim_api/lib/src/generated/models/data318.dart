@@ -4,18 +4,29 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'count3.dart';
+import 'balances.dart';
+import 'summary9.dart';
 
 part 'data318.g.dart';
 
 @JsonSerializable()
 class Data318 {
-  const Data318({required this.count});
+  const Data318({
+    required this.branchId,
+    required this.seesMoney,
+    required this.balances,
+    required this.summary,
+  });
 
   factory Data318.fromJson(Map<String, Object?> json) =>
       _$Data318FromJson(json);
 
-  final Count3 count;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
+  @JsonKey(name: 'sees_money')
+  final bool seesMoney;
+  final List<Balances> balances;
+  final Summary9 summary;
 
   Map<String, Object?> toJson() => _$Data318ToJson(this);
 }

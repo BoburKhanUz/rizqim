@@ -102,6 +102,9 @@ export function ShiftReportView({ shift, report, branchName }: { shift: Shift; r
             <Figure label={t('shift_placeFee')} value={money(report.sales.place_fee)} />
             <Figure label={t('shift_average')} value={money(report.sales.average_bill)} />
             <Figure label={t('shift_received')} value={money(report.sales.received)} />
+            {extras.onlineOrders && (
+              <Figure label={t('shift_onlineOrders')} value={`${countLine(extras.onlineOrders)} · ${t('shift_onlineOrdersCash', { amount: money(extras.onlineOrders.cash) })}`} />
+            )}
             <Figure label={t('shift_refunded')} value={money(report.sales.refunded)} />
             <Figure label={t('shift_net')} value={money(report.sales.net)} strong />
           </dl>

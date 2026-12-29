@@ -6,6 +6,7 @@ use App\Domain\Partner\Enums\OrderAlertKind;
 use App\Domain\Partner\Enums\OrderAlertState;
 use App\Domain\Partner\Models\OrderAlert;
 use App\Domain\Pos\Billing\BillStatus;
+use App\Domain\Pos\Billing\OnlineTillPayment;
 use App\Domain\Pos\Orders\PickupQueue;
 use App\Domain\Pos\Orders\PosCourses;
 use App\Domain\Pos\Setup\PosModule;
@@ -59,7 +60,7 @@ class PosOrderController extends PosHallController
 
     public const CHARGES = 'array{items_subtotal: string, discount: string, service_charge_percent: string, service_charge_amount: string, place_fee_amount: string, room_fee_amount: string, room_tariff_id: int|null, business_date: string|null, day_type: string|null, min_spend: string, min_spend_topup_amount: string, waived: list<string>, total: string, service_charge_rule: string, place_fee_kind: string, service_charge_notice: string|null, packaging_amount: string, packaging_lines: list<' . \App\Domain\Pos\Takeaway\PackagingRules::LINE . '>, waivers: list<array{charge: string, reason: string, waived_by: int|null, approved_by: int|null, waived_at: string|null}>}';
 
-    public const LIST_ITEM = 'array{uuid: string, short_code: string|null, status: string, channel: string, type: string, branch_id: int, version: int, hall: array{id: int, name: string|null}|null, table: array{id: int, name: string, kind: string}|null, hall_ref: string|null, table_ref: string|null, table_label: string|null, guests_count: int|null, waiter: array{id: int, name: string|null}|null, items_count: int, subtotal: string, total_price: string, payment_status: string, bill_locked: bool, bill_requested: bool, fiscal_pending: bool, booking_id: int|null, business_date: string|null, queue: ' . PickupQueue::QUEUE . '|null, pickup: ' . \App\Domain\Pos\Takeaway\ScheduledPickup::PICKUP . '|null, opened_at: string|null, closed_at: string|null, updated_at: string|null, online: ' . StaffOrderController::ORDER . '|null, awaits_seen?: true}';
+    public const LIST_ITEM = 'array{uuid: string, short_code: string|null, status: string, channel: string, type: string, branch_id: int, version: int, hall: array{id: int, name: string|null}|null, table: array{id: int, name: string, kind: string}|null, hall_ref: string|null, table_ref: string|null, table_label: string|null, guests_count: int|null, waiter: array{id: int, name: string|null}|null, items_count: int, subtotal: string, total_price: string, payment_status: string, bill_locked: bool, bill_requested: bool, fiscal_pending: bool, booking_id: int|null, business_date: string|null, queue: ' . PickupQueue::QUEUE . '|null, pickup: ' . \App\Domain\Pos\Takeaway\ScheduledPickup::PICKUP . '|null, opened_at: string|null, closed_at: string|null, updated_at: string|null, online: ' . StaffOrderController::ORDER . '|null, awaits_seen?: true, till_payable?: true, local_number?: string}';
 
     public const ORDER = 'array{uuid: string, short_code: string|null, status: string, channel: string, type: string, store_id: int, branch_id: int|null, version: int, hall: array{id: int, name: string|null}|null, table: array{id: int, name: string, kind: string}|null, hall_ref: string|null, table_ref: string|null, table_label: string|null, guests_count: int|null, waiter: array{id: int, name: string|null}|null, opened_by: int, device_id: int|null, booking_id: int|null, booking_uuid: string|null, deposit_available: string, bill_locked: bool, bill_requested_at: string|null, notes: string|null, opened_at: string|null, updated_at: string|null, subtotal: string, discount: string, discount_kind: \'percent\'|\'amount\'|null, discount_value: string|null, discount_reason: string|null, discount_by: int|null, discount_promo: bool, promo_note: string|null, service_charge_amount: string, place_fee_amount: string, room_fee_amount: string, min_spend_topup_amount: string, packaging_amount: string, pickup: ' . \App\Domain\Pos\Takeaway\ScheduledPickup::PICKUP . '|null, total_price: string, charges: ' . self::CHARGES . ', offline: array{local_number: string|null, created_at: string|null, synced_at: string|null, flags: list<array{flag: string, op_id: string|null, amount: string|null, name: string|null}>}|null, queue: ' . PickupQueue::QUEUE . '|null, rounds: int, courses: list<array{course_no: int, status: string, items: int, sent: int, ready: int, served: int}>, weight_pending: int, items: list<' . self::ITEM . '>}';
 
@@ -69,12 +70,15 @@ class PosOrderController extends PosHallController
      * The order as the till shows it: place, guests, waiter, `version` (send it back with the next change), the
      * charge lines (`charges`: service charge %, room fee by day type, minimum spend and its top-up, waived lines) and
      * every line with its round, firing and kitchen state. Needs orders.view in the order's branch.
+     *
+     * An online order is shown here only when the till takes or took its money (a cash pickup of the Mini App or the
+     * customer app: `till_payable` of the list); any other is 422 `not_pos_order`.
      */
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: ' . self::ORDER . '}')]
     public function show(Request $request, string $uuid): JsonResponse
     {
         $user = $this->staff($request);
-        $order = $this->order($user, $uuid, Permission::ORDERS_VIEW);
+        $order = $this->shown($user, $uuid);
         // Wave M2: a pickup for later stops `waiting` at its kitchen time with no write
         if (($at = \App\Domain\Pos\Takeaway\ScheduledPickup::waitingEndsAt($order)) !== null) {
             \App\Http\Middleware\ConditionalGet::validUntil($request, $at);
@@ -498,16 +502,23 @@ class PosOrderController extends PosHallController
      *  - `incoming` (P3-26): the online orders waiting to be accepted (`new`; one paid online only once it is paid), oldest first: accept or reject them with
      *    POST /pos/orders/{uuid}/accept|reject;
      *  - `closed` (P3-26): the POS orders closed (paid) on one business day (`business_date`, YYYY-MM-DD; default: the
-     *    branch's business day now), newest first, at most 300: the till's list to refund from.
+     *    branch's business day now), newest first, at most 300: the till's list to refund from. With them the online
+     *    pickup orders whose cash the till took that day (cancelled since or not: its receipt and refund), and first of
+     *    all those handed over that day without the money (`till_payable`). `q`: the number on the guest's paper — the
+     *    order's code (with or without `#`, any part of it), its queue number, or the number an offline till printed
+     *    (`local_number`) — is looked up in the whole day, not in the 300; exact ones first.
      *
+     * `till_payable`: an online order whose cash is still to be taken at the till (a pickup of the Mini App or the
+     * customer app, paid in cash): bill and pay it like the till's own (POST /pos/orders/{uuid}/bills); no key otherwise.
      * `bill_requested`: a waiter asked for the bill. `online`: an online order's board card (customer, address, lines,
      * payment; contact details for orders.manage), null for a POS order. `awaits_seen` (`open` only): true while the partner
      * app's alarm of an order paid online waits for somebody's "Ko'rdim" (POST /pos/order-alerts/{order_uuid}/ack); no key
-     * otherwise. `branch_id`: the caller's branch by default (a terminal PIN
+     * otherwise. `local_number`: the number an offline till printed for the order; no key otherwise. `branch_id`: the caller's branch by default (a terminal PIN
      * session: its terminal's). Needs orders.view in the branch.
      */
     #[QueryParameter('scope', description: 'open (default) | incoming | closed', type: "'open'|'incoming'|'closed'", required: false)]
     #[QueryParameter('business_date', description: "scope=closed: the business day (YYYY-MM-DD); default: the branch's business day now.", type: 'string', required: false)]
+    #[QueryParameter('q', description: 'scope=closed: the number on the receipt or the talon (order code, queue number or offline number); at most 32 characters.', type: 'string', required: false)]
     #[QueryParameter('branch_id', description: "The branch; default: the caller's (or their terminal's).", type: 'integer', required: false)]
     #[ApiDocResponse(200, type: 'array{success: true, message: string, data: list<' . self::LIST_ITEM . '>}')]
     public function index(Request $request): JsonResponse
@@ -516,8 +527,10 @@ class PosOrderController extends PosHallController
         $data = $request->validate([
             'scope' => ['nullable', 'string', Rule::in(['open', 'incoming', 'closed'])],
             'business_date' => 'nullable|date_format:Y-m-d',
+            'q' => 'nullable|string|max:32',
             'branch_id' => 'nullable|integer|min:1',
         ], [
+            'q.max' => 'Raqam juda uzun.',
             'scope.in' => "Ro'yxat turi noto'g'ri: open, incoming yoki closed.",
             'business_date.date_format' => "Ish kuni YYYY-MM-DD ko'rinishida bo'lishi kerak.",
         ]);
@@ -540,9 +553,13 @@ class PosOrderController extends PosHallController
                 // An online order nobody has paid yet is not the till's to accept: it comes with its payment
                 ->tap(fn ($query) => app(\App\Services\Admin\Orders\AdminOrderQuery::class)->whereAwaitsStore($query))
                 ->orderBy('created_at')->orderBy('id'),
-            'closed' => $query->whereIn('channel', $pos)
-                ->whereNotNull('closed_at')
-                ->whereDate('business_date', $data['business_date'] ?? BusinessDay::of($branch))
+            'closed' => $query
+                ->where(fn ($query) => $query
+                    ->where(fn ($query) => $query->whereIn('channel', $pos)
+                        ->whereNotNull('closed_at')
+                        ->whereDate('business_date', $data['business_date'] ?? BusinessDay::of($branch)))
+                    ->orWhereIn('id', OnlineTillPayment::ofDay($branch, $data['business_date'] ?? BusinessDay::of($branch))))
+                ->tap(fn ($query) => $this->byNumber($query, (string) ($data['q'] ?? '')))
                 ->orderByDesc('closed_at')->orderByDesc('id'),
             default => $query->whereIn('status', [OrderStatus::ACCEPTED->value, OrderStatus::PREPARING->value, OrderStatus::READY->value])
                 ->where(fn ($query) => $query
@@ -580,6 +597,28 @@ class PosOrderController extends PosHallController
         }
 
         return $this->success($orders->map(fn (Order $order) => $this->listItem($order, $user))->values()->all());
+    }
+
+    /**
+     * Review L, finding 8: the closed orders with this number (`q` of the list), the exact ones first.
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<Order>  $query
+     */
+    private function byNumber($query, string $q): void
+    {
+        $number = mb_strtoupper((string) preg_replace('/[\s#]+/u', '', $q));
+        if ($number === '') {
+            return;
+        }
+        $like = '%' . addcslashes($number, '%_\\') . '%';
+        // A queue number is an integer column: anything longer cannot be one
+        $queue = preg_match('/^\d{1,9}$/', $number) === 1 ? (int) $number : null;
+
+        $query->where(fn ($query) => $query
+            ->where('short_code', 'ilike', $like)
+            ->orWhere('local_number', 'ilike', $like)
+            ->when($queue !== null, fn ($query) => $query->orWhere('queue_number', $queue)))
+            ->orderByRaw('(coalesce(queue_number = ?::integer, false) or upper(short_code) = ? or coalesce(upper(local_number) = ?, false)) desc', [$queue, $number, $number]);
     }
 
     /**
@@ -705,7 +744,22 @@ class PosOrderController extends PosHallController
             // P3-26: an online order's card as the staff board shows it (customer and address for orders.manage, lines,
             // payment, waiting time), so the till accepts or rejects it from this list alone; null for a POS order
             'online' => $order->channel->isPos() ? null : app(StaffOrderPresenter::class)->order($order, $viewer),
-        ] + ((int) $order->getAttribute('awaits_seen') > 0 ? ['awaits_seen' => true] : []);
+        ] + ((int) $order->getAttribute('awaits_seen') > 0 ? ['awaits_seen' => true] : [])
+            + (OnlineTillPayment::due($order) ? ['till_payable' => true] : [])
+            + ($order->local_number !== null ? ['local_number' => (string) $order->local_number] : []);
+    }
+
+    /**
+     * The order GET /pos/orders/{uuid} shows: the till's own, or an online one whose money is the till's.
+     */
+    private function shown(User $user, string $uuid): Order
+    {
+        $order = Str::isUuid($uuid) ? Order::where('uuid', $uuid)->first() : null;
+        if ($order instanceof Order && OnlineTillPayment::concerns($order) && $this->scope->allows($user, Permission::ORDERS_VIEW, $order) && OnlineTillPayment::atTill($order)) {
+            return $order;
+        }
+
+        return $this->order($user, $uuid, Permission::ORDERS_VIEW);
     }
 
     /**

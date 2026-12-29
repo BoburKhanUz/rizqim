@@ -11,7 +11,7 @@ _$GetV1OwnerReportsCancellationsResponseFromJson(Map<String, dynamic> json) =>
     GetV1OwnerReportsCancellationsResponse(
       success: json['success'] as bool,
       message: json['message'] as String,
-      data: Data269.fromJson(json['data'] as Map<String, dynamic>),
+      data: Data273.fromJson(json['data'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$GetV1OwnerReportsCancellationsResponseToJson(

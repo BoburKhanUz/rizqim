@@ -2,7 +2,7 @@
 
 import { Bike, CalendarClock, Clock, ShoppingBag, Utensils } from 'lucide-react';
 import { Button, cx, formatMoney, formatOrderCode, StatusBadge, type ButtonVariant } from '@rizqim/ui';
-import { actionLabel, pickupForLaterWords, type OrderAction, type SeenAlert, type StaffOrder } from '@rizqim/staff';
+import { actionLabel, isTillUnpaid, pickupForLaterWords, type OrderAction, type SeenAlert, type StaffOrder } from '@rizqim/staff';
 import { orderTypeLabel, statusLabel } from '@/lib/labels';
 import { useI18n } from '../I18nProvider';
 import { channelLabel, waitingOf, type WaitTone } from './boardModel';
@@ -144,6 +144,12 @@ export function OrderCard({ order, now, primary, busy, showBranch, seen, onSee, 
           <StatusBadge status={order.status} label={statusLabel(language, order.status)} />
         )}
       </div>
+
+      {isTillUnpaid(order) && (
+        <p role="note" className="rounded-control bg-warning-soft px-2 py-1 text-footnote font-bold text-warning-soft-fg">
+          {t('board_tillUnpaid')}
+        </p>
+      )}
 
       {seen && <SeenAlertStrip seen={seen} onSee={() => onSee(seen)} />}
 

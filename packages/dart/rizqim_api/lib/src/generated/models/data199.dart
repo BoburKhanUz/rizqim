@@ -4,51 +4,40 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'links5.dart';
-import 'counts3.dart';
-
 part 'data199.g.dart';
 
 @JsonSerializable()
 class Data199 {
   const Data199({
     required this.id,
-    required this.code,
+    required this.branchId,
     required this.name,
-    required this.channel,
-    required this.channelLabel,
-    required this.startsAt,
-    required this.endsAt,
+    required this.kind,
+    required this.kindLabel,
+    required this.sortOrder,
     required this.isActive,
-    required this.status,
-    required this.statusLabel,
-    required this.links,
-    required this.counts,
-    required this.createdAt,
+    required this.showOnKds,
+    required this.targetSeconds,
   });
 
   factory Data199.fromJson(Map<String, Object?> json) =>
       _$Data199FromJson(json);
 
   final int id;
-  final String code;
+  @JsonKey(name: 'branch_id')
+  final int branchId;
   final String name;
-  final dynamic channel;
-  @JsonKey(name: 'channel_label')
-  final String channelLabel;
-  @JsonKey(name: 'starts_at')
-  final String? startsAt;
-  @JsonKey(name: 'ends_at')
-  final String? endsAt;
+  final String kind;
+  @JsonKey(name: 'kind_label')
+  final String kindLabel;
+  @JsonKey(name: 'sort_order')
+  final int sortOrder;
   @JsonKey(name: 'is_active')
   final bool isActive;
-  final String status;
-  @JsonKey(name: 'status_label')
-  final String statusLabel;
-  final Links5 links;
-  final Counts3 counts;
-  @JsonKey(name: 'created_at')
-  final String? createdAt;
+  @JsonKey(name: 'show_on_kds')
+  final bool showOnKds;
+  @JsonKey(name: 'target_seconds')
+  final int? targetSeconds;
 
   Map<String, Object?> toJson() => _$Data199ToJson(this);
 }

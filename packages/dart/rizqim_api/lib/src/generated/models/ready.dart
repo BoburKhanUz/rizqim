@@ -22,6 +22,7 @@ class Ready {
     required this.callCount,
     required this.handedAt,
     required this.openedAt,
+    this.tillUnpaid,
   });
 
   factory Ready.fromJson(Map<String, Object?> json) => _$ReadyFromJson(json);
@@ -45,6 +46,8 @@ class Ready {
   final String? handedAt;
   @JsonKey(name: 'opened_at')
   final String? openedAt;
+  @JsonKey(name: 'till_unpaid')
+  final bool? tillUnpaid;
 
   Map<String, Object?> toJson() => _$ReadyToJson(this);
 }

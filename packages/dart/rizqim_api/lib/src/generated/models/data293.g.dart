@@ -6,10 +6,14 @@ part of 'data293.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data293 _$Data293FromJson(Map<String, dynamic> json) =>
-    Data293(path: json['path'] as String, url: json['url'] as String);
+Data293 _$Data293FromJson(Map<String, dynamic> json) => Data293(
+  channels: json['channels'] as List<dynamic>,
+  settings: (json['settings'] as List<dynamic>)
+      .map((e) => Settings6.fromJson(e as Map<String, dynamic>))
+      .toList(),
+);
 
 Map<String, dynamic> _$Data293ToJson(Data293 instance) => <String, dynamic>{
-  'path': instance.path,
-  'url': instance.url,
+  'channels': instance.channels,
+  'settings': instance.settings,
 };

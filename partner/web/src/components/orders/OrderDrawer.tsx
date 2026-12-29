@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Phone, X } from 'lucide-react';
 import { Button, cx, FOCUSABLE, formatDateTime, formatMoney, formatOrderCode, formatTime, IconButton, InlineError, keepTabInside, parseAmount, Skeleton, StatusBadge } from '@rizqim/ui';
-import { actionLabel, cancelReasonLabel, paymentMethodLabel, pickupForLaterWords, type OrderAction, type StaffOrder, type StaffOrderDetail } from '@rizqim/staff';
+import { actionLabel, cancelReasonLabel, isTillUnpaid, paymentMethodLabel, pickupForLaterWords, type OrderAction, type StaffOrder, type StaffOrderDetail } from '@rizqim/staff';
 import type { MessageKey } from '@/i18n';
 import { orderTypeLabel, statusLabel } from '@/lib/labels';
 import { useI18n } from '../I18nProvider';
@@ -194,6 +194,13 @@ export function OrderDrawer({ order, detail, detailLoading, detailError, onRetry
             <p className="text-footnote text-fg-muted">
               {paymentMethodLabel(shown.payment_method, language) || shown.payment_method} · {shown.awaits_payment ? t('board_awaitsPayment') : paymentStatusLabel(t, shown.payment_status)}
             </p>
+            {/* Review L: said, never a reason to hold the hand-over back */}
+            {isTillUnpaid(shown) && (
+              <div role="note" className="mt-1 rounded-control bg-warning-soft px-3 py-2 text-footnote text-warning-soft-fg" data-testid="order-till-unpaid">
+                <p className="font-bold">{t('board_tillUnpaid')}</p>
+                <p>{t('board_tillUnpaidHint')}</p>
+              </div>
+            )}
             {/* Owner decision 4: a refund of money paid into the store's own account is the store's to make */}
             {/* Review 5: once the money is seen back (the provider's cancel, or RIZQIM recorded it) it is done: never "refund it" again */}
             {detail?.refund_by === 'store_own_account' && detail.refund_returned === true && (

@@ -4,45 +4,55 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'locks2.dart';
-import 'module_rows2.dart';
-import 'profiles2.dart';
-import 'template2.dart';
+import 'by_status.dart';
+import 'overdue.dart';
+import 'rows3.dart';
 
 part 'data234.g.dart';
 
 @JsonSerializable()
 class Data234 {
   const Data234({
+    required this.from,
+    required this.to,
     required this.branchId,
-    required this.profile,
-    required this.profileLabel,
-    required this.mode,
-    required this.firstScreen,
-    required this.modules,
-    required this.locks,
-    required this.moduleRows,
-    required this.profiles,
-    required this.template,
+    required this.events,
+    required this.cancelled,
+    required this.byStatus,
+    required this.guests,
+    required this.total,
+    required this.received,
+    required this.paid,
+    required this.outstanding,
+    required this.overdue,
+    required this.retained,
+    required this.refunded,
+    required this.transferPending,
+    required this.rows,
   });
 
   factory Data234.fromJson(Map<String, Object?> json) =>
       _$Data234FromJson(json);
 
+  final String from;
+  final String to;
   @JsonKey(name: 'branch_id')
-  final int branchId;
-  final String profile;
-  @JsonKey(name: 'profile_label')
-  final String profileLabel;
-  final String mode;
-  @JsonKey(name: 'first_screen')
-  final String firstScreen;
-  final List<String> modules;
-  final Locks2 locks;
-  @JsonKey(name: 'module_rows')
-  final List<ModuleRows2> moduleRows;
-  final List<Profiles2> profiles;
-  final Template2 template;
+  final int? branchId;
+  final int events;
+  final int cancelled;
+  @JsonKey(name: 'by_status')
+  final List<ByStatus> byStatus;
+  final int guests;
+  final String total;
+  final String received;
+  final String paid;
+  final String outstanding;
+  final Overdue overdue;
+  final String retained;
+  final String refunded;
+  @JsonKey(name: 'transfer_pending')
+  final String transferPending;
+  final List<Rows3> rows;
 
   Map<String, Object?> toJson() => _$Data234ToJson(this);
 }

@@ -4,16 +4,27 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'tills.dart';
+
 part 'data181.g.dart';
 
 @JsonSerializable()
 class Data181 {
-  const Data181({required this.id});
+  const Data181({
+    required this.driver,
+    required this.tin,
+    required this.tinSet,
+    required this.tills,
+  });
 
   factory Data181.fromJson(Map<String, Object?> json) =>
       _$Data181FromJson(json);
 
-  final int id;
+  final String? driver;
+  final String? tin;
+  @JsonKey(name: 'tin_set')
+  final bool tinSet;
+  final List<Tills> tills;
 
   Map<String, Object?> toJson() => _$Data181ToJson(this);
 }

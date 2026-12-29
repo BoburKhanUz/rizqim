@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data494.dart';
+import 'data506.dart';
 
 part 'get_v1_pos_waitlist_response.g.dart';
 
@@ -21,7 +21,7 @@ class GetV1PosWaitlistResponse {
 
   final bool success;
   final String message;
-  final Data494 data;
+  final Data506 data;
 
   Map<String, Object?> toJson() => _$GetV1PosWaitlistResponseToJson(this);
 }

@@ -12,7 +12,7 @@ _$GetV1OwnerBranchesBranchBusinessDaysResponseFromJson(
 ) => GetV1OwnerBranchesBranchBusinessDaysResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data97.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data99.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1OwnerBranchesBranchBusinessDaysResponseToJson(

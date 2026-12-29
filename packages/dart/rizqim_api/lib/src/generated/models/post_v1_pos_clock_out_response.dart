@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data406.dart';
+import 'data410.dart';
 
 part 'post_v1_pos_clock_out_response.g.dart';
 
@@ -21,7 +21,7 @@ class PostV1PosClockOutResponse {
 
   final bool success;
   final String message;
-  final Data406 data;
+  final Data410 data;
 
   Map<String, Object?> toJson() => _$PostV1PosClockOutResponseToJson(this);
 }

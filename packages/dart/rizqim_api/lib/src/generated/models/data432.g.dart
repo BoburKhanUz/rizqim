@@ -7,29 +7,25 @@ part of 'data432.dart';
 // **************************************************************************
 
 Data432 _$Data432FromJson(Map<String, dynamic> json) => Data432(
-  id: (json['id'] as num).toInt(),
-  orderUuid: json['order_uuid'] as String,
-  state: OrderAlertState.fromJson(json['state'] as String),
-  ackedAt: json['acked_at'] as String?,
-  ackedBy: json['acked_by'] == null
+  branch: Branch20.fromJson(json['branch'] as Map<String, dynamic>),
+  store: json['store'] == null
       ? null
-      : AckedBy.fromJson(json['acked_by'] as Map<String, dynamic>),
-  ackVia: json['ack_via'] == null
+      : Store6.fromJson(json['store'] as Map<String, dynamic>),
+  device: Device14.fromJson(json['device'] as Map<String, dynamic>),
+  tillUuid: json['till_uuid'] as String?,
+  modules: Modules2.fromJson(json['modules'] as Map<String, dynamic>),
+  serverTime: json['server_time'] as String,
+  cart: json['cart'] == null
       ? null
-      : OrderAlertAckVia.fromJson(json['ack_via'] as String),
-  ackReason: json['ack_reason'] == null
-      ? null
-      : OrderAlertAckReason.fromJson(json['ack_reason'] as String),
-  version: (json['version'] as num).toInt(),
+      : Cart.fromJson(json['cart'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data432ToJson(Data432 instance) => <String, dynamic>{
-  'id': instance.id,
-  'order_uuid': instance.orderUuid,
-  'state': instance.state,
-  'acked_at': instance.ackedAt,
-  'acked_by': instance.ackedBy,
-  'ack_via': instance.ackVia,
-  'ack_reason': instance.ackReason,
-  'version': instance.version,
+  'branch': instance.branch,
+  'store': instance.store,
+  'device': instance.device,
+  'till_uuid': instance.tillUuid,
+  'modules': instance.modules,
+  'server_time': instance.serverTime,
+  'cart': instance.cart,
 };

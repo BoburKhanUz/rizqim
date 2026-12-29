@@ -6,12 +6,9 @@ part of 'data295.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data295 _$Data295FromJson(Map<String, dynamic> json) => Data295(
-  staff: Staff6.fromJson(json['staff'] as Map<String, dynamic>),
-  inviteLink: json['invite_link'] as String,
-);
+Data295 _$Data295FromJson(Map<String, dynamic> json) =>
+    Data295(hallId: (json['hall_id'] as num).toInt());
 
 Map<String, dynamic> _$Data295ToJson(Data295 instance) => <String, dynamic>{
-  'staff': instance.staff,
-  'invite_link': instance.inviteLink,
+  'hall_id': instance.hallId,
 };

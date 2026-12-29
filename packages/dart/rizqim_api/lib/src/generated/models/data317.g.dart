@@ -7,17 +7,15 @@ part of 'data317.dart';
 // **************************************************************************
 
 Data317 _$Data317FromJson(Map<String, dynamic> json) => Data317(
-  count: Count2.fromJson(json['count'] as Map<String, dynamic>),
-  lines: (json['lines'] as List<dynamic>)
-      .map((e) => Lines23.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  ingredients: (json['ingredients'] as List<dynamic>)
-      .map((e) => Ingredients5.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  id: (json['id'] as num).toInt(),
+  name: json['name'] as String,
+  role: UserRole.fromJson(json['role'] as String),
+  branchId: (json['branch_id'] as num?)?.toInt(),
 );
 
 Map<String, dynamic> _$Data317ToJson(Data317 instance) => <String, dynamic>{
-  'count': instance.count,
-  'lines': instance.lines,
-  'ingredients': instance.ingredients,
+  'id': instance.id,
+  'name': instance.name,
+  'role': instance.role,
+  'branch_id': instance.branchId,
 };

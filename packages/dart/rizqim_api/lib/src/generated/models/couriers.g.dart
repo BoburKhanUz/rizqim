@@ -7,13 +7,21 @@ part of 'couriers.dart';
 // **************************************************************************
 
 Couriers _$CouriersFromJson(Map<String, dynamic> json) => Couriers(
-  id: (json['id'] as num).toInt(),
-  name: json['name'] as String,
-  deliveredCount: (json['delivered_count'] as num).toInt(),
+  courier: Courier5.fromJson(json['courier'] as Map<String, dynamic>),
+  deliveries: (json['deliveries'] as num).toInt(),
+  total: json['total'] as String,
+  inCashAccount: json['in_cash_account'] as String,
+  paid: json['paid'] as String,
+  unpaid: json['unpaid'] as String,
+  unpaidAll: json['unpaid_all'] as String,
 );
 
 Map<String, dynamic> _$CouriersToJson(Couriers instance) => <String, dynamic>{
-  'id': instance.id,
-  'name': instance.name,
-  'delivered_count': instance.deliveredCount,
+  'courier': instance.courier,
+  'deliveries': instance.deliveries,
+  'total': instance.total,
+  'in_cash_account': instance.inCashAccount,
+  'paid': instance.paid,
+  'unpaid': instance.unpaid,
+  'unpaid_all': instance.unpaidAll,
 };

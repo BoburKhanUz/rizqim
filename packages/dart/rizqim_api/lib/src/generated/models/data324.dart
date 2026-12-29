@@ -4,29 +4,19 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'count9.dart';
-import 'rows9.dart';
-import 'totals8.dart';
+import 'count5.dart';
 
 part 'data324.g.dart';
 
 @JsonSerializable()
 class Data324 {
-  const Data324({
-    required this.count,
-    required this.seesMoney,
-    required this.rows,
-    this.totals,
-  });
+  const Data324({required this.already, required this.count});
 
   factory Data324.fromJson(Map<String, Object?> json) =>
       _$Data324FromJson(json);
 
-  final Count9 count;
-  @JsonKey(name: 'sees_money')
-  final bool seesMoney;
-  final List<Rows9> rows;
-  final Totals8? totals;
+  final bool already;
+  final Count5 count;
 
   Map<String, Object?> toJson() => _$Data324ToJson(this);
 }

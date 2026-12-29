@@ -7,23 +7,11 @@ part of 'data386.dart';
 // **************************************************************************
 
 Data386 _$Data386FromJson(Map<String, dynamic> json) => Data386(
-  branchId: (json['branch_id'] as num).toInt(),
-  from: json['from'] as String,
-  to: json['to'] as String,
-  timezone: json['timezone'] as String,
-  rooms: (json['rooms'] as List<dynamic>)
-      .map((e) => Rooms.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  unassigned: (json['unassigned'] as List<dynamic>)
-      .map((e) => Unassigned.fromJson(e as Map<String, dynamic>))
+  qrs: (json['qrs'] as List<dynamic>)
+      .map((e) => Qrs.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data386ToJson(Data386 instance) => <String, dynamic>{
-  'branch_id': instance.branchId,
-  'from': instance.from,
-  'to': instance.to,
-  'timezone': instance.timezone,
-  'rooms': instance.rooms,
-  'unassigned': instance.unassigned,
+  'qrs': instance.qrs,
 };

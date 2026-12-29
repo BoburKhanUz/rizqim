@@ -202,7 +202,12 @@ class TelegramCallbackHandler
 
         // Answer callback query with success banner
         $statusLabel = $newStatus === OrderStatus::DELIVERED && $result->order->type !== 'delivery' ? 'Mijozga topshirildi' : $newStatus->label();
-        $this->telegram->answerCallbackQuery($callbackQuery['id'], "Buyurtma holati: {$statusLabel}!");
+        // Review L: handed over, and no till took its cash though one is open: said to who pressed it, never refused
+        if ($newStatus === OrderStatus::DELIVERED && \App\Domain\Pos\Billing\OnlineTillPayment::unpaidAtOpenTill($result->order)) {
+            $this->telegram->answerCallbackQuery($callbackQuery['id'], "Buyurtma holati: {$statusLabel}! Puli kassada olinmagan: kassada «Pulni olish» tugmasini bosing.", true);
+        } else {
+            $this->telegram->answerCallbackQuery($callbackQuery['id'], "Buyurtma holati: {$statusLabel}!");
+        }
 
         return ['status' => 'success'];
     }

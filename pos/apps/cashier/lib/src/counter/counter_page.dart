@@ -21,6 +21,7 @@ import '../features/order/order_dialogs.dart' show confirmDialog;
 import '../features/order/order_format.dart';
 import '../features/order/quick_modifiers.dart';
 import '../features/order/takeaway_widgets.dart';
+import '../features/queue/closed_orders.dart';
 import '../features/shift/z_close_page.dart';
 import '../menu_day/menu_day.dart';
 import '../printing/label_preview.dart';
@@ -776,6 +777,15 @@ class _CounterPageState extends State<CounterPage> {
       compact: phone,
       onChanged: ctl.setMultiplier,
     );
+    // Review L: a guest comes back with a receipt (a copy, a refund)
+    final Widget closed = IconButton(
+      key: const ValueKey<String>('counter-closed'),
+      tooltip: 'Bugun yopilgan buyurtmalar',
+      onPressed: () => unawaited(
+        CashierRoutes.push<void>(context, const ClosedOrdersPage()),
+      ),
+      icon: const Icon(Icons.manage_search_rounded),
+    );
     final List<Widget> tools = <Widget>[
       if (phone && _board != null && !_board!.disabled)
         Badge(
@@ -810,7 +820,13 @@ class _CounterPageState extends State<CounterPage> {
             ],
           ),
           const SizedBox(height: 8),
-          quantity,
+          // Beside the quantities, which scroll: the channel's names keep their width on a small phone
+          Row(
+            children: <Widget>[
+              Expanded(child: quantity),
+              closed,
+            ],
+          ),
         ],
       );
     }
@@ -819,6 +835,7 @@ class _CounterPageState extends State<CounterPage> {
         channel,
         const SizedBox(width: 12),
         Expanded(child: quantity),
+        closed,
         ...tools,
       ],
     );
@@ -1399,6 +1416,27 @@ class _ReadyList extends StatelessWidget {
                   onHanded: () => unawaited(board.handed(e)),
                 ),
               ),
+            // Review L: online pickups to be paid in cash; the hand-over never waits for it
+            for (final PosQueueEntry e in <PosQueueEntry>[
+              ...board.ready,
+              ...board.preparing,
+            ])
+              if (e.tillUnpaid)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: RzButton(
+                    key: ValueKey<String>('ready-pay-${e.number}'),
+                    label: '${e.number}-raqam: pulni olish',
+                    icon: Icons.payments_rounded,
+                    variant: RzButtonVariant.secondary,
+                    onPressed: () => unawaited(
+                      takeOnlineMoney(
+                        context,
+                        e.orderUuid,
+                      ).then((_) => board.refresh()),
+                    ),
+                  ),
+                ),
             if (preparing.isNotEmpty) ...<Widget>[
               const SizedBox(height: 12),
               Text(

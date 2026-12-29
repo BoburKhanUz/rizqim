@@ -7,19 +7,17 @@ part of 'data201.dart';
 // **************************************************************************
 
 Data201 _$Data201FromJson(Map<String, dynamic> json) => Data201(
-  campaign: Campaign.fromJson(json['campaign'] as Map<String, dynamic>),
-  period: Period3.fromJson(json['period'] as Map<String, dynamic>),
-  collecting: json['collecting'] as bool,
-  totals: Totals.fromJson(json['totals'] as Map<String, dynamic>),
-  series: (json['series'] as List<dynamic>)
-      .map((e) => Series.fromJson(e as Map<String, dynamic>))
+  data: (json['data'] as List<dynamic>)
+      .map((e) => Data200.fromJson(e as Map<String, dynamic>))
       .toList(),
+  limit: (json['limit'] as num).toInt(),
+  totalLimit: (json['total_limit'] as num).toInt(),
+  collecting: json['collecting'] as bool,
 );
 
 Map<String, dynamic> _$Data201ToJson(Data201 instance) => <String, dynamic>{
-  'campaign': instance.campaign,
-  'period': instance.period,
+  'data': instance.data,
+  'limit': instance.limit,
+  'total_limit': instance.totalLimit,
   'collecting': instance.collecting,
-  'totals': instance.totals,
-  'series': instance.series,
 };

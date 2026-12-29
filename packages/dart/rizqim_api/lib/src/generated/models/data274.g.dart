@@ -7,13 +7,21 @@ part of 'data274.dart';
 // **************************************************************************
 
 Data274 _$Data274FromJson(Map<String, dynamic> json) => Data274(
-  queued: json['queued'] as bool,
-  businessDate: json['business_date'] as String,
-  chats: (json['chats'] as num).toInt(),
+  timezone: json['timezone'] as String,
+  months: (json['months'] as num).toInt(),
+  collecting: json['collecting'] as bool,
+  computedAt: json['computed_at'] as String?,
+  basis: ReportBasis.fromJson(json['basis'] as String),
+  cohorts: (json['cohorts'] as List<dynamic>)
+      .map((e) => Cohorts.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data274ToJson(Data274 instance) => <String, dynamic>{
-  'queued': instance.queued,
-  'business_date': instance.businessDate,
-  'chats': instance.chats,
+  'timezone': instance.timezone,
+  'months': instance.months,
+  'collecting': instance.collecting,
+  'computed_at': instance.computedAt,
+  'basis': instance.basis,
+  'cohorts': instance.cohorts,
 };

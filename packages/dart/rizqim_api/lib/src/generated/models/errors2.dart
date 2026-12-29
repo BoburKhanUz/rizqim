@@ -5,9 +5,9 @@
 import 'package:json_annotation/json_annotation.dart';
 
 import 'staff29.dart';
-import 'device27.dart';
+import 'device28.dart';
 import 'origin_device3.dart';
-import 'order17.dart';
+import 'order20.dart';
 import 'unallocated_payments3.dart';
 import 'resolved_by5.dart';
 
@@ -59,7 +59,7 @@ class Errors2 {
   @JsonKey(name: 'staff_continued')
   final bool staffContinued;
   final Staff29? staff;
-  final Device27? device;
+  final Device28? device;
   @JsonKey(name: 'origin_device')
   final OriginDevice3? originDevice;
   @JsonKey(name: 'occurred_at')
@@ -70,7 +70,7 @@ class Errors2 {
   final String? appliedAt;
   @JsonKey(name: 'clock_skew_seconds')
   final int? clockSkewSeconds;
-  final Order17? order;
+  final Order20? order;
   final Map<String, dynamic> payload;
   final Map<String, dynamic> refs;
   @JsonKey(name: 'unallocated_payments')

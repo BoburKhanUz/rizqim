@@ -204,6 +204,9 @@ class FakeOrder {
   final List<({OrderStatus? from, OrderStatus to, DateTime at, int? by})>
   history = <({OrderStatus? from, OrderStatus to, DateTime at, int? by})>[];
 
+  /// `till_unpaid`: a cash pickup the store's open till has not taken the money of.
+  bool tillUnpaid = false;
+
   bool get paid => paymentStatus == 'paid';
   bool get awaitsPayment =>
       status == OrderStatus.newOrder &&
@@ -2156,6 +2159,7 @@ class FakePartnerServer {
       'ready_at': at(OrderStatus.ready),
       'closed_at': o.finished ? isoUtc(o.history.last.at) : null,
       'waiting_seconds': _now.difference(o.createdAt).inSeconds,
+      if (o.tillUnpaid) 'till_unpaid': true,
       if (reader != null) ...<String, Object?>{
         'status_history': <Json>[
           for (final ({OrderStatus? from, OrderStatus to, DateTime at, int? by})

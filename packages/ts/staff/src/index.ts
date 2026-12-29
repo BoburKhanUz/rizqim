@@ -30,7 +30,7 @@ export {
 } from './orders/status';
 export { CANCEL_NOTE_MAX_LENGTH, getStaffCancelReasons, STAFF_CANCEL_REASONS } from './orders/cancel';
 export { formatDuration, getStageDurations, stageRows, type StageDurations } from './orders/stages';
-export { formatModifiers, getItemModifiers, getShippingAddress, type OrderItemModifier, type ShippingAddress } from './orders/display';
+export { formatModifiers, getItemModifiers, getShippingAddress, isTillUnpaid, type OrderItemModifier, type ShippingAddress } from './orders/display';
 // P2-33: the new-order chime and the waiting-time thresholds of the staff screens (partner web and Mini App alike)
 export { createChime, type Chime } from './orders/chime';
 export {

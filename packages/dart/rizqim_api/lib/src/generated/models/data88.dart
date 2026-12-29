@@ -4,19 +4,29 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'batches3.dart';
+import 'write_offs.dart';
 
 part 'data88.g.dart';
 
 @JsonSerializable()
 class Data88 {
-  const Data88({required this.branchId, required this.batches});
+  const Data88({
+    required this.branchId,
+    required this.from,
+    required this.to,
+    required this.reasons,
+    required this.writeOffs,
+  });
 
   factory Data88.fromJson(Map<String, Object?> json) => _$Data88FromJson(json);
 
   @JsonKey(name: 'branch_id')
   final int branchId;
-  final List<Batches3> batches;
+  final String from;
+  final String to;
+  final List<dynamic> reasons;
+  @JsonKey(name: 'write_offs')
+  final List<WriteOffs> writeOffs;
 
   Map<String, Object?> toJson() => _$Data88ToJson(this);
 }

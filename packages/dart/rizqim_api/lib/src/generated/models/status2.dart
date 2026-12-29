@@ -6,24 +6,10 @@ import 'package:json_annotation/json_annotation.dart';
 
 @JsonEnum()
 enum Status2 {
-  @JsonValue('accepted')
-  accepted('accepted'),
-  @JsonValue('preparing')
-  preparing('preparing'),
-  @JsonValue('ready')
-  ready('ready'),
-  @JsonValue('courier_assigned')
-  courierAssigned('courier_assigned'),
-  @JsonValue('on_the_way')
-  onTheWay('on_the_way'),
-  @JsonValue('delivery')
-  delivery('delivery'),
-  @JsonValue('delivered')
-  delivered('delivered'),
-  @JsonValue('canceled')
-  canceled('canceled'),
-  @JsonValue('rejected')
-  rejected('rejected'),
+  @JsonValue('ok')
+  ok('ok'),
+  @JsonValue('degraded')
+  degraded('degraded'),
 
   /// Default value for all unparsed values, allows backward compatibility when adding new values on the backend.
   $unknown(null);

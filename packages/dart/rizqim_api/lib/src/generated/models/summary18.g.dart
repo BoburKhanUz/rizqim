@@ -32,7 +32,7 @@ Summary18 _$Summary18FromJson(Map<String, dynamic> json) => Summary18(
     json['batch_writeoffs'] as Map<String, dynamic>,
   ),
   refunds: Refunds10.fromJson(json['refunds'] as Map<String, dynamic>),
-  deposits: Deposits4.fromJson(json['deposits'] as Map<String, dynamic>),
+  deposits: Deposits5.fromJson(json['deposits'] as Map<String, dynamic>),
   credit: Credit7.fromJson(json['credit'] as Map<String, dynamic>),
   tips: Tips14.fromJson(json['tips'] as Map<String, dynamic>),
   vouchers: Vouchers5.fromJson(json['vouchers'] as Map<String, dynamic>),
@@ -41,6 +41,9 @@ Summary18 _$Summary18FromJson(Map<String, dynamic> json) => Summary18(
   movements: (json['movements'] as List<dynamic>)
       .map((e) => Movements5.fromJson(e as Map<String, dynamic>))
       .toList(),
+  onlineOrders: json['online_orders'] == null
+      ? null
+      : OnlineOrders4.fromJson(json['online_orders'] as Map<String, dynamic>),
   continued: json['continued'] == null
       ? null
       : Continued4.fromJson(json['continued'] as Map<String, dynamic>),
@@ -66,6 +69,7 @@ Map<String, dynamic> _$Summary18ToJson(Summary18 instance) => <String, dynamic>{
   'cards': instance.cards,
   'qr_providers': instance.qrProviders,
   'by_channel': instance.byChannel,
+  'online_orders': instance.onlineOrders,
   'by_waiter': instance.byWaiter,
   'discounts': instance.discounts,
   'continued': instance.continued,

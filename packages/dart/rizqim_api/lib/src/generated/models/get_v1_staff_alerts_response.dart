@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data502.dart';
+import 'data514.dart';
 
 part 'get_v1_staff_alerts_response.g.dart';
 
@@ -21,7 +21,7 @@ class GetV1StaffAlertsResponse {
 
   final bool success;
   final String message;
-  final Data502 data;
+  final Data514 data;
 
   Map<String, Object?> toJson() => _$GetV1StaffAlertsResponseToJson(this);
 }

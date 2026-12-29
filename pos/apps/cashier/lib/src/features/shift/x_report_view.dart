@@ -58,6 +58,14 @@ class ShiftReportBody extends StatelessWidget {
         ),
         AmountRow(label: 'Sotuv (cheklar jami)', amount: v.billsTotal),
         AmountRow(label: "Olingan to'lovlar", amount: v.received),
+        // Review L: of the money taken, what online pickup orders paid at this till
+        for (final ReportAmount t in v.onlineOrderLines)
+          AmountRow(
+            key: ValueKey<String>('x-online-${t.label.trim()}'),
+            label: t.count == null ? t.label : '${t.label} (${t.count})',
+            amount: t.amount,
+            muted: true,
+          ),
         if (v.refunded.isPositive)
           AmountRow(label: 'Qaytarilgan', amount: v.refunded, negative: true),
         AmountRow(label: 'Sof tushum', amount: v.net, bold: true),

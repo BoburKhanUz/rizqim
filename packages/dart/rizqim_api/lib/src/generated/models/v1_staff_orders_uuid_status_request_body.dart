@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'status7.dart';
+import 'status8.dart';
 import 'reason2.dart';
 import 'expect_status.dart';
 import 'refund.dart';
@@ -26,7 +26,7 @@ class V1StaffOrdersUuidStatusRequestBody {
     Map<String, Object?> json,
   ) => _$V1StaffOrdersUuidStatusRequestBodyFromJson(json);
 
-  final Status7 status;
+  final Status8 status;
   final Reason2? reason;
   final String? note;
   @JsonKey(name: 'expect_status')

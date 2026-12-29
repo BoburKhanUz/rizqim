@@ -10,6 +10,7 @@ import 'by_tender6.dart';
 import 'cards4.dart';
 import 'qr_providers4.dart';
 import 'by_channel6.dart';
+import 'online_orders4.dart';
 import 'by_waiter5.dart';
 import 'discounts5.dart';
 import 'continued4.dart';
@@ -17,7 +18,7 @@ import 'late_payments5.dart';
 import 'voids5.dart';
 import 'batch_writeoffs5.dart';
 import 'refunds10.dart';
-import 'deposits4.dart';
+import 'deposits5.dart';
 import 'credit7.dart';
 import 'tips14.dart';
 import 'vouchers5.dart';
@@ -51,6 +52,7 @@ class Summary18 {
     required this.banquets,
     required this.cash,
     required this.movements,
+    this.onlineOrders,
     this.continued,
     this.latePayments,
     this.openOrders,
@@ -73,6 +75,8 @@ class Summary18 {
   final List<QrProviders4> qrProviders;
   @JsonKey(name: 'by_channel')
   final List<ByChannel6> byChannel;
+  @JsonKey(name: 'online_orders')
+  final OnlineOrders4? onlineOrders;
   @JsonKey(name: 'by_waiter')
   final List<ByWaiter5> byWaiter;
   final Discounts5 discounts;
@@ -83,7 +87,7 @@ class Summary18 {
   @JsonKey(name: 'batch_writeoffs')
   final BatchWriteoffs5 batchWriteoffs;
   final Refunds10 refunds;
-  final Deposits4 deposits;
+  final Deposits5 deposits;
   final Credit7 credit;
   final Tips14 tips;
   final Vouchers5 vouchers;

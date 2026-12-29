@@ -9,38 +9,20 @@ part 'stations8.g.dart';
 @JsonSerializable()
 class Stations8 {
   const Stations8({
-    required this.stationId,
     required this.name,
     required this.kind,
-    required this.targetSeconds,
-    required this.count,
-    required this.medianSeconds,
-    required this.p90Seconds,
-    required this.withTarget,
-    required this.overTarget,
-    required this.overTargetShare,
+    required this.kindLabel,
+    required this.exists,
   });
 
   factory Stations8.fromJson(Map<String, Object?> json) =>
       _$Stations8FromJson(json);
 
-  @JsonKey(name: 'station_id')
-  final int? stationId;
   final String name;
-  final String? kind;
-  @JsonKey(name: 'target_seconds')
-  final int? targetSeconds;
-  final int count;
-  @JsonKey(name: 'median_seconds')
-  final int? medianSeconds;
-  @JsonKey(name: 'p90_seconds')
-  final int? p90Seconds;
-  @JsonKey(name: 'with_target')
-  final int withTarget;
-  @JsonKey(name: 'over_target')
-  final int overTarget;
-  @JsonKey(name: 'over_target_share')
-  final String? overTargetShare;
+  final String kind;
+  @JsonKey(name: 'kind_label')
+  final String kindLabel;
+  final bool exists;
 
   Map<String, Object?> toJson() => _$Stations8ToJson(this);
 }

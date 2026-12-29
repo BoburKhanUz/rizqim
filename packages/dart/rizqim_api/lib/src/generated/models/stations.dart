@@ -4,34 +4,29 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'till.dart';
+
 part 'stations.g.dart';
 
 @JsonSerializable()
 class Stations {
   const Stations({
-    required this.id,
+    required this.stationId,
     required this.name,
-    required this.kind,
-    required this.kindLabel,
-    required this.isActive,
-    required this.targetSeconds,
-    required this.defaultTargetSeconds,
+    required this.screen,
+    required this.printer,
+    required this.till,
   });
 
   factory Stations.fromJson(Map<String, Object?> json) =>
       _$StationsFromJson(json);
 
-  final int id;
-  final String name;
-  final String kind;
-  @JsonKey(name: 'kind_label')
-  final String kindLabel;
-  @JsonKey(name: 'is_active')
-  final bool isActive;
-  @JsonKey(name: 'target_seconds')
-  final int? targetSeconds;
-  @JsonKey(name: 'default_target_seconds')
-  final int? defaultTargetSeconds;
+  @JsonKey(name: 'station_id')
+  final int? stationId;
+  final String? name;
+  final bool screen;
+  final String? printer;
+  final Till? till;
 
   Map<String, Object?> toJson() => _$StationsToJson(this);
 }

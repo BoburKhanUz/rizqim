@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'stations5.dart';
+import 'stations7.dart';
 import 'dishes.dart';
 
 part 'template.g.dart';
@@ -21,7 +21,7 @@ class Template {
       _$TemplateFromJson(json);
 
   final String profile;
-  final List<Stations5> stations;
+  final List<Stations7> stations;
   final List<Dishes> dishes;
 
   Map<String, Object?> toJson() => _$TemplateToJson(this);

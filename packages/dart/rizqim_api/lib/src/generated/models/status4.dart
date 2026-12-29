@@ -6,12 +6,12 @@ import 'package:json_annotation/json_annotation.dart';
 
 @JsonEnum()
 enum Status4 {
-  @JsonValue('pending')
-  pending('pending'),
-  @JsonValue('completed')
-  completed('completed'),
-  @JsonValue('rejected')
-  rejected('rejected'),
+  @JsonValue('active')
+  active('active'),
+  @JsonValue('inactive')
+  inactive('inactive'),
+  @JsonValue('temporarily_closed')
+  temporarilyClosed('temporarily_closed'),
 
   /// Default value for all unparsed values, allows backward compatibility when adding new values on the backend.
   $unknown(null);

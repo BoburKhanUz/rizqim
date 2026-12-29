@@ -4,42 +4,20 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'channels5.dart';
-import 'debt_reminder_refusal.dart';
+import 'members.dart';
 
 part 'data422.g.dart';
 
 @JsonSerializable()
 class Data422 {
-  const Data422({
-    required this.text,
-    required this.channels,
-    required this.enabled,
-    required this.cooldownDays,
-    required this.canSend,
-    required this.reason,
-    required this.reasonText,
-    required this.lastRemindedAt,
-    required this.nextAllowedAt,
-  });
+  const Data422({required this.members, required this.activeCount});
 
   factory Data422.fromJson(Map<String, Object?> json) =>
       _$Data422FromJson(json);
 
-  final String? text;
-  final Channels5 channels;
-  final bool enabled;
-  @JsonKey(name: 'cooldown_days')
-  final int cooldownDays;
-  @JsonKey(name: 'can_send')
-  final bool canSend;
-  final DebtReminderRefusal? reason;
-  @JsonKey(name: 'reason_text')
-  final String? reasonText;
-  @JsonKey(name: 'last_reminded_at')
-  final String? lastRemindedAt;
-  @JsonKey(name: 'next_allowed_at')
-  final String? nextAllowedAt;
+  final List<Members> members;
+  @JsonKey(name: 'active_count')
+  final int activeCount;
 
   Map<String, Object?> toJson() => _$Data422ToJson(this);
 }

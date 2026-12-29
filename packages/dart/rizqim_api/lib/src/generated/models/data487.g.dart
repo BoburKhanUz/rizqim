@@ -7,13 +7,23 @@ part of 'data487.dart';
 // **************************************************************************
 
 Data487 _$Data487FromJson(Map<String, dynamic> json) => Data487(
-  payment: Payment11.fromJson(json['payment'] as Map<String, dynamic>),
-  refund: Refund.fromJson(json['refund'] as String?),
-  order: Order16.fromJson(json['order'] as Map<String, dynamic>),
+  shift: json['shift'] == null
+      ? null
+      : Shift6.fromJson(json['shift'] as Map<String, dynamic>),
+  report: json['report'] == null
+      ? null
+      : Report.fromJson(json['report'] as Map<String, dynamic>),
+  shifts: (json['shifts'] as List<dynamic>)
+      .map((e) => Shifts5.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  lastClose: json['last_close'] == null
+      ? null
+      : LastClose.fromJson(json['last_close'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data487ToJson(Data487 instance) => <String, dynamic>{
-  'payment': instance.payment,
-  'refund': instance.refund,
-  'order': instance.order,
+  'shift': instance.shift,
+  'report': instance.report,
+  'shifts': instance.shifts,
+  'last_close': instance.lastClose,
 };

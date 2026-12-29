@@ -7,27 +7,41 @@ part of 'data285.dart';
 // **************************************************************************
 
 Data285 _$Data285FromJson(Map<String, dynamic> json) => Data285(
-  id: (json['id'] as num).toInt(),
-  branchId: (json['branch_id'] as num).toInt(),
-  diningTableId: (json['dining_table_id'] as num?)?.toInt(),
-  diningTableName: json['dining_table_name'] as String?,
-  hallId: (json['hall_id'] as num?)?.toInt(),
-  tableKind: json['table_kind'] as String?,
-  dayType: json['day_type'] as String,
-  price: json['price'] as String,
-  validFrom: json['valid_from'] as String?,
-  validTo: json['valid_to'] as String?,
+  period: Period11.fromJson(json['period'] as Map<String, dynamic>),
+  branchId: (json['branch_id'] as num?)?.toInt(),
+  channels: (json['channels'] as List<dynamic>)
+      .map((e) => e as String)
+      .toList(),
+  orders: (json['orders'] as num).toInt(),
+  accepted: (json['accepted'] as num).toInt(),
+  acceptanceRate: json['acceptance_rate'] as String?,
+  canceled: (json['canceled'] as num).toInt(),
+  cancelRate: json['cancel_rate'] as String?,
+  avgAcceptSeconds: (json['avg_accept_seconds'] as num?)?.toInt(),
+  avgPrepSeconds: (json['avg_prep_seconds'] as num?)?.toInt(),
+  ratings: Ratings.fromJson(json['ratings'] as Map<String, dynamic>),
+  closedMinutes: (json['closed_minutes'] as num?)?.toInt(),
+  closedMinutesFrom: json['closed_minutes_from'] as String?,
+  closedMinutesBy: json['closed_minutes_by'] == null
+      ? null
+      : ClosedMinutesBy.fromJson(
+          json['closed_minutes_by'] as Map<String, dynamic>,
+        ),
 );
 
 Map<String, dynamic> _$Data285ToJson(Data285 instance) => <String, dynamic>{
-  'id': instance.id,
+  'period': instance.period,
   'branch_id': instance.branchId,
-  'dining_table_id': instance.diningTableId,
-  'dining_table_name': instance.diningTableName,
-  'hall_id': instance.hallId,
-  'table_kind': instance.tableKind,
-  'day_type': instance.dayType,
-  'price': instance.price,
-  'valid_from': instance.validFrom,
-  'valid_to': instance.validTo,
+  'channels': instance.channels,
+  'orders': instance.orders,
+  'accepted': instance.accepted,
+  'acceptance_rate': instance.acceptanceRate,
+  'canceled': instance.canceled,
+  'cancel_rate': instance.cancelRate,
+  'avg_accept_seconds': instance.avgAcceptSeconds,
+  'avg_prep_seconds': instance.avgPrepSeconds,
+  'ratings': instance.ratings,
+  'closed_minutes': instance.closedMinutes,
+  'closed_minutes_from': instance.closedMinutesFrom,
+  'closed_minutes_by': instance.closedMinutesBy,
 };

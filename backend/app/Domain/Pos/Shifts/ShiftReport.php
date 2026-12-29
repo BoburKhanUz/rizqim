@@ -4,6 +4,7 @@ namespace App\Domain\Pos\Shifts;
 
 use App\Domain\Pos\Billing\BillStatus;
 use App\Domain\Pos\Contracts\PosTender;
+use App\Enums\OrderChannel;
 use App\Models\CashMovement;
 use App\Models\OrderBill;
 use App\Models\Payment;
@@ -69,11 +70,14 @@ final class ShiftReport
      */
     public const LATE_PAYMENTS = 'array{count: int, amount: string, cash: string, tips?: string}';
 
+    /** "Onlayn buyurtma puli": of the takings, the money of online pickup orders paid at the till (a Z kept before review L has no such key). */
+    public const ONLINE_ORDERS = 'array{count: int, amount: string, cash: string}';
+
     /** One drawer movement, as the X/Z report and POST /pos/shifts/{uuid}/cash-movements show it. */
     public const MOVEMENT = 'array{uuid: string, type: string, category: string|null, amount: string, note: string|null, employee: array{id: int, name: string|null}|null, user: array{id: int, name: string|null}|null, approved_by: int|null, approver?: array{id: int, name: string|null}|null, created_at: string|null}';
 
     /** The fields of the X report (ShiftPresenter::SUMMARY adds the Z report's own). */
-    public const REPORT_FIELDS = 'shift_uuid: string, generated_at: string, period: array{from: string, to: string|null}, sales: array{bills: int, received: string, refunded: string, net: string, bills_total: string, subtotal: string, discount: string, room_fee: string, min_spend_topup: string, service_charge: string, place_fee: string, packaging: string, average_bill: string}, by_tender: list<array{tender: string, count: int, amount: string}>, cards: list<array{card_type: string, count: int, amount: string}>, qr_providers: ' . \App\Domain\Pos\QrPayments\ShiftQrPayments::SHAPE . ', by_channel: list<array{channel: string, orders: int, amount: string}>, by_waiter: list<array{waiter_id: int|null, name: string|null, orders: int, bills: int, amount: string, service_charge: string}>, discounts: array{count: int, amount: string, offline?: ' . self::COUNT_AMOUNT . ', complimentary?: ' . self::COUNT_AMOUNT . '}, continued?: ' . self::COUNT_AMOUNT . ', late_payments?: ' . self::LATE_PAYMENTS . ', voids: ' . self::COUNT_AMOUNT . ', batch_writeoffs: ' . \App\Domain\Pos\Menu\ShiftWriteOffs::SHAPE . ', refunds: array{count: int, amount: string, by_method: list<array{method: string, count: int, amount: string}>, late?: ' . self::COUNT_AMOUNT . ', pending_qr?: ' . self::COUNT_AMOUNT . '}, deposits: array{taken: array{count: int, amount: string, cash: string}, applied: ' . self::COUNT_AMOUNT . ', refunded: array{count: int, amount: string, cash: string}}, credit: array{sales: ' . self::COUNT_AMOUNT . ', repayments: array{count: int, amount: string, cash: string}}, tips: ' . \App\Domain\Pos\Tips\ShiftTips::SHAPE . ', vouchers: ' . \App\Domain\Pos\Vouchers\ShiftVouchers::SHAPE . ', banquets: ' . \App\Domain\Pos\Banquet\Payments\ShiftBanquets::SHAPE . ', cash: array{opening: string, sales: string, refunds: string, cash_in: string, cash_out: string, wages: string, purchases: string, deposits: string, deposit_refunds: string, repayments: string, tips: string, tip_payouts: string, vouchers: string, banquets: string, banquet_refunds: string, expected: string, opening_check?: ' . OpeningCheck::SHAPE . '}, movements: list<' . self::MOVEMENT . '>';
+    public const REPORT_FIELDS = 'shift_uuid: string, generated_at: string, period: array{from: string, to: string|null}, sales: array{bills: int, received: string, refunded: string, net: string, bills_total: string, subtotal: string, discount: string, room_fee: string, min_spend_topup: string, service_charge: string, place_fee: string, packaging: string, average_bill: string}, by_tender: list<array{tender: string, count: int, amount: string}>, cards: list<array{card_type: string, count: int, amount: string}>, qr_providers: ' . \App\Domain\Pos\QrPayments\ShiftQrPayments::SHAPE . ', by_channel: list<array{channel: string, orders: int, amount: string}>, online_orders?: ' . self::ONLINE_ORDERS . ', by_waiter: list<array{waiter_id: int|null, name: string|null, orders: int, bills: int, amount: string, service_charge: string}>, discounts: array{count: int, amount: string, offline?: ' . self::COUNT_AMOUNT . ', complimentary?: ' . self::COUNT_AMOUNT . '}, continued?: ' . self::COUNT_AMOUNT . ', late_payments?: ' . self::LATE_PAYMENTS . ', voids: ' . self::COUNT_AMOUNT . ', batch_writeoffs: ' . \App\Domain\Pos\Menu\ShiftWriteOffs::SHAPE . ', refunds: array{count: int, amount: string, by_method: list<array{method: string, count: int, amount: string}>, late?: ' . self::COUNT_AMOUNT . ', pending_qr?: ' . self::COUNT_AMOUNT . '}, deposits: array{taken: array{count: int, amount: string, cash: string}, applied: ' . self::COUNT_AMOUNT . ', refunded: array{count: int, amount: string, cash: string}}, credit: array{sales: ' . self::COUNT_AMOUNT . ', repayments: array{count: int, amount: string, cash: string}}, tips: ' . \App\Domain\Pos\Tips\ShiftTips::SHAPE . ', vouchers: ' . \App\Domain\Pos\Vouchers\ShiftVouchers::SHAPE . ', banquets: ' . \App\Domain\Pos\Banquet\Payments\ShiftBanquets::SHAPE . ', cash: array{opening: string, sales: string, refunds: string, cash_in: string, cash_out: string, wages: string, purchases: string, deposits: string, deposit_refunds: string, repayments: string, tips: string, tip_payouts: string, vouchers: string, banquets: string, banquet_refunds: string, expected: string, opening_check?: ' . OpeningCheck::SHAPE . '}, movements: list<' . self::MOVEMENT . '>';
 
     /** The X report (and, as kept at closing, the Z report's body: ShiftPresenter::SUMMARY). */
     public const REPORT = 'array{' . self::REPORT_FIELDS . '}';
@@ -128,6 +132,8 @@ final class ShiftReport
         foreach ($channels as $channel => $orders) {
             $byChannel[] = ['channel' => (string) $channel, 'orders' => count($orders), 'amount' => $this->sum($payments->filter(fn (Payment $row) => (string) $row->getRawOriginal('channel') === (string) $channel)->pluck('amount'))];
         }
+
+        $online = $payments->reject(fn (Payment $row) => OrderChannel::tryFrom((string) $row->getRawOriginal('channel'))?->isPos() ?? true);
 
         // The waiter of a bill and of its payments, as in the pay statements (StaffPayMetrics): by the branch's
         // sales_attribution — the waiter stamped on the bill at payment (else the order's), or the order's now
@@ -240,6 +246,12 @@ final class ShiftReport
             // P6-41: the `qr` payments by provider (click, payme, uzqr; manual: a static QR confirmed by hand)
             'qr_providers' => app(\App\Domain\Pos\QrPayments\ShiftQrPayments::class)->forShift($shift),
             'by_channel' => $byChannel,
+            // Review L: of the takings above (not on top of them), the money of online pickup orders paid at this till
+            'online_orders' => [
+                'count' => $online->pluck('order_id')->unique()->count(),
+                'amount' => $this->sum($online->pluck('amount')),
+                'cash' => $this->sum($online->where('provider', PosTender::CASH->value)->pluck('amount')),
+            ],
             'by_waiter' => $byWaiter,
             'discounts' => [
                 'count' => $bills->filter(fn ($bill) => Money::of($bill->discount)->isPositive())->count(),

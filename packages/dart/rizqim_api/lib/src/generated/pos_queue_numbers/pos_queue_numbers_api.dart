@@ -35,7 +35,8 @@ abstract class PosQueueNumbersApi {
   /// Mark a number handed over.
   ///
   /// The customer took the order: `queue.handed`, the number leaves the board; a POS order's lines are served (its.
-  /// bill and payment are not touched), an online pickup order is delivered. Already handed: unchanged. Works for.
+  /// bill and payment are not touched), an online pickup order is delivered (`till_unpaid` in the answer when its cash.
+  /// was not taken at the open till: it still can be, the same day). Already handed: unchanged. Works for.
   /// an order already in the queue after `queue_calling` was switched off; one not in it: 403 `module_disabled`.
   /// without the module, else 422 `not_in_queue`. Needs orders.manage or kitchen.manage.
   ///
@@ -66,7 +67,8 @@ abstract class PosQueueNumbersApi {
   ///
   /// Today's numbers of the branch (its business day) still waiting: `preparing` (oldest first) and `ready` (the.
   /// longest waiting first), at most 200 each: the customer display's "Tayyorlanmoqda / Tayyor" and the till's.
-  /// calling list. Refetch on `queue.*` events of `pos-branch.{id}`. Needs orders.view; `branch_id` defaults to the.
+  /// calling list. `till_unpaid`: an online pickup order whose cash is still to be taken at the till (the branch has an.
+  /// open shift); handing it over is never refused for that. Refetch on `queue.*` events of `pos-branch.{id}`. Needs orders.view; `branch_id` defaults to the.
   /// caller's (or their terminal's) branch.
   ///
   /// [branchId] - The branch; default: the caller's (or their terminal's).

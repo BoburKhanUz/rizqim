@@ -7,23 +7,31 @@ part of 'data519.dart';
 // **************************************************************************
 
 Data519 _$Data519FromJson(Map<String, dynamic> json) => Data519(
-  id: (json['id'] as num).toInt(),
-  name: json['name'] as String,
-  polygon: Polygon5.fromJson(json['polygon'] as Map<String, dynamic>),
-  deliveryPrice: json['delivery_price'] as String,
-  minOrderAmount: json['min_order_amount'] as String,
-  freeDeliveryFrom: json['free_delivery_from'] as String?,
-  etaMinutes: (json['eta_minutes'] as num?)?.toInt(),
-  priority: (json['priority'] as num).toInt(),
+  user: User35.fromJson(json['user'] as Map<String, dynamic>),
+  store: Store7.fromJson(json['store'] as Map<String, dynamic>),
+  branches: (json['branches'] as List<dynamic>)
+      .map((e) => Branches6.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  linkedStores: (json['linked_stores'] as List<dynamic>)
+      .map((e) => LinkedStores.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  permissions: (json['permissions'] as List<dynamic>)
+      .map((e) => e as String)
+      .toList(),
+  features: Features.fromJson(json['features'] as Map<String, dynamic>),
+  alert: Alert.fromJson(json['alert'] as Map<String, dynamic>),
+  app: App.fromJson(json['app'] as Map<String, dynamic>),
+  serverTime: json['server_time'] as String,
 );
 
 Map<String, dynamic> _$Data519ToJson(Data519 instance) => <String, dynamic>{
-  'id': instance.id,
-  'name': instance.name,
-  'polygon': instance.polygon,
-  'delivery_price': instance.deliveryPrice,
-  'min_order_amount': instance.minOrderAmount,
-  'free_delivery_from': instance.freeDeliveryFrom,
-  'eta_minutes': instance.etaMinutes,
-  'priority': instance.priority,
+  'user': instance.user,
+  'store': instance.store,
+  'branches': instance.branches,
+  'linked_stores': instance.linkedStores,
+  'permissions': instance.permissions,
+  'features': instance.features,
+  'alert': instance.alert,
+  'app': instance.app,
+  'server_time': instance.serverTime,
 };

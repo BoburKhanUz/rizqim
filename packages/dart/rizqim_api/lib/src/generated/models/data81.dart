@@ -4,43 +4,46 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'actor.dart';
+import 'device11.dart';
+
 part 'data81.g.dart';
 
 @JsonSerializable()
 class Data81 {
   const Data81({
     required this.id,
+    required this.action,
+    required this.actor,
+    required this.device,
+    required this.subjectType,
+    required this.subjectId,
     required this.branchId,
-    required this.hallId,
-    required this.productVariantId,
-    required this.productName,
-    required this.variantName,
-    required this.unit,
-    required this.quantityPerGuest,
-    required this.isActive,
-    required this.sortOrder,
+    required this.before,
+    required this.after,
+    required this.meta,
+    required this.ip,
+    required this.createdAt,
   });
 
   factory Data81.fromJson(Map<String, Object?> json) => _$Data81FromJson(json);
 
   final int id;
+  final String action;
+  final Actor? actor;
+  final Device11? device;
+  @JsonKey(name: 'subject_type')
+  final String? subjectType;
+  @JsonKey(name: 'subject_id')
+  final int? subjectId;
   @JsonKey(name: 'branch_id')
-  final int branchId;
-  @JsonKey(name: 'hall_id')
-  final int? hallId;
-  @JsonKey(name: 'product_variant_id')
-  final int productVariantId;
-  @JsonKey(name: 'product_name')
-  final String? productName;
-  @JsonKey(name: 'variant_name')
-  final String? variantName;
-  final String? unit;
-  @JsonKey(name: 'quantity_per_guest')
-  final num quantityPerGuest;
-  @JsonKey(name: 'is_active')
-  final bool isActive;
-  @JsonKey(name: 'sort_order')
-  final int sortOrder;
+  final int? branchId;
+  final Map<String, dynamic>? before;
+  final Map<String, dynamic>? after;
+  final Map<String, dynamic>? meta;
+  final String? ip;
+  @JsonKey(name: 'created_at')
+  final String createdAt;
 
   Map<String, Object?> toJson() => _$Data81ToJson(this);
 }

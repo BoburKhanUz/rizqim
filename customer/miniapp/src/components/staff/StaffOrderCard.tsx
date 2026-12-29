@@ -3,6 +3,7 @@ import { Bike, ChefHat, ChevronDown, Clock, MapPin, ShoppingBag, StickyNote, Sto
 import {
   actionLabel,
   getOrderActions,
+  isTillUnpaid,
   orderTypeLabel,
   paymentMethodLabel,
   pickupForLaterWords,
@@ -124,6 +125,11 @@ export function StaffOrderCard({ order, now, showBranch, couriers, courierId, on
       </div>
 
       {later && <PickupForLater words={later} />}
+      {isTillUnpaid(order) && (
+        <p role="note" className="rounded-control bg-warning-soft px-3 py-2 text-footnote font-bold text-warning-soft-fg">
+          {staffText('tillUnpaid', language)}
+        </p>
+      )}
 
       {(minutes !== null || progress) && (
         <div className="flex flex-wrap items-center gap-2">

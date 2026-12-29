@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:retrofit/retrofit.dart';
 
 import '../models/delete_v1_owner_branches_id_response.dart';
+import '../models/get_v1_owner_branches_id_attached_response.dart';
 import '../models/get_v1_owner_branches_id_response.dart';
 import '../models/get_v1_owner_branches_response.dart';
 import '../models/patch_v1_owner_branches_id_response.dart';
@@ -64,5 +65,14 @@ abstract class OwnerBranchesApi {
   Future<PatchV1OwnerBranchesIdResponse> branchUpdate({
     @Path('id') required int id,
     @Body() V1OwnerBranchesIdRequestBody? body,
+  });
+
+  /// What hangs on a branch.
+  ///
+  /// Asked before it is made inactive: its staff, terminals not revoked (`devices`), delivery zones and open orders. Nothing of.
+  /// them is touched by that; its zones stop catching customers. branches.manage: a branch-bound manager their own branch only.
+  @GET('/v1/owner/branches/{id}/attached')
+  Future<GetV1OwnerBranchesIdAttachedResponse> branchAttached({
+    @Path('id') required int id,
   });
 }

@@ -25,6 +25,7 @@ class PosSettings {
     required this.autoPrintBill,
     required this.billPrinter,
     required this.debtReminders,
+    required this.splitStep,
   });
 
   factory PosSettings.fromJson(Map<String, Object?> json) =>
@@ -51,6 +52,8 @@ class PosSettings {
   final int? billPrinter;
   @JsonKey(name: 'debt_reminders')
   final DebtReminders debtReminders;
+  @JsonKey(name: 'split_step')
+  final int splitStep;
 
   Map<String, Object?> toJson() => _$PosSettingsToJson(this);
 }

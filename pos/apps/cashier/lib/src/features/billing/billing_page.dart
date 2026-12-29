@@ -317,8 +317,35 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
     });
   }
 
+  /// Review L: an online pickup paid in cash at the till (OnlineTillPayment): one bill, no discount, no table; paying
+  /// does not hand it over.
+  bool get _online => _order?.isOnline ?? false;
+
+  /// Review L: "Pulni olish": the one bill of the online order and its payment page at once.
+  Future<void> _takeOnline() async {
+    if (limitedMode(context)) {
+      showPosMessage(context, PosOffline.onlineOrderMoney);
+      return;
+    }
+    await _createBills(const PosSplit.single());
+    if (!mounted || _needsBills) return;
+    final PosBill? bill = _firstUnpaid(_billing!.bills);
+    if (bill != null) await _pay(bill);
+  }
+
   /// Buyurtma yopildi: zal xaritasiga qaytish.
   void _finish() {
+    if (_online) {
+      final String code = _order?.shortCode ?? '';
+      showPosMessage(
+        context,
+        _order?.status == 'delivered'
+            ? '#$code: pul olindi.'
+            : '#$code: pul olindi. Endi buyurtmani mijozga topshiring.',
+      );
+      unawaited(Navigator.of(context).maybePop());
+      return;
+    }
     showPosMessage(context, "Buyurtma yopildi. Xona bo'shadi.");
     final PosScope scope = _scope;
     Navigator.of(context).popUntil((Route<Object?> r) => r.isFirst);
@@ -343,6 +370,7 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
     return b != null &&
         o != null &&
         o.isOpen &&
+        !o.isOnline &&
         !b.order.isClosed &&
         !b.bills.any(_settled) &&
         DiscountRules.of(_scope.session).allowed;
@@ -449,6 +477,7 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
   bool get _cancellableAfterRefund {
     final PosBillingOrder? state = _billing?.order;
     return state != null &&
+        !_online &&
         state.paymentStatus == 'refunded' &&
         state.status != 'canceled' &&
         _order != null &&
@@ -639,7 +668,9 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
     final PosBill? selected = _selectedBill;
     // P3-31: offline one bill only (splitting needs the server)
     final bool limited = limitedMode(context);
-    final Widget left = building && limited
+    final Widget left = building && _online
+        ? _onlineBill(c, limited: limited)
+        : building && limited
         ? _offlineSingleBill(c)
         : building
         ? SplitBuilder(
@@ -698,6 +729,37 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
     );
   }
 
+  Widget _onlineBill(RzColors c, {required bool limited}) => PosCard(
+    title: 'Onlayn buyurtma puli',
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        if (limited)
+          const NoticeBanner(
+            icon: Icons.cloud_off_rounded,
+            message: PosOffline.onlineOrderMoney,
+          )
+        else
+          Text(
+            "Mijoz pulni shu yerda to'laydi. Pul smenaga tushadi, sotuv cheki kassadan chiqadi.",
+            style: RzType.body.copyWith(color: c.fgMuted),
+          ),
+        const SizedBox(height: 12),
+        AmountRow(label: 'Jami', amount: _remainingTotal, bold: true),
+        const SizedBox(height: 12),
+        RzButton(
+          key: const ValueKey<String>('take-online-money'),
+          label: 'Pulni olish',
+          icon: Icons.payments_rounded,
+          size: RzButtonSize.lg,
+          fullWidth: true,
+          loading: _busy,
+          onPressed: _busy || limited ? null : () => unawaited(_takeOnline()),
+        ),
+      ],
+    ),
+  );
+
   Widget _offlineSingleBill(RzColors c) => PosCard(
     title: 'Schyot',
     child: Column(
@@ -748,9 +810,25 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
               ),
               const SizedBox(height: 12),
               Text(
-                canceled ? 'Buyurtma bekor qilingan' : 'Buyurtma yopildi',
+                canceled
+                    ? 'Buyurtma bekor qilingan'
+                    : _online
+                    ? 'Puli olingan'
+                    : 'Buyurtma yopildi',
                 style: RzType.title.copyWith(color: c.fg),
               ),
+              if (_online) ...<Widget>[
+                const SizedBox(height: 4),
+                Text(
+                  canceled
+                      ? "Puli shu yerdan qaytariladi: «Pulni qaytarish»."
+                      : _order!.status == 'delivered'
+                      ? 'Onlayn buyurtma mijozga topshirilgan.'
+                      : 'Onlayn buyurtma hali topshirilmagan.',
+                  textAlign: TextAlign.center,
+                  style: RzType.body.copyWith(color: c.fgMuted),
+                ),
+              ],
               const SizedBox(height: 8),
               AmountRow(
                 label: "To'langan",
@@ -817,11 +895,17 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
               ],
               const SizedBox(height: 8),
               RzButton(
-                label: 'Zalga qaytish',
-                icon: Icons.table_restaurant_outlined,
+                label: _online ? 'Orqaga' : 'Zalga qaytish',
+                icon: _online
+                    ? Icons.arrow_back_rounded
+                    : Icons.table_restaurant_outlined,
                 size: RzButtonSize.lg,
                 fullWidth: true,
-                onPressed: canceled ? _toFloor : _finish,
+                onPressed: _online
+                    ? () => unawaited(Navigator.of(context).maybePop())
+                    : canceled
+                    ? _toFloor
+                    : _finish,
               ),
             ],
           ),
@@ -945,7 +1029,7 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
 
   Widget _billList(RzColors c, PosBilling billing) {
     final bool canResplit =
-        !billing.bills.any(_settled) && !limitedMode(context);
+        !_online && !billing.bills.any(_settled) && !limitedMode(context);
     return PosCard(
       title: billing.bills.length == 1
           ? 'Schyot'
@@ -1093,7 +1177,10 @@ class _BillingPageState extends State<BillingPage> with RefreshingState {
           spacing: 12,
           runSpacing: 12,
           children: <Widget>[
-            if (!bill.isPaid && bill.dueAmount.isPositive)
+            // (an online order cancelled with a part paid: that part only goes back)
+            if (!bill.isPaid &&
+                bill.dueAmount.isPositive &&
+                _order?.status != 'canceled')
               Tooltip(
                 message: "To'lash (F8)",
                 child: RzButton(

@@ -151,6 +151,18 @@ class ShiftReportView {
   /// S6: PIN'siz davom etilgan xodim olgan to'lovlar; 0 bo'lsa yoki kalit yo'q (eski Z) — ko'rsatilmaydi.
   PosReportTotal get continued => report.continued;
 
+  /// Review L: "Onlayn buyurtma puli": of the takings above, not on top of them. No key (an older server or Z) or no
+  /// such order: no line.
+  List<ReportAmount> get onlineOrderLines {
+    final PosReportTotal o = report.onlineOrders;
+    return <ReportAmount>[
+      if (o.count > 0) ...<ReportAmount>[
+        ReportAmount('Onlayn buyurtma puli', o.amount, count: o.count),
+        if (o.cash.isPositive) ReportAmount('  shundan naqd', o.cash),
+      ],
+    ];
+  }
+
   /// Wave X: the lines that stand apart from the sales and the drawer, on screen and in print. Every key is optional
   /// (an older server or a Z kept before the audit fixes sends none): only what is there, with a count above 0.
   List<ReportAmount> get auditLines {
@@ -337,6 +349,7 @@ class ShiftReportView {
           for (final MapEntry<int, int> e in denominations.entries)
             if (e.value > 0) CashDenomination(e.key, e.value),
       ],
+      onlineOrders: onlineOrderLines,
       extras: <ReportAmount>[...auditLines, ...courierLines],
       warnings: auditNotes,
       voidedItems: voidsCount,

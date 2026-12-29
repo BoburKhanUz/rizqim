@@ -359,6 +359,9 @@ extension PosShiftReportAuditLines on PosShiftReport {
   /// line: not in `sales`, `by_tender` or the expected cash of this shift.
   PosReportTotal get latePayments => PosReportTotal.of(_raw, 'late_payments');
 
+  /// Review L: `online_orders`, of the takings the money of online pickup orders paid at this till.
+  PosReportTotal get onlineOrders => PosReportTotal.of(_raw, 'online_orders');
+
   PosReportTotal _part(String section, String key) {
     final PosJson? parent = _raw.objOrNull(section);
     return parent == null

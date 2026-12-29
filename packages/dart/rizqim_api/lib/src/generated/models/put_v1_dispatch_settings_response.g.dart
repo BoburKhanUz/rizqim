@@ -11,7 +11,7 @@ PutV1DispatchSettingsResponse _$PutV1DispatchSettingsResponseFromJson(
 ) => PutV1DispatchSettingsResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data55.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data57.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PutV1DispatchSettingsResponseToJson(

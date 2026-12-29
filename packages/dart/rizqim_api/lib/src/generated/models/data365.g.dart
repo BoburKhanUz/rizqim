@@ -7,11 +7,11 @@ part of 'data365.dart';
 // **************************************************************************
 
 Data365 _$Data365FromJson(Map<String, dynamic> json) => Data365(
-  schedule: Schedule.fromJson(json['schedule'] as Map<String, dynamic>),
-  entry: Entry.fromJson(json['entry'] as Map<String, dynamic>),
+  event: Event2.fromJson(json['event'] as Map<String, dynamic>),
+  settlement: Settlement2.fromJson(json['settlement'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data365ToJson(Data365 instance) => <String, dynamic>{
-  'schedule': instance.schedule,
-  'entry': instance.entry,
+  'event': instance.event,
+  'settlement': instance.settlement,
 };

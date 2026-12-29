@@ -8,10 +8,10 @@ import 'package:json_annotation/json_annotation.dart';
 enum Status5 {
   @JsonValue('pending')
   pending('pending'),
-  @JsonValue('issued')
-  issued('issued'),
-  @JsonValue('failed')
-  failed('failed'),
+  @JsonValue('completed')
+  completed('completed'),
+  @JsonValue('rejected')
+  rejected('rejected'),
 
   /// Default value for all unparsed values, allows backward compatibility when adding new values on the backend.
   $unknown(null);

@@ -32,7 +32,7 @@ Report2 _$Report2FromJson(Map<String, dynamic> json) => Report2(
     json['batch_writeoffs'] as Map<String, dynamic>,
   ),
   refunds: Refunds8.fromJson(json['refunds'] as Map<String, dynamic>),
-  deposits: Deposits2.fromJson(json['deposits'] as Map<String, dynamic>),
+  deposits: Deposits3.fromJson(json['deposits'] as Map<String, dynamic>),
   credit: Credit5.fromJson(json['credit'] as Map<String, dynamic>),
   tips: Tips12.fromJson(json['tips'] as Map<String, dynamic>),
   vouchers: Vouchers3.fromJson(json['vouchers'] as Map<String, dynamic>),
@@ -41,6 +41,9 @@ Report2 _$Report2FromJson(Map<String, dynamic> json) => Report2(
   movements: (json['movements'] as List<dynamic>)
       .map((e) => Movements3.fromJson(e as Map<String, dynamic>))
       .toList(),
+  onlineOrders: json['online_orders'] == null
+      ? null
+      : OnlineOrders2.fromJson(json['online_orders'] as Map<String, dynamic>),
   continued: json['continued'] == null
       ? null
       : Continued2.fromJson(json['continued'] as Map<String, dynamic>),
@@ -58,6 +61,7 @@ Map<String, dynamic> _$Report2ToJson(Report2 instance) => <String, dynamic>{
   'cards': instance.cards,
   'qr_providers': instance.qrProviders,
   'by_channel': instance.byChannel,
+  'online_orders': instance.onlineOrders,
   'by_waiter': instance.byWaiter,
   'discounts': instance.discounts,
   'continued': instance.continued,

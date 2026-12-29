@@ -128,6 +128,10 @@ final class ShiftOwnerSummary
                 $lines[] = '  ' . ($tenders[$row['tender']] ?? $row['tender']) . ': ' . $uzs($row['amount']);
             }
         }
+        // Review L: of the takings, the money of online pickup orders paid at the till
+        if ((int) ($report['online_orders']['count'] ?? 0) > 0) {
+            $lines[] = 'Onlayn buyurtma puli: ' . $uzs($report['online_orders']['amount'] ?? 0) . ' (' . (int) $report['online_orders']['count'] . ' ta, naqd ' . $uzs($report['online_orders']['cash'] ?? 0) . '; tushum ichida)';
+        }
         // Wave X round 2: money taken offline in an earlier, closed shift that reached the server after its Z (not in
         // the takings above and not in this shift's expected cash; revenue of this business day)
         if ((int) ($report['late_payments']['count'] ?? 0) > 0) {

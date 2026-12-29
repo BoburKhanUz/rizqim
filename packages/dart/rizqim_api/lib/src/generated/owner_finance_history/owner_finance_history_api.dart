@@ -14,7 +14,7 @@ import '../models/get_v1_owner_finance_wallet_response.dart';
 import '../models/get_v1_owner_payments_response.dart';
 import '../models/get_v1_owner_payouts_response.dart';
 import '../models/statement_format.dart';
-import '../models/status4.dart';
+import '../models/status5.dart';
 
 part 'owner_finance_history_api.g.dart';
 
@@ -172,7 +172,7 @@ abstract class OwnerFinanceHistoryApi {
   /// [page] - Sahifa raqami, 1 dan (Laravel sahifalari).
   @GET('/v1/owner/payouts')
   Future<GetV1OwnerPayoutsResponse> financeHistoryPayouts({
-    @Query('status') Status4? status,
+    @Query('status') Status5? status,
     @Query('from') String? from,
     @Query('to') String? to,
     @Query('per_page') int? perPage,

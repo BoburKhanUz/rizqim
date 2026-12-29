@@ -11,7 +11,7 @@ PostV1OwnerFinanceTopUpResponse _$PostV1OwnerFinanceTopUpResponseFromJson(
 ) => PostV1OwnerFinanceTopUpResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data162.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data166.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1OwnerFinanceTopUpResponseToJson(

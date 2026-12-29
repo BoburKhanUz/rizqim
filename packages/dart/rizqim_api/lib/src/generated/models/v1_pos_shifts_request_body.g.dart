@@ -11,6 +11,7 @@ V1PosShiftsRequestBody _$V1PosShiftsRequestBodyFromJson(
 ) => V1PosShiftsRequestBody(
   openingCash: json['opening_cash'] as num,
   note: json['note'] as String?,
+  openingReason: json['opening_reason'] as String?,
 );
 
 Map<String, dynamic> _$V1PosShiftsRequestBodyToJson(
@@ -18,4 +19,5 @@ Map<String, dynamic> _$V1PosShiftsRequestBodyToJson(
 ) => <String, dynamic>{
   'opening_cash': instance.openingCash,
   'note': instance.note,
+  'opening_reason': instance.openingReason,
 };

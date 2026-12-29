@@ -182,6 +182,11 @@ const L10nTable orderDetailL10n = <String, L10nText>{
     en: 'Place fee',
   ),
   'orderDetail.total': L10nText(uz: 'Jami', ru: 'Итого', en: 'Total'),
+  'orderDetail.tillUnpaid': L10nText(
+    uz: 'Puli kassada olinmagan. Buyurtmani topshirish mumkin.',
+    ru: 'Деньги на кассе не приняты. Заказ можно выдать.',
+    en: 'Not paid at the till yet. The order can still be handed over.',
+  ),
   'orderDetail.refund.byStore': L10nText(
     uz: "Pul do'kon hisobiga tushgan: uni mijozga do'koningiz o'zi qaytaradi.",
     ru: 'Деньги поступили на счёт заведения: вернуть их клиенту должно само заведение.',

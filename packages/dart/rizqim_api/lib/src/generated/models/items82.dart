@@ -4,50 +4,99 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'order_alert_clock.dart';
-import 'order_alert_priority.dart';
+import 'modifiers46.dart';
 
 part 'items82.g.dart';
 
 @JsonSerializable()
 class Items82 {
   const Items82({
-    required this.alertId,
-    required this.seq,
-    required this.receivedAt,
-    required this.clock,
-    required this.shown,
-    required this.priority,
-    required this.dnd,
+    required this.id,
+    required this.productName,
+    required this.variantName,
+    required this.quantity,
+    required this.unit,
+    required this.quantityLabel,
+    required this.modifiers,
+    required this.kitchenStatus,
+    required this.readyAt,
+    this.roundNo,
+    this.fireMode,
+    this.stationId,
+    this.productId,
+    this.categoryId,
+    this.sentAt,
+    this.dueAt,
+    this.seatNo,
+    this.note,
+    this.voidedAt,
+    this.voidReason,
+    this.courseNo,
+    this.weightStatus,
+    this.waitMinutes,
+    this.targetSeconds,
+    this.lateValue,
+    this.unitPrice,
+    this.modifiersTotal,
+    this.totalPrice,
   });
 
   factory Items82.fromJson(Map<String, Object?> json) =>
       _$Items82FromJson(json);
 
-  @JsonKey(name: 'alert_id')
-  final int alertId;
-  final int seq;
+  final int id;
+  @JsonKey(name: 'product_name')
+  final String productName;
+  @JsonKey(name: 'variant_name')
+  final String? variantName;
+  final num quantity;
+  final String unit;
+  @JsonKey(name: 'quantity_label')
+  final String quantityLabel;
+  final List<Modifiers46> modifiers;
+  @JsonKey(name: 'kitchen_status')
+  final String kitchenStatus;
+  @JsonKey(name: 'ready_at')
+  final String? readyAt;
+  @JsonKey(name: 'round_no')
+  final int? roundNo;
+  @JsonKey(name: 'fire_mode')
+  final String? fireMode;
+  @JsonKey(name: 'station_id')
+  final int? stationId;
+  @JsonKey(name: 'product_id')
+  final int? productId;
+  @JsonKey(name: 'category_id')
+  final int? categoryId;
+  @JsonKey(name: 'sent_at')
+  final String? sentAt;
+  @JsonKey(name: 'due_at')
+  final String? dueAt;
+  @JsonKey(name: 'seat_no')
+  final int? seatNo;
+  final String? note;
+  @JsonKey(name: 'voided_at')
+  final String? voidedAt;
+  @JsonKey(name: 'void_reason')
+  final String? voidReason;
+  @JsonKey(name: 'course_no')
+  final int? courseNo;
+  @JsonKey(name: 'weight_status')
+  final String? weightStatus;
+  @JsonKey(name: 'wait_minutes')
+  final int? waitMinutes;
+  @JsonKey(name: 'target_seconds')
+  final int? targetSeconds;
 
-  /// ISO 8601 with a zone.
-  @JsonKey(name: 'received_at')
-  final DateTime receivedAt;
-
-  /// corrected: the server's time, worked out by the phone; phone: its own wall clock, never used for a delay.
-  ///
-  /// | |.
-  /// |---|.
-  /// | `corrected` <br/> The server's time, worked out by the phone from an answer's `server_time`: good for the delay of a ring |.
-  /// | `phone` <br/> The phone's own wall clock: kept, never used for a delay |.
-  final OrderAlertClock clock;
-
-  /// The notification was posted.
-  final bool shown;
-
-  /// The priority the push had when it arrived.
-  final OrderAlertPriority priority;
-
-  /// "Do not disturb" was on: shown without a sound.
-  final bool dnd;
+  /// The name has been replaced because it contains a keyword. Original name: `late`.
+  @JsonKey(name: 'late')
+  final bool? lateValue;
+  @JsonKey(name: 'unit_price')
+  final String? unitPrice;
+  @JsonKey(name: 'modifiers_total')
+  final String? modifiersTotal;
+  @JsonKey(name: 'total_price')
+  final String? totalPrice;
 
   Map<String, Object?> toJson() => _$Items82ToJson(this);
 }

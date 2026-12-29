@@ -7,23 +7,23 @@ part of 'data178.dart';
 // **************************************************************************
 
 Data178 _$Data178FromJson(Map<String, dynamic> json) => Data178(
-  uuid: json['uuid'] as String,
-  name: json['name'] as String?,
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  hasApiKey: json['has_api_key'] as bool,
-  apiKeyLast4: json['api_key_last4'] as String?,
-  apiKeySetAt: json['api_key_set_at'] as String?,
-  ready: json['ready'] as bool,
-  message: json['message'] as String?,
+  tin: json['tin'] as String?,
+  taxRegime: json['tax_regime'] == null
+      ? null
+      : TaxRegime.fromJson(json['tax_regime'] as String?),
+  fiscalSettings: FiscalSettings.fromJson(
+    json['fiscal_settings'] as Map<String, dynamic>,
+  ),
+  drivers: (json['drivers'] as List<dynamic>).map((e) => e as String).toList(),
+  taxRegimes: (json['tax_regimes'] as List<dynamic>)
+      .map((e) => TaxRegimes.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Data178ToJson(Data178 instance) => <String, dynamic>{
-  'uuid': instance.uuid,
-  'name': instance.name,
-  'branch_id': instance.branchId,
-  'has_api_key': instance.hasApiKey,
-  'api_key_last4': instance.apiKeyLast4,
-  'api_key_set_at': instance.apiKeySetAt,
-  'ready': instance.ready,
-  'message': instance.message,
+  'tin': instance.tin,
+  'tax_regime': instance.taxRegime,
+  'fiscal_settings': instance.fiscalSettings,
+  'drivers': instance.drivers,
+  'tax_regimes': instance.taxRegimes,
 };

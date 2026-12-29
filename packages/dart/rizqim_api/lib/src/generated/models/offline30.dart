@@ -4,17 +4,29 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
+import 'flags32.dart';
+
 part 'offline30.g.dart';
 
 @JsonSerializable()
 class Offline30 {
-  const Offline30({required this.count, required this.amount});
+  const Offline30({
+    required this.localNumber,
+    required this.createdAt,
+    required this.syncedAt,
+    required this.flags,
+  });
 
   factory Offline30.fromJson(Map<String, Object?> json) =>
       _$Offline30FromJson(json);
 
-  final int count;
-  final String amount;
+  @JsonKey(name: 'local_number')
+  final String? localNumber;
+  @JsonKey(name: 'created_at')
+  final String? createdAt;
+  @JsonKey(name: 'synced_at')
+  final String? syncedAt;
+  final List<Flags32> flags;
 
   Map<String, Object?> toJson() => _$Offline30ToJson(this);
 }

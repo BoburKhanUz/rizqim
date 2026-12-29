@@ -67,7 +67,7 @@ final class CancelPreview
     }
 
     /**
-     * @param  list<array{route: RefundRoute, amount: Money}>  $parts
+     * @param  list<array{route: RefundRoute, amount: Money, till?: true}>  $parts
      */
     private function text(array $parts): string
     {
@@ -77,6 +77,10 @@ final class CancelPreview
 
         return implode(' ', array_map(function (array $part) {
             $sum = number_format($part['amount']->toFloat(), 0, '.', ' ') . " so'm";
+
+            if (isset($part['till'])) {
+                return "{$sum} kassada olingan: pulni kassadan qaytaring.";
+            }
 
             // Paylov is asked after the cancellation and may refuse for good (RefundPaylovPayment): no promise here
             return match ($part['route']) {

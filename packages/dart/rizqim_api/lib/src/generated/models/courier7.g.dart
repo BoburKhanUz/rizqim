@@ -7,8 +7,9 @@ part of 'courier7.dart';
 // **************************************************************************
 
 Courier7 _$Courier7FromJson(Map<String, dynamic> json) =>
-    Courier7(firstName: json['first_name'] as String);
+    Courier7(id: (json['id'] as num).toInt(), name: json['name'] as String);
 
 Map<String, dynamic> _$Courier7ToJson(Courier7 instance) => <String, dynamic>{
-  'first_name': instance.firstName,
+  'id': instance.id,
+  'name': instance.name,
 };

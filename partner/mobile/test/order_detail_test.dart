@@ -857,4 +857,31 @@ void main() {
       contains('Mijozga qaytariladigan pul'),
     );
   });
+
+  testWidgets(
+    'a cash pickup not paid at the till: it is said, and it can be handed over',
+    (WidgetTester tester) async {
+      final OrdersWorld w = OrdersWorld();
+      final FakeOrder o = w.server.addOrder(
+        status: OrderStatus.ready,
+        type: OrderType.pickup,
+        paymentMethod: 'cash',
+      )..tillUnpaid = true;
+      final FakeOrder other = w.server.addOrder(
+        status: OrderStatus.ready,
+        type: OrderType.pickup,
+        paymentMethod: 'cash',
+      );
+      await open(tester, w);
+      await openDetail(tester, o.uuid);
+      expect(
+        textIn(tester, 'detail-till-unpaid'),
+        contains('Puli kassada olinmagan'),
+      );
+      expect(find.text('Mijozga topshirish'), findsOneWidget);
+      await back(tester);
+      await openDetail(tester, other.uuid);
+      expect(byKey('detail-till-unpaid'), findsNothing);
+    },
+  );
 }

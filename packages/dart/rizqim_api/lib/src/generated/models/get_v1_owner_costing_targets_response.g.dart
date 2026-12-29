@@ -11,7 +11,7 @@ GetV1OwnerCostingTargetsResponse _$GetV1OwnerCostingTargetsResponseFromJson(
 ) => GetV1OwnerCostingTargetsResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data138.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data141.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$GetV1OwnerCostingTargetsResponseToJson(

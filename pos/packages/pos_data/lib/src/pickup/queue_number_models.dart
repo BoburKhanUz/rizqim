@@ -166,6 +166,7 @@ class PosQueueEntry {
     this.callCount = 0,
     this.handedAt,
     this.openedAt,
+    this.tillUnpaid = false,
   });
 
   factory PosQueueEntry.fromJson(PosJson j) => PosQueueEntry(
@@ -180,6 +181,7 @@ class PosQueueEntry {
     callCount: j.intOrNull('call_count') ?? 0,
     handedAt: j.dateOrNull('handed_at'),
     openedAt: j.dateOrNull('opened_at'),
+    tillUnpaid: j.boolean('till_unpaid'),
   );
 
   final String orderUuid;
@@ -195,6 +197,9 @@ class PosQueueEntry {
   final int callCount;
   final DateTime? handedAt;
   final DateTime? openedAt;
+
+  /// Review L: an online cash pickup whose money no till took yet (`till_unpaid`; an older server sends no key).
+  final bool tillUnpaid;
 }
 
 /// `GET /pos/queue`: bugungi "Tayyorlanmoqda / Tayyor" raqamlari.

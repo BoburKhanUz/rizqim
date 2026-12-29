@@ -23,6 +23,9 @@ Cash6 _$Cash6FromJson(Map<String, dynamic> json) => Cash6(
   banquets: json['banquets'] as String,
   banquetRefunds: json['banquet_refunds'] as String,
   expected: json['expected'] as String,
+  openingCheck: json['opening_check'] == null
+      ? null
+      : OpeningCheck9.fromJson(json['opening_check'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Cash6ToJson(Cash6 instance) => <String, dynamic>{
@@ -42,4 +45,5 @@ Map<String, dynamic> _$Cash6ToJson(Cash6 instance) => <String, dynamic>{
   'banquets': instance.banquets,
   'banquet_refunds': instance.banquetRefunds,
   'expected': instance.expected,
+  'opening_check': instance.openingCheck,
 };

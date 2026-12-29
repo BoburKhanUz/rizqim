@@ -274,6 +274,11 @@ class RefundRequestService
                 throw new AdminOrderException("Bu buyurtma bo'yicha qaytarish so'rovi allaqachon tasdiq kutmoqda.", 'refund_request_pending', 409);
             }
 
+            // Review L: a till took it: the till gives it back, out of its drawer and with a refund receipt
+            if (\App\Domain\Pos\Billing\OnlineTillPayment::held($order)->isPositive()) {
+                throw new AdminOrderException("Bu buyurtmaning puli kassada olingan: uni ovqatxona kassadan qaytaradi.", 'till_money');
+            }
+
             $money = Money::of($amount);
             $refundable = $this->balance($order)['refundable'];
             $this->assertPaylovRefundable($order, $money, $refundable);

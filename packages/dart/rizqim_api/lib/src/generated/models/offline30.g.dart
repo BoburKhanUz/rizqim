@@ -7,11 +7,17 @@ part of 'offline30.dart';
 // **************************************************************************
 
 Offline30 _$Offline30FromJson(Map<String, dynamic> json) => Offline30(
-  count: (json['count'] as num).toInt(),
-  amount: json['amount'] as String,
+  localNumber: json['local_number'] as String?,
+  createdAt: json['created_at'] as String?,
+  syncedAt: json['synced_at'] as String?,
+  flags: (json['flags'] as List<dynamic>)
+      .map((e) => Flags32.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$Offline30ToJson(Offline30 instance) => <String, dynamic>{
-  'count': instance.count,
-  'amount': instance.amount,
+  'local_number': instance.localNumber,
+  'created_at': instance.createdAt,
+  'synced_at': instance.syncedAt,
+  'flags': instance.flags,
 };

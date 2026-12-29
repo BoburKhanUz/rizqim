@@ -7,17 +7,33 @@ part of 'data342.dart';
 // **************************************************************************
 
 Data342 _$Data342FromJson(Map<String, dynamic> json) => Data342(
+  id: (json['id'] as num).toInt(),
   branchId: (json['branch_id'] as num).toInt(),
-  smsEnabled: json['sms_enabled'] as bool,
-  smsPhones: (json['sms_phones'] as List<dynamic>)
-      .map((e) => SmsPhones2.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  maxSmsPhones: (json['max_sms_phones'] as num).toInt(),
+  type: StopListSubject.fromJson(json['type'] as String),
+  subjectId: (json['subject_id'] as num).toInt(),
+  subjectUuid: json['subject_uuid'] as String?,
+  name: json['name'] as String?,
+  reason: json['reason'] as String?,
+  until: json['until'] as String?,
+  createdBy: (json['created_by'] as num?)?.toInt(),
+  createdByName: json['created_by_name'] as String?,
+  createdAt: json['created_at'] as String?,
+  closes: json['closes'] == null
+      ? null
+      : Closes2.fromJson(json['closes'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$Data342ToJson(Data342 instance) => <String, dynamic>{
+  'id': instance.id,
   'branch_id': instance.branchId,
-  'sms_enabled': instance.smsEnabled,
-  'sms_phones': instance.smsPhones,
-  'max_sms_phones': instance.maxSmsPhones,
+  'type': instance.type,
+  'subject_id': instance.subjectId,
+  'subject_uuid': instance.subjectUuid,
+  'name': instance.name,
+  'reason': instance.reason,
+  'until': instance.until,
+  'created_by': instance.createdBy,
+  'created_by_name': instance.createdByName,
+  'created_at': instance.createdAt,
+  'closes': instance.closes,
 };

@@ -7,17 +7,17 @@ part of 'data481.dart';
 // **************************************************************************
 
 Data481 _$Data481FromJson(Map<String, dynamic> json) => Data481(
-  received: json['received'] as String,
-  paidOut: json['paid_out'] as String,
-  prepaidUndelivered: json['prepaid_undelivered'] as String,
-  outstanding: (json['outstanding'] as List<dynamic>)
-      .map((e) => Outstanding2.fromJson(e as Map<String, dynamic>))
+  businessDate: json['business_date'] as String,
+  preparing: (json['preparing'] as List<dynamic>)
+      .map((e) => Preparing2.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  ready: (json['ready'] as List<dynamic>)
+      .map((e) => Ready2.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data481ToJson(Data481 instance) => <String, dynamic>{
-  'received': instance.received,
-  'paid_out': instance.paidOut,
-  'prepaid_undelivered': instance.prepaidUndelivered,
-  'outstanding': instance.outstanding,
+  'business_date': instance.businessDate,
+  'preparing': instance.preparing,
+  'ready': instance.ready,
 };

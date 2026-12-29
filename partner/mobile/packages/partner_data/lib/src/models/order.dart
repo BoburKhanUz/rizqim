@@ -209,6 +209,7 @@ class PartnerOrder {
     required this.preparingAt,
     required this.readyAt,
     required this.closedAt,
+    this.tillUnpaid = false,
     this.detail,
   });
 
@@ -276,6 +277,7 @@ class PartnerOrder {
       preparingAt: timeOf(j['preparing_at']),
       readyAt: timeOf(j['ready_at']),
       closedAt: timeOf(j['closed_at']),
+      tillUnpaid: j['till_unpaid'] == true,
       detail: j.containsKey('status_history')
           ? OrderDetail(
               history: List<OrderMove>.unmodifiable(<OrderMove>[
@@ -349,6 +351,10 @@ class PartnerOrder {
   final DateTime? preparingAt;
   final DateTime? readyAt;
   final DateTime? closedAt;
+
+  /// Review L: a pickup of the Mini App or the customer app with cash, whose money the store's open till has not taken
+  /// yet (`till_unpaid`, only sent then). Said, never a reason to hold the hand-over back.
+  final bool tillUnpaid;
 
   /// `null`: only the list's row was read so far.
   final OrderDetail? detail;

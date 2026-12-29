@@ -7,11 +7,23 @@ part of 'data371.dart';
 // **************************************************************************
 
 Data371 _$Data371FromJson(Map<String, dynamic> json) => Data371(
-  staff: (json['staff'] as List<dynamic>)
-      .map((e) => Staff10.fromJson(e as Map<String, dynamic>))
+  event: Event9.fromJson(json['event'] as Map<String, dynamic>),
+  guests: Guests2.fromJson(json['guests'] as Map<String, dynamic>),
+  stations: (json['stations'] as List<dynamic>)
+      .map((e) => Stations11.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  osh: json['osh'] == null
+      ? null
+      : Osh5.fromJson(json['osh'] as Map<String, dynamic>),
+  warnings: (json['warnings'] as List<dynamic>)
+      .map((e) => Warnings17.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
 
 Map<String, dynamic> _$Data371ToJson(Data371 instance) => <String, dynamic>{
-  'staff': instance.staff,
+  'event': instance.event,
+  'guests': instance.guests,
+  'stations': instance.stations,
+  'osh': instance.osh,
+  'warnings': instance.warnings,
 };

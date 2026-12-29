@@ -277,6 +277,12 @@ class OrderStatusService
                     $notes[] = $refundNote;
                     $manualRefund = true;
                 }
+                // Review L: money a till took for it goes back at the till, and no till takes more
+                $atTill = RefundPlan::locked($order)->till;
+                if ($atTill !== null) {
+                    $notes[] = "To'lov kassada olingan: " . number_format($atTill->toFloat(), 0, '.', ' ') . " UZS mijozga kassadan qaytarilishi kerak.";
+                }
+                \App\Domain\Pos\Billing\OnlineTillPayment::cancelled($order, $actor);
             }
 
             if ($to === OrderStatus::REFUNDED) {

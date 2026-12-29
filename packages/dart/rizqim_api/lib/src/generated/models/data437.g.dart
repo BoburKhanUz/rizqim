@@ -6,18 +6,9 @@ part of 'data437.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Data437 _$Data437FromJson(Map<String, dynamic> json) => Data437(
-  order: Order10.fromJson(json['order'] as Map<String, dynamic>),
-  bills: (json['bills'] as List<dynamic>)
-      .map((e) => Bills2.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  refunds: (json['refunds'] as List<dynamic>)
-      .map((e) => Refunds4.fromJson(e as Map<String, dynamic>))
-      .toList(),
-);
+Data437 _$Data437FromJson(Map<String, dynamic> json) =>
+    Data437(requestId: json['request_id'] as String);
 
 Map<String, dynamic> _$Data437ToJson(Data437 instance) => <String, dynamic>{
-  'order': instance.order,
-  'bills': instance.bills,
-  'refunds': instance.refunds,
+  'request_id': instance.requestId,
 };

@@ -625,13 +625,15 @@ Ba'zan pul olingan, lekin chek hali chiqmagan bo'ladi (fiskal xizmat javob berma
 
 **Chek kutilayotgan bo'lsa, smena yopilmaydi** ([18-bo'lim](#18-kirim-chiqim-x-va-z-hisobot)). Kun oxirigacha chek chiqmasa, menejerga ayting.
 
-Chek nusxasi: to'langan schyotda **Chek nusxasi** tugmasi, yoki **Navbat** → **Bugun yopilgan** → buyurtmani bosing.
+Chek nusxasi: to'langan schyotda **Chek nusxasi** tugmasi, yoki **Navbat** → **Bugun yopilgan** → buyurtmani
+[raqami bilan toping](#bugun-yopilgan-buyurtmani-topish) va bosing.
 
 ## 14. Pulni qaytarish
 
 Mehmon pulni qaytarib so'rasa (masalan, taom sifatsiz):
 
-1. **Navbat** → **Bugun yopilgan** → buyurtmani bosing (yoki to'langan schyot ekranida).
+1. **Navbat** → **Bugun yopilgan** → buyurtmani [raqami bilan toping](#bugun-yopilgan-buyurtmani-topish) va bosing (yoki to'langan
+   schyot ekranida).
 2. To'langan schyotda **Pulni qaytarish** ni bosing.
 3. Qaytariladigan **to'lovni** tanlang, **Qaytariladigan summa**ni yozing (to'lovdan ko'p bo'lmaydi).
 4. **Sabab**ni yozing ("Taom sifatsiz", "Xato to'lov", "Mijoz voz kechdi").
@@ -858,8 +860,25 @@ Har kartochkada: raqam (`#E101`), kanal, turi (**Yetkazish**, **Olib ketish**, *
   Kassirga menejer tasdig'i kerak. Mijozga xabar boradi.
 
 Qabul qilingan onlayn buyurtmaning keyingi qadamlari (tayyor, kuryer, yetkazish) — panelda yoki Mini App'da
-([panel qo'llanmasi](hamkor-panel.md#4-buyurtmalar-doskasi)). Kassadan ularni ochib bo'lmaydi: "Onlayn buyurtma: oshxonada. Holati
-KDS va boshqaruv panelida."
+([panel qo'llanmasi](hamkor-panel.md#4-buyurtmalar-doskasi)). Kassada ular ochilmaydi: "Onlayn buyurtma: oshxonada. Holati
+KDS va boshqaruv panelida." Faqat **naqd olib ketish** buyurtmasi ochiladi: uning puli kassada olinadi.
+
+### Onlayn buyurtma pulini olish
+
+Mijoz Mini App yoki ilovada **olib ketish** va **naqd** ni tanlagan bo'lsa, pulni siz olasiz:
+
+1. **Navbat** → **Ochiq buyurtmalar** → buyurtma yonidagi **Pulni olish** (yoki **Tez kassa** dagi **Tayyor** ro'yxatida, raqam yonida).
+2. Buyurtma ekranida yana **Pulni olish** → to'lov turi: naqd, karta, QR yoki aralash, oddiy schyotdagidek.
+3. Sotuv cheki va fiskal chek kassadan chiqadi, buyurtmada **Puli olingan** belgisi turadi. Endi uni mijozga topshiring.
+
+- Summa buyurtma berilgandagi summa: promokod va keshbek allaqachon ayirilgan. Kassada chegirma berilmaydi va hisob bo'linmaydi.
+- Pul smenangizga tushadi; X va Z da alohida qatorda ham ko'rinadi: **Onlayn buyurtma puli** ([18-bo'lim](#18-kirim-chiqim-x-va-z-hisobot)).
+- Pul olinmasdan topshirib yuborilsa, topshirish to'xtamaydi, faqat aytiladi. Bunday buyurtma shu kuni **Bugun yopilgan** da
+  **Puli olinmagan** belgisi bilan turadi: bosib, pulini olish mumkin.
+- Bir mijozning bir nechta buyurtmasi bo'lsa, har birining puli alohida olinadi (har birining o'z cheki bor).
+- Ilovada to'langan (Click, Payme) buyurtmadan pul olinmaydi. **Yetkazish** buyurtmasining naqd pulini kuryer oladi.
+- Buyurtma keyin bekor qilinsa yoki mijoz pulini so'rasa: pul kassadan qaytariladi ([14-bo'lim](#14-pulni-qaytarish)).
+- **Internet bo'lmasa** bu pul olinmaydi: buyurtma boshqa joyda to'langan yoki bekor qilingan bo'lishi mumkin. Internet qaytishini kuting.
 
 **Navbat** bo'limidagi boshqa ro'yxatlar:
 
@@ -868,6 +887,19 @@ KDS va boshqaruv panelida."
   buyurtmasini bosing — u ochiladi.
 - **Bugun yopilgan (N)** — chek nusxasi, pulni qaytarish va to'liq qaytarilgan buyurtmani bekor qilish uchun. Belgilar:
   **Pul qaytarilgan**, **Bekor qilingan**.
+
+### Bugun yopilgan buyurtmani topish
+
+Ro'yxatda shu filialning bugungi hamma yopilgan buyurtmalari bor, yangisi tepada: pastga aylantirsangiz qolgani chiqadi. **Tez kassa**
+ekranida shu ro'yxat tepadagi qidiruv tugmasi (**Bugun yopilgan buyurtmalar**) bilan ochiladi.
+
+- Ro'yxat tepasidagi **Chek yoki talondagi raqam** maydoniga mehmon qog'ozidagi raqamni yozing: talon raqami (`17`), chekdagi
+  kod (`#` bilan yoki usiz, bir qismi ham bo'ladi) yoki internetsiz chekdagi `K1-017`. Aynan shu raqam birinchi turadi.
+- Kuniga 300 tadan ko'p bo'lsa, ro'yxatda oxirgi 300 tasi turadi ("300+"). Oldingisini raqami bilan qidiring: kassa serverdan so'raydi.
+- **Internetsiz** kassa o'zida borini ko'rsatadi va tepada shuni yozadi: oxirgi yuklangan ro'yxat (soati bilan) va shu kassada
+  keyin yopilganlar. Chek nusxasi shu kassada to'langan buyurtmaga chiqadi; boshqa kassanikini internet qaytgach oching.
+  Pulni qaytarish internet bilan.
+- Kechagi va undan oldingi buyurtmalar bu yerda yo'q.
 
 ## 18. Kirim-chiqim, X va Z hisobot
 
@@ -918,6 +950,9 @@ tugma ishlamaydi.
 X — smenani yopmasdan oraliq hisobot. **X hisobot** tugmasi: savdo (cheklar, qaytarilgan, sof tushum), to'lov turlari va karta
 turlari, **Chegirmalar**, **Pul emas (bugun kassaga tushmagan)** — avans ofseti va nasiya, **Avans va nasiya**, kanallar, ofitsiantlar,
 **Kassa (naqd)** — har kirim va chiqim o'z qatorida (naqd sotuv, qarz to'lovi, bron avansi, xarajatlar, egasiga berilgani) — va oxirida **Kassada bo'lishi kerak**. **Chop etish** ni bosing. Istalgan vaqt olish mumkin.
+
+**Onlayn buyurtma puli (N)** — Mini App va ilova buyurtmalaridan kassada olingan pul, **shundan naqd** qatori bilan. U tushumning,
+to'lov turlarining va kassadagi naqdning **ichida**: ustiga qo'shmang. Bunday pul bo'lmasa, qator chiqmaydi.
 
 Choy puli yoqilgan filialda X va Z da **Choy puli (tushum emas)** alohida bo'lim bor, **Ofitsiantlar** dan keyin: **Jami (N)**, to'lov usullari,
 **Shaxsiy**, **Umumiy qozon**, **Biriktirilmagan**, xodimlar, **Tuzatishlar**, **Xodimlarga berildi**. U savdo jamiga **kirmaydi**.
@@ -1004,6 +1039,7 @@ belgisi — **Server javob bermayapti**.
 - Oshxonaga yuborish (marka LAN printerga chiqadi), yuborilmagan taomni o'chirish, **Berildi**. Kassa lokal tarmoq markazi bo'lsa,
   ofitsiantlar Wi-Fi orqali yuborgan taomlar markasi ham shu kassadan chiqadi. Internet qaytgach marka takror chiqmaydi.
 - **Bitta schyot** tuzish va chiqarish (pre-chek). Internet uzilishidan oldin tuzilgan schyotni ham chiqarish va to'lash mumkin.
+- **Bugun yopilgan** ro'yxati: kassada saqlangani, shu kassada to'langanlarga **Chek nusxasi** ([17-bo'lim](#bugun-yopilgan-buyurtmani-topish)).
 - **Naqd** va **alohida karta terminali** orqali to'lov. Hamma schyot to'langach buyurtma yopiladi va stol bo'shaydi.
 - **Chegirma** (schyot tuzilguncha, sabab yozib) — faqat filialda kassir chegirmasining chegarasi belgilangan va ilova internetsiz
   chegirmani qo'llab-quvvatlasa: chegaragacha, menejer PIN'isiz, **menejer ham shu chegaradan oshirolmaydi**. Kattaroq chegirma
@@ -1018,7 +1054,7 @@ Narx — kassadagi oxirgi menyu nusxasidan; xizmat haqi, xona puli va choy-non �
 - Mehmonlar sonini o'zgartirish, ko'chirish, birlashtirish, buyurtmani bekor qilish.
 - Oshxonaga yuborilgan taomni o'chirish: internetsiz menejer tasdig'i olinmaydi.
 - Kirim-chiqim, smena ochish va **Z (smenani yopish)**.
-- Bronlar, nasiya hisoblari, Telegram va ilova buyurtmalari.
+- Bronlar, nasiya hisoblari, Telegram va ilova buyurtmalari (shu jumladan ularning pulini olish).
 - PIN bilan **yangi kirish** (PIN internetsiz tekshirilmaydi). Shuning uchun internetsiz paytda ekran o'zi qulflanmaydi: kassadan
   chiqmang va ilovani yopmang. Ilova qayta ochilib qolsa — [PIN'siz davom etish](#pinsiz-davom-etish-ilova-internetsiz-qayta-ochilsa).
 - Ofitsiant telefoni faqat ko'rish rejimida: yangi taomni kassada kiriting (lokal tarmoq bo'lsa — [uskunalar.md](uskunalar.md)).

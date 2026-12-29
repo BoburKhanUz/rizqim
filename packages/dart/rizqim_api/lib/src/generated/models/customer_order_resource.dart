@@ -5,10 +5,10 @@
 import 'package:json_annotation/json_annotation.dart';
 
 import 'cancel_reason.dart';
-import 'items83.dart';
+import 'items87.dart';
 import 'order_status.dart';
 import 'order_type.dart';
-import 'packaging_lines35.dart';
+import 'packaging_lines38.dart';
 import 'payment_status.dart';
 import 'receipts3.dart';
 import 'refund2.dart';
@@ -20,16 +20,19 @@ part 'customer_order_resource.g.dart';
 @JsonSerializable()
 class CustomerOrderResource {
   const CustomerOrderResource({
-    required this.id,
+    required this.type,
     required this.uuid,
     required this.shortCode,
     required this.storeId,
     required this.branchId,
+    required this.storeName,
+    required this.branchName,
+    required this.storePhone,
     required this.status,
     required this.paymentStatus,
     required this.paymentMethod,
     required this.orderType,
-    required this.type,
+    required this.id,
     required this.currency,
     required this.subtotal,
     required this.discount,
@@ -41,17 +44,19 @@ class CustomerOrderResource {
     required this.cancelReason,
     required this.cancelNote,
     required this.address,
-    required this.shippingAddress,
+    required this.deliveryCode,
     required this.queueNumber,
     required this.pickupStatus,
     required this.pickupAt,
+    required this.paymentExpiresAt,
     required this.createdAt,
     required this.updatedAt,
     required this.items,
     required this.seller,
     required this.receipts,
     required this.refund,
-    required this.deliveryCode,
+    required this.refundAmount,
+    required this.shippingAddress,
   });
 
   factory CustomerOrderResource.fromJson(Map<String, Object?> json) =>
@@ -67,6 +72,14 @@ class CustomerOrderResource {
   final int storeId;
   @JsonKey(name: 'branch_id')
   final int? branchId;
+
+  /// Whose order it is and whom to call: the branch's phone, else the store's
+  @JsonKey(name: 'store_name')
+  final String storeName;
+  @JsonKey(name: 'branch_name')
+  final String? branchName;
+  @JsonKey(name: 'store_phone')
+  final String? storePhone;
   final OrderStatus status;
   @JsonKey(name: 'payment_status')
   final PaymentStatus paymentStatus;
@@ -85,7 +98,7 @@ class CustomerOrderResource {
   @JsonKey(name: 'packaging_amount')
   final String packagingAmount;
   @JsonKey(name: 'packaging_lines')
-  final List<PackagingLines35> packagingLines;
+  final List<PackagingLines38> packagingLines;
   @JsonKey(name: 'total_price')
   final String totalPrice;
 
@@ -106,11 +119,15 @@ class CustomerOrderResource {
   final String? pickupStatus;
   @JsonKey(name: 'pickup_at')
   final String? pickupAt;
+
+  /// Until when an online order waits for its payment; null when it does not
+  @JsonKey(name: 'payment_expires_at')
+  final String? paymentExpiresAt;
   @JsonKey(name: 'created_at')
   final String? createdAt;
   @JsonKey(name: 'updated_at')
   final String? updatedAt;
-  final List<Items83> items;
+  final List<Items87> items;
 
   /// The seller when the order was placed (App\Domain\Receipts\SellerDetails)
   final Seller? seller;
@@ -120,6 +137,11 @@ class CustomerOrderResource {
 
   /// A refund the restaurant makes from its own account (owner decision 4), else null
   final Refund2? refund;
+
+  /// What was approved to go back of a paid order in parts, in all; null when there is none (the refund of the.
+  /// whole delivered order is its status, `refunded`).
+  @JsonKey(name: 'refund_amount')
+  final String? refundAmount;
 
   /// Phase 7 (K1): the 4 digits the customer tells the courier at the door; null unless the order is on its way.
   /// and the store hands over by code.

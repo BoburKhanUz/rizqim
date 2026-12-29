@@ -147,6 +147,12 @@ class OrderSections extends StatelessWidget {
                 color: o.isPaid ? c.success : c.fg,
               ),
             ),
+            if (o.tillUnpaid)
+              OrderNotice(
+                key: const Key('detail-till-unpaid'),
+                tone: NoticeTone.warning,
+                text: tr.t('orderDetail.tillUnpaid'),
+              ),
             if (detail?.refundBy == 'store_own_account' ||
                 detail?.refundBy == 'store_cash')
               OrderNotice(

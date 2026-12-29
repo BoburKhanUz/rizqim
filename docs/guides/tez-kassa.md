@@ -97,6 +97,12 @@ Tez kassa ekranida **Tayyor** ro'yxati bor: tayyor bo'lgan raqamlar.
 
 **Berildi** va **Qayta chaqirish** pulga, chekka va smenaga tegmaydi.
 
+Mini App yoki ilovadan naqd olib ketish buyurtmasi puli olinmagan bo'lsa, raqami yonida **Pulni olish** tugmasi bor
+([kassa.md](kassa.md#onlayn-buyurtma-pulini-olish)). Pulsiz **Berildi** bosilsa, buyurtma topshiriladi va kassa puli olinmaganini aytadi.
+
+Mijoz chek nusxasini so'rasa yoki pulini qaytarmoqchi bo'lsa — ekran tepasidagi qidiruv tugmasi (**Bugun yopilgan buyurtmalar**): talon yoki
+chekdagi raqamni yozing va buyurtmani bosing ([kassa.md](kassa.md#bugun-yopilgan-buyurtmani-topish)).
+
 ## 7. Kompleks (stolovaya)
 
 **Kompleks** — bir narxdagi to'plam (masalan, "Kompleks 1": mastava, osh, salat, non). U bitta tugma va savatda bitta

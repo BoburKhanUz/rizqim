@@ -18,7 +18,7 @@ V1PosSyncRequestBody _$V1PosSyncRequestBodyFromJson(
   clockOffsetSeconds: (json['clock_offset_seconds'] as num?)?.toInt(),
   queue: json['queue'] == null
       ? null
-      : Queue30.fromJson(json['queue'] as Map<String, dynamic>),
+      : Queue33.fromJson(json['queue'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$V1PosSyncRequestBodyToJson(

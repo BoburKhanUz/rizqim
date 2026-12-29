@@ -218,7 +218,7 @@ class _OwnerFiscalApi implements OwnerFiscalApi {
 
   @override
   Future<GetV1OwnerFiscalReceiptsResponse> fiscalReceiptIndex({
-    Status5? status,
+    Status6? status,
     Type6? type,
     PaymentForm? paymentForm,
     int? branchId,

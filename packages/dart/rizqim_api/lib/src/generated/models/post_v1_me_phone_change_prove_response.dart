@@ -4,7 +4,7 @@
 
 import 'package:json_annotation/json_annotation.dart';
 
-import 'data71.dart';
+import 'data73.dart';
 
 part 'post_v1_me_phone_change_prove_response.g.dart';
 
@@ -22,7 +22,7 @@ class PostV1MePhoneChangeProveResponse {
 
   final bool success;
   final String message;
-  final Data71 data;
+  final Data73 data;
 
   Map<String, Object?> toJson() =>
       _$PostV1MePhoneChangeProveResponseToJson(this);

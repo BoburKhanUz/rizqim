@@ -7,31 +7,19 @@ part of 'data271.dart';
 // **************************************************************************
 
 Data271 _$Data271FromJson(Map<String, dynamic> json) => Data271(
-  period: Period6.fromJson(json['period'] as Map<String, dynamic>),
-  branchId: (json['branch_id'] as num?)?.toInt(),
-  collecting: json['collecting'] as bool,
-  computedAt: json['computed_at'] as String?,
-  summary: Summary6.fromJson(json['summary'] as Map<String, dynamic>),
-  anonymous: Anonymous.fromJson(json['anonymous'] as Map<String, dynamic>),
-  months: (json['months'] as List<dynamic>)
-      .map((e) => Months.fromJson(e as Map<String, dynamic>))
+  productId: (json['product_id'] as num).toInt(),
+  quickMultipliers: (json['quick_multipliers'] as List<dynamic>?)
+      ?.map((e) => (e as num).toInt())
       .toList(),
-  histogram: (json['histogram'] as List<dynamic>)
-      .map((e) => Histogram.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  top: (json['top'] as List<dynamic>?)
-      ?.map((e) => Top.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  waitMinutes: (json['wait_minutes'] as num?)?.toInt(),
+  weightMode: json['weight_mode'] == null
+      ? null
+      : WeightBasis.fromJson(json['weight_mode'] as String),
 );
 
 Map<String, dynamic> _$Data271ToJson(Data271 instance) => <String, dynamic>{
-  'period': instance.period,
-  'branch_id': instance.branchId,
-  'collecting': instance.collecting,
-  'computed_at': instance.computedAt,
-  'summary': instance.summary,
-  'anonymous': instance.anonymous,
-  'months': instance.months,
-  'histogram': instance.histogram,
-  'top': instance.top,
+  'product_id': instance.productId,
+  'quick_multipliers': instance.quickMultipliers,
+  'wait_minutes': instance.waitMinutes,
+  'weight_mode': instance.weightMode,
 };

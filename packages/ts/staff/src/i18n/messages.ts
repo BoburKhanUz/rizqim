@@ -103,6 +103,7 @@ export const STAFF_MESSAGES = {
   tabActive: { uz: 'Faol ({{n}})', ru: 'Активные ({{n}})' },
   paidSuffix: { uz: " · To'langan", ru: ' · Оплачено' },
   paid: { uz: "To'langan", ru: 'Оплачено' },
+  tillUnpaid: { uz: 'Puli kassada olinmagan', ru: 'Деньги на кассе не приняты', en: 'Not paid at the till yet' },
   gpsLocation: { uz: 'GPS lokatsiya', ru: 'GPS локация' },
   truncatedOrders: {
     uz: "Faol buyurtmalar juda ko'p: faqat eng yangi 200 tasi ko'rsatilmoqda.",

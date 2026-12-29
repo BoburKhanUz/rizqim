@@ -346,6 +346,21 @@ describe('the orders board', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  // Review L, finding 2: said on the card and in the detail, the hand-over stays offered
+  it('says when the till has not taken the money of a cash pickup', async () => {
+    const user = userEvent.setup();
+    const unpaid = { ...makeOrder({ status: 'ready', type: 'pickup', payment_method: 'cash', payment_status: 'pending' }), till_unpaid: true };
+    const other = makeOrder({ status: 'ready', type: 'pickup', payment_method: 'cash', payment_status: 'pending' });
+    mockFetch({ ...signIn(OWNER), 'GET /api/v1/staff/orders': serveOrders([unpaid, other]), [`GET /api/v1/staff/orders/${unpaid.uuid}`]: () => ok(detailOf(unpaid)) });
+    renderBoard();
+    const card = await screen.findByRole('article', { name: `#${unpaid.short_code}` });
+    expect(within(card).getByRole('note')).toHaveTextContent('Puli kassada olinmagan');
+    expect(within(card).getByRole('button', { name: 'Mijozga topshirish' })).toBeEnabled();
+    expect(within(screen.getByRole('article', { name: `#${other.short_code}` })).queryByRole('note')).not.toBeInTheDocument();
+    await user.click(within(card).getByRole('button', { name: `#${unpaid.short_code} buyurtmani ochish` }));
+    expect(await screen.findByTestId('order-till-unpaid')).toHaveTextContent('«Pulni olish»');
+  });
+
   it('offers no hand-over or cancel for a hall (POS) order', async () => {
     const user = userEvent.setup();
     const hall = makeOrder({ status: 'ready', type: 'dine_in', channel: 'pos_hall', customer: null, delivery: null });

@@ -7,31 +7,27 @@ part of 'data227.dart';
 // **************************************************************************
 
 Data227 _$Data227FromJson(Map<String, dynamic> json) => Data227(
-  id: (json['id'] as num).toInt(),
-  uuid: json['uuid'] as String,
-  name: json['name'] as String,
-  perPersonPrice: json['per_person_price'] as String,
-  minimumGuests: (json['minimum_guests'] as num).toInt(),
-  included: (json['included'] as List<dynamic>)
+  reservePercent: json['reserve_percent'] as String,
+  osh: Osh2.fromJson(json['osh'] as Map<String, dynamic>),
+  portionWeights: (json['portion_weights'] as List<dynamic>)
+      .map((e) => PortionWeights2.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  mxik: Mxik3.fromJson(json['mxik'] as Map<String, dynamic>),
+  contractTemplate: json['contract_template'] as String,
+  contractTemplateIsDefault: json['contract_template_is_default'] as bool,
+  contractPlaceholders: (json['contract_placeholders'] as List<dynamic>)
       .map((e) => e as String)
       .toList(),
-  description: json['description'] as String?,
-  isActive: json['is_active'] as bool,
-  sortOrder: (json['sort_order'] as num).toInt(),
-  items: (json['items'] as List<dynamic>)
-      .map((e) => Items12.fromJson(e as Map<String, dynamic>))
-      .toList(),
+  version: (json['version'] as num).toInt(),
 );
 
 Map<String, dynamic> _$Data227ToJson(Data227 instance) => <String, dynamic>{
-  'id': instance.id,
-  'uuid': instance.uuid,
-  'name': instance.name,
-  'per_person_price': instance.perPersonPrice,
-  'minimum_guests': instance.minimumGuests,
-  'included': instance.included,
-  'description': instance.description,
-  'is_active': instance.isActive,
-  'sort_order': instance.sortOrder,
-  'items': instance.items,
+  'reserve_percent': instance.reservePercent,
+  'osh': instance.osh,
+  'portion_weights': instance.portionWeights,
+  'mxik': instance.mxik,
+  'contract_template': instance.contractTemplate,
+  'contract_template_is_default': instance.contractTemplateIsDefault,
+  'contract_placeholders': instance.contractPlaceholders,
+  'version': instance.version,
 };

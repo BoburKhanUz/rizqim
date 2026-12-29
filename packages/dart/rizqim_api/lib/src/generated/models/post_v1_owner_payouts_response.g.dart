@@ -11,7 +11,7 @@ PostV1OwnerPayoutsResponse _$PostV1OwnerPayoutsResponseFromJson(
 ) => PostV1OwnerPayoutsResponse(
   success: json['success'] as bool,
   message: json['message'] as String,
-  data: Data213.fromJson(json['data'] as Map<String, dynamic>),
+  data: Data217.fromJson(json['data'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$PostV1OwnerPayoutsResponseToJson(

@@ -75,6 +75,7 @@ final class ShiftReport {
     this.qrProviders = const <ReportAmount>[],
     this.banquets = const <ReportAmount>[],
     this.continued,
+    this.onlineOrders = const <ReportAmount>[],
     this.extras = const <ReportAmount>[],
     this.warnings = const <String>[],
   });
@@ -162,6 +163,9 @@ final class ShiftReport {
   /// Wave X: lines that stand apart from the sales and the drawer (refunds of an earlier shift's payments, QR
   /// refunds awaiting the provider, bills closed with no payment, late offline payments). Empty: not printed.
   final List<ReportAmount> extras;
+
+  /// Review L: "Onlayn buyurtma puli": of the takings (not on top of them), what online pickup orders paid at the till.
+  final List<ReportAmount> onlineOrders;
 
   /// Wave X: plain notes printed under [extras] (a QR refund still waiting for its provider).
   final List<String> warnings;

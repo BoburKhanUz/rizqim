@@ -39,7 +39,10 @@ class CashierHarness {
       baseUrl: 'https://api.test/api',
       // M5 S6-a: a restart keeps the secure storage of the run before
       store: store ?? MemoryKeyValueStore(),
-      dio: Dio()..httpClientAdapter = this.adapter,
+      dio: Dio()
+        // A long list (over 50 KB) is otherwise decoded in an isolate, which never ends in the test's own time
+        ..transformer = SyncTransformer()
+        ..httpClientAdapter = this.adapter,
       clock: () => now,
     );
     settings = ShellSettingsController(MemoryShellSettingsStore());

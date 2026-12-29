@@ -142,6 +142,9 @@ Kartochkada: raqam (`#E101`), turi (**Yetkazish**, **Olib ketish**, **Zalda**), 
 Oshxonada bo'lgan buyurtmada **Oshxona: 2/5** yozuvi bor — 5 ta taomdan 2 tasi tayyor.
 Kartochka tagidagi tugma — keyingi qadam. Kartochkani bossangiz, yon tomondan to'liq ma'lumot ochiladi.
 
+**Puli kassada olinmagan** — mijoz naqd olib ketish buyurtmasini bergan, filialda kassa smenasi ochiq, lekin kassir pulni hali
+olmagan (kassada **Pulni olish**). Topshirishni to'xtatmaydi. Kassasi yo'q yoki smenasi yopiq filialda bu yozuv chiqmaydi.
+
 ### Ranglar nimani bildiradi
 
 - **Kutish vaqti** (soat belgisi bilan): kulrang — hammasi joyida. **Sariq** — shoshiling. **Qizil** — kechikdi.

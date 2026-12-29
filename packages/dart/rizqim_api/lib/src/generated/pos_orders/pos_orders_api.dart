@@ -7,6 +7,7 @@ import 'package:retrofit/retrofit.dart';
 
 import '../models/get_v1_pos_floor_response.dart';
 import '../models/get_v1_pos_orders_response.dart';
+import '../models/get_v1_pos_orders_uuid_merge_preview_response.dart';
 import '../models/get_v1_pos_orders_uuid_response.dart';
 import '../models/get_v1_pos_pickup_slots_response.dart';
 import '../models/post_v1_pos_orders_response.dart';
@@ -94,20 +95,28 @@ abstract class PosOrdersApi {
   ///  - `open` (the default): one queue for the till (POS_SPEC 2.5): every POS order still open (accepted, preparing,.
   ///    ready, not closed — paid ones still waiting for their receipt included, `fiscal_pending`) and every accepted.
   ///    online order (Telegram, mobile, aggregator: accepted, preparing, ready), oldest first, at most 300;.
-  ///  - `incoming` (P3-26): the online orders waiting to be accepted (`new`), oldest first: accept or reject them with.
+  ///  - `incoming` (P3-26): the online orders waiting to be accepted (`new`; one paid online only once it is paid), oldest first: accept or reject them with.
   ///    POST /pos/orders/{uuid}/accept|reject;.
   ///  - `closed` (P3-26): the POS orders closed (paid) on one business day (`business_date`, YYYY-MM-DD; default: the.
-  ///    branch's business day now), newest first, at most 300: the till's list to refund from.
+  ///    branch's business day now), newest first, at most 300: the till's list to refund from. With them the online.
+  ///    pickup orders whose cash the till took that day (cancelled since or not: its receipt and refund), and first of.
+  ///    all those handed over that day without the money (`till_payable`). `q`: the number on the guest's paper — the.
+  ///    order's code (with or without `#`, any part of it), its queue number, or the number an offline till printed.
+  ///    (`local_number`) — is looked up in the whole day, not in the 300; exact ones first.
   ///
+  /// `till_payable`: an online order whose cash is still to be taken at the till (a pickup of the Mini App or the.
+  /// customer app, paid in cash): bill and pay it like the till's own (POST /pos/orders/{uuid}/bills); no key otherwise.
   /// `bill_requested`: a waiter asked for the bill. `online`: an online order's board card (customer, address, lines,.
   /// payment; contact details for orders.manage), null for a POS order. `awaits_seen` (`open` only): true while the partner.
   /// app's alarm of an order paid online waits for somebody's "Ko'rdim" (POST /pos/order-alerts/{order_uuid}/ack); no key.
-  /// otherwise. `branch_id`: the caller's branch by default (a terminal PIN.
+  /// otherwise. `local_number`: the number an offline till printed for the order; no key otherwise. `branch_id`: the caller's branch by default (a terminal PIN.
   /// session: its terminal's). Needs orders.view in the branch.
   ///
   /// [scope] - open (default) | incoming | closed.
   ///
   /// [businessDate] - scope=closed: the business day (YYYY-MM-DD); default: the branch's business day now.
+  ///
+  /// [q] - scope=closed: the number on the receipt or the talon (order code, queue number or offline number); at most 32 characters.
   ///
   /// [branchId] - The branch; default: the caller's (or their terminal's).
   ///
@@ -116,6 +125,7 @@ abstract class PosOrdersApi {
   Future<GetV1PosOrdersResponse> posOrderIndex({
     @Query('scope') Scope2? scope,
     @Query('business_date') String? businessDate,
+    @Query('q') String? q,
     @Query('branch_id') int? branchId,
     @Header('If-None-Match') String? ifNoneMatch,
   });
@@ -150,6 +160,9 @@ abstract class PosOrdersApi {
   /// The order as the till shows it: place, guests, waiter, `version` (send it back with the next change), the.
   /// charge lines (`charges`: service charge %, room fee by day type, minimum spend and its top-up, waived lines) and.
   /// every line with its round, firing and kitchen state. Needs orders.view in the order's branch.
+  ///
+  /// An online order is shown here only when the till takes or took its money (a cash pickup of the Mini App or the.
+  /// customer app: `till_payable` of the list); any other is 422 `not_pos_order`.
   ///
   /// [ifNoneMatch] - Optional: the ETag of the last 200 answer. While nothing it depends on has changed the answer is 304 with no body: keep the last body and the time it was received.
   @GET('/v1/pos/orders/{uuid}')
@@ -344,7 +357,8 @@ abstract class PosOrdersApi {
   /// `source_uuid`'s lines move to this order (after its rounds), its guests are added and it is closed as merged.
   /// Both open hall orders of one branch, no printed bill, no payment; both versions are checked. Needs tables.manage.
   /// P3-35: a booking's order hands its booking and deposits to this order; orders of two different bookings are 422.
-  /// `merge_bookings_conflict`.
+  /// `merge_bookings_conflict`. The source's discount and waived charges are not carried over: `merge-preview` tells.
+  /// what is lost and the new total.
   ///
   /// [idempotencyKey] - Required: a new UUID per action, the same one when retrying it (428 or 400 without).
   @POST('/v1/pos/orders/{uuid}/merge')
@@ -352,6 +366,20 @@ abstract class PosOrdersApi {
     @Path('uuid') required String uuid,
     @Header('Idempotency-Key') required String idempotencyKey,
     @Body() required V1PosOrdersUuidMergeRequestBody body,
+  });
+
+  /// What a merge takes away.
+  ///
+  /// Wave L: before merging `source_uuid` into this order: `lost` — the source's discount (not carried over) and its.
+  /// waived charges that are charged again; `discount` — this order's own, before and after (a percent covers the.
+  /// added dishes too); `total_before` — both orders as they stand, `total_after` — the merged order. Changes nothing.
+  /// Needs tables.manage.
+  ///
+  /// [sourceUuid] - The order to merge into this one.
+  @GET('/v1/pos/orders/{uuid}/merge-preview')
+  Future<GetV1PosOrdersUuidMergePreviewResponse> posOrderMergePreview({
+    @Path('uuid') required String uuid,
+    @Query('source_uuid') required String sourceUuid,
   });
 
   /// Move the order to another table.

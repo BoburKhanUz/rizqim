@@ -205,6 +205,19 @@ birida kanal belgisi, turi (zal, olib ketish, yetkazish), holati va vaqti.
   bilinmaydi.
 - Yangi onlayn buyurtma kelganda ovoz va belgi. To'lovi kutilayotgan onlayn buyurtma kassaga chiqmaydi va qabul qilinmaydi. Qabul qilinmagan buyurtma N daqiqadan oshsa, ogohlantirish.
 - Agregator buyurtmasini qo'lda kiritish: kanal `aggregator`, tashqi raqam (`external_id`) majburiy.
+- **Onlayn naqd olib ketish kassada to'lanadi** (L ko'rigi, 2-topilma). Telegram yoki mobil ilovaning `pickup` + `cash` buyurtmasi qabul qilingach
+  kassada "Pulni olish" bilan bitta schyotga olinadi: naqd, karta, QR, aralash. Pul ochiq smenaga, kassa qutisiga, X va Z ga tushadi; X/Z da alohida
+  qator "Onlayn buyurtma puli" (`online_orders`, tushum **ichida**). Sotuv cheki va fiskal chek kassadan (do'kon sotdi, pulni do'kon oldi;
+  **buxgalter shuni tasdiqlasin**). Buyurtma `payment_status = paid`, `closed_at` bo'ladi, holati o'zgarmaydi: topshirish alohida qadam.
+  Marketplace komissiyasi (10%) o'zgarmaydi. Savdo bir marta sanaladi (kun hisoboti, foyda, ko'chirma, ombor). Keyin bekor qilinsa pul kassadan
+  qaytariladi. Pul olinmasdan topshirish **to'xtatilmaydi**: smenasi ochiq filialda kassa, panel, Mini App, hamkor ilovasi va Telegram buni aytadi, buyurtma
+  shu biznes kuni "Bugun yopilgan" da pulini olish uchun turadi. Yetkazish buyurtmasining naqdi kuryer yo'li (PHASE7 K2). **Offlayn olinmaydi**:
+  server buyurtmani shu orada bekor qilgan yoki boshqa kassa pulini olgan bo'lishi mumkin; kassa buni aytadi va navbatga hech narsa yozmaydi.
+- **Bugun yopilgan buyurtmalar** (L ko'rigi, 8-topilma). Navbatda va Tez kassa ekranida (tepadagi tugma) bir xil ro'yxat: hammasi aylantirib
+  ko'riladi, tepada raqam maydoni (talon raqami, buyurtma kodi, offlayn raqam; aynan mos kelgani birinchi). Shu yerdan chek nusxasi, qaytarish,
+  bekor qilish. Server bir so'rovda 300 ta beradi; ko'p bo'lsa raqam serverdan qidiriladi (`GET /pos/orders?scope=closed&q=`, butun biznes kun).
+  Offlayn: oxirgi o'qilgan ro'yxat (vaqti yoziladi), shu kassada keyin to'langanlar va offlayn yopilganlar, oxirgi 24 soat; mijoz ma'lumoti
+  saqlanmaydi. Chek nusxasi schyoti kassada bor buyurtmaga; boshqa kassa yopgani offlayn ochilmaydi (kassadagi eski schyoti "to'lanmagan" bo'lishi mumkin).
 
 ### 2.6. Buyurtma tuzish
 
