@@ -175,6 +175,20 @@ class Delivery extends Model
     }
 
     /**
+     * Food in the hands of these couriers of an order that is not theirs to deliver, or not any more: with somebody else by now, whether that one
+     * has other food or none (handoverFromId()), cancelled and not back, delivered with another courier's food (isLeftWith()).
+     *
+     * @param  Builder<self>  $query
+     * @param  list<int>  $courierIds
+     */
+    public function scopeFoodLeftWith(Builder $query, array $courierIds): void
+    {
+        $query->whereIn('cash_held_by', $courierIds)->where(fn (Builder $why) => $why->where('return_pending', true)
+            ->orWhere(fn (Builder $given) => $given->whereColumn('cash_held_by', '!=', 'courier_id')->whereIn('state', array_map(fn (DeliveryState $state) => $state->value, DeliveryState::active())))
+            ->orWhere(fn (Builder $left) => $left->where('state', DeliveryState::DELIVERED->value)->whereNull('returned_at')));
+    }
+
+    /**
      * Whether $staff cannot be taken off their store's staff yet: a store with the courier app, and a delivery in their name
      * is not over, or food waits with them for its next courier. One rule for the owner's delete (OwnerEmployeeController)
      * and an invite that would release the seat (InviteSeats).

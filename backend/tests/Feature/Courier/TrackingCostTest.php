@@ -2,8 +2,10 @@
 
 namespace Tests\Feature\Courier;
 
+use App\Domain\Realtime\RevisionHooks;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use ReflectionProperty;
 use Tests\TestCase;
 
 /** Phase 7, K3-S5 (docs/PHASE7_PLAN.md 7.5): what tracking costs PostgreSQL on the requests everybody waits for: nothing. */
@@ -15,7 +17,20 @@ class TrackingCostTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // What is remembered for so many seconds (permissions, `last_used_at`) does not run out on a slow machine
+        $this->freezeTime();
         $this->setUpCourierApp();
+    }
+
+    /**
+     * RevisionHooks remembers an order's row for two seconds of wall clock, which no test clock moves: on a slow machine it ran out
+     * between two requests, and the read of the row by its key went from `sync` to `delivered`. In production every request is a process
+     * that remembers nothing yet: so is every one that is counted here, and it does not run out within one.
+     */
+    private function asANewProcess(): void
+    {
+        $this->app->forgetInstance(RevisionHooks::class);
+        (new ReflectionProperty(RevisionHooks::class, 'parentsAt'))->setValue($this->app->make(RevisionHooks::class), PHP_FLOAT_MAX);
     }
 
     public function test_tracking_adds_no_statement_to_the_hot_requests(): void
@@ -39,6 +54,7 @@ class TrackingCostTest extends TestCase
             $phone = $this->phone($this->courier);
             $this->startShift($phone, ['takeover' => true])->assertOk();
             $etag = $this->api($phone, 'GET', 'me')->assertOk()->headers->get('ETag');
+            $this->asANewProcess();
             DB::flushQueryLog();
             DB::enableQueryLog();
             $this->api($phone, 'GET', 'me', [], ['If-None-Match' => $etag])->assertStatus(304);
@@ -62,6 +78,7 @@ class TrackingCostTest extends TestCase
     {
         $count = [];
         $ask = function (string $name, callable $request) use (&$count) {
+            $this->asANewProcess();
             DB::flushQueryLog();
             DB::enableQueryLog();
             $request()->assertOk();

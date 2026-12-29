@@ -59,7 +59,7 @@ class ContractSchemaTest extends TestCase
             'fail_return_after_s', 'arrival_radius_m', 'tracking_required', 'track_idle', 'end_shift_with_cash', 'pay_mode', 'pay_amount', 'cash_limit',
         ],
         'courier_shifts' => [
-            'uuid', 'store_id', 'branch_id', 'courier_id', 'device_id', 'started_at', 'ended_at', 'end_reason', 'needs_reassign', 'deliveries_count',
+            'uuid', 'store_id', 'branch_id', 'courier_id', 'device_id', 'started_at', 'ended_at', 'end_reason', 'needs_reassign', 'over_hours_at', 'deliveries_count',
             'cash_collected', 'earnings',
         ],
         'deliveries' => [

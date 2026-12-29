@@ -3551,7 +3551,8 @@ ombor qoldig'idan chiqadi va hisobotda «Pishgan taom bekor qilindi» bo'lib ko'
 - Kodni qaytarsangiz yangi chiqit yozilmaydi, yozilgani qoladi (ombor daftari faqat qo'shiladi); sanoq (inventarizatsiya) farqni to'g'rilaydi.
 
 Ishlar (`scheduler`): `courier:offers-expire` (har daqiqa), `courier:shifts-sweep` (har 5 daqiqa; 16 soatlik smena va
-telefonida birorta ham jonli sessiya qolmagan smena),
+telefonida birorta ham jonli sessiya qolmagan smena; 16 soatdan oshganida tugallanmagan buyurtmasi bo'lsa buyurtma kuryerda qoladi, yangisi berilmaydi, do'konga bir marta
+«smenasi 16 soatdan oshdi» deb yoziladi, smena oxirgi buyurtma bilan o'zi yopiladi: `courier_shifts.over_hours_at`),
 `courier:cards-sweep` (har soat; Telegram kartalaridan mijoz ma'lumotini olish), `courier:prune` (kuniga 03:47: jurnal 180 kun,
 koordinata 30 kun), `courier:signals-sweep` (har daqiqa; faqat joylashuv yoqilganda, 49.6). Takliflar o'tmay qolsa, avval `scheduler` ni tekshiring.
 
@@ -3559,12 +3560,11 @@ koordinata 30 kun), `courier:signals-sweep` (har daqiqa; faqat joylashuv yoqilga
 (xodim qo'lda tanlagan bo'lsa do'konga qaytadi). Qolgani sessiyani kim tugatganiga bog'liq:
 
 - **Xodimning ishisiz** (kuryer o'zi chiqdi, eski token qayta ishlatildi, muddat o'tdi, boshqa telefonlardagi sessiyalar
-  yopildi): kuryer qabul qilgan buyurtma **undan olinmaydi**, chunki ovqat allaqachon qo'lida bo'lib, «oldim» telefonda
+  yopildi, xodim uning kirish telefonini almashtirdi): kuryer qabul qilgan buyurtma **undan olinmaydi**, chunki ovqat allaqachon qo'lida bo'lib, «oldim» telefonda
   yuborilmay turgan bo'lishi mumkin. Tugallanmagan buyurtmasi (qabul qilingan yoki yo'ldagi) bo'lsa smena «egasiz» belgilanadi:
   yangi buyurtma kelmaydi, xodimga bir marta xabar boradi, buyurtmalar xodim boshqasiga bermaguncha yoki kuryer qayta kirib
   yetkazmaguncha unda turadi, oxirgisi bilan smena ham tugaydi. Tugallanmagani bo'lmasa smena darhol tugaydi.
-- **Xodimning ishi** («Barcha sessiyalarni yopish», blok, xodimlardan chiqarish, qurilmani bekor qilish, kirish telefonini
-  almashtirish): olib ketilmaganlari do'konga qaytadi, qabul qilinganlari ham; yo'lda ovqati bo'lsa smena «egasiz» belgilanadi.
+- **Xodimning ishi** («Barcha sessiyalarni yopish», blok, xodimlardan chiqarish, qurilmani bekor qilish): olib ketilmaganlari do'konga qaytadi, qabul qilinganlari ham; yo'lda ovqati bo'lsa smena «egasiz» belgilanadi.
 
 Oddiy token yangilash va smenani boshqa telefonga ko'chirish smenani tugatmaydi. O'chiq yotgan telefon: refresh token muddati
 (30 kun) yoki 16 soat, qaysi biri oldin kelsa.

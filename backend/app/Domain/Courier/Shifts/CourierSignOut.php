@@ -26,7 +26,8 @@ class CourierSignOut
     /**
      * Every session of the person ends. Call it before the push tokens of their devices are cleared. $storeId: the store
      * they have just been taken out of (User::retireFromStore), when the row no longer says it. $ownDoing: not an act of the
-     * staff (signed out everywhere by the person themself): what they have accepted stays theirs (CourierShifts::signOut).
+     * staff against the courier (signed out everywhere by the person themself, or another login phone): what they have accepted
+     * stays theirs (CourierShifts::signOut).
      */
     public function account(User $user, ?int $storeId = null, bool $ownDoing = false): void
     {

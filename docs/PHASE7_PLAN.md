@@ -145,7 +145,8 @@ bir marta) egasiga taklif qilinadi (14-bo'lim). Sinov K1 va K2 ni to'xtatmaydi; 
 | `open` → `ended(manual)` | kuryer, `shift/end` | "yo'lda" yetkazish yo'q; `end_shift_with_cash = block` bo'lsa B ≤ 0 (Q5) | ilova joylashuvni darhol to'xtatadi, so'rovni o'sha kalit bilan qayta yuboradi | 200 |
 | `open` → `ended(forced)` | `orders.assign_courier` | — | — | 200 |
 | `open` → `ended(stale)` | `CloseStaleCourierShifts` (5 daqiqada bir) | **faqat GPS yoqiq do'konda**: 30 daqiqa signal yo'q va "yo'lda" yetkazish yo'q | — | — |
-| `open` → `ended(max)` | o'sha ish | 16 soat va "yo'lda" yetkazish yo'q (GPS o'chiq bo'lsa yagona avtomatik yopilish) | — | — |
+| `open` → `ended(max)` | `courier:shifts-sweep`; muddati o'tgan smenada oxirgi buyurtmaning o'zi | 16 soat (`courier.shift.max_hours`) va qabul qilingan ham, "yo'lda" ham yetkazish yo'q (GPS o'chiq bo'lsa yagona avtomatik yopilish); javobsiz taklif boshqa kuryerga o'tadi | — | — |
+| `open` → `open`, `over_hours_at` (K3-F2) | `courier:shifts-sweep` | 16 soat o'tdi, qabul qilingan yoki yo'ldagi buyurtma **bor**: buyurtma kuryerdan **olinmaydi** (ovqat qo'lida, `picked_up` yuborilmagan bo'lishi mumkin), javobsiz taklif darhol o'tadi, tizim unga yangi buyurtma bermaydi (xodim qo'lda bera oladi), do'kon bir marta xabar oladi. Oxirgi buyurtma hal bo'lgan zahoti (topshirildi, qaytdi, bekor, boshqaga berildi) `ended(max)`. Joylashuv va kalit ishlayveradi; telefon almashtirish yoki qayta kirish smenani yoshartirmaydi | — | — |
 | `open` → `ended(signed_out)` | tizim | blok, qurilma bekor qilindi, bayroq o'chdi yoki smena telefonidagi oxirgi jonli sessiya tugadi (kuryerning o'z chiqishi, refresh oilasi bekor bo'ldi, muddat o'tdi; so'rovsiz tugaganini o'sha 5 daqiqalik ish topadi); "yo'lda" yetkazish **yo'q**, xodimning ishisiz tugagan sessiyada qabul qilingani ham yo'q (xodimning ishida qabul qilinganlari qaytadi). Token yangilash, yo'qolgan javobni takrorlash va smenani ko'chirish tugatmaydi | — | — |
 | `open` → `open`, `needs_reassign` | tizim | o'sha sabablar, "yo'lda" yetkazish **bor**, yoki sessiya xodimning ishisiz tugadi va qabul qilingani **bor** (ovqat qo'lida, `picked_up` hali yuborilmagan bo'lishi mumkin: kuryerdan olinmaydi, taklif esa darhol o'tadi): yangi taklif yo'q, `ingest` o'ladi, dispetcherga xabar; yetkazishlar hal bo'lgach `signed_out` | — | — |
 
@@ -1142,8 +1143,10 @@ Server eski nuqtalarni **qabul qilmaydi**: iz saqlanmaydi, faqat eng yangi nuqta
 - **Boshqa mijozning eshigi hech qachon ko'rinmaydi** (K3-F). Kuryer buyurtmalarni istalgan tartibda topshiradi (`sequence` faqat ko'rsatish uchun), shuning uchun navbatning o'zi yetmaydi: oldingi
   mijoznikidan chiqqan yoki keyingisinikiga oldin borgan kuryerning nuqtasi o'sha odamning uyi edi. Holat rost qoladi (`delivering`, `arrived`), lekin `position` va `pickup` `null`
   (`order.tracking.*.withheld`), sahifa so'zlarni xaritasiz yozadi. Nuqta quyidagilarning birida ushlab qolinadi:
-  - shu kuryerning **boshqa har bir buyurtmasi** (hozir yo'ldagi, sumkasidagi yoki shu buyurtma olib ketilgandan keyin tugagan: topshirilgan, topshirilmagan, bekor) eshigidan
-    `courier.gps.tracking.door_radius_m` (300 m) ichida. Eshik = buyurtma manzili, `arrived` va `delivered` bosilgan joy. Hech birining joyi yo'q bo'lsa butun yo'l davomida;
+  - shu kuryerning **boshqa har bir buyurtmasi** (hozir yo'ldagi, sumkasidagi yoki shu buyurtma olib ketilgandan keyin tugagan: topshirilgan, topshirilmagan, bekor, boshqa kuryerga berilgan) eshigidan
+    `courier.gps.tracking.door_radius_m` (300 m) ichida. Eshik = buyurtma manzili, `arrived` va `delivered` bosilgan joy. Hech birining joyi yo'q bo'lsa butun yo'l davomida.
+    Boshqaga berilgani (K3-F2) jurnaldan topiladi (`reassigned`, qisman indeks): ovqati yo'qolgan bo'lsa ham o'sha eshik edi. Bu yo'ldan **oldin** qaytarilgan ovqat hisoblanmaydi, xodim hali
+    tasdiqlamagan (`cash_held_by` turibdi) bo'lsa ham: aks holda bitta unutilgan tasdiq keyingi hamma mijozdan xaritani yashirardi;
   - o'sha buyurtma tugashidan yoki shu buyurtma olib ketilishidan **oldin o'lchangan**: `still` eski joyni yangilaydi, lekin unga yangi ma'no bermaydi.
   O'sha mijozning o'z ikkinchi buyurtmasi hisoblanmaydi. Bir uydagi ikki mijozda xarita uyga yaqinlashganda yo'qoladi: ataylab shunday.
 - `pickup {lat, lng}` (K3-I da qo'shildi): buyurtma chiqqan filialning joyi, **faqat nuqta bilan birga**, aks holda `null` (filialga joy kiritilmagan bo'lsa ham). Sahifa xaritadagi
@@ -1172,7 +1175,24 @@ Rejadagi 180 s va 5 daqiqa buyurtmasiz kuryerga to'g'ri kelmaydi: u 5 daqiqada b
 
 - **Qabul qilingan buyurtma `stale` ni to'xtatadi** (K3-F). Ovqat allaqachon kuryerda, `picked_up` esa telefonda yuborilmay turgan bo'lishi mumkin: aloqasiz olib ketib, topshirib, pulini olgan kuryerning
   buyurtmasi avval boshqaga o'tar, uning uchta amali `not_assigned` bilan qaytar, 50 000 so'm hech qayerga yozilmasdi. `signOut` (`$keepAccepted`) shu sababdan avvalroq shunday qilgan. Smena ochiq
-  turadi, do'kon bir marta xabar oladi va buyurtmani o'zi boshqaga beradi; shundan keyingi daqiqada smena yopiladi. Eng ko'p soat (`max_hours`) va xodimning o'z tugmasi avvalgidek.
+  turadi, do'kon bir marta xabar oladi va buyurtmani o'zi boshqaga beradi; shundan keyingi daqiqada smena yopiladi. Eng ko'p soat (`max_hours`) ham shunday (K3-F2, 5.1).
+- **Smenani kim yopadi va qabul qilingan buyurtma nima bo'ladi** (K3-F2 da bittalab tekshirildi). Hech kim tanlamagan yopilishda buyurtma hech qachon olinmaydi:
+
+  | Nima | Qabul qilingan buyurtma |
+  |---|---|
+  | `stale`, `max` | kuryerda qoladi, smena ochiq turadi |
+  | Kuryer chiqdi, hamma joydan chiqdi, o'z telefonini o'chirdi; sessiya muddati o'tdi yoki nusxalangan token topildi | kuryerda qoladi, smena `needs_reassign` |
+  | Xodim **kirish telefonini** almashtirdi yoki o'chirdi | K3-F2 dan kuryerda qoladi, `needs_reassign` (avval qaytardi): raqamni almashtirgan odam buyurtma haqida hech narsa demagan |
+  | `courier_app` o'chdi | kuryerda qoladi (Mini App'da davom etadi) |
+  | `courier_gps` o'chdi, boshqa telefonga ko'chdi | hech narsa: smena davom etadi |
+  | Do'kondan chiqarish | tugallanmagan buyurtma bor bo'lsa rad etiladi |
+  | Xodim: smenani tugatish, blok, barcha sessiyalarni yopish, qurilmani bekor qilish | qaytadi: odam bilib tanlagan |
+  | Kuryerning o'z tugmasi | qaytadi; ilova avval yuborilmagan amallarni jo'natadi |
+
+  Kun oxirida smena yopadigan ish yo'q.
+- **Qo'lidagi begona ovqat ham `stale` ni to'xtatadi** (K3-F2, `Delivery::scopeFoodLeftWith`): buyurtma boshqaga o'tgan (yangisi ovqatini tasdiqlagan-tasdiqlamaganidan qat'i nazar), bekor
+  bo'lgan yoki **boshqa kuryerning ovqati bilan topshirilgan**, bu kuryernikini esa hali qaytarmagan. «Qaytardim» bosilgach yoki xodim hal qilgach to'xtatmaydi. Yo'qolgan deb yozilgan ovqat
+  (`food_gone_at`) hech kimning qo'lida emas. Chegara buyurtmasiz kuryerniki (900 s); xabarda «Ovqati unda qolgan buyurtmalar: #…» deyiladi.
 - **Bizning uzilish** (K3-F, `Staff/OurOutage`, `courier.gps.outage`). Edge, tarmoq yoki backend yopiq bo'lib, `scheduler` va `redis-geo` ishlab tursa, hamma kuryer jim. Shuning uchun **hech bir do'konning
   hech bir kuryeri** `after_s` (180 s) dan beri eshitilmagan bo'lsa, avval kimda gap ekani aniqlanadi:
   - kimdir hali o'z sur'ati ichida (buyurtmasiz telefon 5 daqiqada bir gapiradi): shu daqiqada hech narsa qilinmaydi, sanash davom etadi;

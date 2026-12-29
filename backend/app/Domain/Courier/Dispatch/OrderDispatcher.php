@@ -48,7 +48,7 @@ class OrderDispatcher implements DeliveryDispatcher
         $load = fn (QueryBuilder $query) => $query->selectRaw('count(*)')->from('orders')->whereNull('orders.deleted_at')->where('orders.store_id', $storeId)
             ->whereColumn('orders.courier_id', 'users.id')->whereIn('orders.status', $inHand)->where('orders.id', '!=', $order->id);
         $onShift = CourierShift::query()->selectRaw('count(*)')->whereColumn('courier_shifts.courier_id', 'users.id')
-            ->where('courier_shifts.store_id', $storeId)->open()->where('courier_shifts.needs_reassign', false);
+            ->where('courier_shifts.store_id', $storeId)->takesOrders();
         $deliveryId = Delivery::query()->where('order_id', $order->id)->value('id');
 
         return $this->orders->assignableStaff($storeId, $assigner)

@@ -175,6 +175,8 @@ trait CourierAppFixtures
 
             public function needsReassign(CourierShift $shift): void { $this->told[] = "needsReassign:{$shift->courier_id}"; }
 
+            public function shiftOverHours(CourierShift $shift): void { $this->told[] = "shiftOverHours:{$shift->courier_id}"; }
+
             public function offersExhausted(Delivery $delivery): void { $this->told[] = "offersExhausted:{$delivery->id}"; }
         });
 

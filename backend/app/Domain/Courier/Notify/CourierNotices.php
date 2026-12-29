@@ -136,6 +136,12 @@ class CourierNotices implements CourierNotifier
         $this->later(fn () => app(StaffNotices::class)->needsReassign($id));
     }
 
+    public function shiftOverHours(CourierShift $shift): void
+    {
+        $id = (int) $shift->id;
+        $this->later(fn () => app(StaffNotices::class)->shiftOverHours($id));
+    }
+
     public function offersExhausted(Delivery $delivery): void
     {
         $id = (int) $delivery->id;

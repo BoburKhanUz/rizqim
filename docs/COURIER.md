@@ -26,10 +26,10 @@ Telefon sinovi — [COURIER_FIELD_TEST.md](COURIER_FIELD_TEST.md).
   yangi juftlikning hech biri ishlatilmagan bo'lsa ([AUTH.md](AUTH.md)). Soxta server ham shu qoidada.
 - **Smena telefondagi oxirgi sessiya bilan tugaydi** (chiqish, sessiyani yopish, muddat): `CourierSignOut::session()`, so'rovsiz
   tugaganini `courier:shifts-sweep` topadi. Xodimning ishisiz tugagan sessiya kuryerdan faqat javobsiz taklifni oladi: qabul
-  qilingan yoki yo'ldagi buyurtma bo'lsa smena `needs_reassign` bo'lib kutadi. Xodimning ishi (blok, barcha sessiyalarni yopish,
+  qilingan yoki yo'ldagi buyurtma bo'lsa smena `needs_reassign` bo'lib kutadi (xodim kirish telefonini almashtirganda ham). Xodimning ishi (blok, barcha sessiyalarni yopish,
   qurilmani bekor qilish) qabul qilinganini ham qaytaradi. Soxta server ham shunday (`FakeCourierServer._signOut`).
 - **To'xtab turgan smena o'sha telefonda davom etadi**: kuryer qayta kirib «Smenani davom ettirish»ni bosadi, bu odatdagi
-  `shift/start` (belgi olinadi, yangi takliflar keladi). Blokni bu chetlab o'tmaydi: bloklangan hisob kira olmaydi (403
+  `shift/start` (belgi olinadi, yangi takliflar keladi; 16 soatdan oshgan smenaga kelmaydi). Blokni bu chetlab o'tmaydi: bloklangan hisob kira olmaydi (403
   `account_blocked`), eski tokeni 401. Qurilmasi bekor qilingan telefon server uchun yangi: smena `takeover` bilan ko'chadi.
 - **Xodim izohi `audit_logs` ga yozilmaydi**: u yerdan hech narsa o'chmaydi. Joyi: muammo qatori yoki yetkazish jurnali (`note`).
 - **Hisob o'chirilganda** mijozning joyi, xabari va izohlari yetkazish qatorlaridan ketadi, navbatchilik va pul qatorlari qoladi
@@ -76,8 +76,10 @@ kuryer smenani boshlay olmaydi (`tracking_required`), buyurtmasiz paytda joy oli
 
 - **«Aloqa yo'q»**: telefon jim (internet yo'q, batareya tugagan, ilova yopilgan). Qo'ng'iroq qiling. Buyurtma, pul va topshirish joylashuvsiz ham ishlayveradi.
 - **Smena o'zi yopilishi**: birorta buyurtmasi yo'q kuryer 30 daqiqa jim tursa smenasi yopiladi. Buyurtma qabul qilgan yoki yo'lda ovqati bori hech qachon yopilmaydi: do'kon xabar oladi va
-  olib ketilmaganini o'zi boshqa kuryerga beradi.
+  olib ketilmaganini o'zi boshqa kuryerga beradi. Boshqa kuryerga o'tgan yoki bekor bo'lgan buyurtmaning ovqati hali unda bo'lsa ham yopilmaydi.
   Do'kon puli kuryerda qolgan bo'lsa Telegram'da xabar keladi (summasiz); hisob o'zgarmaydi, pul odatdagidek topshiriladi.
+- **16 soatdan oshgan smena**: tugallanmagan buyurtmasi bo'lmasa o'zi yopiladi. Bo'lsa buyurtma kuryerda qoladi, unga yangi taklif bormaydi (o'zingiz qo'lda bera olasiz), do'kon bir marta xabar
+  oladi, oxirgi buyurtma tugashi bilan smena yopiladi. Kuryer yangisini odatdagidek boshlaydi.
 - **«Soxta joylashuv yoqilgan»**: telefonda joyni o'zgartiradigan ilova ishlayapti. Bunday nuqta hech kimga ko'rsatilmaydi. Tizim hech kimni jazolamaydi.
 
 Telefonda nimalar o'lchanishi: [COURIER_FIELD_TEST.md](COURIER_FIELD_TEST.md), «K3 o'lchovlari». Google Play talablari va manbalari:

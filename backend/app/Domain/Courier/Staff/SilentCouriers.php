@@ -5,7 +5,6 @@ namespace App\Domain\Courier\Staff;
 use App\Domain\Courier\Contracts\CourierCashBook;
 use App\Domain\Courier\Contracts\CourierNotifier;
 use App\Domain\Courier\Enums\CourierShiftEndReason;
-use App\Domain\Courier\Enums\DeliveryState;
 use App\Domain\Courier\Http\CourierRefusal;
 use App\Domain\Courier\Models\CourierShift;
 use App\Domain\Courier\Models\Delivery;
@@ -152,29 +151,19 @@ class SilentCouriers
     }
 
     /**
-     * The couriers with an order they said yes to, or with goods in their hands: accepted, on the way, or handed over or cancelled
-     * and not given back yet.
+     * The couriers with an order they said yes to, or with goods in their hands: accepted, on the way, or food of an order that is somebody
+     * else's by now, cancelled, or delivered with other food (Delivery::scopeFoodLeftWith()).
      *
      * @param  list<int>  $courierIds
      * @return array<int, true>
      */
     private function holding(int $storeId, array $courierIds): array
     {
-        $holding = [];
-        Delivery::query()->where('store_id', $storeId)
-            ->where(fn ($goods) => $goods->where(fn ($own) => $own->whereIn('courier_id', $courierIds)->taken())
-                ->orWhere(fn ($held) => $held->whereIn('cash_held_by', $courierIds)->where(fn ($why) => $why->where('handover_pending', true)->orWhere('return_pending', true))))
-            ->get(['id', 'courier_id', 'cash_held_by', 'state', 'returned_at', 'handover_pending', 'return_pending'])
-            ->each(function (Delivery $delivery) use (&$holding) {
-                if ($delivery->courier_id !== null && ($delivery->isOnTheWay() || $delivery->state === DeliveryState::ACCEPTED)) {
-                    $holding[(int) $delivery->courier_id] = true;
-                }
-                if ($delivery->cash_held_by !== null && ($delivery->handover_pending || $delivery->return_pending)) {
-                    $holding[(int) $delivery->cash_held_by] = true;
-                }
-            });
+        $own = Delivery::query()->select('courier_id')->where('store_id', $storeId)->whereIn('courier_id', $courierIds)->taken();
+        $couriers = Delivery::query()->select('cash_held_by as courier_id')->where('store_id', $storeId)->foodLeftWith($courierIds)
+            ->union($own)->toBase()->pluck('courier_id');
 
-        return $holding;
+        return array_fill_keys(array_map(intval(...), $couriers->all()), true);
     }
 
     /** Null: not known, which is never silent. */

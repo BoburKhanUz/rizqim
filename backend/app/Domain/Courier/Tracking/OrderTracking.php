@@ -3,10 +3,12 @@
 namespace App\Domain\Courier\Tracking;
 
 use App\Domain\Courier\Deliveries\DeliveryPresenter;
+use App\Domain\Courier\Enums\DeliveryEventType;
 use App\Domain\Courier\Enums\DeliveryState;
 use App\Domain\Courier\Enums\TrackingState;
 use App\Domain\Courier\Models\CourierShift;
 use App\Domain\Courier\Models\Delivery;
+use App\Domain\Courier\Models\DeliveryEvent;
 use App\Domain\Delivery\Geometry;
 use App\Enums\OrderStatus;
 use App\Enums\OrderType;
@@ -103,7 +105,9 @@ class OrderTracking
     }
 
     /**
-     * What else the courier has carried since this order was picked up: on the way yet, their bag's by whatever name, or over.
+     * What else the courier has carried since this order was picked up: on the way yet, their bag's by whatever name, over, or given to
+     * somebody else meanwhile (its food handed over, or written off). Not what had come back before, though it is theirs on paper until the
+     * staff have looked: it is in no bag.
      *
      * @return Collection<int, Delivery>
      */
@@ -113,10 +117,13 @@ class OrderTracking
         $theirs = fn (Builder $query) => $query->where('courier_id', $delivery->courier_id);
 
         return Delivery::query()->with('order:id,user_id,shipping_address')->where('store_id', $delivery->store_id)->whereKeyNot($delivery->id)
-            ->where(fn (Builder $query) => $query->where('cash_held_by', $delivery->courier_id)
+            ->where(fn (Builder $query) => $query
+                ->where(fn (Builder $bag) => $bag->where('cash_held_by', $delivery->courier_id)->where(fn (Builder $out) => $out->whereNull('returned_at')->orWhere('returned_at', '>=', $from)))
                 ->orWhere(fn (Builder $out) => $theirs($out)->whereIn('state', [DeliveryState::PICKED_UP->value, DeliveryState::AT_CUSTOMER->value]))
                 ->orWhere(fn (Builder $failed) => $theirs($failed)->where('state', DeliveryState::FAILED->value)->where(fn (Builder $since) => $since->where('failed_at', '>=', $from)->orWhere('returned_at', '>=', $from)))
-                ->orWhere(fn (Builder $over) => $theirs($over)->where('ended_at', '>=', $from)))
+                ->orWhere(fn (Builder $over) => $theirs($over)->where('ended_at', '>=', $from))
+                ->orWhereIn('id', DeliveryEvent::query()->select('delivery_id')->where('courier_id', $delivery->courier_id)
+                    ->where('type', DeliveryEventType::REASSIGNED->value)->where('occurred_at', '>=', $from)))
             ->get(['id', 'order_id', 'courier_id', 'state', 'sequence', 'handover_pending', 'arrived_at', 'arrived_lat', 'arrived_lng', 'done_lat', 'done_lng', 'failed_at', 'ended_at']);
     }
 

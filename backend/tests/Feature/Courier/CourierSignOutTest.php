@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\Admin\Customers\UserBlocking;
 use App\Services\Admin\System\FeatureFlagAdmin;
 use App\Services\Auth\DeviceService;
+use App\Services\Auth\StaffPhoneLoginService;
 use App\Services\Auth\TokenService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -43,13 +44,21 @@ class CourierSignOutTest extends TestCase
         $this->app['auth']->forgetGuards();
         match ($way) {
             'logout', 'logout-all' => $this->withToken($phone['token'])->postJson("/api/v1/auth/{$way}")->assertOk(),
-            'login phone' => app(TokenService::class)->revokeAppSessions($user),
+            'login phone' => $this->anotherLoginPhone($user),
             'block' => app(UserBlocking::class)->block($user, $this->owner, 'Sinov'),
             'close sessions' => app(UserBlocking::class)->closeSessions($user),
             'device' => app(DeviceService::class)->revoke($phone['device']->refresh(), $this->owner),
             'own device' => app(DeviceService::class)->revoke($phone['device']->refresh(), $user),
             'removed' => $this->withoutToken()->actingAs($this->owner, 'sanctum')->deleteJson("/api/v1/owner/employees/{$user->id}")->assertOk(),
         };
+    }
+
+    /** The owner puts another login phone on the employee (the employee form): their sessions end with the old number. */
+    private function anotherLoginPhone(User $user): void
+    {
+        $user->forceFill(['phone' => '+998901110001', 'phone_verified_at' => null])->save();
+        $user->forceFill(['phone_verified_at' => now(), 'phone_verified_via' => User::PHONE_VIA_VOUCHED])->save();
+        app(StaffPhoneLoginService::class)->vouch($user, '+998901110002');
     }
 
     /** @return list<array<string, mixed>> everything the database says of these orders */
@@ -143,7 +152,7 @@ class CourierSignOutTest extends TestCase
     public static function staffActs(): array
     {
         $acts = [];
-        foreach (['login phone', 'block', 'close sessions', 'device'] as $act) {
+        foreach (['block', 'close sessions', 'device'] as $act) {
             $acts += [$act => [$act, false], "{$act} after a sign-out" => [$act, true]];
         }
 
@@ -171,14 +180,14 @@ class CourierSignOutTest extends TestCase
         $this->assertSame($signedOut ? 1 : 0, count(array_keys($told->getArrayCopy(), "needsReassign:{$this->courier->id}", true)));
     }
 
-    /** @return array<string, array{string}> */
+    /** @return array<string, array{string}> the courier's own, and an act of the staff that says nothing of orders (another number for the sign-in) */
     public static function ownActs(): array
     {
-        return ['logout' => ['logout'], 'logout-all' => ['logout-all'], 'own device' => ['own device']];
+        return ['logout' => ['logout'], 'logout-all' => ['logout-all'], 'own device' => ['own device'], 'login phone' => ['login phone']];
     }
 
     #[DataProvider('ownActs')]
-    public function test_an_act_of_the_courier_leaves_the_accepted_orders(string $act): void
+    public function test_an_act_that_decides_nothing_of_the_orders_leaves_the_accepted_ones(string $act): void
     {
         $this->setUpCourierApp();
         $phone = $this->phone($this->courier);

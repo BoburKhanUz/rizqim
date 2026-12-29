@@ -57,10 +57,10 @@ class CourierShifts
         return CourierShift::query()->where('courier_id', $courierId)->where('store_id', $storeId)->orderByDesc('id')->first();
     }
 
-    /** On shift and reachable: the courier may be offered an order, or be picked for one automatically. */
+    /** On shift, reachable and within the hours of a shift: the courier may be offered an order, or be picked for one automatically. */
     public function onShift(int $courierId, int $storeId): bool
     {
-        return CourierShift::query()->where('courier_id', $courierId)->where('store_id', $storeId)->open()->where('needs_reassign', false)->exists();
+        return CourierShift::query()->where('courier_id', $courierId)->where('store_id', $storeId)->takesOrders()->exists();
     }
 
     /**
@@ -193,8 +193,9 @@ class CourierShifts
 
     /**
      * Ends the shift: what was not picked up goes back (to the next courier, or to the store), then the shift. An ended
-     * shift is answered as it is. $actor: who asked; null is the system. `stale` is nobody's decision: only the offers go back,
-     * and an accepted order refuses it as one on the way does (its food may be picked up, unsent on the phone: signOut()).
+     * shift is answered as it is. $actor: who asked; null is the system. `stale` and `max` are nobody's decision: only the offers go
+     * back, and an accepted order refuses it as one on the way does (its food may be picked up, unsent on the phone: signOut()).
+     * What becomes of a shift that `max` could not end is overHours()'s.
      *
      * @throws CourierRefusal 409 `active_deliveries`: something is on the way; 409 `cash_in_hand` (K2): the courier's own end while
      *                        they owe the store and its setting is `block` (nothing was changed)
@@ -209,23 +210,50 @@ class CourierShifts
                 return $current;
             }
             // Refused before anything is locked or let go
-            $stale = $reason === CourierShiftEndReason::STALE;
-            $this->refuseOnTheWay($current, $stale);
+            $byItself = in_array($reason, [CourierShiftEndReason::STALE, CourierShiftEndReason::MAX], true);
+            $this->refuseOnTheWay($current, $byItself);
             if ($reason === CourierShiftEndReason::MANUAL) {
                 $this->refuseWithCash($current);
             }
 
-            $this->handBackWaiting((int) $current->courier_id, (int) $current->store_id, $stale);
+            $this->handBackWaiting((int) $current->courier_id, (int) $current->store_id, $byItself);
 
             $locked = CourierShift::query()->whereKey($current->getKey())->lockForUpdate()->firstOrFail();
             if ($locked->isOpen()) {
                 // A pickup that committed meanwhile rolls the whole end back
-                $this->refuseOnTheWay($locked, $stale);
-                $this->close($locked, $reason, offersOnly: $stale);
+                $this->refuseOnTheWay($locked, $byItself);
+                $this->close($locked, $reason, offersOnly: $byItself);
             }
 
             return $locked;
         });
+    }
+
+    /**
+     * The shift is past its most hours and something accepted is not finished: nothing is taken from the courier, but no offer
+     * reaches them any more, what they had not accepted goes back, and settle() ends the shift with the last of the orders. The staff
+     * hear of it, once: they may give the orders to somebody else. Another phone or a new session makes the shift no younger.
+     */
+    public function overHours(CourierShift $shift): void
+    {
+        if ($shift->over_hours_at !== null) {
+            return;
+        }
+        $marked = DB::transaction(function () use ($shift) {
+            $this->handBackWaiting((int) $shift->courier_id, (int) $shift->store_id, offersOnly: true);
+            $locked = CourierShift::query()->whereKey($shift->getKey())->lockForUpdate()->first();
+            // Settled, ended, marked or signed out a moment ago: the next sweep looks again
+            if ($locked === null || !$locked->isOpen() || $locked->needs_reassign || $locked->over_hours_at !== null || !$this->hasTaken($locked)) {
+                return null;
+            }
+            $locked->update(['over_hours_at' => now()]);
+            DB::afterCommit(fn () => rescue(fn () => $this->passOnIfGone((int) $locked->courier_id, (int) $locked->store_id)));
+
+            return $locked;
+        });
+        if ($marked !== null) {
+            $this->notifier()?->shiftOverHours($marked);
+        }
     }
 
     /**
@@ -365,14 +393,19 @@ class CourierShifts
     }
 
     /**
-     * Something of this courier's is no longer on the way, or theirs: a shift that waited for that (`needs_reassign`) ends
-     * with the last of them, the accepted ones included. Called inside the order's lock, last.
+     * Something of this courier's is no longer on the way, or theirs: a shift that waited for that (`needs_reassign`, or past
+     * its hours) ends with the last of them, the accepted ones included. Called inside the order's lock, last.
      */
     public function settle(int $courierId, int $storeId): void
     {
         $shift = $this->lockOpen($courierId, $storeId);
-        if ($shift !== null && $shift->needs_reassign && !$this->hasTaken($shift)) {
+        if ($shift === null || !($shift->needs_reassign || $shift->over_hours_at !== null) || $this->hasTaken($shift)) {
+            return;
+        }
+        if ($shift->needs_reassign) {
             $this->close($shift, CourierShiftEndReason::SIGNED_OUT);
+        } else {
+            $this->close($shift, CourierShiftEndReason::MAX, offersOnly: true);
         }
     }
 
@@ -435,13 +468,14 @@ class CourierShifts
      * An offer and the end of a shift that ran at the same moment: neither transaction saw the other. Both call this
      * once they have committed, so the later of the two finds the other one's row: the offer of a courier who is not on
      * shift goes on at once, not when it expires. No lock is held between them (an end locks orders first, the shift last).
-     * $offersOnly: one accepted in the meantime stays (signOut(), $keepAccepted).
+     * $offersOnly: one accepted in the meantime stays (signOut(), $keepAccepted), as it does for a shift past its hours.
      */
     public function passOnIfGone(int $courierId, int $storeId, bool $offersOnly = false): void
     {
         if (!Features::enabledInRequest(Features::COURIER_APP, $storeId) || $this->onShift($courierId, $storeId)) {
             return;
         }
+        $offersOnly = $offersOnly || $this->open($courierId, $storeId)?->over_hours_at !== null;
         Delivery::query()->where('store_id', $storeId)->where('courier_id', $courierId)->where('state', DeliveryState::OFFERED->value)
             ->orderBy('order_id')->get()
             ->each(fn (Delivery $delivery) => app(DeliveryHandBack::class)->shiftEnded($delivery, $courierId, $offersOnly));

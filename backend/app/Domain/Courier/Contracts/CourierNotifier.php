@@ -62,6 +62,9 @@ interface CourierNotifier
     /** To the staff: a courier went away (blocked, signed out) with deliveries on the way: hand them to somebody. */
     public function needsReassign(CourierShift $shift): void;
 
+    /** To the staff, once per shift: it is past its most hours with an order not finished. No new offer reaches the courier, and it ends with the last order. */
+    public function shiftOverHours(CourierShift $shift): void;
+
     /** To the staff: nobody took the order (a courier chosen by hand declined it or did not answer, it was declined or expired config courier.offers.max_per_order times, or nobody is left). */
     public function offersExhausted(Delivery $delivery): void;
 }
