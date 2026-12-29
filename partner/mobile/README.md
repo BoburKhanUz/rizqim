@@ -81,3 +81,6 @@ flutter build apk --release --split-per-abi --target-platform android-arm,androi
 
 Repozitoriyda Firebase kaliti ham, `google-services.json` ham, imzo kaliti ham yo'q. To'rtta `FIREBASE_*` qiymati
 berilmasa push o'chiq, ilova ishlaydi.
+
+Reliz (imzo, teg, GitHub ishi, Play): [docs/MOBILE_RELEASE.md](../../docs/MOBILE_RELEASE.md). Ruxsat yoki fon servisi o'zgarsa,
+`android/release-manifest.txt` va [docs/PLAY_CONSOLE.md](../../docs/PLAY_CONSOLE.md) ham o'zgaradi.

@@ -1,0 +1,14 @@
+# What the finished APK and App Bundle ask of a phone (scripts/app-release/check-package.sh; CI and the release). A new line
+# here means a new answer in Play Console: docs/PLAY_CONSOLE.md. Why each is needed: docs/PHASE7_PLAN.md, 4.
+permission android.permission.ACCESS_COARSE_LOCATION
+permission android.permission.ACCESS_FINE_LOCATION
+permission android.permission.ACCESS_NETWORK_STATE
+permission android.permission.FOREGROUND_SERVICE
+permission android.permission.FOREGROUND_SERVICE_LOCATION
+permission android.permission.INTERNET
+permission android.permission.POST_NOTIFICATIONS
+permission android.permission.VIBRATE
+permission android.permission.WAKE_LOCK
+permission com.google.android.c2dm.permission.RECEIVE
+permission uz.rizqim.courier.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+service uz.rizqim.courier.LocationService location

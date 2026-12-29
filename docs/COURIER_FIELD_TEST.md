@@ -17,7 +17,8 @@ koordinata bo'lmaydi.
 - Android telefon (Android 8 yoki yangiroq). Iloji bo'lsa kuryerlar ishlatadigan modellardan.
 - Telefonda internet (mobil internet yetadi) va yoqilgan joylashuv (GPS).
 - Batareya kamida 50%. Quvvatlagich sinov paytida ulanmaydi.
-- Sizga yuborilgan APK fayl. Nomi shunga o'xshaydi: `rizqim-kuryer-field-test-1a2b3c4-arm64-v8a.apk`.
+- Sizga yuborilgan APK fayl. Nomi shunga o'xshaydi: `rizqim-kuryer-field-test-1a2b3c4-arm64-v8a.apk` yoki
+  `rizqim-courier-0.1.0-1-…-field-test-1a2b3c4-arm64-v8a.apk`.
   Nomida albatta **field-test** so'zi bo'lsin.
 - Vaqt: bitta to'liq aylanish taxminan 5 soat (hammasini bir kunda qilish shart emas).
 - Yandex Navigator ilovasi (3-sinov uchun).
@@ -198,4 +199,5 @@ Xabarda telefon modeli, Android versiyasi, qaysi sinov, qaysi urinish va raqamla
   `https://api.rizqim.uz/api` (docs/SERVER_SETUP.md). Ilova shu manzilning `/v1/health` iga so'rov yuboradi.
 - Bu APK'da Firebase sozlamasi ham, reliz kaliti ham yo'q: u CI'ning debug kaliti bilan imzolangan. Shuning uchun
   har bir yangi fayldan oldin eski ilova o'chirib tashlanadi.
+- Push bilan sinash uchun: "Release courier app" ishini qo'lda ishga tushiring ([MOBILE_RELEASE.md](MOBILE_RELEASE.md), 5-bo'lim).
 - Chegaralar va qatorlar: docs/PHASE7_PLAN.md 3.1; hisob `courier/lib/src/features/field_test/field_test_stats.dart`.

@@ -46,7 +46,9 @@ Firebase: repozitoriyda `google-services.json` ham, kalit ham yo'q. To'rtta qiym
 paytida beriladi; `android/app/build.gradle.kts` ularni Android resurslariga ham aylantiradi (ilova yopiq paytda
 kelgan push uchun).
 
-Imzo: `android/key.properties` (gitda yo'q) bo'lsa reliz shu kalit bilan imzolanadi, bo'lmasa debug kaliti bilan.
+Imzo: `android/key.properties` (gitda yo'q) bo'lsa reliz shu kalit bilan imzolanadi, bo'lmasa debug kaliti bilan. Reliz (teg,
+GitHub ishi, Play): [docs/MOBILE_RELEASE.md](../docs/MOBILE_RELEASE.md). Ruxsat yoki fon servisi o'zgarsa,
+`android/release-manifest.txt` va [docs/PLAY_CONSOLE.md](../docs/PLAY_CONSOLE.md) ham o'zgaradi.
 
 ## Tekshirish
 

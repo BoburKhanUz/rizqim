@@ -3,7 +3,8 @@
 Hamkor ilovasi (`partner/mobile`, Android) ega va menejer telefonida ishlaydi: yangi buyurtma kelganda telefon chaladi,
 odam qabul qiladi yoki rad etadi. Bu hujjat serverni yurituvchi uchun: nimani qaysi tartibda yoqish, signal eshitilmasa
 nima qilish, pilotni qanday o'lchash. Reja va sabablari: [PHASE8_PLAN.md](PHASE8_PLAN.md) (4-bo'lim), API:
-[API.md](API.md) 9.3-bo'lim, ilovani yig'ish: `partner/mobile/README.md`.
+[API.md](API.md) 9.3-bo'lim, ilovani chiqarish: [MOBILE_RELEASE.md](MOBILE_RELEASE.md), telefonda sinash:
+[PARTNER_DEVICE_TEST.md](PARTNER_DEVICE_TEST.md), odamlar uchun qo'llanma: [guides/hamkor-ilovasi.md](guides/hamkor-ilovasi.md).
 
 ## 1. Signal qanday ishlaydi
 
@@ -293,15 +294,8 @@ Ilovada zaxira yo'l bor (V2): dala sinovidan oddiy yo'l bilan o'tmagan telefon m
 servisi (`foregroundServiceType="shortService"`, ko'pi 40 soniya) bilan chaladi. Google Play Android 14+ ga mo'ljallangan
 ilovadan ishlatgan old fon servisi turlarini **e'lon qilishni** so'raydi
 ([13392821](https://support.google.com/googleplay/android-developer/answer/13392821)); `shortService` ozod degan gap
-u sahifada yo'q. Shuning uchun Play'ga **birinchi yuklashdan oldin**:
-
-1. Play Console → ilova → App content → Foreground service permissions.
-2. Tavsif (inglizcha), masalan: *"When a restaurant receives a new order, the app plays an order alarm for up to 40 seconds
-   so that staff accept it in time. It starts only from a high-priority push about a real new order, shows a notification with a
-   Stop action, and stops when the order is answered on any device."*
-3. Video havolasi: ekran qulflangan telefonga yangi buyurtma keladi → signal chaladi, bildirishnoma ko'rinadi → odam qabul
-   qiladi → signal to'xtaydi. Haqiqiy mijoz ma'lumoti ko'rinmasin (sinov do'koni).
-4. Konsolda `shortService` uchun alohida band bo'lmasa, o'sha tavsifni ko'rik izohiga (App access / review notes) yozing.
+u sahifada yo'q. Shuning uchun u e'lon qilinadi:
+tavsif, video ssenariysi va qolgan javoblar tayyor: [PLAY_CONSOLE.md](PLAY_CONSOLE.md), 3-bo'lim.
 
 Dala sinovi hech qaysi modelga V2 kerak emasligini ko'rsatsa, servis manifestdan olib tashlanadi va e'lon kerak bo'lmaydi.
 To'liq ekranli intent (`USE_FULL_SCREEN_INTENT`) so'ralmaydi. APK'ni to'g'ridan-to'g'ri tarqatishga bu bo'lim tegmaydi.
@@ -325,7 +319,7 @@ o'qish (`features`) qiladi; `FlagOffCostTest` shuni sanaydi.
 ## 8. Boshqaruv ekranlari: «Band», «Bugun», SMS sozlamasi (H2)
 
 Hammasi shu `partner_app` bayrog'i bilan ochiladi, alohida yoqish yo'q. Ega uchun matn:
-[guides/hamkor-panel.md](guides/hamkor-panel.md) 9-bo'lim.
+[guides/hamkor-panel.md](guides/hamkor-panel.md) 9-bo'lim va [guides/hamkor-ilovasi.md](guides/hamkor-ilovasi.md).
 
 **«Band» (pauza).** Filial 15 daqiqadan 2 soatgacha yoki ish vaqti oxirigacha yangi **onlayn** buyurtma olmaydi. Ilova va
 panelda qo'yiladi va tugatiladi (`branches.manage`; filialga bog'langan menejer o'z filialida).

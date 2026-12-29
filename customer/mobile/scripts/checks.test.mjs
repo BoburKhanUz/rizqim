@@ -186,20 +186,23 @@ test('build.sh: a clean bundle folder, no debug panel, no fake phone, whatever t
 test('write-key-properties: Gradle reads back the very password', (t) => {
   const dir = folder(t)
   const file = join(dir, 'key.properties')
-  // As android/app/build.gradle reads it
+  // As android/app/build.gradle reads it, and then as the Flutter apps' build.gradle.kts do: a stream, not text
   writeFileSync(join(dir, 'Read.java'), `class Read { public static void main(String[] a) throws Exception {
     var keys = new java.util.Properties();
-    try (var in = java.nio.file.Files.newBufferedReader(java.nio.file.Path.of(a[0]))) { keys.load(in); }
+    if (a.length == 1) try (var in = java.nio.file.Files.newBufferedReader(java.nio.file.Path.of(a[0]))) { keys.load(in); }
+    else try (var in = new java.io.FileInputStream(a[0])) { keys.load(in); }
     var out = new StringBuilder();
     for (var name : new String[] { "storeFile", "storePassword", "keyAlias", "keyPassword" }) out.append(keys.getProperty(name)).append('\\n');
     System.out.write(out.toString().getBytes("UTF-8")); System.out.flush(); } }`)
   const java = process.env.JAVA_HOME ? join(process.env.JAVA_HOME, 'bin/java') : 'java'
-  const secrets = { KEYSTORE_PASSWORD: 'a\\b\\\\n\\u0041', KEY_ALIAS: ' two=words: #!', KEY_PASSWORD: "\\tail's $HOME `x` ü\\" }
+  const secrets = { KEYSTORE_PASSWORD: 'a\\b\\\\n\\u0041', KEY_ALIAS: ' two=words: #!', KEY_PASSWORD: "\\tail's $HOME `x` ü😀\\" }
   const written = spawnSync('bash', [script('write-key-properties.sh'), file], { encoding: 'utf8', env: { ...process.env, ...secrets } })
   assert.equal(written.status, 0, written.stderr)
   assert.equal(statSync(file).mode & 0o777, 0o600)
-  const read = spawnSync(java, [join(dir, 'Read.java'), file], { encoding: 'utf8' })
-  assert.equal(read.stdout, `release.keystore\n${Object.values(secrets).join('\n')}\n`, read.stderr)
+  for (const way of [[], ['stream']]) {
+    const read = spawnSync(java, [join(dir, 'Read.java'), file, ...way], { encoding: 'utf8' })
+    assert.equal(read.stdout, `release.keystore\n${Object.values(secrets).join('\n')}\n`, read.stderr)
+  }
 })
 
 test('check-ran: skipped, failed or missing tests are no success', (t) => {

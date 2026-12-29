@@ -1,0 +1,230 @@
+# The release of one Flutter app that goes to Google Play. Called by release-partner.yml and release-courier.yml, never run by
+# itself; what to do before, with and after it: docs/MOBILE_RELEASE.md.
+#   - a tag <app>-v<version>: the signed App Bundle (.aab) and an APK per ABI for the production server, a .sha256 next to every
+#     file, attached to a GitHub release. Refused when the tag is not the version of pubspec.yaml, the commit is not on main, or
+#     the build number is not above the one of every earlier release (scripts/app-release/check-tag.sh);
+#   - by hand (Actions -> the app's workflow -> Run workflow, on main): the APKs of the field test, signed with the same key,
+#     as a file of the run. It never becomes a release; it also shows that the secrets are right before the first tag.
+# Nothing is sent to Google Play from here: the .aab is uploaded by hand.
+#
+# Without its secrets the job FAILS at once and names the missing ones: a debug-signed file can never be updated on a phone, and
+# without the Firebase values no order rings. No value is printed.
+name: Release a Flutter app
+
+on:
+  workflow_call:
+    inputs:
+      app:
+        description: partner or courier
+        required: true
+        type: string
+      server:
+        description: production or staging, for a run by hand; a tag is always production
+        required: false
+        default: production
+        type: string
+    # Not "required": GitHub would refuse the call without saying which name is missing in words an owner understands
+    secrets:
+      KEYSTORE_BASE64:
+        required: false
+      KEYSTORE_PASSWORD:
+        required: false
+      KEY_ALIAS:
+        required: false
+      KEY_PASSWORD:
+        required: false
+      FIREBASE_APP_ID:
+        required: false
+      FIREBASE_API_KEY:
+        required: false
+      FIREBASE_SENDER_ID:
+        required: false
+      FIREBASE_PROJECT_ID:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Signed files (${{ inputs.app }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      FLUTTER_VERSION: 3.47.5
+      ANDROID_PLATFORM: android-37.0
+      APP: ${{ inputs.app }}
+    steps:
+      # First: no point in checking out and building when a value is missing
+      - name: The signing key and the Firebase values exist
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+          FIREBASE_SENDER_ID: ${{ secrets.FIREBASE_SENDER_ID }}
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+        run: |
+          set -euo pipefail
+          missing=()
+          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            [ -n "${!name}" ] || missing+=("${APP^^}_ANDROID_$name")
+          done
+          for name in FIREBASE_APP_ID FIREBASE_API_KEY FIREBASE_SENDER_ID FIREBASE_PROJECT_ID; do
+            [ -n "${!name}" ] || missing+=("${APP^^}_$name")
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::repository secrets'da yo'q: ${missing[*]}. Qayerdan olinadi: docs/MOBILE_RELEASE.md, 2-bo'lim."
+            exit 1
+          fi
+
+      - name: Only main is built by hand
+        if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Qo'lda yig'ish faqat main'dan: Run workflow oynasida main'ni tanlang."
+          exit 1
+
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          # check-tag.sh compares with the earlier tags and with main
+          fetch-depth: 0
+
+      - name: The tag is the version, above every earlier release
+        if: github.event_name == 'push'
+        env:
+          TAG: ${{ github.ref_name }}
+        run: scripts/app-release/check-tag.sh "$APP" "$TAG"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: AppConfig versions match the pubspecs
+        run: scripts/check-app-versions.sh
+
+      # Same NDK handling as the jobs of ci.yml (the Flutter SDK pins the version)
+      - name: Resolve NDK version
+        id: ndk
+        run: |
+          set -euo pipefail
+          version="$(grep -hoE 'val ndkVersion: String = "[0-9]+\.[0-9]+\.[0-9]+"' "$FLUTTER_ROOT/packages/flutter_tools/gradle/src/main/kotlin/FlutterExtension.kt" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1)"
+          if [ -z "$version" ]; then
+            echo "::error::Could not find the NDK version pinned by Flutter $FLUTTER_VERSION"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Install Android NDK and platform
+        env:
+          NDK_VERSION: ${{ steps.ndk.outputs.version }}
+        run: |
+          set -euo pipefail
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdkmanager" --licenses >/dev/null || true
+          install() { # install <package> <file that proves it is there>
+            for attempt in 1 2 3; do
+              if [ -f "$2" ]; then
+                return 0
+              fi
+              echo "Installing $1 (attempt $attempt of 3)"
+              if "$sdkmanager" --install "$1"; then
+                continue
+              fi
+              echo "::warning::$1: attempt $attempt failed, cleaning up and retrying"
+              rm -rf "$(dirname "$2")" "$ANDROID_HOME/.temp"
+              sleep 10
+            done
+            test -f "$2"
+          }
+          install "ndk;$NDK_VERSION" "$ANDROID_HOME/ndk/$NDK_VERSION/source.properties"
+          install "platforms;$ANDROID_PLATFORM" "$ANDROID_HOME/platforms/$ANDROID_PLATFORM/android.jar"
+
+      # Both files are git-ignored. As late as possible: only the build below needs them
+      - name: Write the signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          android="$(scripts/app-release/app-dir.sh "$APP")/android"
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$android/release.keystore"
+          customer/mobile/scripts/write-key-properties.sh "$android/key.properties"
+
+      - name: Build and check
+        env:
+          FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+          FIREBASE_SENDER_ID: ${{ secrets.FIREBASE_SENDER_ID }}
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          KIND: ${{ github.event_name == 'push' && 'release' || 'field-test' }}
+          SERVER: ${{ github.event_name == 'push' && 'production' || inputs.server }}
+        run: scripts/app-release/build.sh "$APP" "$KIND" "$SERVER" dist
+
+      # The key never outlives the job's use of it, also when a step above failed or the run was cancelled
+      - name: Remove the signing key
+        if: always()
+        run: rm -f {partner/mobile,courier}/android/{release.keystore,key.properties}
+
+      - name: Summary
+        run: |
+          set -euo pipefail
+          {
+            echo "### ${APP^}: imzolangan fayllar"
+            echo
+            echo '```'
+            cat dist/*.sha256
+            echo '```'
+            echo
+            echo "Yuklash kalitining SHA-256 barmoq izi (Play Console → App integrity dagi upload key bilan bir xil bo'lishi kerak):"
+            echo
+            echo "\`$(cat dist/upload-key-sha256.txt)\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.app }}-android
+          path: dist
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: GitHub release
+    needs: build
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.app }}-android
+          path: dist
+
+      - name: Create the release with the files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          ls -l dist
+          gh release create "$TAG" dist/* --repo "$REPO" --verify-tag --latest=false --title "$TAG" \
+            --notes "Google Play uchun .aab, telefonga qo'lda o'rnatish uchun .apk, SHA-256 qiymatlari. Keyingi qadam: docs/MOBILE_RELEASE.md, 4-bo'lim."
